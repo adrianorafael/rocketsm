@@ -22,3 +22,4 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-016 | Criar o repositório privado `feedsm-operacao` para o dump agendado do plano Free e o inventário de instalações | R-003, ADR 0018 | Documentado em `08-processos/` | Piloto em plano Free |
 | PEND-017 | Aceitar o bucket `marca` público como exceção à skill (P-030, ADR 0012) | Skill exige Storage privado | Assumido | Nada |
 | PEND-018 | Rever rótulos, mensagens e códigos de fechamento com vocabulário real de Service Desk (pesquisa de domínio da R17) | Texto da interface | Marcados como proposta | Specs da Fase 5 |
+| PEND-019 | Revisar e aprovar a Fase 2 (system design) e a revisão de segurança; antes do primeiro release, garantir os testes T6, T10 e T11 num projeto Supabase real, a `security-audit` completa e o SkillSpector | Portão G2 e nível de segurança N3 | Autorizado a seguir; revisão independente encerrada sem ALTO nem MÉDIO | Primeiro release |

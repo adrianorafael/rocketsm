@@ -2,10 +2,12 @@
 
 Este documento mostra como as telas do FeedSM atendem as dez heurísticas de Nielsen e quais princípios de Gestalt organizam cada composição. Cada etapa de telas tem a sua seção.
 
-- Seção 1: acesso, portal do usuário e sistema (TELA-001 a TELA-036), etapa 3B-1.
+- Seção 1: acesso, portal do usuário e sistema (TELA-001 a TELA-036), etapa 3B-1, com as telas e os estados acrescentados na etapa 3B-3a.
 - Seção 2: atendimento, a ser acrescentada pela etapa 3B-2.
 
-Os identificadores e os nós do Figma estão em `telas-portal-acesso-e-sistema.md`.
+- Seção 3: padrões de composição da página `04 Padrões`, etapa 3B-3a.
+
+Os identificadores e os nós do Figma estão em `telas-portal-acesso-e-sistema.md` e em `padroes.md`.
 
 ## 1. Acesso, portal do usuário e sistema (etapa 3B-1)
 
@@ -36,22 +38,25 @@ Na tabela, cada célula traz a decisão mais importante da tela para aquele grup
 | TELA-004 Redefinir senha | Avisa que as outras sessões serão encerradas. | Regra dos 12 caracteres visível antes de digitar. | Sugestão prática: uma frase fácil de lembrar. | Erro no próprio campo diz o que corrigir. |
 | TELA-005 Aceitar convite | Mostra quem convidou e para onde. E-mail travado com explicação. | Aceite da política em caixa explícita. | Só o necessário para entrar. | Convite vencido explica o motivo e a quem pedir outro. |
 | TELA-006 Primeiro administrador | Diz que é a primeira conta administradora e que o link vale uma vez. | Verificação em duas etapas recomendada e já marcada, com o motivo. | Mesma forma do aceite comum. | Texto explica o risco de uma conta de administrador sem segundo fator. |
+| TELA-007 Configurar segundo fator (3B-3a) | Diz por que a tela apareceu, que é feito uma vez e quanto tempo leva. Três passos numerados. | Sair e voltar para o login sempre disponível. Mesmo campo de código da TELA-002. A chave em texto é a saída para quem não consegue ler o código QR. | Tudo em uma tela, sem assistente de várias páginas; Copiar chave evita digitar 24 caracteres. | Código errado: mensagem no campo, sem perder o cadastro. Diz o que fazer se perder o celular (pedir à administração, RN-504). |
+| TELA-008 Trocar senha (3B-3a) | No primeiro login, explica que a senha era provisória e que as outras páginas só abrem depois de salvar. | Mesmas regras e mesmo desenho da TELA-004. Avisa antes que as outras sessões serão encerradas. | Regra da senha visível antes de digitar; no primeiro login não pede a senha atual. | Erro no campo, dizendo o que falta. |
 | TELA-010 Início do portal | Boas-vindas com o nome do portal; avisos em faixa. | Mesma grade de cartões do catálogo. | Categorias, destaques e artigos visíveis sem digitar; busca no centro. | Artigos na primeira página; Relatar um problema sempre à mão. |
 | TELA-011 Visitante | Faixa diz que a pessoa está navegando sem entrar. | Navegar é livre; pedir leva ao login e volta ao mesmo ponto. | Mesmo conteúdo, sem os controles que exigem conta. | Chamada Entrar na própria faixa. |
 | TELA-012 Busca | Total de resultados e termo no título. | Abas Tudo, Serviços e Artigos. | Tipo do resultado em texto; prazo ou data em cada linha. | Vazio sugere conferir a grafia e oferece relatar o problema; erro oferece tentar de novo. |
 | TELA-013 Catálogo por categoria | Migalhas mostram onde a pessoa está. | Cartões iguais aos do início. | Prazo e aprovação visíveis antes de abrir o item. | Carregando mantém a forma da grade. |
-| TELA-014 Item com formulário | Prazo previsto, aprovação e número de itens gerados à vista. Campo condicional diz por que apareceu. | Regra de obrigatoriedade no topo; limites antes do envio; dois botões com consequências claras. | Uma pergunta por linha; resumo do serviço fixo ao lado; artigos relacionados. | Resumo dos erros no topo e correção com exemplo em cada campo. Visitante recebe chamada para entrar, não um formulário bloqueado. |
-| TELA-015 Carrinho | Resumo conta serviços, itens, pessoas e aprovações. Botão vira Enviando pedido. | Editar, duplicar e remover por linha. Aviso sobre aprovação antes do envio. Envio atômico. | Pessoas com avatar e nome em cada linha; respostas resumidas. | Linha com erro marcada, com a causa (cadastro inativo) e duas saídas. Vazio leva ao catálogo. |
-| TELA-016 Confirmação | Número do pedido, cópia por e-mail, estado de cada item e próximos passos. | Duas saídas: acompanhar ou voltar ao início. | Lista curta, coluna estreita. | Diz onde acompanhar (Minhas solicitações e feed). |
+| TELA-014 Item com formulário | Prazo previsto, aprovação e número de itens gerados à vista. Campo condicional diz por que apareceu. | Regra de obrigatoriedade no topo; limites antes do envio; dois botões com consequências claras. Com o carrinho no limite, Adicionar ao carrinho fica desabilitado e o motivo aparece ao lado, com o caminho para o carrinho (RN-070). | Uma pergunta por linha; resumo do serviço fixo ao lado; artigos relacionados. | Resumo dos erros no topo e correção com exemplo em cada campo. Visitante recebe chamada para entrar, não um formulário bloqueado.  |
+| TELA-015 Carrinho | Resumo conta serviços, itens, pessoas e aprovações. Botão vira Enviando pedido. Linha indisponível tem etiqueta com texto e o resumo diz quantas serão enviadas (RN-075). | Editar, duplicar e remover por linha. Aviso sobre aprovação antes do envio. Envio atômico. | Pessoas com avatar e nome em cada linha; respostas resumidas. | Linha com erro marcada, com a causa (cadastro inativo) e duas saídas. Vazio leva ao catálogo. A linha indisponível diz o motivo e o que acontece com as outras; o aviso de limite diz o que fazer: enviar este pedido e começar outro. |
+| TELA-016 Confirmação | Número do pedido, cópia por e-mail, estado de cada item e próximos passos. Cada item traz o seu próximo passo, com o nome de quem aprova ou do grupo que atende (RN-082). | Duas saídas: acompanhar ou voltar ao início. | Lista curta, coluna estreita. | Diz onde acompanhar (Minhas solicitações e feed).  |
 | TELA-017 Minhas solicitações | Estado, prazo e última mensagem pública em cada cartão. | Abas com contagem; mesmo cartão para pedido e problema. | Não é preciso abrir o registro para saber a novidade. | Vazio explica o que aparecerá ali; erro garante que os pedidos continuam salvos. |
-| TELA-018 Detalhe da REQ | Estado do pedido e de cada item; quem precisa aprovar e desde quando; andamento com data e hora. | Cancelar item ou pedir cancelamento conforme o estado. Itens abrem e fecham. | Tudo do item num cartão: pessoa, prazo, aprovador, conversa. Resumo explica a regra do estado do pedido. | Editor diz quem vai receber a mensagem. Nota privada nunca aparece. |
+| TELA-018 Detalhe da REQ | Estado do pedido e de cada item; quem precisa aprovar e desde quando; andamento com data e hora. | Cancelar item ou pedir cancelamento conforme o estado. Itens abrem e fecham. Item concluído oferece Informar que não foi atendido só dentro do prazo, com a data limite escrita; fora do prazo a ação vira Fazer novo pedido, em vez de um botão desabilitado sem explicação. | Tudo do item num cartão: pessoa, prazo, aprovador, conversa. Resumo explica a regra do estado do pedido. | Editor diz quem vai receber a mensagem. Nota privada nunca aparece. A reabertura acontece no próprio item, com mensagem opcional e a opção de desistir; o texto diz para onde o item volta. |
 | TELA-019 Relatar um problema | Pergunta O que está acontecendo? e impacto em linguagem comum. | Sugestões antes do envio evitam chamado desnecessário; Cancelar disponível. | Quatro campos; serviço afetado é opcional. | Erros com exemplo do que escrever; artigos sugeridos no momento certo. |
 | TELA-020 Base de conhecimento | Total de artigos e data de atualização de cada um. | Mesma busca e paginação das outras listas. | Assunto, data e tempo de leitura na linha. | Sem resultados leva a relatar o problema. |
 | TELA-021 Artigo | Autor, data e tempo de leitura no topo. | Passos numerados; aviso de bloqueio antes que aconteça. | Coluna de leitura estreita; ações de ajuda ao lado. | Seção Se não funcionar, avaliação do artigo e atalho para relatar o problema. |
 | TELA-022 Aprovações | Prazo de expiração e o que está sendo pedido, para quem e por quem. | Rejeitar pede motivo em modal com Voltar como padrão; texto diz o que acontece com os outros itens. | Decisão na própria lista, sem abrir o registro. | Motivo é obrigatório e a ajuda diz quem vai ler. Vazio explica quando haverá itens. |
-| TELA-023 Feed | Itens por dia, com Novo em texto; tempo relativo em cada item. | Filtros em abas iguais às do resto do portal; marcar tudo como lido. | Aprovar e rejeitar no próprio item; ícone por tipo de evento. | Cartão explica o que entra no feed e que notas internas nunca entram. |
+| TELA-023 Feed | Itens por dia, com Novo em texto; tempo relativo em cada item. | Filtros em abas iguais às do resto do portal; marcar tudo como lido. | Aprovar e rejeitar no próprio item; ícone por tipo de evento. Marcar tudo como lido aparece também em 360. | Cartão explica o que entra no feed e que notas internas nunca entram.  |
 | TELA-024 Meu perfil | Dados que vêm do cadastro dizem a origem. | Campos de leitura não parecem editáveis; Descartar ao lado de Salvar. | Só três campos editáveis. | Erro do telefone com exemplo de formato. |
 | TELA-025 Preferências | Cada grupo diz o que muda; Toast confirma o salvamento. | Opção indisponível (Painéis) e canal obrigatório (e-mail de aprovação) aparecem desabilitados com o motivo. | Opções à vista, sem menus; valores atuais marcados. | Texto de apoio em cada grupo. |
+| TELA-026 Segurança da conta (3B-3a) | Data da última troca de senha, desde quando o segundo fator está ligado e onde a conta foi usada, com data e IP aproximado. | Sair dos outros dispositivos pede confirmação em modal de perigo, com foco inicial em voltar; o texto diz que a sessão atual continua. Mesmas abas do perfil. | Três blocos, um por assunto, cada um com uma ação principal. | Orienta o que fazer ao não reconhecer um acesso: sair dos outros dispositivos e trocar a senha. Com o segundo fator desligado, explica o ganho e leva ao cadastro. |
 | TELA-030 Estados vazios | Cada vazio diz o que houve e por quê. | Mesmo componente em todo o produto. | Um ícone, um título, uma frase, um botão. | Sempre há um próximo passo. |
 | TELA-031 a TELA-033 Erros 403, 404 e 500 | Título em linguagem comum; código só como referência. | Sempre há volta para o início; 500 avisa que o preenchido pode não ter sido salvo. | Página limpa, com uma ação principal. | Causa provável, o que fazer, a quem pedir e referência para o suporte. |
 | TELA-034 Manutenção | Hora de volta com data e fuso; dados estão salvos. | Verificar de novo sem recarregar à mão. | Sem navegação que não funcionaria. | Canal para urgências. |
@@ -74,11 +79,36 @@ Na tabela, cada célula traz a decisão mais importante da tela para aquele grup
 
 ### 1.4 Pontos em que a heurística ainda não é plenamente atendida
 
-1. H1 e H4: o cabeçalho do portal marca Catálogo como item atual em todas as telas e mostra 2 no carrinho mesmo vazio, porque o componente não tem essas propriedades. Corrigir na biblioteca antes do handoff.
-2. H6: no seletor de pessoas, a terceira pessoa aparece como texto e não como ficha, por limite do componente.
-3. H4: os botões de Google e Microsoft não têm a marca do provedor.
-4. H7: em 360, o link Marcar tudo como lido do feed não aparece; fica no menu de mais ações na implementação.
+Os quatro pontos levantados na etapa 3B-1 foram resolvidos na etapa 3B-3a:
+
+1. H1 e H4: o cabeçalho do portal agora marca o item atual pela rota e mostra a contagem real do carrinho (ou nenhuma, quando vazio). Resolvido no componente `CabecalhoPortal`.
+2. H6: o seletor de pessoas mostra todas as pessoas como fichas (variante `selecionado-varios`).
+3. H4: os botões de Google e Microsoft ganharam ícone. A marca oficial de cada provedor ainda entra no código; no Figma o ícone é neutro.
+4. H7: Marcar tudo como lido aparece no feed em 360.
+
+Pontos que continuam abertos depois da 3B-3a:
+
+1. H5 e H9: a TELA-002 oferece Usar um código de recuperação, mas não há regra que defina esses códigos e a TELA-007 não os entrega. Enquanto isso não for decidido, o link promete um caminho que não existe.
+2. H4: o RF-429 e a RN-510 usam textos diferentes para a saída das sessões. A TELA-026 segue o RF-429.
+3. H1: nas telas que não são do carrinho, a contagem do cabeçalho é o valor padrão do componente (2), e não a do exemplo do carrinho (3).
+4. H4: as telas 007 e 008 e os estados novos das telas 014, 015 e 018 não têm versão no modo escuro.
 
 ## 2. Atendimento (etapa 3B-2)
 
 Ver [heuristicas-atendimento.md](heuristicas-atendimento.md).
+
+## 3. Padrões de composição (etapa 3B-3a)
+
+Os padrões estão na página `04 Padrões` do Figma e descritos em [padroes.md](padroes.md). A tabela diz qual heurística cada padrão atende e qual princípio de Gestalt organiza a composição.
+
+| Padrão | Heurísticas de Nielsen | Gestalt |
+|---|---|---|
+| PADRAO-01 Cabeçalho de página com ações | H1: migalhas, número, estado e SLA dizem onde a pessoa está e como o registro está. H4: mesma ordem em toda tela. H8: uma ação primária; o resto vai para o menu Mais ações. | Hierarquia: o título é o maior texto da tela. Proximidade: número, estado e SLA colados ao título; ações agrupadas no lado oposto. |
+| PADRAO-02 Lista filtrável | H1: contagem do resultado e filtros aplicados sempre visíveis. H3: cada filtro sai com um clique e Limpar filtros desfaz tudo. H6: o filtro aplicado fica escrito no chip, sem exigir memória. H7: busca por número para quem já sabe o que quer. | Similaridade: linhas com as mesmas colunas na mesma ordem. Região comum: a lista em um contorno só; os filtros fora dele. Continuidade: colunas alinhadas guiam a leitura vertical. |
+| PADRAO-03 Detalhe com abas e painel lateral | H6: os campos do registro ficam à vista enquanto a pessoa lê e responde. H8: abas separam o que é consultado em momentos diferentes. H4: mesma divisão em todos os tipos de registro. | Região comum: o painel é um cartão à parte. Figura e fundo: conversa em primeiro plano, eventos automáticos com peso menor. Proximidade: rótulo e valor de cada campo juntos. |
+| PADRAO-04 Formulário em etapas | H1: o indicador diz a etapa atual e quantas faltam. H3: Voltar preserva o que foi preenchido. H5: cada etapa valida o que é seu antes de seguir; só a última envia. H8: poucos campos por vez. | Continuidade: passos em linha, na ordem do preenchimento. Similaridade: os três estados do passo diferem por ícone, preenchimento e peso, não só por cor. Região comum: a etapa atual em um cartão. |
+| PADRAO-05 Estados de vazio, erro, carregando e sem permissão | H1: a área nunca fica em branco; sempre diz o que houve. H9: o erro diz a causa em linguagem comum, que nada foi perdido e como tentar de novo. H10: o vazio ensina o primeiro passo. H5: sem permissão diz a quem pedir, sem revelar o conteúdo. | Fechamento: o esqueleto antecipa a forma do conteúdo. Simetria: ícone, título, frase e ação em um eixo central. |
+| PADRAO-06 Confirmação de ação destrutiva | H5: a confirmação existe só onde o erro não tem volta. H3: Esc e o botão de voltar desistem; o foco inicial fica no botão que não destrói. H2: o botão repete o verbo da ação, não diz OK. H9: o texto diz o que será perdido. | Figura e fundo: modal sobre o véu `cor/superficie/veu`. Hierarquia: o botão de perigo é o único com cor de alerta. |
+| PADRAO-07 Toast | H1: confirma na hora que a ação deu certo. H8: uma linha, some sozinho, não interrompe. H3: pode trazer uma ação de retorno. H9: não é usado para erro que exige correção. | Figura e fundo: superfície inversa com sombra, acima do conteúdo. Proximidade e posição fixa: sempre no mesmo canto, fora do caminho da leitura. |
+
+Limites desta seção: os padrões foram conferidos por inspeção da designer nas capturas dos exemplos. Não houve teste com pessoas nem com leitor de tela; ficam para a Fase 4.

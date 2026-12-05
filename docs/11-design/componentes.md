@@ -216,7 +216,7 @@ Correções das lacunas da biblioteca registradas na P-038, mais o que as telas 
 | `Aba` | `7:713` | Propriedade `com-contador` | Contador só quando o número ajuda a decidir se vale abrir a aba (tarefas, anexos, aprovações). |
 | `EstadoVazio`, `ItemAprovacao`, `ItemFeed` | `10:1066`, `39:2239`, `12:1127` | Textos e linhas internas preenchem a largura e quebram linha | Cabem em 328 px sem sobrescrita. |
 | `PassoEtapa` (novo) | `76:2928` | `estado`: concluida, atual, pendente. Propriedades `numero` e `rotulo` | Passo do indicador de etapas de um formulário longo (padrão Formulário em etapas, em `padroes.md`). O estado não depende só de cor: mudam o ícone, o preenchimento e o peso do texto. No código, lista ordenada com `aria-current="step"` no passo atual. Em 360 px aparece só o passo atual, com o texto "Etapa 2 de 4". Fica na seção `Acrescentados na etapa 3B-3 (padrões)` (nó `76:2911`). |
-| `SlotConteudo` (novo) | junto do `Modal` | Sem variantes | Marcador de posição do conteúdo do `Modal` livre. Não vai para o código. |
+| `SlotConteudo` (novo) | `72:2685` | Sem variantes | Marcador de posição do conteúdo do `Modal` livre. Não vai para o código. |
 
 Ícones acrescentados (Lucide, mesmo padrão de nome): `log-in`, `qr-code`, `check-check`, `smartphone`, `monitor`, `copy`, `download` e `shield-off`.
 
@@ -241,5 +241,5 @@ O que continua pendente na biblioteca:
 3. O conteúdo do `Modal` livre entra por troca de instância, não por slot nativo do Figma.
 4. As larguras do quadro Kanban (264 e 280 px) continuam sem variável.
 5. O código QR da TELA-007 é um ícone no lugar da imagem; não existe componente de código QR.
-6. As instâncias de `Botao` com ícone das páginas 06, 07 e 08 herdam a nova construção do ícone. Foi conferida por captura a TELA-108 da página 06; as demais ficam para a revisão de quem cuida dessas páginas.
+6. As instâncias de `Botao` com ícone das páginas 06, 07 e 08 herdam a nova construção do ícone. Foram conferidos por captura dois quadros da página 06 (a TELA-108 e o quadro `55:16975`, de aprovações); as demais ficam para a revisão de quem cuida dessas páginas.
 

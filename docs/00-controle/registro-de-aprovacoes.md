@@ -6,7 +6,7 @@ Cada portão do planejamento e do desenvolvimento é registrado aqui com data, o
 | --- | --- | --- | --- | --- | --- |
 | G0 | Perguntas de abertura | 2026-12-05 | Respondido | Product Owner | Respostas registradas como D-001 a D-011 em [lacunas-e-premissas.md](lacunas-e-premissas.md) |
 | G1 | Fase 1, planejamento em Markdown | 2026-12-05 | Autorizado a seguir, revisão pendente | Product Owner | Instrução de 2026-12-05: "Trabalhe sem parar e tome as melhores decisões. O que precisar crie uma lista de pendências para o final do desenvolvimento." |
-| G2 | Fase 2, system design | | Aguardando | | |
+| G2 | Fase 2, system design | 2026-12-05 | Autorizado a seguir, revisão pendente | Product Owner (instrução de G1); revisão independente de segurança encerrada pela revisora | Revisão em `09-seguranca/revisao-independente-fases-1-e-2.md`: REV-001 a REV-031, três rodadas de correção, nenhum ALTO ou MÉDIO aberto, 435 testes de banco. BAIXOS REV-028 (sobra), REV-030 e REV-031 em correção. Antes do primeiro release: T6, T10 e T11 em Supabase real, `security-audit` completa e SkillSpector (PEND-019) |
 | G3 | Fase 3, marca, design system e telas | | Aguardando | | |
 | G4 | Fase 4, protótipo HTML | | Aguardando | | |
 | G5 | Fase 5, specs, push e produção | | Aguardando | | Portões de spec, push e produção da skill continuam valendo para cada funcionalidade |

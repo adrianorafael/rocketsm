@@ -454,3 +454,54 @@ Rodada de 2026-12-05 sobre o commit 85e5b61, para o que a seção 9 deixou abert
 | REV-005 (observação) | corrigido | Decisão de produto: portal com público restrito nunca é público. Gatilho `privado.recusar_portal_publico_restrito` nos dois lados (marcar `publico` em portal com `publico_portal` e incluir `publico_portal` em portal público), em qualquer ordem; frase na RN-530 (`06-acessos-e-administracao/grupos-e-times.md`). | `x005e` a `x005g` |
 
 Pendências que seguem: repetir T6, T10 e T11 e a auditoria completa contra um Supabase real (Storage e Realtime aqui são stubs); conferir no Supabase real que nenhum gancho de autenticação usa o papel do JWT para autorizar no servidor (a seção 5.15 diz que a autorização usa sempre a função do banco); reconfirmar esta rodada (cabe à revisora).
+
+## 11. Reconfirmação da terceira rodada
+
+Reconfirmação feita pela autora dos achados em 2026-12-05, sobre o commit 26cb1ed. Montei um cluster Postgres 16 novo, só desta rodada: stubs, `esquema-sql-inicial.sql` e os 23 blocos de `politicas-rls.md` aplicados duas vezes sem erro. A bateria da arquiteta passou com 435 de 435.
+
+Repeti em banco limpo, depois da bateria, os três roteiros anteriores. As únicas falhas foram de teste meu:
+- R001c e R003g, já explicadas nas seções 7 e 9;
+- R014e, R014g e S014e: contavam todas as linhas e não só as reais, e agora o perfil do lote tem nota, APR e feed do próprio lote, criados pelo bloco 18 da bateria. Conferi como dono que todas essas linhas são de registro do lote.
+
+Depois rodei um roteiro novo, `ataques4.sql` (casos T), com o que a coordenação pediu:
+- escrita do perfil do lote por função `security definer`;
+- papel no JWT contra papel no banco;
+- anexo com caminho forjado;
+- decodificador de entidades com carga legítima e com desvios.
+
+Resultado: REV-029, REV-014 (`servicos`), REV-028 (os três desvios da seção 9) e a observação do RN-530 estão **confirmados**. Ficam três itens BAIXO, nenhum ALTO ou MÉDIO aberto: um resto do REV-028 e dois achados novos (REV-030 e REV-031).
+
+### 11.1 Veredito por item
+
+| Item | Veredito | Ataques e variações | Resultado |
+| --- | --- | --- | --- |
+| REV-029 | confirmado | Agente do lote posto por engano num grupo real: lê, abre e assume INC real (T029a a T029c). Chat com vínculo Slack do lote: assumir INC real e aprovar APR real (T029d, T029e). APR de registro real com o admin do lote como aprovador, no app (T029f, T029g). `submeter_carrinho` em portal real e com beneficiário real no portal do lote (T029h, T029i). Objeto na `marca` (T029j), anexo do lote com caminho de registro real (T029k), objeto direto na pasta de registro real e com zeros à esquerda no id (T029n, T029o) | Tudo recusado. Como dono: nenhum registro real aberto ou assumido pelo lote, nenhuma APR real decidida, nenhum objeto do lote na `marca` (T029p: 0, 0, 0). `resumo_registros_sensiveis()` devolve zero ao admin do lote, e o detalhe de `saude()` sumiu para ele. As funções `security definer` executáveis por `authenticated` são seis (`cabecalho_requisicao`, `resumo_tarefas_irmas`, `resumo_registros_sensiveis`, `submeter_carrinho`, `decidir_aprovacao`, `saude`), mais as duas de chat para `feedsm_integracao`; todas foram atacadas e nenhuma escreve ou lê dado real pelo perfil do lote |
+| REV-029, JWT x banco | confirmado | Solicitante com claim `app_metadata.papeis = [administrador, auditor]` e `user_role` forjado (T029q). Admin do lote com claim de administrador e `role = service_role` no JWT (T029r). Saída do gancho de token para o admin do lote (T029s). Instalação trocada para dedicada e de volta para mista (T029t, T029u) | Nenhuma política lê o papel do JWT (`pg_policies` sem `auth.jwt()`), e `tem_papel` lê só `papeis_usuario`. O gancho não põe `administrador` no claim do lote. Ao voltar para mista, o papel cai na hora, sem esperar o token expirar. Fica para o Supabase real (seção 10, pendência já registrada) conferir que o proxy e o servidor nunca autorizam pelo claim |
+| REV-014 (`servicos`) | confirmado | Serviço com dona real e serviço sem dono, lidos pelo admin do lote | Só o serviço sem dono aparece ("Rede corporativa"); "ERP Financeiro", da dona real, some. `x014p` cobre coluna de pessoa em tabela nova |
+| REV-028 | confirmado, com resto BAIXO | Os desvios da seção 9 refeitos (S028): aspas e quebra de linha no JSON do webhook, `&atilde;`, `&#227;`, U+00A0. Variações novas (T028): decimal com zeros à esquerda (`&#00000111;`, oito dígitos), hexadecimal com zeros (`&#x000006F;`, sete dígitos), referência numérica sem ponto e vírgula (`&#111re`). Cargas legítimas que poderiam quebrar o decodificador: `&#0;`, `&#99999999;`, `&#x110000;`, `&#xD800;`, `&#;`, `&#x;`, `&amp;#65;`, URL com `&#frag`, emoji e CJK. Desempenho com 6 mil entidades distintas | Os desvios da seção 9 agora são recusados. Nenhuma carga legítima caiu: todas entraram na fila, sem erro. A mensagem de 6 mil entidades levou 157 ms, e o check de 50 mil caracteres do corpo limita o pior caso. **Resto**: as três variações novas passam. O navegador decodifica as três, então um e-mail HTML com elas mostra a nota. O motivo é o limite `{1,7}` e `{1,6}` de dígitos e o `;` obrigatório. Correção: aceitar zeros à esquerda antes do limite (`&#0*([0-9]{1,7})`, `&#[xX]0*([0-9A-Fa-f]{1,6})`) e o `;` opcional, como faz o HTML5. `&ATILDE;` passa, mas não é entidade válida e o navegador mostra o texto literal, sem vazamento. BAIXO, dono arquiteta. O limite documentado em 11.2 continua aceito |
+| RN-530 (observação do REV-005) | confirmado | Marcar `publico` em portal com público restrito (S005g, S005h); incluir `publico_portal` em portal público | Recusado nos dois sentidos pelo gatilho `recusar_portal_publico_restrito` |
+
+### 11.2 Achados novos
+
+| ID | Sev. | Arquivo e linha | Descrição | Prova | Correção recomendada | Dono |
+| --- | --- | --- | --- | --- | --- | --- |
+| REV-030 | BAIXO | `esquema-sql-inicial.sql:1711` (`anexos.caminho`); `politicas-rls.md:462-470` (`anexos_insert`) e 10.3 | `caminho` só exige `like 'tarefas/<tarefa_id>/%'`. Um segmento `..` passa: o perfil do lote gravou a linha e o objeto `tarefas/55/../7/travessia.png`, e a solicitante real fez o mesmo a partir do próprio INC 54, apontando para a pasta do INC 7. Aqui não houve leitura nem escrita de dado alheio: o Storage local é stub e a chave fica literal. Mas o id da pasta deixa de identificar o registro, e um cliente, CDN ou ferramenta de backup que normalize o caminho pode tratar o objeto como do INC 7. | `ataques4.sql`, retestes de T029l e T029m: as quatro inserções devolveram 1 linha | Check em `anexos.caminho`: `caminho ~ '^tarefas/[0-9]{1,18}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'` (sem `..`, sem barra extra); a mesma expressão nas restritivas de Storage da seção 10.3. No Supabase real, conferir como a API do Storage trata `..` na chave (com T6) | arquiteta |
+| REV-031 | BAIXO | `esquema-sql-inicial.sql` (`recusar_nota_privada_na_saida`); `07-integracoes/saida-chat-email-whatsapp-sms.md:53` | Falso positivo que derruba mensagem legítima. Um agente gravou como nota privada do INC 10 a assinatura padrão ("Atenciosamente, Equipe de TI da Metalúrgica"). A partir daí, o aviso legítimo de resolução daquele INC, e de toda a árvore e dos vínculos, foi recusado com 42501. Nenhum documento diz o que o despachante faz com essa recusa. Se a linha da fila nasce na mesma transação da ação (outbox), resolver o chamado pode falhar inteiro; se nasce depois, o aviso some sem alerta. O defeito não vaza nada: é de disponibilidade e de diagnóstico. | `ataques4.sql`: "T028 falso positivo", insert recusado com "conteúdo de saída contém nota privada do registro 10" | Registrar em `saida-chat-email-whatsapp-sms.md` e no serializador (CTRL-003): a recusa nunca desfaz a ação do agente; a linha vai para um estado `bloqueada_nota_privada`, com alerta de segurança ao coordenador e evento interno no registro, sem novas tentativas. Opcional: ignorar na comparação as notas iguais a trechos de modelo de mensagem (`modelos_mensagem`) | integrações, arquiteta |
+
+### 11.3 Portão G2
+
+**A revisão pode ser considerada encerrada para o portão G2.** Dos 31 achados:
+- os três ALTO (REV-001 a REV-003) e todos os MÉDIO estão corrigidos e reconfirmados por ataque repetido com variações, inclusive os reabertos REV-005, REV-014 e REV-029;
+- REV-027 está corrigido;
+- ficam abertos só três itens BAIXO: o resto do REV-028, o REV-030 e o REV-031. Nenhum deles expõe nota privada, registro sensível ou dado real por caminho que o produto use hoje. Podem seguir como pendência rastreada para a Fase 4, com dono, sem bloquear o portão.
+
+O encerramento vale para o G2 e não substitui o que o N3 exige antes do primeiro release, que continua obrigatório:
+- repetir T6, T10 e T11 contra um Supabase real (PostgREST, pooler em modo transação, Storage, Realtime e gancho de token reais), incluindo o tratamento de `..` na chave do Storage (REV-030) e a confirmação de que nenhum ponto do servidor autoriza pelo claim do JWT;
+- rodar a skill `security-audit` em auditoria completa e o SkillSpector;
+- transformar os roteiros desta revisão (`/tmp/claude-0/s/751711410271/scratchpad/rev2/ataques.sql`, `ataques2.sql`, `ataques3.sql` e `ataques4.sql`) em casos versionados do QA, já que a pasta de trabalho é temporária.
+
+Até lá, o estado deste relatório segue **parcial** para o papel de segurança em N3.
+
+### 11.4 Ambiente e limpeza
+
+Cluster próprio desta rodada, parado e com a pasta de dados apagada ao fim. Nenhum outro arquivo do repositório foi alterado por esta revisora. Os arquivos de `11-design` que aparecem modificados no `git status` não são desta revisão.
