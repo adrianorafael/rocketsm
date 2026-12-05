@@ -1,4 +1,11 @@
 -- =====================================================================
+-- NOTA (2026-12-05, spec 0002): a fonte canônica do banco agora é
+-- supabase/migrations/. Este arquivo virou referência histórica: foi
+-- cortado em migrações por seção, sem reordenar instruções, e o pg_dump
+-- --schema-only dos dois caminhos saiu idêntico. Mudança de banco entra
+-- como migração nova, não aqui. Para ensaiar este arquivo:
+-- qa/banco/rodar.sh --docs
+-- =====================================================================
 -- FeedSM: esquema SQL inicial
 -- RASCUNHO DA FASE 1. NAO E MIGRACAO.
 --

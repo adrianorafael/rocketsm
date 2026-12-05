@@ -1,12 +1,12 @@
 # Ensaio do banco (RLS, gatilhos e funções)
 
-Bateria SQL que prova as políticas de [politicas-rls.md](../../docs/05-dados/politicas-rls.md) e o esquema de [esquema-sql-inicial.sql](../../docs/05-dados/esquema-sql-inicial.sql) num Postgres local, mais os ataques da revisão independente ([revisao-independente-fases-1-e-2.md](../../docs/09-seguranca/revisao-independente-fases-1-e-2.md)). Resultado e cobertura por bloco: politicas-rls.md, seção 11.3.
+Bateria SQL que prova o esquema e as políticas de RLS de [supabase/migrations/](../../supabase/migrations/) (a fonte canônica desde a spec 0002) num Postgres local, mais os ataques da revisão independente ([revisao-independente-fases-1-e-2.md](../../docs/09-seguranca/revisao-independente-fases-1-e-2.md)). Resultado e cobertura por bloco: politicas-rls.md, seção 11.3.
 
 ## Pré-requisitos
 
 - PostgreSQL 16 com `initdb`, `pg_ctl` e `psql` (pacote do servidor, não só o cliente). O script acha os binários por `pg_config --bindir` ou em `/usr/lib/postgresql/<versão>/bin`; para outro lugar, defina `PG_BIN`.
 - Extensão `unaccent` (vem no pacote `contrib` da maioria das distribuições). Sem ela, o esquema cria a busca sem tirar acento e os testes de busca sem acento falham.
-- `python3` (só para extrair os blocos ` ```sql ` de politicas-rls.md).
+- `python3`, só no modo `--docs` (para extrair os blocos ` ```sql ` de politicas-rls.md).
 - Rodando como root, o cluster temporário pertence ao usuário `postgres`, que precisa existir. Os dois caminhos (root e usuário comum) foram exercitados em 2026-12-05, com bash 5.2.
 
 Nenhum serviço externo, nenhuma chave. As "provas" e "segredos" que aparecem nos arquivos (`segredo-slack`, `chave-1` e afins) são valores fictícios da própria bateria.
@@ -17,13 +17,14 @@ Nenhum serviço externo, nenhuma chave. As "provas" e "segredos" que aparecem no
 qa/banco/rodar.sh               # bateria e ataques
 qa/banco/rodar.sh --sem-ataques # só a bateria
 qa/banco/rodar.sh --manter      # mantém a pasta temporária com os logs
+qa/banco/rodar.sh --docs        # aplica a referência histórica de docs/05-dados no lugar das migrações
 ```
 
-O script cria uma pasta temporária com `mktemp`, sobe um Postgres numa porta aleatória (ou `PG_PORTA`) só com socket local, aplica `stubs.sql`, o esquema e os blocos SQL de politicas-rls.md duas vezes (para conferir que reexecutam), roda `helpers.sql` e `bateria.sql` numa sessão e depois cada arquivo de `ataques/`, no mesmo banco. No fim imprime o total por grupo, cada verificação que falhou e a linha `TOTAL=... PASSOU=... FALHOU=...`. Ao sair, com sucesso ou não, para o Postgres e apaga a pasta.
+O script cria uma pasta temporária com `mktemp`, sobe um Postgres numa porta aleatória (ou `PG_PORTA`) só com socket local, aplica `stubs.sql` e cada arquivo de `supabase/migrations/` em ordem de nome, cada um numa transação, duas vezes (para conferir que reexecutam), roda `helpers.sql` e `bateria.sql` numa sessão e depois cada arquivo de `ataques/`, no mesmo banco. No fim imprime o total por grupo, cada verificação que falhou e a linha `TOTAL=... PASSOU=... FALHOU=...`. Ao sair, com sucesso ou não, para o Postgres e apaga a pasta.
 
 Código de saída: `0` só se tudo aplicou sem erro de SQL e nenhuma verificação falhou; `1` em falha de verificação ou erro de SQL; `2` em pré-requisito ausente.
 
-Para comparar com outra versão do esquema (por exemplo, a de antes de uma correção), passe os arquivos por variável: `ESQUEMA=/caminho/esquema.sql POLITICAS=/caminho/politicas.md qa/banco/rodar.sh --sem-ataques`.
+Para apontar outra pasta de migrações, use `MIGRACOES=/caminho/da/pasta`. Para comparar com a referência histórica ou com outra versão do esquema (por exemplo, a de antes de uma correção), use `--docs`, ou passe os arquivos por variável, o que também liga o modo `--docs`: `ESQUEMA=/caminho/esquema.sql POLITICAS=/caminho/politicas.md qa/banco/rodar.sh --sem-ataques`. Em 2026-12-05, o `pg_dump --schema-only` do banco montado pelas migrações e o do montado pelos documentos saíram idênticos.
 
 ## Arquivos
 
