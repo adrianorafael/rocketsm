@@ -34,7 +34,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-004. Trilha imutável e quem a lê (MVP)
 
-**Regra.** Linhas da auditoria não podem ser alteradas nem excluídas por nenhum papel, nem pelo administrador; só a política de retenção (faixa RN-600 a RN-649) remove linhas antigas. Leem a auditoria completa: `auditor` e `administrador`. Agentes veem o histórico do registro (mudanças de campos e estados), sem IP e sem identificador técnico. O solicitante vê só a linha do tempo pública (RN-033). Valores anteriores de notas privadas aparecem na auditoria só para quem pode ler notas privadas daquele registro.
+**Regra.** Linhas da auditoria não podem ser alteradas nem excluídas por nenhum papel, nem pelo administrador. Há só duas remoções, ambas por rotina do sistema: a política de retenção (faixa RN-600 a RN-649), que remove linhas antigas, e a remoção do lote de demonstração (RN-661), que apaga a auditoria das linhas do lote e registra o resumo na auditoria geral. Leem a auditoria completa: `auditor` e `administrador`. Agentes veem o histórico do registro (mudanças de campos e estados), sem IP e sem identificador técnico. O solicitante vê só a linha do tempo pública (RN-033). Valores anteriores de notas privadas aparecem na auditoria só para quem pode ler notas privadas daquele registro.
 
 **Aceite.** **Dado** um administrador autenticado, **Quando** ele tenta, por qualquer caminho da API, apagar uma linha da auditoria do INC0004512, **Então** a operação é recusada pelo banco e a tentativa gera um alerta de segurança.
 
@@ -222,7 +222,7 @@ As tarefas abertas de A são canceladas em cascata. O solicitante de A recebe um
 
 **Regra.** O vínculo `pai_filho` agrupa registros do mesmo tipo (ex.: um INC pai "Queda do e-mail" com 30 INC filhos de usuários). Um registro tem no máximo um pai; não há netos (um filho não pode ser pai). Quando o pai é resolvido (INC) ou concluído (RITM, tarefa), os filhos ainda abertos recebem a mesma solução como nota pública e seguem para o mesmo estado; quando o pai é cancelado, os filhos não são afetados. Notas públicas escritas no pai com a opção "Copiar para os filhos" são replicadas como notas públicas em cada filho, para que cada solicitante veja só o próprio registro.
 
-**Aceite.** **Dado** o INC0004650 pai com 30 filhos em `em_atendimento`, **Quando** o agente o resolve com o código `solucao_definitiva`, **Então** os 30 filhos vão a `resolvido` com a mesma solução, cada solicitante recebe a notificação no próprio número, e o relógio de confirmação de cada um começa (RN-170).
+**Aceite.** **Dado** o INC0004650 pai com 30 filhos em `em_atendimento`, **Quando** o agente o resolve com o código `resolvido_definitivo`, **Então** os 30 filhos vão a `resolvido` com a mesma solução, cada solicitante recebe a notificação no próprio número, e o relógio de confirmação de cada um começa (RN-170).
 
 ### RN-026. O que o solicitante vê dos vínculos (MVP)
 
@@ -280,7 +280,7 @@ As tarefas abertas de A são canceladas em cascata. O solicitante de A recebe um
 
 **Regra.** O solicitante vê os registros que abriu (REQ, RITM, INC) e, em cada um: número, título, descrição, estado (com o rótulo da interface), previsão de atendimento (RN-310), respostas do formulário, notas públicas e seus anexos, aprovações do registro (quem, estado e motivo da rejeição), nome do grupo atribuído e primeiro nome do responsável. Na REQ, vê todos os RITM que pediu, inclusive os de outros beneficiários.
 
-**Aceite.** **Dado** a gestora Ana Ribeiro, que pediu na REQ0001024 o acesso ao ERP para Bruno e Camila, **Quando** ela abre a REQ no portal, **Então** vê os dois RITM com estados e previsões.
+**Aceite.** **Dado** Ana Ribeiro, coordenadora administrativa, que pediu na REQ0001024 o acesso ao ERP para Bruno e Camila, **Quando** ela abre a REQ no portal, **Então** vê os dois RITM com estados e previsões.
 
 ### RN-034. O que o beneficiário vê (MVP)
 

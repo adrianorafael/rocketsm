@@ -576,7 +576,7 @@ O `check (not publico_anonimo or (publicado and not sensivel))` de `itens_catalo
 A skill reserva a chave secret para seed e exclusão de conta e trata a via 2 (`POSTGRES_URL`) como consulta cuja autorização está no próprio texto. A entrada de integrações usa a via 2 com estas obrigações:
 
 1. Token recebido no cabeçalho, comparado por hash SHA-256 com `origens_integracao.token_hash` (índice único), origem ativa, não revogada, não expirada.
-2. Escopo conferido antes de qualquer gravação (`criar_incidente`, `atualizar_incidente`, `adicionar_nota_publica`).
+2. Escopo conferido antes de qualquer gravação (allowlist de [07-integracoes](../07-integracoes/entrada-api-webhooks-email.md): `incidentes:escrever`, `notas_publicas:escrever`, `notas_privadas:ler` e outros).
 3. Toda consulta filtra pela origem e pelo registro criado por ela (`tarefas.origem_integracao_id = $1`).
 4. `set local feedsm.ator_tipo = 'integracao'` e `set local feedsm.origem_integracao_id` na mesma transação, para a auditoria.
 5. Resposta nunca devolve campos internos nem notas privadas.

@@ -72,7 +72,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 **Regra.** Cada item diz se aceita beneficiário diferente do solicitante ("Pode ser pedido para outra pessoa": sim ou não; padrão sim). O beneficiário deve ser usuário ativo e estar no público "Quem vê" do item. Se o item não aceita, o beneficiário é sempre o próprio solicitante. Itens sensíveis podem restringir quem pede para outra pessoa a um grupo (ex.: "Desligamento de colaborador" só pedido por "RH Operações").
 
-**Aceite.** **Dado** o item "Acesso ao ERP" com "Quem vê: grupo Financeiro", **Quando** a gestora Ana escolhe como beneficiário Rui Batista, do Marketing, **Então** o seletor mostra "Rui Batista não pode receber este item." e não permite adicionar.
+**Aceite.** **Dado** o item "Acesso ao ERP" com "Quem vê: grupo Financeiro", **Quando** Ana escolhe como beneficiário Rui Batista, do Marketing, **Então** o seletor mostra "Rui Batista não pode receber este item." e não permite adicionar.
 
 ## 3. Categorias
 
@@ -279,7 +279,7 @@ Expressão regular personalizada e consulta a dado externo são fase 2.
 
 **Regra.** O modelo de tarefa pode apontar uma definição de SLA específica para a SCTASK; sem ela, valem as definições de SCTASK de RN-303 e RN-307.
 
-**Aceite.** **Dado** a tarefa "Criar conta de rede" com SLA específico de 4 h úteis, **Quando** ela abre como P3, **Então** o relógio usa 4 h úteis e não as 24 h do padrão de SCTASK P3.
+**Aceite.** **Dado** a tarefa "Criar conta de rede" com SLA específico de 4 h úteis, **Quando** ela abre como P3, **Então** o relógio usa 4 h úteis e não as 20 h do padrão de SCTASK P3.
 
 ### RN-095. Grupo padrão do item (MVP)
 
@@ -291,7 +291,7 @@ Expressão regular personalizada e consulta a dado externo são fase 2.
 
 **Regra.** O item tem prioridade padrão e pode ter SLA específico para o RITM, conforme RN-330. O portal mostra ao solicitante, na página do item, o prazo típico calculado da definição aplicável ("Prazo de atendimento: até 5 dias úteis após a aprovação").
 
-**Aceite.** **Dado** o item "Acesso ao ERP" com SLA de 16 h úteis, **Quando** o solicitante abre a página do item, **Então** lê "Prazo de atendimento: até 2 dias úteis após a aprovação".
+**Aceite.** **Dado** o item "Acesso ao ERP" com SLA de 20 h úteis, **Quando** o solicitante abre a página do item, **Então** lê "Prazo de atendimento: até 2 dias úteis após a aprovação".
 
 ### RN-097. Versão do modelo vale da submissão (MVP)
 

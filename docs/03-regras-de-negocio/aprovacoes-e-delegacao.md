@@ -80,7 +80,7 @@ Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de
 
 ### RN-408. Rejeição exige motivo (MVP)
 
-**Regra.** Rejeitar exige motivo em texto (mínimo 10 caracteres). O motivo vai para o solicitante e o beneficiário como nota pública automática no registro e por notificação. Aprovar aceita comentário opcional, que fica na APR e não vira nota pública.
+**Regra.** Rejeitar exige motivo em texto (mínimo 10 caracteres). No RITM, o motivo vai para o solicitante e o beneficiário como nota pública automática e por notificação (RN-105). Na CHG, vira nota interna e notificação ao responsável (RN-271). Na aprovação avulsa, vira nota interna e notificação a quem pediu (RN-410). Aprovar aceita comentário opcional, que fica na APR e não vira nota pública.
 
 **Aceite.** **Dado** a APR0003310 aberta por Rodrigo, **Quando** ele clica em "Rejeitar" sem motivo, **Então** a tela pede "Explique o motivo da rejeição. O solicitante vai ler este texto." e a decisão não é gravada.
 
@@ -140,7 +140,7 @@ Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de
 
 **Por quê.** Quem pede não controla o próprio pedido; subir um nível na hierarquia é o comportamento esperado pelo negócio.
 
-**Aceite.** **Dado** Ana Ribeiro, gestora de Bruno, que pede "Acesso ao ERP" para Bruno e para si mesma, **Quando** a submissão cria as aprovações, **Então** a regra "gestor do beneficiário" resolveria Ana para o RITM de Bruno, mas ela é a solicitante; por isso as APR dos dois RITM vão para o gestor dela, Marcelo Viana, ambas com a nota "Aprovador original é o solicitante".
+**Aceite.** **Dado** Helena Castro, gestora de Igor Santos, que pede "Acesso ao ERP" para Igor e para si mesma, **Quando** a submissão cria as aprovações, **Então** a regra "gestor do beneficiário" resolveria Helena para o RITM de Igor, mas ela é a solicitante; por isso as APR dos dois RITM vão para o gestor dela, Marcelo Viana, ambas com a nota "Aprovador original é o solicitante".
 
 ### RN-416. Grupo aprovador com o solicitante dentro (MVP)
 
@@ -208,7 +208,7 @@ Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de
 
 ### RN-426. Aprovação por Slack e Teams (MVP)
 
-**Regra.** Se o aprovador tem a conta de Slack ou Teams vinculada à conta do FeedSM (vínculo feito por ele mesmo nas preferências), a mensagem de aprovação traz botões "Aprovar" e "Rejeitar". O clique abre uma confirmação no próprio chat (com campo de motivo para rejeitar) e só então grava, conferindo no servidor do FeedSM a identidade vinculada e a validade da APR. Sem conta vinculada, a mensagem traz só o link para o FeedSM. Como cada plataforma entrega a interação de botões e modais é "a verificar" na documentação oficial: Slack em https://api.slack.com/interactivity e Teams em https://learn.microsoft.com/microsoftteams/platform/task-modules-and-cards/what-are-cards. Detalhes técnicos na faixa RN-550 a RN-599.
+**Regra.** Se o aprovador tem a conta de Slack ou Teams vinculada à conta do FeedSM (vínculo feito por ele mesmo nas preferências), a mensagem de aprovação traz botões "Aprovar" e "Rejeitar". O clique abre uma confirmação no próprio chat (com campo de motivo para rejeitar) e só então grava, conferindo no servidor do FeedSM a identidade vinculada e a validade da APR. Sem conta vinculada, a mensagem traz só o link para o FeedSM. Aprovações de mudança emergencial e as marcadas "exige justificativa" nunca têm botão no chat, só o link (RN-591). Como cada plataforma entrega a interação de botões e modais é "a verificar" na documentação oficial: Slack em https://api.slack.com/interactivity e Teams em https://learn.microsoft.com/microsoftteams/platform/task-modules-and-cards/what-are-cards. Detalhes técnicos na faixa RN-550 a RN-599.
 
 **Aceite.** **Dado** Rodrigo com a conta de Slack vinculada, **Quando** clica em "Rejeitar" na mensagem e envia o motivo, **Então** a APR0003310 vai a `rejeitada` com canal "Slack" registrado e a mensagem é atualizada para "Rejeitada por você em 08/12/2026 10:14".
 

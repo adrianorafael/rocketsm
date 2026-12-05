@@ -76,7 +76,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-462. Agrupamento por registro (MVP)
 
-**Regra.** Eventos do mesmo registro para o mesmo destinatário e o mesmo canal fora do app, ocorridos em até 2 minutos, são enviados numa única mensagem com a lista ("INC0004512: 3 atualizações"). Não são agrupados: aprovação pedida, menção, incidente grave e SLA violado. No app, cada evento aparece separado.
+**Regra.** Eventos do mesmo registro para o mesmo destinatário e o mesmo canal fora do app, ocorridos em até 2 minutos, são enviados numa única mensagem com a lista ("INC0004512: 3 atualizações"), conforme RN-599. Não são agrupados: aprovação pedida, menção, incidente grave e SLA violado. No app, cada evento aparece separado.
 
 **Aceite.** **Dado** um agente que muda estado, prioridade e escreve uma nota pública no INC0004512 em 90 segundos, **Quando** os eventos são processados, **Então** o solicitante recebe um único e-mail com a nota pública e a mudança de estado visível a ele.
 
@@ -90,7 +90,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-464. Proteção contra laço de e-mail (MVP)
 
-**Regra.** Mensagens recebidas com sinais de resposta automática (cabeçalhos de ausência temporária, remetente sem resposta) não geram nota nem notificação nova. O FeedSM nunca responde automaticamente a uma resposta automática. Detalhe dos cabeçalhos na faixa RN-550 a RN-599.
+**Regra.** Mensagens recebidas com sinais de resposta automática não geram nota nem notificação nova, e o FeedSM nunca responde a elas. Os cabeçalhos e limites que identificam esses e-mails estão em RN-579 (`07-integracoes/entrada-api-webhooks-email.md`).
 
 **Aceite.** **Dado** o solicitante com resposta automática de férias ligada, **Quando** recebe uma notificação e a resposta automática volta ao FeedSM, **Então** nenhuma nota é criada e nenhum novo e-mail é enviado.
 
@@ -124,7 +124,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-468. Vínculo da conta de chat (MVP)
 
-**Regra.** A pessoa vincula a própria conta de Slack ou Teams nas preferências, por um fluxo de autorização iniciado no FeedSM. Sem vínculo, não recebe mensagem direta nem decide aprovação pelo chat. O administrador não vincula conta de outra pessoa. Desvincular é imediato.
+**Regra.** A pessoa vincula a própria conta de Slack ou Teams nas preferências, por um fluxo de autorização iniciado no FeedSM. Sem vínculo, não recebe mensagem direta nem decide aprovação pelo chat. O administrador não vincula conta de outra pessoa, mas pode remover qualquer vínculo, com auditoria (RN-589). Desvincular é imediato. O fluxo de vínculo está em RN-588.
 
 **Aceite.** **Dado** Rodrigo sem conta de Slack vinculada, **Quando** uma APR é criada para ele, **Então** nenhuma mensagem direta é enviada no Slack e ele recebe o e-mail.
 

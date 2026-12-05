@@ -58,7 +58,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-354. Resposta de quem não participa (MVP)
 
-**Regra.** Resposta por e-mail vinda de endereço que não é de participante do registro não vira nota. O FeedSM cria um registro novo para esse remetente (se a entrada por e-mail permitir remetentes daquele domínio) com vínculo `relacionado`, e registra uma nota privada no registro original: "E-mail de paulo@fornecedor.com.br recebido e não anexado por não ser participante."
+**Regra.** Resposta por e-mail vinda de endereço que não é de participante do registro (participante conforme RN-577) não vira nota. O FeedSM cria um registro novo para esse remetente (se ele for usuário ativo ou de domínio aceito; senão, a mensagem vai para a quarentena da entrada por e-mail) com vínculo `relacionado`, e registra uma nota privada no registro original: "E-mail de paulo@fornecedor.com.br recebido e não anexado por não ser participante."
 
 **Por quê.** Encaminhamento de e-mail não pode dar a terceiros um canal de escrita (nem de leitura, pela notificação seguinte).
 

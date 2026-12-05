@@ -10,9 +10,9 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-150. Canais de abertura (MVP)
 
-**Regra.** Um INC nasce por um destes canais, gravado em `canal_origem`: portal (`portal`), agente (`agente`), e-mail (`email`), API REST (`api`), webhook de monitoramento (`webhook`). Todo INC nasce em `novo`, com o relógio de resposta e o de resolução iniciados (RN-311).
+**Regra.** Um INC nasce por um destes canais, gravado em `canal_abertura`: portal (`portal`), agente (`agente`), e-mail (`email`), API REST (`api`), webhook de monitoramento (`webhook`). Todo INC nasce em `novo`, com o relógio de resposta e o de resolução iniciados (RN-311).
 
-**Aceite.** **Dado** cada um dos cinco canais, **Quando** um incidente é criado por ele, **Então** o registro tem o `canal_origem` correspondente e estado `novo`.
+**Aceite.** **Dado** cada um dos cinco canais, **Quando** um incidente é criado por ele, **Então** o registro tem o `canal_abertura` correspondente e estado `novo`.
 
 ### RN-151. Abertura pelo portal (MVP)
 
@@ -22,13 +22,13 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-152. Abertura pelo agente (MVP)
 
-**Regra.** O agente abre INC em nome de qualquer usuário ativo (solicitante obrigatório), escolhendo canal de contato real ("telefone", "presencial", "chat") como informação adicional. Pode já informar impacto, urgência, grupo e responsável e, se resolver no primeiro contato, salvar já como `resolvido` com código e solução (RN-163), o que conta como resolução no primeiro contato.
+**Regra.** O agente abre INC em nome de qualquer usuário ativo (solicitante obrigatório), escolhendo canal de contato real ("telefone", "presencial", "chat") como informação adicional. Pode já informar impacto, urgência, grupo e responsável e, se resolver no primeiro contato, salvar já como `resolvido` com código e solução (RN-162), o que conta como resolução no primeiro contato.
 
-**Aceite.** **Dado** o agente Lucas atendendo João por telefone, **Quando** ele cria o INC0004660 e usa "Salvar como resolvido" com o código `solucao_definitiva`, **Então** o INC nasce, passa por `novo` e chega a `resolvido` na mesma operação, com os relógios de resposta e de resolução cumpridos e a marca "resolvido no primeiro contato".
+**Aceite.** **Dado** o agente Lucas atendendo João por telefone, **Quando** ele cria o INC0004660 e usa "Salvar como resolvido" com o código `resolvido_definitivo`, **Então** o INC nasce, passa por `novo` e chega a `resolvido` na mesma operação, com os relógios de resposta e de resolução cumpridos e a marca "resolvido no primeiro contato".
 
 ### RN-153. Abertura por e-mail (MVP)
 
-**Regra.** E-mail enviado ao endereço de suporte da instalação, de um remetente que é usuário ativo, cria INC com: assunto como título, corpo como descrição (sem assinatura e citação, quando reconhecíveis), anexos permitidos, impacto `baixo`, urgência `media`. Remetente desconhecido segue a política da entrada por e-mail (criar usuário, recusar ou ir para triagem), definida na faixa RN-550 a RN-599, assim como threading, filtro de resposta automática e limites. O remetente recebe a confirmação com o número.
+**Regra.** E-mail enviado ao endereço de suporte da instalação, de um remetente que é usuário ativo, cria INC com: assunto como título, corpo como descrição (sem assinatura e citação, quando reconhecíveis), anexos permitidos, impacto `baixo`, urgência `media`. Remetente desconhecido segue a política do endereço de entrada (quarentena, que é o padrão, ou aceitar domínios permitidos) e não recebe resposta; threading, autenticação do remetente, filtro de resposta automática e limites estão em RN-577 a RN-579 (`07-integracoes/entrada-api-webhooks-email.md`). O remetente recebe a confirmação com o número.
 
 **Aceite.** **Dado** o usuário ativo João Mendes, **Quando** ele envia "Impressora travando" para suporte@empresa.com.br, **Então** nasce um INC em `novo` com esse título, solicitante João, canal `email`, e João recebe "Recebemos seu pedido INC0004670".
 
@@ -90,9 +90,9 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-162. Resolução exige código e solução (MVP)
 
-**Regra.** Ir para `resolvido` exige: código de fechamento (RN-163), texto de solução (mínimo 20 caracteres) e categoria (RN-155). O texto de solução vira nota pública automática ("Solução: ...") e é enviado ao solicitante com os botões "Confirmar solução" e "Não foi resolvido" (RN-165, RN-166). Para o código `contorno`, o INC precisa estar vinculado a um PRB ou o agente marca "Criar problema", que abre um PRB em `novo` vinculado.
+**Regra.** Ir para `resolvido` exige: código de fechamento (RN-163), texto de solução (mínimo 20 caracteres) e categoria (RN-155). O texto de solução vira nota pública automática ("Solução: ...") e é enviado ao solicitante com os botões "Confirmar solução" e "Não foi resolvido" (RN-165, RN-166). Para o código `solucao_contorno`, o INC precisa estar vinculado a um PRB ou o agente marca "Criar problema", que abre um PRB em `novo` vinculado.
 
-**Aceite.** **Dado** o INC0004512 com categoria, **Quando** o agente escolhe o código `solucao_definitiva` e escreve "Certificado da VPN renovado e cliente reinstalado.", **Então** o INC vai a `resolvido`, o relógio de resolução para e João recebe o e-mail com a solução e os dois botões.
+**Aceite.** **Dado** o INC0004512 com categoria, **Quando** o agente escolhe o código `resolvido_definitivo` e escreve "Certificado da VPN renovado e cliente reinstalado.", **Então** o INC vai a `resolvido`, o relógio de resolução para e João recebe o e-mail com a solução e os dois botões.
 
 ### RN-163. Códigos de fechamento (MVP)
 
@@ -100,8 +100,8 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 | Código | Rótulo proposto | Uso |
 | --- | --- | --- |
-| `solucao_definitiva` | Resolvido com solução definitiva | Causa tratada |
-| `contorno` | Resolvido com solução de contorno | Serviço restabelecido, causa pendente (exige PRB, RN-162) |
+| `resolvido_definitivo` | Resolvido com solução definitiva | Causa tratada |
+| `solucao_contorno` | Resolvido com solução de contorno | Serviço restabelecido, causa pendente (exige PRB, RN-162) |
 | `resolvido_pelo_usuario` | Resolvido pelo próprio usuário | O usuário resolveu antes do atendimento |
 | `sem_retorno_do_usuario` | Encerrado por falta de retorno | Espera esgotada (RN-158) |
 | `nao_reproduzido` | Não foi possível reproduzir | Sem evidência do problema |

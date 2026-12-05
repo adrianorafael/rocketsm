@@ -46,29 +46,29 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-303. SLA padrão ITIL proposto (MVP)
 
-**Regra.** Toda instalação nasce com as definições de SLA abaixo, ativas e editáveis pelo administrador (D-007). "Úteis" significa contado no calendário de expediente padrão (RN-318); "corridas" significa 24 horas por dia, 7 dias por semana.
+**Regra.** Toda instalação nasce com as definições de SLA abaixo, ativas e editáveis pelo administrador (D-007). "Úteis" significa contado no calendário de expediente padrão (RN-318), em que um dia útil tem 10 horas (08h00 às 18h00); "corridas" significa 24 horas por dia, 7 dias por semana.
 
 | Tipo | Prioridade | Resposta | Resolução | Contagem |
 | --- | --- | --- | --- | --- |
 | INC | P1 | 15 min | 4 h | corridas |
 | INC | P2 | 30 min | 8 h | úteis |
-| INC | P3 | 4 h | 24 h (3 dias úteis) | úteis |
-| INC | P4 | 8 h | 40 h (5 dias úteis) | úteis |
+| INC | P3 | 4 h | 30 h (3 dias úteis) | úteis |
+| INC | P4 | 8 h | 50 h (5 dias úteis) | úteis |
 | RITM | P1 | 1 h | 8 h | úteis |
-| RITM | P2 | 4 h | 16 h (2 dias úteis) | úteis |
-| RITM | P3 | 8 h | 40 h (5 dias úteis) | úteis |
-| RITM | P4 | 16 h | 80 h (10 dias úteis) | úteis |
+| RITM | P2 | 4 h | 20 h (2 dias úteis) | úteis |
+| RITM | P3 | 8 h | 50 h (5 dias úteis) | úteis |
+| RITM | P4 | 16 h | 100 h (10 dias úteis) | úteis |
 | SCTASK | P1 | não se aplica | 4 h | úteis |
 | SCTASK | P2 | não se aplica | 8 h | úteis |
-| SCTASK | P3 | não se aplica | 24 h | úteis |
-| SCTASK | P4 | não se aplica | 40 h | úteis |
+| SCTASK | P3 | não se aplica | 20 h (2 dias úteis) | úteis |
+| SCTASK | P4 | não se aplica | 40 h (4 dias úteis) | úteis |
 | ITASK | P1 | não se aplica | 2 h | corridas |
 | ITASK | P2 | não se aplica | 4 h | úteis |
 | ITASK | P3 | não se aplica | 16 h | úteis |
 | ITASK | P4 | não se aplica | 32 h | úteis |
 | PRB | P1 | 4 h | não se aplica | úteis |
 | PRB | P2 | 8 h | não se aplica | úteis |
-| PRB | P3 | 24 h | não se aplica | úteis |
+| PRB | P3 | 20 h | não se aplica | úteis |
 | PRB | P4 | 40 h | não se aplica | úteis |
 | PTASK, CTASK, CHG, REQ | todas | não se aplica | não se aplica | não se aplica |
 
@@ -78,7 +78,7 @@ Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG �
 
 **Exemplo.** Um RITM P3 aberto numa segunda às 9h tem resolução prevista para a segunda seguinte às 9h, se não houver feriado nem pausa.
 
-**Aceite.** **Dado** uma instalação recém-provisionada, **Quando** o administrador abre "Administração > SLA", **Então** vê as 20 definições da tabela acima com o selo "Padrão FeedSM", todas ativas.
+**Aceite.** **Dado** uma instalação recém-provisionada, **Quando** o administrador abre "Administração > SLA", **Então** vê as 28 definições da tabela acima (uma por tipo, prioridade e métrica) com o selo "Padrão FeedSM", todas ativas.
 
 ### RN-304. Horas corridas e horas úteis (MVP)
 
@@ -104,7 +104,7 @@ Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG �
 
 **Por quê.** Só E mantém a avaliação previsível e testável (D-024).
 
-**Exemplo.** Definição "RITM Acessos ERP P3: 16 h" com condições item = "Acesso ao ERP" e prioridade = P3.
+**Exemplo.** Definição "RITM Acessos ERP P3: 20 h" com condições item = "Acesso ao ERP" e prioridade = P3.
 
 **Aceite.** **Dado** a definição com condições item = "Acesso ao ERP" e prioridade = P3, **Quando** é criado o RITM0001311 do item "Acesso ao ERP" com prioridade P4, **Então** essa definição não se aplica e o relógio usa a próxima definição compatível.
 
@@ -112,9 +112,9 @@ Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG �
 
 **Regra.** Para cada registro e cada métrica, no máximo uma definição fica ativa por vez. A escolha percorre as definições ativas do tipo e da métrica cujas condições são todas atendidas, nesta ordem: (1) menor número de ordem; (2) em empate, a que tem mais condições preenchidas; (3) em novo empate, a criada mais recentemente. As definições "Padrão FeedSM" têm ordem 1000, então qualquer definição do administrador com ordem menor vence. Se nenhuma se aplica, o registro fica sem aquela métrica e o painel mostra "Sem SLA de resolução".
 
-**Exemplo.** O RITM0001311 (item "Acesso ao ERP", P3) atende "RITM Acessos ERP P3: 16 h" (ordem 50) e "RITM P3 padrão: 40 h" (ordem 1000): vale a de 16 h.
+**Exemplo.** O RITM0001311 (item "Acesso ao ERP", P3) atende "RITM Acessos ERP P3: 20 h" (ordem 50) e "RITM P3 padrão: 50 h" (ordem 1000): vale a de 20 h.
 
-**Aceite.** **Dado** duas definições compatíveis com ordem 50 e 1000, **Quando** o RITM0001311 entra em `aberto`, **Então** é criado um único relógio de resolução com meta de 16 horas úteis, e o campo `sla_definicao_id` aponta para a de ordem 50.
+**Aceite.** **Dado** duas definições compatíveis com ordem 50 e 1000, **Quando** o RITM0001311 entra em `aberto`, **Então** é criado um único relógio de resolução com meta de 20 horas úteis, e o campo `definicao_sla_id` aponta para a de ordem 50.
 
 ### RN-308. Alteração de definição não é retroativa (MVP)
 
@@ -132,7 +132,7 @@ Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG �
 
 **Por quê.** O compromisso com o usuário é o do pedido; o compromisso interno entre times é o da tarefa (D-007 e prompt mestre).
 
-**Exemplo.** O RITM0001311 tem resolução até 14/12/2026 às 9h; a SCTASK0002047 de "Criar usuário no ERP" tem resolução própria de 24 h úteis.
+**Exemplo.** O RITM0001311 tem resolução até 14/12/2026 às 9h; a SCTASK0002047 de "Criar usuário no ERP" tem resolução própria de 20 h úteis.
 
 **Aceite.** **Dado** o RITM0001311 com a SCTASK0002047 vencida há 2 horas e o próprio prazo ainda a 3 dias, **Quando** a solicitante Ana Ribeiro abre o RITM no portal, **Então** ela vê "Previsão de atendimento: 14/12/2026 às 09h00" e nenhuma informação da tarefa vencida.
 
@@ -229,7 +229,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Por quê.** Feriado municipal muda de cidade para cidade; o produto não tem como adivinhar.
 
-**Aceite.** **Dado** um RITM com prazo em 25/12/2026 às 12h00 calculado sem o feriado, **Quando** o administrador cadastra "Natal" em 25/12/2026, **Então** o prazo é recalculado para 28/12/2026 às 12h00 e a auditoria do relógio registra o recálculo.
+**Aceite.** **Dado** um RITM com prazo em segunda 25/01/2027 às 12h00 calculado sem o feriado, **Quando** o administrador cadastra o feriado municipal "Aniversário de São Paulo" em 25/01/2027, **Então** o prazo é recalculado para terça 26/01/2027 às 12h00 e a auditoria do relógio registra o recálculo.
 
 ### RN-320. Fuso e exibição (MVP)
 
@@ -243,7 +243,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Regra.** Quando a prioridade muda, o FeedSM reavalia a definição aplicável (RN-307) para os relógios ainda não parados. A nova meta vale a partir do início original, e o tempo já decorrido é mantido. Se o tempo decorrido já supera a nova meta, o relógio é marcado `violado` na hora da mudança, com o indicador "violado por reclassificação", que os relatórios separam das demais violações. Relógios de resposta já parados não mudam.
 
-**Exemplo.** O INC0004560 P3 (24 h úteis) foi aberto na segunda 07/12/2026 às 09h00, com prazo na quarta 09/12/2026 às 13h00. Às 15h00 de segunda (6 h consumidas) a urgência sobe e ele vira P2 (8 h úteis): restam 2 h e o novo prazo é segunda às 17h00.
+**Exemplo.** O INC0004560 P3 (30 h úteis) foi aberto na segunda 07/12/2026 às 09h00, com prazo na quinta 10/12/2026 às 09h00. Às 15h00 de segunda (6 h consumidas) a urgência sobe e ele vira P2 (8 h úteis): restam 2 h e o novo prazo é segunda às 17h00.
 
 **Aceite.** **Dado** o INC0004560 P3 com 6 h úteis decorridas, **Quando** a prioridade passa a P2, **Então** a meta vira 8 h úteis, o prazo vira 07/12/2026 às 17h00 e a auditoria registra meta anterior e nova. **Dado** o mesmo INC com 9 h decorridas, **Quando** passa a P2, **Então** o relógio fica `violado` com o indicador "violado por reclassificação".
 
@@ -251,7 +251,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Regra.** Mudanças em campos usados como condição (grupo, item, categoria, serviço) também reavaliam a definição, pelas mesmas regras de RN-321. Se a definição escolhida for a mesma, nada muda.
 
-**Aceite.** **Dado** o INC0004561 com definição "INC P3 padrão: 24 h", **Quando** o serviço afetado muda para "ERP" e existe a definição "ERP: INC P3 12 h" com ordem 20, **Então** a meta passa a 12 h úteis contadas desde a criação.
+**Aceite.** **Dado** o INC0004561 com definição "INC P3 padrão: 30 h", **Quando** o serviço afetado muda para "ERP" e existe a definição "ERP: INC P3 12 h" com ordem 20, **Então** a meta passa a 12 h úteis contadas desde a criação.
 
 ## 7. Escalonamento
 
@@ -265,15 +265,15 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Regra.** Ao atingir 75% da meta de resolução, o FeedSM notifica o coordenador do grupo atribuído (e o responsável, de novo), e o registro ganha a marca "SLA em risco" na fila e no kanban.
 
-**Aceite.** **Dado** o RITM0001311 com meta de 40 h úteis, **Quando** se completam 30 h úteis, **Então** a coordenadora Patrícia Lima recebe a notificação de risco e o cartão do RITM no kanban mostra o selo "SLA em risco".
+**Aceite.** **Dado** o RITM0001325 com meta de 40 h úteis (definição específica), **Quando** se completam 30 h úteis, **Então** a coordenadora Patrícia Lima recebe a notificação de risco e o cartão do RITM no kanban mostra o selo "SLA em risco".
 
 ### RN-325. Escalonamento em 100% e registro de violação (MVP)
 
-**Regra.** Ao atingir 100% da meta, o relógio passa a `violado` (RN-317), a violação é gravada em `sla_violacoes` (registro, definição, meta, momento, responsável e grupo no momento) e o coordenador é notificado. Se o registro estiver sem responsável, ele é atribuído ao coordenador do grupo (RN-326). A violação não pode ser apagada nem editada, nem pelo administrador; pode receber uma justificativa em texto do coordenador, que aparece nos relatórios ao lado da violação.
+**Regra.** Ao atingir 100% da meta, o relógio passa a `violado` (RN-317), a violação é gravada em o registro de violações (tabela a definir em `05-dados/`; hoje o modelo tem `relogios_sla`) (registro, definição, meta, momento, responsável e grupo no momento) e o coordenador é notificado. Se o registro estiver sem responsável, ele é atribuído ao coordenador do grupo (RN-326). A violação não pode ser apagada nem editada, nem pelo administrador; pode receber uma justificativa em texto do coordenador, que aparece nos relatórios ao lado da violação.
 
 **Por quê.** Indicador de SLA só tem valor se ninguém consegue maquiá-lo.
 
-**Aceite.** **Dado** o INC0004570 sem responsável, no grupo "Service Desk N1" coordenado por Rafael Souza, **Quando** o prazo de resolução vence, **Então** o relógio fica `violado`, uma linha é criada em `sla_violacoes`, o responsável passa a ser Rafael Souza e ele recebe "INC0004570 violou o SLA de resolução e foi atribuído a você.".
+**Aceite.** **Dado** o INC0004570 sem responsável, no grupo "Service Desk N1" coordenado por Rafael Souza, **Quando** o prazo de resolução vence, **Então** o relógio fica `violado`, a violação é registrada, o responsável passa a ser Rafael Souza e ele recebe "INC0004570 violou o SLA de resolução e foi atribuído a você.".
 
 ### RN-326. Reatribuição ao coordenador (MVP)
 
@@ -285,7 +285,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 ### RN-327. Escalonamento do relógio de resposta (MVP)
 
-**Regra.** O relógio de resposta só escalona em 100%: notifica o coordenador e registra a violação de resposta em `sla_violacoes`, sem reatribuir.
+**Regra.** O relógio de resposta só escalona em 100%: notifica o coordenador e registra a violação de resposta, sem reatribuir.
 
 **Aceite.** **Dado** o INC0004580 P1 sem resposta em 15 minutos, **Quando** o prazo de resposta vence, **Então** o coordenador do grupo recebe "INC0004580 está sem resposta há 15 minutos." e a violação de resposta é registrada.
 
@@ -301,13 +301,13 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Regra.** Tarefas em `pendente` (aguardando predecessora no modelo de tarefas) não têm relógio em curso. O relógio é criado quando a tarefa passa para `aberta`.
 
-**Aceite.** **Dado** a SCTASK0002048 em `pendente` atrás da SCTASK0002047 há dois dias, **Quando** a SCTASK0002047 é concluída, **Então** a SCTASK0002048 passa a `aberta` e só então seu relógio de 24 h úteis começa.
+**Aceite.** **Dado** a SCTASK0002048 em `pendente` atrás da SCTASK0002047 há dois dias, **Quando** a SCTASK0002047 é concluída, **Então** a SCTASK0002048 passa a `aberta` e só então seu relógio de 20 h úteis começa.
 
 ### RN-330. SLA e prioridade padrão do item de catálogo (MVP)
 
 **Regra.** Cada item de catálogo tem prioridade padrão (padrão de fábrica P3) e pode apontar uma definição de SLA específica para o RITM e, no modelo de tarefas, para cada SCTASK. Sem definição específica, valem as regras de RN-307. O agente pode alterar a prioridade do RITM depois da criação, com recálculo (RN-321).
 
-**Aceite.** **Dado** o item "Notebook para novo colaborador" com SLA específico "Notebook: 10 dias úteis", **Quando** o RITM0001330 entra em `aberto`, **Então** o relógio de resolução usa 80 h úteis, mesmo que o RITM seja P3.
+**Aceite.** **Dado** o item "Notebook para novo colaborador" com SLA específico "Notebook: 10 dias úteis" (100 h), **Quando** o RITM0001330 entra em `aberto`, **Então** o relógio de resolução usa 100 h úteis, mesmo que o RITM seja P3.
 
 ### RN-331. SLA em registro de item sensível (MVP)
 

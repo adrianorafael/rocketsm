@@ -587,7 +587,7 @@ create table if not exists public.origens_integracao (
                                                           'grafana', 'email', 'slack', 'teams')),
   token_prefixo      text        check (char_length(token_prefixo) = 8),
   token_hash         bytea       check (octet_length(token_hash) = 32),
-  escopos            text[]      not null default '{criar_incidente}',
+  escopos            text[]      not null default '{incidentes:escrever}',
   ips_permitidos     inet[],
   grupo_padrao_id    bigint      references public.grupos (id) on delete set null,
   solicitante_padrao_id uuid     references public.perfis (id) on delete set null,

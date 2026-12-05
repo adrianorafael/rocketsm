@@ -4,7 +4,7 @@ Este documento define o comportamento da hierarquia de atendimento de pedidos de
 
 Formato de cada regra: ID e título, fase, enunciado, justificativa quando não é óbvia, exemplo e critério de aceite. Números e nomes são fictícios.
 
-Exemplo usado ao longo do documento: a gestora Ana Ribeiro submete a REQ0001024 com três itens: RITM0001311 "Acesso ao ERP" para Bruno Carvalho, RITM0001312 "Acesso ao ERP" para Camila Duarte e RITM0001313 "Notebook para novo colaborador" para Camila Duarte.
+Exemplo usado ao longo do documento: Ana Ribeiro, coordenadora administrativa, submete a REQ0001024 com três itens: RITM0001311 "Acesso ao ERP" para Bruno Carvalho, RITM0001312 "Acesso ao ERP" para Camila Duarte e RITM0001313 "Notebook para novo colaborador" para Camila Duarte. Bruno e Camila têm Rodrigo Pires como gestor imediato no cadastro; Ana não é gestora deles, então a regra de autoaprovação (RN-415) não se aplica neste exemplo.
 
 ## 1. Requisição (REQ)
 
@@ -64,7 +64,7 @@ Qualquer combinação com pelo menos um estado não terminal cai na regra 1 (`ab
 
 ### RN-104. Aprovação concedida (MVP)
 
-**Regra.** Quando o conjunto de aprovações do RITM é satisfeito (série e paralelo conforme RN-404 e RN-405), o RITM passa para `aberto`, o relógio de SLA começa e as SCTASK são criadas (RN-106).
+**Regra.** Quando o conjunto de aprovações do RITM é satisfeito (série e paralelo conforme RN-404 e RN-405), o RITM passa para `aberto`, o relógio de SLA começa e as SCTASK são criadas (RN-107).
 
 **Aceite.** **Dado** o RITM0001311 em `aguardando_aprovacao` com uma aprovação única, **Quando** o gestor aprova, **Então** o RITM passa a `aberto`, o relógio começa e as tarefas da primeira etapa nascem `aberta`.
 
@@ -108,7 +108,7 @@ Qualquer combinação com pelo menos um estado não terminal cai na regra 1 (`ab
 
 ### RN-111. Conclusão do RITM (MVP)
 
-**Regra.** Quando todas as SCTASK do RITM estão em estado terminal, o RITM vai automaticamente para: `concluido`, se nenhuma tarefa obrigatória terminou em `nao_concluida`; `nao_concluido`, se ao menos uma obrigatória terminou em `nao_concluida`. Tarefas canceladas não impedem a conclusão. O agente não conclui manualmente um RITM que tem tarefa obrigatória em estado não terminal; o servidor recusa com "Conclua ou cancele as tarefas abertas antes de concluir o item." Ao concluir, o código de fechamento e a nota de conclusão da última tarefa são oferecidos como nota pública do RITM; sem nota escrita, vai o texto padrão do item ("Seu pedido foi atendido.").
+**Regra.** Quando todas as SCTASK do RITM estão em estado terminal, o RITM vai automaticamente para: `concluido`, se nenhuma tarefa obrigatória terminou em `nao_concluida`; `nao_concluido`, se ao menos uma obrigatória terminou em `nao_concluida`. Tarefas canceladas não impedem a conclusão, desde que ao menos uma tarefa tenha terminado em `concluida`. Se todas as tarefas terminaram `cancelada`, o RITM não muda sozinho: o grupo do RITM é notificado ("Todas as tarefas do RITM0001313 foram canceladas. Conclua, cancele ou crie uma nova tarefa.") e decide. O agente não conclui manualmente um RITM que tem tarefa obrigatória em estado não terminal; o servidor recusa com "Conclua ou cancele as tarefas abertas antes de concluir o item." Ao concluir, o código de fechamento e a nota de conclusão da última tarefa são oferecidos como nota pública do RITM; sem nota escrita, vai o texto padrão do item ("Seu pedido foi atendido.").
 
 **Aceite.** **Dado** o RITM0001313 com SCTASK0002050 e SCTASK0002051 `concluida` e SCTASK0002052 `em_atendimento`, **Quando** a SCTASK0002052 é concluída, **Então** o RITM0001313 vai a `concluido`, a solicitante e a beneficiária são notificadas e a derivação da REQ0001024 roda.
 

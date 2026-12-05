@@ -24,7 +24,7 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 
 **RN-522 (MVP). Coordenador de grupo.** Cada grupo de atendimento tem ao menos um coordenador recomendado (aviso se não houver). Poderes extras do coordenador, só nos grupos que coordena: reatribuir pessoa dentro do grupo, mudar prioridade fora da matriz com justificativa, gerir membros do grupo (incluir e retirar agentes já existentes, sem conceder papéis), compartilhar visões salvas com o grupo, ver a auditoria dos registros do grupo, receber os escalonamentos de SLA marcados `notificar_coordenador`.
 
-**RN-523 (MVP). Hierarquia opcional de um nível (P-017).** Um grupo pode ter um pai. A herança de visibilidade é de cima para baixo e só quando o filho tem `visivel_para_grupo_pai = true`: membros do pai veem e atendem os registros do filho. Não há herança de baixo para cima nem entre irmãos. Não há netos: um grupo que já é pai não pode ter pai (`check` na Fase 4 por gatilho; no rascunho só impede pai igual a si). Uso típico: "Infraestrutura" como pai de "Redes" e "Servidores", para o gerente de infraestrutura enxergar as duas filas.
+**RN-523 (MVP). Hierarquia opcional de um nível (P-017).** Um grupo pode ter um pai. A herança de visibilidade é de cima para baixo e só quando o filho tem `visivel_para_grupo_pai = true`: membros do pai veem e atendem os registros do filho. Não há herança de baixo para cima nem entre irmãos. Não há netos: um grupo que já é pai não pode ter pai. O rascunho de esquema só impede pai igual a si (`ck_grupos_pai_diferente`); a regra de um nível entra como gatilho na migração definitiva. Uso típico: "Infraestrutura" como pai de "Redes" e "Servidores", para o gerente de infraestrutura enxergar as duas filas.
 
 **RN-524 (MVP). Acesso por tipo de registro.** `acessos_grupo_tipo` concede a um grupo `ler` ou `atender` todos os registros de um tipo, inclusive os atribuídos a outros grupos (nunca os sensíveis). Exemplos: "Gestão de Problemas" com `ler` em `incidente` (para correlacionar), "Service Desk N1" com `atender` em `tarefa_incidente` (fecha ITASKs simples de qualquer grupo). Mudanças são lidas por inteiro por quem tem `gestor_de_mudancas`, sem precisar desta tabela.
 
@@ -42,7 +42,8 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 | --- | --- | --- |
 | Manual | MVP | O agente assume ("Assumir") ou o coordenador atribui. |
 | Por item de catálogo | MVP | RITM vai para `itens_catalogo.grupo_padrao_id`; SCTASKs para o grupo de cada etapa do modelo de tarefas. |
-| Por categoria e serviço | MVP | Tabela de roteamento simples: categoria do INC ou serviço afetado define o grupo (ex.: categoria "Rede > VPN" vai para "Redes"). Sem regra, vai para o grupo padrão da instalação ("Service Desk N1"). |
+| Por serviço afetado | MVP | `servicos.grupo_suporte_id` define o grupo (ex.: serviço "VPN corporativa" vai para "Redes"). Sem serviço informado, vai para o grupo padrão da instalação ("Service Desk N1"). |
+| Por categoria | Fase 2 | Grupo padrão por categoria de registro (ex.: "Rede > VPN" vai para "Redes"). Exige coluna nova em `categorias_registro`, ainda não prevista no rascunho. |
 | Por origem de integração | MVP | `origens_integracao.grupo_padrao_id` (alertas do Alertmanager vão para "Monitoramento e NOC"). |
 | Rodízio (round-robin) | Fase 2 | `grupos.atribuicao = 'rodizio'`: distribui entre membros com `recebe_rodizio = true`, pulando quem está ausente ou acima do WIP. |
 | Por carga e por habilidade | Fase 3 | Fora do escopo inicial. |
@@ -106,7 +107,7 @@ Empresa fictícia de 1.400 colaboradores em duas unidades (São Paulo e Joinvill
 
 **Dado** "Gestão de Problemas" com acesso `ler` em `incidente`,
 **Quando** uma analista do grupo abre o INC0004512, atribuído a "Monitoramento e NOC",
-**Então** ela lê o registro e as notas privadas não aparecem para edição, e o botão "Assumir" não aparece.
+**Então** ela lê o registro e as notas públicas, as notas privadas não aparecem e o botão "Assumir" não aparece.
 
 **Dado** o grupo "Aprovadores de Compras de TI" com regra `qualquer_um_do_grupo` e dois membros,
 **Quando** o controller aprova o RITM0001311,

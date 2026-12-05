@@ -50,7 +50,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-206. Solução de contorno (MVP)
 
-**Regra.** A solução de contorno pode ser registrada em qualquer estado não terminal. Assim que existir, aparece para agentes em todos os INC vinculados, no painel "Problema PRB0000090: contorno disponível", com o botão "Aplicar contorno e resolver", que resolve o INC com o código `contorno` (RN-162, RN-163) e o texto do contorno como solução editável.
+**Regra.** A solução de contorno pode ser registrada em qualquer estado não terminal. Assim que existir, aparece para agentes em todos os INC vinculados, no painel "Problema PRB0000090: contorno disponível", com o botão "Aplicar contorno e resolver", que resolve o INC com o código `solucao_contorno` (RN-162, RN-163) e o texto do contorno como solução editável.
 
 **Aceite.** **Dado** o PRB0000090 com contorno "Reiniciar o serviço de faturamento pelo console", **Quando** o agente abre o INC0004720 vinculado, **Então** vê o painel com o contorno e o botão "Aplicar contorno e resolver".
 
@@ -110,7 +110,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-215. Resolver o problema propõe resolver os incidentes (MVP)
 
-**Regra.** Ao resolver o PRB, o FeedSM lista os INC vinculados que estão em `novo`, `em_atendimento` ou `em_espera` e propõe resolvê-los com o código `solucao_definitiva` e um texto padrão editável ("O problema que causava este incidente foi corrigido. Se ainda tiver dificuldade, clique em Não foi resolvido."). O agente marca quais resolver (todos marcados por padrão). Cada INC resolvido segue o próprio ciclo de confirmação (RN-165, RN-170); INC já resolvidos ou fechados não são tocados. A ação respeita a permissão: INC de grupos em que o agente não pode resolver são listados, mas não marcados, e seus responsáveis recebem a sugestão.
+**Regra.** Ao resolver o PRB, o FeedSM lista os INC vinculados que estão em `novo`, `em_atendimento` ou `em_espera` e propõe resolvê-los com o código `resolvido_definitivo` e um texto padrão editável ("O problema que causava este incidente foi corrigido. Se ainda tiver dificuldade, clique em Não foi resolvido."). O agente marca quais resolver (todos marcados por padrão). Cada INC resolvido segue o próprio ciclo de confirmação (RN-165, RN-170); INC já resolvidos ou fechados não são tocados. A ação respeita a permissão: INC de grupos em que o agente não pode resolver são listados, mas não marcados, e seus responsáveis recebem a sugestão.
 
 **Aceite.** **Dado** o PRB0000090 com 5 INC vinculados, 3 em `em_espera` do grupo do agente, 1 de outro grupo e 1 `fechado`, **Quando** o agente resolve o PRB mantendo a seleção, **Então** os 3 vão a `resolvido` com o texto padrão, o responsável do INC do outro grupo recebe a sugestão e o fechado não muda.
 

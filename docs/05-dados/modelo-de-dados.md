@@ -1195,7 +1195,7 @@ Contas de integração (não são usuários): token guardado só como hash, esco
 | `tipo` | text | não | não se aplica | Tipo de origem. Valores: `api_rest`, `webhook_generico`, `alertmanager`, `grafana`, `email`, `slack`, `teams`. |
 | `token_prefixo` | text | sim | não se aplica | Primeiros 8 caracteres do token, para identificação. |
 | `token_hash` | bytea | sim | não se aplica | SHA-256 do token. O token em claro aparece uma vez, na criação. |
-| `escopos` | text[] | não | `'{criar_incidente}'` | O que a integração pode fazer. |
+| `escopos` | text[] | não | `'{incidentes:escrever}'` | Allowlist fechada definida em 07-integracoes (ex.: `incidentes:ler`, `incidentes:escrever`, `notas_privadas:ler`). |
 | `ips_permitidos` | inet[] | sim | não se aplica | Lista de IPs aceitos; nulo aceita qualquer um. |
 | `grupo_padrao_id` | bigint | sim | não se aplica | Grupo que recebe por padrão. FK para `grupos`. |
 | `solicitante_padrao_id` | uuid | sim | não se aplica | Solicitante usado quando o evento não identifica uma pessoa. FK para `perfis`. |
