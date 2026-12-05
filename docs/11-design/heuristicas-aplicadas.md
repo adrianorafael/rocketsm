@@ -81,4 +81,4 @@ Na tabela, cada célula traz a decisão mais importante da tela para aquele grup
 
 ## 2. Atendimento (etapa 3B-2)
 
-Seção reservada para a designer responsável pela página `06 Atendimento`.
+Ver [heuristicas-atendimento.md](heuristicas-atendimento.md).

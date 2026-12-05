@@ -27,10 +27,10 @@ Arquivo Figma: [FeedSM: Design System e Telas](https://www.figma.com/design/8BWZ
 | `00 Capa e Índice` | Capa, índice das páginas e instruções de navegação. | Pronta |
 | `01 Marca` | 12 seções: pesquisa de referências, três direções conceituais, direção escolhida, construção geométrica, respiro e tamanho mínimo, assinaturas, teste de leitura, ícone de aplicativo e favicon, paleta, tipografia, aplicações, usos proibidos. À esquerda da primeira seção ficam os 13 componentes de assinatura (`marca/...`). | Pronta |
 | `02 Fundamentos` | 11 seções: cores primitivas, cores semânticas (claro e escuro), contraste, tipografia, espaço, raio, elevação e foco, densidade, grade e breakpoints, ícones, movimento. | Pronta |
-| `03 Componentes` | 72 ícones e 39 componentes, em 7 seções: Botão, Formulário, Dados do registro, Listas e navegação no conteúdo, Estrutura e retorno, Conversa e feed, Modos e densidades. | Pronta |
+| `03 Componentes` | 72 ícones e 54 componentes: 39 da etapa 3A, em 7 seções (Botão, Formulário, Dados do registro, Listas e navegação no conteúdo, Estrutura e retorno, Conversa e feed, Modos e densidades), e 15 acrescentados na etapa 3B-2. | Pronta |
 | `04 Padrões` | Padrões de composição. | A preencher |
 | `05 Portal do Usuário` | 29 telas em 137 quadros, em três grupos: Acesso (TELA-001 a TELA-006), Portal do usuário (TELA-010 a TELA-025) e Sistema (TELA-030 a TELA-036). Larguras 1280 e 360; claro e escuro nas principais. | Pronta (etapa 3B-1) |
-| `06 Atendimento` | Telas do atendente. | A preencher |
+| `06 Atendimento` | 15 telas em 71 quadros (TELA-100 a TELA-114): visão geral, fila, kanbans, detalhes de RITM, INC, PRB, CHG e tarefa, calendário de mudanças, aprovações, criação rápida, busca e notificações. Larguras 1280, 1536 e 360; escuro em fila, kanban e incidente. | Pronta (etapa 3B-2) |
 | `07 Administração` | Telas de configuração. | A preencher |
 | `08 Relatórios` | Painéis e relatórios. | A preencher |
 | `09 Protótipos e Fluxos` | Fluxos navegáveis. | A preencher |
