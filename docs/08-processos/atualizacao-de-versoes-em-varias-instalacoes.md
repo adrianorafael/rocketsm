@@ -73,7 +73,7 @@ A versão vive no `package.json` e aparece no rodapé e em Administração, Sobr
 | Canal | Tag | Quem recebe | Critério para sair |
 | --- | --- | --- | --- |
 | Pré-lançamento | `v1.5.0-rc.1`, `v1.5.0-rc.2` | Projeto de desenvolvimento do fornecedor e instalação `demo` | Roteiro de QA verde (R11), 48 horas na demo sem defeito crítico, revisão humana (D-008) |
-| Estável | `v1.5.0` | Pilotos e depois demais instalações | Mesma árvore do último `rc` aprovado; a tag estável aponta para o mesmo commit |
+| Estável | `v1.5.0` | Pilotos e depois demais instalações | Último `rc` aprovado mais um único commit que só troca a versão no `package.json` e data o CHANGELOG (a versão exibida sai do `package.json`, por isso não pode ser o mesmo commit do `rc`); nenhuma outra mudança de código entre o `rc` e a estável |
 
 Instalação de cliente **nunca** recebe tag de pré-lançamento. Correção urgente de segurança (PATCH) pode pular as 48 horas na demo, com registro no CHANGELOG e aprovação explícita do Product Owner.
 
@@ -161,7 +161,7 @@ npx supabase db push --remote=$REF
 # 4. Só agora o código: espelho avança até a tag (seção 2.3), a Vercel implanta produção
 #    (no repositório espelho)  git fetch upstream --tags && git merge --ff-only v$VERSAO && git push origin main
 
-# 5. Verificação pós-deploy (seção 7) e atualização do inventário
+# 5. Verificação pós-deploy (seção 8) e atualização do inventário
 ```
 
 Os comandos e flags do CLI do Supabase 3.x (`--remote=<ref>`, `--dry-run`, `--data-only --use-copy`, `--role-only`): segundo a skill, conferidos com `--help` em `supabase` 3.4.0. Em instalação Pro, o backup diário soma mas não substitui os dumps: ele pode ter até 24 horas (backup diário com 7 dias de retenção no Pro, conferido em supabase.com/docs/guides/platform/backups). Os dumps cobrem só o banco; anexos no Storage não entram (mesma página).
@@ -267,9 +267,9 @@ Indisponibilidade planejada: o administrador da instalação (ou o operador) lig
 
 Modelo de aviso prévio:
 
-> Assunto: [FeedSM Metalpar] Atualização para a versão 1.5.0 em 15/12/2026, das 07h às 09h
+> Assunto: [FeedSM Metalpar] Atualização para a versão 1.5.0 em 20/12/2026, das 07h às 09h
 >
-> Olá, Renata. No domingo, 15/12/2026, entre 07h e 09h (horário de Brasília), vamos atualizar o FeedSM da Metalpar para a versão 1.5.0. Não esperamos indisponibilidade. O que muda: o campo "Serviço afetado" dos incidentes passa a usar o catálogo de serviços, preenchido automaticamente a partir dos valores atuais. Nenhuma ação é necessária da sua parte. Se preferir outra data, responda até quarta-feira.
+> Olá, Renata. No domingo, 20/12/2026, entre 07h e 09h (horário de Brasília), vamos atualizar o FeedSM da Metalpar para a versão 1.5.0. Não esperamos indisponibilidade. O que muda: o campo "Serviço afetado" dos incidentes passa a usar o catálogo de serviços, preenchido automaticamente a partir dos valores atuais. Nenhuma ação é necessária da sua parte. Se preferir outra data, responda até quarta-feira.
 
 ## 11. Customização por cliente (AT-21)
 

@@ -1834,11 +1834,14 @@ as $$
                    and exists (select 1 from public.tarefas s
                                 where s.pai_id = t.id and s.tipo = 'tarefa_catalogo'
                                   and (s.grupo_atribuido_id = any (eu.grupos) or s.responsavel_id = eu.uid)))
-               -- e o cabeçalho da REQ avó
+               -- e o cabeçalho da REQ: RITM atribuído a si ou SCTASK neta
                or (t.tipo = 'requisicao'
-                   and exists (select 1 from public.tarefas r join public.tarefas s on s.pai_id = r.id
-                                where r.pai_id = t.id and s.tipo = 'tarefa_catalogo'
-                                  and (s.grupo_atribuido_id = any (eu.grupos) or s.responsavel_id = eu.uid)))
+                   and exists (select 1 from public.tarefas r
+                                where r.pai_id = t.id
+                                  and (r.grupo_atribuido_id = any (eu.grupos) or r.responsavel_id = eu.uid
+                                       or exists (select 1 from public.tarefas s
+                                                   where s.pai_id = r.id and s.tipo = 'tarefa_catalogo'
+                                                     and (s.grupo_atribuido_id = any (eu.grupos) or s.responsavel_id = eu.uid)))))
                -- tarefa filha: quem atende o pai vê as tarefas dele
                or (t.tipo in ('tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
                    and exists (select 1 from public.tarefas pai
@@ -1879,6 +1882,17 @@ as $$
       or (privado.tem_papel('auditor') and exists (select 1 from public.tarefas t where t.id = p_tarefa_id));
 $$;
 
+-- Delegação vigente: a pessoa logada responde pelas aprovações de p_titular.
+create or replace function privado.eh_delegado_de(p_titular uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.usuario_ativo() and exists (
+    select 1 from public.delegacoes d
+    where d.delegado_id = (select auth.uid()) and d.delegante_id = p_titular
+      and now() between d.inicio_em and d.fim_em
+  );
+$$;
+
 -- MFA por papel (P-006): se algum papel da pessoa está em
 -- instalacao.mfa_obrigatorio_papeis, a sessão precisa estar em aal2.
 create or replace function privado.mfa_satisfeito() returns boolean
@@ -1895,7 +1909,7 @@ revoke execute on all functions in schema privado from public, anon;
 grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), privado.tem_papel(text),
   privado.eh_atendente(), privado.eh_membro_do_grupo(bigint), privado.meus_grupos(),
   privado.tipos_com_acesso(text), privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint),
-  privado.pode_ler_interno(bigint), privado.mfa_satisfeito()
+  privado.pode_ler_interno(bigint), privado.eh_delegado_de(uuid), privado.mfa_satisfeito()
   to authenticated;
 
 -- ---------------------------------------------------------------------

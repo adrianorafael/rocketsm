@@ -63,12 +63,12 @@ Regra transversal de visibilidade: o solicitante e o beneficiário veem o SLA do
 ```mermaid
 sequenceDiagram
     autonumber
-    actor J as "Juliana (solicitante)"
-    participant P as "Portal do Colaborador"
+    actor J as Juliana (solicitante)
+    participant P as Portal do Colaborador
     participant F as FeedSM
-    actor R as "Ricardo (aprovador)"
-    participant AI as "Grupo Acessos e Identidade"
-    participant SC as "Grupo Sistemas Corporativos"
+    actor R as Ricardo (aprovador)
+    participant AI as Grupo Acessos e Identidade
+    participant SC as Grupo Sistemas Corporativos
     J->>P: adiciona 3x "Acesso ao ERP" ao carrinho (um por beneficiário)
     J->>P: submete o carrinho
     P->>F: cria REQ0001024 e RITM0001311, RITM0001312, RITM0001313
@@ -210,10 +210,10 @@ sequenceDiagram
     autonumber
     participant AM as Alertmanager
     participant F as FeedSM
-    actor T as "Thiago (N1 plantão)"
-    actor B as "Beatriz (coordenadora)"
-    participant BD as "Grupo Banco de Dados"
-    participant U as "Usuários do ERP"
+    actor T as Thiago (N1 plantão)
+    actor B as Beatriz (coordenadora)
+    participant BD as Grupo Banco de Dados
+    participant U as Usuários do ERP
     AM->>F: POST webhook, alerta ERPBancoIndisponivel (firing)
     F->>F: valida token da origem, aplica mapeamento da predefinição
     F->>F: cria INC0004530 P1, incidente_grave, serviço ERP
@@ -347,11 +347,11 @@ flowchart LR
 
 | # | Quem | Ação | Efeito |
 | --- | --- | --- | --- |
-| 1 | Sérgio | Preenche descrição, justificativa, serviços afetados ("ERP", "Backup"), plano de implementação, plano de volta, plano de teste e janela proposta: sábado 14/12/2026, 22h00 a 23h30. | CHG0000412 em `rascunho`. |
+| 1 | Sérgio | Preenche descrição, justificativa, serviços afetados ("ERP", "Backup"), plano de implementação, plano de volta, plano de teste e janela proposta: sábado 19/12/2026, 22h00 a 23h30. | CHG0000412 em `rascunho`. |
 | 2 | Sérgio | Responde o questionário de risco (proposta: 5 perguntas, como "Afeta serviço crítico?", "Já foi feita antes?", "Tem plano de volta testado?"). | Risco calculado: `medio` (RN-250 a RN-299 definem a fórmula). |
 | 3 | Sérgio | Envia para avaliação. | CHG em `avaliacao`. Paulo é notificado. |
 | 4 | FeedSM | Verifica conflitos no calendário de mudanças: mesma janela e mesmo serviço afetado, ou janela de congelamento (RF-130 a RF-159). | Encontra CHG0000409 "Atualização do sistema operacional do servidor do ERP" no mesmo sábado, 22h00 a 02h00. Mostra o alerta de conflito. |
-| 5 | Paulo | Combina com Sérgio e move a janela para domingo 15/12/2026, 08h00 a 09h30. Nova verificação: sem conflito. | Janela gravada. |
+| 5 | Paulo | Combina com Sérgio e move a janela para domingo 20/12/2026, 08h00 a 09h30. Nova verificação: sem conflito. | Janela gravada. |
 | 6 | Paulo | Envia para aprovação do CAB. Regra do MVP: mudança normal de risco `medio` exige aprovação do gestor de mudanças e do dono do serviço (RN-400 a RN-449). | CHG em `aguardando_aprovacao`. APR0003320 (Paulo), APR0003321 (Juliana, dona do serviço de Compras no ERP). |
 | 7 | CAB | Reunião semanal de terça às 15h. Paulo projeta a lista "Mudanças aguardando CAB". Juliana aprova pelo app, Paulo aprova. | APRs em `aprovada`. CHG em `agendada`. Aparece no calendário de mudanças. |
 | 8 | FeedSM | Na aprovação, instancia as CTASKs do plano (sequenciais). | CTASK0000981 "Trocar credencial da rotina de backup do log" (Banco de Dados), CTASK0000982 "Criar alerta de disco a 80%" (Monitoramento, `pendente`), CTASK0000983 "Teste pós-implementação" (Banco de Dados, `pendente`). |
@@ -370,8 +370,8 @@ flowchart LR
 
 **Critérios de aceite.**
 
-> **Dado** a CHG0000409 agendada para sábado 14/12/2026 das 22h00 às 02h00 com serviço afetado "ERP",
-> **Quando** Paulo tenta agendar a CHG0000412 para o mesmo sábado das 22h00 às 23h30 com serviço afetado "ERP",
+> **Dado** a CHG0000409 agendada para sábado 19/12/2026 das 22h00 às 02h00 com serviço afetado "ERP",
+> **Quando** Paulo tenta agendar a CHG0000412 para o mesmo sábado, 19/12/2026, das 22h00 às 23h30 com serviço afetado "ERP",
 > **Então** o sistema mostra o conflito com CHG0000409 e exige justificativa para manter a janela.
 
 > **Dado** a CHG0000412 em `aguardando_aprovacao` com APR0003320 aprovada e APR0003321 pendente,
@@ -383,6 +383,18 @@ flowchart LR
 **Gatilho.** Agente de Infraestrutura precisa ampliar em 50 GB o disco de uma máquina virtual não crítica. Existe o modelo de mudança padrão "Ampliar disco de VM até 100 GB", pré-aprovado pelo CAB.
 
 **Atores.** Agente solicitante e implementador: André Barbosa; gestor de mudanças (só acompanha).
+
+```mermaid
+flowchart LR
+    A["André escolhe o modelo padrão pré-aprovado"] --> B["Campos de risco e plano de volta vêm bloqueados"]
+    B --> C{"Conflito no calendário?"}
+    C -- "Sim" --> B2["Escolhe outra janela"] --> C
+    C -- "Não" --> D["agendada, sem aprovação"]
+    D --> E["em_implementacao: CTASK0000990"]
+    E --> F{"Resultado"}
+    F -- "sucesso" --> G["fechada automaticamente"]
+    F -- "falha" --> H["Fila do gestor de mudanças e modelo em revisão"]
+```
 
 **Passos.**
 
@@ -402,24 +414,37 @@ flowchart LR
 
 ## 8. PA-07: mudança emergencial (MVP)
 
-**Gatilho.** Durante o INC0004530 (PA-03), seria preciso ampliar o disco de log do banco do ERP para restaurar o serviço, fora de qualquer janela.
+**Gatilho.** Durante o INC0004530 (PA-03), além de liberar espaço, a equipe precisa ampliar o disco de log do banco do ERP para o serviço não cair de novo antes da correção definitiva, fora de qualquer janela.
 
 **Atores.** Sérgio Lopes (implementador); Paulo Henrique Dias (`gestor_de_mudancas`, aprovador único no MVP); CAB (revisão posterior).
+
+```mermaid
+flowchart LR
+    A["INC0004530 P1 em atendimento"] --> B["Sérgio cria CHG0000411 emergencial"]
+    B --> C["APR0003314 para o gestor de mudanças de plantão"]
+    C --> D{"Aprovada?"}
+    D -- "Não" --> X["cancelada"]
+    D -- "Sim" --> E["agendada para agora, conflito só avisa"]
+    E --> F["em_implementacao: CTASK0000979"]
+    F --> G["em_revisao: resultado registrado"]
+    G --> H["Pauta do próximo CAB"]
+    H --> I["fechada pelo gestor de mudanças"]
+```
 
 **Passos.**
 
 | # | Quem | Ação | Efeito |
 | --- | --- | --- | --- |
-| 1 | Sérgio | Cria CHG0000413 tipo `emergencial` a partir do INC0004530. Campos mínimos: descrição, justificativa, plano de volta. | Vínculo: INC0004530 `relacionado` a CHG0000413. |
-| 2 | FeedSM | Cria APR0003325 para o gestor de mudanças de plantão, com notificação de alta prioridade. | CHG em `aguardando_aprovacao`. |
+| 1 | Sérgio | Cria CHG0000411 tipo `emergencial` a partir do INC0004530. Campos mínimos: descrição, justificativa, plano de volta. | Vínculo: INC0004530 `relacionado` a CHG0000411. |
+| 2 | FeedSM | Cria APR0003314 para o gestor de mudanças de plantão, com notificação de alta prioridade. | CHG em `aguardando_aprovacao`. |
 | 3 | Paulo | Aprova pelo app ou pelo Slack às 02:41. | CHG em `agendada` com janela "agora"; conflito de calendário é mostrado, mas não bloqueia. |
 | 4 | Sérgio | Implementa e registra o resultado `sucesso` às 02:58. | `em_implementacao`, `em_revisao`. |
 | 5 | FeedSM | Mudança emergencial nunca fecha sozinha: entra na pauta do próximo CAB (RN-250 a RN-299). | Lista "Revisão de emergenciais". |
-| 6 | CAB | Revisa na terça e fecha. | CHG0000413 em `fechada`. |
+| 6 | CAB | Revisa na terça e fecha. | CHG0000411 em `fechada`. |
 
-**Registros.** CHG0000413, APR0003325, CTASK0000985. **Notificações.** Aprovação urgente (app, Slack, Teams, e-mail); início e fim no canal "Mudanças"; pauta do CAB. **SLA.** Sem SLA próprio; o tempo do INC continua correndo. **Resultado.** Restauração rápida sem perder o controle: a aprovação é registrada e a revisão é obrigatória.
+**Registros.** CHG0000411, APR0003314, CTASK0000979. **Notificações.** Aprovação urgente (app, Slack, Teams, e-mail); início e fim no canal "Mudanças"; pauta do CAB. **SLA.** Sem SLA próprio; o tempo do INC continua correndo. **Resultado.** Restauração rápida sem perder o controle: a aprovação é registrada e a revisão é obrigatória.
 
-> **Dado** a CHG0000413 emergencial com resultado `sucesso`,
+> **Dado** a CHG0000411 emergencial com resultado `sucesso`,
 > **Quando** passam 7 dias,
 > **Então** ela continua em `em_revisao` até um `gestor_de_mudancas` fechá-la, e aparece na lista "Revisão de emergenciais".
 
@@ -428,6 +453,23 @@ flowchart LR
 **Gatilho.** A equipe de Infraestrutura quer que os alertas críticos do Alertmanager virem incidentes.
 
 **Atores.** Administradora da instalação, Renata Moura (`administrador`); responsável pelo Alertmanager, Sérgio Lopes.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor R as Renata (administrador)
+    participant F as FeedSM
+    actor S as Sérgio (Alertmanager)
+    participant AM as Alertmanager
+    R->>F: Nova origem, predefinição Alertmanager
+    R->>F: grupo, mapeamento de severidade, deduplicação, correlação
+    F-->>R: URL do webhook e token, exibido uma vez
+    R->>S: entrega o token pelo cofre da equipe
+    S->>AM: configura webhook_config com URL e token
+    AM->>F: alerta de teste
+    F-->>R: payload, mapeamento e INC simulado, sem criar
+    R->>F: ativa a origem
+```
 
 **Passos.**
 

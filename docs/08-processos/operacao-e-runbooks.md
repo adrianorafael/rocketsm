@@ -125,6 +125,7 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 3. Reaplicar migrações posteriores ao backup, se houver: `npx supabase db push --remote=<ref>` (a pessoa responde à confirmação).
 4. Restaurar anexos da cópia própria para o mesmo caminho de bucket.
 5. Senhas de papéis personalizados não vêm no backup diário e precisam ser redefinidas (mesma página).
+6. Restauração em projeto novo: a configuração do projeto não vem no dump (SMTP próprio, Site URL e Redirect URLs do Auth, provedores de SSO, buckets e políticas de Storage, se não estiverem em migração). Refazer pelas seções 10 e 11 do [provisionamento-por-empresa.md](provisionamento-por-empresa.md) e atualizar o ref no inventário, que muda.
 
 **Verificação.** Fumaça em produção; contagem por tipo coerente com o ponto de restauração; `migration list` Local igual a Remote; versão do app compatível com o schema restaurado.
 

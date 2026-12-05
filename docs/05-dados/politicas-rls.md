@@ -59,6 +59,7 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | `privado.tipos_com_acesso(text)` | text[] | Tipos que um grupo da pessoa lê (`ler`) ou atende (`atender`) por inteiro. |
 | `privado.pode_ver_tarefa(bigint)` | boolean | Regra completa de leitura de um registro, inclusive o caso SCTASK e RITM pai. Fonte única para as tabelas filhas. |
 | `privado.pode_atender_tarefa(bigint)` | boolean | Pode escrever nota privada e alterar o registro. Exige papel de atendente e vínculo por grupo, responsabilidade ou tipo. Participar não basta. |
+| `privado.eh_delegado_de(uuid)` | boolean | Existe delegação vigente do titular para a pessoa logada. Lê `delegacoes`, que não tem grant para `authenticated`. |
 | `privado.pode_ler_interno(bigint)` | boolean | `pode_atender_tarefa` ou auditor. Usada no select de nota privada, anexo interno e evento interno. |
 | `privado.mfa_satisfeito()` | boolean | Se algum papel da pessoa está em `instalacao.mfa_obrigatorio_papeis`, exige `aal2` no JWT (P-006). |
 
@@ -194,10 +195,13 @@ create policy tarefas_update on public.tarefas
   for update to authenticated
   using (privado.pode_atender_tarefa(id))
   with check (
-    privado.pode_atender_tarefa(id)
-    -- Não dá para mover o registro para um grupo restrito que a pessoa não integra.
+    -- Atenção: no with check, função que relê a linha pelo id enxerga a versão
+    -- ANTERIOR (instantâneo do comando). Por isso aqui só colunas da linha nova.
+    (select privado.eh_atendente())
     and (not sensivel or grupo_restrito_id = any ((select privado.meus_grupos())::bigint[]))
   );
+-- Transferir para outro grupo é permitido (escalonamento funcional); depois da
+-- transferência o agente deixa de ver o registro, salvo se for o responsável.
 -- Sem política de delete: registro não se apaga, se cancela.
 ```
 
@@ -355,9 +359,7 @@ create policy aprovacoes_select on public.aprovacoes
   for select to authenticated
   using (
     aprovador_id = (select auth.uid())
-    or exists (select 1 from public.delegacoes d
-                where d.delegado_id = (select auth.uid()) and d.delegante_id = aprovacoes.aprovador_id
-                  and now() between d.inicio_em and d.fim_em)
+    or privado.eh_delegado_de(aprovador_id)
     or privado.pode_ver_tarefa(tarefa_id)
   );
 -- Sem insert, update nem delete diretos.

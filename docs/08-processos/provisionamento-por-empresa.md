@@ -2,7 +2,7 @@
 
 Este documento é o procedimento repetível para colocar o FeedSM no ar para uma nova empresa. O FeedSM é single-tenant (D-022): cada empresa tem projeto Vercel, projeto Supabase, domínio, segredos e dados próprios, sem `tenant_id`. O procedimento cobre os pré-requisitos, os dois modelos de conta (do cliente ou do fornecedor, enquanto L-006 está aberta), o projeto Supabase, a criação do projeto a partir do repositório-template, as variáveis de ambiente, as migrações, o seed de referência, o primeiro administrador, domínio e DNS, e-mail de saída e de entrada, Slack e Teams, backup, MFA das contas de operação, o checklist de go-live e uma proposta de script de provisionamento. Ele segue a skill `development-pattern-for-web-apps` (D-025): segredo nunca no repositório nem na conversa (R1), ambiente validado por `lib/env.ts` (R9), migração aplicada por uma pessoa, fora do build, com `--remote=<ref>` e antes da promoção (R10, R14).
 
-Fase: o procedimento manual é **MVP**. O script `scripts/provisionar.ts` é **Fase 2** (seção 14), com uma versão mínima de conferência no MVP.
+Fase: o procedimento manual é **MVP**. O script `scripts/provisionar.ts` é **Fase 2** (seção 16), com uma versão mínima de conferência no MVP.
 
 ## 1. Convenções e fontes
 
@@ -36,8 +36,8 @@ Enquanto L-006 não é decidida, o procedimento suporta os dois modelos. A difer
 
 | Aspecto | Modelo A: conta do cliente (licenciado) | Modelo B: conta do fornecedor (serviço gerenciado) |
 | --- | --- | --- |
-| Dono da conta Vercel | Cliente (time Vercel próprio) | Fornecedor (um time Vercel do fornecedor, um projeto por cliente) |
-| Dono do projeto Supabase | Cliente (organização Supabase própria ou criada pelo Marketplace na conta Vercel do cliente) | Fornecedor (organização por cliente, para isolar cobrança e acesso) |
+| Dono da conta Vercel | Cliente (time Vercel próprio) | Fornecedor, com **um time Vercel por cliente** (ex.: `feedsm-metalpar`), não um time compartilhado |
+| Dono do projeto Supabase | Cliente (organização Supabase própria ou criada pelo Marketplace na conta Vercel do cliente) | Fornecedor, uma organização Supabase por cliente (a criada pelo Marketplace no time daquele cliente, ou uma organização direta) |
 | Cobrança | Direto ao cliente | Fornecedor repassa no contrato |
 | Acesso do fornecedor | Convidado como membro do time Vercel e da organização Supabase, com papel mínimo e prazo; acesso revogável pelo cliente | Pleno; o cliente recebe só o `administrador` do FeedSM |
 | Repositório | Repositório privado da instalação, na organização GitHub do cliente ou do fornecedor (ver documento de atualização, seção 2) | Repositório privado da instalação na organização GitHub do fornecedor |
@@ -46,6 +46,8 @@ Enquanto L-006 não é decidida, o procedimento suporta os dois modelos. A difer
 | Saída do cliente | Já é dono de tudo | Transferência do projeto Vercel e do projeto Supabase (procedimentos de transferência a verificar em vercel.com/docs/projects/transferring-projects e supabase.com/docs/guides/platform/project-transfer) |
 
 Plano Vercel: uso comercial no plano Hobby e limites de cada plano a verificar em vercel.com/docs/plans. Fatos conferidos que pesam na escolha: no Hobby, `vercel rollback` só volta para o deploy de produção imediatamente anterior (conferido em vercel.com/docs/cli/rollback); e `vercel logs` só funciona em projeto de time (segundo a skill). **Proposta:** plano Pro da Vercel para toda instalação de cliente, nos dois modelos. A conta da instalação de demonstração pode ficar no plano do fornecedor.
+
+Por que um time Vercel por cliente também no Modelo B: a integração do Marketplace mantém uma organização Supabase para cada time Vercel (relação um para um, conferido em supabase.com/docs/guides/integrations/vercel-marketplace). Com todos os clientes num time só, todos os bancos ficariam na mesma organização Supabase. Os indícios na documentação são que o plano (Free, Pro) é da organização: os eventos de cobrança são de organização (`v1.organization.billing.plan.upgraded`) e, para pausar um projeto pago, a documentação manda transferi-lo para uma organização Free (supabase.com/docs/guides/platform/webhooks/events e supabase.com/docs/guides/platform/free-project-pausing, conferidos). Se for assim, um piloto Free e uma produção Pro não convivem na mesma organização, e o isolamento de acesso pedido por D-022 também se perde. Plano por organização: a verificar em supabase.com/docs/guides/platform/billing-on-supabase.
 
 ## 4. Projeto Supabase (PV-03)
 
@@ -77,7 +79,7 @@ Variáveis que a integração do Marketplace cadastra, conferido em supabase.com
 1. Criar o repositório privado da instalação a partir do template `feedsm` (modelo de distribuição na [seção 2 do documento de atualização](atualizacao-de-versoes-em-varias-instalacoes.md)). Nome: `feedsm-<slug>`, ex.: `feedsm-metalpar`. Visibilidade privada antes de qualquer push (D-001, R2).
 2. Posicionar o `main` do repositório da instalação na tag estável escolhida (ex.: `v1.2.0`).
 3. Criar o projeto Vercel `feedsm-metalpar` importando o repositório (Git integration), framework Next.js, branch de produção `main`.
-4. Antes do primeiro deploy, cadastrar as variáveis da seção 6. Sem elas, o `prebuild` com `lib/env.ts` derruba o build e nomeia o que falta (R9). Esse build quebrado é esperado e não deve ser contornado.
+4. Antes do primeiro deploy, cadastrar as variáveis da seção 6. Sem elas, o `prebuild` com `lib/env.ts` derruba o build e nomeia o que falta (R9). Esse build quebrado é esperado e não deve ser contornado. O primeiro deploy que vale como produção só acontece depois das migrações (PV-06): antes delas o app sobe sobre um banco vazio.
 5. Conectar o projeto Supabase (seção 4) aos ambientes desejados. Com `vercel integration resource connect <recurso> --environment production` dá para limitar a Production (opção `--environment` conferida em vercel.com/docs/cli/integration; não usar `--yes`).
 6. Desligar deploys automáticos de Preview para ramos, se a instalação não tiver projeto de homologação (configuração a verificar em vercel.com/docs/project-configuration/git-configuration).
 
@@ -140,13 +142,17 @@ Na primeira instalação não há backup a fazer (banco vazio). A partir da segu
 | SLA padrão ITIL (D-007), calendário "Expediente comercial" e "24x7", feriados nacionais, catálogo inicial (portal "Portal do Colaborador", categorias e itens exemplo: "Acesso ao ERP", "Novo notebook", "Redefinir senha de rede"), grupos sugeridos ("Service Desk N1", "Infraestrutura", "Acessos e Identidade") | **`npm run db:seed`** estendido com `--referencia` (nome provisório), idempotente, permitido em produção | É configuração inicial que o administrador edita depois; o seed só cria o que falta (chave natural), nunca sobrescreve o que o administrador mudou |
 | Primeiro administrador | `npm run db:seed` (seção 9) | Skill, R9 |
 
-Rodar o seed contra a instalação (as variáveis vêm de um arquivo local fora do Git, carregado sem ecoar):
+Rodar o seed contra a instalação exige no processo `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` de produção. Ponto em aberto: as credenciais de produção são cadastradas como Sensitive (seção 6), e a documentação da Vercel diz que o valor Secret fica só de escrita depois de salvo (vercel.com/docs/environment-variables/manage-across-environments, conferido). Por isso `vercel env pull --environment=production` provavelmente **não** devolve esses valores; está a verificar. Caminho proposto, que não depende disso:
+
+1. Criar o arquivo `.env.metalpar.local` (ignorado pela linha `.env*` do `.gitignore`) com só as variáveis que o seed precisa, copiando a URL e a secret key **direto do painel do Supabase** (Settings, API Keys) para o arquivo, sem passar por chat nem por terminal com eco.
+2. Rodar carregando o arquivo só no subshell, sem exibir valores:
 
 ```bash
-vercel env pull .env.metalpar.local --environment=production   # arquivo ignorado pelo .gitignore (.env*)
 ( set -a; . ./.env.metalpar.local; npm run db:seed -- --referencia )
-rm .env.metalpar.local                                           # não deixar segredo de produção em disco
+rm .env.metalpar.local       # não deixar segredo de produção em disco
 ```
+
+3. Para o primeiro administrador, preferir o **convite por e-mail** (seção 9): nenhuma senha passa por variável, e `ADMIN_SENHA_INICIAL` nem precisa existir em Production.
 
 ### 8.1 Feriados nacionais de 2027 (proposta de carga, conferir com o calendário oficial)
 
@@ -171,7 +177,7 @@ O seed carrega o ano corrente e o seguinte. Feriados estaduais e municipais fica
 
 O procedimento completo está em [bootstrap-do-primeiro-admin.md](../06-acessos-e-administracao/bootstrap-do-primeiro-admin.md). Resumo do que o provisionamento garante:
 
-1. `ADMIN_EMAIL` e `ADMIN_NOME` cadastrados; senha inicial por `ADMIN_SENHA_INICIAL` (mínimo de 12 caracteres, sem padrão no código) ou convite por e-mail. Escolher um dos dois caminhos e registrar no inventário.
+1. `ADMIN_EMAIL` e `ADMIN_NOME` cadastrados; convite por e-mail (recomendado para instalação de cliente, porque depende só do SMTP da seção 11 e não exige trazer senha para a máquina do operador) ou senha inicial por `ADMIN_SENHA_INICIAL` (mínimo de 12 caracteres, sem padrão no código). Escolher um dos dois caminhos e registrar no inventário.
 2. `npm run db:seed` cria o usuário pela Auth Admin API, com o papel em `app_metadata` (papel `administrador`, nome do glossário) e `deve_trocar_senha: true`. Rodar duas vezes não cria duplicata.
 3. No primeiro login o administrador troca a senha e é levado a ligar MFA (P-006, R-002).
 4. Depois do primeiro login, apagar `ADMIN_SENHA_INICIAL` de Production: `vercel env remove ADMIN_SENHA_INICIAL --environment production` (comando conferido em vercel.com/docs/environment-variables/manage-across-environments; ele pede confirmação).
@@ -319,7 +325,7 @@ Nome: `scripts/provisionar.ts`, chamado por `npm run provisionar -- --slug metal
 | 4 | Listar variáveis faltando em Production comparando `.env.example` com `vercel env list --environment production` | Automático (só nomes, nunca valores) | Imprime os comandos `vercel env add NOME --environment production --sensitive` para a pessoa rodar |
 | 5 | Pausar até a pessoa cadastrar os segredos | **Manual** | Segredo não passa pelo script nem pela conversa |
 | 6 | Migrações | **Manual**: o script imprime o bloco da seção 7 com o `REF` preenchido e para. A pessoa roda no terminal dela e responde à confirmação | Ao retomar, `supabase migration list --remote=<ref>` precisa mostrar Local igual a Remote |
-| 7 | Seed de referência e primeiro administrador | Automático, com as variáveis carregadas sem eco | Seed idempotente: segunda execução diz "Nada alterado" |
+| 7 | Seed de referência e primeiro administrador | Automático, a partir do arquivo local que a pessoa criou com as credenciais copiadas do painel do Supabase (seção 8); o script carrega o arquivo só no processo do seed e nunca exibe os valores | Seed idempotente: segunda execução diz "Nada alterado" |
 | 8 | Domínio | Automático para `vercel domains add`; **manual** para os registros no DNS do cliente | `vercel domains verify` até ficar válido |
 | 9 | E-mail (SPF, DKIM, DMARC, MX) | **Manual** (DNS do cliente, painel do provedor) | Consulta DNS pública e verificação do provedor |
 | 10 | Slack e Teams | **Manual** (administradores dos workspaces) | Teste de notificação |
