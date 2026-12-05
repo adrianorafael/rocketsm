@@ -69,4 +69,21 @@ Documentos: NavLateral nova em `telas-atendimento.md` e `heuristicas-atendimento
 4. `prototipos-e-fluxos.md` e `handoff.md`.
 5. Página `00 Capa e Índice` e o README de 11-design.
 
+## Escopo da 3B-4c (telas que faltam para o MVP)
+
+O mapa de telas ([../mapa-de-telas.md](../mapa-de-telas.md), seção 3) achou 29 RF do MVP que pedem interface e não têm tela, e 24 com provável cobertura sem ligação nos documentos. Antes do G3:
+
+1. Desenhar as 29 da seção 3.1. Os grupos maiores são:
+   - registro de problema e de mudança, nos três tipos;
+   - base de conhecimento interna: editor, publicação, versões, erro conhecido;
+   - diálogos do detalhe: ajustar prioridade, escalar, cancelar, criar problema, tarefa avulsa, editar ou excluir nota, menção;
+   - visão do incidente pelo solicitante, com reabertura;
+   - pedido em nome de outra pessoa;
+   - estrutura organizacional, categorias e serviços;
+   - vínculo do Slack, `/meu-perfil/meus-dados` e as páginas de confirmação dos botões do Teams;
+   - entregas de notificação e de integração;
+   - caixa de saída da demonstração.
+2. Conferir as 24 da seção 3.2 e ligar os RF nos documentos de telas.
+3. Corrigir os textos antigos apontados na seção 4 (ex.: RN-070 nas TELA-014 e 015, P-044).
+
 Ao terminar: relatório, revisão por outro papel e registro do portão G3 em `00-controle/registro-de-aprovacoes.md`.

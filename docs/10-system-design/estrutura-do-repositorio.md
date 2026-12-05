@@ -293,7 +293,7 @@ Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha
 
 | Rota | Tela | Acesso | Fonte |
 | --- | --- | --- | --- |
-| `/atendimento` | Entrada do console: redireciona para a fila padrão da pessoa | Atendente | Pedido da Fase 2 |
+| `/atendimento` | Visão geral do atendente (TELA-100): o que vence primeiro, minhas filas e aprovações; ponto de entrada do console | Atendente | P-051 |
 | `/filas` | Lista de filas disponíveis | Atendente | RF-200 |
 | `/filas/do-meu-grupo?prioridade=P1,P2&sla=em-risco` | Fila dos grupos da pessoa, com filtros em query string | Atendente | RF-200 |
 | `/filas/atribuidos-a-mim` | Registros e tarefas da pessoa | Atendente | RF-200 |

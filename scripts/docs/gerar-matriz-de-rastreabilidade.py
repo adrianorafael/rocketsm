@@ -56,16 +56,31 @@ def processos_por_rf() -> dict:
 
 
 def telas_por_rf() -> dict:
-    """Lê o mapa de telas da Fase 3, se existir, e mapeia RF para TELA."""
+    """Lê o mapa de telas da Fase 3, se existir, e mapeia RF para TELA.
+
+    Formato esperado em docs/11-design/mapa-de-telas.md: a tabela principal
+    tem cabeçalho começando por `| ID | Tela |` e uma coluna `RF`. Só essa
+    tabela é lida: cada linha cuja primeira célula é `TELA-nnn` liga a tela
+    aos RF citados na célula da coluna RF. As outras seções do mapa
+    (divergências, RF sem tela) citam TELA e RF na mesma linha sem que isso
+    seja uma ligação, por isso ficam de fora. `RNF-nnn` não conta como RF.
+    """
     mapa: dict = {}
     if not MAPA_TELAS.exists():
         return mapa
+    col_rf = None
     for linha in MAPA_TELAS.read_text(encoding="utf-8").splitlines():
-        telas = re.findall(r"TELA-\d{3}", linha)
-        if not telas:
+        celulas = [c.strip() for c in linha.strip().strip("|").split("|")]
+        if col_rf is None:
+            if linha.startswith("| ID | Tela |") and "RF" in celulas:
+                col_rf = celulas.index("RF")
             continue
-        for rf in re.findall(r"RF-(\d{3})", linha):
-            mapa.setdefault(int(rf), set()).add(telas[0])
+        if not linha.startswith("|"):
+            break
+        if not re.fullmatch(r"TELA-\d{3}", celulas[0]) or len(celulas) <= col_rf:
+            continue
+        for rf in re.findall(r"(?<![A-Z])RF-(\d{3})", celulas[col_rf]):
+            mapa.setdefault(int(rf), set()).add(celulas[0])
     return mapa
 
 
