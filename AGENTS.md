@@ -52,6 +52,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 
 - `scan-linguagem.sh` da skill tem travessões literais no próprio código; a cópia daqui usa `$'\xe2\x80\x94'` e `$'\xe2\x80\x93'`.
 - `scan-secrets.sh` acusa todo `.sql` versionado; a cópia daqui respeita `.secretscanignore` também nessa conferência. Cada caminho ignorado tem o motivo escrito (personas, e-mails e IPs fictícios da documentação).
+- `scan-doc-sync.sh` da skill acusava "migração destrutiva" por qualquer `delete from` do diff (testes, QA, limitador); a cópia daqui olha só `supabase/migrations/` (ADR 0027, item 13; `tests/unit/scan-doc-sync.test.ts`).
 - A CSP com nonce só funciona com renderização dinâmica: `app/layout.tsx` chama `await connection()`.
 - `scripts/seed.ts` roda direto no Node (remoção de tipos): sem o apelido `@/`, sem `lib/env.ts` e só com sintaxe de tipo apagável.
 - O ensaio do banco (`qa/banco/rodar.sh`) roda com stubs do Supabase: papéis, Storage, Realtime e gancho de token reais ficam a verificar num projeto.

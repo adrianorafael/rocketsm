@@ -65,11 +65,14 @@ if [ "${1:-}" = "--head" ]; then
   # shellcheck disable=SC2086
   STATUS="$(git diff --name-status $ALVO 2>/dev/null || true)"
   DIFF="$(git diff $ALVO 2>/dev/null || true)"
+  # shellcheck disable=SC2086
+  DIFF_MIGRACOES="$(git diff $ALVO -- 'supabase/migrations/*.sql' 'migrations/*.sql' 2>/dev/null || true)"
 else
   MODO=staged; ROTULO="o conteúdo staged"
   MUDADOS="$(git diff --cached --name-only 2>/dev/null || true)"
   STATUS="$(git diff --cached --name-status 2>/dev/null || true)"
   DIFF="$(git diff --cached 2>/dev/null || true)"
+  DIFF_MIGRACOES="$(git diff --cached -- 'supabase/migrations/*.sql' 'migrations/*.sql' 2>/dev/null || true)"
 fi
 
 if [ -z "$MUDADOS" ]; then
@@ -144,7 +147,10 @@ if tocou '^(supabase/)?migrations/[^/]+\.sql$'; then
   existe CHANGELOG.md && ! tocou '^CHANGELOG\.md$' && \
     apontar PEDE "CHANGELOG.md sem a migração" \
       "Toda migração é declarada, dizendo se é aditiva ou destrutiva e quanto pode levar."
-  if printf '%s\n' "$DIFF" | grep -iE '^\+.*(DROP (TABLE|COLUMN)|TRUNCATE|DELETE FROM|RENAME (TABLE|COLUMN|TO))' >/dev/null; then
+  # Adaptação do FeedSM (ADR 0027): só o diff das migrações conta. Um `delete
+  # from` num teste, num script de QA ou no código do app não é migração
+  # destrutiva, e a regra da skill olhava o diff inteiro.
+  if printf '%s\n' "$DIFF_MIGRACOES" | grep -iE '^\+.*(DROP (TABLE|COLUMN)|TRUNCATE|DELETE FROM|RENAME (TABLE|COLUMN|TO))' >/dev/null; then
     apontar PEDE "migração destrutiva" \
       "Ela quebra o código anterior, e o Instant Rollback volta para ele. Só cabe na fase contract, num release seguinte, com ponto de restauração; versão MAJOR (R10, R13)."
   fi

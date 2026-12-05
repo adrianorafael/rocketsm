@@ -5,11 +5,11 @@
 | **Status** | Aceita |
 | **Data** | 2026-12-05 |
 | **Quem decidiu** | Squad com autorização do Product Owner para seguir (G1, P-050) |
-| **Relacionada a** | Skill `development-pattern-for-web-apps` (Fase 0, R1, R5, R15), ADR 0025, SD-050, SD-066, SD-068, `specs/0001-fundacao.md`, `specs/0002-banco-e-rls.md` |
+| **Relacionada a** | Skill `development-pattern-for-web-apps` (Fase 0, R1, R5, R15), ADR 0025, SD-050, SD-066, SD-068, `specs/0001-fundacao.md`, `specs/0002-banco-e-rls.md`, `specs/0003-autenticacao-e-autorizacao.md` (item 13) |
 
 ## Contexto
 
-O bootstrap da Fase 5 seguiu os modelos da skill, mas doze pontos ficaram diferentes do modelo, seja pela versão atual das ferramentas, seja por decisões anteriores do projeto. Esta ADR reúne todos para que nenhum fique implícito.
+O bootstrap da Fase 5 seguiu os modelos da skill, mas treze pontos ficaram diferentes do modelo, seja pela versão atual das ferramentas, seja por decisões anteriores do projeto. Esta ADR reúne todos para que nenhum fique implícito.
 
 ## Decisão
 
@@ -27,6 +27,7 @@ O bootstrap da Fase 5 seguiu os modelos da skill, mas doze pontos ficaram difere
 | 10 | Camada de dados em `lib/dados/` e cliente em `lib/supabase/servidor.ts`, no lugar de `lib/db.ts` e `server.ts` | ADR 0025 e nomes em português (SD-052) | Permanente |
 | 11 | `AGENTS.md` resumido às regras mais usadas, com referência à skill para as 21 | Evita duplicar a skill | Permanente |
 | 12 | Hooks em `.githooks/`, ligados por `git config core.hooksPath .githooks` no próprio repositório | Não altera a configuração global da máquina | Permanente |
+| 13 | `scan-doc-sync` adaptado: a regra de "migração destrutiva" (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE FROM`, `RENAME`) olha só o diff de `supabase/migrations/*.sql` (e `migrations/*.sql`), não o diff inteiro. Prova em `tests/unit/scan-doc-sync.test.ts` | A regra da skill acusava `delete from` em testes de banco, no limitador de taxa e em fixtures de QA, falso positivo que travava todo commit da spec 0003 | Permanente; vale propor a correção à skill |
 
 ## Alternativas consideradas
 
