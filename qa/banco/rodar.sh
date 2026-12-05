@@ -128,9 +128,17 @@ if [ "$ATAQUES" -eq 1 ]; then
   done
 fi
 
+# Spec 0003: autorização lida do banco. As funções vêm de uma migração nova,
+# que o modo histórico (--docs) não aplica; por isso só no modo de migrações.
+if [ "$MODO" = migracoes ]; then
+  PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+    -f "$AQUI/autenticacao.sql" >"$TMP/autenticacao.log" 2>&1 \
+    || { echo "erro de SQL em autenticacao.sql:" >&2; tail -20 "$TMP/autenticacao.log" >&2; exit 1; }
+fi
+
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"

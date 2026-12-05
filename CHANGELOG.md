@@ -12,6 +12,23 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.2.0] - 2026-12-05
+
+### Segurança
+- A troca de senha só é dada como concluída quando a senha mudou de fato: chamar o banco direto não zera mais a pendência nem conclui a instalação do primeiro administrador. O registro de login na auditoria só aceita um login com senha recente, uma vez por sessão.
+
+### Migrações
+- `20261205130000_cria_rpcs_de_autenticacao.sql` (spec 0003): coluna `perfis.troca_de_senha_pendente` (padrão `false`) e as funções `public.minha_autorizacao()`, `public.registrar_evento_de_acesso()` e `public.concluir_definicao_de_senha()`, executáveis só por `authenticated`. Aditiva e idempotente; a versão anterior do código ignora a coluna e as funções.
+- `20261205140000_protege_conclusao_de_senha_e_eventos_de_acesso.sql` (spec 0003): tabela `privado.senhas_conhecidas` (só o resumo sha256 do hash, sem grant para ninguém), gatilho em `perfis` e as funções `concluir_definicao_de_senha()` e `registrar_evento_de_acesso()` substituídas com a mesma assinatura. Aditiva e idempotente.
+
+### Configuração
+- `supabase/config.jsonc`: segundo fator por aplicativo autenticador (TOTP) ligado no stack local e `/redefinir-senha` aceito como destino do link de recuperação.
+
+### Dependências
+- `postgres` 3.4.10: driver Postgres para o contador de limite de taxa em `public.eventos_limite`, pela conexão `POSTGRES_URL` (spec 0003). A 4.x não foi adotada: a skill cita a 3, e a `v3-latest` é a linha mantida.
+
+## [0.1.0] - 2026-12-05
+
 ### Adicionado
 - Verificação de saúde em `/api/saude` para monitor externo: responde só "ok" ou "falha" (spec 0001).
 - Página de manutenção: com a instalação em manutenção, toda página responde 503 com aviso e tempo de espera sugerido.

@@ -65,7 +65,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 620 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 662 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # os ataques da spec 0003 falham sem a migração que os corrige
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

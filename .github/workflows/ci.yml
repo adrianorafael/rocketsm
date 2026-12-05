@@ -77,3 +77,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 postgresql-contrib-16 || sudo apt-get install -y postgresql-16
       - run: PG_BIN=/usr/lib/postgresql/16/bin bash qa/banco/rodar.sh
+      # Os testes de ataque da spec 0003 precisam falhar sem a migração que os corrige.
+      - run: PG_BIN=/usr/lib/postgresql/16/bin bash qa/banco/provar-regressao.sh

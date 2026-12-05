@@ -1,6 +1,6 @@
 {
   "name": "feedsm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
@@ -26,6 +26,7 @@
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
     "db:seed:exemplos": "node --env-file-if-exists=.env.local scripts/seed.ts --com-exemplos",
     "db:ensaio": "bash qa/banco/rodar.sh",
+    "db:ensaio:regressao": "bash qa/banco/provar-regressao.sh",
     "scan": "bash scripts/scan/scan-secrets.sh && bash scripts/scan/scan-sql-injection.sh && bash scripts/scan/scan-linguagem.sh && bash scripts/scan/scan-doc-sync.sh"
   },
   "dependencies": {
