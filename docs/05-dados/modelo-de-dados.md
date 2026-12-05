@@ -906,7 +906,7 @@ Extensão 1:1 de `tarefas` para INC. MVP.
 
 #### `instalacao`
 
-Linha única com a configuração da instalação: empresa, fuso, marca, métodos de login, MFA por papel, retenção, encarregado (DPO), modo demonstração. MVP.
+Linha única com a configuração da instalação: empresa, fuso, marca, métodos de login, MFA por papel, retenção, encarregado (DPO), modo demonstração. A migração insere a linha com `nome_empresa = 'Empresa não configurada'`; o primeiro administrador preenche em `/administracao/marca` e o checklist de go-live confere. MVP.
 
 | Coluna | Tipo | Nulo | Padrão | Descrição |
 | --- | --- | --- | --- | --- |

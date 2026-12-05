@@ -90,7 +90,7 @@ Ligar o hook no painel do Supabase é passo manual fora dos três comandos da R9
 
 ### RN-509 Recuperação de senha (MVP)
 
-`/esqueci-a-senha` chama `resetPasswordForEmail(email, { redirectTo })`; a resposta é sempre "Se o e-mail estiver cadastrado, enviamos um link". O link é de uso único e o prazo é do Auth. O `redirectTo` (`https://<dominio>/redefinir-senha`) precisa estar nas Redirect URLs permitidas. Conta só com SSO não recebe link (o e-mail informa para entrar pelo provedor). Limite de 3 pedidos por hora por e-mail na tabela `eventos_limite`.
+`/recuperar-acesso` chama `resetPasswordForEmail(email, { redirectTo })`; a resposta é sempre "Se o e-mail estiver cadastrado, enviamos um link". O link é de uso único e o prazo é do Auth. O `redirectTo` (`https://<dominio>/redefinir-senha`) precisa estar nas Redirect URLs permitidas. Conta só com SSO não recebe link (o e-mail informa para entrar pelo provedor). Limite de 3 pedidos por hora por e-mail na tabela `eventos_limite`.
 
 ### RN-510 Sessões (MVP)
 

@@ -2047,4 +2047,8 @@ insert into public.parametros (chave, valor, descricao) values
   ('anexo_tipos_permitidos', '["application/pdf","image/png","image/jpeg","text/plain","text/csv","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]', 'P-015'),
   ('itens_por_pagina', '25', 'Paginação padrão das listas')
 on conflict (chave) do nothing;
+-- Linha única da instalação. O nome real é preenchido pelo primeiro
+-- administrador em /administracao/marca; o checklist de go-live confere.
+insert into public.instalacao (id, nome_empresa) values (true, 'Empresa não configurada')
+on conflict (id) do nothing;
 -- Fim do rascunho.
