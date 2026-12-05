@@ -1,0 +1,189 @@
+# Spec: Núcleo de registros no servidor, sem telas
+
+| | |
+| --- | --- |
+| **Spec** | `0004-nucleo-de-registros` |
+| **Status** | autorizado a seguir, revisão pendente (G1, P-050). Não aprovada |
+| **Autor** | squad da Fase 5 |
+| **Data** | 2026-12-05 |
+| **Versão alvo** | 0.3.0 |
+| **Stack** | Next.js 16.5.0, @supabase/supabase-js 2.120.0, zod 4.6.7, Postgres 16 nos testes locais, vitest 5.1.2 com @vitest/coverage-v8 5.1.2 |
+| **Nível de segurança** | N3 (P-001) |
+| **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
+
+---
+
+## 1. Objetivo
+
+O servidor passa a registrar e conduzir incidentes e tarefas pelo ciclo de vida de `04-workflows/workflows-por-tipo.md`: registrar, mudar de estado (com motivo de espera e reabertura), atribuir, criar tarefa filha, escrever nota pública e privada, vincular, resolver, fechar e cancelar. Cada transição é conferida no domínio e no banco, e cada mudança grava o evento de atividade (o outbox) na mesma transação. Tudo sem tela, à espera do design (P-050).
+
+## 2. Fora de escopo
+
+- Telas e rotas (`/incidentes/registrar-incidente` e afins): esperam a designer (P-050).
+- Portal do solicitante ("Relatar um problema", RN-151): a abertura pelo portal continua pela política `tarefas_insert`, sem caso de uso aqui.
+- REQ, RITM e SCTASK além da máquina de estados: nascem por `submeter_carrinho` (spec do catálogo). Tarefa avulsa de RITM (RN-116) fica fora: a política `tarefas_insert` não deixa o atendente inserir `tarefa_catalogo`.
+- Efeitos automáticos dos vínculos (RN-022 a RN-025: encerrar o duplicado, propagar a resolução do pai, propor resolver o PRB) e a retomada automática pela resposta do solicitante (RN-315).
+- Guardas de CHG e PRB que dependem de dados ainda sem caso de uso (janela, congelamento, questionário de risco, CTASK por fase, causa raiz, artigo de erro conhecido): a máquina modela as transições e quem pode; as guardas entram com as specs de mudanças e de problemas.
+- Fechamento automático em 3 dias úteis (RN-170), lembretes (RN-158), incidente grave (RN-175, RN-176) e notificações: são jobs e o despachante (ADR 0020).
+- Edição, exclusão e ocultação de nota (RN-364, RN-371), menções e anexos.
+- Leitura do registro para a tela: o serializador existe e é provado; o caso de uso de leitura vem com a primeira tela.
+
+## 3. Requisitos funcionais
+
+| # | Requisito |
+| --- | --- |
+| RF-N01 | `lib/dominio/registros/maquina.ts` (puro) define, por tipo, as transições de `workflows-por-tipo.md`: de, para, quem pode e guardas. Cobre INC, RITM, as quatro tarefas (SCTASK, ITASK, PTASK, CTASK), PRB, CHG (padrão, normal e emergencial), APR e REQ (só sistema). `decidirTransicao` devolve permitido ou o código e a mensagem da recusa. |
+| RF-N02 | Motivo de espera: ir a `em_espera` exige um dos cinco motivos canônicos; sair de `em_espera` limpa o motivo. |
+| RF-N03 | Reabertura (RN-012): INC `resolvido` para `em_atendimento` (solicitante ou agente do grupo); RITM `concluido` (solicitante, beneficiário ou agente, até 5 dias úteis) e `nao_concluido` (coordenador, até 5 dias úteis); tarefa `concluida` ou `nao_concluida` (coordenador do grupo da tarefa, pai não terminal); PRB `resolvido` para `em_analise` (coordenador). Toda reabertura exige nota com o motivo e soma 1 em `reaberturas`. Nenhuma outra saída de estado terminal existe. |
+| RF-N04 | `lib/dominio/registros/prioridade.ts`: matriz impacto por urgência de fábrica (RN-300), igual à semente de `public.matriz_prioridade`. |
+| RF-N05 | O banco recusa transição fora da tabela `public.transicoes_estado` (gatilho em `tarefas` e em `aprovacoes`) e inserção em estado que não é inicial do tipo, com SQLSTATE `23514`. O gatilho também grava `resolvido_em`, `fechado_em`, `reaberturas` e `reatribuicoes`; o valor enviado pelo cliente é ignorado. |
+| RF-N06 | Eventos de atividade por gatilho, na mesma transação da mudança (ADR 0009, ADR 0020): `criado` (INC, PRB, CHG e tarefas filhas), `estado_alterado`, `atribuido`, `nota_publica`, `nota_privada` e `vinculo`. Atribuição, nota privada, vínculo e todo evento de tarefa filha são internos; nenhum resumo leva corpo de nota (só o id em `dados`). |
+| RF-N07 | Registrar incidente (RF-080): solicitante, título (5 a 160), descrição, impacto, urgência e grupo obrigatórios; categoria, serviço, sistema afetado e responsável opcionais; nasce em `novo`, canal `agente`, prioridade pela matriz do banco. |
+| RF-N08 | Mudar estado (RF-081, RF-084, RF-162): com a versão lida (RN-018); a nota exigida pela transição (reabertura, conclusão e não conclusão de tarefa) é gravada na mesma transação. |
+| RF-N09 | Atribuir grupo e responsável (RF-083): responsável membro do grupo (RN-006); trocar de grupo exige motivo, limpa o responsável que não é membro do novo grupo e soma 1 em `reatribuicoes` (RN-008). O motivo vai no evento. |
+| RF-N10 | Criar tarefa filha (RF-163): ITASK sob INC, PTASK sob PRB, CTASK (com fase) sob CHG; pai não terminal; nasce `aberta`. |
+| RF-N11 | Nota pública e nota privada (RF-180, RF-181): pública recusada em registro terminal (RN-011) e em tarefa filha (RN-368); privada só por quem atende (RN-351). |
+| RF-N12 | Vincular registros (RN-020, RN-027): `causado_por` (INC para CHG ou PRB), `resolve` (CHG para PRB), `duplicado_de` e `pai_filho` (mesmo tipo, sem ciclo, sem neto), `relacionado` (qualquer); nunca consigo mesmo, repetido, nem demonstração com real. |
+| RF-N13 | Resolver incidente (RF-085, RN-162): código ativo (sem `duplicado` e `resolvido_pela_origem`), solução de 20 a 5000 caracteres, categoria preenchida (RN-155), nenhuma ITASK aberta (RN-160), PRB vinculado para `solucao_contorno` e para incidente grave (RN-177). A solução vira nota pública "Solução: ...". |
+| RF-N14 | Fechar incidente (RN-165, RN-166): o solicitante confirma (`resolvido` para `fechado`) ou diz que não foi resolvido, com motivo em nota pública (`resolvido` para `em_atendimento`, reabertura). |
+| RF-N15 | Cancelar (RF-093, RN-161): o agente cancela INC, PRB, CHG ou tarefa não terminal com motivo de cancelamento ativo do tipo; o solicitante cancela o próprio INC antes de `resolvido`. Cancelar o INC cancela as ITASK abertas. |
+| RF-N16 | Serializador único de saída (ADR 0006): `lib/dominio/registros/serializador.ts` recebe registro, notas e leitor e devolve só o que o leitor pode ver. Sem leitura interna (decidida pelo banco, registro a registro), nenhuma nota privada, contagem, prioridade, impacto, grupo nem responsável sai. |
+| RF-N17 | Server Actions sem tela em `app/_acoes/registros.ts`, uma por caso de uso: `exigirSessao` ou `exigirPapel`, Zod, caso de uso. |
+
+## 4. Requisitos não funcionais
+
+- `lib/dominio/registros/` coberto a 100% (linhas, ramos, funções) por `npm run test:cobertura`, sem banco.
+- Mensagens em pt-BR, uma por recusa, em `lib/dominio/registros/mensagens.ts` (R17). Nenhuma mensagem do banco chega à pessoa nem ao log (CTRL-045).
+- Nenhuma chamada usa a secret key (ADR 0025).
+
+## 5. Modelo de dados
+
+Uma migração aditiva e idempotente (R10), `20261205150000_cria_transicoes_e_acoes_de_registro.sql`:
+
+| Objeto | Papel |
+| --- | --- |
+| `public.transicoes_estado (tipo, variante, de, para, reabertura)` | grafo canônico, semente igual a `maquina.ts` (teste de paridade). `de` nulo é estado inicial. RLS ligada, leitura para `authenticated`, restritiva `_mfa`, sem escrita |
+| `privado.conferir_transicao()` | gatilho `before insert or update of estado` em `tarefas`: recusa o que não está na tabela; grava os carimbos e os contadores |
+| `privado.conferir_transicao_aprovacao()` | o mesmo em `aprovacoes` |
+| `privado.registrar_evento_*()` | gatilhos `after` em `tarefas`, `notas_publicas`, `notas_privadas` e `vinculos_tarefas` que gravam `eventos_atividade` |
+| `grant update (motivo_cancelamento_id, observacao_cancelamento)` | em `tarefas`, para o atendente cancelar com motivo (a política `tarefas_update` decide as linhas) |
+| `public.contexto_de_acao(p_tarefa_id)` | leitura `security definer` dos sinais da decisão (estado, versão, grupo, pai, filhas abertas, `pode_atender`, `pode_ler_interno`, coordena, vínculos), só quando `pode_ver_tarefa` |
+| `public.registrar_incidente`, `public.mudar_estado_registro`, `public.atribuir_registro`, `public.criar_tarefa_filha`, `public.adicionar_nota`, `public.vincular_registros`, `public.resolver_incidente`, `public.cancelar_registro` | `security invoker`: gravam como a pessoa, sob a RLS e os grants por coluna |
+| `public.responder_solucao_incidente`, `public.cancelar_meu_incidente` | `security definer`, só o solicitante do próprio INC (ver desvio 1) |
+
+## 6. Telas e rotas
+
+Nenhuma tela nem rota nova. Arquitetura (ADR 0025): `app/_acoes/registros.ts` chama `lib/sessao.ts` e `lib/casos-de-uso/registros/*`, que decidem em `lib/dominio/registros/*` (puro) e gravam por `lib/dados/registros.ts` (só `rpc`).
+
+## 7. Regras de negócio
+
+- Ordem da decisão: entrada (Zod) → sessão e papel → sinais do banco (`contexto_de_acao`; registro invisível é 404, RF-083) → domínio (`decidirTransicao`) → RPC → banco (RLS, grants, transição, versão). Conflito de versão é 409.
+- Divergências das fontes, decididas a favor de `workflows-por-tipo.md` (a fonte de transições que o pedido nomeia) e listadas para o controle:
+  - duplicado: RF-088 diz `cancelado`; RN-024 e o workflow dizem `fechado` com código `duplicado`. Vale o workflow (efeito fora de escopo);
+  - cancelamento pelo solicitante: RF-081 diz só o agente, RF-093 só em `novo`; RN-161 e o workflow, enquanto não `resolvido`. Vale RN-161;
+  - RF-081 admite `resolvido` para `cancelado` e só `em_atendimento` para `resolvido`; o workflow não admite o primeiro e aceita `novo` e `em_espera` para `resolvido`. Vale o workflow;
+  - INC para PRB: RN-020 cita `incidentes.problema_id`, que não existe; o glossário põe esse vínculo em `causado_por`. Vale o glossário.
+- Transição só do sistema (REQ derivada, RITM `aguardando_aprovacao`, APR, `pendente` para `aberta`) é recusada a pessoas no domínio; no banco está na tabela, porque as funções do sistema gravam nela.
+
+## 8. Segurança
+
+| Item | Decisão |
+| --- | --- |
+| **Superfície** | Onze Server Actions (CSRF pela conferência de Origin do Next); onze RPCs novas, só `authenticated`; uma tabela de leitura |
+| **Autorização** | Papel do banco (`lib/sessao.ts`) para entrar na ação; `pode_atender_tarefa` e afins pelo `contexto_de_acao` para decidir; RLS e grants por coluna na gravação (RPC invoker) |
+| **Transição** | Domínio e banco. O gatilho vale para todo papel, inclusive o dono: as funções do sistema só gravam transições da tabela |
+| **Eventos** | Por gatilho `security definer`: gravação direta pela Data API também gera evento; `authenticated` continua sem insert em `eventos_atividade` |
+| **Nota privada** | Serializador único e teste de propriedade (CT-N20); RLS de `notas_privadas` inalterada |
+| **Desvio 1** (ADR proposta) | Confirmar, "não foi resolvido" e cancelar pelo solicitante são `security definer`: o solicitante não tem política de update em `tarefas`, e abrir uma política daria a ele os grants por coluna do atendente (prioridade, grupo). A função confere `auth.uid()` = solicitante, conta ativa, MFA e estado, e é atacada em `qa/banco/registros.sql` |
+| **Desvio 2** (ADR proposta) | Motivo de reatribuição sem coluna: a RPC grava `feedsm.motivo_reatribuicao` com `set_config(..., true)` e o gatilho o copia para `dados` do evento, o mesmo mecanismo de `feedsm.id_correlacao` |
+| **Riscos residuais** (aceite pendente do revisor humano) | (1) quem chama `contexto_de_acao` descobre, para registro que já vê, se ele tem filhas abertas e vínculos com PRB; o solicitante recebe só os campos públicos; (2) o prazo de 5 dias úteis da reabertura do RITM conta só dias da semana, sem os feriados do calendário |
+| **Revisor humano (N3)** | pendente; o agente não preenche |
+
+## 8b. Dados pessoais
+
+Nenhum campo novo. Notas e eventos já existiam; o evento guarda ids, nunca corpo de nota nem nome.
+
+## 9. Critérios de aceite
+
+```
+RF-N05
+  DADO o INC em novo
+  QUANDO a pessoa atualiza estado para fechado pela Data API
+  ENTÃO o banco recusa com 23514 e o estado não muda
+
+RF-N03
+  DADO o INC fechado
+  QUANDO qualquer pessoa ou função tenta voltar a em_atendimento
+  ENTÃO o domínio responde transicao_invalida e o banco recusa
+
+RF-N06
+  DADO um agente do grupo
+  QUANDO grava nota privada
+  ENTÃO nasce um evento nota_privada interno, sem o corpo, na mesma transação
+
+RF-N16
+  DADO qualquer conjunto de notas públicas e privadas
+  QUANDO o serializador monta a saída para o solicitante
+  ENTÃO nenhum texto, id ou contagem de nota privada aparece
+
+RF-N13
+  DADO o INC com uma ITASK em em_atendimento
+  QUANDO o agente tenta resolver
+  ENTÃO recebe "Conclua ou cancele as tarefas abertas antes de resolver." e nada muda
+```
+
+## 10. Casos de teste
+
+| Caso | Cobre | Tipo | Onde | Estado |
+| --- | --- | --- | --- | --- |
+| CT-N01 | RF-N01: todo par (tipo, de, para) da máquina, permitido se e só se está no grafo | Unitário | `tests/unit/registros-maquina.test.ts` | passa |
+| CT-N02 | RF-N01: quem pode, por papel, inclusive sistema | Unitário | idem | passa |
+| CT-N03 | RF-N02: motivo de espera | Unitário | idem | passa |
+| CT-N04 | RF-N03: reaberturas, prazos e nota | Unitário | idem | passa |
+| CT-N05 | RF-N01: guardas de grupo, categoria, código, solução, filhas, PRB, grave | Unitário | idem | passa |
+| CT-N06 | RF-N04: matriz | Unitário | `tests/unit/registros-prioridade.test.ts` | passa |
+| CT-N07 | RF-N01, RF-N04, RF-N05: semente da migração igual ao domínio (transições e matriz) | Unitário | `tests/unit/registros-paridade.test.ts` | passa |
+| CT-N08 | RF-N12: combinações e proibições de vínculo | Unitário | `tests/unit/registros-vinculos.test.ts` | passa |
+| CT-N09 a CT-N17 | RF-N07 a RF-N15: casos de uso com o cliente simulado (sucesso, recusa de domínio, 404, conflito, falha do banco) | Unitário | `tests/unit/registros-casos-de-uso.test.ts` | passa |
+| CT-N18 | RF-N17: Server Actions (Zod, sessão, papel) | Unitário | `tests/unit/registros-acoes.test.ts` | passa |
+| CT-N19 | RF-N16: serializador por leitor | Unitário | `tests/unit/registros-serializador.test.ts` | passa |
+| CT-N20 | RF-N16: propriedade com notas aleatórias (semente fixa, 2000 casos) | Unitário | idem | passa |
+| CT-N21 | `lib/dominio/registros/` a 100% | Cobertura | `npm run test:cobertura` | passa |
+| CT-N22 | RF-N05, RF-N06, RF-N07 a RF-N15 no banco (REG01 em diante): transição recusada pela Data API, inserção fora do estado inicial, carimbos e contadores forjados, eventos e visibilidade, RPCs como agente, como solicitante e como estranho, transferência para grupo alheio (RN-009) | Ensaio de banco | `qa/banco/registros.sql` via `qa/banco/rodar.sh` | passa |
+| CT-N23 | CT-N22 pega o furo: sem `20261205150000`, falham exatamente as verificações de transição | Regressão de banco | `qa/banco/provar-regressao.sh` | passa |
+| CT-N24 | RPCs pelo PostgREST real (`returning` com grants por coluna, `set_config` local por requisição) | Integração (QA) | projeto Supabase | a verificar |
+
+## 11. Impacto na documentação e no release
+
+- [x] CHANGELOG: Adicionado, Segurança, Migrações, Dependências; versão 0.3.0 (MINOR: comportamento novo)
+- [x] `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md`: contagens, comandos e mapa
+- [ ] `docs/00-controle` (matriz, divergências da seção 7, P-itens) e `docs/11-design`: texto proposto no relatório, sem edição
+- [ ] ADRs dos desvios da seção 8: propostas no relatório
+
+## 12. Evidências
+
+| Afirmação | Fonte | Verificado |
+| --- | --- | --- |
+| `rpc(nome, argumentos)` devolve `{ data, error }` com `error.code` igual ao SQLSTATE | `@supabase/postgrest-js` (dentro de supabase-js 2.120.0), `PostgrestError` em `dist/index.d.cts` | 2026-12-05 |
+| Corpo de função roda numa transação; Data API faz uma transação por chamada | skill, sql-e-acesso-a-dados.md §5 | 2026-12-05 |
+| `INSERT ... RETURNING` aplica a política de `select` às linhas devolvidas | documentação do Postgres, `CREATE POLICY` | a verificar no PostgREST real (CT-N24) |
+| `set_config(nome, valor, true)` vale até o fim da transação | documentação do Postgres, funções de configuração | 2026-12-05 (ensaio local) |
+| `@vitest/coverage-v8` 5.1.2 exige vitest 5.1.2; `@vitest/browser` é opcional | `npm view @vitest/coverage-v8@5.1.2` | 2026-12-05 |
+
+## 13. Questões em aberto
+
+1. Aceitar o desvio 1 (ações do solicitante em `security definer`)?
+2. Aceitar o desvio 2 (motivo de reatribuição no evento, sem coluna)?
+3. As quatro divergências da seção 7 vão para o controle como decididas a favor do workflow e do glossário?
+4. O prazo da reabertura do RITM passa a usar o calendário de expediente (feriados) quando a spec do catálogo trouxer o RITM?
+
+---
+
+## Aprovação
+
+| | |
+| --- | --- |
+| **Aprovada em** | pendente |
+| **Por** | pendente |
+| **Forma** | autorizado a seguir, revisão pendente (G1, P-050) |
+| **Alterações pedidas** | nenhuma até aqui |
