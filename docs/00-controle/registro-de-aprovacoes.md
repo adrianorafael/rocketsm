@@ -9,7 +9,7 @@ Cada portão do planejamento e do desenvolvimento é registrado aqui com data, o
 | G2 | Fase 2, system design | 2026-12-05 | Autorizado a seguir, revisão pendente | Product Owner (instrução de G1); revisão independente de segurança encerrada pela revisora | Revisão em `09-seguranca/revisao-independente-fases-1-e-2.md`: REV-001 a REV-031, três rodadas de correção, nenhum ALTO ou MÉDIO aberto, 435 testes de banco. BAIXOS REV-028 (sobra), REV-030 e REV-031 em correção. Antes do primeiro release: T6, T10 e T11 em Supabase real, `security-audit` completa e SkillSpector (PEND-019) |
 | G3 | Fase 3, marca, design system e telas | | Aguardando | | |
 | G4 | Fase 4, protótipo HTML | | Aguardando | | |
-| G5 | Fase 5, specs, push e produção | | Aguardando | | Portões de spec, push e produção da skill continuam valendo para cada funcionalidade |
+| G5 | Fase 5, specs, push e produção | | Em andamento | | Portões de spec, push e produção da skill continuam valendo para cada funcionalidade. Specs 0001 (fundação) e 0002 (banco e RLS): autorizado a seguir, revisão pendente (G1, P-050). Nenhum deploy feito |
 
 ## Autorizações avulsas
 

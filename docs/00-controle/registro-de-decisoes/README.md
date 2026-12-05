@@ -30,3 +30,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0024](0024-busca-com-postgres-full-text.md) | Busca com Postgres full text respeitando a RLS | Aceita |
 | [0025](0025-camadas-e-acesso-a-dados.md) | Camadas UI, ações, domínio e dados | Aceita |
 | [0026](0026-portal-por-caminho.md) | Portal resolvido por caminho `/portais/<slug>` | Aceita |
+| [0027](0027-desvios-locais-da-fundacao.md) | Desvios locais da fundação da Fase 5 (bootstrap, migrações, CI) | Aceita |

@@ -503,6 +503,8 @@ Fora de `lib/env.ts`, de propósito:
 | `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | No banco, cifrados, configurados pelo painel (SD-030). Provisionamento §6 alinhado na consolidação |
 | `TEAMS_APP_ID`, `TEAMS_APP_SENHA` | O MVP usa a URL do Workflows guardada cifrada no banco (ADR 0017); credencial de bot só na Fase 2 |
 
+Acréscimo da fundação (ADR 0027): `FEEDSM_MANUTENCAO` (opcional, `true` liga a página `/manutencao` servida pelo `proxy.ts`). A lista executável fica em `.env.example` e `lib/env.ts`, comparados pelo teste CT-001.
+
 ### SD-067: regras do esquema (MVP)
 
 - Variável marcada "Sim em P" é opcional no Zod e exigida por `superRefine` quando `VERCEL_ENV === 'production'`, com mensagem que diz qual falta e onde cadastrar, nunca o valor (template `env.ts` da skill).
@@ -512,6 +514,9 @@ Fora de `lib/env.ts`, de propósito:
 - `.env.example` tem exatamente as chaves do esquema, com placeholder obviamente falso (CT-BOOT-004).
 
 ### SD-068: scripts do `package.json` (MVP)
+
+Acréscimo da fundação (ADR 0027): `typecheck`. `test:e2e` e `instalacao:conferir` entram com a primeira tela e com o provisionamento.
+
 
 Os da skill (`dev`, `build`, `lint`, `test`, `test:integration`, `check:env`, `prebuild`, `db:migrate`, `db:migrate:conferir`, `db:status`, `db:reset:local`, `db:seed`, `db:seed:exemplos`) mais:
 
