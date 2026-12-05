@@ -4,7 +4,7 @@ Arquivo Figma: [FeedSM: Design System e Telas](https://www.figma.com/design/8BWZ
 
 - Link: https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K
 - fileKey: `8BWZwPyLpRqwpVbzWirW8K`
-- Situação: etapa 3A concluída (marca, fundamentos e componentes). As páginas 04 a 10 existem com o nome definitivo e serão preenchidas nas próximas etapas.
+- Situação: etapa 3A concluída (marca, fundamentos e componentes) e etapa 3B-1 concluída (página 05: acesso, portal do usuário e sistema). As demais páginas existem com o nome definitivo e serão preenchidas nas próximas etapas.
 - Data de referência: 05/12/2026.
 
 ## O que há nesta pasta
@@ -16,6 +16,8 @@ Arquivo Figma: [FeedSM: Design System e Telas](https://www.figma.com/design/8BWZ
 | `originalidade.md` | Pesquisa de referências do setor, o que foi evitado, limites da pesquisa e verificações pendentes. |
 | `fundamentos-e-tokens.md` | Todas as variáveis do Figma com valor claro e escuro, nome proposto para o Tailwind 4 e razões de contraste. |
 | `componentes.md` | Catálogo dos componentes: variantes, estados, propriedades e regras de uso. |
+| `telas-portal-acesso-e-sistema.md` | Telas de acesso, portal do usuário e sistema: identificador, rota, larguras e modos, requisitos cobertos, nós do Figma e notas de comportamento. |
+| `heuristicas-aplicadas.md` | Como as telas atendem as dez heurísticas de Nielsen e os princípios de Gestalt usados. |
 | `marca/` | Arquivos da marca: 13 SVG e 7 PNG. |
 
 ## Estrutura do arquivo Figma
@@ -27,7 +29,7 @@ Arquivo Figma: [FeedSM: Design System e Telas](https://www.figma.com/design/8BWZ
 | `02 Fundamentos` | 11 seções: cores primitivas, cores semânticas (claro e escuro), contraste, tipografia, espaço, raio, elevação e foco, densidade, grade e breakpoints, ícones, movimento. | Pronta |
 | `03 Componentes` | 72 ícones e 39 componentes, em 7 seções: Botão, Formulário, Dados do registro, Listas e navegação no conteúdo, Estrutura e retorno, Conversa e feed, Modos e densidades. | Pronta |
 | `04 Padrões` | Padrões de composição. | A preencher |
-| `05 Portal do Usuário` | Telas do portal. | A preencher |
+| `05 Portal do Usuário` | 29 telas em 137 quadros, em três grupos: Acesso (TELA-001 a TELA-006), Portal do usuário (TELA-010 a TELA-025) e Sistema (TELA-030 a TELA-036). Larguras 1280 e 360; claro e escuro nas principais. | Pronta (etapa 3B-1) |
 | `06 Atendimento` | Telas do atendente. | A preencher |
 | `07 Administração` | Telas de configuração. | A preencher |
 | `08 Relatórios` | Painéis e relatórios. | A preencher |
