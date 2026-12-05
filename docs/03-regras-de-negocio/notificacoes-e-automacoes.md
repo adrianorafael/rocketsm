@@ -1,6 +1,6 @@
 # Notificações e automações
 
-Este documento define quais eventos geram notificação no FeedSM, para quem, por quais canais (e-mail, Slack, Microsoft Teams e dentro do app, D-005), como a pessoa ajusta suas preferências, como o sistema agrupa mensagens e evita excesso, o idioma e os modelos de mensagem. A segunda parte descreve as automações "quando X, então Y", que ficam para a fase 2 (P-010); no MVP existem só as regras de notificação configuráveis e as ações automáticas fixas dos workflows. Faixa de IDs: RN-450 a RN-499. Detalhes técnicos de cada canal (provedor de e-mail, APIs de Slack e Teams, webhooks de saída) estão na faixa RN-550 a RN-599, em `07-integracoes/`.
+Este documento define quais eventos geram notificação no FeedSM, para quem, por quais canais (e-mail, Slack, Microsoft Teams e dentro do app, D-005), como a pessoa ajusta suas preferências, como o sistema agrupa mensagens e evita excesso, o idioma e os modelos de mensagem. A segunda parte descreve as automações "quando X, então Y", que ficam para a fase 2 (P-010); no MVP existem só as regras de notificação configuráveis e as ações automáticas fixas dos workflows. Faixa de IDs: RN-450 a RN-499. Detalhes técnicos de cada canal (provedor de e-mail, APIs de Slack e Teams, webhooks de saída) estão em RN-580 a RN-599, em `07-integracoes/`.
 
 Formato de cada regra: ID e título, fase, enunciado, justificativa quando não é óbvia, exemplo e critério de aceite. Textos de mensagem são propostas, a revisar na pesquisa de linguagem da spec.
 
@@ -30,7 +30,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-451. Canais (MVP)
 
-**Regra.** Canais do MVP: dentro do app (sino e feed), e-mail, Slack e Teams (D-005). Slack e Teams entregam para: mensagem direta à pessoa que vinculou a própria conta (RN-468) e canal do grupo, configurado pelo administrador por grupo. WhatsApp e SMS são fase 3.
+**Regra.** Canais do MVP: dentro do app (sino e feed), e-mail, Slack e Teams (D-005). O Slack entrega para mensagem direta à pessoa que vinculou a própria conta (RN-468) e para o canal do grupo; o Teams, no MVP, entrega só para o canal do grupo, pelo fluxo do app Workflows (P-022), e a mensagem direta no Teams chega com o bot, na Fase 2. Os canais de grupo são configurados pelo administrador por grupo. WhatsApp e SMS são fase 3.
 
 **Aceite.** **Dado** o grupo "Infraestrutura" com o canal "#infra-chamados" configurado, **Quando** um INC é atribuído ao grupo sem responsável, **Então** a mensagem aparece no canal com número, título, prioridade e link.
 
@@ -44,7 +44,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 **Regra.** Não podem ser desligadas: no app, todas; por pelo menos um canal fora do app, "Aprovação pedida", "Incidente grave declarado" (para quem é destinatário) e, para o solicitante, a confirmação de criação e a resolução do registro. A grade mostra esses itens com a explicação "Obrigatória: você precisa saber disso para o pedido andar."
 
-**Aceite.** **Dado** Rodrigo tentando desligar e-mail, Slack e Teams de "Aprovação pedida", **Quando** desliga o último canal, **Então** recebe "Mantenha pelo menos um canal para aprovações." e o canal continua ligado.
+**Aceite.** **Dado** Rodrigo tentando desligar e-mail e Slack de "Aprovação pedida", **Quando** desliga o último canal, **Então** recebe "Mantenha pelo menos um canal para aprovações." e o canal continua ligado.
 
 ### RN-454. Quem causou o evento não é notificado (MVP)
 
@@ -118,19 +118,19 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-467. Canal de grupo (MVP)
 
-**Regra.** O administrador associa a cada grupo um canal de Slack ou Teams (opcional) e escolhe os eventos enviados ao canal entre: registro criado no grupo, registro atribuído ao grupo sem responsável, SLA em risco, SLA violado, incidente grave. Mensagens de canal respeitam RN-031 (sensível) e RN-457. Como cada plataforma publica em canal é "a verificar": Slack em https://api.slack.com/messaging e Teams em https://learn.microsoft.com/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages.
+**Regra.** O administrador associa a cada grupo um canal de Slack ou Teams (opcional) e escolhe os eventos enviados ao canal entre: registro criado no grupo, registro atribuído ao grupo sem responsável, SLA em risco, SLA violado, incidente grave. Mensagens de canal respeitam RN-031 (sensível) e RN-457. No Teams, o MVP publica no canal pelo fluxo do app Workflows cadastrado para o grupo (RF-383, P-022); bot com mensagem proativa fica para a Fase 2. Como cada plataforma publica em canal é "a verificar": Slack em https://api.slack.com/messaging e Workflows do Teams em https://learn.microsoft.com/microsoftteams/platform/.
 
 **Aceite.** **Dado** o grupo "Redes" com canal no Teams e só o evento "SLA violado" ligado, **Quando** um INC do grupo é criado, **Então** nada é enviado ao canal.
 
 ### RN-468. Vínculo da conta de chat (MVP)
 
-**Regra.** A pessoa vincula a própria conta de Slack ou Teams nas preferências, por um fluxo de autorização iniciado no FeedSM. Sem vínculo, não recebe mensagem direta nem decide aprovação pelo chat. O administrador não vincula conta de outra pessoa, mas pode remover qualquer vínculo, com auditoria (RN-589). Desvincular é imediato. O fluxo de vínculo está em RN-588.
+**Regra.** A pessoa vincula a própria conta de Slack nas preferências, por um fluxo de autorização iniciado no FeedSM. Sem vínculo, não recebe mensagem direta nem decide aprovação pelo chat. No Teams, o MVP não tem mensagem direta nem vínculo de conta: os cartões vão aos canais dos grupos e os botões abrem páginas do FeedSM com login (P-022); vínculo e mensagem direta no Teams chegam com o bot, na Fase 2. O administrador não vincula conta de outra pessoa, mas pode remover qualquer vínculo, com auditoria (RN-589). Desvincular é imediato. O fluxo de vínculo está em RN-588.
 
 **Aceite.** **Dado** Rodrigo sem conta de Slack vinculada, **Quando** uma APR é criada para ele, **Então** nenhuma mensagem direta é enviada no Slack e ele recebe o e-mail.
 
 ### RN-469. Ações pelo chat (MVP)
 
-**Regra.** Pela mensagem direta, a pessoa vinculada pode: "Assumir" um registro do seu grupo, "Aprovar" e "Rejeitar" (RN-426) e "Abrir no FeedSM". Cada ação é revalidada no servidor do FeedSM com as permissões atuais da pessoa, como se viesse da tela.
+**Regra.** No Slack, pela mensagem direta ou pelo cartão do canal, a pessoa vinculada pode: "Assumir" um registro do seu grupo, "Aprovar" e "Rejeitar" (RN-426) e "Abrir no FeedSM". No Teams, no MVP, os mesmos botões abrem a página de confirmação do FeedSM (P-022). Cada ação é revalidada no servidor do FeedSM com as permissões atuais da pessoa, como se viesse da tela.
 
 **Aceite.** **Dado** Lucas que saiu do grupo "Service Desk N1" depois de receber a mensagem, **Quando** clica em "Assumir", **Então** a ação é recusada e a mensagem é atualizada para "Você não faz mais parte do grupo deste registro."
 

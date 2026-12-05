@@ -34,9 +34,9 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 | Coordenador, gestor de mudanças | Como agente, nos registros a que têm acesso | Idem | Idem | Idem |
 | Auditor | Não | Sim | Não | Sim |
 | Administrador | Como agente, se tiver acesso ao registro | Idem | Idem | Idem; em registro sensível, ver RN-030 |
-| Conta de integração | Conforme escopo do token (faixa RN-550 a RN-599) | Conforme escopo | Só com escopo explícito de escrita privada | Só com escopo explícito de leitura privada |
+| Conta de integração | Conforme escopo da chave (`notas_privadas:ler`, RN-558) | Conforme escopo | Só com escopo explícito de escrita privada | Só com escopo explícito de leitura privada |
 
-"Acesso ao registro" segue a matriz da faixa RN-500 a RN-549. Um agente que é solicitante de um registro atendido por outro grupo é tratado só como solicitante naquele registro (RN-372).
+"Acesso ao registro" segue RN-521 a RN-525 (grupos-e-times) e os níveis por tipo de RF-327. Um agente que é solicitante de um registro atendido por outro grupo é tratado só como solicitante naquele registro (RN-372).
 
 **Aceite.** **Dado** o beneficiário Bruno Carvalho, **Quando** ele tenta enviar pela API uma nota com `visibilidade = privada` no RITM0001311, **Então** a API recusa com "Você não pode escrever notas internas." e nada é gravado.
 
@@ -52,7 +52,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-353. Resposta por e-mail vira nota pública (MVP)
 
-**Regra.** Uma resposta ao e-mail de notificação de um registro, enviada por solicitante, beneficiário, pessoa em cópia ou agente com acesso, vira nota pública do registro, com o texto sem a parte citada e os anexos permitidos (RN-013). Agente que responde por e-mail sempre gera nota pública; nota interna por e-mail não existe. O reconhecimento do registro (threading) segue a faixa RN-550 a RN-599. Registro terminal segue RN-011.
+**Regra.** Uma resposta ao e-mail de notificação de um registro, enviada por solicitante, beneficiário, pessoa em cópia ou agente com acesso, vira nota pública do registro, com o texto sem a parte citada e os anexos permitidos (RN-013). Agente que responde por e-mail sempre gera nota pública; nota interna por e-mail não existe. O reconhecimento do registro (threading) segue RN-577 e a autenticação do remetente, RN-578. Registro terminal segue RN-011.
 
 **Aceite.** **Dado** o INC0004512 em `em_espera` com `aguardando_usuario`, **Quando** João Mendes responde o e-mail com "Reiniciei e continua igual" e um print, **Então** o texto e o print viram nota pública de João, e o INC volta para `em_atendimento` (RN-315).
 
@@ -96,7 +96,7 @@ A garantia está no banco: notas privadas ficam em estrutura separada (P-004) co
 
 ### RN-357. Webhook de saída (MVP)
 
-**Regra.** Eventos de nota privada não existem no catálogo de eventos de webhook de saída; o payload de qualquer evento (ex.: `registro.atualizado`) nunca inclui notas privadas. Ver faixa RN-550 a RN-599.
+**Regra.** Eventos de nota privada não existem no catálogo de eventos de webhook de saída; o payload de qualquer evento (ex.: `registro.atualizado`) nunca inclui notas privadas. Ver RN-580 e RN-595 a RN-598.
 
 **Aceite.** **Dado** um webhook de saída assinando todos os eventos do INC0004512, **Quando** um agente escreve nota interna, **Então** nenhuma entrega é feita para esse evento.
 

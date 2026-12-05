@@ -34,7 +34,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-004. Trilha imutável e quem a lê (MVP)
 
-**Regra.** Linhas da auditoria não podem ser alteradas nem excluídas por nenhum papel, nem pelo administrador. Há só duas remoções, ambas por rotina do sistema: a política de retenção (faixa RN-600 a RN-649), que remove linhas antigas, e a remoção do lote de demonstração (RN-661), que apaga a auditoria das linhas do lote e registra o resumo na auditoria geral. Leem a auditoria completa: `auditor` e `administrador`. Agentes veem o histórico do registro (mudanças de campos e estados), sem IP e sem identificador técnico. O solicitante vê só a linha do tempo pública (RN-033). Valores anteriores de notas privadas aparecem na auditoria só para quem pode ler notas privadas daquele registro.
+**Regra.** Linhas da auditoria não podem ser alteradas nem excluídas por nenhum papel, nem pelo administrador. A única remoção é a da política de retenção (RN-618), por rotina do sistema, que descarta a partição anual inteira vencida por migração revisada, nunca linha a linha. A remoção do lote de demonstração não apaga auditoria: as linhas de auditoria do lote levam `lote_demo_id`, ficam preservadas e são filtradas da interface (P-029, RN-661). Leem a auditoria completa: `auditor` e `administrador`. Agentes veem o histórico do registro (mudanças de campos e estados), sem IP e sem identificador técnico. O solicitante vê só a linha do tempo pública (RN-033). Valores anteriores de notas privadas aparecem na auditoria só para quem pode ler notas privadas daquele registro.
 
 **Aceite.** **Dado** um administrador autenticado, **Quando** ele tenta, por qualquer caminho da API, apagar uma linha da auditoria do INC0004512, **Então** a operação é recusada pelo banco e a tentativa gera um alerta de segurança.
 
@@ -72,7 +72,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-009. Perda de acesso por reatribuição (MVP)
 
-**Regra.** Depois de transferir um registro para outro grupo, o agente de origem continua lendo o registro só se tiver acesso por outra via (membro do novo grupo, regra de acesso por tipo de registro do seu grupo, ou ser solicitante). O FeedSM mostra, antes de confirmar, o aviso "Depois da transferência você pode deixar de ver este registro." Regras de acesso detalhadas: faixa RN-500 a RN-549.
+**Regra.** Depois de transferir um registro para outro grupo, o agente de origem continua lendo o registro só se tiver acesso por outra via (membro do novo grupo, regra de acesso por tipo de registro do seu grupo, ou ser solicitante). O FeedSM mostra, antes de confirmar, o aviso "Depois da transferência você pode deixar de ver este registro." Regras de acesso detalhadas: RN-524 e RN-528 (grupos-e-times).
 
 **Aceite.** **Dado** a agente Juliana Alves sem acesso geral a incidentes, **Quando** ela transfere o INC0004512 para "Banco de Dados", **Então** o registro sai da lista dela e um acesso direto pela URL retorna "Você não tem acesso a este registro."
 
@@ -88,7 +88,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 **Regra.** Um registro em estado terminal (glossário, seção 2) não muda de estado nem de campos de atendimento, exceto pelas reaberturas da RN-012. Continua aceitando: nota privada de agente, vínculo novo, anexo em nota privada e justificativa de violação de SLA. Nota pública em registro terminal é recusada, com a orientação de reabrir (onde permitido) ou abrir um novo registro.
 
-**Aceite.** **Dado** o INC0004512 em `fechado`, **Quando** o solicitante responde o último e-mail do registro, **Então** a resposta não vira nota no INC0004512; o FeedSM cria um incidente novo com vínculo `relacionado` ao INC0004512 e avisa o solicitante do novo número (regra de e-mail na faixa RN-550 a RN-599).
+**Aceite.** **Dado** o INC0004512 em `fechado`, **Quando** o solicitante responde o último e-mail do registro, **Então** a resposta não vira nota no INC0004512; o FeedSM cria um incidente novo com vínculo `relacionado` ao INC0004512 e avisa o solicitante do novo número (threading em RN-577 e RN-353; a resposta a registro terminal segue esta regra).
 
 ### RN-012. Reabertura e prazos (MVP)
 
@@ -136,7 +136,7 @@ Reabrir exige nota com o motivo (pública quando quem reabre é o solicitante; p
 
 ### RN-016. Registro de atendimento nunca é excluído fisicamente (MVP)
 
-**Regra.** Nenhum registro da tabela base (REQ, RITM, tarefas, INC, PRB, CHG, APR, KB) é apagado pela aplicação, por nenhum papel. Registro aberto por engano é cancelado (com motivo); rascunho de mudança é descartado indo para `cancelada` com o motivo "rascunho descartado"; artigo é arquivado. Notas são excluídas só logicamente (RN-371). A única remoção física permitida é a do lote de demonstração (RN-661). Itens do carrinho ainda não submetidos não são registros e podem ser removidos.
+**Regra.** Nenhum registro da tabela base (REQ, RITM, tarefas, INC, PRB, CHG, APR, KB) é apagado pela aplicação, por nenhum papel. Registro aberto por engano é cancelado (com motivo); rascunho de mudança é descartado indo para `cancelada` com o motivo "rascunho descartado"; artigo é arquivado. Notas são excluídas só logicamente (RN-371). A única remoção física permitida é a dos dados de negócio do lote de demonstração (RN-661), que preserva a auditoria (P-029). Itens do carrinho ainda não submetidos não são registros e podem ser removidos.
 
 **Por quê.** Histórico de atendimento é prova de cumprimento de SLA, de auditoria e de LGPD.
 
@@ -144,7 +144,7 @@ Reabrir exige nota com o motivo (pública quando quem reabre é o solicitante; p
 
 ### RN-017. Anonimização LGPD não é exclusão (MVP)
 
-**Regra.** Quando um titular pede eliminação de dados (LGPD) e o pedido é deferido, o FeedSM anonimiza os dados pessoais (nome, e-mail, telefone, texto livre identificado) nos registros e notas, mas mantém o registro, o número, as datas, os estados e os relógios de SLA. O procedimento, os prazos e o que é anonimizado ficam na faixa RN-600 a RN-649 (`05-dados/retencao-e-lgpd.md`).
+**Regra.** Quando um titular pede eliminação de dados (LGPD) e o pedido é deferido, o FeedSM anonimiza os dados pessoais (nome, e-mail, telefone, texto livre identificado) nos registros e notas, mas mantém o registro, o número, as datas, os estados e os relógios de SLA. O procedimento, os prazos e o que é anonimizado ficam em RN-612 e RN-615 (`05-dados/retencao-e-lgpd.md`).
 
 **Aceite.** **Dado** o pedido de eliminação de João Mendes deferido, **Quando** a anonimização roda, **Então** o INC0004512 continua existindo com o solicitante exibido como "Titular anonimizado" e o relatório de SLA de novembro não muda.
 
@@ -256,7 +256,7 @@ As tarefas abertas de A são canceladas em cascata. O solicitante de A recebe um
 
 ### RN-030. Restrição extra para registros sensíveis (MVP)
 
-**Regra.** Itens de catálogo e categorias de incidente podem ser marcados como sensíveis (ex.: "Desligamento de colaborador", "Denúncia de assédio", "Incidente de segurança da informação"). O registro criado a partir deles recebe `sensivel = true`, que só o administrador e o coordenador do grupo atribuído podem tirar (ação auditada). Registro sensível só é lido por: solicitante, beneficiário, membros dos grupos atribuídos ao registro e às suas tarefas (cada um no limite da RN-115), aprovadores designados (durante e depois da decisão) e `auditor`. O `administrador` não lê o conteúdo por padrão; vê número, tipo, estado e grupo. A regra vale na RLS do banco, não só na tela. Detalhes de papéis: faixa RN-500 a RN-549.
+**Regra.** Itens de catálogo e categorias de incidente podem ser marcados como sensíveis (ex.: "Desligamento de colaborador", "Denúncia de assédio", "Incidente de segurança da informação"). O registro criado a partir deles recebe `sensivel = true`, que só o administrador e o coordenador do grupo atribuído podem tirar (ação auditada). Registro sensível só é lido por: solicitante, beneficiário, membros dos grupos atribuídos ao registro e às suas tarefas (cada um no limite da RN-115), aprovadores designados (durante e depois da decisão) e `auditor`. O `administrador` não lê o conteúdo por padrão; vê número, tipo, estado e grupo. A regra vale na RLS do banco, não só na tela. Detalhes de papéis e grupos: RN-515 (autenticacao-e-papeis) e RN-525 (grupos-e-times).
 
 **Por quê.** Pedido de RH e incidente de segurança não podem ficar visíveis a todo o Service Desk.
 
@@ -292,7 +292,7 @@ As tarefas abertas de A são canceladas em cascata. O solicitante de A recebe um
 
 ### RN-035. O que o solicitante e o beneficiário nunca veem (MVP)
 
-**Regra.** Nunca veem: notas privadas e seus anexos; tarefas filhas (SCTASK, ITASK, PTASK, CTASK); prioridade, impacto calculado, relógios internos e violações; vínculos com PRB e CHG (RN-026); trilha de auditoria; registros de outros solicitantes; nome completo de quem está na fila. A regra vale em toda saída: tela, API, e-mail, feed, busca e exportação (detalhe das notas em RN-350 em diante).
+**Regra.** Nunca veem: notas privadas e seus anexos; tarefas filhas (SCTASK, ITASK, PTASK, CTASK); prioridade, impacto calculado, relógios internos e violações; vínculos com PRB e CHG (RN-026); trilha de auditoria; registros de outros solicitantes; nome completo de quem está na fila. A regra vale em toda saída: tela, API, e-mail, feed, busca e exportação (detalhe das notas em RN-351 e RN-355 a RN-359).
 
 **Aceite.** **Dado** o RITM0001311 com a SCTASK0002047 e duas notas privadas, **Quando** o beneficiário chama a API de registros com o próprio token pedindo o RITM, **Então** a resposta não traz tarefas nem notas privadas, e um pedido direto pela SCTASK0002047 retorna "não encontrado".
 
@@ -372,7 +372,7 @@ O modo demonstração atende D-009 com os dois formatos de P-008 e o tratamento 
 
 ### RN-652. Só o administrador carrega e remove (MVP)
 
-**Regra.** Só `administrador` carrega ou remove lote, com confirmação que nomeia o que acontece: "Carregar o lote de demonstração 'Empresa Exemplo'? Serão criados 60 usuários fictícios, 12 grupos e cerca de 900 registros. Nenhum e-mail será enviado." Uma instalação tem no máximo um lote carregado por vez.
+**Regra.** Só `administrador` carrega ou remove lote, com confirmação que nomeia o que acontece: "Carregar o lote de demonstração 'Empresa Exemplo'? Serão criados 300 usuários fictícios, 12 grupos e cerca de 900 registros. Nenhum e-mail será enviado." Uma instalação tem no máximo um lote carregado por vez.
 
 **Aceite.** **Dado** um lote já carregado, **Quando** o administrador tenta carregar outro, **Então** recebe "Já existe um lote de demonstração carregado. Remova o lote atual antes de carregar outro."
 
@@ -384,7 +384,7 @@ O modo demonstração atende D-009 com os dois formatos de P-008 e o tratamento 
 
 ### RN-654. Conteúdo do lote (MVP)
 
-**Regra.** O lote padrão "Empresa Exemplo" traz uma empresa fictícia de 300 pessoas com nomes brasileiros fictícios, 2 portais (TI e RH), 25 itens de catálogo, 12 grupos com coordenadores, 15 serviços, cerca de 400 INC, 150 REQ com 220 RITM e suas SCTASK, 20 PRB (5 com erro conhecido publicado), 30 CHG dos três tipos com janelas no calendário (incluindo um conflito e uma janela de congelamento), 40 artigos, aprovações em todos os estados e violações de SLA suficientes para o painel operacional mostrar risco. Nenhum dado real, nenhum CPF válido, telefones no padrão fictício (11) 90000-0000.
+**Regra.** O lote padrão "Empresa Exemplo" traz uma empresa fictícia de 300 pessoas, todas com conta de usuário fictícia e nomes brasileiros fictícios (35 delas agentes, coordenadores, gestores de mudança ou administradores, dentro do porte D-003), 2 portais (TI e RH), 25 itens de catálogo, 12 grupos com coordenadores, 15 serviços, cerca de 900 registros principais (480 INC, 150 REQ com 220 RITM, 20 PRB com 5 erros conhecidos publicados, 30 CHG), mais as SCTASK, ITASK, PTASK e CTASK desses registros; as 30 CHG são dos três tipos com janelas no calendário (incluindo um conflito e uma janela de congelamento). O lote traz ainda 40 artigos, aprovações em todos os estados e violações de SLA suficientes para o painel operacional mostrar risco. Nenhum dado real, nenhum CPF válido, telefones no padrão fictício (11) 90000-0000.
 
 **Aceite.** **Dado** o lote carregado, **Quando** o apresentador abre o calendário de mudanças da semana corrente, **Então** vê ao menos uma mudança marcada com conflito e uma janela de congelamento.
 
@@ -430,9 +430,9 @@ O modo demonstração atende D-009 com os dois formatos de P-008 e o tratamento 
 
 ### RN-661. Remoção total por lote (MVP)
 
-**Regra.** "Remover lote de demonstração" apaga fisicamente todas as linhas com o `lote_demo_id` (inclusive arquivos no Storage, relógios, auditoria e eventos de feed do lote), numa operação que, se falhar, não deixa remoção parcial visível e pode ser retomada. Ao final, registra na auditoria geral (que não pertence ao lote) a quantidade removida por tabela. É a única exclusão física de registros admitida (RN-016).
+**Regra.** "Remover lote de demonstração" apaga fisicamente as linhas de negócio com o `lote_demo_id` (registros, notas, aprovações, vínculos, relógios, eventos de feed, notificações, usuários e contas do Auth fictícios, configurações do lote e arquivos no Storage), numa operação que, se falhar, não deixa remoção parcial visível e pode ser retomada. A auditoria não é apagada (P-029): as linhas de auditoria do lote mantêm o `lote_demo_id`, deixam de aparecer na interface e só saem pela retenção (RN-618). Ao final, registra na auditoria a quantidade removida por tabela. É a única exclusão física de registros admitida (RN-016).
 
-**Aceite.** **Dado** um lote com 907 registros, **Quando** o administrador confirma a remoção, **Então** uma consulta por `lote_demo_id` em todas as tabelas retorna zero linhas e a auditoria geral registra "Lote Empresa Exemplo removido: 907 registros, 60 usuários, 12 grupos".
+**Aceite.** **Dado** um lote com 907 registros, **Quando** o administrador confirma a remoção, **Então** uma consulta por `lote_demo_id` em todas as tabelas, exceto `auditoria`, retorna zero linhas, as linhas de auditoria do lote continuam no banco e fora da tela de auditoria, e a auditoria registra "Lote Empresa Exemplo removido: 907 registros, 300 usuários, 12 grupos".
 
 ### RN-662. Dado real nunca depende de dado de demonstração (MVP)
 

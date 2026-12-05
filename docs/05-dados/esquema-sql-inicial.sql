@@ -94,6 +94,10 @@ create table if not exists public.instalacao (
   retencao_logs_dias        smallint    not null default 90 check (retencao_logs_dias between 7 and 730),
   retencao_notificacoes_dias smallint   not null default 180 check (retencao_notificacoes_dias between 7 and 730),
   modo_demo_ativo           boolean     not null default false,
+  -- Padrões citados no painel (painel-de-administracao.md): grupo que recebe
+  -- o que chega sem grupo e comitê de mudanças padrão. FKs na seção 4.
+  grupo_padrao_atendimento_id bigint,
+  grupo_cab_padrao_id       bigint,
   bootstrap_concluido_em    timestamptz,
   criado_em                 timestamptz not null default now(),
   atualizado_em             timestamptz not null default now()
@@ -191,11 +195,24 @@ create table if not exists public.grupos (
   restrito                 boolean     not null default false,
   atribuicao               text        not null default 'manual'
                                        check (atribuicao in ('manual', 'rodizio')),
+  -- RF-325: calendário de expediente, canal de chat e SLA de tarefa padrão.
+  -- FKs para calendarios e definicoes_sla na seção 6 (criadas depois).
+  calendario_id            bigint,
+  definicao_sla_padrao_id  bigint,
+  canal_chat               text        not null default 'nenhum'
+                                       check (canal_chat in ('nenhum', 'slack', 'teams')),
+  canal_slack_id           text        check (canal_slack_id ~ '^[A-Z0-9]{8,20}$'),
+  -- URL do fluxo do Teams Workflows: segredo recuperável (CTRL-018), cifrado
+  -- no servidor e omitido da auditoria.
+  canal_teams_url_cifrada  bytea,
   ativo                    boolean     not null default true,
   lote_demo_id             uuid        references public.lotes_demo (id) on delete cascade,
   criado_em                timestamptz not null default now(),
   atualizado_em            timestamptz not null default now(),
-  constraint ck_grupos_pai_diferente check (pai_id is null or pai_id <> id)
+  constraint ck_grupos_pai_diferente check (pai_id is null or pai_id <> id),
+  constraint ck_grupos_canal check (
+    (canal_chat <> 'slack' or canal_slack_id is not null)
+    and (canal_chat <> 'teams' or canal_teams_url_cifrada is not null))
 );
 alter table public.grupos enable row level security;
 create unique index if not exists uq_grupos_nome on public.grupos (lower(nome));
@@ -203,6 +220,17 @@ create index if not exists idx_grupos_pai on public.grupos (pai_id);
 create index if not exists idx_grupos_lote_demo on public.grupos (lote_demo_id) where lote_demo_id is not null;
 create or replace trigger trg_grupos_atualizado_em before update on public.grupos
   for each row execute function privado.definir_atualizado_em();
+
+do $$ begin
+  alter table public.instalacao
+    add constraint fk_instalacao_grupo_padrao foreign key (grupo_padrao_atendimento_id)
+    references public.grupos (id) on delete set null;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.instalacao
+    add constraint fk_instalacao_grupo_cab foreign key (grupo_cab_padrao_id)
+    references public.grupos (id) on delete set null;
+exception when duplicate_object then null; end $$;
 
 create table if not exists public.membros_grupo (
   grupo_id       bigint      not null references public.grupos (id) on delete cascade,
@@ -216,14 +244,18 @@ alter table public.membros_grupo enable row level security;
 -- usuario_id em primeiro: é a coluna que as funções de RLS filtram.
 create index if not exists idx_membros_grupo_usuario on public.membros_grupo (usuario_id, grupo_id);
 
--- Acesso de leitura ou atendimento de um grupo a um tipo de registro
--- inteiro, além dos registros atribuídos a ele.
+-- Nível de acesso de um grupo a um tipo de registro (RF-327), quatro níveis:
+--   nenhum             : nem os atribuídos ao grupo
+--   ler_atribuidos     : lê os atribuídos ao grupo, não altera
+--   atender_atribuidos : lê e atende os atribuídos ao grupo (padrão sem linha)
+--   ler_todos          : lê todos do tipo e atende os atribuídos ao grupo
+-- Sem linha vale atender_atribuidos (premissa da consolidação, relatório).
 create table if not exists public.acessos_grupo_tipo (
   grupo_id    bigint not null references public.grupos (id) on delete cascade,
   tipo        text   not null check (tipo in ('requisicao', 'item_requisicao', 'tarefa_catalogo',
                                               'incidente', 'tarefa_incidente', 'problema',
-                                              'tarefa_problema', 'mudanca', 'tarefa_mudanca')),
-  nivel       text   not null check (nivel in ('ler', 'atender')),
+                                              'tarefa_problema', 'mudanca', 'tarefa_mudanca', 'artigo')),
+  nivel       text   not null check (nivel in ('nenhum', 'ler_atribuidos', 'atender_atribuidos', 'ler_todos')),
   primary key (grupo_id, tipo)
 );
 alter table public.acessos_grupo_tipo enable row level security;
@@ -274,29 +306,68 @@ create table if not exists public.matriz_prioridade (
 );
 alter table public.matriz_prioridade enable row level security;
 
+-- Códigos de resolução (RN-163, RF-339): domínio editável. O administrador
+-- muda rótulo, inativa e cria códigos; os de sistema (de_sistema) não mudam
+-- de valor nem são inativados. incidentes.codigo_resolucao aponta para cá.
+create table if not exists public.codigos_resolucao (
+  codigo      text     primary key check (codigo ~ '^[a-z][a-z0-9_]{2,59}$'),
+  tipo        text     not null default 'incidente' check (tipo in ('incidente', 'problema')),
+  rotulo      text     not null check (char_length(rotulo) between 1 and 80),
+  de_sistema  boolean  not null default false,
+  ativo       boolean  not null default true,
+  ordem       smallint not null default 0,
+  constraint ck_codigos_resolucao_sistema check (not de_sistema or ativo)
+);
+alter table public.codigos_resolucao enable row level security;
+
+-- Motivos de cancelamento (RN-118, RF-339): domínio editável por tipo.
+create table if not exists public.motivos_cancelamento (
+  id          bigint   generated always as identity primary key,
+  tipo        text     not null check (tipo in ('requisicao', 'item_requisicao', 'tarefa_catalogo',
+                                                'incidente', 'tarefa_incidente', 'problema',
+                                                'tarefa_problema', 'mudanca', 'tarefa_mudanca')),
+  rotulo      text     not null check (char_length(rotulo) between 1 and 80),
+  uso         text     not null default 'ambos' check (uso in ('solicitante', 'agente', 'ambos')),
+  exige_texto boolean  not null default false,
+  ativo       boolean  not null default true,
+  ordem       smallint not null default 0
+);
+alter table public.motivos_cancelamento enable row level security;
+create unique index if not exists uq_motivos_cancelamento on public.motivos_cancelamento (tipo, lower(rotulo));
+
+-- Categoria de incidente pode ser sensível (RN-030): o registro nasce com
+-- sensivel = true e grupo_restrito_id da categoria.
 create table if not exists public.categorias_registro (
   id        bigint  generated always as identity primary key,
   tipo      text    not null check (tipo in ('incidente', 'problema', 'mudanca', 'item_requisicao')),
   nome      text    not null check (char_length(nome) between 1 and 80),
   pai_id    bigint  references public.categorias_registro (id) on delete restrict,
-  ativo     boolean not null default true
+  sensivel  boolean not null default false,
+  grupo_restrito_id bigint references public.grupos (id) on delete restrict,
+  ativo     boolean not null default true,
+  constraint ck_categorias_registro_sensivel check (not sensivel or grupo_restrito_id is not null)
 );
 alter table public.categorias_registro enable row level security;
 create index if not exists idx_categorias_registro_pai on public.categorias_registro (pai_id);
+create index if not exists idx_categorias_registro_grupo_restrito on public.categorias_registro (grupo_restrito_id);
 create unique index if not exists uq_categorias_registro on public.categorias_registro (tipo, lower(nome), coalesce(pai_id, 0));
 
--- CMDB leve: serviço afetado é campo simples.
+-- CMDB leve: serviço afetado é campo simples. dono_id alimenta a regra de
+-- aprovação "dono do serviço" (RN-402) e RF-338.
 create table if not exists public.servicos (
   id                bigint  generated always as identity primary key,
   nome              text    not null check (char_length(nome) between 1 and 120),
   descricao         text    check (char_length(descricao) <= 500),
   criticidade       text    not null default 'media' check (criticidade in ('alta', 'media', 'baixa')),
   grupo_suporte_id  bigint  references public.grupos (id) on delete set null,
+  dono_id           uuid    references public.perfis (id) on delete set null,
+  janela_manutencao text    check (char_length(janela_manutencao) <= 200),
   ativo             boolean not null default true
 );
 alter table public.servicos enable row level security;
 create unique index if not exists uq_servicos_nome on public.servicos (lower(nome));
 create index if not exists idx_servicos_grupo on public.servicos (grupo_suporte_id);
+create index if not exists idx_servicos_dono on public.servicos (dono_id);
 
 -- ---------------------------------------------------------------------
 -- 6. SLA: calendários, feriados, definições, escalonamento
@@ -367,6 +438,18 @@ create table if not exists public.regras_escalonamento (
 alter table public.regras_escalonamento enable row level security;
 create index if not exists idx_regras_escalonamento_def on public.regras_escalonamento (definicao_sla_id);
 create index if not exists idx_regras_escalonamento_grupo on public.regras_escalonamento (grupo_alvo_id);
+
+-- FKs do grupo para calendário e SLA padrão (RF-325), agora que existem.
+do $$ begin
+  alter table public.grupos
+    add constraint fk_grupos_calendario foreign key (calendario_id) references public.calendarios (id) on delete set null;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.grupos
+    add constraint fk_grupos_sla_padrao foreign key (definicao_sla_padrao_id) references public.definicoes_sla (id) on delete set null;
+exception when duplicate_object then null; end $$;
+create index if not exists idx_grupos_calendario on public.grupos (calendario_id);
+create index if not exists idx_grupos_sla_padrao on public.grupos (definicao_sla_padrao_id);
 
 -- ---------------------------------------------------------------------
 -- 7. Portais, catálogo, formulários, modelos de tarefas, carrinho
@@ -459,16 +542,19 @@ create table if not exists public.itens_catalogo (
   grupo_restrito_id     bigint      references public.grupos (id) on delete restrict,
   grupo_padrao_id       bigint      references public.grupos (id) on delete set null,
   modelo_tarefas_id     bigint      references public.modelos_tarefas (id) on delete set null,
-  exige_aprovacao       text        not null default 'nenhuma'
-                                    check (exige_aprovacao in ('nenhuma', 'gestor', 'grupo', 'gestor_e_grupo')),
-  grupo_aprovacao_id    bigint      references public.grupos (id) on delete set null,
+  -- Aprovações do item: níveis em niveis_aprovacao (RN-401 a RN-405).
+  aprovador_substituto_id uuid      references public.perfis (id) on delete set null,
+  -- Disponível pela API (requisicoes:escrever, 07-integracoes). Item
+  -- sensível nunca é disponível pela API no MVP.
+  disponivel_api        boolean     not null default false,
   versao_formulario_atual_id bigint,
   imagem_caminho        text        check (char_length(imagem_caminho) <= 500),
   lote_demo_id          uuid        references public.lotes_demo (id) on delete cascade,
   criado_em             timestamptz not null default now(),
   atualizado_em         timestamptz not null default now(),
   constraint ck_itens_catalogo_sensivel check (not sensivel or grupo_restrito_id is not null),
-  constraint ck_itens_catalogo_anonimo check (not publico_anonimo or (publicado and not sensivel))
+  constraint ck_itens_catalogo_anonimo check (not publico_anonimo or (publicado and not sensivel)),
+  constraint ck_itens_catalogo_api check (not (disponivel_api and sensivel))
 );
 alter table public.itens_catalogo enable row level security;
 create index if not exists idx_itens_catalogo_categoria on public.itens_catalogo (categoria_id);
@@ -476,7 +562,7 @@ create index if not exists idx_itens_catalogo_publicado on public.itens_catalogo
 create index if not exists idx_itens_catalogo_grupo_restrito on public.itens_catalogo (grupo_restrito_id);
 create index if not exists idx_itens_catalogo_grupo_padrao on public.itens_catalogo (grupo_padrao_id);
 create index if not exists idx_itens_catalogo_modelo on public.itens_catalogo (modelo_tarefas_id);
-create index if not exists idx_itens_catalogo_grupo_aprovacao on public.itens_catalogo (grupo_aprovacao_id);
+create index if not exists idx_itens_catalogo_substituto on public.itens_catalogo (aprovador_substituto_id);
 create index if not exists idx_itens_catalogo_lote_demo on public.itens_catalogo (lote_demo_id) where lote_demo_id is not null;
 create or replace trigger trg_itens_catalogo_atualizado_em before update on public.itens_catalogo
   for each row execute function privado.definir_atualizado_em();
@@ -505,6 +591,60 @@ create table if not exists public.acessos_item_catalogo (
 );
 alter table public.acessos_item_catalogo enable row level security;
 create index if not exists idx_acessos_item_catalogo_grupo on public.acessos_item_catalogo (grupo_id);
+
+-- Grupos com acesso sensível (RF-330): lista explícita por item sensível ou
+-- por categoria sensível, além do grupo_restrito_id principal. A lista
+-- prevalece sobre "ler todos do tipo" e sobre herança de hierarquia.
+create table if not exists public.grupos_acesso_sensivel (
+  id                bigint generated always as identity primary key,
+  item_catalogo_id  bigint references public.itens_catalogo (id) on delete cascade,
+  categoria_id      bigint references public.categorias_registro (id) on delete cascade,
+  grupo_id          bigint not null references public.grupos (id) on delete cascade,
+  constraint ck_grupos_acesso_sensivel_alvo check ((item_catalogo_id is null) <> (categoria_id is null))
+);
+alter table public.grupos_acesso_sensivel enable row level security;
+create unique index if not exists uq_grupos_sensivel_item on public.grupos_acesso_sensivel (item_catalogo_id, grupo_id) where item_catalogo_id is not null;
+create unique index if not exists uq_grupos_sensivel_categoria on public.grupos_acesso_sensivel (categoria_id, grupo_id) where categoria_id is not null;
+create index if not exists idx_grupos_sensivel_grupo on public.grupos_acesso_sensivel (grupo_id);
+
+-- Níveis de aprovação (RN-401, RN-404, RN-405): de um item de catálogo ou de
+-- um tipo e risco de mudança (RN-265 a RN-268). Níveis correm em série; dentro
+-- do nível, as APR correm em paralelo segundo o modo.
+create table if not exists public.niveis_aprovacao (
+  id                bigint   generated always as identity primary key,
+  item_catalogo_id  bigint   references public.itens_catalogo (id) on delete cascade,
+  tipo_mudanca      text     check (tipo_mudanca in ('normal', 'emergencial')),
+  risco_mudanca     text     check (risco_mudanca in ('alto', 'medio', 'baixo')),
+  nivel             smallint not null check (nivel between 1 and 10),
+  modo              text     not null check (modo in ('todos', 'qualquer_um', 'maioria')),
+  prazo_horas       smallint not null default 48 check (prazo_horas between 1 and 720),
+  ativo             boolean  not null default true,
+  constraint ck_niveis_aprovacao_alvo check ((item_catalogo_id is null) <> (tipo_mudanca is null))
+);
+alter table public.niveis_aprovacao enable row level security;
+create unique index if not exists uq_niveis_aprovacao_item on public.niveis_aprovacao (item_catalogo_id, nivel) where item_catalogo_id is not null;
+create unique index if not exists uq_niveis_aprovacao_mudanca on public.niveis_aprovacao (tipo_mudanca, coalesce(risco_mudanca, ''), nivel) where tipo_mudanca is not null;
+
+-- Regras do nível (RN-402): quem é designado. Uma regra de grupo gera uma APR
+-- por membro ativo.
+create table if not exists public.regras_aprovacao (
+  id               bigint generated always as identity primary key,
+  nivel_id         bigint not null references public.niveis_aprovacao (id) on delete cascade,
+  tipo_aprovador   text   not null check (tipo_aprovador in ('gestor_beneficiario', 'gestor_solicitante',
+                                                             'dono_servico', 'grupo', 'pessoa_fixa')),
+  grupo_id         bigint references public.grupos (id) on delete restrict,
+  pessoa_id        uuid   references public.perfis (id) on delete restrict,
+  servico_id       bigint references public.servicos (id) on delete restrict,
+  constraint ck_regras_aprovacao_alvo check (
+    (tipo_aprovador = 'grupo') = (grupo_id is not null)
+    and (tipo_aprovador = 'pessoa_fixa') = (pessoa_id is not null)
+    and (tipo_aprovador = 'dono_servico' or servico_id is null))
+);
+alter table public.regras_aprovacao enable row level security;
+create index if not exists idx_regras_aprovacao_nivel on public.regras_aprovacao (nivel_id);
+create index if not exists idx_regras_aprovacao_grupo on public.regras_aprovacao (grupo_id);
+create index if not exists idx_regras_aprovacao_pessoa on public.regras_aprovacao (pessoa_id);
+create index if not exists idx_regras_aprovacao_servico on public.regras_aprovacao (servico_id);
 
 -- Rascunho editável das variáveis. Ao publicar, vira uma versão imutável.
 create table if not exists public.variaveis_item (
@@ -578,33 +718,86 @@ create index if not exists idx_itens_carrinho_beneficiario on public.itens_carri
 -- ---------------------------------------------------------------------
 -- 8. Integrações (origens antes de tarefas, por causa da FK)
 -- ---------------------------------------------------------------------
--- Token guardado só como hash SHA-256; o prefixo (8 caracteres) identifica
--- o token na tela sem revelá-lo.
+-- Conta de integração (P-013, RN-551, RN-556): cada chave de API, origem de
+-- webhook e caixa de e-mail de entrada é uma linha. Desenho de
+-- 07-integracoes/entrada-api-webhooks-email.md, seções 1.1, 2.2, 3.1 e 6.1.
+-- Chave de API e token de cabeçalho: só prefixo (8 caracteres, localiza e
+-- exibe) e hash_chave = SHA-256 do valor inteiro (RN-553, CTRL-006).
+-- Segredo HMAC ou Basic: recuperável, guardado cifrado (RN-565, CTRL-018).
 create table if not exists public.origens_integracao (
   id                 bigint      generated always as identity primary key,
   nome               text        not null check (char_length(nome) between 1 and 120),
   tipo               text        not null check (tipo in ('api_rest', 'webhook_generico', 'alertmanager',
-                                                          'grafana', 'email', 'slack', 'teams')),
-  token_prefixo      text        check (char_length(token_prefixo) = 8),
-  token_hash         bytea       check (octet_length(token_hash) = 32),
-  escopos            text[]      not null default '{incidentes:escrever}',
-  ips_permitidos     inet[],
+                                                          'grafana', 'email')),
+  modo_autenticacao  text        not null check (modo_autenticacao in ('chave_api', 'token_cabecalho',
+                                                                      'hmac_sha256', 'basic', 'provedor_email')),
+  identificador_publico text     unique check (identificador_publico ~ '^whk_[A-Za-z0-9]{10,32}$'),
+  prefixo            text        check (prefixo ~ '^[A-Z0-9]{8}$'),
+  hash_chave         bytea       check (octet_length(hash_chave) = 32),
+  segredo_cifrado    bytea,
+  escopos            text[]      not null default '{incidentes:escrever}'
+                                 check (cardinality(escopos) > 0 and escopos <@ array[
+                                   'incidentes:ler', 'incidentes:escrever', 'notas_publicas:escrever',
+                                   'notas_privadas:ler', 'notas_privadas:escrever', 'requisicoes:escrever',
+                                   'requisicoes:ler', 'registros:status']::text[]),
+  -- Escopo sensível exige a marcação "equivalente a agente" (RN-558).
+  equivalente_agente boolean     not null default false,
+  -- Grupos alcançados: lista em grupos_origem_integracao ou todos, marcado
+  -- explicitamente (RN-556).
+  todos_os_grupos    boolean     not null default false,
+  responsavel_id     uuid        not null references public.perfis (id) on delete restrict,
+  -- Solicitante padrão (P-024, RN-551): usuário real, obrigatório para ativar
+  -- origem de webhook.
+  solicitante_padrao_id uuid     references public.perfis (id) on delete restrict,
   grupo_padrao_id    bigint      references public.grupos (id) on delete set null,
-  solicitante_padrao_id uuid     references public.perfis (id) on delete set null,
-  janela_deduplicacao_minutos integer not null default 60 check (janela_deduplicacao_minutos between 1 and 10080),
+  -- Caixa de e-mail (seção 6 de 07).
+  endereco_email     text        unique check (char_length(endereco_email) <= 254),
+  portal_id          bigint      references public.portais (id) on delete set null,
+  tipo_registro_criado text      not null default 'incidente' check (tipo_registro_criado in ('incidente', 'item_requisicao')),
+  politica_remetente text        not null default 'quarentena' check (politica_remetente in ('quarentena', 'aceitar_dominios')),
+  dominios_aceitos   text[]      not null default '{}',
+  ips_permitidos     cidr[],
+  exige_idempotencia boolean     not null default true,
+  -- Deduplicação, reincidência, correlação e auto-resolução (RN-571 a RN-576).
   auto_resolver      boolean     not null default false,
-  ativo              boolean     not null default true,
+  janela_reincidencia_horas smallint not null default 4 check (janela_reincidencia_horas between 0 and 72),
+  janela_correlacao_minutos smallint not null default 30 check (janela_correlacao_minutos between 0 and 240),
+  estado             text        not null default 'suspensa' check (estado in ('ativa', 'suspensa', 'revogada')),
+  validade_ate       timestamptz,
   ultimo_uso_em      timestamptz,
-  expira_em          timestamptz,
   criado_por         uuid        references public.perfis (id) on delete set null,
   criado_em          timestamptz not null default now(),
-  revogado_em        timestamptz
+  revogado_em        timestamptz,
+  revogado_por       uuid        references public.perfis (id) on delete set null,
+  constraint ck_origens_escopo_sensivel check (not ('notas_privadas:ler' = any (escopos)) or equivalente_agente),
+  constraint ck_origens_credencial check (
+    (modo_autenticacao not in ('chave_api', 'token_cabecalho') or (prefixo is not null and hash_chave is not null))
+    and (modo_autenticacao not in ('hmac_sha256', 'basic') or segredo_cifrado is not null)),
+  constraint ck_origens_webhook check (tipo not in ('webhook_generico', 'alertmanager', 'grafana') or identificador_publico is not null),
+  constraint ck_origens_solicitante check (
+    estado <> 'ativa' or tipo not in ('webhook_generico', 'alertmanager', 'grafana', 'email') or solicitante_padrao_id is not null),
+  constraint ck_origens_revogada check ((estado = 'revogada') = (revogado_em is not null)),
+  constraint ck_origens_validade check (validade_ate is null or validade_ate <= criado_em + interval '730 days')
 );
 alter table public.origens_integracao enable row level security;
-create unique index if not exists uq_origens_token_hash on public.origens_integracao (token_hash) where token_hash is not null;
+create unique index if not exists uq_origens_hash_chave on public.origens_integracao (hash_chave) where hash_chave is not null;
+create unique index if not exists uq_origens_prefixo on public.origens_integracao (prefixo) where prefixo is not null;
 create index if not exists idx_origens_grupo on public.origens_integracao (grupo_padrao_id);
 create index if not exists idx_origens_solicitante on public.origens_integracao (solicitante_padrao_id);
+create index if not exists idx_origens_responsavel on public.origens_integracao (responsavel_id);
+create index if not exists idx_origens_portal on public.origens_integracao (portal_id);
 create index if not exists idx_origens_criado_por on public.origens_integracao (criado_por);
+create index if not exists idx_origens_revogado_por on public.origens_integracao (revogado_por);
+
+-- Grupos alcançados pela origem (RN-556). Vazio com todos_os_grupos = false:
+-- a origem não alcança registro nenhum além dos que ela mesma criou.
+create table if not exists public.grupos_origem_integracao (
+  origem_id  bigint not null references public.origens_integracao (id) on delete cascade,
+  grupo_id   bigint not null references public.grupos (id) on delete cascade,
+  primary key (origem_id, grupo_id)
+);
+alter table public.grupos_origem_integracao enable row level security;
+create index if not exists idx_grupos_origem_grupo on public.grupos_origem_integracao (grupo_id);
 
 -- ---------------------------------------------------------------------
 -- 9. Registros: tabela base "tarefas" e extensões 1:1 (P-003)
@@ -695,6 +888,14 @@ create table if not exists public.tarefas (
   portal_id           bigint      references public.portais (id) on delete set null,
   sensivel            boolean     not null default false,
   grupo_restrito_id   bigint      references public.grupos (id) on delete restrict,
+  -- Contadores e marcas pedidos pelas regras: troca de grupo (RN-008),
+  -- reabertura (RN-012, RN-165), prioridade fora da matriz (RN-302).
+  reatribuicoes       smallint    not null default 0 check (reatribuicoes >= 0),
+  reaberturas         smallint    not null default 0 check (reaberturas >= 0),
+  prioridade_ajustada boolean     not null default false,
+  motivo_ajuste_prioridade text   check (char_length(motivo_ajuste_prioridade) between 10 and 500),
+  motivo_cancelamento_id bigint   references public.motivos_cancelamento (id) on delete restrict,
+  observacao_cancelamento text    check (char_length(observacao_cancelamento) <= 1000),
   lote_demo_id        uuid        references public.lotes_demo (id) on delete cascade,
   versao              integer     not null default 1,
   resolvido_em        timestamptz,
@@ -709,6 +910,7 @@ create table if not exists public.tarefas (
   constraint fk_tarefas_estado foreign key (tipo, estado) references public.estados_por_tipo (tipo, estado),
   constraint ck_tarefas_sensivel check (not sensivel or grupo_restrito_id is not null),
   constraint ck_tarefas_espera check ((estado = 'em_espera') = (motivo_espera is not null)),
+  constraint ck_tarefas_ajuste_prioridade check (not prioridade_ajustada or motivo_ajuste_prioridade is not null),
   constraint ck_tarefas_pai check (
     (tipo in ('requisicao', 'incidente', 'problema', 'mudanca')) = (pai_id is null)
   )
@@ -729,6 +931,7 @@ create index if not exists idx_tarefas_grupo_restrito on public.tarefas (grupo_r
 create index if not exists idx_tarefas_lote_demo on public.tarefas (lote_demo_id) where lote_demo_id is not null;
 create index if not exists idx_tarefas_busca on public.tarefas using gin (busca);
 create index if not exists idx_tarefas_fechado on public.tarefas (fechado_em) where fechado_em is not null;
+create index if not exists idx_tarefas_motivo_cancelamento on public.tarefas (motivo_cancelamento_id);
 create or replace trigger trg_tarefas_atualizado_em before update on public.tarefas
   for each row execute function privado.definir_atualizado_em();
 
@@ -832,8 +1035,8 @@ create table if not exists public.incidentes (
   id                     bigint      primary key,
   tipo                   text        not null default 'incidente' check (tipo = 'incidente'),
   incidente_grave        boolean     not null default false,
-  codigo_resolucao       text        check (codigo_resolucao in ('resolvido_definitivo', 'solucao_contorno',
-                                                                 'nao_reproduzido', 'duplicado', 'resolvido_pelo_usuario')),
+  -- Domínio editável (RN-163, RF-339): ver codigos_resolucao.
+  codigo_resolucao       text        references public.codigos_resolucao (codigo) on delete restrict,
   notas_resolucao        text        check (char_length(notas_resolucao) <= 5000),
   resolvido_por_id       uuid        references public.perfis (id) on delete restrict,
   confirmacao_prazo_em   timestamptz,
@@ -844,12 +1047,15 @@ create table if not exists public.incidentes (
 );
 alter table public.incidentes enable row level security;
 create index if not exists idx_incidentes_resolvido_por on public.incidentes (resolvido_por_id);
+create index if not exists idx_incidentes_codigo on public.incidentes (codigo_resolucao);
 create index if not exists idx_incidentes_correlacao on public.incidentes (chave_correlacao) where chave_correlacao is not null;
 create index if not exists idx_incidentes_confirmacao on public.incidentes (confirmacao_prazo_em) where confirmacao_prazo_em is not null;
 
 create table if not exists public.problemas (
   id                bigint primary key,
   tipo              text   not null default 'problema' check (tipo = 'problema'),
+  -- RN-200 e RN-201: aberto a partir de incidentes ou por análise de tendência.
+  origem_problema   text   not null default 'reativo' check (origem_problema in ('reativo', 'proativo')),
   causa_raiz        text   check (char_length(causa_raiz) <= 10000),
   solucao_contorno  text   check (char_length(solucao_contorno) <= 10000),
   artigo_erro_conhecido_id bigint,
@@ -961,6 +1167,17 @@ revoke execute on function privado.sincronizar_participantes_tarefa() from publi
 create or replace trigger trg_tarefas_participantes
   after insert or update of solicitante_id, responsavel_id on public.tarefas
   for each row execute function privado.sincronizar_participantes_tarefa();
+
+-- Grupos com acesso sensível do registro (RF-330), copiados de
+-- grupos_acesso_sensivel do item ou da categoria na criação, pela função de
+-- criação. Lidos só pelas funções de RLS (sem grant).
+create table if not exists public.grupos_sensiveis_tarefa (
+  tarefa_id  bigint not null references public.tarefas (id) on delete cascade,
+  grupo_id   bigint not null references public.grupos (id) on delete cascade,
+  primary key (tarefa_id, grupo_id)
+);
+alter table public.grupos_sensiveis_tarefa enable row level security;
+create index if not exists idx_grupos_sensiveis_tarefa_grupo on public.grupos_sensiveis_tarefa (grupo_id, tarefa_id);
 
 create or replace function privado.sincronizar_beneficiario() returns trigger
 language plpgsql
@@ -1097,8 +1314,15 @@ create table if not exists public.aprovacoes (
   delegado_de_id   uuid        references public.perfis (id) on delete restrict,
   grupo_aprovacao_id bigint    references public.grupos (id) on delete set null,
   estado           text        not null default 'pendente' check (estado in ('pendente', 'aprovada', 'rejeitada', 'cancelada')),
-  etapa            smallint    not null default 1 check (etapa between 1 and 20),
-  regra            text        not null default 'individual' check (regra in ('individual', 'qualquer_um_do_grupo', 'todos_do_grupo')),
+  -- RN-400: regra que a gerou, nível (série), conjunto e modo do conjunto.
+  regra_aprovacao_id bigint    references public.regras_aprovacao (id) on delete set null,
+  tipo_aprovador   text        not null default 'pessoa_fixa'
+                               check (tipo_aprovador in ('gestor_beneficiario', 'gestor_solicitante',
+                                                         'dono_servico', 'grupo', 'pessoa_fixa')),
+  conjunto         smallint    not null default 1 check (conjunto between 1 and 100),
+  nivel            smallint    not null default 1 check (nivel between 1 and 10),
+  modo             text        not null default 'todos' check (modo in ('todos', 'qualquer_um', 'maioria')),
+  observacao       text        check (char_length(observacao) <= 300),
   comentario       text        check (char_length(comentario) <= 2000),
   canal_decisao    text        check (canal_decisao in ('app', 'email', 'slack', 'teams')),
   decidido_em      timestamptz,
@@ -1111,7 +1335,8 @@ alter table public.aprovacoes enable row level security;
 create or replace trigger trg_aprovacoes_numero before insert on public.aprovacoes
   for each row execute function privado.definir_numero('aprovacao');
 create index if not exists idx_aprovacoes_aprovador on public.aprovacoes (aprovador_id, estado);
-create index if not exists idx_aprovacoes_tarefa on public.aprovacoes (tarefa_id, etapa);
+create index if not exists idx_aprovacoes_tarefa on public.aprovacoes (tarefa_id, conjunto, nivel);
+create index if not exists idx_aprovacoes_regra on public.aprovacoes (regra_aprovacao_id);
 create index if not exists idx_aprovacoes_delegado_de on public.aprovacoes (delegado_de_id);
 create index if not exists idx_aprovacoes_grupo on public.aprovacoes (grupo_aprovacao_id);
 create index if not exists idx_aprovacoes_lote_demo on public.aprovacoes (lote_demo_id) where lote_demo_id is not null;
@@ -1134,14 +1359,22 @@ create or replace trigger trg_aprovacoes_participante after insert on public.apr
 -- ---------------------------------------------------------------------
 -- 11. Notas públicas e privadas: tabelas separadas (P-004)
 -- ---------------------------------------------------------------------
--- Notas não são editáveis no MVP: correção é nota nova. O administrador
--- pode ocultar (com motivo, auditado); o corpo continua guardado.
+-- Edição e exclusão lógica pelo autor só na janela do parâmetro
+-- nota_janela_edicao_minutos (RN-364, RN-371), pela função de servidor
+-- editar_nota/excluir_nota; a versão anterior fica na auditoria. Depois da
+-- janela, correção é nota nova. O administrador pode ocultar (com motivo,
+-- auditado); o corpo continua guardado.
+-- autor_id não usa default auth.uid(): o papel feedsm_integracao não tem
+-- acesso ao schema auth; a política de cada papel confere o valor.
 create table if not exists public.notas_publicas (
   id              bigint      generated always as identity primary key,
   tarefa_id       bigint      not null references public.tarefas (id) on delete cascade,
-  autor_id        uuid        default auth.uid() references public.perfis (id) on delete restrict,
+  autor_id        uuid        references public.perfis (id) on delete restrict,
+  origem_integracao_id bigint references public.origens_integracao (id) on delete set null,
   origem          text        not null default 'app' check (origem in ('app', 'email', 'api', 'slack', 'teams', 'sistema')),
   corpo           text        not null check (char_length(corpo) between 1 and 20000),
+  editada_em      timestamptz,
+  excluida_em     timestamptz,
   oculta_em       timestamptz,
   oculta_por      uuid        references public.perfis (id) on delete set null,
   motivo_ocultar  text        check (char_length(motivo_ocultar) <= 300),
@@ -1153,15 +1386,19 @@ alter table public.notas_publicas enable row level security;
 create index if not exists idx_notas_publicas_tarefa on public.notas_publicas (tarefa_id, criado_em);
 create index if not exists idx_notas_publicas_autor on public.notas_publicas (autor_id);
 create index if not exists idx_notas_publicas_oculta_por on public.notas_publicas (oculta_por);
+create index if not exists idx_notas_publicas_origem on public.notas_publicas (origem_integracao_id);
 create index if not exists idx_notas_publicas_busca on public.notas_publicas using gin (busca);
 create index if not exists idx_notas_publicas_lote_demo on public.notas_publicas (lote_demo_id) where lote_demo_id is not null;
 
 create table if not exists public.notas_privadas (
   id              bigint      generated always as identity primary key,
   tarefa_id       bigint      not null references public.tarefas (id) on delete cascade,
-  autor_id        uuid        default auth.uid() references public.perfis (id) on delete restrict,
+  autor_id        uuid        references public.perfis (id) on delete restrict,
+  origem_integracao_id bigint references public.origens_integracao (id) on delete set null,
   origem          text        not null default 'app' check (origem in ('app', 'api', 'slack', 'teams', 'sistema')),
   corpo           text        not null check (char_length(corpo) between 1 and 20000),
+  editada_em      timestamptz,
+  excluida_em     timestamptz,
   oculta_em       timestamptz,
   oculta_por      uuid        references public.perfis (id) on delete set null,
   motivo_ocultar  text        check (char_length(motivo_ocultar) <= 300),
@@ -1173,8 +1410,32 @@ alter table public.notas_privadas enable row level security;
 create index if not exists idx_notas_privadas_tarefa on public.notas_privadas (tarefa_id, criado_em);
 create index if not exists idx_notas_privadas_autor on public.notas_privadas (autor_id);
 create index if not exists idx_notas_privadas_oculta_por on public.notas_privadas (oculta_por);
+create index if not exists idx_notas_privadas_origem on public.notas_privadas (origem_integracao_id);
 create index if not exists idx_notas_privadas_busca on public.notas_privadas using gin (busca);
 create index if not exists idx_notas_privadas_lote_demo on public.notas_privadas (lote_demo_id) where lote_demo_id is not null;
+
+-- Autor da nota e de quem envia o anexo vem da sessão, nunca do cliente
+-- (o grant de insert não inclui a coluna). Para o papel de integração,
+-- auth.uid() é nulo e a coluna origem_integracao_id identifica a origem.
+create or replace function privado.definir_autor() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_table_name = 'anexos' then
+    new.enviado_por := coalesce(new.enviado_por, auth.uid());
+  else
+    new.autor_id := coalesce(new.autor_id, auth.uid());
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.definir_autor() from public, anon, authenticated;
+create or replace trigger trg_notas_publicas_autor before insert on public.notas_publicas
+  for each row execute function privado.definir_autor();
+create or replace trigger trg_notas_privadas_autor before insert on public.notas_privadas
+  for each row execute function privado.definir_autor();
 
 -- ---------------------------------------------------------------------
 -- 12. Anexos: metadados aqui, arquivo no bucket privado "anexos"
@@ -1195,7 +1456,8 @@ create table if not exists public.anexos (
   sha256              bytea       check (octet_length(sha256) = 32),
   verificacao         text        not null default 'pendente' check (verificacao in ('pendente', 'limpo', 'infectado', 'erro')),
   verificado_em       timestamptz,
-  enviado_por         uuid        default auth.uid() references public.perfis (id) on delete restrict,
+  enviado_por         uuid        references public.perfis (id) on delete restrict,
+  origem_integracao_id bigint     references public.origens_integracao (id) on delete set null,
   lote_demo_id        uuid        references public.lotes_demo (id) on delete cascade,
   criado_em           timestamptz not null default now(),
   constraint ck_anexos_uma_nota check (nota_publica_id is null or nota_privada_id is null),
@@ -1208,8 +1470,11 @@ create index if not exists idx_anexos_tarefa on public.anexos (tarefa_id, visibi
 create index if not exists idx_anexos_nota_publica on public.anexos (nota_publica_id);
 create index if not exists idx_anexos_nota_privada on public.anexos (nota_privada_id);
 create index if not exists idx_anexos_enviado_por on public.anexos (enviado_por);
+create index if not exists idx_anexos_origem on public.anexos (origem_integracao_id);
 create index if not exists idx_anexos_verificacao on public.anexos (verificacao) where verificacao = 'pendente';
 create index if not exists idx_anexos_lote_demo on public.anexos (lote_demo_id) where lote_demo_id is not null;
+create or replace trigger trg_anexos_autor before insert on public.anexos
+  for each row execute function privado.definir_autor();
 
 -- ---------------------------------------------------------------------
 -- 13. Relógios de SLA por registro
@@ -1218,8 +1483,9 @@ create table if not exists public.relogios_sla (
   id                   bigint      generated always as identity primary key,
   tarefa_id            bigint      not null references public.tarefas (id) on delete cascade,
   definicao_sla_id     bigint      not null references public.definicoes_sla (id) on delete restrict,
-  estado               text        not null default 'em_andamento'
-                                   check (estado in ('em_andamento', 'pausado', 'cumprido', 'violado', 'cancelado')),
+  -- Situações de RN-317.
+  estado               text        not null default 'em_curso'
+                                   check (estado in ('em_curso', 'pausado', 'cumprido', 'violado', 'cancelado')),
   iniciado_em          timestamptz not null default now(),
   prazo_em             timestamptz not null,
   pausado_desde        timestamptz,
@@ -1231,7 +1497,7 @@ create table if not exists public.relogios_sla (
 );
 alter table public.relogios_sla enable row level security;
 create index if not exists idx_relogios_sla_def on public.relogios_sla (definicao_sla_id);
-create index if not exists idx_relogios_sla_vencimento on public.relogios_sla (prazo_em) where estado = 'em_andamento';
+create index if not exists idx_relogios_sla_vencimento on public.relogios_sla (prazo_em) where estado = 'em_curso';
 
 create table if not exists public.eventos_relogio_sla (
   id          bigint      generated always as identity primary key,
@@ -1243,6 +1509,59 @@ create table if not exists public.eventos_relogio_sla (
 );
 alter table public.eventos_relogio_sla enable row level security;
 create index if not exists idx_eventos_relogio on public.eventos_relogio_sla (relogio_id, ocorrido_em);
+
+-- Registro de violações (RN-325, RN-327): fotografia do momento da violação.
+-- Não se edita nem se apaga, nem pelo administrador; só a justificativa do
+-- coordenador é preenchida uma vez. Única exceção ao apagar: linha de lote de
+-- demonstração na remoção do lote (P-029 trata a auditoria, não esta tabela).
+create table if not exists public.violacoes_sla (
+  id                 bigint      generated always as identity primary key,
+  relogio_id         bigint      not null references public.relogios_sla (id) on delete cascade,
+  tarefa_id          bigint      not null references public.tarefas (id) on delete cascade,
+  definicao_sla_id   bigint      not null references public.definicoes_sla (id) on delete restrict,
+  metrica            text        not null check (metrica in ('resposta', 'resolucao')),
+  meta_minutos       integer     not null check (meta_minutos > 0),
+  prazo_em           timestamptz not null,
+  violado_em         timestamptz not null default now(),
+  prioridade         text        check (prioridade in ('P1', 'P2', 'P3', 'P4')),
+  responsavel_id     uuid        references public.perfis (id) on delete restrict,
+  grupo_id           bigint      references public.grupos (id) on delete restrict,
+  justificativa      text        check (char_length(justificativa) between 10 and 1000),
+  justificado_por    uuid        references public.perfis (id) on delete restrict,
+  justificado_em     timestamptz,
+  lote_demo_id       uuid        references public.lotes_demo (id) on delete cascade,
+  unique (relogio_id),
+  constraint ck_violacoes_justificativa check ((justificativa is null) = (justificado_em is null))
+);
+alter table public.violacoes_sla enable row level security;
+create index if not exists idx_violacoes_tarefa on public.violacoes_sla (tarefa_id);
+create index if not exists idx_violacoes_definicao on public.violacoes_sla (definicao_sla_id);
+create index if not exists idx_violacoes_grupo_data on public.violacoes_sla (grupo_id, violado_em desc);
+create index if not exists idx_violacoes_responsavel on public.violacoes_sla (responsavel_id);
+create index if not exists idx_violacoes_justificado_por on public.violacoes_sla (justificado_por);
+create index if not exists idx_violacoes_lote_demo on public.violacoes_sla (lote_demo_id) where lote_demo_id is not null;
+
+create or replace function privado.proteger_violacao_sla() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.lote_demo_id is not null then
+      return old;
+    end if;
+    raise exception 'violação de SLA não pode ser apagada' using errcode = '42501';
+  end if;
+  if old.justificativa is not null
+     or (to_jsonb(new) - array['justificativa', 'justificado_por', 'justificado_em'])
+        is distinct from (to_jsonb(old) - array['justificativa', 'justificado_por', 'justificado_em']) then
+    raise exception 'violação de SLA não pode ser alterada; só a justificativa, uma vez' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger trg_violacoes_sla_protegida before update or delete on public.violacoes_sla
+  for each row execute function privado.proteger_violacao_sla();
 
 -- ---------------------------------------------------------------------
 -- 14. Kanban e visões salvas
@@ -1351,10 +1670,16 @@ alter table public.notificacoes_app enable row level security;
 create index if not exists idx_notificacoes_app_dest on public.notificacoes_app (destinatario_id, lida_em, criado_em desc);
 create index if not exists idx_notificacoes_app_tarefa on public.notificacoes_app (tarefa_id);
 
--- Fila de saída (outbox) para e-mail, Slack e Teams. O conteúdo é montado só
--- a partir de campos públicos e de notas_publicas (coluna origem_nota_id).
+-- Fila de saída (outbox transacional, RN-581 a RN-583) para e-mail, Slack e
+-- Teams: uma linha por evento, canal e destino, gravada na mesma transação da
+-- mudança. O conteúdo é montado só pelo serializador único de saída
+-- (CTRL-003) a partir da projeção pública e de notas_publicas; não existe
+-- coluna para nota privada, e o gatilho privado.recusar_nota_privada_na_saida
+-- recusa corpo que contenha o texto de uma nota privada do registro.
 create table if not exists public.fila_envios (
   id               bigint      generated always as identity primary key,
+  id_evento        uuid        not null default gen_random_uuid(),
+  tipo_evento      text        not null default 'registro.atualizado' check (tipo_evento ~ '^[a-z_]+\.[a-z_]+$'),
   canal            text        not null check (canal in ('email', 'slack', 'teams')),
   destino          text        not null check (char_length(destino) between 3 and 500),
   destinatario_id  uuid        references public.perfis (id) on delete set null,
@@ -1363,13 +1688,17 @@ create table if not exists public.fila_envios (
   modelo_id        bigint      references public.modelos_mensagem (id) on delete set null,
   assunto          text        check (char_length(assunto) <= 300),
   corpo            text        not null check (char_length(corpo) <= 50000),
-  estado           text        not null default 'pendente' check (estado in ('pendente', 'enviando', 'enviado', 'falhou', 'descartado')),
+  estado           text        not null default 'pendente'
+                               check (estado in ('pendente', 'enviando', 'enviado', 'falhou', 'dead_letter', 'suprimida', 'descartado')),
+  motivo_supressao text        check (char_length(motivo_supressao) <= 200),
   tentativas       smallint    not null default 0,
   proxima_tentativa_em timestamptz not null default now(),
   ultimo_erro      text        check (char_length(ultimo_erro) <= 1000),
   id_externo       text        check (char_length(id_externo) <= 300),
+  lote_demo_id     uuid        references public.lotes_demo (id) on delete cascade,
   criado_em        timestamptz not null default now(),
-  enviado_em       timestamptz
+  enviado_em       timestamptz,
+  unique (id_evento, canal, destino)
 );
 alter table public.fila_envios enable row level security;
 create index if not exists idx_fila_envios_pendentes on public.fila_envios (proxima_tentativa_em) where estado in ('pendente', 'falhou');
@@ -1378,6 +1707,7 @@ create index if not exists idx_fila_envios_tarefa on public.fila_envios (tarefa_
 create index if not exists idx_fila_envios_nota on public.fila_envios (nota_publica_id);
 create index if not exists idx_fila_envios_modelo on public.fila_envios (modelo_id);
 create index if not exists idx_fila_envios_criado on public.fila_envios (criado_em);
+create index if not exists idx_fila_envios_lote_demo on public.fila_envios (lote_demo_id) where lote_demo_id is not null;
 
 -- ---------------------------------------------------------------------
 -- 17. Integrações: mapeamentos, eventos recebidos, webhooks de saída
@@ -1394,22 +1724,69 @@ create table if not exists public.mapeamentos_integracao (
 alter table public.mapeamentos_integracao enable row level security;
 create index if not exists idx_mapeamentos_origem on public.mapeamentos_integracao (origem_id);
 
--- Deduplicação: (origem, chave) única; carga útil guardada por 90 dias.
+-- Entregas brutas recebidas por webhook e por e-mail (RN-568, RN-570): a
+-- "fila interna" do processamento assíncrono. A rota grava, responde 202 e o
+-- processador lê. Corpo truncado em 64 KB, sem cabeçalhos de autenticação,
+-- guardado 7 dias (P-027, CTRL-042).
+create table if not exists public.entregas_recebidas (
+  id               bigint      generated always as identity primary key,
+  id_entrega       uuid        not null unique default gen_random_uuid(),
+  origem_id        bigint      not null references public.origens_integracao (id) on delete cascade,
+  corpo            jsonb       not null,
+  tamanho_bytes    integer     not null check (tamanho_bytes between 0 and 36700160),
+  ip               inet,
+  estado           text        not null default 'pendente'
+                               check (estado in ('pendente', 'processando', 'processada', 'erro', 'descartada')),
+  tentativas       smallint    not null default 0,
+  erro             text        check (char_length(erro) <= 1000),
+  recebida_em      timestamptz not null default now(),
+  processada_em    timestamptz
+);
+alter table public.entregas_recebidas enable row level security;
+create index if not exists idx_entregas_recebidas_origem on public.entregas_recebidas (origem_id, recebida_em desc);
+create index if not exists idx_entregas_recebidas_pendentes on public.entregas_recebidas (recebida_em) where estado in ('pendente', 'erro');
+
+-- Eventos de entrada com deduplicação (RN-571 a RN-576): um alerta por
+-- (origem, chave_deduplicacao) enquanto disparado. Nomes antigos nos
+-- documentos: alertas_integracao, eventos_integracao.
 create table if not exists public.eventos_recebidos (
   id                 bigint      generated always as identity primary key,
   origem_id          bigint      not null references public.origens_integracao (id) on delete cascade,
   chave_deduplicacao text        not null check (char_length(chave_deduplicacao) between 1 and 300),
-  carga              jsonb       not null,
-  resultado          text        not null check (resultado in ('criado', 'atualizado', 'deduplicado', 'resolvido', 'rejeitado', 'erro')),
+  chave_correlacao   text        check (char_length(chave_correlacao) <= 300),
   tarefa_id          bigint      references public.tarefas (id) on delete set null,
-  erro               text        check (char_length(erro) <= 1000),
-  ip                 inet,
-  recebido_em        timestamptz not null default now(),
-  unique (origem_id, chave_deduplicacao)
+  estado             text        not null default 'disparado' check (estado in ('disparado', 'resolvido')),
+  ocorrencias        integer     not null default 1 check (ocorrencias >= 1),
+  primeiro_em        timestamptz not null default now(),
+  visto_em           timestamptz not null default now(),
+  resolvido_em       timestamptz,
+  ultimo_payload     jsonb,
+  ultima_entrega_id  bigint      references public.entregas_recebidas (id) on delete set null,
+  constraint ck_eventos_recebidos_resolvido check ((estado = 'resolvido') = (resolvido_em is not null))
 );
 alter table public.eventos_recebidos enable row level security;
+create unique index if not exists uq_eventos_recebidos_disparado on public.eventos_recebidos (origem_id, chave_deduplicacao)
+  where estado = 'disparado';
+create index if not exists idx_eventos_recebidos_correlacao on public.eventos_recebidos (origem_id, chave_correlacao, primeiro_em desc)
+  where chave_correlacao is not null;
 create index if not exists idx_eventos_recebidos_tarefa on public.eventos_recebidos (tarefa_id);
-create index if not exists idx_eventos_recebidos_data on public.eventos_recebidos (recebido_em);
+create index if not exists idx_eventos_recebidos_entrega on public.eventos_recebidos (ultima_entrega_id);
+create index if not exists idx_eventos_recebidos_visto on public.eventos_recebidos (visto_em);
+
+-- Idempotência da API (RN-559, RN-560, CTRL-043): guardada 24 horas.
+create table if not exists public.chaves_idempotencia (
+  origem_id       bigint      not null references public.origens_integracao (id) on delete cascade,
+  chave           text        not null check (chave ~ '^[A-Za-z0-9_-]{1,128}$'),
+  hash_corpo      bytea       not null check (octet_length(hash_corpo) = 32),
+  estado          text        not null default 'em_andamento' check (estado in ('em_andamento', 'concluida')),
+  status_http     smallint,
+  corpo_resposta  jsonb,
+  criado_em       timestamptz not null default now(),
+  expira_em       timestamptz not null default now() + interval '24 hours',
+  primary key (origem_id, chave)
+);
+alter table public.chaves_idempotencia enable row level security;
+create index if not exists idx_chaves_idempotencia_expira on public.chaves_idempotencia (expira_em);
 
 -- Threading de e-mail para ticket: Message-ID de cada mensagem trocada.
 create table if not exists public.mensagens_email (
@@ -1419,10 +1796,18 @@ create table if not exists public.mensagens_email (
   direcao         text        not null check (direcao in ('entrada', 'saida')),
   tarefa_id       bigint      references public.tarefas (id) on delete set null,
   nota_publica_id bigint      references public.notas_publicas (id) on delete set null,
+  origem_id       bigint      references public.origens_integracao (id) on delete set null,
   remetente       text        check (char_length(remetente) <= 254),
+  -- Entrada: resultado de SPF, DKIM e DMARC (RN-578) e destino da mensagem
+  -- (RN-579, P-023). Quarentena guardada 30 dias.
+  situacao        text        not null default 'processada'
+                              check (situacao in ('processada', 'quarentena', 'descartada', 'enviada')),
+  motivo          text        check (char_length(motivo) <= 200),
+  autenticacao    jsonb,
   criado_em       timestamptz not null default now()
 );
 alter table public.mensagens_email enable row level security;
+create index if not exists idx_mensagens_email_origem on public.mensagens_email (origem_id, situacao);
 create index if not exists idx_mensagens_email_tarefa on public.mensagens_email (tarefa_id);
 create index if not exists idx_mensagens_email_nota on public.mensagens_email (nota_publica_id);
 create index if not exists idx_mensagens_email_resposta on public.mensagens_email (em_resposta_a);
@@ -1443,9 +1828,15 @@ create table if not exists public.webhooks_saida (
   nome            text        not null check (char_length(nome) between 1 and 120),
   url             text        not null check (url like 'https://%' and char_length(url) <= 2000),
   segredo_cifrado bytea       not null,
-  eventos         text[]      not null,
+  -- Allowlist de eventos do MVP (saida-chat-email-whatsapp-sms.md, seção 5.1).
+  -- Não existe evento de nota privada (RN-580, CTRL-017).
+  eventos         text[]      not null check (cardinality(eventos) > 0 and eventos <@ array[
+                                'incidente.criado', 'incidente.atualizado', 'incidente.resolvido', 'incidente.fechado',
+                                'nota_publica.criada', 'requisicao.criada', 'item_requisicao.atualizado',
+                                'aprovacao.decidida', 'mudanca.agendada', 'mudanca.fechada']::text[]),
   tipos_registro  text[]      not null default '{}',
-  ativo           boolean     not null default true,
+  estado          text        not null default 'ativa' check (estado in ('ativa', 'desativada_por_falhas', 'desativada')),
+  falhas_consecutivas smallint not null default 0 check (falhas_consecutivas >= 0),
   criado_por      uuid        references public.perfis (id) on delete set null,
   criado_em       timestamptz not null default now()
 );
@@ -1454,21 +1845,78 @@ create index if not exists idx_webhooks_criado_por on public.webhooks_saida (cri
 
 create table if not exists public.entregas_webhook (
   id              bigint      generated always as identity primary key,
+  id_evento       uuid        not null default gen_random_uuid(),
   webhook_id      bigint      not null references public.webhooks_saida (id) on delete cascade,
-  evento          text        not null,
+  evento          text        not null check (evento in (
+                                'incidente.criado', 'incidente.atualizado', 'incidente.resolvido', 'incidente.fechado',
+                                'nota_publica.criada', 'requisicao.criada', 'item_requisicao.atualizado',
+                                'aprovacao.decidida', 'mudanca.agendada', 'mudanca.fechada')),
   tarefa_id       bigint      references public.tarefas (id) on delete set null,
   carga           jsonb       not null,
-  estado          text        not null default 'pendente' check (estado in ('pendente', 'entregue', 'falhou', 'descartado')),
+  estado          text        not null default 'pendente'
+                              check (estado in ('pendente', 'enviando', 'entregue', 'falhou', 'dead_letter', 'suprimida', 'descartado')),
   tentativas      smallint    not null default 0,
   status_http     smallint,
+  ultimo_erro     text        check (char_length(ultimo_erro) <= 1000),
   proxima_tentativa_em timestamptz not null default now(),
   criado_em       timestamptz not null default now(),
-  entregue_em     timestamptz
+  entregue_em     timestamptz,
+  unique (id_evento, webhook_id)
 );
 alter table public.entregas_webhook enable row level security;
 create index if not exists idx_entregas_webhook on public.entregas_webhook (webhook_id, criado_em desc);
 create index if not exists idx_entregas_pendentes on public.entregas_webhook (proxima_tentativa_em) where estado in ('pendente', 'falhou');
 create index if not exists idx_entregas_tarefa on public.entregas_webhook (tarefa_id);
+
+-- Defesa em profundidade do serializador único (CTRL-003, CTRL-004, R-001):
+-- recusa linha de saída cujo conteúdo contenha o texto de uma nota privada
+-- do mesmo registro. Notas com menos de 20 caracteres ficam fora da
+-- comparação, para não recusar por coincidência de palavras curtas. Não
+-- substitui o teste por canal: só pega cópia literal.
+create or replace function privado.recusar_nota_privada_na_saida() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_texto text;
+begin
+  if new.tarefa_id is null then
+    return new;
+  end if;
+  v_texto := case tg_table_name
+               when 'fila_envios' then coalesce(new.assunto, '') || ' ' || new.corpo
+               else new.carga::text end;
+  if exists (select 1 from public.notas_privadas n
+              where n.tarefa_id = new.tarefa_id and char_length(n.corpo) >= 20
+                and strpos(v_texto, n.corpo) > 0) then
+    raise exception 'conteúdo de saída contém nota privada do registro %', new.tarefa_id
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.recusar_nota_privada_na_saida() from public, anon, authenticated;
+create or replace trigger trg_fila_envios_sem_nota_privada before insert or update of corpo, assunto on public.fila_envios
+  for each row execute function privado.recusar_nota_privada_na_saida();
+create or replace trigger trg_entregas_webhook_sem_nota_privada before insert or update of carga on public.entregas_webhook
+  for each row execute function privado.recusar_nota_privada_na_saida();
+
+-- Execuções de jobs periódicos (SLA, despachante, processador de entradas,
+-- expurgo, dump): base dos runbooks RB-04 e RB-05. Mecanismo em L-008.
+create table if not exists public.execucoes_job (
+  id                 bigint      generated always as identity primary key,
+  nome               text        not null check (nome ~ '^[a-z][a-z0-9_]{1,59}$'),
+  inicio_em          timestamptz not null default now(),
+  fim_em             timestamptz,
+  resultado          text        not null default 'em_execucao'
+                                 check (resultado in ('em_execucao', 'ok', 'parcial', 'erro')),
+  itens_processados  integer     not null default 0 check (itens_processados >= 0),
+  erro               text        check (char_length(erro) <= 2000),
+  constraint ck_execucoes_job_fim check ((resultado = 'em_execucao') = (fim_em is null))
+);
+alter table public.execucoes_job enable row level security;
+create index if not exists idx_execucoes_job_nome on public.execucoes_job (nome, inicio_em desc);
 
 -- ---------------------------------------------------------------------
 -- 18. Base de conhecimento
@@ -1582,6 +2030,10 @@ create table if not exists public.auditoria (
   antes        jsonb,
   depois       jsonb,
   sensivel     boolean     not null default false,
+  -- P-029: linha de lote de demonstração continua na trilha; a interface
+  -- filtra por esta coluna. Sem FK (a remoção do lote não pode virar UPDATE
+  -- ou DELETE aqui).
+  lote_demo_id uuid,
   ip           inet,
   primary key (id, criado_em)
 ) partition by range (criado_em);
@@ -1602,6 +2054,7 @@ alter table public.auditoria_padrao enable row level security;
 create index if not exists idx_auditoria_tarefa on public.auditoria (tarefa_id, criado_em);
 create index if not exists idx_auditoria_registro on public.auditoria (tabela, registro_id, criado_em);
 create index if not exists idx_auditoria_ator on public.auditoria (ator_id, criado_em);
+create index if not exists idx_auditoria_lote_demo on public.auditoria (lote_demo_id) where lote_demo_id is not null;
 
 create or replace function privado.bloquear_alteracao_append_only() returns trigger
 language plpgsql
@@ -1616,6 +2069,17 @@ $$;
 create or replace trigger trg_auditoria_imutavel
   before update or delete on public.auditoria
   for each row execute function privado.bloquear_alteracao_append_only();
+-- TRUNCATE não dispara gatilho de linha: um gatilho de comando por partição
+-- (o TRUNCATE da tabela-mãe chega a cada partição).
+do $$
+declare v_part text;
+begin
+  for v_part in select c.relname from pg_inherits i join pg_class c on c.oid = i.inhrelid
+                 where i.inhparent = 'public.auditoria'::regclass loop
+    execute format('create or replace trigger trg_auditoria_sem_truncate before truncate on public.%I '
+                   'for each statement execute function privado.bloquear_alteracao_append_only()', v_part);
+  end loop;
+end $$;
 create or replace trigger trg_acessos_dado_pessoal_imutavel
   before update or delete on public.acessos_dado_pessoal
   for each row execute function privado.bloquear_alteracao_append_only();
@@ -1624,11 +2088,14 @@ create or replace trigger trg_acessos_dado_pessoal_sem_truncate
   for each statement execute function privado.bloquear_alteracao_append_only();
 
 -- Gatilho genérico. Argumentos: colunas a omitir do antes/depois (ex.:
--- 'corpo' das notas, para a trilha não virar cópia do conteúdo).
--- Quem: auth.uid(); integração: o servidor faz
---   set local feedsm.ator_tipo = 'integracao'; set local feedsm.origem_integracao_id = '12';
--- na mesma transação. Linhas de lote de demonstração não são auditadas
--- linha a linha: a carga e a remoção do lote geram um evento ACAO cada.
+-- 'corpo' das notas, para a trilha não virar cópia do conteúdo; segredos
+-- cifrados e hashes).
+-- Ator: auth.uid() para usuário. Integração: a transação traz
+-- feedsm.origem_id (P-021, a mesma configuração que a RLS lê), e a linha
+-- fica com ator_tipo 'integracao'. Rotina do sistema sem usuário: 'sistema'.
+-- Demonstração (P-029): linhas de lote também são auditadas, com
+-- lote_demo_id vindo da própria linha, do registro pai ou da configuração
+-- feedsm.lote_demo_id que a carga e a remoção do lote gravam na transação.
 create or replace function privado.registrar_auditoria() returns trigger
 language plpgsql
 security definer
@@ -1639,13 +2106,15 @@ declare
   v_depois  jsonb := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
   v_linha   jsonb := coalesce(v_depois, v_antes);
   v_omitir  text[] := coalesce(tg_argv::text[], '{}') || array['busca', 'atualizado_em'];
-  v_tipo    text := coalesce(nullif(current_setting('feedsm.ator_tipo', true), ''),
-                             case when auth.uid() is null then 'sistema' else 'usuario' end);
+  v_origem  bigint := nullif(current_setting('feedsm.origem_id', true), '')::bigint;
+  v_tipo    text;
   v_tarefa  bigint;
+  v_lote    uuid;
+  v_sensivel boolean;
+  v_registro text;
 begin
-  if v_linha ->> 'lote_demo_id' is not null then
-    return null;
-  end if;
+  v_tipo := case when v_origem is not null then 'integracao'
+                 when auth.uid() is null then 'sistema' else 'usuario' end;
   v_antes  := v_antes - v_omitir;
   v_depois := v_depois - v_omitir;
   if tg_op = 'UPDATE' and v_antes = v_depois then
@@ -1653,13 +2122,27 @@ begin
   end if;
   v_tarefa := case when tg_table_name = 'tarefas' then (v_linha ->> 'id')::bigint
                    else (v_linha ->> 'tarefa_id')::bigint end;
+  if tg_table_name in ('requisicoes', 'itens_requisicao', 'tarefas_catalogo', 'incidentes',
+                       'problemas', 'mudancas', 'tarefas_mudanca') then
+    v_tarefa := (v_linha ->> 'id')::bigint;
+  end if;
+  select t.sensivel, t.lote_demo_id into v_sensivel, v_lote from public.tarefas t where t.id = v_tarefa;
+  v_lote := coalesce((v_linha ->> 'lote_demo_id')::uuid, v_lote,
+                     nullif(current_setting('feedsm.lote_demo_id', true), '')::uuid);
+  -- Chave do registro auditado: id, ou a chave natural das tabelas sem id.
+  v_registro := coalesce(v_linha ->> 'id',
+                         case tg_table_name
+                           when 'membros_grupo' then (v_linha ->> 'grupo_id') || ':' || (v_linha ->> 'usuario_id')
+                           when 'acessos_grupo_tipo' then (v_linha ->> 'grupo_id') || ':' || (v_linha ->> 'tipo')
+                           when 'matriz_prioridade' then (v_linha ->> 'impacto') || ':' || (v_linha ->> 'urgencia')
+                           when 'papeis_usuario' then (v_linha ->> 'usuario_id') || ':' || (v_linha ->> 'papel')
+                           when 'grupos_origem_integracao' then (v_linha ->> 'origem_id') || ':' || (v_linha ->> 'grupo_id')
+                           when 'parametros' then v_linha ->> 'chave'
+                         end, '?');
   insert into public.auditoria (ator_id, ator_tipo, origem_integracao_id, tabela, registro_id, tarefa_id,
-                                operacao, antes, depois, sensivel)
-  values (auth.uid(), v_tipo,
-          nullif(current_setting('feedsm.origem_integracao_id', true), '')::bigint,
-          tg_table_name, coalesce(v_linha ->> 'id', v_linha ->> 'usuario_id', '?'), v_tarefa,
-          tg_op, v_antes, v_depois,
-          coalesce((select t.sensivel from public.tarefas t where t.id = v_tarefa), false));
+                                operacao, antes, depois, sensivel, lote_demo_id)
+  values (auth.uid(), v_tipo, v_origem, tg_table_name, v_registro, v_tarefa,
+          tg_op, v_antes, v_depois, coalesce(v_sensivel, false), v_lote);
   return null;
 end;
 $$;
@@ -1694,12 +2177,42 @@ create or replace trigger trg_auditoria_perfis after insert or update or delete 
 create or replace trigger trg_auditoria_instalacao after insert or update on public.instalacao
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_origens after insert or update or delete on public.origens_integracao
-  for each row execute function privado.registrar_auditoria('token_hash');
+  for each row execute function privado.registrar_auditoria('hash_chave', 'segredo_cifrado', 'ultimo_uso_em');
 create or replace trigger trg_auditoria_webhooks after insert or update or delete on public.webhooks_saida
   for each row execute function privado.registrar_auditoria('segredo_cifrado');
 create or replace trigger trg_auditoria_itens_catalogo after insert or update or delete on public.itens_catalogo
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_definicoes_sla after insert or update or delete on public.definicoes_sla
+  for each row execute function privado.registrar_auditoria();
+-- Configuração de acesso, portais, calendários, notificações e prioridade
+-- (RF-343: mudança de configuração entra na trilha).
+create or replace trigger trg_auditoria_grupos after insert or update or delete on public.grupos
+  for each row execute function privado.registrar_auditoria('canal_teams_url_cifrada');
+create or replace trigger trg_auditoria_acessos_grupo_tipo after insert or update or delete on public.acessos_grupo_tipo
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_grupos_acesso_sensivel after insert or update or delete on public.grupos_acesso_sensivel
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_portais after insert or update or delete on public.portais
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_calendarios after insert or update or delete on public.calendarios
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_feriados after insert or update or delete on public.feriados
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_regras_notificacao after insert or update or delete on public.regras_notificacao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_matriz_prioridade after insert or update or delete on public.matriz_prioridade
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_parametros after insert or update or delete on public.parametros
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_codigos_resolucao after insert or update or delete on public.codigos_resolucao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_niveis_aprovacao after insert or update or delete on public.niveis_aprovacao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_regras_aprovacao after insert or update or delete on public.regras_aprovacao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_grupos_origem after insert or update or delete on public.grupos_origem_integracao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_violacoes_sla after insert or update or delete on public.violacoes_sla
   for each row execute function privado.registrar_auditoria();
 
 -- ---------------------------------------------------------------------
@@ -1778,19 +2291,94 @@ as $$
   ) x;
 $$;
 
--- Tipos que algum grupo da pessoa lê ou atende por inteiro.
-create or replace function privado.tipos_com_acesso(p_nivel text default 'ler') returns text[]
+-- Só os grupos de que a pessoa é membro direto, sem herança (RF-330: a lista
+-- de acesso sensível prevalece sobre a hierarquia).
+create or replace function privado.meus_grupos_diretos() returns bigint[]
+language sql stable security definer set search_path = ''
+as $$
+  select case when not privado.usuario_ativo() then '{}'::bigint[]
+    else coalesce((select array_agg(m.grupo_id) from public.membros_grupo m
+                    where m.usuario_id = (select auth.uid())), '{}') end;
+$$;
+
+-- Nível efetivo do grupo no tipo (RF-327), em número para comparar:
+-- 0 nenhum, 1 ler_atribuidos, 2 atender_atribuidos (padrão sem linha),
+-- 3 ler_todos (lê todos e atende os atribuídos).
+create or replace function privado.nivel_grupo_tipo(p_grupo_id bigint, p_tipo text) returns smallint
+language sql stable security definer set search_path = ''
+as $$
+  select case coalesce((select a.nivel from public.acessos_grupo_tipo a
+                         where a.grupo_id = p_grupo_id and a.tipo = p_tipo), 'atender_atribuidos')
+           when 'nenhum' then 0 when 'ler_atribuidos' then 1
+           when 'atender_atribuidos' then 2 when 'ler_todos' then 3 end::smallint;
+$$;
+
+-- Pares "grupo:tipo" que a pessoa alcança nos registros atribuídos ao
+-- grupo, com o nível mínimo pedido ('ler' ou 'atender'). Uma lista pequena
+-- (grupos x 10 tipos), calculada uma vez por consulta quando chamada dentro
+-- de (select ...).
+create or replace function privado.acessos_atribuidos(p_minimo text default 'ler') returns text[]
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(array_agg(g::text || ':' || t.tipo), '{}')
+  from unnest(privado.meus_grupos()) as g
+  cross join (values ('requisicao'), ('item_requisicao'), ('tarefa_catalogo'), ('incidente'),
+                     ('tarefa_incidente'), ('problema'), ('tarefa_problema'), ('mudanca'),
+                     ('tarefa_mudanca'), ('artigo')) as t (tipo)
+  where privado.nivel_grupo_tipo(g, t.tipo) >= case p_minimo when 'atender' then 2 else 1 end;
+$$;
+
+-- Tipos que algum grupo da pessoa lê por inteiro (nível ler_todos).
+create or replace function privado.tipos_ler_todos() returns text[]
 language sql stable security definer set search_path = ''
 as $$
   select coalesce(array_agg(distinct a.tipo), '{}')
   from public.acessos_grupo_tipo a
-  where a.grupo_id = any (privado.meus_grupos())
-    and (p_nivel = 'ler' or a.nivel = 'atender');
+  where a.grupo_id = any (privado.meus_grupos()) and a.nivel = 'ler_todos';
+$$;
+
+create or replace function privado.tipo_tarefa(p_tarefa_id bigint) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select t.tipo from public.tarefas t where t.id = p_tarefa_id;
+$$;
+
+-- Trava extra de registro sensível (RN-030, RF-330). Passa quem é auditor,
+-- participante (solicitante, beneficiário, aprovador, observador),
+-- responsável, membro DIRETO do grupo restrito, de um grupo da lista
+-- sensível do registro ou do grupo atribuído; e, no limite da RN-115, quem
+-- atende uma SCTASK do RITM ou o pai da tarefa. "Ler todos do tipo",
+-- herança de hierarquia e papel de administrador não passam.
+create or replace function privado.passa_trava_sensivel(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  with eu as (
+    select (select auth.uid()) as uid, privado.meus_grupos_diretos() as diretos, privado.papeis_atuais() as papeis
+  )
+  select coalesce((
+    select not t.sensivel
+        or 'auditor' = any (eu.papeis)
+        or t.responsavel_id = eu.uid
+        or t.grupo_restrito_id = any (eu.diretos)
+        or t.grupo_atribuido_id = any (eu.diretos)
+        or exists (select 1 from public.participantes_tarefa p where p.tarefa_id = t.id and p.usuario_id = eu.uid)
+        or exists (select 1 from public.grupos_sensiveis_tarefa gs
+                    where gs.tarefa_id = t.id and gs.grupo_id = any (eu.diretos))
+        or (t.tipo = 'item_requisicao'
+            and exists (select 1 from public.tarefas s
+                         where s.pai_id = t.id and s.tipo = 'tarefa_catalogo'
+                           and (s.grupo_atribuido_id = any (eu.diretos) or s.responsavel_id = eu.uid)))
+        or (t.pai_id is not null and t.tipo <> 'item_requisicao'
+            and exists (select 1 from public.tarefas pai
+                         where pai.id = t.pai_id
+                           and (pai.grupo_atribuido_id = any (eu.diretos) or pai.responsavel_id = eu.uid)))
+    from public.tarefas t, eu where t.id = p_tarefa_id
+  ), false);
 $$;
 
 -- Pode ver o registro? Fonte única para tabelas filhas (notas públicas,
--- anexos públicos, eventos públicos, vínculos, aprovações, SLA).
--- A política de public.tarefas repete esta lógica com initPlans por
+-- anexos públicos, eventos públicos, vínculos, aprovações).
+-- A política de public.tarefas repete parte desta lógica com initPlans por
 -- desempenho; o teste de paridade (politicas-rls.md, seção 11) compara as duas.
 create or replace function privado.pode_ver_tarefa(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
@@ -1798,88 +2386,112 @@ as $$
   with t as (
     select x.* from public.tarefas x where x.id = p_tarefa_id
   ), eu as (
-    select (select auth.uid()) as uid, privado.papeis_atuais() as papeis, privado.meus_grupos() as grupos
+    select (select auth.uid()) as uid, privado.papeis_atuais() as papeis,
+           privado.acessos_atribuidos('ler') as alcance
   )
   select coalesce((
     select
-      -- trava extra de registro sensível
-      ( not t.sensivel
-        or t.grupo_restrito_id = any (eu.grupos)
-        or 'auditor' = any (eu.papeis)
-        or exists (select 1 from public.participantes_tarefa p where p.tarefa_id = t.id and p.usuario_id = eu.uid) )
+      privado.passa_trava_sensivel(t.id)
       and cardinality(eu.papeis) > 0
       and (
-        -- administrador e auditor leem tudo
+        -- administrador e auditor leem tudo (o administrador para na trava acima)
         eu.papeis && array['administrador', 'auditor']::text[]
-        -- aprovador designado vê o que aprova
+        -- aprovador designado vê o que aprova (RN-403)
         or exists (select 1 from public.participantes_tarefa p
                     where p.tarefa_id = t.id and p.usuario_id = eu.uid and p.papel = 'aprovador')
-        -- solicitante, beneficiário e observador veem registros principais
+        -- solicitante, beneficiário e observador veem registros principais.
+        -- A REQ inteira só para quem a pediu; o beneficiário de um RITM e o
+        -- agente da SCTASK veem o cabeçalho pela função cabecalho_requisicao
+        -- (RN-034, RN-115, P-031).
         or (t.tipo in ('requisicao', 'item_requisicao', 'incidente', 'problema', 'mudanca')
             and exists (select 1 from public.participantes_tarefa p
                          where p.tarefa_id = t.id and p.usuario_id = eu.uid
                            and p.papel in ('solicitante', 'beneficiario', 'observador')))
-        -- cabeçalho da REQ para quem participa de algum RITM dela
-        or (t.tipo = 'requisicao'
-            and exists (select 1 from public.tarefas r join public.participantes_tarefa p on p.tarefa_id = r.id
-                         where r.pai_id = t.id and p.usuario_id = eu.uid))
-        -- atendentes: grupo atribuído, responsável ou acesso ao tipo
+        -- atendentes: grupo atribuído com nível de leitura, responsável,
+        -- tipo lido por inteiro, gestor de mudanças em CHG e CTASK
         or (eu.papeis && array['agente', 'coordenador', 'gestor_de_mudancas']::text[]
-            and ( t.grupo_atribuido_id = any (eu.grupos)
+            and ( (t.grupo_atribuido_id::text || ':' || t.tipo) = any (eu.alcance)
                or t.responsavel_id = eu.uid
-               or t.tipo = any (privado.tipos_com_acesso('ler'))
-               or (t.tipo = 'mudanca' and 'gestor_de_mudancas' = any (eu.papeis))
-               -- SCTASK: o agente vê o RITM pai, não os irmãos
+               or t.tipo = any (privado.tipos_ler_todos())
+               or (t.tipo in ('mudanca', 'tarefa_mudanca') and 'gestor_de_mudancas' = any (eu.papeis))
+               -- SCTASK: o agente vê o RITM pai inteiro, não os irmãos (RN-115)
                or (t.tipo = 'item_requisicao'
                    and exists (select 1 from public.tarefas s
                                 where s.pai_id = t.id and s.tipo = 'tarefa_catalogo'
-                                  and (s.grupo_atribuido_id = any (eu.grupos) or s.responsavel_id = eu.uid)))
-               -- e o cabeçalho da REQ: RITM atribuído a si ou SCTASK neta
+                                  and ((s.grupo_atribuido_id::text || ':' || s.tipo) = any (eu.alcance)
+                                       or s.responsavel_id = eu.uid)))
+               -- REQ inteira para quem atende um RITM dela (não para quem só
+               -- tem a SCTASK neta)
                or (t.tipo = 'requisicao'
                    and exists (select 1 from public.tarefas r
                                 where r.pai_id = t.id
-                                  and (r.grupo_atribuido_id = any (eu.grupos) or r.responsavel_id = eu.uid
-                                       or exists (select 1 from public.tarefas s
-                                                   where s.pai_id = r.id and s.tipo = 'tarefa_catalogo'
-                                                     and (s.grupo_atribuido_id = any (eu.grupos) or s.responsavel_id = eu.uid)))))
-               -- tarefa filha: quem atende o pai vê as tarefas dele
-               or (t.tipo in ('tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+                                  and ((r.grupo_atribuido_id::text || ':' || r.tipo) = any (eu.alcance)
+                                       or r.responsavel_id = eu.uid)))
+               -- tarefa filha: quem lê o pai pelo grupo vê as tarefas dele (RN-366)
+               or (t.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
                    and exists (select 1 from public.tarefas pai
                                 where pai.id = t.pai_id
-                                  and (pai.grupo_atribuido_id = any (eu.grupos) or pai.responsavel_id = eu.uid)))
+                                  and ((pai.grupo_atribuido_id::text || ':' || pai.tipo) = any (eu.alcance)
+                                       or pai.responsavel_id = eu.uid)))
             ))
       )
     from t, eu
   ), false);
 $$;
 
--- Pode atender (ver e escrever nota privada, alterar campos)? Exige papel de
--- atendente e acesso por grupo, responsabilidade ou tipo. Participação não
--- basta: o solicitante nunca atende o próprio registro por esse caminho.
--- Auditor lê notas privadas pela política de select, não por esta função.
+-- Pode atender (alterar o registro e escrever nota privada nele)? Exige papel
+-- de atendente, a trava sensível e nível atender_atribuidos (ou ler_todos) no
+-- grupo atribuído, ou ser responsável, ou gestor de mudanças em CHG e CTASK,
+-- ou atender o pai. Participação não basta. Atender a SCTASK não dá direito
+-- de alterar o RITM pai (RN-115): ver atende_sctask_do_ritm.
 create or replace function privado.pode_atender_tarefa(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$
+  with eu as (select (select auth.uid()) as uid, privado.acessos_atribuidos('atender') as alcance)
   select coalesce((
     select privado.eh_atendente()
-      and (not t.sensivel or t.grupo_restrito_id = any (privado.meus_grupos()))
-      and ( t.grupo_atribuido_id = any (privado.meus_grupos())
-         or t.responsavel_id = (select auth.uid())
-         or t.tipo = any (privado.tipos_com_acesso('atender'))
-         or (t.tipo = 'mudanca' and privado.tem_papel('gestor_de_mudancas'))
+      and privado.passa_trava_sensivel(t.id)
+      and ( (t.grupo_atribuido_id::text || ':' || t.tipo) = any (eu.alcance)
+         or t.responsavel_id = eu.uid
+         or (t.tipo in ('mudanca', 'tarefa_mudanca') and privado.tem_papel('gestor_de_mudancas'))
          or exists (select 1 from public.tarefas pai
                      where pai.id = t.pai_id
-                       and (pai.grupo_atribuido_id = any (privado.meus_grupos()) or pai.responsavel_id = (select auth.uid()))) )
-    from public.tarefas t where t.id = p_tarefa_id
+                       and ((pai.grupo_atribuido_id::text || ':' || pai.tipo) = any (eu.alcance)
+                            or pai.responsavel_id = eu.uid)) )
+    from public.tarefas t, eu where t.id = p_tarefa_id
   ), false);
 $$;
 
--- Leitura de nota privada: quem atende, ou auditor (sensível incluso).
+-- Caso especial da SCTASK (RN-115, RN-367): a pessoa atende uma SCTASK
+-- filha deste RITM. Libera ler as notas privadas do RITM pai e escrever
+-- notas nele; não libera alterar o RITM.
+create or replace function privado.atende_sctask_do_ritm(p_ritm_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  with eu as (select (select auth.uid()) as uid, privado.acessos_atribuidos('atender') as alcance)
+  select privado.eh_atendente() and exists (
+    select 1 from public.tarefas s, eu
+     where s.pai_id = p_ritm_id and s.tipo = 'tarefa_catalogo'
+       and ((s.grupo_atribuido_id::text || ':' || s.tipo) = any (eu.alcance) or s.responsavel_id = eu.uid)
+       and privado.passa_trava_sensivel(s.id)
+  );
+$$;
+
+-- Leitura de nota privada, anexo interno e evento interno: quem atende,
+-- quem atende uma SCTASK do RITM (RN-367), ou auditor (sensível incluso).
 create or replace function privado.pode_ler_interno(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select privado.pode_atender_tarefa(p_tarefa_id)
+      or privado.atende_sctask_do_ritm(p_tarefa_id)
       or (privado.tem_papel('auditor') and exists (select 1 from public.tarefas t where t.id = p_tarefa_id));
+$$;
+
+-- Escrita de nota privada e de anexo interno.
+create or replace function privado.pode_escrever_interno(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.pode_atender_tarefa(p_tarefa_id) or privado.atende_sctask_do_ritm(p_tarefa_id);
 $$;
 
 -- Delegação vigente: a pessoa logada responde pelas aprovações de p_titular.
@@ -1905,11 +2517,94 @@ as $$
       );
 $$;
 
+-- ---------------------------------------------------------------------
+-- 22.1 Funções do papel de integração (P-021, politicas-rls.md, seção 8)
+-- ---------------------------------------------------------------------
+-- A rota de integração autentica a credencial no servidor e, na mesma
+-- transação, grava set_config('feedsm.origem_id', <id>, true). Estas funções
+-- leem esse valor e falham fechado: valor vazio, não numérico, origem que não
+-- existe, não está 'ativa' ou venceu dão nulo, e toda política nega.
+create or replace function privado.origem_atual() returns bigint
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_txt text := nullif(btrim(current_setting('feedsm.origem_id', true)), '');
+  v_id  bigint;
+begin
+  if v_txt is null or v_txt !~ '^[0-9]{1,18}$' then
+    return null;
+  end if;
+  select o.id into v_id from public.origens_integracao o
+   where o.id = v_txt::bigint and o.estado = 'ativa'
+     and (o.validade_ate is null or o.validade_ate > now());
+  return v_id;
+end;
+$$;
+
+create or replace function privado.origem_tem_escopo(p_escopo text) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select p_escopo = any (o.escopos) from public.origens_integracao o
+                    where o.id = privado.origem_atual()), false);
+$$;
+
+-- Grupos alcançados pela origem atual (RN-556).
+create or replace function privado.grupos_da_origem() returns bigint[]
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when privado.origem_atual() is null then '{}'::bigint[]
+    when (select o.todos_os_grupos from public.origens_integracao o where o.id = privado.origem_atual())
+      then coalesce((select array_agg(g.id) from public.grupos g), '{}')
+    else coalesce((select array_agg(go.grupo_id) from public.grupos_origem_integracao go
+                    where go.origem_id = privado.origem_atual()), '{}')
+  end;
+$$;
+
+-- A origem alcança o registro: foi ela que o criou, ou ele está num grupo
+-- alcançado. Registro sensível nunca (CTRL-046, item sensível fora da API).
+create or replace function privado.integracao_alcanca(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((
+    select privado.origem_atual() is not null
+       and not t.sensivel
+       and ( t.origem_integracao_id = privado.origem_atual()
+          or t.grupo_atribuido_id = any (privado.grupos_da_origem())
+          or exists (select 1 from public.tarefas pai
+                      where pai.id = t.pai_id and not pai.sensivel
+                        and (pai.origem_integracao_id = privado.origem_atual()
+                             or pai.grupo_atribuido_id = any (privado.grupos_da_origem()))) )
+    from public.tarefas t where t.id = p_tarefa_id
+  ), false);
+$$;
+
+-- A origem atual criou o registro (notas automáticas do processador de
+-- alertas, RN-572 a RN-575, no INC que a própria origem abriu).
+create or replace function privado.integracao_criou(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.origem_atual() is not null and exists (
+    select 1 from public.tarefas t
+     where t.id = p_tarefa_id and t.origem_integracao_id = privado.origem_atual() and not t.sensivel);
+$$;
+
+-- Item de catálogo que a API pode pedir (requisicoes:escrever).
+create or replace function privado.item_disponivel_api(p_item_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.itens_catalogo i
+                  where i.id = p_item_id and i.publicado and i.disponivel_api and not i.sensivel);
+$$;
+
 revoke execute on all functions in schema privado from public, anon;
 grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), privado.tem_papel(text),
   privado.eh_atendente(), privado.eh_membro_do_grupo(bigint), privado.meus_grupos(),
-  privado.tipos_com_acesso(text), privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint),
-  privado.pode_ler_interno(bigint), privado.eh_delegado_de(uuid), privado.mfa_satisfeito()
+  privado.meus_grupos_diretos(), privado.nivel_grupo_tipo(bigint, text), privado.acessos_atribuidos(text),
+  privado.tipos_ler_todos(), privado.tipo_tarefa(bigint), privado.passa_trava_sensivel(bigint),
+  privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint), privado.atende_sctask_do_ritm(bigint),
+  privado.pode_ler_interno(bigint), privado.pode_escrever_interno(bigint),
+  privado.eh_delegado_de(uuid), privado.mfa_satisfeito(), privado.calcular_estado_requisicao(bigint)
   to authenticated;
 
 -- ---------------------------------------------------------------------
@@ -1961,10 +2656,28 @@ create policy papeis_select_auth_admin on public.papeis_usuario
 -- ---------------------------------------------------------------------
 -- 24. Privilégios: tudo fechado; politicas-rls.md abre o necessário
 -- ---------------------------------------------------------------------
-revoke all on all tables in schema public from anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
+-- Papel Postgres das rotas de integração (P-021): sem BYPASSRLS, sem
+-- herdar outros papéis. Aqui nasce NOLOGIN; no provisionamento o operador
+-- dá LOGIN e senha (FEEDSM_INTEGRACAO_POSTGRES_URL). Papel sobrevive ao
+-- drop database, por isso a criação é protegida.
+do $$ begin
+  create role feedsm_integracao nologin noinherit nobypassrls;
+exception when duplicate_object then null; end $$;
+alter role feedsm_integracao nobypassrls;
+grant usage on schema public, privado to feedsm_integracao;
+grant execute on function privado.origem_atual(), privado.origem_tem_escopo(text),
+  privado.grupos_da_origem(), privado.integracao_alcanca(bigint), privado.integracao_criou(bigint),
+  privado.item_disponivel_api(bigint), privado.tipo_tarefa(bigint)
+  to feedsm_integracao;
+
+revoke all on all tables in schema public from anon, authenticated, feedsm_integracao;
+revoke all on all sequences in schema public from anon, authenticated, feedsm_integracao;
 alter default privileges for role postgres in schema public
   revoke select, insert, update, delete on tables from anon, authenticated;
+-- No Supabase, tabela nova em public recebe por padrão grants para anon e
+-- authenticated (a verificar no projeto: supabase.com/docs/guides/database/postgres/roles).
+-- Por isso toda tabela fica acima deste bloco, e cada migração nova repete o
+-- revoke da própria tabela (regra P13 da skill).
 alter default privileges for role postgres in schema public
   revoke execute on functions from public, anon, authenticated;
 
@@ -2041,8 +2754,29 @@ insert into public.matriz_prioridade (impacto, urgencia, prioridade) values
   ('baixo', 'alta', 'P3'), ('baixo', 'media', 'P4'), ('baixo', 'baixa', 'P4')
 on conflict (impacto, urgencia) do nothing;
 
+insert into public.codigos_resolucao (codigo, tipo, rotulo, de_sistema, ordem) values
+  ('resolvido_definitivo', 'incidente', 'Resolvido com solução definitiva', false, 1),
+  ('solucao_contorno', 'incidente', 'Resolvido com solução de contorno', false, 2),
+  ('resolvido_pelo_usuario', 'incidente', 'Resolvido pelo próprio usuário', false, 3),
+  ('sem_retorno_do_usuario', 'incidente', 'Encerrado por falta de retorno', true, 4),
+  ('nao_reproduzido', 'incidente', 'Não foi possível reproduzir', false, 5),
+  ('resolvido_pela_origem', 'incidente', 'Resolvido automaticamente pelo monitoramento', true, 6),
+  ('duplicado', 'incidente', 'Duplicado', true, 7)
+on conflict (codigo) do nothing;
+
+insert into public.motivos_cancelamento (tipo, rotulo, uso, exige_texto, ordem)
+select t.tipo, m.rotulo, m.uso, m.exige_texto, m.ordem
+from (values ('requisicao'), ('item_requisicao'), ('incidente')) as t (tipo)
+cross join (values ('Não preciso mais', 'solicitante', false, 1),
+                   ('Pedi errado', 'solicitante', false, 2),
+                   ('Aberto em duplicidade', 'agente', false, 3),
+                   ('Outro', 'ambos', true, 9)) as m (rotulo, uso, exige_texto, ordem)
+on conflict do nothing;
+
 insert into public.parametros (chave, valor, descricao) values
   ('incidente_dias_confirmacao', '3', 'Dias úteis em "resolvido" antes de fechar sozinho'),
+  ('carrinho_validade_dias', '30', 'RF-344: carrinho sem atividade é esvaziado depois deste prazo'),
+  ('nota_janela_edicao_minutos', '15', 'RF-344, RN-364, RN-371: janela de edição e exclusão lógica da nota pelo autor'),
   ('anexo_tamanho_maximo_mb', '25', 'P-015'),
   ('anexo_tipos_permitidos', '["application/pdf","image/png","image/jpeg","text/plain","text/csv","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]', 'P-015'),
   ('itens_por_pagina', '25', 'Paginação padrão das listas')

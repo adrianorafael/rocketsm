@@ -306,11 +306,11 @@ order by n.enviado_em desc;
 
 **Ação.**
 1. Agendador chama a rota de reset da demo (nome provisório `/api/agendador/demo-reset`), protegida por `CRON_SECRET`, que só executa quando `FEEDSM_PERMITE_DEMO=true` e o slug é `demo`.
-2. A rota remove todos os lotes de demonstração (registros, notas, anexos, aprovações, vínculos, usuários fictícios) e carrega um lote novo do cenário padrão, com datas relativas ao dia.
+2. A rota remove o lote de demonstração carregado (uma instalação tem no máximo um lote, RN-652 em diante: registros, notas, anexos, aprovações, vínculos, usuários fictícios; a auditoria do lote fica, P-029) e carrega um lote novo do cenário "Empresa Exemplo", com datas relativas ao dia.
 3. Configuração de marca e o administrador real da demo não fazem parte do lote e permanecem.
 4. Reset manual: botão "Restaurar demonstração" no painel, mesmo caminho.
 
-**Verificação.** Contagem de registros igual à do cenário padrão (ex.: cerca de 400); nenhum registro sem identificador de lote além da configuração base; painel de SLA com dados do dia.
+**Verificação.** Contagem de registros igual à do cenário padrão (cerca de 900, 300 usuários fictícios); nenhum registro sem identificador de lote além da configuração base; painel de SLA com dados do dia.
 
 **Comunicação.** Nenhuma externa. Falha do reset: aviso no canal interno antes da próxima apresentação agendada.
 

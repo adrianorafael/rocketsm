@@ -8,15 +8,15 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-050. Vários portais por instalação (MVP)
 
-**Regra.** O administrador cria quantos portais quiser. Cada portal tem: nome, endereço próprio dentro da instalação (`/portal/<slug>`, slug em português e kebab-case, ex.: `/portal/ti`, `/portal/rh`), identidade (logotipo, cor de destaque, texto de boas-vindas curto), público (quem acessa), lista de categorias e itens, artigos de conhecimento publicados nele, situação (ativo ou inativo) e a marca "público para navegação" (RN-053). Um portal é marcado como principal e é o destino padrão dos solicitantes (RN-041).
+**Regra.** O administrador cria quantos portais quiser. Cada portal tem: nome, endereço próprio dentro da instalação (`/portais/<slug>`, slug em português e kebab-case, ex.: `/portais/ti`, `/portais/rh`), identidade (logotipo, cor de destaque, texto de boas-vindas curto), público (quem acessa), lista de categorias e itens, artigos de conhecimento publicados nele, situação (ativo ou inativo) e a marca "público para navegação" (RN-053). Um portal é marcado como principal e é o destino padrão dos solicitantes (RN-041).
 
-**Aceite.** **Dado** a instalação com os portais "TI" e "RH", **Quando** o administrador marca "RH" como principal, **Então** "TI" deixa de ser principal, só existe um principal e solicitantes sem página inicial escolhida passam a cair em `/portal/rh`.
+**Aceite.** **Dado** a instalação com os portais "TI" e "RH", **Quando** o administrador marca "RH" como principal, **Então** "TI" deixa de ser principal, só existe um principal e solicitantes sem página inicial escolhida passam a cair em `/portais/rh`.
 
 ### RN-051. Público do portal (MVP)
 
 **Regra.** O público de um portal é "todos os usuários autenticados" (padrão) ou uma lista de grupos. Quem não está no público não vê o portal no menu e recebe "Este portal não está disponível para você." ao abrir o endereço. A restrição do portal é somada à visibilidade de cada item (RN-057): para ver um item é preciso estar no público do portal e no público do item.
 
-**Aceite.** **Dado** o portal "RH Gestores" com público "Grupo Gestores", **Quando** a colaboradora Mariana Costa, fora do grupo, abre `/portal/rh-gestores`, **Então** vê a mensagem de portal indisponível e nenhum item.
+**Aceite.** **Dado** o portal "RH Gestores" com público "Grupo Gestores", **Quando** a colaboradora Mariana Costa, fora do grupo, abre `/portais/rh-gestores`, **Então** vê a mensagem de portal indisponível e nenhum item.
 
 ### RN-052. Item em um ou mais portais (MVP)
 
@@ -30,7 +30,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 **Por quê.** D-010 com o menor risco de exposição (R-006).
 
-**Aceite.** **Dado** o portal "TI" público com 25 itens, 3 marcados como públicos, **Quando** um visitante sem login abre `/portal/ti`, **Então** vê só os 3 itens públicos e as categorias que contêm ao menos um deles.
+**Aceite.** **Dado** o portal "TI" público com 25 itens, 3 marcados como públicos, **Quando** um visitante sem login abre `/portais/ti`, **Então** vê só os 3 itens públicos e as categorias que contêm ao menos um deles.
 
 ### RN-054. O que o visitante anônimo vê e nunca vê (MVP)
 
@@ -44,7 +44,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 **Por quê.** Guardar respostas de anônimo exigiria armazenar dado de quem não se identificou.
 
-**Aceite.** **Dado** um visitante no item público "Solicitar crachá", **Quando** clica em "Solicitar" e faz login como Mariana Costa, **Então** volta a `/portal/ti/itens/solicitar-cracha` autenticada e pode preencher e enviar.
+**Aceite.** **Dado** um visitante no item público "Solicitar crachá", **Quando** clica em "Solicitar" e faz login como Mariana Costa, **Então** volta a `/portais/ti/itens/solicitar-cracha` autenticada e pode preencher e enviar.
 
 ## 2. Visibilidade do item
 
@@ -135,7 +135,7 @@ Expressão regular personalizada e consulta a dado externo são fase 2.
 
 ### RN-066. Variável com dado pessoal (MVP)
 
-**Regra.** O administrador pode marcar uma variável como "dado pessoal" (ex.: CPF, data de nascimento, dados bancários). Variáveis assim não aparecem em notificações, mensagens de Slack e Teams, webhooks de saída nem no trecho do feed; aparecem só na tela e na API para quem pode ler o RITM, e são anonimizadas pela política de LGPD (faixa RN-600 a RN-649).
+**Regra.** O administrador pode marcar uma variável como "dado pessoal" (ex.: CPF, data de nascimento, dados bancários). Variáveis assim não aparecem em notificações, mensagens de Slack e Teams, webhooks de saída nem no trecho do feed; aparecem só na tela e na API para quem pode ler o RITM, e são anonimizadas pela política de LGPD (RN-612, RN-615; cifragem em RN-625).
 
 **Aceite.** **Dado** o item "Atualizar dados bancários" com a variável "Conta corrente" marcada como dado pessoal, **Quando** o RITM é atribuído e o grupo recebe a notificação por e-mail, **Então** o e-mail não traz o valor da conta.
 

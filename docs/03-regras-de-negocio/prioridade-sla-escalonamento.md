@@ -24,7 +24,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-301. Quem informa impacto e urgência (MVP)
 
-**Regra.** No portal, o solicitante informa só a urgência, por uma pergunta em linguagem simples ("Isso impede seu trabalho agora?" com as respostas "Sim, estou parado", "Consigo trabalhar com dificuldade", "Não atrapalha agora", que mapeiam para `alta`, `media`, `baixa`). O impacto nasce `baixo` para registros do portal e e-mail, e `medio` para registros criados por agente, e o agente ajusta na triagem. Registros vindos de integração recebem impacto e urgência do mapeamento da origem (ver faixa RN-550 a RN-599). Itens de catálogo têm prioridade padrão própria (RN-330).
+**Regra.** No portal, o solicitante informa só a urgência, por uma pergunta em linguagem simples ("Isso impede seu trabalho agora?" com as respostas "Sim, estou parado", "Consigo trabalhar com dificuldade", "Não atrapalha agora", que mapeiam para `alta`, `media`, `baixa`). O impacto nasce `baixo` para registros do portal e e-mail, e `medio` para registros criados por agente, e o agente ajusta na triagem. Registros vindos de integração recebem impacto e urgência do mapeamento da origem (ver RN-561). Itens de catálogo têm prioridade padrão própria (RN-330).
 
 **Por quê.** O solicitante sabe quanto aquilo o atrapalha; quem mede o alcance no negócio é o time.
 
@@ -72,7 +72,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 | PRB | P4 | 40 h | não se aplica | úteis |
 | PTASK, CTASK, CHG, REQ | todas | não se aplica | não se aplica | não se aplica |
 
-Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG é governada pela janela planejada (RN-255 em diante), não por SLA. REQ não tem relógio próprio (RN-309). O prazo de decisão de uma aprovação não é SLA: está em RN-412.
+Para PRB, "resposta" é o prazo para sair de `novo` (início da análise). CHG é governada pela janela planejada (RN-255, RN-272 a RN-275), não por SLA. REQ não tem relógio próprio (RN-309). O prazo de decisão de uma aprovação não é SLA: está em RN-412.
 
 **Por quê.** D-007 pede uma proposta pronta. Os valores seguem a prática comum de Service Desk interno no porte D-003 e devem ser validados pelo Product Owner no portão da fase.
 
@@ -211,7 +211,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 ### RN-317. Situações do relógio (MVP)
 
-**Regra.** Cada relógio tem uma situação entre: `em_curso`, `pausado`, `cumprido`, `violado`, `cancelado`. `violado` é atribuído no momento em que o tempo decorrido ultrapassa a meta, mesmo com o relógio em curso, e não volta atrás. Um relógio violado continua contando até parar, para medir o atraso.
+**Regra.** Cada relógio tem uma situação (coluna `relogios_sla.estado`) entre: `em_curso`, `pausado`, `cumprido`, `violado`, `cancelado`. `violado` é atribuído no momento em que o tempo decorrido ultrapassa a meta, mesmo com o relógio em curso, e não volta atrás. Um relógio violado continua contando até parar, para medir o atraso.
 
 **Aceite.** **Dado** um relógio com meta de 8 h úteis e 8 h01 decorridas, **Quando** o agendador de SLA roda, **Então** a situação passa a `violado`, o horário da violação fica gravado e o registro entra na lista "SLA violado" da fila.
 

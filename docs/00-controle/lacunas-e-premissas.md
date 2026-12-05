@@ -101,6 +101,7 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | R-008 | Limites do plano da Vercel e do Supabase (conexões, Realtime, Edge Functions) no porte D-003 | Média | Médio | Verificação na Fase 2 em `limites-e-custos.md` |
 | R-010 | Hook de token do Supabase Auth é um passo manual fora dos três comandos da R9 | Média | Alto | Item do checklist de go-live e teste do seed que detecta o hook desligado |
 | R-011 | Dono do banco consegue apagar partições de auditoria | Baixa | Alto | Acesso de dono restrito ao operador, MFA, registro de operações administrativas |
+| R-012 | Auditoria da instalação de demonstração cresce a cada reset diário, porque as linhas do lote não são apagadas (P-029) | Certa | Baixo | A instalação de demonstração configura retenção curta de auditoria (90 dias), aplicada pelo DROP de partição como em qualquer instalação; volume medido no primeiro mês |
 | R-009 | Skill de desenvolvimento escrita para "apps pessoais" aplicada a produto replicável | Certa | Baixo | ADR 0002 registra a adaptação |
 
 ## 6. O que ficou para depois (adiado conscientemente)

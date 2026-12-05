@@ -9,7 +9,7 @@ Atualizado em 2026-12-05, Fase 1. Contrato de referência: [lacunas-e-premissas.
 - **Faixas de ID** conforme o [README de controle](../00-controle/README.md). Cada módulo usa só uma parte da sua faixa: os números livres ficam reservados para requisitos futuros do mesmo módulo. ID nunca é reaproveitado.
 - **Fase**: MVP, Fase 2 ou Fase 3. Requisitos de Fase 2 e Fase 3 trazem só a descrição; os critérios de aceite são escritos quando entrarem numa spec.
 - **Papéis**: nomes técnicos de P-013 (`solicitante`, `agente`, `coordenador`, `gestor_de_mudancas`, `administrador`, `auditor`). "Aprovador", "beneficiário", "observador", "visitante anônimo", "conta de integração" e "operador" não são papéis: são situações (ver glossário).
-- **Regras**: os documentos de regras de negócio foram escritos em paralelo. Os requisitos centrais (carrinho, REQ, cancelamento, SCTASK, aprovações, SLA, incidente grave, notas, feed, página inicial, demonstração) já citam os IDs exatos das regras; os demais citam a **faixa** do documento correspondente (ex.: "RN-150 a RN-199 (incidentes)"), a ser refinada na revisão. Em divergência de valor, a regra de negócio prevalece e este documento é corrigido.
+- **Regras**: cada requisito cita os IDs exatos das regras de negócio que o governam, com o documento entre parênteses (ex.: "RN-162, RN-163 (incidentes)"). A abertura de cada seção cita o documento de regras do módulo e a sua faixa, só como mapa. Kanban, conhecimento, relatórios e busca têm regras em `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md` (RN-700 a RN-779). Em divergência de valor, a regra de negócio prevalece e este documento é corrigido. Os valores numéricos citados nas descrições (limites, prazos, janelas) repetem a regra citada, que é a fonte.
 - **Estados** sempre pelo nome técnico do glossário (`em_espera`, `aguardando_aprovacao`). Rótulos de tela são configuráveis (RF-339).
 - **URLs** citadas são propostas no padrão da skill (português, kebab-case, sem query string para navegação); a spec de cada módulo confirma. Telas internas usam coleções no plural (`/incidentes/INC0004512`, `/requisicoes/RITM0001311`, `/mudancas/calendario`), portais ficam em `/portais/<slug>`, administração em `/administracao`, e a API de máquina em `/api/v1/`.
 - **Personas** dos exemplos vêm de `01-produto/personas-e-jornadas.md`: Carla Mendes (solicitante), Rafael Souza (agente N1), Juliana Prado (coordenadora e gestora de mudanças), Marcos Oliveira (administrador), Patrícia Lima (auditora e encarregada de dados).
@@ -73,7 +73,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador (configura), solicitante (usa)
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); D-010
+- **Regras:** RN-050, RN-051, RN-052 (catalogo-e-carrinho); RN-536 (painel de administração); D-010
 - **Descrição:** a instalação mantém um ou mais portais de serviço. Cada portal tem nome, slug, público (quem pode entrar), catálogo próprio, base de conhecimento própria e identidade visual própria. Um portal é marcado como padrão e responde na raiz do domínio; os demais respondem em `/portais/<slug-do-portal>` (ex.: `/portais/central-de-ti`, `/portais/portal-do-colaborador-rh`).
 
 **Critérios de aceite**
@@ -85,7 +85,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-536 (painel de administração); RN-050 (catalogo-e-carrinho); P-030
 - **Descrição:** cada portal define logotipo (claro e escuro), favicon, cor primária, cor de destaque, imagem de capa opcional, texto de boas-vindas e rodapé. As cores passam pela verificação de contraste WCAG 2.2 AA (ver RNF-061) antes de salvar. Sem configuração própria, o portal herda a marca da instalação (RF-336).
 
 **Critérios de aceite**
@@ -97,7 +97,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, visitante anônimo
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); P-007; R-006
+- **Regras:** RN-053, RN-054 (catalogo-e-carrinho); P-007; R-006
 - **Descrição:** o administrador marca um portal como público. Visitante anônimo navega nas categorias, vê itens marcados individualmente como públicos e lê artigos públicos daquele portal. Itens e artigos são privados por padrão; tornar público é ato explícito por item e por artigo. Nenhum preço interno, grupo, SLA de tarefa ou dado pessoal é exibido ao anônimo.
 
 **Critérios de aceite**
@@ -109,7 +109,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** visitante anônimo, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); P-007
+- **Regras:** RN-055 (catalogo-e-carrinho); P-007
 - **Descrição:** os botões "Solicitar" e "Adicionar ao carrinho" exigem sessão. Sem sessão, o sistema leva a `/entrar` guardando o destino (apenas caminho interno, nunca URL externa) e, depois do login, devolve a pessoa à página do item com o formulário vazio. Toda gravação é conferida no servidor; não basta esconder o botão.
 
 **Critérios de aceite**
@@ -122,7 +122,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante, administrador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-052, RN-060 (catalogo-e-carrinho)
 - **Descrição:** cada portal publica um catálogo organizado em categorias e subcategorias (um nível de subcategoria no MVP). Um item pode aparecer em mais de um portal e em mais de uma categoria, sem duplicar a definição. A ordem das categorias e dos itens é definida pelo administrador.
 
 **Critérios de aceite**
@@ -134,7 +134,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); RN-500 a RN-549 (acessos)
+- **Regras:** RN-057, RN-058, RN-059 (catalogo-e-carrinho); RN-530 (grupos-e-times)
 - **Descrição:** cada item tem duas listas de critérios: "pode ver" e "pode solicitar", por grupo, departamento, localização ou papel. Quem pode ver e não pode solicitar vê o item com o aviso "Você não pode solicitar este item. Fale com seu gestor." A regra é aplicada na consulta (RLS) e na submissão.
 
 **Critérios de aceite**
@@ -145,7 +145,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente do grupo restrito
-- **Regras:** RN-500 a RN-549 (acessos); RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-030, RN-031, RN-032 (regras-gerais); RN-525 (grupos-e-times); RN-115 (requisicoes-itens-e-tarefas)
 - **Descrição:** o item pode ser marcado como sensível (ex.: "Desligamento de colaborador", "Investigação de incidente de segurança"). Os RITM e SCTASK gerados por ele só são visíveis ao solicitante, ao beneficiário, aos aprovadores designados e aos membros dos grupos listados como "acesso sensível". Não aparecem em filas gerais, painéis, busca, feed nem exportação de quem não está nessa lista, nem para coordenador de outro grupo.
 
 **Critérios de aceite**
@@ -157,7 +157,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante, visitante anônimo (item público)
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); RN-300 a RN-349 (prioridade-sla-escalonamento)
+- **Regras:** RN-056, RN-057 (catalogo-e-carrinho); RN-096 (catalogo-e-carrinho); RN-310 (prioridade-sla-escalonamento)
 - **Descrição:** a página do item mostra nome, descrição (texto formatado e sanitizado), categoria, prazo previsto em dias úteis derivado do SLA do pedido (RF-228), se exige aprovação, formulário de variáveis e os botões "Solicitar agora" e "Adicionar ao carrinho". Artigos relacionados aparecem ao lado.
 
 **Critérios de aceite**
@@ -180,7 +180,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-062, RN-063, RN-065 (catalogo-e-carrinho)
 - **Descrição:** cada variável pode ter uma condição de exibição e uma condição de obrigatoriedade, baseadas em respostas anteriores (igual, diferente, contém, preenchido, vazio; combinadas por "todas" ou "qualquer"). Variável oculta não é enviada e, se chegar ao servidor, é descartada. O servidor reavalia as condições na submissão.
 
 **Critérios de aceite**
@@ -192,7 +192,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-064, RN-065 (catalogo-e-carrinho)
 - **Descrição:** o esquema de validação de cada item é gerado a partir da definição das variáveis e aplicado no servidor em toda submissão (portal, API, e-mail não se aplica). Tipos, tamanhos, listas de opções, datas mínimas e referências a pessoa existente e ativa são conferidos. Texto livre é guardado como texto e escapado na saída.
 
 **Critérios de aceite**
@@ -204,7 +204,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-067 (catalogo-e-carrinho); RN-537 (painel de administração)
 - **Descrição:** a submissão guarda as respostas junto com o rótulo e o tipo de cada variável no momento do pedido. Alterar ou remover uma variável do item não altera nem esconde respostas de RITM já criados.
 
 **Critérios de aceite**
@@ -215,7 +215,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante, visitante anônimo
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); P-018
+- **Regras:** RN-057 (catalogo-e-carrinho); RN-760, RN-722 (kanban-conhecimento-relatorios-e-busca); P-018
 - **Descrição:** caixa de busca no portal que procura em nome, descrição, palavras-chave e sinônimos dos itens e nos artigos do portal, com dicionário `portuguese` (ignora acentos e plural). Resultado só traz o que a pessoa pode ver naquele portal.
 
 **Critérios de aceite**
@@ -227,7 +227,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-150, RN-151 (incidentes); RN-726, RN-727 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** o portal tem a ação "Relatar um problema" (`/portais/<slug>/relatar-problema`) com título, descrição, serviço afetado (opcional, lista do CMDB leve), urgência percebida e anexos. Enquanto a pessoa digita o título, o portal sugere até cinco artigos (RF-285). A submissão cria um INC no estado `novo`, com impacto e urgência iniciais definidos pela regra do portal.
 
 **Critérios de aceite**
@@ -239,7 +239,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante, beneficiário
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); RN-350 a RN-399 (notas)
+- **Regras:** RN-033, RN-034, RN-035 (regras-gerais); RN-127 (requisicoes-itens-e-tarefas); RN-351 (notas-publicas-e-privadas)
 - **Descrição:** a página `/portais/<slug>/minhas-solicitacoes` lista as REQ, RITM e INC de que a pessoa é solicitante ou beneficiária, com filtros "abertas", "concluídas" e "todas", estado, prazo do pedido e última atualização pública. Nunca exibe SCTASK, ITASK, notas privadas, grupo interno nem SLA de tarefa.
 
 **Critérios de aceite**
@@ -250,7 +250,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); RN-176 (incidentes)
+- **Regras:** RN-050, RN-053 (catalogo-e-carrinho); RN-176 (incidentes)
 - **Descrição:** a página inicial de cada portal mostra boas-vindas, busca, categorias, até oito itens em destaque, artigos em destaque e avisos. Aviso tem título, texto, nível (informação, atenção, indisponibilidade), período de exibição e serviço relacionado opcional. Avisos de indisponibilidade de um serviço aparecem também no formulário "Relatar um problema" quando o serviço escolhido é o mesmo, com o botão "Me avisar quando resolver", que cria um INC filho do incidente grave (RN-176).
 
 **Critérios de aceite**
@@ -261,7 +261,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante, visitante anônimo
-- **Regras:** P-011
+- **Regras:** RN-722, RN-729 (kanban-conhecimento-relatorios-e-busca); RN-053, RN-054 (catalogo-e-carrinho); P-011
 - **Descrição:** o portal exibe os artigos publicados para aquele portal e para o público da pessoa (RF-283), com navegação por categoria e busca. Artigo interno nunca aparece no portal.
 
 **Critérios de aceite**
@@ -272,7 +272,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-013 (regras-gerais); RN-061 (catalogo-e-carrinho); P-015; RNF-120 a RNF-123
+- **Regras:** RN-013 (regras-gerais); RN-061 (catalogo-e-carrinho); P-015; RNF-120, RNF-121, RNF-122, RNF-123
 - **Descrição:** variável do tipo anexo (até 5 arquivos por variável) e anexos livres no pedido e no incidente, com limite de 25 MB por arquivo e 10 arquivos por envio, lista de tipos permitidos de fábrica (pdf, png, jpg, jpeg, gif, txt, csv, log, docx, xlsx, pptx, odt, ods, zip, eml, msg) e lista de bloqueio fixa (executáveis, scripts, html, svg). O arquivo fica "Em verificação" até o antivírus liberar; enquanto isso, só o nome aparece. Arquivo reprovado vai para quarentena, invisível para todos menos o administrador, e o autor é avisado.
 
 **Critérios de aceite**
@@ -284,21 +284,21 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** Fase 2
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-057 (catalogo-e-carrinho)
 - **Descrição:** a pessoa marca itens como favoritos; o portal mostra "Seus favoritos" e "Mais pedidos no seu departamento nos últimos 30 dias".
 
 ### RF-020 Domínio próprio por portal
 
 - **Fase:** Fase 2
 - **Papéis:** administrador, operador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-536 (painel de administração)
 - **Descrição:** um portal pode responder num domínio próprio (ex.: `rh.empresa.com.br`), configurado pelo operador na Vercel e associado ao portal no painel. Exige ajuste de URLs permitidas do Auth. Detalhes de configuração de domínio na Vercel: a verificar em https://vercel.com/docs/domains.
 
 ### RF-021 Pedir de novo a partir de um pedido anterior
 
 - **Fase:** Fase 2
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-064, RN-067, RN-077 (catalogo-e-carrinho)
 - **Descrição:** a partir de um RITM concluído, a ação "Pedir de novo" abre o item com as respostas anteriores preenchidas, revalidadas contra a versão atual do formulário.
 
 
@@ -360,7 +360,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-073, RN-075 (catalogo-e-carrinho)
 - **Descrição:** a página `/portais/<slug>/carrinho` lista as linhas com item, beneficiário, resumo das respostas e prazo previsto. Permite editar as respostas, trocar o beneficiário, duplicar a linha e remover. Mostra o aviso "Itens com aprovação só começam depois de aprovados".
 
 **Critérios de aceite**
@@ -371,7 +371,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-076, RN-080 (catalogo-e-carrinho)
 - **Descrição:** "Solicitar agora" submete apenas o item da página, criando uma REQ com um ou mais RITM (se for por pessoa), sem mexer no carrinho existente.
 
 **Critérios de aceite**
@@ -407,7 +407,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, solicitante
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); `04-workflows/workflows-por-tipo.md`
+- **Regras:** RN-103, RN-104, RN-105, RN-106, RN-109, RN-110, RN-111 (requisicoes-itens-e-tarefas); `04-workflows/workflows-por-tipo.md`
 - **Descrição:** o RITM segue os estados `aguardando_aprovacao`, `aberto`, `em_atendimento`, `em_espera`, `concluido`, `nao_concluido`, `rejeitado`, `cancelado`. Nasce em `aguardando_aprovacao` se o item exige aprovação; senão em `aberto`. Vai a `em_atendimento` quando a primeira SCTASK sai de `aberta`. Vai a `concluido` quando todas as SCTASK estão terminais e ao menos uma `concluida` sem nenhuma `nao_concluida` obrigatória; vai a `nao_concluido` quando uma SCTASK obrigatória termina `nao_concluida`.
 
 **Critérios de aceite**
@@ -419,7 +419,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante, beneficiário
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); RN-350 a RN-399 (notas)
+- **Regras:** RN-034 (regras-gerais); RN-059, RN-071 (catalogo-e-carrinho); RN-127 (requisicoes-itens-e-tarefas); RN-351 (notas-publicas-e-privadas)
 - **Descrição:** solicitante e beneficiário são campos distintos do RITM. Os dois veem o RITM, recebem notas públicas e notificações e podem responder. O solicitante vê a REQ inteira; o beneficiário vê só os RITM em que é beneficiário.
 
 **Critérios de aceite**
@@ -455,7 +455,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-033, RN-035 (regras-gerais); RN-127 (requisicoes-itens-e-tarefas)
 - **Descrição:** a página `/portais/<slug>/minhas-solicitacoes/REQ0001024` mostra todos os itens com beneficiário, estado público, prazo do pedido, aprovação (quem e quando, sem comentário privado do aprovador se marcado como interno) e conversa pública de cada item.
 
 **Critérios de aceite**
@@ -466,12 +466,12 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-115 (requisicoes-itens-e-tarefas); RN-367 (notas-publicas-e-privadas); RN-500 a RN-549 (acessos)
-- **Descrição:** a visibilidade de um agente sobre uma SCTASK dá acesso de leitura ao RITM pai (variáveis, beneficiário, notas públicas e privadas do RITM) e ao número e estado da REQ, mas não aos outros RITM da mesma REQ nem às respostas deles. A regra vale na interface, na API, na busca, no kanban do pai e na exportação, garantida por RLS.
+- **Regras:** RN-115 (requisicoes-itens-e-tarefas); RN-367 (notas-publicas-e-privadas); RN-524 (grupos-e-times); P-031
+- **Descrição:** a visibilidade de um agente sobre uma SCTASK dá acesso de leitura ao RITM pai inteiro (variáveis, beneficiário, anexos do formulário, notas públicas e privadas do RITM, aprovações); das SCTASK irmãs, só número, título, grupo, estado e etapa; da REQ, só número, solicitante e data de submissão; dos outros RITM da mesma REQ, nada, nem existência nem contagem (P-031). A regra vale na interface, na API, na busca, no kanban do pai e na exportação. Como a RLS sozinha não restringe colunas, o resumo das irmãs e o cabeçalho da REQ vêm de visão restrita ou função `security definer` (P-031).
 
 **Critérios de aceite**
 
-- **Dado** a REQ0001030 com RITM0001320 "Notebook padrão" e RITM0001321 "Acesso a pastas de RH", e a agente Fernanda do grupo "Suporte de Campo" atribuída à SCTASK0002070 do RITM0001320, **Quando** Fernanda abre a REQ0001030, **Então** vê apenas o RITM0001320 e a indicação "1 item não visível para você", sem título nem número do outro item.
+- **Dado** a REQ0001030 com RITM0001320 "Notebook padrão" e RITM0001321 "Acesso a pastas de RH", e a agente Fernanda do grupo "Suporte de Campo" atribuída à SCTASK0002070 do RITM0001320, **Quando** Fernanda abre a REQ0001030, **Então** vê o cabeçalho da REQ0001030 (número, solicitante e data) e apenas o RITM0001320, sem nenhuma indicação de que existe outro item.
 - **Dado** a mesma agente, **Quando** consulta o RITM0001321 por chamada direta à API REST do banco com a própria sessão, ou abre `/requisicoes/RITM0001321`, **Então** a consulta não retorna linhas e a página responde 404.
 
 ### RF-063 Variáveis do RITM para o agente
@@ -490,7 +490,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-059 (catalogo-e-carrinho)
 - **Descrição:** o agente abre um pedido em nome de um usuário (atendimento por telefone): escolhe o item, o solicitante e o beneficiário. A REQ registra "aberta por Rafael Souza em nome de Carla Mendes" e segue as mesmas regras de "pode solicitar" do solicitante escolhido.
 
 **Critérios de aceite**
@@ -501,7 +501,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** aprovador, solicitante
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-105 (requisicoes-itens-e-tarefas); RN-408, RN-409 (aprovacoes-e-delegacao)
 - **Descrição:** quando a regra de aprovação do RITM termina em rejeição (RF-166), o RITM vai a `rejeitado`, nenhuma SCTASK é criada e o motivo da rejeição vira nota pública para solicitante e beneficiário.
 
 **Critérios de aceite**
@@ -512,7 +512,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-107, RN-108, RN-111 (requisicoes-itens-e-tarefas); RN-702 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** a página do RITM para o time (`/requisicoes/RITM0001311`) mostra as SCTASK em ordem de modelo com estado, grupo, responsável e SLA de cada uma, a indicação de quais estão `pendente` aguardando predecessora, e o atalho para o kanban do pai (RF-204).
 
 **Critérios de aceite**
@@ -535,7 +535,7 @@ flowchart LR
 
 - **Fase:** Fase 2
 - **Papéis:** agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-020 (regras-gerais); RN-333 (prioridade-sla-escalonamento)
 - **Descrição:** a partir de um RITM, o agente cria um INC relacionado (vínculo `relacionado`) ou converte um pedido aberto por engano em incidente, preservando solicitante, descrição e anexos.
 
 ### RF-069 Reabertura do item
@@ -559,7 +559,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-150, RN-152, RN-155, RN-156, RN-157 (incidentes); RN-726 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** formulário de registro rápido (`/incidentes/registrar-incidente`, também por atalho de teclado) com solicitante (busca por nome, e-mail ou matrícula), canal (telefone, portal, e-mail, chat, monitoramento, presencial), título, descrição, categoria, serviço afetado, sistema afetado, impacto, urgência, grupo e responsável. A prioridade é calculada pela matriz (RF-220). Campos obrigatórios no MVP: solicitante, título, impacto, urgência e grupo.
 
 **Critérios de aceite**
@@ -571,7 +571,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, solicitante
-- **Regras:** RN-150 a RN-199 (incidentes); `04-workflows/workflows-por-tipo.md`
+- **Regras:** RN-158, RN-162, RN-165, RN-166, RN-170, RN-171 (incidentes); `04-workflows/workflows-por-tipo.md`
 - **Descrição:** transições permitidas no MVP: `novo` para `em_atendimento` (ao assumir ou ao primeiro trabalho), `novo` ou `em_atendimento` para `em_espera` (com motivo), `em_espera` para `em_atendimento`, `em_atendimento` para `resolvido` (com código e nota de resolução), `resolvido` para `em_atendimento` (reabertura), `resolvido` para `fechado` (confirmação ou prazo), qualquer não terminal para `cancelado` (com motivo, só agente). Transição fora da lista é recusada no servidor.
 
 **Critérios de aceite**
@@ -583,7 +583,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-155 (incidentes); RN-028, RN-029 (regras-gerais)
 - **Descrição:** categoria e subcategoria (lista do administrador), serviço afetado e sistema afetado (CMDB leve, RF-338). O serviço pode sugerir o grupo de atendimento padrão. Não há relacionamento entre itens de configuração no MVP.
 
 **Critérios de aceite**
@@ -594,7 +594,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-150 a RN-199 (incidentes); RN-500 a RN-549 (acessos)
+- **Regras:** RN-006, RN-007, RN-008, RN-009 (regras-gerais); RN-157 (incidentes); RN-529 (grupos-e-times)
 - **Descrição:** todo INC tem um grupo; o responsável é opcional e precisa ser membro do grupo. Reatribuir a outro grupo exige motivo, limpa o responsável e conta na métrica de reatribuições. Só membros do grupo atual e coordenadores podem reatribuir.
 
 **Critérios de aceite**
@@ -606,7 +606,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-150 a RN-199 (incidentes); RN-300 a RN-349 (sla)
+- **Regras:** RN-158 (incidentes); RN-314, RN-315 (prioridade-sla-escalonamento)
 - **Descrição:** ir a `em_espera` exige um `motivo_espera` (`aguardando_usuario`, `aguardando_fornecedor`, `aguardando_mudanca`, `aguardando_aprovacao`, `outro`) e, em `outro`, texto livre. O efeito no SLA segue a configuração do motivo (RF-227). Com `aguardando_usuario`, uma resposta pública do solicitante devolve o registro a `em_atendimento` automaticamente.
 
 **Critérios de aceite**
@@ -629,7 +629,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-012 (regras-gerais); RN-166, RN-167, RN-171 (incidentes); RN-316 (prioridade-sla-escalonamento)
 - **Descrição:** enquanto o INC está `resolvido`, o solicitante pode responder "Não, continua" com comentário; o INC volta a `em_atendimento`, com o mesmo grupo e responsável, e o contador de reaberturas aumenta. Depois de `fechado`, não reabre: o portal oferece "Relatar de novo", que cria um INC com vínculo `relacionado`.
 
 **Critérios de aceite**
@@ -653,7 +653,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-150 a RN-199 (incidentes); RN-200 a RN-249 (problemas); RN-250 a RN-299 (mudancas)
+- **Regras:** RN-020, RN-021, RN-023, RN-024, RN-025, RN-027 (regras-gerais); RN-178, RN-179 (incidentes); RN-282 (mudancas)
 - **Descrição:** vínculos `duplicado_de` (INC para INC), `pai_filho` (INC para INC), `causado_por` (INC para CHG), `relacionado` (qualquer) e o vínculo com PRB. Marcar como `duplicado_de` cancela o INC duplicado com motivo "Duplicado" e copia o solicitante como observador do original.
 
 **Critérios de aceite**
@@ -664,7 +664,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-025 (regras-gerais); RN-175, RN-176 (incidentes)
 - **Descrição:** ao resolver um INC pai, os filhos não terminais vão a `resolvido` com o mesmo código e a nota de resolução do pai, e cada solicitante recebe a notificação. Notas públicas do pai podem ser replicadas aos filhos com a opção "enviar também aos filhos".
 
 **Critérios de aceite**
@@ -675,7 +675,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-200, RN-210 (problemas); RN-021 (regras-gerais)
 - **Descrição:** a partir de um INC, ou de uma seleção de INC na fila, a ação "Criar problema" cria um PRB com título, serviço e descrição copiados e vincula os INC selecionados.
 
 **Critérios de aceite**
@@ -686,8 +686,8 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** P-011
-- **Descrição:** no INC, o painel lateral sugere artigos e erros conhecidos pelo título, categoria e serviço. O agente pode anexar um artigo ao INC como nota pública com link e marcá-lo como "ajudou a resolver".
+- **Regras:** RN-725, RN-726, RN-728 (kanban-conhecimento-relatorios-e-busca); RN-208 (problemas); P-011
+- **Descrição:** no INC, o painel lateral sugere artigos e erros conhecidos pelo título, categoria e serviço. O agente pode anexar um artigo ao INC como nota pública com link, só se o artigo for legível pelo solicitante (RN-728), e marcá-lo como "usado na resolução".
 
 **Critérios de aceite**
 
@@ -697,7 +697,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** conta de integração, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
+- **Regras:** RN-154, RN-180, RN-181 (incidentes); RN-550, RN-571, RN-573 (integracoes)
 - **Descrição:** INC criados por API, webhook ou e-mail (RF-370 a RF-380) mostram o canal e a origem, guardam o identificador externo e passam pela deduplicação e correlação configuradas na origem.
 
 **Critérios de aceite**
@@ -708,7 +708,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-161 (incidentes)
 - **Descrição:** o agente cancela com motivo ("Aberto por engano", "Duplicado", "Não é incidente"). O solicitante pode retirar o próprio INC enquanto está em `novo`.
 
 **Critérios de aceite**
@@ -719,14 +719,14 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** Fase 2
 - **Papéis:** solicitante, coordenador
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-165 (incidentes); sem regra específica de pesquisa de satisfação (Fase 2, regra a escrever na spec)
 - **Descrição:** ao fechar um INC ou RITM, o solicitante recebe uma pesquisa de uma pergunta (1 a 5) e comentário opcional. Resultado entra no painel gerencial.
 
 ### RF-095 Modelos de incidente
 
 - **Fase:** Fase 2
 - **Papéis:** agente, administrador
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-152, RN-155 (incidentes)
 - **Descrição:** modelos que preenchem categoria, serviço, impacto, urgência, grupo e texto padrão para ocorrências recorrentes ("Troca de toner", "Bloqueio de conta").
 
 
@@ -738,7 +738,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-200, RN-201, RN-202, RN-203 (problemas)
 - **Descrição:** registro de PRB com título, descrição, serviço e sistema afetados, impacto, urgência (prioridade pela matriz), grupo e responsável. Pode nascer vazio ou a partir de incidentes (RF-090).
 
 **Critérios de aceite**
@@ -749,7 +749,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas); `04-workflows/workflows-por-tipo.md`
+- **Regras:** RN-204, RN-205, RN-207, RN-213, RN-217, RN-219, RN-220 (problemas); `04-workflows/workflows-por-tipo.md`
 - **Descrição:** `novo` para `em_analise`; `em_analise` para `causa_identificada` (exige causa raiz preenchida); `causa_identificada` para `erro_conhecido` (exige solução de contorno e artigo de erro conhecido publicado, RF-114); `causa_identificada` ou `erro_conhecido` para `resolvido` (exige solução definitiva ou CHG vinculada fechada); `resolvido` para `fechado` (revisão concluída pelo coordenador); qualquer não terminal para `cancelado` com motivo.
 
 **Critérios de aceite**
@@ -760,7 +760,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-021 (regras-gerais); RN-210 (problemas)
 - **Descrição:** um PRB tem N INC vinculados; um INC tem no máximo um PRB. A página do PRB lista os INC com estado e prioridade e o total de incidentes abertos e fechados. A página do INC mostra o PRB e, se houver, o erro conhecido.
 
 **Critérios de aceite**
@@ -771,7 +771,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-202, RN-205 (problemas)
 - **Descrição:** campos de análise: sintomas, causa raiz, método usado (cinco porquês, Ishikawa, linha do tempo, outro), fatores contribuintes e evidências (anexos). Campos visíveis só a agentes com acesso ao PRB.
 
 **Critérios de aceite**
@@ -782,7 +782,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas); P-011
+- **Regras:** RN-206, RN-207, RN-208, RN-209 (problemas); RN-725 (kanban-conhecimento-relatorios-e-busca); P-011
 - **Descrição:** a ação "Publicar erro conhecido" cria um artigo KB marcado como erro conhecido (RF-284), com sintomas, causa e solução de contorno pré-preenchidos, ligado ao PRB. Ao publicar o artigo, o PRB vai a `erro_conhecido`. A visibilidade padrão do artigo é interna.
 
 **Critérios de aceite**
@@ -804,7 +804,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** coordenador, gestor_de_mudancas
-- **Regras:** RN-200 a RN-249 (problemas); RN-250 a RN-299 (mudancas)
+- **Regras:** RN-022 (regras-gerais); RN-214, RN-216 (problemas)
 - **Descrição:** a partir do PRB, "Criar mudança" cria uma CHG com vínculo `resolve`. Quando a CHG vai a `fechada` com resultado `sucesso` ou `sucesso_com_ressalvas`, o responsável do PRB recebe a sugestão "Resolver PRB0000087". O PRB não é resolvido sozinho.
 
 **Critérios de aceite**
@@ -815,7 +815,7 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** coordenador
-- **Regras:** RN-200 a RN-249 (problemas); RN-150 a RN-199 (incidentes)
+- **Regras:** RN-215 (problemas); RN-164 (incidentes)
 - **Descrição:** ao resolver o PRB, o sistema mostra os INC vinculados não terminais e oferece resolvê-los em lote com a nota pública "Resolvido pela correção do PRB0000087". O coordenador pode desmarcar incidentes da lista.
 
 **Critérios de aceite**
@@ -826,14 +826,14 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-201 (problemas)
 - **Descrição:** rotina diária que sugere abrir PRB quando o mesmo serviço e categoria somam 5 ou mais INC em 7 dias sem PRB vinculado.
 
 ### RF-119 Revisão de problema grave
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador, gestor_de_mudancas
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-177 (incidentes); RN-200 (problemas)
 - **Descrição:** roteiro de revisão pós-incidente grave (o que aconteceu, linha do tempo, ações) gerado a partir do INC grave e dos registros vinculados, exportável em PDF.
 
 
@@ -985,14 +985,14 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** Fase 2
 - **Papéis:** gestor_de_mudancas
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** sem regra específica de aviso de mudança (Fase 2); calendário em RN-261 (mudancas); eventos em RN-450 (notificacoes-e-automacoes)
 - **Descrição:** envio de aviso aos usuários de um serviço e publicação automática de aviso no portal antes da janela (padrão 24 horas antes).
 
 ### RF-143 Pauta do comitê de mudanças
 
 - **Fase:** Fase 2
 - **Papéis:** gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-266 (mudancas); RN-527 (grupos-e-times)
 - **Descrição:** pauta gerada com as mudanças de risco alto aguardando aprovação, votação durante a reunião e ata exportável.
 
 ### RF-144 Mudança aberta e fechada por CI/CD
@@ -1024,7 +1024,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-092 (catalogo-e-carrinho); RN-107 (requisicoes-itens-e-tarefas)
 - **Descrição:** cada tarefa do modelo pode ter uma condição baseada nas respostas do formulário (mesmos operadores de RF-010). Se a condição é falsa na submissão, a tarefa não é criada. Grupo da tarefa pode vir de uma variável do tipo "referência a grupo".
 
 **Critérios de aceite**
@@ -1035,7 +1035,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-108, RN-110, RN-112, RN-113, RN-114, RN-123 (requisicoes-itens-e-tarefas); RN-329 (prioridade-sla-escalonamento)
 - **Descrição:** SCTASK, ITASK, PTASK e CTASK compartilham estados e transições: `pendente` para `aberta` (automático), `aberta` para `em_atendimento`, `em_atendimento` e `em_espera` entre si (com motivo), e encerramento em `concluida`, `nao_concluida` (com motivo) ou `cancelada`. Tarefa `pendente` não conta SLA e não pode ser assumida.
 
 **Critérios de aceite**
@@ -1046,7 +1046,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-116 (requisicoes-itens-e-tarefas); RN-159 (incidentes); RN-211 (problemas); RN-276 (mudancas)
 - **Descrição:** em RITM, INC, PRB e CHG não terminais, o agente cria tarefas avulsas com grupo, responsável, descrição e posição (paralela à etapa atual ou nova etapa ao fim).
 
 **Critérios de aceite**
@@ -1057,7 +1057,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** aprovador, agente, administrador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-400, RN-410, RN-411 (aprovacoes-e-delegacao)
 - **Descrição:** APR é uma entidade própria com número, registro alvo (RITM, CHG, PRB, INC, KB na fase 2), aprovador designado, estado, decisão, comentário, data e canal da decisão. O agente pode pedir uma aprovação avulsa em qualquer registro não terminal. Aprovador não é papel: a designação dá acesso de leitura ao registro alvo enquanto a APR existir.
 
 **Critérios de aceite**
@@ -1093,7 +1093,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 - **Fase:** MVP
 - **Papéis:** aprovador
 - **Regras:** RN-408, RN-424, RN-425, RN-426, RN-427 (aprovacoes-e-delegacao)
-- **Descrição:** o aprovador decide pela página `/aprovacoes/APR0003310`, pelos botões do e-mail (link assinado de uso único, válido por 72 horas, que abre a página de confirmação com sessão obrigatória e nunca decide sozinho), ou pelos botões do cartão no Slack e no Teams (RF-384). Rejeitar exige comentário. A APR guarda o canal da decisão.
+- **Descrição:** o aprovador decide pela página `/aprovacoes/APR0003310`, pelos botões do e-mail (link assinado de uso único, válido por 72 horas, que abre a página de confirmação com sessão obrigatória e nunca decide sozinho), ou pelos botões do cartão no Slack, que decidem dentro do chat, e no Teams, que no MVP abrem a página de confirmação do FeedSM (P-022, RF-384). Rejeitar exige comentário. A APR guarda o canal da decisão.
 
 **Critérios de aceite**
 
@@ -1105,7 +1105,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** solicitante (qualquer usuário), administrador
-- **Regras:** RN-418 a RN-422 (aprovacoes-e-delegacao)
+- **Regras:** RN-418, RN-419, RN-420, RN-421, RN-422 (aprovacoes-e-delegacao)
 - **Descrição:** a pessoa define um delegado e um período (início e fim) em "Meu perfil". Durante o período, novas APR vão ao delegado e as pendentes podem ser transferidas. O administrador pode configurar delegação em nome de outra pessoa, com registro na auditoria. A decisão registra "por Ana Ribeiro, em delegação de Henrique Lopes".
 
 **Critérios de aceite**
@@ -1117,7 +1117,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** aprovador, solicitante
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-412, RN-413, RN-414 (aprovacoes-e-delegacao)
 - **Descrição:** lembrete ao aprovador depois de 2 dias úteis sem decisão (configurável por item). Expiração opcional por item (ex.: 10 dias úteis), com o resultado configurado: rejeitar automaticamente ou escalar ao gestor do aprovador.
 
 **Critérios de aceite**
@@ -1128,7 +1128,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** aprovador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-403, RN-421 (aprovacoes-e-delegacao)
 - **Descrição:** página `/aprovacoes` com as APR pendentes da pessoa (diretas e por delegação), ordenadas por antiguidade, com resumo do pedido (item, beneficiário, respostas relevantes) e decisão em lote para aprovações do mesmo item.
 
 **Critérios de aceite**
@@ -1139,7 +1139,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-108 (requisicoes-itens-e-tarefas); RN-712 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** lista única das tarefas atribuídas à pessoa (SCTASK, ITASK, PTASK, CTASK), com registro pai, SLA da tarefa e estado. Faz parte das filas (RF-200).
 
 **Critérios de aceite**
@@ -1150,7 +1150,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** Fase 2
 - **Papéis:** aprovador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-410 (aprovacoes-e-delegacao); RN-730 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** uso da mesma entidade APR para revisão de artigos (RF-288) e para regras de aprovação em incidentes e problemas definidas por automação (RF-260).
 
 
@@ -1162,7 +1162,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante, beneficiário, observador
-- **Regras:** RN-350 a RN-399 (notas)
+- **Regras:** RN-350, RN-351, RN-369 (notas-publicas-e-privadas); RN-455 (notificacoes-e-automacoes)
 - **Descrição:** nota pública faz parte da conversa com solicitante, beneficiário e observadores. Gera notificação conforme as regras (RF-255) e aparece no portal e no feed dessas pessoas. Texto com formatação básica (negrito, lista, link, código), sanitizado no servidor.
 
 **Critérios de aceite**
@@ -1185,7 +1185,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** todos
-- **Regras:** RN-355 a RN-359, RN-373 (notas-publicas-e-privadas); RN-580 (integracoes, saída); R-001
+- **Regras:** RN-355, RN-356, RN-357, RN-358, RN-359, RN-373 (notas-publicas-e-privadas); RN-580 (integracoes, saída); RN-761 (kanban-conhecimento-relatorios-e-busca); R-001
 - **Descrição:** texto, trecho, anexo, nome de anexo e contagem de nota privada nunca saem para quem não tem acesso de time, em nenhum caminho, e nunca saem por canal externo, inclusive canais de grupo de agentes no Slack e no Teams. A garantia está no banco (RLS e separação física, P-004) e em cada canal, com teste automatizado por canal. Exceções controladas: a notificação no app ao responsável e aos mencionados traz trecho (o app aplica RLS); a exportação por agente com acesso inclui notas internas só se ele marcar "Incluir notas internas", com rodapé de aviso e auditoria; a API só entrega nota privada a chave com o escopo sensível `notas_privadas:ler`, concedido com confirmação de um segundo administrador (RN-558).
 
 **Critérios de aceite**
@@ -1198,7 +1198,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante (parte pública)
-- **Regras:** RN-350 a RN-399 (notas); RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-003, RN-015 (regras-gerais); RN-366, RN-370 (notas-publicas-e-privadas)
 - **Descrição:** cada registro tem uma linha do tempo única com notas, mudanças de estado, de prioridade, de grupo e de responsável, aprovações, vínculos, anexos e eventos de SLA, em ordem cronológica, com filtros "só notas", "só mudanças de campo" e "tudo". O solicitante vê apenas notas públicas, mudanças de estado público e anexos públicos.
 
 **Critérios de aceite**
@@ -1222,7 +1222,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante
-- **Regras:** RN-350 a RN-399 (notas); P-015
+- **Regras:** RN-013 (regras-gerais); RN-360 (notas-publicas-e-privadas); P-015
 - **Descrição:** anexo herda a visibilidade da nota em que entrou (público ou privado). Download por URL assinada de curta duração gerada no servidor após conferir o acesso.
 
 **Critérios de aceite**
@@ -1233,12 +1233,13 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** solicitante, beneficiário
-- **Regras:** RN-350 a RN-399 (notas); RN-550 a RN-599 (integracoes)
-- **Descrição:** solicitante e beneficiário respondem pelo portal ou respondendo ao e-mail de notificação (threading, RF-379). A resposta entra como nota pública com autor e canal.
+- **Regras:** RN-353, RN-354 (notas-publicas-e-privadas); RN-011 (regras-gerais); RN-577, RN-578 (integracoes)
+- **Descrição:** solicitante e beneficiário respondem pelo portal ou respondendo ao e-mail de notificação (threading, RF-379). A resposta entra como nota pública com autor e canal. Resposta a registro em estado terminal que não reabre (`fechado`, `fechada`, `cancelado`, `cancelada`, `rejeitado`) não vira nota: nasce um registro novo vinculado como `relacionado` ao anterior e a pessoa recebe o novo número (RN-011).
 
 **Critérios de aceite**
 
 - **Dado** o e-mail da nota pública do INC0004512, **Quando** Carla responde "Testei, funcionou", **Então** a resposta aparece como nota pública de Carla com canal "e-mail", sem o histórico citado do e-mail anterior.
+- **Dado** o INC0004512 em `fechado`, **Quando** Carla responde ao último e-mail dele com "Voltou a falhar", **Então** nasce o INC0004575 com vínculo `relacionado` ao INC0004512, o INC0004512 não recebe nota e Carla recebe a confirmação com o número INC0004575.
 
 ### RF-187 Feed pessoal
 
@@ -1267,7 +1268,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-350 a RN-399 (notas)
+- **Regras:** RN-037, RN-038 (regras-gerais); RN-710 (kanban-conhecimento-relatorios-e-busca); RNF-009
 - **Descrição:** novos itens de feed, notas e mudanças de estado no registro aberto chegam sem recarregar a página, por canal de tempo real que respeita as mesmas regras de visibilidade das consultas. Itens novos entram com o aviso "3 novas atualizações" em vez de deslocar a lista (sem mudar o layout sob o cursor). Mecanismo do Supabase Realtime com RLS: a verificar em https://supabase.com/docs/guides/realtime/authorization.
 
 **Critérios de aceite**
@@ -1302,20 +1303,20 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** Fase 2
 - **Papéis:** agente, coordenador
-- **Regras:** RN-350 a RN-399 (notas)
+- **Regras:** RN-369 (notas-publicas-e-privadas); sem regra específica de respostas prontas
 - **Descrição:** textos padrão por grupo com variáveis (`{{solicitante.nome}}`, `{{registro.numero}}`) inseridos no editor de notas.
 
 
 ## 8. Kanban e filas (RF-200 a RF-219)
 
-Regras de referência: não há documento de regras próprio para kanban; as guardas de transição vêm de `04-workflows/workflows-por-tipo.md` e as regras de acesso de RN-500 a RN-549 (acessos). Regras gerais em RN-001 a RN-049 (regras-gerais).
+Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md`, seção 1 (RN-700 a RN-719); guardas de transição em `04-workflows/workflows-por-tipo.md`; filas de grupo em RN-528 (grupos-e-times).
 
 ### RF-200 Filas de trabalho
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-500 a RN-549 (acessos); RN-300 a RN-349 (sla)
-- **Descrição:** filas prontas: "Atribuídos a mim", "Do meu grupo sem responsável", "Do meu grupo", "Minhas tarefas" (RF-171) e "Minhas aprovações" (RF-170). Ordem padrão: vencimento do SLA mais próximo, depois prioridade, depois antiguidade. Colunas: número, título, tipo, prioridade, estado, responsável, SLA restante, última atualização. Paginação de 50 linhas.
+- **Regras:** RN-528 (grupos-e-times); RN-712, RN-713 (kanban-conhecimento-relatorios-e-busca)
+- **Descrição:** filas prontas: "Atribuídos a mim", "Do meu grupo sem responsável", "Do meu grupo", "Minhas tarefas" (RF-171) e "Minhas aprovações" (RF-170). Ordem padrão: vencimento do SLA mais próximo, depois prioridade, depois antiguidade. Colunas: número, título, tipo, prioridade, estado, responsável, SLA restante, última atualização. Paginação conforme RN-713 (50 linhas por página, por cursor).
 
 **Critérios de aceite**
 
@@ -1326,7 +1327,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-712, RN-715 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** filtros por tipo, estado, prioridade, grupo, responsável, serviço, categoria, canal, SLA (em dia, em risco, violado) e período, refletidos na query string (compartilhável). A pessoa salva combinações como "listas salvas" pessoais. Ordenação por qualquer coluna, com lista fechada de colunas permitidas no servidor.
 
 **Critérios de aceite**
@@ -1338,7 +1339,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-006, RN-010 (regras-gerais)
 - **Descrição:** "Assumir" atribui o registro ao agente, que precisa ser membro do grupo. Se outro agente assumiu no mesmo instante, vale o primeiro e o segundo vê "Já assumido por Ana Ribeiro".
 
 **Critérios de aceite**
@@ -1349,18 +1350,18 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** `04-workflows/workflows-por-tipo.md`
-- **Descrição:** o quadro kanban mostra uma coluna por estado do tipo de registro (rótulos configuráveis, RF-339). Quadros com tipos mistos (ex.: equipe com INC e SCTASK) usam colunas normalizadas: "Novo ou aberto", "Em atendimento", "Em espera", "Resolvido ou concluído", com o mapeamento de cada estado documentado. Estados terminais mostram só os últimos 7 dias.
+- **Regras:** RN-700, RN-701, RN-703, RN-704 (kanban-conhecimento-relatorios-e-busca); `04-workflows/workflows-por-tipo.md`
+- **Descrição:** o quadro kanban mostra uma coluna por estado do tipo de registro (rótulos configuráveis, RF-339). Quadros com tipos mistos (ex.: equipe com INC e SCTASK) usam as colunas normalizadas "Novo ou aberto", "Em atendimento", "Em espera" e "Resolvido ou concluído", com o mapeamento de RN-701. Colunas de estados terminais mostram só os registros recentes, na janela de RN-704 (7 dias para RITM, tarefas e INC; 30 dias para PRB e CHG).
 
 **Critérios de aceite**
 
-- **Dado** o quadro do grupo "Redes" com tipo "Incidente", **Quando** Juliana o abre, **Então** vê as colunas Novo, Em atendimento, Em espera, Resolvido e Fechado (últimos 7 dias).
+- **Dado** o quadro do grupo "Redes" com tipo "Incidente", **Quando** Juliana o abre, **Então** vê as colunas Novo, Em atendimento, Em espera, Resolvido e Concluído (últimos 7 dias), com Cancelado oculta por padrão.
 
 ### RF-204 Visões por equipe, por tipo e por pai
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, gestor_de_mudancas
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-702, RN-703 (kanban-conhecimento-relatorios-e-busca); RN-115 (requisicoes-itens-e-tarefas)
 - **Descrição:** três visões: por equipe (registros e tarefas do grupo), por tipo (todos os registros visíveis de um tipo) e por pai (as tarefas de um RITM, INC, PRB ou CHG). A visão por pai respeita RF-062: um agente vê só as tarefas a que tem acesso.
 
 **Critérios de aceite**
@@ -1371,7 +1372,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-705 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** o quadro pode ser dividido em raias horizontais por responsável, prioridade, tipo ou serviço, com raia "Sem responsável" quando a divisão for por responsável. Raias podem ser recolhidas.
 
 **Critérios de aceite**
@@ -1382,8 +1383,8 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
-- **Descrição:** o coordenador define limite de trabalho em andamento por coluna e, opcionalmente, por raia. Coluna acima do limite fica destacada com ícone e texto "5 de 4". O limite avisa e não bloqueia no MVP.
+- **Regras:** RN-706 (kanban-conhecimento-relatorios-e-busca)
+- **Descrição:** o coordenador define limite de trabalho em andamento por coluna nos grupos que coordena (RN-706). Coluna acima do limite fica destacada com ícone e texto "5 de 4". O limite avisa e não bloqueia no MVP; limite por raia e limite que bloqueia, com exceção para P1, ficam para a Fase 2 (RF-213, RN-707).
 
 **Critérios de aceite**
 
@@ -1393,7 +1394,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** `04-workflows/workflows-por-tipo.md`; RN-150 a RN-199 (incidentes); RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-708 (kanban-conhecimento-relatorios-e-busca); RN-018 (regras-gerais); `04-workflows/workflows-por-tipo.md`
 - **Descrição:** ao começar a arrastar, as colunas de destino inválidas ficam desabilitadas. Soltar em coluna que exige dado (motivo de espera, código de resolução, motivo de não conclusão) abre um diálogo com os campos obrigatórios; cancelar o diálogo devolve o cartão. A validação final é do servidor; em caso de recusa, o cartão volta e aparece a mensagem.
 
 **Critérios de aceite**
@@ -1406,7 +1407,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-711 (kanban-conhecimento-relatorios-e-busca); RN-324 (prioridade-sla-escalonamento)
 - **Descrição:** cartão com número, título (duas linhas), prioridade (rótulo e cor), responsável (iniciais e nome acessível), indicador de SLA (tempo restante, ícone e cor), quantidade de tarefas abertas e marcador de incidente grave. Densidade compacta ou confortável segue a preferência (RF-425).
 
 **Critérios de aceite**
@@ -1417,8 +1418,8 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-500 a RN-549 (acessos)
-- **Descrição:** mudanças feitas por outras pessoas aparecem no quadro aberto em até 5 segundos, sem recarregar e sem mover o cartão que a pessoa está arrastando.
+- **Regras:** RN-710 (kanban-conhecimento-relatorios-e-busca); RNF-009
+- **Descrição:** mudanças feitas por outras pessoas, pelo sistema ou por integração aparecem no quadro aberto no prazo de RN-710 (até 5 segundos no p95), sem recarregar e sem mover o cartão que a pessoa está arrastando. Se o canal de tempo real cair, o quadro avisa e passa a consultar a cada 30 segundos.
 
 **Critérios de aceite**
 
@@ -1428,7 +1429,7 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RNF-058 a RNF-069 (acessibilidade)
+- **Regras:** RN-709 (kanban-conhecimento-relatorios-e-busca); RNF-059, RNF-064
 - **Descrição:** todo movimento possível por arrasto é possível por teclado: foco no cartão, tecla de ação abre "Mover para" com as colunas válidas; setas navegam entre cartões. Anúncios em região viva para leitor de tela.
 
 **Critérios de aceite**
@@ -1439,8 +1440,8 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** MVP
 - **Papéis:** coordenador, agente
-- **Regras:** RN-500 a RN-549 (acessos)
-- **Descrição:** seleção de várias linhas para atribuir, reatribuir grupo, mudar prioridade (coordenador) ou adicionar nota. Cada registro é validado individualmente; o resultado mostra quantos foram alterados e quais falharam e por quê. Limite de 100 por lote.
+- **Regras:** RN-714 (kanban-conhecimento-relatorios-e-busca)
+- **Descrição:** seleção de várias linhas para atribuir, reatribuir grupo, mudar prioridade (coordenador) ou adicionar nota. Cada registro é validado individualmente; o resultado mostra quantos foram alterados e quais falharam e por quê. Limite por lote conforme RN-714 (100 registros).
 
 **Critérios de aceite**
 
@@ -1450,15 +1451,15 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-716 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** o coordenador salva quadros com filtros, raias e limites e os compartilha com o grupo; quem abre vê só os registros a que tem acesso.
 
 ### RF-213 WIP com bloqueio
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
-- **Descrição:** opção de limite de WIP que bloqueia novas entradas na coluna, com exceção para P1.
+- **Regras:** RN-707 (kanban-conhecimento-relatorios-e-busca)
+- **Descrição:** opção de limite de WIP que bloqueia novas entradas na coluna, com exceção para P1, incidente grave e transições do sistema (RN-707).
 
 
 ## 9. Prioridade, SLA e escalonamento (RF-220 a RF-249)
@@ -1499,7 +1500,7 @@ Regras de referência: `03-regras-de-negocio/prioridade-sla-escalonamento.md` (R
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla); D-007
+- **Regras:** RN-303, RN-305, RN-306, RN-309 (prioridade-sla-escalonamento); D-007
 - **Descrição:** uma definição de SLA tem nome, alvo (tipo de registro), métrica (resposta ou resolução), condições de aplicação (prioridade, item de catálogo, serviço, grupo, categoria), duração, calendário, nível (pedido ou tarefa), condições de início, pausa e parada, limiares de alerta e ações de escalonamento. Cada definição aplicável gera um relógio por registro.
 
 **Critérios de aceite**
@@ -1532,7 +1533,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla); D-007
+- **Regras:** RN-305, RN-308 (prioridade-sla-escalonamento); RN-538 (painel de administração); D-007
 - **Descrição:** o administrador cria, edita, duplica e desativa definições próprias. Edição vale para relógios criados depois; relógios em andamento mantêm a versão da definição com que nasceram. Pré-visualização mostra o vencimento calculado para um horário de exemplo.
 
 **Critérios de aceite**
@@ -1544,7 +1545,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-306, RN-307 (prioridade-sla-escalonamento)
 - **Descrição:** para cada métrica e nível, vale a definição ativa mais específica que casa com o registro (item ou serviço antes de prioridade genérica), com desempate pela ordem definida pelo administrador. O registro mostra qual definição foi aplicada e por quê.
 
 **Critérios de aceite**
@@ -1555,7 +1556,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla); P-014
+- **Regras:** RN-318, RN-319, RN-320 (prioridade-sla-escalonamento); P-014
 - **Descrição:** calendários com fuso, dias e faixas de horário por dia da semana (mais de uma faixa por dia, ex.: 08:00 a 12:00 e 13:00 a 18:00), feriados (data, nome, recorrente anual ou não) e exceções. Datas guardadas em UTC; cálculo no fuso do calendário.
 
 **Critérios de aceite**
@@ -1612,7 +1613,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-323, RN-324, RN-325 (prioridade-sla-escalonamento); RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-323, RN-324, RN-325 (prioridade-sla-escalonamento); RN-450, RN-453 (notificacoes-e-automacoes)
 - **Descrição:** limiares de fábrica: em 50% notifica o responsável (ou o grupo, se não houver responsável); em 75% notifica o coordenador e o responsável e marca "SLA em risco" na fila e no kanban; em 100% o relógio fica `violado`, a violação é gravada sem possibilidade de edição (aceita justificativa do coordenador) e o coordenador é notificado. A verificação roda ao menos a cada minuto.
 
 **Critérios de aceite**
@@ -1636,7 +1637,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-328 (prioridade-sla-escalonamento)
 - **Descrição:** "Escalar" oferece escalonamento funcional (outro grupo, com motivo) e hierárquico (avisar o coordenador ou gestor do grupo, com motivo), registrados separadamente.
 
 **Critérios de aceite**
@@ -1647,7 +1648,7 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-317, RN-332 (prioridade-sla-escalonamento)
 - **Descrição:** aba "SLA" com todos os relógios do registro: definição, início, vencimento, consumido, pausas, estado (em dia, em risco, pausado, violado, cumprido, cancelado) e histórico. Estado sempre com texto e ícone, nunca só cor.
 
 **Critérios de aceite**
@@ -1658,14 +1659,14 @@ PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada;
 
 - **Fase:** Fase 2
 - **Papéis:** sistema
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-302, RN-321, RN-328 (prioridade-sla-escalonamento)
 - **Descrição:** ação de escalonamento que sobe a prioridade em um nível, com registro e recálculo de SLA.
 
 ### RF-236 Acordos com fornecedores e OLA
 
 - **Fase:** Fase 2
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-314 (prioridade-sla-escalonamento)
 - **Descrição:** relógios específicos para tempo em `aguardando_fornecedor` (contratos de apoio) e acordos entre grupos internos (OLA), com relatório próprio.
 
 
@@ -1689,7 +1690,7 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-450 a RN-499 (notificacoes); RN-550 a RN-599 (integracoes)
+- **Regras:** RN-451, RN-457, RN-462, RN-464, RN-466 (notificacoes-e-automacoes); RN-584, RN-585, RN-586 (integracoes, saída)
 - **Descrição:** envio de e-mail transacional com remetente da instalação, assunto com o número do registro entre colchetes (`[INC0004512] VPN não conecta`), cabeçalhos de threading (RF-379), versão HTML e texto, link para o registro, rodapé com "Gerenciar notificações". Provedor a definir por ADR (L-001).
 
 **Critérios de aceite**
@@ -1700,8 +1701,8 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-450 a RN-499 (notificacoes)
-- **Descrição:** ícone de sino no cabeçalho com contador de não lidas, painel com as últimas 50, marcar como lida, marcar todas, e link para o registro. Chega em tempo real. Notificações antigas ficam 90 dias.
+- **Regras:** RN-451, RN-457 (notificacoes-e-automacoes); RN-620 (lgpd)
+- **Descrição:** ícone de sino no cabeçalho com contador de não lidas, painel com as últimas 50, marcar como lida, marcar todas, e link para o registro. Chega em tempo real. Notificações antigas ficam pelo prazo de retenção de RN-620 (180 dias, configurável).
 
 **Critérios de aceite**
 
@@ -1723,8 +1724,8 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente
-- **Regras:** RN-467 (notificacoes-e-automacoes); RN-580, RN-594 (integracoes, saída)
-- **Descrição:** no MVP, mensagens para canais do Teams são enviadas como cartão adaptável para a URL de um fluxo do app Workflows do Teams, cadastrada pelo administrador por canal e guardada cifrada (os conectores de webhook do Office 365 foram aposentados, conforme `07-integracoes/saida-chat-email-whatsapp-sms.md`). Os botões do cartão ("Abrir no FeedSM", "Assumir", "Aprovar") abrem páginas do FeedSM que exigem login e confirmação de um clique; nenhum token de ação vai no link. Ação sem sair do Teams exige bot e fica para a fase 2 (RF-390). Mensagem pessoal no Teams: a verificar no mesmo documento. Detalhes da plataforma: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
+- **Regras:** RN-467 (notificacoes-e-automacoes); RN-580, RN-594 (integracoes, saída); P-022
+- **Descrição:** no MVP (P-022), mensagens para canais do Teams são enviadas como cartão adaptável para a URL de um fluxo do app Workflows do Teams, cadastrada pelo administrador por canal e guardada cifrada (os conectores de webhook do Office 365 foram aposentados, conforme `07-integracoes/saida-chat-email-whatsapp-sms.md`). Os botões do cartão ("Abrir no FeedSM", "Assumir", "Aprovar") são do tipo que abre URL (`Action.OpenUrl`) e levam à página de confirmação do FeedSM, que exige login e confirmação de um clique; nenhum token de ação vai no link. Ação sem sair do Teams exige bot registrado no Entra ID do cliente e fica para a Fase 2 (RF-390). Mensagem pessoal no Teams exige o bot e fica para a Fase 2 (P-022). Detalhes da plataforma: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
 
 **Critérios de aceite**
 
@@ -1735,18 +1736,18 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-471, RN-454 (notificacoes-e-automacoes); RN-540 (painel de administração)
 - **Descrição:** para cada evento e tipo de registro, o administrador escolhe destinatários (solicitante, beneficiário, observadores, responsável, grupo atribuído, coordenador do grupo, aprovador, lista fixa) e canais permitidos, com condição simples (prioridade, serviço, grupo). A instalação vem com um conjunto de regras de fábrica. Regras podem ser desativadas, não apagadas.
 
 **Critérios de aceite**
 
-- **Dado** a regra de fábrica "Nota pública adicionada: avisar solicitante e beneficiário por e-mail e no app", **Quando** Marcos acrescenta o canal Teams para prioridade P1, **Então** notas públicas em INC P1 chegam também por mensagem pessoal no Teams a quem vinculou a conta.
+- **Dado** a regra de fábrica "Nota pública adicionada: avisar solicitante e beneficiário por e-mail e no app", **Quando** Marcos acrescenta o canal Slack para prioridade P1, **Então** notas públicas em INC P1 chegam também por mensagem direta no Slack a quem vinculou a conta (no Teams, mensagem pessoal só com o bot da Fase 2, P-022).
 
 ### RF-256 Preferências pessoais de notificação
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-452, RN-453 (notificacoes-e-automacoes)
 - **Descrição:** cada pessoa liga ou desliga canais por evento dentro do que a regra permite (RF-427). Eventos obrigatórios (aprovação pedida, incidente grave para a lista de crise, pedido de confirmação de resolução) não podem ser desligados no e-mail.
 
 **Critérios de aceite**
@@ -1757,7 +1758,7 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-465, RN-457 (notificacoes-e-automacoes); RN-584 (integracoes, saída)
 - **Descrição:** modelos editáveis por evento e canal, com variáveis de uma lista fechada (`{{registro.numero}}`, `{{registro.titulo}}`, `{{solicitante.nome}}`, `{{nota.texto_publico}}`, `{{sla.previsto}}`, `{{link}}`). Não existe variável que leve texto de nota privada a destinatário de solicitante. Pré-visualização com registro de exemplo.
 
 **Critérios de aceite**
@@ -1779,7 +1780,7 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-450 a RN-499 (notificacoes); P-010
+- **Regras:** RN-102 (requisicoes-itens-e-tarefas); RN-108 (requisicoes-itens-e-tarefas); RN-170 (incidentes); RN-315 (prioridade-sla-escalonamento); P-010
 - **Descrição:** no MVP, as automações são as ações fixas descritas nos workflows: estado derivado da REQ, abertura de etapas do modelo de tarefas, fechamento automático de INC resolvido, retorno de `em_espera` ao receber resposta do usuário, cancelamento em cascata, propagação de resolução a filhos, alertas e escalonamento de SLA, lembretes de aprovação. Nenhuma regra "quando X, então Y" configurável.
 
 **Critérios de aceite**
@@ -1790,61 +1791,61 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** Fase 2
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (automacoes); P-010
+- **Regras:** RN-480, RN-481, RN-482 (notificacoes-e-automacoes); P-010
 - **Descrição:** regras com gatilho (registro criado, campo alterado, tempo decorrido, SLA em limiar, nota recebida), condições (campos do registro) e ações (RF-261), com ordem de execução e ativação por regra.
 
 ### RF-261 Ações disponíveis em automação
 
 - **Fase:** Fase 2
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (automacoes)
+- **Regras:** RN-483, RN-486 (notificacoes-e-automacoes)
 - **Descrição:** atribuir grupo ou pessoa, mudar prioridade, adicionar nota pública ou privada a partir de modelo, criar tarefa, pedir aprovação, adicionar observador, notificar, chamar webhook de saída.
 
 ### RF-262 Simulação de automação
 
 - **Fase:** Fase 2
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (automacoes)
+- **Regras:** RN-487 (notificacoes-e-automacoes)
 - **Descrição:** executar a regra em modo simulação sobre um registro existente, mostrando o que mudaria sem gravar.
 
 ### RF-263 Proteção contra laço de automação
 
 - **Fase:** Fase 2
 - **Papéis:** sistema
-- **Regras:** RN-450 a RN-499 (automacoes)
-- **Descrição:** profundidade máxima de 3 encadeamentos por evento original e limite de 20 execuções por registro por hora; ao estourar, a regra é suspensa e o administrador é avisado.
+- **Regras:** RN-485 (notificacoes-e-automacoes)
+- **Descrição:** conforme RN-485: a automação não dispara por mudança feita por ela mesma; a cadeia para depois de 5 execuções encadeadas no mesmo registro; cada automação executa no máximo 100 vezes por hora e, acima disso, é desativada e o administrador é avisado.
 
 ### RF-264 Resumo diário
 
 - **Fase:** Fase 2
 - **Papéis:** todos os usuários
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** sem regra específica de resumo diário (Fase 2); agrupamento em RN-462 (notificacoes-e-automacoes)
 - **Descrição:** opção de receber eventos de baixa urgência agrupados num e-mail diário em horário escolhido.
 
 ### RF-265 Horário silencioso
 
 - **Fase:** Fase 2
 - **Papéis:** todos os usuários
-- **Regras:** RN-450 a RN-499 (notificacoes)
-- **Descrição:** faixa de horário em que notificações pessoais por Slack e Teams são retidas, exceto P1 e incidente grave.
+- **Regras:** RN-472 (notificacoes-e-automacoes)
+- **Descrição:** faixa de horário em que notificações pessoais por Slack (e por Teams, quando houver o bot) são retidas, exceto P1 e incidente grave.
 
 ### RF-266 WhatsApp e SMS
 
 - **Fase:** Fase 3
 - **Papéis:** solicitante, agente
-- **Regras:** RN-550 a RN-599 (integracoes); D-005
+- **Regras:** RN-451 (notificacoes-e-automacoes); D-005
 - **Descrição:** canais adicionais para notificações pessoais (atualização de pedido, aprovação pedida), com opt-in explícito e provedor a definir.
 
 
 ## 11. Base de conhecimento e erros conhecidos (RF-280 a RF-299)
 
-Regras de referência: não há documento de regras próprio para conhecimento; aplicam-se RN-200 a RN-249 (problemas) para erro conhecido, RN-500 a RN-549 (acessos) para visibilidade e RN-001 a RN-049 (regras-gerais). Decisão: P-011. Estados: `rascunho`, `publicado`, `arquivado`.
+Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md`, seção 2 (RN-720 a RN-739); erro conhecido também em RN-207, RN-208 e RN-218 (problemas). Decisão: P-011. Estados: `rascunho`, `publicado`, `arquivado`.
 
 ### RF-280 Criar e editar artigo
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais); P-011
+- **Regras:** RN-720, RN-721 (kanban-conhecimento-relatorios-e-busca); P-011
 - **Descrição:** artigo com título, resumo, corpo em texto formatado (títulos, listas, tabelas, código, imagens), categoria, palavras-chave, serviço relacionado, autor e data da última revisão. Corpo sanitizado no servidor. Número KB por P-005.
 
 **Critérios de aceite**
@@ -1855,8 +1856,8 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** P-011
-- **Descrição:** no MVP o autor ou qualquer coordenador publica sem fluxo de revisão. Arquivar retira de portais e busca, mantém o link interno com aviso "Artigo arquivado" e preserva os vínculos com registros.
+- **Regras:** RN-720, RN-729 (kanban-conhecimento-relatorios-e-busca); RN-012 (regras-gerais); P-011
+- **Descrição:** no MVP publica, sem fluxo de revisão, quem tem nível de atendimento em KB pelo grupo da categoria do artigo (RF-327), o que inclui o autor e o coordenador desse grupo, e o administrador (RN-720). Arquivar retira de portais, busca e sugestões, mantém o link interno com aviso "Artigo arquivado" e preserva os vínculos com registros. Arquivado não volta a publicado: para reaproveitar o texto, "Duplicar como rascunho" cria um artigo novo (RN-729).
 
 **Critérios de aceite**
 
@@ -1866,7 +1867,7 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** administrador, coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-720, RN-722 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** árvore de categorias com dois níveis, ordenação manual, ícone opcional. Categoria pode ser associada a um ou mais portais.
 
 **Critérios de aceite**
@@ -1877,7 +1878,7 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-500 a RN-549 (acessos); P-007; R-006
+- **Regras:** RN-722, RN-723, RN-724 (kanban-conhecimento-relatorios-e-busca); RN-053 (catalogo-e-carrinho); P-007; R-006
 - **Descrição:** cada artigo tem visibilidade: interno (só agentes), usuários autenticados de portais escolhidos, ou público (anônimos dos portais públicos escolhidos). O padrão é interno. Mudar para público pede confirmação "Este artigo ficará visível sem login em: Central de TI".
 
 **Critérios de aceite**
@@ -1889,7 +1890,7 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
+- **Regras:** RN-725 (kanban-conhecimento-relatorios-e-busca); RN-207, RN-208, RN-218 (problemas)
 - **Descrição:** o artigo pode ser marcado como erro conhecido, com campos sintomas, causa e solução de contorno e vínculo obrigatório a um PRB (RF-114). O selo "Erro conhecido" aparece na lista e no INC quando sugerido. Quando o PRB vai a `fechado`, o autor recebe a sugestão de atualizar ou arquivar o artigo.
 
 **Critérios de aceite**
@@ -1901,8 +1902,8 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente
-- **Regras:** P-018
-- **Descrição:** busca por título, resumo, corpo e palavras-chave com dicionário `portuguese`, respeitando visibilidade. Sugestões automáticas em "Relatar um problema" (RF-014) e no painel do INC (RF-091), até cinco resultados.
+- **Regras:** RN-722, RN-726, RN-760 (kanban-conhecimento-relatorios-e-busca); P-018
+- **Descrição:** busca por título, resumo, corpo e palavras-chave com dicionário `portuguese`, respeitando visibilidade. Sugestões automáticas em "Relatar um problema" (RF-014) e no painel do INC (RF-091): até cinco resultados, a partir de 3 caracteres, com erro conhecido do mesmo serviço primeiro (RN-726).
 
 **Critérios de aceite**
 
@@ -1912,7 +1913,7 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-728, RN-724 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** vincular artigo a INC, RITM ou PRB, com marcação "usado na resolução". A contagem de usos aparece no artigo. Inserir o link na nota pública só é permitido se o artigo for visível ao solicitante; caso contrário, o sistema avisa.
 
 **Critérios de aceite**
@@ -1923,7 +1924,7 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** MVP
 - **Papéis:** agente, auditor
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-721 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** cada publicação gera uma versão com autor e data; é possível comparar duas versões e restaurar uma anterior (gera nova versão).
 
 **Critérios de aceite**
@@ -1934,33 +1935,33 @@ Regras de referência: não há documento de regras próprio para conhecimento; 
 
 - **Fase:** Fase 2
 - **Papéis:** agente, coordenador, aprovador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao); P-011
+- **Regras:** RN-730 (kanban-conhecimento-relatorios-e-busca); RN-410, RN-415 (aprovacoes-e-delegacao); P-011
 - **Descrição:** publicação exige aprovação (APR) de revisor do grupo dono da categoria; artigos públicos exigem dois revisores.
 
 ### RF-289 Avaliação do artigo
 
 - **Fase:** Fase 2
 - **Papéis:** solicitante, agente
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-731 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** "Este artigo ajudou?" com sim ou não e comentário opcional, e lista de artigos com pior avaliação para o coordenador.
 
 ### RF-290 Validade e revisão periódica
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-731 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** data de revisão por artigo (padrão 12 meses) com lembrete ao autor e lista de artigos vencidos.
 
 
 ## 12. Relatórios e painéis (RF-300 a RF-319)
 
-Regras de referência: não há documento de regras próprio para relatórios; aplicam-se RN-300 a RN-349 (sla) para indicadores e RN-500 a RN-549 (acessos) para visibilidade. Decisão: P-012.
+Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md`, seção 3 (RN-740 a RN-759), com as definições exatas de cada métrica; cumprimento de SLA em RN-332 (prioridade-sla-escalonamento). Decisão: P-012.
 
 ### RF-300 Painel operacional
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, administrador, auditor
-- **Regras:** RN-300 a RN-349 (sla); P-012
+- **Regras:** RN-740, RN-746 (kanban-conhecimento-relatorios-e-busca); P-012
 - **Descrição:** página `/paineis/operacional` com visão do dia para os grupos da pessoa (todos os grupos para administrador e auditor). Atualiza a cada 60 segundos ou por tempo real. Cada número é um link para a fila filtrada correspondente.
 
 **Critérios de aceite**
@@ -1971,8 +1972,8 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** MVP
 - **Papéis:** coordenador, agente
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** cartões e gráficos: abertos por prioridade, sem responsável, backlog por idade (menos de 1 dia, 1 a 3, 4 a 7, mais de 7 dias), SLA em risco (acima de 75%) e violados hoje, volume criado e resolvido por dia nos últimos 14 dias, volume por canal, incidentes graves ativos, aprovações pendentes há mais de 2 dias úteis, cumprimento de SLA dos últimos 30 dias por definição e desvios por artigo (RF-014). Gráficos com tabela alternativa acessível.
+- **Regras:** RN-741, RN-742, RN-743, RN-744, RN-745 (kanban-conhecimento-relatorios-e-busca); RN-332 (prioridade-sla-escalonamento)
+- **Descrição:** cartões e gráficos: abertos por prioridade, sem responsável, backlog por idade (menos de 1 dia, 1 a 3, 4 a 7, mais de 7 dias), SLA em risco (a partir de 75%) e violados hoje, com as definições exatas de RN-741 a RN-745, volume criado e resolvido por dia nos últimos 14 dias, volume por canal, incidentes graves ativos, aprovações pendentes há mais de 2 dias úteis, cumprimento de SLA dos últimos 30 dias por definição e desvios por artigo (RF-014). Gráficos com tabela alternativa acessível.
 
 **Critérios de aceite**
 
@@ -1983,7 +1984,7 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** MVP
 - **Papéis:** coordenador, administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-746 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** filtros por grupo, tipo de registro, serviço e período (hoje, 7 dias, 30 dias, intervalo), refletidos na URL.
 
 **Critérios de aceite**
@@ -1994,7 +1995,7 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** MVP
 - **Papéis:** todos os papéis com acesso a painel
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-740 (kanban-conhecimento-relatorios-e-busca); RN-031 (regras-gerais); RN-665 (regras-gerais, modo demonstração)
 - **Descrição:** todo número, gráfico e lista é calculado só sobre registros visíveis à pessoa, inclusive itens sensíveis (RF-007). Não há agregado calculado com chave secreta e entregue sem filtro.
 
 **Critérios de aceite**
@@ -2005,8 +2006,8 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, administrador, auditor
-- **Regras:** RN-500 a RN-549 (acessos); RN-600 a RN-649 (lgpd)
-- **Descrição:** exportação em CSV (UTF-8 com BOM, separador ponto e vírgula) de filas e listas com as colunas visíveis, até 10.000 linhas. Notas privadas e dados pessoais além de nome e e-mail não entram na exportação padrão. Toda exportação é registrada na auditoria (quem, filtro, quantidade). Valores que começam com `=`, `+`, `-` ou `@` são prefixados para evitar execução de fórmula na planilha.
+- **Regras:** RN-752, RN-753 (kanban-conhecimento-relatorios-e-busca); RN-358 (notas-publicas-e-privadas); RN-031 (regras-gerais)
+- **Descrição:** exportação em CSV (UTF-8 com BOM, separador ponto e vírgula) de filas e listas com as colunas visíveis, respeitando a RLS de quem exporta, até o limite de linhas de RN-752 (10.000) e a frequência de RN-753 (20 por hora por agente). Notas privadas só entram pela RN-358; dados pessoais além de nome e e-mail não entram na exportação padrão. Toda exportação é registrada na auditoria (quem, filtro, quantidade). Valores que começam com `=`, `+`, `-`, `@`, tabulação ou retorno de carro recebem um apóstrofo no início para evitar execução de fórmula na planilha.
 
 **Critérios de aceite**
 
@@ -2017,21 +2018,21 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** Fase 2
 - **Papéis:** coordenador, administrador, auditor
-- **Regras:** RN-300 a RN-349 (sla); P-012
-- **Descrição:** MTTR por prioridade e grupo, tempo médio de primeira resposta, reincidência (INC reabertos e INC do mesmo solicitante e serviço em 7 dias), cumprimento de SLA por mês, taxa de sucesso de mudanças por tipo, incidentes causados por mudança, volume de requisições por item, satisfação (RF-094), backlog de problemas e erros conhecidos.
+- **Regras:** RN-747, RN-748, RN-749, RN-750, RN-751 (kanban-conhecimento-relatorios-e-busca); P-012
+- **Descrição:** MTTR por prioridade e grupo (RN-747), tempo médio de primeira resposta (RN-748), taxa de reabertura e taxa de recorrência (INC do mesmo solicitante e serviço em até 7 dias, RN-749), cumprimento de SLA por mês, taxa de sucesso de mudanças por tipo (RN-750), incidentes causados por mudança (RN-751), volume de requisições por item, satisfação (RF-094), backlog de problemas e erros conhecidos.
 
 ### RF-306 Painéis pessoais configuráveis
 
 - **Fase:** Fase 2
 - **Papéis:** agente, coordenador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-755 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** a pessoa monta o próprio painel com blocos de uma biblioteca (contagem, gráfico, lista) a partir de filtros salvos.
 
 ### RF-307 Painel do agente
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-746 (kanban-conhecimento-relatorios-e-busca); RN-324 (prioridade-sla-escalonamento)
 - **Descrição:** painel pessoal fixo `/paineis/meu-trabalho` com: atribuídos a mim por estado, minhas tarefas, minhas aprovações, SLA em risco meu e resolvidos por mim nos últimos 7 dias. Pode ser escolhido como página inicial (RF-424).
 
 **Critérios de aceite**
@@ -2042,7 +2043,7 @@ Regras de referência: não há documento de regras próprio para relatórios; a
 
 - **Fase:** Fase 3
 - **Papéis:** coordenador, administrador
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-755 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** envio periódico de um painel ou lista em PDF ou CSV para destinatários internos com acesso aos dados.
 
 
@@ -2053,20 +2054,21 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 ### RF-320 Painel de administração
 
 - **Fase:** MVP
-- **Papéis:** administrador, auditor (leitura da auditoria)
-- **Regras:** RN-500 a RN-549 (acessos)
-- **Descrição:** área `/administracao` com seções: Usuários, Grupos, Papéis, Portais, Catálogo, Formulários e modelos de tarefas, SLA e calendários, Categorias e serviços, Estados e motivos, Notificações, Integrações, Chaves de API, Autenticação, Marca, Parâmetros, Dados e LGPD, Auditoria, Modo demonstração, Checklist de go-live. A autorização é conferida em cada página e cada Server Action, não só no menu.
+- **Papéis:** administrador, auditor (leitura de "Auditoria" e de "Privacidade e retenção")
+- **Regras:** RN-532, RN-533, RN-543, RN-544 (painel de administração)
+- **Descrição:** área `/administracao` com seções: Usuários, Grupos, Papéis, Portais, Catálogo, Formulários e modelos de tarefas, SLA e calendários, Categorias e serviços, Estados e motivos, Notificações, Integrações, Chaves de API, Autenticação, Marca, Parâmetros, Privacidade e retenção, Auditoria, Modo demonstração, Checklist de go-live (nomes das telas conforme `06-acessos-e-administracao/painel-de-administracao.md`). A autorização é conferida em cada página e cada Server Action, não só no menu. O `auditor` vê só "Auditoria" e "Privacidade e retenção", em leitura (RN-532, RN-543, RF-352); o administrador vê tudo, menos o conteúdo de registros sensíveis e notas privadas de que não participa (RN-525); coordenador e gestor de mudanças configuram o que lhes cabe fora de `/administracao` (RN-532).
 
 **Critérios de aceite**
 
 - **Dado** Rafael com papel `agente`, **Quando** acessa `/administracao/usuarios`, **Então** recebe 404 e a tentativa é registrada na auditoria.
-- **Dado** Patrícia Lima com papel `auditor`, **Quando** abre `/administracao`, **Então** vê apenas a seção "Auditoria" em modo leitura.
+- **Dado** Patrícia Lima com papel `auditor`, **Quando** abre `/administracao`, **Então** vê apenas as seções "Auditoria" e "Privacidade e retenção", ambas em modo leitura, sem botões de exportar dados de titular, anonimizar ou alterar retenção.
+- **Dado** Patrícia Lima, **Quando** envia por chamada direta a ação de alterar a retenção de registros fechados, **Então** o servidor recusa e a tentativa vai para a auditoria.
 
 ### RF-321 Cadastro de usuários
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos); RN-600 a RN-649 (lgpd)
+- **Regras:** RN-534 (painel de administração); RN-511 (autenticacao-e-papeis); RN-042 (regras-gerais); RN-616 (lgpd)
 - **Descrição:** criar, editar, desativar e reativar usuários com nome, e-mail (único), telefone opcional, cargo, departamento, localização, gestor, fuso, papéis e grupos. Usuário não é apagado: desativar bloqueia o login, encerra as sessões, remove das filas de atribuição automática e preserva o histórico. Exclusão ou anonimização segue RF-352.
 
 **Critérios de aceite**
@@ -2078,7 +2080,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos); D-004
+- **Regras:** RN-505 (autenticacao-e-papeis); D-004
 - **Descrição:** quando ligado (padrão desligado), o administrador convida por e-mail; a pessoa define a senha pelo link do Supabase Auth. Convite expira no prazo do provedor; pode ser reenviado. Sem convite, o administrador cria o usuário e o sistema envia o link de definição de senha. Cadastro aberto (autocadastro) não existe no MVP. Mecanismo de convite do Supabase Auth: a verificar em https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail.
 
 **Critérios de aceite**
@@ -2090,8 +2092,8 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
-- **Descrição:** importação de até 5.000 linhas com colunas nome, e-mail, departamento, cargo, localização, e-mail do gestor e grupos. Pré-visualização com validação linha a linha, modo "criar novos" ou "criar e atualizar", e relatório final. A importação não envia e-mail sem confirmação explícita.
+- **Regras:** RN-513 (autenticacao-e-papeis); RN-534 (painel de administração)
+- **Descrição:** importação de até 2.000 linhas (RN-513) com colunas nome, e-mail, departamento, cargo, localização, e-mail do gestor e grupos. Pré-visualização com validação linha a linha, modo "criar novos" ou "criar e atualizar", e relatório final. A importação não envia e-mail sem confirmação explícita.
 
 **Critérios de aceite**
 
@@ -2101,7 +2103,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-534 (painel de administração); RN-402 (aprovacoes-e-delegacao)
 - **Descrição:** cadastros de departamentos e localizações e o campo gestor no usuário, usados em visibilidade de itens (RF-006), aprovações (RF-165) e pedidos para terceiros (RF-051). Ciclos de gestor (A gestor de B e B gestor de A) são recusados.
 
 **Critérios de aceite**
@@ -2112,7 +2114,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-520, RN-521, RN-522 (grupos-e-times)
 - **Descrição:** criar, editar e desativar grupos com nome, descrição, e-mail do grupo, membros, coordenadores, calendário de expediente, canal de Slack ou Teams e SLA de tarefa padrão. Grupo desativado não recebe novos registros; os existentes continuam visíveis.
 
 **Critérios de aceite**
@@ -2123,7 +2125,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos); P-017
+- **Regras:** RN-523 (grupos-e-times); P-017
 - **Descrição:** grupo pode ter um grupo pai (um nível). Com "herdar visibilidade" marcado no pai, coordenadores e membros do pai veem os registros dos filhos. Sem a marcação, a hierarquia serve só para organização e relatórios.
 
 **Critérios de aceite**
@@ -2135,19 +2137,31 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
-- **Descrição:** para cada grupo e tipo de registro (RITM, SCTASK, INC, ITASK, PRB, PTASK, CHG, CTASK, KB), o administrador define: nenhum, ler os atribuídos ao grupo, ler todos do tipo, atender os atribuídos ao grupo. A matriz alimenta as políticas de RLS. Mudanças valem na próxima requisição da pessoa.
+- **Regras:** RN-524, RN-523, RN-525 (grupos-e-times); RN-115 (requisicoes-itens-e-tarefas)
+- **Descrição:** para cada grupo e tipo de registro (REQ, RITM, SCTASK, INC, ITASK, PRB, PTASK, CHG, CTASK, KB), o administrador escolhe um de quatro níveis (`acessos_grupo_tipo.nivel`):
+
+| Nível | Técnico | Lê | Atende (muda estado e campos, escreve nota privada, é destino de atribuição) |
+| --- | --- | --- | --- |
+| Nenhum | `nenhum` | Nada do tipo pelo grupo, nem os atribuídos (a pessoa continua vendo o que pede, de que é beneficiária, aprovadora ou responsável individual) | Não; o grupo não aparece como destino de atribuição do tipo |
+| Ler os atribuídos | `ler_atribuidos` | Registros do tipo atribuídos ao grupo e aos filhos que o grupo herda (RN-523) | Não; o grupo acompanha, mas não altera (ex.: grupo de gestão que só consulta) |
+| Atender os atribuídos (padrão, vale quando não há linha) | `atender_atribuidos` | Registros do tipo atribuídos ao grupo e aos filhos herdados | Os mesmos |
+| Ler todos do tipo | `ler_todos` | Todos os registros do tipo, exceto sensíveis | Só os atribuídos ao grupo |
+
+Em KB, "atender" significa criar, editar, publicar e arquivar artigos das categorias do grupo (RN-720) e "ler" significa ler rascunhos e arquivados. Registros sensíveis seguem só a lista de grupos com acesso sensível (RN-525, RF-330), que prevalece sobre qualquer nível. O caso da SCTASK (RN-115, P-031) vale em qualquer nível. O papel `gestor_de_mudancas` lê todas as CHG sem depender desta matriz (RN-524). A matriz alimenta as políticas de RLS e as funções de acesso (`pode_ver_tarefa`, `pode_atender_tarefa`); mudanças valem na próxima requisição da pessoa e vão para a auditoria (RN-531). Atender registros de outros grupos (o antigo "atender todos do tipo") não existe no MVP: o caminho é reatribuir.
 
 **Critérios de aceite**
 
-- **Dado** o grupo "Service Desk N1" com "ler todos" em INC e "nenhum" em CHG, **Quando** Rafael abre `/mudancas/CHG0000412`, **Então** recebe 404.
-- **Dado** o grupo "RH Atendimento" com "atender os atribuídos ao grupo" em RITM, **Quando** um RITM de "Acesso a pastas de RH" é atribuído ao grupo, **Então** os membros do grupo o veem e os de outros grupos não.
+- **Dado** o grupo "Service Desk N1" com `ler_todos` em INC e `nenhum` em CHG, **Quando** Rafael abre `/mudancas/CHG0000412`, **Então** recebe 404.
+- **Dado** o mesmo grupo com `ler_todos` em INC, **Quando** Rafael abre o INC0004600, atribuído a "Acessos e Identidade", **Então** lê o registro, mas os botões de estado e de nota privada não aparecem e a chamada direta de mudança de estado é recusada.
+- **Dado** o grupo "RH Atendimento" com `atender_atribuidos` em RITM, **Quando** um RITM de "Acesso a pastas de RH" é atribuído ao grupo, **Então** os membros do grupo o veem e o atendem, e os de outros grupos sem `ler_todos` em RITM não o veem.
+- **Dado** o grupo "Gestão de Problemas" com `ler_atribuidos` em PRB, **Quando** um membro abre o PRB0000087 atribuído ao grupo, **Então** lê o registro e não consegue mudar o estado nem escrever nota privada, inclusive por chamada direta.
+- **Dado** o grupo "Redes" com `nenhum` em RITM, **Quando** um coordenador tenta reatribuir o RITM0001311 para "Redes", **Então** o grupo não aparece na lista e a chamada direta é recusada.
 
 ### RF-328 Atribuição de papéis
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos); P-013
+- **Regras:** RN-515, RN-516, RN-517 (autenticacao-e-papeis); P-013
 - **Descrição:** papéis de fábrica `solicitante` (todos), `agente`, `coordenador`, `gestor_de_mudancas`, `administrador`, `auditor`. Uma pessoa pode ter vários. O sistema impede remover o papel `administrador` do último administrador ativo. Atribuir `administrador` exige confirmação e, com MFA ligado, novo desafio de MFA de quem atribui.
 
 **Critérios de aceite**
@@ -2158,7 +2172,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador, auditor
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-535 (painel de administração); RN-515 (autenticacao-e-papeis); RN-524 (grupos-e-times)
 - **Descrição:** página de leitura com a matriz papel x ação e grupo x tipo de registro, e a ferramenta "Por que esta pessoa vê este registro?" que explica a regra aplicada (solicitante, beneficiário, grupo, aprovador, herança, acesso sensível). Papéis personalizados ficam fora do MVP (Fase 3).
 
 **Critérios de aceite**
@@ -2169,7 +2183,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-525, RN-531 (grupos-e-times); RN-030 (regras-gerais)
 - **Descrição:** no item marcado como sensível (RF-007), o administrador escolhe os grupos com acesso sensível. Essa lista prevalece sobre "ler todos do tipo" e sobre herança de hierarquia. Mudanças na lista ficam em destaque na auditoria.
 
 **Critérios de aceite**
@@ -2180,7 +2194,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-056, RN-057, RN-058, RN-081, RN-095, RN-096, RN-098, RN-099 (catalogo-e-carrinho); RN-537 (painel de administração)
 - **Descrição:** criar, editar, duplicar, publicar e desativar itens com nome, descrição, imagem, categorias, portais, público (RF-003), quem vê e quem solicita (RF-006), por pessoa ou não (RF-052), pedir para terceiros (RF-051), sensível (RF-007), grupo padrão, SLA de pedido, formulário, aprovações e modelo de tarefas. Item em rascunho não aparece em portal. Pré-visualização como um usuário escolhido.
 
 **Critérios de aceite**
@@ -2191,7 +2205,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
+- **Regras:** RN-061, RN-062, RN-063, RN-066 (catalogo-e-carrinho); RN-537 (painel de administração)
 - **Descrição:** editor das variáveis do item (RF-009 e RF-010): adicionar, ordenar (arrastar e por teclado), configurar tipo, rótulo, ajuda, obrigatoriedade, condições e validações. Conjuntos de variáveis reutilizáveis entre itens (ex.: "Dados do beneficiário"). O editor recusa condição que referencia variável posterior ou cria ciclo.
 
 **Critérios de aceite**
@@ -2202,7 +2216,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
+- **Regras:** RN-090, RN-091, RN-092, RN-093, RN-094, RN-097 (catalogo-e-carrinho)
 - **Descrição:** editor visual de etapas e tarefas (RF-160 e RF-161) com pré-visualização em diagrama. Mudanças valem para RITM criados depois.
 
 **Critérios de aceite**
@@ -2213,7 +2227,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-401, RN-402, RN-404, RN-405, RN-412, RN-413 (aprovacoes-e-delegacao)
 - **Descrição:** níveis, fonte do aprovador, regra "qualquer um" ou "todos", grupo de fallback, lembrete e expiração (RF-165 e RF-169).
 
 **Critérios de aceite**
@@ -2224,7 +2238,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); D-010
+- **Regras:** RN-050, RN-051, RN-053 (catalogo-e-carrinho); RN-530 (grupos-e-times); RN-536 (painel de administração); D-010
 - **Descrição:** criar, editar e desativar portais (RF-001 a RF-003): nome, slug (kebab-case sem acento, único, com redirecionamento permanente ao renomear), público (todos os autenticados, departamentos, grupos), navegação pública, padrão, marca, página inicial, itens e artigos em destaque, avisos.
 
 **Critérios de aceite**
@@ -2236,7 +2250,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-544 (painel de administração); RN-466 (notificacoes-e-automacoes); P-030
 - **Descrição:** nome da instalação, logotipos (claro e escuro), favicon, cores dos tokens (com verificação de contraste nos dois temas), nome e endereço do remetente de e-mail, rodapé de e-mail e textos legais (link da política de privacidade). Arquivos de marca ficam em bucket próprio, leitura pública só para esses arquivos.
 
 **Critérios de aceite**
@@ -2247,7 +2261,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-538 (painel de administração); RN-305, RN-314, RN-318, RN-319, RN-323 (prioridade-sla-escalonamento)
 - **Descrição:** telas de definições de SLA (RF-222 a RF-225), calendários e feriados (RF-226), motivos que pausam (RF-227), limiares e ações de escalonamento (RF-231 e RF-232). Importação de feriados por CSV.
 
 **Critérios de aceite**
@@ -2258,7 +2272,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-028, RN-029 (regras-gerais); RN-539 (painel de administração)
 - **Descrição:** categorias e subcategorias por tipo de registro; serviços com nome, descrição, dono (pessoa), grupo de atendimento padrão, criticidade e janela de manutenção; sistemas afetados como lista simples ligada ao serviço. Sem relacionamentos entre itens de configuração.
 
 **Critérios de aceite**
@@ -2280,7 +2294,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-450 a RN-499 (notificacoes)
+- **Regras:** RN-540 (painel de administração); RN-465, RN-471 (notificacoes-e-automacoes)
 - **Descrição:** telas de regras de notificação (RF-255), modelos (RF-257), canais de grupo e registro de entregas (RF-258).
 
 **Critérios de aceite**
@@ -2291,7 +2305,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes)
+- **Regras:** RN-541 (painel de administração); RN-551 (integracoes); RN-588 (integracoes, saída)
 - **Descrição:** cadastro de origens de entrada (API, webhook, e-mail), conexão com Slack e Teams, webhooks de saída e registro de chamadas (RF-370 a RF-389). Segredos de terceiros nunca reaparecem depois de salvos (mostra só os 4 últimos caracteres).
 
 **Critérios de aceite**
@@ -2302,20 +2316,21 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-553 a RN-558 (integracoes)
-- **Descrição:** criar chaves ligadas a uma conta de integração (`origem_integracao`), com nome, escopos (ex.: `incidentes:criar`, `incidentes:ler`, `requisicoes:criar`, `registros:atualizar`), grupos alcançados, responsável humano, validade (padrão 365 dias, máximo 730), lista opcional de IPs de origem. A chave é exibida uma única vez e guardada só como hash SHA-256 com prefixo de localização. Os escopos sensíveis `notas_privadas:ler` e `notas_privadas:escrever` exigem confirmação de um segundo administrador (ou reautenticação e registro em auditoria quando há um só). Revogação imediata. Último uso visível.
+- **Regras:** RN-553, RN-554, RN-555, RN-556, RN-557, RN-558 (integracoes); RN-541 (painel de administração); P-021
+- **Descrição:** criar chaves ligadas a uma conta de integração (`origem_integracao`), com nome, escopos da lista fechada de `07-integracoes/entrada-api-webhooks-email.md` (`incidentes:ler`, `incidentes:escrever`, `notas_publicas:escrever`, `notas_privadas:ler`, `notas_privadas:escrever`, `requisicoes:ler`, `requisicoes:escrever`, `registros:status`), grupos alcançados, responsável humano, validade (padrão 365 dias, máximo 730) e lista opcional de IPs de origem. Escopo fora da lista é recusado. A chave é exibida uma única vez e guardada só como hash SHA-256 com prefixo de localização. Os escopos sensíveis `notas_privadas:ler` e `notas_privadas:escrever` exigem a marcação "equivalente a agente" e confirmação de um segundo administrador (ou reautenticação e registro em auditoria quando há um só). A chave acessa o banco pelo papel dedicado da integração, sem contornar a RLS (P-021). Revogação imediata. Último uso visível.
 
 **Critérios de aceite**
 
-- **Dado** Marcos criando a chave "Zabbix produção" com escopo `incidentes:criar`, **Quando** confirma, **Então** vê a chave uma vez com "Copie agora. Ela não será mostrada de novo" e a lista passa a mostrar só o prefixo.
+- **Dado** Marcos criando a chave "Zabbix produção" com escopo `incidentes:escrever`, **Quando** confirma, **Então** vê a chave uma vez com "Copie agora. Ela não será mostrada de novo" e a lista passa a mostrar só o prefixo.
 - **Dado** a chave revogada às 10:00, **Quando** chega uma chamada às 10:00:05 com ela, **Então** a API responde 401.
-- **Dado** a chave com escopo `incidentes:criar`, **Quando** é usada em `GET /api/v1/incidentes`, **Então** a API responde 403.
+- **Dado** a chave com escopo `incidentes:escrever` e sem `incidentes:ler`, **Quando** é usada em `GET /api/v1/incidentes`, **Então** a API responde 403.
+- **Dado** a chave "Integração ERP" com `incidentes:ler`, **Quando** lê as notas do INC0004512, que tem duas notas públicas e três privadas, **Então** recebe só as duas públicas, sem campo que indique a existência das privadas.
 
 ### RF-343 Trilha de auditoria
 
 - **Fase:** MVP
 - **Papéis:** administrador, auditor
-- **Regras:** RN-001 a RN-049 (regras-gerais); RN-600 a RN-649 (lgpd)
+- **Regras:** RN-003, RN-004 (regras-gerais); RN-544 (painel de administração); RN-754 (kanban-conhecimento-relatorios-e-busca); RN-618 (lgpd)
 - **Descrição:** consulta da auditoria por pessoa, registro, tipo de evento e período, com exportação CSV registrada. Eventos: login (sucesso e falha), troca de senha, mudança de papel, grupo e acesso, mudança de configuração, exclusão ou ocultação, exportação, acesso a dado pessoal sensível, uso e revogação de chave de API, carga e remoção de demonstração. A trilha é imutável (RNF-053).
 
 **Critérios de aceite**
@@ -2327,7 +2342,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-544 (painel de administração); RN-014 (regras-gerais); RN-170 (incidentes)
 - **Descrição:** fuso padrão (`America/Sao_Paulo`), idioma (pt-BR no MVP), prazo de fechamento automático de INC resolvido (padrão 3 dias úteis), tamanho máximo de anexo (até 25 MB, P-015), tipos de anexo permitidos, validade do carrinho (30 dias), janela de edição de nota (15 minutos), formato de número de registro (somente leitura).
 
 **Critérios de aceite**
@@ -2338,7 +2353,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários, administrador
-- **Regras:** RN-500 a RN-549 (acessos); D-004
+- **Regras:** RN-500, RN-509, RN-514 (autenticacao-e-papeis); D-004
 - **Descrição:** método padrão de fábrica, pelo Supabase Auth. Política de senha: mínimo 12 caracteres, verificação contra senhas vazadas quando o provedor oferecer (a verificar em https://supabase.com/docs/guides/auth/password-security), sem regras de composição forçada. Recuperação de senha pelo fluxo do provedor em `/recuperar-acesso`, resposta sempre igual exista ou não o e-mail. Bloqueio progressivo por e-mail (RNF-031).
 
 **Critérios de aceite**
@@ -2350,7 +2365,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos); D-004
+- **Regras:** RN-501, RN-502 (autenticacao-e-papeis); RN-542 (painel de administração); D-004
 - **Descrição:** o administrador liga login com Google e Microsoft Entra ID (OAuth do Supabase Auth), restringe por domínio de e-mail e escolhe se o e-mail e senha continua disponível. Primeiro login por SSO só entra se o usuário já existir (ou se "criar no primeiro acesso" estiver ligado, com papel `solicitante`). SAML é tratado em RF-356 (Fase 2). A configuração do provedor no painel do Supabase é feita pelo operador, com credenciais fora do repositório.
 
 **Critérios de aceite**
@@ -2362,7 +2377,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador, todos os usuários
-- **Regras:** RN-500 a RN-549 (acessos); D-004; P-006; R-002
+- **Regras:** RN-504 (autenticacao-e-papeis); RN-548 (bootstrap-do-primeiro-admin); D-004; P-006; R-002
 - **Descrição:** MFA por aplicativo autenticador (TOTP do Supabase Auth). Desligado de fábrica. O administrador liga como opcional para todos ou obrigatório por papel (recomendado: `administrador`, `coordenador`, `gestor_de_mudancas`, `agente`). Enquanto MFA não for obrigatório para `administrador`, o painel mostra aviso persistente. Ações sensíveis (mudar papel, criar chave de API, ligar modo demonstração) exigem nível de garantia de MFA quando ligado. Mecanismo de MFA e níveis de garantia: a verificar em https://supabase.com/docs/guides/auth/auth-mfa.
 
 **Critérios de aceite**
@@ -2374,7 +2389,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** operador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-545, RN-546, RN-547, RN-548, RN-549 (bootstrap-do-primeiro-admin); P-026
 - **Descrição:** o primeiro administrador é criado pelo seed do provisionamento (`npm run db:seed`) com e-mail vindo de variável de ambiente e senha temporária de troca obrigatória no primeiro login. Não existe tela pública de "criar o primeiro administrador".
 
 **Critérios de aceite**
@@ -2385,7 +2400,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-510, RN-511 (autenticacao-e-papeis)
 - **Descrição:** ação "Encerrar todas as sessões" no cadastro do usuário, usada em suspeita de comprometimento; também acionada ao desativar e ao trocar papéis de administrador.
 
 **Critérios de aceite**
@@ -2396,7 +2411,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-300 (prioridade-sla-escalonamento); RN-539 (painel de administração)
 - **Descrição:** edição da matriz impacto x urgência (RF-220), com histórico de versões. A mudança vale para cálculos feitos depois.
 
 **Critérios de aceite**
@@ -2407,7 +2422,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** coordenador, administrador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** RN-704, RN-705, RN-706 (kanban-conhecimento-relatorios-e-busca); RN-522 (grupos-e-times)
 - **Descrição:** limites de WIP por grupo e coluna (RF-206), raia padrão e mapeamento das colunas normalizadas (RF-203).
 
 **Critérios de aceite**
@@ -2418,19 +2433,20 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador, auditor (encarregada de dados com papel `auditor` tem leitura)
-- **Regras:** RN-600 a RN-649 (lgpd)
-- **Descrição:** tela de pedidos do titular: exportar os dados de uma pessoa em JSON (perfil, registros em que é solicitante ou beneficiária, notas públicas de autoria dela), anonimizar uma pessoa (substitui nome, e-mail, telefone por "Titular anonimizado 0042" e apaga anexos de autoria dela, mantendo os registros para indicadores), e configurar a retenção (L-003) por tipo de registro fechado. Toda ação exige motivo e gera auditoria.
+- **Regras:** RN-543 (painel de administração); RN-609, RN-611, RN-612, RN-613, RN-615 (lgpd); P-028
+- **Descrição:** tela "Privacidade e retenção" com os pedidos do titular: exportar os dados de uma pessoa em JSON com o conteúdo de RN-611 (perfil, registros em que é solicitante ou beneficiária, notas públicas que escreveu ou recebeu, respostas de formulário), sem notas privadas por padrão (P-028: a encarregada de dados complementa manualmente, quando decidir, com registro na auditoria), anonimizar uma pessoa (substitui nome, e-mail, telefone por "Titular anonimizado 0042" e apaga anexos de autoria dela, mantendo os registros para indicadores), e configurar a retenção (L-003) por tipo de registro fechado. Toda ação exige motivo e gera auditoria.
 
 **Critérios de aceite**
 
 - **Dado** o pedido de Letícia Ramos para exclusão, **Quando** Marcos anonimiza a titular, **Então** o RITM0001312 passa a mostrar beneficiária "Titular anonimizado 0042", os anexos enviados por ela são apagados do Storage e a auditoria guarda o motivo e o número do pedido, sem o nome original.
-- **Dado** o pedido de acesso de Carla, **Quando** Marcos exporta os dados dela, **Então** o JSON contém os registros e notas públicas dela e nenhuma nota privada escrita sobre ela por agentes. Lacuna aberta: se notas privadas que citam o titular entram no direito de acesso da LGPD é decisão jurídica de cada cliente; até a decisão, a exportação padrão não as inclui e o pedido pode ser complementado manualmente pela encarregada de dados com registro na auditoria.
+- **Dado** o pedido de acesso de Carla, **Quando** Marcos exporta os dados dela, **Então** o JSON contém os registros e notas públicas dela e nenhuma nota privada escrita sobre ela por agentes (P-028, RN-611).
+- **Dado** o pedido formal de acesso de Carla que a encarregada de dados decidiu complementar, **Quando** Patrícia Lima anexa ao atendimento do pedido o trecho de nota privada que cita Carla, **Então** a auditoria registra quem complementou, qual nota e o motivo, e a exportação automática continua sem notas privadas.
 
 ### RF-353 Checklist de go-live
 
 - **Fase:** MVP
 - **Papéis:** administrador, operador
-- **Regras:** RN-001 a RN-049 (regras-gerais); R-002; R-003; R-005
+- **Regras:** RN-544 (painel de administração); RN-548 (bootstrap-do-primeiro-admin); RN-650 (regras-gerais, modo demonstração); R-002; R-003; R-005
 - **Descrição:** lista verificável antes de declarar a instalação em produção: plano do Supabase Pro ou dump agendado e testado, MFA obrigatório para administradores, `FEEDSM_PERMITE_DEMO` desligada e nenhum lote de demonstração carregado, remetente de e-mail com domínio próprio verificado, restauração de backup ensaiada, política de privacidade publicada, retenção definida, SSO ou senha revisados. Itens automáticos são conferidos pelo sistema; manuais exigem confirmação com nome e data.
 
 **Critérios de aceite**
@@ -2441,21 +2457,21 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** Fase 2
 - **Papéis:** administrador, operador
-- **Regras:** RN-001 a RN-049 (regras-gerais)
+- **Regras:** sem regra específica (Fase 2); configuração em RN-544 (painel de administração)
 - **Descrição:** exportar catálogo, formulários, modelos de tarefas, SLA, calendários, categorias, serviços e regras de notificação em arquivo JSON versionado, e importar em outra instalação com pré-visualização. Usuários, registros e segredos nunca entram no pacote.
 
 ### RF-355 Papéis personalizados
 
 - **Fase:** Fase 3
 - **Papéis:** administrador
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-515 (autenticacao-e-papeis)
 - **Descrição:** criar papéis além dos de fábrica a partir de uma lista fechada de permissões, com testes de RLS gerados para cada papel novo.
 
 ### RF-356 SSO por SAML
 
 - **Fase:** Fase 2
 - **Papéis:** administrador, operador
-- **Regras:** RN-500 a RN-549 (acessos); D-004; US-204
+- **Regras:** RN-503 (autenticacao-e-papeis); D-004; US-204
 - **Descrição:** login pelo provedor de identidade corporativo via SAML 2.0, com as mesmas regras de RF-346 (usuário precisa existir ou "criar no primeiro acesso", restrição por domínio). Depende de recurso e plano do Supabase Auth: a verificar em https://supabase.com/docs/guides/auth/enterprise-sso/auth-sso-saml.
 
 
@@ -2485,7 +2501,7 @@ Idempotency-Key: zbx-889120
 
 **Critérios de aceite**
 
-- **Dado** a chave "Zabbix produção" com escopo `incidentes:criar`, **Quando** envia o payload acima, **Então** recebe 201 com o número `INC0004560`, estado `novo` e prioridade `P3`, e o INC registra canal `api` e a origem.
+- **Dado** a chave "Zabbix produção" com escopo `incidentes:escrever`, **Quando** envia o payload acima, **Então** recebe 201 com o número `INC0004560`, estado `novo` e prioridade `P3`, e o INC registra canal `api` e a origem.
 - **Dado** um payload com `"prioridade": "P1"`, **Quando** chega, **Então** o campo é recusado e a prioridade continua vindo de impacto e urgência.
 - **Dado** `solicitante_email` de usuário inativo, **Quando** chega, **Então** a resposta é 422 com o erro no campo e nenhum registro é criado.
 - **Dado** uma chamada sem cabeçalho de autorização ou com a chave na query string, **Quando** chega, **Então** recebe 401 sem detalhe do motivo.
@@ -2494,7 +2510,7 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-551 (integracoes); P-013
+- **Regras:** RN-551 (integracoes); P-013; P-021; P-024
 - **Descrição:** conta de integração (`origem_integracao`) é entidade própria, não usuário: tem nome, tipo (API, webhook, e-mail), escopos, grupos alcançados, estado (`ativa`, `suspensa`, `revogada`) e responsável humano. Origem de webhook exige um solicitante padrão, usuário real da instalação, sem o qual não pode ser ativada. Registros criados por ela mostram "Criado por integração Zabbix produção".
 
 **Critérios de aceite**
@@ -2505,7 +2521,7 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** administrador, conta de integração
-- **Regras:** RN-564 a RN-568 (integracoes)
+- **Regras:** RN-564, RN-565, RN-566, RN-567, RN-568 (integracoes)
 - **Descrição:** cada origem tem URL própria com identificador público não sequencial (`/api/v1/webhooks/entrada/whk_3mF8qL2zT9`) e segredo que nunca vai na URL. Modos de autenticação: token em cabeçalho (gerado pelo FeedSM, exibido uma vez, guardado como hash), assinatura HMAC SHA-256 do corpo com carimbo de tempo (recusa acima de 5 minutos de diferença) ou Basic só quando a origem não oferece outro. Limites por origem: 600 requisições por minuto, corpo até 1 MB, até 500 alertas por requisição. Resposta 202 e processamento assíncrono.
 
 **Critérios de aceite**
@@ -2575,20 +2591,20 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** solicitante, administrador
-- **Regras:** RN-577, RN-578 (integracoes); RN-153 (incidentes); D-006; L-001
-- **Descrição:** endereços de entrada configuráveis (ex.: `ti@empresa.com.br` cria INC no grupo "Service Desk N1"). Cada endereço é uma origem de integração do tipo e-mail com portal, tipo de registro criado (INC por padrão), grupo padrão e política para remetente desconhecido. Remetente cadastrado e ativo vira solicitante. O resultado de SPF, DKIM e DMARC informado pelo provedor é lido: DMARC reprovado vai para quarentena, e e-mail sem autenticação alinhada pode abrir registro novo mas nunca vira nota em registro existente nem aprova nada. Assunto vira título, corpo em texto vira descrição, anexos passam pelas regras de P-015. Provedor de recebimento a definir por ADR.
+- **Regras:** RN-577, RN-578, RN-579 (integracoes); RN-153 (incidentes); RN-011 (regras-gerais); D-006; P-023; L-001
+- **Descrição:** endereços de entrada configuráveis (ex.: `ti@empresa.com.br` cria INC no grupo "Service Desk N1"). Cada endereço é uma origem de integração do tipo e-mail com portal, tipo de registro criado (INC por padrão), grupo padrão e política para remetente desconhecido. Remetente cadastrado e ativo vira solicitante. O resultado de SPF, DKIM e DMARC informado pelo provedor é lido: DMARC reprovado vai para quarentena, e e-mail sem autenticação alinhada pode abrir registro novo mas nunca vira nota em registro existente nem aprova nada. Remetente desconhecido vai para quarentena e nunca recebe resposta automática; o administrador pode liberar domínios (P-023). Assunto vira título, corpo em texto vira descrição, anexos passam pelas regras de P-015. E-mail cujo threading aponta para registro em estado terminal que não reabre vira registro novo vinculado como `relacionado` (RN-011). Provedor de recebimento a definir por ADR.
 
 **Critérios de aceite**
 
 - **Dado** Carla enviando "Teclado com teclas falhando" para `ti@empresa.com.br`, **Quando** o e-mail é processado, **Então** é criado o INC0004561 com canal "e-mail" e Carla recebe a confirmação com o número em até 2 minutos.
-- **Dado** um remetente `desconhecido@outrodominio.com` e a opção "recusar desconhecidos", **Quando** o e-mail chega, **Então** nenhum registro é criado e o evento fica no registro de chamadas como "remetente não cadastrado".
+- **Dado** um remetente `desconhecido@outrodominio.com` de domínio não liberado, **Quando** o e-mail chega, **Então** nenhum registro é criado, a mensagem fica na quarentena como "remetente não cadastrado" e nenhuma resposta automática é enviada (P-023).
 
 ### RF-379 Threading de respostas por e-mail
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente
-- **Regras:** RN-577 (integracoes); RN-353, RN-354 (notas-publicas-e-privadas); RN-585 (integracoes, saída)
-- **Descrição:** respostas são associadas ao registro primeiro pelos cabeçalhos `In-Reply-To` e `References` contra os `Message-ID` guardados de todo e-mail enviado e recebido, e depois pelo número entre colchetes no assunto. O casamento pelo assunto só vale se o remetente participa do registro (solicitante, beneficiário, responsável ou membro do grupo atribuído); caso contrário nasce registro novo com vínculo `relacionado` e nota privada explicando. O texto citado de mensagens anteriores é removido.
+- **Regras:** RN-577 (integracoes); RN-353, RN-354 (notas-publicas-e-privadas); RN-011 (regras-gerais); RN-585 (integracoes, saída)
+- **Descrição:** respostas são associadas ao registro primeiro pelos cabeçalhos `In-Reply-To` e `References` contra os `Message-ID` guardados de todo e-mail enviado e recebido, e depois pelo número entre colchetes no assunto. O casamento pelo assunto só vale se o remetente participa do registro (solicitante, beneficiário, responsável ou membro do grupo atribuído); caso contrário nasce registro novo com vínculo `relacionado` e nota privada explicando. Se o registro encontrado está em estado terminal que não reabre, a resposta também vira registro novo com vínculo `relacionado` (RN-011). O texto citado de mensagens anteriores é removido.
 
 **Critérios de aceite**
 
@@ -2611,7 +2627,7 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-357 (notas-publicas-e-privadas); RN-580, RN-582, RN-595 a RN-598 (integracoes, saída)
+- **Regras:** RN-357 (notas-publicas-e-privadas); RN-580, RN-582, RN-595, RN-596, RN-597, RN-598 (integracoes, saída)
 - **Descrição:** inscrição de URL externa em eventos do catálogo de webhooks (que não tem evento de nota privada) com filtro por tipo e grupo. Corpo JSON com a projeção pública do registro, nunca notas privadas. Cabeçalhos `X-FeedSM-Evento`, `X-FeedSM-Id-Evento`, `X-FeedSM-Tentativa`, `X-FeedSM-Timestamp` e `X-FeedSM-Assinatura` (HMAC SHA-256 de versão, carimbo de tempo e corpo, com segredo por inscrição). Destino validado no cadastro e a cada entrega contra endereço não público (SSRF). Novas tentativas para 408, 429, 5xx e erro de rede em 1 min, 5 min, 30 min, 2 h, 6 h, 12 h e 24 h; depois, fila de mortos por 30 dias com reenvio manual. Desativação automática após 20 falhas definitivas seguidas ou 72 horas sem sucesso.
 
 **Critérios de aceite**
@@ -2635,7 +2651,7 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-467 (notificacoes-e-automacoes); RN-594 (integracoes, saída)
+- **Regras:** RN-467 (notificacoes-e-automacoes); RN-594 (integracoes, saída); P-022
 - **Descrição:** o administrador cadastra, por grupo, a URL do fluxo do app Workflows do canal do Teams (guardada cifrada) e testa o envio. O cadastro mostra o aviso de que o fluxo pertence a um usuário dono do Teams e precisa de co-dono para não ficar órfão. Mensagens acima de 24 KB são truncadas antes do envio. Limites e formato: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
 
 **Critérios de aceite**
@@ -2646,7 +2662,7 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** MVP
 - **Papéis:** agente, aprovador
-- **Regras:** RN-469 (notificacoes-e-automacoes); RN-590 a RN-593 (integracoes, saída); RN-426 (aprovacoes-e-delegacao)
+- **Regras:** RN-469 (notificacoes-e-automacoes); RN-590, RN-591, RN-592, RN-593 (integracoes, saída); RN-426 (aprovacoes-e-delegacao); P-022
 - **Descrição:** no Slack, os botões "Assumir" e "Aprovar" e "Rejeitar" agem dentro do chat em nome da conta vinculada, com as mesmas permissões e validações da interface, conferidas no servidor a cada clique. Aprovações que exigem justificativa e de mudança emergencial aparecem só com link. No Teams, no MVP, os mesmos botões abrem a página de confirmação do FeedSM (RF-254). Ação repetida é idempotente. Toda ação pelo chat vai para a auditoria com o canal e os dois identificadores (chat e FeedSM).
 
 **Critérios de aceite**
@@ -2693,28 +2709,28 @@ Idempotency-Key: zbx-889120
 
 - **Fase:** Fase 2
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes); P-009
+- **Regras:** RN-569, RN-570 (integracoes); P-009
 - **Descrição:** predefinições para Zabbix, Datadog, Amazon CloudWatch (via SNS) e UptimeRobot, sobre o mesmo mapeador.
 
 ### RF-389 Integração de CI/CD para mudança
 
 - **Fase:** Fase 2
 - **Papéis:** conta de integração
-- **Regras:** RN-550 a RN-599 (integracoes); P-009
+- **Regras:** RN-284 (mudancas); P-009
 - **Descrição:** endpoints de abertura e fechamento de mudança padrão a partir de pipeline (ver RF-144), com modelo obrigatório.
 
 ### RF-390 Mais ações pelo chat
 
 - **Fase:** Fase 2
 - **Papéis:** agente, solicitante
-- **Regras:** RN-550 a RN-599 (integracoes)
+- **Regras:** RN-590, RN-591 (integracoes, saída); P-022
 - **Descrição:** bot do Teams para assumir e aprovar sem sair do Teams (no MVP o cartão leva à página de confirmação, RF-254), abrir incidente por comando ou atalho de mensagem, responder nota pública e mudar estado pelo Slack e pelo Teams.
 
 ### RF-391 WhatsApp e SMS de entrada e saída
 
 - **Fase:** Fase 3
 - **Papéis:** solicitante
-- **Regras:** RN-550 a RN-599 (integracoes); D-005
+- **Regras:** D-005
 - **Descrição:** abertura e acompanhamento de chamados por WhatsApp e notificações por SMS (ver RF-266), com provedor a definir.
 
 
@@ -2738,7 +2754,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-650 a RN-699 (demonstracao)
+- **Regras:** RN-650, RN-651, RN-652 (regras-gerais, modo demonstração)
 - **Descrição:** com a variável ligada, o administrador ativa o modo (habilita carga e os recursos de apresentação) e desativa (bloqueia novas cargas; lotes carregados continuam até serem removidos). A ativação exige confirmação digitando o nome da instalação e, com MFA ligado, desafio de MFA.
 
 **Critérios de aceite**
@@ -2749,8 +2765,8 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-652 a RN-657 (regras-gerais, modo demonstração)
-- **Descrição:** carga do lote "Empresa Exemplo" em uma operação, só pelo `administrador` e com no máximo um lote por instalação: conteúdo conforme RN-654 (pessoas fictícias com e-mails no domínio reservado `demo.feedsm.invalid`, 2 portais, 25 itens, 12 grupos, 15 serviços, cerca de 400 INC, 150 REQ com 220 RITM, 20 PRB, 30 CHG, 40 artigos) e registros com datas relativas ao momento da carga (ex.: INC aberto "há 3 horas", CHG agendada "amanhã 22:00"). Todo registro criado recebe o identificador do lote. A carga é transacional: falhou, nada fica.
+- **Regras:** RN-652, RN-653, RN-654, RN-655, RN-656, RN-657 (regras-gerais, modo demonstração)
+- **Descrição:** carga do lote "Empresa Exemplo" em uma operação, só pelo `administrador` e com no máximo um lote por instalação: conteúdo conforme RN-654 (300 usuários fictícios com e-mails no domínio reservado `demo.feedsm.invalid`, 2 portais, 25 itens, 12 grupos, 15 serviços, cerca de 900 registros principais: 480 INC, 150 REQ com 220 RITM, 20 PRB e 30 CHG, mais as tarefas, e 40 artigos) e registros com datas relativas ao momento da carga (ex.: INC aberto "há 3 horas", CHG agendada "amanhã 22:00"). Todo registro criado recebe o identificador do lote. A carga é transacional: falhou, nada fica.
 
 **Critérios de aceite**
 
@@ -2762,12 +2778,12 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-661, RN-662 (regras-gerais, modo demonstração); R-005
-- **Descrição:** remove tudo o que tem o identificador do lote: registros, notas, anexos no Storage, aprovações, relógios de SLA, notificações, itens de feed, contas do Auth fictícias e configurações criadas pelo lote. Se encontrar referência de linha real para linha do lote, para antes de apagar qualquer coisa e lista as referências. Ao final, mostra a contagem removida por tabela e confirma zero remanescentes.
+- **Regras:** RN-661, RN-662 (regras-gerais, modo demonstração); RN-004, RN-016 (regras-gerais); P-029; R-005
+- **Descrição:** remove os dados de negócio que têm o identificador do lote: registros, notas, anexos no Storage, aprovações, relógios de SLA, notificações, itens de feed, contas do Auth fictícias e configurações criadas pelo lote. A auditoria do lote não é apagada: as linhas mantêm o identificador do lote e são filtradas da interface (P-029). Se encontrar referência de linha real para linha do lote, para antes de apagar qualquer coisa e lista as referências. Ao final, mostra a contagem removida por tabela e confirma zero remanescentes.
 
 **Critérios de aceite**
 
-- **Dado** o lote `demo-20261207-1000` carregado, **Quando** o operador remove o lote, **Então** a verificação final mostra "0 registros remanescentes do lote" em todas as tabelas e os arquivos do lote somem do Storage.
+- **Dado** o lote `demo-20261207-1000` carregado, **Quando** o operador remove o lote, **Então** a verificação final mostra "0 registros remanescentes do lote" em todas as tabelas de negócio, os arquivos do lote somem do Storage e as linhas de auditoria do lote continuam no banco, fora da tela de auditoria.
 - **Dado** um INC real, **Quando** alguém tenta vinculá-lo a um registro do lote ou atribuí-lo a um grupo fictício, **Então** o servidor recusa (RN-662).
 - **Dado** uma referência de linha real para linha do lote encontrada durante a remoção, **Quando** a remoção começa, **Então** ela para antes de apagar qualquer coisa e lista as referências.
 
@@ -2775,7 +2791,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-650 a RN-699 (demonstracao)
+- **Regras:** RN-660 (regras-gerais, modo demonstração)
 - **Descrição:** com lote carregado, toda página mostra faixa fixa "Instalação com dados de demonstração", e registros e usuários fictícios mostram o selo "Demonstração" nas listas e no detalhe.
 
 **Critérios de aceite**
@@ -2786,7 +2802,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** operador
-- **Regras:** RN-650 a RN-699 (demonstracao); P-008
+- **Regras:** RN-663, RN-655 (regras-gerais, modo demonstração); P-008
 - **Descrição:** formato recomendado: instalação própria de demonstração com reset agendado (padrão diário às 03:00 no fuso da instalação) que remove o lote, recarrega com datas relativas e limpa registros criados durante as apresentações. Agendamento por Cron Job da Vercel (detalhes a verificar em https://vercel.com/docs/cron-jobs).
 
 **Critérios de aceite**
@@ -2797,7 +2813,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** operador
-- **Regras:** RN-650 a RN-699 (demonstracao)
+- **Regras:** RN-654 (regras-gerais, modo demonstração)
 - **Descrição:** o lote cobre as jornadas J-01 a J-05: REQ com três beneficiários de acesso ao ERP em estados diferentes, incidente grave com filhos, problema com erro conhecido, mudança normal com conflito no calendário, SLA em risco e violado, aprovação pendente, feed com conversas públicas e privadas, alertas deduplicados de monitoramento.
 
 **Critérios de aceite**
@@ -2808,7 +2824,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-650 a RN-699 (demonstracao)
+- **Regras:** RN-658 (regras-gerais, modo demonstração)
 - **Descrição:** notificações para usuários fictícios não saem por e-mail, Slack, Teams nem webhook: vão para uma caixa de saída interna de demonstração visível ao administrador. Webhooks de saída ficam suspensos para eventos de registros do lote.
 
 **Critérios de aceite**
@@ -2831,13 +2847,13 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 ## 16. Busca global, perfil, preferências e página inicial (RF-420 a RF-439)
 
-Regras de referência: não há documento de regras próprio para busca e perfil; aplicam-se RN-500 a RN-549 (acessos), RN-350 a RN-399 (notas) e RN-600 a RN-649 (lgpd). Decisões: D-011, P-018.
+Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md`, seção 4 (RN-760 a RN-779); página inicial em RN-040 e RN-041 (regras-gerais); nota privada na busca em RN-359 (notas-publicas-e-privadas); direitos do titular em RN-609 a RN-614 (lgpd). Decisões: D-011, P-018, P-028.
 
 ### RF-420 Busca global
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, gestor_de_mudancas, administrador, auditor
-- **Regras:** RN-500 a RN-549 (acessos); P-018
+- **Regras:** RN-760, RN-764 (kanban-conhecimento-relatorios-e-busca); P-018
 - **Descrição:** campo de busca no cabeçalho (atalho de teclado) que procura em número, título, descrição, notas visíveis, artigos e pessoas, com resultados agrupados por tipo, até 10 por grupo e "ver todos". Busca em texto completo do Postgres com dicionário `portuguese`. Filtros por tipo, estado e período na página de resultados `/busca?termo=...`.
 
 **Critérios de aceite**
@@ -2848,7 +2864,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-500 a RN-549 (acessos); RN-350 a RN-399 (notas); R-001
+- **Regras:** RN-761, RN-762 (kanban-conhecimento-relatorios-e-busca); RN-359 (notas-publicas-e-privadas); RN-031 (regras-gerais); R-001
 - **Descrição:** a busca roda com a identidade da pessoa e passa pela RLS. Texto de nota privada só é indexado e buscável para quem tem acesso de time ao registro. Itens sensíveis não aparecem para quem não tem acesso sensível. O solicitante busca apenas nos próprios registros e nos artigos do portal.
 
 **Critérios de aceite**
@@ -2860,7 +2876,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-763, RN-762 (kanban-conhecimento-relatorios-e-busca)
 - **Descrição:** termo no formato de número (`INC0004512`, `inc4512`, `RITM1311`) abre direto o registro se a pessoa tem acesso; sem acesso, mostra "Nenhum resultado" igual a número inexistente.
 
 **Critérios de aceite**
@@ -2872,7 +2888,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-600 a RN-649 (lgpd)
+- **Regras:** RN-769 (kanban-conhecimento-relatorios-e-busca); RN-610 (lgpd)
 - **Descrição:** página `/meu-perfil` com nome, foto (opcional), telefone, cargo, departamento, gestor e localização. A pessoa edita foto, telefone e nome de exibição; os demais campos vêm do administrador ou do SSO. Também mostra papéis e grupos (leitura) e contas de Slack e Teams vinculadas.
 
 **Critérios de aceite**
@@ -2883,7 +2899,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-040, RN-041 (regras-gerais); D-011
+- **Regras:** RN-040, RN-041 (regras-gerais); RN-765 (kanban-conhecimento-relatorios-e-busca); D-011
 - **Descrição:** a pessoa escolhe a página inicial após o login: feed (`/feed`), um painel (operacional ou "Meu trabalho") ou um portal. Padrão de fábrica (RN-041): `solicitante` vai ao portal principal; `agente`, `coordenador` e `gestor_de_mudancas` vão aos painéis (fila do grupo ou "Meu trabalho"); `administrador` e `auditor` vão ao feed. O administrador pode mudar o padrão por papel; a escolha da pessoa prevalece. Se a página escolhida deixar de estar disponível (portal desativado, papel removido), vale o padrão do papel.
 
 **Critérios de aceite**
@@ -2895,7 +2911,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RNF-058 a RNF-069 (acessibilidade)
+- **Regras:** RN-767 (kanban-conhecimento-relatorios-e-busca); RNF-062, RNF-073
 - **Descrição:** opção "Confortável" (padrão) ou "Compacta" para filas, kanban e listas. A densidade compacta não reduz alvos de toque abaixo de 24 px nem a fonte abaixo de 14 px.
 
 **Critérios de aceite**
@@ -2906,7 +2922,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RNF-058 a RNF-069 (acessibilidade)
+- **Regras:** RN-766 (kanban-conhecimento-relatorios-e-busca); RNF-061
 - **Descrição:** tema claro, escuro ou "seguir o sistema" (padrão). A marca dos portais e da instalação tem variantes para os dois temas, com contraste conferido nos dois. A escolha é aplicada antes da primeira pintura, sem piscar.
 
 **Critérios de aceite**
@@ -2917,8 +2933,8 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-450 a RN-499 (notificacoes)
-- **Descrição:** tabela evento x canal (e-mail, app, Slack, Teams) com o que a regra da instalação permite e o que é obrigatório (RF-256). Opção "seguir automaticamente registros que eu comentar".
+- **Regras:** RN-452, RN-453 (notificacoes-e-automacoes); RN-770 (kanban-conhecimento-relatorios-e-busca)
+- **Descrição:** tabela evento x canal (e-mail, app e Slack no MVP; Teams pessoal só na Fase 2, com o bot, P-022) com o que a regra da instalação permite e o que é obrigatório (RF-256). Opção "seguir automaticamente registros que eu comentar".
 
 **Critérios de aceite**
 
@@ -2928,8 +2944,8 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-600 a RN-649 (lgpd)
-- **Descrição:** em "Meu perfil", a pessoa baixa os próprios dados em JSON (perfil, registros de que é solicitante ou beneficiária, notas públicas de autoria dela, preferências). A consulta usa o identificador da sessão, nunca um parâmetro. Limite de 3 exportações por dia.
+- **Regras:** RN-771, RN-753 (kanban-conhecimento-relatorios-e-busca); RN-611 (lgpd); P-028
+- **Descrição:** em "Meu perfil", a pessoa baixa os próprios dados em JSON com o conteúdo de RN-611 (perfil, preferências, registros de que é solicitante ou beneficiária, notas públicas que escreveu ou recebeu, respostas de formulário), sem notas privadas (P-028). A consulta usa o identificador da sessão, nunca um parâmetro. Limite de exportações por dia conforme RN-753 (3 por titular).
 
 **Critérios de aceite**
 
@@ -2939,7 +2955,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-500 a RN-549 (acessos)
+- **Regras:** RN-504, RN-510 (autenticacao-e-papeis)
 - **Descrição:** em "Meu perfil": trocar senha (encerra as outras sessões), cadastrar ou remover fator de MFA (quando ligado), "Sair de todos os outros dispositivos" e últimos acessos (data e IP aproximado).
 
 **Critérios de aceite**
@@ -2950,7 +2966,7 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** P-014
+- **Regras:** RN-768 (kanban-conhecimento-relatorios-e-busca); RN-014 (regras-gerais); P-014
 - **Descrição:** a pessoa escolhe o próprio fuso (padrão o da instalação); datas e horas são exibidas no fuso pessoal, sempre com indicação quando difere do fuso do calendário do SLA.
 
 **Critérios de aceite**
@@ -2961,6 +2977,6 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** Fase 2
 - **Papéis:** agente
-- **Regras:** RNF-058 a RNF-069 (acessibilidade)
+- **Regras:** RN-773 (kanban-conhecimento-relatorios-e-busca); RNF-059
 - **Descrição:** atalhos configuráveis para busca, novo incidente, nota pública, nota privada e navegação entre registros, com tela de ajuda e opção de desligar atalhos de uma tecla (WCAG 2.1.4).
 

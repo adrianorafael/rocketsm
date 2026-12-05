@@ -8,7 +8,7 @@ Convenções:
 - "Agente do grupo" é agente membro do grupo atribuído ao registro; "coordenador" é o coordenador desse grupo.
 - Toda transição é validada no servidor com controle de versão otimista (RN-018), seja pela tela, pelo kanban, pela API ou pelo chat.
 - Efeitos no SLA conforme [prioridade-sla-escalonamento.md](../03-regras-de-negocio/prioridade-sla-escalonamento.md): "resposta para" (RN-312), "resolução para" (RN-313), "pausa conforme motivo" (RN-314), "retoma" (RN-315, RN-316).
-- As colunas do kanban são proposta inicial, a validar na pesquisa de linguagem e de UX da Fase 3 (regra R17 da skill de desenvolvimento).
+- As colunas do kanban são proposta inicial, a validar na pesquisa de linguagem e de UX da Fase 3 (regra R17 da skill de desenvolvimento). As regras de comportamento do quadro (colunas normalizadas, janelas de terminais, WIP, arrasto, tempo real) estão em RN-700 a RN-716.
 
 ## 1. Requisição (REQ): estado derivado
 
@@ -89,7 +89,7 @@ stateDiagram-v2
 | Novo | `aberto` |
 | Em atendimento | `em_atendimento` |
 | Em espera | `em_espera` (cartão mostra o motivo) |
-| Concluído | `concluido`, `nao_concluido` (selo distinto), últimos 7 dias |
+| Concluído | `concluido`, `nao_concluido` (selo distinto), últimos 7 dias (RN-704) |
 | Encerrado sem atendimento | `rejeitado`, `cancelado` (coluna oculta por padrão) |
 
 Arrastar para "Aguardando aprovação" e para fora dela não é permitido (transições do sistema). Arrastar para "Concluído" só é aceito nos casos da tabela; caso contrário, o cartão volta e mostra a mensagem da guarda.
@@ -145,7 +145,7 @@ stateDiagram-v2
 | Novo | `aberta` |
 | Em atendimento | `em_atendimento` |
 | Em espera | `em_espera` |
-| Concluído | `concluida`, `nao_concluida` (selo distinto), últimos 7 dias |
+| Concluído | `concluida`, `nao_concluida` (selo distinto), últimos 7 dias (RN-704) |
 | Cancelado | `cancelada` (oculta por padrão) |
 
 A visão "por pai" agrupa as tarefas pelo RITM, INC, PRB ou CHG; para o agente com acesso só à SCTASK, o pai mostra só o que RN-115 permite.
@@ -181,10 +181,12 @@ stateDiagram-v2
 | `novo` ou `em_atendimento` | `em_espera` | Agente do grupo | `motivo_espera`; com `aguardando_mudanca`, vínculo com a CHG (RN-158) | Lembretes de `aguardando_usuario` (RN-158) | Resolução pausa conforme motivo |
 | `em_espera` | `em_atendimento` | Agente do grupo; sistema, ao receber nota pública do solicitante (RN-315) | Nenhuma | Notifica o responsável | Resolução retoma |
 | `novo`, `em_atendimento` ou `em_espera` | `resolvido` | Agente do grupo e coordenador (RN-164); sistema por auto-resolução (RN-181) ou por resolução do pai (RN-025) | Código, solução e categoria (RN-162); sem ITASK aberta (RN-160); grave exige PRB ou justificativa (RN-177); `solucao_contorno` exige PRB | Nota pública da solução; e-mail com "Confirmar solução" e "Não foi resolvido" | Resolução para; prazo de fechamento começa |
-| `resolvido` | `em_atendimento` | Solicitante ("Não foi resolvido", com motivo); agente do grupo; sistema por novo alerta da mesma chave (RN-180) | Antes do fechamento (RN-166) | `reaberturas` + 1; aviso ao coordenador na 2ª (RN-167) | Resolução retoma de onde parou |
+| `resolvido` | `em_atendimento` | Solicitante ("Não foi resolvido", com motivo); agente do grupo; sistema por novo alerta da mesma chave dentro da janela de reincidência (RN-180, RN-572) | Antes do fechamento (RN-166) | `reaberturas` + 1; aviso ao coordenador na 2ª (RN-167) | Resolução retoma de onde parou |
 | `resolvido` | `fechado` | Solicitante ("Confirmar solução"); sistema após 3 dias úteis (RN-165, RN-170) | Nenhuma | Lembrete 1 dia útil antes | Não se aplica (já parado) |
 | `novo`, `em_atendimento` ou `em_espera` | `fechado` | Agente ao marcar duplicado (RN-024) | Original do mesmo tipo e não terminal | Código `duplicado`; nota pública ao solicitante; cancela ITASK | Resolução para |
 | `novo`, `em_atendimento` ou `em_espera` | `cancelado` | Agente do grupo; solicitante (RN-161) | Motivo obrigatório | Cancela ITASK abertas | Relógios "Cancelado" |
+
+INC em `fechado` ou `cancelado` não reabre por nenhum canal: resposta por portal ou e-mail e alerta reincidente fora da janela criam um INC novo com vínculo `relacionado` ao anterior (RN-011, RN-572).
 
 **Kanban do INC:**
 
@@ -194,7 +196,7 @@ stateDiagram-v2
 | Em atendimento | `em_atendimento` |
 | Em espera | `em_espera` |
 | Resolvido | `resolvido` (cartão mostra a data do fechamento automático) |
-| Concluído | `fechado`, últimos 7 dias |
+| Concluído | `fechado`, últimos 7 dias (RN-704) |
 | Cancelado | `cancelado` (oculta por padrão) |
 
 ## 5. Problema (PRB)
@@ -243,7 +245,7 @@ stateDiagram-v2
 | Em análise | `em_analise`, `causa_identificada` (selo "Causa identificada") |
 | Erro conhecido | `erro_conhecido` |
 | Resolvido | `resolvido` (cartão mostra os dias de observação restantes) |
-| Concluído | `fechado`, últimos 30 dias |
+| Concluído | `fechado`, últimos 30 dias (RN-704) |
 | Cancelado | `cancelado` (oculta por padrão) |
 
 ## 6. Mudança (CHG)
@@ -357,7 +359,7 @@ stateDiagram-v2
 | Agendada | `agendada` (cartão mostra a janela e marcas de conflito e congelamento) |
 | Em implementação | `em_implementacao` |
 | Em revisão | `em_revisao` |
-| Concluído | `fechada`, últimos 30 dias, com o resultado |
+| Concluído | `fechada`, últimos 30 dias (RN-704), com o resultado |
 | Cancelado | `cancelada` (oculta por padrão) |
 
 Raia sugerida: por tipo (padrão, normal, emergencial). O calendário de mudanças (RN-261) é a visão principal das CHG; o kanban é complementar.
@@ -414,8 +416,11 @@ Editar um artigo `publicado` é feito no próprio estado, com histórico de vers
 | Regra | Referência |
 | --- | --- |
 | Colunas derivadas dos estados conforme as tabelas acima; o administrador muda o rótulo da coluna junto com o rótulo do estado (RN-043) | P-002 |
-| Arrastar um cartão executa a mesma transição da tela, com as mesmas guardas; se a transição pede dado (motivo, código, solução), abre o formulário antes de gravar | RN-018 |
-| Durante o arraste, colunas sem transição permitida a partir do estado atual ficam desabilitadas, com a explicação ao soltar | Esta seção |
+| Arrastar um cartão executa a mesma transição da tela, com as mesmas guardas; se a transição pede dado (motivo, código, solução), abre o formulário antes de gravar | RN-018, RN-708 |
+| Durante o arraste, colunas sem transição permitida a partir do estado atual ficam desabilitadas, com a explicação ao soltar | RN-708 |
 | Uma coluna que agrupa vários estados (ex.: "Avaliação e aprovação") não permite soltar cartões quando a transição seria ambígua; a mudança é feita pelo menu do cartão | Esta seção |
-| Limite de WIP por coluna é opcional, configurado por visão; ultrapassar mostra aviso e não bloqueia | Requisitos de kanban (faixa RF-200 a RF-219) |
+| Limite de WIP por coluna é opcional, configurado pelo coordenador por grupo, tipo e estado; ultrapassar mostra aviso e não bloqueia no MVP. Limite que bloqueia, com exceção para P1, é da Fase 2 | RN-706, RN-707, RF-206, RF-213 |
+| Quadros com tipos mistos usam quatro colunas normalizadas, com o mapeamento de estados de RN-701 | RN-701 |
+| Colunas de estados terminais mostram só os registros recentes: 7 dias para RITM, tarefas e INC; 30 dias para PRB e CHG | RN-704 |
+| Mudanças de outras pessoas aparecem no quadro aberto em até 5 segundos, sem mover o cartão em arrasto | RN-710 |
 | O kanban respeita a visibilidade do registro (RLS); cartões de registros sensíveis só aparecem para quem pode lê-los (RN-030) | RN-030, RN-115 |

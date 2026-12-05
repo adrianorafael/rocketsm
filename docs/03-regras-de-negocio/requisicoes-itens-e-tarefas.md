@@ -146,7 +146,7 @@ Qualquer combinação com pelo menos um estado não terminal cai na regra 1 (`ab
 | REQ | Só número, solicitante e data de submissão |
 | Outros RITM da mesma REQ | Nada: nem existência, nem contagem |
 
-Pode escrever: notas e mudanças de estado na própria SCTASK; nota pública e nota privada no RITM pai (para conversar com o solicitante e registrar contexto). Não pode mudar campos, estado, grupo ou responsável do RITM. A regra é aplicada na RLS e em toda saída (API, busca, feed, exportação). Itens sensíveis (RN-030) seguem esta mesma tabela. As consequências para notas estão em RN-366 e RN-367; a matriz de acesso por papel na faixa RN-500 a RN-549.
+Pode escrever: notas e mudanças de estado na própria SCTASK; nota pública e nota privada no RITM pai (para conversar com o solicitante e registrar contexto). Não pode mudar campos, estado, grupo ou responsável do RITM. A regra é aplicada na RLS e em toda saída (API, busca, feed, exportação). Itens sensíveis (RN-030) seguem esta mesma tabela. As consequências para notas estão em RN-366 e RN-367; a matriz de acesso por grupo e tipo em RN-524 (grupos-e-times) e RF-327. A implementação usa visão restrita ou função `security definer`, porque a RLS sozinha não restringe colunas (P-031).
 
 **Por quê.** O time de Acessos precisa do formulário para criar o usuário de Bruno, mas não tem por que ver o notebook pedido para Camila na mesma REQ.
 
