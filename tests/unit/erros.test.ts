@@ -8,7 +8,9 @@ describe('erros (SD-011)', () => {
     expect(statusHttpDe('nao_encontrado')).toBe(404);
     expect(statusHttpDe('limite_de_taxa')).toBe(429);
     expect(statusHttpDe('conflito_de_versao')).toBe(409);
-    for (const c of CODIGOS_DE_ERRO) expect([404, 409, 422, 429]).toContain(statusHttpDe(c));
+    expect(statusHttpDe('sem_permissao')).toBe(403);
+    expect(statusHttpDe('regra_violada')).toBe(422);
+    for (const c of CODIGOS_DE_ERRO) expect([403, 404, 409, 422, 429]).toContain(statusHttpDe(c));
   });
 
   test('ErroDeDominio guarda o código; FalhaDeDependencia não expõe a causa na mensagem', () => {

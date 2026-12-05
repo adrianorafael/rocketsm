@@ -18,6 +18,10 @@ export const CODIGOS_DE_ERRO = [
   'justificativa_obrigatoria',
   'conflito_de_versao',
   'limite_wip_atingido',
+  // Spec 0004: quem pede não tem o papel exigido pela transição no registro;
+  // e regra de negócio não atendida (guarda, vínculo proibido).
+  'sem_permissao',
+  'regra_violada',
 ] as const;
 export type CodigoDeErro = (typeof CODIGOS_DE_ERRO)[number];
 
@@ -69,7 +73,10 @@ export function statusHttpDe(codigo: CodigoDeErro): number {
   switch (codigo) {
     case 'entrada_invalida':
     case 'justificativa_obrigatoria':
+    case 'regra_violada':
       return 422;
+    case 'sem_permissao':
+      return 403;
     case 'nao_encontrado':
       return 404;
     case 'limite_de_taxa':
