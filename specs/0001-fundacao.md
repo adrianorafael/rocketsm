@@ -157,7 +157,7 @@ Os demais RF têm aceite direto nos casos da seção 10.
 ## 13. Questões em aberto
 
 1. CSP: passar de Report-Only para aplicada depois da primeira rodada de telas? *(proposta: sim, na spec da primeira tela; ADR a abrir)*
-2. Limite de taxa de `/api/saude` (CTRL-009): implementar com `lib/dados/limite.ts` na spec de autenticação, que traz o pool de `POSTGRES_URL`? *(proposta: sim)*
+2. Limite de taxa de `/api/saude` (CTRL-009): implementar com `lib/dados/limite.ts` na spec de autenticação, que traz o pool de `POSTGRES_URL`? *(proposta: sim)* Feito na spec 0003 (RF-A13).
 3. `FEEDSM_MANUTENCAO` entra na SD-066? *(proposta: sim)*
 
 ---

@@ -4,8 +4,13 @@
  *
  * Anônima. Responde 200 com {"estado":"ok"} ou 503 com {"estado":"falha"}, sem
  * versão, tabela, variável nem contagem, com Cache-Control: no-store. Fila e
- * SLA nunca saem daqui. O limite de taxa por IP (CTRL-009) fica pendente na
- * spec 0001, seção 2, até existir lib/dados/limite.ts.
+ * SLA nunca saem daqui.
+ *
+ * Limite de taxa por IP (CTRL-009, SD-087, PEND-021; spec 0003, RF-A13): 300
+ * em 5 minutos, a regra do portal anônimo, com chave própria `saude_ip:<ip>`.
+ * Acima disso, 429 com Retry-After. Se o contador não responder, a rota segue
+ * (falha aberta): o monitor precisa ver o estado do banco, e o próprio banco
+ * fora do ar já vira 503 abaixo.
  */
 import { criarAcessoDados } from '@/lib/dados';
 import { verificarSaude } from '@/lib/casos-de-uso/saude/verificar-saude';
@@ -13,14 +18,30 @@ import { statusHttpDaSaude } from '@/lib/dominio/saude';
 import { respostaJson } from '@/lib/http/respostas';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe, log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
+import { LIMITES } from '@/lib/dominio/autenticacao';
+import { IP_DESCONHECIDO, ipDoCliente } from '@/lib/seguranca/ip';
 
 const ROTA = '/api/saude';
 
 export async function GET(request: Request): Promise<Response> {
   const inicio = performance.now();
   const idCorrelacao = idCorrelacaoDe(request.headers.get(CABECALHO_CORRELACAO));
-  const cliente = await criarClienteServidor();
-  const resultado = await verificarSaude({ dados: criarAcessoDados(cliente) });
+  const dados = criarAcessoDados(await criarClienteServidor());
+
+  let cabe = true;
+  try {
+    cabe = await dados.limite.permitir(LIMITES.saude, ipDoCliente(request.headers) ?? IP_DESCONHECIDO);
+  } catch {
+    log.aviso('saude.limite_indisponivel', { id_correlacao: idCorrelacao, rota: ROTA, codigo_erro: 'limite_indisponivel' });
+  }
+  if (!cabe) {
+    log.aviso('saude.limitada', { id_correlacao: idCorrelacao, rota: ROTA, metodo: 'GET', status: 429, ator_tipo: 'anonimo' });
+    const recusa = respostaJson({ estado: 'limite' }, 429, idCorrelacao);
+    recusa.headers.set('retry-after', String(LIMITES.saude.janelaSegundos));
+    return recusa;
+  }
+
+  const resultado = await verificarSaude({ dados });
   const status = statusHttpDaSaude(resultado.estado);
   const campos = {
     id_correlacao: idCorrelacao,

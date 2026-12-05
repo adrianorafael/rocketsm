@@ -20,6 +20,7 @@ tag do Git.
 - Autorização no servidor: papel e lote lidos sempre do banco; sem o papel, 403 na própria página; a área de administração responde 404 a quem não é administrador e registra a tentativa.
 - Segundo fator exigido para os papéis que a política da instalação define.
 - Entrar, sair, sair dos outros dispositivos, recuperar acesso (sempre com a mesma resposta), redefinir senha, aceitar convite, trocar a senha no primeiro acesso e verificar o código do aplicativo autenticador, ainda sem tela.
+- Limite de 300 consultas em 5 minutos por IP em `/api/saude`, com resposta 429.
 
 ### Segurança
 - A troca de senha só é dada como concluída quando a senha mudou de fato: chamar o banco direto não zera mais a pendência nem conclui a instalação do primeiro administrador. O registro de login na auditoria só aceita um login com senha recente, uma vez por sessão.
