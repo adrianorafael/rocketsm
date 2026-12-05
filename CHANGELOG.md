@@ -15,9 +15,11 @@ tag do Git.
 ## [0.2.0] - 2026-12-05
 
 ### Adicionado
+- Limite de tentativas: 5 logins em 15 minutos por e-mail; 3 pedidos de recuperação por hora por e-mail e 20 por IP.
 - Sessão renovada a cada requisição, sem deslogar quem está usando o app (spec 0003).
 - Autorização no servidor: papel e lote lidos sempre do banco; sem o papel, 403 na própria página; a área de administração responde 404 a quem não é administrador e registra a tentativa.
 - Segundo fator exigido para os papéis que a política da instalação define.
+- Entrar, sair, sair dos outros dispositivos, recuperar acesso (sempre com a mesma resposta), redefinir senha, aceitar convite, trocar a senha no primeiro acesso e verificar o código do aplicativo autenticador, ainda sem tela.
 
 ### Segurança
 - A troca de senha só é dada como concluída quando a senha mudou de fato: chamar o banco direto não zera mais a pendência nem conclui a instalação do primeiro administrador. O registro de login na auditoria só aceita um login com senha recente, uma vez por sessão.

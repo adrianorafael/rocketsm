@@ -22,6 +22,13 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | A página de manutenção | `app/(publico)/manutencao/page.tsx`; liberações em `lib/seguranca/manutencao.ts` | CT-022 a CT-024 |
 | Uma rota | Pasta em `app/`, nome em `ROTAS` de `lib/rotas.ts`, 301 da antiga em `next.config.ts` | CT-030 |
 | O seed | `scripts/seed.ts` (hoje esqueleto, ADR 0019) | CT-B12 |
+| Quem pode abrir uma página ou ação | `exigirSessao`, `exigirPapel` ou `exigirAdministracao` de `lib/sessao.ts` no início; a regra em `decidirAcesso` (`lib/dominio/autenticacao.ts`) | `tests/unit/autorizacao.test.ts`, spec 0003 |
+| A prova de que a senha foi trocada | `privado.senhas_conhecidas` e `public.concluir_definicao_de_senha()` (migração `20261205140000`); nunca guardar o hash, só o resumo | AUT31 a AUT42, `npm run db:ensaio:regressao` |
+| Papel, lote ou exigência de MFA da sessão | `public.minha_autorizacao()` (nova migração) e `lib/dados/autenticacao.ts`; nunca o claim do JWT | `qa/banco/autenticacao.sql`, CT-A01 a CT-A05 |
+| Uma ação de autenticação | `app/_acoes/autenticacao.ts` (porta) e `lib/casos-de-uso/autenticacao/` | `tests/unit/autenticacao-acoes.test.ts` |
+| Uma mensagem de login ou senha | `MENSAGENS` em `lib/dominio/autenticacao.ts` (pt-BR, sem revelar se o e-mail existe) | CT-A14, CT-A17 |
+| Um limite de taxa | `LIMITES` em `lib/dominio/autenticacao.ts` (CTRL-009); contador em `lib/dados/limite.ts` | `tests/unit/limite.test.ts` |
+| A renovação da sessão | `lib/supabase/proxy.ts`, chamado por `proxy.ts` | CT-A30 |
 
 ## 2. Rotina
 
@@ -39,6 +46,9 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Build para no `prebuild` | Mensagem de `lib/env.ts` com o nome da variável | Variável ausente num ambiente, ou `POSTGRES_URL` na porta 5432 em Preview ou Production |
 | `/api/saude` em 503 | Log `saude.falhou` pelo `id_correlacao` do cabeçalho `x-feedsm-correlacao` | Banco fora, lento além de 250 ms, ou `public.saude()` sem grant |
 | Script bloqueado no navegador | Relatório da CSP (Report-Only nesta versão) | Página estática sem o nonce: o layout usa `connection()` para forçar renderização dinâmica |
+| Pessoa presa em `/entrar` com sessão válida | `minha_autorizacao()` sem linha (sem perfil) ou `ativo = false` | Perfil não criado, ou conta desativada |
+| Login sempre "Não foi possível entrar agora." | Log `autenticacao.limite_indisponivel` | `POSTGRES_URL` errada ou pooler fora: o limitador falha fechado |
+| `/api/saude` em 429 | Log `saude.limitada` | Monitor com intervalo curto demais, ou vários monitores atrás do mesmo IP |
 | Commit recusado | Mensagem do hook | Hook de `commit-msg` recusa atribuição de IA; `pre-commit` roda os scanners |
 
 ## 4. Decisões que limitam a evolução
@@ -46,14 +56,15 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 - [ADR 0025](00-controle/registro-de-decisoes/0025-camadas-e-acesso-a-dados.md): camadas e acesso a dados.
 - [ADR 0019](00-controle/registro-de-decisoes/0019-primeiro-admin-por-seed.md): primeiro administrador por convite, nunca senha em variável.
 - [ADR 0008](00-controle/registro-de-decisoes/0008-integracoes-por-papel-postgres-dedicado.md): papel `feedsm_integracao` sob RLS.
-- Specs [0001](../specs/0001-fundacao.md) e [0002](../specs/0002-banco-e-rls.md).
+- Specs [0001](../specs/0001-fundacao.md), [0002](../specs/0002-banco-e-rls.md) e [0003](../specs/0003-autenticacao-e-autorizacao.md).
 
 ## 5. Dívida técnica registrada
 
 | Item | Por que existe | Risco de deixar | Plano |
 | --- | --- | --- | --- |
-| Limite de taxa de `/api/saude` (CTRL-009) | Depende de `lib/dados/limite.ts` e do pool de `POSTGRES_URL` | Médio: rota anônima | Spec de autenticação |
 | CSP em Report-Only | Não há telas para provar a política aplicada | Baixo enquanto não houver tela | Spec da primeira tela |
-| Seed é esqueleto | Convite do administrador vem com a autenticação | Baixo: sai com código 2 | Spec de autenticação |
+| Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
+| Job `limpeza_limites` (SD-137) não existe | Jobs agendados vêm com a spec de filas | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de filas e jobs |
+| Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
 | Migrações nunca aplicadas num Supabase real | Não há projeto | Médio | CT-B08 a CT-B11 na primeira instalação |
