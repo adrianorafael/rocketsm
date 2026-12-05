@@ -6,7 +6,30 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 
 ## Estado na parada
 
-A preencher com o inventário somente leitura do Figma feito logo após a parada.
+Inventário somente leitura feito em 2026-12-05 após a parada. O arquivo está íntegro: nenhuma instância com componente principal ausente nas páginas 00 a 08 e nenhum travessão. As amostras TELA-010, 106, 226 e 251 foram conferidas por captura, sem quebra.
+
+**3B-4a, item por item:**
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| 1. NavLateral sem item atual | feito | 103:58341 (expandida) e 103:58378 (recolhida) |
+| 1. Administração na forma recolhida | provavelmente feito | 64:8659 em uso na TELA-226 e na TELA-235; confirmar |
+| 2. Ícones duplicados | não feito | `icone/copy` 71:2684 e 72:13069 (2 instâncias); `icone/download` 71:2689 e 72:13082 |
+| 3. FaixaAviso, Paginacao, Alternador e Esqueleto a 328 px | não feito no componente | as instâncias das telas 360 foram ajustadas uma a uma |
+| 4. Hover de AreaTexto, Combobox e SeletorPessoa | feito | 103:58408, 103:58414, 103:58421 |
+| 5. Variáveis do kanban | parcial | `kanban/coluna` e `kanban/coluna-larga` criadas, ainda não ligadas aos quadros 44:11010, 44:11968, 44:12898, 46:7000 |
+| 6. TELA-239 sem item atual | não feito | instância 88:18122 ainda com `atual=atendimento` |
+| 7. Paginacao da TELA-235 em 360 | provavelmente feito | 86:16745 com 328 px; conferir por captura |
+| 8. Link da TELA-002 | não feito | 33:362 e 33:390 |
+| 9. Data da TELA-100 | não feito | 3 ocorrências na página 06 |
+| 10. SLA P3 | a conferir | não há texto "SLA P3"; conferir os prazos mostrados contra RN-303 |
+| 11. Página 07 após mudança do Botao | não conferido | amostra TELA-226 sem quebra; o selo "Desativada" da linha Zabbix encosta na borda da tabela |
+| 12. Agente na TELA-251 | não feito | não feito |
+| 13. Diálogo do coordenador na página 06 | não feito | não feito |
+| 14. Escuro | 014, 015, 018 e 026 existem; 007 e 008 não feitos | 39:4381, 39:5407, 44:5116, 73:17471 |
+| Limpeza | a fazer | apagar o texto oculto `_tmp_snapshot` (103:58340) na página 03 |
+
+**3B-4b:** não começou. Páginas 09 e 10 vazias, nenhuma interação de protótipo nas páginas 05 a 08, capa e índice da página 00 ainda com o conteúdo da etapa 3A.
 
 ## Escopo da 3B-4a (consistência final, páginas 02 a 08)
 
