@@ -68,7 +68,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-159. Tarefa de incidente (ITASK) (MVP)
 
-**Regra.** Agentes do grupo do INC criam ITASK para delegar uma ação a outro grupo durante o atendimento (ex.: "Liberar porta 443 no firewall" para "Redes"). A ITASK tem título, descrição, grupo, prioridade (padrão: a do INC), SLA próprio (RN-303) e nasce `aberta` (ITASK não tem sequência, então não usa `pendente` no MVP). Só tem notas internas (RN-368). O agente da ITASK lê o INC pai inteiro, inclusive notas internas, pois incidentes não têm o recorte de itens de uma REQ.
+**Regra.** Agentes do grupo do INC criam ITASK para delegar uma ação a outro grupo durante o atendimento (ex.: "Liberar porta 443 no firewall" para "Redes"). A ITASK tem título, descrição, grupo, prioridade (padrão: a do INC), SLA próprio (RN-303) e nasce `aberta` (ITASK não tem sequência, então não usa `pendente` no MVP). Só tem notas privadas (RN-368). O agente da ITASK lê o INC pai inteiro, inclusive notas privadas, pois incidentes não têm o recorte de itens de uma REQ.
 
 **Aceite.** **Dado** o INC0004512 do grupo "Service Desk N1", **Quando** o agente cria a ITASK0000120 para "Redes", **Então** a tarefa nasce `aberta` no grupo "Redes" com SLA de ITASK P2 e o INC continua no grupo de origem.
 
@@ -126,7 +126,7 @@ O administrador pode inativar códigos e criar novos (exceto mudar os usados pel
 
 ### RN-166. "Não foi resolvido" reabre (MVP)
 
-**Regra.** Em `resolvido`, o solicitante clica em "Não foi resolvido", escreve o motivo (obrigatório, vira nota pública) e o INC volta para `em_atendimento`, com o mesmo grupo e responsável, o relógio de resolução retomado (RN-316) e o contador `reaberturas` incrementado. Agentes do grupo também podem reabrir um INC resolvido, com nota interna obrigatória.
+**Regra.** Em `resolvido`, o solicitante clica em "Não foi resolvido", escreve o motivo (obrigatório, vira nota pública) e o INC volta para `em_atendimento`, com o mesmo grupo e responsável, o relógio de resolução retomado (RN-316) e o contador `reaberturas` incrementado. Agentes do grupo também podem reabrir um INC resolvido, com nota privada obrigatória.
 
 **Aceite.** **Dado** o INC0004512 em `resolvido` há 1 dia útil, **Quando** João clica em "Não foi resolvido" com "A VPN caiu de novo hoje cedo", **Então** o INC volta para `em_atendimento`, Lucas Ferreira é notificado e `reaberturas` passa a 1.
 
@@ -198,16 +198,16 @@ O administrador pode inativar códigos e criar novos (exceto mudar os usados pel
 
 ### RN-181. Auto-resolução por alerta normalizado (MVP)
 
-**Regra.** Quando todos os alertas ligados a um INC são normalizados na origem, o INC vai a `resolvido` com o código `resolvido_pela_origem` só se nenhum humano interveio nele; com intervenção humana, recebe apenas nota interna e o responsável decide (RN-574 a RN-576, que definem o que conta como intervenção). Do lado do incidente: a resolução automática segue o ciclo normal de confirmação e fechamento automático (RN-165, RN-170) e para o relógio de resolução (RN-313); a nota pública padrão da origem cumpre o papel do texto de solução de RN-162; a auto-resolução nunca se aplica a incidente grave (RN-182).
+**Regra.** Quando todos os alertas ligados a um INC são normalizados na origem, o INC vai a `resolvido` com o código `resolvido_pela_origem` só se nenhum humano interveio nele; com intervenção humana, recebe apenas nota privada e o responsável decide (RN-574 a RN-576, que definem o que conta como intervenção). Do lado do incidente: a resolução automática segue o ciclo normal de confirmação e fechamento automático (RN-165, RN-170) e para o relógio de resolução (RN-313); a nota pública padrão da origem cumpre o papel do texto de solução de RN-162; a auto-resolução nunca se aplica a incidente grave (RN-182).
 
 **Por quê.** Fechar sozinho um incidente em que alguém está trabalhando apaga contexto; deixar aberto um alerta que ninguém tocou enche a fila.
 
-**Aceite.** **Dado** o INC0004710 com responsável Lucas e uma nota interna dele, **Quando** o alerta ligado é normalizado, **Então** o INC continua `em_atendimento`, recebe a nota interna e Lucas é notificado. **Dado** o INC0004711 sem interação humana, **Quando** o alerta é normalizado, **Então** ele vai a `resolvido` com `resolvido_pela_origem`.
+**Aceite.** **Dado** o INC0004710 com responsável Lucas e uma nota privada dele, **Quando** o alerta ligado é normalizado, **Então** o INC continua `em_atendimento`, recebe a nota privada e Lucas é notificado. **Dado** o INC0004711 sem interação humana, **Quando** o alerta é normalizado, **Então** ele vai a `resolvido` com `resolvido_pela_origem`.
 
 ### RN-182. Alerta de incidente grave (MVP)
 
 **Regra.** Uma origem pode mapear severidade de alerta para impacto e urgência; se o resultado for P1, valem as regras de incidente grave (RN-175), e a auto-resolução de RN-181 nunca se aplica a incidente grave: o encerramento é humano.
 
-**Aceite.** **Dado** um alerta `critical` mapeado para impacto `alto` e urgência `alta`, **Quando** chega o `resolved`, **Então** o INC P1 recebe só a nota interna e continua aberto.
+**Aceite.** **Dado** um alerta `critical` mapeado para impacto `alto` e urgência `alta`, **Quando** chega o `resolved`, **Então** o INC P1 recebe só a nota privada e continua aberto.
 
 ### RN-183 a RN-199. Reservadas

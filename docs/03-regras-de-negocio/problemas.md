@@ -42,7 +42,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-205. Causa identificada (MVP)
 
-**Regra.** Passar a `causa_identificada` exige o campo causa raiz preenchido (mínimo 30 caracteres). Os INC vinculados recebem nota interna automática "Causa identificada no PRB0000090".
+**Regra.** Passar a `causa_identificada` exige o campo causa raiz preenchido (mínimo 30 caracteres). Os INC vinculados recebem nota privada automática "Causa identificada no PRB0000090".
 
 **Exemplo.** "Rotina de backup do banco do ERP às 9h bloqueia tabelas de faturamento por falta de índice."
 
@@ -84,7 +84,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-211. Tarefa de problema (PTASK) (MVP)
 
-**Regra.** O grupo do PRB cria PTASK para investigação ou correção por outros grupos (ex.: "Coletar logs do banco entre 8h e 10h" para "Banco de Dados"). PTASK nasce `aberta`, tem notas internas, não tem SLA padrão (RN-303) e o agente dela lê o PRB pai e seus incidentes vinculados (sem notas internas dos INC, que não são do seu grupo).
+**Regra.** O grupo do PRB cria PTASK para investigação ou correção por outros grupos (ex.: "Coletar logs do banco entre 8h e 10h" para "Banco de Dados"). PTASK nasce `aberta`, tem notas privadas, não tem SLA padrão (RN-303) e o agente dela lê o PRB pai e seus incidentes vinculados (sem notas privadas dos INC, que não são do seu grupo).
 
 **Aceite.** **Dado** o PRB0000090, **Quando** o agente cria a PTASK0000033 para "Banco de Dados", **Então** a tarefa nasce `aberta` e o grupo "Banco de Dados" é notificado.
 
@@ -138,13 +138,13 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-219. Reabertura por recorrência (MVP)
 
-**Regra.** Enquanto `resolvido`, o PRB pode voltar a `em_analise` pelo coordenador (RN-012), com nota interna de motivo, tipicamente depois de um INC novo vinculado (RN-210). A causa raiz e as soluções registradas são mantidas para revisão. `fechado` não reabre: o caminho é PRB novo com vínculo `relacionado`.
+**Regra.** Enquanto `resolvido`, o PRB pode voltar a `em_analise` pelo coordenador (RN-012), com nota privada de motivo, tipicamente depois de um INC novo vinculado (RN-210). A causa raiz e as soluções registradas são mantidas para revisão. `fechado` não reabre: o caminho é PRB novo com vínculo `relacionado`.
 
 **Aceite.** **Dado** o PRB0000090 `resolvido` com um INC novo vinculado, **Quando** o coordenador reabre com "Mesmo sintoma após a correção", **Então** o PRB volta a `em_analise` e `reaberturas` passa a 1.
 
 ### RN-220. Cancelamento (MVP)
 
-**Regra.** O coordenador cancela PRB em `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido`, com motivo (PRB `resolvido` volta a `em_analise` ou é fechado, RN-217 e RN-219) ("Não é um problema", "Aberto por engano", "Outro"). PTASK abertas são canceladas. Nos INC vinculados, o vínculo é mantido como histórico e os INC recebem nota interna "Problema PRB0000091 cancelado". Duplicado de outro PRB segue RN-024 (vai a `fechado` com código `duplicado`, e os INC vinculados ao duplicado passam para o PRB que fica).
+**Regra.** O coordenador cancela PRB em `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido`, com motivo (PRB `resolvido` volta a `em_analise` ou é fechado, RN-217 e RN-219) ("Não é um problema", "Aberto por engano", "Outro"). PTASK abertas são canceladas. Nos INC vinculados, o vínculo é mantido como histórico e os INC recebem nota privada "Problema PRB0000091 cancelado". Duplicado de outro PRB segue RN-024 (vai a `fechado` com código `duplicado`, e os INC vinculados ao duplicado passam para o PRB que fica).
 
 **Aceite.** **Dado** o PRB0000091 com 2 INC vinculados, **Quando** o coordenador o marca como duplicado do PRB0000090, **Então** o PRB0000091 vai a `fechado` com código `duplicado` e os 2 INC passam a apontar para o PRB0000090.
 

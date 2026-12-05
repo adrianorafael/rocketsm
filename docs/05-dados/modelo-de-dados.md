@@ -10,7 +10,7 @@ Este documento descreve o modelo de dados do FeedSM: entidades, relações, deci
 | Chaves | `bigint generated always as identity`; pessoas por `uuid`, o mesmo de `auth.users` | skill, `schema.sql.template` |
 | Domínios | `text` com `check` ou tabela de domínio com FK; nunca `enum` | skill, regra 6 do template |
 | Datas | `timestamptz` em UTC; o fuso de exibição vem de `instalacao.fuso` e `perfis.fuso` | P-014 |
-| RLS | Ligada logo depois de cada `create table`; nenhuma tabela de `public` sem ela (81 tabelas e 4 partições conferidas no catálogo) | P13 da skill |
+| RLS | Ligada logo depois de cada `create table`; nenhuma tabela de `public` sem ela (84 tabelas e 4 partições conferidas no catálogo) | P13 da skill |
 | Funções | Auxiliares e gatilhos `security definer` no schema `privado`, fora da Data API, com `set search_path = ''` | skill, R5 |
 | Single-tenant | Sem `tenant_id`: cada empresa tem projeto Supabase próprio | D-022 |
 | Senha | Nunca no app: `auth.users` guarda a credencial; `perfis` guarda o resto | linha de base P3 |
@@ -138,6 +138,7 @@ erDiagram
   niveis_aprovacao ||--o{ regras_aprovacao : "quem aprova"
   modelos_tarefas ||--o{ etapas_modelo_tarefas : "etapas"
   portais ||--o{ publico_portal : "publico"
+  portais ||--o{ slugs_antigos_portal : "redireciona 301"
   perfis ||--o{ carrinhos : "monta"
   carrinhos ||--o{ itens_carrinho : "contem"
   itens_carrinho }o--|| versoes_formulario : "respostas para"
@@ -185,6 +186,12 @@ erDiagram
     text tipo_evento
     text visibilidade
     text resumo
+    uuid id_evento UK
+    timestamptz despachado_em
+  }
+  lembretes_enviados {
+    text chave PK
+    timestamptz enviado_em
   }
   anexos {
     bigint id PK
@@ -212,8 +219,11 @@ erDiagram
     bigint id PK
     text estado
     timestamptz prazo_em
-    timestamptz pausado_desde
-    integer minutos_pausados
+    integer meta_minutos
+    integer consumido_minutos
+    timestamptz ultimo_reinicio_em
+    timestamptz proximo_marco_em
+    boolean precisa_recalculo
   }
 ```
 
@@ -230,6 +240,8 @@ erDiagram
   eventos_recebidos }o--o| tarefas : "tarefa_id"
   tarefas ||--o{ mensagens_email : "thread"
   webhooks_saida ||--o{ entregas_webhook : "entregas"
+  origens_integracao ||--o| instalacoes_slack : "app do Slack"
+  perfis ||--o{ identidades_externas : "conta no chat"
   origens_integracao {
     bigint id PK
     text tipo
@@ -263,12 +275,17 @@ erDiagram
     jsonb antes
     jsonb depois
     uuid lote_demo_id
+    text canal
+    uuid id_correlacao
   }
   execucoes_job {
     bigint id PK
     text nome
     timestamptz inicio_em
     text resultado
+    text gatilho
+    text chave_execucao
+    jsonb detalhes
   }
   acessos_dado_pessoal {
     bigint id PK
@@ -390,10 +407,10 @@ Exclusão de anexo segue a ordem da skill: objeto no Storage primeiro, linha dep
 
 | Requisito | Solução |
 | --- | --- |
-| Quem, quando, antes e depois | Gatilho genérico `privado.registrar_auditoria()` em 34 tabelas (registros, notas, anexos, aprovações, pessoas, papéis, grupos e toda a configuração da área de administração) grava `ator_id` (`auth.uid()`), `ator_tipo` (`usuario`, `integracao`, `sistema`), `tabela`, `registro_id`, `tarefa_id`, `operacao`, `antes` e `depois` em jsonb. Ações de negócio sem linha alterada (login de administrador, exportação, carga de lote) usam `operacao = 'ACAO'` e `acao`. |
+| Quem, quando, antes e depois | Gatilho genérico `privado.registrar_auditoria()` em 35 tabelas (registros, notas, anexos, aprovações, pessoas, papéis, grupos e toda a configuração da área de administração) grava `ator_id` (`auth.uid()`), `ator_tipo` (`usuario`, `integracao`, `sistema`), `tabela`, `registro_id`, `tarefa_id`, `operacao`, `antes` e `depois` em jsonb, mais `canal` (de `feedsm.canal`: ações pelo Slack gravam `slack`, RN-593) e `id_correlacao` (de `feedsm.id_correlacao`, o mesmo identificador do log, SD-081). Ações de negócio sem linha alterada (login de administrador, exportação, carga de lote) usam `operacao = 'ACAO'` e `acao`. |
 | Sem UPDATE, DELETE nem TRUNCATE | Gatilhos por linha em cada partição recusam `update` e `delete`, e gatilhos por comando recusam `truncate`, na tabela e direto na partição, inclusive do dono. Grants: `service_role` só tem `select` e `insert` (testado: `permission denied` para o `service_role`, erro do gatilho para o `postgres`; [politicas-rls.md](politicas-rls.md), seção 11.3). |
 | Sem FK | Uma FK com `on delete set null` viraria UPDATE na trilha; `ator_id` e `tarefa_id` são valores soltos. |
-| Sem cópia de conteúdo sensível | O gatilho recebe as colunas a omitir: `corpo` das notas privadas, `respostas` do RITM, `hash_chave`, `segredo_cifrado` e `ultimo_uso_em` das origens, `canal_teams_url_cifrada` dos grupos. Colunas `busca` e `atualizado_em` nunca entram. |
+| Sem cópia de conteúdo sensível | O gatilho recebe as colunas a omitir: `corpo` das notas privadas, `respostas` do RITM, `hash_chave`, `segredo_cifrado`, `segredo_nonce` e `ultimo_uso_em` das origens, `canal_teams_url_cifrada` e o nonce dos grupos, o segredo dos webhooks de saída e os textos cifrados de `instalacoes_slack`. Colunas `busca` e `atualizado_em` nunca entram. |
 | Registro sensível | A linha herda `tarefas.sensivel`; só o auditor lê (politicas-rls.md). |
 | Retenção sem DELETE | Particionada por ano (`auditoria_2026`, `auditoria_2027`, ...). Expurgo é `drop table auditoria_AAAA` da partição vencida, por migração revisada, depois do prazo de `instalacao.retencao_auditoria_anos` (RN-618). |
 | Integração identificada | A rota de integração grava pelo papel `feedsm_integracao` com `set_config('feedsm.origem_id', ...)` na transação; o gatilho lê esse valor e grava `ator_tipo = 'integracao'` e `origem_integracao_id` ([politicas-rls.md](politicas-rls.md), seção 8). |
@@ -419,6 +436,10 @@ O feed pessoal é a função `public.meu_feed()` (politicas-rls.md, seção 5.9)
 
 `notificacoes_app` é a caixa dentro do app. `fila_envios` é a fila de saída (outbox) de e-mail, Slack e Teams, uma linha por evento, canal e destino (`unique (id_evento, canal, destino)`); `entregas_webhook` é a de webhooks, uma linha por evento e webhook (`unique (id_evento, webhook_id)`). A transação que muda o registro grava as linhas; uma rotina agendada envia, com `tentativas`, `proxima_tentativa_em` (espera exponencial) e `estado`, até `dead_letter`; sem permissão no momento do envio, a linha vai a `suprimida` com `motivo_supressao` (RN-583). Assim uma falha do provedor não desfaz o atendimento, e nenhum envio sai de dentro de um gatilho. O texto é montado só com campos públicos e `nota_publica_id`; não existe coluna nem regra que referencie nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` recusa corpo ou carga com o texto de uma nota privada do mesmo registro. Regras em RN-450 a RN-499; a rotina agendada e o provedor (L-001) ficam para [../07-integracoes/](../07-integracoes/).
 
+Outbox de domínio (ADR 0020, SD-100 e SD-119): a linha de `eventos_atividade` gravada na mesma transação da mudança é o evento. Ela nasce com `id_evento` (único) e `despachado_em` nulo; o despachante lê as não despachadas pelo índice parcial `idx_eventos_nao_despachados`, grava as linhas de `fila_envios`, `notificacoes_app` e `entregas_webhook` com o mesmo `id_evento` e marca `despachado_em`. `fila_envios.detalhes` guarda as chaves dos eventos absorvidos pelo agrupamento de RN-599. Avisos que não nascem de mudança de registro (lembrete de aprovação, aviso de fechamento automático, aviso de carrinho, cota e webhook desativado) não passam por `eventos_atividade`: o job grava a chave em `lembretes_enviados` e, só se a chave for nova, a linha de `fila_envios` com `tipo_evento` `aprovacao.lembrete`, `incidente.aviso_fechamento`, `carrinho.aviso_expiracao`, `instalacao.cota` ou `webhook.desativado`. `fila_envios`, `entregas_webhook`, `eventos_atividade` e `eventos_recebidos` guardam o `id_correlacao` da requisição que as criou (padrão `privado.id_correlacao_atual()`, que devolve nulo para valor ausente ou malformado). Os índices de pendentes incluem `enviando`, para a reserva vencida voltar à fila (SD-109).
+
+`execucoes_job` registra cada execução de job (SD-107): `gatilho` (`pg_cron`, `schedule`, `pos_commit`, `manual`), `chave_execucao` com índice único por job (a reentrega do mesmo `executionId` não roda de novo), `restantes` e `detalhes` (contagens, nunca conteúdo). O índice único parcial `uq_execucoes_job_em_execucao` impede duas execuções simultâneas de `retencao_lgpd`, `reset_demo`, `verificacao_cotas` e `expiracao_carrinho`.
+
 ## 12. Integrações
 
 | Tabela | Papel |
@@ -431,7 +452,10 @@ O feed pessoal é a função `public.meu_feed()` (politicas-rls.md, seção 5.9)
 | `eventos_recebidos` | Estado do alerta por origem e chave de deduplicação (`disparado` ou `resolvido`), com `ocorrencias`, `primeiro_em`, `visto_em` e `tarefa_id`; índice único parcial em `(origem_id, chave_deduplicacao) where estado = 'disparado'` (RN-571 a RN-576). |
 | `mensagens_email` | Message-ID e In-Reply-To para ligar a resposta por e-mail ao registro certo (D-006). |
 | `identidades_externas` | Liga a conta do Slack ou Teams ao perfil, para "assumir" e "aprovar" pelo chat. |
-| `webhooks_saida`, `entregas_webhook` | Webhooks de saída com segredo cifrado e histórico de entregas com novas tentativas. A carga nunca inclui nota privada. |
+| `instalacoes_slack` | App do Slack instalado: workspace, bot token e Signing Secret cifrados na aplicação (AES-256-GCM, ADR 0023), cada um com nonce de 12 bytes, e `versao_chave`. Ligada a uma origem de tipo `chat` (modo `assinatura_slack`, escopo `chat:acoes`), pela qual as rotas do Slack chamam `assumir_pelo_chat` e `decidir_aprovacao_pelo_chat` (SD-022, esboço a provar). Sem grant para `authenticated` nem `anon`. |
+| `webhooks_saida`, `entregas_webhook` | Webhooks de saída com segredo cifrado (com `segredo_nonce` e `versao_chave`), `ultimo_sucesso_em` para a regra das 72 horas (RN-597) e histórico de entregas com novas tentativas. A carga nunca inclui nota privada. |
+
+Segredos recuperáveis seguem o formato da ADR 0023: coluna cifrada `bytea`, nonce `bytea` de 12 bytes e `versao_chave smallint`, com `check` que exige os três juntos. Vale para `webhooks_saida`, `origens_integracao.segredo_cifrado`, `grupos.canal_teams_url_cifrada` (com `canal_teams_url_nonce` e `canal_teams_versao_chave`) e `instalacoes_slack`. `entregas_recebidas.proxima_tentativa_em` permite a espera entre tentativas na fila de entrada (SD-122); `erro` passa a ser estado final, depois de 5 tentativas.
 
 ## 13. SLA
 
@@ -440,12 +464,26 @@ O feed pessoal é a função `public.meu_feed()` (politicas-rls.md, seção 5.9)
 | `calendarios`, `horarios_expediente`, `feriados` | Ex.: "Comercial SP": segunda a sexta, 08:00 a 18:00, `America/Sao_Paulo`, feriados nacionais e de São Paulo. "24x7" com `vinte_quatro_sete = true`. |
 | `definicoes_sla` | Por tipo, nível (`pedido` para o que o usuário vê, `tarefa` para o time), métrica, prioridade ou item de catálogo, duração em minutos úteis e estados de pausa. As de fábrica (D-007) vêm com `padrao_itil = true`; valores em RN-300 a RN-349. |
 | `regras_escalonamento` | Ex.: a 75% notificar o coordenador; a 100% notificar o grupo e subir prioridade. |
-| `relogios_sla` | Um por registro e definição: `prazo_em`, `pausado_desde`, `minutos_pausados`, situação (`em_curso`, `pausado`, `cumprido`, `violado`, `cancelado`, RN-317). Índice parcial `idx_relogios_sla_vencimento` nos relógios em curso, para a rotina de alertas. Cada pausa, retomada e recálculo fica na auditoria (`trg_auditoria_relogios_sla`), com antes e depois. |
+| `relogios_sla` | Um por registro e definição: `meta_minutos` (cópia da definição no nascimento, RN-308), `consumido_minutos` até `ultimo_reinicio_em`, `prazo_em`, `proximo_marco_percentual` e `proximo_marco_em`, `pausado_desde`, `minutos_pausados` (só informativo, minutos corridos), `violado_por_reclassificacao` (RN-321, RN-332), `precisa_recalculo` (RN-319) e situação (`em_curso`, `pausado`, `cumprido`, `violado`, `cancelado`, RN-317). Índice parcial `idx_relogios_sla_marco` por `proximo_marco_em`. Cada evento fica em `eventos_relogio_sla` e na auditoria (`trg_auditoria_relogios_sla`). |
 | `violacoes_sla` | Uma linha por relógio vencido, com meta, prazo, responsável e grupo no momento, e a justificativa gravada uma vez (RN-325 a RN-327). |
 
-**Dado** o INC0004512 P2 com SLA de resolução de 8 horas úteis no calendário "Comercial SP", aberto às 16:00 de uma sexta,
-**Quando** o agente põe em `em_espera` com `aguardando_usuario` às 17:00 e retoma às 10:00 de segunda,
-**Então** `relogios_sla.minutos_pausados` soma só o expediente pausado (60 minutos de sexta e 120 de segunda), e a auditoria do relógio tem as duas alterações, de `em_curso` para `pausado` e de volta.
+Funções (esquema, seção 13.1; desenho em [../10-system-design/filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-110 a SD-118), todas em `privado`, sem execução para `anon` e `authenticated`:
+
+| Função | O que faz |
+| --- | --- |
+| `somar_minutos_uteis(calendario, inicio, minutos)` | Prazo em horas úteis no fuso do calendário, pulando fim de semana e feriado; 24x7 soma minutos corridos; início fora do expediente começa no próximo minuto útil (RN-304, RN-311, RN-318, RN-319). Calendário sem expediente falha na hora. |
+| `minutos_uteis_entre(calendario, de, ate)` | Minutos úteis em `[de, ate)`; 0 se invertido. |
+| `aplicar_evento_relogio(relogio, evento, momento, nova_definicao)` | `iniciar`, `pausar`, `retomar`, `reabrir`, `cumprir`, `cancelar`, `reclassificar`, `recalcular`; grava `eventos_relogio_sla`. Evento sem efeito não grava nada. |
+| `definir_proximo_marco`, `marcos_sla` | Próximo marco entre `alerta_percentuais`, 100 e os percentuais das regras de escalonamento ativas. |
+| `iniciar_relogios`, `definicao_sla_aplicavel` | Cria os relógios de resposta e resolução com a definição mais específica (item, depois prioridade). |
+| `avaliar_slas(lote)` | Tique por comparação (SD-115): recalcula os marcados, dispara cada marco vencido uma vez (`sla_alerta`), registra a violação no horário do prazo (`violacoes_sla`, `sla_violado`), reatribui ao coordenador quando a definição permite e não há responsável (RN-326, `definicoes_sla.reatribuir_coordenador`), e informa `tique_atrasado` (vigia de SD-108). |
+| `executar_job_sql('sla')` | Alvo do `pg_cron` a cada minuto; grava `execucoes_job`. |
+
+Gatilhos: `trg_tarefas_sla_inserir` (INC e PRB nascem com relógio), `trg_tarefas_sla_alterar` (estado, motivo de espera e prioridade: pausa só com motivo que pausa, para em `resolvido` e nos terminais, reabre, reclassifica), `trg_feriados_recalculo` e `trg_horarios_recalculo` (marcam `precisa_recalculo`). O padrão de `alerta_percentuais` passou a `{50,75}` (SD-116). As ações de `regras_escalonamento` (notificar, subir prioridade) ficam com o despachante, que lê os eventos `sla_alerta` e `sla_violado`.
+
+**Dado** o INC0004512 P2 aberto na segunda 07/12/2026 às 10h00 com relógio de resolução de 480 minutos úteis no "Expediente padrão",
+**Quando** ele entra em `em_espera` com `aguardando_usuario` às 14h00 e volta para `em_atendimento` na terça 08/12/2026 às 09h30,
+**Então** `relogios_sla.consumido_minutos = 240`, `prazo_em` é 08/12/2026 16h30Z (13h30 em Brasília) e `eventos_relogio_sla` tem `pausar` e `retomar` (testado, [politicas-rls.md](politicas-rls.md) seção 11.3).
 
 ## 14. Modo demonstração (P-008): coluna `lote_demo_id`
 
@@ -468,13 +506,15 @@ Tabelas com a coluna (14): `perfis`, `grupos`, `portais`, `itens_catalogo`, `tar
 | `idx_tarefas_responsavel (responsavel_id, estado)` | "Meus registros" | Segunda tela mais usada |
 | `idx_tarefas_solicitante (solicitante_id, criado_em desc)` | "Meus pedidos" no portal | Portal com até 2.000 usuários |
 | `idx_tarefas_pai (pai_id)` | RITMs de uma REQ, tarefas de um INC, ramos SCTASK da RLS | FK sem índice automático no Postgres |
-| `idx_tarefas_busca gin (busca)` | Busca global (P-018) | Full text com dicionário `portuguese` |
+| `idx_tarefas_busca gin (busca)` | Busca global (P-018, ADR 0024) | Full text com a configuração `public.feedsm_portugues` (cópia de `portuguese` com `unaccent`), pesos A no número e título e B na descrição; notas com peso C; artigos A no título e B no corpo. Se a extensão `unaccent` não existir no projeto (a verificar no Supabase), a configuração nasce igual a `portuguese`, sem tirar acento, e a migração seguinte acrescenta o mapeamento |
 | `idx_participantes_usuario (usuario_id, tarefa_id)` | RLS de solicitante e feed | Toda política de participante filtra por `usuario_id` |
 | `idx_membros_grupo_usuario (usuario_id, grupo_id)` | `privado.meus_grupos()` | Chamada uma vez por consulta, mas em toda consulta |
 | `idx_notas_publicas_tarefa`, `idx_notas_privadas_tarefa (tarefa_id, criado_em)` | Linha do tempo do registro | Ordenação por data dentro do registro |
 | `idx_eventos_tarefa (tarefa_id, criado_em desc)` | Feed e linha do tempo | Paginação por data |
 | `idx_aprovacoes_aprovador (aprovador_id, estado)` | "Minhas aprovações pendentes" | Tela do aprovador e lembretes |
-| `idx_relogios_sla_vencimento (prazo_em) where estado = 'em_curso'` | Rotina de alertas e escalonamento | Índice parcial pequeno |
+| `idx_relogios_sla_marco (proximo_marco_em) where proximo_marco_em is not null` | `avaliar_slas` a cada minuto | O tique só compara horário, sem calendário (SD-110) |
+| `idx_eventos_nao_despachados (id) where despachado_em is null` | Despachante do outbox | Parcial: só o que falta despachar |
+| `uq_execucoes_job_chave`, `uq_execucoes_job_em_execucao` | Início de job | Idempotência por ocorrência e exclusão mútua |
 | `idx_fila_envios_pendentes (proxima_tentativa_em) where estado in (...)` | Rotina de envio | Índice parcial |
 | `uq_origens_hash_chave (hash_chave)`, `uq_origens_prefixo (prefixo)` | Autenticação de integração | Busca exata por prefixo e hash |
 | `uq_eventos_recebidos_disparado (origem_id, chave_deduplicacao) where estado = 'disparado'` | Deduplicação | Garante idempotência sob concorrência |
@@ -585,6 +625,8 @@ Metadados de cada arquivo anexado. O arquivo fica no bucket privado `anexos` do 
 | `sha256` | bytea | sim | não se aplica | Hash do arquivo. |
 | `verificacao` | text | não | `'pendente'::text` | Resultado do antivírus (P-015). Valores: `pendente`, `limpo`, `infectado`, `erro`. |
 | `verificado_em` | timestamptz | sim | não se aplica | Quando o antivírus respondeu. |
+| `verificacao_tentativas` | smallint | não | `0` | Tentativas de verificação do antivírus; depois de 4 falhas fica `erro` (ADR 0022). |
+| `verificacao_proxima_em` | timestamptz | não | `now()` | Próxima tentativa de verificação pelo tique (1, 5, 30 min, 2 h). |
 | `enviado_por` | uuid | sim | não se aplica | Quem enviou; preenchido com `auth.uid()`. FK para `perfis`. |
 | `origem_integracao_id` | bigint | sim | não se aplica | Origem de integração envolvida. FK para `origens_integracao`. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
@@ -636,7 +678,7 @@ Artigos da base de conhecimento (KB), com marcação de erro conhecido ligado a 
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `atualizado_em` | timestamptz | não | `now()` | Instante da última alteração, por gatilho. |
-| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text com dicionário `portuguese` (P-018). |
+| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text gerado com a configuração `public.feedsm_portugues` (sem acento, ADR 0024) e pesos por campo. |
 
 #### `artigos_portais`
 
@@ -668,6 +710,8 @@ Trilha imutável (somente inclusão), particionada por ano, preenchida por gatil
 | `sensivel` | boolean | não | `false` | Herdado do registro; só o auditor lê. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). |
 | `ip` | inet | sim | não se aplica | Endereço IP de origem. |
+| `canal` | text | sim | não se aplica | Canal da ação, de `feedsm.canal` (ações pelo Slack gravam `slack`, RN-593). Valores: `app`, `api`, `webhook`, `email`, `slack`, `teams`, `sistema`. |
+| `id_correlacao` | uuid | sim | não se aplica | Identificador da requisição, de `feedsm.id_correlacao` (SD-081); sem FK. |
 
 #### `calendarios`
 
@@ -776,8 +820,9 @@ Definições de SLA: tipo de registro, nível (pedido ou tarefa), métrica, prio
 | `duracao_minutos` | integer | não | não se aplica | Prazo em minutos úteis do calendário. |
 | `calendario_id` | bigint | não | não se aplica | Calendário de expediente. FK para `calendarios`. |
 | `estados_pausa` | text[] | não | `'{em_espera}'::text[]` | Estados em que o relógio pausa. |
-| `alerta_percentuais` | smallint[] | não | `'{50,75,90}'::smallint[]` | Percentuais do prazo em que o sistema alerta. |
+| `alerta_percentuais` | smallint[] | não | `'{50,75}'::smallint[]` | Percentuais do prazo em que o sistema alerta; 100% é sempre marco (SD-116). |
 | `padrao_itil` | boolean | não | `false` | Definição de fábrica (D-007). |
+| `reatribuir_coordenador` | boolean | não | `true` | Em 100%, sem responsável, atribui ao coordenador do grupo (RN-326); falso desliga. |
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `atualizado_em` | timestamptz | não | `now()` | Instante da última alteração, por gatilho. |
@@ -809,10 +854,11 @@ Fila bruta de entrada das integrações: cada POST de webhook, API ou e-mail ace
 | `corpo` | jsonb | não | não se aplica | Texto principal. |
 | `tamanho_bytes` | integer | não | não se aplica | Tamanho do corpo recebido. |
 | `ip` | inet | sim | não se aplica | Endereço IP de origem. |
-| `estado` | text | não | `'pendente'::text` | Situação no processamento assíncrono. Valores: `pendente`, `processando`, `processada`, `erro`, `descartada`. |
+| `estado` | text | não | `'pendente'::text` | Situação da entrada; `erro` é final, depois de 5 tentativas. Valores: `pendente`, `processando`, `processada`, `erro`, `descartada`. |
 | `tentativas` | smallint | não | `0` | Número de tentativas feitas. |
 | `erro` | text | sim | não se aplica | Erro resumido. |
 | `recebida_em` | timestamptz | não | `now()` | Quando chegou. |
+| `proxima_tentativa_em` | timestamptz | não | `now()` | Próxima tentativa de processamento (SD-122); reserva com espera. |
 | `processada_em` | timestamptz | sim | não se aplica | Quando o processador terminou. |
 
 #### `entregas_webhook`
@@ -832,6 +878,7 @@ Cada tentativa de entrega de um webhook de saída, com carga, estado e status HT
 | `status_http` | smallint | sim | não se aplica | Status HTTP da resposta. |
 | `ultimo_erro` | text | sim | não se aplica | Último erro do provedor, sem dado pessoal. |
 | `proxima_tentativa_em` | timestamptz | não | `now()` | Quando a rotina tenta de novo (espera exponencial). |
+| `id_correlacao` | uuid | sim | `privado.id_correlacao_atual()` | Identificador da requisição que criou a linha (SD-081), o mesmo do log; padrão `privado.id_correlacao_atual()`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `entregue_em` | timestamptz | sim | não se aplica | Quando a entrega teve sucesso. |
 
@@ -877,6 +924,9 @@ Linha do tempo de cada registro e fonte do feed pessoal (D-011), com visibilidad
 | `dados` | jsonb | não | `'{}'::jsonb` | Dados estruturados do evento (ids, estados de e para). |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
+| `id_evento` | uuid | não | `gen_random_uuid()` | Identificador do evento de domínio (outbox, ADR 0020), copiado para `fila_envios` e `entregas_webhook`. |
+| `despachado_em` | timestamptz | sim | não se aplica | Quando o despachante leu o evento; nulo = a despachar (SD-119). |
+| `id_correlacao` | uuid | sim | `privado.id_correlacao_atual()` | Identificador da requisição que criou a linha (SD-081), o mesmo do log; padrão `privado.id_correlacao_atual()`. |
 
 #### `eventos_limite`
 
@@ -906,6 +956,7 @@ Eventos recebidos por integração de entrada, para deduplicação por `(origem_
 | `resolvido_em` | timestamptz | sim | não se aplica | Quando foi resolvido. |
 | `ultimo_payload` | jsonb | sim | não se aplica | Corpo da última ocorrência, truncado. |
 | `ultima_entrega_id` | bigint | sim | não se aplica | Referência FK para `entregas_recebidas`. |
+| `id_correlacao` | uuid | sim | `privado.id_correlacao_atual()` | Identificador da requisição que criou a linha (SD-081), o mesmo do log; padrão `privado.id_correlacao_atual()`. |
 
 #### `eventos_relogio_sla`
 
@@ -915,7 +966,7 @@ Histórico de cada relógio de SLA: início, pausa, retomada, cumprimento, viola
 | --- | --- | --- | --- | --- |
 | `id` | bigint | não | identidade | Identificador. Chave primária. |
 | `relogio_id` | bigint | não | não se aplica | Relógio de SLA. FK para `relogios_sla`. |
-| `evento` | text | não | não se aplica | Evento que dispara ou que foi registrado. Valores: `iniciar`, `pausar`, `retomar`, `cumprir`, `violar`, `cancelar`, `recalcular`, `alertar`. |
+| `evento` | text | não | não se aplica | Evento que dispara ou que foi registrado. Valores: `iniciar`, `pausar`, `retomar`, `cumprir`, `violar`, `cancelar`, `recalcular`, `alertar`, `reabrir`, `reclassificar`. |
 | `motivo` | text | sim | não se aplica | Motivo informado. |
 | `ocorrido_em` | timestamptz | não | `now()` | Instante do evento. |
 
@@ -932,6 +983,10 @@ Uma linha por execução de job agendado (SLA, notificações, retenção, limpe
 | `resultado` | text | não | `'em_execucao'::text` | Resultado da execução. Valores: `em_execucao`, `ok`, `parcial`, `erro`. |
 | `itens_processados` | integer | não | `0` | Quantidade de itens tratados. |
 | `erro` | text | sim | não se aplica | Erro resumido, sem dado pessoal. |
+| `gatilho` | text | sim | não se aplica | Quem disparou a execução. Valores: `pg_cron`, `schedule`, `pos_commit`, `manual`. |
+| `chave_execucao` | text | sim | não se aplica | Chave da ocorrência (executionId do Schedules ou janela AAAA-MM-DD); única por job. |
+| `restantes` | integer | sim | não se aplica | Itens que ficaram para a próxima execução. |
+| `detalhes` | jsonb | não | `'{}'::jsonb` | Contagens por etapa ou tabela, nunca conteúdo. |
 
 #### `feriados`
 
@@ -952,7 +1007,7 @@ Fila de saída (outbox) de e-mail, Slack e Teams, processada por rotina agendada
 | --- | --- | --- | --- | --- |
 | `id` | bigint | não | identidade | Identificador. Chave primária. |
 | `id_evento` | uuid | não | `gen_random_uuid()` | Identificador do evento de origem; único com canal e destino. |
-| `tipo_evento` | text | não | `'registro.atualizado'::text` | Tipo do evento. |
+| `tipo_evento` | text | não | `'registro.atualizado'::text` | Tipo do evento de origem, ou do aviso sem mudança de registro: `aprovacao.lembrete`, `incidente.aviso_fechamento`, `carrinho.aviso_expiracao`, `instalacao.cota`, `webhook.desativado`. |
 | `canal` | text | não | não se aplica | Canal de envio. Valores: `email`, `slack`, `teams`. |
 | `destino` | text | não | não se aplica | Endereço de destino (e-mail, canal, webhook do Teams). |
 | `destinatario_id` | uuid | sim | não se aplica | Pessoa destinatária. FK para `perfis`. |
@@ -968,6 +1023,8 @@ Fila de saída (outbox) de e-mail, Slack e Teams, processada por rotina agendada
 | `ultimo_erro` | text | sim | não se aplica | Último erro do provedor, sem dado pessoal. |
 | `id_externo` | text | sim | não se aplica | Identificador no sistema externo. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
+| `detalhes` | jsonb | não | `'{}'::jsonb` | Chaves dos eventos absorvidos pelo agrupamento (RN-599), nunca conteúdo. |
+| `id_correlacao` | uuid | sim | `privado.id_correlacao_atual()` | Identificador da requisição que criou a linha (SD-081), o mesmo do log; padrão `privado.id_correlacao_atual()`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `enviado_em` | timestamptz | sim | não se aplica | Quando foi enviado. |
 
@@ -991,6 +1048,8 @@ Grupos de atendimento, de aprovação e o comitê de mudanças (CAB), com hierar
 | `canal_chat` | text | não | `'nenhum'::text` | Canal de chat do grupo para avisos sem conteúdo de nota privada. Valores: `nenhum`, `slack`, `teams`. |
 | `canal_slack_id` | text | sim | não se aplica | Id do canal do Slack. |
 | `canal_teams_url_cifrada` | bytea | sim | não se aplica | URL do Workflow do Teams, cifrada; sem grant de leitura para usuários. |
+| `canal_teams_url_nonce` | bytea | sim | não se aplica | Nonce de 12 bytes da URL cifrada do Teams (ADR 0023). |
+| `canal_teams_versao_chave` | smallint | sim | não se aplica | Versão da chave de cifragem da URL do Teams (rotação, CTRL-019). |
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
@@ -1101,6 +1160,27 @@ Linha única com a configuração da instalação: empresa, fuso, marca, método
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `atualizado_em` | timestamptz | não | `now()` | Instante da última alteração, por gatilho. |
 
+#### `instalacoes_slack`
+
+App do Slack instalado por workspace, com bot token e Signing Secret cifrados na aplicação (ADR 0023). Sem grant. MVP.
+
+| Coluna | Tipo | Nulo | Padrão | Descrição |
+| --- | --- | --- | --- | --- |
+| `id` | bigint | não | identidade | Identificador. Chave primária. |
+| `origem_id` | bigint | não | não se aplica | Origem de tipo `chat` pela qual as rotas do Slack agem no papel `feedsm_integracao`. FK para `origens_integracao`. |
+| `id_workspace` | text | não | não se aplica | Identificador do workspace do Slack. |
+| `nome_workspace` | text | sim | não se aplica | Nome exibido do workspace. |
+| `id_app` | text | sim | não se aplica | Identificador do app do Slack. |
+| `bot_token_cifrado` | bytea | não | não se aplica | Bot token cifrado com AES-256-GCM e a chave de integrações; fora da auditoria. |
+| `bot_token_nonce` | bytea | não | não se aplica | Nonce de 12 bytes do bot token. |
+| `signing_secret_cifrado` | bytea | não | não se aplica | Signing Secret cifrado, usado para conferir a assinatura das interações; fora da auditoria. |
+| `signing_secret_nonce` | bytea | não | não se aplica | Nonce de 12 bytes do Signing Secret. |
+| `versao_chave` | smallint | não | `1` | Versão da chave de cifragem dos dois segredos. |
+| `ativa` | boolean | não | `true` | Instalação em uso. |
+| `instalado_por` | uuid | sim | não se aplica | Administrador que instalou ou trocou os segredos. FK para `perfis`. |
+| `instalado_em` | timestamptz | não | `now()` | Momento da instalação. |
+| `atualizado_em` | timestamptz | não | `now()` | Instante da última alteração, por gatilho. |
+
 #### `itens_carrinho`
 
 Itens no carrinho, cada um com beneficiário e respostas do formulário. MVP.
@@ -1163,6 +1243,15 @@ Extensão 1:1 de `tarefas` para RITM, com beneficiário, versão do formulário 
 | `beneficiario_id` | uuid | não | não se aplica | Pessoa para quem o item é pedido. FK para `perfis`. |
 | `quantidade` | smallint | não | `1` | Quantidade pedida. |
 | `respostas` | jsonb | não | `'{}'::jsonb` | Respostas do formulário em jsonb, validadas contra a versão do formulário. Variáveis sensíveis ficam fora. |
+
+#### `lembretes_enviados`
+
+Chaves de lembretes e avisos já enviados (SD-129): idempotência dos avisos que não nascem de mudança de registro. Retenção de 180 dias. Sem grant. MVP.
+
+| Coluna | Tipo | Nulo | Padrão | Descrição |
+| --- | --- | --- | --- | --- |
+| `chave` | text | não | não se aplica | Chave do lembrete, como `apr:APR0003310:vespera`. Chave primária. Chave primária. |
+| `enviado_em` | timestamptz | não | `now()` | Quando o aviso foi enfileirado. |
 
 #### `limites_wip`
 
@@ -1348,7 +1437,7 @@ Notas visíveis só para quem atende o registro (e o auditor). Tabela separada d
 | `motivo_ocultar` | text | sim | não se aplica | Motivo obrigatório para ocultar. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
-| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text com dicionário `portuguese` (P-018). |
+| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text gerado com a configuração `public.feedsm_portugues` (sem acento, ADR 0024) e pesos por campo. |
 
 #### `notas_publicas`
 
@@ -1369,7 +1458,7 @@ Conversa com solicitante e beneficiário. Geram notificação. MVP.
 | `motivo_ocultar` | text | sim | não se aplica | Motivo obrigatório para ocultar. |
 | `lote_demo_id` | uuid | sim | não se aplica | Lote de demonstração que criou a linha; nulo em dado real (P-008). FK para `lotes_demo`. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
-| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text com dicionário `portuguese` (P-018). |
+| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text gerado com a configuração `public.feedsm_portugues` (sem acento, ADR 0024) e pesos por campo. |
 
 #### `notificacoes_app`
 
@@ -1393,12 +1482,14 @@ Contas de integração (não são usuários): token guardado só como hash, esco
 | --- | --- | --- | --- | --- |
 | `id` | bigint | não | identidade | Identificador. Chave primária. |
 | `nome` | text | não | não se aplica | Nome exibido. |
-| `tipo` | text | não | não se aplica | Tipo de origem. Valores: `api_rest`, `webhook_generico`, `alertmanager`, `grafana`, `email`. |
-| `modo_autenticacao` | text | não | não se aplica | Como a origem se autentica. Valores: `chave_api`, `token_cabecalho`, `hmac_sha256`, `basic`, `provedor_email`. |
+| `tipo` | text | não | não se aplica | Tipo de origem. Valores: `api_rest`, `webhook_generico`, `alertmanager`, `grafana`, `email`, `chat`. |
+| `modo_autenticacao` | text | não | não se aplica | Como a origem se autentica. Valores: `chave_api`, `token_cabecalho`, `hmac_sha256`, `basic`, `provedor_email`, `assinatura_slack`. |
 | `identificador_publico` | text | sim | não se aplica | Identificador na URL do webhook (`whk_...`). |
 | `prefixo` | text | sim | não se aplica | Prefixo da chave de API, para localizar e exibir. |
 | `hash_chave` | bytea | sim | não se aplica | SHA-256 da chave inteira; a chave aparece uma vez, na criação (RN-553). |
 | `segredo_cifrado` | bytea | sim | não se aplica | Segredo HMAC cifrado no servidor. |
+| `segredo_nonce` | bytea | sim | não se aplica | Nonce de 12 bytes do segredo cifrado (ADR 0023). |
+| `versao_chave` | smallint | sim | não se aplica | Versão da chave de cifragem do segredo. |
 | `escopos` | text[] | não | `'{incidentes:escrever}'::text[]` | Escopos da allowlist de 07-integracoes. |
 | `equivalente_agente` | boolean | não | `false` | Marcação exigida para escopos de nota privada (RN-558). |
 | `todos_os_grupos` | boolean | não | `false` | Alcança todos os grupos, marcado explicitamente (RN-556). |
@@ -1585,10 +1676,17 @@ Um relógio por registro e definição de SLA, com prazo, pausa e desfecho. MVP.
 | `iniciado_em` | timestamptz | não | `now()` | Quando o relógio começou. |
 | `prazo_em` | timestamptz | não | não se aplica | Prazo. |
 | `pausado_desde` | timestamptz | sim | não se aplica | Desde quando está pausado. |
-| `minutos_pausados` | integer | não | `0` | Total pausado acumulado. |
+| `minutos_pausados` | integer | não | `0` | Minutos corridos em pausa, só para relatório; o cálculo usa `consumido_minutos`. |
 | `concluido_em` | timestamptz | sim | não se aplica | Quando o relógio parou. |
 | `violado_em` | timestamptz | sim | não se aplica | Quando o prazo venceu. |
 | `ultimo_alerta_percentual` | smallint | não | `0` | Último percentual alertado, para não repetir. |
+| `meta_minutos` | integer | não | não se aplica | Meta copiada da definição no nascimento (RN-308); muda só por reclassificação. |
+| `consumido_minutos` | integer | não | `0` | Minutos úteis consumidos até `ultimo_reinicio_em`. |
+| `ultimo_reinicio_em` | timestamptz | sim | não se aplica | Último início ou retomada; nulo quando pausado ou parado. |
+| `proximo_marco_percentual` | smallint | sim | não se aplica | Próximo percentual a disparar. |
+| `proximo_marco_em` | timestamptz | sim | não se aplica | Horário do próximo marco, comparado pelo tique (SD-110). |
+| `violado_por_reclassificacao` | boolean | não | `false` | Violação causada por reclassificação (RN-321), separada nos relatórios (RN-332). |
+| `precisa_recalculo` | boolean | não | `false` | Marcado por feriado ou expediente alterado (RN-319); o tique recalcula em lotes. |
 
 #### `requisicoes`
 
@@ -1627,6 +1725,16 @@ Serviços de negócio e sistemas (CMDB leve). MVP.
 | `dono_id` | uuid | sim | não se aplica | Dono do serviço, usado como aprovador na regra `dono_servico`. FK para `perfis`. |
 | `janela_manutencao` | text | sim | não se aplica | Janela de manutenção do serviço, em texto livre. |
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |
+
+#### `slugs_antigos_portal`
+
+Slugs anteriores de portal, para responder 301 ao endereço antigo (ADR 0026). Preenchida pelo gatilho de `portais`. MVP.
+
+| Coluna | Tipo | Nulo | Padrão | Descrição |
+| --- | --- | --- | --- | --- |
+| `slug` | text | não | não se aplica | Slug anterior do portal. Chave primária. Chave primária. |
+| `portal_id` | bigint | não | não se aplica | Portal que usa o slug atual. FK para `portais`. |
+| `substituido_em` | timestamptz | não | `now()` | Quando o slug foi trocado. |
 
 #### `solicitacoes_titular`
 
@@ -1685,7 +1793,7 @@ Tabela base de todo registro (REQ, RITM, SCTASK, INC, ITASK, PRB, PTASK, CHG, CT
 | `fechado_em` | timestamptz | sim | não se aplica | Quando chegou a estado terminal. |
 | `criado_em` | timestamptz | não | `now()` | Instante de criação (UTC). |
 | `atualizado_em` | timestamptz | não | `now()` | Instante da última alteração, por gatilho. |
-| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text com dicionário `portuguese` (P-018). |
+| `busca` | tsvector | sim | coluna gerada (tsvector) | Vetor de busca full text gerado com a configuração `public.feedsm_portugues` (sem acento, ADR 0024) e pesos por campo. |
 
 #### `tarefas_catalogo`
 
@@ -1821,6 +1929,9 @@ Webhooks de saída configurados pelo administrador, com segredo de assinatura ci
 | `nome` | text | não | não se aplica | Nome exibido. |
 | `url` | text | não | não se aplica | URL HTTPS de destino. |
 | `segredo_cifrado` | bytea | não | não se aplica | Segredo HMAC cifrado no servidor. |
+| `segredo_nonce` | bytea | não | não se aplica | Nonce de 12 bytes do segredo HMAC cifrado (ADR 0023). |
+| `versao_chave` | smallint | não | `1` | Versão da chave de cifragem do segredo. |
+| `ultimo_sucesso_em` | timestamptz | sim | não se aplica | Última entrega com 2xx; base da regra das 72 horas (RN-597). |
 | `eventos` | text[] | não | não se aplica | Eventos assinados. |
 | `tipos_registro` | text[] | não | `'{}'::text[]` | Tipos de registro filtrados; vazio é todos. |
 | `estado` | text | não | `'ativa'::text` | Ativo ou desativado. Valores: `ativa`, `desativada_por_falhas`, `desativada`. |

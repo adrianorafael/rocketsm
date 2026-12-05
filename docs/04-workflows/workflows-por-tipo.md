@@ -228,13 +228,13 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- |
 | (início) | `novo` | Agente; coordenador (RN-200, RN-201) | Campos da base | Vincula o INC de origem, se houver | Resposta começa (RN-303) |
 | `novo` | `em_analise` | Agente do grupo | Serviço principal (RN-202) | Nenhuma | Resposta para (RN-204) |
-| `em_analise` | `causa_identificada` | Agente do grupo | Causa raiz com 30 caracteres (RN-205) | Nota interna nos INC vinculados | Não se aplica: PRB sem SLA de resolução |
-| `causa_identificada` | `em_analise` | Agente do grupo | Nota interna com motivo | Nenhuma | Não se aplica |
+| `em_analise` | `causa_identificada` | Agente do grupo | Causa raiz com 30 caracteres (RN-205) | Nota privada nos INC vinculados | Não se aplica: PRB sem SLA de resolução |
+| `causa_identificada` | `em_analise` | Agente do grupo | Nota privada com motivo | Nenhuma | Não se aplica |
 | `causa_identificada` | `erro_conhecido` | Coordenador | Causa, contorno e KB publicado marcado como erro conhecido (RN-207) | Contorno visível nos INC vinculados (RN-206) | Não se aplica |
 | `causa_identificada` ou `erro_conhecido` | `resolvido` | Agente do grupo | Solução definitiva e CHG `resolve` fechada com sucesso ou justificativa (RN-213); sem PTASK aberta (RN-212) | Propõe resolver INC vinculados (RN-215); marca o artigo como corrigido (RN-218) | Não se aplica |
-| `resolvido` | `em_analise` | Coordenador | Nota interna de motivo (RN-219) | `reaberturas` + 1 | Não se aplica |
+| `resolvido` | `em_analise` | Coordenador | Nota privada de motivo (RN-219) | `reaberturas` + 1 | Não se aplica |
 | `resolvido` | `fechado` | Coordenador | Fim da observação de 10 dias úteis ou justificativa (RN-217) | Nenhuma | Não se aplica |
-| `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido` | `cancelado` | Coordenador (RN-220) | Motivo | Cancela PTASK abertas; nota interna nos INC | Relógio de resposta "Cancelado", se em curso |
+| `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido` | `cancelado` | Coordenador (RN-220) | Motivo | Cancela PTASK abertas; nota privada nos INC | Relógio de resposta "Cancelado", se em curso |
 | `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido` | `fechado` | Coordenador ao marcar duplicado (RN-024, RN-220) | Original não terminal | Código `duplicado`; INC passam ao original | Relógio de resposta para |
 
 **Kanban do PRB:**
@@ -306,10 +306,10 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- | --- |
 | (início) | `rascunho` | Agente; sistema a partir de PRB (RN-214) | Campos da base | Nenhuma | Não se aplica | Não se aplica (RN-303) |
 | `rascunho` | `avaliacao` | Solicitante ou responsável | Campos obrigatórios, planos e questionário (RN-251, RN-257, RN-258); conflito com justificativa (RN-262) | Calcula o risco (RN-259) | Aparece no calendário | Não se aplica (RN-303) |
-| `avaliacao` | `rascunho` | Gestor de mudanças | Motivo (RN-271) | Nota interna com o motivo | Sai do calendário | Não se aplica (RN-303) |
+| `avaliacao` | `rascunho` | Gestor de mudanças | Motivo (RN-271) | Nota privada com o motivo | Sai do calendário | Não se aplica (RN-303) |
 | `avaliacao` | `aguardando_aprovacao` | Gestor de mudanças | Antecedência de 3 dias úteis ou aceite fora do prazo (RN-256); sem congelamento ou com exceção (RN-263, RN-264); CTASK de planejamento terminais (RN-277) | Cria APR conforme o risco (RN-265); prazo das APR (RN-267) | Continua no calendário | Não se aplica (RN-303) |
 | `aguardando_aprovacao` | `agendada` | Sistema | Conjunto de APR aprovado (RN-270); congelamento conferido de novo | Notifica o responsável | Janela confirmada | Não se aplica (RN-303) |
-| `aguardando_aprovacao` | `rascunho` | Sistema na rejeição; gestor ao devolver (RN-271) | Motivo | APR pendentes canceladas; motivo como nota interna | Sai do calendário | Não se aplica (RN-303) |
+| `aguardando_aprovacao` | `rascunho` | Sistema na rejeição; gestor ao devolver (RN-271) | Motivo | APR pendentes canceladas; motivo como nota privada | Sai do calendário | Não se aplica (RN-303) |
 | `agendada` | `aguardando_aprovacao` | Responsável ao reprogramar | Só a janela mudou (RN-272) | Uma APR para gestores de mudança | Janela nova pendente de aprovação | Não se aplica (RN-303) |
 | `agendada` | `rascunho` | Gestor; responsável quando muda serviços, planos ou risco (RN-271, RN-272) | Motivo | APR pendentes canceladas | Sai do calendário | Não se aplica (RN-303) |
 | `agendada` | `em_implementacao` | Responsável; gestor | Mesma regra da padrão (RN-273); janela não expirada (RN-274) | Abre CTASK de implementação e teste | Alerta no fim da janela (RN-275) | Não se aplica (RN-303) |
@@ -342,7 +342,7 @@ stateDiagram-v2
 | (início) | `rascunho` | Agente | Campos da base | Nenhuma | Não se aplica | Não se aplica (RN-303) |
 | `rascunho` | `aguardando_aprovacao` | Solicitante ou responsável | Campos obrigatórios (plano de teste pode ser "Não se aplica" com justificativa, RN-251); vínculo com INC ou justificativa (RN-268); sem antecedência mínima; congelamento gera aviso, não bloqueio (RN-263) | Uma APR para "Gestores de mudança", modo "Qualquer um", prazo de 4 h (RN-267, RN-268); notificação sem agrupamento | Aparece no calendário com selo "Emergencial" | Não se aplica (RN-303) |
 | `aguardando_aprovacao` | `agendada` | Sistema | APR aprovada (RN-270) | Notifica o responsável | Janela pode começar imediatamente | Não se aplica (RN-303) |
-| `aguardando_aprovacao` | `rascunho` | Sistema na rejeição (RN-271) | Motivo | Nota interna | Sai do calendário | Não se aplica (RN-303) |
+| `aguardando_aprovacao` | `rascunho` | Sistema na rejeição (RN-271) | Motivo | Nota privada | Sai do calendário | Não se aplica (RN-303) |
 | `agendada` | `aguardando_aprovacao` | Responsável ao reprogramar (RN-272) | Só a janela mudou | Nova APR para gestores | Janela nova pendente | Não se aplica (RN-303) |
 | `agendada` | `rascunho` | Gestor; responsável quando muda serviços, planos ou risco (RN-271, RN-272) | Motivo | APR pendentes canceladas | Sai do calendário | Não se aplica (RN-303) |
 | `agendada` | `em_implementacao` | Responsável; gestor | RN-273, RN-274 | Abre CTASK de implementação e teste | Alerta no fim da janela | Não se aplica (RN-303) |
@@ -382,7 +382,7 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- |
 | (início) | `pendente` | Sistema (regras do item ou da CHG, RN-401, RN-265); agente em pedido avulso (RN-410) | Aprovador resolvido, nunca solicitante ou beneficiário (RN-402, RN-415) | Notificação com botões; prazo (RN-412) | O RITM e a CHG ficam em `aguardando_aprovacao`, sem relógio; avulsa não muda o registro |
 | `pendente` | `aprovada` | Aprovador; delegado válido (RN-418 a RN-421) | Confirmação na tela, no e-mail ou no chat (RN-424 a RN-426) | Avalia o nível e o conjunto (RN-404 a RN-406); efeito no registro (RN-409) | RITM: relógios começam ao ir para `aberto` |
-| `pendente` | `rejeitada` | Aprovador; delegado; sistema por rejeição automática por prazo, se ligada (RN-414) | Motivo obrigatório (RN-408) | Efeito no registro (RN-409); motivo em nota pública no RITM, nota interna na CHG e na avulsa (RN-408) | Não se aplica |
+| `pendente` | `rejeitada` | Aprovador; delegado; sistema por rejeição automática por prazo, se ligada (RN-414) | Motivo obrigatório (RN-408) | Efeito no registro (RN-409); motivo em nota pública no RITM, nota privada na CHG e na avulsa (RN-408) | Não se aplica |
 | `pendente` | `cancelada` | Sistema | Nível já decidido (RN-407); registro cancelado (RN-120); aprovador desativado (RN-417); CHG devolvida para rascunho (RN-271) | Remove da lista do aprovador | Não se aplica |
 
 **Kanban:** aprovações não têm kanban; aparecem na lista "Minhas aprovações" (pendentes primeiro, por prazo) e no histórico do registro.

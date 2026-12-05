@@ -212,7 +212,7 @@ Para cada instalação, logo depois do passo 4:
 | 3 | Banco na migração esperada | `npx supabase migration list --remote=$REF` | Local igual a Remote |
 | 4 | Login e área logada | Usuário de verificação da instalação (não administrador real) | Entra sem erro |
 | 5 | Fluxo crítico | Abrir INC pelo portal, criar nota privada e nota pública, conferir o feed do solicitante | Nota privada não aparece para o solicitante (R-001) |
-| 6 | Agendador | Relógio de SLA de um registro aberto avançou; fila de notificações sem itens parados há mais de 5 minutos | RB-04 e RB-05 de [operacao-e-runbooks.md](operacao-e-runbooks.md) como referência |
+| 6 | Agendamento (`tique` e `pg_cron`) | `execucoes_job` com `tique` e `sla` em `ok` no último minuto; relógio de SLA de um registro aberto avançou; `fila_envios` sem itens `pendente` há mais de 5 minutos | RB-04 e RB-05 de [operacao-e-runbooks.md](operacao-e-runbooks.md) como referência |
 | 7 | Erros de runtime | `vercel logs --deployment <url>` (projeto de time; flags a conferir com `--help` na versão em uso) | Nenhum erro novo em 30 minutos |
 | 8 | Cabeçalhos de segurança | `curl -I https://servicos.metalpar.com.br` | Cabeçalhos presentes |
 | 9 | Inventário | Atualizar versão, data, última migração, deploy anterior | Linha atualizada |

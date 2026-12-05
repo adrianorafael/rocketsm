@@ -35,7 +35,7 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 186 verificações, todas passando
+-- de politicas-rls.md e exercitado por 273 verificações (Fase 2), todas passando
 -- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
 -- =====================================================================
 
@@ -48,6 +48,35 @@
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
+-- Busca sem acento (ADR 0024, SD-133): configuração public.feedsm_portugues,
+-- cópia de portuguese com o dicionário unaccent antes de portuguese_stem.
+-- Criada de forma condicional: se a extensão unaccent não estiver disponível
+-- (disponibilidade no Supabase a verificar em
+-- supabase.com/docs/guides/database/extensions), a configuração nasce igual
+-- a portuguese, sem tirar acento, e as colunas geradas continuam válidas; a
+-- migração seguinte acrescenta o mapeamento quando a extensão existir. O
+-- dicionário é procurado pelo schema em que a extensão o criou.
+do $$
+declare
+  v_schema_dic text;
+begin
+  if exists (select 1 from pg_available_extensions where name = 'unaccent') then
+    create extension if not exists unaccent with schema extensions;
+  end if;
+  if not exists (select 1 from pg_ts_config c join pg_namespace n on n.oid = c.cfgnamespace
+                  where c.cfgname = 'feedsm_portugues' and n.nspname = 'public') then
+    create text search configuration public.feedsm_portugues (copy = pg_catalog.portuguese);
+  end if;
+  select n.nspname into v_schema_dic
+    from pg_ts_dict d join pg_namespace n on n.oid = d.dictnamespace
+   where d.dictname = 'unaccent' limit 1;
+  if v_schema_dic is not null then
+    execute format('alter text search configuration public.feedsm_portugues '
+                   'alter mapping for hword, hword_part, word with %I.unaccent, pg_catalog.portuguese_stem',
+                   v_schema_dic);
+  end if;
+end $$;
+
 -- Schema privado: funções auxiliares de RLS, gatilhos e sequências.
 -- Não entra na lista de schemas expostos da Data API.
 create schema if not exists privado;
@@ -57,6 +86,25 @@ grant usage on schema privado to authenticated, anon, service_role;
 -- ---------------------------------------------------------------------
 -- 1. Funções utilitárias sem dependência de tabela
 -- ---------------------------------------------------------------------
+-- Identificador de correlação da requisição (SD-081, observabilidade): a
+-- camada de dados grava set_config('feedsm.id_correlacao', <uuid>, true) na
+-- transação; colunas id_correlacao usam esta função como padrão. Valor
+-- ausente ou malformado vira nulo, sem erro.
+create or replace function privado.id_correlacao_atual() returns uuid
+language plpgsql stable
+set search_path = ''
+as $$
+declare
+  v_txt text := nullif(btrim(current_setting('feedsm.id_correlacao', true)), '');
+begin
+  if v_txt is null or v_txt !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return null;
+  end if;
+  return v_txt::uuid;
+end;
+$$;
+grant execute on function privado.id_correlacao_atual() to authenticated, anon, service_role;
+
 create or replace function privado.definir_atualizado_em() returns trigger
 language plpgsql
 set search_path = ''
@@ -215,6 +263,9 @@ create table if not exists public.grupos (
   -- URL do fluxo do Teams Workflows: segredo recuperável (CTRL-018), cifrado
   -- no servidor e omitido da auditoria.
   canal_teams_url_cifrada  bytea,
+  -- Formato da ADR 0023: nonce de 12 bytes e versão da chave de cifragem.
+  canal_teams_url_nonce    bytea       check (octet_length(canal_teams_url_nonce) = 12),
+  canal_teams_versao_chave smallint    check (canal_teams_versao_chave > 0),
   ativo                    boolean     not null default true,
   lote_demo_id             uuid        references public.lotes_demo (id) on delete cascade,
   criado_em                timestamptz not null default now(),
@@ -222,7 +273,10 @@ create table if not exists public.grupos (
   constraint ck_grupos_pai_diferente check (pai_id is null or pai_id <> id),
   constraint ck_grupos_canal check (
     (canal_chat <> 'slack' or canal_slack_id is not null)
-    and (canal_chat <> 'teams' or canal_teams_url_cifrada is not null))
+    and (canal_chat <> 'teams' or canal_teams_url_cifrada is not null)),
+  constraint ck_grupos_teams_cifra check (
+    (canal_teams_url_cifrada is null) = (canal_teams_url_nonce is null)
+    and (canal_teams_url_cifrada is null) = (canal_teams_versao_chave is null))
 );
 alter table public.grupos enable row level security;
 create unique index if not exists uq_grupos_nome on public.grupos (lower(nome));
@@ -423,8 +477,12 @@ create table if not exists public.definicoes_sla (
   duracao_minutos    integer     not null check (duracao_minutos between 1 and 525600),
   calendario_id      bigint      not null references public.calendarios (id) on delete restrict,
   estados_pausa      text[]      not null default '{em_espera}',
-  alerta_percentuais smallint[]  not null default '{50,75,90}',
+  -- SD-116: 100% é sempre marco; o padrão de fábrica alerta em 50 e 75.
+  alerta_percentuais smallint[]  not null default '{50,75}',
   padrao_itil        boolean     not null default false,
+  -- RN-326: em 100%, sem responsável, atribui ao coordenador do grupo; cada
+  -- definição pode desligar.
+  reatribuir_coordenador boolean not null default true,
   ativo              boolean     not null default true,
   criado_em          timestamptz not null default now(),
   atualizado_em      timestamptz not null default now()
@@ -487,6 +545,35 @@ create index if not exists idx_portais_publico on public.portais (publico, ativo
 create index if not exists idx_portais_lote_demo on public.portais (lote_demo_id) where lote_demo_id is not null;
 create or replace trigger trg_portais_atualizado_em before update on public.portais
   for each row execute function privado.definir_atualizado_em();
+
+-- Slugs antigos (ADR 0026): renomear o slug grava o anterior aqui, e a rota
+-- /portais/<slug antigo> responde 301 para o slug atual. Um slug antigo que
+-- volta a ser usado por um portal sai desta tabela.
+create table if not exists public.slugs_antigos_portal (
+  slug           text        primary key check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 60),
+  portal_id      bigint      not null references public.portais (id) on delete cascade,
+  substituido_em timestamptz not null default now()
+);
+alter table public.slugs_antigos_portal enable row level security;
+create index if not exists idx_slugs_antigos_portal on public.slugs_antigos_portal (portal_id);
+
+create or replace function privado.guardar_slug_antigo() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.slugs_antigos_portal where slug = new.slug;
+  if tg_op = 'UPDATE' and new.slug <> old.slug then
+    insert into public.slugs_antigos_portal (slug, portal_id) values (old.slug, new.id)
+    on conflict (slug) do update set portal_id = excluded.portal_id, substituido_em = now();
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function privado.guardar_slug_antigo() from public, anon, authenticated;
+create or replace trigger trg_portais_slug_antigo after insert or update of slug on public.portais
+  for each row execute function privado.guardar_slug_antigo();
 
 do $$ begin
   alter table public.perfis
@@ -737,19 +824,25 @@ create index if not exists idx_itens_carrinho_beneficiario on public.itens_carri
 create table if not exists public.origens_integracao (
   id                 bigint      generated always as identity primary key,
   nome               text        not null check (char_length(nome) between 1 and 120),
+  -- 'chat': app do Slack instalado (SD-022); a assinatura de cada interação é
+  -- conferida com o Signing Secret guardado em instalacoes_slack.
   tipo               text        not null check (tipo in ('api_rest', 'webhook_generico', 'alertmanager',
-                                                          'grafana', 'email')),
+                                                          'grafana', 'email', 'chat')),
   modo_autenticacao  text        not null check (modo_autenticacao in ('chave_api', 'token_cabecalho',
-                                                                      'hmac_sha256', 'basic', 'provedor_email')),
+                                                                      'hmac_sha256', 'basic', 'provedor_email',
+                                                                      'assinatura_slack')),
   identificador_publico text     unique check (identificador_publico ~ '^whk_[A-Za-z0-9]{10,32}$'),
   prefixo            text        check (prefixo ~ '^[A-Z0-9]{8}$'),
   hash_chave         bytea       check (octet_length(hash_chave) = 32),
   segredo_cifrado    bytea,
+  -- ADR 0023: nonce de 12 bytes e versão da chave do segredo recuperável.
+  segredo_nonce      bytea       check (octet_length(segredo_nonce) = 12),
+  versao_chave       smallint    check (versao_chave > 0),
   escopos            text[]      not null default '{incidentes:escrever}'
                                  check (cardinality(escopos) > 0 and escopos <@ array[
                                    'incidentes:ler', 'incidentes:escrever', 'notas_publicas:escrever',
                                    'notas_privadas:ler', 'notas_privadas:escrever', 'requisicoes:escrever',
-                                   'requisicoes:ler', 'registros:status']::text[]),
+                                   'requisicoes:ler', 'registros:status', 'chat:acoes']::text[]),
   -- Escopo sensível exige a marcação "equivalente a agente" (RN-558).
   equivalente_agente boolean     not null default false,
   -- Grupos alcançados: lista em grupos_origem_integracao ou todos, marcado
@@ -783,6 +876,10 @@ create table if not exists public.origens_integracao (
   constraint ck_origens_credencial check (
     (modo_autenticacao not in ('chave_api', 'token_cabecalho') or (prefixo is not null and hash_chave is not null))
     and (modo_autenticacao not in ('hmac_sha256', 'basic') or segredo_cifrado is not null)),
+  constraint ck_origens_segredo_cifra check (
+    (segredo_cifrado is null) = (segredo_nonce is null) and (segredo_cifrado is null) = (versao_chave is null)),
+  constraint ck_origens_chat check ((tipo = 'chat') = (modo_autenticacao = 'assinatura_slack')
+                                    and (tipo = 'chat') = ('chat:acoes' = any (escopos))),
   constraint ck_origens_webhook check (tipo not in ('webhook_generico', 'alertmanager', 'grafana') or identificador_publico is not null),
   constraint ck_origens_solicitante check (
     estado <> 'ativa' or tipo not in ('webhook_generico', 'alertmanager', 'grafana', 'email') or solicitante_padrao_id is not null),
@@ -912,8 +1009,11 @@ create table if not exists public.tarefas (
   fechado_em          timestamptz,
   criado_em           timestamptz not null default now(),
   atualizado_em       timestamptz not null default now(),
+  -- Busca sem acento (ADR 0024): número e título peso A, descrição peso B.
   busca               tsvector    generated always as (
-                        to_tsvector('portuguese', coalesce(numero, '') || ' ' || coalesce(titulo, '') || ' ' || coalesce(descricao, ''))
+                        setweight(to_tsvector('public.feedsm_portugues'::regconfig,
+                                              coalesce(numero, '') || ' ' || coalesce(titulo, '')), 'A')
+                        || setweight(to_tsvector('public.feedsm_portugues'::regconfig, coalesce(descricao, '')), 'B')
                       ) stored,
   -- Alvo das FKs compostas das extensões: impede extensão de outro tipo.
   constraint uq_tarefas_id_tipo unique (id, tipo),
@@ -1390,7 +1490,8 @@ create table if not exists public.notas_publicas (
   motivo_ocultar  text        check (char_length(motivo_ocultar) <= 300),
   lote_demo_id    uuid        references public.lotes_demo (id) on delete cascade,
   criado_em       timestamptz not null default now(),
-  busca           tsvector    generated always as (to_tsvector('portuguese', corpo)) stored
+  busca           tsvector    generated always as (
+                    setweight(to_tsvector('public.feedsm_portugues'::regconfig, corpo), 'C')) stored
 );
 alter table public.notas_publicas enable row level security;
 create index if not exists idx_notas_publicas_tarefa on public.notas_publicas (tarefa_id, criado_em);
@@ -1414,7 +1515,8 @@ create table if not exists public.notas_privadas (
   motivo_ocultar  text        check (char_length(motivo_ocultar) <= 300),
   lote_demo_id    uuid        references public.lotes_demo (id) on delete cascade,
   criado_em       timestamptz not null default now(),
-  busca           tsvector    generated always as (to_tsvector('portuguese', corpo)) stored
+  busca           tsvector    generated always as (
+                    setweight(to_tsvector('public.feedsm_portugues'::regconfig, corpo), 'C')) stored
 );
 alter table public.notas_privadas enable row level security;
 create index if not exists idx_notas_privadas_tarefa on public.notas_privadas (tarefa_id, criado_em);
@@ -1504,6 +1606,10 @@ create table if not exists public.anexos (
   sha256              bytea       check (octet_length(sha256) = 32),
   verificacao         text        not null default 'pendente' check (verificacao in ('pendente', 'limpo', 'infectado', 'erro')),
   verificado_em       timestamptz,
+  -- ADR 0022: 'erro' ganha nova tentativa pelo tique (1, 5, 30 min, 2 h);
+  -- depois de 4 falhas fica 'erro' com alerta técnico.
+  verificacao_tentativas smallint  not null default 0 check (verificacao_tentativas between 0 and 10),
+  verificacao_proxima_em timestamptz not null default now(),
   enviado_por         uuid        references public.perfis (id) on delete restrict,
   origem_integracao_id bigint     references public.origens_integracao (id) on delete set null,
   lote_demo_id        uuid        references public.lotes_demo (id) on delete cascade,
@@ -1519,7 +1625,8 @@ create index if not exists idx_anexos_nota_publica on public.anexos (nota_public
 create index if not exists idx_anexos_nota_privada on public.anexos (nota_privada_id);
 create index if not exists idx_anexos_enviado_por on public.anexos (enviado_por);
 create index if not exists idx_anexos_origem on public.anexos (origem_integracao_id);
-create index if not exists idx_anexos_verificacao on public.anexos (verificacao) where verificacao = 'pendente';
+create index if not exists idx_anexos_verificacao on public.anexos (verificacao_proxima_em)
+  where verificacao in ('pendente', 'erro');
 create index if not exists idx_anexos_lote_demo on public.anexos (lote_demo_id) where lote_demo_id is not null;
 create or replace trigger trg_anexos_autor before insert on public.anexos
   for each row execute function privado.definir_autor();
@@ -1541,17 +1648,32 @@ create table if not exists public.relogios_sla (
   concluido_em         timestamptz,
   violado_em           timestamptz,
   ultimo_alerta_percentual smallint not null default 0,
+  -- SD-112: meta copiada da definição no nascimento (RN-308), tempo útil
+  -- consumido até ultimo_reinicio_em e próximo marco pronto para o tique
+  -- comparar horários (SD-110). minutos_pausados fica só informativo.
+  meta_minutos         integer     not null check (meta_minutos between 1 and 525600),
+  consumido_minutos    integer     not null default 0 check (consumido_minutos >= 0),
+  ultimo_reinicio_em   timestamptz,
+  proximo_marco_percentual smallint check (proximo_marco_percentual between 1 and 200),
+  proximo_marco_em     timestamptz,
+  violado_por_reclassificacao boolean not null default false,
+  precisa_recalculo    boolean     not null default false,
   unique (tarefa_id, definicao_sla_id)
 );
 alter table public.relogios_sla enable row level security;
 create index if not exists idx_relogios_sla_def on public.relogios_sla (definicao_sla_id);
-create index if not exists idx_relogios_sla_vencimento on public.relogios_sla (prazo_em) where estado = 'em_curso';
+-- O tique só compara proximo_marco_em com now() (SD-115); substitui o antigo
+-- índice por prazo_em.
+create index if not exists idx_relogios_sla_marco on public.relogios_sla (proximo_marco_em)
+  where proximo_marco_em is not null;
+create index if not exists idx_relogios_sla_recalculo on public.relogios_sla (id) where precisa_recalculo;
 
 create table if not exists public.eventos_relogio_sla (
   id          bigint      generated always as identity primary key,
   relogio_id  bigint      not null references public.relogios_sla (id) on delete cascade,
   evento      text        not null check (evento in ('iniciar', 'pausar', 'retomar', 'cumprir', 'violar',
-                                                     'cancelar', 'recalcular', 'alertar')),
+                                                     'cancelar', 'recalcular', 'alertar', 'reabrir',
+                                                     'reclassificar')),
   motivo      text        check (char_length(motivo) <= 200),
   ocorrido_em timestamptz not null default now()
 );
@@ -1612,6 +1734,692 @@ create or replace trigger trg_violacoes_sla_protegida before update or delete on
   for each row execute function privado.proteger_violacao_sla();
 
 -- ---------------------------------------------------------------------
+-- 13.1 Funções do relógio de SLA (ADR 0020, filas-jobs-e-sla.md SD-110 a SD-118)
+-- ---------------------------------------------------------------------
+-- A matemática de calendário roda nos eventos (início, pausa, retomada,
+-- parada, reclassificação, feriado novo) e grava horários prontos; o tique e
+-- o pg_cron só comparam proximo_marco_em com now() (SD-110). Todas em
+-- privado, security definer, sem execução para anon e authenticated.
+
+-- Meta copiada da definição quando quem insere não informa (RN-308).
+create or replace function privado.preparar_relogio_sla() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.meta_minutos is null then
+    select d.duracao_minutos into new.meta_minutos from public.definicoes_sla d where d.id = new.definicao_sla_id;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.preparar_relogio_sla() from public, anon, authenticated;
+create or replace trigger trg_relogios_sla_preparar before insert on public.relogios_sla
+  for each row execute function privado.preparar_relogio_sla();
+
+-- SD-113: a partir de p_inicio, avança p_minutos contados só dentro de
+-- horarios_expediente, no fuso do calendário, pulando feriados (dia inteiro,
+-- RN-319). Calendário 24x7 soma minutos corridos (RN-304). Início fora do
+-- expediente começa no próximo minuto de expediente (RN-311).
+create or replace function privado.somar_minutos_uteis(
+  p_calendario_id bigint, p_inicio timestamptz, p_minutos integer)
+returns timestamptz
+language plpgsql stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_fuso     text;
+  v_247      boolean;
+  v_restante integer := greatest(p_minutos, 0);
+  v_local    timestamp;
+  v_dia      date;
+  v_ini      timestamp;
+  v_fim      timestamp;
+  v_disp     integer;
+  v_dias     integer := 0;
+  r          record;
+begin
+  select c.fuso, c.vinte_quatro_sete into v_fuso, v_247
+    from public.calendarios c where c.id = p_calendario_id;
+  if not found then
+    raise exception 'calendario inexistente' using errcode = 'P0002';
+  end if;
+  if v_247 then
+    return p_inicio + make_interval(mins => v_restante);
+  end if;
+  -- Calendário sem nenhum intervalo: erro na hora, sem percorrer 10 anos.
+  if not exists (select 1 from public.horarios_expediente h where h.calendario_id = p_calendario_id) then
+    raise exception 'calendario sem expediente' using errcode = 'P0001';
+  end if;
+  v_local := p_inicio at time zone v_fuso;
+  v_dia   := v_local::date;
+  loop
+    v_dias := v_dias + 1;
+    if v_dias > 3700 then
+      raise exception 'calendario sem expediente' using errcode = 'P0001';
+    end if;
+    if not exists (select 1 from public.feriados f
+                    where f.calendario_id = p_calendario_id and f.data = v_dia) then
+      for r in
+        select h.inicio, h.fim from public.horarios_expediente h
+         where h.calendario_id = p_calendario_id
+           and h.dia_semana = extract(dow from v_dia)::smallint
+         order by h.inicio
+      loop
+        v_ini := greatest(v_dia + r.inicio, v_local);
+        v_fim := v_dia + r.fim;
+        if v_fim > v_ini then
+          v_disp := floor(extract(epoch from (v_fim - v_ini)) / 60)::integer;
+          if v_restante <= v_disp then
+            return (v_ini + make_interval(mins => v_restante)) at time zone v_fuso;
+          end if;
+          v_restante := v_restante - v_disp;
+        end if;
+      end loop;
+    end if;
+    v_dia := v_dia + 1;
+  end loop;
+end;
+$$;
+revoke execute on function privado.somar_minutos_uteis(bigint, timestamptz, integer) from public, anon, authenticated;
+
+-- Minutos úteis no intervalo [p_de, p_ate); 0 quando p_ate <= p_de.
+create or replace function privado.minutos_uteis_entre(
+  p_calendario_id bigint, p_de timestamptz, p_ate timestamptz)
+returns integer
+language plpgsql stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_fuso  text;
+  v_247   boolean;
+  v_de    timestamp;
+  v_ate   timestamp;
+  v_dia   date;
+  v_ini   timestamp;
+  v_fim   timestamp;
+  v_total integer := 0;
+  r       record;
+begin
+  if p_de is null or p_ate is null or p_ate <= p_de then
+    return 0;
+  end if;
+  select c.fuso, c.vinte_quatro_sete into v_fuso, v_247
+    from public.calendarios c where c.id = p_calendario_id;
+  if not found then
+    raise exception 'calendario inexistente' using errcode = 'P0002';
+  end if;
+  if v_247 then
+    return floor(extract(epoch from (p_ate - p_de)) / 60)::integer;
+  end if;
+  v_de  := p_de at time zone v_fuso;
+  v_ate := p_ate at time zone v_fuso;
+  v_dia := v_de::date;
+  while v_dia <= v_ate::date loop
+    if not exists (select 1 from public.feriados f
+                    where f.calendario_id = p_calendario_id and f.data = v_dia) then
+      for r in
+        select h.inicio, h.fim from public.horarios_expediente h
+         where h.calendario_id = p_calendario_id
+           and h.dia_semana = extract(dow from v_dia)::smallint
+      loop
+        v_ini := greatest(v_dia + r.inicio, v_de);
+        v_fim := least(v_dia + r.fim, v_ate);
+        if v_fim > v_ini then
+          v_total := v_total + floor(extract(epoch from (v_fim - v_ini)) / 60)::integer;
+        end if;
+      end loop;
+    end if;
+    v_dia := v_dia + 1;
+  end loop;
+  return v_total;
+end;
+$$;
+revoke execute on function privado.minutos_uteis_entre(bigint, timestamptz, timestamptz) from public, anon, authenticated;
+
+-- Marcos da definição: alerta_percentuais, 100 e os percentuais das regras de
+-- escalonamento ativas (podem passar de 100, até 200).
+create or replace function privado.marcos_sla(p_definicao_id bigint) returns smallint[]
+language sql stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(m order by m), '{100}')::smallint[] from (
+    select unnest(d.alerta_percentuais) as m from public.definicoes_sla d where d.id = p_definicao_id
+    union select 100::smallint
+    union select r.percentual from public.regras_escalonamento r
+           where r.definicao_sla_id = p_definicao_id and r.ativo
+  ) x;
+$$;
+revoke execute on function privado.marcos_sla(bigint) from public, anon, authenticated;
+
+-- definir_proximo_marco de SD-114.
+create or replace function privado.definir_proximo_marco(p_relogio_id bigint, p_agora timestamptz)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v    record;
+  v_p  smallint;
+  v_alvo integer;
+begin
+  select r.*, d.calendario_id into v
+    from public.relogios_sla r join public.definicoes_sla d on d.id = r.definicao_sla_id
+   where r.id = p_relogio_id;
+  select min(m) into v_p from unnest(privado.marcos_sla(v.definicao_sla_id)) m
+   where m > v.ultimo_alerta_percentual;
+  if v_p is null or v.ultimo_reinicio_em is null or v.concluido_em is not null then
+    update public.relogios_sla set proximo_marco_em = null, proximo_marco_percentual = v_p
+     where id = p_relogio_id;
+    return;
+  end if;
+  v_alvo := ceil(v.meta_minutos * v_p / 100.0)::integer - v.consumido_minutos;
+  update public.relogios_sla
+     set proximo_marco_percentual = v_p,
+         proximo_marco_em = case when v_alvo <= 0 then p_agora
+                                 else privado.somar_minutos_uteis(v.calendario_id, v.ultimo_reinicio_em, v_alvo) end
+   where id = p_relogio_id;
+end;
+$$;
+revoke execute on function privado.definir_proximo_marco(bigint, timestamptz) from public, anon, authenticated;
+
+-- Fotografia da violação (RN-325, RN-327), evento do relógio e atividade
+-- interna. Idempotente pela unicidade de violacoes_sla.relogio_id.
+create or replace function privado.registrar_violacao_sla(
+  p_relogio_id bigint, p_violado_em timestamptz, p_reatribuir boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v record;
+  v_coordenador uuid;
+begin
+  select r.id, r.tarefa_id, r.definicao_sla_id, r.meta_minutos, r.prazo_em, d.metrica, c.fuso,
+         d.reatribuir_coordenador, t.prioridade, t.responsavel_id, t.grupo_atribuido_id, t.lote_demo_id
+    into v
+    from public.relogios_sla r
+    join public.definicoes_sla d on d.id = r.definicao_sla_id
+    join public.calendarios c on c.id = d.calendario_id
+    join public.tarefas t on t.id = r.tarefa_id
+   where r.id = p_relogio_id;
+  insert into public.violacoes_sla (relogio_id, tarefa_id, definicao_sla_id, metrica, meta_minutos, prazo_em,
+                                    violado_em, prioridade, responsavel_id, grupo_id, lote_demo_id)
+  values (v.id, v.tarefa_id, v.definicao_sla_id, v.metrica, v.meta_minutos, v.prazo_em,
+          p_violado_em, v.prioridade, v.responsavel_id, v.grupo_atribuido_id, v.lote_demo_id)
+  on conflict (relogio_id) do nothing;
+  if not found then
+    return;
+  end if;
+  insert into public.eventos_relogio_sla (relogio_id, evento, ocorrido_em) values (v.id, 'violar', p_violado_em);
+  insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, resumo, dados, lote_demo_id)
+  values (v.tarefa_id, 'sla_violado', 'interna',
+          'Violou o SLA de ' || v.metrica || ' às ' || to_char(p_violado_em at time zone v.fuso, 'HH24:MI'),
+          jsonb_build_object('relogio_id', v.id, 'metrica', v.metrica, 'violado_em', p_violado_em),
+          v.lote_demo_id);
+  -- RN-326: só em 100% pelo tique ou pg_cron, só resolução, só sem
+  -- responsável, e se a definição não desligou. Sem coordenador ativo no
+  -- grupo, nada é reatribuído: o despachante avisa os administradores pelo
+  -- evento sla_violado (dados.sem_coordenador).
+  if p_reatribuir and v.metrica = 'resolucao' and v.reatribuir_coordenador and v.responsavel_id is null then
+    select m.usuario_id into v_coordenador
+      from public.membros_grupo m join public.perfis p on p.id = m.usuario_id
+     where m.grupo_id = v.grupo_atribuido_id and m.eh_coordenador and p.ativo and p.anonimizado_em is null
+     order by m.adicionado_em, m.usuario_id
+     limit 1;
+    if v_coordenador is null then
+      update public.eventos_atividade e
+         set dados = e.dados || '{"sem_coordenador": true}'::jsonb
+       where e.tarefa_id = v.tarefa_id and e.tipo_evento = 'sla_violado' and (e.dados ->> 'relogio_id')::bigint = v.id;
+    else
+      update public.tarefas set responsavel_id = v_coordenador where id = v.tarefa_id;
+      insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, resumo, dados, lote_demo_id)
+      values (v.tarefa_id, 'atribuido', 'interna', 'Atribuído ao coordenador do grupo por violação de SLA',
+              jsonb_build_object('responsavel_id', v_coordenador, 'motivo', 'sla_violado'), v.lote_demo_id);
+    end if;
+  end if;
+end;
+$$;
+revoke execute on function privado.registrar_violacao_sla(bigint, timestamptz, boolean) from public, anon, authenticated;
+
+-- SD-114: eventos do relógio. p_definicao_nova só para 'reclassificar'.
+-- Eventos sem efeito (pausar o que já está pausado, parar o que já parou)
+-- não gravam nada.
+create or replace function privado.aplicar_evento_relogio(
+  p_relogio_id bigint, p_evento text, p_momento timestamptz, p_definicao_nova bigint default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v          record;
+  v_cal      bigint;
+  v_consumo  integer;
+  v_restante integer;
+  v_meta_nova integer;
+  v_cal_novo bigint;
+begin
+  select r.*, d.calendario_id as cal into v
+    from public.relogios_sla r join public.definicoes_sla d on d.id = r.definicao_sla_id
+   where r.id = p_relogio_id
+   for update of r;
+  if not found then
+    raise exception 'relógio inexistente' using errcode = 'P0002';
+  end if;
+  v_cal := v.cal;
+  v_consumo := v.consumido_minutos
+               + case when v.ultimo_reinicio_em is null then 0
+                      else privado.minutos_uteis_entre(v_cal, v.ultimo_reinicio_em, p_momento) end;
+
+  if p_evento = 'iniciar' then                       -- RN-311, RN-329
+    update public.relogios_sla
+       set consumido_minutos = 0, ultimo_reinicio_em = p_momento, iniciado_em = p_momento,
+           prazo_em = privado.somar_minutos_uteis(v_cal, p_momento, v.meta_minutos),
+           estado = 'em_curso', pausado_desde = null, concluido_em = null, ultimo_alerta_percentual = 0
+     where id = p_relogio_id;
+    perform privado.definir_proximo_marco(p_relogio_id, p_momento);
+
+  elsif p_evento = 'pausar' then                     -- RN-314
+    if v.ultimo_reinicio_em is null or v.concluido_em is not null then
+      return;
+    end if;
+    update public.relogios_sla
+       set consumido_minutos = v_consumo, ultimo_reinicio_em = null, pausado_desde = p_momento,
+           estado = case when estado = 'em_curso' then 'pausado' else estado end,
+           proximo_marco_em = null
+     where id = p_relogio_id;
+
+  elsif p_evento = 'retomar' then                    -- RN-315
+    if v.pausado_desde is null or v.concluido_em is not null then
+      return;
+    end if;
+    v_restante := v.meta_minutos - v.consumido_minutos;
+    update public.relogios_sla
+       set minutos_pausados = minutos_pausados
+                              + greatest(floor(extract(epoch from (p_momento - v.pausado_desde)) / 60)::integer, 0),
+           pausado_desde = null, ultimo_reinicio_em = p_momento,
+           estado = case when estado = 'pausado' then 'em_curso' else estado end,
+           prazo_em = case when v_restante > 0 then privado.somar_minutos_uteis(v_cal, p_momento, v_restante)
+                           else prazo_em end
+     where id = p_relogio_id;
+    perform privado.definir_proximo_marco(p_relogio_id, p_momento);
+
+  elsif p_evento = 'reabrir' then                    -- RN-316
+    if v.concluido_em is null or v.estado = 'cancelado' then
+      return;
+    end if;
+    v_restante := v.meta_minutos - v.consumido_minutos;
+    update public.relogios_sla
+       set concluido_em = null, ultimo_reinicio_em = p_momento,
+           estado = case when violado_em is null then 'em_curso' else 'violado' end,
+           prazo_em = case when v_restante > 0 then privado.somar_minutos_uteis(v_cal, p_momento, v_restante)
+                           else prazo_em end
+     where id = p_relogio_id;
+    perform privado.definir_proximo_marco(p_relogio_id, p_momento);
+
+  elsif p_evento in ('cumprir', 'cancelar') then     -- RN-312, RN-313
+    if v.concluido_em is not null then
+      return;
+    end if;
+    -- Passou da meta sem o tique ter marcado: a violação vale no prazo.
+    if p_evento = 'cumprir' and v.violado_em is null and v_consumo > v.meta_minutos then
+      update public.relogios_sla set violado_em = prazo_em, estado = 'violado' where id = p_relogio_id;
+      perform privado.registrar_violacao_sla(p_relogio_id, v.prazo_em);
+      select r.*, d.calendario_id as cal into v
+        from public.relogios_sla r join public.definicoes_sla d on d.id = r.definicao_sla_id
+       where r.id = p_relogio_id;
+    end if;
+    update public.relogios_sla
+       set consumido_minutos = v_consumo, ultimo_reinicio_em = null, proximo_marco_em = null,
+           minutos_pausados = minutos_pausados
+                              + case when pausado_desde is null then 0
+                                     else greatest(floor(extract(epoch from (p_momento - pausado_desde)) / 60)::integer, 0) end,
+           pausado_desde = null, concluido_em = p_momento,
+           estado = case when p_evento = 'cancelar' then 'cancelado'
+                         when violado_em is null then 'cumprido' else 'violado' end
+     where id = p_relogio_id;
+
+  elsif p_evento = 'reclassificar' then              -- RN-321, RN-322
+    if p_definicao_nova is null or p_definicao_nova = v.definicao_sla_id or v.concluido_em is not null then
+      return;
+    end if;
+    select d.duracao_minutos, d.calendario_id into v_meta_nova, v_cal_novo
+      from public.definicoes_sla d where d.id = p_definicao_nova;
+    if not found then
+      raise exception 'definição inexistente' using errcode = 'P0002';
+    end if;
+    update public.relogios_sla
+       set definicao_sla_id = p_definicao_nova, meta_minutos = v_meta_nova,
+           consumido_minutos = v_consumo,
+           ultimo_reinicio_em = case when ultimo_reinicio_em is null then null else p_momento end
+     where id = p_relogio_id;
+    if v_consumo >= v_meta_nova and v.violado_em is null then
+      update public.relogios_sla
+         set violado_em = p_momento, estado = 'violado', violado_por_reclassificacao = true
+       where id = p_relogio_id;
+      perform privado.registrar_violacao_sla(p_relogio_id, p_momento);
+    elsif v.ultimo_reinicio_em is not null then
+      update public.relogios_sla
+         set prazo_em = privado.somar_minutos_uteis(v_cal_novo, p_momento, v_meta_nova - v_consumo)
+       where id = p_relogio_id;
+    end if;
+    perform privado.definir_proximo_marco(p_relogio_id, p_momento);
+
+  elsif p_evento = 'recalcular' then                 -- RN-319, mesma meta
+    if v.ultimo_reinicio_em is not null and v.meta_minutos > v.consumido_minutos then
+      update public.relogios_sla
+         set prazo_em = privado.somar_minutos_uteis(v_cal, v.ultimo_reinicio_em, v.meta_minutos - v.consumido_minutos)
+       where id = p_relogio_id;
+      perform privado.definir_proximo_marco(p_relogio_id, p_momento);
+    end if;
+    update public.relogios_sla set precisa_recalculo = false where id = p_relogio_id;
+
+  else
+    raise exception 'evento de relógio inválido: %', p_evento using errcode = '22023';
+  end if;
+
+  insert into public.eventos_relogio_sla (relogio_id, evento, ocorrido_em)
+  values (p_relogio_id, p_evento, p_momento);
+end;
+$$;
+revoke execute on function privado.aplicar_evento_relogio(bigint, text, timestamptz, bigint) from public, anon, authenticated;
+
+-- Definição aplicável (RN-306, RN-307, simplificada): mesma métrica e tipo,
+-- ativa; a específica do item (do RITM ou do RITM pai da SCTASK) vem antes
+-- da genérica, e a da prioridade exata antes da sem prioridade.
+create or replace function privado.definicao_sla_aplicavel(p_tarefa_id bigint, p_metrica text)
+returns bigint
+language sql stable
+security definer
+set search_path = ''
+as $$
+  select d.id
+    from public.tarefas t
+    join public.definicoes_sla d on d.tipo_registro = t.tipo and d.metrica = p_metrica and d.ativo
+   where t.id = p_tarefa_id
+     and (d.prioridade is null or d.prioridade = t.prioridade)
+     and (d.item_catalogo_id is null
+          or d.item_catalogo_id = coalesce(
+               (select ir.item_catalogo_id from public.itens_requisicao ir where ir.id = t.id),
+               (select ir.item_catalogo_id from public.itens_requisicao ir where ir.id = t.pai_id)))
+   order by (d.item_catalogo_id is not null) desc, (d.prioridade is not null) desc, d.id
+   limit 1;
+$$;
+revoke execute on function privado.definicao_sla_aplicavel(bigint, text) from public, anon, authenticated;
+
+-- Cria e inicia os relógios de resposta e resolução que ainda não existem.
+create or replace function privado.iniciar_relogios(p_tarefa_id bigint, p_momento timestamptz)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_metrica text;
+  v_def     bigint;
+  v_id      bigint;
+  v_n       integer := 0;
+begin
+  foreach v_metrica in array array['resposta', 'resolucao'] loop
+    v_def := privado.definicao_sla_aplicavel(p_tarefa_id, v_metrica);
+    if v_def is null or exists (select 1 from public.relogios_sla r
+                                  join public.definicoes_sla d on d.id = r.definicao_sla_id
+                                 where r.tarefa_id = p_tarefa_id and d.metrica = v_metrica) then
+      continue;
+    end if;
+    insert into public.relogios_sla (tarefa_id, definicao_sla_id, prazo_em, iniciado_em)
+    values (p_tarefa_id, v_def, p_momento, p_momento)
+    returning id into v_id;
+    perform privado.aplicar_evento_relogio(v_id, 'iniciar', p_momento);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke execute on function privado.iniciar_relogios(bigint, timestamptz) from public, anon, authenticated;
+
+-- Início do relógio por tipo (RN-311, RN-329, RN-309): INC e PRB na criação;
+-- RITM ao entrar em 'aberto'; tarefa ao entrar em 'aberta'. REQ e CHG não têm.
+create or replace function privado.estado_inicia_sla(p_tipo text, p_estado text) returns boolean
+language sql immutable
+set search_path = ''
+as $$
+  select case
+    when p_tipo in ('incidente', 'problema') then true
+    when p_tipo = 'item_requisicao' then p_estado = 'aberto'
+    when p_tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca') then p_estado = 'aberta'
+    else false end;
+$$;
+revoke execute on function privado.estado_inicia_sla(text, text) from public, anon, authenticated;
+
+-- Estado que para o relógio de resolução (RN-313): terminal do tipo, ou
+-- 'resolvido' de INC e PRB.
+create or replace function privado.estado_para_sla(p_tipo text, p_estado text) returns boolean
+language sql stable
+security definer
+set search_path = ''
+as $$
+  select (p_tipo in ('incidente', 'problema') and p_estado = 'resolvido')
+      or coalesce((select e.terminal from public.estados_por_tipo e where e.tipo = p_tipo and e.estado = p_estado), false);
+$$;
+revoke execute on function privado.estado_para_sla(text, text) from public, anon, authenticated;
+
+create or replace function privado.sla_ao_inserir_tarefa() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if privado.estado_inicia_sla(new.tipo, new.estado) and not privado.estado_para_sla(new.tipo, new.estado) then
+    perform privado.iniciar_relogios(new.id, new.criado_em);
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function privado.sla_ao_inserir_tarefa() from public, anon, authenticated;
+create or replace trigger trg_tarefas_sla_inserir after insert on public.tarefas
+  for each row execute function privado.sla_ao_inserir_tarefa();
+
+-- Gatilho de SD-114: toda mudança de estado, motivo de espera ou prioridade,
+-- venha da tela, da API, do e-mail, da integração ou de rotina, passa aqui na
+-- mesma transação.
+create or replace function privado.sla_ao_alterar_tarefa() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_agora       timestamptz := now();
+  v_parou_novo  boolean := privado.estado_para_sla(new.tipo, new.estado);
+  v_parou_velho boolean := privado.estado_para_sla(old.tipo, old.estado);
+  v_pausa_novo  boolean;
+  v_pausa_velho boolean;
+  v_def_nova    bigint;
+  r             record;
+begin
+  if new.estado is not distinct from old.estado and new.motivo_espera is not distinct from old.motivo_espera
+     and new.prioridade is not distinct from old.prioridade then
+    return null;
+  end if;
+  if privado.estado_inicia_sla(new.tipo, new.estado) and not v_parou_novo
+     and (new.estado is distinct from old.estado) then
+    perform privado.iniciar_relogios(new.id, v_agora);
+  end if;
+  for r in
+    select rl.id, rl.definicao_sla_id, rl.concluido_em, rl.estado, d.metrica, d.estados_pausa
+      from public.relogios_sla rl join public.definicoes_sla d on d.id = rl.definicao_sla_id
+     where rl.tarefa_id = new.id
+  loop
+    if r.metrica = 'resposta' then                    -- RN-312: não pausa
+      if r.concluido_em is null and (new.estado = 'em_atendimento' or v_parou_novo) then
+        perform privado.aplicar_evento_relogio(r.id,
+          case when v_parou_novo and new.estado like 'cancel%' then 'cancelar' else 'cumprir' end, v_agora);
+      end if;
+    elsif r.concluido_em is null then
+      if v_parou_novo then
+        perform privado.aplicar_evento_relogio(r.id,
+          case when new.estado like 'cancel%' then 'cancelar' else 'cumprir' end, v_agora);
+      else
+        v_pausa_novo := new.estado = any (r.estados_pausa)
+          and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = new.motivo_espera), true);
+        v_pausa_velho := old.estado = any (r.estados_pausa)
+          and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = old.motivo_espera), true);
+        if v_pausa_novo and not v_pausa_velho then
+          perform privado.aplicar_evento_relogio(r.id, 'pausar', v_agora);
+        elsif v_pausa_velho and not v_pausa_novo then
+          perform privado.aplicar_evento_relogio(r.id, 'retomar', v_agora);
+        end if;
+      end if;
+    elsif v_parou_velho and not v_parou_novo then     -- RN-316
+      perform privado.aplicar_evento_relogio(r.id, 'reabrir', v_agora);
+    end if;
+    -- RN-321: prioridade nova reavalia a definição dos relógios em curso.
+    if new.prioridade is distinct from old.prioridade then
+      v_def_nova := privado.definicao_sla_aplicavel(new.id, r.metrica);
+      if v_def_nova is not null and v_def_nova <> r.definicao_sla_id
+         and (select rl.concluido_em from public.relogios_sla rl where rl.id = r.id) is null then
+        perform privado.aplicar_evento_relogio(r.id, 'reclassificar', v_agora, v_def_nova);
+      end if;
+    end if;
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function privado.sla_ao_alterar_tarefa() from public, anon, authenticated;
+create or replace trigger trg_tarefas_sla_alterar after update of estado, motivo_espera, prioridade on public.tarefas
+  for each row execute function privado.sla_ao_alterar_tarefa();
+
+-- RN-319: feriado ou expediente alterado marca os relógios em curso do
+-- calendário; o tique recalcula em lotes.
+create or replace function privado.marcar_recalculo_sla() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.relogios_sla r
+     set precisa_recalculo = true
+   where r.concluido_em is null and not r.precisa_recalculo
+     and r.definicao_sla_id in (select d.id from public.definicoes_sla d
+                                 where d.calendario_id = coalesce(new.calendario_id, old.calendario_id));
+  return null;
+end;
+$$;
+revoke execute on function privado.marcar_recalculo_sla() from public, anon, authenticated;
+create or replace trigger trg_feriados_recalculo after insert or update or delete on public.feriados
+  for each row execute function privado.marcar_recalculo_sla();
+create or replace trigger trg_horarios_recalculo after insert or update or delete on public.horarios_expediente
+  for each row execute function privado.marcar_recalculo_sla();
+
+-- SD-115: avaliação periódica, pelo pg_cron a cada minuto e no início do
+-- tique. Cada relógio é reservado com skip locked e cada marco dispara uma
+-- vez (só se maior que ultimo_alerta_percentual). Devolve contagens; as
+-- ações de regras_escalonamento e a reatribuição ao coordenador (RN-323,
+-- RN-324, RN-326) saem do despachante, que lê os eventos sla_alerta e
+-- sla_violado.
+create or replace function privado.avaliar_slas(p_lote integer default 500)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r          record;
+  v_recalc   integer := 0;
+  v_alertas  integer := 0;
+  v_violacoes integer := 0;
+  v_cadencia integer;
+  v_tique_atrasado boolean;
+begin
+  for r in
+    select id from public.relogios_sla
+     where precisa_recalculo and concluido_em is null
+     order by id limit p_lote
+     for update skip locked
+  loop
+    perform privado.aplicar_evento_relogio(r.id, 'recalcular', now());
+    v_recalc := v_recalc + 1;
+  end loop;
+  update public.relogios_sla set precisa_recalculo = false where precisa_recalculo and concluido_em is not null;
+
+  for r in
+    select rl.id, rl.tarefa_id, rl.proximo_marco_percentual as p, rl.proximo_marco_em as em, rl.violado_em,
+           t.lote_demo_id, d.metrica
+      from public.relogios_sla rl
+      join public.tarefas t on t.id = rl.tarefa_id
+      join public.definicoes_sla d on d.id = rl.definicao_sla_id
+     where rl.proximo_marco_em <= now() and rl.concluido_em is null
+     order by rl.proximo_marco_em
+     limit p_lote
+     for update of rl skip locked
+  loop
+    if r.p >= 100 and r.violado_em is null then       -- RN-317, RN-325
+      update public.relogios_sla set violado_em = r.em, estado = 'violado' where id = r.id;
+      perform privado.registrar_violacao_sla(r.id, r.em, true);
+      v_violacoes := v_violacoes + 1;
+    else
+      insert into public.eventos_relogio_sla (relogio_id, evento, motivo, ocorrido_em)
+      values (r.id, 'alertar', r.p || '%', r.em);
+      insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, resumo, dados, lote_demo_id)
+      values (r.tarefa_id, 'sla_alerta', 'interna', 'SLA de ' || r.metrica || ' em ' || r.p || '%',
+              jsonb_build_object('relogio_id', r.id, 'percentual', r.p, 'metrica', r.metrica), r.lote_demo_id);
+      v_alertas := v_alertas + 1;
+    end if;
+    update public.relogios_sla set ultimo_alerta_percentual = r.p where id = r.id;
+    perform privado.definir_proximo_marco(r.id, now());
+  end loop;
+  -- SD-108: vigia do tique. Atrasado = sem execução ok de 'tique' há mais de
+  -- 3 vezes a última cadência gravada (padrão 60 s). O resultado vai para
+  -- execucoes_job.detalhes da execução 'sla', lido pelo painel técnico.
+  select coalesce((j.detalhes ->> 'cadencia_segundos')::integer, 60) into v_cadencia
+    from public.execucoes_job j where j.nome = 'tique' order by j.inicio_em desc limit 1;
+  v_tique_atrasado := not exists (
+    select 1 from public.execucoes_job j
+     where j.nome = 'tique' and j.resultado in ('ok', 'parcial')
+       and j.fim_em > now() - make_interval(secs => 3 * coalesce(v_cadencia, 60)));
+  return jsonb_build_object('recalculados', v_recalc, 'alertas', v_alertas, 'violacoes', v_violacoes,
+                            'tique_atrasado', v_tique_atrasado);
+end;
+$$;
+revoke execute on function privado.avaliar_slas(integer) from public, anon, authenticated;
+
+-- Alvo do pg_cron (SD-132): cron.schedule('feedsm_sla', '* * * * *',
+-- 'select privado.executar_job_sql(''sla'')'), criado por migração. Grava uma
+-- linha em execucoes_job no fim, com o resultado e as contagens.
+create or replace function privado.executar_job_sql(p_nome text) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_inicio timestamptz := clock_timestamp();
+  v_res    jsonb;
+begin
+  if p_nome <> 'sla' then
+    raise exception 'job SQL desconhecido: %', p_nome using errcode = '22023';
+  end if;
+  begin
+    v_res := privado.avaliar_slas(500);
+    insert into public.execucoes_job (nome, gatilho, inicio_em, fim_em, resultado, itens_processados, detalhes)
+    values ('sla', 'pg_cron', v_inicio, clock_timestamp(), 'ok',
+            (v_res ->> 'recalculados')::integer + (v_res ->> 'alertas')::integer + (v_res ->> 'violacoes')::integer,
+            v_res);
+  exception when others then
+    insert into public.execucoes_job (nome, gatilho, inicio_em, fim_em, resultado, erro)
+    values ('sla', 'pg_cron', v_inicio, clock_timestamp(), 'erro', left(sqlerrm, 2000));
+  end;
+end;
+$$;
+revoke execute on function privado.executar_job_sql(text) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
 -- 14. Kanban e visões salvas
 -- ---------------------------------------------------------------------
 create table if not exists public.visoes_salvas (
@@ -1664,9 +2472,16 @@ create table if not exists public.eventos_atividade (
   dados         jsonb       not null default '{}'::jsonb,
   lote_demo_id  uuid        references public.lotes_demo (id) on delete cascade,
   criado_em     timestamptz not null default now(),
+  -- Outbox (ADR 0020, SD-100, SD-119): id_evento é copiado para fila_envios e
+  -- entregas_webhook; despachado_em nulo = ainda não despachado.
+  id_evento     uuid        not null default gen_random_uuid(),
+  despachado_em timestamptz,
+  id_correlacao uuid        default privado.id_correlacao_atual(),
   constraint ck_eventos_nota_interna check (tipo_evento <> 'nota_interna' or visibilidade = 'interna')
 );
 alter table public.eventos_atividade enable row level security;
+create unique index if not exists uq_eventos_atividade_id_evento on public.eventos_atividade (id_evento);
+create index if not exists idx_eventos_nao_despachados on public.eventos_atividade (id) where despachado_em is null;
 create index if not exists idx_eventos_tarefa on public.eventos_atividade (tarefa_id, criado_em desc);
 create index if not exists idx_eventos_ator on public.eventos_atividade (ator_id);
 create index if not exists idx_eventos_criado on public.eventos_atividade (criado_em desc);
@@ -1718,6 +2533,17 @@ alter table public.notificacoes_app enable row level security;
 create index if not exists idx_notificacoes_app_dest on public.notificacoes_app (destinatario_id, lida_em, criado_em desc);
 create index if not exists idx_notificacoes_app_tarefa on public.notificacoes_app (tarefa_id);
 
+-- Lembretes e avisos já enviados (SD-129): idempotência dos avisos que não
+-- nascem de mudança de registro (SD-119). O job faz insert ... on conflict do
+-- nothing returning chave e só enfileira se a linha voltou. Chaves como
+-- 'apr:APR0003310:vespera', 'cota:storage:70:2026-12'. Retenção de 180 dias.
+create table if not exists public.lembretes_enviados (
+  chave      text        primary key check (char_length(chave) between 3 and 200),
+  enviado_em timestamptz not null default now()
+);
+alter table public.lembretes_enviados enable row level security;
+create index if not exists idx_lembretes_enviados_data on public.lembretes_enviados (enviado_em);
+
 -- Fila de saída (outbox transacional, RN-581 a RN-583) para e-mail, Slack e
 -- Teams: uma linha por evento, canal e destino, gravada na mesma transação da
 -- mudança. O conteúdo é montado só pelo serializador único de saída
@@ -1727,6 +2553,10 @@ create index if not exists idx_notificacoes_app_tarefa on public.notificacoes_ap
 create table if not exists public.fila_envios (
   id               bigint      generated always as identity primary key,
   id_evento        uuid        not null default gen_random_uuid(),
+  -- Eventos de registro copiam o tipo do evento de origem. Avisos sem
+  -- mudança de registro (SD-119) usam: aprovacao.lembrete,
+  -- incidente.aviso_fechamento, carrinho.aviso_expiracao, instalacao.cota e
+  -- webhook.desativado.
   tipo_evento      text        not null default 'registro.atualizado' check (tipo_evento ~ '^[a-z_]+\.[a-z_]+$'),
   canal            text        not null check (canal in ('email', 'slack', 'teams')),
   destino          text        not null check (char_length(destino) between 3 and 500),
@@ -1744,12 +2574,17 @@ create table if not exists public.fila_envios (
   ultimo_erro      text        check (char_length(ultimo_erro) <= 1000),
   id_externo       text        check (char_length(id_externo) <= 300),
   lote_demo_id     uuid        references public.lotes_demo (id) on delete cascade,
+  -- Eventos absorvidos pelo agrupamento de RN-599 (chaves, nunca conteúdo).
+  detalhes         jsonb       not null default '{}'::jsonb check (jsonb_typeof(detalhes) = 'object'),
+  id_correlacao    uuid        default privado.id_correlacao_atual(),
   criado_em        timestamptz not null default now(),
   enviado_em       timestamptz,
   unique (id_evento, canal, destino)
 );
 alter table public.fila_envios enable row level security;
-create index if not exists idx_fila_envios_pendentes on public.fila_envios (proxima_tentativa_em) where estado in ('pendente', 'falhou');
+-- Inclui 'enviando': reserva vencida volta a ser elegível (SD-109).
+create index if not exists idx_fila_envios_pendentes on public.fila_envios (proxima_tentativa_em)
+  where estado in ('pendente', 'falhou', 'enviando');
 create index if not exists idx_fila_envios_dest on public.fila_envios (destinatario_id);
 create index if not exists idx_fila_envios_tarefa on public.fila_envios (tarefa_id);
 create index if not exists idx_fila_envios_nota on public.fila_envios (nota_publica_id);
@@ -1788,11 +2623,15 @@ create table if not exists public.entregas_recebidas (
   tentativas       smallint    not null default 0,
   erro             text        check (char_length(erro) <= 1000),
   recebida_em      timestamptz not null default now(),
+  -- Reserva com espera entre tentativas (SD-109, SD-122); 'erro' é final,
+  -- depois de 5 tentativas.
+  proxima_tentativa_em timestamptz not null default now(),
   processada_em    timestamptz
 );
 alter table public.entregas_recebidas enable row level security;
 create index if not exists idx_entregas_recebidas_origem on public.entregas_recebidas (origem_id, recebida_em desc);
-create index if not exists idx_entregas_recebidas_pendentes on public.entregas_recebidas (recebida_em) where estado in ('pendente', 'erro');
+create index if not exists idx_entregas_recebidas_pendentes on public.entregas_recebidas (proxima_tentativa_em)
+  where estado in ('pendente', 'processando');
 
 -- Eventos de entrada com deduplicação (RN-571 a RN-576): um alerta por
 -- (origem, chave_deduplicacao) enquanto disparado. Nomes antigos nos
@@ -1810,6 +2649,7 @@ create table if not exists public.eventos_recebidos (
   resolvido_em       timestamptz,
   ultimo_payload     jsonb,
   ultima_entrega_id  bigint      references public.entregas_recebidas (id) on delete set null,
+  id_correlacao      uuid        default privado.id_correlacao_atual(),
   constraint ck_eventos_recebidos_resolvido check ((estado = 'resolvido') = (resolvido_em is not null))
 );
 alter table public.eventos_recebidos enable row level security;
@@ -1871,11 +2711,42 @@ create table if not exists public.identidades_externas (
 alter table public.identidades_externas enable row level security;
 create index if not exists idx_identidades_usuario on public.identidades_externas (usuario_id);
 
+-- App do Slack instalado (ADR 0023, CTRL-018, SD-022, SD-030): bot token e
+-- Signing Secret cifrados na aplicação com AES-256-GCM e a chave
+-- FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES; AAD '<tabela>:<coluna>:<id>'. Uma linha
+-- por workspace, ligada à origem do tipo 'chat' que as rotas do Slack usam no
+-- papel feedsm_integracao. Sem grant para ninguém além do servidor.
+create table if not exists public.instalacoes_slack (
+  id                     bigint      generated always as identity primary key,
+  origem_id              bigint      not null unique references public.origens_integracao (id) on delete cascade,
+  id_workspace           text        not null unique check (id_workspace ~ '^T[A-Z0-9]{6,20}$'),
+  nome_workspace         text        check (char_length(nome_workspace) <= 120),
+  id_app                 text        check (id_app ~ '^A[A-Z0-9]{6,20}$'),
+  bot_token_cifrado      bytea       not null,
+  bot_token_nonce        bytea       not null check (octet_length(bot_token_nonce) = 12),
+  signing_secret_cifrado bytea       not null,
+  signing_secret_nonce   bytea       not null check (octet_length(signing_secret_nonce) = 12),
+  versao_chave           smallint    not null default 1 check (versao_chave > 0),
+  ativa                  boolean     not null default true,
+  instalado_por          uuid        references public.perfis (id) on delete set null,
+  instalado_em           timestamptz not null default now(),
+  atualizado_em          timestamptz not null default now()
+);
+alter table public.instalacoes_slack enable row level security;
+create index if not exists idx_instalacoes_slack_instalado_por on public.instalacoes_slack (instalado_por);
+create or replace trigger trg_instalacoes_slack_atualizado_em before update on public.instalacoes_slack
+  for each row execute function privado.definir_atualizado_em();
+
 create table if not exists public.webhooks_saida (
   id              bigint      generated always as identity primary key,
   nome            text        not null check (char_length(nome) between 1 and 120),
   url             text        not null check (url like 'https://%' and char_length(url) <= 2000),
   segredo_cifrado bytea       not null,
+  -- ADR 0023: nonce de 12 bytes e versão da chave do segredo HMAC.
+  segredo_nonce   bytea       not null check (octet_length(segredo_nonce) = 12),
+  versao_chave    smallint    not null default 1 check (versao_chave > 0),
+  -- Regra das 72 horas sem sucesso (RN-597, SD-120).
+  ultimo_sucesso_em timestamptz,
   -- Allowlist de eventos do MVP (saida-chat-email-whatsapp-sms.md, seção 5.1).
   -- Não existe evento de nota privada (RN-580, CTRL-017).
   eventos         text[]      not null check (cardinality(eventos) > 0 and eventos <@ array[
@@ -1907,13 +2778,15 @@ create table if not exists public.entregas_webhook (
   status_http     smallint,
   ultimo_erro     text        check (char_length(ultimo_erro) <= 1000),
   proxima_tentativa_em timestamptz not null default now(),
+  id_correlacao   uuid        default privado.id_correlacao_atual(),
   criado_em       timestamptz not null default now(),
   entregue_em     timestamptz,
   unique (id_evento, webhook_id)
 );
 alter table public.entregas_webhook enable row level security;
 create index if not exists idx_entregas_webhook on public.entregas_webhook (webhook_id, criado_em desc);
-create index if not exists idx_entregas_pendentes on public.entregas_webhook (proxima_tentativa_em) where estado in ('pendente', 'falhou');
+create index if not exists idx_entregas_pendentes on public.entregas_webhook (proxima_tentativa_em)
+  where estado in ('pendente', 'falhou', 'enviando');
 create index if not exists idx_entregas_tarefa on public.entregas_webhook (tarefa_id);
 
 -- Defesa em profundidade do serializador único (CTRL-003, CTRL-004, R-001):
@@ -1965,10 +2838,23 @@ create table if not exists public.execucoes_job (
                                  check (resultado in ('em_execucao', 'ok', 'parcial', 'erro')),
   itens_processados  integer     not null default 0 check (itens_processados >= 0),
   erro               text        check (char_length(erro) <= 2000),
+  -- SD-107: quem disparou, chave da ocorrência (executionId do Schedules ou
+  -- janela 'AAAA-MM-DD'), o que falta para amanhã e contagens por etapa
+  -- (nunca conteúdo). Execução abandonada: resultado 'erro', erro 'abandonada'.
+  gatilho            text        check (gatilho in ('pg_cron', 'schedule', 'pos_commit', 'manual')),
+  chave_execucao     text        check (char_length(chave_execucao) <= 200),
+  restantes          integer     check (restantes >= 0),
+  detalhes           jsonb       not null default '{}'::jsonb check (jsonb_typeof(detalhes) = 'object'),
   constraint ck_execucoes_job_fim check ((resultado = 'em_execucao') = (fim_em is null))
 );
 alter table public.execucoes_job enable row level security;
 create index if not exists idx_execucoes_job_nome on public.execucoes_job (nome, inicio_em desc);
+-- Reentrega da mesma ocorrência não roda de novo.
+create unique index if not exists uq_execucoes_job_chave on public.execucoes_job (nome, chave_execucao)
+  where chave_execucao is not null;
+-- Exclusão mútua dos jobs que não podem se sobrepor.
+create unique index if not exists uq_execucoes_job_em_execucao on public.execucoes_job (nome)
+  where resultado = 'em_execucao' and nome in ('retencao_lgpd', 'reset_demo', 'verificacao_cotas', 'expiracao_carrinho');
 
 -- ---------------------------------------------------------------------
 -- 18. Base de conhecimento
@@ -1998,7 +2884,8 @@ create table if not exists public.artigos (
   criado_em       timestamptz not null default now(),
   atualizado_em   timestamptz not null default now(),
   busca           tsvector    generated always as (
-                    to_tsvector('portuguese', coalesce(titulo, '') || ' ' || coalesce(corpo, ''))
+                    setweight(to_tsvector('public.feedsm_portugues'::regconfig, coalesce(titulo, '')), 'A')
+                    || setweight(to_tsvector('public.feedsm_portugues'::regconfig, coalesce(corpo, '')), 'B')
                   ) stored,
   constraint ck_artigos_erro_conhecido check (not erro_conhecido or problema_id is not null)
 );
@@ -2096,6 +2983,10 @@ create table if not exists public.auditoria (
   -- ou DELETE aqui).
   lote_demo_id uuid,
   ip           inet,
+  -- Canal da ação (SD-022: ações pelo chat gravam 'slack') e correlação com
+  -- o log (SD-081). Vêm de feedsm.canal e feedsm.id_correlacao na transação.
+  canal        text        check (canal in ('app', 'api', 'webhook', 'email', 'slack', 'teams', 'sistema')),
+  id_correlacao uuid,
   primary key (id, criado_em)
 ) partition by range (criado_em);
 alter table public.auditoria enable row level security;
@@ -2176,6 +3067,7 @@ declare
   v_lote    uuid;
   v_sensivel boolean;
   v_registro text;
+  v_canal   text;
 begin
   v_tipo := case when v_origem is not null then 'integracao'
                  when auth.uid() is null then 'sistema' else 'usuario' end;
@@ -2203,10 +3095,15 @@ begin
                            when 'grupos_origem_integracao' then (v_linha ->> 'origem_id') || ':' || (v_linha ->> 'grupo_id')
                            when 'parametros' then v_linha ->> 'chave'
                          end, '?');
+  v_canal := nullif(btrim(current_setting('feedsm.canal', true)), '');
+  if v_canal is not null and v_canal not in ('app', 'api', 'webhook', 'email', 'slack', 'teams', 'sistema') then
+    v_canal := null;
+  end if;
   insert into public.auditoria (ator_id, ator_tipo, origem_integracao_id, tabela, registro_id, tarefa_id,
-                                operacao, antes, depois, sensivel, lote_demo_id)
+                                operacao, antes, depois, sensivel, lote_demo_id, canal, id_correlacao)
   values (auth.uid(), v_tipo, v_origem, tg_table_name, v_registro, v_tarefa,
-          tg_op, v_antes, v_depois, coalesce(v_sensivel, false), v_lote);
+          tg_op, v_antes, v_depois, coalesce(v_sensivel, false), v_lote, v_canal,
+          privado.id_correlacao_atual());
   return null;
 end;
 $$;
@@ -2244,9 +3141,14 @@ create or replace trigger trg_auditoria_perfis after insert or update or delete 
 create or replace trigger trg_auditoria_instalacao after insert or update on public.instalacao
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_origens after insert or update or delete on public.origens_integracao
-  for each row execute function privado.registrar_auditoria('hash_chave', 'segredo_cifrado', 'ultimo_uso_em');
+  for each row execute function privado.registrar_auditoria('hash_chave', 'segredo_cifrado', 'segredo_nonce', 'ultimo_uso_em');
 create or replace trigger trg_auditoria_webhooks after insert or update or delete on public.webhooks_saida
-  for each row execute function privado.registrar_auditoria('segredo_cifrado');
+  for each row execute function privado.registrar_auditoria('segredo_cifrado', 'segredo_nonce', 'ultimo_sucesso_em');
+-- Instalação do Slack: a trilha guarda quem instalou, trocou ou desativou,
+-- nunca o texto cifrado (ADR 0023: rotação registrada sem valor).
+create or replace trigger trg_auditoria_instalacoes_slack after insert or update or delete on public.instalacoes_slack
+  for each row execute function privado.registrar_auditoria('bot_token_cifrado', 'bot_token_nonce',
+                                                            'signing_secret_cifrado', 'signing_secret_nonce');
 create or replace trigger trg_auditoria_itens_catalogo after insert or update or delete on public.itens_catalogo
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_definicoes_sla after insert or update or delete on public.definicoes_sla
@@ -2254,7 +3156,7 @@ create or replace trigger trg_auditoria_definicoes_sla after insert or update or
 -- Configuração de acesso, portais, calendários, notificações e prioridade
 -- (RF-343: mudança de configuração entra na trilha).
 create or replace trigger trg_auditoria_grupos after insert or update or delete on public.grupos
-  for each row execute function privado.registrar_auditoria('canal_teams_url_cifrada');
+  for each row execute function privado.registrar_auditoria('canal_teams_url_cifrada', 'canal_teams_url_nonce');
 create or replace trigger trg_auditoria_acessos_grupo_tipo after insert or update or delete on public.acessos_grupo_tipo
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_grupos_acesso_sensivel after insert or update or delete on public.grupos_acesso_sensivel
@@ -2770,6 +3672,7 @@ grant execute on function privado.origem_atual(), privado.origem_tem_escopo(text
   privado.grupos_da_origem(), privado.integracao_alcanca(bigint), privado.integracao_criou(bigint),
   privado.item_disponivel_api(bigint), privado.tipo_tarefa(bigint)
   to feedsm_integracao;
+grant execute on function privado.id_correlacao_atual() to feedsm_integracao;
 
 revoke all on all tables in schema public from anon, authenticated, feedsm_integracao;
 revoke all on all sequences in schema public from anon, authenticated, feedsm_integracao;
@@ -2843,7 +3746,7 @@ on conflict (tipo, estado) do nothing;
 
 insert into public.motivos_espera (codigo, rotulo, pausa_sla) values
   ('aguardando_usuario', 'Aguardando usuário', true),
-  ('aguardando_fornecedor', 'Aguardando fornecedor', true),
+  ('aguardando_fornecedor', 'Aguardando fornecedor', false),  -- RN-314: fornecedor não pausa
   ('aguardando_mudanca', 'Aguardando mudança', true),
   ('aguardando_aprovacao', 'Aguardando aprovação', true),
   ('outro', 'Outro', false)
@@ -2886,4 +3789,375 @@ on conflict (chave) do nothing;
 -- administrador em /administracao/marca; o checklist de go-live confere.
 insert into public.instalacao (id, nome_empresa) values (true, 'Empresa não configurada')
 on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------
+-- 26. RPCs da aplicação (visao-de-arquitetura.md SD-022 e 5.1;
+--     observabilidade-e-operacao.md SD-087)
+-- ---------------------------------------------------------------------
+-- Ficam depois da seção 24 para os grants valerem. Nomes provisórios das
+-- RPCs vêm do system design.
+
+-- Verificação de saúde para /api/saude (SD-087): só três booleanos, sem
+-- versão, nome de tabela ou contagem. Executável por anon; a rota aplica o
+-- limite de taxa por IP. "Fila atrasada" = item de fila_envios ou
+-- entregas_webhook com a tentativa vencida há mais de 15 minutos; "SLA em
+-- dia" = execução ok de 'sla' ou 'tique' terminada nos últimos 5 minutos.
+create or replace function public.saude()
+returns table (banco_ok boolean, fila_ok boolean, sla_ok boolean)
+language sql stable
+security definer
+set search_path = ''
+as $$
+  select true,
+    not exists (select 1 from public.fila_envios f
+                 where f.estado in ('pendente', 'falhou', 'enviando')
+                   and f.proxima_tentativa_em < now() - interval '15 minutes')
+    and not exists (select 1 from public.entregas_webhook e
+                     where e.estado in ('pendente', 'falhou', 'enviando')
+                       and e.proxima_tentativa_em < now() - interval '15 minutes'),
+    exists (select 1 from public.execucoes_job j
+             where j.nome in ('sla', 'tique') and j.resultado in ('ok', 'parcial')
+               and j.fim_em > now() - interval '5 minutes');
+$$;
+revoke execute on function public.saude() from public;
+grant execute on function public.saude() to anon, authenticated;
+
+-- Submissão do carrinho (visao-de-arquitetura.md 5.1, RN de catálogo e
+-- carrinho, RN-400 a RN-405): numa transação só, a REQ, um RITM por linha do
+-- carrinho (cada linha tem um beneficiário), as aprovações do primeiro nível,
+-- as tarefas iniciais do modelo quando não há aprovação, os relógios de SLA
+-- (pelos gatilhos da seção 13.1) e os eventos de atividade (outbox). Um RITM
+-- sem REQ nunca existe.
+-- security definer, e não invoker como propõe o system design: com invoker,
+-- o solicitante precisaria de insert direto em aprovacoes, em SCTASK e em
+-- grupos_sensiveis_tarefa, que politicas-rls.md não abre. A função confere
+-- por conta própria quem chama (auth.uid(), ativo, dono do carrinho) e o
+-- direito de pedir cada item (publicado, no portal do carrinho, e
+-- acessos_item_catalogo.pode_solicitar pelos grupos da pessoa).
+-- Respostas sensíveis não passam por aqui: o servidor cifra e grava em
+-- respostas_sensiveis depois (RN-625). Condição de etapa do modelo
+-- (etapas_modelo_tarefas.condicao) e os níveis seguintes de aprovação ficam
+-- com a função de avanço do workflow (a especificar).
+create or replace function public.submeter_carrinho(p_carrinho_id bigint, p_titulo text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid       uuid := auth.uid();
+  v_carrinho  record;
+  v_linha     record;
+  v_etapa     record;
+  v_regra     record;
+  v_qtd       integer;
+  v_req_id    bigint;
+  v_req_num   text;
+  v_ritm_id   bigint;
+  v_ritm_num  text;
+  v_task_id   bigint;
+  v_nivel     record;
+  v_aprovadores uuid[];
+  v_aprovador uuid;
+  v_min_ordem smallint;
+  v_itens     jsonb := '[]'::jsonb;
+begin
+  -- security definer não passa pela política restritiva de MFA: confere aqui.
+  if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then
+    raise exception 'não autenticado' using errcode = '42501';
+  end if;
+  select c.* into v_carrinho from public.carrinhos c
+   where c.id = p_carrinho_id and c.usuario_id = v_uid
+   for update;
+  if not found then
+    raise exception 'carrinho não encontrado' using errcode = 'P0002';
+  end if;
+  select count(*) into v_qtd from public.itens_carrinho ic where ic.carrinho_id = p_carrinho_id;
+  if v_qtd = 0 then
+    raise exception 'carrinho vazio' using errcode = '22023';
+  end if;
+
+  -- Direito de pedir cada linha, antes de criar qualquer coisa.
+  for v_linha in
+    select ic.*, i.publicado, i.nome, vf.item_catalogo_id as item_da_versao
+      from public.itens_carrinho ic
+      join public.itens_catalogo i on i.id = ic.item_catalogo_id
+      join public.versoes_formulario vf on vf.id = ic.versao_formulario_id
+     where ic.carrinho_id = p_carrinho_id
+  loop
+    if not v_linha.publicado
+       or v_linha.item_da_versao <> v_linha.item_catalogo_id
+       or not exists (select 1 from public.itens_catalogo_portais ip
+                       where ip.item_catalogo_id = v_linha.item_catalogo_id and ip.portal_id = v_carrinho.portal_id)
+       or ( exists (select 1 from public.acessos_item_catalogo a where a.item_catalogo_id = v_linha.item_catalogo_id)
+            and not exists (select 1 from public.acessos_item_catalogo a
+                             where a.item_catalogo_id = v_linha.item_catalogo_id and a.pode_solicitar
+                               and a.grupo_id = any (privado.meus_grupos())) )
+    then
+      raise exception 'item não disponível para solicitação' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.perfis p
+                    where p.id = v_linha.beneficiario_id and p.ativo and p.anonimizado_em is null) then
+      raise exception 'beneficiário inválido' using errcode = '22023';
+    end if;
+  end loop;
+
+  insert into public.tarefas (tipo, estado, titulo, solicitante_id, aberto_por_id, canal_abertura, portal_id)
+  values ('requisicao', 'aberta',
+          left(coalesce(nullif(btrim(p_titulo), ''), 'Pedido com ' || v_qtd || ' ' ||
+               case when v_qtd = 1 then 'item' else 'itens' end), 200),
+          v_uid, v_uid, 'portal', v_carrinho.portal_id)
+  returning id, numero into v_req_id, v_req_num;
+  insert into public.requisicoes (id) values (v_req_id);
+  insert into public.eventos_atividade (tarefa_id, ator_id, tipo_evento, visibilidade, resumo)
+  values (v_req_id, v_uid, 'criado', 'publica', 'Pedido ' || v_req_num || ' enviado');
+
+  for v_linha in
+    select ic.*, i.nome, i.grupo_padrao_id, i.sensivel, i.grupo_restrito_id, i.modelo_tarefas_id,
+           i.aprovador_substituto_id
+      from public.itens_carrinho ic
+      join public.itens_catalogo i on i.id = ic.item_catalogo_id
+     where ic.carrinho_id = p_carrinho_id
+     order by ic.id
+  loop
+    -- Nasce em aguardando_aprovacao e só passa a 'aberto' depois da extensão,
+    -- para o gatilho de SLA achar a definição específica do item.
+    insert into public.tarefas (tipo, pai_id, estado, titulo, prioridade, solicitante_id, aberto_por_id,
+                                grupo_atribuido_id, canal_abertura, portal_id, sensivel, grupo_restrito_id)
+    values ('item_requisicao', v_req_id, 'aguardando_aprovacao', left(v_linha.nome, 200), 'P3', v_uid, v_uid,
+            v_linha.grupo_padrao_id, 'portal', v_carrinho.portal_id, v_linha.sensivel, v_linha.grupo_restrito_id)
+    returning id, numero into v_ritm_id, v_ritm_num;
+    insert into public.itens_requisicao (id, item_catalogo_id, versao_formulario_id, beneficiario_id,
+                                         quantidade, respostas)
+    values (v_ritm_id, v_linha.item_catalogo_id, v_linha.versao_formulario_id, v_linha.beneficiario_id,
+            v_linha.quantidade, v_linha.respostas);
+    insert into public.grupos_sensiveis_tarefa (tarefa_id, grupo_id)
+    select v_ritm_id, g.grupo_id from public.grupos_acesso_sensivel g
+     where g.item_catalogo_id = v_linha.item_catalogo_id
+    on conflict do nothing;
+    insert into public.eventos_atividade (tarefa_id, ator_id, tipo_evento, visibilidade, resumo)
+    values (v_ritm_id, v_uid, 'criado', 'publica', 'Item ' || v_ritm_num || ' criado no pedido ' || v_req_num);
+
+    select n.* into v_nivel from public.niveis_aprovacao n
+     where n.item_catalogo_id = v_linha.item_catalogo_id and n.ativo
+     order by n.nivel limit 1;
+    if found then
+      -- Primeiro nível (RN-401): uma APR por aprovador resolvido.
+      v_aprovadores := '{}';
+      for v_regra in select r.* from public.regras_aprovacao r where r.nivel_id = v_nivel.id order by r.id loop
+        for v_aprovador in
+          select distinct x from (
+            select v_regra.pessoa_id as x where v_regra.tipo_aprovador = 'pessoa_fixa'
+            union all
+            select m.usuario_id from public.membros_grupo m join public.perfis p on p.id = m.usuario_id
+             where v_regra.tipo_aprovador = 'grupo' and m.grupo_id = v_regra.grupo_id and p.ativo
+            union all
+            select p.gestor_id from public.perfis p
+             where v_regra.tipo_aprovador = 'gestor_beneficiario' and p.id = v_linha.beneficiario_id
+            union all
+            select p.gestor_id from public.perfis p
+             where v_regra.tipo_aprovador = 'gestor_solicitante' and p.id = v_uid
+            union all
+            select s.dono_id from public.servicos s
+             where v_regra.tipo_aprovador = 'dono_servico' and s.id = v_regra.servico_id
+          ) y where x is not null
+        loop
+          if v_aprovador = any (v_aprovadores) then
+            continue;
+          end if;
+          v_aprovadores := v_aprovadores || v_aprovador;
+          insert into public.aprovacoes (tarefa_id, aprovador_id, grupo_aprovacao_id, regra_aprovacao_id,
+                                         tipo_aprovador, nivel, modo, prazo_em)
+          values (v_ritm_id, v_aprovador, case when v_regra.tipo_aprovador = 'grupo' then v_regra.grupo_id end,
+                  v_regra.id, v_regra.tipo_aprovador, v_nivel.nivel, v_nivel.modo,
+                  now() + make_interval(hours => v_nivel.prazo_horas));
+        end loop;
+      end loop;
+      if cardinality(v_aprovadores) = 0 then
+        if v_linha.aprovador_substituto_id is null then
+          raise exception 'item sem aprovador resolvido: %', v_linha.nome using errcode = '22023';
+        end if;
+        insert into public.aprovacoes (tarefa_id, aprovador_id, tipo_aprovador, nivel, modo, prazo_em, observacao)
+        values (v_ritm_id, v_linha.aprovador_substituto_id, 'pessoa_fixa', v_nivel.nivel, v_nivel.modo,
+                now() + make_interval(hours => v_nivel.prazo_horas), 'Aprovador substituto do item');
+      end if;
+      insert into public.eventos_atividade (tarefa_id, ator_id, tipo_evento, visibilidade, resumo)
+      values (v_ritm_id, v_uid, 'aprovacao_solicitada', 'publica', 'Aprovação solicitada para ' || v_ritm_num);
+    else
+      update public.tarefas set estado = 'aberto' where id = v_ritm_id;
+      -- Tarefas iniciais do modelo: a menor ordem nasce aberta, as demais
+      -- pendentes (RN-329: pendente não conta SLA).
+      select min(e.ordem) into v_min_ordem from public.etapas_modelo_tarefas e
+       where e.modelo_id = v_linha.modelo_tarefas_id;
+      for v_etapa in
+        select e.* from public.etapas_modelo_tarefas e
+         where e.modelo_id = v_linha.modelo_tarefas_id order by e.ordem, e.id
+      loop
+        insert into public.tarefas (tipo, pai_id, estado, titulo, descricao, prioridade, solicitante_id,
+                                    aberto_por_id, grupo_atribuido_id, canal_abertura, portal_id,
+                                    sensivel, grupo_restrito_id)
+        values ('tarefa_catalogo', v_ritm_id, case when v_etapa.ordem = v_min_ordem then 'aberta' else 'pendente' end,
+                v_etapa.titulo, v_etapa.descricao, 'P3', v_uid, v_uid, v_etapa.grupo_id, 'portal',
+                v_carrinho.portal_id, v_linha.sensivel, v_linha.grupo_restrito_id)
+        returning id into v_task_id;
+        insert into public.tarefas_catalogo (id, etapa_modelo_id, ordem) values (v_task_id, v_etapa.id, v_etapa.ordem);
+        insert into public.grupos_sensiveis_tarefa (tarefa_id, grupo_id)
+        select v_task_id, g.grupo_id from public.grupos_sensiveis_tarefa g where g.tarefa_id = v_ritm_id
+        on conflict do nothing;
+      end loop;
+    end if;
+    v_itens := v_itens || to_jsonb(v_ritm_num);
+  end loop;
+
+  delete from public.itens_carrinho where carrinho_id = p_carrinho_id;
+  return jsonb_build_object('requisicao', v_req_num, 'itens', v_itens);
+end;
+$$;
+revoke execute on function public.submeter_carrinho(bigint, text) from public, anon;
+grant execute on function public.submeter_carrinho(bigint, text) to authenticated;
+
+-- Ações pelo Slack em nome do usuário vinculado (SD-022, RN-590 a RN-593).
+-- ESBOÇO A PROVAR na prova de conceito da Fase 2, com ADR própria. A rota
+-- confere a assinatura do Slack, resolve (workspace, usuário Slack) para o
+-- usuário FeedSM e chama estas funções pelo papel feedsm_integracao com a
+-- origem do tipo 'chat'. Para reaplicar as MESMAS regras de RLS sem duplicar
+-- funções auxiliares, a função troca, só dentro da transação, os claims lidos
+-- por auth.uid() pelos do usuário vinculado e devolve os anteriores no fim.
+-- A provar: que auth.uid() do Supabase lê request.jwt.claim.sub e
+-- request.jwt.claims (as duas são gravadas); que nenhum outro caminho confia
+-- nesses claims dentro da transação. MFA (política restritiva da seção 5.1 de
+-- politicas-rls.md) não se aplica ao chat; por isso aprovação com
+-- justificativa obrigatória e de mudança emergencial não é aceita aqui
+-- (RN-591), e rejeitar só pelo app.
+create or replace function privado.chat_preparar(p_usuario_id uuid) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_anterior text := coalesce(current_setting('request.jwt.claims', true), '');
+begin
+  if privado.origem_atual() is null
+     or not exists (select 1 from public.origens_integracao o
+                     where o.id = privado.origem_atual() and o.tipo = 'chat' and 'chat:acoes' = any (o.escopos)) then
+    raise exception 'origem não autorizada' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.identidades_externas ie
+                  where ie.usuario_id = p_usuario_id and ie.provedor = 'slack') then
+    raise exception 'usuário sem vínculo com o Slack' using errcode = '42501';
+  end if;
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', p_usuario_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', p_usuario_id::text, true);
+  perform set_config('feedsm.canal', 'slack', true);
+  if not privado.usuario_ativo() then
+    raise exception 'usuário inativo' using errcode = '42501';
+  end if;
+  return v_anterior;
+end;
+$$;
+revoke execute on function privado.chat_preparar(uuid) from public, anon, authenticated;
+
+create or replace function privado.chat_encerrar(p_anterior text) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform set_config('request.jwt.claims', coalesce(p_anterior, ''), true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('feedsm.canal', '', true);
+end;
+$$;
+revoke execute on function privado.chat_encerrar(text) from public, anon, authenticated;
+
+create or replace function public.assumir_pelo_chat(p_tarefa_id bigint, p_usuario_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_anterior text;
+  v_t        record;
+begin
+  v_anterior := privado.chat_preparar(p_usuario_id);
+  if not privado.eh_atendente() or not privado.pode_atender_tarefa(p_tarefa_id) then
+    raise exception 'sem permissão para assumir' using errcode = '42501';
+  end if;
+  select t.id, t.numero, t.tipo, t.estado, t.responsavel_id into v_t
+    from public.tarefas t where t.id = p_tarefa_id for update;
+  if privado.estado_para_sla(v_t.tipo, v_t.estado) then
+    raise exception 'registro encerrado' using errcode = 'P0001';
+  end if;
+  -- RN-592: repetição e corrida respondem sem alterar.
+  if v_t.responsavel_id = p_usuario_id then
+    perform privado.chat_encerrar(v_anterior);
+    return jsonb_build_object('resultado', 'ja_responsavel', 'numero', v_t.numero);
+  elsif v_t.responsavel_id is not null then
+    perform privado.chat_encerrar(v_anterior);
+    return jsonb_build_object('resultado', 'ja_assumido', 'numero', v_t.numero, 'responsavel_id', v_t.responsavel_id);
+  end if;
+  update public.tarefas
+     set responsavel_id = p_usuario_id,
+         estado = case when estado in ('novo', 'aberto', 'aberta') then 'em_atendimento' else estado end
+   where id = p_tarefa_id;
+  perform privado.chat_encerrar(v_anterior);
+  return jsonb_build_object('resultado', 'assumido', 'numero', v_t.numero);
+end;
+$$;
+revoke execute on function public.assumir_pelo_chat(bigint, uuid) from public, anon, authenticated;
+grant execute on function public.assumir_pelo_chat(bigint, uuid) to feedsm_integracao;
+
+create or replace function public.decidir_aprovacao_pelo_chat(p_aprovacao_id bigint, p_usuario_id uuid, p_decisao text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_anterior  text;
+  v_a         record;
+begin
+  v_anterior := privado.chat_preparar(p_usuario_id);
+  if p_decisao <> 'aprovada' then
+    raise exception 'pelo chat só se aprova; rejeição exige comentário no app' using errcode = '22023';
+  end if;
+  select a.*, t.tipo as tipo_tarefa into v_a
+    from public.aprovacoes a join public.tarefas t on t.id = a.tarefa_id
+   where a.id = p_aprovacao_id
+     and ( a.aprovador_id = p_usuario_id
+        or exists (select 1 from public.delegacoes d
+                    where d.delegado_id = p_usuario_id and d.delegante_id = a.aprovador_id
+                      and now() between d.inicio_em and d.fim_em) )
+   for update of a;
+  if not found then
+    raise exception 'aprovação não encontrada' using errcode = 'P0002';
+  end if;
+  if v_a.estado <> 'pendente' then
+    perform privado.chat_encerrar(v_anterior);
+    return jsonb_build_object('resultado', 'ja_decidida', 'numero', v_a.numero, 'estado', v_a.estado,
+                              'decidido_em', v_a.decidido_em);
+  end if;
+  if exists (select 1 from public.aprovacoes b
+              where b.tarefa_id = v_a.tarefa_id and b.conjunto = v_a.conjunto
+                and b.nivel < v_a.nivel and b.estado = 'pendente') then
+    raise exception 'aprovação não encontrada' using errcode = 'P0002';
+  end if;
+  if v_a.tipo_tarefa = 'mudanca'
+     and exists (select 1 from public.mudancas m where m.id = v_a.tarefa_id and m.tipo_mudanca = 'emergencial') then
+    raise exception 'aprovação de mudança emergencial só pelo app' using errcode = '42501';
+  end if;
+  update public.aprovacoes
+     set estado = 'aprovada', decidido_em = now(), canal_decisao = 'slack',
+         delegado_de_id = case when v_a.aprovador_id <> p_usuario_id then v_a.aprovador_id end,
+         aprovador_id = p_usuario_id
+   where id = p_aprovacao_id;
+  perform privado.chat_encerrar(v_anterior);
+  return jsonb_build_object('resultado', 'aprovada', 'numero', v_a.numero);
+end;
+$$;
+revoke execute on function public.decidir_aprovacao_pelo_chat(bigint, uuid, text) from public, anon, authenticated;
+grant execute on function public.decidir_aprovacao_pelo_chat(bigint, uuid, text) to feedsm_integracao;
+
 -- Fim do rascunho.

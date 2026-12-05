@@ -172,7 +172,7 @@ O solicitante e o responsável da CHG são excluídos das APR (autoaprovação, 
 
 ### RN-271. Rejeição devolve para rascunho (MVP)
 
-**Regra.** CHG não tem estado de rejeição. Conjunto de APR rejeitado devolve a CHG para `rascunho`, com o motivo da rejeição como nota interna e notificação ao responsável, que pode ajustar e reenviar (gerando um conjunto novo de APR) ou cancelar. O `gestor_de_mudancas` também pode devolver para `rascunho` uma CHG em `avaliacao`, `aguardando_aprovacao` ou `agendada`, com motivo; as APR pendentes vão a `cancelada`.
+**Regra.** CHG não tem estado de rejeição. Conjunto de APR rejeitado devolve a CHG para `rascunho`, com o motivo da rejeição como nota privada e notificação ao responsável, que pode ajustar e reenviar (gerando um conjunto novo de APR) ou cancelar. O `gestor_de_mudancas` também pode devolver para `rascunho` uma CHG em `avaliacao`, `aguardando_aprovacao` ou `agendada`, com motivo; as APR pendentes vão a `cancelada`.
 
 **Aceite.** **Dado** a CHG0000412 em `aguardando_aprovacao`, **Quando** o CAB rejeita por maioria com "Plano de reversão insuficiente", **Então** a CHG volta para `rascunho`, as APR já decididas ficam no histórico e o responsável recebe o motivo.
 

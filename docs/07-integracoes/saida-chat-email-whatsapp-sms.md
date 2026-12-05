@@ -19,7 +19,7 @@ Documentação externa conferida em 2026-12-05:
 | ID | Regra | Fase |
 | --- | --- | --- |
 | RN-580 | **Nota privada nunca sai.** Nenhum canal de saída (e-mail, Slack, Teams, webhook, WhatsApp, SMS) leva o texto de uma nota privada, nem trecho, nem resumo, nem anexo de nota privada, **inclusive** canais de grupo de agentes no Slack e no Teams. Para evento de nota privada, o canal de grupo recebe só "Nova nota privada em INC0004512" com link para o FeedSM, onde a RLS decide. Todo conteúdo de saída é montado pelo **serializador único de saída externa**, que só lê a projeção pública do registro (CTRL-003, AM-002, AM-003, AM-004). | MVP |
-| RN-581 | **Outbox transacional.** Toda mudança que gera notificação grava, na mesma transação do banco, as linhas de saída do evento: uma em `fila_envios` por destino e canal de e-mail, Slack ou Teams, uma em `entregas_webhook` por webhook assinante e uma em `notificacoes_app` por pessoa, todas com o mesmo `id_evento` e o `tipo_evento` (por exemplo `incidente.atualizado`). Se a transação falha, não há evento; se o envio falha, o evento continua lá para nova tentativa. Nenhum envio é feito dentro da transação nem antes do commit. | MVP |
+| RN-581 | **Outbox transacional (ADR 0020).** Toda mudança de registro grava, na mesma transação do banco, a linha de `eventos_atividade`, que é o evento. O despachante (etapa `despacho`, chamada pelo `after()` da requisição para P1 e aprovação e pelo tique para o resto) lê os eventos com `despachado_em` nulo, aplica as regras de notificação e grava, numa transação própria, uma linha em `fila_envios` por destino e canal de e-mail, Slack ou Teams, uma em `entregas_webhook` por webhook assinante e uma em `notificacoes_app` por pessoa, todas com o `id_evento` do evento e o `tipo_evento` (por exemplo `incidente.atualizado`), e marca `despachado_em`. Se a transação da mudança falha, não há evento; se o envio falha, a linha continua lá para nova tentativa. Nenhum envio é feito dentro de transação nem antes do commit. | MVP |
 | RN-582 | **Entrega pelo menos uma vez, efeito uma vez.** O despachante lê as linhas `pendente` de `fila_envios` e `entregas_webhook` e envia. Cada entrega carrega o `id_evento`; o destinatário de webhook deduplica por ele; e-mail e chat são deduplicados pelo FeedSM pela chave única `(id_evento, canal, destino)` de `fila_envios`, e webhooks pela chave única `(id_evento, webhook_id)` de `entregas_webhook`. | MVP |
 | RN-583 | **Permissão no momento do envio.** O despachante confere, na hora de enviar, se o destinatário ainda pode ver o registro (saiu do grupo, item sensível, desativado). Sem permissão, a entrega é marcada `suprimida` com o motivo. | MVP |
 
@@ -27,10 +27,12 @@ Documentação externa conferida em 2026-12-05:
 
 ```mermaid
 flowchart LR
-  T["Transação: atualiza INC0004512 + regras de notificação RN-450 em diante"] --> F[(fila_envios)]
-  T --> EW[(entregas_webhook)]
-  T --> IA[(notificacoes_app)]
-  F --> D["Despachante (agendado)"]
+  T["Transação: atualiza INC0004512"] --> EA[(eventos_atividade)]
+  EA --> DP["Etapa despacho: after() ou tique; regras RN-450 em diante"]
+  DP --> F[(fila_envios)]
+  DP --> EW[(entregas_webhook)]
+  DP --> IA[(notificacoes_app)]
+  F --> D["Etapas envios e webhooks_saida do tique (SKIP LOCKED)"]
   EW --> D
   D --> M[E-mail]
   D --> S[Slack]
@@ -50,7 +52,7 @@ Tabelas: o DDL está em [esquema-sql-inicial.sql](../05-dados/esquema-sql-inicia
 
 As três tabelas têm RLS ligada. `fila_envios` e `entregas_webhook` não têm grant para usuários: só o servidor lê e grava. Não existe coluna para nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` recusa a linha cujo corpo ou carga contenha o texto de uma nota privada do mesmo registro (defesa no banco, além do serializador único; [politicas-rls.md](../05-dados/politicas-rls.md), seção 8.4).
 
-O disparo do despachante (Cron da Vercel, `pg_cron`, fila do Supabase) é decisão da arquiteta; frequência mínima e custo por plano a verificar (R-008). Meta de latência: notificação P1 em até 2 minutos do evento.
+O disparo segue a ADR 0020 ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-100 a SD-121): o `after()` da requisição despacha na hora o que é P1 ou aprovação; o resto respeita o agrupamento de 2 minutos (RN-599) e sai pelo tique, um Vercel Schedule com alvo `function` a cada minuto no Pro (15 minutos no Hobby, só em desenvolvimento), com as etapas `despacho`, `envios` e `webhooks_saida` registradas em `execucoes_job.detalhes`. Meta de latência: notificação P1 em até 2 minutos do evento.
 
 ---
 
@@ -136,8 +138,8 @@ Os nomes dos campos do `block_actions` (identificador do usuário e do workspace
 
 | ID | Regra | Fase |
 | --- | --- | --- |
-| RN-588 | O vínculo é explícito, iniciado e confirmado por uma pessoa **logada no FeedSM**. Nunca por coincidência de e-mail. Fluxo: a pessoa clica num botão no Slack sem estar vinculada; o FeedSM responde com mensagem efêmera "Vincule sua conta para usar este botão" e um link de uso único (`/perfil/vincular-slack?codigo=...`, válido 10 minutos, guardado como hash); ao abrir, ela faz login no FeedSM, vê "Vincular o usuário Slack U07ABCDEF (workspace Acme) à sua conta Juliana Prado?" e confirma. O vínculo guarda `(workspace_id, slack_user_id) → usuario_id`, único dos dois lados (CTRL-020, AM-020). | MVP |
-| RN-589 | A pessoa vê e remove o vínculo em "Perfil > Integrações". Desativar o usuário no FeedSM remove os vínculos. Administrador pode remover qualquer vínculo; a remoção vai para a auditoria. | MVP |
+| RN-588 | O vínculo é explícito, iniciado e confirmado por uma pessoa **logada no FeedSM**. Nunca por coincidência de e-mail. Fluxo: a pessoa clica num botão no Slack sem estar vinculada; o FeedSM responde com mensagem efêmera "Vincule sua conta para usar este botão" e um link de uso único com o código no fragmento (`/meu-perfil/vincular-slack#c=<codigo>`, válido 10 minutos, guardado como hash). O fragmento não chega ao servidor nem ao log de acesso: um Client Component lê o código, apaga-o da barra de endereço e o envia pela Server Action `confirmarVinculoSlack` depois do login (SD-063). Ao abrir, ela faz login no FeedSM, vê "Vincular o usuário Slack U07ABCDEF (workspace Acme) à sua conta Juliana Prado?" e confirma. O vínculo guarda `(workspace_id, slack_user_id) → usuario_id`, único dos dois lados (CTRL-020, AM-020). | MVP |
+| RN-589 | A pessoa vê e remove o vínculo em "Meu perfil > Integrações" (`/meu-perfil/integracoes`). Desativar o usuário no FeedSM remove os vínculos. Administrador pode remover qualquer vínculo; a remoção vai para a auditoria. | MVP |
 
 ### 3.6 Ações bidirecionais pelo chat
 
@@ -433,10 +435,10 @@ Aprovação APR0003310 registrada às 09:14. Obrigado, Renata.
 | Segredo | Recuperável? | Armazenamento |
 | --- | --- | --- |
 | Bot token do Slack | Sim | Banco cifrado (CTRL-018) |
-| Signing Secret do Slack | Sim | Banco cifrado ou variável `SLACK_SIGNING_SECRET` |
+| Signing Secret do Slack | Sim | Banco cifrado (CTRL-018, ADR 0023); não é variável de ambiente (`estrutura-do-repositorio.md` SD-066) |
 | URL do Workflows do Teams (a URL é a credencial) | Sim | Banco cifrado; exibida mascarada no painel |
 | Segredo de webhook de saída | Sim | Banco cifrado; exibido uma vez na criação e na rotação |
-| Chave do provedor de e-mail | Sim | Variável de ambiente `--sensitive` |
+| Chave do provedor de e-mail | Sim | Variável de ambiente `EMAIL_PROVEDOR_CHAVE_API`, `--sensitive` |
 | App Secret da Meta (Fase 3) | Sim | Variável de ambiente `--sensitive` |
 
 ## 10. Pendências desta área
@@ -446,4 +448,4 @@ Aprovação APR0003310 registrada às 09:14. Obrigado, Renata.
 | Ações dentro do Teams sem navegador (bot) | Nova lacuna | Fase 2, com ADR sobre registro de app no Entra ID de cada cliente |
 | `Action.OpenUrl` no card postado pelo Workflows | A verificar | Teste numa conta de desenvolvimento Microsoft 365 na Fase 2 |
 | Escopos e manifesto do app Slack | A verificar | Spec da Fase 2 |
-| Mecanismo do despachante | R-008 | ADR da arquiteta |
+| Mecanismo do despachante | Resolvido | ADR 0020: outbox em `eventos_atividade`, `after()` e tique |

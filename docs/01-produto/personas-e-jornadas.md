@@ -20,7 +20,7 @@ Este documento descreve quem usa o FeedSM, o que cada pessoa tenta fazer e onde 
 | --- | --- |
 | Contexto | Atende de 40 a 60 registros por dia, entre telefone, e-mail e portal. Dois monitores. |
 | Objetivos | Triar rápido, resolver o que dá no primeiro contato, encaminhar o resto ao grupo certo com informação completa. |
-| Frustrações | Telas que exigem muitos cliques, não saber o que vence primeiro, risco de mandar nota interna para o usuário por engano. |
+| Frustrações | Telas que exigem muitos cliques, não saber o que vence primeiro, risco de mandar nota privada para o usuário por engano. |
 | Precisa do FeedSM para | Fila ordenada por prazo, criação rápida, atalhos de teclado, nota privada claramente distinta da pública. |
 | Dispositivo principal | Desktop, densidade compacta. |
 
@@ -71,7 +71,7 @@ Este documento descreve quem usa o FeedSM, o que cada pessoa tenta fazer e onde 
 | 4. Submeter | Revisa o carrinho e confirma | "Quanto tempo vai levar?" | Mostrar o SLA do pedido antes de confirmar |
 | 5. Aprovação | O gestor Henrique toca em Aprovar no cartão do Teams e confirma na página do FeedSM | "Aprovei em dois toques" | Cartão do Teams com link de confirmação (P-022) |
 | 6. Acompanhar | Vê no feed "Acesso de Bruno concluído" | "Sei o que já está pronto" | Atualização por item, não só pela REQ |
-| 7. Encerrar | Recebe e-mail de conclusão de cada item | "Pronto" | E-mail com o que foi feito, sem notas internas |
+| 7. Encerrar | Recebe e-mail de conclusão de cada item | "Pronto" | E-mail com o que foi feito, sem notas privadas |
 
 ### J-02 Rafael atende um incidente com tarefa para outro grupo
 

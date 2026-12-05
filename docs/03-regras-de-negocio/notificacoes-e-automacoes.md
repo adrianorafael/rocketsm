@@ -15,7 +15,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 | Registro criado | Solicitante (confirmação); grupo atribuído | Sim | Solicitante: sim. Grupo: não | Canal do grupo, se configurado |
 | Registro atribuído | Responsável novo; grupo novo quando sem responsável | Sim | Sim | Mensagem direta, se vinculado |
 | Nota pública | Solicitante, beneficiário, pessoas em cópia, responsável (quando o autor não é ele) | Sim | Sim | Mensagem direta ao responsável, se vinculado |
-| Nota interna para o time | Responsável e mencionados | Sim, com trecho | Só aviso sem conteúdo (RN-356) | Só aviso sem conteúdo |
+| Nota privada para o time | Responsável e mencionados | Sim, com trecho | Só aviso sem conteúdo (RN-356) | Só aviso sem conteúdo |
 | Mudança de estado | Solicitante e beneficiário (estados visíveis a eles); responsável | Sim | Solicitante: só resolvido, concluído, rejeitado, cancelado, em espera aguardando usuário. Responsável: não | Não |
 | Aprovação pedida | Aprovador e delegados | Sim | Sim, com botões (RN-424) | Sim, com botões (RN-426) |
 | Aprovação decidida | Solicitante, responsável | Sim | Sim | Não |
@@ -60,13 +60,13 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-456. Menção (MVP)
 
-**Regra.** Ser mencionado gera notificação imediata (fora do agrupamento de RN-462), respeitando as regras de quem pode ser mencionado (RN-362, RN-363) e o aviso sem conteúdo para nota interna (RN-356).
+**Regra.** Ser mencionado gera notificação imediata (fora do agrupamento de RN-462), respeitando as regras de quem pode ser mencionado (RN-362, RN-363) e o aviso sem conteúdo para nota privada (RN-356).
 
 **Aceite.** **Dado** Juliana mencionada numa nota pública do INC0004512, **Quando** a nota é gravada, **Então** Juliana recebe "Lucas Ferreira mencionou você no INC0004512" com o trecho da nota.
 
 ### RN-457. Conteúdo mínimo de toda notificação (MVP)
 
-**Regra.** Toda notificação contém: número e tipo do registro, título (exceto registro sensível em canal compartilhado, RN-031), o que aconteceu em uma frase, quem fez, quando (no fuso do destinatário, RN-014) e um link direto que exige login. Nunca contém: nota interna (RN-355), variáveis marcadas como dado pessoal (RN-066), senhas ou tokens.
+**Regra.** Toda notificação contém: número e tipo do registro, título (exceto registro sensível em canal compartilhado, RN-031), o que aconteceu em uma frase, quem fez, quando (no fuso do destinatário, RN-014) e um link direto que exige login. Nunca contém: nota privada (RN-355), variáveis marcadas como dado pessoal (RN-066), senhas ou tokens.
 
 **Aceite.** **Dado** o RITM0001340 sensível, **Quando** a notificação de atribuição vai para o canal do grupo no Teams, **Então** contém "RITM0001340 atribuído a RH Operações" e o link, sem o título.
 
@@ -104,7 +104,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-465. Modelos de mensagem (MVP)
 
-**Regra.** Cada evento e canal tem um modelo de mensagem de fábrica, editável pelo administrador (assunto e corpo), com variáveis da lista permitida: `{{numero}}`, `{{tipo}}`, `{{titulo}}`, `{{estado}}`, `{{autor}}`, `{{quando}}`, `{{link}}`, `{{nota_publica}}`, `{{previsao}}`, `{{portal}}`, `{{solicitante}}`, `{{beneficiario}}`. Não existem variáveis de nota interna, de auditoria ou de dados pessoais do formulário; o editor recusa variável fora da lista. O modelo é renderizado com escape de saída. "Restaurar modelo de fábrica" desfaz edições.
+**Regra.** Cada evento e canal tem um modelo de mensagem de fábrica, editável pelo administrador (assunto e corpo), com variáveis da lista permitida: `{{numero}}`, `{{tipo}}`, `{{titulo}}`, `{{estado}}`, `{{autor}}`, `{{quando}}`, `{{link}}`, `{{nota_publica}}`, `{{previsao}}`, `{{portal}}`, `{{solicitante}}`, `{{beneficiario}}`. Não existem variáveis de nota privada, de auditoria ou de dados pessoais do formulário; o editor recusa variável fora da lista. O modelo é renderizado com escape de saída. "Restaurar modelo de fábrica" desfaz edições.
 
 **Aceite.** **Dado** o administrador editando o modelo de "Nota pública", **Quando** insere `{{nota_interna}}`, **Então** o editor recusa com "Variável inexistente. Use uma das variáveis da lista."
 
@@ -178,7 +178,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-483. Ações (Fase 2)
 
-**Regra.** Ações disponíveis: atribuir grupo ou responsável; mudar prioridade (com o motivo "automação" na auditoria); adicionar nota interna; adicionar nota pública a partir de modelo; adicionar pessoa em cópia; notificar; criar tarefa filha a partir de modelo; mudar estado apenas por transições permitidas do workflow (P-002) e com as mesmas guardas; chamar webhook de saída. Uma automação nunca aprova, nunca muda visibilidade de nota, nunca tira a marca de sensível e nunca exclui.
+**Regra.** Ações disponíveis: atribuir grupo ou responsável; mudar prioridade (com o motivo "automação" na auditoria); adicionar nota privada; adicionar nota pública a partir de modelo; adicionar pessoa em cópia; notificar; criar tarefa filha a partir de modelo; mudar estado apenas por transições permitidas do workflow (P-002) e com as mesmas guardas; chamar webhook de saída. Uma automação nunca aprova, nunca muda visibilidade de nota, nunca tira a marca de sensível e nunca exclui.
 
 **Aceite.** **Dado** uma automação com a ação "mudar estado para resolvido" num INC com ITASK aberta, **Quando** dispara, **Então** a guarda de RN-160 recusa a transição e a falha fica no log da automação.
 
@@ -190,7 +190,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 | 2 | INC em `em_espera` com `aguardando_usuario` há 3 dias úteis | Sem resposta do solicitante | Nota pública do modelo "Lembrete de retorno" |
 | 3 | RITM concluído | Item é "Notebook para novo colaborador" | Criar RITM "Treinamento de integração" para o mesmo beneficiário |
 | 4 | SLA atingiu 90% | Prioridade é P1 | Notificar o canal "#incidentes-graves" e adicionar o gerente de TI em cópia |
-| 5 | INC criado por e-mail | Remetente é do domínio de um fornecedor cadastrado | Adicionar nota interna "Aberto por fornecedor" e atribuir ao grupo "Gestão de Fornecedores" |
+| 5 | INC criado por e-mail | Remetente é do domínio de um fornecedor cadastrado | Adicionar nota privada "Aberto por fornecedor" e atribuir ao grupo "Gestão de Fornecedores" |
 | 6 | CHG fechada | Resultado é `falha` | Criar PRB a partir da CHG e notificar o gestor de mudanças |
 
 ### RN-485. Proteção contra laço (Fase 2)
@@ -201,7 +201,7 @@ Eventos de lote de demonstração não saem do app (RN-658).
 
 ### RN-486. Automação respeita privacidade e auditoria (Fase 2)
 
-**Regra.** Toda mudança feita por automação aparece na auditoria com autor "automação: <nome>". Notas públicas de automação usam só os modelos e variáveis de RN-465. Webhook de saída de automação segue RN-357 (sem notas internas).
+**Regra.** Toda mudança feita por automação aparece na auditoria com autor "automação: <nome>". Notas públicas de automação usam só os modelos e variáveis de RN-465. Webhook de saída de automação segue RN-357 (sem notas privadas).
 
 **Aceite.** **Dado** a automação do exemplo 1, **Quando** atribui o INC, **Então** a auditoria mostra "Grupo: Service Desk N1 para Suporte de Campo Matriz, por automação: Impressoras da Matriz".
 

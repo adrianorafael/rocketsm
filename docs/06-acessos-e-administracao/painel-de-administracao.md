@@ -85,7 +85,7 @@ Grupo (`/administracao/grupos/<id>`):
 | Membros | `membros_grupo` | Coordenador e `recebe_rodizio` por membro |
 | Nível por tipo | `acessos_grupo_tipo` | Tipo do glossário e nível `nenhum`, `ler_atribuidos`, `atender_atribuidos` (padrão sem linha) ou `ler_todos` (RF-327, RN-524) |
 | Calendário e SLA padrão | `grupos.calendario_id`, `grupos.definicao_sla_padrao_id` | Opcionais; valem quando o item ou a regra não define outro |
-| Canal de chat do grupo | `grupos.canal_chat`, `grupos.canal_slack_id`, `grupos.canal_teams_url_cifrada` | `slack` exige o id do canal; `teams` exige a URL, guardada cifrada e nunca devolvida à tela |
+| Canal de chat do grupo | `grupos.canal_chat`, `grupos.canal_slack_id`, `grupos.canal_teams_url_cifrada` | `slack` exige o id do canal; `teams` exige a URL, guardada cifrada (`canal_teams_url_cifrada`, com `canal_teams_url_nonce` e `canal_teams_versao_chave`, ADR 0023) e nunca devolvida à tela. O bot token e o signing secret do Slack ficam cifrados em `instalacoes_slack`, um por instalação, nunca por grupo |
 
 Papéis (`/administracao/papeis`): matriz somente leitura com as linhas de funcionalidade e as colunas dos seis papéis de fábrica (a mesma de [autenticacao-e-papeis.md](autenticacao-e-papeis.md), seção da matriz), mais a contagem de pessoas por papel com link para a lista filtrada. Exportar a matriz em CSV.
 
@@ -96,7 +96,7 @@ Papéis (`/administracao/papeis`): matriz somente leitura com as linhas de funci
 | Campo | Coluna | Validação |
 | --- | --- | --- |
 | Nome, descrição | `portais.nome`, `portais.descricao` | 1 a 120; até 500 |
-| Slug | `portais.slug` | kebab-case sem acento, até 60, único; mudar o slug cria redirecionamento permanente do antigo (RF-335) |
+| Slug | `portais.slug` | kebab-case sem acento, até 60, único; mudar o slug cria redirecionamento permanente (301) do antigo, guardado em `slugs_antigos_portal` por gatilho (RF-335, ADR 0026) |
 | Público (sem login) | `portais.publico` | Ligar exige confirmação e mostra quais itens ficam visíveis sem login (só itens com `publico_anonimo`) |
 | Ativo, padrão | `portais.ativo`, `portais.padrao` | Desativar o padrão exige escolher outro |
 | Público-alvo | `publico_portal` | Grupos; vazio significa todo usuário logado |
@@ -165,7 +165,7 @@ Modelo (`/administracao/notificacoes/modelos`): código, canal, assunto, corpo c
 
 **RN-541.** O segredo de uma chave de API ou de um webhook de saída aparece uma única vez, na criação; o painel mostra só o prefixo. Criar chave, conceder `notas_privadas:ler` e criar ou alterar webhook de saída são **[reautenticar]** e geram alerta de segurança (CTRL-028, CTRL-032).
 
-Integração de entrada (`/administracao/integracoes/entrada/<id>`): tipo (`api_rest`, `webhook_generico`, `alertmanager`, `grafana`, `email`, `slack`, `teams`), grupo e solicitante padrão, janela de deduplicação (1 a 10.080 minutos), resolução automática, IPs permitidos (CIDR), mapeamento (`mapeamentos_integracao`) com predefinição e regras. Botão **"Testar payload"**: cola-se um JSON, a tela mostra o registro que seria criado sem gravar nada. Exemplo com predefinição `alertmanager`:
+Integração de entrada (`/administracao/integracoes/entrada/<id>`): tipo (`origens_integracao.tipo`: `api_rest`, `webhook_generico`, `alertmanager`, `grafana`, `email` e `chat`, este para a origem das ações pelo Slack da ADR 0025, com escopo `chat:acoes`; Slack e Teams como canal de saída não são origem de entrada), grupo e solicitante padrão, janela de deduplicação (1 a 10.080 minutos), resolução automática, IPs permitidos (CIDR), mapeamento (`mapeamentos_integracao`) com predefinição e regras. Botão **"Testar payload"**: cola-se um JSON, a tela mostra o registro que seria criado sem gravar nada. Exemplo com predefinição `alertmanager`:
 
 ```json
 {

@@ -11,7 +11,7 @@ Fase: rotina e runbooks são **MVP**, salvo onde marcado.
 | Identificadores | `RB-nn` para runbooks. Prefixo local, sem faixa no README (ver relatório da Fase 1). |
 | Alvo | `SLUG` e `REF` copiados do inventário. Exemplo: `metalpar`, `SEU-PROJECT-REF-DA-METALPAR`. |
 | Registro do atendimento operacional | Todo runbook executado vira um INC na instalação interna do fornecedor (o FeedSM operando o próprio FeedSM), com o número do runbook no título. Ex.: INC0000318 "RB-05 metalpar: fila de notificações parada". |
-| Nomes de tabelas e jobs | Tabelas conforme `05-dados/esquema-sql-inicial.sql`: `relogios_sla`, `violacoes_sla`, `fila_envios`, `entregas_webhook`, `origens_integracao`, `entregas_recebidas`, `eventos_recebidos`, `execucoes_job`, `auditoria`. Rotas `/api/agendador/sla` e `/api/agendador/notificacoes` provisórias até o ADR de jobs. |
+| Nomes de tabelas e jobs | Tabelas conforme `05-dados/esquema-sql-inicial.sql`: `relogios_sla`, `violacoes_sla`, `fila_envios`, `entregas_webhook`, `webhooks_saida`, `origens_integracao`, `entregas_recebidas`, `eventos_recebidos`, `execucoes_job`, `auditoria`. Jobs pelo nome gravado em `execucoes_job.nome` ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-132): `tique` (etapas `sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`), `sla` do `pg_cron`, `fechamento_automatico`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`, `limpeza_limites`, `limpeza_tecnica`. Não há rota HTTP de agendador: os jobs são Vercel Schedules com alvo `function` (`app/api/interno/tique`, `app/api/interno/lembretes`, `app/api/interno/diario`), privados e sem segredo de chamada, e jobs `pg_cron` (ADR 0020, `estrutura-do-repositorio.md` SD-060). |
 | SQL de diagnóstico | Somente leitura, rodado pelo operador no SQL Editor do projeto ou por `psql` com a URL lida de arquivo fora do Git. Nunca colar resultado com dado pessoal em chat ou ticket externo. |
 | Fontes | "Conferido": documentação oficial lida em 2026-12-05, com URL. "Segundo a skill": conferido pela skill. "A verificar": não conferido. |
 
@@ -124,7 +124,7 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 2. Pro: restaurar pelo painel, no backup mais próximo antes do dano. Free ou dumps: restaurar num **projeto novo**, conferir, e trocar as variáveis da instalação para ele (a integração do Marketplace precisa ser reconectada ao recurso novo; a verificar na página da integração), com redeploy.
 3. Reaplicar migrações posteriores ao backup, se houver: `npx supabase db push --remote=<ref>` (a pessoa responde à confirmação).
 4. Restaurar anexos da cópia própria para o mesmo caminho de bucket.
-5. Senhas de papéis personalizados não vêm no backup diário e precisam ser redefinidas (mesma página).
+5. Senhas de papéis personalizados não vêm no backup diário e precisam ser redefinidas (mesma página): refazer a senha do papel `feedsm_integracao` e atualizar `FEEDSM_INTEGRACAO_POSTGRES_URL` ([provisionamento-por-empresa.md](provisionamento-por-empresa.md), PV-16), e conferir o hook de token (PV-17).
 6. Restauração em projeto novo: a configuração do projeto não vem no dump (SMTP próprio, Site URL e Redirect URLs do Auth, provedores de SSO, buckets e políticas de Storage, se não estiverem em migração). Refazer pelas seções 10 e 11 do [provisionamento-por-empresa.md](provisionamento-por-empresa.md) e atualizar o ref no inventário, que muda.
 
 **Verificação.** Fumaça em produção; contagem por tipo coerente com o ponto de restauração; `migration list` Local igual a Remote; versão do app compatível com o schema restaurado.
@@ -141,22 +141,23 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 
 **Diagnóstico.**
 1. É um registro ou todos? Um só: conferir estado (`em_espera` com motivo que pausa?), estado `pendente` (tarefa aguardando predecessora não conta), calendário associado (feriado, fora do expediente).
-2. Todos: verificar o agendador. Última execução do job de SLA:
+2. Todos: verificar os dois caminhos do relógio (ADR 0020). O SLA é avaliado pelo `pg_cron` (`nome = 'sla'`, a cada minuto) e pela etapa `sla` do Schedule `tique` (contagem em `detalhes`):
 
 ```sql
-select nome, inicio_em, fim_em, resultado, itens_processados, erro
+select nome, gatilho, chave_execucao, inicio_em, fim_em, resultado,
+       itens_processados, restantes, detalhes, erro
 from public.execucoes_job
-where nome = 'sla'
+where nome in ('sla', 'tique')
 order by inicio_em desc
-limit 5;
+limit 10;
 ```
 
-3. Se não há execução recente: conferir no painel da Vercel o agendamento e o log da rota `/api/agendador/sla` (mecanismo final no ADR de jobs: Vercel Cron Jobs, Vercel Schedules ou `pg_cron`, a verificar em vercel.com/docs/cron-jobs e supabase.com/docs/guides/database/extensions/pg_cron). Erro 401 na rota: `CRON_SECRET` divergente entre o agendador e o app.
+3. Sem linha recente de `sla` (gatilho `pg_cron`): conferir o job `feedsm_sla` em `cron.job` e as falhas em `cron.job_run_details` (supabase.com/docs/guides/cron). Sem linha recente de `tique` (gatilho `schedule`): conferir o Schedule com `vercel schedules executions list tique` (subcomando segundo a skill `vercel:vercel-schedules`, a verificar com `--help`) e o valor de `FEEDSM_PLANO_VERCEL`. Os dois parados ao mesmo tempo aparecem também no monitor externo de `/api/saude`. Não há rota de agendador nem segredo de chamada para conferir.
 4. Conferir se o calendário tem feriados carregados para o ano corrente (rotina anual da seção 2).
 
-**Ação.** Corrigir a causa (variável, agendamento, calendário). Executar o job manualmente uma vez pelo botão "Recalcular SLA agora" do painel de administração (proposta, RF-220 a RF-249). O recálculo usa os horários gravados nos eventos de estado: o relógio é reconstruído, não depende de o job ter rodado no momento.
+**Ação.** Corrigir a causa (agendamento, migração do `pg_cron`, calendário). Executar o recálculo uma vez pelo botão "Recalcular SLA agora" do painel de administração (RF-230, filas-jobs-e-sla.md SD-117), que grava uma linha com `gatilho = 'manual'`. O recálculo usa os horários gravados nos eventos de estado: o relógio é reconstruído, não depende de o job ter rodado no momento.
 
-**Verificação.** Nova linha em `execucoes_job` com `resultado = 'ok'`; um registro de teste avança no painel; escalonamentos atrasados disparados.
+**Verificação.** Nova linha em `execucoes_job` com `nome = 'sla'` e `resultado = 'ok'` no último minuto, e `tique` com `resultado = 'ok'`; um registro de teste avança no painel; escalonamentos atrasados disparados.
 
 **Comunicação.** Coordenadores dos grupos: "O relógio de SLA ficou parado entre 09:10 e 11:45 e foi recalculado. Alguns registros podem aparecer como vencidos agora". Se o atraso afetou cumprimento contratual, informar o contato técnico.
 
@@ -176,11 +177,12 @@ order by mais_antiga;
 
 | Resultado | Causa provável |
 | --- | --- |
-| Muitas `pendente` em todos os canais, mais antiga há mais de 5 min | Job da fila não está rodando (mesmo diagnóstico do RB-04, job `notificacoes`) |
-| `erro` só no canal `email` | Provedor de e-mail recusando: chave revogada, domínio não verificado, limite atingido (L-001) |
-| `erro` só em `slack` ou `teams` | Token revogado, app removido do workspace, canal arquivado |
+| Muitas `pendente` em todos os canais, mais antiga há mais de 5 min | Etapa `envios` do `tique` não está rodando (mesmo diagnóstico do RB-04 para `nome = 'tique'`; contagem da etapa em `detalhes->'envios'`) |
+| Nenhuma linha nova em `fila_envios`, mas registros mudando | Etapa `despacho` parada: `select count(*) from public.eventos_atividade where despachado_em is null and criado_em < now() - interval '5 minutes'` (coluna `despachado_em` pedida em filas-jobs-e-sla.md SD-140) |
+| `falhou` ou `dead_letter` só no canal `email` | Provedor de e-mail recusando: chave revogada, domínio não verificado, limite atingido (ADR 0021); ver `ultimo_erro` |
+| `falhou` ou `dead_letter` só em `slack` ou `teams` | Token revogado, app removido do workspace, canal arquivado, URL do Workflows apagada |
 
-**Ação.** Corrigir a causa. Reprocessar as pendentes pelo botão "Reprocessar fila" (proposta), que respeita a idempotência (cada notificação tem chave única e não é enviada duas vezes). Notificações com mais de 24 horas: proposta de descartar com registro, para não inundar usuários com mensagens velhas; o app continua mostrando no feed.
+**Ação.** Corrigir a causa. Reenviar as linhas `falhou` e `dead_letter` pelo reenvio manual do painel (filas-jobs-e-sla.md SD-120), que volta a linha a `pendente` com o mesmo `id_evento`; a unicidade `(id_evento, canal, destino)` impede envio duplo. Notificações com mais de 24 horas: proposta de marcar como `descartado` com registro, para não inundar usuários com mensagens velhas; o app continua mostrando no feed.
 
 **Verificação.** Contagem de `pendente` volta a zero em até 5 minutos; uma notificação de teste chega por e-mail e Slack.
 
@@ -193,10 +195,13 @@ order by mais_antiga;
 **Diagnóstico.**
 
 ```sql
-select destino_id, status_http, count(*) as qtd, max(tentado_em) as ultima
-from public.entregas_webhook
-where tentado_em > now() - interval '24 hours' and status_http >= 400
-group by destino_id, status_http;
+select e.webhook_id, w.nome, w.estado, w.falhas_consecutivas,
+       e.estado as estado_entrega, e.status_http, count(*) as qtd, max(e.criado_em) as ultima
+from public.entregas_webhook e
+join public.webhooks_saida w on w.id = e.webhook_id
+where e.criado_em > now() - interval '24 hours'
+  and (e.status_http >= 400 or e.estado in ('falhou', 'dead_letter'))
+group by e.webhook_id, w.nome, w.estado, w.falhas_consecutivas, e.estado, e.status_http;
 ```
 
 | Status | Causa provável |
@@ -204,9 +209,9 @@ group by destino_id, status_http;
 | 401 ou 403 | O destino rejeita a assinatura: segredo de assinatura trocado de um lado só |
 | 404 | URL do destino mudou |
 | 5xx ou tempo esgotado | Destino fora do ar |
-| Nenhuma tentativa registrada | Destino desativado automaticamente após falhas consecutivas (proposta: 50 falhas seguidas, RN-550 a RN-599) |
+| Nenhuma tentativa registrada | Destino em `desativada_por_falhas`: 20 entregas seguidas em falha definitiva ou `dead_letter`, ou nenhum sucesso em 72 horas com pendentes (RN-597) |
 
-**Ação.** Ajustar URL ou segredo no painel (o segredo novo é mostrado uma vez); pedir ao responsável do destino que confirme o mesmo valor; reativar o destino; reenviar as entregas falhas do período pelo botão "Reenviar" (proposta), em ordem. Conferir que o payload de reenvio continua sem nota privada (R-001).
+**Ação.** Ajustar URL ou segredo no painel (o segredo novo é mostrado uma vez); pedir ao responsável do destino que confirme o mesmo valor; reativar o destino; reenviar as entregas falhas do período pelo reenvio manual (RN-598), em ordem, com o mesmo `id_evento`. Conferir que o payload de reenvio continua sem nota privada (R-001).
 
 **Verificação.** Entrega de teste com 2xx; contador de falhas zerado; o destino confirma o recebimento.
 
@@ -219,7 +224,7 @@ group by destino_id, status_http;
 **Diagnóstico.**
 1. O e-mail chegou ao provedor de entrada? Painel do provedor (L-001): log de mensagens recebidas.
 2. Não chegou: DNS. Conferir MX do subdomínio de entrada ou a regra de encaminhamento da caixa (provisionamento, seção 11) com `dig MX suporte.metalpar.com.br +short`.
-3. Chegou ao provedor e não ao FeedSM: log da rota de entrada no FeedSM. 401: `EMAIL_ENTRADA_SEGREDO_WEBHOOK` divergente. 5xx: erro de aplicação.
+3. Chegou ao provedor e não ao FeedSM: log da rota `POST /api/v1/webhooks/email-entrada` e a tabela `entregas_recebidas` da origem de e-mail. 401: `EMAIL_ENTRADA_SEGREDO_WEBHOOK` divergente. 5xx: erro de aplicação. Linha em `entregas_recebidas` com `estado = 'pendente'` antiga: etapa `entradas` do `tique` parada (RB-04).
 4. Chegou ao FeedSM e foi descartado: log de eventos de integração com o motivo (remetente não cadastrado, anexo bloqueado, tamanho, laço de resposta automática detectado).
 
 **Ação.** Corrigir DNS, segredo ou regra. Para mensagens perdidas no provedor, reprocessar pelo painel do provedor, se ele permitir (a verificar conforme o provedor). Remetente não cadastrado legítimo: o administrador cadastra o usuário ou ajusta a regra (RN-550 a RN-599).
@@ -303,25 +308,39 @@ order by f.enviado_em desc;
 
 ### RB-11: reset da instalação de demonstração
 
-**Sintoma.** Rotina diária (proposta: 04:00) ou apresentação que deixou a demonstração com dados alterados.
+**Sintoma.** Rotina diária (job `reset_demo`, Schedule `diario-demo` às 03h00 de Brasília, filas-jobs-e-sla.md SD-130 e SD-132) ou apresentação que deixou a demonstração com dados alterados.
 
 **Regra.** O reset **nunca** usa `supabase db reset --remote` (apaga o banco hospedado; a skill proíbe em script). O reset é feito pela própria aplicação, com as funções de lote do modo demonstração (P-008, RF-400 a RF-419, RN-650 a RN-699).
 
-**Diagnóstico.** Conferir que a instalação é a `demo` do inventário e que `FEEDSM_PERMITE_DEMO=true` está só nela.
+**Diagnóstico.** Conferir que a instalação é a `demo` do inventário e que `FEEDSM_PERMITE_DEMO=true` está só nela. Última execução:
+
+```sql
+select gatilho, chave_execucao, inicio_em, fim_em, resultado, detalhes, erro
+from public.execucoes_job
+where nome = 'reset_demo'
+order by inicio_em desc
+limit 3;
+```
+
+Linha `em_execucao` presa há mais de 6 minutos (3 vezes a duração máxima) vira `erro` com `erro = 'abandonada'` na próxima execução (SD-107); a exclusão mútua pelo índice `uq_execucoes_job_em_execucao` impede dois resets ao mesmo tempo.
 
 **Ação.**
-1. Agendador chama a rota de reset da demo (nome provisório `/api/agendador/demo-reset`), protegida por `CRON_SECRET`, que só executa quando `FEEDSM_PERMITE_DEMO=true` e o slug é `demo`.
-2. A rota remove o lote de demonstração carregado (uma instalação tem no máximo um lote, RN-652 em diante: registros, notas, anexos, aprovações, vínculos, usuários fictícios; a auditoria do lote fica, P-029) e carrega um lote novo do cenário "Empresa Exemplo", com datas relativas ao dia.
+1. O Schedule `diario-demo` chama a função agendada `app/api/interno/diario`, privada e sem rota pública (ADR 0020), que executa o job `reset_demo` só quando `FEEDSM_PERMITE_DEMO=true` e a instalação é a dedicada de demonstração.
+2. O job remove o lote de demonstração carregado (uma instalação tem no máximo um lote, RN-652 em diante: registros, notas, anexos, aprovações, vínculos, usuários fictícios; a auditoria do lote fica, P-029) e carrega um lote novo do cenário "Empresa Exemplo", com datas relativas ao dia.
 3. Configuração de marca e o administrador real da demo não fazem parte do lote e permanecem.
-4. Reset manual: botão "Restaurar demonstração" no painel, mesmo caminho.
+4. Reset manual: botão "Restaurar demonstração" no painel (`/administracao/modo-demonstracao`), que chama a mesma função com `gatilho = 'manual'`.
 
 **Verificação.** Contagem de registros igual à do cenário padrão (cerca de 900, 300 usuários fictícios); nenhum registro sem identificador de lote além da configuração base; painel de SLA com dados do dia.
 
 **Comunicação.** Nenhuma externa. Falha do reset: aviso no canal interno antes da próxima apresentação agendada.
 
 > **Dado** a instalação `metalpar` com `FEEDSM_PERMITE_DEMO=false`,
-> **Quando** alguém chama a rota de reset da demo com o `CRON_SECRET` correto,
-> **Então** a rota responde recusando a operação e nenhum registro é removido.
+> **Quando** o job `reset_demo` é disparado (Schedule ou botão do painel),
+> **Então** o job grava em `execucoes_job` a linha `reset_demo` com `resultado = 'erro'` e `erro = 'demonstracao_nao_permitida'`, e nenhum registro é removido.
+
+> **Dado** a instalação `demo` e uma requisição externa a `https://demo.feedsm.com.br/api/interno/diario`,
+> **Quando** a requisição chega,
+> **Então** recebe 404, porque a função agendada não atende como rota pública (estrutura-do-repositorio.md SD-060, a verificar no preview).
 
 ### RB-12: rotação de segredos
 
@@ -335,9 +354,10 @@ order by f.enviado_em desc;
 | --- | --- |
 | `SUPABASE_SECRET_KEY` | Criar chave nova no painel do Supabase (Settings, API Keys); trocar em Production (e Preview, se existir) da instalação; redeploy; confirmar que tudo usa a nova (log sem erro de autenticação, seed e jobs funcionando); só então apagar a antiga, o que não pode ser desfeito (segundo a skill, a partir de supabase.com/docs/guides/api/api-keys) |
 | Senha do banco (`POSTGRES_*`) | Trocar no painel do Supabase; conferir se a integração atualiza as variáveis sozinha ou se é preciso editar (a verificar na página da integração); atualizar a credencial do job de dump; redeploy |
-| `FEEDSM_CHAVE_CIFRAGEM` | Exige recifrar os segredos guardados no banco: procedimento de rotação com chave antiga e nova ativas ao mesmo tempo (detalhe no ADR de segredos, Fase 2); até lá, rotação planejada com janela |
-| `CRON_SECRET` | Trocar no app e no agendador ao mesmo tempo; redeploy; conferir a próxima execução (RB-04) |
-| Provedor de e-mail, Slack, Teams, antivírus | Gerar novo no painel do provedor; trocar na Vercel; redeploy; revogar o antigo |
+| Senha do papel `feedsm_integracao` (`FEEDSM_INTEGRACAO_POSTGRES_URL`) | `\password feedsm_integracao` no `psql` do dono do banco (PV-16); trocar a variável em Production; redeploy; conferir uma chamada de webhook de teste; a senha antiga para de valer no `\password` |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` e `FEEDSM_CHAVE_DADOS` | Cadastrar a chave atual em `..._ANTERIOR` e a nova no nome principal; redeploy; rodar o job manual `recifrar_segredos`, que regrava tudo com a versão nova e registra em `execucoes_job` e na auditoria; conferir `restantes = 0`; remover `..._ANTERIOR`; redeploy (ADR 0023, CTRL-019) |
+| Provedor de e-mail (`EMAIL_PROVEDOR_CHAVE_API`, `EMAIL_ENTRADA_SEGREDO_WEBHOOK`), antivírus (`ANTIVIRUS_CHAVE_API`), `FEEDSM_ALERTA_OPERADOR_URL`, `FEEDSM_PULSO_URL` | Gerar novo no painel do provedor; trocar na Vercel; redeploy; revogar o antigo |
+| Bot token e Signing Secret do Slack, URL do Workflows do Teams | Ficam no banco, cifrados: gerar no Slack ou recriar o fluxo no Teams, cadastrar o novo pelo painel de integrações, revogar o antigo; sem redeploy |
 | Tokens de origem de integração (entrada) | Regenerar no painel da instalação (mostrado uma vez); entregar ao responsável da origem pelo cofre da equipe; o antigo deixa de valer |
 | Segredos de webhook de saída | Regenerar por destino; combinar com o responsável do destino o momento da troca |
 | `VERCEL_TOKEN` de operador | Revogar em Account Settings, Tokens; criar novo com escopo mínimo e expiração; guardar em `.env`, nunca em `--token` |
@@ -398,7 +418,7 @@ Separar: laço de configuração (ex.: alerta que oscila sem deduplicação), to
 
 | Assunto | Documento | O que conferir |
 | --- | --- | --- |
-| Mecanismo do agendador e tabela de execuções | ADR de jobs da arquiteta | RB-04, RB-05, RB-11 |
+| Mecanismo de agendamento e tabela de execuções | ADR 0020, `10-system-design/filas-jobs-e-sla.md` (SD-107, SD-132) | RB-04, RB-05, RB-11 |
 | Nomes de tabelas (`fila_envios`, `entregas_webhook`, `entregas_recebidas`, `execucoes_job`, `notas_privadas`) | `05-dados/modelo-de-dados.md` | Consultas SQL |
 | Desativação de usuário encerra sessões | `06-acessos-e-administracao/` | RB-09 |
 | Limites e desativação automática de origens e destinos | `07-integracoes/` (RN-550 a RN-599) | RB-06, RB-13 |

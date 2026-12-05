@@ -13,11 +13,11 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 | Tipo | Rótulo na interface | Finalidade |
 | --- | --- | --- |
 | Pública | "Resposta ao solicitante" | Conversa com solicitante, beneficiário e pessoas em cópia. Gera notificação para eles |
-| Privada | "Nota interna" | Registro de trabalho entre times. Nunca chega a quem não é agente com acesso ao registro |
+| Privada | "Nota privada" | Registro de trabalho entre times. Nunca chega a quem não é agente com acesso ao registro |
 
 **Por quê.** Os rótulos dizem quem vai ler, que é o que importa na hora de escrever. Os nomes técnicos seguem o glossário.
 
-**Aceite.** **Dado** o editor de notas do INC0004512, **Quando** o agente o abre, **Então** vê as duas abas "Resposta ao solicitante" e "Nota interna", com a aba ativa destacada por cor e texto, não só por cor.
+**Aceite.** **Dado** o editor de notas do INC0004512, **Quando** o agente o abre, **Então** vê as duas abas "Resposta ao solicitante" e "Nota privada", com a aba ativa destacada por cor e texto, não só por cor.
 
 ### RN-351. Quem escreve e quem lê (MVP)
 
@@ -38,21 +38,21 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 "Acesso ao registro" segue RN-521 a RN-525 (grupos-e-times) e os níveis por tipo de RF-327. Um agente que é solicitante de um registro atendido por outro grupo é tratado só como solicitante naquele registro (RN-372).
 
-**Aceite.** **Dado** o beneficiário Bruno Carvalho, **Quando** ele tenta enviar pela API uma nota com `visibilidade = privada` no RITM0001311, **Então** a API recusa com "Você não pode escrever notas internas." e nada é gravado.
+**Aceite.** **Dado** o beneficiário Bruno Carvalho, **Quando** ele tenta enviar pela API uma nota com `visibilidade = privada` no RITM0001311, **Então** a API recusa com "Você não pode escrever notas privadas." e nada é gravado.
 
 ### RN-352. Padrão do editor do agente (MVP)
 
-**Regra.** Para agentes, o editor abre na aba "Nota interna". Enviar uma "Resposta ao solicitante" mostra no botão o destino ("Enviar resposta para Ana Ribeiro e 1 pessoa em cópia"). Ao trocar de aba com texto digitado, o texto é mantido e a cor e o rótulo do editor mudam.
+**Regra.** Para agentes, o editor abre na aba "Nota privada". Enviar uma "Resposta ao solicitante" mostra no botão o destino ("Enviar resposta para Ana Ribeiro e 1 pessoa em cópia"). Ao trocar de aba com texto digitado, o texto é mantido e a cor e o rótulo do editor mudam.
 
 **Por quê.** Errar para o lado privado é corrigível; errar para o lado público não é.
 
-**Aceite.** **Dado** um agente que abre o INC0004512, **Quando** o editor carrega, **Então** a aba ativa é "Nota interna" e o botão diz "Salvar nota interna".
+**Aceite.** **Dado** um agente que abre o INC0004512, **Quando** o editor carrega, **Então** a aba ativa é "Nota privada" e o botão diz "Salvar nota privada".
 
 ## 2. Nota pública por e-mail
 
 ### RN-353. Resposta por e-mail vira nota pública (MVP)
 
-**Regra.** Uma resposta ao e-mail de notificação de um registro, enviada por solicitante, beneficiário, pessoa em cópia ou agente com acesso, vira nota pública do registro, com o texto sem a parte citada e os anexos permitidos (RN-013). Agente que responde por e-mail sempre gera nota pública; nota interna por e-mail não existe. O reconhecimento do registro (threading) segue RN-577 e a autenticação do remetente, RN-578. Registro terminal segue RN-011.
+**Regra.** Uma resposta ao e-mail de notificação de um registro, enviada por solicitante, beneficiário, pessoa em cópia ou agente com acesso, vira nota pública do registro, com o texto sem a parte citada e os anexos permitidos (RN-013). Agente que responde por e-mail sempre gera nota pública; nota privada por e-mail não existe. O reconhecimento do registro (threading) segue RN-577 e a autenticação do remetente, RN-578. Registro terminal segue RN-011.
 
 **Aceite.** **Dado** o INC0004512 em `em_espera` com `aguardando_usuario`, **Quando** João Mendes responde o e-mail com "Reiniciei e continua igual" e um print, **Então** o texto e o print viram nota pública de João, e o INC volta para `em_atendimento` (RN-315).
 
@@ -88,29 +88,29 @@ A garantia está no banco: notas privadas ficam em estrutura separada (P-004) co
 
 ### RN-356. Aviso de nota privada para o time, sem conteúdo (MVP)
 
-**Regra.** O evento "nova nota interna" notifica responsável e menções dentro do app com o trecho. Por e-mail, Slack e Teams, vai só o aviso sem conteúdo: "Nova nota interna de Lucas Ferreira no INC0004512" e o link, que exige login.
+**Regra.** O evento "nova nota privada" notifica responsável e menções dentro do app com o trecho. Por e-mail, Slack e Teams, vai só o aviso sem conteúdo: "Nova nota privada de Lucas Ferreira no INC0004512" e o link, que exige login.
 
 **Por quê.** O time precisa saber que há algo novo; o conteúdo não pode trafegar fora do FeedSM.
 
-**Aceite.** **Dado** a agente Juliana mencionada numa nota interna do INC0004512, **Quando** recebe o e-mail de menção, **Então** o e-mail diz "Lucas Ferreira mencionou você numa nota interna do INC0004512" e não traz o texto da nota.
+**Aceite.** **Dado** a agente Juliana mencionada numa nota privada do INC0004512, **Quando** recebe o e-mail de menção, **Então** o e-mail diz "Lucas Ferreira mencionou você numa nota privada do INC0004512" e não traz o texto da nota.
 
 ### RN-357. Webhook de saída (MVP)
 
 **Regra.** Eventos de nota privada não existem no catálogo de eventos de webhook de saída; o payload de qualquer evento (ex.: `registro.atualizado`) nunca inclui notas privadas. Ver RN-580 e RN-595 a RN-598.
 
-**Aceite.** **Dado** um webhook de saída assinando todos os eventos do INC0004512, **Quando** um agente escreve nota interna, **Então** nenhuma entrega é feita para esse evento.
+**Aceite.** **Dado** um webhook de saída assinando todos os eventos do INC0004512, **Quando** um agente escreve nota privada, **Então** nenhuma entrega é feita para esse evento.
 
 ### RN-358. Exportação (MVP)
 
-**Regra.** Exportação (CSV, PDF do registro) respeita o papel de quem exporta: com papel de agente e acesso ao registro, notas privadas entram só se a pessoa marcar "Incluir notas internas", e o arquivo recebe o rodapé "Contém notas internas. Não encaminhe ao solicitante."; o solicitante nunca exporta nota privada. A exportação com notas internas é auditada.
+**Regra.** Exportação (CSV, PDF do registro) respeita o papel de quem exporta: com papel de agente e acesso ao registro, notas privadas entram só se a pessoa marcar "Incluir notas privadas", e o arquivo recebe o rodapé "Contém notas privadas. Não encaminhe ao solicitante."; o solicitante nunca exporta nota privada. A exportação com notas privadas é auditada.
 
-**Aceite.** **Dado** o solicitante João, **Quando** ele usa "Baixar histórico em PDF" do INC0004512 no portal, **Então** o PDF tem só notas públicas e não tem o rodapé de notas internas.
+**Aceite.** **Dado** o solicitante João, **Quando** ele usa "Baixar histórico em PDF" do INC0004512 no portal, **Então** o PDF tem só notas públicas e não tem o rodapé de notas privadas.
 
 ### RN-359. Busca e API (MVP)
 
 **Regra.** A busca global indexa notas privadas em índice consultável só por quem pode lê-las; o solicitante que busca um termo presente só numa nota privada não recebe o registro como resultado por causa daquele termo. A API aplica a RLS da sessão ou do escopo do token; não há parâmetro que inclua notas privadas para quem não pode lê-las.
 
-**Aceite.** **Dado** a palavra "senhaprovisoria" escrita só numa nota interna do INC0004512, **Quando** o solicitante João busca "senhaprovisoria", **Então** a busca não retorna nada.
+**Aceite.** **Dado** a palavra "senhaprovisoria" escrita só numa nota privada do INC0004512, **Quando** o solicitante João busca "senhaprovisoria", **Então** a busca não retorna nada.
 
 ## 4. Anexos, conversão e menções
 
@@ -118,27 +118,27 @@ A garantia está no banco: notas privadas ficam em estrutura separada (P-004) co
 
 **Regra.** Anexo enviado numa nota tem a visibilidade dela e não pode ser movido para outra nota. A URL assinada (RN-013) só é gerada depois de checar a leitura daquela nota. Anexos do formulário do RITM são públicos para quem lê o RITM.
 
-**Aceite.** **Dado** o print "log_firewall.png" anexado numa nota interna do INC0004512, **Quando** o solicitante tenta baixar pelo identificador do anexo, **Então** recebe "não encontrado" e nenhuma URL é gerada.
+**Aceite.** **Dado** o print "log_firewall.png" anexado numa nota privada do INC0004512, **Quando** o solicitante tenta baixar pelo identificador do anexo, **Então** recebe "não encontrado" e nenhuma URL é gerada.
 
 ### RN-361. Privada não vira pública (MVP)
 
-**Regra.** Não existe conversão de nota privada em pública, nem o contrário. O agente pode usar "Copiar para resposta ao solicitante", que abre o editor público com o texto da nota interna para revisão; ao enviar, nasce uma nota pública nova, e a nota interna continua igual. Anexos não são copiados: o agente anexa de novo o que quiser tornar público.
+**Regra.** Não existe conversão de nota privada em pública, nem o contrário. O agente pode usar "Copiar para resposta ao solicitante", que abre o editor público com o texto da nota privada para revisão; ao enviar, nasce uma nota pública nova, e a nota privada continua igual. Anexos não são copiados: o agente anexa de novo o que quiser tornar público.
 
 **Por quê.** Conversão no lugar mudaria a visibilidade de algo que já foi escrito pensando em outro público.
 
-**Aceite.** **Dado** uma nota interna com um anexo, **Quando** o agente usa "Copiar para resposta ao solicitante" e envia, **Então** existe uma nota pública nova sem o anexo e a nota interna continua privada.
+**Aceite.** **Dado** uma nota privada com um anexo, **Quando** o agente usa "Copiar para resposta ao solicitante" e envia, **Então** existe uma nota pública nova sem o anexo e a nota privada continua privada.
 
 ### RN-362. Menções (MVP)
 
-**Regra.** Digitar `@` e o nome menciona uma pessoa. Em nota interna, só podem ser mencionadas pessoas que leem notas privadas daquele registro; em resposta ao solicitante, qualquer pessoa que leia o registro. A menção gera notificação (RN-456) e evento no feed da pessoa (RN-037). Mencionar um grupo (`@Infraestrutura`) notifica o coordenador do grupo (fase 2: todos os membros com opção).
+**Regra.** Digitar `@` e o nome menciona uma pessoa. Em nota privada, só podem ser mencionadas pessoas que leem notas privadas daquele registro; em resposta ao solicitante, qualquer pessoa que leia o registro. A menção gera notificação (RN-456) e evento no feed da pessoa (RN-037). Mencionar um grupo (`@Infraestrutura`) notifica o coordenador do grupo (fase 2: todos os membros com opção).
 
-**Aceite.** **Dado** uma nota interna do INC0004512, **Quando** o agente digita "@Pau", **Então** a lista sugere só agentes com acesso ao INC0004512, e Paula Gomes (pessoa em cópia, sem acesso a notas internas) não aparece.
+**Aceite.** **Dado** uma nota privada do INC0004512, **Quando** o agente digita "@Pau", **Então** a lista sugere só agentes com acesso ao INC0004512, e Paula Gomes (pessoa em cópia, sem acesso a notas privadas) não aparece.
 
 ### RN-363. Menção não concede acesso (MVP)
 
 **Regra.** Mencionar não dá acesso a ninguém. Se o texto mencionar, por API ou colagem, alguém sem acesso, a nota é gravada sem o vínculo de menção para essa pessoa, ela não é notificada e o autor vê "Paulo Reis não tem acesso a este registro e não foi notificado."
 
-**Aceite.** **Dado** uma nota interna enviada pela API com menção a um usuário sem acesso ao registro, **Quando** a nota é gravada, **Então** nenhuma notificação é enviada a esse usuário.
+**Aceite.** **Dado** uma nota privada enviada pela API com menção a um usuário sem acesso ao registro, **Quando** a nota é gravada, **Então** nenhuma notificação é enviada a esse usuário.
 
 ## 5. Edição e exclusão
 
@@ -164,21 +164,21 @@ A garantia está no banco: notas privadas ficam em estrutura separada (P-004) co
 
 ### RN-366. Notas de tarefa filha visíveis no pai para agentes (MVP)
 
-**Regra.** A linha do tempo de RITM, INC, PRB e CHG mostra, para agentes com acesso ao pai, também as notas internas das tarefas filhas (SCTASK, ITASK, PTASK, CTASK), identificadas com o número da tarefa ("SCTASK0002047: Criado usuário no ERP"), com filtro "Mostrar notas das tarefas". Quem não pode ler aquela tarefa não vê as notas dela no pai.
+**Regra.** A linha do tempo de RITM, INC, PRB e CHG mostra, para agentes com acesso ao pai, também as notas privadas das tarefas filhas (SCTASK, ITASK, PTASK, CTASK), identificadas com o número da tarefa ("SCTASK0002047: Criado usuário no ERP"), com filtro "Mostrar notas das tarefas". Quem não pode ler aquela tarefa não vê as notas dela no pai.
 
-**Aceite.** **Dado** o RITM0001311 com a SCTASK0002055 e uma nota interna nela, **Quando** o agente do grupo do RITM abre o RITM, **Então** vê a nota marcada "SCTASK0002055" na linha do tempo.
+**Aceite.** **Dado** o RITM0001311 com a SCTASK0002055 e uma nota privada nela, **Quando** o agente do grupo do RITM abre o RITM, **Então** vê a nota marcada "SCTASK0002055" na linha do tempo.
 
 ### RN-367. Notas e o caso especial da SCTASK (MVP)
 
-**Regra.** O agente com acesso só à SCTASK (RN-115) lê: as notas da própria tarefa; as notas públicas e as notas internas do RITM pai. Não lê notas de outras SCTASK do mesmo RITM, nem notas de outros RITM da REQ. Escreve nota interna na tarefa e no RITM pai, e resposta ao solicitante no RITM pai. A linha do tempo do RITM, vista por ele, omite as notas de tarefas irmãs.
+**Regra.** O agente com acesso só à SCTASK (RN-115) lê: as notas da própria tarefa; as notas públicas e as notas privadas do RITM pai. Não lê notas de outras SCTASK do mesmo RITM, nem notas de outros RITM da REQ. Escreve nota privada na tarefa e no RITM pai, e resposta ao solicitante no RITM pai. A linha do tempo do RITM, vista por ele, omite as notas de tarefas irmãs.
 
 **Por quê.** Ele precisa do contexto do item e de falar com o solicitante, não do trabalho dos outros times.
 
-**Aceite.** **Dado** a agente Débora, só com acesso à SCTASK0002055, e a SCTASK0002056 do mesmo RITM com uma nota interna do grupo "Sistemas Corporativos", **Quando** Débora abre o RITM0001311, **Então** vê as notas do RITM e não vê a nota da SCTASK0002056.
+**Aceite.** **Dado** a agente Débora, só com acesso à SCTASK0002055, e a SCTASK0002056 do mesmo RITM com uma nota privada do grupo "Sistemas Corporativos", **Quando** Débora abre o RITM0001311, **Então** vê as notas do RITM e não vê a nota da SCTASK0002056.
 
-### RN-368. Tarefas filhas só têm notas internas (MVP)
+### RN-368. Tarefas filhas só têm notas privadas (MVP)
 
-**Regra.** SCTASK, ITASK, PTASK e CTASK aceitam só nota interna. A conversa com o solicitante acontece no pai; o editor da tarefa oferece "Responder ao solicitante no RITM0001311", que abre o editor público do pai.
+**Regra.** SCTASK, ITASK, PTASK e CTASK aceitam só nota privada. A conversa com o solicitante acontece no pai; o editor da tarefa oferece "Responder ao solicitante no RITM0001311", que abre o editor público do pai.
 
 **Aceite.** **Dado** a SCTASK0002055, **Quando** o agente abre o editor, **Então** não há aba "Resposta ao solicitante", e sim o atalho para responder no RITM pai.
 
@@ -198,9 +198,9 @@ A garantia está no banco: notas privadas ficam em estrutura separada (P-004) co
 
 ### RN-372. Agente que é solicitante (MVP)
 
-**Regra.** Num registro em que o agente é solicitante e que não está ao alcance dos seus grupos, ele é tratado como solicitante: não lê nem escreve notas internas, e o editor dele mostra só "Resposta ao time".
+**Regra.** Num registro em que o agente é solicitante e que não está ao alcance dos seus grupos, ele é tratado como solicitante: não lê nem escreve notas privadas, e o editor dele mostra só "Resposta ao time".
 
-**Aceite.** **Dado** o agente Lucas, solicitante do RITM0001360 atendido por "Acessos e Identidade", **Quando** ele abre o RITM, **Então** não vê as notas internas e não tem a aba "Nota interna".
+**Aceite.** **Dado** o agente Lucas, solicitante do RITM0001360 atendido por "Acessos e Identidade", **Quando** ele abre o RITM, **Então** não vê as notas privadas e não tem a aba "Nota privada".
 
 ### RN-373. Toda saída nova passa por teste de isolamento (MVP)
 

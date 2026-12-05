@@ -70,7 +70,7 @@ Métricas do MVP (emitidas por `lib/observabilidade/metricas.ts`, que envolve `m
 | `webhook.processado` | total do lote | `resultado` (`criado`, `deduplicado`, `correlacionado`, `resolvido`, `erro`) | Consumidor |
 | `email.recebido` | 1 | `resultado` (`nota`, `novo`, `quarentena`, `descartado`) | `receberEmail` |
 | `slack.interacao` | 1 | `acao` (`assumir`, `aprovar`), `resultado` (`ok`, `sem_permissao`, `assinatura_invalida`, `ja_decidido`) | Rota de interações |
-| `job.execucao` | 1 | `job` (`tique`, `retencao`, `demo`, `cotas`), `etapa` (`sla`, `entradas`, `eventos`, `envios`, `webhooks`, `antivirus`), `resultado` (`ok`, `parcial`, `erro`) | Toda função agendada, uma vez por etapa |
+| `job.execucao` | 1 | `job` (nome de `execucoes_job.nome`, filas-jobs-e-sla.md SD-132: `tique`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`), `etapa` do tique (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`), `resultado` (`ok`, `parcial`, `erro`) | Toda função agendada, uma vez por etapa |
 | `job.duracao_ms` | duração | `job`, `etapa` | Idem |
 | `job.processados` | total | `job`, `etapa` | Idem |
 | `sla.limiar_cruzado` | total do tick | `limiar` (`75`, `100`) | Job de SLA |
@@ -102,10 +102,10 @@ O que precisa existir em toda instalação, inclusive no Hobby e no Free, vem do
 | Falhas de envio nas últimas 24 h por canal | `estado = 'falhou'` | Número com link para a lista |
 | Entregas de webhook de saída em falha e destinos desativados | `entregas_webhook`, `webhooks_saida` | Lista |
 | Última execução e resultado de cada job | `execucoes_job` | "SLA: ok às 10:41:02" |
-| Atraso do relógio de SLA | `now() - max(terminado_em) where job = 'sla' and status = 'ok'` | Minutos |
+| Atraso do relógio de SLA | `now() - max(fim_em) from execucoes_job where nome = 'sla' and resultado = 'ok'` | Minutos |
 | Eventos recebidos por origem e resultado nas últimas 24 h | `eventos_recebidos` | Tabela |
 | Anexos em verificação há mais de 2 minutos | `anexos.verificacao = 'pendente'` | Número |
-| Tamanho do banco e do Storage contra a cota do plano | Job `medir-cotas` (LC-13) | Percentual |
+| Tamanho do banco e do Storage contra a cota do plano | Job `verificacao_cotas` (LC-13, filas-jobs-e-sla.md SD-131) | Percentual |
 | Dump diário (enquanto Free) | Registro do job de dump | Data do último |
 
 O painel lê por funções `security definer` que só devolvem contagens e datas, nunca conteúdo, liberadas a `administrador` e `auditor`.
@@ -145,7 +145,7 @@ Alerta de "fila parada" não pode sair pela fila parada, e alerta de "SLA parado
 | --- | --- | --- |
 | Monitor externo de disponibilidade | Serviço do operador consulta `GET /api/saude` a cada minuto (RNF-015); escolha do serviço a fazer pelo operador (fora do produto) | Instalação fora do ar, banco inacessível |
 | Batimento do tique (dead man's switch) | A cada execução bem-sucedida, o tique chama `FEEDSM_PULSO_URL` (serviço de batimento do operador); a ausência de batimento por 5 min gera o alerta no serviço externo | Agendador parado, função agendada com erro, deploy sem o `schedules` |
-| Vigia mútuo (filas-jobs-e-sla.md SD-108) | O tique confere a última execução do SLA no `pg_cron`; `privado.avaliar_slas` confere a última execução `ok` da etapa `envios`. O batimento do tique não mede o SLA, porque o SLA também roda no `pg_cron` (SD-103 de lá) | SLA parado no banco com o tique vivo; envios parados com o banco vivo |
+| Vigia mútuo (filas-jobs-e-sla.md SD-108) | O tique confere a última execução do SLA no `pg_cron`; `privado.avaliar_slas` confere a última execução `ok` do `tique` (que inclui a etapa `envios`). O batimento do tique não mede o SLA, porque o SLA também roda no `pg_cron` (SD-103 de lá) | SLA parado no banco com o tique vivo; envios parados com o banco vivo |
 | Envio direto ao canal do operador | Alertas técnicos detectados pelo app (fila velha, cota) são enviados **diretamente** por HTTP para `FEEDSM_ALERTA_OPERADOR_URL` (por exemplo, webhook de entrada do canal de operação), sem passar por `fila_envios` | Fila parada, provedor de e-mail fora |
 
 Se o tique e o `pg_cron` pararem juntos, o batimento ausente e o monitor de `/api/saude` cobrem. Os alertas enviados ao canal do operador seguem SD-082: só sinais técnicos. O serviço de monitor e o canal ficam no ambiente do fornecedor, fora das instalações (SD-088).
@@ -156,7 +156,7 @@ Se o tique e o `pg_cron` pararem juntos, o batimento ausente e o monitor de `/ap
 - Verifica, com tempo limite total de 250 ms (meta de 300 ms do RNF-087): (1) o banco responde, por uma RPC `public.saude()` `security definer`, executável por `anon`, que devolve três booleanos: banco ok, fila sem item pendente há mais de 15 min, tick de SLA há menos de 5 min; (2) nada mais. Provedor de e-mail, Slack e antivírus não entram: falha deles é degradação controlada (RNF-021) e não deve marcar a instalação como fora do ar.
 - `falha` = banco não respondeu; `degradado` = banco ok e fila ou SLA atrasados. O detalhe fica no painel técnico.
 - Limite de taxa por IP igual ao do portal anônimo (CTRL-009), para não virar alvo de esgotamento do banco.
-- Esta regra prevalece sobre a linha "Leitura" de filas-jobs-e-sla.md SD-107, que previa devolver a idade da última execução de `sla` e `envios`: a rota é anônima, e a idade fica no painel técnico (SD-084).
+- A linha "Leitura" de filas-jobs-e-sla.md SD-107 segue esta regra: a rota é anônima e devolve só o estado; a idade da última execução `ok` de `tique` e `sla` fica no painel técnico (SD-084).
 
 ## 4. Operação de várias instalações
 
@@ -214,11 +214,11 @@ Nenhuma rota de diagnóstico, despejo de estado ou teste existe em produção; o
 | Suspeita de nota privada fora do lugar | Relato, teste de isolamento por canal | RB-08 |
 | Logins falhos de administrador, chave de API criada fora do horário | Alerta CTRL-032 | RB-09 |
 | Aviso de pausa do Supabase Free | E-mail | RB-10 |
-| `job.execucao{job=demo}` com erro | Canal do operador | RB-11 |
+| `job.execucao{job=reset_demo}` com erro | Canal do operador | RB-11 |
 | Vazamento ou saída de pessoa com acesso | Processo de segurança | RB-12 |
 | `webhook.recebido{resultado=limite}` ou `auth_falha` em pico | Custom Metrics, alerta CTRL-032 | RB-13 |
 
-Os runbooks RB-04, RB-05 e RB-11 citam nomes provisórios (`fila_notificacoes`, `eventos_integracao`, `/api/agendador/notificacoes`, `/api/agendador/demo-reset`). Os nomes canônicos são `fila_envios`, `eventos_recebidos` e os jobs sem rota de SD-060 (o tique do ADR 0020); a atualização dos runbooks fica para quem mantém `08-processos/` depois do ADR 0020.
+Os runbooks RB-04, RB-05 e RB-11 usam os nomes canônicos: tabelas `fila_envios`, `entregas_webhook`, `eventos_recebidos` e `execucoes_job` (com `gatilho`, `chave_execucao`, `restantes` e `detalhes`), e os jobs sem rota de SD-060 (`tique` e suas etapas, `sla` do `pg_cron`, `reset_demo`).
 
 ## 6. Critérios de aceite
 

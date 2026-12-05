@@ -115,7 +115,7 @@ Execução abandonada (instância caiu) fica registrada como `resultado = 'erro'
 | Execução presa | Linha `em_execucao` mais velha que 3 vezes a duração máxima do job vira `erro` com `erro = 'abandonada'` no início da próxima execução, que então prossegue |
 | Jobs de alta frequência | O `tique` grava uma linha por execução com `nome = 'tique'` e as contagens de cada etapa (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`) em `detalhes`; o `pg_cron` de SLA grava `nome = 'sla'`. Não usam exclusão mútua (o `skip locked` permite execuções paralelas) e ficam fora do predicado de `uq_execucoes_job_em_execucao`; gravam uma linha só, no fim da execução, já com o resultado final (`ok`, `parcial` ou `erro`). São 1.440 linhas por dia por job no Pro, cerca de 90 mil em 30 dias: volume pequeno, e toda execução prova vida |
 | Retenção | 30 dias (job `retencao_lgpd`) |
-| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, e `/api/saude` (RNF-087) devolve só a idade da última execução `ok` de `tique` e `sla` |
+| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, com a idade da última execução `ok` de `tique` e `sla`; `/api/saude` (RNF-087), anônima, devolve só o estado (`ok`, `degradado`, `falha`), conforme observabilidade-e-operacao.md SD-087 |
 
 ### SD-108. Vigia mútuo (MVP)
 
@@ -572,9 +572,9 @@ Lista para a reconciliação de `05-dados/esquema-sql-inicial.sql` e `modelo-de-
 
 | Documento | Ajuste |
 | --- | --- |
-| `08-processos/operacao-e-runbooks.md` RB-04 e RB-05 | Trocar `fila_notificacoes` por `fila_envios` e as colunas da consulta de `execucoes_job` por `nome`, `inicio_em`, `fim_em`, `resultado`, `erro`; a rota `/api/agendador/sla` e o `CRON_SECRET` deixam de existir (Schedule com alvo `function` e SLA no `pg_cron`); diagnóstico por `execucoes_job`, `cron.job_run_details` e `vercel schedules executions list tique` |
-| `07-integracoes/saida-chat-email-whatsapp-sms.md` seção 1.1 | `eventos_saida` passa a ser `eventos_atividade.despachado_em`; `entregas_saida` passa a ser `fila_envios` e `entregas_webhook` |
-| `07-integracoes/entrada-api-webhooks-email.md` seções 4 e 5 | Fila de entrada é `entregas_recebidas`; `alertas_integracao` corresponde a `eventos_recebidos` |
+| `08-processos/operacao-e-runbooks.md` RB-04, RB-05 e RB-11 | Feito na consolidação: `fila_envios`, consulta de `execucoes_job` com as colunas novas, jobs `tique`, `sla` e `reset_demo` sem rota HTTP; diagnóstico por `execucoes_job`, `cron.job_run_details` e `vercel schedules executions list tique` |
+| `07-integracoes/saida-chat-email-whatsapp-sms.md` seção 1.1 | Feito na consolidação: outbox em `eventos_atividade` com `despachado_em`, fan-out para `fila_envios`, `notificacoes_app` e `entregas_webhook` (RN-581) |
+| `07-integracoes/entrada-api-webhooks-email.md` seções 4 e 5 | Feito na consolidação: fila de entrada é `entregas_recebidas`; alertas em `eventos_recebidos` |
 | `limites-e-custos.md` LC-04 e LC-14 | Fechadas por este documento e pela ADR 0020 |
 
 ## 14. Itens a verificar

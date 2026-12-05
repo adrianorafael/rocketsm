@@ -92,6 +92,10 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | `privado.integracao_alcanca(bigint)` | boolean | A origem criou o registro ou ele está num grupo alcançado, e não é sensível. |
 | `privado.integracao_criou(bigint)` | boolean | A origem atual criou o registro. |
 | `privado.item_disponivel_api(bigint)` | boolean | Item de catálogo publicado, marcado `disponivel_api` e não sensível. |
+| `privado.id_correlacao_atual()` | uuid | Lê `feedsm.id_correlacao` da transação; valor malformado vira nulo. Default de `id_correlacao` em fila, entregas, eventos e auditoria (seção 1 do esquema). |
+| `privado.chat_preparar(uuid)` e `privado.chat_encerrar(text)` | text e void | Só para as RPCs de chat (seção 8.2): conferem a origem `chat`, trocam e restauram `request.jwt.claims` dentro da transação. Não são `stable`. A provar no Supabase real. |
+
+As funções do relógio de SLA (`somar_minutos_uteis`, `minutos_uteis_entre`, `aplicar_evento_relogio`, `avaliar_slas` e as demais da seção 13.1 do esquema) também ficam em `privado`, como `security definer` e com `execute` revogado de `public`, `anon` e `authenticated`. Rodam por gatilho ou pelo `pg_cron` e não dependem de quem está logado. Lista completa em [modelo-de-dados.md](modelo-de-dados.md), seção 13.
 
 Por que `security definer` aqui: as funções leem `membros_grupo`, `papeis_usuario`, `participantes_tarefa`, `grupos_sensiveis_tarefa` e `origens_integracao`, que o chamador não lê por inteiro. Como a função ignora a RLS, a regra de quem é a pessoa está **dentro** dela, sempre por `(select auth.uid())` ou pela origem conferida em `privado.origem_atual()`. Nenhuma recebe o id do usuário por parâmetro.
 
@@ -153,7 +157,7 @@ grant insert (tipo, justificativa, prazo_em) on public.solicitacoes_titular to a
 grant usage on all sequences in schema public to authenticated;
 ```
 
-Tabelas sem nenhum grant para `authenticated` nem `anon`, de propósito: `respostas_sensiveis`, `eventos_limite`, `fila_envios`, `entregas_webhook`, `webhooks_saida`, `mensagens_email`, `identidades_externas`, `origens_integracao`, `grupos_origem_integracao`, `mapeamentos_integracao`, `entregas_recebidas`, `eventos_recebidos`, `chaves_idempotencia`, `lotes_demo`, `acessos_dado_pessoal`, `parametros`, `delegacoes` (lida por função), `grupos_sensiveis_tarefa` e `grupos_acesso_sensivel` (lidas pela trava sensível), `niveis_aprovacao` e `regras_aprovacao` (lidas pela função de submissão e pela tela de administração). O servidor chega nelas pela conexão direta (via 2 da skill), sempre depois de conferir o papel na sessão; as telas de administração listam o que precisam por funções `security definer` que conferem `privado.tem_papel('administrador')` dentro. As tabelas de integração recebem grants só para `feedsm_integracao` (seção 8).
+Tabelas sem nenhum grant para `authenticated` nem `anon`, de propósito: `respostas_sensiveis`, `eventos_limite`, `fila_envios`, `entregas_webhook`, `webhooks_saida`, `mensagens_email`, `identidades_externas`, `origens_integracao`, `grupos_origem_integracao`, `mapeamentos_integracao`, `entregas_recebidas`, `eventos_recebidos`, `chaves_idempotencia`, `lotes_demo`, `acessos_dado_pessoal`, `parametros`, `delegacoes` (lida por função), `grupos_sensiveis_tarefa` e `grupos_acesso_sensivel` (lidas pela trava sensível), `niveis_aprovacao` e `regras_aprovacao` (lidas pela função de submissão e pela tela de administração), `instalacoes_slack` (segredos cifrados do Slack, ADR 0023) e `lembretes_enviados` (idempotência dos avisos, SD-129). O servidor chega nelas pela conexão direta (via 2 da skill), sempre depois de conferir o papel na sessão; as telas de administração listam o que precisam por funções `security definer` que conferem `privado.tem_papel('administrador')` dentro. As tabelas de integração recebem grants só para `feedsm_integracao` (seção 8).
 
 ## 5. Políticas
 
@@ -247,6 +251,8 @@ create policy tarefas_update on public.tarefas
 -- administrador ou do coordenador muda (RN-030).
 -- Sem política de delete: registro não se apaga, se cancela.
 ```
+
+`public.submeter_carrinho(p_carrinho_id, p_titulo)` está na seção 26 do esquema. O system design (SD-140) a descreve como `security invoker`; aqui ela é `security definer`, porque o solicitante não tem grant de insert em `tarefas`, `requisicoes`, `itens_requisicao`, `aprovacoes` nem `grupos_sensiveis_tarefa`, e abrir esses grants só para o carrinho alargaria a superfície. Por ser definer, a função refaz por dentro tudo que a RLS faria: confere `auth.uid()`, `privado.usuario_ativo()` e `privado.mfa_satisfeito()` (a política restritiva de MFA da seção 5.1 não vale dentro de função definer), que o carrinho é da pessoa, e, linha a linha, item publicado, versão do item, item do portal do carrinho, `pode_solicitar` por `privado.meus_grupos()` e beneficiário ativo. Qualquer recusa desfaz a transação inteira. A RITM nasce com prioridade P3 fixa e só o primeiro nível de aprovação é criado; os níveis seguintes e a condição de etapa ficam com o workflow.
 
 A transição de estado em si (quais estados seguem quais, guardas) é regra de workflow ([../04-workflows/workflows-por-tipo.md](../04-workflows/workflows-por-tipo.md)). No MVP ela é conferida no servidor e por um gatilho de transição a definir na especificação; a RLS só decide **quem** pode alterar.
 
@@ -811,6 +817,18 @@ drop policy if exists artigos_portais_select_anon on public.artigos_portais;
 create policy artigos_portais_select_anon on public.artigos_portais
   for select to anon
   using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo));
+
+-- Slug antigo (ADR 0026): a rota resolve /portais/<slug antigo> para 301.
+-- anon só resolve slug de portal público e ativo; logado resolve qualquer um
+-- (portais é legível para logados, seção 5.11). Escrita só pelo gatilho.
+grant select on public.slugs_antigos_portal to anon, authenticated;
+drop policy if exists slugs_antigos_portal_select_anon on public.slugs_antigos_portal;
+create policy slugs_antigos_portal_select_anon on public.slugs_antigos_portal
+  for select to anon
+  using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo));
+drop policy if exists slugs_antigos_portal_select_logado on public.slugs_antigos_portal;
+create policy slugs_antigos_portal_select_logado on public.slugs_antigos_portal
+  for select to authenticated using ((select privado.usuario_ativo()));
 ```
 
 O `check (not publico_anonimo or (publicado and not sensivel))` de `itens_catalogo` impede, já no esquema, marcar como público um item sensível ou não publicado. A leitura de `instalacao` por `anon` (nome, logo, cores, provedores de login, encarregado) está na seção 5.11, limitada pelo grant de colunas da seção 4.
@@ -858,6 +876,9 @@ Risco residual registrado: quem tem a credencial `FEEDSM_INTEGRACAO_POSTGRES_URL
 | `requisicoes:ler` | select de REQ e RITM criados pela origem; SCTASK e notas privadas nunca |
 | `registros:status` | só a função `public.integracao_status_registro(numero)`: número, tipo, estado, prioridade e datas |
 | todos | insert e select das próprias linhas em `entregas_recebidas`, `eventos_recebidos`, `chaves_idempotencia` e `mensagens_email` |
+| `chat:acoes` (só origem de `tipo = 'chat'`) | nenhuma tabela; só `public.assumir_pelo_chat` e `public.decidir_aprovacao_pelo_chat`, que conferem a origem, o vínculo em `identidades_externas` e então rodam com a identidade da pessoa vinculada, sob a RLS dela (a provar no Supabase real) |
+
+A origem de chat (`origens_integracao.tipo = 'chat'`, `modo_autenticacao = 'assinatura_slack'`, restrição `ck_origens_chat`) existe para a ADR 0025: o app do Slack assina o pedido, a rota confere a assinatura com o signing secret de `instalacoes_slack` e chama a RPC com `feedsm.origem_id` da origem de chat. A RPC troca `request.jwt.claims` e `request.jwt.claim.sub` pelos da pessoa vinculada só dentro da transação (`privado.chat_preparar`) e os restaura no fim (`privado.chat_encerrar`), de modo que `pode_atender_tarefa` e as regras de aprovação são as mesmas da tela. A auditoria grava `canal = 'slack'`, o usuário vinculado e a origem. Risco residual: quem obtém a conexão de integração e a origem de chat age como qualquer pessoa com vínculo Slack; por isso o escopo é exclusivo da origem `chat`, as duas funções só são executáveis por `feedsm_integracao`, a ação pelo chat se limita a assumir e aprovar (recusar e mudança emergencial ficam na tela) e o comportamento real de `auth.uid()` com a troca de claims no Supabase fica a provar na Fase 4.
 
 "Alcançado" é `privado.integracao_alcanca`: criado pela origem, ou atribuído a um grupo de `grupos_origem_integracao` (ou a qualquer grupo com `todos_os_grupos`), e nunca sensível. Nota automática do processador de alertas (RN-572 a RN-575) no INC que a própria origem criou dispensa o escopo de nota (`privado.integracao_criou`), sempre com `origem = 'sistema'`.
 
@@ -1137,6 +1158,7 @@ Decisão: **nenhuma tabela do FeedSM entra na publicação de Postgres Changes n
 | `tarefa:<id>` | quem passa em `pode_ver_tarefa(id)` | `tarefa:48211` |
 | `fila:<grupo_id>` | membro do grupo | `fila:7` |
 | `usuario:<uuid>` | a própria pessoa (notificações, feed) | `usuario:5b1e...` |
+| `interno:<id>` | quem passa em `pode_ler_interno(id)`: sinal de nota privada e de evento interno, que não pode ir para `tarefa:<id>` porque o solicitante assina esse tópico e a simples existência do sinal revelaria a nota (SD-014, R-001) | `interno:48211` |
 
 ```sql
 drop policy if exists realtime_assinar on realtime.messages;
@@ -1151,6 +1173,9 @@ create policy realtime_assinar on realtime.messages
       or ( (select realtime.topic()) like 'fila:%'
         and split_part((select realtime.topic()), ':', 2) ~ '^[0-9]{1,18}$'
         and privado.eh_membro_do_grupo(split_part((select realtime.topic()), ':', 2)::bigint) )
+      or ( (select realtime.topic()) like 'interno:%'
+        and split_part((select realtime.topic()), ':', 2) ~ '^[0-9]{1,18}$'
+        and privado.pode_ler_interno(split_part((select realtime.topic()), ':', 2)::bigint) )
       or (select realtime.topic()) = 'usuario:' || (select auth.uid())::text
     )
   );
@@ -1299,6 +1324,13 @@ Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra
 | 36 | `violacoes_sla` | Segunda justificativa; apagar violação fora de lote | Recusados |
 | 37 | `storage.objects` | `anon` lista o bucket `marca`; administrador envia PNG e SVG; agente envia PNG | Só as pastas públicas; PNG aceito; SVG e agente recusados |
 | 38 | `versoes_notas_privadas` | Nota privada editada e depois excluída; solicitante, administrador, agente do grupo e auditor leem as versões | Duas versões; só o agente e o auditor leem |
+| 39 | `privado.somar_minutos_uteis` | Sexta 16h mais 240 min; 24x7; fora do expediente; virada de expediente; feriado na segunda; calendário sem horário | Segunda 10h; sábado 02h; começa no próximo expediente; terça 08h30; terça 12h; erro na hora |
+| 40 | `relogios_sla` | Pausa por `aguardando_usuario`, retomada, reabertura, reclassificação de prioridade, `aguardando_fornecedor` | Consumido guardado e marco limpo na pausa; prazo recalculado na retomada (SD-118); reabertura retoma de onde parou (RN-316); reclassificação usa a definição nova e pode violar na hora (RN-321); fornecedor não pausa (RN-314) |
+| 41 | `privado.avaliar_slas` | Rodar três vezes com o relógio passando de 50% e do prazo; rodar de novo; grupo sem coordenador | Um alerta, uma violação, um evento `sla_violado` interno; reexecução não repete; reatribui ao coordenador só se não houver responsável (RN-326) |
+| 42 | `public.submeter_carrinho` | Carrinho com três beneficiários; item sem `pode_solicitar`; carrinho alheio; papel com MFA em `aal1` | Três RITM, um por beneficiário, com SCTASK do modelo; as três recusas sem REQ nem RITM pela metade |
+| 43 | `realtime.messages` | Solicitante assina `interno:<id>` do próprio INC; agente do grupo; agente de outro grupo | Recusado; aceito; recusado |
+| 44 | chat | Agente sem acesso assume pelo chat; não aprovador decide; origem que não é de chat chama; `authenticated` chama | Recusado nos quatro; claims da pessoa não ficam na transação |
+| 45 | `slugs_antigos_portal` | Renomear o slug de portal público e resolver o antigo sem login | Slug antigo encontrado para o 301 (ADR 0026) |
 
 ### 11.2 Isolamento de nota privada por canal
 
@@ -1324,9 +1356,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 
 ### 11.3 Ensaio desta versão (resultado real)
 
-Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 blocos SQL deste documento foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
+Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 blocos SQL deste documento foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
 
-**Resultado: 186 verificações, 186 passaram, 0 falharam.**
+**Resultado: 273 verificações, 273 passaram, 0 falharam** (186 da Fase 1, todas de novo verdes, mais 87 novas). Saída das duas aplicações sem nenhuma linha `ERROR`.
 
 | Bloco | Verificações | Passaram | O que cobre |
 | --- | --- | --- | --- |
@@ -1345,12 +1377,27 @@ Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 
 | Aprovação, MFA, desativado, Storage, Realtime | 16 | 16 | Inclui o bucket `marca` |
 | Versões de nota (RN-364, RN-371) | 8 | 8 | Edição e exclusão de nota privada geram versão imutável, lida por quem lê a nota e pelo auditor, não pelo solicitante nem pelo administrador; auditoria sem o texto privado e com a versão anterior da nota pública |
 | Integridade herdada | 10 | 10 | Estado derivado da REQ, respostas sensíveis e obrigatórias, extensão de outro tipo, base sem extensão, numeração acima de 7 dígitos, feed e Realtime |
+| (Fase 2) Horas úteis | 10 | 10 | `somar_minutos_uteis` com fim de semana, 24x7, fora do expediente, virada de expediente e feriado; `minutos_uteis_entre`; calendário sem horário falha; `authenticated` não executa |
+| (Fase 2) Relógio de SLA | 17 | 17 | Meta e prazo no nascimento, marco de 50%, pausa e retomada (SD-118), reabertura (RN-316), reclassificação (RN-321), `aguardando_fornecedor` não pausa (RN-314), eventos gravados pelos gatilhos de `tarefas` |
+| (Fase 2) Avaliação, saúde e jobs | 16 | 16 | Alerta e violação uma vez só, evento `sla_violado` interno, vigia do tique (SD-108), recálculo por feriado novo, reatribuição ao coordenador (RN-326), `execucoes_job` pelo `pg_cron`, `public.saude()` por `anon` |
+| (Fase 2) Carrinho | 16 | 16 | Três beneficiários geram três RITM com SCTASK do modelo; aprovação de nível 1; recusa sem `pode_solicitar`, carrinho alheio e MFA em `aal1`, sem deixar nada pela metade; `anon` não executa |
+| (Fase 2) Realtime interno | 4 | 4 | `interno:<id>` negado ao solicitante e ao agente de outro grupo, aceito para o agente do grupo; `tarefa:<id>` segue para o solicitante |
+| (Fase 2) Ações pelo chat | 11 | 11 | Assumir e aprovar com a permissão da pessoa vinculada, repetição idempotente (RN-592), recusas, claims restaurados, auditoria com `canal = 'slack'` |
+| (Fase 2) Slug antigo de portal | 3 | 3 | Renomear guarda o antigo; `anon` resolve; slug reutilizado sai da lista |
+| (Fase 2) Outbox, lembretes e jobs | 6 | 6 | `id_evento` e `despachado_em`, correlação malformada vira nula, `lembretes_enviados` idempotente, aviso novo em `fila_envios`, índices únicos de `execucoes_job` |
+| (Fase 2) Busca sem acento | 4 | 4 | Solicitante acha o próprio INC sem acento e não alcança nota privada; agente acha; pesos A e B |
 
 Três defeitos apareceram no ensaio e foram corrigidos antes desta versão, além de duas lacunas de regra: o agente da ITASK e da PTASK não via o registro pai, como pedem incidentes.md e problemas.md (ganhou o ramo e a função `atende_tarefa_filha`); e RN-364 e RN-371 pedem a versão anterior da nota na trilha, enquanto a auditoria omite o corpo de nota privada (a versão passou a ir para `versoes_notas_privadas`, e a auditoria de nota pública passou a guardar o corpo):
 
 1. O gatilho `privado.recusar_nota_privada_na_saida` usava uma expressão `case` que citava `new.assunto` e `new.carga` juntas; em plpgsql isso falha na tabela que não tem uma das colunas. Passou a ter um ramo por tabela.
 2. A restrição `ck_origens_escopo_sensivel` cobria só `notas_privadas:ler`; a RN-558 trata `notas_privadas:escrever` com o mesmo cuidado, e a restrição passou a cobrir os dois.
 3. O ensaio mostrou que, se a conexão de integração carregasse um JWT de pessoa, o gatilho `definir_autor` preencheria `autor_id` e as políticas de integração (que exigem `autor_id is null`) negariam. O comportamento é o desejado (falha fechada); fica registrado que a conexão de integração nunca envia `request.jwt.claims`.
+
+Na Fase 2 o ensaio achou um defeito e duas armadilhas de teste:
+
+4. A semente marcava `aguardando_fornecedor` com `pausa_sla = true`, contra RN-314 (espera por fornecedor não pausa). Passou a `false`.
+5. Uma função volátil chamada no mesmo comando que confere o resultado não enxerga as linhas que ela mesma inseriu (instantâneo do comando). A bateria guarda o retorno primeiro e confere depois; o código de produção que chamar `avaliar_slas` e ler o efeito deve fazer o mesmo.
+6. `feedsm_integracao` não tem `usage` no schema `auth`; a verificação de que os claims foram restaurados lê `current_setting('request.jwt.claims')` direto.
 
 Limites do ensaio: os stubs não reproduzem o Supabase inteiro (PostgREST, Storage real, Realtime real, hook de token). Nada disso foi testado contra um projeto Supabase real: fica para a Fase 4, com os `curl` de CT-SEC-031 e CT-SEC-032. A bateria está fora do repositório nesta fase; a Fase 5 a transforma em testes de integração versionados.
 

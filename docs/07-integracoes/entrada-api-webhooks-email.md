@@ -999,7 +999,7 @@ sequenceDiagram
   end
 ```
 
-A fila interna usa o mesmo padrão de outbox do documento de saída (tabela de entregas com estado e tentativas). O mecanismo que dispara o processador (Cron da Vercel, `pg_cron`, fila do Supabase) é decisão da arquiteta, a verificar contra os limites do plano (R-008).
+A fila interna é a tabela `entregas_recebidas` (estado e tentativas), com a mesma reserva por `for update skip locked` das filas de saída. Conforme a ADR 0020 ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-122 a SD-124), a rota grava o corpo bruto, responde 202 e processa no `after()`; a etapa `entradas` do tique processa as sobras a cada minuto no Pro.
 
 ---
 
@@ -1129,7 +1129,8 @@ Também citada em fonte secundária e não avaliada: Resend (recebimento com web
 
 | Variável | Uso | Onde vive |
 | --- | --- | --- |
-| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Chave mestra para cifrar segredos HMAC e tokens recuperáveis (CTRL-018); mecanismo final (Supabase Vault ou cifragem no app) a verificar em https://supabase.com/docs/guides/database/vault | Vercel, `--sensitive`, por ambiente |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Chave de 32 bytes em base64 para cifrar na aplicação, com AES-256-GCM, segredos HMAC e tokens recuperáveis (CTRL-018, ADR 0023); sem Supabase Vault | Vercel, `--sensitive`, por ambiente e por instalação |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` | Chave anterior, aceita só na leitura durante a rotação (CTRL-019, ADR 0023) | Vercel, `--sensitive`, só durante a troca |
 | `EMAIL_ENTRADA_SEGREDO_WEBHOOK` | Credencial que o provedor de e-mail envia ao FeedSM | Vercel, `--sensitive` |
 | `FEEDSM_INTEGRACAO_POSTGRES_URL` | Conexão do papel dedicado `feedsm_integracao` (opção B, seção 1.1). Variável própria: `POSTGRES_URL` continua sendo a conexão privilegiada do servidor usada por `eventos_limite` | Vercel, `--sensitive` |
 
@@ -1139,7 +1140,7 @@ Todas entram em `lib/env.ts` (Zod) e em `.env.example` com placeholder. Tokens d
 
 | Item | Tipo | Proposta |
 | --- | --- | --- |
-| Opção B (papel Postgres dedicado com `set_config`) e o pooler do Supabase | A verificar | Prova de conceito na Fase 2 antes do ADR |
-| Provedor de e-mail de entrada | L-001 | ADR com a tabela 6.4 completa |
+| Opção B (papel Postgres dedicado com `set_config`, decidida na ADR 0008) e o pooler do Supabase em modo transação | A verificar | Prova de conceito na Fase 2 |
+| Provedor de e-mail de entrada | L-001 | ADR 0021 recomenda o Resend atrás do adaptador `ProvedorEmail`; escolha final em PEND-006 |
 | Remetente de domínio externo | Depende de L-004 | Padrão quarentena até L-004 ser respondida |
-| Mecanismo da fila interna | R-008 | ADR da arquiteta |
+| Mecanismo da fila interna | Resolvido | ADR 0020: `entregas_recebidas`, `after()` e etapa `entradas` do tique |

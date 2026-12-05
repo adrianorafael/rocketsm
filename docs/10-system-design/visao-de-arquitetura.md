@@ -267,7 +267,7 @@ Regras: casos de uso devolvem `Resultado<T, ErroDeDominio>` para regra de negóc
 
 ### SD-013: efeitos externos só depois do commit (MVP)
 
-Nenhum envio externo (e-mail, Slack, Teams, webhook, antivírus) acontece dentro da transação de negócio nem antes do commit. A transação grava a linha de `eventos_atividade` junto com a mudança (RN-581); essa linha é o evento de domínio. O despachante, no tique, aplica as regras de notificação, monta o conteúdo pelo serializador único e grava uma linha por destino em `fila_envios` (e-mail, Slack, Teams), `notificacoes_app` e `entregas_webhook`, e só então envia (filas-jobs-e-sla.md SD-100). Nomes canônicos conforme o README de controle: `eventos_saida` e `entregas_saida` citados em `07-integracoes` correspondem a `fila_envios` e `entregas_webhook`.
+Nenhum envio externo (e-mail, Slack, Teams, webhook, antivírus) acontece dentro da transação de negócio nem antes do commit. A transação grava a linha de `eventos_atividade` junto com a mudança (RN-581); essa linha é o evento de domínio. O despachante, no tique, aplica as regras de notificação, monta o conteúdo pelo serializador único e grava uma linha por destino em `fila_envios` (e-mail, Slack, Teams), `notificacoes_app` e `entregas_webhook`, e só então envia (filas-jobs-e-sla.md SD-100). Nomes canônicos conforme o README de controle: `eventos_saida` e `entregas_saida`, citados antes em `07-integracoes` (alinhado na consolidação), correspondem a `fila_envios` e `entregas_webhook`.
 
 ### SD-014: sinal de tempo real emitido pelo banco (MVP)
 
@@ -320,7 +320,7 @@ E-mail, Slack, Teams, webhooks de saída, respostas da API para integrações e 
 
 ### SD-030: segredos recuperáveis no banco, cifrados (MVP, mecanismo em L-007)
 
-Bot token e Signing Secret do Slack, URL do Workflows do Teams, segredos HMAC de entrada e de saída ficam no banco, cifrados com a chave `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` (nome de CTRL-018 e de `07-integracoes` §7; o provisionamento usa `FEEDSM_CHAVE_CIFRAGEM`, divergência resolvida a favor do nome de CTRL-018). Assim o administrador troca o segredo pelo painel sem redeploy. `SLACK_SIGNING_SECRET` e `SLACK_BOT_TOKEN` deixam de ser variáveis de ambiente. Supabase Vault contra cifragem no app: ADR de L-007.
+Bot token e Signing Secret do Slack, URL do Workflows do Teams, segredos HMAC de entrada e de saída ficam no banco, cifrados com a chave `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` (nome de CTRL-018, de `07-integracoes` §7 e do provisionamento §6). Assim o administrador troca o segredo pelo painel sem redeploy. `SLACK_SIGNING_SECRET` e `SLACK_BOT_TOKEN` não são variáveis de ambiente. Cifragem no app com AES-256-GCM, sem Supabase Vault: ADR 0023.
 
 ## 4. Responsabilidades do Supabase e da Vercel
 
@@ -539,7 +539,7 @@ O template do `proxy.ts` redireciona com 308 todo caminho com maiúscula para mi
 > **Então** a segunda gravação não altera nada, a tela mostra "INC0004512 foi alterado por Juliana Prates às 10:42. Confira e tente de novo." e o registro fica na versão 7.
 
 > **Dado** o portal público "Central de TI" com o item "Acesso ao ERP" publicado,
-> **Quando** um visitante anônimo abre `/portais/central-de-ti/catalogo/acesso-ao-erp` e, em seguida, Marina Costa logada abre a mesma URL,
+> **Quando** um visitante anônimo abre `/portais/central-de-ti/itens/acesso-ao-erp` e, em seguida, Marina Costa logada abre a mesma URL,
 > **Então** o visitante recebe a projeção anônima, que pode vir do cache, e Marina recebe resposta com `Cache-Control: private, no-store`, o botão "Adicionar ao carrinho" e nenhum conteúdo de outra pessoa.
 
 > **Dado** um alerta do Alertmanager entregue na origem `whk_3mF8qL2zT9`,

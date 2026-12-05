@@ -38,6 +38,9 @@ Categorias: **I** identificação e contato; **P** profissional; **C** conteúdo
 | `eventos_recebidos` | carga do evento (pode conter e-mail, nome de host, usuário) | Pessoas citadas em alertas | T, C | Deduplicação e diagnóstico | 90 dias (RN-621) |
 | `entregas_webhook` | carga enviada | Envolvidos | I, C | Diagnóstico de integração | 90 dias (RN-621) |
 | `identidades_externas` | id no Slack ou Teams | Usuários que vincularam | T | Ações pelo chat | Enquanto vinculado |
+| `instalacoes_slack` | quem instalou; bot token e Signing Secret cifrados (não são dado pessoal) | Administrador que instalou | T | Enviar mensagens e conferir interações do Slack | Enquanto o app estiver instalado; a desinstalação apaga a linha |
+| `lembretes_enviados` | chave do aviso (pode conter o número da APR ou o id do aprovador) | Aprovadores, solicitantes | T | Não repetir lembrete e aviso (SD-129) | 180 dias |
+| `execucoes_job` | contagens e mensagem de erro técnica, sem conteúdo de registro | Nenhum titular direto | T | Operação e prova de vida dos jobs (SD-107) | 30 dias |
 | `visoes_salvas`, `carrinhos`, `itens_carrinho` | dono, beneficiário | Usuários | I | Preferência e pedido em montagem | Carrinho: 30 dias sem uso; visões: enquanto ativo |
 | `auditoria` | ator, antes e depois (podem conter nome, e-mail, título) | Todos | I, T, C | Segurança, responsabilização, defesa em processo | 5 anos (RN-618) |
 | `acessos_dado_pessoal` | leitor, titular, IP | Leitores e titulares | I, T | Prestação de contas (art. 37) | 5 anos (RN-618) |
@@ -98,6 +101,7 @@ Os prazos abaixo são o padrão de fábrica proposto e ficam em `instalacao` (co
 | RN-620 | `notificacoes_app` e `fila_envios` | 180 dias | 7 a 730 dias | Exclusão em lote | MVP |
 | RN-621 | `eventos_recebidos` e `entregas_webhook` | 90 dias | 7 a 730 dias | Exclusão em lote (a deduplicação só precisa da janela da origem) | MVP |
 | RN-622 | `eventos_limite` e logs próprios | 24 horas e 90 dias | 7 a 730 dias para logs | Exclusão em lote | MVP |
+| SD-128, SD-129 | `lembretes_enviados` e `execucoes_job` | 180 dias e 30 dias | fixo no MVP | Exclusão em lote pela rotina diária (`retencao_lgpd`; `limpeza_tecnica` para `execucoes_job`) | MVP |
 | RN-623 | Dumps próprios do banco (R10, D-002) | 30 dias | não configurável pela interface | Rotação no armazenamento externo | MVP |
 | RN-624 | Carrinhos sem alteração | 30 dias | fixo | Exclusão | MVP |
 
@@ -159,11 +163,14 @@ Mantém `id`, `numero`, `tipo`, `estado`, `prioridade`, `categoria_id`, `servico
 | Dado | Onde | Como |
 | --- | --- | --- |
 | Respostas de variáveis `sensivel` | `respostas_sensiveis.valor_cifrado`, `nonce`, `versao_chave` | AES-256-GCM no servidor (Node `crypto`), chave de 32 bytes em `FEEDSM_CHAVE_DADOS` validada por `lib/env.ts` (Zod: base64, 44 caracteres). Nunca `NEXT_PUBLIC_`. |
-| Segredo de assinatura de webhook de saída | `webhooks_saida.segredo_cifrado` | Mesma chave |
+| Segredo de assinatura de webhook de saída | `webhooks_saida.segredo_cifrado`, `segredo_nonce`, `versao_chave` | AES-256-GCM com a chave de integrações `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` (ADR 0023), separada da chave de dados pessoais; AAD `<tabela>:<coluna>:<id>` |
+| Segredo HMAC ou Basic de webhook de entrada | `origens_integracao.segredo_cifrado`, `segredo_nonce`, `versao_chave` | Igual ao anterior |
+| URL do fluxo do Teams Workflows | `grupos.canal_teams_url_cifrada`, `canal_teams_url_nonce`, `canal_teams_versao_chave` | Igual ao anterior |
+| Bot token e Signing Secret do Slack | `instalacoes_slack.bot_token_cifrado`, `signing_secret_cifrado`, nonces e `versao_chave` | Igual ao anterior |
 | Chave de integração | `origens_integracao.hash_chave` | Não é cifra: hash SHA-256 (a chave não precisa ser recuperada) |
 | Senhas | Supabase Auth | bcrypt pelo provedor; o app não guarda (P3) |
 
-Rotação: `versao_chave` permite conviver com duas chaves (`FEEDSM_CHAVE_DADOS` e `FEEDSM_CHAVE_DADOS_ANTERIOR`); a rotina de recifragem roda depois da troca. Alternativa nativa avaliada: Supabase Vault ou pgsodium, **a verificar** em [supabase.com/docs/guides/database/vault](https://supabase.com/docs/guides/database/vault) (situação atual do pgsodium e disponibilidade por plano), comparada num ADR da Fase 2. Em repouso, o Supabase declara criptografia do banco e do Storage pelo provedor de nuvem, **a verificar** em [supabase.com/docs/guides/security](https://supabase.com/docs/guides/security).
+Rotação: `versao_chave` permite conviver com duas chaves (`FEEDSM_CHAVE_DADOS` e `FEEDSM_CHAVE_DADOS_ANTERIOR`); a rotina de recifragem roda depois da troca. A mesma regra vale para `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` e `..._ANTERIOR`, com o job manual `recifrar_segredos` (ADR 0023). Supabase Vault não é usado no MVP (ADR 0023): a chave fica fora do banco, para que um dump ou uma credencial do banco vazada não revele os segredos. Em repouso, o Supabase declara criptografia do banco e do Storage pelo provedor de nuvem, **a verificar** em [supabase.com/docs/guides/security](https://supabase.com/docs/guides/security).
 
 ## 9. Transferência internacional
 

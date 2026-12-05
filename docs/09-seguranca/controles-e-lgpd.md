@@ -29,7 +29,7 @@ Tipo: **P** prevenção, **D** detecção, **R** resposta. Fase: MVP, Fase 2, Fa
 | CTRL-015 | Anexos: Storage privado, `fileSizeLimit` e `allowedMimeTypes` no bucket, tipo pelos bytes, caminho gerado pelo servidor, antivírus antes de liberar (L-002), URL assinada de 60 segundos gerada depois de conferir acesso ao registro, SVG e HTML só como download | P | P-015, `entrada-e-saida-seguras.md` §5 | CT-SEC-033 da skill; CT de anexo de outro registro | AM-014, AM-028 | MVP |
 | CTRL-016 | SSRF em webhook de saída: só `https:`, faixas não públicas recusadas (IPv4, IPv6, IPv4 mapeado), conferência no cadastro e em cada entrega, conexão no IP conferido (técnica a verificar no cliente HTTP), sem seguir redirecionamento, timeout de 10 s, resposta limitada a 64 KB | P | RN-595 | CT com `127.0.0.1`, `10.x`, `169.254.169.254`, `[::1]`, `0x7f000001`, DNS que muda | AM-015 | MVP |
 | CTRL-017 | Webhook de saída assinado com HMAC-SHA256 sobre `v1:timestamp:corpo`, id de evento para deduplicação, nenhum evento de nota privada | P | RN-580, seção 5 de saída | Teste de assinatura com vetor conhecido | AM-003 | MVP |
-| CTRL-018 | Segredos recuperáveis de integração (bot token do Slack, URL do Workflows, segredo HMAC de entrada e de saída) cifrados no banco com chave fora do banco (variável `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` ou Supabase Vault, a verificar); segredos não recuperáveis (chave de API, token de entrada) só como hash; nada sensível com `NEXT_PUBLIC_` | P | `lib/cifragem`, `lib/env.ts` | `scan-secrets.sh`; consulta que mostra só texto cifrado nas colunas | AM-018, AM-029 | MVP |
+| CTRL-018 | Segredos recuperáveis de integração (bot token do Slack, URL do Workflows, segredo HMAC de entrada e de saída) cifrados no banco com chave fora do banco (AES-256-GCM na aplicação com a variável `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES`, sem Supabase Vault, ADR 0023; respostas sensíveis de catálogo com `FEEDSM_CHAVE_DADOS`); segredos não recuperáveis (chave de API, token de entrada) só como hash; nada sensível com `NEXT_PUBLIC_` | P | `lib/cifragem`, `lib/env.ts` | `scan-secrets.sh`; consulta que mostra só texto cifrado nas colunas | AM-018, AM-029 | MVP |
 | CTRL-019 | Rotação de chaves e segredos com sobreposição e calendário (seção 4) | P, R | Painel de administração e procedimento | Registro de rotação na auditoria | AM-018, AM-029 | MVP |
 | CTRL-020 | Vínculo explícito de conta Slack (e Teams na Fase 2) iniciado no chat e confirmado com login no FeedSM; código de uso único de 10 minutos guardado como hash; nunca por coincidência de e-mail | P | RN-588 | CT de vínculo com código vencido e reutilizado | AM-020 | MVP |
 | CTRL-021 | Ações pelo chat executadas como o usuário vinculado, com permissão conferida no servidor a cada clique, idempotentes e auditadas; Teams no MVP só por link para página com sessão | P | RN-590 a RN-593 | CT com solicitante clicando em Assumir | AM-019, AM-020 | MVP |
@@ -110,13 +110,18 @@ Cada instalação tem os próprios segredos (D-022); nenhum valor se repete entr
 | --- | --- | --- | --- |
 | `SUPABASE_SECRET_KEY` | Vercel, `--sensitive` | Anual | Roteiro da skill: corrigir a causa, criar nova, trocar em todos os ambientes, redeploy, confirmar, apagar a antiga |
 | Senha do banco, `POSTGRES_URL` e `FEEDSM_INTEGRACAO_POSTGRES_URL` (papel `feedsm_integracao`) | Vercel, `--sensitive` | Anual | Trocar no Supabase, atualizar variáveis, redeploy |
-| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Vercel, `--sensitive` | A cada 2 anos, com recifragem: a coluna guarda a versão da chave; durante a rotação, o app lê com a antiga e a nova e regrava com a nova | Recifrar tudo e rotacionar todos os segredos cifrados com a chave antiga (eles podem ter sido lidos) |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` (e `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` durante a troca) | Vercel, `--sensitive` | A cada 2 anos, com recifragem: a coluna `versao_chave` guarda a versão; durante a rotação, o app lê com a antiga (`..._ANTERIOR`) e a nova e o job manual `recifrar_segredos` regrava com a nova (ADR 0023) | Recifrar tudo e rotacionar todos os segredos cifrados com a chave antiga (eles podem ter sido lidos) |
+| `FEEDSM_CHAVE_DADOS` (e `FEEDSM_CHAVE_DADOS_ANTERIOR` durante a troca) | Vercel, `--sensitive` | A cada 2 anos, com recifragem das respostas sensíveis de catálogo (RN-625, ADR 0023) | Recifrar as respostas sensíveis com a chave nova |
 | Chaves de API de clientes da API | Banco, hash | Validade máxima de 730 dias; aviso ao responsável 30 dias antes | Revogar; criar nova; a antiga para na hora |
 | Token ou segredo HMAC de webhook de entrada | Banco, hash ou cifrado | Anual, com duas credenciais válidas por até 7 dias durante a troca | Revogar e gerar nova; a origem para de entregar até ser reconfigurada |
 | Segredo de webhook de saída | Banco, cifrado | Anual, com assinatura dupla por 24 horas | Gerar novo e avisar o receptor |
 | Bot token e Signing Secret do Slack | Banco, cifrado | Quando o administrador do Slack trocar (procedimento de troca no Slack a verificar) | Revogar no Slack, reinstalar o app, cadastrar os novos |
 | URL do Workflows do Teams | Banco, cifrado | Quando o dono do fluxo mudar | Apagar o fluxo no Teams, criar outro, cadastrar a nova URL |
-| Chave do provedor de e-mail | Vercel, `--sensitive` | Anual | Revogar no provedor, trocar, redeploy |
+| Chave do provedor de e-mail (`EMAIL_PROVEDOR_CHAVE_API`) e segredo do webhook de entrada (`EMAIL_ENTRADA_SEGREDO_WEBHOOK`) | Vercel, `--sensitive` | Anual | Revogar no provedor, trocar, redeploy |
+| Chave do antivírus (`ANTIVIRUS_CHAVE_API`) | Vercel, `--sensitive` | Anual | Revogar no provedor, trocar, redeploy |
+| `FEEDSM_ALERTA_OPERADOR_URL` e `FEEDSM_PULSO_URL` | Vercel, `--sensitive` | Quando o operador trocar o canal ou o monitor | Gerar nova URL no canal ou no monitor, trocar, redeploy |
+
+Não existe `CRON_SECRET` no MVP: o tique é um Vercel Schedule com alvo `function`, privado (ADR 0020, `10-system-design/estrutura-do-repositorio.md` SD-060).
 
 Regras:
 
@@ -322,8 +327,8 @@ Os casos ganham IDs `CT-nnn` na Fase 5; aqui ficam os obrigatórios, por control
 
 | Item | Tipo | Proposta |
 | --- | --- | --- |
-| Mecanismo de cifragem dos segredos de integração (Vault ou app) | Decisão | ADR da arquiteta com a Segurança |
-| Papel `feedsm_integracao` com `set_config` | Decisão | ADR após prova de conceito |
+| Mecanismo de cifragem dos segredos de integração | Resolvido | ADR 0023: AES-256-GCM na aplicação, duas chaves (`FEEDSM_CHAVE_DADOS` e `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES`), sem Vault |
+| Papel `feedsm_integracao` com `set_config` | A verificar | Decidido na ADR 0008; prova de conceito com o pooler em modo transação na Fase 2 |
 | Prazos e conteúdo exatos da comunicação à ANPD | A verificar | Conferir o texto oficial da Resolução CD/ANPD nº 15/2024 antes do portão da Fase 2 |
 | Papel do fornecedor (operador) | Depende de L-006 | Plano de resposta ajustado quando L-006 for respondida |
 | Retenção de logs e auditoria | Depende de L-003 | Propostas deste documento até a decisão |

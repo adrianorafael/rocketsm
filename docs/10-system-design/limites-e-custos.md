@@ -299,7 +299,7 @@ Observação sobre o e-mail: o Resend Free (3.000 por mês) limita a 100 e-mails
 **Então** os donos da equipe recebem aviso de 75% por e-mail e o webhook `budget.reached` chega ao canal de operação com `thresholdPercent` 75 e `scope` `team`, e nenhum deployment de produção é pausado.
 
 **Dado** o piloto da "Cooperativa Araucária" no Supabase Free, com o Storage em 720 MB,
-**Quando** o job diário de medição roda às 06:00 (`America/Sao_Paulo`),
+**Quando** o job diário `verificacao_cotas` roda às 06:00 (`America/Sao_Paulo`),
 **Então** o administrador Rafael Moreira recebe a notificação "Storage em 70% da cota do plano Free (720 MB de 1 GB)" e o item aparece no painel operacional.
 
 **Dado** o incidente INC0004512 com anexo de 18 MB enviado pela agente Juliana Prates,

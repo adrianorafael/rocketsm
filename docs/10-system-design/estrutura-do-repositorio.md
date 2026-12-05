@@ -368,9 +368,10 @@ Contrato em `07-integracoes/entrada-api-webhooks-email.md` §2.4. Rotas sob `/ap
 | --- | --- | --- |
 | `GET /api/v1/incidentes`, `POST /api/v1/incidentes` | `incidentes:ler`, `incidentes:escrever` | MVP |
 | `GET /api/v1/incidentes/INC0004512`, `PATCH /api/v1/incidentes/INC0004512` | Idem | MVP |
-| `GET /api/v1/incidentes/INC0004512/notas`, `POST .../notas` | `notas_publicas:ler` (privadas só com `notas_privadas:ler`), `notas_publicas:escrever` | MVP |
-| `GET /api/v1/requisicoes/REQ0001024`, `GET /api/v1/itens-requisicao/RITM0001311` | `requisicoes:ler` | MVP |
-| `GET /api/v1/mudancas`, `GET /api/v1/mudancas/CHG0000412` | `mudancas:ler` | MVP |
+| `GET /api/v1/incidentes/INC0004512/notas`, `POST .../notas-publicas`, `POST .../notas-privadas` | `incidentes:ler` (privadas só com `notas_privadas:ler`), `notas_publicas:escrever`, `notas_privadas:escrever` | MVP |
+| `GET /api/v1/registros/REQ0001024/status`, `GET /api/v1/registros/RITM0001311/status` | `registros:status` (contrato em `07-integracoes`) | MVP |
+| `GET /api/v1/requisicoes/REQ0001024`, `GET /api/v1/itens-requisicao/RITM0001311` (leitura completa) | `requisicoes:ler` (escopo a criar no esquema e no OpenAPI) | Fase 2 |
+| `GET /api/v1/mudancas`, `GET /api/v1/mudancas/CHG0000412` | `mudancas:ler` (escopo a criar no esquema e no OpenAPI) | Fase 2 |
 | `GET /api/v1/erros/<codigo>` | Público (documentação do erro) | MVP |
 | `GET /api/openapi.yaml` | Público | MVP |
 
@@ -384,7 +385,7 @@ A lista completa de endpoints e escopos é a do OpenAPI de `07-integracoes`; est
 | `POST /api/v1/webhooks/email-entrada` | Provedor de e-mail de entrada | Segredo do provedor (L-001) |
 | `POST /api/v1/integracoes/slack/interacoes` | Slack | Signing Secret (HMAC v0) |
 
-Divergência: `08-processos/processos-de-atendimento.md` cita `/api/integracoes/entrada/alertmanager-producao`. A forma canônica é `/api/v1/webhooks/entrada/<identificador público whk_...>`: o identificador não é sequencial nem descreve a origem (RN-564). O prefixo `/api/` fica fora da canonicalização de caixa do `proxy.ts`, porque `whk_3mF8qL2zT9` diferencia maiúsculas.
+Divergência resolvida na consolidação: `08-processos/processos-de-atendimento.md` citava `/api/integracoes/entrada/alertmanager-producao` e agora usa a forma canônica. A forma canônica é `/api/v1/webhooks/entrada/<identificador público whk_...>`: o identificador não é sequencial nem descreve a origem (RN-564). O prefixo `/api/` fica fora da canonicalização de caixa do `proxy.ts`, porque `whk_3mF8qL2zT9` diferencia maiúsculas.
 
 ### SD-060: jobs sem rota HTTP pública (MVP)
 
@@ -396,7 +397,7 @@ O ADR 0020 ([filas-jobs-e-sla.md](filas-jobs-e-sla.md) SD-101 a SD-105) decidiu 
 | `privado.avaliar_slas`, fechamento automático, expurgos SQL | `pg_cron` | Não se aplica |
 | `retencao_lgpd`, `expiracao_carrinho`, `reset_demo`, `verificacao_cotas`; `lembretes_aprovacao` a cada 15 min | Vercel Schedules diário, `America/Sao_Paulo` | `/api/agendador/demo-reset` (RB-11) |
 
-Plano de saída (SD-105 de lá): se o Schedules mudar, o mesmo handler vira Cron Job com rota `POST /api/agendador/<job>` protegida por `CRON_SECRET`; só então essas rotas e a variável passam a existir. RB-04, RB-05 e RB-11 devem trocar as rotas pelos nomes de job acima.
+Plano de saída (SD-105 de lá): se o Schedules mudar, o mesmo handler vira Cron Job com rota `POST /api/agendador/<job>` protegida por `CRON_SECRET`; só então essas rotas e a variável passam a existir. RB-04, RB-05 e RB-11 já usam os nomes de job acima (alinhados na consolidação).
 
 Rotas técnicas fora de `/api/v1` (parte do mapa de rotas):
 
@@ -426,7 +427,7 @@ O número legível é o identificador da URL (P-005), validado pelo padrão do p
 
 ### SD-063: código de vínculo do Slack fora do caminho e da query string (MVP)
 
-A RN-588 propõe `/perfil/vincular-slack?codigo=...`. Token em query string vai para log, histórico e `Referer` (skill R15). Proposta: o link enviado pelo Slack é `/meu-perfil/vincular-slack#c=<codigo>`. O fragmento não é enviado ao servidor nem gravado em log de acesso; um Client Component lê o fragmento, apaga-o da barra (`history.replaceState`) e o envia pela Server Action `confirmarVinculoSlack` depois do login. O código continua de uso único, 10 minutos, guardado como hash (CTRL-020). Se o login interromper o fluxo, o código é guardado em `sessionStorage` só até a confirmação.
+A RN-588 propunha `/perfil/vincular-slack?codigo=...` (alinhada na consolidação). Token em query string vai para log, histórico e `Referer` (skill R15). Proposta: o link enviado pelo Slack é `/meu-perfil/vincular-slack#c=<codigo>`. O fragmento não é enviado ao servidor nem gravado em log de acesso; um Client Component lê o fragmento, apaga-o da barra (`history.replaceState`) e o envia pela Server Action `confirmarVinculoSlack` depois do login. O código continua de uso único, 10 minutos, guardado como hash (CTRL-020). Se o login interromper o fluxo, o código é guardado em `sessionStorage` só até a confirmação.
 
 ### SD-064: redirecionamentos de nomes antigos (MVP)
 
@@ -463,12 +464,16 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `POSTGRES_URL` | Sim | P, Pv, D | Sim | Integração Supabase | `lib/dados/limite.ts` e `lib/dados/filas.ts` (pooler 6543); Zod exige a porta 6543 em Production e Preview (LC-15) | Conferida |
 | `POSTGRES_URL_NON_POOLING` | Não | P, Pv, D | Sim | Integração Supabase | Só o dump agendado e scripts do operador, fora das funções | Conferida |
 | `POSTGRES_PRISMA_URL`, `POSTGRES_USER`, `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` | Não | P, Pv, D | Sim (exceto usuário, host e banco) | Integração Supabase | Não lidas | Conferida |
-| `FEEDSM_INTEGRACAO_POSTGRES_URL` | Sim | P, Pv, D | Sim | Operador (senha do papel `feedsm_integracao` criada no provisionamento) | `lib/supabase/integracao.ts`, porta 6543 | Falta no provisionamento §6: acrescentar |
+| `FEEDSM_INTEGRACAO_POSTGRES_URL` | Sim | P, Pv, D | Sim | Operador (senha do papel `feedsm_integracao` criada no provisionamento, PV-16) | `lib/supabase/integracao.ts`, porta 6543 | Provisionamento §6 e §7.1 |
 | `NEXT_PUBLIC_SITE_URL` | Sim | P, Pv, D | Não | Operador | URL canônica, links em e-mail e chat | Conferida |
 | `FEEDSM_INSTALACAO_SLUG` | Sim | P, Pv, D | Não | Operador | Campo `instalacao` dos logs e métricas, inventário | Provisionamento |
 | `FEEDSM_PERMITE_DEMO` | Sim (`true` ou `false`) | P, Pv, D | Não | Operador | Libera o lote de demonstração (P-008) | Provisionamento |
-| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Sim | P, Pv, D | Sim | Operador (gerada, 32 bytes base64) | Segredos recuperáveis (SD-030, CTRL-018) | Nome de CTRL-018; provisionamento usa `FEEDSM_CHAVE_CIFRAGEM`. Mecanismo em L-007 |
-| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` | Não | P, Pv | Sim | Operador | Leitura durante a rotação da chave (controles §4) | Nova, nome provisório |
+| `FEEDSM_PLANO_VERCEL` | Sim (`pro` ou `hobby`) | P, Pv, D | Não | Operador | Cadência do tique no `vercel.ts` e limiar do vigia mútuo (filas-jobs-e-sla.md SD-108, SD-132) | Nova (alinhada a SD-132) |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Sim | P, Pv, D | Sim | Operador (gerada, 32 bytes base64) | Segredos recuperáveis de integração (SD-030, CTRL-018) | ADR 0023 (fecha L-007); provisionamento §6 |
+| `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` | Não | P, Pv | Sim | Operador | Leitura durante a rotação da chave (controles §4) | ADR 0023 |
+| `FEEDSM_CHAVE_DADOS` | Sim | P, Pv, D | Sim | Operador (gerada, 32 bytes base64) | Respostas de variáveis sensíveis do catálogo (RN-625) | ADR 0023 (alinhada na consolidação) |
+| `FEEDSM_CHAVE_DADOS_ANTERIOR` | Não | P, Pv | Sim | Operador | Leitura durante a rotação | ADR 0023 |
+| `FEEDSM_ANTIVIRUS` | Não | Só a instalação de demonstração | Não | Operador | `desligado` dispensa a varredura com dado fictício; recusada fora da instalação de demonstração | ADR 0022 (alinhada na consolidação) |
 | `EMAIL_PROVEDOR_CHAVE_API` | Sim em P | P, Pv | Sim | Fornecedor ou cliente | Envio transacional | Nome provisório até L-001 |
 | `EMAIL_REMETENTE_PADRAO` | Sim em P | P, Pv | Não | Cliente | Remetente (`FeedSM Metalpar <suporte@metalpar.com.br>`) | Provisionamento |
 | `EMAIL_ENTRADA_SEGREDO_WEBHOOK` | Sim em P se e-mail de entrada ligado | P, Pv | Sim | Provedor de entrada | Autenticação de `/api/v1/webhooks/email-entrada` | Nome provisório até L-001 |
@@ -476,6 +481,7 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `FEEDSM_ALERTA_OPERADOR_URL` | Sim em P | P, Pv | Sim | Operador | Canal externo de alerta técnico (SD-086) | Nova, nome provisório |
 | `FEEDSM_PULSO_URL` | Não | P | Sim | Operador | Batimento do tique para monitor externo (SD-086) | Nova, nome provisório |
 | `FEEDSM_LOG_NIVEL` | Não (padrão `info`) | P, Pv, D | Não | Operador | Nível mínimo do log (SD-080) | Nova |
+| `FEEDSM_MODO_TESTE` | Não | Só build de teste (CI, D) | Não | CI | Liga a rota interna de disparo de job para o E2E; recusada com `VERCEL_ENV=production` (estrategia-de-testes.md) | Nova (alinhada na consolidação) |
 | `ADMIN_EMAIL` | Sim para o seed | P, Pv, D | Não | Cliente | Convite do primeiro administrador (ADR 0019) | Skill e provisionamento |
 | `ADMIN_NOME` | Não | P, Pv, D | Não | Cliente | Nome do primeiro administrador | Skill |
 | `VERCEL_ENV` | Definida pela Vercel | P, Pv | Não | Vercel | Regras por ambiente; diagnóstico só fora de produção | Segundo a skill |
@@ -487,9 +493,9 @@ Fora de `lib/env.ts`, de propósito:
 | Variável | Motivo |
 | --- | --- |
 | `QA_SENHA_DE_TESTE` | Só `scripts/seed.ts --com-exemplos` lê, só em Pv e D; o seed recusa com `VERCEL_ENV=production` (skill) |
-| `CRON_SECRET` | Não existe no MVP: o Schedules com alvo `function` não usa (SD-060). Volta só no plano de saída do beta. Divergência com o provisionamento §6 e RB-04 |
-| `ADMIN_SENHA_INICIAL` | Não usada: o primeiro administrador nasce por convite (ADR 0019). Divergência com o provisionamento §6, que ainda a lista |
-| `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | No banco, cifrados, configurados pelo painel (SD-030). Divergência com o provisionamento §6 |
+| `CRON_SECRET` | Não existe no MVP: o Schedules com alvo `function` não usa (SD-060). Volta só no plano de saída do beta. Provisionamento §6 e RB-04 alinhados na consolidação |
+| `ADMIN_SENHA_INICIAL` | Não usada: o primeiro administrador nasce por convite (ADR 0019). Provisionamento §6 alinhado na consolidação |
+| `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | No banco, cifrados, configurados pelo painel (SD-030). Provisionamento §6 alinhado na consolidação |
 | `TEAMS_APP_ID`, `TEAMS_APP_SENHA` | O MVP usa a URL do Workflows guardada cifrada no banco (ADR 0017); credencial de bot só na Fase 2 |
 
 ### SD-067: regras do esquema (MVP)
@@ -550,7 +556,7 @@ Nenhum script leva `--yes`; nenhum alcança produção (skill R10).
 | 07-integracoes | `?codigo=` na URL de vínculo | Fragmento `#c=` (SD-063) |
 | 07-integracoes | `/incidentes/INC0004513/assumir` | Mantida como página de confirmação (SD-062) |
 | 08-processos/processos-de-atendimento | `/api/integracoes/entrada/alertmanager-producao` | `/api/v1/webhooks/entrada/whk_...` |
-| 08-processos/operacao-e-runbooks | `/api/agendador/sla`, `/api/agendador/notificacoes`, `/api/agendador/demo-reset`, `CRON_SECRET` | Jobs sem rota (`tique`, `reiniciar-demonstracao`), conforme ADR 0020 |
+| 08-processos/operacao-e-runbooks | `/api/agendador/sla`, `/api/agendador/notificacoes`, `/api/agendador/demo-reset`, `CRON_SECRET` | Jobs sem rota (`tique`, `reset_demo`), conforme ADR 0020 |
 | 06-acessos | `/cadastro` | Sem rota de cadastro aberto (ADR 0019) |
 | 06-acessos/painel | `/grupos/<id>` | `/administracao/grupos/<id>` |
 | Todos | Nenhuma rota para SCTASK, ITASK, PTASK, CTASK | `/tarefas/<numero>` |

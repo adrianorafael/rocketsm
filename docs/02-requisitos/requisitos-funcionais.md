@@ -114,7 +114,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 **Critérios de aceite**
 
-- **Dado** um visitante anônimo na página `/portais/central-de-ti/catalogo/acesso-ao-erp`, **Quando** clica em "Solicitar", **Então** é levado a `/entrar` e, depois de autenticar, volta à mesma página do item.
+- **Dado** um visitante anônimo na página `/portais/central-de-ti/itens/acesso-ao-erp`, **Quando** clica em "Solicitar", **Então** é levado a `/entrar` e, depois de autenticar, volta à mesma página do item.
 - **Dado** uma chamada direta à Server Action de submissão sem sessão, **Quando** chega ao servidor, **Então** é recusada sem criar REQ e o evento é registrado na auditoria como tentativa não autenticada.
 - **Dado** o parâmetro de retorno com o valor `https://site-externo.com`, **Quando** o login termina, **Então** a pessoa vai para a página inicial do portal, nunca para o endereço externo.
 
@@ -524,7 +524,7 @@ flowchart LR
 - **Fase:** MVP
 - **Papéis:** agente
 - **Regras:** RN-111, RN-113, RN-114 (requisicoes-itens-e-tarefas); RN-368 (notas-publicas-e-privadas)
-- **Descrição:** ao encerrar uma SCTASK, o agente escolhe `concluida` ou `nao_concluida`, informa o código de fechamento e a nota de encerramento, que é interna (tarefas só aceitam nota interna). `nao_concluida` exige motivo de pelo menos 10 caracteres. A conversa com o solicitante acontece no RITM: o editor da tarefa oferece "Responder ao solicitante no RITM0001311", e quando o RITM conclui a nota de conclusão da última tarefa é oferecida como nota pública do RITM.
+- **Descrição:** ao encerrar uma SCTASK, o agente escolhe `concluida` ou `nao_concluida`, informa o código de fechamento e a nota de encerramento, que é privada (tarefas só aceitam nota privada). `nao_concluida` exige motivo de pelo menos 10 caracteres. A conversa com o solicitante acontece no RITM: o editor da tarefa oferece "Responder ao solicitante no RITM0001311", e quando o RITM conclui a nota de conclusão da última tarefa é oferecida como nota pública do RITM.
 
 **Critérios de aceite**
 
@@ -1174,11 +1174,11 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, auditor (leitura)
 - **Regras:** RN-350, RN-351, RN-352 (notas-publicas-e-privadas); P-004
-- **Descrição:** nota privada (rótulo "Nota interna") é visível só a quem tem acesso de time ao registro. O editor deixa a escolha inconfundível: abas "Nota interna" e "Resposta ao solicitante", fundo e borda distintos, ícone de cadeado e rótulo "Visível só para a equipe". Para agentes, o editor abre em "Nota interna". O botão de envio da resposta pública mostra o destino ("Enviar resposta para Carla Mendes e 1 pessoa em cópia"). Trocar de aba mantém o texto e muda cor e rótulo. Nota privada nunca vira pública.
+- **Descrição:** nota privada (rótulo "Nota privada", glossário) é visível só a quem tem acesso de time ao registro. O editor deixa a escolha inconfundível: abas "Nota privada" e "Resposta ao solicitante", fundo e borda distintos, ícone de cadeado e rótulo "Visível só para a equipe". Para agentes, o editor abre em "Nota privada". O botão de envio da resposta pública mostra o destino ("Enviar resposta para Carla Mendes e 1 pessoa em cópia"). Trocar de aba mantém o texto e muda cor e rótulo. Nota privada nunca vira pública.
 
 **Critérios de aceite**
 
-- **Dado** Rafael escrevendo no INC0004512 com a aba "Nota interna" ativa, **Quando** envia "Usuário é VIP, priorizar", **Então** a nota aparece com fundo distinto e cadeado para a equipe e Carla não a vê no portal.
+- **Dado** Rafael escrevendo no INC0004512 com a aba "Nota privada" ativa, **Quando** envia "Usuário é VIP, priorizar", **Então** a nota aparece com fundo distinto e cadeado para a equipe e Carla não a vê no portal.
 - **Dado** a solicitante Carla, **Quando** consulta o INC0004512 por chamada direta à API REST do banco com a própria sessão, **Então** a resposta não contém a nota privada nem a contagem de notas privadas.
 
 ### RF-182 Privacidade da nota privada em toda saída
@@ -1186,11 +1186,11 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 - **Fase:** MVP
 - **Papéis:** todos
 - **Regras:** RN-355, RN-356, RN-357, RN-358, RN-359, RN-373 (notas-publicas-e-privadas); RN-580 (integracoes, saída); RN-761 (kanban-conhecimento-relatorios-e-busca); R-001
-- **Descrição:** texto, trecho, anexo, nome de anexo e contagem de nota privada nunca saem para quem não tem acesso de time, em nenhum caminho, e nunca saem por canal externo, inclusive canais de grupo de agentes no Slack e no Teams. A garantia está no banco (RLS e separação física, P-004) e em cada canal, com teste automatizado por canal. Exceções controladas: a notificação no app ao responsável e aos mencionados traz trecho (o app aplica RLS); a exportação por agente com acesso inclui notas internas só se ele marcar "Incluir notas internas", com rodapé de aviso e auditoria; a API só entrega nota privada a chave com o escopo sensível `notas_privadas:ler`, concedido com confirmação de um segundo administrador (RN-558).
+- **Descrição:** texto, trecho, anexo, nome de anexo e contagem de nota privada nunca saem para quem não tem acesso de time, em nenhum caminho, e nunca saem por canal externo, inclusive canais de grupo de agentes no Slack e no Teams. A garantia está no banco (RLS e separação física, P-004) e em cada canal, com teste automatizado por canal. Exceções controladas: a notificação no app ao responsável e aos mencionados traz trecho (o app aplica RLS); a exportação por agente com acesso inclui notas privadas só se ele marcar "Incluir notas privadas", com rodapé de aviso e auditoria; a API só entrega nota privada a chave com o escopo sensível `notas_privadas:ler`, concedido com confirmação de um segundo administrador (RN-558).
 
 **Critérios de aceite**
 
-- **Dado** o INC0004512 com a nota privada "Senha provisória: Feed@2026", **Quando** o sistema envia qualquer e-mail, mensagem de Slack ou Teams, inclusive ao canal do grupo "Redes", **Então** nenhuma mensagem contém o texto: o canal recebe só "Nova nota interna de Rafael Souza no INC0004512" com link.
+- **Dado** o INC0004512 com a nota privada "Senha provisória: Feed@2026", **Quando** o sistema envia qualquer e-mail, mensagem de Slack ou Teams, inclusive ao canal do grupo "Redes", **Então** nenhuma mensagem contém o texto: o canal recebe só "Nova nota privada de Rafael Souza no INC0004512" com link.
 - **Dado** um webhook de saída inscrito em `registro.atualizado`, **Quando** a nota privada é criada, **Então** não existe evento de nota privada no catálogo de webhooks e o payload de qualquer evento não inclui notas privadas.
 - **Dado** Carla, **Quando** busca "Feed@2026", exporta "Minhas solicitações" ou abre o próprio feed, **Então** nenhum resultado, linha ou item de feed contém o texto, e o registro não aparece como resultado por causa desse termo.
 
@@ -1211,11 +1211,11 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 - **Fase:** MVP
 - **Papéis:** agente
 - **Regras:** RN-362, RN-363 (notas-publicas-e-privadas); RN-456 (notificacoes-e-automacoes)
-- **Descrição:** digitar `@` sugere pessoas: em nota interna, só quem lê notas privadas daquele registro; em resposta ao solicitante, qualquer pessoa que leia o registro. A menção gera notificação e evento no feed. Em nota interna, o trecho vai só na notificação do app; por e-mail, Slack e Teams vai apenas o aviso sem conteúdo. Menção não concede acesso: mencionar alguém sem acesso grava a nota sem o vínculo, a pessoa não é notificada e o autor vê "Ana Ribeiro não tem acesso a este registro e não foi notificada". Mencionar um grupo notifica o coordenador do grupo.
+- **Descrição:** digitar `@` sugere pessoas: em nota privada, só quem lê notas privadas daquele registro; em resposta ao solicitante, qualquer pessoa que leia o registro. A menção gera notificação e evento no feed. Em nota privada, o trecho vai só na notificação do app; por e-mail, Slack e Teams vai apenas o aviso sem conteúdo. Menção não concede acesso: mencionar alguém sem acesso grava a nota sem o vínculo, a pessoa não é notificada e o autor vê "Ana Ribeiro não tem acesso a este registro e não foi notificada". Mencionar um grupo notifica o coordenador do grupo.
 
 **Critérios de aceite**
 
-- **Dado** Rafael escrevendo nota interna no INC0004512, **Quando** menciona `@Juliana Prado`, **Então** Juliana recebe no app "Rafael mencionou você no INC0004512" com o trecho, e por e-mail recebe só "Você foi mencionada numa nota interna do INC0004512" com o link.
+- **Dado** Rafael escrevendo nota privada no INC0004512, **Quando** menciona `@Juliana Prado`, **Então** Juliana recebe no app "Rafael mencionou você no INC0004512" com o trecho, e por e-mail recebe só "Você foi mencionada numa nota privada do INC0004512" com o link.
 - **Dado** a menção a uma pessoa sem acesso ao registro, **Quando** a nota é gravada, **Então** a pessoa não recebe nada e o autor vê o aviso.
 
 ### RF-185 Anexos em notas e registros
@@ -1679,7 +1679,7 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 - **Fase:** MVP
 - **Papéis:** administrador, sistema
 - **Regras:** RN-450, RN-454, RN-457 (notificacoes-e-automacoes)
-- **Descrição:** lista fechada de eventos de RN-450, com destinatários e canais ligados de fábrica: registro criado, registro atribuído, nota pública, nota interna para o time (aviso sem conteúdo fora do app), mudança de estado (para o solicitante, só os estados visíveis a ele), aprovação pedida, aprovação decidida, SLA a 50%, SLA em risco (75%) ou violado, menção e incidente grave declarado. Quem causou o evento não é notificado da própria ação. Eventos de lote de demonstração não saem do app.
+- **Descrição:** lista fechada de eventos de RN-450, com destinatários e canais ligados de fábrica: registro criado, registro atribuído, nota pública, nota privada para o time (aviso sem conteúdo fora do app), mudança de estado (para o solicitante, só os estados visíveis a ele), aprovação pedida, aprovação decidida, SLA a 50%, SLA em risco (75%) ou violado, menção e incidente grave declarado. Quem causou o evento não é notificado da própria ação. Eventos de lote de demonstração não saem do app.
 
 **Critérios de aceite**
 
@@ -1718,7 +1718,7 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 **Critérios de aceite**
 
 - **Dado** o grupo "Redes" associado ao canal `#redes-chamados`, **Quando** o INC0004512 é atribuído ao grupo, **Então** o canal recebe "INC0004512 P2 VPN não conecta desde as 9h" com os botões "Assumir" e "Abrir no FeedSM".
-- **Dado** uma nota privada no INC0004512, **Quando** o evento é processado, **Então** a mensagem no canal diz apenas "Nova nota interna no INC0004512" com link, sem texto, trecho ou anexo, mesmo sendo um canal só de agentes (RN-580).
+- **Dado** uma nota privada no INC0004512, **Quando** o evento é processado, **Então** a mensagem no canal diz apenas "Nova nota privada no INC0004512" com link, sem texto, trecho ou anexo, mesmo sendo um canal só de agentes (RN-580).
 
 ### RF-254 Canal Microsoft Teams
 
@@ -2390,11 +2390,12 @@ Em KB, "atender" significa criar, editar, publicar e arquivar artigos das catego
 - **Fase:** MVP
 - **Papéis:** operador
 - **Regras:** RN-545, RN-546, RN-547, RN-548, RN-549 (bootstrap-do-primeiro-admin); P-026
-- **Descrição:** o primeiro administrador é criado pelo seed do provisionamento (`npm run db:seed`) com e-mail vindo de variável de ambiente e senha temporária de troca obrigatória no primeiro login. Não existe tela pública de "criar o primeiro administrador".
+- **Descrição:** o primeiro administrador é criado pelo seed do provisionamento (`npm run db:seed`) com o e-mail de `ADMIN_EMAIL`, que recebe um **convite por e-mail** (P-026, ADR 0019). Não existe senha inicial em variável de ambiente nem tela pública de "criar o primeiro administrador". A pessoa define a própria senha pelo link de uso único do convite (`/aceitar-convite`), e a instalação grava `bootstrap_concluido_em`; depois disso o seed recusa criar outro administrador. MFA é recomendado logo no primeiro acesso (P-006).
 
 **Critérios de aceite**
 
-- **Dado** uma instalação recém-provisionada, **Quando** o administrador entra pela primeira vez com a senha temporária, **Então** é obrigado a definir nova senha antes de qualquer outra página, e o evento entra na auditoria.
+- **Dado** uma instalação recém-provisionada com `ADMIN_EMAIL=renata.moura@metalpar.com.br`, **Quando** o operador roda `npm run db:seed`, **Então** Renata recebe o convite por e-mail, define a senha pelo link, cai no checklist de go-live com a recomendação de MFA no topo, e o evento entra na auditoria.
+- **Dado** `bootstrap_concluido_em` já gravado, **Quando** o operador roda o seed de novo com outro e-mail em `ADMIN_EMAIL`, **Então** o seed recusa com "Primeiro administrador já existe" e nenhum convite é enviado.
 
 ### RF-349 Encerrar sessões de um usuário
 
@@ -2803,7 +2804,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 - **Fase:** MVP
 - **Papéis:** operador
 - **Regras:** RN-663, RN-655 (regras-gerais, modo demonstração); P-008
-- **Descrição:** formato recomendado: instalação própria de demonstração com reset agendado (padrão diário às 03:00 no fuso da instalação) que remove o lote, recarrega com datas relativas e limpa registros criados durante as apresentações. Agendamento por Cron Job da Vercel (detalhes a verificar em https://vercel.com/docs/cron-jobs).
+- **Descrição:** formato recomendado: instalação própria de demonstração com reset agendado (padrão diário às 03:00 no fuso da instalação) que remove o lote, recarrega com datas relativas e limpa registros criados durante as apresentações. Agendamento pelo job `reset_demo`, Schedule `diario-demo` do Vercel Schedules com alvo `function` e fuso `America/Sao_Paulo` (ADR 0020, `10-system-design/filas-jobs-e-sla.md` SD-130 e SD-132).
 
 **Critérios de aceite**
 
@@ -2854,7 +2855,7 @@ Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-bu
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, gestor_de_mudancas, administrador, auditor
 - **Regras:** RN-760, RN-764 (kanban-conhecimento-relatorios-e-busca); P-018
-- **Descrição:** campo de busca no cabeçalho (atalho de teclado) que procura em número, título, descrição, notas visíveis, artigos e pessoas, com resultados agrupados por tipo, até 10 por grupo e "ver todos". Busca em texto completo do Postgres com dicionário `portuguese`. Filtros por tipo, estado e período na página de resultados `/busca?termo=...`.
+- **Descrição:** campo de busca no cabeçalho (atalho de teclado) que procura em número, título, descrição, notas visíveis, artigos e pessoas, com resultados agrupados por tipo, até 10 por grupo e "ver todos". Busca em texto completo do Postgres com dicionário `portuguese`. Filtros por tipo, estado e período na página de resultados `/buscar?termo=...`.
 
 **Critérios de aceite**
 

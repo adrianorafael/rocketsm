@@ -80,7 +80,7 @@ Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de
 
 ### RN-408. Rejeição exige motivo (MVP)
 
-**Regra.** Rejeitar exige motivo em texto (mínimo 10 caracteres). No RITM, o motivo vai para o solicitante e o beneficiário como nota pública automática e por notificação (RN-105). Na CHG, vira nota interna e notificação ao responsável (RN-271). Na aprovação avulsa, vira nota interna e notificação a quem pediu (RN-410). Aprovar aceita comentário opcional, que fica na APR e não vira nota pública.
+**Regra.** Rejeitar exige motivo em texto (mínimo 10 caracteres). No RITM, o motivo vai para o solicitante e o beneficiário como nota pública automática e por notificação (RN-105). Na CHG, vira nota privada e notificação ao responsável (RN-271). Na aprovação avulsa, vira nota privada e notificação a quem pediu (RN-410). Aprovar aceita comentário opcional, que fica na APR e não vira nota pública.
 
 **Aceite.** **Dado** a APR0003310 aberta por Rodrigo, **Quando** ele clica em "Rejeitar" sem motivo, **Então** a tela pede "Explique o motivo da rejeição. O solicitante vai ler este texto." e a decisão não é gravada.
 

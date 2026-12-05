@@ -213,7 +213,7 @@ O administrador muda o padrão da instalação e cada definição de SLA pode so
 
 **Regra.** Cada relógio tem uma situação (coluna `relogios_sla.estado`) entre: `em_curso`, `pausado`, `cumprido`, `violado`, `cancelado`. `violado` é atribuído no momento em que o tempo decorrido ultrapassa a meta, mesmo com o relógio em curso, e não volta atrás. Um relógio violado continua contando até parar, para medir o atraso.
 
-**Aceite.** **Dado** um relógio com meta de 8 h úteis e 8 h01 decorridas, **Quando** o agendador de SLA roda, **Então** a situação passa a `violado`, o horário da violação fica gravado e o registro entra na lista "SLA violado" da fila.
+**Aceite.** **Dado** um relógio com meta de 8 h úteis e 8 h01 decorridas, **Quando** a avaliação de SLA (`privado.avaliar_slas`, pelo `pg_cron` ou pelo tique) roda, **Então** a situação passa a `violado`, o horário da violação fica gravado e o registro entra na lista "SLA violado" da fila.
 
 ## 5. Calendário
 
