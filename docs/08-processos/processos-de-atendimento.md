@@ -235,7 +235,7 @@ sequenceDiagram
 | # | Quem | Ação | Efeito |
 | --- | --- | --- | --- |
 | 1 | FeedSM | Recebe o POST, valida o token por origem, aplica a predefinição Alertmanager (PA-08). Chave de deduplicação: `fingerprint` do alerta (campo do payload do Alertmanager, a verificar em prometheus.io/docs/alerting/latest/configuration/#webhook_config). | Cria INC0004530: impacto `alto`, urgência `alta`, P1, serviço "ERP", grupo "Infraestrutura", `incidente_grave` verdadeiro, canal `monitoramento`. |
-| 2 | FeedSM | Correlação: os dois alertas seguintes citam o serviço "ERP" dentro da janela de 10 minutos configurada na origem. | Não cria INC novo; registra os alertas como eventos do INC0004530 (nome provisório: `eventos_integracao`). Alerta repetido com o mesmo `fingerprint` só incrementa contador (deduplicação, RN-550 a RN-599). |
+| 2 | FeedSM | Correlação: os dois alertas seguintes citam o serviço "ERP" dentro da janela de 10 minutos configurada na origem. | Não cria INC novo; registra os alertas em `eventos_recebidos`, ligados ao INC0004530 por `tarefa_id`. Alerta repetido com o mesmo `fingerprint` só incrementa contador (deduplicação, RN-550 a RN-599). |
 | 3 | FeedSM | Dispara a regra de notificação de P1 e o escalonamento de incidente grave (RN-450 a RN-499). | Notifica plantonista, coordenadora e canal de Teams "Incidentes graves". |
 | 4 | Thiago | Assume às 02:19 e registra nota privada com o primeiro diagnóstico. | Relógio de resposta P1 cumprido (5 min de 15). |
 | 5 | Beatriz | Assume a gestão do incidente grave. Cria ITASK0000131 para "Banco de Dados". Liga a ponte de crise (fora do sistema) e registra o link em nota privada. | ITASK em `aberta`, prioridade herdada P1. |

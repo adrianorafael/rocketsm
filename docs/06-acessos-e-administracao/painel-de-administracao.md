@@ -9,12 +9,12 @@ Este documento descreve cada tela da área `/administracao` do FeedSM: o que ela
 | Papel | O que vê em `/administracao` |
 | --- | --- |
 | `administrador` | Tudo, menos conteúdo de registros sensíveis e notas privadas (RN-525). |
-| `auditor` | Só "Auditoria" e "Privacidade e retenção", em leitura (a segunda pelo RF-352, que dá leitura à encarregada de dados com papel `auditor`; o critério do RF-320 cita só "Auditoria" e precisa ser alinhado). |
+| `auditor` | Só "Auditoria" e "Privacidade e retenção", em leitura (RF-320 e RF-352). |
 | `coordenador` | Nada aqui. Gere membros e limites de WIP (RF-351) dos grupos que coordena pela tela do grupo em `/grupos/<id>` (RN-522). |
 | `gestor_de_mudancas` | Nada aqui. O CAB padrão e as janelas de mudança ficam em `/mudancas/configuracao` (dependência de RN-250 a RN-299). |
 | `solicitante`, `agente` | 404. |
 
-**RN-533 (MVP). Como se grava.** Toda gravação: (a) valida a entrada com Zod no servidor; (b) usa controle de concorrência otimista pela coluna `atualizado_em` onde ela existe, ou por um hash do conteúdo carregado nas tabelas sem essa coluna (ex.: `matriz_prioridade`) (se mudou desde a abertura, mostra "Outra pessoa alterou esta configuração às 14:32. Recarregue para ver a versão atual."); (c) gera linha em `auditoria` com valores antes e depois, sem segredos (o rascunho de esquema tem gatilho de auditoria em `instalacao`, `perfis`, `papeis_usuario`, `membros_grupo`, `itens_catalogo`, `definicoes_sla`, `origens_integracao` e `webhooks_saida`; as demais tabelas de configuração, como `grupos`, `portais`, `calendarios` e `regras_notificacao`, precisam do mesmo gatilho na migração definitiva); (d) exige reautenticação nos últimos 10 minutos (senha ou MFA) nas ações marcadas com **[reautenticar]** abaixo (CTRL-028). Configuração não é apagada quando já foi usada por algum registro: é desativada.
+**RN-533 (MVP). Como se grava.** Toda gravação: (a) valida a entrada com Zod no servidor; (b) usa controle de concorrência otimista pela coluna `atualizado_em` onde ela existe, ou por um hash do conteúdo carregado nas tabelas sem essa coluna (ex.: `matriz_prioridade`) (se mudou desde a abertura, mostra "Outra pessoa alterou esta configuração às 14:32. Recarregue para ver a versão atual."); (c) gera linha em `auditoria` com valores antes e depois, sem segredos (o esquema tem gatilho de auditoria em todas as tabelas de configuração desta área, entre elas `instalacao`, `parametros`, `grupos`, `membros_grupo`, `acessos_grupo_tipo`, `grupos_acesso_sensivel`, `portais`, `itens_catalogo`, `niveis_aprovacao`, `regras_aprovacao`, `definicoes_sla`, `calendarios`, `feriados`, `matriz_prioridade`, `regras_notificacao`, `codigos_resolucao`, `origens_integracao` e `webhooks_saida`; segredos ficam de fora da cópia); (d) exige reautenticação nos últimos 10 minutos (senha ou MFA) nas ações marcadas com **[reautenticar]** abaixo (CTRL-028). Configuração não é apagada quando já foi usada por algum registro: é desativada.
 
 ## 2. Mapa das telas
 
@@ -83,7 +83,9 @@ Grupo (`/administracao/grupos/<id>`):
 | Restrito | `grupos.restrito` | Ligar pede confirmação "Este grupo passará a atender registros sensíveis" |
 | Atribuição | `grupos.atribuicao` | `manual` no MVP; `rodizio` habilitado na Fase 2 |
 | Membros | `membros_grupo` | Coordenador e `recebe_rodizio` por membro |
-| Acesso por tipo | `acessos_grupo_tipo` | Tipo do glossário e nível `ler` ou `atender` |
+| Nível por tipo | `acessos_grupo_tipo` | Tipo do glossário e nível `nenhum`, `ler_atribuidos`, `atender_atribuidos` (padrão sem linha) ou `ler_todos` (RF-327, RN-524) |
+| Calendário e SLA padrão | `grupos.calendario_id`, `grupos.definicao_sla_padrao_id` | Opcionais; valem quando o item ou a regra não define outro |
+| Canal de chat do grupo | `grupos.canal_chat`, `grupos.canal_slack_id`, `grupos.canal_teams_url_cifrada` | `slack` exige o id do canal; `teams` exige a URL, guardada cifrada e nunca devolvida à tela |
 
 Papéis (`/administracao/papeis`): matriz somente leitura com as linhas de funcionalidade e as colunas dos seis papéis de fábrica (a mesma de [autenticacao-e-papeis.md](autenticacao-e-papeis.md), seção da matriz), mais a contagem de pessoas por papel com link para a lista filtrada. Exportar a matriz em CSV.
 
@@ -98,7 +100,7 @@ Papéis (`/administracao/papeis`): matriz somente leitura com as linhas de funci
 | Público (sem login) | `portais.publico` | Ligar exige confirmação e mostra quais itens ficam visíveis sem login (só itens com `publico_anonimo`) |
 | Ativo, padrão | `portais.ativo`, `portais.padrao` | Desativar o padrão exige escolher outro |
 | Público-alvo | `publico_portal` | Grupos; vazio significa todo usuário logado |
-| Logo, capa | `portais.logo_caminho`, `portais.imagem_capa_caminho` | PNG, JPEG ou SVG sanitizado; logo até 512 KB, capa até 2 MB; bucket próprio `marca` com leitura pública só para arquivos de marca (RF-336; exceção à regra de Storage privado da skill); SVG com script embutido é recusado |
+| Logo, capa | `portais.logo_caminho`, `portais.imagem_capa_caminho` | PNG, JPEG ou SVG sanitizado; logo até 512 KB, capa até 2 MB; bucket próprio `marca` com leitura pública só para arquivos de marca (RF-336; exceção à regra de Storage privado da skill); SVG só é gravado pelo servidor depois de sanitizado; SVG com script embutido é recusado ([../05-dados/politicas-rls.md](../05-dados/politicas-rls.md), seção 10.2) |
 | Cores | `portais.cor_primaria`, `portais.cor_secundaria` | `#RRGGBB`; a tela recusa contraste do texto sobre a cor primária abaixo de 4,5:1 (WCAG AA) |
 | Boas-vindas | `portais.texto_boas_vindas` | Até 1.000 caracteres, Markdown restrito (negrito, itálico, link) |
 
@@ -110,7 +112,7 @@ A identidade visual tem pré-visualização ao lado do formulário, em claro e e
 
 Item (`/administracao/catalogo/itens/<id>`): nome, descrição curta e longa, categoria (por portal), imagem, `publicado`, `publico_anonimo` (só se o portal for público e o item não for sensível; `ck_itens_catalogo_anonimo`), `sensivel` com `grupo_restrito_id` obrigatório, `grupo_padrao_id`, `modelo_tarefas_id`, portais onde aparece (`itens_catalogo_portais`), grupos que veem e solicitam (`acessos_item_catalogo`).
 
-Aprovações (`.../aprovacoes`): níveis em série, regras de cada nível (gestor do beneficiário, grupo de aprovação, pessoa) e modo do conjunto (todos, qualquer um, maioria), conforme RN-401 a RN-405, e condição opcional por resposta (ex.: só se `valor_estimado > 3000`). O rascunho de esquema guarda só `exige_aprovacao` (`nenhuma`, `gestor`, `grupo`, `gestor_e_grupo`) e `grupo_aprovacao_id`; a tabela de regras por nível ainda não está prevista.
+Aprovações (`.../aprovacoes`): níveis em série, regras de cada nível (gestor do beneficiário, grupo de aprovação, pessoa) e modo do conjunto (todos, qualquer um, maioria), conforme RN-401 a RN-405, e condição opcional por resposta (ex.: só se `valor_estimado > 3000`). Grava em `niveis_aprovacao` (nível, modo, prazo) e `regras_aprovacao` (tipo de aprovador e o grupo ou a pessoa); o aprovador substituto fica em `itens_catalogo.aprovador_substituto_id`.
 
 Editor de formulário (`.../formulario`): lista ordenável de variáveis com `nome_tecnico` (`^[a-z][a-z0-9_]{0,59}$`, único no item), rótulo, ajuda, tipo (`texto`, `texto_longo`, `numero`, `data`, `data_hora`, `escolha_unica`, `escolha_multipla`, `sim_nao`, `usuario`, `grupo`, `email`, `anexo`), obrigatória, sensível (resposta cifrada, RN-625), opções, validação e condição de visibilidade. Botão "Pré-visualizar como solicitante". Exemplo de condição:
 
@@ -148,6 +150,7 @@ Calendário (`/administracao/calendarios/<id>`): nome, fuso, 24x7, faixas de exp
 | Serviços (`/administracao/servicos`) | Nome, descrição, criticidade, grupo de suporte | Nome único |
 | Prioridade (`/administracao/prioridade`) | Matriz 3x3 impacto por urgência (`matriz_prioridade`) | Toda célula preenchida; mudança vale para registros novos |
 | Estados e motivos (`/administracao/estados-e-motivos`) | Rótulo de exibição do estado por tipo; rótulo, ativação e `pausa_sla` dos motivos de espera | Códigos do glossário não mudam; `outro` exige texto livre no registro |
+| Códigos de resolução e motivos de cancelamento (`/administracao/estados-e-motivos`, RF-339) | Rótulo, ativação e ordem em `codigos_resolucao` e `motivos_cancelamento`; códigos novos podem ser criados | Códigos de sistema (`de_sistema`, como `sem_retorno_do_usuario`, `resolvido_pela_origem` e `duplicado`) não são desativados nem mudam de código; código usado é desativado, não apagado |
 | Kanban (`/administracao/kanban`) | Limites de WIP por grupo, tipo e estado (`limites_wip`) | Inteiro de 1 a 999 ou vazio |
 
 ### 3.7 Notificações e modelos de mensagem (RN-540, MVP)
@@ -216,7 +219,7 @@ A tela mostra, só para leitura, o que precisa ser feito fora do app: hook de to
 
 - **Auditoria (`/administracao/auditoria`).** Filtros por período (padrão: últimos 7 dias), ator, tipo de ator (`usuario`, `integracao`, `sistema`), tabela, ação e registro (`INC0004512`). Exporta CSV de até 50.000 linhas por vez **[reautenticar]**. Mostra antes e depois lado a lado.
 - **Marca (`/administracao/marca`).** `instalacao.nome_empresa`, `nome_exibido`, logo, favicon, cor primária e secundária (mesmas validações de 3.3), remetente de e-mail (`remetente_email_nome`). O domínio do remetente é configurado no provedor de e-mail, fora do app.
-- **Parâmetros (`/administracao/parametros`).** Lista de `parametros` com descrição e validação por chave: `incidente_dias_confirmacao` (1 a 30), `anexo_tamanho_maximo_mb` (1 a 25; P-015 e RF-344), `anexo_tipos_permitidos` (lista de tipos MIME), `itens_por_pagina` (10 a 100). O RF-344 pede também validade do carrinho (30 dias) e janela de edição de nota (15 minutos), chaves ainda não previstas no rascunho. Chave nova só por migração; a tela não cria chaves.
+- **Parâmetros (`/administracao/parametros`).** Lista de `parametros` com descrição e validação por chave: `incidente_dias_confirmacao` (1 a 30), `anexo_tamanho_maximo_mb` (1 a 25; P-015 e RF-344), `anexo_tipos_permitidos` (lista de tipos MIME), `itens_por_pagina` (10 a 100). Também `carrinho_validade_dias` (padrão 30) e `nota_janela_edicao_minutos` (padrão 15), do RF-344. O grupo padrão de atendimento e o CAB padrão ficam em `instalacao` (`grupo_padrao_atendimento_id`, `grupo_cab_padrao_id`), porque são chaves estrangeiras. Chave nova só por migração; a tela não cria chaves.
 - **Modo demonstração (`/administracao/modo-demonstracao`).** Conforme RF-400 e RF-401 e RN-650 a RN-699: com `FEEDSM_PERMITE_DEMO` ausente, mostra "Modo demonstração indisponível nesta instalação"; com a variável ligada, lista lotes (`lotes_demo`) com estado e totais, e ações "Carregar lote" e "Remover lote" (remoção permitida mesmo com a variável desligada).
 - **Checklist de go-live (`/administracao/checklist-de-go-live`).** Itens do RF-353. Automáticos: MFA obrigatório para `administrador`, nenhum lote de demonstração, `instalacao.bootstrap_concluido_em` preenchido, retenção definida, política de privacidade publicada, nenhuma chave de API sem validade. Manuais (nome e data): plano Pro ou dump agendado e testado, restauração ensaiada, domínio de e-mail verificado, hook de token configurado.
 

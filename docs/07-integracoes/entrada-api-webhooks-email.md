@@ -51,7 +51,7 @@ Princípio que vale para as três portas (RN-550): **toda entrada externa passa 
 
 | ID | Regra | Fase |
 | --- | --- | --- |
-| RN-550 | Toda criação ou alteração vinda de API, webhook ou e-mail passa pelo serviço de registros e pelas guardas de workflow (`04-workflows/workflows-por-tipo.md`). A origem fica registrada no campo `canal_origem` (`api`, `webhook`, `email`, `portal`, `interface`) e na auditoria, com o `origem_integracao_id`. | MVP |
+| RN-550 | Toda criação ou alteração vinda de API, webhook ou e-mail passa pelo serviço de registros e pelas guardas de workflow (`04-workflows/workflows-por-tipo.md`). A origem fica registrada no campo `tarefas.canal_abertura` (`api`, `webhook`, `monitoramento`, `email`, `portal`, `agente`) e na auditoria, com o `origem_integracao_id`. | MVP |
 | RN-551 | Conta de integração não é usuário (P-013). Cada chave de API, origem de webhook e caixa de e-mail é uma linha de `origens_integracao` com tipo, escopos, grupos alcançados, estado (`ativa`, `suspensa`, `revogada`) e responsável humano. Origem de webhook tem também um **solicitante padrão**: um usuário real da instalação (por exemplo, a coordenadora do NOC ou uma caixa compartilhada cadastrada como usuário), que figura como solicitante dos INC criados por alerta e recebe as notas públicas automáticas. Sem solicitante padrão configurado, a origem não pode ser ativada. | MVP |
 | RN-552 | Rotas de integração nunca leem o cookie de sessão. Autenticam só pela credencial da origem (chave, token, assinatura). Por isso não usam a conferência de `Origin` das rotas de sessão (CTRL-023) e não respondem a CORS. | MVP |
 
@@ -93,7 +93,7 @@ Formato da chave: `fsm_<ambiente>_<prefixo>_<segredo>`, por exemplo `fsm_prod_7K
 | RN-554 | Envio só por `Authorization: Bearer <chave>`. Chave em query string é recusada com 401 e o evento vai para o alerta de segurança, porque query string vai parar em log. | MVP |
 | RN-555 | A comparação do hash é feita em tempo constante depois de localizar a linha pelo prefixo. Prefixo inexistente e hash diferente devolvem a mesma resposta 401. | MVP |
 | RN-556 | Toda chave tem: nome, responsável humano, escopos, grupos alcançados (lista não vazia ou "todos os grupos" marcado explicitamente), validade (padrão 365 dias, máximo 730), `ultimo_uso_em`, IPs permitidos (opcional, CIDR). Chave vencida, revogada ou fora do IP devolve 401. | MVP |
-| RN-557 | A chave atua como a conta de integração, nunca em nome de um agente. Registros criados por ela têm `criado_por_origem_id` e o solicitante informado no corpo (seção 2.4). | MVP |
+| RN-557 | A chave atua como a conta de integração, nunca em nome de um agente. Registros criados por ela têm `origem_integracao_id` e o solicitante informado no corpo (seção 2.4). | MVP |
 
 Escopos (allowlist fechada):
 
@@ -531,7 +531,7 @@ components:
         responsavel_nome: { type: [string, 'null'] }
         servico_afetado: { type: [string, 'null'] }
         referencia_externa: { type: [string, 'null'] }
-        canal_origem: { type: string, enum: [api, webhook, email, portal, interface] }
+        canal_abertura: { type: string, enum: [api, webhook, monitoramento, email, portal, agente] }
         criado_em: { type: string, format: date-time }
         atualizado_em: { type: string, format: date-time }
         sla_vence_em: { type: [string, 'null'], format: date-time }
@@ -696,7 +696,7 @@ Resposta 201:
   "prioridade": "P2",
   "grupo": "Service Desk N1",
   "responsavel_nome": null,
-  "canal_origem": "api",
+  "canal_abertura": "api",
   "criado_em": "2026-12-05T14:32:00Z",
   "atualizado_em": "2026-12-05T14:32:00Z",
   "sla_vence_em": "2026-12-05T22:32:00Z",
@@ -951,7 +951,7 @@ Mapeamento Grafana (difere do Alertmanager em três campos):
 
 > **Dado** o payload Alertmanager da seção 3.4,
 > **Quando** ele é recebido pela primeira vez,
-> **Então** nasce o INC0004513 com prioridade P1, grupo "Banco de Dados", `canal_origem = webhook`, e uma nota privada automática com os rótulos e o link do Prometheus.
+> **Então** nasce o INC0004513 com prioridade P1, grupo "Banco de Dados", `canal_abertura = monitoramento`, e uma nota privada automática com os rótulos e o link do Prometheus.
 
 ### 3.6 Demais conectores (Fase 2)
 
@@ -1005,11 +1005,11 @@ A fila interna usa o mesmo padrão de outbox do documento de saída (tabela de e
 
 ## 5. Deduplicação, correlação e auto-resolução (MVP)
 
-Tabela `alertas_integracao`: `id`, `origem_integracao_id`, `chave_deduplicacao`, `chave_correlacao`, `incidente_id`, `estado` (`disparado`, `resolvido`), `ocorrencias`, `primeiro_em`, `visto_em`, `resolvido_em`, `ultimo_payload` (JSON truncado). Índice único parcial em `(origem_integracao_id, chave_deduplicacao) where estado = 'disparado'`.
+Tabela `eventos_recebidos` ([esquema-sql-inicial.sql](../05-dados/esquema-sql-inicial.sql)): `id`, `origem_id`, `chave_deduplicacao`, `chave_correlacao`, `tarefa_id`, `estado` (`disparado`, `resolvido`), `ocorrencias`, `primeiro_em`, `visto_em`, `resolvido_em`, `ultimo_payload` (JSON truncado), `ultima_entrega_id`. Índice único parcial em `(origem_id, chave_deduplicacao) where estado = 'disparado'`. A entrega bruta fica antes em `entregas_recebidas`.
 
 | ID | Regra | Fase |
 | --- | --- | --- |
-| RN-571 | **Deduplicação.** Chave = `origem_integracao_id` + `chave_deduplicacao` (fingerprint do alerta nas predefinições). Se já existe alerta `disparado` com a chave, a nova ocorrência só incrementa `ocorrencias` e `visto_em`; nenhum INC novo e nenhuma notificação nova. Janela: enquanto o alerta estiver `disparado`, sem limite de tempo. | MVP |
+| RN-571 | **Deduplicação.** Chave = `origem_id` + `chave_deduplicacao` (fingerprint do alerta nas predefinições). Se já existe alerta `disparado` com a chave, a nova ocorrência só incrementa `ocorrencias` e `visto_em`; nenhum INC novo e nenhuma notificação nova. Janela: enquanto o alerta estiver `disparado`, sem limite de tempo. | MVP |
 | RN-572 | **Reincidência.** Alerta com a mesma chave que volta a disparar até 4 horas (configurável de 0 a 72) depois de o INC ir a `resolvido` reabre o INC, se o workflow permitir a transição `resolvido` para `em_atendimento` (confirmar em `04-workflows/`), com nota privada "Alerta voltou a disparar às 03:41". Se o INC já estiver `fechado`, ou passou da janela, nasce INC novo com vínculo `relacionado` ao anterior. | MVP |
 | RN-573 | **Correlação.** Alerta novo (chave de dedup diferente) cuja `chave_correlacao` casa com a de um alerta ligado a INC não terminal, aberto há no máximo 30 minutos (configurável de 0 a 240; 0 desliga), é anexado a esse INC em vez de criar outro. O INC recebe nota privada com o resumo do alerta e a prioridade sobe se a do novo alerta for maior; nunca desce automaticamente. | MVP |
 | RN-574 | **Auto-resolução sem intervenção humana.** Quando todos os alertas ligados ao INC estão `resolvido` e **nenhum humano interveio** no INC, ele vai a `resolvido` com `codigo_resolucao = resolvido_pela_origem` e nota pública padrão "Alerta normalizado na origem às 04:02. Se o problema continuar, responda a esta mensagem." Depois segue o prazo de confirmação normal (`resolvido` para `fechado`, glossário). | MVP |
@@ -1046,7 +1046,7 @@ Tabela `alertas_integracao`: `id`, `origem_integracao_id`, `chave_deduplicacao`,
 | `rh@suporte.acme.com.br` | Portal "Gente e Gestão", restrição de item sensível ligada |
 | `infra@suporte.acme.com.br` | Grupo Infraestrutura |
 
-Cada endereço é uma `origem_integracao` do tipo `email` com: portal, tipo de registro criado (INC por padrão; RITM de um item "Solicitação genérica por e-mail" opcional), grupo padrão, política de remetente desconhecido, e assinatura de resposta. Subdomínio próprio (`suporte.`) para o MX do provedor, sem mexer no e-mail corporativo do cliente.
+Cada endereço é uma linha de `origens_integracao` do tipo `email` com: portal, tipo de registro criado (INC por padrão; RITM de um item "Solicitação genérica por e-mail" opcional), grupo padrão, política de remetente desconhecido, e assinatura de resposta. Subdomínio próprio (`suporte.`) para o MX do provedor, sem mexer no e-mail corporativo do cliente.
 
 ### 6.2 Fluxo
 
@@ -1072,7 +1072,7 @@ flowchart TD
 
 | ID | Regra | Fase |
 | --- | --- | --- |
-| RN-577 | **Threading.** Ordem de busca: (1) `In-Reply-To` e depois cada item de `References` (RFC 5322) contra a tabela `mensagens_email`, que guarda o `Message-ID` de todo e-mail enviado e recebido por registro; (2) número legível no assunto entre colchetes (`[INC0004512]`, padrão `\[(REQ|RITM|INC|PRB|CHG)[0-9]{7}\]`). O casamento por assunto **só** vale se o remetente for participante do registro (solicitante, beneficiário, responsável ou membro do grupo atribuído). Caso contrário, nasce registro novo com vínculo `relacionado` e nota privada "E-mail cita INC0004512, mas o remetente não participa do registro." (CTRL-013, AM-012) | MVP |
+| RN-577 | **Threading.** Ordem de busca: (1) `In-Reply-To` e depois cada item de `References` (RFC 5322) contra a tabela `mensagens_email`, que guarda o `Message-ID` de todo e-mail enviado e recebido por registro; (2) número legível no assunto entre colchetes (`[INC0004512]`, padrão `\[(REQ|RITM|INC|PRB|CHG)[0-9]{7}\]`). O casamento por assunto **só** vale se o remetente for participante do registro (solicitante, beneficiário, responsável ou membro do grupo atribuído). Caso contrário, nasce registro novo com vínculo `relacionado` e nota privada "E-mail cita INC0004512, mas o remetente não participa do registro." (CTRL-013, AM-012). Se o registro casado está em estado terminal, vale a RN-011: a resposta não reabre o registro nem vira nota pública nele; nasce registro novo com vínculo `relacionado` ao anterior. | MVP |
 | RN-578 | **Autenticação do remetente.** O FeedSM lê o resultado de SPF, DKIM e DMARC informado pelo provedor (cabeçalho `Authentication-Results`, RFC 8601, ou campo equivalente do provedor, a verificar por provedor). DMARC `fail` vai para quarentena. Sem DMARC publicado no domínio do remetente e SPF/DKIM sem alinhamento, o e-mail pode abrir registro novo, mas nunca vira nota em registro existente, nem aprova nada. O resultado fica gravado na mensagem. | MVP |
 | RN-579 | **Loop e resposta automática.** É descartado sem resposta (e registrado) o e-mail que tenha: `Auto-Submitted` diferente de `no` (RFC 3834); `Precedence: bulk`, `junk` ou `list`; `X-Autoreply`, `X-Autorespond` ou `X-Auto-Response-Suppress` presentes; `List-Id` ou `List-Unsubscribe`; remetente `MAILER-DAEMON`, `postmaster` ou `noreply`/`no-reply`; remetente igual a qualquer endereço de entrada da instalação. Limite: no máximo 10 mensagens por hora do mesmo remetente para o mesmo endereço e 20 por dia no mesmo registro; acima disso, quarentena e alerta. Todo e-mail enviado pelo FeedSM leva `Auto-Submitted: auto-generated` e `X-Auto-Response-Suppress: All` (CTRL-014, AM-013). | MVP |
 

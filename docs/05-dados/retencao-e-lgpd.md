@@ -27,6 +27,7 @@ Categorias: **I** identificação e contato; **P** profissional; **C** conteúdo
 | `itens_requisicao` | beneficiário; respostas do formulário | Beneficiários, citados | I, C | Entregar o item pedido | Junto do registro |
 | `respostas_sensiveis` | variáveis marcadas como sensíveis (CPF, data de nascimento, dados bancários para reembolso) | Beneficiários | I, S | Só quando o item exige | Junto do registro; cifradas (RN-625) |
 | `notas_publicas`, `notas_privadas` | autor; corpo | Autores, citados | C, S | Conversa e registro técnico | Junto do registro |
+| `versoes_notas_privadas` | alterado_por; corpo_anterior | Autores, citados | C, S | Versão anterior de nota privada editada ou excluída (RN-364, RN-371) | Junto da nota, por cascata |
 | `anexos` e bucket `anexos` | quem enviou; conteúdo do arquivo | Quem enviou, citados | C, S | Evidência e entrega | Junto do registro (RN-617) |
 | `aprovacoes`, `delegacoes` | aprovador, delegado, comentário | Aprovadores | I, C | Decisão e responsabilização | Junto do registro |
 | `participantes_tarefa` | pessoa e papel no registro | Envolvidos | I | Visibilidade e feed | Junto do registro |
@@ -159,7 +160,7 @@ Mantém `id`, `numero`, `tipo`, `estado`, `prioridade`, `categoria_id`, `servico
 | --- | --- | --- |
 | Respostas de variáveis `sensivel` | `respostas_sensiveis.valor_cifrado`, `nonce`, `versao_chave` | AES-256-GCM no servidor (Node `crypto`), chave de 32 bytes em `FEEDSM_CHAVE_DADOS` validada por `lib/env.ts` (Zod: base64, 44 caracteres). Nunca `NEXT_PUBLIC_`. |
 | Segredo de assinatura de webhook de saída | `webhooks_saida.segredo_cifrado` | Mesma chave |
-| Token de integração | `origens_integracao.token_hash` | Não é cifra: hash SHA-256 (o token não precisa ser recuperado) |
+| Chave de integração | `origens_integracao.hash_chave` | Não é cifra: hash SHA-256 (a chave não precisa ser recuperada) |
 | Senhas | Supabase Auth | bcrypt pelo provedor; o app não guarda (P3) |
 
 Rotação: `versao_chave` permite conviver com duas chaves (`FEEDSM_CHAVE_DADOS` e `FEEDSM_CHAVE_DADOS_ANTERIOR`); a rotina de recifragem roda depois da troca. Alternativa nativa avaliada: Supabase Vault ou pgsodium, **a verificar** em [supabase.com/docs/guides/database/vault](https://supabase.com/docs/guides/database/vault) (situação atual do pgsodium e disponibilidade por plano), comparada num ADR da Fase 2. Em repouso, o Supabase declara criptografia do banco e do Storage pelo provedor de nuvem, **a verificar** em [supabase.com/docs/guides/security](https://supabase.com/docs/guides/security).

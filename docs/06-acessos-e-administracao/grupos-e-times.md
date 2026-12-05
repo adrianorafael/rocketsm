@@ -14,7 +14,7 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 | Grupo pai | Um nível de hierarquia, opcional. | `grupos.pai_id` |
 | Visível ao pai | Membros do grupo pai veem os registros deste grupo. | `grupos.visivel_para_grupo_pai` |
 | Grupo restrito | Único grupo que atende registros sensíveis de um item. | `grupos.restrito`, `itens_catalogo.grupo_restrito_id`, `tarefas.grupo_restrito_id` |
-| Acesso por tipo | O grupo lê ou atende todos os registros de um tipo. | `acessos_grupo_tipo` |
+| Nível por tipo | Nível do grupo em cada tipo de registro: `nenhum`, `ler_atribuidos`, `atender_atribuidos` (padrão) ou `ler_todos` (RF-327). | `acessos_grupo_tipo.nivel` |
 
 ## 2. Regras
 
@@ -26,13 +26,13 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 
 **RN-523 (MVP). Hierarquia opcional de um nível (P-017).** Um grupo pode ter um pai. A herança de visibilidade é de cima para baixo e só quando o filho tem `visivel_para_grupo_pai = true`: membros do pai veem e atendem os registros do filho. Não há herança de baixo para cima nem entre irmãos. Não há netos: um grupo que já é pai não pode ter pai. O rascunho de esquema só impede pai igual a si (`ck_grupos_pai_diferente`); a regra de um nível entra como gatilho na migração definitiva. Uso típico: "Infraestrutura" como pai de "Redes" e "Servidores", para o gerente de infraestrutura enxergar as duas filas.
 
-**RN-524 (MVP). Acesso por tipo de registro.** `acessos_grupo_tipo` concede a um grupo `ler` ou `atender` todos os registros de um tipo, inclusive os atribuídos a outros grupos (nunca os sensíveis). Exemplos: "Gestão de Problemas" com `ler` em `incidente` (para correlacionar), "Service Desk N1" com `atender` em `tarefa_incidente` (fecha ITASKs simples de qualquer grupo). Mudanças são lidas por inteiro por quem tem `gestor_de_mudancas`, sem precisar desta tabela. O RF-327 descreve quatro níveis (nenhum, ler os atribuídos ao grupo, ler todos do tipo, atender os atribuídos ao grupo); o rascunho cobre os mesmos casos com dois níveis, porque ler e atender os atribuídos ao grupo já decorre de ser membro, e "nenhum" é a ausência de linha. A diferença está no relatório como ponto a alinhar.
+**RN-524 (MVP). Nível de acesso por tipo de registro (RF-327).** Cada grupo tem, para cada tipo de registro do glossário, um dos quatro níveis gravados em `acessos_grupo_tipo.nivel`: `nenhum` (o grupo não lê nem atende registros do tipo, nem os atribuídos a ele), `ler_atribuidos` (lê os registros do tipo atribuídos ao grupo, sem atender), `atender_atribuidos` (lê e atende os atribuídos ao grupo; é o padrão quando não há linha) e `ler_todos` (lê todos os registros do tipo, inclusive os de outros grupos, e atende só os atribuídos ao grupo). Nenhum nível abre registro sensível (RN-525). Exemplos: "Gestão de Problemas" com `ler_todos` em `incidente` (para correlacionar); "Aprovadores de Compras de TI" com `nenhum` em `incidente`. Mudanças são lidas por inteiro por quem tem `gestor_de_mudancas`, sem precisar desta tabela. O efeito no banco está em [../05-dados/politicas-rls.md](../05-dados/politicas-rls.md), seções 2 e 3 (`nivel_grupo_tipo`, `acessos_atribuidos`).
 
-**RN-525 (MVP). Itens sensíveis.** Item de catálogo marcado `sensivel` exige `grupo_restrito_id` (`ck_itens_catalogo_sensivel`). Todo RITM e SCTASK gerado por ele nasce com `sensivel = true` e o mesmo grupo restrito. Só membros desse grupo atendem; o administrador não vê o conteúdo sem ser membro; o auditor lê e cada abertura gera registro de acesso. Uma SCTASK de registro sensível só pode ser atribuída ao grupo restrito. Exemplos: "Desligamento de colaborador" (grupo "RH Confidencial"), "Denúncia de incidente de segurança" (grupo "Segurança da Informação"). O RF-330 admite mais de um grupo com acesso sensível por item; o rascunho guarda um só (`grupo_restrito_id`). Se a lista for mantida, entra uma tabela `grupos_sensiveis_item` na migração definitiva.
+**RN-525 (MVP). Itens sensíveis.** Item de catálogo marcado `sensivel` exige `grupo_restrito_id` (`ck_itens_catalogo_sensivel`). Todo RITM e SCTASK gerado por ele nasce com `sensivel = true` e o mesmo grupo restrito. Só membros diretos desse grupo, de um grupo da lista de acesso sensível do item ou do grupo atribuído atendem (a herança de grupo pai não vale aqui); o administrador não vê o conteúdo sem ser membro e vê só número, tipo, estado e grupo; o auditor lê e cada abertura gera registro de acesso. Uma SCTASK de registro sensível só pode ser atribuída ao grupo restrito. Exemplos: "Desligamento de colaborador" (grupo "RH Confidencial"), "Denúncia de incidente de segurança" (grupo "Segurança da Informação"). O RF-330 admite mais de um grupo com acesso sensível por item ou categoria: a lista fica em `grupos_acesso_sensivel` e é copiada para `grupos_sensiveis_tarefa` quando o registro nasce, para que mudar a lista depois não abra nem feche registros antigos sem auditoria.
 
-**RN-526 (MVP). Grupos de aprovação.** Um grupo com `finalidade = 'aprovacao'` é a lista de pessoas que uma regra de aprovação usa; cada pessoa recebe uma APR própria (RN-402). O modo do conjunto (todos, qualquer um, maioria), os níveis em série, prazos e lembretes são de RN-400 a RN-449. No modo qualquer um, a primeira decisão vale e as outras APRs do conjunto vão a `cancelada` (`aprovacoes.regra = 'qualquer_um_do_grupo'`). O rascunho de esquema guarda no item só `exige_aprovacao` e `grupo_aprovacao_id`; a tabela de regras por nível que RN-401 e RN-405 pedem ainda não está prevista.
+**RN-526 (MVP). Grupos de aprovação.** Um grupo com `finalidade = 'aprovacao'` é a lista de pessoas que uma regra de aprovação usa; cada pessoa recebe uma APR própria (RN-402). O modo do conjunto (todos, qualquer um, maioria), os níveis em série, prazos e lembretes são de RN-400 a RN-449. No modo qualquer um, a primeira decisão vale e as outras APRs do conjunto vão a `cancelada` (`aprovacoes.modo = 'qualquer_um'`). Os níveis ficam em `niveis_aprovacao` (por item, ou por tipo e risco de mudança) e as regras de cada nível em `regras_aprovacao` (`tipo_aprovador`: `gestor_beneficiario`, `gestor_solicitante`, `dono_servico`, `grupo` ou `pessoa_fixa`), conforme RN-401 a RN-405.
 
-**RN-527 (MVP). Comitê de mudanças (CAB).** Grupo com `finalidade = 'cab'`. Mudança normal que passa a `aguardando_aprovacao` gera aprovações para os membros do CAB indicado em `mudancas.grupo_cab_id` (padrão: o CAB escolhido em `/mudancas/configuracao`, guardado no parâmetro `cab_padrao_grupo_id`, chave ainda não prevista no rascunho). Mudança padrão não passa pelo CAB. Mudança emergencial usa o "CAB de emergência" (subconjunto, regra `qualquer_um_do_grupo`) e revisão obrigatória depois. Regras de mudança em RN-250 a RN-299.
+**RN-527 (MVP). Comitê de mudanças (CAB).** Grupo com `finalidade = 'cab'`. Mudança normal que passa a `aguardando_aprovacao` gera aprovações para os membros do CAB indicado em `mudancas.grupo_cab_id` (padrão: o CAB escolhido em `/mudancas/configuracao`, guardado em `instalacao.grupo_cab_padrao_id`). Mudança padrão não passa pelo CAB. Mudança emergencial usa o "CAB de emergência" (subconjunto, modo `qualquer_um`) e revisão obrigatória depois. Regras de mudança em RN-250 a RN-299.
 
 **RN-528 (MVP). Filas.** A fila de um grupo é a lista de registros não terminais com `grupo_atribuido_id` igual ao grupo (ou a um filho visível ao pai), ordenada por prioridade e prazo de SLA. "Minha fila" é a lista com `responsavel_id` igual à pessoa. Fila sem responsável aparece em destaque com o tempo desde a atribuição ("Sem responsável há 42 min"). O kanban usa a mesma fila, com colunas por estado e limite de WIP opcional por grupo, tipo e estado (`limites_wip`).
 
@@ -42,7 +42,7 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 | --- | --- | --- |
 | Manual | MVP | O agente assume ("Assumir") ou o coordenador atribui. |
 | Por item de catálogo | MVP | RITM vai para `itens_catalogo.grupo_padrao_id`; SCTASKs para o grupo de cada etapa do modelo de tarefas. |
-| Por serviço afetado | MVP | `servicos.grupo_suporte_id` define o grupo (ex.: serviço "VPN corporativa" vai para "Redes"). Sem serviço informado, vai para o grupo padrão de atendimento ("Service Desk N1"), guardado no parâmetro `grupo_padrao_atendimento_id` (chave ainda não prevista no rascunho). |
+| Por serviço afetado | MVP | `servicos.grupo_suporte_id` define o grupo (ex.: serviço "VPN corporativa" vai para "Redes"). Sem serviço informado, vai para o grupo padrão de atendimento ("Service Desk N1"), guardado em `instalacao.grupo_padrao_atendimento_id`. |
 | Por categoria | Fase 2 | Grupo padrão por categoria de registro (ex.: "Rede > VPN" vai para "Redes"). Exige coluna nova em `categorias_registro`, ainda não prevista no rascunho. |
 | Por origem de integração | MVP | `origens_integracao.grupo_padrao_id` (alertas do Alertmanager vão para "Monitoramento e NOC"). |
 | Rodízio (round-robin) | Fase 2 | `grupos.atribuicao = 'rodizio'`: distribui entre membros com `recebe_rodizio = true`, pulando quem está ausente ou acima do WIP. |
@@ -50,7 +50,7 @@ Este documento define como o FeedSM organiza as pessoas que atendem e aprovam: g
 
 **RN-530 (MVP). Público de portais e itens.** Um portal autenticado pode ser limitado a grupos (`publico_portal`); sem linhas, todo usuário logado vê. Um item pode ser limitado a grupos para ver e para solicitar (`acessos_item_catalogo`); sem linhas, todos veem e solicitam. Esses grupos podem ser de qualquer finalidade, inclusive grupos organizacionais criados só para isso (ex.: "Gestores", "Unidade Joinville"), com `finalidade = 'atendimento'` e sem fila em uso. Na Fase 2 entra a finalidade `publico` para separar esses grupos das filas.
 
-**RN-531 (MVP). Mudanças de grupo são auditadas.** Inclusão e retirada de membro, troca de coordenador, mudança de pai, de `visivel_para_grupo_pai`, de `restrito` e de acesso por tipo vão para a auditoria. O rascunho já audita `membros_grupo` (`trg_auditoria_membros`); os gatilhos de auditoria de `grupos` e `acessos_grupo_tipo` ainda não estão previstos e entram na migração definitiva. Incluir alguém num grupo restrito avisa por e-mail os coordenadores desse grupo.
+**RN-531 (MVP). Mudanças de grupo são auditadas.** Inclusão e retirada de membro, troca de coordenador, mudança de pai, de `visivel_para_grupo_pai`, de `restrito` e de acesso por tipo vão para a auditoria. O esquema audita `membros_grupo`, `grupos`, `acessos_grupo_tipo` e `grupos_acesso_sensivel` (`trg_auditoria_membros`, `trg_auditoria_grupos`, `trg_auditoria_acessos_grupo_tipo`, `trg_auditoria_grupos_acesso_sensivel`). Incluir alguém num grupo restrito avisa por e-mail os coordenadores desse grupo.
 
 ## 3. Exemplo real: Metalúrgica Exemplo S.A.
 
@@ -69,7 +69,7 @@ Empresa fictícia de 1.400 colaboradores em duas unidades (São Paulo e Joinvill
 | Acessos e Identidade | atendimento | não se aplica | não se aplica | não | 2 analistas | SCTASK de criação de conta, perfis no ERP |
 | Sistemas Corporativos | atendimento | não se aplica | não se aplica | não | 4 analistas (ERP, folha, CRM) | INC e SCTASK de sistemas |
 | Monitoramento e NOC | atendimento | Infraestrutura | sim | não | 2 analistas | INC abertos por Alertmanager e Grafana |
-| Gestão de Problemas | atendimento | não se aplica | não se aplica | não | 2 analistas sêniores | PRB e PTASK; `ler` em `incidente` |
+| Gestão de Problemas | atendimento | não se aplica | não se aplica | não | 2 analistas sêniores | PRB e PTASK; `ler_todos` em `incidente` |
 | Segurança da Informação | atendimento | não se aplica | não se aplica | sim | 2 analistas | Itens sensíveis de segurança, INC de segurança |
 | RH Confidencial | atendimento | não se aplica | não se aplica | sim | 3 pessoas do RH (com papel `agente`) | Admissão, desligamento, afastamento |
 | Aprovadores de Compras de TI | aprovacao | não se aplica | não se aplica | não | gerente de TI e controller | Itens acima de R$ 3.000 |
@@ -105,11 +105,11 @@ Empresa fictícia de 1.400 colaboradores em duas unidades (São Paulo e Joinvill
 **Quando** o coordenador Marcos tenta atribuir a SCTASK0002100 desse item a "Servidores e Nuvem",
 **Então** a atribuição é recusada com "Registro sensível: só o grupo Segurança da Informação pode atendê-lo."
 
-**Dado** "Gestão de Problemas" com acesso `ler` em `incidente`,
+**Dado** "Gestão de Problemas" com nível `ler_todos` em `incidente`,
 **Quando** uma analista do grupo abre o INC0004512, atribuído a "Monitoramento e NOC",
 **Então** ela lê o registro e as notas públicas, as notas privadas não aparecem e o botão "Assumir" não aparece.
 
-**Dado** o grupo "Aprovadores de Compras de TI" com regra `qualquer_um_do_grupo` e dois membros,
+**Dado** o grupo "Aprovadores de Compras de TI" num nível de aprovação com modo `qualquer_um` e dois membros,
 **Quando** o controller aprova o RITM0001311,
 **Então** a aprovação do gerente de TI na mesma etapa vai a `cancelada` com o comentário "Decidida por outro membro do grupo" e o RITM segue para `aberto`.
 

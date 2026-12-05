@@ -66,7 +66,7 @@ flowchart TB
   INT -->|usuário vinculado| DB
   APP --> STG
   DB --> RT --> APP
-  DB -->|eventos_saida| DSP
+  DB -->|fila_envios e entregas_webhook| DSP
   DSP -->|e-mail| PEM
   DSP -->|Web API| SLK
   DSP -->|URL Workflows| TMS

@@ -30,9 +30,13 @@
 --   c. A autorização das políticas lê papéis e grupos de TABELAS, por funções
 --      STABLE; o claim no JWT serve à interface (autenticacao-e-papeis.md).
 --
--- Testado em: Postgres 16 local com stubs mínimos dos schemas auth, storage
--- e realtime (ver politicas-rls.md, seção 11.3). Não testado contra um
--- projeto Supabase real.
+--   d. Rotas de integração usam o papel Postgres feedsm_integracao, sem
+--      BYPASSRLS, com políticas por origem (P-021, politicas-rls.md, seção 8).
+--
+-- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
+-- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
+-- de politicas-rls.md e exercitado por 186 verificações, todas passando
+-- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -1443,6 +1447,44 @@ create or replace trigger trg_notas_publicas_autor before insert on public.notas
 create or replace trigger trg_notas_privadas_autor before insert on public.notas_privadas
   for each row execute function privado.definir_autor();
 
+-- Versões anteriores de nota privada (RN-364, RN-371). A auditoria não
+-- guarda o corpo de nota privada (quem lê a auditoria não lê, por isso,
+-- notas privadas); a versão anterior fica aqui, com a mesma regra de leitura
+-- da nota (pode_ler_interno), "sem ampliar quem lê". Somente inclusão; sai
+-- em cascata só com a nota (lote de demonstração).
+create table if not exists public.versoes_notas_privadas (
+  id              bigint      generated always as identity primary key,
+  nota_id         bigint      not null references public.notas_privadas (id) on delete cascade,
+  tarefa_id       bigint      not null references public.tarefas (id) on delete cascade,
+  operacao        text        not null check (operacao in ('edicao', 'exclusao')),
+  corpo_anterior  text        not null,
+  alterado_por    uuid,
+  registrado_em   timestamptz not null default now()
+);
+alter table public.versoes_notas_privadas enable row level security;
+create index if not exists idx_versoes_notas_privadas_nota on public.versoes_notas_privadas (nota_id, registrado_em);
+create index if not exists idx_versoes_notas_privadas_tarefa on public.versoes_notas_privadas (tarefa_id);
+
+create or replace function privado.guardar_versao_nota_privada() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.corpo is distinct from old.corpo then
+    insert into public.versoes_notas_privadas (nota_id, tarefa_id, operacao, corpo_anterior, alterado_por)
+    values (old.id, old.tarefa_id, 'edicao', old.corpo, auth.uid());
+  elsif old.excluida_em is null and new.excluida_em is not null then
+    insert into public.versoes_notas_privadas (nota_id, tarefa_id, operacao, corpo_anterior, alterado_por)
+    values (old.id, old.tarefa_id, 'exclusao', old.corpo, auth.uid());
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.guardar_versao_nota_privada() from public, anon, authenticated;
+create or replace trigger trg_notas_privadas_versao after update on public.notas_privadas
+  for each row execute function privado.guardar_versao_nota_privada();
+
 -- ---------------------------------------------------------------------
 -- 12. Anexos: metadados aqui, arquivo no bucket privado "anexos"
 -- ---------------------------------------------------------------------
@@ -1890,9 +1932,13 @@ begin
   if new.tarefa_id is null then
     return new;
   end if;
-  v_texto := case tg_table_name
-               when 'fila_envios' then coalesce(new.assunto, '') || ' ' || new.corpo
-               else new.carga::text end;
+  -- Um ramo por tabela: em plpgsql, uma expressão só que citasse
+  -- new.assunto e new.carga falharia na tabela que não tem a coluna.
+  if tg_table_name = 'fila_envios' then
+    v_texto := coalesce(new.assunto, '') || ' ' || new.corpo;
+  else
+    v_texto := new.carga::text;
+  end if;
   if exists (select 1 from public.notas_privadas n
               where n.tarefa_id = new.tarefa_id and char_length(n.corpo) >= 20
                 and strpos(v_texto, n.corpo) > 0) then
@@ -2002,18 +2048,27 @@ create index if not exists idx_solicitacoes_atendida_por on public.solicitacoes_
 -- Append-only, como a auditoria. Sem FK para perfis (não pode virar UPDATE).
 create table if not exists public.acessos_dado_pessoal (
   id           bigint      generated always as identity primary key,
-  leitor_id    uuid        not null,
+  -- Quem leu: pessoa (leitor_id) ou chave de integração (origem_integracao_id),
+  -- conforme 09-seguranca/controles-e-lgpd.md, seção 6. Sem FK: a linha
+  -- sobrevive à anonimização do leitor e à remoção da origem.
+  leitor_id    uuid,
+  origem_integracao_id bigint,
   titular_id   uuid,
+  tarefa_id    bigint,
   recurso      text        not null check (recurso in ('perfil_completo', 'resposta_sensivel', 'exportacao',
-                                                       'registro_sensivel', 'auditoria', 'relatorio_pessoas')),
+                                                       'registro_sensivel', 'auditoria', 'relatorio_pessoas',
+                                                       'consulta_api', 'anexo', 'direito_titular')),
   referencia   text        check (char_length(referencia) <= 200),
   finalidade   text        not null check (char_length(finalidade) between 1 and 200),
   ip           inet,
-  acessado_em  timestamptz not null default now()
+  id_correlacao uuid,
+  acessado_em  timestamptz not null default now(),
+  constraint ck_acessos_dado_leitor check (leitor_id is not null or origem_integracao_id is not null)
 );
 alter table public.acessos_dado_pessoal enable row level security;
 create index if not exists idx_acessos_dado_titular on public.acessos_dado_pessoal (titular_id, acessado_em desc);
 create index if not exists idx_acessos_dado_leitor on public.acessos_dado_pessoal (leitor_id, acessado_em desc);
+create index if not exists idx_acessos_dado_tarefa on public.acessos_dado_pessoal (tarefa_id) where tarefa_id is not null;
 
 -- ---------------------------------------------------------------------
 -- 20. Auditoria imutável, particionada por ano
@@ -2071,6 +2126,9 @@ begin
     using errcode = '42501';
 end;
 $$;
+-- Versões de nota privada: sem alteração (a exclusão vem só em cascata da nota).
+create or replace trigger trg_versoes_notas_privadas_imutavel before update on public.versoes_notas_privadas
+  for each row execute function privado.bloquear_alteracao_append_only();
 
 create or replace trigger trg_auditoria_imutavel
   before update or delete on public.auditoria
@@ -2166,8 +2224,11 @@ create or replace trigger trg_auditoria_mudancas after insert or update or delet
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_aprovacoes after insert or update or delete on public.aprovacoes
   for each row execute function privado.registrar_auditoria();
+-- Nota pública: o corpo entra na auditoria (RN-364 e RN-371 pedem a versão
+-- anterior); é texto que o solicitante já lê. Nota privada: corpo fora, a
+-- versão anterior fica em versoes_notas_privadas.
 create or replace trigger trg_auditoria_notas_publicas after insert or update or delete on public.notas_publicas
-  for each row execute function privado.registrar_auditoria('corpo');
+  for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_notas_privadas after insert or update or delete on public.notas_privadas
   for each row execute function privado.registrar_auditoria('corpo');
 create or replace trigger trg_auditoria_anexos after insert or update or delete on public.anexos
@@ -2211,6 +2272,12 @@ create or replace trigger trg_auditoria_matriz_prioridade after insert or update
 create or replace trigger trg_auditoria_parametros after insert or update or delete on public.parametros
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_codigos_resolucao after insert or update or delete on public.codigos_resolucao
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_motivos_cancelamento after insert or update or delete on public.motivos_cancelamento
+  for each row execute function privado.registrar_auditoria();
+-- Relógio de SLA: cada pausa, retomada e recálculo fica na trilha com antes e
+-- depois, para explicar ao auditor por que o prazo mudou.
+create or replace trigger trg_auditoria_relogios_sla after insert or update or delete on public.relogios_sla
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_niveis_aprovacao after insert or update or delete on public.niveis_aprovacao
   for each row execute function privado.registrar_auditoria();
@@ -2352,8 +2419,9 @@ $$;
 -- Trava extra de registro sensível (RN-030, RF-330). Passa quem é auditor,
 -- participante (solicitante, beneficiário, aprovador, observador),
 -- responsável, membro DIRETO do grupo restrito, de um grupo da lista
--- sensível do registro ou do grupo atribuído; e, no limite da RN-115, quem
--- atende uma SCTASK do RITM ou o pai da tarefa. "Ler todos do tipo",
+-- sensível do registro ou do grupo atribuído; e, no limite da RN-115 e das
+-- regras de ITASK e PTASK, quem atende uma tarefa filha do registro ou o pai
+-- da tarefa. "Ler todos do tipo",
 -- herança de hierarquia e papel de administrador não passam.
 create or replace function privado.passa_trava_sensivel(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
@@ -2370,10 +2438,10 @@ as $$
         or exists (select 1 from public.participantes_tarefa p where p.tarefa_id = t.id and p.usuario_id = eu.uid)
         or exists (select 1 from public.grupos_sensiveis_tarefa gs
                     where gs.tarefa_id = t.id and gs.grupo_id = any (eu.diretos))
-        or (t.tipo = 'item_requisicao'
-            and exists (select 1 from public.tarefas s
-                         where s.pai_id = t.id and s.tipo = 'tarefa_catalogo'
-                           and (s.grupo_atribuido_id = any (eu.diretos) or s.responsavel_id = eu.uid)))
+        or exists (select 1 from public.tarefas s
+                    where s.pai_id = t.id
+                      and s.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+                      and (s.grupo_atribuido_id = any (eu.diretos) or s.responsavel_id = eu.uid))
         or (t.pai_id is not null and t.tipo <> 'item_requisicao'
             and exists (select 1 from public.tarefas pai
                          where pai.id = t.pai_id
@@ -2426,6 +2494,14 @@ as $$
                                 where s.pai_id = t.id and s.tipo = 'tarefa_catalogo'
                                   and ((s.grupo_atribuido_id::text || ':' || s.tipo) = any (eu.alcance)
                                        or s.responsavel_id = eu.uid)))
+               -- ITASK, PTASK e CTASK: o agente da tarefa lê o INC, o PRB ou a
+               -- CHG pai (incidentes.md, ITASK; problemas.md, PTASK)
+               or (t.tipo in ('incidente', 'problema', 'mudanca')
+                   and exists (select 1 from public.tarefas f
+                                where f.pai_id = t.id
+                                  and f.tipo in ('tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+                                  and ((f.grupo_atribuido_id::text || ':' || f.tipo) = any (eu.alcance)
+                                       or f.responsavel_id = eu.uid)))
                -- REQ inteira para quem atende um RITM dela (não para quem só
                -- tem a SCTASK neta)
                or (t.tipo = 'requisicao'
@@ -2483,13 +2559,31 @@ as $$
   );
 $$;
 
+-- ITASK e PTASK: o agente da tarefa filha lê o INC ou o PRB pai inteiro,
+-- inclusive notas internas (incidentes.md, ITASK; problemas.md, PTASK). Não
+-- altera o pai nem escreve nota interna nele. CTASK lê a CHG pela regra de
+-- visibilidade, sem as notas internas dela.
+create or replace function privado.atende_tarefa_filha(p_pai_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  with eu as (select (select auth.uid()) as uid, privado.acessos_atribuidos('atender') as alcance)
+  select privado.eh_atendente() and exists (
+    select 1 from public.tarefas f, eu
+     where f.pai_id = p_pai_id and f.tipo in ('tarefa_incidente', 'tarefa_problema')
+       and ((f.grupo_atribuido_id::text || ':' || f.tipo) = any (eu.alcance) or f.responsavel_id = eu.uid)
+       and privado.passa_trava_sensivel(f.id)
+  );
+$$;
+
 -- Leitura de nota privada, anexo interno e evento interno: quem atende,
--- quem atende uma SCTASK do RITM (RN-367), ou auditor (sensível incluso).
+-- quem atende uma SCTASK do RITM (RN-367), uma ITASK ou PTASK do registro,
+-- ou auditor (sensível incluso).
 create or replace function privado.pode_ler_interno(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select privado.pode_atender_tarefa(p_tarefa_id)
       or privado.atende_sctask_do_ritm(p_tarefa_id)
+      or privado.atende_tarefa_filha(p_tarefa_id)
       or (privado.tem_papel('auditor') and exists (select 1 from public.tarefas t where t.id = p_tarefa_id));
 $$;
 
@@ -2609,6 +2703,7 @@ grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), priv
   privado.meus_grupos_diretos(), privado.nivel_grupo_tipo(bigint, text), privado.acessos_atribuidos(text),
   privado.tipos_ler_todos(), privado.tipo_tarefa(bigint), privado.passa_trava_sensivel(bigint),
   privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint), privado.atende_sctask_do_ritm(bigint),
+  privado.atende_tarefa_filha(bigint),
   privado.pode_ler_interno(bigint), privado.pode_escrever_interno(bigint),
   privado.eh_delegado_de(uuid), privado.mfa_satisfeito(), privado.calcular_estado_requisicao(bigint)
   to authenticated;

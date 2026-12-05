@@ -19,56 +19,36 @@ Documentação externa conferida em 2026-12-05:
 | ID | Regra | Fase |
 | --- | --- | --- |
 | RN-580 | **Nota privada nunca sai.** Nenhum canal de saída (e-mail, Slack, Teams, webhook, WhatsApp, SMS) leva o texto de uma nota privada, nem trecho, nem resumo, nem anexo de nota privada, **inclusive** canais de grupo de agentes no Slack e no Teams. Para evento de nota privada, o canal de grupo recebe só "Nova nota privada em INC0004512" com link para o FeedSM, onde a RLS decide. Todo conteúdo de saída é montado pelo **serializador único de saída externa**, que só lê a projeção pública do registro (CTRL-003, AM-002, AM-003, AM-004). | MVP |
-| RN-581 | **Outbox transacional.** Toda mudança que gera notificação grava, na mesma transação do banco, uma linha em `eventos_saida` (id do evento, tipo, registro, momento, versão do registro). Se a transação falha, não há evento; se o envio falha, o evento continua lá para nova tentativa. Nenhum envio é feito dentro da transação nem antes do commit. | MVP |
-| RN-582 | **Entrega pelo menos uma vez, efeito uma vez.** O despachante lê `eventos_saida`, gera uma linha em `entregas_saida` por destino e canal, e envia. Cada entrega carrega o id do evento; o destinatário de webhook deduplica por ele; e-mail e chat são deduplicados pelo FeedSM pela chave `(evento_id, destino, canal)` única. | MVP |
+| RN-581 | **Outbox transacional.** Toda mudança que gera notificação grava, na mesma transação do banco, as linhas de saída do evento: uma em `fila_envios` por destino e canal de e-mail, Slack ou Teams, uma em `entregas_webhook` por webhook assinante e uma em `notificacoes_app` por pessoa, todas com o mesmo `id_evento` e o `tipo_evento` (por exemplo `incidente.atualizado`). Se a transação falha, não há evento; se o envio falha, o evento continua lá para nova tentativa. Nenhum envio é feito dentro da transação nem antes do commit. | MVP |
+| RN-582 | **Entrega pelo menos uma vez, efeito uma vez.** O despachante lê as linhas `pendente` de `fila_envios` e `entregas_webhook` e envia. Cada entrega carrega o `id_evento`; o destinatário de webhook deduplica por ele; e-mail e chat são deduplicados pelo FeedSM pela chave única `(id_evento, canal, destino)` de `fila_envios`, e webhooks pela chave única `(id_evento, webhook_id)` de `entregas_webhook`. | MVP |
 | RN-583 | **Permissão no momento do envio.** O despachante confere, na hora de enviar, se o destinatário ainda pode ver o registro (saiu do grupo, item sensível, desativado). Sem permissão, a entrega é marcada `suprimida` com o motivo. | MVP |
 
 ### 1.1 Outbox e despachante
 
 ```mermaid
 flowchart LR
-  T["Transação: atualiza INC0004512 + insere eventos_saida"] --> E[(eventos_saida)]
-  E --> D["Despachante (agendado)"]
-  D --> R{"Regras de notificação RN-450 em diante"}
-  R --> EN[(entregas_saida)]
-  EN --> M[E-mail]
-  EN --> S[Slack]
-  EN --> TM[Teams]
-  EN --> W[Webhook de saída]
-  EN --> IA[Notificação no app]
+  T["Transação: atualiza INC0004512 + regras de notificação RN-450 em diante"] --> F[(fila_envios)]
+  T --> EW[(entregas_webhook)]
+  T --> IA[(notificacoes_app)]
+  F --> D["Despachante (agendado)"]
+  EW --> D
+  D --> M[E-mail]
+  D --> S[Slack]
+  D --> TM[Teams]
+  D --> W[Webhook de saída]
   W -->|falha| RT[Nova tentativa com espera exponencial]
   RT -->|esgotou| DL[(Dead-letter)]
 ```
 
-Tabelas (esboço; DDL final em `05-dados/`):
+Tabelas: o DDL está em [esquema-sql-inicial.sql](../05-dados/esquema-sql-inicial.sql) e o dicionário em [modelo-de-dados.md](../05-dados/modelo-de-dados.md).
 
-```sql
-create table public.eventos_saida (
-  id uuid primary key default gen_random_uuid(),
-  tipo text not null check (char_length(tipo) between 3 and 60),   -- ex.: incidente.atualizado
-  tarefa_id uuid not null references public.tarefas(id),
-  versao_registro bigint not null,
-  ocorrido_em timestamptz not null default now(),
-  processado_em timestamptz
-);
-alter table public.eventos_saida enable row level security;   -- sem política: só o servidor
+| Tabela | Uma linha por | Colunas principais |
+| --- | --- | --- |
+| `fila_envios` | evento, canal (`email`, `slack`, `teams`) e destino | `id_evento`, `tipo_evento`, `canal`, `destino`, `destinatario_id`, `tarefa_id`, `nota_publica_id`, `assunto`, `corpo`, `estado` (`pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`), `motivo_supressao`, `tentativas`, `proxima_tentativa_em`, `ultimo_erro`; única em `(id_evento, canal, destino)` |
+| `entregas_webhook` | evento e webhook assinante | `id_evento`, `webhook_id`, `evento` (allowlist da seção 5.1), `tarefa_id`, `carga`, `estado` (`pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`), `tentativas`, `status_http`, `ultimo_erro`, `proxima_tentativa_em`; única em `(id_evento, webhook_id)` |
+| `notificacoes_app` | pessoa e evento | `destinatario_id`, `tarefa_id`, `titulo`, `texto`, `lida_em` |
 
-create table public.entregas_saida (
-  id uuid primary key default gen_random_uuid(),
-  evento_id uuid not null references public.eventos_saida(id),
-  canal text not null check (canal in ('email','slack','teams','webhook','app','whatsapp','sms')),
-  destino_id uuid not null,            -- usuário, canal de chat ou assinatura de webhook
-  estado text not null default 'pendente'
-    check (estado in ('pendente','enviando','entregue','falhou','dead_letter','suprimida')),
-  tentativas int not null default 0,
-  proxima_tentativa_em timestamptz not null default now(),
-  ultimo_status_http int,
-  ultimo_erro text check (char_length(ultimo_erro) <= 1000),
-  criado_em timestamptz not null default now(),
-  unique (evento_id, canal, destino_id)
-);
-alter table public.entregas_saida enable row level security;
-```
+As três tabelas têm RLS ligada. `fila_envios` e `entregas_webhook` não têm grant para usuários: só o servidor lê e grava. Não existe coluna para nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` recusa a linha cujo corpo ou carga contenha o texto de uma nota privada do mesmo registro (defesa no banco, além do serializador único; [politicas-rls.md](../05-dados/politicas-rls.md), seção 8.4).
 
 O disparo do despachante (Cron da Vercel, `pg_cron`, fila do Supabase) é decisão da arquiteta; frequência mínima e custo por plano a verificar (R-008). Meta de latência: notificação P1 em até 2 minutos do evento.
 

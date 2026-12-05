@@ -165,18 +165,18 @@ Exigência de N3. Tabela `acessos_dado_pessoal` (somente inserção, RLS: leitur
 | Download de anexo | Agente baixou `atestado.pdf` do RITM0001388 |
 | Atendimento a direito do titular (acesso, correção, exclusão) | Encarregado gerou exportação de dados de Marina Costa |
 
-Campos: `id`, `ocorrido_em`, `ator_usuario_id` ou `ator_origem_id`, `titular_usuario_id` (quando identificável), `tarefa_id` (quando houver), `acao`, `finalidade` (opcional, obrigatória em exportação), `ip`, `id_correlacao`. Não guarda o dado acessado. Listagens de fila e kanban não geram linha por pessoa (volume); geram linha a abertura de registro e de perfil.
+Tabela `acessos_dado_pessoal`. Campos: `id`, `acessado_em`, `leitor_id` ou `origem_integracao_id`, `titular_id` (quando identificável), `tarefa_id` (quando houver), `recurso` (o tipo de acesso: `registro_sensivel`, `exportacao`, `consulta_api`, `anexo`, `direito_titular` e outros), `referencia`, `finalidade`, `ip`, `id_correlacao`. Não guarda o dado acessado. Listagens de fila e kanban não geram linha por pessoa (volume); geram linha a abertura de registro e de perfil.
 
 ```sql
 -- Quem acessou dados de Marina Costa nos últimos 90 dias
-select a.ocorrido_em, coalesce(u.nome, o.nome) as ator, a.acao, t.numero
+select a.acessado_em, coalesce(p.nome, o.nome) as ator, a.recurso, t.numero
 from public.acessos_dado_pessoal a
-left join public.usuarios u on u.id = a.ator_usuario_id
-left join public.origens_integracao o on o.id = a.ator_origem_id
+left join public.perfis p on p.id = a.leitor_id
+left join public.origens_integracao o on o.id = a.origem_integracao_id
 left join public.tarefas t on t.id = a.tarefa_id
-where a.titular_usuario_id = $1
-  and a.ocorrido_em > now() - interval '90 days'
-order by a.ocorrido_em desc;
+where a.titular_id = $1
+  and a.acessado_em > now() - interval '90 days'
+order by a.acessado_em desc;
 ```
 
 Retenção desta tabela: a definir em L-003, proposta de 2 anos.

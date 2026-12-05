@@ -11,7 +11,7 @@ Fase: rotina e runbooks são **MVP**, salvo onde marcado.
 | Identificadores | `RB-nn` para runbooks. Prefixo local, sem faixa no README (ver relatório da Fase 1). |
 | Alvo | `SLUG` e `REF` copiados do inventário. Exemplo: `metalpar`, `SEU-PROJECT-REF-DA-METALPAR`. |
 | Registro do atendimento operacional | Todo runbook executado vira um INC na instalação interna do fornecedor (o FeedSM operando o próprio FeedSM), com o número do runbook no título. Ex.: INC0000318 "RB-05 metalpar: fila de notificações parada". |
-| Nomes de tabelas e jobs | Provisórios até `05-dados/modelo-de-dados.md` e o ADR de jobs: `relogios_sla`, `fila_notificacoes`, `entregas_webhook`, `origens_integracao`, `eventos_integracao`, `auditoria`, rotas `/api/agendador/sla` e `/api/agendador/notificacoes`. |
+| Nomes de tabelas e jobs | Tabelas conforme `05-dados/esquema-sql-inicial.sql`: `relogios_sla`, `violacoes_sla`, `fila_envios`, `entregas_webhook`, `origens_integracao`, `entregas_recebidas`, `eventos_recebidos`, `execucoes_job`, `auditoria`. Rotas `/api/agendador/sla` e `/api/agendador/notificacoes` provisórias até o ADR de jobs. |
 | SQL de diagnóstico | Somente leitura, rodado pelo operador no SQL Editor do projeto ou por `psql` com a URL lida de arquivo fora do Git. Nunca colar resultado com dado pessoal em chat ou ticket externo. |
 | Fontes | "Conferido": documentação oficial lida em 2026-12-05, com URL. "Segundo a skill": conferido pela skill. "A verificar": não conferido. |
 
@@ -144,11 +144,10 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 2. Todos: verificar o agendador. Última execução do job de SLA:
 
 ```sql
--- nome provisório da tabela de controle de jobs
-select job, iniciado_em, terminado_em, status, erro
+select nome, inicio_em, fim_em, resultado, itens_processados, erro
 from public.execucoes_job
-where job = 'sla'
-order by iniciado_em desc
+where nome = 'sla'
+order by inicio_em desc
 limit 5;
 ```
 
@@ -157,7 +156,7 @@ limit 5;
 
 **Ação.** Corrigir a causa (variável, agendamento, calendário). Executar o job manualmente uma vez pelo botão "Recalcular SLA agora" do painel de administração (proposta, RF-220 a RF-249). O recálculo usa os horários gravados nos eventos de estado: o relógio é reconstruído, não depende de o job ter rodado no momento.
 
-**Verificação.** Nova linha em `execucoes_job` com `status = 'ok'`; um registro de teste avança no painel; escalonamentos atrasados disparados.
+**Verificação.** Nova linha em `execucoes_job` com `resultado = 'ok'`; um registro de teste avança no painel; escalonamentos atrasados disparados.
 
 **Comunicação.** Coordenadores dos grupos: "O relógio de SLA ficou parado entre 09:10 e 11:45 e foi recalculado. Alguns registros podem aparecer como vencidos agora". Se o atraso afetou cumprimento contratual, informar o contato técnico.
 
@@ -168,10 +167,10 @@ limit 5;
 **Diagnóstico.**
 
 ```sql
-select canal, status, count(*) as qtd, min(criado_em) as mais_antiga
-from public.fila_notificacoes
-where status in ('pendente', 'erro')
-group by canal, status
+select canal, estado, count(*) as qtd, min(criado_em) as mais_antiga
+from public.fila_envios
+where estado in ('pendente', 'falhou', 'dead_letter')
+group by canal, estado
 order by mais_antiga;
 ```
 
@@ -235,16 +234,22 @@ group by destino_id, status_http;
 
 **Diagnóstico (tratar como incidente de segurança desde o início).**
 1. Abrir INC interno P1 com `incidente_grave` e acesso restrito (item sensível). Preservar evidências: não apagar a nota, não editar o registro.
-2. Identificar o canal de saída: e-mail (log do provedor e `fila_notificacoes`), webhook (`entregas_webhook`), exportação, busca, feed, API, Slack ou Teams.
+2. Identificar o canal de saída: e-mail, Slack e Teams (log do provedor e `fila_envios`), webhook (`entregas_webhook`), exportação, busca, feed, API, Slack ou Teams.
 3. Identificar o escopo: quais notas privadas passaram por aquele caminho, desde quando (versão que introduziu o caminho, pelo CHANGELOG), para quais destinatários.
 
 ```sql
--- notificações enviadas cujo corpo foi gerado a partir de uma nota privada (nomes provisórios)
-select n.id, n.canal, n.destinatario, n.enviado_em, n.nota_id
-from public.fila_notificacoes n
-join public.notas_privadas p on p.id = n.nota_id
-where n.status = 'enviada'
-order by n.enviado_em desc;
+-- envios cujo corpo contém o texto de uma nota privada do mesmo registro.
+-- fila_envios não tem coluna de nota privada; a busca é pelo texto.
+select f.id, f.canal, f.destino, f.enviado_em, p.id as nota_privada_id
+from public.fila_envios f
+join public.notas_privadas p on p.tarefa_id = f.tarefa_id
+where f.estado = 'enviado'
+  and char_length(p.corpo) >= 20
+  and strpos(coalesce(f.assunto, '') || ' ' || f.corpo, p.corpo) > 0
+order by f.enviado_em desc;
+-- O mesmo para webhooks: entregas_webhook.carga::text no lugar de f.corpo.
+-- O gatilho privado.recusar_nota_privada_na_saida já recusa essas linhas na
+-- gravação; resultado aqui indica texto reformulado ou gatilho desligado.
 ```
 
 **Ação.**
@@ -350,11 +355,11 @@ Toda variável alterada na Vercel só vale para deploys criados depois: redeploy
 **Diagnóstico.**
 
 ```sql
-select origem_id, count(*) as eventos, min(recebido_em) as desde
-from public.eventos_integracao
-where recebido_em > now() - interval '15 minutes'
+select origem_id, count(*) as entregas, min(recebida_em) as desde
+from public.entregas_recebidas
+where recebida_em > now() - interval '15 minutes'
 group by origem_id
-order by eventos desc
+order by entregas desc
 limit 5;
 ```
 
@@ -394,7 +399,7 @@ Separar: laço de configuração (ex.: alerta que oscila sem deduplicação), to
 | Assunto | Documento | O que conferir |
 | --- | --- | --- |
 | Mecanismo do agendador e tabela de execuções | ADR de jobs da arquiteta | RB-04, RB-05, RB-11 |
-| Nomes reais de tabelas (`fila_notificacoes`, `entregas_webhook`, `eventos_integracao`, `notas_privadas`) | `05-dados/modelo-de-dados.md` | Consultas SQL |
+| Nomes de tabelas (`fila_envios`, `entregas_webhook`, `entregas_recebidas`, `execucoes_job`, `notas_privadas`) | `05-dados/modelo-de-dados.md` | Consultas SQL |
 | Desativação de usuário encerra sessões | `06-acessos-e-administracao/` | RB-09 |
 | Limites e desativação automática de origens e destinos | `07-integracoes/` (RN-550 a RN-599) | RB-06, RB-13 |
 | Funções de lote do modo demonstração | RF-400 a RF-419, RN-650 a RN-699 | RB-11 |
