@@ -1,0 +1,400 @@
+# Operação e runbooks
+
+Este documento reúne a rotina de operação de uma instalação do FeedSM e os runbooks para as falhas mais prováveis. Cada runbook tem o mesmo formato: sintoma (o que alguém percebe), diagnóstico (onde olhar e o que procurar), ação (passos concretos, na ordem), verificação (como saber que resolveu) e comunicação (quem avisar, por qual canal, com que conteúdo). Os runbooks valem para qualquer instalação (D-022): o alvo é sempre nomeado pelo slug e pelo ref do inventário de instalações ([atualizacao-de-versoes-em-varias-instalacoes.md](atualizacao-de-versoes-em-varias-instalacoes.md), seção 4). Seguem a skill `development-pattern-for-web-apps`: build quebrado se conserta com o log na mão (R16), banco não volta com o rollback do código (R10), segredo não passa pela conversa (R1), comando com efeito em produção é executado pela pessoa, com o alvo nomeado, nunca com `--yes`.
+
+Fase: rotina e runbooks são **MVP**, salvo onde marcado.
+
+## 1. Convenções
+
+| Item | Convenção |
+| --- | --- |
+| Identificadores | `RB-nn` para runbooks. Prefixo local, sem faixa no README (ver relatório da Fase 1). |
+| Alvo | `SLUG` e `REF` copiados do inventário. Exemplo: `metalpar`, `SEU-PROJECT-REF-DA-METALPAR`. |
+| Registro do atendimento operacional | Todo runbook executado vira um INC na instalação interna do fornecedor (o FeedSM operando o próprio FeedSM), com o número do runbook no título. Ex.: INC0000318 "RB-05 metalpar: fila de notificações parada". |
+| Nomes de tabelas e jobs | Provisórios até `05-dados/modelo-de-dados.md` e o ADR de jobs: `relogios_sla`, `fila_notificacoes`, `entregas_webhook`, `origens_integracao`, `eventos_integracao`, `auditoria`, rotas `/api/agendador/sla` e `/api/agendador/notificacoes`. |
+| SQL de diagnóstico | Somente leitura, rodado pelo operador no SQL Editor do projeto ou por `psql` com a URL lida de arquivo fora do Git. Nunca colar resultado com dado pessoal em chat ou ticket externo. |
+| Fontes | "Conferido": documentação oficial lida em 2026-12-05, com URL. "Segundo a skill": conferido pela skill. "A verificar": não conferido. |
+
+## 2. Rotina de operação
+
+| Tarefa | Frequência | Como | Responsável |
+| --- | --- | --- | --- |
+| Conferir backups | Diária (automática), revisão semanal | Pro: painel Database, Backups. Free: log do job de dump ([provisionamento-por-empresa.md](provisionamento-por-empresa.md), seção 13.1) | Operador de plantão |
+| Ensaio de restauração | **Trimestral** (N3, P-001) e antes do primeiro go-live | RB-03, modo ensaio | Operador, com registro do tempo |
+| Conferir inventário contra a realidade | A cada rollout e mensal | `supabase migration list --remote=<ref>` e versão no rodapé | Operador |
+| Carregar feriados do ano seguinte | Anual, em novembro | `npm run db:seed -- --referencia --feriados <ano>` (nome provisório) em cada instalação; o administrador revisa os estaduais e municipais | Operador e administrador da instalação |
+| Revisar alertas do Dependabot e `npm audit` | Semanal no upstream | Skill, release-e-deploy, seção 4 | Segurança |
+| Revisar acessos do fornecedor nas contas dos clientes (Modelo A) | Trimestral | Membros do time Vercel e da organização Supabase | Product Owner |
+| Rotação de segredos | Anual, ao sair alguém com acesso, ou após suspeita | RB-12 | Operador |
+| Verificar atividade de projetos Free | Semanal | Painel do Supabase; e-mail de aviso de pausa | Operador (RB-10) |
+| Revisar log de integrações com erro | Semanal | Painel de integrações da instalação | Administrador da instalação |
+
+## 3. Runbooks
+
+### RB-01: build quebrado na Vercel (R16)
+
+**Sintoma.** Deploy da instalação com estado de erro depois de avançar o espelho para uma tag; produção continua no deploy anterior (a Vercel só troca o domínio quando o build termina). Ou um ramo do upstream com preview vermelho.
+
+**Diagnóstico.**
+1. Identificar o deploy que falhou: `vercel ls` no projeto da instalação.
+2. Baixar o log **completo** do build: `vercel inspect <url> --logs > /tmp/build-metalpar.log 2>&1` e ler de baixo para cima (subcomandos segundo a skill, conferidos com `--help` em `vercel` 68.0.0; conferir com `--help` na versão em uso).
+3. Classificar pela taxonomia da skill (vercel-build-e-correcao, seção 4):
+
+| Classe | Sinais no log | Dono da correção |
+| --- | --- | --- |
+| Ambiente da instalação | `lib/env.ts` lista variável ausente ou inválida; erro de conexão com o banco | Operador, no painel da instalação; o código não muda |
+| Código | `Type error`, `Module not found`, falha de pré-renderização | Desenvolvedor, no upstream |
+
+4. Se a mesma tag passou nas outras instalações e falhou só nesta, a causa quase sempre é ambiente: comparar `vercel env list --environment production` desta instalação com o `.env.example` da tag (comando conferido em vercel.com/docs/environment-variables/manage-across-environments).
+
+**Ação.**
+- Ambiente: nomear a variável e o ambiente, cadastrar com `vercel env add NOME --environment production --sensitive` (o valor é digitado pela pessoa, nunca colado em chat) e fazer redeploy. Nunca inventar valor padrão no código.
+- Código: reproduzir no upstream com `vercel pull --environment=preview && vercel build`, corrigir a causa raiz, provar localmente (tipos, lint, testes, scanners), um push no ramo de correção, nova tag PATCH. Teto de três voltas; na terceira falha, parar e escalar com a hipótese (skill).
+- Proibido: `ignoreBuildErrors`, `@ts-ignore`, apagar teste, redeploy sem mudança.
+
+**Verificação.** Deploy em estado pronto; rodapé com a versão nova; verificação pós-deploy da seção 8 do documento de atualização.
+
+**Comunicação.** Se a janela estourou: e-mail ao contato técnico do cliente ("A atualização para a 1.5.0 foi adiada; a versão 1.4.2 continua no ar sem impacto"). Interno: INC com o trecho do log que fundamentou o diagnóstico, sanitizado (nunca o log inteiro: pode conter valores).
+
+> **Dado** a tag `v1.5.0` implantada com sucesso em `demo` e falhando em `metalpar` com "EMAIL_REMETENTE_PADRAO: não definida",
+> **Quando** o operador segue o RB-01,
+> **Então** classifica como falha de ambiente, cadastra a variável em Production de `metalpar`, faz redeploy, e nenhum commit é feito no upstream.
+
+### RB-02: migração falhou
+
+**Sintoma.** `npx supabase db push --remote=$REF` termina com erro durante a atualização de uma instalação.
+
+**Diagnóstico.**
+1. Ler a mensagem do CLI. Situações conhecidas, segundo a skill (lidas no código do CLI 2.120.0, não relidas na 3.4.0):
+
+| Mensagem ou situação | Causa | Ação |
+| --- | --- | --- |
+| Erro SQL no meio de um arquivo | O arquivo roda num lote só: tudo volta, a versão não é registrada, os arquivos seguintes não rodam | Ver passo 3 |
+| "Found local migration files to be inserted before the last migration on remote database." | Arquivo com número menor que o último aplicado | No upstream: recriar a migração com número novo (`supabase migration new`) e gerar PATCH |
+| "Remote migration versions not found in local migrations directory." | Alguém alterou o schema da instalação por fora (painel) | Incidente de processo: trazer a mudança para um arquivo no upstream; `migration repair` só corrige o registro, não aplica SQL |
+| `lock_timeout` ou espera longa | Outra consulta segura o lock | Repetir fora do pico; a migração deve começar com `SET LOCAL lock_timeout` |
+| Índice `CONCURRENTLY` que falhou | Índice fica inválido | `DROP INDEX CONCURRENTLY IF EXISTS` numa migração nova e reaplicar |
+
+2. Confirmar o estado: `npx supabase migration list --remote=$REF` mostra até onde foi.
+3. Como o código da instalação ainda é o anterior (a migração vem antes do código, AT-11), **a produção não está quebrada**. Não avançar o espelho.
+
+**Ação.**
+1. Parar o rollout da versão em todas as instalações (AT-10).
+2. Reproduzir num projeto descartável com o dump da instalação restaurado (RB-03, modo ensaio) para entender a falha com volume real.
+3. Corrigir **para a frente** com uma migração nova no upstream (nunca editar a que falhou, AT-17), nova tag PATCH ou `rc`, recomeçar da onda 1.
+4. Restaurar os dumps do passo 1 da atualização só se a migração tiver deixado dado inconsistente fora de transação (caso do `CONCURRENTLY`), via RB-03.
+
+**Verificação.** `migration list --remote=$REF` com Local igual a Remote depois da correção; verificação pós-deploy completa.
+
+**Comunicação.** Contato técnico: "A atualização foi suspensa antes de qualquer mudança visível; nova data em até 5 dias úteis". Interno: INC e registro no CHANGELOG da correção.
+
+> **Dado** a migração `20261202100000_servico_catalogo_migrar.sql` falhando na `agrosul` com erro de chave duplicada,
+> **Quando** o operador consulta `migration list --remote`,
+> **Então** a versão `20261202100000` não aparece em Remote, o espelho da `agrosul` continua na `v1.4.2`, e o rodapé continua `1.4.2`.
+
+### RB-03: restauração de backup e ensaio trimestral
+
+**Sintoma (restauração real).** Perda ou corrupção de dados por erro de operação, bug ou conta comprometida, que não se corrige para a frente.
+**Sintoma (ensaio).** Agenda trimestral; o inventário mostra "último ensaio" há mais de 90 dias.
+
+**Diagnóstico.**
+1. Definir o ponto de restauração desejado (data e hora antes do dano) e quanto dado escrito depois será perdido.
+2. Fontes disponíveis: Pro, backups diários dos últimos 7 dias em Database, Backups (conferido em supabase.com/docs/guides/platform/backups); Free, os dumps do job agendado; qualquer plano, os dumps feitos antes da última atualização.
+3. Lembrar: backup de banco não inclui objetos do Storage, e restaurar não traz de volta objetos apagados depois do backup (mesma página). Anexos vêm da cópia própria (provisionamento, seção 13.1).
+
+**Ação: ensaio trimestral (CT-MIG-011).**
+1. Criar um projeto Supabase descartável (Free), sem conectar a nenhum projeto Vercel.
+2. Restaurar os três dumps mais recentes da instalação, com a URL do descartável lida de arquivo fora do Git:
+
+```bash
+psql --single-transaction --variable ON_ERROR_STOP=1 \
+  --file backups/metalpar-papeis.sql \
+  --file backups/metalpar-schema.sql \
+  --command 'SET session_replication_role = replica' \
+  --file backups/metalpar-dados.sql \
+  --dbname "$URL_DO_PROJETO_DESCARTAVEL"
+```
+
+   (Sequência da skill, a partir de supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore.)
+3. Cronometrar do início ao fim. Rodar a fumaça contra o descartável: contagem de registros por tipo igual à da origem no horário do dump; um INC aleatório com notas, vínculos e trilha de auditoria; `migration list` igual.
+4. Anotar no inventário: data, origem, tempo, resultado. **Apagar o projeto descartável**: ele tem dado real.
+
+**Ação: restauração real.**
+1. Ligar o aviso de manutenção do portal da instalação; o projeto fica inacessível durante a restauração pelo painel (conferido em supabase.com/docs/guides/platform/backups).
+2. Pro: restaurar pelo painel, no backup mais próximo antes do dano. Free ou dumps: restaurar num **projeto novo**, conferir, e trocar as variáveis da instalação para ele (a integração do Marketplace precisa ser reconectada ao recurso novo; a verificar na página da integração), com redeploy.
+3. Reaplicar migrações posteriores ao backup, se houver: `npx supabase db push --remote=<ref>` (a pessoa responde à confirmação).
+4. Restaurar anexos da cópia própria para o mesmo caminho de bucket.
+5. Senhas de papéis personalizados não vêm no backup diário e precisam ser redefinidas (mesma página).
+
+**Verificação.** Fumaça em produção; contagem por tipo coerente com o ponto de restauração; `migration list` Local igual a Remote; versão do app compatível com o schema restaurado.
+
+**Comunicação.** Antes: contato técnico e administradores, com o ponto de restauração e o período de dados que será perdido. Depois: e-mail com o horário de retorno e a lista de ações para os usuários (ex.: "registros abertos entre 14:00 e 15:20 de terça precisam ser reabertos"). Se a causa for incidente de segurança, seguir também RB-08 ou RB-09.
+
+> **Dado** o ensaio trimestral da `agrosul` com os dumps de 2026-12-04,
+> **Quando** o operador restaura no projeto descartável e roda a fumaça,
+> **Então** a contagem de INC, RITM e CHG é igual à da origem no horário do dump, o tempo é anotado no inventário, e o projeto descartável é apagado no mesmo dia.
+
+### RB-04: SLA não está contando
+
+**Sintoma.** Painel de SLA mostra o mesmo percentual há horas; registros vencidos sem escalonamento; agente relata "o prazo não anda".
+
+**Diagnóstico.**
+1. É um registro ou todos? Um só: conferir estado (`em_espera` com motivo que pausa?), estado `pendente` (tarefa aguardando predecessora não conta), calendário associado (feriado, fora do expediente).
+2. Todos: verificar o agendador. Última execução do job de SLA:
+
+```sql
+-- nome provisório da tabela de controle de jobs
+select job, iniciado_em, terminado_em, status, erro
+from public.execucoes_job
+where job = 'sla'
+order by iniciado_em desc
+limit 5;
+```
+
+3. Se não há execução recente: conferir no painel da Vercel o agendamento e o log da rota `/api/agendador/sla` (mecanismo final no ADR de jobs: Vercel Cron Jobs, Vercel Schedules ou `pg_cron`, a verificar em vercel.com/docs/cron-jobs e supabase.com/docs/guides/database/extensions/pg_cron). Erro 401 na rota: `CRON_SECRET` divergente entre o agendador e o app.
+4. Conferir se o calendário tem feriados carregados para o ano corrente (rotina anual da seção 2).
+
+**Ação.** Corrigir a causa (variável, agendamento, calendário). Executar o job manualmente uma vez pelo botão "Recalcular SLA agora" do painel de administração (proposta, RF-220 a RF-249). O recálculo usa os horários gravados nos eventos de estado: o relógio é reconstruído, não depende de o job ter rodado no momento.
+
+**Verificação.** Nova linha em `execucoes_job` com `status = 'ok'`; um registro de teste avança no painel; escalonamentos atrasados disparados.
+
+**Comunicação.** Coordenadores dos grupos: "O relógio de SLA ficou parado entre 09:10 e 11:45 e foi recalculado. Alguns registros podem aparecer como vencidos agora". Se o atraso afetou cumprimento contratual, informar o contato técnico.
+
+### RB-05: fila de notificações parada
+
+**Sintoma.** Usuários não recebem e-mail, Slack ou Teams; notificações no app aparecem, as externas não.
+
+**Diagnóstico.**
+
+```sql
+select canal, status, count(*) as qtd, min(criado_em) as mais_antiga
+from public.fila_notificacoes
+where status in ('pendente', 'erro')
+group by canal, status
+order by mais_antiga;
+```
+
+| Resultado | Causa provável |
+| --- | --- |
+| Muitas `pendente` em todos os canais, mais antiga há mais de 5 min | Job da fila não está rodando (mesmo diagnóstico do RB-04, job `notificacoes`) |
+| `erro` só no canal `email` | Provedor de e-mail recusando: chave revogada, domínio não verificado, limite atingido (L-001) |
+| `erro` só em `slack` ou `teams` | Token revogado, app removido do workspace, canal arquivado |
+
+**Ação.** Corrigir a causa. Reprocessar as pendentes pelo botão "Reprocessar fila" (proposta), que respeita a idempotência (cada notificação tem chave única e não é enviada duas vezes). Notificações com mais de 24 horas: proposta de descartar com registro, para não inundar usuários com mensagens velhas; o app continua mostrando no feed.
+
+**Verificação.** Contagem de `pendente` volta a zero em até 5 minutos; uma notificação de teste chega por e-mail e Slack.
+
+**Comunicação.** Administradores da instalação: período afetado e canais. Usuários: só se o atraso foi superior a 4 horas, por aviso no portal.
+
+### RB-06: webhook de saída falhando
+
+**Sintoma.** Sistema externo do cliente (ex.: ferramenta de BI ou automação) relata que parou de receber eventos; painel de integrações mostra destino com falhas.
+
+**Diagnóstico.**
+
+```sql
+select destino_id, status_http, count(*) as qtd, max(tentado_em) as ultima
+from public.entregas_webhook
+where tentado_em > now() - interval '24 hours' and status_http >= 400
+group by destino_id, status_http;
+```
+
+| Status | Causa provável |
+| --- | --- |
+| 401 ou 403 | O destino rejeita a assinatura: segredo de assinatura trocado de um lado só |
+| 404 | URL do destino mudou |
+| 5xx ou tempo esgotado | Destino fora do ar |
+| Nenhuma tentativa registrada | Destino desativado automaticamente após falhas consecutivas (proposta: 50 falhas seguidas, RN-550 a RN-599) |
+
+**Ação.** Ajustar URL ou segredo no painel (o segredo novo é mostrado uma vez); pedir ao responsável do destino que confirme o mesmo valor; reativar o destino; reenviar as entregas falhas do período pelo botão "Reenviar" (proposta), em ordem. Conferir que o payload de reenvio continua sem nota privada (R-001).
+
+**Verificação.** Entrega de teste com 2xx; contador de falhas zerado; o destino confirma o recebimento.
+
+**Comunicação.** Responsável técnico do destino e administrador da instalação, com o período sem entrega e o resultado do reenvio.
+
+### RB-07: e-mail de entrada não cria ticket
+
+**Sintoma.** Usuário diz que mandou e-mail para `suporte@metalpar.com.br` e não recebeu número; nenhum INC criado.
+
+**Diagnóstico.**
+1. O e-mail chegou ao provedor de entrada? Painel do provedor (L-001): log de mensagens recebidas.
+2. Não chegou: DNS. Conferir MX do subdomínio de entrada ou a regra de encaminhamento da caixa (provisionamento, seção 11) com `dig MX suporte.metalpar.com.br +short`.
+3. Chegou ao provedor e não ao FeedSM: log da rota de entrada no FeedSM. 401: `EMAIL_ENTRADA_SEGREDO_WEBHOOK` divergente. 5xx: erro de aplicação.
+4. Chegou ao FeedSM e foi descartado: log de eventos de integração com o motivo (remetente não cadastrado, anexo bloqueado, tamanho, laço de resposta automática detectado).
+
+**Ação.** Corrigir DNS, segredo ou regra. Para mensagens perdidas no provedor, reprocessar pelo painel do provedor, se ele permitir (a verificar conforme o provedor). Remetente não cadastrado legítimo: o administrador cadastra o usuário ou ajusta a regra (RN-550 a RN-599).
+
+**Verificação.** E-mail de teste de um usuário cadastrado cria INC e recebe resposta com "[INC...]" no assunto; resposta a esse e-mail entra como nota pública no mesmo INC (PA-02 de [processos-de-atendimento.md](processos-de-atendimento.md)).
+
+**Comunicação.** Service Desk N1: período afetado e orientação para conferir a caixa original, se houver cópia. Usuários afetados conhecidos: resposta individual com o número do INC aberto manualmente.
+
+### RB-08: suspeita de vazamento de nota privada (R-001)
+
+**Sintoma.** Solicitante cita, em resposta ou reclamação, um conteúdo que só existia em nota privada; ou teste automatizado de isolamento por canal falha; ou relato de terceiro.
+
+**Diagnóstico (tratar como incidente de segurança desde o início).**
+1. Abrir INC interno P1 com `incidente_grave` e acesso restrito (item sensível). Preservar evidências: não apagar a nota, não editar o registro.
+2. Identificar o canal de saída: e-mail (log do provedor e `fila_notificacoes`), webhook (`entregas_webhook`), exportação, busca, feed, API, Slack ou Teams.
+3. Identificar o escopo: quais notas privadas passaram por aquele caminho, desde quando (versão que introduziu o caminho, pelo CHANGELOG), para quais destinatários.
+
+```sql
+-- notificações enviadas cujo corpo foi gerado a partir de uma nota privada (nomes provisórios)
+select n.id, n.canal, n.destinatario, n.enviado_em, n.nota_id
+from public.fila_notificacoes n
+join public.notas_privadas p on p.id = n.nota_id
+where n.status = 'enviada'
+order by n.enviado_em desc;
+```
+
+**Ação.**
+1. Conter: desativar o canal afetado na instalação (ex.: desligar notificações por e-mail ou o destino de webhook) e, se o defeito estiver no código, `vercel rollback` para a versão anterior ao caminho vulnerável em **todas** as instalações que rodam a versão afetada (inventário).
+2. Corrigir no upstream com teste de isolamento do canal (QA e Segurança, R19), PATCH com a falha nomeada no CHANGELOG.
+3. Avaliar com o Product Owner e o cliente se é incidente de segurança com dado pessoal que exige comunicação à ANPD e aos titulares; prazos e forma a verificar em gov.br/anpd (não usar prazo de memória).
+
+**Verificação.** Teste de isolamento do canal passa; repetição do caminho original não expõe a nota; nenhuma nova ocorrência na consulta acima após a correção.
+
+**Comunicação.** Imediata ao Product Owner (revisor humano, D-008) e ao contato técnico do cliente, por telefone e e-mail, com o que se sabe e o que ainda está em apuração. Relatório final com causa, escopo, destinatários e correção. Nada de conteúdo das notas em canais abertos.
+
+> **Dado** um relato de que o solicitante do INC0004512 recebeu por e-mail o texto "GG_FIN_LEITURA", que só existia em nota privada,
+> **Quando** o operador executa o RB-08,
+> **Então** um INC interno P1 restrito é aberto, o canal de e-mail da instalação é contido em até 1 hora, e o inventário lista todas as instalações na mesma versão para a mesma contenção.
+
+### RB-09: conta de administrador comprometida
+
+**Sintoma.** Login de administrador de origem incomum; alterações em grupos, papéis, integrações ou SLA que ninguém reconhece; alerta do próprio administrador.
+
+**Diagnóstico.**
+1. Trilha de auditoria da instalação filtrada pelo usuário e pelas últimas 72 horas: mudanças de papel, criação de origens de integração, exportações, tokens gerados.
+2. Logs de autenticação do Supabase Auth (painel, Logs) para o usuário: IPs e horários (a verificar o caminho exato do painel em supabase.com/docs/guides/platform/logs).
+
+**Ação.**
+1. Bloquear a conta: desativar o usuário no painel de administração do FeedSM (RF-320 a RF-369), que precisa encerrar as sessões; em paralelo, se necessário, banir pela Auth Admin API com a secret key, num script do operador (`updateUserById` com `ban_duration`, a verificar em supabase.com/docs/reference/javascript/auth-admin-updateuserbyid).
+2. Se não há outro administrador ativo, o operador recria o acesso com o procedimento de [bootstrap-do-primeiro-admin.md](../06-acessos-e-administracao/bootstrap-do-primeiro-admin.md) para uma pessoa confirmada pelo contato técnico.
+3. Desfazer as alterações maliciosas identificadas na auditoria.
+4. Revogar e regenerar tudo que a conta pôde ver ou criar: tokens de origens de integração, segredos de webhook de saída, tokens de canais configurados pelo painel (RB-12).
+5. Na volta do usuário legítimo: senha nova e MFA obrigatório (P-006).
+
+**Verificação.** Usuário bloqueado não consegue autenticar; nenhuma ação dele na auditoria depois do bloqueio; integrações funcionando com os segredos novos.
+
+**Comunicação.** Contato técnico do cliente imediatamente; administradores restantes; avaliação de comunicação à ANPD como no RB-08.
+
+### RB-10: projeto Supabase Free pausado
+
+**Sintoma.** Instalação piloto ou de demonstração responde com erro de conexão em toda página; e-mail da Supabase "projeto pausado" na caixa do owner.
+
+**Fatos conferidos** (supabase.com/docs/guides/platform/free-project-pausing): projetos Free com baixa atividade de banco por 7 dias são pausados; a Supabase envia aviso cerca de uma semana antes e confirmação depois; o projeto pode ser restaurado pelo painel em até 90 dias, com dados e configurações; projetos pagos não são pausados por inatividade.
+
+**Diagnóstico.** Painel do Supabase: estado do projeto. Confirmar que não é outro problema (rede, chave revogada).
+
+**Ação.**
+1. Painel do Supabase, organização, projeto, "Resume project" e confirmar.
+2. Aguardar o projeto ficar saudável; conferir `migration list --remote=<ref>`.
+3. Se for piloto com dado real: reavaliar a ida ao plano Pro (D-002, R-003). O aviso de uma semana é o gatilho para essa conversa, não para gerar tráfego artificial.
+
+**Verificação.** Login e fumaça em produção; job de dump agendado volta a rodar com sucesso.
+
+**Comunicação.** Contato técnico: horário da indisponibilidade e recomendação de plano. Na demonstração: só interno.
+
+### RB-11: reset da instalação de demonstração
+
+**Sintoma.** Rotina diária (proposta: 04:00) ou apresentação que deixou a demonstração com dados alterados.
+
+**Regra.** O reset **nunca** usa `supabase db reset --remote` (apaga o banco hospedado; a skill proíbe em script). O reset é feito pela própria aplicação, com as funções de lote do modo demonstração (P-008, RF-400 a RF-419, RN-650 a RN-699).
+
+**Diagnóstico.** Conferir que a instalação é a `demo` do inventário e que `FEEDSM_PERMITE_DEMO=true` está só nela.
+
+**Ação.**
+1. Agendador chama a rota de reset da demo (nome provisório `/api/agendador/demo-reset`), protegida por `CRON_SECRET`, que só executa quando `FEEDSM_PERMITE_DEMO=true` e o slug é `demo`.
+2. A rota remove todos os lotes de demonstração (registros, notas, anexos, aprovações, vínculos, usuários fictícios) e carrega um lote novo do cenário padrão, com datas relativas ao dia.
+3. Configuração de marca e o administrador real da demo não fazem parte do lote e permanecem.
+4. Reset manual: botão "Restaurar demonstração" no painel, mesmo caminho.
+
+**Verificação.** Contagem de registros igual à do cenário padrão (ex.: cerca de 400); nenhum registro sem identificador de lote além da configuração base; painel de SLA com dados do dia.
+
+**Comunicação.** Nenhuma externa. Falha do reset: aviso no canal interno antes da próxima apresentação agendada.
+
+> **Dado** a instalação `metalpar` com `FEEDSM_PERMITE_DEMO=false`,
+> **Quando** alguém chama a rota de reset da demo com o `CRON_SECRET` correto,
+> **Então** a rota responde recusando a operação e nenhum registro é removido.
+
+### RB-12: rotação de segredos
+
+**Sintoma.** Rotina anual, saída de pessoa com acesso, segredo exposto (colado em chat, commitado, impresso em log) ou execução do RB-09.
+
+**Diagnóstico.** Listar o que precisa girar e em qual instalação. Segredo exposto: tratar como vazado (skill, R1), sem discutir probabilidade.
+
+**Ação por tipo** (ordem da skill: corrigir a causa da exposição primeiro, depois girar):
+
+| Segredo | Passos |
+| --- | --- |
+| `SUPABASE_SECRET_KEY` | Criar chave nova no painel do Supabase (Settings, API Keys); trocar em Production (e Preview, se existir) da instalação; redeploy; confirmar que tudo usa a nova (log sem erro de autenticação, seed e jobs funcionando); só então apagar a antiga, o que não pode ser desfeito (segundo a skill, a partir de supabase.com/docs/guides/api/api-keys) |
+| Senha do banco (`POSTGRES_*`) | Trocar no painel do Supabase; conferir se a integração atualiza as variáveis sozinha ou se é preciso editar (a verificar na página da integração); atualizar a credencial do job de dump; redeploy |
+| `FEEDSM_CHAVE_CIFRAGEM` | Exige recifrar os segredos guardados no banco: procedimento de rotação com chave antiga e nova ativas ao mesmo tempo (detalhe no ADR de segredos, Fase 2); até lá, rotação planejada com janela |
+| `CRON_SECRET` | Trocar no app e no agendador ao mesmo tempo; redeploy; conferir a próxima execução (RB-04) |
+| Provedor de e-mail, Slack, Teams, antivírus | Gerar novo no painel do provedor; trocar na Vercel; redeploy; revogar o antigo |
+| Tokens de origem de integração (entrada) | Regenerar no painel da instalação (mostrado uma vez); entregar ao responsável da origem pelo cofre da equipe; o antigo deixa de valer |
+| Segredos de webhook de saída | Regenerar por destino; combinar com o responsável do destino o momento da troca |
+| `VERCEL_TOKEN` de operador | Revogar em Account Settings, Tokens; criar novo com escopo mínimo e expiração; guardar em `.env`, nunca em `--token` |
+
+Toda variável alterada na Vercel só vale para deploys criados depois: redeploy é parte da rotação (skill). Se o segredo foi commitado, limpar o histórico **depois** de girar.
+
+**Verificação.** Funcionalidade de cada segredo testada (login, envio de e-mail, notificação Slack, entrada por webhook, job); o valor antigo não funciona mais.
+
+**Comunicação.** Responsáveis de origens e destinos afetados, com a data da troca. Em rotação por exposição, registrar no INC interno o que foi exposto, onde e quando foi girado.
+
+### RB-13: desativação de integração abusiva
+
+**Sintoma.** Origem de integração criando dezenas de INC por minuto; alerta de limite de requisições; fila do N1 inundada; ou destino de saída recebendo dados indevidos.
+
+**Diagnóstico.**
+
+```sql
+select origem_id, count(*) as eventos, min(recebido_em) as desde
+from public.eventos_integracao
+where recebido_em > now() - interval '15 minutes'
+group by origem_id
+order by eventos desc
+limit 5;
+```
+
+Separar: laço de configuração (ex.: alerta que oscila sem deduplicação), token vazado usado por terceiro (IPs desconhecidos no log), ou ataque.
+
+**Ação.**
+1. Desativar a origem no painel da instalação (Administração, Integrações): requisições passam a receber 401 ou 403 e nada é criado. Fase 2: desativação automática ao passar do limite configurado.
+2. Fechar em lote os INC criados pela origem no período, com código de resolução "Criado por integração com defeito" e sem notificar os solicitantes (ação em massa do `coordenador`, RF-200 a RF-219).
+3. Token vazado: regenerar (RB-12) antes de reativar.
+4. Laço: corrigir a predefinição (chave de deduplicação, janela de correlação) com o responsável da origem (PA-08) e testar com "Enviar evento de teste" antes de reativar.
+5. Volume de ataque que afeta a instalação inteira: avaliar regra no firewall da Vercel para a rota de entrada (a verificar em vercel.com/docs/vercel-firewall).
+
+**Verificação.** Taxa de eventos da origem igual a zero com ela desativada; fila do N1 normalizada; após reativar, eventos de teste deduplicados corretamente.
+
+**Comunicação.** Responsável da origem (ex.: equipe de monitoramento); coordenador do N1 com a quantidade de registros fechados em lote; contato técnico do cliente se houve indício de token vazado.
+
+## 4. Matriz de runbooks
+
+| ID | Runbook | Gravidade típica | Quem executa | Fase |
+| --- | --- | --- | --- | --- |
+| RB-01 | Build quebrado | Média (produção segue no deploy anterior) | Release e desenvolvedor | MVP |
+| RB-02 | Migração falhou | Média | Operador e desenvolvedor | MVP |
+| RB-03 | Restauração e ensaio | Alta (real) ou planejada (ensaio) | Operador | MVP |
+| RB-04 | SLA parado | Alta | Operador | MVP |
+| RB-05 | Fila de notificações parada | Alta | Operador | MVP |
+| RB-06 | Webhook de saída falhando | Média | Administrador da instalação e operador | MVP |
+| RB-07 | E-mail de entrada não cria ticket | Alta | Operador e TI do cliente | MVP |
+| RB-08 | Vazamento de nota privada | Crítica | Operador, Segurança, Product Owner | MVP |
+| RB-09 | Administrador comprometido | Crítica | Operador e contato técnico | MVP |
+| RB-10 | Supabase Free pausado | Alta no piloto, baixa na demo | Operador | MVP |
+| RB-11 | Reset da demonstração | Baixa | Automático, operador na falha | MVP |
+| RB-12 | Rotação de segredos | Planejada ou crítica | Operador | MVP |
+| RB-13 | Integração abusiva | Alta | Administrador da instalação e operador | MVP (desativação manual), Fase 2 (automática) |
+
+## 5. Dependências deste documento
+
+| Assunto | Documento | O que conferir |
+| --- | --- | --- |
+| Mecanismo do agendador e tabela de execuções | ADR de jobs da arquiteta | RB-04, RB-05, RB-11 |
+| Nomes reais de tabelas (`fila_notificacoes`, `entregas_webhook`, `eventos_integracao`, `notas_privadas`) | `05-dados/modelo-de-dados.md` | Consultas SQL |
+| Desativação de usuário encerra sessões | `06-acessos-e-administracao/` | RB-09 |
+| Limites e desativação automática de origens e destinos | `07-integracoes/` (RN-550 a RN-599) | RB-06, RB-13 |
+| Funções de lote do modo demonstração | RF-400 a RF-419, RN-650 a RN-699 | RB-11 |
+| Comunicação de incidente de segurança (LGPD) | `09-seguranca/controles-e-lgpd.md` | RB-08, RB-09 |
