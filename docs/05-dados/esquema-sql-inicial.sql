@@ -2957,6 +2957,10 @@ declare
   v text := coalesce(p_texto, '');
   v_m text[];
   v_cp bigint;
+  v_partes text[];
+  v_saida text;
+  v_i integer;
+  v_dig text;
 begin
   -- Marcação HTML vira espaço.
   v := regexp_replace(v, '<[^>]*>', ' ', 'g');
@@ -2974,24 +2978,42 @@ begin
   v := regexp_replace(v, '&ordf;', 'a', 'gi');
   v := regexp_replace(v, '&lt;', '<', 'gi');
   v := regexp_replace(v, '&gt;', '>', 'gi');
-  -- Numéricas decimais e hexadecimais, com limite de dígitos e de faixa:
-  -- fora de 1 a U+10FFFF, ou meio par substituto, vira espaço (nunca erro).
-  for v_m in select regexp_matches(v, '&#([0-9]{1,7}|[xX][0-9A-Fa-f]{1,6});', 'g') loop
-    if v_m[1] ~ '^[xX]' then
-      v_cp := ('x' || lpad(substr(v_m[1], 2), 8, '0'))::bit(32)::bigint;
-    else
-      v_cp := v_m[1]::bigint;
-    end if;
-    v := replace(v, '&#' || v_m[1] || ';',
-                 case when v_cp between 1 and 1114111 and v_cp not between 55296 and 57343
-                      then chr(v_cp::int) else ' ' end);
-  end loop;
+  -- Numéricas decimais e hexadecimais, como no HTML5: zeros à esquerda e
+  -- ponto e vírgula final opcional (REV-028, quarta rodada). Sem os zeros,
+  -- mais de 7 dígitos decimais ou 6 hexadecimais, código fora de 1 a
+  -- U+10FFFF ou meio par substituto viram espaço, nunca erro. Uma passada só:
+  -- os pedaços entre as referências e as referências, intercalados.
+  v_partes := regexp_split_to_array(v, '&#([xX][0-9A-Fa-f]+|[0-9]+);?');
+  if array_length(v_partes, 1) > 1 then
+    v_saida := v_partes[1];
+    v_i := 1;
+    for v_m in select regexp_matches(v, '&#([xX][0-9A-Fa-f]+|[0-9]+);?', 'g') loop
+      v_dig := v_m[1];
+      if v_dig ~ '^[xX]' then
+        v_dig := ltrim(substr(v_dig, 2), '0');
+        v_cp := case when v_dig = '' then 0
+                     when char_length(v_dig) > 6 then -1
+                     else ('x' || lpad(v_dig, 8, '0'))::bit(32)::bigint end;
+      else
+        v_dig := ltrim(v_dig, '0');
+        v_cp := case when v_dig = '' then 0
+                     when char_length(v_dig) > 7 then -1
+                     else v_dig::bigint end;
+      end if;
+      v_i := v_i + 1;
+      v_saida := v_saida
+        || case when v_cp between 1 and 1114111 and v_cp not between 55296 and 57343
+                then chr(v_cp::int) else ' ' end
+        || v_partes[v_i];
+    end loop;
+    v := v_saida;
+  end if;
   v := replace(v, '&amp;', '&');
   -- Caracteres de formato invisíveis somem; espaços Unicode viram espaço
   -- (U+00A0, U+1680, U+2000 a U+200A, U+2028, U+2029, U+202F, U+205F,
   -- U+3000), porque \s não os pega em todo collation.
-  v := regexp_replace(v, '[­​-‏‪-‮⁠-⁤﻿]', '', 'g');
-  v := regexp_replace(v, '[   -     　]', ' ', 'g');
+  v := regexp_replace(v, '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]', '', 'g');
+  v := regexp_replace(v, '[\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]', ' ', 'g');
   v := translate(lower(v), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn');
   return btrim(regexp_replace(v, '\s+', ' ', 'g'));
 end;
