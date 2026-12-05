@@ -22,7 +22,7 @@ export type ResultadoDaSaude =
  *   `falha` com o motivo.
  */
 export async function verificarSaude(
-  contexto: Pick<ContextoExecucao, 'dados'>,
+  contexto: { dados: Pick<ContextoExecucao['dados'], 'saude'> },
   limiteMs: number = LIMITE_DA_VERIFICACAO_MS,
 ): Promise<ResultadoDaSaude> {
   try {

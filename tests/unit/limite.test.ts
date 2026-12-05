@@ -1,0 +1,114 @@
+// Limite de taxa no Postgres e IP do cliente (spec 0003: RF-A13 e RF-A14;
+// CT-A25 a CT-A28; CTRL-009, PEND-021, SD-137). Aqui, a chave, a fronteira
+// e a parametrização, com executor falso. A contagem real da CTE só foi
+// conferida à mão (CT-A32, psql num Postgres 16 temporário); o
+// qa/banco/autenticacao.sql prova a tabela fechada e o check de 200
+// caracteres, não a consulta do limitador.
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { aplicarAmbiente } from './apoio/ambiente';
+import { LIMITES } from '@/lib/dominio/autenticacao';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { ipDoCliente } from '@/lib/seguranca/ip';
+
+vi.mock('server-only', () => ({}));
+
+let limite: typeof import('@/lib/dados/limite');
+beforeAll(async () => {
+  aplicarAmbiente(vi.stubEnv);
+  limite = await import('@/lib/dados/limite');
+});
+
+/** Executor falso: guarda o texto e os valores e simula a tabela por chave. */
+function criarSqlFalso(opcoes: { falhar?: boolean } = {}) {
+  const tabela = new Map<string, number>();
+  const consultas: { texto: string; valores: unknown[] }[] = [];
+  const sql = (partes: TemplateStringsArray, ...valores: unknown[]) => {
+    const texto = partes.join('$');
+    consultas.push({ texto, valores });
+    if (opcoes.falhar) return Promise.reject(new Error('connect ECONNREFUSED segredo@host'));
+    const chave = String(valores[0]);
+    if (texto.includes('insert into public.eventos_limite')) {
+      const total = (tabela.get(chave) ?? 0) + 1;
+      tabela.set(chave, total);
+      return Promise.resolve([{ total }]);
+    }
+    if (texto.includes('delete from public.eventos_limite')) tabela.delete(chave);
+    return Promise.resolve([]);
+  };
+  return { sql: sql as unknown as import('@/lib/dados/limite').ExecutorSql, tabela, consultas };
+}
+
+describe('chave de limite', () => {
+  test('prefixo, minúsculas e espaços aparados (CT-A25)', () => {
+    expect(limite.chaveDeLimite('login', '  Ana@Exemplo.COM.br ')).toBe('login:ana@exemplo.com.br');
+    expect(limite.chaveDeLimite('recuperar_ip', '2001:DB8::1')).toBe('recuperar_ip:2001:db8::1');
+  });
+
+  test('chave longa vira hash, cabe em 200 e não mistura valores diferentes (CT-A25)', () => {
+    const a = limite.chaveDeLimite('login', `${'a'.repeat(250)}@x.com`);
+    const b = limite.chaveDeLimite('login', `${'a'.repeat(250)}@y.com`);
+    expect(a).toMatch(/^login:h:[0-9a-f]{64}$/);
+    expect(a.length).toBeLessThanOrEqual(limite.TAMANHO_MAXIMO_DA_CHAVE);
+    expect(a).not.toBe(b);
+  });
+});
+
+describe('limitador', () => {
+  test('login: 5 passam, a sexta é recusada, e zerar libera de novo (CT-A26)', async () => {
+    const { sql } = criarSqlFalso();
+    const l = limite.criarLimitador(sql);
+    const resultados = [];
+    for (let i = 0; i < 6; i++) resultados.push(await l.permitir(LIMITES.login, 'ana@exemplo.com.br'));
+    expect(resultados).toEqual([true, true, true, true, true, false]);
+    expect(await l.permitir(LIMITES.login, 'outra@exemplo.com.br')).toBe(true);
+    await l.zerar(LIMITES.login, 'ANA@exemplo.com.br');
+    expect(await l.permitir(LIMITES.login, 'ana@exemplo.com.br')).toBe(true);
+  });
+
+  test('valores vão como parâmetros, nunca no texto do SQL (CT-A27)', async () => {
+    const { sql, consultas } = criarSqlFalso();
+    const malicioso = "x'); drop table public.auditoria; --";
+    await limite.criarLimitador(sql).permitir(LIMITES.recuperar, malicioso);
+    const [consulta] = consultas;
+    expect(consulta!.texto).not.toContain('drop table');
+    expect(consulta!.valores).toEqual([`recuperar:${malicioso}`, `recuperar:${malicioso}`, 3600]);
+  });
+
+  test('banco fora do ar: FalhaDeDependencia, sem a mensagem do driver (CT-A27)', async () => {
+    const l = limite.criarLimitador(criarSqlFalso({ falhar: true }).sql);
+    await expect(l.permitir(LIMITES.login, 'ana@exemplo.com.br')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(l.zerar(LIMITES.login, 'ana@exemplo.com.br')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(l.permitir(LIMITES.login, 'ana@exemplo.com.br')).rejects.not.toThrow(/segredo/);
+  });
+
+  test('regras de CTRL-009 e SD-087 (CT-A27)', () => {
+    expect(LIMITES).toEqual({
+      login: { prefixo: 'login', maximo: 5, janelaSegundos: 900 },
+      recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 3600 },
+      recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
+      saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },
+    });
+  });
+
+  test('nenhum contador em memória do processo (P15 da linha de base) (CT-A27)', () => {
+    const fonte = readFileSync('lib/dados/limite.ts', 'utf8');
+    expect(fonte).not.toMatch(/new Map|new Set|\{\s*\}\s*as Record/);
+    expect(fonte).toContain('public.eventos_limite');
+  });
+});
+
+describe('IP do cliente', () => {
+  const h = (c: Record<string, string>) => new Headers(c);
+  test('ordem x-vercel-forwarded-for, x-real-ip, x-forwarded-for; primeiro da lista (CT-A28)', () => {
+    expect(ipDoCliente(h({ 'x-vercel-forwarded-for': '203.0.113.7', 'x-forwarded-for': '192.0.2.10' }))).toBe('203.0.113.7');
+    expect(ipDoCliente(h({ 'x-real-ip': '2001:db8::1', 'x-forwarded-for': '192.0.2.10' }))).toBe('2001:db8::1');
+    expect(ipDoCliente(h({ 'x-forwarded-for': '198.51.100.2, 192.0.2.10' }))).toBe('198.51.100.2');
+  });
+
+  test('valor que não é IP é ignorado; sem cabeçalho, null (CT-A28)', () => {
+    expect(ipDoCliente(h({ 'x-vercel-forwarded-for': "1.2.3.4'; drop", 'x-real-ip': '198.51.100.3' }))).toBe('198.51.100.3');
+    expect(ipDoCliente(h({ 'x-forwarded-for': 'desconhecido' }))).toBeNull();
+    expect(ipDoCliente(h({}))).toBeNull();
+  });
+});

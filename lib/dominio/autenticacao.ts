@@ -1,0 +1,199 @@
+/**
+ * Regras puras de autenticação e autorização (spec 0003). Sem next/*, sem
+ * @supabase/* e sem lib/dados (SD-005): as portas de entrada e lib/sessao.ts
+ * aplicam as decisões que saem daqui.
+ *
+ * Fontes: RN-500, RN-504, RN-506, RN-508, RN-509, RN-515, RN-532, RN-547,
+ * RN-666 (docs/03 e docs/06), P-035, P-039, P-043, P-051, CTRL-009 (seção 5 de
+ * docs/09-seguranca/controles-e-lgpd.md), CTRL-026.
+ *
+ * REGRA DA REVISÃO DE SEGURANÇA: papel e lote vêm SEMPRE do banco
+ * (`public.minha_autorizacao()`, que lê privado.papeis_atuais()). Nada aqui
+ * recebe nem lê `app_metadata` ou `user_metadata` do JWT; o claim do gancho de
+ * token serve só ao menu (RN-506). Teste: tests/unit/autorizacao.test.ts.
+ */
+import { z } from 'zod';
+
+/** Os seis papéis de fábrica (P-013, RN-515). */
+export const PAPEIS = ['solicitante', 'agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor'] as const;
+export type Papel = (typeof PAPEIS)[number];
+
+/** O que o banco devolve sobre a sessão atual, já validado (lib/dados/autenticacao.ts). */
+export type Autorizacao = {
+  usuarioId: string;
+  ativo: boolean;
+  /** De privado.papeis_atuais(): vazio para conta inativa; sem admin e auditor para o perfil do lote em instalação mista. */
+  papeis: readonly Papel[];
+  loteDemoId: string | null;
+  demoIsolado: boolean;
+  /** Algum papel atual está em instalacao.mfa_obrigatorio_papeis (RN-504). */
+  mfaExigido: boolean;
+  /** RN-508: senha provisória ou convite ainda sem senha definida. */
+  trocaDeSenhaPendente: boolean;
+  origem: string;
+};
+
+/** Nível de garantia da sessão, do claim `aal` validado por getClaims(). */
+export type NivelDeGarantia = 'aal1' | 'aal2';
+
+/** O que a rota exige além da sessão. */
+export type Exigencia = {
+  /** Papéis aceitos; vazio ou ausente aceita qualquer pessoa ativa. */
+  papeis?: readonly Papel[];
+  /** Área que esconde a própria existência: responde 404 em vez de 403 (P-051, RN-532). */
+  naoRevelar?: boolean;
+  /** Só as telas de definir senha: aceitam a sessão com troca pendente. */
+  aceitaTrocaPendente?: boolean;
+  /** Só as telas de segundo fator: aceitam aal1 mesmo com MFA exigido. */
+  aceitaAal1?: boolean;
+};
+
+/**
+ * Para onde a decisão manda. Os destinos são nomes de rota de lib/rotas.ts,
+ * sem importar o módulo (o domínio não conhece URL).
+ */
+export type Decisao =
+  | { tipo: 'permitido' }
+  | { tipo: 'redirecionar'; destino: 'entrar' | 'aceitar-convite' | 'trocar-senha' | 'configurar-segundo-fator' | 'confirmar-segundo-fator' }
+  | { tipo: 'proibido' }
+  | { tipo: 'nao_encontrado' };
+
+/** Origens de conta em que a senha nasce pelo link do convite (RN-508, RN-547). */
+const ORIGENS_DE_CONVITE = new Set(['convite', 'seed']);
+
+/**
+ * Decide o acesso de uma sessão a uma rota ou ação. Ordem: sessão, conta
+ * ativa, senha pendente, segundo fator, papel. A senha vem antes do MFA porque
+ * a sessão de convite ainda não tem senha (RN-547); o MFA vem antes do papel
+ * porque, em aal1, a RLS restritiva esconde tudo de quem tem MFA exigido.
+ *
+ * @param autorizacao - A linha do banco, ou null sem sessão ou sem perfil.
+ * @param aal - Nível da sessão, do claim validado.
+ * @param temFatorVerificado - Se a pessoa já tem TOTP verificado (escolhe configurar ou confirmar).
+ * @param exigencia - O que a rota pede.
+ * @returns A decisão. `nao_encontrado` só com `naoRevelar`.
+ */
+export function decidirAcesso(
+  autorizacao: Autorizacao | null,
+  aal: NivelDeGarantia,
+  temFatorVerificado: boolean,
+  exigencia: Exigencia = {},
+): Decisao {
+  if (!autorizacao || !autorizacao.ativo) return { tipo: 'redirecionar', destino: 'entrar' };
+  if (autorizacao.trocaDeSenhaPendente && !exigencia.aceitaTrocaPendente) {
+    return { tipo: 'redirecionar', destino: ORIGENS_DE_CONVITE.has(autorizacao.origem) ? 'aceitar-convite' : 'trocar-senha' };
+  }
+  if (autorizacao.mfaExigido && aal !== 'aal2' && !exigencia.aceitaAal1) {
+    return { tipo: 'redirecionar', destino: temFatorVerificado ? 'confirmar-segundo-fator' : 'configurar-segundo-fator' };
+  }
+  const papeis = exigencia.papeis ?? [];
+  if (papeis.length > 0 && !papeis.some((p) => autorizacao.papeis.includes(p))) {
+    return exigencia.naoRevelar ? { tipo: 'nao_encontrado' } : { tipo: 'proibido' };
+  }
+  return { tipo: 'permitido' };
+}
+
+/**
+ * Normaliza o claim `aal`: qualquer valor que não seja exatamente 'aal2' conta
+ * como 'aal1' (falha segura).
+ */
+export function nivelDoClaim(aal: unknown): NivelDeGarantia {
+  return aal === 'aal2' ? 'aal2' : 'aal1';
+}
+
+// ---------------------------------------------------------------------
+// Limites de taxa (CTRL-009, seção 5; RN-500, RN-509; SD-087)
+// ---------------------------------------------------------------------
+
+/** Um limite: prefixo da chave, máximo de tentativas e janela em segundos. */
+export type RegraDeLimite = { prefixo: string; maximo: number; janelaSegundos: number };
+
+export const LIMITES = {
+  /** RN-500, RNF-031: 5 tentativas em 15 minutos por e-mail. */
+  login: { prefixo: 'login', maximo: 5, janelaSegundos: 15 * 60 },
+  /** RN-509: 3 pedidos por hora por e-mail. */
+  recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 60 * 60 },
+  /** CTRL-009: 20 pedidos por hora por IP. */
+  recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 60 * 60 },
+  /** SD-087: igual ao portal anônimo de CTRL-009 (300 em 5 minutos por IP), com chave própria. */
+  saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 5 * 60 },
+} as const satisfies Record<string, RegraDeLimite>;
+
+// ---------------------------------------------------------------------
+// Mensagens (R17): uma por situação, sem revelar se o e-mail existe (CTRL-026)
+// ---------------------------------------------------------------------
+
+export const MENSAGENS = {
+  credenciaisInvalidas: 'E-mail ou senha inválidos.',
+  // RF-345. A seção 5 de controles-e-lgpd.md diz "Aguarde 15 minutos."; o
+  // requisito prevalece (divergência anotada na spec 0003).
+  muitasTentativas: 'Muitas tentativas. Tente de novo em 15 minutos.',
+  recuperacaoNeutra: 'Se o e-mail estiver cadastrado, enviamos um link.',
+  entradaIndisponivel: 'Não foi possível entrar agora. Tente de novo em alguns minutos.',
+  emailInvalido: 'Informe um e-mail válido.',
+  senhaObrigatoria: 'Informe a senha.',
+  senhaCurta: 'A senha precisa ter pelo menos 12 caracteres.',
+  senhaLonga: 'A senha pode ter no máximo 72 caracteres.',
+  senhasDiferentes: 'As duas senhas precisam ser iguais.',
+  senhaIgualAnterior: 'Escolha uma senha diferente da anterior.',
+  // weak_password do Auth: com a proteção contra senhas vazadas ligada (plano Pro), RN-500.
+  senhaRecusada: 'Escolha outra senha: esta não é aceita pela política de segurança.',
+  senhaNaoSalva: 'Não foi possível salvar a senha. Tente de novo.',
+  codigoInvalido: 'Código inválido. Confira o aplicativo autenticador e tente de novo.',
+  codigoFormato: 'Informe os 6 números do aplicativo autenticador.',
+  semFatorCadastrado: 'Nenhum aplicativo autenticador cadastrado nesta conta.',
+  sessoesNaoEncerradas: 'Não foi possível encerrar as outras sessões. Tente de novo.',
+} as const;
+
+// ---------------------------------------------------------------------
+// Entradas dos formulários (R6, CTRL-010): allowlist com Zod
+// ---------------------------------------------------------------------
+
+/** E-mail: aparado, minúsculo, até 254 (o check de perfis.email). */
+const Email = z
+  .string({ error: MENSAGENS.emailInvalido })
+  .trim()
+  .toLowerCase()
+  .max(254, MENSAGENS.emailInvalido)
+  .pipe(z.email({ error: MENSAGENS.emailInvalido }));
+
+/**
+ * Senha nova: 12 a 72 caracteres, sem regra de composição (RN-500). O teto de
+ * 72 é o limite do bcrypt citado pela skill; o limite exato do Auth fica a
+ * verificar na spec 0003.
+ */
+const SenhaNova = z.string({ error: MENSAGENS.senhaCurta }).min(12, MENSAGENS.senhaCurta).max(72, MENSAGENS.senhaLonga);
+
+export const EsquemaEntrar = z.object({
+  email: Email,
+  // No login não se aplica a regra de tamanho: a mensagem tem de ser a mesma de credencial errada.
+  senha: z.string({ error: MENSAGENS.senhaObrigatoria }).min(1, MENSAGENS.senhaObrigatoria).max(256, MENSAGENS.credenciaisInvalidas),
+});
+
+export const EsquemaRecuperar = z.object({ email: Email });
+
+export const EsquemaSenhaNova = z
+  .object({ senha: SenhaNova, confirmacao: z.string({ error: MENSAGENS.senhasDiferentes }) })
+  .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
+
+export const EsquemaCodigoTotp = z.object({
+  codigo: z.string({ error: MENSAGENS.codigoFormato }).trim().regex(/^\d{6}$/, MENSAGENS.codigoFormato),
+});
+
+/** Estado devolvido pelas Server Actions de autenticação a quem desenhar o formulário. */
+export type EstadoDoFormulario =
+  | { ok: true; mensagem?: string }
+  | { ok: false; mensagem: string; campos?: Partial<Record<string, string>> };
+
+/**
+ * Converte o erro do Zod no estado do formulário: a primeira mensagem de cada
+ * campo, e a mensagem geral igual à do primeiro problema.
+ */
+export function estadoDeErroDeValidacao(erro: z.ZodError): EstadoDoFormulario {
+  const campos: Record<string, string> = {};
+  for (const problema of erro.issues) {
+    const nome = String(problema.path[0] ?? 'formulario');
+    campos[nome] ??= problema.message;
+  }
+  return { ok: false, mensagem: erro.issues[0]?.message ?? MENSAGENS.senhaNaoSalva, campos };
+}
