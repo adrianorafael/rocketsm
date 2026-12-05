@@ -15,6 +15,7 @@ Este documento não tem faixa de IDs própria no README de controle. As regras s
 | Restrição de coluna é função, não política | RLS escolhe linhas, não colunas. Onde a regra corta colunas (cabeçalho da REQ, resumo das tarefas irmãs, resumo de sensível para o administrador), a leitura é por função `security definer` que devolve só as colunas permitidas (seção 5.13). |
 | Nota privada mora num lugar só | O corpo existe só em `notas_privadas.corpo` e, para as versões anteriores de RN-364 e RN-371, em `versoes_notas_privadas`, com a mesma regra de leitura. Auditoria, feed, fila de envio, webhooks e busca pública não copiam o texto (seção 11). |
 | Usuário inativo não vê nada | `privado.usuario_ativo()` é condição de todas as funções de acesso. |
+| Nenhuma negação por subconsulta sobre tabela com RLS | `not exists (select ... from tabela_com_rls)` numa política vira verdadeiro para quem não enxerga a linha, e a restrição some justamente para quem não deveria passar (REV-001, REV-004). A negação lê por função `security definer` (`privado.tarefa_sensivel`, `privado.pode_ver_item`). O teste `v001d` lista as políticas do catálogo e falha se alguma usar `not exists`. |
 | Integração não é usuário | As rotas de integração usam o papel Postgres `feedsm_integracao`, sem `BYPASSRLS`, com políticas próprias por origem (seção 8). A secret key não é usada por rota de integração (CTRL-041). |
 
 ## 2. Matriz papel x tipo de registro x ação
@@ -92,8 +93,16 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | `privado.integracao_alcanca(bigint)` | boolean | A origem criou o registro ou ele está num grupo alcançado, e não é sensível. |
 | `privado.integracao_criou(bigint)` | boolean | A origem atual criou o registro. |
 | `privado.item_disponivel_api(bigint)` | boolean | Item de catálogo publicado, marcado `disponivel_api` e não sensível. |
+| `privado.tarefa_sensivel(bigint)` | boolean | Sensibilidade atual do registro, lida sem RLS. Usada onde a política precisa negar por sensível (violações de SLA, auditoria): nunca `not exists` sobre `tarefas` (REV-001, REV-018). |
+| `privado.pode_ver_item(bigint)` | boolean | Item publicado, num portal que a pessoa alcança e, se restrito em `acessos_item_catalogo`, com `pode_ver` para um grupo dela (RN-530, REV-004, REV-005). |
+| `privado.alcanca_portal(bigint)` | boolean | Portal ativo sem linha em `publico_portal`, ou com um grupo da pessoa na lista; administrador sempre (REV-005). |
+| `privado.envolvido_no_registro(bigint, uuid)` | boolean | A pessoa é solicitante ou beneficiária do registro. Usada para recusar autoaprovação e esconder a APR do delegado envolvido (RN-415, RN-420, REV-002). |
+| `privado.perfil_demo_isolado()` | boolean | Perfil do lote de demonstração numa instalação mista (`instalacao.demo_dedicada = false`): só alcança dado do lote (REV-014). Entra em `passa_trava_sensivel` e nos atalhos de `tarefas_select`. |
+| `privado.prioridade_matriz(text, text)` | text | Prioridade da matriz (RN-300). Usada pelo gatilho que preenche a prioridade do INC e pela política do portal (REV-010). |
+| `privado.item_vitrine_anonima(bigint)`, `privado.artigo_vitrine_anonima(bigint)` | boolean | Item ou artigo de vitrine anônima, para as tabelas de ligação do portal público sem recursão de políticas (REV-023). Executáveis por `anon`. |
+| `privado.origem_tipo()` | text | Tipo da origem atual (REV-007). Só `feedsm_integracao`. |
 | `privado.id_correlacao_atual()` | uuid | Lê `feedsm.id_correlacao` da transação; valor malformado vira nulo. Default de `id_correlacao` em fila, entregas, eventos e auditoria (seção 1 do esquema). |
-| `privado.chat_preparar(uuid)` e `privado.chat_encerrar(text)` | text e void | Só para as RPCs de chat (seção 8.2): conferem a origem `chat`, trocam e restauram `request.jwt.claims` dentro da transação. Não são `stable`. A provar no Supabase real. |
+| `privado.chat_preparar(text, text)` e `privado.chat_encerrar(text)` | text e void | Só para as RPCs de chat (seção 8.2): conferem a origem `chat` e o workspace da instalação, resolvem a pessoa pelo par (workspace, usuário Slack), trocam e restauram `request.jwt.claims` dentro da transação. Não são `stable`. A provar no Supabase real. |
 
 As funções do relógio de SLA (`somar_minutos_uteis`, `minutos_uteis_entre`, `aplicar_evento_relogio`, `avaliar_slas` e as demais da seção 13.1 do esquema) também ficam em `privado`, como `security definer` e com `execute` revogado de `public`, `anon` e `authenticated`. Rodam por gatilho ou pelo `pg_cron` e não dependem de quem está logado. Lista completa em [modelo-de-dados.md](modelo-de-dados.md), seção 13.
 
@@ -105,7 +114,7 @@ O esquema revoga tudo. Este bloco concede o mínimo. Colunas de controle (`numer
 
 ```sql
 -- Leitura geral para logados (a política decide as linhas).
-grant select on public.tarefas, public.requisicoes, public.itens_requisicao, public.tarefas_catalogo,
+grant select on public.requisicoes, public.itens_requisicao, public.tarefas_catalogo,
   public.incidentes, public.problemas, public.mudancas, public.tarefas_mudanca,
   public.participantes_tarefa, public.vinculos_tarefas, public.notas_publicas, public.notas_privadas,
   public.anexos, public.versoes_notas_privadas, public.aprovacoes, public.eventos_atividade, public.relogios_sla, public.violacoes_sla,
@@ -118,6 +127,31 @@ grant select on public.tarefas, public.requisicoes, public.itens_requisicao, pub
   public.solicitacoes_titular, public.definicoes_sla, public.calendarios, public.horarios_expediente,
   public.feriados, public.execucoes_job
   to authenticated;
+-- tarefas: grant por coluna (RN-035, REV-011). Prioridade, impacto e o motivo
+-- do ajuste de prioridade ficam fora: o solicitante e o beneficiário nunca os
+-- leem, nem pela API REST. Quem atende lê essas colunas pela visão
+-- public.tarefas_internas, abaixo.
+revoke select on public.tarefas from authenticated;
+grant select (id, numero, tipo, pai_id, estado, motivo_espera, titulo, descricao, urgencia, solicitante_id,
+              aberto_por_id, grupo_atribuido_id, responsavel_id, categoria_id, servico_id, sistemas_afetados,
+              canal_abertura, origem_integracao_id, portal_id, sensivel, grupo_restrito_id, reatribuicoes,
+              reaberturas, motivo_cancelamento_id, observacao_cancelamento, lote_demo_id, versao,
+              resolvido_em, fechado_em, criado_em, atualizado_em, busca)
+  on public.tarefas to authenticated;
+-- Colunas internas para atendentes, administrador e auditor. A visão roda com
+-- os direitos do dono (ignora a RLS de tarefas), por isso o filtro inteiro
+-- está nela: MFA, papel e pode_ver_tarefa linha a linha. security_barrier
+-- impede que um filtro do chamador rode antes e vaze linhas por erro.
+create or replace view public.tarefas_internas with (security_barrier = true) as
+  select t.id, t.prioridade, t.impacto, t.prioridade_ajustada, t.motivo_ajuste_prioridade
+    from public.tarefas t
+   where (select privado.mfa_satisfeito())
+     and ( (select privado.eh_atendente())
+        or (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[] )
+     and privado.pode_ver_tarefa(t.id);
+revoke all on public.tarefas_internas from public, anon, authenticated;
+grant select on public.tarefas_internas to authenticated;
+
 -- Grupo sem a URL cifrada do Teams (segredo recuperável, CTRL-018).
 grant select (id, nome, descricao, finalidade, email, pai_id, visivel_para_grupo_pai, restrito, atribuicao,
               calendario_id, definicao_sla_padrao_id, canal_chat, canal_slack_id, ativo, criado_em, atualizado_em)
@@ -195,18 +229,31 @@ create policy tarefas_select on public.tarefas
   using (
     -- Atalho 1: atendente, registro não sensível atribuído a um grupo seu com
     -- nível de leitura no tipo (RF-327).
+    -- Os atalhos repetem o isolamento do lote de demonstração em instalação
+    -- mista (REV-014), que pode_ver_tarefa faz em passa_trava_sensivel.
     ( not sensivel
       and (grupo_atribuido_id::text || ':' || tipo) = any ((select privado.acessos_atribuidos('ler'))::text[])
-      and (select privado.eh_atendente()) )
+      and (select privado.eh_atendente())
+      and (lote_demo_id is not null or not (select privado.perfil_demo_isolado())) )
     -- Atalho 2: administrador ou auditor, registro não sensível.
     or ( not sensivel
-      and (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[] )
+      and (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[]
+      and (lote_demo_id is not null or not (select privado.perfil_demo_isolado())) )
+    -- Atalho 3 (REV-013): o próprio solicitante de INC, REQ e RITM, pela
+    -- coluna. Sem ele, o RETURNING do insert do portal falha, porque o
+    -- participante só nasce no gatilho after e pode_ver_tarefa lê o
+    -- instantâneo anterior ao comando. SCTASK fica de fora (REV-019).
+    or ( not sensivel
+      and tipo in ('incidente', 'requisicao', 'item_requisicao')
+      and solicitante_id = (select auth.uid())
+      and (select privado.usuario_ativo())
+      and (lote_demo_id is not null or not (select privado.perfil_demo_isolado())) )
     -- Regra completa (sensível, participante, SCTASK e RITM pai, hierarquia).
     or privado.pode_ver_tarefa(id)
   );
 ```
 
-Os dois atalhos são subconjuntos estritos de `pode_ver_tarefa` e existem só por desempenho: resolvem a fila do grupo e as telas do administrador com initPlans, sem chamar a função linha a linha. O teste de paridade (seção 11, linha 2) prova que nenhum atalho libera algo que a função negaria, inclusive com grupos em `nenhum` e em `ler_atribuidos`.
+Os três atalhos são subconjuntos estritos de `pode_ver_tarefa` e existem só por desempenho: resolvem a fila do grupo e as telas do administrador com initPlans, sem chamar a função linha a linha. O teste de paridade (seção 11, linha 2) prova que nenhum atalho libera algo que a função negaria, inclusive com grupos em `nenhum` e em `ler_atribuidos`.
 
 ```sql
 drop policy if exists tarefas_insert on public.tarefas;
@@ -216,11 +263,19 @@ create policy tarefas_insert on public.tarefas
     (select privado.usuario_ativo())
     and aberto_por_id = (select auth.uid())
     and origem_integracao_id is null
-    and (not sensivel or grupo_restrito_id = any ((select privado.meus_grupos_diretos())::bigint[]))
+    -- Tarefa filha herda sensivel e grupo_restrito_id do pai no gatilho
+    -- antes_inserir_tarefa (REV-003); quem atende o pai sensível cria a filha.
+    and (not sensivel
+         or grupo_restrito_id = any ((select privado.meus_grupos_diretos())::bigint[])
+         or (pai_id is not null and privado.pode_atender_tarefa(pai_id)))
     and (
-      -- Portal: o próprio solicitante abre incidente, sem atribuir responsável.
+      -- Portal: o próprio solicitante abre incidente em 'novo', sem escolher
+      -- grupo, responsável, impacto nem prioridade (REV-010). A prioridade
+      -- vem da matriz pelo gatilho, com a urgência que ele respondeu (RN-301).
       ( tipo = 'incidente' and solicitante_id = (select auth.uid())
-        and canal_abertura = 'portal' and responsavel_id is null and not sensivel )
+        and canal_abertura = 'portal' and responsavel_id is null and not sensivel
+        and estado = 'novo' and pai_id is null and grupo_atribuido_id is null and impacto is null
+        and prioridade = privado.prioridade_matriz('baixo', coalesce(urgencia, 'media')) )
       -- Atendente: abre registro para um grupo em que atende o tipo.
       or ( (select privado.eh_atendente())
            and tipo in ('incidente', 'tarefa_incidente', 'problema', 'tarefa_problema', 'mudanca', 'tarefa_mudanca')
@@ -270,7 +325,11 @@ create policy incidentes_insert on public.incidentes
   for insert to authenticated
   with check (exists (select 1 from public.tarefas t
                        where t.id = incidentes.id and t.aberto_por_id = (select auth.uid())
-                         and t.criado_em > now() - interval '1 minute'));
+                         and t.criado_em > now() - interval '1 minute')
+              -- Quem não atende abre INC sem marca de grave nem resolução (REV-010).
+              and ( (select privado.eh_atendente())
+                 or (not incidente_grave and codigo_resolucao is null and notas_resolucao is null
+                     and resolvido_por_id is null and confirmacao_prazo_em is null) ));
 
 drop policy if exists incidentes_update on public.incidentes;
 create policy incidentes_update on public.incidentes
@@ -422,7 +481,9 @@ create policy aprovacoes_select on public.aprovacoes
   for select to authenticated
   using (
     aprovador_id = (select auth.uid())
-    or privado.eh_delegado_de(aprovador_id)
+    -- RN-420: APR de registro em que o delegado é solicitante ou beneficiário
+    -- não aparece para ele.
+    or (privado.eh_delegado_de(aprovador_id) and not privado.envolvido_no_registro(tarefa_id, (select auth.uid())))
     or privado.pode_ver_tarefa(tarefa_id)
   );
 -- Sem insert, update nem delete diretos. As linhas nascem de niveis_aprovacao
@@ -437,6 +498,8 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_aprovador uuid;
+  v_tarefa bigint;
+  v_justificativa boolean;
 begin
   if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then
     raise exception 'não autenticado' using errcode = '42501';
@@ -447,7 +510,7 @@ begin
   if p_decisao = 'rejeitada' and coalesce(btrim(p_comentario), '') = '' then
     raise exception 'rejeição exige comentário' using errcode = '22023';
   end if;
-  select a.aprovador_id into v_aprovador
+  select a.aprovador_id, a.tarefa_id, a.exige_justificativa into v_aprovador, v_tarefa, v_justificativa
     from public.aprovacoes a
    where a.id = p_aprovacao_id and a.estado = 'pendente'
      and ( a.aprovador_id = v_uid
@@ -462,6 +525,14 @@ begin
   if not found then
     -- Mesmo erro para "não existe", "não é sua", "já decidida" e "nível futuro".
     raise exception 'aprovação não encontrada' using errcode = 'P0002';
+  end if;
+  -- RN-415 e RN-420 (REV-002): quem decide e o titular nunca são solicitante
+  -- nem beneficiário do registro. Mesmo erro, para não revelar nada.
+  if privado.envolvido_no_registro(v_tarefa, v_uid) or privado.envolvido_no_registro(v_tarefa, v_aprovador) then
+    raise exception 'aprovação não encontrada' using errcode = 'P0002';
+  end if;
+  if v_justificativa and coalesce(btrim(p_comentario), '') = '' then
+    raise exception 'esta aprovação exige justificativa' using errcode = '22023';
   end if;
   update public.aprovacoes
      set estado = p_decisao, comentario = left(p_comentario, 2000), decidido_em = now(),
@@ -496,8 +567,15 @@ drop policy if exists violacoes_sla_select on public.violacoes_sla;
 create policy violacoes_sla_select on public.violacoes_sla
   for select to authenticated
   using (privado.pode_ler_interno(tarefa_id)
-         or (select privado.papeis_atuais()) && array['coordenador', 'administrador']::text[]
-            and not exists (select 1 from public.tarefas t where t.id = violacoes_sla.tarefa_id and t.sensivel));
+         -- Administrador: violações de registro não sensível. A sensibilidade
+         -- vem de função security definer, nunca de "not exists" sobre
+         -- tarefas, que passa pela RLS e some para quem não lê o registro
+         -- (REV-001).
+         or ((select privado.tem_papel('administrador')) and not privado.tarefa_sensivel(tarefa_id))
+         -- Coordenador: violações dos grupos de que é membro (matriz: G).
+         or ((select privado.tem_papel('coordenador'))
+             and grupo_id = any ((select privado.meus_grupos())::bigint[])
+             and not privado.tarefa_sensivel(tarefa_id)));
 -- A justificativa (RN-325) é gravada pela função public.justificar_violacao,
 -- que confere coordenador do grupo; o gatilho privado.proteger_violacao_sla
 -- aceita uma justificativa só e recusa qualquer outra alteração.
@@ -536,6 +614,12 @@ create policy perfis_select on public.perfis
     or (select privado.eh_atendente())
     or (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[]
   );
+-- REV-014: perfil do lote de demonstração em instalação mista só vê perfis
+-- do lote e o próprio (restritiva: soma com E às permissivas).
+drop policy if exists perfis_demo_isolado on public.perfis;
+create policy perfis_demo_isolado on public.perfis
+  as restrictive for select to authenticated
+  using (lote_demo_id is not null or id = (select auth.uid()) or not (select privado.perfil_demo_isolado()));
 -- Solicitante escolhe beneficiário pela função public.buscar_pessoas(termo),
 -- security definer, que devolve só id, nome, departamento e cargo de perfis ativos.
 
@@ -570,7 +654,11 @@ drop policy if exists auditoria_select on public.auditoria;
 create policy auditoria_select on public.auditoria
   for select to authenticated
   using ( (select privado.tem_papel('auditor'))
-       or ((select privado.tem_papel('administrador')) and not sensivel) );
+       -- sensivel é a fotografia da inclusão; o registro pode virar sensível
+       -- depois (categoria sensível, RN-155), por isso vale também a
+       -- sensibilidade atual (REV-018).
+       or ((select privado.tem_papel('administrador')) and not sensivel
+           and (tarefa_id is null or not privado.tarefa_sensivel(tarefa_id))) );
 -- A tela de auditoria esconde por padrão as linhas com lote_demo_id preenchido
 -- (P-029) e oferece o filtro "incluir demonstração"; as linhas nunca são apagadas.
 
@@ -596,14 +684,21 @@ create policy solicitacoes_titular_insert on public.solicitacoes_titular
 drop policy if exists itens_catalogo_select on public.itens_catalogo;
 create policy itens_catalogo_select on public.itens_catalogo
   for select to authenticated
-  using (
-    (select privado.tem_papel('administrador'))
-    or ( publicado
-         and ( not exists (select 1 from public.acessos_item_catalogo a where a.item_catalogo_id = itens_catalogo.id)
-            or exists (select 1 from public.acessos_item_catalogo a
-                        where a.item_catalogo_id = itens_catalogo.id and a.pode_ver
-                          and a.grupo_id = any ((select privado.meus_grupos())::bigint[])) ) )
-  );
+  -- REV-004: a restrição por grupo é lida sem RLS, dentro da função (o "not
+  -- exists" sobre acessos_item_catalogo sumia para quem não é do grupo).
+  -- REV-005: o item precisa estar num portal que a pessoa alcança.
+  using (privado.pode_ver_item(id));
+
+-- Portais e categorias: só os que a pessoa alcança (publico_portal, RN-530).
+drop policy if exists portais_select on public.portais;
+create policy portais_select on public.portais
+  for select to authenticated using (privado.alcanca_portal(id));
+drop policy if exists categorias_catalogo_select on public.categorias_catalogo;
+create policy categorias_catalogo_select on public.categorias_catalogo
+  for select to authenticated using (privado.alcanca_portal(portal_id));
+drop policy if exists itens_catalogo_portais_select on public.itens_catalogo_portais;
+create policy itens_catalogo_portais_select on public.itens_catalogo_portais
+  for select to authenticated using (privado.alcanca_portal(portal_id) and privado.pode_ver_item(item_catalogo_id));
 
 drop policy if exists acessos_item_catalogo_select on public.acessos_item_catalogo;
 create policy acessos_item_catalogo_select on public.acessos_item_catalogo
@@ -631,14 +726,19 @@ declare
   v_tabela text;
 begin
   foreach v_tabela in array array['estados_por_tipo', 'motivos_espera', 'matriz_prioridade',
-    'codigos_resolucao', 'motivos_cancelamento', 'categorias_registro', 'servicos', 'portais',
-    'categorias_catalogo', 'itens_catalogo_portais', 'artigos_portais', 'categorias_conhecimento',
+    'codigos_resolucao', 'motivos_cancelamento', 'categorias_registro', 'servicos',
+    'artigos_portais', 'categorias_conhecimento',
     'definicoes_sla', 'calendarios', 'horarios_expediente', 'feriados', 'grupos']
   loop
     execute format('drop policy if exists %I on public.%I', v_tabela || '_select_logado', v_tabela);
     execute format(
       'create policy %I on public.%I for select to authenticated using ((select privado.usuario_ativo()))',
       v_tabela || '_select_logado', v_tabela);
+  end loop;
+  -- portais, categorias_catalogo e itens_catalogo_portais têm política própria
+  -- (público do portal, REV-005); a política genérica antiga sai.
+  foreach v_tabela in array array['portais', 'categorias_catalogo', 'itens_catalogo_portais'] loop
+    execute format('drop policy if exists %I on public.%I', v_tabela || '_select_logado', v_tabela);
   end loop;
 end;
 $$;
@@ -791,7 +891,11 @@ create policy categorias_catalogo_select_anon on public.categorias_catalogo
 drop policy if exists itens_catalogo_portais_select_anon on public.itens_catalogo_portais;
 create policy itens_catalogo_portais_select_anon on public.itens_catalogo_portais
   for select to anon
-  using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo));
+  -- REV-023: só a ligação de item de vitrine anônima. A conferência é por
+  -- função: um exists sobre itens_catalogo voltaria a esta tabela pela
+  -- política anônima de itens_catalogo (recursão).
+  using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo)
+         and privado.item_vitrine_anonima(item_catalogo_id));
 
 drop policy if exists itens_catalogo_select_anon on public.itens_catalogo;
 create policy itens_catalogo_select_anon on public.itens_catalogo
@@ -816,7 +920,8 @@ create policy artigos_select_anon on public.artigos
 drop policy if exists artigos_portais_select_anon on public.artigos_portais;
 create policy artigos_portais_select_anon on public.artigos_portais
   for select to anon
-  using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo));
+  using (exists (select 1 from public.portais p where p.id = portal_id and p.publico and p.ativo)
+         and privado.artigo_vitrine_anonima(artigo_id));
 
 -- Slug antigo (ADR 0026): a rota resolve /portais/<slug antigo> para 301.
 -- anon só resolve slug de portal público e ativo; logado resolve qualquer um
@@ -856,12 +961,12 @@ As rotas de integração ([../07-integracoes/entrada-api-webhooks-email.md](../0
 
 ### 8.1 Como a rota identifica a origem
 
-1. Chave de API (`chave_api`, `token_cabecalho`): a rota extrai o prefixo, calcula o SHA-256 da chave inteira e chama `public.integracao_autenticar(prefixo, hash)` dentro de uma transação. A função confere estado `ativa`, validade e hash, grava `set_config('feedsm.origem_id', <id>, true)` (vale até o fim da transação), atualiza `ultimo_uso_em` e devolve o id; qualquer falha devolve nulo e a rota responde 401 sem distinguir o motivo (RN-555).
-2. Webhook com HMAC ou Basic: a rota chama `public.integracao_localizar_webhook(identificador_publico)`, recebe o modo e o segredo cifrado, decifra com a chave do servidor, confere a assinatura em tempo constante e então grava `select set_config('feedsm.origem_id', $1, true)`.
-3. E-mail: depois de conferir SPF, DKIM e DMARC (RN-578), a rota localiza a caixa pelo endereço de destino com a mesma função e grava a origem.
-4. Toda consulta seguinte da transação passa pelas políticas desta seção. `privado.origem_atual()` só devolve a origem se ela existe, está `ativa` e não venceu; sem `feedsm.origem_id` válido, tudo nega.
+1. Chave de API (`chave_api`, `token_cabecalho`): a rota extrai o prefixo e chama `public.integracao_autenticar(prefixo, chave)` dentro de uma transação. A função calcula o SHA-256 da chave, confere estado `ativa`, validade e hash, grava `set_config('feedsm.origem_id', <id>, true)` e `set_config('feedsm.origem_prova', <chave>, true)` (valem até o fim da transação), atualiza `ultimo_uso_em` e devolve o id; qualquer falha devolve nulo e a rota responde 401 sem distinguir o motivo (RN-555).
+2. Webhook com HMAC ou Basic: a rota chama `public.integracao_localizar_webhook(identificador_publico)`, recebe o modo e o segredo cifrado, decifra com a chave do servidor, confere a assinatura em tempo constante e então grava `feedsm.origem_id` e, em `feedsm.origem_prova`, o segredo decifrado.
+3. E-mail e Slack: depois de conferir SPF, DKIM e DMARC (RN-578) ou a assinatura do Slack, a rota grava a origem e, como prova, o segredo do provedor ou o signing secret.
+4. Toda consulta seguinte da transação passa pelas políticas desta seção. `privado.origem_atual()` só devolve a origem se ela existe, está `ativa`, não venceu e o SHA-256 de `feedsm.origem_prova` bate com `hash_chave` (chave de API) ou com `origens_integracao.hash_prova` (demais modos, gravado no cadastro; `ck_origens_prova` o exige para origem ativa). Sem origem válida ou sem prova, tudo nega.
 
-Risco residual registrado: quem tem a credencial `FEEDSM_INTEGRACAO_POSTGRES_URL` pode gravar qualquer `feedsm.origem_id` ativo por conta própria. A credencial fica só no servidor, com a mesma proteção da conexão principal; amarrar a transação ao hash da chave (exigir também `feedsm.origem_prova` igual ao hash) fica como item da prova de conceito da Fase 2.
+Prova de origem (REV-008): gravar `feedsm.origem_id` à mão, sem a credencial da origem, não vale mais nada (testes `v008a` a `v008c`). Risco residual que continua: o servidor que decifra os segredos (com `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES`) e tem `FEEDSM_INTEGRACAO_POSTGRES_URL` pode provar qualquer origem; uma falha numa rota que trata carga hostil não basta mais para assumir outra origem, mas um comprometimento do servidor inteiro sim.
 
 ### 8.2 Escopos e o que cada um abre no banco
 
@@ -878,7 +983,7 @@ Risco residual registrado: quem tem a credencial `FEEDSM_INTEGRACAO_POSTGRES_URL
 | todos | insert e select das próprias linhas em `entregas_recebidas`, `eventos_recebidos`, `chaves_idempotencia` e `mensagens_email` |
 | `chat:acoes` (só origem de `tipo = 'chat'`) | nenhuma tabela; só `public.assumir_pelo_chat` e `public.decidir_aprovacao_pelo_chat`, que conferem a origem, o vínculo em `identidades_externas` e então rodam com a identidade da pessoa vinculada, sob a RLS dela (a provar no Supabase real) |
 
-A origem de chat (`origens_integracao.tipo = 'chat'`, `modo_autenticacao = 'assinatura_slack'`, restrição `ck_origens_chat`) existe para a ADR 0025: o app do Slack assina o pedido, a rota confere a assinatura com o signing secret de `instalacoes_slack` e chama a RPC com `feedsm.origem_id` da origem de chat. A RPC troca `request.jwt.claims` e `request.jwt.claim.sub` pelos da pessoa vinculada só dentro da transação (`privado.chat_preparar`) e os restaura no fim (`privado.chat_encerrar`), de modo que `pode_atender_tarefa` e as regras de aprovação são as mesmas da tela. A auditoria grava `canal = 'slack'`, o usuário vinculado e a origem. Risco residual: quem obtém a conexão de integração e a origem de chat age como qualquer pessoa com vínculo Slack; por isso o escopo é exclusivo da origem `chat`, as duas funções só são executáveis por `feedsm_integracao`, a ação pelo chat se limita a assumir e aprovar (recusar e mudança emergencial ficam na tela) e o comportamento real de `auth.uid()` com a troca de claims no Supabase fica a provar na Fase 4.
+A origem de chat (`origens_integracao.tipo = 'chat'`, `modo_autenticacao = 'assinatura_slack'`, restrição `ck_origens_chat`) existe para a ADR 0025: o app do Slack assina o pedido, a rota confere a assinatura com o signing secret de `instalacoes_slack` e chama a RPC com `feedsm.origem_id` e a prova da origem de chat, passando o workspace e o usuário Slack da interação assinada (nunca o id da pessoa, REV-009). `privado.chat_preparar(workspace, usuario_slack)` confere que o workspace é o da instalação ligada à origem e resolve a pessoa em `identidades_externas`. A RPC troca `request.jwt.claims` e `request.jwt.claim.sub` pelos da pessoa vinculada só dentro da transação (`privado.chat_preparar`) e os restaura no fim (`privado.chat_encerrar`), de modo que `pode_atender_tarefa` e as regras de aprovação são as mesmas da tela. A auditoria grava `canal = 'slack'`, o usuário vinculado e a origem. Risco residual: quem obtém a conexão de integração e a origem de chat age como qualquer pessoa com vínculo Slack; por isso o escopo é exclusivo da origem `chat`, as duas funções só são executáveis por `feedsm_integracao`, a ação pelo chat se limita a assumir e aprovar (recusar, aprovação que exige justificativa e mudança emergencial ficam na tela; solicitante e beneficiário nunca aprovam, REV-002) e o comportamento real de `auth.uid()` com a troca de claims no Supabase fica a provar na Fase 4.
 
 "Alcançado" é `privado.integracao_alcanca`: criado pela origem, ou atribuído a um grupo de `grupos_origem_integracao` (ou a qualquer grupo com `todos_os_grupos`), e nunca sensível. Nota automática do processador de alertas (RN-572 a RN-575) no INC que a própria origem criou dispensa o escopo de nota (`privado.integracao_criou`), sempre com `origem = 'sistema'`.
 
@@ -943,8 +1048,11 @@ create policy tarefas_insert_integracao on public.tarefas
     and solicitante_id is not null
     and canal_abertura in ('api', 'webhook', 'monitoramento', 'email')
     and (grupo_atribuido_id is null or grupo_atribuido_id = any ((select privado.grupos_da_origem())::bigint[]))
-    and ( (tipo = 'incidente' and (select privado.origem_tem_escopo('incidentes:escrever')))
-       or (tipo in ('requisicao', 'item_requisicao') and (select privado.origem_tem_escopo('requisicoes:escrever'))) )
+    and ( (tipo = 'incidente' and pai_id is null and (select privado.origem_tem_escopo('incidentes:escrever')))
+       or (tipo = 'requisicao' and pai_id is null and (select privado.origem_tem_escopo('requisicoes:escrever')))
+       -- REV-016: RITM só sob REQ que a própria origem criou.
+       or (tipo = 'item_requisicao' and (select privado.origem_tem_escopo('requisicoes:escrever'))
+           and privado.integracao_criou(pai_id)) )
   );
 
 drop policy if exists tarefas_update_integracao on public.tarefas;
@@ -1005,7 +1113,8 @@ create policy notas_publicas_insert_integracao on public.notas_publicas
   with check (
     autor_id is null and origem_integracao_id = (select privado.origem_atual())
     and ( (origem = 'api' and (select privado.origem_tem_escopo('notas_publicas:escrever')) and privado.integracao_alcanca(tarefa_id))
-       or (origem = 'email' and privado.integracao_alcanca(tarefa_id))
+       -- REV-007: nota "de e-mail" só pela origem do tipo email.
+       or (origem = 'email' and (select privado.origem_tipo()) = 'email' and privado.integracao_alcanca(tarefa_id))
        or (origem = 'sistema' and privado.integracao_criou(tarefa_id)) )
   );
 
@@ -1059,8 +1168,11 @@ begin
 end;
 $$;
 
--- Autenticação por chave (RN-553 a RN-556).
-create or replace function public.integracao_autenticar(p_prefixo text, p_hash bytea)
+-- Autenticação por chave (RN-553 a RN-556). Recebe a chave em claro e grava
+-- na transação a origem e a prova (REV-008): privado.origem_atual() confere o
+-- hash da prova, de modo que gravar feedsm.origem_id à mão não basta.
+drop function if exists public.integracao_autenticar(text, bytea);
+create or replace function public.integracao_autenticar(p_prefixo text, p_chave text)
 returns bigint
 language plpgsql
 volatile
@@ -1071,14 +1183,16 @@ declare
   v_id bigint;
 begin
   select o.id into v_id from public.origens_integracao o
-   where o.prefixo = p_prefixo and o.hash_chave = p_hash
+   where o.prefixo = p_prefixo and o.hash_chave = sha256(convert_to(coalesce(p_chave, ''), 'UTF8'))
      and o.modo_autenticacao in ('chave_api', 'token_cabecalho')
      and o.estado = 'ativa' and (o.validade_ate is null or o.validade_ate > now());
   if v_id is null then
     perform set_config('feedsm.origem_id', '', true);
+    perform set_config('feedsm.origem_prova', '', true);
     return null;
   end if;
   perform set_config('feedsm.origem_id', v_id::text, true);
+  perform set_config('feedsm.origem_prova', p_chave, true);
   update public.origens_integracao set ultimo_uso_em = now()
    where id = v_id and (ultimo_uso_em is null or ultimo_uso_em < now() - interval '1 minute');
   return v_id;
@@ -1100,8 +1214,12 @@ as $$
 $$;
 
 -- Solicitante do registro: pessoa ativa pelo e-mail informado, senão o
--- solicitante padrão da origem (P-024, RN-551).
-create or replace function public.integracao_localizar_solicitante(p_email text)
+-- solicitante padrão da origem (P-024, RN-551). Na origem de e-mail, só
+-- remetente autenticado (DMARC pass alinhado, RN-578) vira a pessoa; os
+-- demais ficam com o solicitante padrão e o endereço vai só como texto,
+-- com o selo "remetente não verificado" (REV-015).
+drop function if exists public.integracao_localizar_solicitante(text);
+create or replace function public.integracao_localizar_solicitante(p_email text, p_remetente_verificado boolean)
 returns uuid
 language sql
 stable
@@ -1110,7 +1228,8 @@ set search_path = ''
 as $$
   select coalesce(
     (select p.id from public.perfis p
-      where lower(p.email) = lower(p_email) and p.ativo and p.anonimizado_em is null),
+      where lower(p.email) = lower(p_email) and p.ativo and p.anonimizado_em is null
+        and (coalesce(p_remetente_verificado, false) or privado.origem_tipo() <> 'email')),
     (select o.solicitante_padrao_id from public.origens_integracao o where o.id = privado.origem_atual()))
   where privado.origem_atual() is not null;
 $$;
@@ -1130,11 +1249,11 @@ as $$
     and privado.origem_tem_escopo('registros:status') and privado.integracao_alcanca(t.id);
 $$;
 
-revoke execute on function public.integracao_autenticar(text, bytea), public.integracao_localizar_webhook(text),
-  public.integracao_localizar_solicitante(text), public.integracao_status_registro(text)
+revoke execute on function public.integracao_autenticar(text, text), public.integracao_localizar_webhook(text),
+  public.integracao_localizar_solicitante(text, boolean), public.integracao_status_registro(text)
   from public, anon, authenticated;
-grant execute on function public.integracao_autenticar(text, bytea), public.integracao_localizar_webhook(text),
-  public.integracao_localizar_solicitante(text), public.integracao_status_registro(text)
+grant execute on function public.integracao_autenticar(text, text), public.integracao_localizar_webhook(text),
+  public.integracao_localizar_solicitante(text, boolean), public.integracao_status_registro(text)
   to feedsm_integracao;
 ```
 
@@ -1178,6 +1297,9 @@ create policy realtime_assinar on realtime.messages
         and privado.pode_ler_interno(split_part((select realtime.topic()), ':', 2)::bigint) )
       or (select realtime.topic()) = 'usuario:' || (select auth.uid())::text
     )
+    -- MFA por papel também no Realtime (REV-024): a política restritiva da
+    -- seção 5.1 só cobre tabelas de public.
+    and (select privado.mfa_satisfeito())
   );
 -- Nenhuma política de insert: cliente não publica. Quem envia é o servidor.
 ```
@@ -1266,14 +1388,15 @@ create policy storage_marca_insert on storage.objects
 drop policy if exists storage_marca_update on storage.objects;
 create policy storage_marca_update on storage.objects
   for update to authenticated
-  using (bucket_id = 'marca' and (select privado.tem_papel('administrador')))
+  using (bucket_id = 'marca' and (select privado.tem_papel('administrador')) and (select privado.mfa_satisfeito()))
   with check (bucket_id = 'marca' and (storage.foldername(name))[1] in ('instalacao', 'portais')
-              and lower(name) ~ '\.(png|jpe?g|webp|ico)$' and (select privado.tem_papel('administrador')));
+              and lower(name) ~ '\.(png|jpe?g|webp|ico)$' and (select privado.tem_papel('administrador'))
+              and (select privado.mfa_satisfeito()));
 
 drop policy if exists storage_marca_delete on storage.objects;
 create policy storage_marca_delete on storage.objects
   for delete to authenticated
-  using (bucket_id = 'marca' and (select privado.tem_papel('administrador')));
+  using (bucket_id = 'marca' and (select privado.tem_papel('administrador')) and (select privado.mfa_satisfeito()));
 ```
 
 O limite de tamanho e a lista de tipos do bucket são conferidos pelo Storage no upload; a política acrescenta a extensão do nome. A conferência do tipo pelo conteúdo (assinatura do arquivo) e a sanitização do SVG ficam no servidor.
@@ -1331,6 +1454,15 @@ Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra
 | 43 | `realtime.messages` | Solicitante assina `interno:<id>` do próprio INC; agente do grupo; agente de outro grupo | Recusado; aceito; recusado |
 | 44 | chat | Agente sem acesso assume pelo chat; não aprovador decide; origem que não é de chat chama; `authenticated` chama | Recusado nos quatro; claims da pessoa não ficam na transação |
 | 45 | `slugs_antigos_portal` | Renomear o slug de portal público e resolver o antigo sem login | Slug antigo encontrado para o 301 (ADR 0026) |
+| 46 | `violacoes_sla` | Administrador e coordenador leem violação de registro sensível (REV-001) | `[]`; agente do grupo restrito lê |
+| 47 | aprovação | Solicitante membro do grupo aprovador submete; decide no app, como delegado e pelo chat (REV-002) | Sem APR para ele; substituição pela RN-415; as três decisões recusadas; aprovador sem vínculo decide |
+| 48 | tarefa filha | Agente do RH cria ITASK sob INC sensível com `sensivel = false`; tira a marcação da filha; reclassifica o pai (REV-003) | Filha nasce sensível; administrador não lê; alteração isolada recusada; a filha segue o pai |
+| 49 | catálogo | Item restrito a um grupo e portal com `publico_portal`, lidos e pedidos por quem está fora (REV-004, REV-005) | `[]` nos dois e recusa da submissão; membro do grupo vê |
+| 50 | integração | Nota privada de SCTASK com `notas_privadas:ler`; nota "de e-mail" sem ser origem de e-mail; `feedsm.origem_id` sem prova; RITM sob REQ alheia (REV-006 a REV-008, REV-016) | Recusa ou `[]` em todos; os gêmeos com a origem certa passam |
+| 51 | `tarefas` | Solicitante abre INC `resolvido`, P1, em grupo restrito ou com `incidente_grave`; `insert ... returning`; lê prioridade (REV-010, REV-011, REV-013) | Recusados; o `returning` funciona; prioridade só pela visão `tarefas_internas`, para quem atende |
+| 52 | demonstração | Administrador do lote em instalação mista lê registros e perfis reais (REV-014) | `[]`; na instalação dedicada, lê |
+| 53 | saída | Nota curta, versão anterior, nota da SCTASK na mensagem do RITM, HTML e caixa trocada (REV-017) | Recusados; mensagem legítima com palavras da nota passa |
+| 54 | catálogo das políticas | Nenhuma política com `not exists` (REV-001, REV-004) | Zero políticas |
 
 ### 11.2 Isolamento de nota privada por canal
 
@@ -1342,9 +1474,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 | Embedding PostgREST | `tarefas?select=*,notas_privadas(*)` | Lista embutida vazia |
 | Feed | `meu_feed()` e evento `nota_privada` | Evento invisível; nenhum `resumo` contém o texto |
 | Auditoria | `antes` e `depois` com o corpo | `registrar_auditoria('corpo')` omite; busca do texto em `auditoria` devolve zero linhas |
-| Notificação no app | `notificacoes_app.texto` | Nenhuma regra de notificação aceita o evento `nota_privada` (o `check` de `regras_notificacao.evento` não o lista) |
-| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003) e gatilho `recusar_nota_privada_na_saida`; busca do texto na fila devolve zero |
-| Webhook de saída | `entregas_webhook.carga` | Não existe evento de nota privada na allowlist; gatilho recusa a carga com o texto |
+| Notificação no app | `notificacoes_app.texto` | Regra de evento `nota_privada` só aceita destinatários internos (`responsavel`, `grupo_atribuido`, `coordenador`) e nunca e-mail (`ck_regras_nota_privada`, RN-580, REV-020); o aviso diz só "Nova nota privada em INC0004512". Teste: o solicitante não recebe notificação com o texto |
+| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003). A prova é o teste do canal: montar a mensagem de cada evento do registro e procurar o texto (CTRL-004). O gatilho `recusar_nota_privada_na_saida` é só defesa em profundidade: compara texto normalizado com as notas do registro, do pai, das filhas e das versões anteriores, a partir de 12 caracteres, e não pega paráfrase nem trecho (REV-017) |
+| Webhook de saída | `entregas_webhook.carga` | Não existe evento de nota privada na allowlist; o mesmo gatilho é defesa em profundidade, não prova |
 | Integração de entrada | `GET /api/v1/.../notas` | Sem `notas_privadas:ler`, zero (linha 31) |
 | E-mail para ticket (resposta) | Citação da conversa anterior no e-mail | Modelo cita só notas públicas |
 | Busca global | `busca` de `notas_privadas` | Busca do solicitante passa pela RLS; zero resultados |
@@ -1356,9 +1488,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 
 ### 11.3 Ensaio desta versão (resultado real)
 
-Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 blocos SQL deste documento foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
+Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 blocos SQL deste documento foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Depois da revisão independente de segurança ([../09-seguranca/revisao-independente-fases-1-e-2.md](../09-seguranca/revisao-independente-fases-1-e-2.md)), a bateria foi refeita do zero mais uma vez, no mesmo dia, com as correções, e ganhou 92 verificações (bloco 16): cada ataque provado pela revisora virou teste de regressão, quase sempre com um gêmeo positivo, para que uma correção que negasse tudo não passasse. Os testes dos três achados ALTO e do REV-004 foram rodados também contra o esquema e as políticas de antes da correção: os ataques passaram lá (por exemplo, `v001a`, `v002a`, `v002e`, `v003b`, `v003c` e `v004a` falham no esquema antigo) e são recusados no novo. O catálogo final tem as mesmas 84 tabelas, 4 partições, 0 tabelas sem RLS e 35 gatilhos de auditoria, mais a visão `tarefas_internas`. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
 
-**Resultado: 273 verificações, 273 passaram, 0 falharam** (186 da Fase 1, todas de novo verdes, mais 87 novas). Saída das duas aplicações sem nenhuma linha `ERROR`.
+**Resultado: 365 verificações, 365 passaram, 0 falharam** (186 da Fase 1, 87 da Fase 2 e 92 da revisão independente). Saída das duas aplicações sem nenhuma linha `ERROR`. Uma verificação antiga mudou de propósito: `m2` fazia a Paula, solicitante do RITM 2, aprovar a APR dele, que é exatamente a autoaprovação do REV-002; o aprovador passou a ser o Sérgio, sem vínculo com o pedido, e a tentativa da solicitante virou `v002e`.
 
 | Bloco | Verificações | Passaram | O que cobre |
 | --- | --- | --- | --- |
@@ -1386,6 +1518,17 @@ Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os 21 
 | (Fase 2) Slug antigo de portal | 3 | 3 | Renomear guarda o antigo; `anon` resolve; slug reutilizado sai da lista |
 | (Fase 2) Outbox, lembretes e jobs | 6 | 6 | `id_evento` e `despachado_em`, correlação malformada vira nula, `lembretes_enviados` idempotente, aviso novo em `fila_envios`, índices únicos de `execucoes_job` |
 | (Fase 2) Busca sem acento | 4 | 4 | Solicitante acha o próprio INC sem acento e não alcança nota privada; agente acha; pesos A e B |
+| (Revisão) REV-001 violação de SLA de sensível | 4 | 4 | Administrador e coordenador não leem; agente do grupo restrito lê; nenhuma política do catálogo usa `not exists` |
+| (Revisão) REV-002 autoaprovação | 10 | 10 | Solicitante fora do grupo aprovador; grupo vazio vai ao substituto; gestor do beneficiário que é o solicitante vai ao gestor dele, com o motivo; recusa no app, como delegado e pelo chat; aprovador sem vínculo decide |
+| (Revisão) REV-003 tarefa filha de sensível | 7 | 7 | Filha herda sensível, grupo restrito e lista; administrador não lê; agente da filha lê e atende; alteração isolada recusada; reclassificação do pai propaga nos dois sentidos |
+| (Revisão) REV-004 e REV-005 catálogo e portal | 7 | 7 | Item restrito e versão invisíveis para quem está fora; portal com público e item dele invisíveis e submissão recusada; gêmeos para os membros |
+| (Revisão) REV-006 a REV-008, REV-015, REV-016 integração | 15 | 15 | Nota privada de SCTASK e status de SCTASK fora do alcance; nota "de e-mail" só pela origem de e-mail; origem sem prova ou com prova errada não vale; remetente não verificado vira o solicitante padrão; RITM só sob REQ da própria origem |
+| (Revisão) REV-009 chat | 5 | 5 | Workspace errado recusado; aprovação que exige justificativa fora do chat e sem comentário no app; assinaturas antigas removidas |
+| (Revisão) REV-010, REV-011, REV-013 `tarefas` | 11 | 11 | INC do portal só em `novo`, com prioridade da matriz e extensão padrão; `insert ... returning` funciona; prioridade e motivo do ajuste fora do alcance do solicitante e lidos por quem atende pela visão interna |
+| (Revisão) REV-012 privilégio padrão | 2 | 2 | Função nova em `public` e em `privado` não nasce executável por `anon` |
+| (Revisão) REV-014 demonstração | 4 | 4 | Administrador do lote em instalação mista não lê registro nem perfil real; lê o lote; na dedicada, lê tudo |
+| (Revisão) REV-017 saída | 5 | 5 | Nota curta, versão anterior, nota da SCTASK filha e HTML recusados; controle de falso positivo |
+| (Revisão) REV-018 a REV-024, REV-026 | 22 | 22 | Auditoria pela sensibilidade atual; sem participante solicitante em SCTASK; regras de notificação; eventos de vínculo e de anexo; anexo interno fora da auditoria do administrador; ligações do portal público; MFA no Realtime e na marca; título da REQ com item sensível |
 
 Três defeitos apareceram no ensaio e foram corrigidos antes desta versão, além de duas lacunas de regra: o agente da ITASK e da PTASK não via o registro pai, como pedem incidentes.md e problemas.md (ganhou o ramo e a função `atende_tarefa_filha`); e RN-364 e RN-371 pedem a versão anterior da nota na trilha, enquanto a auditoria omite o corpo de nota privada (a versão passou a ir para `versoes_notas_privadas`, e a auditoria de nota pública passou a guardar o corpo):
 
@@ -1398,6 +1541,8 @@ Na Fase 2 o ensaio achou um defeito e duas armadilhas de teste:
 4. A semente marcava `aguardando_fornecedor` com `pausa_sla = true`, contra RN-314 (espera por fornecedor não pausa). Passou a `false`.
 5. Uma função volátil chamada no mesmo comando que confere o resultado não enxerga as linhas que ela mesma inseriu (instantâneo do comando). A bateria guarda o retorno primeiro e confere depois; o código de produção que chamar `avaliar_slas` e ler o efeito deve fazer o mesmo.
 6. `feedsm_integracao` não tem `usage` no schema `auth`; a verificação de que os claims foram restaurados lê `current_setting('request.jwt.claims')` direto.
+
+Na rodada da revisão, a reprodução no esquema antigo pegou uma armadilha na própria bateria: buscar o id de um registro por subconsulta já sob o papel testado devolve nulo quando a pessoa não enxerga o registro, e o teste passaria sem provar nada. Os ids passaram a ser lidos antes, como dono.
 
 Limites do ensaio: os stubs não reproduzem o Supabase inteiro (PostgREST, Storage real, Realtime real, hook de token). Nada disso foi testado contra um projeto Supabase real: fica para a Fase 4, com os `curl` de CT-SEC-031 e CT-SEC-032. A bateria está fora do repositório nesta fase; a Fase 5 a transforma em testes de integração versionados.
 

@@ -410,10 +410,10 @@ Exclusão de anexo segue a ordem da skill: objeto no Storage primeiro, linha dep
 | Quem, quando, antes e depois | Gatilho genérico `privado.registrar_auditoria()` em 35 tabelas (registros, notas, anexos, aprovações, pessoas, papéis, grupos e toda a configuração da área de administração) grava `ator_id` (`auth.uid()`), `ator_tipo` (`usuario`, `integracao`, `sistema`), `tabela`, `registro_id`, `tarefa_id`, `operacao`, `antes` e `depois` em jsonb, mais `canal` (de `feedsm.canal`: ações pelo Slack gravam `slack`, RN-593) e `id_correlacao` (de `feedsm.id_correlacao`, o mesmo identificador do log, SD-081). Ações de negócio sem linha alterada (login de administrador, exportação, carga de lote) usam `operacao = 'ACAO'` e `acao`. |
 | Sem UPDATE, DELETE nem TRUNCATE | Gatilhos por linha em cada partição recusam `update` e `delete`, e gatilhos por comando recusam `truncate`, na tabela e direto na partição, inclusive do dono. Grants: `service_role` só tem `select` e `insert` (testado: `permission denied` para o `service_role`, erro do gatilho para o `postgres`; [politicas-rls.md](politicas-rls.md), seção 11.3). |
 | Sem FK | Uma FK com `on delete set null` viraria UPDATE na trilha; `ator_id` e `tarefa_id` são valores soltos. |
-| Sem cópia de conteúdo sensível | O gatilho recebe as colunas a omitir: `corpo` das notas privadas, `respostas` do RITM, `hash_chave`, `segredo_cifrado`, `segredo_nonce` e `ultimo_uso_em` das origens, `canal_teams_url_cifrada` e o nonce dos grupos, o segredo dos webhooks de saída e os textos cifrados de `instalacoes_slack`. Colunas `busca` e `atualizado_em` nunca entram. |
+| Sem cópia de conteúdo sensível | O gatilho recebe as colunas a omitir: `corpo` das notas privadas, `respostas` do RITM, `hash_chave`, `hash_prova`, `segredo_cifrado`, `segredo_nonce` e `ultimo_uso_em` das origens, `canal_teams_url_cifrada` e o nonce dos grupos, o segredo dos webhooks de saída e os textos cifrados de `instalacoes_slack`. Colunas `busca` e `atualizado_em` nunca entram. |
 | Registro sensível | A linha herda `tarefas.sensivel`; só o auditor lê (politicas-rls.md). |
 | Retenção sem DELETE | Particionada por ano (`auditoria_2026`, `auditoria_2027`, ...). Expurgo é `drop table auditoria_AAAA` da partição vencida, por migração revisada, depois do prazo de `instalacao.retencao_auditoria_anos` (RN-618). |
-| Integração identificada | A rota de integração grava pelo papel `feedsm_integracao` com `set_config('feedsm.origem_id', ...)` na transação; o gatilho lê esse valor e grava `ator_tipo = 'integracao'` e `origem_integracao_id` ([politicas-rls.md](politicas-rls.md), seção 8). |
+| Integração identificada | A rota de integração grava pelo papel `feedsm_integracao` com `set_config('feedsm.origem_id', ...)` e `set_config('feedsm.origem_prova', ...)` na transação (sem a prova, a origem não vale); o gatilho lê esse valor e grava `ator_tipo = 'integracao'` e `origem_integracao_id` ([politicas-rls.md](politicas-rls.md), seção 8). |
 | Lote de demonstração (P-029) | Linhas de lote também são auditadas e levam `lote_demo_id` (da linha, do registro pai ou de `feedsm.lote_demo_id`); a remoção do lote não apaga a trilha, e a tela de auditoria esconde essas linhas por padrão. A coluna não tem FK, para a remoção não virar `update` na trilha. |
 
 Limite conhecido: o dono do banco (`postgres`, usado nas migrações) pode desligar o gatilho ou apagar a partição. Isso é DDL e só acontece por migração versionada e revisada (R10, R13). A mitigação adicional é exportar mensalmente a partição corrente para armazenamento externo de somente gravação (Fase 2, procedimento em `08-processos`).
@@ -444,15 +444,15 @@ Outbox de domínio (ADR 0020, SD-100 e SD-119): a linha de `eventos_atividade` g
 
 | Tabela | Papel |
 | --- | --- |
-| `origens_integracao` | Conta de integração (P-013, P-021): nunca é usuário. Chave mostrada uma vez; guardados só `prefixo` e `hash_chave` (SHA-256); segredo HMAC cifrado. Escopos da allowlist de 07, responsável humano, solicitante padrão (P-024), estado `ativa`, `suspensa` ou `revogada`, validade, IPs. |
+| `origens_integracao` | Conta de integração (P-013, P-021): nunca é usuário. Chave mostrada uma vez; guardados só `prefixo` e `hash_chave` (SHA-256); nas origens sem chave, `hash_prova` (SHA-256 do segredo de verificação), que a rota repete em `feedsm.origem_prova` para a origem valer no banco (REV-008); segredo HMAC cifrado. Escopos da allowlist de 07, responsável humano, solicitante padrão (P-024), estado `ativa`, `suspensa` ou `revogada`, validade, IPs. |
 | `grupos_origem_integracao` | Grupos alcançados pela origem (ou `todos_os_grupos`). |
 | `entregas_recebidas` | Fila bruta de entrada, processada de forma assíncrona. |
 | `chaves_idempotencia` | Chave de idempotência por origem, com hash do corpo e resposta, por 24 horas. |
 | `mapeamentos_integracao` | Regras de um webhook genérico para campos do INC; predefinições `alertmanager` e `grafana` no MVP (P-009). |
 | `eventos_recebidos` | Estado do alerta por origem e chave de deduplicação (`disparado` ou `resolvido`), com `ocorrencias`, `primeiro_em`, `visto_em` e `tarefa_id`; índice único parcial em `(origem_id, chave_deduplicacao) where estado = 'disparado'` (RN-571 a RN-576). |
 | `mensagens_email` | Message-ID e In-Reply-To para ligar a resposta por e-mail ao registro certo (D-006). |
-| `identidades_externas` | Liga a conta do Slack ou Teams ao perfil, para "assumir" e "aprovar" pelo chat. |
-| `instalacoes_slack` | App do Slack instalado: workspace, bot token e Signing Secret cifrados na aplicação (AES-256-GCM, ADR 0023), cada um com nonce de 12 bytes, e `versao_chave`. Ligada a uma origem de tipo `chat` (modo `assinatura_slack`, escopo `chat:acoes`), pela qual as rotas do Slack chamam `assumir_pelo_chat` e `decidir_aprovacao_pelo_chat` (SD-022, esboço a provar). Sem grant para `authenticated` nem `anon`. |
+| `identidades_externas` | Liga a conta do Slack ou Teams ao perfil, para "assumir" e "aprovar" pelo chat. A chave natural é o trio provedor, workspace (`id_workspace`) e id externo, para que o mesmo id de outro workspace não resolva a pessoa (REV-009). |
+| `instalacoes_slack` | App do Slack instalado: workspace, bot token e Signing Secret cifrados na aplicação (AES-256-GCM, ADR 0023), cada um com nonce de 12 bytes, e `versao_chave`. Ligada a uma origem de tipo `chat` (modo `assinatura_slack`, escopo `chat:acoes`), pela qual as rotas do Slack chamam `assumir_pelo_chat` e `decidir_aprovacao_pelo_chat` com o workspace e o usuário do Slack; a função confere que a instalação do workspace pertence à origem corrente (SD-022, REV-009). Sem grant para `authenticated` nem `anon`. |
 | `webhooks_saida`, `entregas_webhook` | Webhooks de saída com segredo cifrado (com `segredo_nonce` e `versao_chave`), `ultimo_sucesso_em` para a regra das 72 horas (RN-597) e histórico de entregas com novas tentativas. A carga nunca inclui nota privada. |
 
 Segredos recuperáveis seguem o formato da ADR 0023: coluna cifrada `bytea`, nonce `bytea` de 12 bytes e `versao_chave smallint`, com `check` que exige os três juntos. Vale para `webhooks_saida`, `origens_integracao.segredo_cifrado`, `grupos.canal_teams_url_cifrada` (com `canal_teams_url_nonce` e `canal_teams_versao_chave`) e `instalacoes_slack`. `entregas_recebidas.proxima_tentativa_em` permite a espera entre tentativas na fila de entrada (SD-122); `erro` passa a ser estado final, depois de 5 tentativas.
@@ -496,7 +496,9 @@ Gatilhos: `trg_tarefas_sla_inserir` (INC e PRB nascem com relógio), `trg_tarefa
 | Garantia de não misturar | Consulta `where lote_demo_id is not null` mostra tudo que é fictício | Precisa de `join` |
 | Custo | Uma coluna nula e um índice parcial por tabela | Uma tabela grande |
 
-Tabelas com a coluna (14): `perfis`, `grupos`, `portais`, `itens_catalogo`, `tarefas`, `aprovacoes`, `notas_publicas`, `notas_privadas`, `anexos`, `eventos_atividade`, `artigos`, `fila_envios`, `violacoes_sla` e `auditoria` (nesta, sem FK e só para filtrar da interface as linhas do lote, que não são apagadas, conforme P-029). As demais filhas (extensões, participantes, relógios, vínculos) saem em cascata pelo registro. Usuários fictícios também precisam sair do Supabase Auth: a rotina de remoção apaga os objetos de Storage do lote, depois os usuários pelo Auth Admin API, depois a linha de `lotes_demo` (ordem da skill para Storage e Auth). Linhas de lote são auditadas como as demais, com `lote_demo_id` preenchido, e a remoção do lote não apaga essas linhas (P-029); a carga e a remoção geram também um evento `ACAO` cada. A carga só roda com `FEEDSM_PERMITE_DEMO=true` (P-008), conferido por `lib/env.ts` e pela rotina. Regras de negócio em RN-650 a RN-699.
+Tabelas com a coluna (14): `perfis`, `grupos`, `portais`, `itens_catalogo`, `tarefas`, `aprovacoes`, `notas_publicas`, `notas_privadas`, `anexos`, `eventos_atividade`, `artigos`, `fila_envios`, `violacoes_sla` e `auditoria` (nesta, sem FK e só para filtrar da interface as linhas do lote, que não são apagadas, conforme P-029). As demais filhas (extensões, participantes, relógios, vínculos) saem em cascata pelo registro. Usuários fictícios também precisam sair do Supabase Auth: a rotina de remoção apaga os objetos de Storage do lote, depois os usuários pelo Auth Admin API, depois a linha de `lotes_demo` (ordem da skill para Storage e Auth). Linhas de lote são auditadas como as demais, com `lote_demo_id` preenchido, e a remoção do lote não apaga essas linhas (P-029); a carga e a remoção geram também um evento `ACAO` cada. A carga só roda com `FEEDSM_PERMITE_DEMO=true` (P-008), conferido por `lib/env.ts` e pela rotina. Numa instalação com dados reais (`instalacao.demo_dedicada = false`), quem tem perfil do lote enxerga só linhas do lote, mesmo sendo administrador do lote: a função `privado.perfil_demo_isolado()` entra em `passa_trava_sensivel`, nos atalhos de `tarefas_select` e na política restritiva `perfis_demo_isolado` (RN-665, REV-014). Regras de negócio em RN-650 a RN-699.
+
+Colunas internas de `tarefas`: `prioridade`, `impacto`, `prioridade_ajustada` e `motivo_ajuste_prioridade` não têm grant de leitura para `authenticated` na tabela; quem atende lê essas quatro pela visão `public.tarefas_internas` (dona `postgres`, `security_barrier`, com o filtro de MFA, papel e `pode_ver_tarefa` dentro dela), de modo que o solicitante não as lê pela API ([politicas-rls.md](politicas-rls.md), seção 4, REV-011).
 
 ## 15. Índices principais
 
@@ -651,6 +653,7 @@ Aprovação como entidade própria (APR), ligável a qualquer registro. Uma linh
 | `nivel` | smallint | não | `1` | Nível da série; só o nível corrente decide (RN-401). |
 | `modo` | text | não | `'todos'::text` | Modo do nível: todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria`. |
 | `observacao` | text | sim | não se aplica | Observação do sistema (ex.: decidida por outro membro do grupo). |
+| `exige_justificativa` | boolean | não | `false` | Copiado do nível ao criar a APR: decidir exige comentário e fica fora do chat. |
 | `comentario` | text | sim | não se aplica | Comentário da decisão; obrigatório na rejeição. |
 | `canal_decisao` | text | sim | não se aplica | Canal em que a decisão foi tomada. Valores: `app`, `email`, `slack`, `teams`. |
 | `decidido_em` | timestamptz | sim | não se aplica | Quando a decisão foi tomada. |
@@ -1101,9 +1104,11 @@ Vínculo entre um perfil e a conta dele no Slack ou no Teams, para ações pelo 
 
 | Coluna | Tipo | Nulo | Padrão | Descrição |
 | --- | --- | --- | --- | --- |
+| `id` | bigint | não | identidade | Chave da linha. Chave primária. |
 | `usuario_id` | uuid | não | não se aplica | Pessoa. FK para `perfis`. |
-| `provedor` | text | não | não se aplica | Provedor de chat. Chave primária. Valores: `slack`, `teams`. |
-| `id_externo` | text | não | não se aplica | Identificador no sistema externo. Chave primária. |
+| `provedor` | text | não | não se aplica | Provedor de chat. Valores: `slack`, `teams`. |
+| `id_workspace` | text | sim | não se aplica | Workspace ou tenant do provedor; obrigatório no Slack e no Teams, para que o mesmo id de usuário em outro workspace não resolva a pessoa (REV-009). |
+| `id_externo` | text | não | não se aplica | Identificador no sistema externo. |
 | `vinculado_em` | timestamptz | não | `now()` | Quando o vínculo foi feito. |
 
 #### `incidentes`
@@ -1154,6 +1159,7 @@ Linha única com a configuração da instalação: empresa, fuso, marca, método
 | `retencao_logs_dias` | smallint | não | `90` | Dias de retenção de logs técnicos e eventos recebidos. |
 | `retencao_notificacoes_dias` | smallint | não | `180` | Dias de retenção da fila de envio e entregas. |
 | `modo_demo_ativo` | boolean | não | `false` | Modo demonstração ligado (só com `FEEDSM_PERMITE_DEMO=true`). |
+| `demo_dedicada` | boolean | não | `false` | Instalação só de demonstração. Falso numa instalação com dados reais: aí o administrador de um lote fictício vê só o lote (RN-665, REV-014). Definido no provisionamento. |
 | `grupo_padrao_atendimento_id` | bigint | sim | não se aplica | Referência FK para `grupos`. |
 | `grupo_cab_padrao_id` | bigint | sim | não se aplica | Referência FK para `grupos`. |
 | `bootstrap_concluido_em` | timestamptz | sim | não se aplica | Quando o primeiro administrador concluiu a troca de senha. |
@@ -1416,6 +1422,7 @@ Níveis de aprovação em série (RN-400 a RN-405): por item de catálogo ou por
 | `nivel` | smallint | não | não se aplica | Posição na série de aprovações. |
 | `modo` | text | não | não se aplica | Todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria`. |
 | `prazo_horas` | smallint | não | `48` | Prazo para decidir antes do lembrete e do escalonamento. |
+| `exige_justificativa` | boolean | não | `false` | O aprovador precisa escrever comentário ao decidir; a decisão não pode sair pelo chat (REV-009). |
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |
 
 #### `notas_privadas`
@@ -1487,6 +1494,7 @@ Contas de integração (não são usuários): token guardado só como hash, esco
 | `identificador_publico` | text | sim | não se aplica | Identificador na URL do webhook (`whk_...`). |
 | `prefixo` | text | sim | não se aplica | Prefixo da chave de API, para localizar e exibir. |
 | `hash_chave` | bytea | sim | não se aplica | SHA-256 da chave inteira; a chave aparece uma vez, na criação (RN-553). |
+| `hash_prova` | bytea | sim | não se aplica | SHA-256 do segredo de verificação das origens que não usam chave (Slack, Teams, e-mail, webhook); a função que valida a assinatura repete o segredo em `feedsm.origem_prova` (REV-008). |
 | `segredo_cifrado` | bytea | sim | não se aplica | Segredo HMAC cifrado no servidor. |
 | `segredo_nonce` | bytea | sim | não se aplica | Nonce de 12 bytes do segredo cifrado (ADR 0023). |
 | `versao_chave` | smallint | sim | não se aplica | Versão da chave de cifragem do segredo. |
@@ -1657,7 +1665,7 @@ Quando notificar quem e por qual canal. Não existe evento de nota privada nesta
 | `id` | bigint | não | identidade | Identificador. Chave primária. |
 | `nome` | text | não | não se aplica | Nome exibido. |
 | `tipo_registro` | text | sim | não se aplica | Tipo de registro a que se aplica. Valores: `requisicao`, `item_requisicao`, `tarefa_catalogo`, `incidente`, `tarefa_incidente`, `problema`, `tarefa_problema`, `mudanca`, `tarefa_mudanca`, `aprovacao`. |
-| `evento` | text | não | não se aplica | Evento que dispara ou que foi registrado. Valores: `criado`, `estado_alterado`, `atribuido`, `nota_publica`, `aprovacao_solicitada`, `aprovacao_decidida`, `sla_alerta`, `sla_violado`. |
+| `evento` | text | não | não se aplica | Evento que dispara ou que foi registrado. Valores: `criado`, `estado_alterado`, `atribuido`, `nota_publica`, `nota_privada`, `aprovacao_solicitada`, `aprovacao_decidida`, `sla_alerta`, `sla_violado`. |
 | `destinatarios` | text[] | não | não se aplica | Papéis que recebem. |
 | `canais` | text[] | não | não se aplica | Canais de envio. |
 | `modelo_id` | bigint | sim | não se aplica | Modelo. FK para `modelos_mensagem`. |

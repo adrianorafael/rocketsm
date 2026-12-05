@@ -465,7 +465,7 @@ sequenceDiagram
   SL->>R: POST corpo bruto, X-Slack-Signature, X-Slack-Request-Timestamp
   R->>R: timestamp até 5 min, HMAC v0 em tempo constante, Zod do payload
   R->>B: resolve vínculo (workspace, usuário Slack) para usuário Rafael
-  R->>B: decidir_aprovacao_pelo_chat(APR0003310, Rafael, aprovada) (SD-022)
+  R->>B: decidir_aprovacao_pelo_chat(APR0003310, workspace, usuário Slack de Rafael, aprovada) (SD-022)
   Note over B: confere aprovador designado ou delegado vigente,<br/>aprovação pendente, sem exigência de justificativa,<br/>grava decisão, auditoria canal slack, realtime.send
   B-->>R: aprovada às 09:14
   R-->>SL: 200 em até 3 s, atualiza a mensagem pela response_url

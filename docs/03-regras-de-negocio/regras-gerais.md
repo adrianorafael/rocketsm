@@ -454,7 +454,7 @@ O modo demonstração atende D-009 com os dois formatos de P-008 e o tratamento 
 
 ### RN-665. Relatórios e feed em instalação mista (MVP)
 
-**Regra.** Em instalação mista, painéis, relatórios, busca, feed e exportações excluem por padrão registros do lote para usuários reais; o administrador e os usuários fictícios veem os dois. A instalação dedicada não tem essa separação.
+**Regra.** Em instalação mista, painéis, relatórios, busca, feed e exportações excluem por padrão registros do lote para usuários reais; o administrador real vê os dois. Os usuários fictícios veem só o lote: em instalação mista, o perfil com `lote_demo_id` não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel dele (RLS, `instalacao.demo_dedicada = false`, REV-014). A instalação dedicada não tem essa separação.
 
 **Aceite.** **Dado** uma instalação mista, **Quando** o coordenador real abre o painel operacional, **Então** os indicadores não incluem nenhum registro com `lote_demo_id`.
 

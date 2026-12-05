@@ -35,7 +35,7 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 273 verificações (Fase 2), todas passando
+-- de politicas-rls.md e exercitado por 365 verificações (Fase 2 e revisão independente), todas passando
 -- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
 -- =====================================================================
 
@@ -146,6 +146,9 @@ create table if not exists public.instalacao (
   retencao_logs_dias        smallint    not null default 90 check (retencao_logs_dias between 7 and 730),
   retencao_notificacoes_dias smallint   not null default 180 check (retencao_notificacoes_dias between 7 and 730),
   modo_demo_ativo           boolean     not null default false,
+  -- Instalação dedicada à demonstração (RN-657, RN-665). Falso = instalação
+  -- mista: perfil do lote só alcança dado do lote (REV-014, passa_trava_sensivel).
+  demo_dedicada             boolean     not null default false,
   -- Padrões citados no painel (painel-de-administracao.md): grupo que recebe
   -- o que chega sem grupo e comitê de mudanças padrão. FKs na seção 4.
   grupo_padrao_atendimento_id bigint,
@@ -715,6 +718,8 @@ create table if not exists public.niveis_aprovacao (
   nivel             smallint not null check (nivel between 1 and 10),
   modo              text     not null check (modo in ('todos', 'qualquer_um', 'maioria')),
   prazo_horas       smallint not null default 48 check (prazo_horas between 1 and 720),
+  -- RN-426, RN-591: aprovação que exige justificativa nunca é decidida pelo chat.
+  exige_justificativa boolean not null default false,
   ativo             boolean  not null default true,
   constraint ck_niveis_aprovacao_alvo check ((item_catalogo_id is null) <> (tipo_mudanca is null))
 );
@@ -834,6 +839,12 @@ create table if not exists public.origens_integracao (
   identificador_publico text     unique check (identificador_publico ~ '^whk_[A-Za-z0-9]{10,32}$'),
   prefixo            text        check (prefixo ~ '^[A-Z0-9]{8}$'),
   hash_chave         bytea       check (octet_length(hash_chave) = 32),
+  -- Prova de origem (REV-008): SHA-256 do segredo em claro (HMAC, basic,
+  -- provedor de e-mail, signing secret do Slack). A rota, depois de conferir a
+  -- assinatura, grava o segredo em feedsm.origem_prova na transação, e
+  -- privado.origem_atual() só aceita a origem se o hash bater. Para chave_api
+  -- e token_cabecalho a prova é a própria chave, conferida com hash_chave.
+  hash_prova         bytea       check (octet_length(hash_prova) = 32),
   segredo_cifrado    bytea,
   -- ADR 0023: nonce de 12 bytes e versão da chave do segredo recuperável.
   segredo_nonce      bytea       check (octet_length(segredo_nonce) = 12),
@@ -876,6 +887,8 @@ create table if not exists public.origens_integracao (
   constraint ck_origens_credencial check (
     (modo_autenticacao not in ('chave_api', 'token_cabecalho') or (prefixo is not null and hash_chave is not null))
     and (modo_autenticacao not in ('hmac_sha256', 'basic') or segredo_cifrado is not null)),
+  constraint ck_origens_prova check (
+    estado <> 'ativa' or modo_autenticacao in ('chave_api', 'token_cabecalho') or hash_prova is not null),
   constraint ck_origens_segredo_cifra check (
     (segredo_cifrado is null) = (segredo_nonce is null) and (segredo_cifrado is null) = (versao_chave is null)),
   constraint ck_origens_chat check ((tipo = 'chat') = (modo_autenticacao = 'assinatura_slack')
@@ -1053,10 +1066,24 @@ set search_path = ''
 as $$
 declare
   v_tipo_pai text;
+  v_pai      record;
 begin
   new.numero := privado.gerar_numero(new.tipo);
+  -- INC sem prioridade: a matriz decide (RN-300), com impacto baixo e
+  -- urgência média quando faltam (RN-031). Quem abre pelo portal não escolhe
+  -- prioridade nem impacto (REV-010, política tarefas_insert).
+  if new.tipo = 'incidente' and new.prioridade is null then
+    new.prioridade := privado.prioridade_matriz(coalesce(new.impacto, 'baixo'), coalesce(new.urgencia, 'media'));
+  end if;
   if new.pai_id is not null then
-    select t.tipo into v_tipo_pai from public.tarefas t where t.id = new.pai_id;
+    select t.tipo, t.sensivel, t.grupo_restrito_id into v_pai from public.tarefas t where t.id = new.pai_id;
+    v_tipo_pai := v_pai.tipo;
+    -- Tarefa filha herda a marcação do pai (RN-030, REV-003): sensível se e
+    -- só se o pai for, com o mesmo grupo restrito. O valor enviado é ignorado.
+    if new.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca') then
+      new.sensivel := coalesce(v_pai.sensivel, false);
+      new.grupo_restrito_id := case when v_pai.sensivel then v_pai.grupo_restrito_id end;
+    end if;
     if not (
          (new.tipo = 'item_requisicao'  and v_tipo_pai = 'requisicao')
       or (new.tipo = 'tarefa_catalogo'  and v_tipo_pai = 'item_requisicao')
@@ -1075,19 +1102,33 @@ revoke execute on function privado.antes_inserir_tarefa() from public, anon, aut
 create or replace trigger trg_tarefas_antes_inserir before insert on public.tarefas
   for each row execute function privado.antes_inserir_tarefa();
 
--- O número, o tipo e o pai não mudam depois de criados.
+-- O número, o tipo e o pai não mudam depois de criados. Tarefa filha não
+-- diverge do pai na marcação sensível (REV-003): só a propagação do pai muda.
 create or replace function privado.proteger_identidade_tarefa() returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
+declare
+  v_pai record;
 begin
   if new.numero <> old.numero or new.tipo <> old.tipo or new.pai_id is distinct from old.pai_id then
     raise exception 'número, tipo e pai do registro são imutáveis' using errcode = '23514';
+  end if;
+  if new.pai_id is not null
+     and new.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+     and (new.sensivel is distinct from old.sensivel or new.grupo_restrito_id is distinct from old.grupo_restrito_id) then
+    select t.sensivel, t.grupo_restrito_id into v_pai from public.tarefas t where t.id = new.pai_id;
+    if new.sensivel is distinct from v_pai.sensivel
+       or (v_pai.sensivel and new.grupo_restrito_id is distinct from v_pai.grupo_restrito_id) then
+      raise exception 'a marcação sensível da tarefa filha segue a do registro pai' using errcode = '23514';
+    end if;
   end if;
   new.versao := old.versao + 1;
   return new;
 end;
 $$;
+revoke execute on function privado.proteger_identidade_tarefa() from public, anon, authenticated;
 create or replace trigger trg_tarefas_identidade before update on public.tarefas
   for each row execute function privado.proteger_identidade_tarefa();
 
@@ -1258,7 +1299,10 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.solicitante_id is not null then
+  -- Tarefa filha não tem solicitante participante (RN-035, REV-019): o
+  -- solicitante do pedido nunca vê SCTASK, ITASK, PTASK nem CTASK.
+  if new.solicitante_id is not null
+     and new.tipo not in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca') then
     insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
     values (new.id, new.solicitante_id, 'solicitante') on conflict do nothing;
   end if;
@@ -1288,6 +1332,45 @@ create table if not exists public.grupos_sensiveis_tarefa (
 );
 alter table public.grupos_sensiveis_tarefa enable row level security;
 create index if not exists idx_grupos_sensiveis_tarefa_grupo on public.grupos_sensiveis_tarefa (grupo_id, tarefa_id);
+
+-- Herança da marcação sensível nas tarefas filhas (RN-030, REV-003): a filha
+-- nasce com a lista de grupos sensíveis do pai, e mudar a marcação do pai
+-- (reclassificação por categoria, RN-155) leva junto as filhas.
+create or replace function privado.sincronizar_sensivel_filhas() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.sensivel and new.pai_id is not null
+       and new.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca') then
+      insert into public.grupos_sensiveis_tarefa (tarefa_id, grupo_id)
+      select new.id, g.grupo_id from public.grupos_sensiveis_tarefa g where g.tarefa_id = new.pai_id
+      on conflict do nothing;
+    end if;
+    return null;
+  end if;
+  if new.sensivel is distinct from old.sensivel or new.grupo_restrito_id is distinct from old.grupo_restrito_id then
+    update public.tarefas f
+       set sensivel = new.sensivel, grupo_restrito_id = case when new.sensivel then new.grupo_restrito_id end
+     where f.pai_id = new.id
+       and f.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca');
+    if new.sensivel then
+      insert into public.grupos_sensiveis_tarefa (tarefa_id, grupo_id)
+      select f.id, g.grupo_id from public.tarefas f join public.grupos_sensiveis_tarefa g on g.tarefa_id = new.id
+       where f.pai_id = new.id
+         and f.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+      on conflict do nothing;
+    end if;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function privado.sincronizar_sensivel_filhas() from public, anon, authenticated;
+create or replace trigger trg_tarefas_sensivel_filhas
+  after insert or update of sensivel, grupo_restrito_id on public.tarefas
+  for each row execute function privado.sincronizar_sensivel_filhas();
 
 create or replace function privado.sincronizar_beneficiario() returns trigger
 language plpgsql
@@ -1433,6 +1516,8 @@ create table if not exists public.aprovacoes (
   nivel            smallint    not null default 1 check (nivel between 1 and 10),
   modo             text        not null default 'todos' check (modo in ('todos', 'qualquer_um', 'maioria')),
   observacao       text        check (char_length(observacao) <= 300),
+  -- Copiado do nível na criação (RN-591): exige comentário e não vai pelo chat.
+  exige_justificativa boolean  not null default false,
   comentario       text        check (char_length(comentario) <= 2000),
   canal_decisao    text        check (canal_decisao in ('app', 'email', 'slack', 'teams')),
   decidido_em      timestamptz,
@@ -2477,7 +2562,9 @@ create table if not exists public.eventos_atividade (
   id_evento     uuid        not null default gen_random_uuid(),
   despachado_em timestamptz,
   id_correlacao uuid        default privado.id_correlacao_atual(),
-  constraint ck_eventos_nota_privada check (tipo_evento <> 'nota_privada' or visibilidade = 'interna')
+  constraint ck_eventos_nota_privada check (tipo_evento <> 'nota_privada' or visibilidade = 'interna'),
+  -- Vínculo pode apontar para PRB ou CHG (RN-026, RN-035): sempre interno (REV-021).
+  constraint ck_eventos_vinculo check (tipo_evento <> 'vinculo' or visibilidade = 'interna')
 );
 alter table public.eventos_atividade enable row level security;
 create unique index if not exists uq_eventos_atividade_id_evento on public.eventos_atividade (id_evento);
@@ -2486,6 +2573,28 @@ create index if not exists idx_eventos_tarefa on public.eventos_atividade (taref
 create index if not exists idx_eventos_ator on public.eventos_atividade (ator_id);
 create index if not exists idx_eventos_criado on public.eventos_atividade (criado_em desc);
 create index if not exists idx_eventos_lote_demo on public.eventos_atividade (lote_demo_id) where lote_demo_id is not null;
+
+-- Evento público de anexo só de anexo público do mesmo registro (REV-021):
+-- dados.anexo_id obrigatório; anexo interno ou ausente recusa o evento.
+create or replace function privado.conferir_evento_anexo() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.tipo_evento = 'anexo' and new.visibilidade = 'publica'
+     and not exists (select 1 from public.anexos a
+                      where a.id = case when (new.dados ->> 'anexo_id') ~ '^[0-9]{1,18}$'
+                                        then (new.dados ->> 'anexo_id')::bigint end
+                        and a.tarefa_id = new.tarefa_id and a.visibilidade = 'publica') then
+    raise exception 'evento público de anexo exige anexo público do registro' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.conferir_evento_anexo() from public, anon, authenticated;
+create or replace trigger trg_eventos_anexo before insert or update of tipo_evento, visibilidade, dados
+  on public.eventos_atividade for each row execute function privado.conferir_evento_anexo();
 
 -- ---------------------------------------------------------------------
 -- 16. Notificações: regras, modelos, caixa no app e fila de envio
@@ -2508,13 +2617,23 @@ create table if not exists public.regras_notificacao (
                                               'incidente', 'tarefa_incidente', 'problema',
                                               'tarefa_problema', 'mudanca', 'tarefa_mudanca', 'aprovacao')),
   evento          text        not null check (evento in ('criado', 'estado_alterado', 'atribuido', 'nota_publica',
-                                                         'aprovacao_solicitada', 'aprovacao_decidida',
+                                                         'nota_privada', 'aprovacao_solicitada', 'aprovacao_decidida',
                                                          'sla_alerta', 'sla_violado')),
   destinatarios   text[]      not null check (destinatarios <@ array['solicitante', 'beneficiario', 'responsavel',
                                               'grupo_atribuido', 'coordenador', 'aprovador', 'observador']::text[]),
   canais          text[]      not null check (canais <@ array['email', 'slack', 'teams', 'app']::text[]),
   modelo_id       bigint      references public.modelos_mensagem (id) on delete set null,
-  ativo           boolean     not null default true
+  ativo           boolean     not null default true,
+  -- RN-580 (REV-020): aviso de nota privada só para quem atende, nunca por
+  -- e-mail; o texto do aviso nunca leva o corpo (serializador único, CTRL-003).
+  constraint ck_regras_nota_privada check (
+    evento <> 'nota_privada'
+    or (destinatarios <@ array['responsavel', 'grupo_atribuido', 'coordenador']::text[]
+        and not ('email' = any (canais)))),
+  -- Tarefa filha não notifica solicitante nem beneficiário (RN-035, REV-019).
+  constraint ck_regras_tarefa_filha check (
+    coalesce(tipo_registro, '') not in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+    or not (destinatarios && array['solicitante', 'beneficiario']::text[]))
 );
 alter table public.regras_notificacao enable row level security;
 create index if not exists idx_regras_notificacao_modelo on public.regras_notificacao (modelo_id);
@@ -2701,14 +2820,22 @@ create index if not exists idx_mensagens_email_nota on public.mensagens_email (n
 create index if not exists idx_mensagens_email_resposta on public.mensagens_email (em_resposta_a);
 
 -- Vínculo entre pessoa e conta no Slack ou Teams (ações pelo chat).
+-- RN-588: o vínculo do Slack é (workspace, usuário Slack). As RPCs de chat
+-- resolvem o usuário FeedSM por esse par, nunca por id vindo do chamador.
 create table if not exists public.identidades_externas (
+  id            bigint      generated always as identity primary key,
   usuario_id    uuid        not null references public.perfis (id) on delete cascade,
   provedor      text        not null check (provedor in ('slack', 'teams')),
+  id_workspace  text        check (id_workspace ~ '^T[A-Z0-9]{6,20}$'),
   id_externo    text        not null check (char_length(id_externo) between 1 and 200),
   vinculado_em  timestamptz not null default now(),
-  primary key (provedor, id_externo)
+  constraint ck_identidades_workspace check (provedor <> 'slack' or id_workspace is not null)
 );
 alter table public.identidades_externas enable row level security;
+create unique index if not exists uq_identidades_externas
+  on public.identidades_externas (provedor, coalesce(id_workspace, ''), id_externo);
+create unique index if not exists uq_identidades_externas_usuario
+  on public.identidades_externas (provedor, coalesce(id_workspace, ''), usuario_id);
 create index if not exists idx_identidades_usuario on public.identidades_externas (usuario_id);
 
 -- App do Slack instalado (ADR 0023, CTRL-018, SD-022, SD-030): bot token e
@@ -2791,9 +2918,25 @@ create index if not exists idx_entregas_tarefa on public.entregas_webhook (taref
 
 -- Defesa em profundidade do serializador único (CTRL-003, CTRL-004, R-001):
 -- recusa linha de saída cujo conteúdo contenha o texto de uma nota privada
--- do mesmo registro. Notas com menos de 20 caracteres ficam fora da
--- comparação, para não recusar por coincidência de palavras curtas. Não
--- substitui o teste por canal: só pega cópia literal.
+-- do registro, do registro pai, das tarefas filhas ou de versões anteriores
+-- dessas notas (versoes_notas_privadas). A comparação é sobre texto
+-- normalizado (sem marcação HTML, entidades comuns decodificadas, caixa e
+-- espaços unificados) e ignora notas com menos de 12 caracteres depois de
+-- normalizadas, para não recusar por coincidência de palavra curta. Não é
+-- prova de isolamento (REV-017): só pega cópia do texto. A prova é o teste
+-- por canal (CTRL-004, politicas-rls.md 11.2). Linha sem tarefa_id (aviso sem
+-- registro, como lembretes) não tem com o que comparar.
+create or replace function privado.normalizar_texto_saida(p_texto text) returns text
+language sql immutable set search_path = ''
+as $$
+  select btrim(regexp_replace(lower(
+           replace(replace(replace(replace(replace(replace(
+             regexp_replace(coalesce(p_texto, ''), '<[^>]*>', ' ', 'g'),
+             '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&')),
+         '\s+', ' ', 'g'));
+$$;
+revoke execute on function privado.normalizar_texto_saida(text) from public, anon, authenticated;
+
 create or replace function privado.recusar_nota_privada_na_saida() returns trigger
 language plpgsql
 security definer
@@ -2812,9 +2955,19 @@ begin
   else
     v_texto := new.carga::text;
   end if;
-  if exists (select 1 from public.notas_privadas n
-              where n.tarefa_id = new.tarefa_id and char_length(n.corpo) >= 20
-                and strpos(v_texto, n.corpo) > 0) then
+  v_texto := privado.normalizar_texto_saida(v_texto);
+  if exists (
+    with alvo as (
+      select new.tarefa_id as id
+      union select t.pai_id from public.tarefas t where t.id = new.tarefa_id and t.pai_id is not null
+      union select f.id from public.tarefas f where f.pai_id = new.tarefa_id
+    ), textos as (
+      select privado.normalizar_texto_saida(n.corpo) as x from public.notas_privadas n join alvo on alvo.id = n.tarefa_id
+      union all
+      select privado.normalizar_texto_saida(v.corpo_anterior) from public.versoes_notas_privadas v join alvo on alvo.id = v.tarefa_id
+    )
+    select 1 from textos where char_length(x) >= 12 and strpos(v_texto, x) > 0
+  ) then
     raise exception 'conteúdo de saída contém nota privada do registro %', new.tarefa_id
       using errcode = '42501';
   end if;
@@ -3077,12 +3230,18 @@ begin
     return null;
   end if;
   v_tarefa := case when tg_table_name = 'tarefas' then (v_linha ->> 'id')::bigint
+                   when tg_table_name = 'vinculos_tarefas' then (v_linha ->> 'origem_id')::bigint
                    else (v_linha ->> 'tarefa_id')::bigint end;
   if tg_table_name in ('requisicoes', 'itens_requisicao', 'tarefas_catalogo', 'incidentes',
                        'problemas', 'mudancas', 'tarefas_mudanca') then
     v_tarefa := (v_linha ->> 'id')::bigint;
   end if;
   select t.sensivel, t.lote_demo_id into v_sensivel, v_lote from public.tarefas t where t.id = v_tarefa;
+  -- Anexo interno: nome e caminho só para quem lê o interno; a linha fica
+  -- restrita como as de registro sensível (o administrador não lê, REV-022).
+  if tg_table_name = 'anexos' and v_linha ->> 'visibilidade' = 'interna' then
+    v_sensivel := true;
+  end if;
   v_lote := coalesce((v_linha ->> 'lote_demo_id')::uuid, v_lote,
                      nullif(current_setting('feedsm.lote_demo_id', true), '')::uuid);
   -- Chave do registro auditado: id, ou a chave natural das tabelas sem id.
@@ -3141,7 +3300,7 @@ create or replace trigger trg_auditoria_perfis after insert or update or delete 
 create or replace trigger trg_auditoria_instalacao after insert or update on public.instalacao
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_origens after insert or update or delete on public.origens_integracao
-  for each row execute function privado.registrar_auditoria('hash_chave', 'segredo_cifrado', 'segredo_nonce', 'ultimo_uso_em');
+  for each row execute function privado.registrar_auditoria('hash_chave', 'hash_prova', 'segredo_cifrado', 'segredo_nonce', 'ultimo_uso_em');
 create or replace trigger trg_auditoria_webhooks after insert or update or delete on public.webhooks_saida
   for each row execute function privado.registrar_auditoria('segredo_cifrado', 'segredo_nonce', 'ultimo_sucesso_em');
 -- Instalação do Slack: a trilha guarda quem instalou, trocou ou desativou,
@@ -3318,6 +3477,120 @@ as $$
   select t.tipo from public.tarefas t where t.id = p_tarefa_id;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 22.2 Funções da revisão independente (REV-001 a REV-014)
+-- ---------------------------------------------------------------------
+-- Sensibilidade atual do registro, lida sem RLS (REV-001, REV-018). Nenhuma
+-- política nega com "not exists" sobre tabela com RLS: quem não enxerga a
+-- linha faria o "not exists" virar verdadeiro.
+create or replace function privado.tarefa_sensivel(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select t.sensivel from public.tarefas t where t.id = p_tarefa_id), false);
+$$;
+
+-- Perfil do lote de demonstração numa instalação mista (REV-014, RN-657,
+-- RN-665): só alcança dado do lote.
+create or replace function privado.perfil_demo_isolado() returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.perfis p
+                  where p.id = (select auth.uid()) and p.lote_demo_id is not null)
+     and not coalesce((select i.demo_dedicada from public.instalacao i limit 1), false);
+$$;
+
+-- Público do portal (RN-530, REV-005): sem linha em publico_portal, todo
+-- logado ativo; com linhas, só os grupos listados; administrador sempre.
+create or replace function privado.alcanca_portal(p_portal_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.usuario_ativo() and exists (
+    select 1 from public.portais p
+     where p.id = p_portal_id and p.ativo
+       and ( privado.tem_papel('administrador')
+          or not exists (select 1 from public.publico_portal pp where pp.portal_id = p.id)
+          or exists (select 1 from public.publico_portal pp
+                      where pp.portal_id = p.id and pp.grupo_id = any (privado.meus_grupos())) ));
+$$;
+
+-- Item de catálogo visível (RN-530, REV-004, REV-005): publicado, num portal
+-- que a pessoa alcança e, se tiver restrição em acessos_item_catalogo, com
+-- pode_ver para um grupo dela. Lê as tabelas sem RLS.
+create or replace function privado.pode_ver_item(p_item_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.usuario_ativo() and (
+    privado.tem_papel('administrador')
+    or exists (
+      select 1 from public.itens_catalogo i
+       where i.id = p_item_id and i.publicado
+         and exists (select 1 from public.itens_catalogo_portais ip
+                      where ip.item_catalogo_id = i.id and privado.alcanca_portal(ip.portal_id))
+         and ( not exists (select 1 from public.acessos_item_catalogo a where a.item_catalogo_id = i.id)
+            or exists (select 1 from public.acessos_item_catalogo a
+                        where a.item_catalogo_id = i.id and a.pode_ver
+                          and a.grupo_id = any (privado.meus_grupos())) )));
+$$;
+
+-- Pessoa é solicitante ou beneficiária do registro (RN-415, RN-416, RN-420).
+create or replace function privado.envolvido_no_registro(p_tarefa_id bigint, p_usuario_id uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select p_usuario_id is not null and exists (
+    select 1 from public.tarefas t
+     where t.id = p_tarefa_id
+       and ( t.solicitante_id = p_usuario_id
+          or exists (select 1 from public.itens_requisicao ir
+                      where ir.id = t.id and ir.beneficiario_id = p_usuario_id)
+          or exists (select 1 from public.participantes_tarefa pt
+                      where pt.tarefa_id = t.id and pt.usuario_id = p_usuario_id
+                        and pt.papel in ('solicitante', 'beneficiario')) ));
+$$;
+
+-- Sequência de substituição da RN-415: gestor imediato do aprovador
+-- original, aprovador substituto do item, coordenador do grupo padrão do
+-- item; sempre pessoa ativa e fora da lista de excluídos. Nulo se ninguém.
+create or replace function privado.substituto_aprovacao(p_original uuid, p_item_id bigint, p_excluidos uuid[])
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select x.id from (
+    select 1 as ordem, p.gestor_id as id from public.perfis p where p.id = p_original
+    union all
+    select 2, i.aprovador_substituto_id from public.itens_catalogo i where i.id = p_item_id
+    union all
+    select 3, m.usuario_id from public.itens_catalogo i
+      join public.membros_grupo m on m.grupo_id = i.grupo_padrao_id and m.eh_coordenador
+     where i.id = p_item_id
+  ) x
+  join public.perfis pe on pe.id = x.id and pe.ativo and pe.anonimizado_em is null
+  where x.id is not null and not (x.id = any (coalesce(p_excluidos, '{}')))
+  order by x.ordem, x.id
+  limit 1;
+$$;
+
+-- Vitrine anônima (REV-023): item publicado, público e não sensível; artigo
+-- publicado e público. Usadas nas tabelas de ligação do portal público.
+create or replace function privado.item_vitrine_anonima(p_item_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.itens_catalogo i
+                  where i.id = p_item_id and i.publicado and i.publico_anonimo and not i.sensivel);
+$$;
+create or replace function privado.artigo_vitrine_anonima(p_artigo_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.artigos a
+                  where a.id = p_artigo_id and a.estado = 'publicado' and a.visibilidade = 'publico');
+$$;
+
+-- Prioridade pela matriz (RN-300).
+create or replace function privado.prioridade_matriz(p_impacto text, p_urgencia text) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select m.prioridade from public.matriz_prioridade m where m.impacto = p_impacto and m.urgencia = p_urgencia;
+$$;
+
 -- Trava extra de registro sensível (RN-030, RF-330). Passa quem é auditor,
 -- participante (solicitante, beneficiário, aprovador, observador),
 -- responsável, membro DIRETO do grupo restrito, de um grupo da lista
@@ -3332,7 +3605,8 @@ as $$
     select (select auth.uid()) as uid, privado.meus_grupos_diretos() as diretos, privado.papeis_atuais() as papeis
   )
   select coalesce((
-    select not t.sensivel
+    select (t.lote_demo_id is not null or not privado.perfil_demo_isolado())
+       and ( not t.sensivel
         or 'auditor' = any (eu.papeis)
         or t.responsavel_id = eu.uid
         or t.grupo_restrito_id = any (eu.diretos)
@@ -3347,7 +3621,7 @@ as $$
         or (t.pai_id is not null and t.tipo <> 'item_requisicao'
             and exists (select 1 from public.tarefas pai
                          where pai.id = t.pai_id
-                           and (pai.grupo_atribuido_id = any (eu.diretos) or pai.responsavel_id = eu.uid)))
+                           and (pai.grupo_atribuido_id = any (eu.diretos) or pai.responsavel_id = eu.uid))) )
     from public.tarefas t, eu where t.id = p_tarefa_id
   ), false);
 $$;
@@ -3379,6 +3653,7 @@ as $$
         -- A REQ inteira só para quem a pediu; o beneficiário de um RITM e o
         -- agente da SCTASK veem o cabeçalho pela função cabecalho_requisicao
         -- (RN-034, RN-115, P-031).
+        or (t.tipo in ('requisicao', 'item_requisicao', 'incidente') and t.solicitante_id = eu.uid)
         or (t.tipo in ('requisicao', 'item_requisicao', 'incidente', 'problema', 'mudanca')
             and exists (select 1 from public.participantes_tarefa p
                          where p.tarefa_id = t.id and p.usuario_id = eu.uid
@@ -3530,15 +3805,19 @@ create or replace function privado.origem_atual() returns bigint
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
-  v_txt text := nullif(btrim(current_setting('feedsm.origem_id', true)), '');
-  v_id  bigint;
+  v_txt   text := nullif(btrim(current_setting('feedsm.origem_id', true)), '');
+  v_prova text := nullif(current_setting('feedsm.origem_prova', true), '');
+  v_id    bigint;
 begin
-  if v_txt is null or v_txt !~ '^[0-9]{1,18}$' then
+  if v_txt is null or v_txt !~ '^[0-9]{1,18}$' or v_prova is null then
     return null;
   end if;
+  -- REV-008: a origem só vale com a prova da credencial na mesma transação.
   select o.id into v_id from public.origens_integracao o
    where o.id = v_txt::bigint and o.estado = 'ativa'
-     and (o.validade_ate is null or o.validade_ate > now());
+     and (o.validade_ate is null or o.validade_ate > now())
+     and sha256(convert_to(v_prova, 'UTF8'))
+         = case when o.modo_autenticacao in ('chave_api', 'token_cabecalho') then o.hash_chave else o.hash_prova end;
   return v_id;
 end;
 $$;
@@ -3563,22 +3842,30 @@ as $$
   end;
 $$;
 
--- A origem alcança o registro: foi ela que o criou, ou ele está num grupo
--- alcançado. Registro sensível nunca (CTRL-046, item sensível fora da API).
+-- A origem alcança o registro: só os tipos que a API expõe (matriz da seção
+-- 2 de politicas-rls.md, REV-006). INC criado por ela ou atribuído a grupo
+-- alcançado; REQ e RITM só os que ela criou. SCTASK, ITASK, PRB, CHG e as
+-- demais tarefas filhas nunca. Registro sensível nunca (CTRL-046).
 create or replace function privado.integracao_alcanca(p_tarefa_id bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select coalesce((
     select privado.origem_atual() is not null
        and not t.sensivel
-       and ( t.origem_integracao_id = privado.origem_atual()
-          or t.grupo_atribuido_id = any (privado.grupos_da_origem())
-          or exists (select 1 from public.tarefas pai
-                      where pai.id = t.pai_id and not pai.sensivel
-                        and (pai.origem_integracao_id = privado.origem_atual()
-                             or pai.grupo_atribuido_id = any (privado.grupos_da_origem()))) )
+       and ( (t.tipo = 'incidente'
+              and (t.origem_integracao_id = privado.origem_atual()
+                   or t.grupo_atribuido_id = any (privado.grupos_da_origem())))
+          or (t.tipo in ('requisicao', 'item_requisicao')
+              and t.origem_integracao_id = privado.origem_atual()) )
     from public.tarefas t where t.id = p_tarefa_id
   ), false);
+$$;
+
+-- Tipo da origem atual (REV-007: nota "de e-mail" só pela origem de e-mail).
+create or replace function privado.origem_tipo() returns text
+language sql stable security definer set search_path = ''
+as $$
+  select o.tipo from public.origens_integracao o where o.id = privado.origem_atual();
 $$;
 
 -- A origem atual criou o registro (notas automáticas do processador de
@@ -3600,6 +3887,12 @@ as $$
 $$;
 
 revoke execute on all functions in schema privado from public, anon;
+grant execute on function privado.tarefa_sensivel(bigint), privado.perfil_demo_isolado(),
+  privado.alcanca_portal(bigint), privado.pode_ver_item(bigint), privado.envolvido_no_registro(bigint, uuid),
+  privado.prioridade_matriz(text, text)
+  to authenticated;
+grant execute on function privado.item_vitrine_anonima(bigint), privado.artigo_vitrine_anonima(bigint)
+  to anon, authenticated;
 grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), privado.tem_papel(text),
   privado.eh_atendente(), privado.eh_membro_do_grupo(bigint), privado.meus_grupos(),
   privado.meus_grupos_diretos(), privado.nivel_grupo_tipo(bigint, text), privado.acessos_atribuidos(text),
@@ -3670,7 +3963,7 @@ alter role feedsm_integracao nobypassrls;
 grant usage on schema public, privado to feedsm_integracao;
 grant execute on function privado.origem_atual(), privado.origem_tem_escopo(text),
   privado.grupos_da_origem(), privado.integracao_alcanca(bigint), privado.integracao_criou(bigint),
-  privado.item_disponivel_api(bigint), privado.tipo_tarefa(bigint)
+  privado.item_disponivel_api(bigint), privado.tipo_tarefa(bigint), privado.origem_tipo()
   to feedsm_integracao;
 grant execute on function privado.id_correlacao_atual() to feedsm_integracao;
 
@@ -3684,6 +3977,10 @@ alter default privileges for role postgres in schema public
 -- revoke da própria tabela (regra P13 da skill).
 alter default privileges for role postgres in schema public
   revoke execute on functions from public, anon, authenticated;
+-- REV-012: privilégio padrão por schema só soma ao global; o EXECUTE de
+-- PUBLIC em função nova só sai com o revoke global abaixo. Toda função criada
+-- depois daqui precisa de grant explícito para quem a chama.
+alter default privileges for role postgres revoke execute on functions from public;
 
 -- Tabelas somente inclusão: nem service_role altera ou apaga.
 revoke update, delete, truncate on public.auditoria, public.acessos_dado_pessoal from service_role;
@@ -3859,7 +4156,11 @@ declare
   v_nivel     record;
   v_aprovadores uuid[];
   v_aprovador uuid;
+  v_original  uuid;
+  v_excluidos uuid[];
+  v_obs       text;
   v_min_ordem smallint;
+  v_sensivel  boolean;
   v_itens     jsonb := '[]'::jsonb;
 begin
   -- security definer não passa pela política restritiva de MFA: confere aqui.
@@ -3875,6 +4176,10 @@ begin
   select count(*) into v_qtd from public.itens_carrinho ic where ic.carrinho_id = p_carrinho_id;
   if v_qtd = 0 then
     raise exception 'carrinho vazio' using errcode = '22023';
+  end if;
+  -- Público do portal (RN-530, REV-005): fora dele, o portal não existe.
+  if not privado.alcanca_portal(v_carrinho.portal_id) then
+    raise exception 'carrinho não encontrado' using errcode = 'P0002';
   end if;
 
   -- Direito de pedir cada linha, antes de criar qualquer coisa.
@@ -3902,9 +4207,14 @@ begin
     end if;
   end loop;
 
+  -- REV-026: a REQ não é sensível (os RITM é que são); com item sensível no
+  -- carrinho, o título livre do solicitante é ignorado e vale o padrão.
+  select coalesce(bool_or(i.sensivel), false) into v_sensivel
+    from public.itens_carrinho ic join public.itens_catalogo i on i.id = ic.item_catalogo_id
+   where ic.carrinho_id = p_carrinho_id;
   insert into public.tarefas (tipo, estado, titulo, solicitante_id, aberto_por_id, canal_abertura, portal_id)
   values ('requisicao', 'aberta',
-          left(coalesce(nullif(btrim(p_titulo), ''), 'Pedido com ' || v_qtd || ' ' ||
+          left(coalesce(case when not v_sensivel then nullif(btrim(p_titulo), '') end, 'Pedido com ' || v_qtd || ' ' ||
                case when v_qtd = 1 then 'item' else 'itens' end), 200),
           v_uid, v_uid, 'portal', v_carrinho.portal_id)
   returning id, numero into v_req_id, v_req_num;
@@ -3942,10 +4252,13 @@ begin
      where n.item_catalogo_id = v_linha.item_catalogo_id and n.ativo
      order by n.nivel limit 1;
     if found then
-      -- Primeiro nível (RN-401): uma APR por aprovador resolvido.
+      -- Primeiro nível (RN-401): uma APR por aprovador resolvido. Solicitante
+      -- e beneficiário nunca aprovam (RN-415, RN-416, REV-002): saem do grupo
+      -- e, em regra de pessoa, a APR vai pela sequência de substituição.
       v_aprovadores := '{}';
+      v_excluidos := array[v_uid, v_linha.beneficiario_id];
       for v_regra in select r.* from public.regras_aprovacao r where r.nivel_id = v_nivel.id order by r.id loop
-        for v_aprovador in
+        for v_original in
           select distinct x from (
             select v_regra.pessoa_id as x where v_regra.tipo_aprovador = 'pessoa_fixa'
             union all
@@ -3962,24 +4275,41 @@ begin
              where v_regra.tipo_aprovador = 'dono_servico' and s.id = v_regra.servico_id
           ) y where x is not null
         loop
+          v_aprovador := v_original;
+          v_obs := null;
+          if v_original = any (v_excluidos) then
+            if v_regra.tipo_aprovador = 'grupo' then
+              continue;  -- RN-416: só sai da lista; grupo vazio cai na substituição abaixo
+            end if;
+            v_aprovador := privado.substituto_aprovacao(v_original, v_linha.item_catalogo_id,
+                                                        v_excluidos || v_aprovadores);
+            v_obs := case when v_original = v_uid then 'Aprovador original é o solicitante'
+                          else 'Aprovador original é o beneficiário' end;
+            if v_aprovador is null then
+              raise exception 'item sem aprovador fora do pedido: %', v_linha.nome using errcode = '22023';
+            end if;
+          end if;
           if v_aprovador = any (v_aprovadores) then
             continue;
           end if;
           v_aprovadores := v_aprovadores || v_aprovador;
           insert into public.aprovacoes (tarefa_id, aprovador_id, grupo_aprovacao_id, regra_aprovacao_id,
-                                         tipo_aprovador, nivel, modo, prazo_em)
+                                         tipo_aprovador, nivel, modo, prazo_em, observacao, exige_justificativa)
           values (v_ritm_id, v_aprovador, case when v_regra.tipo_aprovador = 'grupo' then v_regra.grupo_id end,
                   v_regra.id, v_regra.tipo_aprovador, v_nivel.nivel, v_nivel.modo,
-                  now() + make_interval(hours => v_nivel.prazo_horas));
+                  now() + make_interval(hours => v_nivel.prazo_horas), v_obs, v_nivel.exige_justificativa);
         end loop;
       end loop;
       if cardinality(v_aprovadores) = 0 then
-        if v_linha.aprovador_substituto_id is null then
+        v_aprovador := privado.substituto_aprovacao(null, v_linha.item_catalogo_id, v_excluidos);
+        if v_aprovador is null then
           raise exception 'item sem aprovador resolvido: %', v_linha.nome using errcode = '22023';
         end if;
-        insert into public.aprovacoes (tarefa_id, aprovador_id, tipo_aprovador, nivel, modo, prazo_em, observacao)
-        values (v_ritm_id, v_linha.aprovador_substituto_id, 'pessoa_fixa', v_nivel.nivel, v_nivel.modo,
-                now() + make_interval(hours => v_nivel.prazo_horas), 'Aprovador substituto do item');
+        insert into public.aprovacoes (tarefa_id, aprovador_id, tipo_aprovador, nivel, modo, prazo_em, observacao,
+                                       exige_justificativa)
+        values (v_ritm_id, v_aprovador, 'pessoa_fixa', v_nivel.nivel, v_nivel.modo,
+                now() + make_interval(hours => v_nivel.prazo_horas), 'Aprovador substituto do item',
+                v_nivel.exige_justificativa);
       end if;
       insert into public.eventos_atividade (tarefa_id, ator_id, tipo_evento, visibilidade, resumo)
       values (v_ritm_id, v_uid, 'aprovacao_solicitada', 'publica', 'Aprovação solicitada para ' || v_ritm_num);
@@ -4029,26 +4359,37 @@ grant execute on function public.submeter_carrinho(bigint, text) to authenticate
 -- politicas-rls.md) não se aplica ao chat; por isso aprovação com
 -- justificativa obrigatória e de mudança emergencial não é aceita aqui
 -- (RN-591), e rejeitar só pelo app.
-create or replace function privado.chat_preparar(p_usuario_id uuid) returns text
+-- REV-009: o usuário vem do par (workspace, usuário Slack) da interação
+-- assinada, conferido contra a instalação ligada à origem de chat; nunca de
+-- um id passado pelo chamador. Assinaturas antigas removidas.
+drop function if exists public.assumir_pelo_chat(bigint, uuid);
+drop function if exists public.decidir_aprovacao_pelo_chat(bigint, uuid, text);
+drop function if exists privado.chat_preparar(uuid);
+
+create or replace function privado.chat_preparar(p_workspace text, p_slack_user_id text) returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_anterior text := coalesce(current_setting('request.jwt.claims', true), '');
+  v_usuario  uuid;
 begin
   if privado.origem_atual() is null
      or not exists (select 1 from public.origens_integracao o
-                     where o.id = privado.origem_atual() and o.tipo = 'chat' and 'chat:acoes' = any (o.escopos)) then
+                     where o.id = privado.origem_atual() and o.tipo = 'chat' and 'chat:acoes' = any (o.escopos))
+     or not exists (select 1 from public.instalacoes_slack s
+                     where s.origem_id = privado.origem_atual() and s.id_workspace = p_workspace and s.ativa) then
     raise exception 'origem não autorizada' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.identidades_externas ie
-                  where ie.usuario_id = p_usuario_id and ie.provedor = 'slack') then
+  select ie.usuario_id into v_usuario from public.identidades_externas ie
+   where ie.provedor = 'slack' and ie.id_workspace = p_workspace and ie.id_externo = p_slack_user_id;
+  if v_usuario is null then
     raise exception 'usuário sem vínculo com o Slack' using errcode = '42501';
   end if;
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', p_usuario_id, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', p_usuario_id::text, true);
+                     json_build_object('sub', v_usuario, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', v_usuario::text, true);
   perform set_config('feedsm.canal', 'slack', true);
   if not privado.usuario_ativo() then
     raise exception 'usuário inativo' using errcode = '42501';
@@ -4056,7 +4397,7 @@ begin
   return v_anterior;
 end;
 $$;
-revoke execute on function privado.chat_preparar(uuid) from public, anon, authenticated;
+revoke execute on function privado.chat_preparar(text, text) from public, anon, authenticated;
 
 create or replace function privado.chat_encerrar(p_anterior text) returns void
 language plpgsql
@@ -4071,7 +4412,7 @@ end;
 $$;
 revoke execute on function privado.chat_encerrar(text) from public, anon, authenticated;
 
-create or replace function public.assumir_pelo_chat(p_tarefa_id bigint, p_usuario_id uuid)
+create or replace function public.assumir_pelo_chat(p_tarefa_id bigint, p_workspace text, p_slack_user_id text)
 returns jsonb
 language plpgsql
 security definer
@@ -4079,9 +4420,11 @@ set search_path = ''
 as $$
 declare
   v_anterior text;
+  v_uid      uuid;
   v_t        record;
 begin
-  v_anterior := privado.chat_preparar(p_usuario_id);
+  v_anterior := privado.chat_preparar(p_workspace, p_slack_user_id);
+  v_uid := auth.uid();
   if not privado.eh_atendente() or not privado.pode_atender_tarefa(p_tarefa_id) then
     raise exception 'sem permissão para assumir' using errcode = '42501';
   end if;
@@ -4091,7 +4434,7 @@ begin
     raise exception 'registro encerrado' using errcode = 'P0001';
   end if;
   -- RN-592: repetição e corrida respondem sem alterar.
-  if v_t.responsavel_id = p_usuario_id then
+  if v_t.responsavel_id = v_uid then
     perform privado.chat_encerrar(v_anterior);
     return jsonb_build_object('resultado', 'ja_responsavel', 'numero', v_t.numero);
   elsif v_t.responsavel_id is not null then
@@ -4099,17 +4442,18 @@ begin
     return jsonb_build_object('resultado', 'ja_assumido', 'numero', v_t.numero, 'responsavel_id', v_t.responsavel_id);
   end if;
   update public.tarefas
-     set responsavel_id = p_usuario_id,
+     set responsavel_id = v_uid,
          estado = case when estado in ('novo', 'aberto', 'aberta') then 'em_atendimento' else estado end
    where id = p_tarefa_id;
   perform privado.chat_encerrar(v_anterior);
   return jsonb_build_object('resultado', 'assumido', 'numero', v_t.numero);
 end;
 $$;
-revoke execute on function public.assumir_pelo_chat(bigint, uuid) from public, anon, authenticated;
-grant execute on function public.assumir_pelo_chat(bigint, uuid) to feedsm_integracao;
+revoke execute on function public.assumir_pelo_chat(bigint, text, text) from public, anon, authenticated;
+grant execute on function public.assumir_pelo_chat(bigint, text, text) to feedsm_integracao;
 
-create or replace function public.decidir_aprovacao_pelo_chat(p_aprovacao_id bigint, p_usuario_id uuid, p_decisao text)
+create or replace function public.decidir_aprovacao_pelo_chat(p_aprovacao_id bigint, p_workspace text,
+                                                              p_slack_user_id text, p_decisao text)
 returns jsonb
 language plpgsql
 security definer
@@ -4117,18 +4461,20 @@ set search_path = ''
 as $$
 declare
   v_anterior  text;
+  v_uid       uuid;
   v_a         record;
 begin
-  v_anterior := privado.chat_preparar(p_usuario_id);
+  v_anterior := privado.chat_preparar(p_workspace, p_slack_user_id);
+  v_uid := auth.uid();
   if p_decisao <> 'aprovada' then
     raise exception 'pelo chat só se aprova; rejeição exige comentário no app' using errcode = '22023';
   end if;
   select a.*, t.tipo as tipo_tarefa into v_a
     from public.aprovacoes a join public.tarefas t on t.id = a.tarefa_id
    where a.id = p_aprovacao_id
-     and ( a.aprovador_id = p_usuario_id
+     and ( a.aprovador_id = v_uid
         or exists (select 1 from public.delegacoes d
-                    where d.delegado_id = p_usuario_id and d.delegante_id = a.aprovador_id
+                    where d.delegado_id = v_uid and d.delegante_id = a.aprovador_id
                       and now() between d.inicio_em and d.fim_em) )
    for update of a;
   if not found then
@@ -4144,20 +4490,30 @@ begin
                 and b.nivel < v_a.nivel and b.estado = 'pendente') then
     raise exception 'aprovação não encontrada' using errcode = 'P0002';
   end if;
+  -- RN-415, RN-420 (REV-002): nem o decisor nem o titular podem ser
+  -- solicitante ou beneficiário do registro.
+  if privado.envolvido_no_registro(v_a.tarefa_id, v_uid)
+     or privado.envolvido_no_registro(v_a.tarefa_id, v_a.aprovador_id) then
+    raise exception 'aprovação não encontrada' using errcode = 'P0002';
+  end if;
+  -- RN-426, RN-591: exige justificativa ou mudança emergencial, só pelo app.
+  if v_a.exige_justificativa then
+    raise exception 'aprovação que exige justificativa só pelo app' using errcode = '42501';
+  end if;
   if v_a.tipo_tarefa = 'mudanca'
      and exists (select 1 from public.mudancas m where m.id = v_a.tarefa_id and m.tipo_mudanca = 'emergencial') then
     raise exception 'aprovação de mudança emergencial só pelo app' using errcode = '42501';
   end if;
   update public.aprovacoes
      set estado = 'aprovada', decidido_em = now(), canal_decisao = 'slack',
-         delegado_de_id = case when v_a.aprovador_id <> p_usuario_id then v_a.aprovador_id end,
-         aprovador_id = p_usuario_id
+         delegado_de_id = case when v_a.aprovador_id <> v_uid then v_a.aprovador_id end,
+         aprovador_id = v_uid
    where id = p_aprovacao_id;
   perform privado.chat_encerrar(v_anterior);
   return jsonb_build_object('resultado', 'aprovada', 'numero', v_a.numero);
 end;
 $$;
-revoke execute on function public.decidir_aprovacao_pelo_chat(bigint, uuid, text) from public, anon, authenticated;
-grant execute on function public.decidir_aprovacao_pelo_chat(bigint, uuid, text) to feedsm_integracao;
+revoke execute on function public.decidir_aprovacao_pelo_chat(bigint, text, text, text) from public, anon, authenticated;
+grant execute on function public.decidir_aprovacao_pelo_chat(bigint, text, text, text) to feedsm_integracao;
 
 -- Fim do rascunho.
