@@ -139,3 +139,17 @@ export function criarLog(config: ConfigLog): Log {
 export function montarVersao(semver: string, sha: string | undefined): string {
   return sha ? `${semver}+${sha.slice(0, 7)}` : semver;
 }
+
+/**
+ * Pilha de um erro sem a primeira linha, que traz a mensagem. A mensagem de um
+ * erro de biblioteca pode ecoar dado da linha ou da consulta (SD-082); os
+ * quadros da pilha, não.
+ *
+ * @param erro - Qualquer valor capturado.
+ * @returns Os quadros da pilha, ou undefined quando não há pilha.
+ */
+export function pilhaSemMensagem(erro: unknown): string | undefined {
+  if (!(erro instanceof Error) || !erro.stack) return undefined;
+  const quadros = erro.stack.split('\n').filter((l) => /^\s+at /.test(l));
+  return quadros.length > 0 ? `${erro.name}\n${quadros.join('\n')}` : erro.name;
+}

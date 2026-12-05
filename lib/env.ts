@@ -6,7 +6,7 @@
  * Spec: specs/0001-fundacao.md (RF-F01 a RF-F03).
  *
  * REGRAS
- *   1. O resto do código lê `env.X`, nunca `process.env.X` direto.
+ *   1. O resto do código lê `env.NOME`; `process.env` só aparece aqui (CT-031).
  *   2. Toda chave daqui existe no .env.example, e vice-versa (CT-BOOT-004, teste
  *      tests/unit/env.test.ts).
  *   3. A mensagem de erro diz QUAL variável e ONDE configurar. Nunca imprime o valor.

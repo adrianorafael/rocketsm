@@ -8,6 +8,8 @@ import { env } from '@/lib/env';
 import pacote from '@/package.json';
 import { criarLog, montarVersao } from './log';
 
+export { pilhaSemMensagem } from './log';
+
 export const log = criarLog({
   instalacao: env.FEEDSM_INSTALACAO_SLUG,
   versao: montarVersao(pacote.version, env.VERCEL_GIT_COMMIT_SHA),
