@@ -154,8 +154,14 @@ create table if not exists public.perfis (
   anonimizado_em  timestamptz,
   origem          text        not null default 'manual'
                               check (origem in ('manual', 'convite', 'csv', 'sso_jit', 'seed', 'demo')),
+  nome_exibicao   text        check (char_length(nome_exibicao) <= 120),
+  foto_caminho    text        check (char_length(foto_caminho) <= 300),
+  -- Preferências (RN-765 a RN-769). A cookie de tema não guarda dado pessoal.
   pagina_inicial  text        not null default 'feed' check (pagina_inicial in ('feed', 'paineis', 'portal')),
+  painel_inicial  text        not null default 'meu_trabalho' check (painel_inicial in ('meu_trabalho', 'operacional')),
   portal_inicial_id bigint,
+  tema            text        not null default 'sistema' check (tema in ('claro', 'escuro', 'sistema')),
+  densidade       text        not null default 'confortavel' check (densidade in ('confortavel', 'compacta')),
   fuso            text,
   lote_demo_id    uuid        references public.lotes_demo (id) on delete cascade,
   criado_em       timestamptz not null default now(),
@@ -769,7 +775,7 @@ create table if not exists public.origens_integracao (
   criado_em          timestamptz not null default now(),
   revogado_em        timestamptz,
   revogado_por       uuid        references public.perfis (id) on delete set null,
-  constraint ck_origens_escopo_sensivel check (not ('notas_privadas:ler' = any (escopos)) or equivalente_agente),
+  constraint ck_origens_escopo_sensivel check (not (escopos && array['notas_privadas:ler', 'notas_privadas:escrever']::text[]) or equivalente_agente),
   constraint ck_origens_credencial check (
     (modo_autenticacao not in ('chave_api', 'token_cabecalho') or (prefixo is not null and hash_chave is not null))
     and (modo_autenticacao not in ('hmac_sha256', 'basic') or segredo_cifrado is not null)),

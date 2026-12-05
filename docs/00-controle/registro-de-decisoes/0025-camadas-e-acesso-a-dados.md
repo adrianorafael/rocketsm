@@ -14,11 +14,11 @@ A skill manda organizar o código na direção tela, ação, (serviço puro ou a
 ## Decisão
 
 1. Camadas: interface (`app/`, `components/`), entrada (Server Actions e Route Handlers), casos de uso (`lib/casos-de-uso/`), domínio puro (`lib/dominio/`) e acesso a dados (`lib/dados/`, `lib/supabase/`). A dependência aponta só para baixo; `lib/dominio` não importa `next/*`, `@supabase/*`, `lib/dados` nem `lib/casos-de-uso` (SD-005), verificado por lint na CI.
-2. Os casos de uso concentram a orquestração. Server Actions, Route Handlers e jobs são adaptadores finos: autenticam o chamador, validam com Zod, montam o `ContextoExecucao` (ator, acesso a dados já ligado ao cliente certo, `id_correlacao`, relógio) e chamam o caso de uso.
+2. Os casos de uso concentram a orquestração. Server Actions, Route Handlers e jobs são adaptadores finos: autenticam o chamador, validam com Zod, montam o `ContextoExecucao` (ator, acesso a dados já ligado ao cliente certo, `id_correlacao`, relógio) e chamam o caso de uso. O acesso a dados entregue no contexto é a implementação concreta única de `lib/dados`, parametrizada pelo cliente; não existe interface por tabela nem implementação trocável, que é a alternativa rejeitada abaixo.
 3. Todo acesso ao banco passa por `lib/dados`. O cliente padrão é o do usuário (publishable key e cookies; RLS como a pessoa). As únicas exceções, enumeradas:
    - rotas de integração (`/api/v1/*`, webhooks e e-mail de entrada) usam o papel `feedsm_integracao` sob RLS (ADR 0008), nunca a secret key;
    - jobs, seed e anonimização de conta usam o cliente administrativo, isolado em `lib/supabase/admin.ts`, que a regra de importação só libera para `lib/casos-de-uso/jobs/` e `scripts/`;
-   - o contador de limite de taxa usa a conexão `POSTGRES_URL` no pooler, só para `eventos_limite`.
+   - a conexão `POSTGRES_URL` no pooler serve só a dois usos: o contador de limite de taxa em `eventos_limite` (`lib/dados/limite.ts`) e, dentro de funções agendadas, a reserva de lotes com `for update skip locked` (`lib/dados/filas.ts`, filas-jobs-e-sla.md SD-109). O contador pode ser chamado por qualquer rota; a reserva de lotes, nunca fora de uma função agendada ou do `after()` do despacho (filas-jobs-e-sla.md SD-102).
 4. Desvios de nome em relação à skill: `lib/db.ts` vira `lib/dados/<modulo>.ts`; `lib/servicos/` vira `lib/dominio/`; a orquestração sai da Server Action para `lib/casos-de-uso/`; `e2e/` vira `tests/e2e/`. As fábricas mantêm os nomes da skill (`criarClienteServidor`, `criarClienteNavegador`, `criarClienteAdmin`).
 5. Esta decisão prevalece sobre os textos que citavam a secret key ou a conexão `POSTGRES_URL` para a entrada de integrações (`08-processos/provisionamento-por-empresa.md` §6 e `05-dados/politicas-rls.md` §8).
 

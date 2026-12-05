@@ -206,12 +206,14 @@ export type ContextoExecucao = {
 };
 ```
 
+`AcessoDados` é uma implementação concreta única de `lib/dados`, construída com o cliente que a porta entregou (usuário, integração ou job). Não há interface por tabela nem implementação alternativa por injeção: nos testes de unidade, o domínio puro não precisa de `dados`, e os testes de caso de uso rodam contra o Supabase local (ADR 0025).
+
 | Porta | Quem monta | Cliente por trás de `dados` |
 | --- | --- | --- |
 | Página, Server Action, Route Handler com sessão | `lib/sessao.ts` (`exigirSessao`) | Cliente do usuário (`criarClienteServidor`, publishable key e cookies) |
 | `/api/v1/*`, webhooks de entrada, e-mail de entrada | `lib/integracoes/autenticar.ts` | Conexão do papel `feedsm_integracao` com `feedsm.origem_id` na transação (ADR 0008) |
 | Interações do Slack | `lib/integracoes/slack/` | Ver SD-022 |
-| Jobs | Função agendada (`executarJob(nome, contexto)`, filas-jobs-e-sla.md SD-105) | Cliente administrativo, só em jobs e seed (SD-007) |
+| Jobs | Função agendada (`executarJob(nome, contexto)`, filas-jobs-e-sla.md SD-105) | Conexão `POSTGRES_URL` para reservar lotes com `for update skip locked` e cliente administrativo para Storage e Auth Admin (SD-007) |
 
 ### SD-007: vias de acesso ao banco (MVP)
 
@@ -220,7 +222,7 @@ export type ContextoExecucao = {
 | Cliente do usuário (`criarClienteServidor`, `criarClienteNavegador`) | `lib/supabase/servidor.ts`, `navegador.ts` | Sim, como a pessoa | Toda tela, Server Action e Route Handler com sessão. É o padrão (ADR 0025) |
 | Papel `feedsm_integracao` | `lib/supabase/integracao.ts`, URL `FEEDSM_INTEGRACAO_POSTGRES_URL` na porta 6543 | Sim, com políticas por origem (ADR 0008) | `/api/v1/*`, webhooks de entrada, e-mail de entrada |
 | Cliente administrativo (`criarClienteAdmin`, secret key) | `lib/supabase/admin.ts` | Não | Só em jobs, seed (`scripts/seed.ts`) e na exclusão ou anonimização de conta pela Auth Admin API; nunca numa rota que responde a pessoa ou integração |
-| Conexão do servidor `POSTGRES_URL` (pooler 6543) | `lib/dados/limite.ts` | Não (tabela `eventos_limite` sem política) | Só o contador de limite de taxa (CTRL-009) e, se o ADR 0020 decidir, a leitura de fila por job |
+| Conexão do servidor `POSTGRES_URL` (pooler 6543) | `lib/dados/limite.ts` e `lib/dados/filas.ts` | Não (tabelas sem política para `authenticated`) | O contador de limite de taxa em `eventos_limite` (CTRL-009, filas-jobs-e-sla.md SD-137) e, só dentro de funções agendadas, a reserva de lotes de `fila_envios`, `entregas_webhook`, `entregas_recebidas` e `eventos_atividade` com `for update skip locked` em um único comando (filas-jobs-e-sla.md SD-109). O cliente administrativo não faz essa reserva, porque o PostgREST não expõe `for update skip locked` sem RPC |
 
 Regras: nenhuma conexão direta na porta `5432` a partir da Vercel; pool de no máximo 1 a 2 conexões por instância, prepared statements desligados no modo transação (LC-01). O comportamento de `set_config(..., true)` do papel `feedsm_integracao` com o Supavisor em modo transação ainda precisa de prova de conceito (P-021): se falhar, a alternativa registrada é abrir a transação explícita (`begin; select set_config(...); ...; commit;`) numa única ida ao pooler, o que mantém a configuração local à transação (comportamento do Postgres, https://www.postgresql.org/docs/current/functions-admin.html).
 
@@ -269,7 +271,7 @@ Nenhum envio externo (e-mail, Slack, Teams, webhook, antivírus) acontece dentro
 
 ### SD-014: sinal de tempo real emitido pelo banco (MVP)
 
-O sinal de Broadcast (ADR 0015) é emitido por trigger `after insert or update` em `tarefas`, `notas_publicas`, `notas_privadas`, `aprovacoes` e `eventos_atividade`, chamando `realtime.send(payload, event, topic, is_private)` com `is_private = true` (função conferida em https://supabase.com/docs/guides/realtime/broadcast: "Database: Adds a new entry to `realtime.messages` where a logical replication is set to listen for changes"). Como a gravação em `realtime.messages` está na mesma transação, o sinal só sai se a transação for confirmada, e nenhuma rota precisa da secret key para publicar. Payload: `{"evento":"atualizado","tarefa_id":48211,"versao":7}`, sem título, sem texto de nota. Tópicos: `tarefa:<id>`, `fila:<grupo_id>`, `usuario:<uuid>` (políticas em `05-dados/politicas-rls.md` §9). O custo do trigger por mudança e o volume de mensagens (limites-e-custos LC-02) ficam medidos no piloto. O envio pela API REST de Broadcast fica a verificar e não é usado.
+O sinal de Broadcast (ADR 0015) é emitido por trigger `after insert or update` em `tarefas`, `notas_publicas`, `notas_privadas`, `aprovacoes` e `eventos_atividade`, chamando `realtime.send(payload, event, topic, is_private)` com `is_private = true` (função conferida em https://supabase.com/docs/guides/realtime/broadcast: "Database: Adds a new entry to `realtime.messages` where a logical replication is set to listen for changes"). Como a gravação em `realtime.messages` está na mesma transação, o sinal só sai se a transação for confirmada, e nenhuma rota precisa da secret key para publicar. Payload: `{"evento":"atualizado","tarefa_id":48211,"versao":7}`, sem título, sem texto de nota. Tópicos: `tarefa:<id>`, `fila:<grupo_id>`, `usuario:<uuid>` (políticas em `05-dados/politicas-rls.md` §9). O trigger de `notas_privadas` e o de `eventos_atividade` com visibilidade `interna` não publicam em `tarefa:<id>`, que o solicitante pode assinar: só a existência do sinal já revelaria que houve nota privada (R-001). Eles publicam em `interno:<id>`, autorizado por `privado.pode_ler_interno(id)`. Esse tópico ainda não está nas políticas de `realtime.messages`: pedido a `05-dados/politicas-rls.md` §9. O custo do trigger por mudança e o volume de mensagens (limites-e-custos LC-02) ficam medidos no piloto. O envio pela API REST de Broadcast fica a verificar e não é usado.
 
 ### SD-015: anexos sem passar pela função (MVP)
 
@@ -277,11 +279,11 @@ O navegador pede ao servidor uma URL assinada de upload (Server Action que cria 
 
 ### SD-016: Supabase Auth e hook de token (MVP)
 
-Login, sessão, recuperação de senha, convites, SSO (Google, Microsoft Entra ID, SAML no Pro) e MFA TOTP ficam no Supabase Auth (D-004, limites-e-custos §2.1). O hook de token de acesso `public.gancho_token_acesso` acrescenta ao JWT os papéis e o indicador de MFA exigido (DDL em `esquema-sql-inicial.sql`). Ligar o hook no painel é passo manual do provisionamento (R-010) e o seed confere que ele está ativo. No servidor, identidade só por `getClaims()` ou `getUser()`, nunca por `getSession()` (segundo a skill, `supabase-server.ts.template`). E-mails do Auth saem por SMTP próprio desde a primeira instalação (P-033).
+Login, sessão, recuperação de senha, convites, SSO (Google, Microsoft Entra ID, SAML no Pro) e MFA TOTP ficam no Supabase Auth (D-004, limites-e-custos §2.1). O hook de token de acesso `public.gancho_token_acesso` acrescenta ao JWT `app_metadata.papeis` (lista vinda de `papeis_usuario`) e `app_metadata.ativo` (de `perfis.ativo`), conforme o DDL em `esquema-sql-inicial.sql` seção 23. O nível de autenticação (MFA) vem do claim `aal` que o próprio Supabase Auth emite, não do hook. Ligar o hook no painel é passo manual do provisionamento (R-010) e o seed confere que ele está ativo. No servidor, identidade só por `getClaims()` ou `getUser()`, nunca por `getSession()` (segundo a skill, `supabase-server.ts.template`). E-mails do Auth saem por SMTP próprio desde a primeira instalação (P-033).
 
 ### SD-017: o que o `proxy.ts` faz (MVP)
 
-Na ordem: (1) canonicaliza caixa e trailing slash, com a exceção dos números de registro (SD-028); (2) gera o `id_correlacao` se a requisição não trouxer um e o põe no cabeçalho da requisição e da resposta (`x-feedsm-correlacao`, SD-081); (3) gera o nonce da CSP e escreve o cabeçalho `Content-Security-Policy` (CTRL-022; suporte a nonce no App Router do Next 16 a verificar em `node_modules/next/dist/docs`); (4) cria o cliente do Supabase e chama `getClaims()` para renovar a sessão, sem código entre a criação e a chamada (template da skill); (5) manda para `/entrar` quem chega sem sessão a uma rota do console ou da administração, e deixa passar rotas públicas do portal e `/api/`. O `matcher` é amplo (tudo menos estáticos). O `proxy.ts` não decide permissão: a CVE-2025-29927 mostrou que ele pode ser pulado (template da skill).
+Na ordem: (1) canonicaliza caixa, com a exceção dos números de registro (SD-028); a barra final é removida pelo próprio Next (`trailingSlash: false`, padrão), não pelo `proxy.ts`; (2) gera o `id_correlacao` se a requisição não trouxer um e o põe no cabeçalho da requisição e da resposta (`x-feedsm-correlacao`, SD-081); (3) gera o nonce da CSP e escreve o cabeçalho `Content-Security-Policy` (CTRL-022; suporte a nonce no App Router do Next 16 a verificar em `node_modules/next/dist/docs`); (4) cria o cliente do Supabase e chama `getClaims()` para renovar a sessão, sem código entre a criação e a chamada (template da skill); (5) manda para `/entrar` quem chega sem sessão a uma rota do console ou da administração, e deixa passar rotas públicas do portal e `/api/`. O `matcher` é amplo (tudo menos estáticos). O `proxy.ts` não decide permissão: a CVE-2025-29927 mostrou que ele pode ser pulado (template da skill).
 
 ### SD-018: Edge Functions do Supabase não entram no MVP (MVP)
 
@@ -348,12 +350,12 @@ sequenceDiagram
   participant B as Postgres (RLS como Marina)
   S->>P: clica em "Enviar pedido"
   P->>A: FormData (carrinho_id, versões dos formulários)
-  A->>A: exigirSessao(); Zod; limite criar:<usuario>
+  A->>A: exigirSessao(), Zod, limite de criação por usuário
   A->>U: contexto(usuário Marina, cliente do usuário)
   U->>B: lê itens_carrinho, versoes_formulario, acessos_item_catalogo
   U->>D: valida respostas, decide aprovações e modelo de tarefas
   U->>B: rpc submeter_carrinho (uma transação)
-  Note over B: cria REQ0001024, RITM0001311 e RITM0001312,<br/>aprovações APR, SCTASK pendentes, relógios de SLA,<br/>eventos_atividade (outbox); realtime.send nos tópicos
+  Note over B: cria REQ0001024, RITM0001311 e RITM0001312,<br/>aprovações APR, SCTASK pendentes, relógios de SLA,<br/>eventos_atividade (outbox), realtime.send nos tópicos
   B-->>U: números gerados
   U-->>A: Resultado ok
   A->>A: revalidar /portais/central-de-ti/minhas-solicitacoes
@@ -374,7 +376,7 @@ sequenceDiagram
   participant U as Caso de uso registrarAlerta
   participant RT as Realtime
   AM->>R: POST, Authorization: Bearer token
-  R->>B: confere hash do token, estado da origem, limite webhook:<origem>
+  R->>B: confere hash do token, estado da origem, limite por origem
   R->>B: grava eventos_recebidos (carga bruta, chave de deduplicação)
   R-->>AM: 202 {"recebido": true}
   J->>U: entrega pendente (ator integracao, origem 12)
@@ -404,11 +406,11 @@ sequenceDiagram
   participant J as Despachante (tique)
   M->>PE: responde ao e-mail do INC0004512
   PE->>R: POST com segredo do provedor
-  R->>R: confere segredo; adaptador normaliza a mensagem
+  R->>R: confere segredo, adaptador normaliza a mensagem
   R->>U: mensagem normalizada
   U->>D: anti-loop, resultado DMARC, recorte do texto citado
   U->>B: busca mensagens_email por In-Reply-To
-  B-->>U: INC0004512; Marina é solicitante
+  B-->>U: INC0004512, Marina é solicitante
   U->>B: insere nota pública (autora Marina), retoma espera aguardando_usuario,<br/>eventos_atividade (outbox)
   R-->>PE: 200
   J->>B: lê eventos_atividade não despachados, aplica regras de notificação
@@ -461,12 +463,12 @@ sequenceDiagram
   J->>SL: chat.postMessage em mensagem direta: APR0003310, botão feedsm_aprovar
   RM->>SL: clica em "Aprovar"
   SL->>R: POST corpo bruto, X-Slack-Signature, X-Slack-Request-Timestamp
-  R->>R: timestamp até 5 min; HMAC v0 em tempo constante; Zod do payload
+  R->>R: timestamp até 5 min, HMAC v0 em tempo constante, Zod do payload
   R->>B: resolve vínculo (workspace, usuário Slack) para usuário Rafael
   R->>B: decidir_aprovacao_pelo_chat(APR0003310, Rafael, aprovada) (SD-022)
-  Note over B: confere aprovador designado ou delegado vigente,<br/>aprovação pendente, sem exigência de justificativa;<br/>grava decisão, auditoria canal slack, realtime.send
+  Note over B: confere aprovador designado ou delegado vigente,<br/>aprovação pendente, sem exigência de justificativa,<br/>grava decisão, auditoria canal slack, realtime.send
   B-->>R: aprovada às 09:14
-  R-->>SL: 200 em até 3 s; atualiza a mensagem pela response_url
+  R-->>SL: 200 em até 3 s, atualiza a mensagem pela response_url
 ```
 
 ## 6. Cache
@@ -528,7 +530,7 @@ O slug segue o `check` de `portais.slug` (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 60 ca
 
 ### SD-028: número do registro em maiúsculas na URL (MVP)
 
-O template do `proxy.ts` redireciona com 308 todo caminho com maiúscula para minúsculas. Como todo documento, e-mail e mensagem de chat usa `INC0004512`, a forma canônica do número é em maiúsculas. O `proxy.ts` deixa de canonicalizar o último segmento quando ele casa com o padrão de número (sem distinção de caixa) e, se vier em minúsculas (`/incidentes/inc0004512`), redireciona com 308 para `/incidentes/INC0004512`. O resto do caminho continua em minúsculas.
+O template do `proxy.ts` redireciona com 308 todo caminho com maiúscula para minúsculas. Como todo documento, e-mail e mensagem de chat usa `INC0004512`, a forma canônica do número é em maiúsculas. O `proxy.ts` trata cada segmento do caminho em separado: todo segmento que casa com o padrão de número (sem distinção de caixa, por exemplo `^(inc|req|ritm|sctask|itask|ptask|ctask|prb|chg|kb)[0-9]{7}$`, lista final na spec) é posto em maiúsculas, e os demais em minúsculas. Vale em qualquer posição: `/incidentes/inc0004513/assumir` vai com 308 para `/incidentes/INC0004513/assumir`, e `/incidentes/INC0004513/assumir` não é redirecionado. O resultado é idempotente, então não há laço de redirecionamento.
 
 ## 9. Critérios de aceite
 

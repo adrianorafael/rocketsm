@@ -84,9 +84,11 @@ Custo estimado com os volumes de [limites-e-custos.md](limites-e-custos.md) §4.
 | Criação de registro (2 pontos por registro e tarefa) | 1.080 | 4.320 | 10.800 |
 | Envios (lote por minuto: até 8 pontos por execução com envio) | cerca de 20.000 | cerca de 60.000 | cerca de 120.000 |
 | Webhooks (2 por entrega) | 2.000 | 10.000 | 30.000 |
-| Tique por minuto (43.200 execuções, cerca de 6 pontos por execução somando as etapas com trabalho) | cerca de 260.000 | cerca de 260.000 | cerca de 260.000 |
-| **Total por mês** | **cerca de 0,28 milhão** | **cerca de 0,33 milhão** | **cerca de 0,42 milhão** |
-| **Custo dos eventos (US$ 1,20 por milhão)** | **cerca de US$ 0,34** | **cerca de US$ 0,40** | **cerca de US$ 0,50** |
+| Tique por minuto (43.200 execuções; até 6 etapas com 3 métricas cada, ou seja, até 18 pontos por execução; teto calculado com todas as etapas emitindo sempre) | até 777.600 | até 777.600 | até 777.600 |
+| **Total por mês (teto)** | **cerca de 0,80 milhão** | **cerca de 0,85 milhão** | **cerca de 0,94 milhão** |
+| **Custo dos eventos (US$ 1,20 por milhão)** | **cerca de US$ 0,96** | **cerca de US$ 1,02** | **cerca de US$ 1,13** |
+
+Para baixar o teto, a etapa sem trabalho e sem erro não emite métrica (a mesma regra que filas-jobs-e-sla.md SD-107 usa para gravar `execucoes_job`), e a prova de vida fica no batimento (SD-086). Com essa regra, o tique cai para a ordem de 100 mil a 200 mil pontos por mês, conforme o volume.
 
 O peso maior é o dos jobs por minuto. Se o custo base do Observability Plus pesar mais que o valor da métrica, a alternativa é o painel técnico (SD-084), que mede o mesmo pelo banco sem custo da Vercel. Em instalação sem Observability Plus, `metric()` não registra nada e nada quebra.
 
@@ -122,7 +124,8 @@ Dois níveis, para reconciliar RNF-089 (limiar do contrato) com limites-e-custos
 | --- | --- | --- | --- | --- | --- |
 | `/api/saude` falha ou não responde | 2 falhas seguidas | 5 min fora | Operador | Monitor externo (SD-086) | RB-10, RB-03 |
 | Item mais antigo de `fila_envios` | 10 min | 15 min | Operador e administrador da instalação | Canal externo do operador; painel técnico | RB-05 |
-| Atraso do tick de SLA | 3 min | 5 min | Operador | Batimento externo (SD-086) | RB-04 |
+| Tique sem execução bem-sucedida | 3 min | 5 min | Operador | Batimento externo (SD-086) | RB-04 |
+| Job de SLA do `pg_cron` sem execução (`cron.job_run_details`) | Não se aplica | 3 min | Operador | Envio direto pelo tique (vigia mútuo, filas-jobs-e-sla.md SD-108) | RB-04 |
 | Webhook de saída desativado por falhas (RN-597) | Não se aplica | Ao desativar | Administrador da instalação | E-mail e notificação no app | RB-06 |
 | Taxa de 5xx | 1% em 5 min | 2% em 5 min | Operador | Alerta da Vercel, se o plano oferecer (a verificar em https://vercel.com/docs/observability), senão painel do operador | RB-01, RB-02 |
 | Dump diário (Free) | Atraso de 2 h | Falha ou arquivo vazio | Operador | Canal externo | RB-03 |
@@ -142,16 +145,18 @@ Alerta de "fila parada" não pode sair pela fila parada, e alerta de "SLA parado
 | --- | --- | --- |
 | Monitor externo de disponibilidade | Serviço do operador consulta `GET /api/saude` a cada minuto (RNF-015); escolha do serviço a fazer pelo operador (fora do produto) | Instalação fora do ar, banco inacessível |
 | Batimento do tique (dead man's switch) | A cada execução bem-sucedida, o tique chama `FEEDSM_PULSO_URL` (serviço de batimento do operador); a ausência de batimento por 5 min gera o alerta no serviço externo | Agendador parado, função agendada com erro, deploy sem o `schedules` |
+| Vigia mútuo (filas-jobs-e-sla.md SD-108) | O tique confere a última execução do SLA no `pg_cron`; `privado.avaliar_slas` confere a última execução `ok` da etapa `envios`. O batimento do tique não mede o SLA, porque o SLA também roda no `pg_cron` (SD-103 de lá) | SLA parado no banco com o tique vivo; envios parados com o banco vivo |
 | Envio direto ao canal do operador | Alertas técnicos detectados pelo app (fila velha, cota) são enviados **diretamente** por HTTP para `FEEDSM_ALERTA_OPERADOR_URL` (por exemplo, webhook de entrada do canal de operação), sem passar por `fila_envios` | Fila parada, provedor de e-mail fora |
 
-Os alertas enviados ao canal do operador seguem SD-082: só sinais técnicos. O serviço de monitor e o canal ficam no ambiente do fornecedor, fora das instalações (SD-088).
+Se o tique e o `pg_cron` pararem juntos, o batimento ausente e o monitor de `/api/saude` cobrem. Os alertas enviados ao canal do operador seguem SD-082: só sinais técnicos. O serviço de monitor e o canal ficam no ambiente do fornecedor, fora das instalações (SD-088).
 
 ### SD-087: verificação de saúde `/api/saude` (MVP)
 
-- Resposta `200` com `{"estado":"ok"}` ou `503` com `{"estado":"degradado"}` ou `{"estado":"falha"}`. Sem versão, sem nome de tabela, sem variável, sem contagem (RNF-087). `Cache-Control: no-store`.
+- Resposta `200` com `{"estado":"ok"}` ou `{"estado":"degradado"}`, e `503` só com `{"estado":"falha"}`. `degradado` responde 200 de propósito: o monitor de disponibilidade de RNF-015 conta só o código HTTP, e fila atrasada não é instalação fora do ar nem deve apontar para RB-03; o monitor pode, opcionalmente, alertar pela palavra `degradado` no corpo, como aviso. Sem versão, sem nome de tabela, sem variável, sem contagem (RNF-087). `Cache-Control: no-store`.
 - Verifica, com tempo limite total de 250 ms (meta de 300 ms do RNF-087): (1) o banco responde, por uma RPC `public.saude()` `security definer`, executável por `anon`, que devolve três booleanos: banco ok, fila sem item pendente há mais de 15 min, tick de SLA há menos de 5 min; (2) nada mais. Provedor de e-mail, Slack e antivírus não entram: falha deles é degradação controlada (RNF-021) e não deve marcar a instalação como fora do ar.
 - `falha` = banco não respondeu; `degradado` = banco ok e fila ou SLA atrasados. O detalhe fica no painel técnico.
 - Limite de taxa por IP igual ao do portal anônimo (CTRL-009), para não virar alvo de esgotamento do banco.
+- Esta regra prevalece sobre a linha "Leitura" de filas-jobs-e-sla.md SD-107, que previa devolver a idade da última execução de `sla` e `envios`: a rota é anônima, e a idade fica no painel técnico (SD-084).
 
 ## 4. Operação de várias instalações
 
@@ -219,7 +224,7 @@ Os runbooks RB-04, RB-05 e RB-11 citam nomes provisórios (`fila_notificacoes`, 
 
 > **Dado** a instalação `metalpar` com o despachante parado desde 10:20,
 > **Quando** o item mais antigo de `fila_envios` completa 15 minutos às 10:35,
-> **Então** o canal do operador recebe "metalpar: fila de envios com item mais antigo há 15 min (canal email). RB-05." por envio direto, sem passar por `fila_envios`, e `/api/saude` responde 503 com `{"estado":"degradado"}`.
+> **Então** o canal do operador recebe "metalpar: fila de envios com item mais antigo há 15 min (canal email). RB-05." por envio direto, sem passar por `fila_envios`, e `/api/saude` responde 200 com `{"estado":"degradado"}`.
 
 > **Dado** a agente Juliana Prates abrindo o INC0004512 com a descrição "Senha do banco é Metal@2026",
 > **Quando** a página é renderizada e um log `info` é gravado,

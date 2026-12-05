@@ -78,7 +78,11 @@ feedsm/
 │       ├── autenticacao/confirmar/route.ts
 │       ├── openapi.yaml/route.ts
 │       ├── v1/…                           # API REST pública versionada
-│       └── erros-cliente/route.ts         # erros de JavaScript do navegador (SD-091)
+│       ├── erros-cliente/route.ts         # erros de JavaScript do navegador (SD-091)
+│       └── interno/                       # entradas das funções agendadas, sem rota pública (SD-060)
+│           ├── tique/route.ts
+│           ├── lembretes/route.ts
+│           └── diario/route.ts
 ├── components/
 │   ├── ui/                                # primitivos sem domínio: botao, campo, tabela, modal, selo
 │   ├── portal/                            # cartao-item, formulario-variaveis, carrinho-resumo
@@ -109,6 +113,7 @@ feedsm/
 │   │   ├── integracoes.ts
 │   │   ├── envios.ts
 │   │   ├── auditoria.ts
+│   │   ├── filas.ts                       # reserva de lotes com skip locked pela POSTGRES_URL, só em jobs
 │   │   └── limite.ts                      # eventos_limite pela POSTGRES_URL
 │   ├── dominio/                           # regras puras, sem next/* nem @supabase/*
 │   │   ├── catalogo/
@@ -383,15 +388,23 @@ Divergência: `08-processos/processos-de-atendimento.md` cita `/api/integracoes/
 
 ### SD-060: jobs sem rota HTTP pública (MVP)
 
-O ADR 0020 ([filas-jobs-e-sla.md](filas-jobs-e-sla.md) SD-101 a SD-105) decidiu Vercel Schedules com alvo `function`, que é privado e não tem URL. Por isso não existem rotas `/api/agendador/*` no MVP. Os jobs são funções de `lib/casos-de-uso/jobs/`, chamadas por `executarJob(nome, contexto)` e declaradas no `vercel.json` (sintaxe dos `schedules` em filas-jobs-e-sla.md):
+O ADR 0020 ([filas-jobs-e-sla.md](filas-jobs-e-sla.md) SD-101 a SD-105) decidiu Vercel Schedules com alvo `function`, que é privado e não tem URL. Por isso não existem rotas `/api/agendador/*` no MVP. Os jobs são funções de `lib/casos-de-uso/jobs/`, chamadas por `executarJob(nome, contexto)`. As entradas das funções agendadas ficam em `app/api/interno/tique/route.ts`, `app/api/interno/lembretes/route.ts` e `app/api/interno/diario/route.ts`, com o gatilho `schedule/v1beta` declarado no `vercel.json` (filas-jobs-e-sla.md SD-132). Pela skill `vercel:vercel-schedules`, uma função com esse gatilho não atende como rota pública; isso fica **a verificar** no deploy de preview (https://vercel.com/docs/schedules), com o critério: uma requisição externa a `/api/interno/tique` recebe 404. Nomes dos jobs conforme `execucoes_job.nome` (filas-jobs-e-sla.md SD-132):
 
 | Job | Agendador | Nome antigo em runbook |
 | --- | --- | --- |
 | `tique` (SLA, entradas pendentes, despacho de eventos, envios, webhooks de saída, antivírus) | Vercel Schedules a cada minuto no Pro, 15 min no Hobby | `/api/agendador/sla`, `/api/agendador/notificacoes` (RB-04, RB-05) |
 | `privado.avaliar_slas`, fechamento automático, expurgos SQL | `pg_cron` | Não se aplica |
-| `aplicar-retencao`, `expirar-carrinhos`, `reiniciar-demonstracao`, `medir-cotas` | Vercel Schedules diário, `America/Sao_Paulo` | `/api/agendador/demo-reset` (RB-11) |
+| `retencao_lgpd`, `expiracao_carrinho`, `reset_demo`, `verificacao_cotas`; `lembretes_aprovacao` a cada 15 min | Vercel Schedules diário, `America/Sao_Paulo` | `/api/agendador/demo-reset` (RB-11) |
 
 Plano de saída (SD-105 de lá): se o Schedules mudar, o mesmo handler vira Cron Job com rota `POST /api/agendador/<job>` protegida por `CRON_SECRET`; só então essas rotas e a variável passam a existir. RB-04, RB-05 e RB-11 devem trocar as rotas pelos nomes de job acima.
+
+Rotas técnicas fora de `/api/v1` (parte do mapa de rotas):
+
+| Rota | Quem chama | Proteção | Fase |
+| --- | --- | --- | --- |
+| `GET /api/saude` | Monitor externo do operador (RNF-015) | Anônima; resposta só com o estado (SD-087 de observabilidade-e-operacao.md); limite de taxa por IP (CTRL-009) | MVP |
+| `POST /api/erros-cliente` | `reportError` do navegador (SD-091 de observabilidade-e-operacao.md) | Anônima: corpo validado por Zod (campos fixos, até 2 KB), limite de taxa por IP (CTRL-009), nunca grava no banco, só no log | MVP |
+| `GET /api/autenticacao/confirmar` | Link de e-mail do Supabase Auth | Token de uso único do Auth | MVP |
 
 ### SD-061: rota canônica por tipo de registro (MVP)
 
@@ -427,7 +440,8 @@ Em `next.config.ts`, `statusCode: 301` (skill `rotas-e-urls.md` §3):
 | `/busca` | `/buscar` |
 | `/perfil/:resto*`, `/minha-conta/:resto*` | `/meu-perfil/:resto*` |
 | `/meus-dados` | `/meu-perfil/meus-dados` |
-| `/portais/:portal/itens/:item` (na RN, `/portal/ti/itens/solicitar-cracha`) | mantido; o RF usa `catalogo/<item>` num exemplo e passa a usar `itens/<item>` |
+
+Não há redirecionamento para `catalogo/<item>`: o RF usa essa forma num exemplo e passa a usar `/portais/<portal>/itens/<item>`; `catalogo/<categoria>` continua sendo a página da categoria.
 
 ### SD-065: URLs geradas por `rota()` (MVP)
 
@@ -446,7 +460,7 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `SUPABASE_SECRET_KEY` | Sim | P, Pv, D | Sim | Integração Supabase | `lib/supabase/admin.ts`: jobs, seed, Auth Admin API | Conferida; uso restrito por SD-007 |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Não | P, Pv, D | Não | Integração Supabase | Não lidas; declaradas para o `.env.example` bater | Conferida |
 | `SUPABASE_JWT_SECRET` | Não | P, Pv, D | Sim | Integração Supabase | Não lida pelo app (SD-022 descarta emitir JWT) | Conferida |
-| `POSTGRES_URL` | Sim | P, Pv, D | Sim | Integração Supabase | `lib/dados/limite.ts` (pooler 6543); Zod exige a porta 6543 (LC-15) | Conferida |
+| `POSTGRES_URL` | Sim | P, Pv, D | Sim | Integração Supabase | `lib/dados/limite.ts` e `lib/dados/filas.ts` (pooler 6543); Zod exige a porta 6543 em Production e Preview (LC-15) | Conferida |
 | `POSTGRES_URL_NON_POOLING` | Não | P, Pv, D | Sim | Integração Supabase | Só o dump agendado e scripts do operador, fora das funções | Conferida |
 | `POSTGRES_PRISMA_URL`, `POSTGRES_USER`, `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` | Não | P, Pv, D | Sim (exceto usuário, host e banco) | Integração Supabase | Não lidas | Conferida |
 | `FEEDSM_INTEGRACAO_POSTGRES_URL` | Sim | P, Pv, D | Sim | Operador (senha do papel `feedsm_integracao` criada no provisionamento) | `lib/supabase/integracao.ts`, porta 6543 | Falta no provisionamento §6: acrescentar |
@@ -460,7 +474,7 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `EMAIL_ENTRADA_SEGREDO_WEBHOOK` | Sim em P se e-mail de entrada ligado | P, Pv | Sim | Provedor de entrada | Autenticação de `/api/v1/webhooks/email-entrada` | Nome provisório até L-001 |
 | `ANTIVIRUS_CHAVE_API` | Sim em P com dado real | P, Pv | Sim | Fornecedor | Verificação de anexos | Nome provisório até L-002 |
 | `FEEDSM_ALERTA_OPERADOR_URL` | Sim em P | P, Pv | Sim | Operador | Canal externo de alerta técnico (SD-086) | Nova, nome provisório |
-| `FEEDSM_PULSO_URL` | Não | P | Sim | Operador | Batimento do job de SLA para monitor externo (SD-086) | Nova, nome provisório |
+| `FEEDSM_PULSO_URL` | Não | P | Sim | Operador | Batimento do tique para monitor externo (SD-086) | Nova, nome provisório |
 | `FEEDSM_LOG_NIVEL` | Não (padrão `info`) | P, Pv, D | Não | Operador | Nível mínimo do log (SD-080) | Nova |
 | `ADMIN_EMAIL` | Sim para o seed | P, Pv, D | Não | Cliente | Convite do primeiro administrador (ADR 0019) | Skill e provisionamento |
 | `ADMIN_NOME` | Não | P, Pv, D | Não | Cliente | Nome do primeiro administrador | Skill |
@@ -483,7 +497,7 @@ Fora de `lib/env.ts`, de propósito:
 - Variável marcada "Sim em P" é opcional no Zod e exigida por `superRefine` quando `VERCEL_ENV === 'production'`, com mensagem que diz qual falta e onde cadastrar, nunca o valor (template `env.ts` da skill).
 - `NEXT_PUBLIC_` só nas duas do Supabase e em `NEXT_PUBLIC_SITE_URL` (skill R1). `scan-secrets.sh` reprova `NEXT_PUBLIC_` seguido de `SECRET`, `TOKEN`, `CHAVE`, `SENHA`, `PASSWORD`.
 - `FEEDSM_PERMITE_DEMO` é `z.enum(['true','false'])`, transformado em booleano; com `true` em P, o build passa mas o painel mostra o aviso permanente "Instalação com modo demonstração permitido" (R-005).
-- `POSTGRES_URL` e `FEEDSM_INTEGRACAO_POSTGRES_URL` recusam a porta 5432.
+- `POSTGRES_URL` e `FEEDSM_INTEGRACAO_POSTGRES_URL` recusam a porta 5432 quando `VERCEL_ENV` é `production` ou `preview`. Em desenvolvimento com Supabase local (P-020), a regra não se aplica, porque a porta do pooler local é outra.
 - `.env.example` tem exatamente as chaves do esquema, com placeholder obviamente falso (CT-BOOT-004).
 
 ### SD-068: scripts do `package.json` (MVP)
@@ -494,7 +508,7 @@ Os da skill (`dev`, `build`, `lint`, `test`, `test:integration`, `check:env`, `p
 | --- | --- |
 | `test:e2e` | `playwright test tests/e2e` |
 | `test:rls` | `vitest run tests/rls` (Supabase local) |
-| `db:tipos` | `supabase gen types typescript --local > types/banco.ts` (opções a verificar com `--help`) |
+| `db:tipos` | `supabase gen types typescript > types/banco.ts`, sem `--local` nem `--linked`, que estão depreciadas no CLI 3.x, cujo padrão já é o banco local (skill `bootstrap-do-ambiente.md`); opções a verificar com `--help` |
 | `db:seed -- --referencia` | Dados de referência idempotentes (P-025) |
 | `instalacao:conferir` | `node scripts/provisionar/conferir-instalacao.ts` (PV-15, MVP mínimo) |
 
@@ -518,7 +532,7 @@ Nenhum script leva `--yes`; nenhum alcança produção (skill R10).
 > **Quando** o `prebuild` roda `lib/env.ts`,
 > **Então** o build falha com a linha "FEEDSM_INTEGRACAO_POSTGRES_URL: não definida" e as instruções de cadastro, sem imprimir valor nenhum.
 
-> **Dado** `POSTGRES_URL` apontando para a porta 5432,
+> **Dado** `POSTGRES_URL` apontando para a porta 5432 e `VERCEL_ENV=production`,
 > **Quando** `npm run check:env` roda,
 > **Então** a validação falha com "POSTGRES_URL precisa usar o pooler na porta 6543".
 

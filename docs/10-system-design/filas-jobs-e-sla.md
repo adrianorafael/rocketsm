@@ -111,13 +111,13 @@ Execução abandonada (instância caiu) fica registrada como `resultado = 'erro'
 | --- | --- |
 | Início | `insert ... on conflict do nothing returning id`. Sem linha devolvida: outra execução já roda (ou a mesma ocorrência já rodou, pelo índice `uq_execucoes_job_chave`); grava nada e sai. Isso cobre a reentrega do mesmo `executionId` pelo Schedules |
 | Execução presa | Linha `em_execucao` mais velha que 3 vezes a duração máxima do job vira `erro` com `erro = 'abandonada'` no início da próxima execução, que então prossegue |
-| Jobs de alta frequência | `sla`, `despacho` e `envios` não usam a exclusão mútua (podem rodar em paralelo graças ao `skip locked`); gravam uma linha por execução só quando processaram algo ou deram erro, e uma linha `ok` vazia a cada 10 min para provar vida. Assim a tabela não cresce 1.440 linhas por dia por etapa |
+| Jobs de alta frequência | O `tique` grava uma linha por execução com `nome = 'tique'` e as contagens de cada etapa (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`) em `detalhes`; o `pg_cron` de SLA grava `nome = 'sla'`. Não usam exclusão mútua (o `skip locked` permite execuções paralelas). São 1.440 linhas por dia por job no Pro, cerca de 90 mil em 30 dias: volume pequeno, e toda execução prova vida |
 | Retenção | 30 dias (job `retencao_lgpd`) |
-| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, e `/api/saude` (RNF-087) devolve só a idade da última execução `ok` de `sla` e `envios` |
+| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, e `/api/saude` (RNF-087) devolve só a idade da última execução `ok` de `tique` e `sla` |
 
 ### SD-108. Vigia mútuo (MVP)
 
-`privado.avaliar_slas` (que roda também no `pg_cron`) confere a última execução `ok` da etapa `envios`; se passou de 5 minutos, grava um evento técnico que a tela do administrador mostra e que o tique, quando voltar, notifica (RNF-089). O tique confere a última execução do job `pg_cron` de SLA em `cron.job_run_details`; se passou de 3 minutos, alerta. O monitor externo de `/api/saude` (RNF-015) cobre o caso de os dois pararem.
+Limiar de atraso: 3 vezes a cadência do job, lido de `FEEDSM_PLANO_VERCEL` (Pro: 3 min para o `tique`; Hobby: 45 min); o `pg_cron` de SLA tem cadência de 1 min nos dois planos. `privado.avaliar_slas` (que roda também no `pg_cron`) confere a última execução `ok` do `tique`; se passou do limiar, grava um evento técnico que a tela do administrador mostra e que o tique, quando voltar, notifica (RNF-089). O tique confere a última execução do job `pg_cron` de SLA em `cron.job_run_details`; se passou de 3 minutos, alerta. O monitor externo de `/api/saude` (RNF-015) cobre o caso de os dois pararem.
 
 ### SD-109. Reserva de linhas com `for update skip locked` (MVP)
 
@@ -153,7 +153,7 @@ O cálculo em horas úteis acontece quando algo muda (início, pausa, retomada, 
 | --- | --- | --- |
 | Canônica: funções SQL em `privado` | `somar_minutos_uteis`, `minutos_uteis_entre`, `aplicar_evento_relogio`, `avaliar_slas` | Todo caminho que muda estado (tela, API, e-mail, integração com o papel `feedsm_integracao`, fechamento automático no `pg_cron`) passa por gatilho na mesma transação; nenhum caminho esquece de recalcular |
 | Porta em TypeScript: `lib/dominio/sla/` | `somarMinutosUteis(calendario, inicio, minutos)`, `minutosUteisEntre(...)`, `proximoMarco(...)`, funções puras sem banco | Testes unitários rápidos (Vitest), simulação na tela de administração ("prévia do prazo") |
-| Contrato entre as duas | Arquivo `tests/fixtures/sla-casos.json` com os exemplos de RN-304, RN-311, RN-314, RN-318, RN-319 e RN-321 mais casos de borda; o Vitest roda contra a porta TypeScript e o teste de integração roda os mesmos casos contra as funções SQL no Supabase local | Duas implementações só são aceitáveis se uma prova a outra a cada push (SD-155) |
+| Contrato entre as duas | Arquivo `tests/fixtures/sla-casos.json` com os exemplos de RN-304, RN-311, RN-314, RN-318, RN-319 e RN-321 mais casos de borda; o Vitest roda contra a porta TypeScript e o teste de integração roda os mesmos casos contra as funções SQL no Supabase local | Duas implementações só são aceitáveis se uma prova a outra em todo pull request (`estrategia-de-testes.md` SD-151 e SD-184) |
 
 ### SD-112. Colunas que o relógio precisa (MVP, pedido de esquema)
 
@@ -279,6 +279,15 @@ retomar(r, agora):                                  # RN-315, RN-316
   se restante > 0: r.prazo_em := somar(cal, agora, restante)
   definir_proximo_marco(r)
 
+reabrir(r, agora):                                  # RN-316: INC resolvido volta a em_atendimento; RITM ou tarefa reaberta
+  se r.concluido_em é nulo ou r.estado = 'cancelado': nada muda
+  r.concluido_em       := nulo
+  r.ultimo_reinicio_em := agora                       # o tempo entre a parada e a reabertura não conta
+  r.estado             := (r.violado_em é nulo ? 'em_curso' : 'violado')
+  restante             := r.meta_minutos - r.consumido_minutos
+  se restante > 0: r.prazo_em := somar(cal, agora, restante)
+  definir_proximo_marco(r)
+
 parar(r, agora, cancelado):                         # RN-312, RN-313
   r.consumido_minutos  := consumido_ate(r, agora)
   r.ultimo_reinicio_em := nulo; r.proximo_marco_em := nulo; r.concluido_em := agora
@@ -302,7 +311,8 @@ recalcular_calendario(r):                           # RN-319, mesma meta
   r.precisa_recalculo := falso
 
 definir_proximo_marco(r):
-  marcos := ordenar(distintos(definicao.alerta_percentuais ∪ {100}))
+  marcos := ordenar(distintos(definicao.alerta_percentuais ∪ {100}
+                              ∪ percentuais de regras_escalonamento ativas da definição))   # podem passar de 100
   p := menor m em marcos com m > r.ultimo_alerta_percentual
   se p é nulo ou r.ultimo_reinicio_em é nulo: r.proximo_marco_em := nulo; sair
   alvo := ceil(r.meta_minutos * p / 100.0) - r.consumido_minutos
@@ -329,7 +339,7 @@ avaliar_slas(lote):
           evento 'violar'; atividade 'sla_violado' (visibilidade 'interna')
           se definição de resolução, sem responsável e reatribuição ligada:
              atribuir ao coordenador do grupo (RN-326); sem coordenador: notificar administradores
-       senão:
+       senão:                                     # p < 100, ou p > 100 em relógio já violado (regras até 200%)
           evento 'alertar' com p; atividade 'sla_alerta' com dados {percentual: p}
           ações de regras_escalonamento ativas com percentual = p (RN-323, RN-324, RN-331)
        r.ultimo_alerta_percentual := p
@@ -370,18 +380,20 @@ A tela calcula percentual e tempo restante com a porta TypeScript (`consumido_at
 | Gravação | Na mesma transação: linhas em `fila_envios` (uma por destino e canal) com `id_evento` copiado de `eventos_atividade.id_evento` (coluna nova, SD-140) e a unicidade `(id_evento, canal, destino)` que o esquema já tem, linhas em `notificacoes_app`, linhas em `entregas_webhook` por assinatura ativa que assina o tipo, e `despachado_em = now()` no evento |
 | Agrupamento (RN-599) | Linha nova de registro comum ganha `proxima_tentativa_em = now() + 2 min`; se já existe linha `pendente` para o mesmo registro, destino e canal, a linha nova é absorvida por ela (`corpo` remontado com "3 atualizações em INC0004512") e o evento entra em `detalhes`. P1 e aprovação: `proxima_tentativa_em = now()` |
 
+**Avisos que não nascem de mudança de registro.** Lembrete de aprovação (SD-127), aviso de fechamento automático (SD-125), aviso de carrinho (SD-126), alerta de cota (SD-131) e aviso de webhook desativado (RN-597) não cabem em `eventos_atividade`, que exige `tarefa_id` e tem lista fechada de tipos. O job chama `enfileirarAviso(chave, destinatarios, modelo, dados)`, que, numa única transação, grava a chave em `lembretes_enviados` (SD-129) e, só se a chave for nova, grava as linhas de `fila_envios` e `notificacoes_app` com `id_evento` novo e `tipo_evento` do aviso (`aprovacao.lembrete`, `incidente.aviso_fechamento`, `carrinho.aviso_expiracao`, `instalacao.cota`, `webhook.desativado`). O conteúdo passa pelo mesmo serializador. A idempotência vem da chave, não do `id_evento`.
+
 ### SD-120. Envio, novas tentativas e dead-letter (MVP)
 
 | Tema | E-mail, Slack, Teams (`fila_envios`) | Webhook de saída (`entregas_webhook`) |
 | --- | --- | --- |
-| Garantia | Ao menos uma vez; a deduplicação é a unicidade `(id_evento, canal, destino)` antes do envio e o identificador do provedor (`id_externo`) depois; para e-mail, `Message-ID` estável por linha (RN-585) evita duplicado visível | Ao menos uma vez; receptor deduplica por `X-FeedSM-Id-Evento` (coluna `id_evento uuid`, SD-140), igual em todas as tentativas e no reenvio manual (RN-598) |
+| Garantia | Ao menos uma vez; a deduplicação é a unicidade `(id_evento, canal, destino)` antes do envio e o identificador do provedor (`id_externo`) depois; para e-mail, `Message-ID` estável por linha (RN-585) evita duplicado visível | Ao menos uma vez; receptor deduplica por `X-FeedSM-Id-Evento` (coluna `id_evento`, já no esquema), igual em todas as tentativas e no reenvio manual (RN-598) |
 | Sucesso | 2xx do provedor | 2xx |
 | Falha definitiva | 4xx de validação do provedor (endereço inválido, canal arquivado) | 4xx exceto 408 e 429 (RN-596) |
 | Nova tentativa | 1 min, 5 min, 30 min, 2 h, 6 h (5 tentativas além da primeira, cerca de 9 h); provedor de e-mail fora do ar não bloqueia o resto (RNF-021) | 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h (RN-596); `Retry-After` respeitado até 24 h |
 | Jitter | `atraso = base * (0,8 + 0,4 * aleatório())` (variação de 20%, a mesma de RN-596) | Igual |
-| Esgotou | `estado = 'dead_letter'` (novo valor, SD-140), fica 30 dias | Idem (RN-598) |
+| Esgotou | `estado = 'dead_letter'` (já previsto no esquema), fica 30 dias | Idem (RN-598) |
 | Supressão | `estado = 'suprimida'` quando o destinatário perdeu acesso entre o fan-out e o envio (RN-583) | Assinatura desativada: eventos novos não são enfileirados (RN-597) |
-| Desativação | Não se aplica; falhas em série de um canal geram alerta técnico (RNF-089) | 20 falhas definitivas ou mortas seguidas, ou nenhum sucesso em 72 h com pendentes: `desativada_por_falhas` (RN-597); exige contador e estado em `webhooks_saida` (SD-140) |
+| Desativação | Não se aplica; falhas em série de um canal geram alerta técnico (RNF-089) | 20 falhas definitivas ou mortas seguidas, ou nenhum sucesso em 72 h com pendentes: `desativada_por_falhas` (RN-597); usa `webhooks_saida.estado` e `falhas_consecutivas`, já no esquema, e `ultimo_sucesso_em` (SD-140) |
 | Reenvio manual | Administrador reenvia linha `dead_letter` ou `falhou`: volta a `pendente`, `tentativas` zera, mesmo `id_evento` | RN-598: mesmo `id_evento`, conteúdo atual da projeção pública, `X-FeedSM-Tentativa` incrementado |
 | Concorrência | SD-109, lote de 50, reserva de 120 s | SD-109, lote de 20, reserva de 60 s (timeout de 10 s por entrega, RN-595) |
 | Segurança | Conteúdo já montado pelo serializador; nenhum anexo de nota privada | SSRF conferido a cada entrega (RN-595), HMAC (CTRL-017) |
@@ -450,7 +462,7 @@ Reentrega da origem com a mesma `chave_deduplicacao` não cria INC novo (RN-571)
 
 ## 9. Tabela de jobs (SD-132)
 
-Horários em `America/Sao_Paulo`. O `pg_cron` usa o fuso do servidor (GMT por padrão no Supabase, **a verificar** em `cron.timezone`); as expressões abaixo estão convertidas para UTC (Brasil sem horário de verão). Os Schedules usam `timezone: "America/Sao_Paulo"`.
+Todos os jobs são MVP, exceto `cadeia_auditoria` (Fase 2). Horários em `America/Sao_Paulo`. O `pg_cron` usa o fuso do servidor (GMT por padrão no Supabase, **a verificar** em `cron.timezone`); as expressões abaixo estão convertidas para UTC (Brasil sem horário de verão). Os Schedules usam `timezone: "America/Sao_Paulo"`.
 
 | Job (`execucoes_job.nome`) | Gatilho | Frequência no Pro | Frequência no Hobby (desenvolvimento) | Duração esperada | Idempotência |
 | --- | --- | --- | --- | --- | --- |
@@ -483,17 +495,17 @@ Configuração dos Schedules (rascunho; propriedades conferidas na skill `vercel
     "app/api/interno/diario/route.ts":   { "experimentalTriggers": [{ "type": "schedule/v1beta" }], "maxDuration": 300 }
   },
   "schedules": {
-    "tique":            { "schedule": "* * * * *",   "jitter": 1, "function": "app/api/interno/tique" },
-    "lembretes":        { "schedule": "*/15 * * * *", "function": "app/api/interno/lembretes" },
-    "diario-demo":      { "schedule": "0 3 * * *",   "timezone": "America/Sao_Paulo", "function": "app/api/interno/diario" },
-    "diario-retencao":  { "schedule": "15 3 * * *",  "timezone": "America/Sao_Paulo", "function": "app/api/interno/diario" },
-    "diario-carrinho":  { "schedule": "30 3 * * *",  "timezone": "America/Sao_Paulo", "function": "app/api/interno/diario" },
-    "diario-cotas":     { "schedule": "0 6 * * *",   "timezone": "America/Sao_Paulo", "function": "app/api/interno/diario" }
+    "tique":            { "schedule": "* * * * *",   "jitter": 1, "function": "<saida-do-build>/interno/tique" },
+    "lembretes":        { "schedule": "*/15 * * * *", "function": "<saida-do-build>/interno/lembretes" },
+    "diario-demo":      { "schedule": "0 3 * * *",   "timezone": "America/Sao_Paulo", "function": "<saida-do-build>/interno/diario" },
+    "diario-retencao":  { "schedule": "15 3 * * *",  "timezone": "America/Sao_Paulo", "function": "<saida-do-build>/interno/diario" },
+    "diario-carrinho":  { "schedule": "30 3 * * *",  "timezone": "America/Sao_Paulo", "function": "<saida-do-build>/interno/diario" },
+    "diario-cotas":     { "schedule": "0 6 * * *",   "timezone": "America/Sao_Paulo", "function": "<saida-do-build>/interno/diario" }
   }
 }
 ```
 
-Pontos a confirmar na spec: o valor de `function` é o caminho de saída do build (sem `.func`), não o arquivo-fonte; uma função com gatilho `schedule/v1beta` não aceita rota pública nem outro gatilho; se uma mesma função puder ser alvo de vários Schedules, o handler distingue pelo `metadata.name`, senão cada rotina diária vira uma função. No Hobby, o `tique` precisa ser `*/15 * * * *` sem `jitter` (ou com 15); isso exige configuração por ambiente: o `vercel.ts` lê o plano de uma variável (`FEEDSM_PLANO_VERCEL=hobby|pro`) validada por `lib/env.ts`. Schedules novos nascem ativos em Production e inativos em Preview (skill `vercel:vercel-schedules`): o preview de QA liga o `tique` por tempo limitado (`vercel schedules enable tique --git-branch <ramo> --for 2h`). Em desenvolvimento local, `vercel dev` sobe um agendador local e `vercel schedules invoke tique --local` roda uma vez.
+Pontos a confirmar na spec: o valor de `function` é o caminho de saída do build relativo a `.vercel/output/functions` (sem `.func`), não o arquivo-fonte; o marcador `<saida-do-build>` é substituído pelo caminho que `vercel build` mostrar; uma função com gatilho `schedule/v1beta` não aceita rota pública nem outro gatilho; se uma mesma função puder ser alvo de vários Schedules, o handler distingue pelo `metadata.name`, senão cada rotina diária vira uma função. No Hobby, o `tique` precisa ser `*/15 * * * *` sem `jitter` (ou com 15); isso exige configuração por ambiente: o `vercel.ts` lê o plano de uma variável (`FEEDSM_PLANO_VERCEL=hobby|pro`) validada por `lib/env.ts`. Schedules novos nascem ativos em Production e inativos em Preview (skill `vercel:vercel-schedules`): o preview de QA liga o `tique` por tempo limitado (`vercel schedules enable tique --git-branch <ramo> --for 2h`). Em desenvolvimento local, `vercel dev` sobe um agendador local e `vercel schedules invoke tique --local` roda uma vez.
 
 Jobs do `pg_cron` são criados por migração (`cron.schedule('feedsm_sla', '* * * * *', 'select privado.executar_job_sql(''sla'')')`), com nome estável, e entram no teste de migração (CT-MIG-001).
 
@@ -506,7 +518,7 @@ Decisão registrada na [ADR 0024](../00-controle/registro-de-decisoes/0024-busca
 | SD-133 | **Postgres full text com acento ignorado.** Configuração de busca própria `public.feedsm_portugues`, cópia de `portuguese` com o dicionário `unaccent` antes do `portuguese_stem`. As colunas geradas `busca` de `tarefas`, `notas_publicas`, `notas_privadas` e `artigos` passam a usar `to_tsvector('public.feedsm_portugues'::regconfig, ...)`. Motivo: o solicitante digita "solicitacao", "manutencao", "nao imprime". A função `unaccent()` não pode entrar direto em coluna gerada porque não é imutável; `to_tsvector` com configuração explícita é aceito (ver o padrão abaixo; **conferir** na migração com `create table` de teste, documentação em https://www.postgresql.org/docs/current/unaccent.html e https://www.postgresql.org/docs/current/textsearch-configuration.html). Extensão `unaccent` disponível no Supabase **a verificar** em https://supabase.com/docs/guides/database/extensions | MVP |
 | SD-134 | **Pesos.** `numero` e `titulo` com peso A, `descricao` com peso B, corpo de nota com peso C. Número de registro digitado inteiro (`^(REQ|RITM|SCTASK|INC|ITASK|PRB|PTASK|CHG|CTASK|APR|KB)[0-9]{7}$`) vai direto por igualdade no índice único de `numero`, sem full text | MVP |
 | SD-135 | **RLS respeitada sempre.** A busca é uma função `public.buscar_registros(p_termo text, p_limite int)` com `security invoker`, chamada por `.rpc()` com o JWT da pessoa; a RLS de cada tabela filtra o resultado. Usa `websearch_to_tsquery('public.feedsm_portugues', p_termo)`, que aceita entrada crua sem erro de sintaxe (skill, `sql-e-acesso-a-dados.md`, seção `.textSearch()`). A busca em `notas_privadas` é uma segunda consulta, feita só quando `privado.eh_atendente()` é verdadeiro (ADR 0006): o solicitante nunca dispara consulta nessa tabela. O resultado traz número, título, estado e um trecho de `ts_headline` só de campos que a pessoa já pode ler; o trecho de nota privada aparece só para atendente | MVP |
-| SD-136 | **Desempenho.** Índices GIN já existem nas colunas `busca`. Limite de 20 resultados por tipo e ordenação por `ts_rank_cd` dentro dos 200 primeiros casamentos. Meta RNF-004: p95 até 1 s com 200 mil registros e 1 milhão de notas, medida no teste de carga (SD-170). Se a RLS por linha pesar na varredura do GIN, a primeira medida é filtrar por grupos do atendente antes do ranking, com índice composto; motor externo continua fora do MVP (P-018) | MVP |
+| SD-136 | **Desempenho.** Índices GIN já existem nas colunas `busca`. Limite de 20 resultados por tipo e ordenação por `ts_rank_cd` dentro dos 200 primeiros casamentos. Meta RNF-004: p95 até 1 s com 200 mil registros e 1 milhão de notas, medida no cenário C3 do teste de carga (`estrategia-de-testes.md` SD-169). Se a RLS por linha pesar na varredura do GIN, a primeira medida é filtrar por grupos do atendente antes do ranking, com índice composto; motor externo continua fora do MVP (P-018) | MVP |
 
 Padrão de migração (rascunho):
 
@@ -538,7 +550,7 @@ Volume estimado de `eventos_limite` no porte grande: login, busca e criação so
 
 ## 12. Alterações de esquema solicitadas (SD-140)
 
-Lista para a reconciliação de `05-dados/esquema-sql-inicial.sql` e `modelo-de-dados.md` (este documento não edita esses arquivos).
+Lista para a reconciliação de `05-dados/esquema-sql-inicial.sql` e `modelo-de-dados.md` (este documento não edita esses arquivos). Todos os itens são MVP. Conferida contra o esquema em 2026-12-05, depois da reconciliação feita em paralelo pela agente de dados.
 
 | Tabela | Alteração | Motivo |
 | --- | --- | --- |
@@ -552,7 +564,7 @@ Lista para a reconciliação de `05-dados/esquema-sql-inicial.sql` e `modelo-de-
 | `relogios_sla` | Colunas de SD-112 e índice `(proximo_marco_em) where proximo_marco_em is not null`; índice `idx_relogios_sla_vencimento` pode ser substituído pelo de marco | RN-308, RN-319, RN-321 |
 | `definicoes_sla` | Padrão de `alerta_percentuais` para `'{50,75}'` (SD-116) | RN-323 a RN-325 |
 | Colunas `busca` | Configuração `public.feedsm_portugues` e pesos (SD-133, SD-134) | Busca sem acento |
-| Segredos de Slack e Teams | Coluna cifrada para bot token do Slack e URL do Workflows do Teams (não encontrada no esquema), no formato da ADR 0023 | CTRL-018 |
+| Segredos de Slack e Teams | `grupos.canal_teams_url_cifrada` já existe: acrescentar `nonce` e `versao_chave` no formato da ADR 0023. Bot token e Signing Secret do Slack não têm coluna no esquema (onde guardar a instalação do app do Slack fica para a spec de Slack) | CTRL-018 |
 
 ## 13. Documentos que precisam acompanhar
 
