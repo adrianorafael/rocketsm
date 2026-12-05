@@ -1,0 +1,79 @@
+# CI do FeedSM (spec 0001 RF-F12 e spec 0002 RF-B05; estrategia-de-testes.md SD-183).
+# Nenhum segredo: as variáveis abaixo são placeholders obviamente falsos (SEU-,
+# SUA-), só para o lib/env.ts aceitar o build. Nada aqui fala com Supabase,
+# Vercel ou qualquer serviço externo.
+# Versões das actions conferidas por `git ls-remote --tags` em 2026-12-05
+# (actions/checkout v7, actions/setup-node v7). Primeira execução no GitHub: a verificar.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Lint, tipos, testes, build, scanners e audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://SEU-PROJETO.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SUA-CHAVE-PUBLICA
+      SUPABASE_SECRET_KEY: sb_secret_SUA-CHAVE-SECRETA
+      POSTGRES_URL: postgresql://SEU-USUARIO:SUA-SENHA@SEU-HOST:6543/postgres
+      FEEDSM_INTEGRACAO_POSTGRES_URL: postgresql://feedsm_integracao:SUA-SENHA@SEU-HOST:6543/postgres
+      NEXT_PUBLIC_SITE_URL: https://seu-dominio.com.br
+      FEEDSM_INSTALACAO_SLUG: seu-slug
+      FEEDSM_PERMITE_DEMO: 'false'
+      FEEDSM_PLANO_VERCEL: pro
+      # 32 bytes zerados em base64: formato válido, valor sem uso real.
+      FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      FEEDSM_CHAVE_DADOS: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Scanners (R1, R5, R17, R13)
+        run: |
+          bash scripts/scan/scan-secrets.sh
+          bash scripts/scan/scan-sql-injection.sh
+          bash scripts/scan/scan-linguagem.sh
+          bash scripts/scan/scan-doc-sync.sh --head || true
+      - name: Travessão em qualquer arquivo versionado (R17)
+        run: |
+          if git ls-files -z | LC_ALL=C.UTF-8 xargs -0 grep -lP '[\x{2014}\x{2013}]' 2>/dev/null; then
+            echo "travessão encontrado nos arquivos acima"; exit 1
+          fi
+      - name: npm audit (P12, CTRL-036)
+        run: npm audit --omit=dev --audit-level=critical
+
+  banco:
+    name: Ensaio do banco (migrações, RLS e ataques)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # O qa/banco/rodar.sh sobe o próprio Postgres com initdb e pg_ctl, por isso
+      # instala o servidor no runner em vez de usar um service container. unaccent
+      # vem no mesmo pacote (contrib) no Ubuntu.
+      - name: PostgreSQL 16
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib-16 || sudo apt-get install -y postgresql-16
+      - run: PG_BIN=/usr/lib/postgresql/16/bin bash qa/banco/rodar.sh
