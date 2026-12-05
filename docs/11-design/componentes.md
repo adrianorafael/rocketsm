@@ -1,0 +1,170 @@
+# Componentes do FeedSM
+
+Catálogo dos componentes da página `03 Componentes` do [arquivo Figma](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K): variantes, estados, propriedades e regras de uso. Etapa 3A, data de referência 05/12/2026.
+
+São 39 componentes e 72 ícones. No Figma, cada componente tem uma descrição com as regras de uso e de acessibilidade; este documento resume e organiza essas regras.
+
+## 1. Regras que valem para todos
+
+1. Tokens: toda cor, espaço, raio, texto e sombra vem das variáveis descritas em `fundamentos-e-tokens.md`. Nenhum componente tem valor de cor solto.
+2. Modos: todos funcionam nos modos claro e escuro e nas densidades confortável e compacta, pela troca de modo das coleções `cor` e `densidade`. Não há variante separada para isso (a exceção é o `CartaoKanban`, que também muda de conteúdo).
+3. Alvo: 44 px de altura mínima na densidade confortável (obrigatória em tela de toque) e 32 px na compacta (só a partir de 1024 px, para mouse e teclado).
+4. Foco: todo elemento interativo tem estado de foco com o anel `foco/anel` (2 px na cor da superfície e 2 px em `borda/foco`). O anel aparece na navegação por teclado.
+5. Nunca só cor: estado, prioridade, SLA, erro e visibilidade de nota têm sempre ícone ou forma e texto, além da cor.
+6. Texto: rótulos em português claro, com verbo no infinitivo nas ações ("Salvar", "Atribuir a mim"). Mensagem de erro diz o que aconteceu e como resolver.
+7. Nomes: componentes em PascalCase sem acento (`CampoTexto`); propriedades e valores em minúsculas sem acento (`estado=desabilitado`). Os mesmos nomes devem ser usados no código.
+8. As regras de teclado e de leitor de tela abaixo são especificação para a Fase 4. Ainda não foram testadas com tecnologia assistiva, porque dependem da implementação.
+
+### Estados pedidos e como cada componente os atende
+
+O pedido lista sete estados: padrão, hover, foco, ativo, desabilitado, carregando e erro. Nem todo estado faz sentido em todo componente. A tabela mostra o que existe e o que não se aplica, com o motivo.
+
+| Componente | Padrão | Hover | Foco | Ativo | Desabilitado | Carregando | Erro |
+|---|---|---|---|---|---|---|---|
+| `Botao` | sim | sim | sim | sim | sim | sim | não se aplica: o erro de uma ação aparece em toast ou faixa de aviso |
+| `BotaoIcone` | sim | sim | sim | sim | sim | sim | não se aplica, como no botão |
+| `CampoTexto` | sim | sim | sim | o ativo é o foco com cursor; há também `preenchido` | sim | sim | sim |
+| `AreaTexto` | sim | não desenhado: usa o mesmo hover do `CampoTexto` | sim | `preenchido` | sim | não se aplica: não há validação remota | sim |
+| `Selecao` | sim | sim | sim | `aberto` | sim | não se aplica: lista curta e local | sim |
+| `Combobox` | sim | não desenhado: usa o mesmo hover do `CampoTexto` | sim | lista aberta nos estados `carregando` e `sem-resultados` | sim | sim | sim |
+| `CaixaSelecao` | sim | sim | sim | o ativo é a troca entre `nao`, `sim` e `indeterminado` | sim | não se aplica: a troca é imediata | sim |
+| `Radio` | sim | sim | sim | o ativo é a troca de `selecionado` | sim | não se aplica | sim |
+| `Alternador` | sim | sim | sim | o ativo é a troca de `ligado` | sim | sim | não se aplica: falha ao salvar volta o alternador e mostra toast |
+| `DataHora` | sim | sim | sim | `aberto` | sim | não se aplica | sim |
+| `SeletorPessoa` | sim | não desenhado: usa o mesmo hover do `CampoTexto` | sim | lista aberta | sim | sim | sim |
+| `UploadAnexo` | `vazio` | sim | sim | `arrastando` | sim | ver `ArquivoAnexo` (`enviando`, `verificando`) | ver `ArquivoAnexo` (`bloqueado`, `erro`) |
+| `LinhaTabela` | sim | sim | sim | `selecionada` | não se aplica | sim (esqueleto) | não se aplica: erro de carga usa `EstadoVazio` |
+| `CabecalhoColuna` | sim | sim | sim | `ordenacao` crescente ou decrescente | não se aplica | não se aplica | não se aplica |
+| `CartaoKanban` | sim | sim | sim | `arrastando` | não se aplica | usa `Esqueleto` | não se aplica: a recusa de movimento aparece em toast |
+| `Aba` | sim | sim | sim | `selecionada` | sim | não se aplica | não se aplica |
+| `ItemMenu` | sim | sim | sim | o ativo é o mesmo visual do hover | sim | não se aplica | há a variante `perigo`, para ação destrutiva |
+| `ItemNav` | sim | sim | sim | `atual` | não se aplica: item sem permissão não aparece | não se aplica | não se aplica |
+| `NotaPublica`, `NotaPrivada` | sim | não se aplica | não se aplica | não se aplica | não se aplica | `enviando` | sim |
+
+Componentes sem estados de interação próprios (são conteúdo ou contêiner, e a interação está nos componentes dentro deles): `Avatar`, `EtiquetaEstado`, `EtiquetaPrioridade`, `IndicadorSLA`, `ArquivoAnexo`, `Migalhas`, `Paginacao`, `Menu`, `Tooltip`, `NavLateral`, `CabecalhoPortal`, `Modal`, `FolhaLateral`, `Toast`, `FaixaAviso`, `EstadoVazio`, `Esqueleto`, `EditorNota`, `ItemFeed`. As variantes que eles têm estão descritas em cada item abaixo.
+
+## 2. Botão
+
+### Botao
+
+- Variantes: `tipo` (primario, secundario, terciario, perigo) e `estado` (padrao, hover, foco, ativo, desabilitado, carregando). 24 variantes.
+- Propriedades: `rotulo` (texto), `com-icone` (liga ou desliga o ícone à esquerda), `icone` (troca o ícone).
+- Regras: um primário por tela ou por região. Secundário para ações alternativas, terciário para ações de baixo peso em barras e tabelas, perigo só para ação destrutiva ou irreversível, sempre com confirmação. Altura e padding seguem a densidade.
+- Carregando: o rótulo troca para o gerúndio da ação ("Salvando"), aparece o indicador e o botão não aceita novo clique, mas mantém o foco. No código: `aria-busy="true"` e `aria-disabled="true"`, sem remover o botão da ordem de tabulação.
+- Desabilitado: usar pouco. Preferir manter o botão ativo e explicar o que falta ao clicar. Quando usado, o motivo precisa estar escrito por perto.
+
+### BotaoIcone
+
+- Variantes: `estado` (padrao, hover, foco, ativo, desabilitado, carregando). Propriedade: `icone`.
+- Regras: exige nome acessível (`aria-label`) e `Tooltip` com o mesmo texto. Só para ações conhecidas e repetidas (fechar, mais ações, filtrar). Alvo de 44 px na densidade confortável e 32 px na compacta.
+
+## 3. Formulário
+
+Regras comuns: rótulo sempre visível acima do campo (o texto de exemplo não substitui o rótulo); texto de ajuda abaixo, ligado por `aria-describedby`; erro mostrado ao sair do campo ou ao enviar, com ícone e texto, ligado ao campo e com `aria-invalid`; campo obrigatório indicado por texto ("obrigatório"), não só por asterisco; ao enviar com erros, o foco vai para o resumo de erros ou para o primeiro campo com erro.
+
+| Componente | Variantes | Regras |
+|---|---|---|
+| `CampoTexto` | `estado`: padrao, hover, foco, preenchido, desabilitado, carregando, erro | Uma linha. Carregando é para validação remota (por exemplo, checar se um identificador já existe). |
+| `AreaTexto` | `estado`: padrao, foco, preenchido, desabilitado, erro | Várias linhas. Mostra o limite e a contagem de caracteres. Cresce com o conteúdo até 12 linhas e depois rola. |
+| `Selecao` | `estado`: padrao, hover, foco, aberto, preenchido, desabilitado, erro | Lista curta, até 7 opções. Para listas longas, usar `Combobox`. Abre com Enter, Espaço ou seta para baixo; fecha com Esc e devolve o foco. |
+| `Combobox` | `estado`: padrao, foco, carregando, sem-resultados, preenchido, desabilitado, erro | Busca em lista longa (padrão ARIA combobox com listbox). A busca começa após 2 caracteres, com espera de 250 ms. Setas movem o destaque, Enter escolhe, Esc fecha. Anuncia a quantidade de resultados para leitor de tela. |
+| `CaixaSelecao` | `marcado`: nao, sim, indeterminado. `estado`: padrao, hover, foco, desabilitado, erro. Propriedade `rotulo` | A área clicável inclui o rótulo. Indeterminado é para a seleção parcial de linhas da tabela. |
+| `Radio` | `selecionado`: nao, sim. `estado`: padrao, hover, foco, desabilitado, erro. Propriedade `rotulo` | Sempre em grupo com legenda (`fieldset` e `legend`). Setas movem a seleção dentro do grupo. De 2 a 5 opções; acima disso, usar `Selecao`. |
+| `Alternador` | `ligado`: nao, sim. `estado`: padrao, hover, foco, desabilitado, carregando. Propriedade `rotulo` | Para configuração que vale na hora, sem botão Salvar (`role="switch"`). O estado aparece por posição, ícone e texto Ligado ou Desligado, nunca só por cor. |
+| `DataHora` | `estado`: padrao, hover, foco, aberto, preenchido, desabilitado, erro | Aceita digitação no formato dd/mm/aaaa hh:mm e escolha no calendário. A semana começa no domingo. Hoje tem contorno; o dia escolhido tem fundo sólido. Navegação por setas no calendário; PageUp e PageDown trocam o mês. |
+| `SeletorPessoa` | `estado`: padrao, foco, carregando, selecionado, sem-resultados, desabilitado, erro | Para beneficiários, responsável e aprovadores. Busca por nome ou e-mail e mostra área e e-mail para diferenciar homônimos. Cada pessoa escolhida vira uma etiqueta removível (Backspace remove a última). |
+| `UploadAnexo` | `estado`: vazio, hover, foco, arrastando, desabilitado | Envio por arrastar e soltar e por botão (o botão é o caminho de teclado). Informa tipos e tamanho aceitos antes do envio ("PDF, PNG, JPG ou DOCX. Até 20 MB por arquivo."; os limites reais vêm da configuração). |
+| `ArquivoAnexo` | `estado`: enviando, verificando, liberado, bloqueado, erro | Linha de arquivo com o estado da verificação antivírus, sempre com ícone e texto. Arquivo em verificação não pode ser baixado. Arquivo bloqueado não entra no registro e gera evento de auditoria. A mudança de estado é anunciada por região viva (`aria-live="polite"`). |
+
+No Figma, `DataHora`, `SeletorPessoa`, `UploadAnexo` e `ArquivoAnexo` ficam na seção Dados do registro.
+
+## 4. Dados do registro
+
+### EtiquetaEstado
+
+- Variantes: `estado`, com os 29 estados canônicos do glossário, pelo valor técnico: novo, aberto, aberta, pendente, rascunho, aguardando_aprovacao, em_espera, em_atendimento, em_analise, causa_identificada, erro_conhecido, avaliacao, agendada, em_implementacao, em_revisao, resolvido, concluido, concluida, aprovada, publicado, nao_concluido, nao_concluida, rejeitado, rejeitada, fechado, fechada, cancelado, cancelada, arquivado.
+- Cada estado tem ícone próprio e rótulo. A cor só reforça o grupo: na fila (anil), em andamento (anil), aguardando alguém (âmbar), resultado positivo (verde), resultado negativo (vermelho), encerrado ou inativo (neutro).
+- Regras: o rótulo vem do glossário. O administrador pode mudar o rótulo, não a lista de estados. Formas masculina e feminina existem porque o rótulo concorda com o tipo de registro (incidente fechado, requisição fechada). Não usar a etiqueta como botão.
+
+### EtiquetaPrioridade
+
+- Variantes: `prioridade` (p1, p2, p3, p4).
+- O código P1 a P4, o nome (Crítica, Alta, Média, Baixa) e a quantidade de barras cheias (4, 3, 2, 1) informam a prioridade sem depender de cor. P1 é a única com fundo sólido.
+
+### IndicadorSLA
+
+- Variantes: `formato` (compacto, detalhado) e `estado` (no-prazo, em-risco, violado, pausado).
+- Compacto para linhas de fila e cartões; detalhado para o painel do registro, com barra de progresso, meta e horário de vencimento.
+- Em risco começa em 75% do prazo. Cada estado tem ícone e texto com o tempo ("Vence em 42 min", "Atrasado há 1 h 15 min"); o pausado tem contorno tracejado e diz o motivo.
+- O texto é atualizado por `aria-live="polite"` só quando o estado muda, para não interromper a leitura a cada minuto.
+
+### Avatar
+
+- Variantes: `tamanho` (p de 24 px, m de 32 px, g de 40 px) e `tipo` (iniciais, generico).
+- Sem foto no MVP. O nome completo sempre aparece ao lado ou em tooltip; sozinho, o avatar é decorativo (`aria-hidden`).
+
+## 5. Listas e navegação no conteúdo
+
+| Componente | Variantes | Regras |
+|---|---|---|
+| `CartaoKanban` | `densidade`: confortavel, compacto. `estado`: padrao, hover, foco, arrastando. Propriedade `titulo` | Mostra número, prioridade, título, SLA e responsável. Arrastar tem alternativa de teclado: Espaço pega o cartão, setas movem entre colunas, Espaço solta, Esc cancela. O menu do cartão também oferece Mover para. Soltar em coluna não permitida pelo workflow é recusado com mensagem. |
+| `CabecalhoColuna` | `ordenacao`: nenhuma, crescente, decrescente. `estado`: padrao, hover, foco. Propriedade `rotulo` | É um botão dentro do `th`, com `aria-sort`. O ícone muda de forma conforme a ordem e a coluna ordenada tem texto mais escuro. |
+| `LinhaTabela` | `estado`: padrao, hover, foco, selecionada, carregando | A altura segue `densidade/linha/altura` (56 ou 40 px). O número do registro é o link para o detalhe; a linha inteira não é clicável, para não competir com a caixa de seleção e com as ações. Selecionada tem fundo e caixa marcada. |
+| `Aba` | `estado`: padrao, hover, foco, selecionada, desabilitada. Propriedade `rotulo` | `role="tab"` dentro de `tablist`. A selecionada tem barra inferior de 3 px e texto mais escuro. Setas trocam de aba; Tab entra no painel. Pode ter contador. |
+| `Migalhas` | `formato`: completo, recolhido | `nav` com nome acessível. O último item é a página atual, sem link, com `aria-current="page"`. Em 360 px mostra só o nível anterior, com seta de voltar. |
+| `Paginacao` | `posicao`: inicio, meio, fim | `nav` com nome acessível. Mostra o intervalo e o total ("Mostrando 1 a 25 de 312 registros"). A página atual tem fundo sólido e `aria-current="page"`. Anterior e Próxima ficam desabilitados nas pontas. As reticências não são clicáveis. |
+| `ItemMenu` | `estado`: padrao, hover, foco, desabilitado, perigo. Propriedade `rotulo` | `role="menuitem"`, com ícone, rótulo e atalho opcional. Ação destrutiva usa cor e ícone e fica separada no fim do menu. |
+| `Menu` | componente único | `role="menu"`. Abre abaixo do botão que o chamou, fecha com Esc e devolve o foco. Setas percorrem os itens. Item desabilitado continua visível, para explicar o que falta. |
+| `Tooltip` | `posicao`: acima, abaixo. Propriedade `texto` | Para nomear botão só com ícone e mostrar atalho. Aparece em hover e em foco depois de 500 ms e some com Esc. Nunca carrega informação essencial nem conteúdo interativo. |
+
+## 6. Estrutura e retorno
+
+| Componente | Variantes | Regras |
+|---|---|---|
+| `ItemNav` | `estado`: padrao, hover, foco, atual. Propriedade `rotulo` | Item da navegação lateral do atendimento. O atual tem fundo mais claro, texto branco, barra Brasa de 3 px à esquerda e `aria-current="page"`. O foco usa contorno branco de 2 px, que contrasta com o fundo Tinta. |
+| `NavLateral` | `formato`: expandida, recolhida | Navegação da área de atendimento, sobre Tinta. Expandida (248 px) a partir de 1280 px; recolhida (64 px) entre 1024 e 1279 px, com tooltip em cada ícone; abaixo de 1024 px vira folha lateral aberta pelo botão de menu. O seletor no topo troca o grupo de atendimento. |
+| `CabecalhoPortal` | `largura`: 1280, 360 | Cabeçalho do portal de serviços. O logotipo e o nome vêm da configuração de cada portal; a marca FeedSM é o padrão. O sino abre o feed pessoal; o ponto Brasa indica novidade e vem com texto para leitor de tela ("Feed, 3 novidades"). Em 360 px a navegação vai para o menu e a busca abre em tela cheia. |
+| `Modal` | `tipo`: padrao, perigo | `dialog` com `aria-modal` e título ligado por `aria-labelledby`. Só para decisão que bloqueia o fluxo. O foco entra no primeiro campo, fica preso dentro do modal e volta ao botão de origem ao fechar. Esc fecha. O véu atrás usa `superficie/veu`. Em 360 px ocupa a tela inteira. No tipo perigo, o botão de confirmação repete o verbo do título e o foco inicial fica em Voltar. |
+| `FolhaLateral` | componente único | Painel que desliza da direita, para filtros, detalhes rápidos e edição sem sair da lista. Mesmo comportamento de foco do modal. Rodapé fixo com as ações. Em 360 px ocupa a tela inteira. |
+| `Toast` | `tom`: sucesso, informacao, alerta, critico | Confirma o que acabou de acontecer, no canto inferior. Fica 6 segundos (10 quando tem ação) e pausa com hover ou foco. Sucesso e informação usam `role="status"`; alerta e crítico usam `role="alert"`. Não usar para erro que exige correção em formulário. |
+| `FaixaAviso` | `tom`: informacao, sucesso, alerta, critico, demonstracao | Aviso no topo da página ou de uma seção, para o que a pessoa precisa saber antes de agir. Cada tom tem ícone, fundo e borda próprios. A faixa de modo demonstração é fixa no topo de todas as telas enquanto houver dados fictícios, não pode ser fechada e só mostra o link de remoção para administradores. |
+| `EstadoVazio` | `tipo`: vazio, sem-resultados, erro, sem-permissao | Sempre diz o que aconteceu e oferece o próximo passo. Sem ilustração: ícone simples, título e uma frase. A mensagem de sem permissão não revela dados do registro além do número. |
+| `Esqueleto` | `tipo`: texto, cartao, linha | Reserva o mesmo espaço do conteúdo final, para o leiaute não saltar. A região tem `aria-busy` e um texto Carregando para leitor de tela. Com movimento reduzido, fica estático. |
+
+## 7. Conversa e feed
+
+A diferença entre nota pública e nota privada é a regra de segurança mais importante da interface: uma nota privada publicada por engano expõe informação interna para a pessoa atendida. Por isso a diferença não depende de cor.
+
+| Sinal | Nota pública | Nota privada |
+|---|---|---|
+| Rótulo | "Nota pública", com ícone de balão | "Nota privada", com ícone de cadeado, em faixa superior cheia |
+| Texto de apoio | Quem recebe a notificação | "Só a equipe de atendimento vê. Não vai por e-mail nem aparece no portal." |
+| Borda | Contínua, de 1 px, com barra lateral anil | Tracejada, de 2 px, sem barra lateral |
+| Fundo | Neutro (superfície elevada) | Ameixa suave (`estado/privado/fundo`) |
+| Leitor de tela | O nome do bloco começa com "Nota pública de" e o nome do autor | O nome do bloco começa com "Nota privada de" e o nome do autor; a faixa não é decorativa |
+| Tons de cinza e daltonismo | A barra lateral e a ausência de faixa continuam visíveis | A faixa escura, o cadeado e o tracejado continuam visíveis |
+
+| Componente | Variantes | Regras |
+|---|---|---|
+| `NotaPublica` | `estado`: padrao, enviando, erro. Propriedade `texto` | Faz parte da conversa com a solicitante e o beneficiário e gera notificação. |
+| `NotaPrivada` | `estado`: padrao, enviando, erro. Propriedade `texto` | Só agentes com acesso ao registro veem. Nunca sai por e-mail, webhook ou feed da solicitante. A cor ameixa é exclusiva dela. |
+| `EditorNota` | `visibilidade`: publica, privada | A visibilidade é escolhida antes de escrever e muda o editor inteiro: fundo, borda, texto que diz quem vai ler e rótulo do botão. O botão diz para quem a nota vai ("Enviar para Carla Mendes") ou que ela é privada ("Salvar nota privada"), o que previne o envio de nota interna à solicitante. A escolha padrão vem da preferência do agente e nunca muda sozinha no meio da digitação. Ctrl + Enter envia. |
+| `ItemFeed` | `tipo`: nota-publica, mudanca-estado, aprovacao, sla, conclusao. `lido`: nao, sim. Propriedade `titulo` | Item do feed pessoal. O nó na linha do tempo tem ícone por tipo. Item novo tem título em negrito, o ponto Brasa (o mesmo da marca) e a palavra Novo. Nota privada nunca aparece no feed da solicitante. A aprovação pode ser decidida no próprio item. |
+
+Verificação feita: os sinais de forma (faixa, cadeado, tracejado, rótulo) foram conferidos por inspeção visual da designer no modo claro e no escuro. Não foi feita simulação instrumentada de daltonismo nem teste com leitor de tela. As duas verificações ficam para a etapa de telas e para a Fase 4.
+
+## 8. Ícones
+
+72 ícones da biblioteca Lucide, como componentes com o nome `icone/<nome-no-lucide>` (por exemplo `icone/circle-check`). Tamanhos e traços em `fundamentos-e-tokens.md`, seção 12.
+
+## 9. Modos e densidades
+
+A última seção da página mostra o mesmo conjunto de componentes em quatro combinações: claro confortável, escuro confortável, claro compacto e escuro compacto. As amostras usam os mesmos componentes, só com o modo das coleções trocado, e servem de conferência de que nenhum valor ficou fora das variáveis.
+
+## 10. Limites conhecidos
+
+1. Três campos não têm a variante hover desenhada: `AreaTexto`, `Combobox` e `SeletorPessoa`. O hover deles é o mesmo do `CampoTexto`. Fica como pendência desenhar essas variantes se a etapa de telas mostrar necessidade.
+2. Propriedades de troca de ícone e de texto são compartilhadas entre as variantes de um conjunto no Figma. Por isso alguns conjuntos não oferecem troca de ícone por propriedade (por exemplo `ItemMenu` e `Toast`): o ícone é fixo por variante.
+3. Os estados são variantes estáticas. Não há protótipo com transições nesta etapa.
+4. Na amostra de tabela, as linhas repetem o mesmo registro de exemplo. Dados variados entram na etapa de telas.
+5. Componentes previstos para as próximas etapas, quando as telas pedirem: item de catálogo, linha do tempo do registro completa, gráfico de relatório e construtor de formulário.
