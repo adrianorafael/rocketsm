@@ -1,0 +1,84 @@
+# Instruções para agentes de IA: FeedSM
+
+Este arquivo é a memória que a próxima sessão não tem.
+
+## Siga o padrão de desenvolvimento
+
+Este projeto é construído sob o
+**[Development Pattern for Web Apps](https://github.com/adrianorafael/development-pattern-for-web-apps)**.
+Carregue essa skill antes de escrever, revisar, testar, publicar ou implantar qualquer
+código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusive as
+"minúsculas". As que mais pesam aqui:
+
+- **R1**: nenhum segredo, URL ou chave real no repositório.
+- **R3**: spec antes do código, em `specs/<nnnn>-<slug>.md`, com portão de aprovação.
+- **R4**: nunca inventar API de Next.js, Supabase ou Vercel: conferir em `node_modules/**/*.d.ts`, em `node_modules/next/dist/docs/` ou na doc oficial, e marcar "a verificar" o que não deu para conferir.
+- **R10**: toda migração compatível com a versão anterior do código.
+- **R17**: texto em português do Brasil, **sem travessão** (U+2014 e U+2013) em nada: código, comentários, docs, mensagens. Confira com `LC_ALL=C.UTF-8 grep -rnP "[\x{2014}\x{2013}]" --exclude-dir=node_modules --exclude-dir=.git .`
+- **R18**: nenhuma atribuição de IA em commit, pull request, README ou código. O hook `commit-msg` recusa.
+- **R19**: quem escreve não aprova.
+
+**Código sem documentação atualizada não está concluído** (R13): comentários, TSDoc, README, `.env.example`, `docs/`, CHANGELOG e `git grep` por cada nome alterado.
+
+## Este projeto especificamente
+
+| | |
+| --- | --- |
+| **Stack** | Next.js 16.5 (App Router) + React 19.3 + Tailwind 4.3 + Supabase, na Vercel. TypeScript 6.0 e ESLint 9 por faixa de peer dos plugins (ver CHANGELOG) |
+| **Nível de segurança (R7)** | **N3** (P-001): dados pessoais de terceiros e de infraestrutura. Squad de oito papéis e revisor humano no portão de release; com uma pessoa só, risco aceito R-004 |
+| **Documentação de produto** | `docs/` (índice em `docs/00-controle/README.md`). `docs/00-controle` e `docs/11-design` só se editam com pedido explícito |
+| **Banco** | Supabase. `supabase/migrations/` é a fonte canônica (spec 0002); `docs/05-dados` é referência histórica. Ainda não há projeto hospedado |
+| **Autorização** | RLS em toda tabela de `public` **e** conferência no servidor (CTRL-001) |
+| **Versão** | campo `version` do `package.json` |
+| **Configuração** | `lib/env.ts` valida (SD-066, SD-067); `.env.example` lista; valores no painel da Vercel |
+| **Scanners** | Os quatro em `scripts/scan/`, cópia adaptada dos da skill (ver "Armadilhas") |
+| **Hooks** | Versionados em `.githooks/`. Instale só neste repositório: `git config core.hooksPath .githooks`. Nunca mexa na configuração global do git |
+
+## Convenções deste repositório
+
+- Nomes de tabelas, colunas, funções, variáveis e arquivos em **português**.
+- Camadas da ADR 0025: `app/` (Route Handlers, páginas, Server Actions) chama `lib/casos-de-uso/`; o caso de uso recebe um `ContextoExecucao` (SD-006) com `dados` criado por `criarAcessoDados(cliente)`; `lib/dominio/` é puro (não importa Next, Supabase nem `lib/dados`); só `lib/dados/` fala com o banco. O lint recusa as importações erradas.
+- No lugar do `lib/db.ts` da skill: `lib/dados/` (consultas) e `lib/supabase/servidor.ts` (cliente com a chave publishable e cookies). Cliente admin e secret key só em jobs, scripts e `lib/supabase/admin.ts` (ainda não existe).
+- Nenhum `process.env` fora de `lib/env.ts` (CT-031). Variável nova entra no esquema, no `.env.example` e no painel no mesmo commit.
+- Servidor usa `getClaims()`, nunca `getSession()` (CTRL-024, CT-033).
+- Log só por `lib/observabilidade` (`log.info('modulo.acao', {...})`), com a lista fechada de campos da SD-080. `console` é recusado pelo lint fora dali.
+- URLs internas só por `rota()` de `lib/rotas.ts` (SD-065). Rota renomeada mantém 301 em `next.config.ts`.
+- Interceptação em `proxy.ts` (Next 16). Hoje: correlação, nonce de CSP e manutenção. Sessão vem com a spec de autenticação.
+- Migrações em `supabase/migrations/<AAAAMMDDHHMMSS>_<verbo>_<objeto>.sql`, por `npx supabase migration new`, tabela nova com RLS no mesmo arquivo, nunca editar migração aplicada. `supabase/config.jsonc` (formato do CLI 3.5.0), não `config.toml`.
+- Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e `tests/rls/`, do QA. Casos numerados nas specs (`CT-nnn`, `CT-Bnn`).
+- `package-lock.json` versionado; `npm ci` na CI; versões exatas; pacote novo conferido com `npm view`.
+
+## Armadilhas já encontradas aqui
+
+- `scan-linguagem.sh` da skill tem travessões literais no próprio código; a cópia daqui usa `$'\xe2\x80\x94'` e `$'\xe2\x80\x93'`.
+- `scan-secrets.sh` acusa todo `.sql` versionado; a cópia daqui respeita `.secretscanignore` também nessa conferência. Cada caminho ignorado tem o motivo escrito (personas, e-mails e IPs fictícios da documentação).
+- A CSP com nonce só funciona com renderização dinâmica: `app/layout.tsx` chama `await connection()`.
+- `scripts/seed.ts` roda direto no Node (remoção de tipos): sem o apelido `@/`, sem `lib/env.ts` e só com sintaxe de tipo apagável.
+- O ensaio do banco (`qa/banco/rodar.sh`) roda com stubs do Supabase: papéis, Storage, Realtime e gancho de token reais ficam a verificar num projeto.
+
+## Comandos
+
+```bash
+npm ci
+git config core.hooksPath .githooks
+npm run dev
+npm run lint && npm run typecheck && npm test && npm run build
+npm run scan                     # os quatro scanners
+npm run db:ensaio                # migrações + 620 verificações num Postgres 16 local
+npm audit --omit=dev --audit-level=critical
+
+# Com o Supabase CLI (exige Docker ou projeto vinculado)
+npx supabase start && npm run db:reset:local
+npm run db:tipos                 # types/banco.ts do banco local
+npm run db:status                # supabase migration list --remote
+npm run db:migrate:conferir      # supabase db push --remote --dry-run
+```
+
+## O que NUNCA fazer aqui
+
+- Commitar `.env*` (fora `.env.example`), `.vercel/`, dumps ou `node_modules`.
+- Desligar a RLS, pôr a secret key no cliente ou usar `--no-verify`.
+- Rodar migração em produção sem backup conferido; rodar migração dentro do build; `supabase db reset --remote`.
+- Pôr `--yes` num script do Supabase CLI ou trocar o vínculo para produção.
+- Construir tela sem a spec e o design aprovados.
+- Deixar `Co-Authored-By`, "Generated with" ou link de sessão entrar no histórico (R18).

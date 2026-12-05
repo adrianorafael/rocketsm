@@ -2,10 +2,33 @@
 
 Sistema de gerenciamento de serviços de TI (ITSM) para Service Desk e processos ITIL de requisição, incidente, problema e mudança, instalado de forma isolada para cada empresa.
 
-Estado: **planejamento** (Fase 1). Ainda não há código de aplicação.
+Estado: **fundação** (Fase 5, versão 0.1.0, não publicada). Há ambiente validado, logs, cabeçalhos de segurança, página de manutenção, `GET /api/saude` e o banco em migrações versionadas. Ainda não há tela de negócio.
 
 - Documentação e índice: [docs/00-controle/README.md](docs/00-controle/README.md)
 - Premissas e decisões de abertura: [docs/00-controle/lacunas-e-premissas.md](docs/00-controle/lacunas-e-premissas.md)
 - Pendências que dependem do Product Owner: [docs/00-controle/pendencias.md](docs/00-controle/pendencias.md)
+- Specs: [specs/](specs/) · Instruções para agentes: [AGENTS.md](AGENTS.md) · Onde mudar cada coisa: [docs/manutencao.md](docs/manutencao.md) · Mudanças: [CHANGELOG.md](CHANGELOG.md)
 
-Stack planejada: Next.js (App Router, TypeScript) na Vercel, Supabase (Postgres com RLS, Auth, Storage, Realtime), Tailwind, Zod, Vitest e Playwright.
+## Stack
+
+Next.js 16 (App Router, TypeScript estrito) e React 19 na Vercel, Tailwind 4, Supabase (Postgres com RLS, Auth, Storage, Realtime), Zod e Vitest. Node 22.18 ou mais novo.
+
+## Comandos
+
+```bash
+npm ci
+cp .env.example .env.local      # só para o stack local; os valores reais vêm de `vercel env pull .env.local`
+git config core.hooksPath .githooks   # hooks versionados de pre-commit e commit-msg, só neste repositório
+
+npm run dev                     # desenvolvimento
+npm run check:env               # confere as variáveis (o build também confere, no prebuild)
+npm run lint && npm run typecheck && npm test && npm run build
+npm run scan                    # os quatro scanners de scripts/scan/
+npm run db:ensaio               # qa/banco/rodar.sh: migrações + 620 verificações de RLS num Postgres 16 local
+```
+
+Banco: as migrações em `supabase/migrations/` são a fonte canônica. Os comandos `db:migrate`, `db:status`, `db:tipos` e `db:reset:local` usam o Supabase CLI e exigem um projeto vinculado ou o stack local (Docker). Ver [qa/banco/README.md](qa/banco/README.md) e a [spec 0002](specs/0002-banco-e-rls.md).
+
+## Variáveis de ambiente
+
+Todas listadas em [.env.example](.env.example) e validadas por [lib/env.ts](lib/env.ts) (SD-066, SD-067). Nunca coloque valor real no repositório.

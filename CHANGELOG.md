@@ -1,0 +1,36 @@
+# Changelog
+
+Todas as mudanças relevantes do **FeedSM** são registradas aqui.
+
+Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+Versionamento: [SemVer](https://semver.org/lang/pt-BR/), aplicado como a regra **R13** do
+[Development Pattern for Web Apps](https://github.com/adrianorafael/development-pattern-for-web-apps)
+define: "quebrar" significa quebrar para **quem usa o aplicativo**.
+
+A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
+tag do Git.
+
+## [Não publicado]
+
+### Adicionado
+- Verificação de saúde em `/api/saude` para monitor externo: responde só "ok" ou "falha" (spec 0001).
+- Página de manutenção: com a instalação em manutenção, toda página responde 503 com aviso e tempo de espera sugerido.
+- Cabeçalhos de segurança em toda resposta e política de conteúdo (CSP) com nonce, em modo de relatório nesta versão.
+- Logs estruturados com id de correlação em cada requisição, sem segredo nem dado pessoal.
+- Validação do ambiente: o app não sobe sem as variáveis obrigatórias e diz quais faltam.
+- Redirecionamentos 301 das rotas antigas da SD-064.
+
+### Migrações
+- Treze migrações em `supabase/migrations/`, de `20261205120000_cria_extensoes_e_esquemas.sql` a `20261205121200_cria_buckets_e_politicas_do_storage.sql`: o esquema inicial e as políticas de RLS da Fase 2, sem mudança de conteúdo (spec 0002). Criação inicial, aditiva, idempotente. As políticas vêm em migrações próprias, depois das tabelas; entre uma e outra, as tabelas ficam fechadas pela RLS.
+
+### Configuração
+- Todas as variáveis da SD-066 em `.env.example`, validadas por `lib/env.ts`.
+- `FEEDSM_MANUTENCAO` (nova, fora da SD-066): `true` liga a página de manutenção.
+- `supabase/config.jsonc` para o stack local do Supabase CLI 3.5.0.
+
+### Dependências
+- `next` 16.5.0, `react` e `react-dom` 19.3.1: o framework (ADR da stack).
+- `@supabase/supabase-js` 2.120.0 e `@supabase/ssr` 0.12.7: cliente do Supabase com sessão por cookie.
+- `zod` 4.6.7: validação do ambiente e das respostas do banco.
+- `server-only` 0.0.1: impede que `lib/env.ts` e o cliente de servidor entrem no pacote do navegador.
+- Desenvolvimento: `typescript` 6.0.3 (o 7 ainda não é aceito por `eslint-config-next`), `eslint` 9.39.5 (os plugins de React, import e acessibilidade ainda não aceitam o 10), `eslint-config-next` 16.5.0, `tailwindcss` e `@tailwindcss/postcss` 4.3.5, `vitest` 5.1.2, `supabase` (CLI) 3.5.0, `@types/node` 22.20.7, `@types/react` 19.3.3, `@types/react-dom` 19.3.0.
