@@ -88,6 +88,7 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-047 | **Importação de usuários por CSV limitada a 2.000 linhas** (RF-323, RN-513). | Divergência com `painel-de-administracao.md`. |
 | P-048 | **Aprovação por maioria fica na Fase 2.** No MVP, os modos são todos, qualquer um e sequencial, conforme 03. | Só aparecia em `painel-de-administracao.md`. |
 | P-049 | **Kanban configurado em dois níveis**: o administrador cuida das visões globais em `/administracao/kanban` (TELA-223), e o coordenador das visões do próprio grupo, pela tela do kanban. Rotas novas: `/administracao/integracoes/entrada/nova` e `/administracao/integracoes/canais`. Na administração, a NavLateral fica recolhida e há uma subnavegação de 224 px. | Etapa 3B-3b. |
+| P-050 | **Fases 4 e 5 começam antes do fechamento do G3.** Com a Designer parada por cota até 2026-12-08, segue o que não depende de decisão visual: a base da Fase 5 sem interface (bootstrap, migrações a partir do esquema, `qa/banco` no CI, specs de fundação) e o trabalho documental da 3B-4, marcado "a conferir pela designer". O G3 continua aguardando. O G4 só fecha depois da revisão de fidelidade pela Designer. Tela com conteúdo sabidamente errado no Figma é construída com o conteúdo decidido e registrada no relatório de fidelidade como divergência pendente no Figma. | Instrução do Product Owner de trabalhar sem parar (G1). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
