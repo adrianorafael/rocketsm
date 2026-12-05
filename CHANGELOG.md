@@ -14,6 +14,11 @@ tag do Git.
 
 ## [0.2.0] - 2026-12-05
 
+### Adicionado
+- Sessão renovada a cada requisição, sem deslogar quem está usando o app (spec 0003).
+- Autorização no servidor: papel e lote lidos sempre do banco; sem o papel, 403 na própria página; a área de administração responde 404 a quem não é administrador e registra a tentativa.
+- Segundo fator exigido para os papéis que a política da instalação define.
+
 ### Segurança
 - A troca de senha só é dada como concluída quando a senha mudou de fato: chamar o banco direto não zera mais a pendência nem conclui a instalação do primeiro administrador. O registro de login na auditoria só aceita um login com senha recente, uma vez por sessão.
 
@@ -23,6 +28,7 @@ tag do Git.
 
 ### Configuração
 - `supabase/config.jsonc`: segundo fator por aplicativo autenticador (TOTP) ligado no stack local e `/redefinir-senha` aceito como destino do link de recuperação.
+- `experimental.authInterrupts` ligado em `next.config.ts`, para o 403 na própria página.
 
 ### Dependências
 - `postgres` 3.4.10: driver Postgres para o contador de limite de taxa em `public.eventos_limite`, pela conexão `POSTGRES_URL` (spec 0003). A 4.x não foi adotada: a skill cita a 3, e a `v3-latest` é a linha mantida.

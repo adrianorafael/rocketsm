@@ -8,6 +8,18 @@ import { cabecalhosDeSeguranca } from '@/next.config';
 
 vi.mock('server-only', () => ({}));
 
+/** Renovação simulada: o proxy não fala com o Supabase nos testes. */
+const renovacao = vi.hoisted(() => ({
+  chamadas: 0,
+  resultado: { logado: false, cookies: [] as { name: string; value: string; options: Record<string, unknown> }[], cabecalhos: {} as Record<string, string> },
+}));
+vi.mock('@/lib/supabase/proxy', () => ({
+  renovarSessaoNoProxy: async () => {
+    renovacao.chamadas++;
+    return renovacao.resultado;
+  },
+}));
+
 async function carregarProxy(manutencao: 'true' | 'false') {
   vi.resetModules();
   aplicarAmbiente(vi.stubEnv, { FEEDSM_MANUTENCAO: manutencao });
@@ -25,7 +37,7 @@ describe('manutenção (RF-F08)', () => {
 
   test('ligada: reescreve para /manutencao com 503, Retry-After e sem cache (CT-023)', async () => {
     const proxy = await carregarProxy('true');
-    const r = proxy(new NextRequest('https://seu-dominio.com.br/filas'));
+    const r = await proxy(new NextRequest('https://seu-dominio.com.br/filas'));
     expect(r.status).toBe(503);
     expect(new URL(r.headers.get('x-middleware-rewrite')!).pathname).toBe('/manutencao');
     expect(r.headers.get('retry-after')).toBe('600');
@@ -34,7 +46,7 @@ describe('manutenção (RF-F08)', () => {
 
   test('ligada: /api/saude continua passando, para o monitor medir (CT-024)', async () => {
     const proxy = await carregarProxy('true');
-    const r = proxy(new NextRequest('https://seu-dominio.com.br/api/saude'));
+    const r = await proxy(new NextRequest('https://seu-dominio.com.br/api/saude'));
     expect(r.status).toBe(200);
     expect(r.headers.get('x-middleware-rewrite')).toBeNull();
   });
@@ -44,7 +56,7 @@ describe('correlação e CSP no proxy (RF-F05, RF-F07)', () => {
   test('id de correlação e CSP com nonce na requisição e na resposta (CT-025)', async () => {
     const proxy = await carregarProxy('false');
     const id = '0b9e6c1e-1f2a-4c3d-8e4f-5a6b7c8d9e0f';
-    const r = proxy(new NextRequest('https://seu-dominio.com.br/', { headers: { 'x-feedsm-correlacao': id } }));
+    const r = await proxy(new NextRequest('https://seu-dominio.com.br/', { headers: { 'x-feedsm-correlacao': id } }));
     expect(r.status).toBe(200);
     expect(r.headers.get('x-feedsm-correlacao')).toBe(id);
     const csp = r.headers.get(CABECALHO_CSP)!;
@@ -67,5 +79,32 @@ describe('correlação e CSP no proxy (RF-F05, RF-F07)', () => {
     for (const n of ['X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security', 'Content-Security-Policy', 'X-Frame-Options']) {
       expect(nomes).toContain(n);
     }
+  });
+});
+
+describe('renovação da sessão no proxy (spec 0003: RF-A01; CT-A30)', () => {
+  test('cookies renovados e cabeçalhos anti-cache vão para a resposta; nada de redirecionar (CT-A30)', async () => {
+    const proxy = await carregarProxy('false');
+    renovacao.chamadas = 0;
+    renovacao.resultado = {
+      logado: false,
+      cookies: [{ name: 'sb-seu-projeto-auth-token', value: 'novo', options: { path: '/', httpOnly: true, sameSite: 'lax' } }],
+      cabecalhos: { 'cache-control': 'private, no-cache, no-store, must-revalidate, max-age=0', expires: '0', pragma: 'no-cache' },
+    };
+    const r = await proxy(new NextRequest('https://seu-dominio.com.br/administracao'));
+    expect(renovacao.chamadas).toBe(1);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('location')).toBeNull();
+    expect(r.cookies.get('sb-seu-projeto-auth-token')?.value).toBe('novo');
+    expect(r.headers.get('cache-control')).toBe('private, no-cache, no-store, must-revalidate, max-age=0');
+    expect(r.headers.get('pragma')).toBe('no-cache');
+    renovacao.resultado = { logado: false, cookies: [], cabecalhos: {} };
+  });
+
+  test('em manutenção o Supabase não é chamado (CT-A30)', async () => {
+    const proxy = await carregarProxy('true');
+    renovacao.chamadas = 0;
+    await proxy(new NextRequest('https://seu-dominio.com.br/filas'));
+    expect(renovacao.chamadas).toBe(0);
   });
 });

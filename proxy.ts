@@ -1,12 +1,17 @@
 /**
- * proxy.ts (Next 16, SD-017): o mínimo da fundação (spec 0001, RF-F05, RF-F07
- * e RF-F08). Na ordem:
+ * proxy.ts (Next 16, SD-017). Specs 0001 (RF-F05, RF-F07, RF-F08) e 0003
+ * (RF-A01). Na ordem:
  *   1. id de correlação: aceita `x-feedsm-correlacao` só se for UUID, senão
  *      gera; vai na requisição e na resposta (SD-081);
  *   2. CSP com nonce por requisição, em Report-Only (CTRL-022);
- *   3. manutenção: com FEEDSM_MANUTENCAO=true, reescreve para /manutencao com 503.
- * Ficam para a spec de autenticação: canonicalização de caixa, renovação da
- * sessão do Supabase (getClaims) e o envio a /entrar.
+ *   3. manutenção: com FEEDSM_MANUTENCAO=true, reescreve para /manutencao com
+ *      503, sem tocar no Supabase (o banco pode estar em restauração);
+ *   4. fora da manutenção, renova a sessão do Supabase com getClaims()
+ *      (lib/supabase/proxy.ts) ANTES de montar os cabeçalhos da requisição, e
+ *      copia para a resposta os cookies renovados e os cabeçalhos anti-cache.
+ * O proxy não redireciona para /entrar nem lê papel: quem decide é
+ * lib/sessao.ts, dentro de cada página e Server Action (spec 0003, seção 6).
+ * Canonicalização de caixa continua para a primeira rota de negócio.
  *
  * ESTE ARQUIVO NÃO É BARREIRA DE AUTORIZAÇÃO: rota e Server Action conferem
  * permissão no servidor, e o banco confere pela RLS (proxy.ts.template).
@@ -23,11 +28,19 @@ import { CABECALHO_CORRELACAO, idCorrelacaoDe } from '@/lib/observabilidade/corr
 import { CABECALHO_CSP, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
 import { deveServirManutencao, ESPERA_SUGERIDA_S } from '@/lib/seguranca/manutencao';
 import { rota } from '@/lib/rotas';
+import { renovarSessaoNoProxy, type SessaoRenovada } from '@/lib/supabase/proxy';
 
-export function proxy(request: NextRequest) {
+const SEM_RENOVACAO: SessaoRenovada = { logado: false, cookies: [], cabecalhos: {} };
+
+export async function proxy(request: NextRequest) {
   const idCorrelacao = idCorrelacaoDe(request.headers.get(CABECALHO_CORRELACAO));
   const nonce = gerarNonce();
   const csp = montarCsp(nonce, env.NEXT_PUBLIC_SUPABASE_URL);
+  const emManutencao = deveServirManutencao(request.nextUrl.pathname, env.FEEDSM_MANUTENCAO);
+
+  // Renova primeiro: request.cookies.set reescreve o cabeçalho `cookie`, e a
+  // cópia de cabeçalhos abaixo leva o token novo às páginas desta requisição.
+  const sessao = emManutencao ? SEM_RENOVACAO : await renovarSessaoNoProxy(request);
 
   // Na requisição: páginas, ações e rotas leem o id e o nonce (o Next aplica o
   // nonce sozinho às próprias tags de script ao ler o cabeçalho de CSP).
@@ -36,11 +49,14 @@ export function proxy(request: NextRequest) {
   cabecalhos.set('x-nonce', nonce);
   cabecalhos.set(CABECALHO_CSP, csp);
 
-  const emManutencao = deveServirManutencao(request.nextUrl.pathname, env.FEEDSM_MANUTENCAO);
   const resposta = emManutencao
     ? NextResponse.rewrite(new URL(rota('manutencao'), request.url), { status: 503, request: { headers: cabecalhos } })
     : NextResponse.next({ request: { headers: cabecalhos } });
 
+  // Cookies renovados e Cache-Control/Expires/Pragma: uma resposta com o
+  // cookie de sessão de uma pessoa nunca pode ser servida a outra pelo CDN.
+  for (const { name, value, options } of sessao.cookies) resposta.cookies.set(name, value, options);
+  for (const [chave, valor] of Object.entries(sessao.cabecalhos)) resposta.headers.set(chave, valor);
   resposta.headers.set(CABECALHO_CORRELACAO, idCorrelacao);
   resposta.headers.set(CABECALHO_CSP, csp);
   if (emManutencao) {

@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { preencherModelo, rota, ROTAS, urlAbsoluta } from '@/lib/rotas';
+import { preencherModelo, rota, ROTAS, ROTAS_SEM_TELA, urlAbsoluta, type NomeDeRota } from '@/lib/rotas';
 
 /** Caminhos de URL servidos por app/, ignorando grupos (pasta entre parênteses) e pastas privadas (_). */
 function caminhosDoApp(pasta = 'app', url = ''): Map<string, string> {
@@ -23,6 +23,8 @@ function caminhosDoApp(pasta = 'app', url = ''): Map<string, string> {
 describe('rota()', () => {
   test('rotas sem parâmetro (CT-028)', () => {
     expect(rota('manutencao')).toBe('/manutencao');
+    expect(rota('entrar')).toBe('/entrar');
+    expect(rota('aceitar-convite')).toBe('/aceitar-convite');
     expect(rota('api.saude')).toBe('/api/saude');
     expect(urlAbsoluta('https://seu-dominio.com.br', rota('manutencao'))).toBe('https://seu-dominio.com.br/manutencao');
   });
@@ -36,7 +38,10 @@ describe('rota()', () => {
 
   test('toda entrada aponta para uma pasta que existe; pastas em minúsculas, kebab-case, sem acento; nenhuma página sob /api (CT-030)', () => {
     const caminhos = caminhosDoApp();
-    for (const modelo of Object.values(ROTAS)) expect(caminhos.has(modelo), modelo).toBe(true);
+    for (const [nome, modelo] of Object.entries(ROTAS) as [NomeDeRota, string][]) {
+      // Tela pendente do design (P-050): não pode ter pasta ainda; com pasta, sai da lista.
+      expect(caminhos.has(modelo), modelo).toBe(!ROTAS_SEM_TELA.has(nome));
+    }
     for (const [url, arquivo] of caminhos) {
       for (const segmento of url.split('/').filter(Boolean)) {
         expect(segmento, url).toMatch(/^(\[[a-z][a-z0-9-]*\]|[a-z0-9]+(-[a-z0-9]+)*)$/);

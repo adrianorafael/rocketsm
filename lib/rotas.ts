@@ -3,17 +3,47 @@
  *
  * Nenhum href é escrito à mão duas vezes: telas, e-mails e mensagens de chat
  * montam a URL por aqui. Cada entrada aponta para uma pasta que existe em app/
- * (teste tests/unit/rotas.test.ts); rota nova entra junto com a pasta.
+ * (teste tests/unit/rotas.test.ts); rota nova entra junto com a pasta, salvo as
+ * listadas em ROTAS_SEM_TELA, que o servidor já usa e cuja tela espera o design.
  * Combinação com `typedRoutes` a conferir na spec da primeira tela.
  */
+
+export type NomeDeRota = keyof typeof ROTAS;
 
 /** Modelos de caminho, no formato das pastas do App Router. */
 export const ROTAS = {
   manutencao: '/manutencao',
   'api.saude': '/api/saude',
+  // Autenticação e conta (SD-054). Telas pendentes do design (P-050).
+  entrar: '/entrar',
+  'recuperar-acesso': '/recuperar-acesso',
+  'redefinir-senha': '/redefinir-senha', // scan-secrets:allow (nome de rota, não credencial)
+  'aceitar-convite': '/aceitar-convite',
+  'trocar-senha': '/trocar-senha', // scan-secrets:allow (nome de rota, não credencial)
+  'configurar-segundo-fator': '/configurar-segundo-fator',
+  'confirmar-segundo-fator': '/confirmar-segundo-fator',
+  // Página inicial padrão depois do login (RN-508, D-011) e área de administração (SD-057).
+  feed: '/feed',
+  administracao: '/administracao',
 } as const;
 
-export type NomeDeRota = keyof typeof ROTAS;
+/**
+ * Rotas já usadas pelo servidor (redirecionamentos da spec 0003) cuja tela
+ * ainda espera o design (P-050). O teste CT-030 dispensa a pasta só para
+ * estas, e recusa a entrada que já tiver pasta: quem criar a tela tira o nome
+ * daqui no mesmo commit.
+ */
+export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
+  'entrar',
+  'recuperar-acesso',
+  'redefinir-senha',
+  'aceitar-convite',
+  'trocar-senha',
+  'configurar-segundo-fator',
+  'confirmar-segundo-fator',
+  'feed',
+  'administracao',
+]);
 
 /** Nomes dos segmentos dinâmicos de um modelo: '/a/[numero]' dá 'numero'. */
 type Segmentos<M extends string> = M extends `${string}[${infer S}]${infer Resto}` ? S | Segmentos<Resto> : never;

@@ -3,7 +3,8 @@
  * Modelo: next.config.ts.template da skill. Spec 0001, RF-F07.
  *
  * Conferido no tipo NextConfig de next@16.5.0 (dist/server/config-shared.d.ts):
- * headers, redirects, poweredByHeader e productionBrowserSourceMaps, 2026-12-05.
+ * headers, redirects, poweredByHeader, productionBrowserSourceMaps e
+ * experimental.authInterrupts, 2026-12-05.
  * Nada de ignoreBuildErrors (R16).
  *
  * A CSP completa, com nonce, é escrita pelo proxy.ts em Report-Only
@@ -34,6 +35,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Source map do navegador em produção entrega o código legível a qualquer visitante.
   productionBrowserSourceMaps: false,
+
+  // forbidden() de next/navigation (403 na própria rota, P-035; lib/sessao.ts)
+  // exige esta opção experimental (dist/docs/app/api-reference/config/
+  // next-config-js/authInterrupts.md; chave em dist/server/config-shared.d.ts).
+  // Desvio proposto na spec 0003: sem ela, só restaria notFound(), que
+  // contraria P-035. A tela de 403 (forbidden.tsx) espera o design (P-050).
+  experimental: {
+    authInterrupts: true,
+  },
 
   async headers() {
     return [{ source: '/:path*', headers: cabecalhosDeSeguranca }];

@@ -32,13 +32,16 @@ export async function criarClienteServidor() {
           for (const { name, value, options } of cookiesParaGravar) loja.set(name, value, options);
         } catch {
           // Server Component não pode gravar cookie e o Next lança aqui. A
-          // renovação da sessão é do proxy.ts, na spec de autenticação; até lá
-          // não há sessão a renovar.
+          // renovação da sessão é do proxy.ts (lib/supabase/proxy.ts, spec
+          // 0003), que roda antes; Server Actions e Route Handlers gravam.
         }
       },
     },
   });
 }
 
-/** Tipo do cliente do usuário, para a camada de dados receber por parâmetro. */
+/**
+ * Tipo do cliente do usuário, para a camada de dados receber por parâmetro.
+ * Satisfaz `ClienteDeDados` de lib/dados (conferido pelo tsc).
+ */
 export type ClienteDoUsuario = Awaited<ReturnType<typeof criarClienteServidor>>;

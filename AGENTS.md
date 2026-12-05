@@ -43,9 +43,12 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Servidor usa `getClaims()`, nunca `getSession()` (CTRL-024, CT-033).
 - Log só por `lib/observabilidade` (`log.info('modulo.acao', {...})`), com a lista fechada de campos da SD-080. `console` é recusado pelo lint fora dali.
 - URLs internas só por `rota()` de `lib/rotas.ts` (SD-065). Rota renomeada mantém 301 em `next.config.ts`.
-- Interceptação em `proxy.ts` (Next 16). Hoje: correlação, nonce de CSP e manutenção. Sessão vem com a spec de autenticação.
+- Interceptação em `proxy.ts` (Next 16): correlação, nonce de CSP, manutenção e renovação da sessão (`lib/supabase/proxy.ts`). O proxy não barra nada.
+- Autorização em `lib/sessao.ts`: toda página e Server Action com sessão começa por `exigirSessao`, `exigirPapel` ou `exigirAdministracao` (404 em `/administracao`). Papel e lote vêm SEMPRE de `public.minha_autorizacao()`, nunca de `app_metadata` nem `user_metadata` do JWT (CT-A04 recusa a leitura).
+- Limite de taxa só por `lib/dados/limite.ts` (Postgres, `public.eventos_limite`), nunca em memória. IP do cliente só por `lib/seguranca/ip.ts`.
+- `forbidden()` depende de `experimental.authInterrupts` em `next.config.ts` (spec 0003).
 - Migrações em `supabase/migrations/<AAAAMMDDHHMMSS>_<verbo>_<objeto>.sql`, por `npx supabase migration new`, tabela nova com RLS no mesmo arquivo, nunca editar migração aplicada. `supabase/config.jsonc` (formato do CLI 3.5.0), não `config.toml`.
-- Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e `tests/rls/`, do QA. Casos numerados nas specs (`CT-nnn`, `CT-Bnn`).
+- Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e `tests/rls/`, do QA. Casos numerados nas specs (`CT-nnn`, `CT-Bnn`, `CT-Ann`). Cliente do Supabase simulado em `tests/unit/apoio/supabase-falso.ts`.
 - `package-lock.json` versionado; `npm ci` na CI; versões exatas; pacote novo conferido com `npm view`.
 
 ## Armadilhas já encontradas aqui
