@@ -13,6 +13,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-007 | Escolher o provedor de antivírus de anexos (L-002) | Upload seguro | Recomendação em ADR | Upload em produção |
 | PEND-008 | Informar os domínios da instalação de demonstração e da primeira empresa (L-005) | DNS, e-mail, SSO | Domínios de exemplo nos documentos | Provisionamento |
 | PEND-009 | Aceitar formalmente o risco R-004 (revisor humano único) | N3 exige revisão humana | Registrado como risco aceito | Portão de release |
+| PEND-010 | Criar contas e acessos: Vercel (Pro no fim do desenvolvimento, D-012), Supabase, Slack de teste, Microsoft 365 de teste. Figma já conectado (plano Pro) | Fase 5 | Trabalho local e documentação enquanto isso | Fase 5 |
 | PEND-011 | Validar a tabela de SLA padrão ITIL (RN-303) | Prazos aparecem para clientes | Proposta do squad em `03-regras-de-negocio/prioridade-sla-escalonamento.md` | Seed de referência |
 | PEND-012 | Aceitar o Teams no MVP por cartão com confirmação na página do FeedSM, bot na fase 2 (P-022, ADR 0017) | Estreita a resposta 5 | Assumido | Nada no MVP |
 | PEND-013 | Aceitar a exportação LGPD sem notas privadas por padrão (P-028) | Direito de acesso do titular | Assumido | Nada no MVP |
@@ -21,4 +22,3 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-016 | Criar o repositório privado `feedsm-operacao` para o dump agendado do plano Free e o inventário de instalações | R-003, ADR 0018 | Documentado em `08-processos/` | Piloto em plano Free |
 | PEND-017 | Aceitar o bucket `marca` público como exceção à skill (P-030, ADR 0012) | Skill exige Storage privado | Assumido | Nada |
 | PEND-018 | Rever rótulos, mensagens e códigos de fechamento com vocabulário real de Service Desk (pesquisa de domínio da R17) | Texto da interface | Marcados como proposta | Specs da Fase 5 |
-| PEND-010 | Criar contas e acessos: Vercel (Pro no fim do desenvolvimento, D-012), Supabase, Slack de teste, Microsoft 365 de teste. Figma já conectado (plano Pro) | Fase 5 | Trabalho local e documentação enquanto isso | Fase 5 |
