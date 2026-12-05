@@ -1,0 +1,52 @@
+{
+  "name": "feedsm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:rls": "vitest run tests/rls",
+    "check:env": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
+    "prebuild": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
+    "db:migrate": "supabase db push --remote",
+    "db:migrate:conferir": "supabase db push --remote --dry-run",
+    "db:status": "supabase migration list --remote",
+    "db:reset:local": "supabase db reset",
+    "db:tipos": "supabase gen types typescript > types/banco.ts",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
+    "db:seed:exemplos": "node --env-file-if-exists=.env.local scripts/seed.ts --com-exemplos",
+    "db:ensaio": "bash qa/banco/rodar.sh",
+    "scan": "bash scripts/scan/scan-secrets.sh && bash scripts/scan/scan-sql-injection.sh && bash scripts/scan/scan-linguagem.sh && bash scripts/scan/scan-doc-sync.sh"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "supabase": "3.5.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

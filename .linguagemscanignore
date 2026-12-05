@@ -1,0 +1,6 @@
+# Caminhos que o scan-linguagem.sh não varre (comparação por substring), com motivo.
+#
+# Relatório da revisora independente, mantido como ela o escreveu (registro de auditoria).
+docs/09-seguranca/revisao-independente-fases-1-e-2.md
+# Brief da designer: cita as muletas proibidas para dizer que não devem ser usadas.
+docs/11-design/retomada/brief-comum.md

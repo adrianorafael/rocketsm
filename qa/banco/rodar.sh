@@ -1,26 +1,34 @@
 #!/usr/bin/env bash
-# Ensaio do banco: sobe um Postgres local temporário, aplica o esquema e as
-# políticas (duas vezes, para conferir que reexecutam), roda a bateria e os
-# ataques da revisão independente e devolve código de saída diferente de
-# zero se qualquer passo falhar ou se qualquer verificação ficar falsa.
+# Ensaio do banco: sobe um Postgres local temporário, aplica as migrações de
+# supabase/migrations/ em ordem (duas vezes, para conferir que reexecutam),
+# roda a bateria e os ataques da revisão independente e devolve código de
+# saída diferente de zero se qualquer passo falhar ou se qualquer verificação
+# ficar falsa.
 #
-# Uso: qa/banco/rodar.sh [--sem-ataques] [--manter]
+# Uso: qa/banco/rodar.sh [--sem-ataques] [--manter] [--docs]
 #   --sem-ataques  roda só a bateria
 #   --manter       não apaga a pasta temporária (para inspecionar o log)
+#   --docs         modo histórico: aplica docs/05-dados/esquema-sql-inicial.sql
+#                  e os blocos sql de politicas-rls.md em vez das migrações
 # Variáveis opcionais: PG_BIN (pasta do initdb e do pg_ctl), PG_PORTA,
-# ESQUEMA e POLITICAS (outros arquivos, por exemplo uma versão anterior).
+# MIGRACOES (outra pasta de migrações), ESQUEMA e POLITICAS (outros arquivos,
+# por exemplo uma versão anterior; qualquer um dos dois liga o modo histórico).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
+MODO=migracoes
+if [ -n "${ESQUEMA:-}" ] || [ -n "${POLITICAS:-}" ]; then MODO=docs; fi
 ESQUEMA="${ESQUEMA:-$RAIZ/docs/05-dados/esquema-sql-inicial.sql}"
 POLITICAS="${POLITICAS:-$RAIZ/docs/05-dados/politicas-rls.md}"
+MIGRACOES="${MIGRACOES:-$RAIZ/supabase/migrations}"
 ATAQUES=1
 MANTER=0
 for a in "$@"; do
   case "$a" in
     --sem-ataques) ATAQUES=0 ;;
     --manter) MANTER=1 ;;
+    --docs) MODO=docs ;;
     *) echo "argumento desconhecido: $a" >&2; exit 2 ;;
   esac
 done
@@ -34,7 +42,9 @@ if [ -z "${PG_BIN:-}" ]; then
 fi
 [ -x "$PG_BIN/initdb" ] || { echo "initdb não encontrado; defina PG_BIN" >&2; exit 2; }
 command -v psql >/dev/null || { echo "psql não encontrado" >&2; exit 2; }
-command -v python3 >/dev/null || { echo "python3 não encontrado" >&2; exit 2; }
+if [ "$MODO" = docs ]; then
+  command -v python3 >/dev/null || { echo "python3 não encontrado" >&2; exit 2; }
+fi
 
 PORTA="${PG_PORTA:-$(( 40000 + RANDOM % 20000 ))}"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-qa-banco.XXXXXX")"
@@ -66,24 +76,42 @@ ${COMO[@]+"${COMO[@]}"} "$PG_BIN/pg_ctl" -D "$TMP/dados" -l "$TMP/postgres.log" 
 
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORTA" -U postgres)
 
-# Blocos ```sql de politicas-rls.md, na ordem do documento.
-python3 - "$POLITICAS" "$TMP/politicas.sql" <<'PY'
+"${PSQL[@]}" -d postgres -c "create database t" >/dev/null
+"${PSQL[@]}" -d t -f "$AQUI/stubs.sql" >/dev/null
+
+if [ "$MODO" = migracoes ]; then
+  # Fonte canônica: supabase/migrations/, na ordem do prefixo de data e hora,
+  # que é a ordem em que o Supabase CLI aplica. Cada arquivo numa transação.
+  ARQUIVOS=()
+  while IFS= read -r f; do ARQUIVOS+=("$f"); done < <(find "$MIGRACOES" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
+  [ "${#ARQUIVOS[@]}" -gt 0 ] || { echo "nenhuma migração em $MIGRACOES" >&2; exit 2; }
+  echo "migrações: ${#ARQUIVOS[@]}"
+  for i in 1 2; do
+    for f in "${ARQUIVOS[@]}"; do
+      "${PSQL[@]}" -d t --single-transaction -c "set client_min_messages = warning" -f "$f" \
+        >"$TMP/migracao_$i.log" 2>&1 \
+        || { echo "erro ao aplicar $(basename "$f") (vez $i):" >&2; tail -20 "$TMP/migracao_$i.log" >&2; exit 1; }
+    done
+    echo "migrações aplicadas (vez $i)"
+  done
+else
+  # Modo histórico: o esquema de docs e os blocos ```sql de politicas-rls.md,
+  # na ordem do documento.
+  python3 - "$POLITICAS" "$TMP/politicas.sql" <<'PY'
 import re, sys
 texto = open(sys.argv[1], encoding='utf-8').read()
 blocos = re.findall(r"```sql\n(.*?)```", texto, re.S)
 open(sys.argv[2], 'w', encoding='utf-8').write("\n".join(blocos))
 print('blocos sql de politicas-rls.md:', len(blocos))
 PY
-
-"${PSQL[@]}" -d postgres -c "create database t" >/dev/null
-"${PSQL[@]}" -d t -f "$AQUI/stubs.sql" >/dev/null
-for i in 1 2; do
-  "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$ESQUEMA" >"$TMP/esquema_$i.log" 2>&1 \
-    || { echo "erro ao aplicar o esquema (vez $i):" >&2; tail -20 "$TMP/esquema_$i.log" >&2; exit 1; }
-  "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$TMP/politicas.sql" >"$TMP/politicas_$i.log" 2>&1 \
-    || { echo "erro ao aplicar as políticas (vez $i):" >&2; tail -20 "$TMP/politicas_$i.log" >&2; exit 1; }
-  echo "esquema e políticas aplicados (vez $i)"
-done
+  for i in 1 2; do
+    "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$ESQUEMA" >"$TMP/esquema_$i.log" 2>&1 \
+      || { echo "erro ao aplicar o esquema (vez $i):" >&2; tail -20 "$TMP/esquema_$i.log" >&2; exit 1; }
+    "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$TMP/politicas.sql" >"$TMP/politicas_$i.log" 2>&1 \
+      || { echo "erro ao aplicar as políticas (vez $i):" >&2; tail -20 "$TMP/politicas_$i.log" >&2; exit 1; }
+    echo "esquema e políticas aplicados (vez $i)"
+  done
+fi
 
 # Bateria: helpers.sql cria o harness (schema teste); bateria.sql grava cada
 # verificação em teste.r. ON_ERROR_STOP faz um erro de SQL abortar o ensaio.

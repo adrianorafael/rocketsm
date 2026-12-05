@@ -20,7 +20,7 @@ Este documento não tem faixa de IDs própria no README de controle. As regras s
 
 ## 2. Matriz papel x tipo de registro x ação
 
-Legenda: **T** todos os registros do tipo; **G** registros atribuídos a um grupo seu com nível de leitura (RF-327), registros atribuídos a você, ou de um tipo que seu grupo lê por inteiro (`ler_todos`); **G+** o mesmo, mas exigindo nível `atender_atribuidos` ou `ler_todos` no grupo atribuído; **P** registros em que você participa (solicitante, beneficiário, observador); **A** registros em que você é aprovador designado; **F** só pela função própria, nunca por escrita direta; "não" significa negado pela RLS. Registros sensíveis (`tarefas.sensivel`) exigem, além disso, passar na trava `privado.passa_trava_sensivel` (seção 7).
+Legenda: **T** todos os registros do tipo; **G** registros atribuídos a um grupo seu com nível de leitura (RF-327), registros atribuídos a você, ou de um tipo que seu grupo lê por inteiro (`ler_todos`); **G+** o mesmo, mas exigindo nível `atender_atribuidos` ou `ler_todos` no grupo atribuído; **P** registros em que você participa (solicitante, beneficiário, observador); **A** registros em que você é aprovador designado; **F** só pela função própria, nunca por escrita direta; "não" significa negado pela RLS. Registros sensíveis (`tarefas.sensivel`) exigem também passar na trava `privado.passa_trava_sensivel` (seção 7).
 
 | Papel | Tipo | select | insert | update | delete |
 | --- | --- | --- | --- | --- | --- |
