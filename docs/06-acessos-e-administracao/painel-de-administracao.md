@@ -31,10 +31,10 @@ Este documento descreve cada tela da área `/administracao` do FeedSM: o que ela
 | Categorias e serviços | `/administracao/categorias`, `/administracao/servicos` | RF-338 | RN-539 | MVP |
 | Prioridade | `/administracao/prioridade` | RF-350 | RN-539 | MVP |
 | Estados e motivos de espera | `/administracao/estados-e-motivos` | RF-339 | RN-539 | MVP |
-| Kanban | `/administracao/kanban` | RF-351 | RN-539 | MVP |
+| Kanban (visões globais; o coordenador configura o próprio grupo em `/kanban/visoes`) | `/administracao/kanban` | RF-351 | RN-539, RN-717 | MVP |
 | Regras de notificação | `/administracao/notificacoes/regras` | RF-340 | RN-540 | MVP |
 | Modelos de mensagem | `/administracao/notificacoes/modelos` | RF-340 | RN-540 | MVP |
-| Integrações de entrada e saída | `/administracao/integracoes`, `/administracao/integracoes/entrada/<id>`, `/administracao/integracoes/saida/<id>` | RF-341 | RN-541 | MVP |
+| Integrações de entrada e saída | `/administracao/integracoes`, `/administracao/integracoes/entrada/nova`, `/administracao/integracoes/entrada/<id>` (teste de payload em aba e token exibido uma vez em diálogo, sem rota própria), `/administracao/integracoes/saida/<id>`, `/administracao/integracoes/canais` | RF-341 | RN-541 | MVP |
 | Chaves de API | `/administracao/chaves-de-api`, `/administracao/chaves-de-api/nova` | RF-342 | RN-541 | MVP |
 | Autenticação | `/administracao/autenticacao` | RF-345 a RF-347, RF-356 | RN-542 | MVP (SAML: Fase 2) |
 | Auditoria | `/administracao/auditoria` | RF-343 | RN-544 | MVP |
@@ -65,7 +65,7 @@ O RF-320 chama a seção de "Dados e LGPD"; este documento usa "Privacidade e re
 
 Ações da tela de um usuário (`/administracao/usuarios/<id>`): "Reenviar convite", "Desativar acesso" (RN-511), "Reativar", "Encerrar sessões" (RF-349; método **a verificar**, ver RN-510), "Redefinir MFA" **[reautenticar]**, "Ver auditoria deste usuário". A lista em `/administracao/usuarios` filtra por nome, e-mail, papel, grupo, estado (ativo, desativado, convidado, anonimizado) e origem (`manual`, `convite`, `csv`, `sso_jit`, `seed`).
 
-Importação CSV (`/administracao/usuarios/importar`, RF-323): colunas `nome;email;cargo;departamento;localidade;email_gestor;grupos;papeis`, separador ponto e vírgula, UTF-8, até 5.000 linhas por arquivo (RF-323), modo "criar novos" ou "criar e atualizar", sem envio de e-mail sem confirmação explícita. A tela mostra a prévia com erros por linha ("Linha 14: e-mail já cadastrado") antes de confirmar; nada é gravado enquanto houver erro, a menos que a pessoa escolha "Importar só as linhas válidas".
+Importação CSV (`/administracao/usuarios/importar`, RF-323): colunas `nome;email;cargo;departamento;localidade;email_gestor;grupos;papeis`, separador ponto e vírgula, UTF-8, até 2.000 linhas por arquivo (RF-323, RN-513, P-047), modo "criar novos" ou "criar e atualizar", sem envio de e-mail sem confirmação explícita. A tela mostra a prévia com erros por linha ("Linha 14: e-mail já cadastrado") antes de confirmar; nada é gravado enquanto houver erro, a menos que a pessoa escolha "Importar só as linhas válidas".
 
 ### 3.2 Grupos e papéis (RN-535, MVP)
 
@@ -112,7 +112,7 @@ A identidade visual tem pré-visualização ao lado do formulário, em claro e e
 
 Item (`/administracao/catalogo/itens/<id>`): nome, descrição curta e longa, categoria (por portal), imagem, `publicado`, `publico_anonimo` (só se o portal for público e o item não for sensível; `ck_itens_catalogo_anonimo`), `sensivel` com `grupo_restrito_id` obrigatório, `grupo_padrao_id`, `modelo_tarefas_id`, portais onde aparece (`itens_catalogo_portais`), grupos que veem e solicitam (`acessos_item_catalogo`).
 
-Aprovações (`.../aprovacoes`): níveis em série, regras de cada nível (gestor do beneficiário, grupo de aprovação, pessoa) e modo do conjunto (todos, qualquer um, maioria), conforme RN-401 a RN-405, e condição opcional por resposta (ex.: só se `valor_estimado > 3000`). Grava em `niveis_aprovacao` (nível, modo, prazo) e `regras_aprovacao` (tipo de aprovador e o grupo ou a pessoa); o aprovador substituto fica em `itens_catalogo.aprovador_substituto_id`.
+Aprovações (`.../aprovacoes`): níveis em série, regras de cada nível (gestor do beneficiário, grupo de aprovação, pessoa) e modo do conjunto (todos ou qualquer um; o modo maioria fica para a Fase 2, P-048), conforme RN-401 a RN-405, e condição opcional por resposta (ex.: só se `valor_estimado > 3000`). Grava em `niveis_aprovacao` (nível, modo, prazo) e `regras_aprovacao` (tipo de aprovador e o grupo ou a pessoa); o aprovador substituto fica em `itens_catalogo.aprovador_substituto_id`.
 
 Editor de formulário (`.../formulario`): lista ordenável de variáveis com `nome_tecnico` (`^[a-z][a-z0-9_]{0,59}$`, único no item), rótulo, ajuda, tipo (`texto`, `texto_longo`, `numero`, `data`, `data_hora`, `escolha_unica`, `escolha_multipla`, `sim_nao`, `usuario`, `grupo`, `email`, `anexo`), obrigatória, sensível (resposta cifrada, RN-625), opções, validação e condição de visibilidade. Botão "Pré-visualizar como solicitante". Exemplo de condição:
 
@@ -151,7 +151,7 @@ Calendário (`/administracao/calendarios/<id>`): nome, fuso, 24x7, faixas de exp
 | Prioridade (`/administracao/prioridade`) | Matriz 3x3 impacto por urgência (`matriz_prioridade`) | Toda célula preenchida; mudança vale para registros novos |
 | Estados e motivos (`/administracao/estados-e-motivos`) | Rótulo de exibição do estado por tipo; rótulo, ativação e `pausa_sla` dos motivos de espera | Códigos do glossário não mudam; `outro` exige texto livre no registro |
 | Códigos de resolução e motivos de cancelamento (`/administracao/estados-e-motivos`, RF-339) | Rótulo, ativação e ordem em `codigos_resolucao` e `motivos_cancelamento`; códigos novos podem ser criados | Códigos de sistema (`de_sistema`, como `sem_retorno_do_usuario`, `resolvido_pela_origem` e `duplicado`) não são desativados nem mudam de código; código usado é desativado, não apagado |
-| Kanban (`/administracao/kanban`) | Limites de WIP por grupo, tipo e estado (`limites_wip`) | Inteiro de 1 a 999 ou vazio |
+| Kanban (`/administracao/kanban`) | Visões globais: mapeamento das colunas normalizadas (RN-701), janela dos estados terminais por tipo (RN-704) e padrões de fábrica de raia e colunas; limites de WIP de qualquer grupo (`limites_wip`). O coordenador ajusta WIP, raia padrão e colunas exibidas dos grupos que coordena pela tela do kanban, em `/kanban/visoes` (RN-717) | WIP: inteiro de 1 a 999 ou vazio; janela: 1 a 90 dias |
 
 ### 3.7 Notificações e modelos de mensagem (RN-540, MVP)
 

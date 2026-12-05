@@ -651,7 +651,7 @@ Aprovação como entidade própria (APR), ligável a qualquer registro. Uma linh
 | `tipo_aprovador` | text | não | `'pessoa_fixa'::text` | De que regra veio o aprovador. Valores: `gestor_beneficiario`, `gestor_solicitante`, `dono_servico`, `grupo`, `pessoa_fixa`. |
 | `conjunto` | smallint | não | `1` | Conjunto de aprovações do registro (uma nova submissão abre outro conjunto). |
 | `nivel` | smallint | não | `1` | Nível da série; só o nível corrente decide (RN-401). |
-| `modo` | text | não | `'todos'::text` | Modo do nível: todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria`. |
+| `modo` | text | não | `'todos'::text` | Modo do nível: todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria` (este só na Fase 2, P-048; a tela do MVP não o oferece). |
 | `observacao` | text | sim | não se aplica | Observação do sistema (ex.: decidida por outro membro do grupo). |
 | `exige_justificativa` | boolean | não | `false` | Copiado do nível ao criar a APR: decidir exige comentário e fica fora do chat. |
 | `comentario` | text | sim | não se aplica | Comentário da decisão; obrigatório na rejeição. |
@@ -1422,7 +1422,7 @@ Níveis de aprovação em série (RN-400 a RN-405): por item de catálogo ou por
 | `tipo_mudanca` | text | sim | não se aplica | Padrão, normal ou emergencial. Valores: `normal`, `emergencial`. |
 | `risco_mudanca` | text | sim | não se aplica | Risco da mudança a que o nível se aplica. Valores: `alto`, `medio`, `baixo`. |
 | `nivel` | smallint | não | não se aplica | Posição na série de aprovações. |
-| `modo` | text | não | não se aplica | Todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria`. |
+| `modo` | text | não | não se aplica | Todos aprovam, qualquer um basta ou maioria. Valores: `todos`, `qualquer_um`, `maioria` (este só na Fase 2, P-048; a tela do MVP não o oferece). |
 | `prazo_horas` | smallint | não | `48` | Prazo para decidir antes do lembrete e do escalonamento. |
 | `exige_justificativa` | boolean | não | `false` | O aprovador precisa escrever comentário ao decidir; a decisão não pode sair pelo chat (REV-009). |
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |

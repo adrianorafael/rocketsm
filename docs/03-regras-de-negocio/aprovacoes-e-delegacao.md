@@ -50,7 +50,7 @@ A regra é resolvida na criação da APR. Se o aprovador resolvido não existe (
 
 **Aceite.** **Dado** o RITM0001311 com nível 1 aprovado, **Quando** a aprovação de nível 1 é gravada, **Então** a APR de nível 2 nasce `pendente` para a dona do serviço Fernanda Rocha, com novo prazo.
 
-### RN-405. Aprovação em paralelo: todos, qualquer um, maioria (MVP)
+### RN-405. Aprovação em paralelo: todos, qualquer um (MVP) e maioria (Fase 2)
 
 **Regra.** Dentro de um nível, as APR correm em paralelo e o nível é satisfeito conforme o modo:
 
@@ -58,13 +58,13 @@ A regra é resolvida na criação da APR. Se o aprovador resolvido não existe (
 | --- | --- | --- |
 | Todos | Todas as APR do nível estão `aprovada` | Qualquer APR é `rejeitada` |
 | Qualquer um | Uma APR é `aprovada` | Todas as APR são `rejeitada` |
-| Maioria | Aprovações maior que a metade do total do nível | Não há mais como alcançar a maioria (RN-406) |
+| Maioria (Fase 2, P-048) | Aprovações maior que a metade do total do nível | Não há mais como alcançar a maioria (RN-406) |
 
-Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de grupo.
+Modo padrão: "Todos" para regras de pessoa única e "Qualquer um" para regra de grupo. No MVP a configuração do item oferece só "Todos" e "Qualquer um"; os níveis em série dão o modo sequencial. O esquema já aceita `maioria` em `niveis_aprovacao.modo` e `aprovacoes.modo`, mas a tela não oferece o valor até a Fase 2.
 
 **Aceite.** **Dado** o nível com regra de grupo "Comitê de Segurança" (3 pessoas) em modo "Qualquer um", **Quando** Sérgio Almeida aprova, **Então** o nível está aprovado e as outras duas APR vão a `cancelada` (RN-407).
 
-### RN-406. Cálculo da maioria (MVP)
+### RN-406. Cálculo da maioria (Fase 2)
 
 **Regra.** Com N APR no nível, a maioria é atingida quando o número de aprovadas é maior que N/2. O nível é rejeitado quando o número de aprovadas somado ao de pendentes não pode mais passar de N/2. APR canceladas por desativação do aprovador saem de N (RN-417).
 

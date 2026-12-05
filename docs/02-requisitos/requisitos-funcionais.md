@@ -1069,7 +1069,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 - **Fase:** MVP
 - **Papéis:** administrador
 - **Regras:** RN-401, RN-402, RN-404, RN-405, RN-415, RN-417 (aprovacoes-e-delegacao)
-- **Descrição:** cada item define zero ou mais níveis de aprovação. Cada nível tem a fonte do aprovador: gestor do beneficiário, gestor do solicitante, dono do serviço, pessoa específica, membros de um grupo, ou pessoa indicada numa variável. Níveis rodam em série; dentro do nível, o modo é "todos", "qualquer um" ou "maioria" (RN-405). Ninguém aprova pedido em que é solicitante ou beneficiário: a aprovação sobe para o gestor dessa pessoa (RN-415). As aprovações são por RITM: três beneficiários geram três conjuntos independentes.
+- **Descrição:** cada item define zero ou mais níveis de aprovação. Cada nível tem a fonte do aprovador: gestor do beneficiário, gestor do solicitante, dono do serviço, pessoa específica, membros de um grupo, ou pessoa indicada numa variável. Níveis rodam em série; dentro do nível, o modo é "todos" ou "qualquer um" (RN-405); o modo "maioria" fica para a Fase 2 (P-048). Ninguém aprova pedido em que é solicitante ou beneficiário: a aprovação sobe para o gestor dessa pessoa (RN-415). As aprovações são por RITM: três beneficiários geram três conjuntos independentes.
 
 **Critérios de aceite**
 
@@ -2423,12 +2423,13 @@ Em KB, "atender" significa criar, editar, publicar e arquivar artigos das catego
 
 - **Fase:** MVP
 - **Papéis:** coordenador, administrador
-- **Regras:** RN-704, RN-705, RN-706 (kanban-conhecimento-relatorios-e-busca); RN-522 (grupos-e-times)
-- **Descrição:** limites de WIP por grupo e coluna (RF-206), raia padrão e mapeamento das colunas normalizadas (RF-203).
+- **Regras:** RN-704, RN-705, RN-706, RN-717 (kanban-conhecimento-relatorios-e-busca); RN-522 (grupos-e-times); P-049
+- **Descrição:** configuração em dois níveis. O administrador cuida das visões globais em `/administracao/kanban`: mapeamento das colunas normalizadas (RF-203), janela dos estados terminais por tipo e padrões de fábrica de raia e colunas. O coordenador cuida das visões dos grupos que coordena pela própria tela do kanban, em `/kanban/visoes`, sem entrar na administração: limites de WIP por coluna (RF-206), raia padrão e colunas exibidas no quadro do grupo.
 
 **Critérios de aceite**
 
-- **Dado** Juliana coordenadora de "Redes", **Quando** define WIP 4 para "Em atendimento", **Então** o limite aparece no quadro de "Redes" para todos os membros e não afeta o quadro de outros grupos.
+- **Dado** Juliana coordenadora de "Redes", **Quando** define WIP 4 para "Em atendimento" em `/kanban/visoes`, **Então** o limite aparece no quadro de "Redes" para todos os membros e não afeta o quadro de outros grupos.
+- **Dado** Juliana sem o papel de administrador, **Quando** abre `/administracao/kanban`, **Então** recebe a página de acesso negado, e o ajuste do quadro de "Redes" continua disponível em `/kanban/visoes`.
 
 ### RF-352 Dados pessoais e LGPD
 

@@ -299,6 +299,7 @@ Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha
 | `/filas/atribuidos-a-mim` | Registros e tarefas da pessoa | Atendente | RF-200 |
 | `/filas/grupos/7` | Fila de um grupo (id numérico: `grupos` não tem slug) | Atendente | Nova |
 | `/kanban` | Quadro padrão da pessoa | Atendente | RF-205 |
+| `/kanban/visoes` | Visões do quadro: as pessoais de cada atendente e, para o coordenador, a configuração do quadro dos grupos que coordena (WIP, raia padrão, colunas exibidas), sem entrar na administração (RF-351, RN-717, P-049) | Atendente; configuração do grupo só Coordenador | RF-351 |
 | `/kanban/visoes/12` | Visão salva (`visoes_salvas`) por equipe, tipo ou pai | Atendente | RF-205 |
 | `/requisicoes/REQ0001024` | Requisição (visão do atendente) | Atendente | RF |
 | `/requisicoes/RITM0001311` | Item da requisição | Atendente | RF (`/requisicoes/RITM0001311`) |
@@ -322,7 +323,7 @@ Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha
 | `/feed` | Feed pessoal (D-011) | Sessão | MVP |
 | `/paineis` | Lista de painéis | Atendente, Admin, Auditor | MVP |
 | `/paineis/meu-trabalho` | Painel pessoal | Atendente | MVP |
-| `/paineis/operacional` | Fila, backlog, SLA em risco, volume (P-012) | Coordenador, Admin, Auditor | MVP |
+| `/paineis/operacional` | Fila, backlog, SLA em risco, volume (P-012); o agente vê só os próprios grupos (RF-300, RF-303, P-046) | Agente, Coordenador, Admin, Auditor | MVP |
 | `/paineis/gerencial` | MTTR, reincidência, sucesso de mudança | Coordenador, Admin, Auditor | Fase 2 |
 | `/buscar?termo=erp` | Busca global (RLS) | Sessão | MVP |
 
@@ -351,9 +352,10 @@ Rotas do painel em `06-acessos-e-administracao/painel-de-administracao.md`, unif
 | `/administracao/prioridade` | Matriz impacto x urgência |
 | `/administracao/sla`, `/administracao/sla/<id>` | Definições de SLA |
 | `/administracao/calendarios`, `/administracao/calendarios/<id>` | Calendários e feriados |
-| `/administracao/kanban` | Limites WIP e colunas |
+| `/administracao/kanban` | Visões globais do kanban: mapeamento de colunas normalizadas, janela dos terminais e padrões de fábrica dos quadros (RF-351, RN-717, P-049); o coordenador ajusta o próprio grupo em `/kanban/visoes` |
 | `/administracao/notificacoes/regras`, `/administracao/notificacoes/modelos` | Regras e modelos de mensagem |
-| `/administracao/integracoes`, `/administracao/integracoes/entrada/<id>`, `/administracao/integracoes/saida/<id>` | Origens e destinos |
+| `/administracao/integracoes`, `/administracao/integracoes/entrada/nova`, `/administracao/integracoes/entrada/<id>`, `/administracao/integracoes/saida/<id>` | Origens e destinos. O teste de payload é uma aba e o token exibido uma vez é um diálogo de `/administracao/integracoes/entrada/<id>`, sem rota própria (P-049) |
+| `/administracao/integracoes/canais` | Canais de chat (Slack, Teams) da instalação (P-049) |
 | `/administracao/chaves-de-api`, `/administracao/chaves-de-api/nova` | Chaves de API |
 | `/administracao/privacidade-e-retencao` | Retenção, solicitações do titular |
 | `/administracao/auditoria` | Trilha de auditoria (Admin e Auditor) |

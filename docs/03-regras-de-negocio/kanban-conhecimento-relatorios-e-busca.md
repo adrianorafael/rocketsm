@@ -55,7 +55,7 @@ Estados `cancelado`, `cancelada` e `rejeitado` ficam fora do quadro misto. Num q
 
 ### RN-706. Limite de WIP que avisa (MVP)
 
-**Regra.** O coordenador define, nos grupos que coordena, um limite de trabalho em andamento por coluna (`limites_wip`: grupo, tipo, estado, limite de 1 a 999). No MVP o limite avisa e não bloqueia: a coluna acima do limite mostra "5 de 4" com ícone e texto, e o leitor de tela anuncia "Limite de trabalho em andamento excedido". Colunas terminais não têm limite. Limite por raia fica para a Fase 2.
+**Regra.** O coordenador define, nos grupos que coordena e pela tela do kanban (`/kanban/visoes`, RN-717), um limite de trabalho em andamento por coluna (`limites_wip`: grupo, tipo, estado, limite de 1 a 999). No MVP o limite avisa e não bloqueia: a coluna acima do limite mostra "5 de 4" com ícone e texto, e o leitor de tela anuncia "Limite de trabalho em andamento excedido". Colunas terminais não têm limite. Limite por raia fica para a Fase 2.
 
 **Aceite.** **Dado** a coluna "Em atendimento" de "Redes" com limite 4 e 4 cartões, **Quando** Rafael arrasta o quinto cartão, **Então** a movimentação acontece e a coluna mostra "5 de 4" com o ícone de alerta.
 
@@ -119,7 +119,13 @@ Estados `cancelado`, `cancelada` e `rejeitado` ficam fora do quadro misto. Num q
 
 **Aceite.** Escrito quando entrar numa spec.
 
-### RN-717 a RN-719. Reservadas
+### RN-717. Configuração do kanban em dois níveis (MVP)
+
+**Regra.** O administrador configura as visões globais em `/administracao/kanban`: mapeamento das colunas normalizadas (RN-701), janela dos estados terminais por tipo (RN-704) e os padrões de fábrica de raia e colunas exibidas. O coordenador configura o quadro de cada grupo que coordena pela tela do kanban, em `/kanban/visoes`, sem acesso à administração: limites de WIP por coluna (RN-706), raia padrão (RN-705) e colunas exibidas. A configuração do grupo vale para todos os membros e prevalece sobre o padrão global; ela não muda as visões pessoais (RN-715). Compartilhar uma visão pessoal com o grupo continua na Fase 2 (RN-716). Decisão da orquestração (P-049). O WIP já tem tabela (`limites_wip`, sem política para `authenticated`: a gravação passa por Server Action que confere, no banco, que a pessoa coordena o grupo); onde gravar a raia padrão e as colunas por grupo fica **a verificar** no esquema da Fase 4.
+
+**Aceite.** **Dado** Juliana coordenadora de "Redes" e não administradora, **Quando** muda a raia padrão do quadro de "Redes" para "por responsável" em `/kanban/visoes`, **Então** todos os membros de "Redes" passam a abrir o quadro com raias por responsável, o quadro de "Infraestrutura N2" não muda e `/administracao/kanban` continua negado a ela.
+
+### RN-718 e RN-719. Reservadas
 
 ## 2. Base de conhecimento (RN-720 a RN-739)
 
