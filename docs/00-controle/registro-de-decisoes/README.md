@@ -23,5 +23,10 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0017](0017-teams-por-workflows-no-mvp.md) | Teams por Workflows no MVP | Aceita |
 | [0018](0018-distribuicao-por-upstream-e-espelhos.md) | Distribuição por upstream e espelhos | Aceita |
 | [0019](0019-primeiro-admin-por-seed.md) | Primeiro administrador por seed | Aceita |
-
-Decisões previstas para a Fase 2: filas, jobs e timers de SLA; provedor de e-mail de envio e recebimento (L-001); antivírus de anexos (L-002); cifragem de segredos recuperáveis (L-007); busca.
+| [0020](0020-filas-jobs-e-timers-de-sla.md) | Outbox no Postgres, tique no Vercel Schedules, despacho após o commit, SLA no banco com `pg_cron` | Aceita |
+| [0021](0021-provedor-de-email.md) | Resend recomendado atrás do adaptador `ProvedorEmail` (escolha final: PEND-006) | Aceita |
+| [0022](0022-antivirus-de-anexos.md) | Antivírus por API externa com quarentena até a varredura (escolha final: PEND-007) | Aceita |
+| [0023](0023-cifragem-de-segredos-de-integracao.md) | Segredos recuperáveis cifrados na aplicação com AES-256-GCM | Aceita |
+| [0024](0024-busca-com-postgres-full-text.md) | Busca com Postgres full text respeitando a RLS | Aceita |
+| [0025](0025-camadas-e-acesso-a-dados.md) | Camadas UI, ações, domínio e dados | Aceita |
+| [0026](0026-portal-por-caminho.md) | Portal resolvido por caminho `/portais/<slug>` | Aceita |

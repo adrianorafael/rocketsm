@@ -4,6 +4,8 @@ Este documento decide como o FeedSM executa trabalho fora da requisição do usu
 
 Fontes: `05-dados/esquema-sql-inicial.sql` (nomes canônicos de tabela e coluna), `03-regras-de-negocio/prioridade-sla-escalonamento.md` (RN-300 a RN-333), `07-integracoes/` (RN-559, RN-571 a RN-599), `02-requisitos/requisitos-nao-funcionais.md` (RNF-011, RNF-012, RNF-013, RNF-021, RNF-081, RNF-088, RNF-089, RNF-097), `09-seguranca/controles-e-lgpd.md` (CTRL-009, CTRL-015, CTRL-018). Datas de consulta da documentação externa: 2026-12-05.
 
+Marcação de fase: todo item SD deste documento é **MVP**, salvo marca diferente na própria linha (por exemplo `cadeia_auditoria`, Fase 2). A tabela de jobs (SD-132) e as mudanças de esquema (SD-140) são MVP.
+
 ## 1. Restrições que decidem
 
 | Fato | Valor | Fonte |
@@ -111,13 +113,13 @@ Execução abandonada (instância caiu) fica registrada como `resultado = 'erro'
 | --- | --- |
 | Início | `insert ... on conflict do nothing returning id`. Sem linha devolvida: outra execução já roda (ou a mesma ocorrência já rodou, pelo índice `uq_execucoes_job_chave`); grava nada e sai. Isso cobre a reentrega do mesmo `executionId` pelo Schedules |
 | Execução presa | Linha `em_execucao` mais velha que 3 vezes a duração máxima do job vira `erro` com `erro = 'abandonada'` no início da próxima execução, que então prossegue |
-| Jobs de alta frequência | O `tique` grava uma linha por execução com `nome = 'tique'` e as contagens de cada etapa (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`) em `detalhes`; o `pg_cron` de SLA grava `nome = 'sla'`. Não usam exclusão mútua (o `skip locked` permite execuções paralelas). São 1.440 linhas por dia por job no Pro, cerca de 90 mil em 30 dias: volume pequeno, e toda execução prova vida |
+| Jobs de alta frequência | O `tique` grava uma linha por execução com `nome = 'tique'` e as contagens de cada etapa (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`) em `detalhes`; o `pg_cron` de SLA grava `nome = 'sla'`. Não usam exclusão mútua (o `skip locked` permite execuções paralelas) e ficam fora do predicado de `uq_execucoes_job_em_execucao`; gravam uma linha só, no fim da execução, já com o resultado final (`ok`, `parcial` ou `erro`). São 1.440 linhas por dia por job no Pro, cerca de 90 mil em 30 dias: volume pequeno, e toda execução prova vida |
 | Retenção | 30 dias (job `retencao_lgpd`) |
 | Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, e `/api/saude` (RNF-087) devolve só a idade da última execução `ok` de `tique` e `sla` |
 
 ### SD-108. Vigia mútuo (MVP)
 
-Limiar de atraso: 3 vezes a cadência do job, lido de `FEEDSM_PLANO_VERCEL` (Pro: 3 min para o `tique`; Hobby: 45 min); o `pg_cron` de SLA tem cadência de 1 min nos dois planos. `privado.avaliar_slas` (que roda também no `pg_cron`) confere a última execução `ok` do `tique`; se passou do limiar, grava um evento técnico que a tela do administrador mostra e que o tique, quando voltar, notifica (RNF-089). O tique confere a última execução do job `pg_cron` de SLA em `cron.job_run_details`; se passou de 3 minutos, alerta. O monitor externo de `/api/saude` (RNF-015) cobre o caso de os dois pararem.
+Limiar de atraso: 3 vezes a cadência do job. O `tique` conhece a própria cadência pela variável `FEEDSM_PLANO_VERCEL` (`pro` = 60 s, `hobby` = 900 s) e grava `cadencia_segundos` em `detalhes` a cada execução; o SQL, que roda no `pg_cron` e não lê variável da Vercel, usa 3 vezes o último `cadencia_segundos` gravado (Pro: 3 min; Hobby: 45 min). O `pg_cron` de SLA tem cadência de 1 min nos dois planos, então o lado TypeScript não precisa de valor de plano para vigiá-lo. `privado.avaliar_slas` (que roda também no `pg_cron`) confere a última execução `ok` do `tique`; se passou do limiar, grava um evento técnico que a tela do administrador mostra e que o tique, quando voltar, notifica (RNF-089). O tique confere a última execução do job `pg_cron` de SLA em `cron.job_run_details`; se passou de 3 minutos, alerta. O monitor externo de `/api/saude` (RNF-015) cobre o caso de os dois pararem.
 
 ### SD-109. Reserva de linhas com `for update skip locked` (MVP)
 
