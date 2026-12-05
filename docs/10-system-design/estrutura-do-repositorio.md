@@ -22,6 +22,7 @@ feedsm/
 │   │   ├── redefinir-senha/page.tsx
 │   │   ├── aceitar-convite/page.tsx
 │   │   ├── politica-de-privacidade/page.tsx
+│   │   ├── manutencao/page.tsx            # servida pelo proxy em manutenção, sem sessão
 │   │   └── portais/
 │   │       ├── page.tsx                   # lista de portais visíveis
 │   │       └── [portal]/                  # slug do portal (ADR 0026)
@@ -29,7 +30,9 @@ feedsm/
 │   │           ├── page.tsx
 │   │           ├── catalogo/[categoria]/page.tsx
 │   │           ├── itens/[item]/page.tsx
-│   │           ├── artigos/[artigo]/page.tsx
+│   │           ├── artigos/
+│   │           │   ├── page.tsx           # lista e busca da base do portal
+│   │           │   └── [artigo]/page.tsx
 │   │           ├── buscar/page.tsx
 │   │           └── (solicitante)/         # exige sessão; layout confere
 │   │               ├── layout.tsx
@@ -40,7 +43,6 @@ feedsm/
 │   │                   └── [numero]/page.tsx
 │   ├── (conta)/                           # sessão obrigatória, qualquer papel
 │   │   ├── layout.tsx
-│   │   ├── primeiro-acesso/page.tsx
 │   │   ├── trocar-senha/page.tsx
 │   │   ├── configurar-segundo-fator/page.tsx
 │   │   ├── confirmar-segundo-fator/page.tsx
@@ -251,6 +253,7 @@ Legenda de acesso: **Anônimo** (sem sessão), **Sessão** (qualquer usuário lo
 | `/portais/central-de-ti` | Página inicial do portal | Anônimo (portal público) ou Sessão | RF-001 |
 | `/portais/central-de-ti/catalogo/acessos-e-identidade` | Itens de uma categoria | Idem | RF |
 | `/portais/central-de-ti/itens/acesso-ao-erp` | Item do catálogo com formulário | Idem; submeter exige Sessão | RF, P-007 |
+| `/portais/central-de-ti/artigos` | Lista e busca da base de conhecimento do portal | Idem | RF-280 |
 | `/portais/central-de-ti/artigos/configurar-vpn-no-windows-11` | Artigo de conhecimento | Idem | RF-280 |
 | `/portais/central-de-ti/buscar?termo=vpn` | Busca no portal | Idem | RF-420 |
 | `/portais/central-de-ti/carrinho` | Carrinho daquele portal (`carrinhos.portal_id`, único por pessoa e portal) | Sessão | RF-050 |
@@ -260,7 +263,7 @@ Legenda de acesso: **Anônimo** (sem sessão), **Sessão** (qualquer usuário lo
 | `/portais/central-de-ti/minhas-solicitacoes/INC0004512` | Acompanhamento do incidente (visão do solicitante) | Sessão | RF |
 | `/minhas-solicitacoes` | Redireciona 307 para as solicitações do portal padrão | Sessão | Nova (pedido da Fase 2) |
 
-Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho é por portal no modelo (`unique (usuario_id, portal_id)`) e a identidade visual acompanha a navegação; "solicitações" cobre REQ e INC, por isso o nome `minhas-solicitacoes` (do RF) prevalece sobre `minhas-requisicoes`. A visão do solicitante de um registro mostra só a projeção pública; a visão do agente fica no console (SD-055).
+Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho é por portal no modelo (`unique (usuario_id, portal_id)`) e a identidade visual acompanha a navegação; a confirmação de envio do pedido não tem rota própria: é um estado da tela do carrinho, seguido de redirecionamento ao detalhe da REQ em `minhas-solicitacoes/<numero>`; "solicitações" cobre REQ e INC, por isso o nome `minhas-solicitacoes` (do RF) prevalece sobre `minhas-requisicoes`. A visão do solicitante de um registro mostra só a projeção pública; a visão do agente fica no console (SD-055).
 
 ### SD-054: autenticação e conta (MVP)
 
@@ -271,8 +274,7 @@ Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho �
 | `/redefinir-senha` | Nova senha, sem token no caminho | Anônimo com sessão de recuperação | Skill R15 |
 | `/aceitar-convite` | Definir senha a partir do convite | Anônimo com sessão do convite | 06-acessos |
 | `/api/autenticacao/confirmar` | Troca do código ou `token_hash` do Supabase Auth por sessão e redireciona (parâmetros e fluxo a verificar em https://supabase.com/docs/guides/auth/server-side/nextjs) | Anônimo | Nova |
-| `/primeiro-acesso` | Troca de senha e aceite no primeiro login | Sessão | 06-acessos |
-| `/trocar-senha` | Troca de senha | Sessão | 06-acessos |
+| `/trocar-senha` | Troca de senha, inclusive a obrigatória no primeiro login | Sessão | 06-acessos |
 | `/configurar-segundo-fator`, `/confirmar-segundo-fator` | MFA TOTP | Sessão | 06-acessos |
 | `/configuracao-inicial` | Assistente do primeiro administrador | Admin | bootstrap-do-primeiro-admin |
 | `/meu-perfil` | Dados e preferências da pessoa | Sessão | RF-420 |
@@ -282,9 +284,10 @@ Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho �
 | `/meu-perfil/vincular-slack` | Confirmação do vínculo (SD-063) | Sessão | RN-588 |
 | `/meu-perfil/meus-dados` | Direitos do titular (LGPD) | Sessão | retencao-e-lgpd (`/meus-dados`) |
 | `/politica-de-privacidade` | Política | Anônimo | RNF |
+| `/manutencao` | Página de manutenção, servida pelo `proxy.ts` quando a instalação está em manutenção | Anônimo, sem sessão | Nova |
 | Sair | Server Action `sair()`, nunca rota GET | Sessão | Skill R15 |
 
-Não existe rota de cadastro aberto (`/cadastro` em `autenticacao-e-papeis.md` fica condicionada a convite ligado e é a mesma `/aceitar-convite`; ADR 0019, P-026).
+Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha do primeiro login usa `/trocar-senha` e o primeiro administrador entra por `/aceitar-convite` (ADR 0019). Acesso negado não tem rota própria: o 403 é renderizado na própria rota pedida, sem redirecionar. Não existe rota de cadastro aberto (`/cadastro` em `autenticacao-e-papeis.md` fica condicionada a convite ligado e é a mesma `/aceitar-convite`; ADR 0019, P-026).
 
 ### SD-055: console de atendimento (MVP)
 
