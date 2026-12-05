@@ -24,14 +24,14 @@
 -- Desvios conscientes da skill (cada um vira ADR, ver relatório):
 --   a. perfis NÃO apaga em cascata a partir de auth.users: registros de
 --      atendimento pertencem à empresa; o titular é anonimizado
---      (retencao-e-lgpd.md, RN-610 a RN-614).
+--      (retencao-e-lgpd.md, RN-612, RN-615 e RN-616).
 --   b. O papel anon lê o catálogo de portais públicos (P-007), por grants de
 --      coluna e políticas próprias (politicas-rls.md, seção 6).
 --   c. A autorização das políticas lê papéis e grupos de TABELAS, por funções
 --      STABLE; o claim no JWT serve à interface (autenticacao-e-papeis.md).
 --
 -- Testado em: Postgres 16 local com stubs mínimos dos schemas auth, storage
--- e realtime (ver politicas-rls.md, seção 12). Não testado contra um
+-- e realtime (ver politicas-rls.md, seção 11.3). Não testado contra um
 -- projeto Supabase real.
 -- =====================================================================
 
@@ -1949,6 +1949,14 @@ revoke execute on function public.gancho_token_acesso(jsonb) from public, anon, 
 grant execute on function public.gancho_token_acesso(jsonb) to supabase_auth_admin;
 grant usage on schema public to supabase_auth_admin;
 grant select on public.perfis, public.papeis_usuario to supabase_auth_admin;
+-- O papel do Auth não ignora a RLS: precisa de política própria de leitura,
+-- como no exemplo da documentação (custom-claims-and-role-based-access-control-rbac).
+drop policy if exists perfis_select_auth_admin on public.perfis;
+create policy perfis_select_auth_admin on public.perfis
+  for select to supabase_auth_admin using (true);
+drop policy if exists papeis_select_auth_admin on public.papeis_usuario;
+create policy papeis_select_auth_admin on public.papeis_usuario
+  for select to supabase_auth_admin using (true);
 
 -- ---------------------------------------------------------------------
 -- 24. Privilégios: tudo fechado; politicas-rls.md abre o necessário

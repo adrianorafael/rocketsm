@@ -96,8 +96,8 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 | Tipo | De | Para | Quem | Prazo |
 | --- | --- | --- | --- | --- |
-| INC | `resolvido` (não terminal) | `em_atendimento` | Solicitante, beneficiário ou agente do grupo | Enquanto não fechar (3 dias úteis, RN-170) |
-| RITM | `concluido` | `em_atendimento` | Solicitante ("Informar que não foi atendido") ou agente do grupo | 5 dias úteis após a conclusão |
+| INC | `resolvido` (não terminal) | `em_atendimento` | Solicitante ou agente do grupo | Enquanto não fechar (3 dias úteis, RN-170) |
+| RITM | `concluido` | `em_atendimento` | Solicitante ou beneficiário ("Informar que não foi atendido") ou agente do grupo | 5 dias úteis após a conclusão |
 | RITM | `nao_concluido` | `em_atendimento` | Coordenador do grupo | 5 dias úteis após o término |
 | SCTASK, ITASK, PTASK, CTASK | `concluida` ou `nao_concluida` | `em_atendimento` | Coordenador do grupo da tarefa | Enquanto o pai não estiver em estado terminal |
 | PRB | `resolvido` (não terminal) | `em_analise` | Coordenador do grupo | Enquanto não fechar |

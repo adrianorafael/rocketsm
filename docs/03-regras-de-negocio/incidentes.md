@@ -34,7 +34,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-154. Abertura por integração (MVP)
 
-**Regra.** INC criado por API ou webhook pertence à `origem_integracao` que o criou, com o usuário de exibição dela como solicitante, e recebe impacto, urgência, serviço, grupo e chave de correlação pelo mapeamento da origem. Alertas de monitoramento seguem RN-180 e RN-181.
+**Regra.** INC criado por API ou webhook pertence à `origem_integracao` que o criou, com o usuário de exibição dela como solicitante, e recebe impacto, urgência, serviço, grupo e chave de correlação pelo mapeamento da origem. Alertas de monitoramento seguem RN-180 e RN-181, que citam RN-571 a RN-576.
 
 **Aceite.** **Dado** a origem "Alertmanager Produção" mapeada para o grupo "Infraestrutura", **Quando** chega um alerta `firing` novo, **Então** nasce um INC com solicitante "Alertmanager Produção", canal `webhook` e grupo "Infraestrutura".
 
@@ -105,12 +105,12 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 | `resolvido_pelo_usuario` | Resolvido pelo próprio usuário | O usuário resolveu antes do atendimento |
 | `sem_retorno_do_usuario` | Encerrado por falta de retorno | Espera esgotada (RN-158) |
 | `nao_reproduzido` | Não foi possível reproduzir | Sem evidência do problema |
-| `resolvido_automaticamente` | Resolvido automaticamente pelo monitoramento | Só o sistema usa (RN-181) |
+| `resolvido_pela_origem` | Resolvido automaticamente pelo monitoramento | Só o sistema usa (RN-181; nome definido em RN-574) |
 | `duplicado` | Duplicado | Só por RN-024; vai direto a `fechado` |
 
 O administrador pode inativar códigos e criar novos (exceto mudar os usados pelo sistema).
 
-**Aceite.** **Dado** um agente resolvendo o INC0004512, **Quando** abre a lista de códigos, **Então** não vê `resolvido_automaticamente` nem `duplicado`.
+**Aceite.** **Dado** um agente resolvendo o INC0004512, **Quando** abre a lista de códigos, **Então** não vê `resolvido_pela_origem` nem `duplicado`.
 
 ### RN-164. Quem resolve (MVP)
 
@@ -190,19 +190,19 @@ O administrador pode inativar códigos e criar novos (exceto mudar os usados pel
 
 ## 7. Alertas de monitoramento
 
-### RN-180. Deduplicação de alertas (MVP)
+### RN-180. Deduplicação, reincidência e correlação de alertas (MVP)
 
-**Regra.** Alertas de uma origem de monitoramento trazem uma chave de correlação (definida no mapeamento da origem, ex.: nome do alerta mais instância). Enquanto existir INC não terminal e não `resolvido` com a mesma origem e chave, um novo alerta `firing` não cria INC: incrementa o contador `ocorrencias`, atualiza "último alerta em" e registra nota interna resumida (no máximo uma nota a cada 15 minutos por INC, para não poluir). Se o INC com a chave estiver `resolvido`, um novo alerta reabre o INC (RN-166, com nota interna de autoria da origem). Se estiver `fechado` ou `cancelado`, nasce INC novo com vínculo `relacionado` ao anterior. Os detalhes técnicos de correlação e de cada predefinição (Alertmanager e Grafana no MVP, P-009) estão na faixa RN-550 a RN-599.
+**Regra.** Alertas de monitoramento não criam um INC por ocorrência. A mecânica (chave de deduplicação, janela de reincidência de 4 horas após `resolvido`, correlação por `chave_correlacao` em até 30 minutos, contador `ocorrencias`) é definida em `07-integracoes/entrada-api-webhooks-email.md`, RN-571 a RN-573, e este documento não a repete. As regras de negócio do incidente que se aplicam a esses casos: a reabertura por reincidência usa a transição `resolvido` para `em_atendimento` de RN-166, com autor da origem e sem contar como "Não foi resolvido" do solicitante; INC `fechado` ou `cancelado` nunca é reaberto por alerta (RN-171); alerta anexado por correlação pode subir a prioridade, o que recalcula o SLA (RN-321) e pode tornar o INC grave (RN-175).
 
-**Aceite.** **Dado** o INC0004710 em `em_atendimento` com a chave "DiscoCheio:srv-db-01", **Quando** chegam mais 12 alertas iguais em 1 hora, **Então** não nasce nenhum INC, `ocorrencias` vai a 13 e há no máximo 4 notas internas de resumo.
+**Aceite.** **Dado** o INC0004710 em `em_atendimento` com a chave de deduplicação "am:b7c1e2a94f3d0a11", **Quando** chegam mais 12 alertas iguais em 1 hora, **Então** não nasce nenhum INC e o contador `ocorrencias` do alerta vai a 13 (RN-571). **Dado** o mesmo INC `fechado`, **Quando** o alerta dispara de novo, **Então** nasce INC novo com vínculo `relacionado`.
 
 ### RN-181. Auto-resolução por alerta normalizado (MVP)
 
-**Regra.** Quando a origem envia o fim do alerta (`resolved`) para uma chave com INC aberto: se nenhum humano interagiu com o INC (sem responsável humano, sem nota de agente, sem ITASK), o INC vai a `resolvido` com o código `resolvido_automaticamente`, solução "Alerta normalizado pela origem às 10:42" e autor da origem, e depois segue o fechamento automático (RN-170); se houve interação humana, o INC não muda de estado: recebe nota interna "Alerta normalizado pela origem às 10:42" e o responsável é notificado para decidir. A auto-resolução pode ser desligada por origem.
+**Regra.** Quando todos os alertas ligados a um INC são normalizados na origem, o INC vai a `resolvido` com o código `resolvido_pela_origem` só se nenhum humano interveio nele; com intervenção humana, recebe apenas nota interna e o responsável decide (RN-574 a RN-576, que definem o que conta como intervenção). Do lado do incidente: a resolução automática segue o ciclo normal de confirmação e fechamento automático (RN-165, RN-170) e para o relógio de resolução (RN-313); a nota pública padrão da origem cumpre o papel do texto de solução de RN-162; a auto-resolução nunca se aplica a incidente grave (RN-182).
 
 **Por quê.** Fechar sozinho um incidente em que alguém está trabalhando apaga contexto; deixar aberto um alerta que ninguém tocou enche a fila.
 
-**Aceite.** **Dado** o INC0004710 com responsável Lucas e uma nota interna dele, **Quando** chega o `resolved` da chave "DiscoCheio:srv-db-01", **Então** o INC continua `em_atendimento`, recebe a nota interna e Lucas é notificado. **Dado** o INC0004711 sem interação humana, **Quando** chega o `resolved`, **Então** ele vai a `resolvido` com `resolvido_automaticamente`.
+**Aceite.** **Dado** o INC0004710 com responsável Lucas e uma nota interna dele, **Quando** o alerta ligado é normalizado, **Então** o INC continua `em_atendimento`, recebe a nota interna e Lucas é notificado. **Dado** o INC0004711 sem interação humana, **Quando** o alerta é normalizado, **Então** ele vai a `resolvido` com `resolvido_pela_origem`.
 
 ### RN-182. Alerta de incidente grave (MVP)
 

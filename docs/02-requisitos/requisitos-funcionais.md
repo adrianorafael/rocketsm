@@ -9,7 +9,7 @@ Atualizado em 2026-12-05, Fase 1. Contrato de referência: [lacunas-e-premissas.
 - **Faixas de ID** conforme o [README de controle](../00-controle/README.md). Cada módulo usa só uma parte da sua faixa: os números livres ficam reservados para requisitos futuros do mesmo módulo. ID nunca é reaproveitado.
 - **Fase**: MVP, Fase 2 ou Fase 3. Requisitos de Fase 2 e Fase 3 trazem só a descrição; os critérios de aceite são escritos quando entrarem numa spec.
 - **Papéis**: nomes técnicos de P-013 (`solicitante`, `agente`, `coordenador`, `gestor_de_mudancas`, `administrador`, `auditor`). "Aprovador", "beneficiário", "observador", "visitante anônimo", "conta de integração" e "operador" não são papéis: são situações (ver glossário).
-- **Regras**: os documentos de regras de negócio estão sendo escritos em paralelo. Por isso cada requisito cita a **faixa** do documento de regras correspondente (ex.: "RN-100 a RN-149 (requisicoes-itens-e-tarefas)"). A revisão substitui a faixa pelos IDs exatos quando os documentos existirem.
+- **Regras**: os documentos de regras de negócio foram escritos em paralelo. Os requisitos centrais (carrinho, REQ, cancelamento, SCTASK, aprovações, SLA, incidente grave, notas, feed, página inicial, demonstração) já citam os IDs exatos das regras; os demais citam a **faixa** do documento correspondente (ex.: "RN-150 a RN-199 (incidentes)"), a ser refinada na revisão. Em divergência de valor, a regra de negócio prevalece e este documento é corrigido.
 - **Estados** sempre pelo nome técnico do glossário (`em_espera`, `aguardando_aprovacao`). Rótulos de tela são configuráveis (RF-339).
 - **URLs** citadas são propostas no padrão da skill (português, kebab-case, sem query string para navegação); a spec de cada módulo confirma. Telas internas usam coleções no plural (`/incidentes/INC0004512`, `/requisicoes/RITM0001311`, `/mudancas/calendario`), portais ficam em `/portais/<slug>`, administração em `/administracao`, e a API de máquina em `/api/v1/`.
 - **Personas** dos exemplos vêm de `01-produto/personas-e-jornadas.md`: Carla Mendes (solicitante), Rafael Souza (agente N1), Juliana Prado (coordenadora e gestora de mudanças), Marcos Oliveira (administrador), Patrícia Lima (auditora e encarregada de dados).
@@ -20,7 +20,7 @@ Atualizado em 2026-12-05, Fase 1. Contrato de referência: [lacunas-e-premissas.
 | Módulo | Faixa | MVP | Fase 2 | Fase 3 | Total |
 | --- | --- | --- | --- | --- | --- |
 | Portais de serviço e catálogo | RF-001 a RF-049 | 18 | 3 | 0 | 21 |
-| Carrinho e requisições: REQ, RITM e SCTASK | RF-050 a RF-079 | 18 | 1 | 0 | 19 |
+| Carrinho e requisições: REQ, RITM e SCTASK | RF-050 a RF-079 | 19 | 1 | 0 | 20 |
 | Incidentes | RF-080 a RF-109 | 14 | 2 | 0 | 16 |
 | Problemas | RF-110 a RF-129 | 8 | 2 | 0 | 10 |
 | Mudanças e calendário de mudanças | RF-130 a RF-159 | 12 | 3 | 0 | 15 |
@@ -31,11 +31,11 @@ Atualizado em 2026-12-05, Fase 1. Contrato de referência: [lacunas-e-premissas.
 | Notificações e automações | RF-250 a RF-279 | 10 | 6 | 1 | 17 |
 | Base de conhecimento e erros conhecidos | RF-280 a RF-299 | 8 | 3 | 0 | 11 |
 | Relatórios e painéis | RF-300 a RF-319 | 6 | 2 | 1 | 9 |
-| Administração, acessos, usuários e grupos | RF-320 a RF-369 | 34 | 1 | 1 | 36 |
+| Administração, acessos, usuários e grupos | RF-320 a RF-369 | 34 | 2 | 1 | 37 |
 | Integrações de entrada e de saída | RF-370 a RF-399 | 18 | 3 | 1 | 22 |
 | Modo demonstração | RF-400 a RF-419 | 9 | 0 | 0 | 9 |
 | Busca global, perfil, preferências e página inicial | RF-420 a RF-439 | 11 | 1 | 0 | 12 |
-| **Total** | RF-001 a RF-439 | **217** | **33** | **4** | **254** |
+| **Total** | RF-001 a RF-439 | **218** | **34** | **4** | **256** |
 
 ## Cobertura dos temas obrigatórios
 
@@ -58,7 +58,7 @@ Atualizado em 2026-12-05, Fase 1. Contrato de referência: [lacunas-e-premissas.
 | Base de conhecimento e erro conhecido | RF-280 a RF-287, RF-114 |
 | Painel operacional (MVP) e gerencial (Fase 2) | RF-300 a RF-304, RF-307, RF-305 |
 | Administração completa | RF-320 a RF-353 |
-| Autenticação: e-mail e senha, SSO e MFA ligáveis | RF-345 a RF-347 |
+| Autenticação: e-mail e senha, SSO e MFA ligáveis | RF-345 a RF-347, RF-356 (SAML, Fase 2) |
 | Integrações de entrada e saída | RF-370 a RF-387 |
 | Modo demonstração | RF-400 a RF-408 |
 | Busca global com permissões | RF-420 a RF-422 |
@@ -139,7 +139,7 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 **Critérios de aceite**
 
-- **Dado** o item "Licença Adobe Creative Cloud" com "pode solicitar" restrito ao departamento "Marketing", **Quando** Carla (departamento Financeiro) abre o item, **Então** vê a descrição, o botão "Solicitar" fica desabilitado com o aviso e uma submissão forçada pela API é recusada com erro 403.
+- **Dado** o item "Licença Adobe Creative Cloud" com "pode solicitar" restrito ao departamento "Marketing", **Quando** Carla (departamento Financeiro) abre o item, **Então** vê a descrição, o botão "Solicitar" fica desabilitado com o aviso e uma submissão por chamada direta à Server Action é recusada com erro 403.
 
 ### RF-007 Item sensível com restrição extra
 
@@ -168,12 +168,13 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador (define), solicitante (preenche)
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
-- **Descrição:** o item define variáveis com os tipos: texto curto, texto longo, número, data, data e hora, escolha única (lista ou botões), escolha múltipla, sim ou não, referência a pessoa, referência a grupo, referência a serviço, anexo e texto informativo (sem resposta). Cada variável tem rótulo, texto de ajuda, obrigatoriedade, valor padrão, ordem e, quando cabe, mínimo, máximo e máscara.
+- **Regras:** RN-061 (catalogo-e-carrinho)
+- **Descrição:** o item define variáveis dos tipos de RN-061: texto curto (até 255 caracteres), texto longo (até 4.000), número, data, lista de escolha única, múltipla escolha, usuário, grupo, anexo (até 5 arquivos por variável) e caixa de seleção. Cada variável tem nome técnico em `snake_case` único no item, rótulo acima do campo, texto de ajuda opcional, obrigatoriedade, ordem e, quando cabe, mínimo, máximo e condição de exibição. Expressão regular personalizada e consulta a dado externo ficam para a fase 2.
 
 **Critérios de aceite**
 
-- **Dado** o item "Acesso ao ERP" com as variáveis "Módulo" (escolha única, obrigatória), "Perfil" (escolha única, obrigatória) e "Justificativa" (texto longo, opcional), **Quando** Carla envia sem escolher o perfil, **Então** o formulário mostra "Escolha o perfil de acesso" junto ao campo, leva o foco ao primeiro erro e preserva o que ela já preencheu.
+- **Dado** o item "Acesso ao ERP" com as variáveis "Módulo" (lista, obrigatória), "Perfil" (lista, obrigatória) e "Justificativa" (texto longo, opcional), **Quando** Carla envia sem escolher o perfil, **Então** o formulário mostra "Escolha o perfil de acesso" junto ao campo, leva o foco ao primeiro erro e preserva o que ela já preencheu.
+- **Dado** a caixa de seleção obrigatória "Li e concordo com a política de uso", **Quando** Carla envia sem marcar, **Então** o servidor recusa a submissão com o erro no campo.
 
 ### RF-010 Variáveis condicionais
 
@@ -249,12 +250,12 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** administrador, solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
-- **Descrição:** a página inicial de cada portal mostra boas-vindas, busca, categorias, até oito itens em destaque, artigos em destaque e avisos. Aviso tem título, texto, nível (informação, atenção, indisponibilidade), período de exibição e serviço relacionado opcional. Avisos de indisponibilidade de um serviço aparecem também no formulário "Relatar um problema" quando o serviço escolhido é o mesmo.
+- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); RN-176 (incidentes)
+- **Descrição:** a página inicial de cada portal mostra boas-vindas, busca, categorias, até oito itens em destaque, artigos em destaque e avisos. Aviso tem título, texto, nível (informação, atenção, indisponibilidade), período de exibição e serviço relacionado opcional. Avisos de indisponibilidade de um serviço aparecem também no formulário "Relatar um problema" quando o serviço escolhido é o mesmo, com o botão "Me avisar quando resolver", que cria um INC filho do incidente grave (RN-176).
 
 **Critérios de aceite**
 
-- **Dado** o aviso "E-mail lento, equipe atuando" ligado ao serviço "E-mail corporativo", válido em 07/12/2026 das 08:00 às 18:00, **Quando** Carla escolhe "E-mail corporativo" em "Relatar um problema" às 10:15, **Então** vê o aviso acima do formulário com a opção "Quero ser avisada quando normalizar".
+- **Dado** o aviso "E-mail lento, equipe atuando" ligado ao serviço "E-mail corporativo", válido em 07/12/2026 das 08:00 às 18:00, **Quando** Carla escolhe "E-mail corporativo" em "Relatar um problema" às 10:15, **Então** vê o aviso acima do formulário com o botão "Me avisar quando resolver".
 
 ### RF-017 Artigos de conhecimento no portal
 
@@ -271,13 +272,13 @@ Regras de referência: `03-regras-de-negocio/catalogo-e-carrinho.md` (RN-050 a R
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** P-015; RNF-120 a RNF-123
-- **Descrição:** variável do tipo anexo e anexos livres no pedido e no incidente, com limite de 25 MB por arquivo, lista de tipos permitidos, verificação dos bytes do arquivo e bloqueio de download até a verificação antivírus terminar.
+- **Regras:** RN-013 (regras-gerais); RN-061 (catalogo-e-carrinho); P-015; RNF-120 a RNF-123
+- **Descrição:** variável do tipo anexo (até 5 arquivos por variável) e anexos livres no pedido e no incidente, com limite de 25 MB por arquivo e 10 arquivos por envio, lista de tipos permitidos de fábrica (pdf, png, jpg, jpeg, gif, txt, csv, log, docx, xlsx, pptx, odt, ods, zip, eml, msg) e lista de bloqueio fixa (executáveis, scripts, html, svg). O arquivo fica "Em verificação" até o antivírus liberar; enquanto isso, só o nome aparece. Arquivo reprovado vai para quarentena, invisível para todos menos o administrador, e o autor é avisado.
 
 **Critérios de aceite**
 
-- **Dado** Carla anexando `planilha.xlsm` com tipo não permitido, **Quando** envia, **Então** vê "Tipo de arquivo não permitido. Envie PDF, PNG, JPG, DOCX, XLSX ou TXT" e o arquivo não é gravado.
-- **Dado** um anexo ainda em verificação, **Quando** o agente clica em baixar, **Então** vê "Arquivo em verificação de segurança" e o download só fica disponível depois do resultado limpo.
+- **Dado** Carla anexando `planilha.xlsm`, fora da lista permitida, **Quando** envia, **Então** vê a mensagem de tipo não permitido com a lista de tipos aceitos e o arquivo não é gravado.
+- **Dado** um anexo ainda em verificação, **Quando** o agente abre o registro, **Então** vê só o nome com o selo "Em verificação" e nenhum link de download.
 
 ### RF-019 Itens favoritos e mais pedidos
 
@@ -320,37 +321,40 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
-- **Descrição:** o solicitante preenche o formulário do item e escolhe "Adicionar ao carrinho". As respostas são validadas no servidor (RF-011) e o item entra no carrinho com um resumo das respostas. O carrinho é guardado no banco por pessoa e por portal e sobrevive ao fechamento do navegador por 30 dias.
+- **Regras:** RN-068, RN-069, RN-070, RN-074 (catalogo-e-carrinho)
+- **Descrição:** o solicitante preenche o formulário do item e escolhe "Adicionar ao carrinho". As respostas são validadas no servidor (RF-011) e o item entra no carrinho com um resumo das respostas. O carrinho é guardado no banco, um por pessoa e por portal (RN-068), só ela o vê, e linhas sem alteração há 30 dias corridos são removidas com seus anexos, com aviso no app 7 dias antes (RN-074).
 
 **Critérios de aceite**
 
 - **Dado** Carla com o carrinho vazio no portal "Central de TI", **Quando** adiciona "Mouse sem fio" e "Acesso ao ERP", **Então** o ícone do carrinho mostra "2" e o anúncio para leitor de tela diz "Item adicionado. Carrinho com 2 itens".
-- **Dado** um carrinho com itens adicionados há 31 dias, **Quando** a rotina diária de limpeza roda, **Então** o carrinho é esvaziado e nenhum registro é criado.
+- **Dado** uma linha alterada pela última vez em 07/11/2026, **Quando** a rotina diária roda em 07/12/2026, **Então** a linha e seus anexos são removidos e nenhum registro é criado.
+- **Dado** Carla com 2 itens no carrinho do portal "Central de TI", **Quando** abre o portal "Portal do Colaborador RH", **Então** vê um carrinho vazio e o carrinho da "Central de TI" continua com 2 itens.
 
 ### RF-051 Carrinho com vários itens e beneficiários diferentes
 
 - **Fase:** MVP
 - **Papéis:** solicitante, beneficiário
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho); RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** cada linha do carrinho tem um beneficiário, que por padrão é o solicitante. O solicitante escolhe outra pessoa ativa da instalação, desde que o item permita pedir para terceiros e o solicitante possa pedir para aquela pessoa (critério do item: qualquer pessoa, pessoas do mesmo departamento ou subordinados diretos). Itens diferentes podem ter beneficiários diferentes na mesma REQ.
+- **Regras:** RN-059, RN-071 (catalogo-e-carrinho); RN-034 (regras-gerais)
+- **Descrição:** cada linha do carrinho tem um beneficiário, que por padrão é o solicitante. O item diz se aceita pedido para outra pessoa ("Pode ser pedido para outra pessoa", padrão sim); o beneficiário precisa ser usuário ativo e estar no público "Quem vê" do item. Itens sensíveis podem restringir quem pede para outra pessoa a um grupo. Itens diferentes podem ter beneficiários diferentes na mesma REQ.
 
 **Critérios de aceite**
 
 - **Dado** o carrinho de Carla com "Notebook padrão" para Bruno Costa e "Mouse sem fio" para ela mesma, **Quando** submete, **Então** a REQ0001025 tem dois RITM, um com beneficiário Bruno e outro com beneficiária Carla, e cada um aparece em "Minhas solicitações" do respectivo beneficiário.
-- **Dado** o item "Acesso ao ERP" com a regra "pedir só para subordinados diretos", **Quando** Carla escolhe como beneficiário uma pessoa de outra gerência, **Então** o seletor não oferece a pessoa e uma chamada forçada é recusada com "Você só pode pedir este item para pessoas da sua equipe".
+- **Dado** o item "Desligamento de colaborador", que só o grupo "RH Operações" pode pedir para outra pessoa, **Quando** Carla tenta escolher um beneficiário por chamada forçada, **Então** o servidor recusa e o campo de beneficiário não aparece para ela na tela.
+- **Dado** um beneficiário fora do público "Quem vê" do item, **Quando** Carla tenta escolhê-lo, **Então** o seletor não o oferece e a submissão forçada é recusada com "Esta pessoa não pode receber este item".
 
 ### RF-052 Mesmo item para várias pessoas numa única submissão
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-050 a RN-099 (catalogo-e-carrinho)
-- **Descrição:** itens marcados como "por pessoa" aceitam vários beneficiários de uma vez. O carrinho gera uma linha por beneficiário com as mesmas respostas, que podem ser ajustadas individualmente antes de submeter. Na submissão cada beneficiário gera um RITM, com aprovação e atendimento próprios. Limite de 50 beneficiários por linha.
+- **Regras:** RN-070, RN-071, RN-081 (catalogo-e-carrinho)
+- **Descrição:** itens marcados como "por pessoa" aceitam até 25 beneficiários por linha, com as mesmas respostas para todos. Na submissão cada beneficiário gera um RITM, com aprovação e atendimento próprios. Para respostas diferentes, a pessoa duplica a linha. Vale o limite de 20 linhas por carrinho e 50 RITM por submissão.
 
 **Critérios de aceite**
 
-- **Dado** Carla no item "Acesso ao ERP" com módulo "Financeiro" e perfil "Consulta", **Quando** escolhe Bruno Costa, Letícia Ramos e Diego Alves e submete, **Então** são criados REQ0001024 e os itens RITM0001311, RITM0001312 e RITM0001313, cada um com seu beneficiário e as mesmas respostas, e três aprovações independentes do gestor de cada beneficiário.
-- **Dado** a linha de Diego, **Quando** Carla muda o perfil dele para "Lançamento" antes de submeter, **Então** só o RITM0001313 sai com "Lançamento".
+- **Dado** Carla no item "Acesso ao ERP" com módulo "Financeiro" e perfil "Consulta", **Quando** escolhe Bruno Costa, Letícia Ramos e Diego Alves e submete, **Então** são criados REQ0001024 e os itens RITM0001311, RITM0001312 e RITM0001313, cada um com seu beneficiário e as mesmas respostas, e três conjuntos de aprovação independentes.
+- **Dado** Carla precisando do perfil "Lançamento" só para Diego, **Quando** duplica a linha, deixa Diego sozinho na cópia e muda o perfil, **Então** só o RITM0001313 sai com "Lançamento".
+- **Dado** uma linha com 26 beneficiários, **Quando** Carla tenta adicionar, **Então** vê que o limite é de 25 pessoas por linha.
 
 ### RF-053 Revisar, editar e remover itens do carrinho
 
@@ -378,7 +382,7 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); P-005
+- **Regras:** RN-077, RN-079, RN-080 (catalogo-e-carrinho); P-005
 - **Descrição:** a submissão cria a REQ, os RITM, as aprovações e (para itens sem aprovação) as primeiras SCTASK numa única transação. Se qualquer item falhar na revalidação (item desativado, beneficiário inativo, resposta inválida), nada é criado e a pessoa vê qual linha falhou. A submissão é idempotente por uma chave enviada pelo formulário: duplo clique não gera duas REQ.
 
 **Critérios de aceite**
@@ -390,14 +394,14 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** a REQ não tem workflow próprio. Seu estado é calculado a partir dos RITM: `aberta` enquanto houver ao menos um RITM não terminal; `cancelada` quando todos os RITM estão `cancelado`; `concluida` quando todos são terminais e ao menos um não está `cancelado`. O cálculo roda no banco a cada mudança de RITM e não pode ser alterado manualmente.
+- **Regras:** RN-100, RN-101, RN-102 (requisicoes-itens-e-tarefas)
+- **Descrição:** a REQ não tem workflow próprio. Seu estado segue a tabela-verdade de RN-101: `aberta` se existe ao menos um RITM não terminal; `concluida` se todos os RITM são terminais e ao menos um está `concluido` ou `nao_concluido`; `cancelada` se todos estão `rejeitado` ou `cancelado`. O cálculo roda no banco a cada mudança de RITM e não pode ser alterado manualmente.
 
 **Critérios de aceite**
 
-- **Dado** a REQ0001024 com RITM0001311 `concluido`, RITM0001312 `rejeitado` e RITM0001313 `em_atendimento`, **Quando** o RITM0001313 vai a `concluido`, **Então** a REQ0001024 passa a `concluida` e o solicitante recebe uma notificação de conclusão com o resultado de cada item.
-- **Dado** a REQ0001027 com dois RITM, **Quando** ambos são cancelados, **Então** a REQ passa a `cancelada`.
-- **Dado** um agente com acesso de escrita, **Quando** tenta alterar o estado da REQ por API, **Então** recebe 422 "O estado da requisição é calculado pelos itens".
+- **Dado** a REQ0001024 com RITM0001311 `concluido`, RITM0001312 `rejeitado` e RITM0001313 `em_atendimento`, **Quando** o RITM0001313 vai a `concluido`, **Então** a REQ0001024 passa a `concluida`.
+- **Dado** a REQ0001027 com um RITM `rejeitado` e outro `cancelado`, **Quando** o segundo é cancelado, **Então** a REQ passa a `cancelada`.
+- **Dado** um agente com acesso de escrita, **Quando** tenta alterar o estado da REQ por chamada direta, **Então** recebe 422 "O estado da requisição é calculado pelos itens".
 
 ### RF-057 Estados e transições do RITM
 
@@ -426,8 +430,8 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** o solicitante cancela um RITM enquanto ele está em `aguardando_aprovacao` ou `aberto` (antes de qualquer SCTASK iniciar). Em `em_atendimento`, o solicitante pede o cancelamento e o agente decide. O cancelamento leva as aprovações pendentes a `cancelada` e as SCTASK não terminais a `cancelada`, com o motivo copiado.
+- **Regras:** RN-118, RN-120, RN-121 (requisicoes-itens-e-tarefas)
+- **Descrição:** o solicitante cancela um RITM enquanto ele está em `aguardando_aprovacao` ou `aberto` sem nenhuma tarefa em `em_atendimento`. Nos demais estados, solicitante e beneficiário usam "Pedir cancelamento", que registra nota pública e notifica o grupo do RITM. O cancelamento leva as aprovações pendentes a `cancelada` e as SCTASK não terminais a `cancelada`, com o motivo copiado.
 
 **Critérios de aceite**
 
@@ -437,13 +441,14 @@ flowchart LR
 ### RF-060 Cancelamento da REQ em cascata
 
 - **Fase:** MVP
-- **Papéis:** solicitante, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** cancelar a REQ cancela, numa única transação, todos os RITM não terminais e, por consequência, suas aprovações pendentes e SCTASK não terminais. RITM já terminais não mudam. O solicitante só cancela a REQ se todos os RITM não terminais puderem ser cancelados por ele (RF-059); o coordenador do grupo responsável pode cancelar em qualquer estado não terminal, com motivo.
+- **Papéis:** solicitante, agente, coordenador
+- **Regras:** RN-118, RN-119, RN-120, RN-121 (requisicoes-itens-e-tarefas)
+- **Descrição:** cancelar a REQ cancela, numa única transação, todos os RITM que quem cancela pode cancelar (RF-059), cada um com o motivo da REQ, e, em cascata, as SCTASK não terminais e as APR pendentes deles, parando os relógios de SLA. RITM que a pessoa não pode cancelar continuam e recebem o pedido de cancelamento como nota pública. Nunca mudam: tarefas e RITM terminais, aprovações já decididas, notas, anexos e registros só vinculados.
 
 **Critérios de aceite**
 
-- **Dado** a REQ0001024 com RITM0001311 `concluido`, RITM0001312 `aguardando_aprovacao` e RITM0001313 `aberto` com SCTASK0002060 `aberta`, **Quando** Carla cancela a REQ com o motivo "Projeto suspenso", **Então** RITM0001312 e RITM0001313 vão a `cancelado`, a SCTASK0002060 vai a `cancelada`, a aprovação pendente vai a `cancelada`, o RITM0001311 continua `concluido` e a REQ vai a `concluida`.
+- **Dado** a REQ0001024 com RITM0001311 `concluido`, RITM0001312 `aguardando_aprovacao` e RITM0001313 `aberto` com a SCTASK0002060 `aberta`, **Quando** Carla cancela a REQ com o motivo "Projeto suspenso", **Então** RITM0001312 e RITM0001313 vão a `cancelado`, a SCTASK0002060 vai a `cancelada`, a aprovação pendente vai a `cancelada`, o RITM0001311 continua `concluido` e a REQ vai a `concluida`.
+- **Dado** a REQ0001028 com o RITM0001330 `aberto` e o RITM0001331 com tarefa `em_atendimento`, **Quando** Carla cancela a REQ, **Então** só o RITM0001330 é cancelado e Carla vê "1 item cancelado. O item RITM0001331 já está em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado nele".
 - **Dado** a falha de gravação de um dos itens durante o cancelamento, **Quando** a transação é desfeita, **Então** nenhum item muda de estado e Carla vê "Não foi possível cancelar agora. Nada foi alterado".
 
 ### RF-061 Visão consolidada da REQ para o solicitante
@@ -461,24 +466,25 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); RN-500 a RN-549 (acessos)
+- **Regras:** RN-115 (requisicoes-itens-e-tarefas); RN-367 (notas-publicas-e-privadas); RN-500 a RN-549 (acessos)
 - **Descrição:** a visibilidade de um agente sobre uma SCTASK dá acesso de leitura ao RITM pai (variáveis, beneficiário, notas públicas e privadas do RITM) e ao número e estado da REQ, mas não aos outros RITM da mesma REQ nem às respostas deles. A regra vale na interface, na API, na busca, no kanban do pai e na exportação, garantida por RLS.
 
 **Critérios de aceite**
 
 - **Dado** a REQ0001030 com RITM0001320 "Notebook padrão" e RITM0001321 "Acesso a pastas de RH", e a agente Fernanda do grupo "Suporte de Campo" atribuída à SCTASK0002070 do RITM0001320, **Quando** Fernanda abre a REQ0001030, **Então** vê apenas o RITM0001320 e a indicação "1 item não visível para você", sem título nem número do outro item.
-- **Dado** a mesma agente, **Quando** consulta `GET /api/v1/registros/RITM0001321` com o próprio token, **Então** recebe 404.
+- **Dado** a mesma agente, **Quando** consulta o RITM0001321 por chamada direta à API REST do banco com a própria sessão, ou abre `/requisicoes/RITM0001321`, **Então** a consulta não retorna linhas e a página responde 404.
 
 ### RF-063 Variáveis do RITM para o agente
 
 - **Fase:** MVP
-- **Papéis:** agente, coordenador
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** o agente vê as respostas do formulário no RITM e em cada SCTASK filha. Pode corrigir uma resposta enquanto o RITM não é terminal, com justificativa obrigatória; a alteração gera entrada na atividade com valor antigo e novo e não reavalia aprovações já decididas, salvo se a variável estiver marcada como "reaprovar se mudar".
+- **Papéis:** agente, coordenador, solicitante, beneficiário
+- **Regras:** RN-125 (requisicoes-itens-e-tarefas)
+- **Descrição:** o agente vê as respostas do formulário no RITM e em cada SCTASK filha. Depois da submissão, solicitante e beneficiário não editam variáveis: corrigem por nota pública. Agentes do grupo do RITM corrigem uma variável enquanto o RITM não é terminal, com motivo; a correção fica na auditoria com valor anterior e novo, gera nota pública automática e não recria tarefas nem reavalia aprovações já decididas.
 
 **Critérios de aceite**
 
-- **Dado** o RITM0001311 com "Perfil: Consulta" e a variável marcada "reaprovar se mudar", **Quando** Rafael altera para "Lançamento" com a justificativa "Pedido confirmado por telefone", **Então** a atividade mostra "Perfil: Consulta para Lançamento", uma nova aprovação é criada em `pendente` e o RITM volta a `aguardando_aprovacao`.
+- **Dado** o RITM0001311 com "Perfil: Consulta", **Quando** Rafael altera para "Lançamento" com o motivo "Pedido confirmado por telefone", **Então** a atividade e a auditoria mostram "Perfil: Consulta para Lançamento", Carla e Bruno recebem a nota pública automática "O campo Perfil foi alterado de Consulta para Lançamento por Rafael Souza" e a aprovação já concedida continua válida.
+- **Dado** Bruno, beneficiário, **Quando** tenta alterar uma resposta por chamada direta, **Então** a gravação é recusada.
 
 ### RF-064 Pedido em nome de outra pessoa pelo agente
 
@@ -517,12 +523,13 @@ flowchart LR
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
-- **Descrição:** ao encerrar uma SCTASK, o agente escolhe `concluida` ou `nao_concluida` e preenche a nota de encerramento. `nao_concluida` exige motivo. A nota de encerramento é privada por padrão; o agente pode marcar "enviar ao solicitante" para publicá-la.
+- **Regras:** RN-111, RN-113, RN-114 (requisicoes-itens-e-tarefas); RN-368 (notas-publicas-e-privadas)
+- **Descrição:** ao encerrar uma SCTASK, o agente escolhe `concluida` ou `nao_concluida`, informa o código de fechamento e a nota de encerramento, que é interna (tarefas só aceitam nota interna). `nao_concluida` exige motivo de pelo menos 10 caracteres. A conversa com o solicitante acontece no RITM: o editor da tarefa oferece "Responder ao solicitante no RITM0001311", e quando o RITM conclui a nota de conclusão da última tarefa é oferecida como nota pública do RITM.
 
 **Critérios de aceite**
 
 - **Dado** a SCTASK0002047 em `em_atendimento`, **Quando** o agente tenta encerrar como `nao_concluida` sem motivo, **Então** o botão fica bloqueado com "Informe o motivo para encerrar como não concluída".
+- **Dado** o editor de notas da SCTASK0002047, **Quando** o agente procura a aba de resposta pública, **Então** vê apenas "Responder ao solicitante no RITM0001311", que abre o editor público do RITM.
 
 ### RF-068 Copiar dados do RITM para um incidente ou para outro pedido
 
@@ -530,6 +537,18 @@ flowchart LR
 - **Papéis:** agente
 - **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas)
 - **Descrição:** a partir de um RITM, o agente cria um INC relacionado (vínculo `relacionado`) ou converte um pedido aberto por engano em incidente, preservando solicitante, descrição e anexos.
+
+### RF-069 Reabertura do item
+
+- **Fase:** MVP
+- **Papéis:** solicitante, beneficiário, agente, coordenador
+- **Regras:** RN-012 (regras-gerais); RN-122, RN-123 (requisicoes-itens-e-tarefas)
+- **Descrição:** RITM `concluido` pode ser reaberto pelo solicitante ("Informar que não foi atendido") ou por agente do grupo em até 5 dias úteis após a conclusão; RITM `nao_concluido` só pelo coordenador do grupo, no mesmo prazo. Ao reabrir, o RITM volta a `em_atendimento` com o mesmo grupo e sem responsável, as tarefas não reabrem sozinhas, a REQ volta a `aberta` e o relógio de resolução retoma.
+
+**Critérios de aceite**
+
+- **Dado** o RITM0001311 `concluido` em 07/12/2026 com duas SCTASK `concluida`, **Quando** Carla informa em 09/12/2026 que não foi atendido, **Então** o RITM vai a `em_atendimento`, as SCTASK continuam `concluida`, a REQ0001024 volta a `aberta` e o grupo recebe "RITM0001311 foi reaberto".
+- **Dado** o mesmo RITM concluído há 6 dias úteis, **Quando** Carla abre o item, **Então** a ação de reabrir não aparece e o portal oferece "Fazer novo pedido".
 
 
 ## 3. Incidentes (RF-080 a RF-109)
@@ -581,7 +600,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 **Critérios de aceite**
 
 - **Dado** o INC0004512 do grupo "Service Desk N1", **Quando** Rafael reatribui para "Redes" com o motivo "Falha no concentrador VPN", **Então** o grupo muda, o responsável fica vazio, a fila de "Redes" recebe o registro e a atividade registra o motivo.
-- **Dado** a agente Fernanda do grupo "Suporte de Campo", sem acesso ao INC0004512, **Quando** tenta reatribuí-lo pela API, **Então** recebe 404.
+- **Dado** a agente Fernanda do grupo "Suporte de Campo", sem acesso ao INC0004512, **Quando** tenta reatribuí-lo por chamada direta à Server Action, **Então** recebe 404.
 
 ### RF-084 Colocar em espera com motivo
 
@@ -598,7 +617,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante
-- **Regras:** RN-150 a RN-199 (incidentes)
+- **Regras:** RN-162, RN-163, RN-165, RN-170 (incidentes)
 - **Descrição:** resolver exige código de resolução (lista configurável: "Resolvido com solução definitiva", "Solução de contorno", "Resolvido pelo usuário", "Sem reprodução", "Duplicado") e nota de resolução, que é pública. O solicitante recebe "Seu problema foi resolvido?" com "Sim, pode fechar" e "Não, continua". Sem resposta, o INC vai a `fechado` depois do prazo configurado (padrão 3 dias úteis, RF-344). ITASK abertas impedem resolver.
 
 **Critérios de aceite**
@@ -621,13 +640,14 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 
 - **Fase:** MVP
 - **Papéis:** coordenador, agente, gestor_de_mudancas
-- **Regras:** RN-150 a RN-199 (incidentes)
-- **Descrição:** um coordenador marca um INC P1 como "incidente grave". A marcação notifica imediatamente a lista de comunicação de incidente grave (configurável), fixa o registro no topo do painel operacional, abre um aviso de indisponibilidade no portal do serviço afetado (RF-016, editável antes de publicar) e exige registro de comunicações a cada intervalo configurado (padrão 60 minutos), com lembrete ao responsável.
+- **Regras:** RN-175, RN-176, RN-177 (incidentes)
+- **Descrição:** todo INC P1 é incidente grave automaticamente; o coordenador pode declarar grave um INC P2, com motivo. Ao ficar grave: marca "Incidente grave", notificação imediata ao coordenador do grupo, aos coordenadores dos grupos dos serviços afetados e aos administradores por todos os canais ativos, coordenador vira responsável se não houver um, o registro entra no painel "Incidentes graves" e o sistema propõe um aviso de indisponibilidade no portal do serviço afetado (RF-016, editável antes de publicar). Enquanto o INC estiver grave e não resolvido, o responsável recebe lembrete a cada 30 minutos para atualizar o aviso; ao resolver, o aviso recebe o texto final e sai do topo em 2 horas. Resolver exige PRB vinculado ou justificativa "Sem análise de causa" do coordenador.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004540 P1 "ERP fora do ar para todas as filiais", **Quando** Juliana Prado marca como incidente grave, **Então** a lista "Comitê de crise" recebe e-mail e mensagem no canal do Teams configurado em até 1 minuto, e o portal "Central de TI" passa a exibir o aviso do serviço "ERP".
-- **Dado** um agente sem papel `coordenador`, **Quando** tenta marcar o incidente como grave, **Então** a ação não aparece e a chamada direta é recusada com 403.
+- **Dado** o INC0004540 "ERP fora do ar para todas as filiais", **Quando** a prioridade passa a P1, **Então** o INC recebe a marca "Incidente grave", os coordenadores dos grupos do serviço "ERP" e os administradores recebem a notificação em até 1 minuto, e o portal "Central de TI" oferece publicar o aviso do serviço "ERP".
+- **Dado** um agente sem papel `coordenador`, **Quando** tenta declarar grave um INC P2, **Então** a ação não aparece e a chamada direta é recusada com 403.
+- **Dado** o INC0004540 grave sem PRB, **Quando** Rafael tenta resolver, **Então** vê "Vincule um problema ou peça ao coordenador para justificar o encerramento sem análise de causa".
 
 ### RF-088 Vínculos do incidente
 
@@ -773,12 +793,12 @@ Regras de referência: `03-regras-de-negocio/problemas.md` (RN-200 a RN-249). Es
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-200 a RN-249 (problemas)
-- **Descrição:** PTASK criadas manualmente no PRB, com grupo, responsável, prazo e descrição, seguindo o ciclo das tarefas (RF-162). PTASK abertas impedem resolver o PRB.
+- **Regras:** RN-211, RN-212 (problemas); RN-303 (prioridade-sla-escalonamento)
+- **Descrição:** PTASK criadas manualmente no PRB, com grupo, responsável, prazo e descrição, seguindo o ciclo das tarefas (RF-162), sem SLA de fábrica (RN-303; o administrador pode criar um). PTASK abertas impedem resolver o PRB.
 
 **Critérios de aceite**
 
-- **Dado** o PRB0000087, **Quando** Juliana cria a PTASK0000033 "Coletar logs do concentrador" para "Redes", **Então** a PTASK nasce `aberta` na fila de "Redes" com SLA de tarefa próprio.
+- **Dado** o PRB0000087, **Quando** Juliana cria a PTASK0000033 "Coletar logs do concentrador" para "Redes", **Então** a PTASK nasce `aberta` na fila de "Redes", sem relógio de SLA enquanto não houver definição para PTASK.
 
 ### RF-116 Mudança que resolve o problema
 
@@ -825,7 +845,7 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-250, RN-251, RN-255, RN-257 (mudancas)
 - **Descrição:** a CHG nasce em `rascunho` com tipo (padrão, normal, emergencial), título, descrição, justificativa, serviços e sistemas afetados, grupo responsável, responsável pela implementação, janela planejada (início e fim), plano de implementação, plano de reversão e plano de teste. O tipo não muda depois de sair de `rascunho`.
 
 **Critérios de aceite**
@@ -837,18 +857,18 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas); `04-workflows/workflows-por-tipo.md`
-- **Descrição:** normal: `rascunho`, `avaliacao`, `aguardando_aprovacao`, `agendada`, `em_implementacao`, `em_revisao`, `fechada`. Padrão: `rascunho` direto para `agendada` (pré-aprovada). Emergencial: `rascunho` para `aguardando_aprovacao` (aprovação reduzida, RF-135) e `em_revisao` obrigatória. `em_implementacao` só começa dentro da janela ou com justificativa. Qualquer estado antes de `em_implementacao` pode ir a `cancelada`.
+- **Regras:** RN-250, RN-268, RN-273, RN-280 (mudancas); `04-workflows/workflows-por-tipo.md`
+- **Descrição:** normal: `rascunho`, `avaliacao`, `aguardando_aprovacao`, `agendada`, `em_implementacao`, `em_revisao`, `fechada`. Padrão: `rascunho` direto para `agendada` (pré-aprovada). Emergencial: `rascunho` para `aguardando_aprovacao` (aprovação reduzida, RF-135) e `em_revisao` obrigatória. "Iniciar implementação" só é aceito entre 15 minutos antes do início e o fim da janela; fora disso, só o `gestor_de_mudancas` inicia, com justificativa. Qualquer estado antes de `em_implementacao` pode ir a `cancelada`.
 
 **Critérios de aceite**
 
-- **Dado** a CHG0000412 `agendada` para 09/12/2026 22:00, **Quando** o responsável tenta iniciar a implementação às 18:00, **Então** o sistema pede "Justificativa para iniciar fora da janela" e registra a justificativa na atividade.
+- **Dado** a CHG0000412 `agendada` para 09/12/2026 22:00, **Quando** o responsável (sem papel `gestor_de_mudancas`) tenta iniciar a implementação às 18:00, **Então** o servidor recusa; **e quando** Juliana, gestora de mudanças, inicia às 18:00, **Então** o sistema pede a justificativa e a registra na atividade.
 
 ### RF-132 Mudança padrão a partir de modelo pré-aprovado
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas (mantém modelos)
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-252, RN-253 (mudancas)
 - **Descrição:** o gestor de mudanças mantém modelos de mudança padrão com descrição, planos, CTASK, serviços e grupo. O agente cria a CHG escolhendo o modelo; os campos vêm preenchidos e só a janela e os campos marcados como editáveis podem mudar. A mudança vai a `agendada` sem aprovação.
 
 **Critérios de aceite**
@@ -860,42 +880,44 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
-- **Descrição:** em `avaliacao`, a mudança normal responde a um questionário de risco (até 10 perguntas configuráveis com peso) que produz risco `baixo`, `medio` ou `alto`. O gestor pode alterar o risco calculado com justificativa. O risco define o caminho de aprovação (RF-134).
+- **Regras:** RN-258, RN-259, RN-260 (mudancas)
+- **Descrição:** em `avaliacao`, a mudança normal responde ao questionário de risco de RN-258, que soma de 0 a 18 pontos: 0 a 5 `baixo`, 6 a 11 `medio`, 12 a 18 `alto`. O `gestor_de_mudancas` pode subir o risco calculado com justificativa, nunca baixar. O risco define o caminho de aprovação (RF-134).
 
 **Critérios de aceite**
 
-- **Dado** o questionário com pontuação 14 (faixa `medio` de 10 a 19), **Quando** Juliana conclui a avaliação da CHG0000412, **Então** o risco fica `medio` e a CHG vai a `aguardando_aprovacao` com a aprovação do gestor de mudanças e do dono do serviço.
+- **Dado** o questionário da CHG0000412 com pontuação 9, **Quando** Juliana conclui a avaliação, **Então** o risco fica `medio` e, ao enviar para aprovação, as APR seguem a tabela de risco médio.
+- **Dado** a CHG0000412 com risco calculado `medio`, **Quando** Juliana tenta mudar para `baixo`, **Então** a opção não existe e a chamada direta é recusada.
 
 ### RF-134 Aprovação da mudança normal e comitê de mudanças
 
 - **Fase:** MVP
 - **Papéis:** gestor_de_mudancas, aprovadores designados
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao); RN-250 a RN-299 (mudancas)
-- **Descrição:** risco `baixo`: aprovação do gestor de mudanças. Risco `medio`: gestor de mudanças e dono do serviço. Risco `alto`: comitê de mudanças (CAB), com a regra "maioria" ou "todos" configurável. Cada voto vira uma APR com comentário. Aprovada, a CHG vai a `agendada`; rejeitada, volta a `rascunho` com o motivo.
+- **Regras:** RN-265, RN-266, RN-267, RN-270, RN-271 (mudancas); RN-405, RN-415, RN-416 (aprovacoes-e-delegacao)
+- **Descrição:** ao passar de `avaliacao` para `aguardando_aprovacao`, as APR seguem o risco: `baixo`, grupo "Gestores de mudança" em modo "qualquer um"; `medio`, dono do serviço principal e depois "Gestores de mudança" em "qualquer um"; `alto`, dono do serviço principal e depois o comitê de mudanças (CAB) em modo "maioria". Solicitante e responsável da CHG são excluídos das APR. O CAB é um grupo marcado como comitê, com dia e horário de reunião informativos e pauta formada pelas APR pendentes do CAB. Aprovada, a CHG vai a `agendada`; rejeitada, volta a `rascunho` com o motivo.
 
 **Critérios de aceite**
 
-- **Dado** a CHG0000412 com risco `medio`, **Quando** Juliana aprova e o dono do serviço "Rede local" aprova com a ressalva "Avisar a recepção", **Então** a CHG vai a `agendada` e a ressalva aparece no topo da mudança.
-- **Dado** um agente que não é aprovador designado, **Quando** tenta aprovar a CHG0000412 pela API, **Então** recebe 403.
+- **Dado** a CHG0000412 com risco `medio`, **Quando** o dono do serviço "Rede local" aprova com a ressalva "Avisar a recepção" e um membro de "Gestores de mudança" aprova, **Então** a CHG vai a `agendada` e a ressalva aparece no topo da mudança.
+- **Dado** um agente que não é aprovador designado, **Quando** tenta aprovar a CHG0000412 por chamada direta, **Então** recebe 403.
+- **Dado** Juliana como responsável da CHG0000412 e membro de "Gestores de mudança", **Quando** as APR são criadas, **Então** nenhuma APR é designada a ela.
 
 ### RF-135 Mudança emergencial
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
-- **Descrição:** a emergencial exige vínculo com um INC ou PRB e uma única aprovação do gestor de mudanças de plantão (ou de qualquer pessoa com papel `gestor_de_mudancas`). Pode ser implementada imediatamente após a aprovação. A revisão pós-implementação é obrigatória e a CHG não fecha sem ela.
+- **Regras:** RN-268, RN-269 (mudancas)
+- **Descrição:** a emergencial vai de `rascunho` direto a `aguardando_aprovacao`, sem `avaliacao`, com um único nível: grupo "Gestores de mudança" em modo "qualquer um". Exige vínculo com o INC que a motivou ou justificativa (ex.: vulnerabilidade divulgada). Ao enviar, os gestores de mudança são notificados por todos os canais, sem agrupamento. Pode ser implementada logo após a aprovação; a revisão posterior é obrigatória e a CHG não fecha sem ela.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004540 P1, **Quando** Rafael registra a CHG0000425 emergencial "Rollback da atualização do ERP" vinculada a ele, **Então** a aprovação vai a todas as pessoas com papel `gestor_de_mudancas` e a primeira decisão vale.
-- **Dado** a CHG0000425 sem vínculo com INC ou PRB, **Quando** Rafael tenta enviar para aprovação, **Então** vê "Mudança emergencial precisa estar ligada a um incidente ou problema".
+- **Dado** o INC0004540 P1, **Quando** Rafael registra a CHG0000425 emergencial "Rollback da atualização do ERP" vinculada a ele, **Então** a APR vai ao grupo "Gestores de mudança" e a primeira aprovação vale.
+- **Dado** a CHG0000425 sem vínculo com INC e sem justificativa, **Quando** Rafael tenta enviar para aprovação, **Então** vê "Ligue a mudança emergencial a um incidente ou escreva a justificativa".
 
 ### RF-136 Tarefas de mudança
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-276, RN-277 (mudancas)
 - **Descrição:** CTASK de planejamento, implementação, teste e revisão, com ordem e paralelismo como no modelo de tarefas (RF-160). CTASK de implementação ficam `pendente` até a CHG entrar em `em_implementacao`.
 
 **Critérios de aceite**
@@ -906,7 +928,7 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas, coordenador
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-261 (mudancas)
 - **Descrição:** página `/mudancas/calendario` com visões de mês, semana e lista, filtros por serviço, grupo, tipo, risco e estado, e as janelas de congelamento e de manutenção sobrepostas. Cada mudança mostra número, título, janela e cor por estado (com texto ou ícone, nunca só cor). Navegável por teclado.
 
 **Critérios de aceite**
@@ -917,30 +939,31 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
-- **Descrição:** ao salvar a janela e ao agendar, o sistema detecta: (a) outra CHG não terminal com janela sobreposta e pelo menos um serviço em comum; (b) janela dentro de período de congelamento; (c) janela fora da janela de manutenção do serviço, quando houver. O conflito aparece como alerta no registro e no calendário. Conflito (a) e (c) não bloqueiam, mas exigem justificativa ao agendar; (b) bloqueia, exceto mudança emergencial.
+- **Regras:** RN-261, RN-262 (mudancas)
+- **Descrição:** duas CHG estão em conflito quando compartilham pelo menos um serviço (principal ou afetado) e as janelas se sobrepõem, considerando CHG em `avaliacao`, `aguardando_aprovacao`, `agendada` e `em_implementacao`. O conflito é calculado ao salvar janela ou serviços e aparece nas duas CHG e no calendário. Não bloqueia: para avançar de estado com conflito, quem avança marca "Ciente do conflito com CHG0000409" e escreve a justificativa, que o comitê vê na aprovação. Congelamento é tratado em RF-139.
 
 **Critérios de aceite**
 
-- **Dado** a CHG0000409 "Troca de nobreak" no serviço "Rede local" em 09/12/2026 21:00 a 23:00, **Quando** Juliana agenda a CHG0000412 no mesmo serviço para 22:00 a 23:30, **Então** vê "Conflito com CHG0000409 (Rede local, 22:00 a 23:00)" e precisa justificar para concluir o agendamento.
-- **Dado** o congelamento "Fechamento contábil" de 28/12/2026 a 02/01/2027, **Quando** alguém tenta agendar uma mudança normal em 30/12/2026, **Então** o agendamento é bloqueado com o nome do congelamento.
+- **Dado** a CHG0000409 "Troca de nobreak" no serviço "Rede local" em 09/12/2026 21:00 a 23:00, **Quando** Juliana salva a CHG0000412 no mesmo serviço para 22:00 a 23:30, **Então** as duas mostram o conflito e o calendário marca ambas.
+- **Dado** a CHG0000412 em conflito, **Quando** Juliana tenta enviar para aprovação sem marcar "Ciente do conflito" e sem justificativa, **Então** o servidor recusa a transição.
 
-### RF-139 Janelas de congelamento e de manutenção
+### RF-139 Janelas de congelamento e exceção
 
 - **Fase:** MVP
 - **Papéis:** gestor_de_mudancas, administrador
-- **Regras:** RN-250 a RN-299 (mudancas)
-- **Descrição:** cadastro de períodos de congelamento (nome, início, fim, serviços afetados ou todos) e janelas de manutenção recorrentes por serviço (ex.: terças 22:00 a 02:00).
+- **Regras:** RN-263, RN-264 (mudancas)
+- **Descrição:** o `gestor_de_mudancas` e o administrador cadastram congelamentos: nome, início, fim, abrangência (todos os serviços ou lista) e motivo. CHG padrão e normal com janela sobreposta a congelamento que abranja algum dos seus serviços não vão a `agendada` nem a `aguardando_aprovacao`. CHG emergencial pode, com aviso registrado. O `gestor_de_mudancas` pode conceder exceção a uma CHG normal específica, com justificativa auditada e visível no calendário. Janelas de manutenção recorrentes por serviço ficam no cadastro do serviço (RF-338) e aparecem no calendário como informação.
 
 **Critérios de aceite**
 
-- **Dado** Juliana com papel `gestor_de_mudancas`, **Quando** cria o congelamento "Black Friday" de 26/11 a 30/11 para o serviço "Loja virtual", **Então** o período aparece no calendário e bloqueia mudanças normais nesse serviço.
+- **Dado** o congelamento "Fechamento contábil de dezembro" de 28/12/2026 a 05/01/2027 para todos os serviços, **Quando** alguém tenta enviar para aprovação uma mudança normal com janela em 30/12/2026, **Então** o servidor recusa com "A janela cai no congelamento Fechamento contábil de dezembro (28/12 a 05/01). Escolha outra janela."
+- **Dado** a mesma mudança, **Quando** Juliana concede exceção com justificativa, **Então** só essa CHG pode avançar e o calendário mostra a exceção.
 
 ### RF-140 Resultado e revisão pós-implementação
 
 - **Fase:** MVP
 - **Papéis:** agente, gestor_de_mudancas
-- **Regras:** RN-250 a RN-299 (mudancas)
+- **Regras:** RN-278, RN-279, RN-283 (mudancas)
 - **Descrição:** em `em_revisao`, o responsável preenche o `resultado` (`sucesso`, `sucesso_com_ressalvas`, `falha`, `revertida`), início e fim reais e observações. `falha` e `revertida` exigem descrição e oferecem "Criar problema". O gestor de mudanças fecha a CHG.
 
 **Critérios de aceite**
@@ -951,7 +974,7 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-250 a RN-299 (mudancas); RN-150 a RN-199 (incidentes)
+- **Regras:** RN-282 (mudancas); RN-023 (regras-gerais); RN-179 (incidentes)
 - **Descrição:** vínculo `causado_por` de INC para CHG. A página da CHG mostra os INC causados; o indicador entra no painel gerencial (RF-305). Ao registrar um INC num serviço com CHG fechada nas últimas 48 horas, o sistema sugere a mudança como possível causa.
 
 **Critérios de aceite**
@@ -976,7 +999,7 @@ Regras de referência: `03-regras-de-negocio/mudancas.md` (RN-250 a RN-299), `03
 
 - **Fase:** Fase 2
 - **Papéis:** conta de integração
-- **Regras:** RN-550 a RN-599 (integracoes); P-009
+- **Regras:** RN-284 (mudancas); P-009
 - **Descrição:** o pipeline de implantação abre uma mudança padrão a partir de um modelo e a fecha com o resultado da implantação, pela API.
 
 
@@ -988,7 +1011,7 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** administrador (define), agente (executa)
-- **Regras:** RN-100 a RN-149 (requisicoes-itens-e-tarefas); P-002
+- **Regras:** RN-090, RN-091, RN-094, RN-097 (catalogo-e-carrinho); RN-107, RN-108, RN-113 (requisicoes-itens-e-tarefas); P-002
 - **Descrição:** cada item de catálogo tem um modelo de tarefas organizado em etapas. Tarefas da mesma etapa são criadas em paralelo; a etapa seguinte só abre quando todas as tarefas da etapa atual estão terminais. Cada tarefa do modelo define título, descrição, grupo, responsável opcional, obrigatoriedade e SLA de tarefa. Todas as SCTASK são criadas na submissão (ou na aprovação), as das etapas futuras em `pendente`.
 
 **Critérios de aceite**
@@ -1045,20 +1068,21 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
-- **Descrição:** cada item define zero ou mais níveis de aprovação. Cada nível tem a fonte do aprovador: gestor do beneficiário, gestor do solicitante, dono do serviço, pessoa específica, membros de um grupo, ou pessoa indicada numa variável. Níveis rodam em série; dentro do nível, a regra é "qualquer um" ou "todos". As aprovações são por RITM: três beneficiários geram três conjuntos independentes.
+- **Regras:** RN-401, RN-402, RN-404, RN-405, RN-415, RN-417 (aprovacoes-e-delegacao)
+- **Descrição:** cada item define zero ou mais níveis de aprovação. Cada nível tem a fonte do aprovador: gestor do beneficiário, gestor do solicitante, dono do serviço, pessoa específica, membros de um grupo, ou pessoa indicada numa variável. Níveis rodam em série; dentro do nível, o modo é "todos", "qualquer um" ou "maioria" (RN-405). Ninguém aprova pedido em que é solicitante ou beneficiário: a aprovação sobe para o gestor dessa pessoa (RN-415). As aprovações são por RITM: três beneficiários geram três conjuntos independentes.
 
 **Critérios de aceite**
 
 - **Dado** o item "Acesso ao ERP" com nível 1 "gestor do beneficiário" e nível 2 "dono do serviço ERP", **Quando** o RITM0001311 é aprovado no nível 1 por Henrique Lopes, **Então** a APR do nível 2 é criada para o dono do serviço e o RITM continua em `aguardando_aprovacao`.
-- **Dado** o beneficiário Diego sem gestor cadastrado, **Quando** o RITM0001313 é submetido, **Então** a aprovação vai ao grupo de fallback do item ("Acessos e Identidade") e a atividade registra "Gestor do beneficiário não cadastrado".
+- **Dado** o beneficiário Diego sem gestor cadastrado, **Quando** o RITM0001313 é submetido, **Então** a aprovação vai ao aprovador substituto do item (sequência de substituição de RN-415) e a atividade registra "Gestor do beneficiário não cadastrado".
+- **Dado** Henrique Lopes, gestor de Bruno, pedindo "Acesso ao ERP" para Bruno, **Quando** a regra "gestor do beneficiário" resolveria Henrique, **Então** a APR vai ao gestor de Henrique com a nota "Aprovador original é o solicitante".
 
 ### RF-166 Resultado do nível e do conjunto
 
 - **Fase:** MVP
 - **Papéis:** aprovador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
-- **Descrição:** "qualquer um": a primeira decisão encerra o nível e cancela as demais APR do nível. "Todos": uma rejeição encerra o nível como rejeitado; aprovação exige todas. Rejeição em qualquer nível encerra o conjunto como rejeitado (RF-065). Decisão é final; o aprovador não muda o voto.
+- **Regras:** RN-405, RN-406, RN-407, RN-409, RN-411 (aprovacoes-e-delegacao)
+- **Descrição:** "qualquer um": a primeira aprovação encerra o nível e cancela as demais APR do nível; o nível só é rejeitado se todas rejeitarem. "Todos": uma rejeição encerra o nível como rejeitado; aprovação exige todas. "Maioria": aprova com mais da metade e rejeita quando a maioria não é mais alcançável (RN-406). Padrão: "todos" para pessoa única, "qualquer um" para grupo. Rejeição em qualquer nível encerra o conjunto como rejeitado (RF-065). Decisão é final; o aprovador não muda o voto.
 
 **Critérios de aceite**
 
@@ -1068,19 +1092,20 @@ Regras de referência: `03-regras-de-negocio/requisicoes-itens-e-tarefas.md` (RN
 
 - **Fase:** MVP
 - **Papéis:** aprovador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao); RN-550 a RN-599 (integracoes)
-- **Descrição:** o aprovador decide pela página `/aprovacoes/APR0003310`, pelo link do e-mail (que leva à página e exige sessão, sem decidir por GET), ou pelos botões do cartão no Slack e no Teams (RF-384). Rejeitar exige comentário. A APR guarda o canal da decisão.
+- **Regras:** RN-408, RN-424, RN-425, RN-426, RN-427 (aprovacoes-e-delegacao)
+- **Descrição:** o aprovador decide pela página `/aprovacoes/APR0003310`, pelos botões do e-mail (link assinado de uso único, válido por 72 horas, que abre a página de confirmação com sessão obrigatória e nunca decide sozinho), ou pelos botões do cartão no Slack e no Teams (RF-384). Rejeitar exige comentário. A APR guarda o canal da decisão.
 
 **Critérios de aceite**
 
 - **Dado** Henrique Lopes recebendo o e-mail da APR0003310, **Quando** clica em "Aprovar" no e-mail, **Então** abre a página da aprovação já com a sessão (ou após login), confirma com um clique e a APR registra canal "e-mail".
-- **Dado** um link de aprovação encaminhado para outra pessoa, **Quando** essa pessoa abre o link autenticada com a própria conta, **Então** vê "Esta aprovação não está designada a você" e nada é decidido.
+- **Dado** um link de aprovação encaminhado para outra pessoa, **Quando** essa pessoa abre o link autenticada com a própria conta, **Então** vê "Este link não é mais válido. Abra suas aprovações no FeedSM." sem nenhuma informação do pedido.
+- **Dado** o filtro antivírus do servidor de e-mail abrindo o link "Aprovar", **Quando** a requisição chega, **Então** nada é decidido e a APR continua `pendente`.
 
 ### RF-168 Delegação de aprovações
 
 - **Fase:** MVP
 - **Papéis:** solicitante (qualquer usuário), administrador
-- **Regras:** RN-400 a RN-449 (aprovacoes-e-delegacao)
+- **Regras:** RN-418 a RN-422 (aprovacoes-e-delegacao)
 - **Descrição:** a pessoa define um delegado e um período (início e fim) em "Meu perfil". Durante o período, novas APR vão ao delegado e as pendentes podem ser transferidas. O administrador pode configurar delegação em nome de outra pessoa, com registro na auditoria. A decisão registra "por Ana Ribeiro, em delegação de Henrique Lopes".
 
 **Critérios de aceite**
@@ -1148,26 +1173,26 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, auditor (leitura)
-- **Regras:** RN-350 a RN-399 (notas); P-004
-- **Descrição:** nota privada é visível só a quem tem acesso de time ao registro. O editor deixa a escolha inconfundível: abas "Nota pública" e "Nota privada", fundo e borda distintos, ícone de cadeado e rótulo "Visível só para a equipe". O padrão ao abrir o editor é "Nota privada" para agentes. Trocar de privada para pública antes de enviar pede confirmação se o texto tiver mais de 0 caracteres.
+- **Regras:** RN-350, RN-351, RN-352 (notas-publicas-e-privadas); P-004
+- **Descrição:** nota privada (rótulo "Nota interna") é visível só a quem tem acesso de time ao registro. O editor deixa a escolha inconfundível: abas "Nota interna" e "Resposta ao solicitante", fundo e borda distintos, ícone de cadeado e rótulo "Visível só para a equipe". Para agentes, o editor abre em "Nota interna". O botão de envio da resposta pública mostra o destino ("Enviar resposta para Carla Mendes e 1 pessoa em cópia"). Trocar de aba mantém o texto e muda cor e rótulo. Nota privada nunca vira pública.
 
 **Critérios de aceite**
 
-- **Dado** Rafael escrevendo no INC0004512 com a aba "Nota privada" ativa, **Quando** envia "Usuário é VIP, priorizar", **Então** a nota aparece com fundo distinto e cadeado para a equipe e Carla não a vê no portal.
-- **Dado** o solicitante Carla, **Quando** consulta o INC0004512 pela API com o próprio token, **Então** a resposta não contém a nota privada nem a contagem de notas privadas.
+- **Dado** Rafael escrevendo no INC0004512 com a aba "Nota interna" ativa, **Quando** envia "Usuário é VIP, priorizar", **Então** a nota aparece com fundo distinto e cadeado para a equipe e Carla não a vê no portal.
+- **Dado** a solicitante Carla, **Quando** consulta o INC0004512 por chamada direta à API REST do banco com a própria sessão, **Então** a resposta não contém a nota privada nem a contagem de notas privadas.
 
 ### RF-182 Privacidade da nota privada em toda saída
 
 - **Fase:** MVP
 - **Papéis:** todos
-- **Regras:** RN-350 a RN-399 (notas); R-001
-- **Descrição:** nota privada nunca sai para quem não tem acesso de time, em nenhum caminho. A garantia está no banco (RLS e separação física, P-004) e em cada canal, com teste automatizado por canal.
+- **Regras:** RN-355 a RN-359, RN-373 (notas-publicas-e-privadas); RN-580 (integracoes, saída); R-001
+- **Descrição:** texto, trecho, anexo, nome de anexo e contagem de nota privada nunca saem para quem não tem acesso de time, em nenhum caminho, e nunca saem por canal externo, inclusive canais de grupo de agentes no Slack e no Teams. A garantia está no banco (RLS e separação física, P-004) e em cada canal, com teste automatizado por canal. Exceções controladas: a notificação no app ao responsável e aos mencionados traz trecho (o app aplica RLS); a exportação por agente com acesso inclui notas internas só se ele marcar "Incluir notas internas", com rodapé de aviso e auditoria; a API só entrega nota privada a chave com o escopo sensível `notas_privadas:ler`, concedido com confirmação de um segundo administrador (RN-558).
 
 **Critérios de aceite**
 
-- **Dado** o INC0004512 com a nota privada "Senha provisória: Feed@2026", **Quando** o sistema envia qualquer e-mail, mensagem de Slack ou Teams, ou notificação no app ao solicitante, **Então** o texto da nota privada não aparece em nenhuma mensagem.
-- **Dado** um webhook de saída inscrito no evento "nota adicionada", **Quando** a nota privada é criada, **Então** o webhook de saída só a envia se a assinatura tiver o escopo explícito `notas_privadas:ler`; sem o escopo, o evento não é emitido.
-- **Dado** Carla, **Quando** busca "Feed@2026" na busca global, exporta CSV de "Minhas solicitações" ou abre o próprio feed, **Então** nenhum resultado, linha ou item de feed contém o texto.
+- **Dado** o INC0004512 com a nota privada "Senha provisória: Feed@2026", **Quando** o sistema envia qualquer e-mail, mensagem de Slack ou Teams, inclusive ao canal do grupo "Redes", **Então** nenhuma mensagem contém o texto: o canal recebe só "Nova nota interna de Rafael Souza no INC0004512" com link.
+- **Dado** um webhook de saída inscrito em `registro.atualizado`, **Quando** a nota privada é criada, **Então** não existe evento de nota privada no catálogo de webhooks e o payload de qualquer evento não inclui notas privadas.
+- **Dado** Carla, **Quando** busca "Feed@2026", exporta "Minhas solicitações" ou abre o próprio feed, **Então** nenhum resultado, linha ou item de feed contém o texto, e o registro não aparece como resultado por causa desse termo.
 
 ### RF-183 Linha do tempo de atividade
 
@@ -1181,16 +1206,17 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 - **Dado** o INC0004512 reatribuído de "Service Desk N1" para "Redes" às 10:42, **Quando** Rafael abre a atividade, **Então** vê "Rafael Souza mudou o grupo de Service Desk N1 para Redes. Motivo: Falha no concentrador VPN" com data e hora em `America/Sao_Paulo`.
 - **Dado** Carla no portal, **Quando** abre o mesmo INC, **Então** não vê o nome do grupo nem o motivo da reatribuição.
 
-### RF-184 Menção a colegas em nota privada
+### RF-184 Menção a colegas
 
 - **Fase:** MVP
 - **Papéis:** agente
-- **Regras:** RN-350 a RN-399 (notas)
-- **Descrição:** digitar `@` na nota privada sugere pessoas com acesso de time ao registro. A pessoa mencionada recebe notificação no app e no canal preferido. Mencionar alguém sem acesso mostra o aviso "Ana Ribeiro não tem acesso a este registro" e não concede acesso.
+- **Regras:** RN-362, RN-363 (notas-publicas-e-privadas); RN-456 (notificacoes-e-automacoes)
+- **Descrição:** digitar `@` sugere pessoas: em nota interna, só quem lê notas privadas daquele registro; em resposta ao solicitante, qualquer pessoa que leia o registro. A menção gera notificação e evento no feed. Em nota interna, o trecho vai só na notificação do app; por e-mail, Slack e Teams vai apenas o aviso sem conteúdo. Menção não concede acesso: mencionar alguém sem acesso grava a nota sem o vínculo, a pessoa não é notificada e o autor vê "Ana Ribeiro não tem acesso a este registro e não foi notificada". Mencionar um grupo notifica o coordenador do grupo.
 
 **Critérios de aceite**
 
-- **Dado** Rafael escrevendo nota privada no INC0004512, **Quando** menciona `@Juliana Prado`, **Então** Juliana recebe "Rafael mencionou você no INC0004512" com link e o trecho da nota, só no app e no canal pessoal dela.
+- **Dado** Rafael escrevendo nota interna no INC0004512, **Quando** menciona `@Juliana Prado`, **Então** Juliana recebe no app "Rafael mencionou você no INC0004512" com o trecho, e por e-mail recebe só "Você foi mencionada numa nota interna do INC0004512" com o link.
+- **Dado** a menção a uma pessoa sem acesso ao registro, **Quando** a nota é gravada, **Então** a pessoa não recebe nada e o autor vê o aviso.
 
 ### RF-185 Anexos em notas e registros
 
@@ -1218,7 +1244,7 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-350 a RN-399 (notas); D-011
+- **Regras:** RN-037, RN-038 (regras-gerais); RN-355 (notas-publicas-e-privadas); D-011
 - **Descrição:** página `/feed` com a linha do tempo dos registros em que a pessoa está envolvida: como solicitante, beneficiária, observadora, responsável, membro do grupo atribuído (opcional, desligado por padrão para não inundar) e aprovadora. Itens: nota pública, nota privada (só para quem tem acesso de time), mudança de estado, aprovação pedida ou decidida, menção, SLA em risco (só time). Cada item mostra registro, autor, resumo e horário relativo, com link.
 
 **Critérios de aceite**
@@ -1230,8 +1256,8 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** D-011
-- **Descrição:** filtros por tipo de registro, tipo de evento (conversas, estados, aprovações, menções), "só não lidos" e período. Marcar como lido individualmente ou tudo. Os filtros escolhidos ficam salvos na preferência.
+- **Regras:** RN-039 (regras-gerais); D-011
+- **Descrição:** filtros "Tudo", "Meus pedidos", "Meu trabalho", "Menções" e "Aprovações" (RN-039), mais "só não lidos". O feed mostra os últimos 90 dias em páginas de 30 eventos; eventos mais antigos ficam no histórico do registro. Marcar como lido individualmente ou tudo. Os filtros escolhidos ficam salvos na preferência.
 
 **Critérios de aceite**
 
@@ -1249,23 +1275,24 @@ Regras de referência: `03-regras-de-negocio/notas-publicas-e-privadas.md` (RN-3
 - **Dado** Carla com o feed aberto, **Quando** o agente publica nota pública no INC0004512, **Então** em até 5 segundos aparece "1 nova atualização" no topo do feed.
 - **Dado** Carla com o feed aberto, **Quando** um agente publica nota privada no mesmo INC, **Então** nenhum evento chega ao navegador de Carla.
 
-### RF-190 Observadores do registro
+### RF-190 Pessoas em cópia
 
 - **Fase:** MVP
 - **Papéis:** agente, solicitante
-- **Regras:** RN-350 a RN-399 (notas)
-- **Descrição:** "Seguir" adiciona a pessoa como observadora: recebe notas públicas (e privadas, se tiver acesso de time) e mudanças de estado. O solicitante pode incluir colegas como observadores no portal; observador incluído pelo solicitante tem acesso só à parte pública.
+- **Regras:** RN-036 (regras-gerais)
+- **Descrição:** o agente adiciona pessoas em cópia (lista de observação) num INC ou RITM; o solicitante pode adicionar colegas que tenham acesso ao mesmo portal. Pessoa em cópia recebe notificações de nota pública e mudança de estado e lê o registro como um beneficiário, sem reabrir nem cancelar. Registros sensíveis não aceitam pessoas em cópia.
 
 **Critérios de aceite**
 
-- **Dado** Carla adicionando Bruno como observador do INC0004512, **Quando** o agente publica nota pública, **Então** Bruno recebe a notificação e vê a conversa pública, sem ver notas privadas.
+- **Dado** Carla adicionando Bruno em cópia do INC0004512, **Quando** o agente publica nota pública, **Então** Bruno recebe a notificação e vê a conversa pública, sem ver notas privadas.
+- **Dado** o RITM0001402 do item sensível "Desligamento de colaborador", **Quando** o agente tenta adicionar alguém em cópia, **Então** a ação não está disponível e a chamada direta é recusada.
 
 ### RF-191 Edição e exclusão de nota
 
 - **Fase:** MVP
-- **Papéis:** autor da nota, administrador
-- **Regras:** RN-350 a RN-399 (notas); RN-001 a RN-049 (regras-gerais)
-- **Descrição:** o autor edita a própria nota por até 15 minutos; a nota mostra "editada" e a versão anterior fica na auditoria. Nota não é excluída: o administrador pode ocultar uma nota com motivo (ex.: dado pessoal publicado por engano), deixando o marcador "Nota ocultada por Marcos Oliveira em 05/12/2026". Nota pública já enviada por e-mail não pode ser "desenviada"; a tela avisa isso.
+- **Papéis:** autor da nota, auditor (leitura da trilha)
+- **Regras:** RN-364, RN-365, RN-371 (notas-publicas-e-privadas)
+- **Descrição:** o autor edita ou exclui a própria nota por até 15 minutos; ninguém edita nota de outra pessoa, nem o administrador. A edição mostra "editada às 10:14" e guarda a versão anterior na auditoria. A exclusão é lógica: aparece "Nota excluída por Rafael Souza às 10:05", o conteúdo fica na auditoria e os anexos deixam de gerar URL. Nota pública já enviada por e-mail não é "desenviada"; a tela avisa antes de excluir.
 
 **Critérios de aceite**
 
@@ -1438,12 +1465,12 @@ Regras de referência: não há documento de regras próprio para kanban; as gua
 
 Regras de referência: `03-regras-de-negocio/prioridade-sla-escalonamento.md` (RN-300 a RN-349). Decisões: D-007, P-014. A tela de configuração está em RF-337; aqui fica o comportamento.
 
-### RF-220 Matriz impacto x urgência
+### RF-220 Matriz impacto x urgência e prioridade do item
 
 - **Fase:** MVP
 - **Papéis:** agente, administrador (configura em RF-350)
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** a prioridade de INC, PRB e RITM é calculada por impacto (`alto`, `medio`, `baixo`) e urgência (`alta`, `media`, `baixa`). Matriz de fábrica:
+- **Regras:** RN-300, RN-301 (prioridade-sla-escalonamento); RN-096, RN-330 (catalogo-e-carrinho e prioridade-sla-escalonamento)
+- **Descrição:** a prioridade de INC e PRB é calculada por impacto (`alto`, `medio`, `baixo`) e urgência (`alta`, `media`, `baixa`). O RITM nasce com a prioridade padrão do item de catálogo (fábrica P3), que o agente pode alterar depois com recálculo de SLA. Matriz de fábrica (fonte: RN-300):
 
 | Impacto \ Urgência | alta | media | baixa |
 | --- | --- | --- | --- |
@@ -1454,18 +1481,19 @@ Regras de referência: `03-regras-de-negocio/prioridade-sla-escalonamento.md` (R
 **Critérios de aceite**
 
 - **Dado** o INC0004512 com impacto `medio` e urgência `alta`, **Quando** é salvo, **Então** a prioridade fica P2 e o campo prioridade não é editável diretamente pelo agente.
+- **Dado** o item "Acesso ao ERP" com prioridade padrão P3, **Quando** o RITM0001311 é criado, **Então** nasce P3 e usa a definição de SLA de RITM P3 ou a específica do item.
 
 ### RF-221 Ajuste manual de prioridade
 
 - **Fase:** MVP
 - **Papéis:** coordenador
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** o coordenador pode sobrepor a prioridade calculada com justificativa obrigatória. A sobreposição fica marcada no registro ("P1, ajustada por Juliana Prado") e recalcula os SLA (RF-230).
+- **Regras:** RN-302 (prioridade-sla-escalonamento)
+- **Descrição:** o coordenador pode sobrepor a prioridade calculada com motivo obrigatório (mínimo 10 caracteres); o `gestor_de_mudancas` pode fazer o mesmo em CHG e CTASK. A sobreposição fica marcada no registro ("P1, ajustada por Juliana Prado"), congela o recálculo por impacto e urgência até "Voltar à prioridade calculada" e recalcula os SLA (RF-230).
 
 **Critérios de aceite**
 
 - **Dado** o INC0004514 P3, **Quando** Juliana ajusta para P2 com "Diretoria afetada", **Então** a prioridade passa a P2 com o marcador de ajuste e a justificativa entra na atividade.
-- **Dado** Rafael, com papel `agente` apenas, **Quando** tenta sobrepor a prioridade pela API, **Então** recebe 403.
+- **Dado** Rafael, com papel `agente` apenas, **Quando** tenta sobrepor a prioridade por chamada direta, **Então** o servidor recusa com "Só o coordenador do grupo pode ajustar a prioridade fora da matriz. Altere o impacto ou a urgência, ou peça ao coordenador."
 
 ### RF-222 Definições de SLA por tipo, prioridade e nível
 
@@ -1482,24 +1510,22 @@ Regras de referência: `03-regras-de-negocio/prioridade-sla-escalonamento.md` (R
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-300 a RN-349 (sla); D-007
-- **Descrição:** a instalação nasce com estas definições ativas, editáveis e desativáveis (nunca apagadas, para preservar histórico):
+- **Regras:** RN-303, RN-318, RN-319 (prioridade-sla-escalonamento); D-007
+- **Descrição:** a instalação nasce com as 20 definições da tabela de RN-303, ativas, editáveis e desativáveis (nunca apagadas, para preservar histórico). Resumo (a fonte dos valores é RN-303):
 
-| Definição | Prioridade | Resposta | Resolução | Calendário |
+| Tipo | P1 | P2 | P3 | P4 |
 | --- | --- | --- | --- | --- |
-| Incidente P1 | P1 | 15 minutos | 4 horas | 24x7 |
-| Incidente P2 | P2 | 30 minutos | 8 horas úteis | Comercial |
-| Incidente P3 | P3 | 4 horas úteis | 3 dias úteis | Comercial |
-| Incidente P4 | P4 | 8 horas úteis | 5 dias úteis | Comercial |
-| Item de requisição (padrão) | qualquer | 8 horas úteis | 5 dias úteis | Comercial |
-| Tarefa (SCTASK, ITASK, CTASK, PTASK padrão) | qualquer | 4 horas úteis | 2 dias úteis | Comercial |
-| Problema P1 e P2 | P1, P2 | não se aplica | 20 dias úteis | Comercial |
+| INC (resposta / resolução) | 15 min / 4 h corridas | 30 min / 8 h úteis | 4 h / 24 h úteis | 8 h / 40 h úteis |
+| RITM (resposta / resolução, úteis) | 1 h / 8 h | 4 h / 16 h | 8 h / 40 h | 16 h / 80 h |
+| SCTASK (resolução, úteis) | 4 h | 8 h | 24 h | 40 h |
+| ITASK (resolução) | 2 h corridas | 4 h úteis | 16 h úteis | 32 h úteis |
+| PRB (resposta: sair de `novo`, úteis) | 4 h | 8 h | 24 h | 40 h |
 
-O calendário "Comercial" de fábrica é segunda a sexta, 08:00 a 18:00, `America/Sao_Paulo`, com feriados nacionais do ano corrente carregados na instalação (lista a revisar pelo administrador).
+PTASK, CTASK, CHG e REQ não têm SLA de fábrica (CHG segue a janela planejada; REQ não tem relógio próprio). O calendário de fábrica é "Expediente padrão": segunda a sexta, 08:00 a 18:00, no fuso da instalação (RN-318), com os feriados nacionais carregados para revisão do administrador (RN-319).
 
 **Critérios de aceite**
 
-- **Dado** uma instalação recém-provisionada, **Quando** Marcos abre "SLA" na administração, **Então** vê as sete definições acima ativas e marcadas como "Padrão FeedSM".
+- **Dado** uma instalação recém-provisionada, **Quando** Marcos abre "SLA" na administração, **Então** vê as 20 definições de RN-303 ativas e marcadas como "Padrão FeedSM".
 - **Dado** a definição "Incidente P4", **Quando** Marcos tenta apagá-la, **Então** a única opção é "Desativar", com o aviso "Registros existentes mantêm o relógio já iniciado".
 
 ### RF-224 SLA criado pelo administrador
@@ -1540,8 +1566,8 @@ O calendário "Comercial" de fábrica é segunda a sexta, 08:00 a 18:00, `Americ
 
 - **Fase:** MVP
 - **Papéis:** agente, administrador
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** o relógio pausa quando o registro entra em `em_espera` com motivo configurado como "pausa SLA" (padrão: `aguardando_usuario`, `aguardando_fornecedor` e `aguardando_aprovacao` pausam; `aguardando_mudanca` e `outro` não pausam). Tarefas em `pendente` não têm relógio. O tempo pausado é registrado e somado ao vencimento ao retomar.
+- **Regras:** RN-314, RN-315, RN-329 (prioridade-sla-escalonamento)
+- **Descrição:** o relógio pausa quando o registro entra em `em_espera` com motivo configurado como "pausa SLA" (padrão de RN-314: `aguardando_usuario`, `aguardando_aprovacao` e `aguardando_mudanca` pausam; `aguardando_fornecedor` e `outro` não pausam). Tarefas em `pendente` não têm relógio. O tempo pausado é registrado e somado ao vencimento ao retomar.
 
 **Critérios de aceite**
 
@@ -1552,7 +1578,7 @@ O calendário "Comercial" de fábrica é segunda a sexta, 08:00 a 18:00, `Americ
 
 - **Fase:** MVP
 - **Papéis:** solicitante, beneficiário
-- **Regras:** RN-300 a RN-349 (sla)
+- **Regras:** RN-309, RN-310 (prioridade-sla-escalonamento)
 - **Descrição:** no portal, o solicitante vê só o SLA de nível "pedido" do RITM ou do INC, apresentado como data prevista ("Previsto para 10/12/2026 até 18:00") e estado ("No prazo", "Pausado: aguardando sua resposta", "Atrasado"). Nunca vê SLA de tarefa, nome da definição nem percentual consumido.
 
 **Critérios de aceite**
@@ -1563,8 +1589,8 @@ O calendário "Comercial" de fábrica é segunda a sexta, 08:00 a 18:00, `Americ
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** na SCTASK, ITASK, PTASK e CTASK, o agente vê o SLA de tarefa como principal e o SLA do pedido pai como referência ("Pedido vence em 10/12 18:00"). Filas e kanban ordenam pelo SLA de tarefa para tarefas e pelo SLA de pedido para registros.
+- **Regras:** RN-309 (prioridade-sla-escalonamento)
+- **Descrição:** na SCTASK e na ITASK (que têm SLA de fábrica) e na PTASK e CTASK (quando o administrador criar definição para elas), o agente vê o SLA de tarefa como principal e o SLA do pedido pai como referência ("Pedido vence em 10/12 18:00"). Filas e kanban ordenam pelo SLA de tarefa para tarefas e pelo SLA de pedido para registros.
 
 **Critérios de aceite**
 
@@ -1574,34 +1600,37 @@ O calendário "Comercial" de fábrica é segunda a sexta, 08:00 a 18:00, `Americ
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** ao mudar a prioridade, o relógio atual é encerrado com o motivo "Prioridade alterada" e um novo relógio da definição aplicável começa contando o tempo já decorrido desde o início do registro (política de fábrica "recalcular desde a abertura"). A política alternativa "recomeçar do zero" é configurável por definição.
+- **Regras:** RN-321, RN-322 (prioridade-sla-escalonamento)
+- **Descrição:** ao mudar a prioridade, a definição aplicável é reavaliada para os relógios ainda não parados; a nova meta vale a partir do início original e o tempo decorrido é mantido. Se o tempo decorrido já supera a nova meta, o relógio fica `violado` com o indicador "violado por reclassificação". Relógios de resposta já parados não mudam.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004514 P3 aberto às 09:00, **Quando** às 11:00 vira P2 (resolução 8 horas úteis), **Então** o novo vencimento é 17:00 do mesmo dia e a aba SLA mostra o relógio P3 encerrado e o relógio P2 ativo.
+- **Dado** o INC0004514 P3 aberto às 09:00 de 07/12/2026, **Quando** às 11:00 vira P2 (resolução 8 horas úteis), **Então** o novo vencimento é 17:00 do mesmo dia e a auditoria registra meta anterior e nova.
+- **Dado** o mesmo INC com 9 horas úteis decorridas, **Quando** vira P2, **Então** o relógio fica `violado` com o indicador "violado por reclassificação".
 
 ### RF-231 Alertas de limiar
 
 - **Fase:** MVP
 - **Papéis:** agente, coordenador
-- **Regras:** RN-300 a RN-349 (sla); RN-450 a RN-499 (notificacoes)
-- **Descrição:** cada definição tem limiares (fábrica: 50%, 75% e 100%). Ao cruzar 75%, o responsável e o coordenador do grupo são avisados; ao cruzar 100%, o relógio é marcado como violado (permanece violado mesmo se resolvido depois) e o coordenador é avisado. A verificação roda ao menos a cada minuto.
+- **Regras:** RN-323, RN-324, RN-325 (prioridade-sla-escalonamento); RN-450 a RN-499 (notificacoes)
+- **Descrição:** limiares de fábrica: em 50% notifica o responsável (ou o grupo, se não houver responsável); em 75% notifica o coordenador e o responsável e marca "SLA em risco" na fila e no kanban; em 100% o relógio fica `violado`, a violação é gravada sem possibilidade de edição (aceita justificativa do coordenador) e o coordenador é notificado. A verificação roda ao menos a cada minuto.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004512 com resolução de 8 horas úteis iniciada às 09:00, **Quando** chega 15:00 (75%), **Então** Rafael e Juliana recebem "INC0004512 em 75% do prazo de resolução, vence às 17:00" em até 2 minutos.
+- **Dado** o INC0004512 com resolução de 8 horas úteis iniciada às 09:00, **Quando** chega 13:00 (50%), **Então** Rafael recebe "INC0004512 atingiu 50% do prazo de resolução. Vence às 17:00." em até 2 minutos.
+- **Dado** o mesmo INC, **Quando** chega 15:00 (75%), **Então** Juliana, coordenadora, é notificada e o cartão mostra o selo "SLA em risco".
 
 ### RF-232 Escalonamento automático
 
 - **Fase:** MVP
 - **Papéis:** sistema, coordenador
-- **Regras:** RN-300 a RN-349 (sla)
-- **Descrição:** cada limiar pode disparar ações: notificar pessoas ou grupo, reatribuir para outro grupo, marcar como escalado. Subir prioridade automaticamente fica para a fase 2 (RF-235). O escalonamento aparece na atividade e incrementa o nível de escalonamento do registro (0, 1, 2).
+- **Regras:** RN-325, RN-326 (prioridade-sla-escalonamento)
+- **Descrição:** em 100%, registro sem responsável é atribuído ao coordenador do grupo; registro com responsável continua com ele e só gera notificação. Cada definição pode desligar a reatribuição. Grupo sem coordenador: notifica os administradores e não reatribui. Subir prioridade automaticamente fica para a fase 2 (RF-235). O escalonamento aparece na atividade e incrementa o nível de escalonamento do registro (0, 1, 2).
 
 **Critérios de aceite**
 
-- **Dado** a definição "Incidente P1" com ação "ao atingir 100%, reatribuir para Infraestrutura N2 e notificar o gerente de TI", **Quando** o INC0004540 viola o SLA, **Então** o grupo muda para "Infraestrutura N2", Marcos Oliveira é notificado e o nível de escalonamento vai a 1.
+- **Dado** o INC0004570 sem responsável no grupo "Redes", coordenado por Juliana Prado, **Quando** o SLA de resolução vence, **Então** o relógio fica `violado`, Juliana passa a ser a responsável e recebe "INC0004570 violou o SLA de resolução e foi atribuído a você".
+- **Dado** o INC0004571 com responsável Rafael Souza, **Quando** o SLA vence, **Então** Rafael continua responsável e Juliana recebe a notificação de violação.
 
 ### RF-233 Escalonamento manual
 
@@ -1648,12 +1677,13 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** administrador, sistema
-- **Regras:** RN-450 a RN-499 (notificacoes)
-- **Descrição:** lista fechada de eventos que podem gerar notificação no MVP: registro criado, atribuído ao grupo, atribuído a mim, estado alterado, nota pública adicionada, nota privada adicionada (só destinatários de time), menção, aprovação pedida, aprovação decidida, aprovação a vencer, SLA em 75%, SLA violado, incidente grave declarado, item concluído, requisição concluída, incidente resolvido (pedido de confirmação), mudança agendada, mudança iniciada, mudança fechada.
+- **Regras:** RN-450, RN-454, RN-457 (notificacoes-e-automacoes)
+- **Descrição:** lista fechada de eventos de RN-450, com destinatários e canais ligados de fábrica: registro criado, registro atribuído, nota pública, nota interna para o time (aviso sem conteúdo fora do app), mudança de estado (para o solicitante, só os estados visíveis a ele), aprovação pedida, aprovação decidida, SLA a 50%, SLA em risco (75%) ou violado, menção e incidente grave declarado. Quem causou o evento não é notificado da própria ação. Eventos de lote de demonstração não saem do app.
 
 **Critérios de aceite**
 
-- **Dado** Marcos na tela de regras de notificação, **Quando** abre a lista de eventos, **Então** vê os 19 eventos acima, cada um com descrição e destinatários possíveis.
+- **Dado** Marcos na tela de regras de notificação, **Quando** abre a lista de eventos, **Então** vê os eventos de RN-450, cada um com os destinatários e canais de fábrica.
+- **Dado** Rafael escrevendo nota pública no INC0004512 do qual é responsável, **Quando** a nota é gravada, **Então** Rafael não recebe notificação da própria nota e Carla recebe.
 
 ### RF-251 Canal e-mail
 
@@ -1681,24 +1711,25 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
+- **Regras:** RN-467, RN-468 (notificacoes-e-automacoes); RN-580, RN-587, RN-588 (integracoes, saída)
 - **Descrição:** o administrador conecta um espaço de trabalho do Slack e associa canais a grupos de atendimento. Eventos de grupo (registro novo no grupo, SLA em risco, incidente grave) vão ao canal; eventos pessoais vão por mensagem direta a quem vinculou a conta. Mensagem com número, título, prioridade, link e botões de ação (RF-384). Mecanismo de app, escopos e mensagens interativas: a verificar em https://api.slack.com/docs.
 
 **Critérios de aceite**
 
 - **Dado** o grupo "Redes" associado ao canal `#redes-chamados`, **Quando** o INC0004512 é atribuído ao grupo, **Então** o canal recebe "INC0004512 P2 VPN não conecta desde as 9h" com os botões "Assumir" e "Abrir no FeedSM".
-- **Dado** uma nota privada no INC0004512, **Quando** o evento é processado, **Então** a mensagem no canal diz apenas "Nova nota interna no INC0004512" com link, sem o texto, salvo se o administrador ligou "incluir texto de notas privadas em canais internos" para aquele canal.
+- **Dado** uma nota privada no INC0004512, **Quando** o evento é processado, **Então** a mensagem no canal diz apenas "Nova nota interna no INC0004512" com link, sem texto, trecho ou anexo, mesmo sendo um canal só de agentes (RN-580).
 
 ### RF-254 Canal Microsoft Teams
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** mesmo comportamento do Slack (canal por grupo, mensagem pessoal, cartões com ações). Mecanismo de bot, cartões adaptáveis e permissões: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
+- **Regras:** RN-467 (notificacoes-e-automacoes); RN-580, RN-594 (integracoes, saída)
+- **Descrição:** no MVP, mensagens para canais do Teams são enviadas como cartão adaptável para a URL de um fluxo do app Workflows do Teams, cadastrada pelo administrador por canal e guardada cifrada (os conectores de webhook do Office 365 foram aposentados, conforme `07-integracoes/saida-chat-email-whatsapp-sms.md`). Os botões do cartão ("Abrir no FeedSM", "Assumir", "Aprovar") abrem páginas do FeedSM que exigem login e confirmação de um clique; nenhum token de ação vai no link. Ação sem sair do Teams exige bot e fica para a fase 2 (RF-390). Mensagem pessoal no Teams: a verificar no mesmo documento. Detalhes da plataforma: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
 
 **Critérios de aceite**
 
-- **Dado** o grupo "Service Desk N1" associado ao canal "Chamados N1" do Teams, **Quando** um RITM chega ao grupo, **Então** o canal recebe um cartão com número, item, beneficiário e o botão "Assumir".
+- **Dado** o grupo "Service Desk N1" associado a um fluxo do canal "Chamados N1", **Quando** um RITM chega ao grupo, **Então** o canal recebe um cartão com número, item e o botão "Assumir", que abre `/requisicoes/RITM0001311/assumir` no FeedSM.
+- **Dado** o cartão encaminhado a outra pessoa, **Quando** ela clica "Assumir", **Então** a página exige login e, se ela não for do grupo, mostra "Você não faz parte do grupo Service Desk N1" sem alterar o registro.
 
 ### RF-255 Regras de notificação configuráveis
 
@@ -1737,8 +1768,8 @@ Regras de referência: `03-regras-de-negocio/notificacoes-e-automacoes.md` (RN-4
 
 - **Fase:** MVP
 - **Papéis:** sistema, administrador
-- **Regras:** RN-450 a RN-499 (notificacoes)
-- **Descrição:** toda notificação externa entra numa fila persistida com tentativas (fábrica: 5 tentativas com espera crescente de 1, 5, 15, 60 e 240 minutos). O administrador vê o registro de entregas por canal (enviado, falhou, descartado) com o erro do provedor resumido, sem o corpo da mensagem.
+- **Regras:** RN-470 (notificacoes-e-automacoes); RN-581, RN-582, RN-583 (integracoes, saída)
+- **Descrição:** toda notificação externa entra numa fila persistida gravada na mesma transação da mudança (outbox, RN-581) com tentativas para falha temporária (até 5, com espera de 1, 5, 15, 60 e 240 minutos). Falha definitiva (endereço inexistente, conta desvinculada) não é repetida e marca o canal da pessoa como "com problema". Na hora do envio, a permissão do destinatário é conferida de novo; sem permissão, a entrega fica `suprimida`. Webhooks de saída têm política própria (RF-381). O administrador vê o registro de entregas por canal (enviado, falhou, descartado) com o erro do provedor resumido, sem o corpo da mensagem.
 
 **Critérios de aceite**
 
@@ -2271,8 +2302,8 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** criar chaves ligadas a uma conta de integração (`origem_integracao`), com nome, escopos (ex.: `incidentes:criar`, `incidentes:ler`, `requisicoes:criar`, `registros:atualizar`), validade (padrão 365 dias, máximo 730), lista opcional de IPs de origem. A chave é exibida uma única vez e guardada só como hash. Revogação imediata. Último uso visível.
+- **Regras:** RN-553 a RN-558 (integracoes)
+- **Descrição:** criar chaves ligadas a uma conta de integração (`origem_integracao`), com nome, escopos (ex.: `incidentes:criar`, `incidentes:ler`, `requisicoes:criar`, `registros:atualizar`), grupos alcançados, responsável humano, validade (padrão 365 dias, máximo 730), lista opcional de IPs de origem. A chave é exibida uma única vez e guardada só como hash SHA-256 com prefixo de localização. Os escopos sensíveis `notas_privadas:ler` e `notas_privadas:escrever` exigem confirmação de um segundo administrador (ou reautenticação e registro em auditoria quando há um só). Revogação imediata. Último uso visível.
 
 **Critérios de aceite**
 
@@ -2315,12 +2346,12 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 - **Dado** um e-mail não cadastrado, **Quando** alguém pede recuperação de senha, **Então** vê "Se o e-mail estiver cadastrado, enviamos um link", igual à resposta de um e-mail cadastrado.
 - **Dado** 5 tentativas de login falhas para `carla.mendes@empresa.com.br` em 15 minutos, **Quando** vem a sexta tentativa, **Então** a tentativa é recusada com "Muitas tentativas. Tente de novo em 15 minutos", mesmo com a senha correta.
 
-### RF-346 SSO ligável
+### RF-346 SSO ligável com Google e Microsoft Entra ID
 
-- **Fase:** MVP (Google e Microsoft Entra ID); Fase 2 (SAML, US-204)
+- **Fase:** MVP
 - **Papéis:** administrador
 - **Regras:** RN-500 a RN-549 (acessos); D-004
-- **Descrição:** o administrador liga login com Google e Microsoft Entra ID (OAuth do Supabase Auth), restringe por domínio de e-mail e escolhe se o e-mail e senha continua disponível. Primeiro login por SSO só entra se o usuário já existir (ou se "criar no primeiro acesso" estiver ligado, com papel `solicitante`). SAML depende de plano do Supabase: a verificar em https://supabase.com/docs/guides/auth/enterprise-sso/auth-sso-saml. A configuração do provedor no painel do Supabase é feita pelo operador, com credenciais fora do repositório.
+- **Descrição:** o administrador liga login com Google e Microsoft Entra ID (OAuth do Supabase Auth), restringe por domínio de e-mail e escolhe se o e-mail e senha continua disponível. Primeiro login por SSO só entra se o usuário já existir (ou se "criar no primeiro acesso" estiver ligado, com papel `solicitante`). SAML é tratado em RF-356 (Fase 2). A configuração do provedor no painel do Supabase é feita pelo operador, com credenciais fora do repositório.
 
 **Critérios de aceite**
 
@@ -2393,7 +2424,7 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 **Critérios de aceite**
 
 - **Dado** o pedido de Letícia Ramos para exclusão, **Quando** Marcos anonimiza a titular, **Então** o RITM0001312 passa a mostrar beneficiária "Titular anonimizado 0042", os anexos enviados por ela são apagados do Storage e a auditoria guarda o motivo e o número do pedido, sem o nome original.
-- **Dado** o pedido de acesso de Carla, **Quando** Marcos exporta os dados dela, **Então** o JSON contém os registros e notas públicas dela e nenhuma nota privada escrita sobre ela por agentes (ver lacuna sobre esse ponto no relatório).
+- **Dado** o pedido de acesso de Carla, **Quando** Marcos exporta os dados dela, **Então** o JSON contém os registros e notas públicas dela e nenhuma nota privada escrita sobre ela por agentes. Lacuna aberta: se notas privadas que citam o titular entram no direito de acesso da LGPD é decisão jurídica de cada cliente; até a decisão, a exportação padrão não as inclui e o pedido pode ser complementado manualmente pela encarregada de dados com registro na auditoria.
 
 ### RF-353 Checklist de go-live
 
@@ -2420,6 +2451,13 @@ Regras de referência: `06-acessos-e-administracao/` (RN-500 a RN-549), `05-dado
 - **Regras:** RN-500 a RN-549 (acessos)
 - **Descrição:** criar papéis além dos de fábrica a partir de uma lista fechada de permissões, com testes de RLS gerados para cada papel novo.
 
+### RF-356 SSO por SAML
+
+- **Fase:** Fase 2
+- **Papéis:** administrador, operador
+- **Regras:** RN-500 a RN-549 (acessos); D-004; US-204
+- **Descrição:** login pelo provedor de identidade corporativo via SAML 2.0, com as mesmas regras de RF-346 (usuário precisa existir ou "criar no primeiro acesso", restrição por domínio). Depende de recurso e plano do Supabase Auth: a verificar em https://supabase.com/docs/guides/auth/enterprise-sso/auth-sso-saml.
+
 
 ## 14. Integrações de entrada e de saída (RF-370 a RF-399)
 
@@ -2429,34 +2467,35 @@ Regras de referência: `07-integracoes/` (RN-550 a RN-599). Decisões: D-005, D-
 
 - **Fase:** MVP
 - **Papéis:** conta de integração
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** API versionada em `/api/v1/` com autenticação por chave (RF-342) no cabeçalho `Authorization: Bearer`. Recursos do MVP: criar, ler, listar e atualizar INC; criar RITM a partir de item de catálogo (com respostas validadas por RF-011); adicionar nota pública ou privada (conforme escopo); ler estado de REQ e RITM; listar itens de catálogo. Respostas JSON com erros padronizados (`codigo`, `mensagem`, `campos`). Paginação por cursor, 50 itens padrão, 200 máximo. Especificação OpenAPI publicada para administradores.
+- **Regras:** RN-550, RN-557, RN-561, RN-562, RN-563 (integracoes)
+- **Descrição:** API versionada em `/api/v1/`, recursos em português, `snake_case` no JSON, número legível como identificador público, autenticação só por chave no cabeçalho `Authorization: Bearer` (RF-342), sem CORS, corpo até 256 KB e erros em `application/problem+json` em português. Recursos do MVP: criar, ler, listar e atualizar INC; criar RITM a partir de item de catálogo com variáveis validadas; adicionar nota pública (nota privada só com escopo sensível); ler estado de REQ e RITM; listar itens de catálogo. A prioridade nunca é aceita na entrada: vem da matriz. O solicitante precisa ser usuário ativo; a API não cria usuário. Contrato OpenAPI 3.1 em `07-integracoes/entrada-api-webhooks-email.md`.
 
 ```json
 POST /api/v1/incidentes
+Idempotency-Key: zbx-889120
 {
   "titulo": "Fila de impressão parada no 2º andar",
   "descricao": "Spooler sem resposta desde 08:40",
   "solicitante_email": "carla.mendes@empresa.com.br",
   "servico": "Impressão",
   "impacto": "medio",
-  "urgencia": "media",
-  "id_externo": "zbx-889120"
+  "urgencia": "media"
 }
 ```
 
 **Critérios de aceite**
 
-- **Dado** a chave "Zabbix produção" com escopo `incidentes:criar`, **Quando** envia o payload acima, **Então** recebe 201 com `{"numero": "INC0004560", "estado": "novo", "prioridade": "P3"}` e o INC registra a origem.
-- **Dado** um payload sem `titulo`, **Quando** chega, **Então** recebe 422 com `{"codigo": "validacao", "campos": {"titulo": "obrigatório"}}` e nenhum registro é criado.
-- **Dado** uma chamada sem cabeçalho de autorização, **Quando** chega, **Então** recebe 401 sem detalhes do motivo.
+- **Dado** a chave "Zabbix produção" com escopo `incidentes:criar`, **Quando** envia o payload acima, **Então** recebe 201 com o número `INC0004560`, estado `novo` e prioridade `P3`, e o INC registra canal `api` e a origem.
+- **Dado** um payload com `"prioridade": "P1"`, **Quando** chega, **Então** o campo é recusado e a prioridade continua vindo de impacto e urgência.
+- **Dado** `solicitante_email` de usuário inativo, **Quando** chega, **Então** a resposta é 422 com o erro no campo e nenhum registro é criado.
+- **Dado** uma chamada sem cabeçalho de autorização ou com a chave na query string, **Quando** chega, **Então** recebe 401 sem detalhe do motivo.
 
 ### RF-371 Contas de integração
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes); P-013
-- **Descrição:** conta de integração (`origem_integracao`) é entidade própria, não usuário: tem nome, tipo (API, webhook, e-mail), grupo padrão, solicitante padrão para registros sem pessoa identificada, escopos e estado. Registros criados por ela mostram "Criado por integração Zabbix produção".
+- **Regras:** RN-551 (integracoes); P-013
+- **Descrição:** conta de integração (`origem_integracao`) é entidade própria, não usuário: tem nome, tipo (API, webhook, e-mail), escopos, grupos alcançados, estado (`ativa`, `suspensa`, `revogada`) e responsável humano. Origem de webhook exige um solicitante padrão, usuário real da instalação, sem o qual não pode ser ativada. Registros criados por ela mostram "Criado por integração Zabbix produção".
 
 **Critérios de aceite**
 
@@ -2466,19 +2505,20 @@ POST /api/v1/incidentes
 
 - **Fase:** MVP
 - **Papéis:** administrador, conta de integração
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** cada origem de webhook tem URL própria (`/api/v1/webhooks/entrada/<id-da-origem>`) e token próprio, enviado em cabeçalho (preferido) ou como parâmetro quando a ferramenta de origem não permitir cabeçalho (o token na URL fica registrado como risco e mascarado em logs). Corpo máximo de 1 MB. Resposta rápida (202) e processamento assíncrono.
+- **Regras:** RN-564 a RN-568 (integracoes)
+- **Descrição:** cada origem tem URL própria com identificador público não sequencial (`/api/v1/webhooks/entrada/whk_3mF8qL2zT9`) e segredo que nunca vai na URL. Modos de autenticação: token em cabeçalho (gerado pelo FeedSM, exibido uma vez, guardado como hash), assinatura HMAC SHA-256 do corpo com carimbo de tempo (recusa acima de 5 minutos de diferença) ou Basic só quando a origem não oferece outro. Limites por origem: 600 requisições por minuto, corpo até 1 MB, até 500 alertas por requisição. Resposta 202 e processamento assíncrono.
 
 **Critérios de aceite**
 
-- **Dado** a origem "Grafana Produção", **Quando** chega um POST com token de outra origem, **Então** a resposta é 401 e o registro de chamadas mostra "token inválido" sem o valor do token.
+- **Dado** a origem "Grafana Produção", **Quando** chega um POST com token de outra origem, **Então** a resposta é 401 sem corpo explicativo e o registro de chamadas mostra "falha de autenticação" sem o valor do token.
+- **Dado** 10 falhas de autenticação em 5 minutos na mesma origem, **Quando** a décima acontece, **Então** o administrador recebe um alerta.
 - **Dado** um corpo de 3 MB, **Quando** chega, **Então** a resposta é 413 e nada é processado.
 
 ### RF-373 Mapeador genérico de payload
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes); P-009
+- **Regras:** RN-569, RN-570 (integracoes); P-009
 - **Descrição:** para cada origem, o administrador mapeia caminhos do JSON recebido para campos do registro (título, descrição, serviço, impacto, urgência, identificador externo, estado do alerta), com valores fixos, tabelas de tradução (ex.: `severity: critical` para impacto `alto` e urgência `alta`) e modelos de texto. Testador: colar um payload de exemplo e ver o registro que seria criado, sem gravar.
 
 **Critérios de aceite**
@@ -2489,7 +2529,7 @@ POST /api/v1/incidentes
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes); P-009
+- **Regras:** P-009; seções 3.4 e 3.5 de `07-integracoes/entrada-api-webhooks-email.md`
 - **Descrição:** predefinições que preenchem o mapeador para Prometheus Alertmanager e Grafana Alerting, editáveis depois de aplicadas. Formato dos payloads: a verificar em https://prometheus.io/docs/alerting/latest/configuration/#webhook_config e https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/.
 
 **Critérios de aceite**
@@ -2500,42 +2540,43 @@ POST /api/v1/incidentes
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** chave de deduplicação configurável por origem (padrão: identificador externo). Alerta com a mesma chave e INC não terminal existente não cria novo registro: incrementa o contador de ocorrências, atualiza "última ocorrência" e adiciona nota privada resumida no máximo a cada 15 minutos.
+- **Regras:** RN-571, RN-572 (integracoes)
+- **Descrição:** chave de deduplicação = origem mais a impressão digital do alerta (configurável no mapeador). Enquanto o alerta estiver disparado, nova ocorrência só incrementa o contador de ocorrências e "visto em": nenhum INC novo e nenhuma notificação nova. Alerta com a mesma chave que volta a disparar até 4 horas depois de o INC ir a `resolvido` (configurável de 0 a 72 horas) reabre o INC com nota privada; depois disso, ou com o INC `fechado`, nasce INC novo com vínculo `relacionado`.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004550 aberto para a chave `HighCPU:srv-erp-01`, **Quando** chegam mais 40 alertas iguais em 30 minutos, **Então** nenhum INC novo é criado, o INC0004550 mostra "41 ocorrências" e no máximo 2 notas privadas automáticas.
+- **Dado** o INC0004550 aberto para a chave `HighCPU:srv-erp-01`, **Quando** chegam mais 40 alertas iguais em 30 minutos, **Então** nenhum INC novo é criado, nenhuma notificação nova sai e o INC0004550 mostra "41 ocorrências".
+- **Dado** o INC0004550 resolvido às 03:00, **Quando** o mesmo alerta volta a disparar às 03:41, **Então** o INC volta a `em_atendimento` com a nota privada "Alerta voltou a disparar às 03:41".
 
 ### RF-376 Correlação
 
 - **Fase:** MVP
 - **Papéis:** sistema, coordenador
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** regra de correlação por origem: alertas com chaves diferentes mas mesmo valor num campo escolhido (ex.: serviço ou host) dentro de uma janela (padrão 10 minutos) viram INC filhos de um INC pai criado no primeiro alerta.
+- **Regras:** RN-573 (integracoes)
+- **Descrição:** alerta novo, com chave de deduplicação diferente, cuja chave de correlação (ex.: serviço ou host) casa com a de um alerta ligado a INC não terminal aberto há no máximo 30 minutos (configurável de 0 a 240; 0 desliga) é anexado a esse INC em vez de criar outro. O INC recebe nota privada com o resumo do alerta, e a prioridade sobe se a do novo alerta for maior; nunca desce sozinha.
 
 **Critérios de aceite**
 
-- **Dado** a correlação por `labels.service` com janela de 10 minutos, **Quando** chegam `HighCPU`, `HighLatency` e `ErrorRate` do serviço `erp` em 4 minutos, **Então** existe um INC pai com 2 INC filhos vinculados por `pai_filho`.
+- **Dado** a correlação por `labels.service` e o INC0004552 aberto às 10:00 pelo alerta `HighCPU` do serviço `erp`, **Quando** chegam `HighLatency` às 10:03 e `ErrorRate` às 10:04 do mesmo serviço, **Então** nenhum INC novo é criado e o INC0004552 recebe duas notas privadas com o resumo de cada alerta.
 
 ### RF-377 Auto-resolução
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** quando a origem envia o estado "resolvido" para a chave de um INC aberto por ela, o INC vai a `resolvido` com código "Resolvido pelo monitoramento" e nota privada, desde que nenhum agente tenha assumido o registro (configurável: resolver mesmo assumido, ou apenas adicionar nota).
+- **Regras:** RN-574, RN-575, RN-576 (integracoes)
+- **Descrição:** quando todos os alertas ligados ao INC estão resolvidos na origem e nenhum humano interveio no INC (nota, mudança de estado, responsável, grupo, prioridade, impacto, urgência ou vínculo; visualização não conta), o INC vai a `resolvido` com código `resolvido_pela_origem` e nota pública padrão, e segue o prazo normal de confirmação. Com intervenção humana, a resolução do alerta só gera nota privada e notifica o responsável. Ligado de fábrica nas predefinições de monitoramento e desligado no payload genérico.
 
 **Critérios de aceite**
 
-- **Dado** o INC0004550 sem responsável, **Quando** chega o alerta `HighCPU:srv-erp-01` com estado `resolved`, **Então** o INC vai a `resolvido` e o relógio de SLA para como cumprido.
-- **Dado** o INC0004551 assumido por Rafael, **Quando** chega o estado `resolved`, **Então** o INC permanece no estado atual e recebe a nota privada "Monitoramento informou normalização às 11:42".
+- **Dado** o INC0004550 sem nenhuma ação humana, **Quando** chega o alerta `HighCPU:srv-erp-01` com estado `resolved` às 04:02, **Então** o INC vai a `resolvido` com código `resolvido_pela_origem`, o solicitante padrão da origem recebe a nota pública e o relógio de resolução para às 04:02.
+- **Dado** o INC0004551 em que Rafael escreveu uma nota privada, **Quando** chega o estado `resolved`, **Então** o INC continua no estado atual, recebe a nota privada "Todos os alertas ligados foram normalizados na origem às 04:02. Avalie a resolução." e Rafael é notificado.
 
 ### RF-378 E-mail para ticket
 
 - **Fase:** MVP
 - **Papéis:** solicitante, administrador
-- **Regras:** RN-550 a RN-599 (integracoes); D-006; L-001
-- **Descrição:** endereços de entrada configuráveis (ex.: `ti@empresa.com.br` cria INC no grupo "Service Desk N1"). Remetente cadastrado e ativo vira solicitante; remetente desconhecido é recusado com resposta automática ou, se configurado, cria registro com solicitante "não identificado" para triagem. Assunto vira título, corpo em texto vira descrição, anexos passam pelas regras de P-015. Provedor de recebimento a definir por ADR.
+- **Regras:** RN-577, RN-578 (integracoes); RN-153 (incidentes); D-006; L-001
+- **Descrição:** endereços de entrada configuráveis (ex.: `ti@empresa.com.br` cria INC no grupo "Service Desk N1"). Cada endereço é uma origem de integração do tipo e-mail com portal, tipo de registro criado (INC por padrão), grupo padrão e política para remetente desconhecido. Remetente cadastrado e ativo vira solicitante. O resultado de SPF, DKIM e DMARC informado pelo provedor é lido: DMARC reprovado vai para quarentena, e e-mail sem autenticação alinhada pode abrir registro novo mas nunca vira nota em registro existente nem aprova nada. Assunto vira título, corpo em texto vira descrição, anexos passam pelas regras de P-015. Provedor de recebimento a definir por ADR.
 
 **Critérios de aceite**
 
@@ -2546,78 +2587,80 @@ POST /api/v1/incidentes
 
 - **Fase:** MVP
 - **Papéis:** solicitante, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** respostas são associadas ao registro pelos cabeçalhos de resposta do e-mail e, na falta deles, pelo número entre colchetes no assunto. O texto citado de mensagens anteriores é removido. A resposta só entra se o remetente for solicitante, beneficiário, observador ou membro de time com acesso; senão é recusada.
+- **Regras:** RN-577 (integracoes); RN-353, RN-354 (notas-publicas-e-privadas); RN-585 (integracoes, saída)
+- **Descrição:** respostas são associadas ao registro primeiro pelos cabeçalhos `In-Reply-To` e `References` contra os `Message-ID` guardados de todo e-mail enviado e recebido, e depois pelo número entre colchetes no assunto. O casamento pelo assunto só vale se o remetente participa do registro (solicitante, beneficiário, responsável ou membro do grupo atribuído); caso contrário nasce registro novo com vínculo `relacionado` e nota privada explicando. O texto citado de mensagens anteriores é removido.
 
 **Critérios de aceite**
 
 - **Dado** o e-mail de notificação do INC0004512, **Quando** Carla responde pelo cliente de e-mail dela, **Então** a resposta entra como nota pública do INC0004512.
-- **Dado** um terceiro sem relação com o INC0004512 enviando e-mail com "[INC0004512]" no assunto, **Quando** chega, **Então** a mensagem não entra no registro e o evento é registrado como "remetente sem acesso".
+- **Dado** um terceiro sem relação com o INC0004512 enviando e-mail novo com "[INC0004512]" no assunto, **Quando** chega, **Então** a mensagem não entra no INC0004512: nasce um registro novo com vínculo `relacionado` e a nota privada "E-mail cita INC0004512, mas o remetente não participa do registro."
 
 ### RF-380 Proteção contra laço e ruído de e-mail
 
 - **Fase:** MVP
 - **Papéis:** sistema
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** mensagens automáticas (respostas de ausência, retornos de falha de entrega, cabeçalhos de envio automático) não criam registro nem reabrem; limite de 20 registros por remetente por hora; e-mails enviados pelo próprio FeedSM são ignorados na entrada.
+- **Regras:** RN-579 (integracoes); RN-464 (notificacoes-e-automacoes)
+- **Descrição:** é descartado sem resposta, e registrado, o e-mail com sinais de envio automático (`Auto-Submitted` diferente de `no`, `Precedence` em massa, cabeçalhos de resposta automática, listas de distribuição, remetente `MAILER-DAEMON`, `postmaster`, `noreply`, ou igual a um endereço de entrada da instalação). Limite de 10 mensagens por hora do mesmo remetente para o mesmo endereço e 20 por dia no mesmo registro; acima disso, quarentena e alerta. Todo e-mail enviado pelo FeedSM leva `Auto-Submitted: auto-generated`.
 
 **Critérios de aceite**
 
-- **Dado** a resposta automática "Estou de férias até 06/01" de Henrique a uma notificação, **Quando** chega à caixa de entrada, **Então** não vira nota nem registro e aparece no registro de chamadas como "resposta automática ignorada".
+- **Dado** a resposta automática de férias de Henrique a uma notificação, com `Auto-Submitted: auto-replied`, **Quando** chega à caixa de entrada, **Então** não vira nota nem registro e aparece no registro de chamadas como "resposta automática ignorada".
+- **Dado** o 11º e-mail em uma hora do mesmo remetente para `ti@empresa.com.br`, **Quando** chega, **Então** vai para quarentena e o administrador é alertado.
 
 ### RF-381 Webhooks de saída assinados
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes); RN-350 a RN-399 (notas)
-- **Descrição:** inscrição de URL externa (somente HTTPS) em eventos (RF-250) com filtro por tipo e grupo. Corpo JSON com identificador do evento, data, tipo e dados do registro sem notas privadas (salvo escopo explícito, RF-182). Assinatura HMAC SHA-256 do corpo com segredo por inscrição, no cabeçalho `X-FeedSM-Assinatura`, com carimbo de tempo para evitar repetição. Reenvio como RF-258. Destinos em rede privada ou endereço local são recusados.
+- **Regras:** RN-357 (notas-publicas-e-privadas); RN-580, RN-582, RN-595 a RN-598 (integracoes, saída)
+- **Descrição:** inscrição de URL externa em eventos do catálogo de webhooks (que não tem evento de nota privada) com filtro por tipo e grupo. Corpo JSON com a projeção pública do registro, nunca notas privadas. Cabeçalhos `X-FeedSM-Evento`, `X-FeedSM-Id-Evento`, `X-FeedSM-Tentativa`, `X-FeedSM-Timestamp` e `X-FeedSM-Assinatura` (HMAC SHA-256 de versão, carimbo de tempo e corpo, com segredo por inscrição). Destino validado no cadastro e a cada entrega contra endereço não público (SSRF). Novas tentativas para 408, 429, 5xx e erro de rede em 1 min, 5 min, 30 min, 2 h, 6 h, 12 h e 24 h; depois, fila de mortos por 30 dias com reenvio manual. Desativação automática após 20 falhas definitivas seguidas ou 72 horas sem sucesso.
 
 **Critérios de aceite**
 
-- **Dado** a inscrição "ERP RH" no evento "item concluído", **Quando** o RITM0001340 é concluído, **Então** o destino recebe POST com o número, estado e beneficiário, e o cabeçalho de assinatura verificável com o segredo da inscrição.
-- **Dado** Marcos cadastrando o destino `http://10.0.0.5/hook`, **Quando** salva, **Então** vê "Use HTTPS e um endereço público".
+- **Dado** a inscrição "ERP RH" no evento de item concluído, **Quando** o RITM0001340 é concluído, **Então** o destino recebe POST com número, estado e beneficiário e a assinatura verificável com o segredo da inscrição.
+- **Dado** Marcos cadastrando o destino `https://10.0.0.5/hook`, **Quando** salva, **Então** vê "Use um endereço público com HTTPS".
+- **Dado** o destino respondendo 503 três vezes e 200 na quarta, **Quando** as tentativas terminam, **Então** a entrega fica `entregue` com 4 tentativas e o mesmo `X-FeedSM-Id-Evento` em todas.
 
 ### RF-382 Slack: conexão e vínculo de contas
 
 - **Fase:** MVP
 - **Papéis:** administrador, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** o administrador instala o app do FeedSM no espaço de trabalho; cada pessoa vincula a própria conta do Slack à conta do FeedSM em "Meu perfil" (necessário para ações e mensagens pessoais). Ações de pessoas não vinculadas são recusadas com instrução de vínculo. Detalhes de instalação e assinatura de requisições do Slack: a verificar em https://api.slack.com/authentication/verifying-requests-from-slack.
+- **Regras:** RN-588, RN-589 (integracoes, saída); RN-468 (notificacoes-e-automacoes)
+- **Descrição:** o administrador instala o app do FeedSM no espaço de trabalho; cada pessoa vincula a própria conta do Slack à conta do FeedSM em "Meu perfil" (necessário para ações e mensagens pessoais). Ações de pessoas não vinculadas são recusadas com instrução de vínculo. O vínculo é iniciado e confirmado por quem está logado no FeedSM, por link de uso único válido por 10 minutos, nunca por coincidência de e-mail. Detalhes de instalação e assinatura de requisições do Slack: a verificar em https://api.slack.com/authentication/verifying-requests-from-slack.
 
 **Critérios de aceite**
 
 - **Dado** um usuário do Slack sem vínculo, **Quando** clica "Assumir" num cartão, **Então** recebe a mensagem efêmera "Vincule sua conta em Meu perfil no FeedSM para agir por aqui" e nada muda no registro.
 
-### RF-383 Teams: conexão e vínculo de contas
+### RF-383 Teams: cadastro dos canais
 
 - **Fase:** MVP
-- **Papéis:** administrador, agente
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** mesmo modelo do Slack para Microsoft Teams. Registro do bot, permissões no locatário e validação de requisições: a verificar em https://learn.microsoft.com/microsoftteams/platform/bots/what-are-bots.
+- **Papéis:** administrador
+- **Regras:** RN-467 (notificacoes-e-automacoes); RN-594 (integracoes, saída)
+- **Descrição:** o administrador cadastra, por grupo, a URL do fluxo do app Workflows do canal do Teams (guardada cifrada) e testa o envio. O cadastro mostra o aviso de que o fluxo pertence a um usuário dono do Teams e precisa de co-dono para não ficar órfão. Mensagens acima de 24 KB são truncadas antes do envio. Limites e formato: a verificar em https://learn.microsoft.com/microsoftteams/platform/.
 
 **Critérios de aceite**
 
-- **Dado** Henrique com conta do Teams vinculada, **Quando** recebe o cartão da APR0003310, **Então** o cartão mostra item, beneficiário e os botões "Aprovar" e "Rejeitar".
+- **Dado** Marcos cadastrando a URL do fluxo do canal "Chamados N1", **Quando** clica "Enviar teste", **Então** o canal recebe o cartão "Teste do FeedSM" e a URL salva passa a aparecer só com os 4 últimos caracteres.
 
 ### RF-384 Ações bidirecionais pelo chat: assumir e aprovar
 
 - **Fase:** MVP
 - **Papéis:** agente, aprovador
-- **Regras:** RN-550 a RN-599 (integracoes); RN-400 a RN-449 (aprovacoes-e-delegacao)
-- **Descrição:** botões "Assumir" (registro de grupo) e "Aprovar" e "Rejeitar" (aprovação pessoal) no Slack e no Teams. A ação é executada em nome da conta vinculada, com as mesmas permissões e validações da interface. Rejeitar abre um campo de motivo obrigatório. O cartão é atualizado com o resultado ("Assumido por Rafael Souza às 10:12").
+- **Regras:** RN-469 (notificacoes-e-automacoes); RN-590 a RN-593 (integracoes, saída); RN-426 (aprovacoes-e-delegacao)
+- **Descrição:** no Slack, os botões "Assumir" e "Aprovar" e "Rejeitar" agem dentro do chat em nome da conta vinculada, com as mesmas permissões e validações da interface, conferidas no servidor a cada clique. Aprovações que exigem justificativa e de mudança emergencial aparecem só com link. No Teams, no MVP, os mesmos botões abrem a página de confirmação do FeedSM (RF-254). Ação repetida é idempotente. Toda ação pelo chat vai para a auditoria com o canal e os dois identificadores (chat e FeedSM).
 
 **Critérios de aceite**
 
-- **Dado** o cartão do INC0004512 no canal `#redes-chamados`, **Quando** Rafael (membro de "Redes", conta vinculada) clica "Assumir", **Então** o INC fica atribuído a ele e o cartão mostra "Assumido por Rafael Souza".
-- **Dado** a agente Fernanda, que está no canal mas não é membro de "Redes", **Quando** clica "Assumir", **Então** recebe "Você não faz parte do grupo Redes" e nada muda.
-- **Dado** o cartão da APR0003310 encaminhado a outra pessoa, **Quando** essa pessoa clica "Aprovar", **Então** recebe "Esta aprovação não está designada a você".
+- **Dado** o cartão do INC0004512 no canal `#redes-chamados`, **Quando** Rafael (membro de "Redes", conta vinculada) clica "Assumir", **Então** o INC fica atribuído a ele e a mensagem mostra "Assumido por Rafael Souza".
+- **Dado** a agente Fernanda, no canal mas fora do grupo "Redes", **Quando** clica "Assumir", **Então** recebe "Você não faz parte do grupo Redes" e nada muda.
+- **Dado** a APR0003310 já aprovada às 09:14, **Quando** Henrique clica "Aprovar" de novo, **Então** recebe "Esta aprovação já foi decidida em 05/12 às 09:14".
 
 ### RF-385 Registro de chamadas de integração
 
 - **Fase:** MVP
 - **Papéis:** administrador
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** registro por origem e destino com data, resultado, código de resposta, registro criado ou atualizado e erro resumido. O corpo recebido fica guardado por 7 dias para diagnóstico, com campos de segredo mascarados, e depois é descartado.
+- **Regras:** RN-570 (integracoes)
+- **Descrição:** registro por origem e destino com data, resultado, código de resposta, registro criado ou atualizado e erro resumido. As últimas 50 entregas de cada origem ficam guardadas por 7 dias, com corpo truncado em 64 KB e sem cabeçalhos de autenticação, para diagnóstico e reprocessamento.
 
 **Critérios de aceite**
 
@@ -2627,23 +2670,24 @@ POST /api/v1/incidentes
 
 - **Fase:** MVP
 - **Papéis:** sistema, administrador
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** limite configurável por chave e por origem (fábrica: 600 requisições por minuto por origem de webhook, 120 por minuto por chave de API), com resposta 429 e cabeçalho de nova tentativa. Contador fora da memória do processo.
+- **Regras:** RN-568 (integracoes)
+- **Descrição:** limites de fábrica: API, 120 leituras e 60 escritas por minuto por origem (configuráveis até 600 e 300); 20 respostas 401 em 5 minutos por IP geram bloqueio de 15 minutos; webhook, 600 requisições por minuto por origem. Resposta 429 com `Retry-After`. Contador em tabela do banco, nunca na memória do processo.
 
 **Critérios de aceite**
 
-- **Dado** a chave "Zabbix produção" com limite 120 por minuto, **Quando** chega a 121ª chamada no mesmo minuto, **Então** a resposta é 429 com `Retry-After` e o registro de chamadas marca "limite excedido".
+- **Dado** a chave "Zabbix produção" com o limite de escrita padrão, **Quando** chega a 61ª escrita no mesmo minuto, **Então** a resposta é 429 com `Retry-After` e o registro de chamadas marca "limite excedido".
 
 ### RF-387 Idempotência na entrada
 
 - **Fase:** MVP
 - **Papéis:** conta de integração
-- **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** chamadas de criação aceitam o cabeçalho `Idempotency-Key`; a mesma chave em até 24 horas devolve o mesmo resultado sem criar outro registro.
+- **Regras:** RN-559, RN-560 (integracoes)
+- **Descrição:** todo `POST` aceita `Idempotency-Key`; para criação de incidente e de requisição ela é obrigatória quando a origem exige (padrão ligado para chaves novas). A mesma chave com o mesmo corpo em até 24 horas devolve a resposta original com `Idempotent-Replayed: true`; com corpo diferente, 422; ainda em processamento, 409.
 
 **Critérios de aceite**
 
-- **Dado** duas chamadas `POST /api/v1/incidentes` com a mesma `Idempotency-Key`, **Quando** a segunda chega 3 segundos depois, **Então** recebe a mesma resposta 201 com o mesmo número de INC.
+- **Dado** duas chamadas `POST /api/v1/incidentes` com a mesma `Idempotency-Key` e o mesmo corpo, **Quando** a segunda chega 3 segundos depois, **Então** recebe a mesma resposta 201 com o mesmo número de INC e o cabeçalho `Idempotent-Replayed: true`.
+- **Dado** a mesma chave com corpo diferente, **Quando** chega, **Então** a resposta é 422 "Chave de idempotência já usada com outro conteúdo."
 
 ### RF-388 Predefinições adicionais de monitoramento
 
@@ -2664,7 +2708,7 @@ POST /api/v1/incidentes
 - **Fase:** Fase 2
 - **Papéis:** agente, solicitante
 - **Regras:** RN-550 a RN-599 (integracoes)
-- **Descrição:** abrir incidente por comando ou atalho de mensagem, responder nota pública e mudar estado pelo Slack e pelo Teams.
+- **Descrição:** bot do Teams para assumir e aprovar sem sair do Teams (no MVP o cartão leva à página de confirmação, RF-254), abrir incidente por comando ou atalho de mensagem, responder nota pública e mudar estado pelo Slack e pelo Teams.
 
 ### RF-391 WhatsApp e SMS de entrada e saída
 
@@ -2682,7 +2726,7 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 
 - **Fase:** MVP
 - **Papéis:** operador, sistema
-- **Regras:** RN-650 a RN-699 (demonstracao); P-008
+- **Regras:** RN-651, RN-664 (regras-gerais, modo demonstração); P-008
 - **Descrição:** carga de lote de demonstração só é possível com `FEEDSM_PERMITE_DEMO=true`, validada em `lib/env.ts`. Com a variável ausente ou `false` (padrão de produção de cliente), a seção "Modo demonstração" da administração mostra apenas "Indisponível nesta instalação" e as ações de servidor recusam a operação. A remoção de um lote existente continua possível mesmo com a variável desligada, para permitir limpeza.
 
 **Critérios de aceite**
@@ -2704,26 +2748,28 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 ### RF-402 Carregar lote de dados fictícios
 
 - **Fase:** MVP
-- **Papéis:** administrador, operador
-- **Regras:** RN-650 a RN-699 (demonstracao)
-- **Descrição:** carga do lote "Empresa Exemplo" em uma operação: usuários fictícios com e-mails em domínio reservado (`@exemplo.com.br` ou subdomínio `.invalid` a decidir na regra), grupos, portais, itens de catálogo, artigos, SLA, e registros com datas relativas ao momento da carga (ex.: INC aberto "há 3 horas", CHG agendada "amanhã 22:00"). Todo registro criado recebe o identificador do lote. A carga é transacional: falhou, nada fica.
+- **Papéis:** administrador
+- **Regras:** RN-652 a RN-657 (regras-gerais, modo demonstração)
+- **Descrição:** carga do lote "Empresa Exemplo" em uma operação, só pelo `administrador` e com no máximo um lote por instalação: conteúdo conforme RN-654 (pessoas fictícias com e-mails no domínio reservado `demo.feedsm.invalid`, 2 portais, 25 itens, 12 grupos, 15 serviços, cerca de 400 INC, 150 REQ com 220 RITM, 20 PRB, 30 CHG, 40 artigos) e registros com datas relativas ao momento da carga (ex.: INC aberto "há 3 horas", CHG agendada "amanhã 22:00"). Todo registro criado recebe o identificador do lote. A carga é transacional: falhou, nada fica.
 
 **Critérios de aceite**
 
-- **Dado** o modo ativo, **Quando** o operador carrega "Empresa Exemplo" às 10:00 de 07/12/2026, **Então** são criados cerca de 30 usuários, 8 grupos, 2 portais, 25 itens, 40 artigos e 400 registros com datas entre 60 dias atrás e 14 dias à frente, todos marcados com o lote `demo-20261207-1000`.
+- **Dado** o modo ativo, **Quando** Marcos carrega "Empresa Exemplo" às 10:00 de 07/12/2026, **Então** o lote de RN-654 é criado com datas entre 60 dias atrás e 14 dias à frente, todo marcado com o lote `demo-20261207-1000`.
+- **Dado** um lote já carregado, **Quando** o administrador tenta carregar outro, **Então** recebe "Já existe um lote de demonstração carregado. Remova o lote atual antes de carregar outro".
 - **Dado** uma falha na criação de qualquer registro, **Quando** a carga é interrompida, **Então** nenhum dado do lote permanece no banco.
 
 ### RF-403 Remover lote completo
 
 - **Fase:** MVP
-- **Papéis:** administrador, operador
-- **Regras:** RN-650 a RN-699 (demonstracao); R-005
-- **Descrição:** remove tudo o que tem o identificador do lote: registros, notas, anexos no Storage, aprovações, relógios de SLA, notificações, itens de feed, contas do Auth fictícias e configurações criadas pelo lote. Registros reais criados durante a demonstração que referenciem dados do lote são listados antes e bloqueiam a remoção até decisão explícita. Ao final, mostra a contagem removida por tabela e confirma zero remanescentes.
+- **Papéis:** administrador
+- **Regras:** RN-661, RN-662 (regras-gerais, modo demonstração); R-005
+- **Descrição:** remove tudo o que tem o identificador do lote: registros, notas, anexos no Storage, aprovações, relógios de SLA, notificações, itens de feed, contas do Auth fictícias e configurações criadas pelo lote. Se encontrar referência de linha real para linha do lote, para antes de apagar qualquer coisa e lista as referências. Ao final, mostra a contagem removida por tabela e confirma zero remanescentes.
 
 **Critérios de aceite**
 
 - **Dado** o lote `demo-20261207-1000` carregado, **Quando** o operador remove o lote, **Então** a verificação final mostra "0 registros remanescentes do lote" em todas as tabelas e os arquivos do lote somem do Storage.
-- **Dado** um INC real criado durante a demonstração por um usuário real com observador fictício, **Quando** o operador pede a remoção, **Então** o sistema lista esse INC e exige escolher "remover vínculo com dados fictícios" antes de prosseguir.
+- **Dado** um INC real, **Quando** alguém tenta vinculá-lo a um registro do lote ou atribuí-lo a um grupo fictício, **Então** o servidor recusa (RN-662).
+- **Dado** uma referência de linha real para linha do lote encontrada durante a remoção, **Quando** a remoção começa, **Então** ela para antes de apagar qualquer coisa e lista as referências.
 
 ### RF-404 Marcação visual de dados fictícios
 
@@ -2772,14 +2818,15 @@ Regras de referência: `03-regras-de-negocio/regras-gerais.md`, seção de modo 
 ### RF-408 Contas de demonstração por persona
 
 - **Fase:** MVP
-- **Papéis:** operador
-- **Regras:** RN-650 a RN-699 (demonstracao)
-- **Descrição:** na instalação dedicada, a página de login mostra "Entrar como" com as personas fictícias (solicitante, agente, coordenadora, administrador, auditora). O recurso só existe com `FEEDSM_PERMITE_DEMO=true` e lote carregado; contas fictícias não têm papel de administrador real da instalação de cliente.
+- **Papéis:** administrador
+- **Regras:** RN-657 (regras-gerais, modo demonstração)
+- **Descrição:** na instalação dedicada, o administrador vê, na seção de demonstração, as senhas das contas de apresentação ("Solicitante", "Agente N1", "Coordenador", "Gestor de mudanças"), usadas no login normal. Na instalação mista, as contas fictícias não fazem login, salvo se o administrador ligar "Permitir login das contas de demonstração", ação auditada que expira em 24 horas.
 
 **Critérios de aceite**
 
-- **Dado** a instalação de demonstração, **Quando** o operador escolhe "Entrar como Carla (solicitante)", **Então** entra com a conta fictícia de Carla e vê o portal com os pedidos dela.
-- **Dado** uma instalação com `FEEDSM_PERMITE_DEMO` desligada, **Quando** alguém acessa a página de login, **Então** a opção "Entrar como" não existe.
+- **Dado** a instalação de demonstração com lote carregado, **Quando** o operador entra com a conta "Solicitante" do lote, **Então** vê o portal com os pedidos dessa persona.
+- **Dado** uma instalação mista com o login das contas de demonstração desligado, **Quando** alguém tenta entrar com uma conta `@demo.feedsm.invalid`, **Então** o login é recusado.
+- **Dado** o login das contas de demonstração ligado às 10:00, **Quando** chega 10:00 do dia seguinte, **Então** a permissão expira sozinha e o evento fica na auditoria.
 
 
 ## 16. Busca global, perfil, preferências e página inicial (RF-420 a RF-439)
@@ -2836,8 +2883,8 @@ Regras de referência: não há documento de regras próprio para busca e perfil
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** D-011
-- **Descrição:** a pessoa escolhe a página inicial após o login: feed (`/feed`), um painel (operacional ou "Meu trabalho") ou um portal. Padrão de fábrica: portal padrão para quem só tem `solicitante`; "Meu trabalho" para agentes. O administrador pode definir o padrão por papel; a escolha da pessoa prevalece. Se a página escolhida deixar de estar disponível (portal desativado, papel removido), vale o padrão do papel.
+- **Regras:** RN-040, RN-041 (regras-gerais); D-011
+- **Descrição:** a pessoa escolhe a página inicial após o login: feed (`/feed`), um painel (operacional ou "Meu trabalho") ou um portal. Padrão de fábrica (RN-041): `solicitante` vai ao portal principal; `agente`, `coordenador` e `gestor_de_mudancas` vão aos painéis (fila do grupo ou "Meu trabalho"); `administrador` e `auditor` vão ao feed. O administrador pode mudar o padrão por papel; a escolha da pessoa prevalece. Se a página escolhida deixar de estar disponível (portal desativado, papel removido), vale o padrão do papel.
 
 **Critérios de aceite**
 

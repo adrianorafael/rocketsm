@@ -144,7 +144,7 @@ Formato de cada regra: ID e título, fase, enunciado, justificativa quando não 
 
 ### RN-220. Cancelamento (MVP)
 
-**Regra.** O coordenador cancela PRB em qualquer estado não terminal, com motivo ("Não é um problema", "Aberto por engano", "Outro"). PTASK abertas são canceladas. Nos INC vinculados, o vínculo é mantido como histórico e os INC recebem nota interna "Problema PRB0000091 cancelado". Duplicado de outro PRB segue RN-024 (vai a `fechado` com código `duplicado`, e os INC vinculados ao duplicado passam para o PRB que fica).
+**Regra.** O coordenador cancela PRB em `novo`, `em_analise`, `causa_identificada` ou `erro_conhecido`, com motivo (PRB `resolvido` volta a `em_analise` ou é fechado, RN-217 e RN-219) ("Não é um problema", "Aberto por engano", "Outro"). PTASK abertas são canceladas. Nos INC vinculados, o vínculo é mantido como histórico e os INC recebem nota interna "Problema PRB0000091 cancelado". Duplicado de outro PRB segue RN-024 (vai a `fechado` com código `duplicado`, e os INC vinculados ao duplicado passam para o PRB que fica).
 
 **Aceite.** **Dado** o PRB0000091 com 2 INC vinculados, **Quando** o coordenador o marca como duplicado do PRB0000090, **Então** o PRB0000091 vai a `fechado` com código `duplicado` e os 2 INC passam a apontar para o PRB0000090.
 

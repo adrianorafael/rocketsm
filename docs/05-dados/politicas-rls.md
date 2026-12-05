@@ -725,11 +725,33 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 
 ### 11.3 Como estes rascunhos foram exercitados
 
-Os blocos SQL deste documento foram aplicados, depois de [esquema-sql-inicial.sql](esquema-sql-inicial.sql), num Postgres 16 local com um schema `auth` mínimo (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`, como a skill descreve), e `storage` e `realtime` simulados. O resultado está no relatório da arquiteta. Não foram testados contra um projeto Supabase real; isso fica para a Fase 4.
+Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blocos SQL deste documento foram aplicados duas vezes seguidas (para conferir que reexecutam) num Postgres 16.15 local, com um schema `auth` mínimo (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`, como a skill descreve) e `storage.objects` e `realtime.messages` simulados. Com nove pessoas de teste (beneficiárias, solicitantes, agentes de três grupos, administrador, auditor e agente de RH) e uma REQ com dois RITMs, uma SCTASK, um INC com notas e um RITM sensível:
+
+| Verificação | Resultado observado |
+| --- | --- |
+| Paridade da política de `tarefas` com `pode_ver_tarefa` (linha 2) | Idêntica para as nove pessoas |
+| Beneficiária do RITM 1 | Vê a REQ e o próprio RITM; não vê o RITM do colega |
+| Agente com a SCTASK | Vê REQ, RITM pai e SCTASK; não vê o RITM irmão |
+| Administrador | Não vê o RITM sensível nem a nota privada |
+| Auditor | Vê tudo, inclusive sensível e nota privada |
+| Solicitante do INC | Vê nota pública e evento público; nota privada e evento interno invisíveis; inserir nota privada recusado; junção com `notas_privadas` devolve 0 |
+| Auditoria | 37 linhas, nenhuma com o texto das notas; `delete` com `service_role` recusado por privilégio; `update` como dono recusado pelo gatilho |
+| Estado derivado da REQ | `aberta` com um RITM aberto; `concluida` e `fechado_em` preenchido quando todos terminaram |
+| Respostas | Variável sensível no jsonb comum e obrigatória ausente recusadas |
+| Extensão de outro tipo e base sem extensão | Recusadas |
+| MFA para `agente` | `aal1` vê 0 registros; `aal2` vê os seus |
+| `anon` | Vê só o item público do portal público; 0 quando o portal deixa de ser público; sem acesso a `versoes_formulario` |
+| Usuário desativado | 0 registros com o mesmo JWT |
+| Aprovação | Terceiro recebe "aprovação não encontrada"; o aprovador decide; número `APR0000001` gerado |
+| Storage | Solicitante não lê o objeto do anexo interno; o agente lê |
+| Realtime | Solicitante assina `tarefa:<seu INC>` e não assina `fila:1`; agente assina a fila dele e não a tarefa alheia |
+| Numeração | Depois de `INC9999999` veio `INC10000000` |
+
+Dois defeitos encontrados no próprio rascunho e corrigidos antes desta versão: (a) a política de aprovações lia `delegacoes` direto, sem grant, e falhava com `permission denied` para todos; virou a função `privado.eh_delegado_de`; (b) o `with check` de `tarefas_update` chamava uma função que relê a linha pelo id e por isso enxergava a versão anterior; passou a usar só colunas da linha nova. Nada disso foi testado contra um projeto Supabase real: fica para a Fase 4, com os `curl` de CT-SEC-031 e CT-SEC-032.
 
 ## 12. Desempenho da RLS e mitigação
 
-Porte D-003: cerca de 100 usuários simultâneos, até 50 agentes, por volta de 66 mil registros por ano (estimativa em [modelo-de-dados.md](modelo-de-dados.md), seção 14).
+Porte D-003: cerca de 100 usuários simultâneos, até 50 agentes, por volta de 66 mil registros por ano (estimativa em [modelo-de-dados.md](modelo-de-dados.md), seção 16).
 
 | Risco | Mitigação |
 | --- | --- |
