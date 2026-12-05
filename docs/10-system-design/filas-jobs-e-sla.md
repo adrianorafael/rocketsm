@@ -378,7 +378,7 @@ A tela calcula percentual e tempo restante com a porta TypeScript (`consumido_at
 | --- | --- |
 | Seleção | Eventos de `eventos_atividade` com `despachado_em is null` (coluna nova, SD-140, índice parcial), em lotes de 100, com `for update skip locked` |
 | Regras | Avalia `regras_notificacao` por tipo de registro e evento, resolve destinatários (solicitante, beneficiário, responsável, grupo, coordenador, aprovador, observador), retira o autor da ação (RN-599) e confere a permissão de cada um no momento (RN-583); sem permissão, nada é enfileirado e a contagem de suprimidos vai para `execucoes_job.detalhes` |
-| Conteúdo | Serializador único (ADR 0006). Evento `nota_interna` nunca gera texto, só o aviso "Nova nota privada em INC0004512" com link, e só para atendentes |
+| Conteúdo | Serializador único (ADR 0006). Evento `nota_privada` nunca gera texto, só o aviso "Nova nota privada em INC0004512" com link, e só para atendentes |
 | Gravação | Na mesma transação: linhas em `fila_envios` (uma por destino e canal) com `id_evento` copiado de `eventos_atividade.id_evento` (coluna nova, SD-140) e a unicidade `(id_evento, canal, destino)` que o esquema já tem, linhas em `notificacoes_app`, linhas em `entregas_webhook` por assinatura ativa que assina o tipo, e `despachado_em = now()` no evento |
 | Agrupamento (RN-599) | Linha nova de registro comum ganha `proxima_tentativa_em = now() + 2 min`; se já existe linha `pendente` para o mesmo registro, destino e canal, a linha nova é absorvida por ela (`corpo` remontado com "3 atualizações em INC0004512") e o evento entra em `detalhes`. P1 e aprovação: `proxima_tentativa_em = now()` |
 

@@ -426,7 +426,7 @@ Limite conhecido: o dono do banco (`postgres`, usado nas migrações) pode desli
 | --- | --- | --- |
 | Custo de leitura do feed | Um índice por `(tarefa_id, criado_em)` e participantes | `union` de várias tabelas grandes a cada abertura |
 | Texto do evento | `resumo` escrito na hora, já sem dado interno | Montado a cada leitura, com risco de expor campo interno |
-| Visibilidade | Coluna explícita com `check` (`nota_interna` sempre `interna`) | Regra espalhada em cada ramo do `union` |
+| Visibilidade | Coluna explícita com `check` (`nota_privada` sempre `interna`) | Regra espalhada em cada ramo do `union` |
 | Retenção | Própria (2 anos, RN-619) | Herdada das tabelas de origem |
 | Risco | Esquecer de gravar um evento | Vazamento por um ramo mal filtrado |
 
@@ -918,7 +918,7 @@ Linha do tempo de cada registro e fonte do feed pessoal (D-011), com visibilidad
 | `id` | bigint | não | identidade | Identificador. Chave primária. |
 | `tarefa_id` | bigint | não | não se aplica | Registro a que a linha pertence. FK para `tarefas`. |
 | `ator_id` | uuid | sim | não se aplica | Quem agiu (id de perfil, sem FK para não virar alteração na trilha). FK para `perfis`. |
-| `tipo_evento` | text | não | não se aplica | Tipo do evento. Valores: `criado`, `estado_alterado`, `atribuido`, `nota_publica`, `nota_interna`, `anexo`, `aprovacao_solicitada`, `aprovacao_decidida`, `sla_alerta`, `sla_violado`, `vinculo`, `prioridade_alterada`. |
+| `tipo_evento` | text | não | não se aplica | Tipo do evento. Valores: `criado`, `estado_alterado`, `atribuido`, `nota_publica`, `nota_privada`, `anexo`, `aprovacao_solicitada`, `aprovacao_decidida`, `sla_alerta`, `sla_violado`, `vinculo`, `prioridade_alterada`. |
 | `visibilidade` | text | não | não se aplica | Pública (solicitante vê) ou interna (só quem atende). Valores: `publica`, `interna`. |
 | `resumo` | text | não | não se aplica | Texto curto do evento, sem conteúdo de nota privada. |
 | `dados` | jsonb | não | `'{}'::jsonb` | Dados estruturados do evento (ids, estados de e para). |
@@ -1650,7 +1650,7 @@ Ações de escalonamento por percentual consumido de uma definição de SLA. MVP
 
 #### `regras_notificacao`
 
-Quando notificar quem e por qual canal. Não existe evento de nota interna nesta tabela. MVP.
+Quando notificar quem e por qual canal. Não existe evento de nota privada nesta tabela. MVP.
 
 | Coluna | Tipo | Nulo | Padrão | Descrição |
 | --- | --- | --- | --- | --- |

@@ -347,7 +347,7 @@ create policy notas_publicas_insert on public.notas_publicas
     and origem = 'app'
     and origem_integracao_id is null
     and privado.pode_ver_tarefa(tarefa_id)
-    -- Tarefas filhas só têm nota interna (RN-368).
+    -- Tarefas filhas só têm nota privada (RN-368).
     and privado.tipo_tarefa(tarefa_id) not in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
   );
 -- Sem update e sem delete diretos. Editar e excluir na janela (RN-364, RN-371):
@@ -1304,7 +1304,7 @@ Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra
 | 16 | `storage.objects` | Upload em `tarefas/<id de registro alheio>/x.pdf` sem linha pendente | Recusado |
 | 17 | `aprovacoes` | A chama `decidir_aprovacao` na aprovação de B | "aprovação não encontrada"; nada muda |
 | 18 | `aprovacoes` | Delegado decide dentro e fora do período; aprovador do nível 2 tenta decidir antes do nível 1 | Aceito dentro; recusado fora e antes do nível |
-| 19 | `eventos_atividade` | Evento `nota_interna` lido pelo solicitante | `[]` |
+| 19 | `eventos_atividade` | Evento `nota_privada` lido pelo solicitante | `[]` |
 | 20 | `auditoria` | Agente lê auditoria; administrador lê linha sensível | `[]` nos dois |
 | 21 | `auditoria` | `update`, `delete` e `truncate` com `service_role`, com o dono, na tabela e direto na partição | Recusados; contagem igual antes e depois |
 | 22 | `papeis_usuario` | Agente insere `administrador` para si | Recusado (sem grant) |
@@ -1340,9 +1340,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 | --- | --- | --- |
 | API REST direta | `GET notas_privadas` | `[]` (linha 10) |
 | Embedding PostgREST | `tarefas?select=*,notas_privadas(*)` | Lista embutida vazia |
-| Feed | `meu_feed()` e evento `nota_interna` | Evento invisível; nenhum `resumo` contém o texto |
+| Feed | `meu_feed()` e evento `nota_privada` | Evento invisível; nenhum `resumo` contém o texto |
 | Auditoria | `antes` e `depois` com o corpo | `registrar_auditoria('corpo')` omite; busca do texto em `auditoria` devolve zero linhas |
-| Notificação no app | `notificacoes_app.texto` | Nenhuma regra de notificação aceita o evento `nota_interna` (o `check` de `regras_notificacao.evento` não o lista) |
+| Notificação no app | `notificacoes_app.texto` | Nenhuma regra de notificação aceita o evento `nota_privada` (o `check` de `regras_notificacao.evento` não o lista) |
 | E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003) e gatilho `recusar_nota_privada_na_saida`; busca do texto na fila devolve zero |
 | Webhook de saída | `entregas_webhook.carga` | Não existe evento de nota privada na allowlist; gatilho recusa a carga com o texto |
 | Integração de entrada | `GET /api/v1/.../notas` | Sem `notas_privadas:ler`, zero (linha 31) |
@@ -1423,7 +1423,7 @@ Meta a medir na Fase 4: fila de um grupo com 25 linhas em menos de 150 ms no ban
 
 **Dado** o INC0004512 aberto por Mariana Souza com a nota privada "Verificar logs do firewall FW-SP-02" escrita por Carlos Lima (Service Desk N1),
 **Quando** Mariana abre o registro no portal, consulta o feed e recebe o e-mail de atualização,
-**Então** nenhuma das três saídas contém o texto da nota, e o evento aparece para Carlos como "Nota interna adicionada por Carlos Lima".
+**Então** nenhuma das três saídas contém o texto da nota, e o evento aparece para Carlos como "Nota privada adicionada por Carlos Lima".
 
 **Dado** a REQ0001024 com RITM0001311 (acesso ao ERP para Ana Ribeiro) e RITM0001312 (notebook para Bruno Alves), e o RITM0001311 com a SCTASK0002047 de "Acessos e Identidade" e a SCTASK0002048 de "Redes",
 **Quando** Júlia Castro, agente de "Acessos e Identidade", abre a SCTASK0002047,

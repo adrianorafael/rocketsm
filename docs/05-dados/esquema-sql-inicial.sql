@@ -2458,13 +2458,13 @@ create index if not exists idx_limites_wip_estado on public.limites_wip (tipo, e
 -- 15. Feed: eventos de atividade com visibilidade (D-011)
 -- ---------------------------------------------------------------------
 -- "resumo" nunca leva o corpo de nota privada: evento interno diz só
--- "Nota interna adicionada por <nome>". O corpo fica em notas_privadas.
+-- "Nota privada adicionada por <nome>". O corpo fica em notas_privadas.
 create table if not exists public.eventos_atividade (
   id            bigint      generated always as identity primary key,
   tarefa_id     bigint      not null references public.tarefas (id) on delete cascade,
   ator_id       uuid        references public.perfis (id) on delete set null,
   tipo_evento   text        not null check (tipo_evento in ('criado', 'estado_alterado', 'atribuido', 'nota_publica',
-                                                            'nota_interna', 'anexo', 'aprovacao_solicitada',
+                                                            'nota_privada', 'anexo', 'aprovacao_solicitada',
                                                             'aprovacao_decidida', 'sla_alerta', 'sla_violado',
                                                             'vinculo', 'prioridade_alterada')),
   visibilidade  text        not null check (visibilidade in ('publica', 'interna')),
@@ -2477,7 +2477,7 @@ create table if not exists public.eventos_atividade (
   id_evento     uuid        not null default gen_random_uuid(),
   despachado_em timestamptz,
   id_correlacao uuid        default privado.id_correlacao_atual(),
-  constraint ck_eventos_nota_interna check (tipo_evento <> 'nota_interna' or visibilidade = 'interna')
+  constraint ck_eventos_nota_privada check (tipo_evento <> 'nota_privada' or visibilidade = 'interna')
 );
 alter table public.eventos_atividade enable row level security;
 create unique index if not exists uq_eventos_atividade_id_evento on public.eventos_atividade (id_evento);
@@ -3462,9 +3462,9 @@ as $$
 $$;
 
 -- ITASK e PTASK: o agente da tarefa filha lê o INC ou o PRB pai inteiro,
--- inclusive notas internas (incidentes.md, ITASK; problemas.md, PTASK). Não
--- altera o pai nem escreve nota interna nele. CTASK lê a CHG pela regra de
--- visibilidade, sem as notas internas dela.
+-- inclusive notas privadas (incidentes.md, ITASK; problemas.md, PTASK). Não
+-- altera o pai nem escreve nota privada nele. CTASK lê a CHG pela regra de
+-- visibilidade, sem as notas privadas dela.
 create or replace function privado.atende_tarefa_filha(p_pai_id bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$

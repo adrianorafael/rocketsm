@@ -20,13 +20,13 @@ sequenceDiagram
   Op->>Seed: npm run db:seed
   Seed->>Auth: procura ADMIN_EMAIL
   alt e-mail não existe
-    Seed->>Auth: auth.admin.inviteUserByEmail(email, redirectTo = /definir-senha)
+    Seed->>Auth: auth.admin.inviteUserByEmail(email, redirectTo = /aceitar-convite)
     Seed->>BD: upsert perfis (origem = 'seed') e papeis_usuario ('administrador')
   else e-mail já existe
     Seed-->>Op: "Nada alterado"
   end
   Auth-->>Adm: e-mail com link de uso único
-  Adm->>App: abre o link, define a senha em /definir-senha
+  Adm->>App: abre o link, define a senha em /aceitar-convite
   App->>BD: instalacao.bootstrap_concluido_em = now()
   App-->>Adm: /administracao/checklist-de-go-live com MFA recomendado no topo
 ```
@@ -42,7 +42,7 @@ sequenceDiagram
 | 1. Validar variáveis | Esquema Zod próprio do seed: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL` (para o endereço de retorno do convite), `ADMIN_EMAIL` (e-mail válido), `ADMIN_NOME` (1 a 120, padrão "Administrador"), `VERCEL_ENV` (opcional). Faltou ou é inválida: lista o que falta, sem imprimir valores, e sai com código 1. Não existe senha de administrador em variável. |
 | 2. Conferir o e-mail transacional | O convite depende do envio de e-mail do Supabase Auth com SMTP próprio configurado (o envio de fábrica tem limite baixo, **a verificar** em [supabase.com/docs/guides/auth/auth-smtp](https://supabase.com/docs/guides/auth/auth-smtp)). O procedimento de provisionamento configura o SMTP antes do seed; o seed não consegue conferir isso sozinho e lembra o operador na saída. |
 | 3. Procurar o e-mail | Pela Auth Admin API. Se existe, não convida nem altera: a segunda execução não reenvia convite nem mexe em conta existente. |
-| 4. Convidar | `auth.admin.inviteUserByEmail(ADMIN_EMAIL, { data: { nome }, redirectTo: NEXT_PUBLIC_SITE_URL + '/definir-senha' })`. O usuário nasce no Auth sem senha; o link é de uso único e a pessoa define a senha nele. Validade do link: **a verificar** em [supabase.com/docs/guides/auth/auth-email-templates](https://supabase.com/docs/guides/auth/auth-email-templates). O endereço de retorno precisa estar na lista de URLs permitidas do Auth. |
+| 4. Convidar | `auth.admin.inviteUserByEmail(ADMIN_EMAIL, { data: { nome }, redirectTo: NEXT_PUBLIC_SITE_URL + '/aceitar-convite' })`. O usuário nasce no Auth sem senha; o link é de uso único e a pessoa define a senha nele. Validade do link: **a verificar** em [supabase.com/docs/guides/auth/auth-email-templates](https://supabase.com/docs/guides/auth/auth-email-templates). O endereço de retorno precisa estar na lista de URLs permitidas do Auth. |
 | 5. Perfil e papel | `perfis` com `origem = 'seed'` (upsert que não mexe em linha existente) e `papeis_usuario (usuario_id, 'administrador')`. A auditoria registra as duas linhas com `ator_tipo = 'sistema'`, porque a chamada vem sem `auth.uid()`. |
 | 6. Lembrar o hook | Imprime "Confira o Custom Access Token Hook antes do primeiro login (RN-507)". O teste efetivo do hook acontece no primeiro login do administrador: se o JWT vier sem `app_metadata.papeis`, o painel mostra a faixa "Hook de token não detectado" e o item do checklist de go-live fica vermelho. |
 
@@ -50,7 +50,7 @@ Desvio da skill, de propósito: o template grava `app_metadata: { papel: 'admin'
 
 As variáveis também constam de `lib/env.ts` (com `ADMIN_EMAIL` obrigatória e `ADMIN_NOME` opcional) e do `.env.example`, para o teste de paridade de chaves. O seed não importa `lib/env.ts` (que tem `server-only`); valida só o que usa, conforme a skill. `ADMIN_EMAIL` não é segredo e pode ser variável comum; Preview e Development têm valores próprios.
 
-**RN-547 (MVP). Definição de senha e conclusão do bootstrap.** A rota `/definir-senha` aceita só a sessão criada pelo link do convite (ou pelo link de recuperação de RN-549), conferida por `exigirSessao()` com `getClaims()`, nunca `getSession()`. A senha segue a política de RN-500. Ao gravar: `updateUser({ password })`, `refreshSession()` e `signOut({ scope: 'others' })`. Se a pessoa tem o papel `administrador` e `instalacao.bootstrap_concluido_em` está vazio, o servidor grava `now()` nessa coluna. Sessão de convite sem senha definida não abre nenhuma outra rota: o layout da área logada redireciona para `/definir-senha`.
+**RN-547 (MVP). Definição de senha e conclusão do bootstrap.** A rota `/aceitar-convite` aceita só a sessão criada pelo link do convite (o link de recuperação de RN-549 leva a `/redefinir-senha`, com a mesma conferência), conferida por `exigirSessao()` com `getClaims()`, nunca `getSession()`. A senha segue a política de RN-500. Ao gravar: `updateUser({ password })`, `refreshSession()` e `signOut({ scope: 'others' })`. Se a pessoa tem o papel `administrador` e `instalacao.bootstrap_concluido_em` está vazio, o servidor grava `now()` nessa coluna. Sessão de convite sem senha definida não abre nenhuma outra rota: o layout da área logada redireciona para `/aceitar-convite`.
 
 **RN-548 (MVP). MFA recomendado e segundo administrador.** Na primeira entrada depois de definir a senha, o painel abre `/administracao/checklist-de-go-live` com dois itens no topo: "Ative a verificação em duas etapas (TOTP) na sua conta" e "Crie um segundo administrador" (proteção contra perda de acesso, RN-518). De fábrica, `instalacao.mfa_obrigatorio_papeis` está vazia (RN-504): se `administrador` já viesse na lista, a política restritiva de MFA esconderia todos os dados do administrador recém-criado até ele cadastrar um fator, inclusive a tela que leva ao cadastro. A ordem recomendada é: definir a senha, cadastrar o TOTP em `/configurar-segundo-fator`, convidar o segundo administrador pelo painel e só então incluir `administrador` na lista em `/administracao/autenticacao`. Até isso acontecer, o painel mostra a faixa "MFA obrigatório para administradores ainda não configurado" e o checklist de go-live não fica verde.
 
@@ -92,7 +92,7 @@ Os casos CT-BOOT-001 a CT-BOOT-012 da skill valem, trocando a senha inicial pelo
 | Seed com `ADMIN_EMAIL` de uma conta comum existente | "Nada alterado"; a conta continua sem `administrador`; nenhum e-mail enviado |
 | Seed depois do go-live, com e-mail novo | Recusa com a mensagem de RN-549; nenhum usuário criado |
 | Link do convite usado duas vezes | A segunda tentativa é recusada |
-| Sessão de convite antes de definir a senha | Qualquer rota, inclusive `/administracao`, redireciona para `/definir-senha`; chamada direta a Server Action de administração recusada |
+| Sessão de convite antes de definir a senha | Qualquer rota, inclusive `/administracao`, redireciona para `/aceitar-convite`; chamada direta a Server Action de administração recusada |
 | Depois de definir a senha | `bootstrap_concluido_em` preenchido; outras sessões encerradas; checklist aberto com MFA e segundo administrador no topo |
 | JWT do administrador com hook ligado | Contém `app_metadata.papeis` com `administrador` e `app_metadata.ativo = true` |
 | Primeiro login sem hook configurado | Faixa "Hook de token não detectado" e item vermelho no checklist |
@@ -113,7 +113,7 @@ Os casos CT-BOOT-001 a CT-BOOT-012 da skill valem, trocando a senha inicial pelo
 
 **Dado** Rafael abrindo o link do convite,
 **Quando** tenta abrir `/administracao/usuarios` antes de definir a senha,
-**Então** é levado a `/definir-senha`; depois de definir, `instalacao.bootstrap_concluido_em` está preenchido e o checklist de go-live abre com "Ative a verificação em duas etapas" no topo.
+**Então** é levado a `/aceitar-convite`; depois de definir, `instalacao.bootstrap_concluido_em` está preenchido e o checklist de go-live abre com "Ative a verificação em duas etapas" no topo.
 
 **Dado** uma instalação com `bootstrap_concluido_em` preenchido,
 **Quando** alguém roda o seed com `ADMIN_EMAIL=intruso@example.com`,
