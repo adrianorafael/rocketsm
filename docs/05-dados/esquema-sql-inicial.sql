@@ -2929,10 +2929,18 @@ create index if not exists idx_entregas_tarefa on public.entregas_webhook (taref
 create or replace function privado.normalizar_texto_saida(p_texto text) returns text
 language sql immutable set search_path = ''
 as $$
-  select btrim(regexp_replace(lower(
-           replace(replace(replace(replace(replace(replace(
-             regexp_replace(coalesce(p_texto, ''), '<[^>]*>', ' ', 'g'),
-             '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&')),
+  -- REV-028: além de HTML, entidades, caixa e espaços, tira os acentos
+  -- (translate, sem depender da extensão unaccent) e os caracteres de
+  -- formato invisíveis (U+00AD, U+200B a U+200F, U+202A a U+202E,
+  -- U+2060 a U+2064, U+FEFF).
+  select btrim(regexp_replace(
+           translate(lower(
+             regexp_replace(
+               replace(replace(replace(replace(replace(replace(
+                 regexp_replace(coalesce(p_texto, ''), '<[^>]*>', ' ', 'g'),
+                 '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'),
+               '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]', '', 'g')),
+             'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
          '\s+', ' ', 'g'));
 $$;
 revoke execute on function privado.normalizar_texto_saida(text) from public, anon, authenticated;
@@ -2957,10 +2965,23 @@ begin
   end if;
   v_texto := privado.normalizar_texto_saida(v_texto);
   if exists (
-    with alvo as (
-      select new.tarefa_id as id
-      union select t.pai_id from public.tarefas t where t.id = new.tarefa_id and t.pai_id is not null
-      union select f.id from public.tarefas f where f.pai_id = new.tarefa_id
+    -- REV-028: a árvore inteira do registro (raiz, filhas e netas, o que
+    -- inclui as irmãs de uma SCTASK) e os registros vinculados a ela.
+    -- Nota de registro sem parentesco nem vínculo não é comparada: a prova
+    -- de isolamento é o teste por canal (CTRL-004, politicas-rls.md 11.2).
+    with recursive subida as (
+      select t.id, t.pai_id from public.tarefas t where t.id = new.tarefa_id
+      union all
+      select p.id, p.pai_id from public.tarefas p join subida s on p.id = s.pai_id
+    ), arvore as (
+      select s.id from subida s where s.pai_id is null
+      union
+      select f.id from public.tarefas f join arvore a on f.pai_id = a.id
+    ), alvo as (
+      select a.id from arvore a
+      union select new.tarefa_id
+      union select v.destino_id from public.vinculos_tarefas v join arvore a on a.id = v.origem_id
+      union select v.origem_id from public.vinculos_tarefas v join arvore a on a.id = v.destino_id
     ), textos as (
       select privado.normalizar_texto_saida(n.corpo) as x from public.notas_privadas n join alvo on alvo.id = n.tarefa_id
       union all
@@ -3591,6 +3612,36 @@ as $$
   select m.prioridade from public.matriz_prioridade m where m.impacto = p_impacto and m.urgencia = p_urgencia;
 $$;
 
+-- Segunda rodada da revisão (REV-005, REV-014). Leem sem RLS, por isso
+-- servem às políticas sem recursão.
+-- Artigo ligado a algum portal que a pessoa alcança (RN-051, público do portal).
+create or replace function privado.artigo_alcanca_portal(p_artigo_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.artigos_portais ap
+                  where ap.artigo_id = p_artigo_id and privado.alcanca_portal(ap.portal_id));
+$$;
+
+-- Linha do lote de demonstração, pela chave do registro, da pessoa ou do
+-- grupo (RN-665): usadas pelas políticas restritivas *_demo_isolado.
+create or replace function privado.tarefa_do_lote(p_tarefa_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.tarefas t where t.id = p_tarefa_id and t.lote_demo_id is not null);
+$$;
+
+create or replace function privado.perfil_do_lote(p_usuario_id uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.perfis p where p.id = p_usuario_id and p.lote_demo_id is not null);
+$$;
+
+create or replace function privado.grupo_do_lote(p_grupo_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.grupos g where g.id = p_grupo_id and g.lote_demo_id is not null);
+$$;
+
 -- Trava extra de registro sensível (RN-030, RF-330). Passa quem é auditor,
 -- participante (solicitante, beneficiário, aprovador, observador),
 -- responsável, membro DIRETO do grupo restrito, de um grupo da lista
@@ -3889,7 +3940,8 @@ $$;
 revoke execute on all functions in schema privado from public, anon;
 grant execute on function privado.tarefa_sensivel(bigint), privado.perfil_demo_isolado(),
   privado.alcanca_portal(bigint), privado.pode_ver_item(bigint), privado.envolvido_no_registro(bigint, uuid),
-  privado.prioridade_matriz(text, text)
+  privado.prioridade_matriz(text, text), privado.artigo_alcanca_portal(bigint),
+  privado.tarefa_do_lote(bigint), privado.perfil_do_lote(uuid), privado.grupo_do_lote(bigint)
   to authenticated;
 grant execute on function privado.item_vitrine_anonima(bigint), privado.artigo_vitrine_anonima(bigint)
   to anon, authenticated;
@@ -4099,22 +4151,33 @@ on conflict (id) do nothing;
 -- limite de taxa por IP. "Fila atrasada" = item de fila_envios ou
 -- entregas_webhook com a tentativa vencida há mais de 15 minutos; "SLA em
 -- dia" = execução ok de 'sla' ou 'tique' terminada nos últimos 5 minutos.
+-- REV-027: para anon e para quem não é administrador nem auditor, só
+-- banco_ok; fila_ok e sla_ok voltam nulos, para não dizer a um anônimo
+-- quando o despachante ou o SLA estão parados. O detalhe fica no painel
+-- técnico (SD-084), lido com sessão de administrador.
 create or replace function public.saude()
 returns table (banco_ok boolean, fila_ok boolean, sla_ok boolean)
 language sql stable
 security definer
 set search_path = ''
 as $$
+  with quem as (select (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[]
+                        and privado.mfa_satisfeito() as detalhe)
   select true,
-    not exists (select 1 from public.fila_envios f
-                 where f.estado in ('pendente', 'falhou', 'enviando')
-                   and f.proxima_tentativa_em < now() - interval '15 minutes')
-    and not exists (select 1 from public.entregas_webhook e
-                     where e.estado in ('pendente', 'falhou', 'enviando')
-                       and e.proxima_tentativa_em < now() - interval '15 minutes'),
-    exists (select 1 from public.execucoes_job j
-             where j.nome in ('sla', 'tique') and j.resultado in ('ok', 'parcial')
-               and j.fim_em > now() - interval '5 minutes');
+    case when quem.detalhe then
+      not exists (select 1 from public.fila_envios f
+                   where f.estado in ('pendente', 'falhou', 'enviando')
+                     and f.proxima_tentativa_em < now() - interval '15 minutes')
+      and not exists (select 1 from public.entregas_webhook e
+                       where e.estado in ('pendente', 'falhou', 'enviando')
+                         and e.proxima_tentativa_em < now() - interval '15 minutes')
+    end,
+    case when quem.detalhe then
+      exists (select 1 from public.execucoes_job j
+               where j.nome in ('sla', 'tique') and j.resultado in ('ok', 'parcial')
+                 and j.fim_em > now() - interval '5 minutes')
+    end
+  from quem;
 $$;
 revoke execute on function public.saude() from public;
 grant execute on function public.saude() to anon, authenticated;

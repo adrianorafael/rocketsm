@@ -98,6 +98,8 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | `privado.alcanca_portal(bigint)` | boolean | Portal ativo sem linha em `publico_portal`, ou com um grupo da pessoa na lista; administrador sempre (REV-005). |
 | `privado.envolvido_no_registro(bigint, uuid)` | boolean | A pessoa é solicitante ou beneficiária do registro. Usada para recusar autoaprovação e esconder a APR do delegado envolvido (RN-415, RN-420, REV-002). |
 | `privado.perfil_demo_isolado()` | boolean | Perfil do lote de demonstração numa instalação mista (`instalacao.demo_dedicada = false`): só alcança dado do lote (REV-014). Entra em `passa_trava_sensivel` e nos atalhos de `tarefas_select`. |
+| `privado.artigo_alcanca_portal(bigint)` | boolean | Artigo ligado em `artigos_portais` a um portal que a pessoa alcança (RN-051, REV-005, segunda rodada). Usada por `artigos_select` para a visibilidade `portal` e `publico`. |
+| `privado.tarefa_do_lote(bigint)`, `privado.perfil_do_lote(uuid)`, `privado.grupo_do_lote(bigint)` | boolean | O registro, a pessoa ou o grupo pertence a um lote de demonstração. Usadas pelas políticas restritivas `*_demo_isolado` da seção 5.15 (RN-665, REV-014). |
 | `privado.prioridade_matriz(text, text)` | text | Prioridade da matriz (RN-300). Usada pelo gatilho que preenche a prioridade do INC e pela política do portal (REV-010). |
 | `privado.item_vitrine_anonima(bigint)`, `privado.artigo_vitrine_anonima(bigint)` | boolean | Item ou artigo de vitrine anônima, para as tabelas de ligação do portal público sem recursão de políticas (REV-023). Executáveis por `anon`. |
 | `privado.origem_tipo()` | text | Tipo da origem atual (REV-007). Só `feedsm_integracao`. |
@@ -700,6 +702,12 @@ drop policy if exists itens_catalogo_portais_select on public.itens_catalogo_por
 create policy itens_catalogo_portais_select on public.itens_catalogo_portais
   for select to authenticated using (privado.alcanca_portal(portal_id) and privado.pode_ver_item(item_catalogo_id));
 
+-- Ligação artigo e portal só dos portais que a pessoa alcança (REV-005).
+drop policy if exists artigos_portais_select on public.artigos_portais;
+create policy artigos_portais_select on public.artigos_portais
+  for select to authenticated
+  using (privado.alcanca_portal(portal_id) or (select privado.eh_atendente()));
+
 drop policy if exists acessos_item_catalogo_select on public.acessos_item_catalogo;
 create policy acessos_item_catalogo_select on public.acessos_item_catalogo
   for select to authenticated
@@ -714,7 +722,10 @@ drop policy if exists artigos_select on public.artigos;
 create policy artigos_select on public.artigos
   for select to authenticated
   using (
-    (estado = 'publicado' and (visibilidade in ('portal', 'publico') or (select privado.eh_atendente())))
+    -- REV-005 (segunda rodada): portal e público só para quem alcança um
+    -- portal ligado ao artigo (RN-051, kanban-conhecimento-relatorios-e-busca.md).
+    (estado = 'publicado' and (select privado.eh_atendente()))
+    or (estado = 'publicado' and visibilidade in ('portal', 'publico') and privado.artigo_alcanca_portal(id))
     or (select privado.eh_atendente()) and autor_id = (select auth.uid())
     or (select privado.papeis_atuais()) && array['administrador', 'auditor']::text[]
   );
@@ -727,7 +738,7 @@ declare
 begin
   foreach v_tabela in array array['estados_por_tipo', 'motivos_espera', 'matriz_prioridade',
     'codigos_resolucao', 'motivos_cancelamento', 'categorias_registro', 'servicos',
-    'artigos_portais', 'categorias_conhecimento',
+    'categorias_conhecimento',
     'definicoes_sla', 'calendarios', 'horarios_expediente', 'feriados', 'grupos']
   loop
     execute format('drop policy if exists %I on public.%I', v_tabela || '_select_logado', v_tabela);
@@ -737,7 +748,7 @@ begin
   end loop;
   -- portais, categorias_catalogo e itens_catalogo_portais têm política própria
   -- (público do portal, REV-005); a política genérica antiga sai.
-  foreach v_tabela in array array['portais', 'categorias_catalogo', 'itens_catalogo_portais'] loop
+  foreach v_tabela in array array['portais', 'categorias_catalogo', 'itens_catalogo_portais', 'artigos_portais'] loop
     execute format('drop policy if exists %I on public.%I', v_tabela || '_select_logado', v_tabela);
   end loop;
 end;
@@ -861,6 +872,63 @@ grant execute on function public.resumo_registros_sensiveis() to authenticated;
 ```
 
 O administrador sabe que o registro existe e em que grupo está (para corrigir atribuição ou lista de acesso), sem título, descrição, notas ou respostas. Para ler o conteúdo, alguém o inclui no grupo restrito, o que fica na auditoria.
+
+### 5.15 Lote de demonstração em instalação mista (RN-665, REV-014)
+
+A RN-665 promete que, em instalação mista (`instalacao.demo_dedicada = false`), o perfil do lote não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel. A primeira correção pôs o filtro nas funções de registro e em `perfis`; a reconfirmação mostrou cinco políticas que ainda liam dado real (auditoria, violações de SLA, papéis, membros de grupo e execuções de job). A correção definitiva é uma política restritiva de leitura em **toda** tabela que tenha política permissiva de leitura para `authenticated`, escolhida pela forma da tabela. A restritiva soma com E às permissivas; para quem não é do lote, `perfil_demo_isolado()` é falso e nada muda.
+
+| Forma | Condição | Tabelas |
+| --- | --- | --- |
+| Tem `lote_demo_id` | A própria linha é do lote | `grupos`, `itens_catalogo`, `artigos`, `portais`, `tarefas` |
+| Tem `lote_demo_id` e `tarefa_id` | A linha ou o registro dela é do lote (linha filha gravada sem a coluna continua visível dentro do lote) | `anexos`, `aprovacoes`, `auditoria`, `eventos_atividade`, `notas_privadas`, `notas_publicas`, `violacoes_sla` |
+| Filha de registro | O registro (`tarefa_id`, ou `id` nas extensões, ou as duas pontas do vínculo) é do lote | `participantes_tarefa`, `relogios_sla`, `versoes_notas_privadas`, `incidentes`, `requisicoes`, `itens_requisicao`, `problemas`, `mudancas`, `tarefas_catalogo`, `tarefas_mudanca`, `vinculos_tarefas` |
+| Da pessoa | A pessoa da linha é do lote | `papeis_usuario`, `membros_grupo`, `carrinhos`, `notificacoes_app`, `visoes_salvas`, `solicitacoes_titular` |
+| Do grupo | O grupo da linha é do lote | `acessos_grupo_tipo`, `acessos_item_catalogo` |
+| Operação | Nunca, para o perfil do lote | `execucoes_job` |
+| `perfis` | Já tinha `perfis_demo_isolado` (seção 5.10) | `perfis` |
+
+Ficam sem filtro, de propósito, as tabelas de configuração compartilhada que o lote usa para funcionar e que não têm registro nem pessoa: `calendarios`, `categorias_catalogo`, `categorias_conhecimento`, `categorias_registro`, `codigos_resolucao`, `definicoes_sla`, `estados_por_tipo`, `feriados`, `horarios_expediente`, `instalacao`, `matriz_prioridade`, `motivos_cancelamento`, `motivos_espera`, `servicos`, `slugs_antigos_portal`; as ligações só de ids `itens_catalogo_portais` e `artigos_portais`; e as que leem por subconsulta sob RLS uma tabela já filtrada, `itens_carrinho` (por `carrinhos`) e `versoes_formulario` (por `itens_catalogo`). O teste `w014k` da seção 11.3 lê o catálogo e falha se aparecer tabela com leitura para `authenticated` fora das duas listas, o que obriga quem criar tabela nova a classificá-la.
+
+```sql
+do $$
+declare
+  v_par text[];
+  v_cond text;
+  v_demo constant text := 'not (select privado.perfil_demo_isolado())';
+begin
+  foreach v_par slice 1 in array array[
+    ['grupos', 'lote'], ['itens_catalogo', 'lote'], ['artigos', 'lote'], ['portais', 'lote'], ['tarefas', 'lote'],
+    ['anexos', 'lote_tarefa'], ['aprovacoes', 'lote_tarefa'], ['auditoria', 'lote_tarefa'],
+    ['eventos_atividade', 'lote_tarefa'], ['notas_privadas', 'lote_tarefa'], ['notas_publicas', 'lote_tarefa'],
+    ['violacoes_sla', 'lote_tarefa'],
+    ['participantes_tarefa', 'tarefa_id'], ['relogios_sla', 'tarefa_id'], ['versoes_notas_privadas', 'tarefa_id'],
+    ['incidentes', 'id'], ['requisicoes', 'id'], ['itens_requisicao', 'id'], ['problemas', 'id'],
+    ['mudancas', 'id'], ['tarefas_catalogo', 'id'], ['tarefas_mudanca', 'id'], ['vinculos_tarefas', 'vinculo'],
+    ['papeis_usuario', 'usuario_id'], ['membros_grupo', 'usuario_id'], ['carrinhos', 'usuario_id'],
+    ['notificacoes_app', 'destinatario_id'], ['visoes_salvas', 'dono_id'], ['solicitacoes_titular', 'titular_id'],
+    ['acessos_grupo_tipo', 'grupo_id'], ['acessos_item_catalogo', 'grupo_id'],
+    ['execucoes_job', 'nunca']]
+  loop
+    v_cond := case v_par[2]
+      when 'lote' then 'lote_demo_id is not null or ' || v_demo
+      when 'lote_tarefa' then 'lote_demo_id is not null or ' || v_demo
+                              || ' or (tarefa_id is not null and privado.tarefa_do_lote(tarefa_id))'
+      when 'tarefa_id' then v_demo || ' or privado.tarefa_do_lote(tarefa_id)'
+      when 'id' then v_demo || ' or privado.tarefa_do_lote(id)'
+      when 'vinculo' then v_demo || ' or (privado.tarefa_do_lote(origem_id) and privado.tarefa_do_lote(destino_id))'
+      when 'grupo_id' then v_demo || ' or privado.grupo_do_lote(grupo_id)'
+      when 'nunca' then v_demo
+      else v_demo || format(' or privado.perfil_do_lote(%I)', v_par[2])
+    end;
+    execute format('drop policy if exists %I on public.%I', v_par[1] || '_demo_isolado', v_par[1]);
+    execute format('create policy %I on public.%I as restrictive for select to authenticated using (%s)',
+      v_par[1] || '_demo_isolado', v_par[1], v_cond);
+  end loop;
+end;
+$$;
+```
+
+Os nomes de tabela e de coluna vêm da lista fixa acima, citados por `%I`; nenhum dado de usuário entra no comando. A política é só de leitura: escrita do perfil do lote em dado real já é barrada pelas permissivas, que dependem de `pode_ver_tarefa` e das funções de papel.
 
 ## 6. Portal público: o papel `anon`
 
