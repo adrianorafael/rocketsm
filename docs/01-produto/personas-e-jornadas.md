@@ -69,7 +69,7 @@ Este documento descreve quem usa o FeedSM, o que cada pessoa tenta fazer e onde 
 | 2. Preencher | Escolhe o módulo Financeiro e o perfil "Consulta" | "Não sei qual perfil escolher" | Texto de ajuda por variável |
 | 3. Beneficiários | Adiciona Bruno, Letícia e Diego como beneficiários | "Quero fazer uma vez só" | Item "por pessoa" gera um RITM por beneficiário |
 | 4. Submeter | Revisa o carrinho e confirma | "Quanto tempo vai levar?" | Mostrar o SLA do pedido antes de confirmar |
-| 5. Aprovação | O gestor Henrique aprova pelo Teams | "Aprovei sem abrir outro sistema" | Botão de aprovação no cartão do Teams |
+| 5. Aprovação | O gestor Henrique toca em Aprovar no cartão do Teams e confirma na página do FeedSM | "Aprovei em dois toques" | Cartão do Teams com link de confirmação (P-022) |
 | 6. Acompanhar | Vê no feed "Acesso de Bruno concluído" | "Sei o que já está pronto" | Atualização por item, não só pela REQ |
 | 7. Encerrar | Recebe e-mail de conclusão de cada item | "Pronto" | E-mail com o que foi feito, sem notas internas |
 

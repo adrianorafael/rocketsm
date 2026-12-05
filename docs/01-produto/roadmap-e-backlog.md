@@ -159,7 +159,7 @@ Formato: "Como [papel], quero [ação], para [benefício]". Os critérios de ace
 
 | ID | História | Prior. | Pts | Fase |
 | --- | --- | --- | --- | --- |
-| US-080 | Como aprovador, quero aprovar ou rejeitar com motivo pelo app, e-mail, Slack ou Teams, para decidir onde eu estiver. | M | 8 | MVP |
+| US-080 | Como aprovador, quero aprovar ou rejeitar com motivo pelo app, pelo e-mail, por botão no Slack ou pelo cartão do Teams (que abre a confirmação no FeedSM, P-022), para decidir onde eu estiver. | M | 8 | MVP |
 | US-081 | Como administrador, quero configurar aprovações em série ou em paralelo por item, para refletir a política da empresa. | M | 8 | MVP |
 | US-082 | Como aprovador, quero delegar minhas aprovações durante as férias, para não travar pedidos. | M | 5 | MVP |
 | US-083 | Como agente, quero ver todas as tarefas que dependem de mim numa lista única, para planejar o dia. | M | 5 | MVP |
@@ -199,7 +199,7 @@ Formato: "Como [papel], quero [ação], para [benefício]". Os critérios de ace
 | ID | História | Prior. | Pts | Fase |
 | --- | --- | --- | --- | --- |
 | US-120 | Como administrador, quero regras de notificação por evento e canal, para avisar as pessoas certas. | M | 8 | MVP |
-| US-121 | Como agente, quero receber no canal do Slack ou do Teams da equipe os registros novos com botão Assumir, para agir sem trocar de tela. | M | 8 | MVP |
+| US-121 | Como agente, quero receber no canal do Slack ou do Teams da equipe os registros novos com botão Assumir (no Slack, sem sair do canal; no Teams, abrindo a confirmação no FeedSM até o bot da fase 2), para agir rápido. | M | 8 | MVP |
 | US-122 | Como usuária, quero escolher que notificações recebo e por qual canal, para não ser inundada. | M | 5 | MVP |
 
 ### EP-14 Conhecimento
@@ -271,6 +271,7 @@ Formato: "Como [papel], quero [ação], para [benefício]". Os critérios de ace
 | US-203 | Como agente, quero que o pipeline de CI/CD abra e feche mudanças padrão, para registrar implantações automaticamente. | C | 8 | Fase 2 |
 | US-204 | Como administrador, quero SSO por SAML, para usar o provedor de identidade corporativo. | C | 5 | Fase 2 |
 | US-205 | Como administrador, quero desenhar estados e transições por tipo, para adaptar o processo. | W | 34 | Fase 3 |
+| US-207 | Como agente, quero assumir e aprovar sem sair do Teams, por um bot, para ter a mesma experiência do Slack. | C | 8 | Fase 2 |
 | US-206 | Como solicitante, quero receber atualizações por WhatsApp, para acompanhar pelo celular. | W | 8 | Fase 3 |
 
 ## 4. Priorização

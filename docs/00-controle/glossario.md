@@ -36,6 +36,8 @@ Os estados são fixos por tipo no MVP. O administrador muda rótulos e motivos d
 
 Notas:
 
+- Reabertura de estados terminais (RN-012): RITM `concluido` reabre em até 5 dias úteis pelo solicitante, beneficiário ou agente; RITM `nao_concluido` reabre em até 5 dias úteis pelo coordenador; tarefas `concluida` e `nao_concluida` reabrem pelo coordenador enquanto o pai não for terminal; INC `resolvido` volta a `em_atendimento` (não é terminal). CHG, APR, KB e os estados `fechado`, `fechada`, `cancelado`, `cancelada` e `rejeitado` nunca reabrem: resposta a registro fechado cria registro novo vinculado (RN-011).
+
 - `pendente` numa tarefa significa que ela aguarda a conclusão de uma predecessora (sequência do modelo de tarefas). Não conta SLA.
 - `resolvido` no incidente conta prazo de confirmação; vai a `fechado` automaticamente depois do prazo configurado (padrão 3 dias úteis) ou quando o solicitante confirma.
 - O resultado da mudança é um campo à parte (`resultado`: `sucesso`, `sucesso_com_ressalvas`, `falha`, `revertida`), preenchido em `em_revisao`.
@@ -87,4 +89,4 @@ Aprovador não é papel: é quem foi designado numa aprovação. Conta de integr
 | Solicitante | Quem abre o registro. |
 | Urgência | Quão rápido o negócio precisa da solução: `alta`, `media`, `baixa`. |
 | Variável | Campo do formulário dinâmico de um item de catálogo. |
-| Vínculo | Relação entre registros: `causado_por`, `resolve`, `duplicado_de`, `relacionado`, `pai_filho`. |
+| Vínculo | Relação entre registros: `causado_por` (a origem é causada pelo destino: INC causado por PRB, que é o vínculo de vários incidentes a um problema, e INC causado por CHG), `resolve` (CHG resolve PRB), `duplicado_de`, `relacionado`, `pai_filho` (incidente grave e incidentes filhos). Tabela `vinculos_tarefas`. A hierarquia REQ, RITM e SCTASK e a de cada tarefa com seu pai usam `tarefas.pai_id`, não vínculo. |

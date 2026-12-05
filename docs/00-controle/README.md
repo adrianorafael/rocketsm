@@ -2,7 +2,7 @@
 
 O FeedSM é um sistema de gerenciamento de serviços de TI (ITSM) focado em Service Desk e nos processos ITIL de requisição, incidente, problema e mudança. Esta pasta reúne o planejamento completo antes de qualquer código de produção.
 
-Estado atual: **Fase 1, planejamento em Markdown**. Ver o andamento em [registro-de-aprovacoes.md](registro-de-aprovacoes.md).
+Estado atual: **Fase 1 consolidada, Fase 2 (system design) em andamento**. Ver o andamento em [registro-de-aprovacoes.md](registro-de-aprovacoes.md).
 
 ## Como navegar
 
@@ -62,6 +62,11 @@ Todo requisito, regra e história tem um ID estável. Um ID nunca é reaproveita
 | RN-550 a RN-599 | `07-integracoes/` |
 | RN-600 a RN-649 | `05-dados/retencao-e-lgpd.md` |
 | RN-650 a RN-699 | Modo demonstração (`03-regras-de-negocio/regras-gerais.md`, seção própria) |
+| RN-700 a RN-719 | `03-regras-de-negocio/kanban-conhecimento-relatorios-e-busca.md`: kanban e filas |
+| RN-720 a RN-739 | Mesmo arquivo: base de conhecimento |
+| RN-740 a RN-759 | Mesmo arquivo: relatórios e painéis |
+| RN-760 a RN-779 | Mesmo arquivo: busca, perfil, preferências e página inicial |
+| RN-780 a RN-799 | `07-integracoes/` (extensão da faixa RN-550 a RN-599, esgotada) |
 
 ### Outros identificadores
 
@@ -72,10 +77,31 @@ Todo requisito, regra e história tem um ID estável. Um ID nunca é reaproveita
 | `EP-nn` | Épico | `01-produto/roadmap-e-backlog.md` |
 | `TELA-nnn` | Tela (definida na Fase 3) | `11-design/mapa-de-telas.md` |
 | `CT-nnn` | Caso de teste (Fase 5) | `qa/` e specs |
+| `PA-nn` | Processo de atendimento ponta a ponta | `08-processos/processos-de-atendimento.md` |
+| `PV-nn`, `GL-nn` | Passo de provisionamento, item do checklist de go-live | `08-processos/provisionamento-por-empresa.md` |
+| `AT-nn` | Regra de atualização de versões | `08-processos/atualizacao-de-versoes-em-varias-instalacoes.md` |
+| `RB-nn` | Runbook de operação | `08-processos/operacao-e-runbooks.md` |
+| `LC-nn` | Gargalo ou recomendação de limites e custos | `10-system-design/limites-e-custos.md` |
+| `SD-nnn` | Item do system design (Fase 2) | `10-system-design/` |
 | `AM-nnn` | Ameaça | `09-seguranca/modelo-de-ameacas.md` |
 | `CTRL-nnn` | Controle de segurança | `09-seguranca/controles-e-lgpd.md` |
 | `D-nnn`, `P-nnn`, `L-nnn`, `R-nnn` | Decisão, premissa, lacuna, risco | [lacunas-e-premissas.md](lacunas-e-premissas.md) |
+| `PEND-nnn` | Pendência que depende do Product Owner | [pendencias.md](pendencias.md) |
 | `ADR nnnn` | Registro de decisão de arquitetura | [registro-de-decisoes/](registro-de-decisoes/) |
+
+O modelo de dados (`05-dados/modelo-de-dados.md`) e as políticas RLS (`05-dados/politicas-rls.md`) não têm IDs próprios: são identificados pelo nome da tabela, da função ou da política, e citam as regras (RN) e os controles (CTRL) que implementam.
+
+### Nomes canônicos de tabelas
+
+O rascunho executável `05-dados/esquema-sql-inicial.sql` é a fonte canônica dos nomes de tabela e coluna. Documento que cite uma tabela usa o nome do esquema. Mapa de nomes antigos usados durante a escrita paralela:
+
+| Nome antigo | Nome canônico |
+| --- | --- |
+| `eventos_saida`, `fila_notificacoes` | `fila_envios` (outbox de e-mail, Slack e Teams) |
+| `entregas_saida` | `entregas_webhook` (entregas de webhooks de saída; configuração em `webhooks_saida`) |
+| `eventos_integracao`, `alertas_integracao` | `eventos_recebidos` (eventos de entrada com `chave_deduplicacao`) |
+| `canal_origem` | coluna `canal_abertura` de `tarefas` |
+| `execucoes_job` | `execucoes_job` (tabela nova, acrescentada ao esquema na consolidação) |
 
 ### Marcação de fase de entrega
 

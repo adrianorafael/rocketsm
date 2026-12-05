@@ -2,7 +2,7 @@
 
 Este arquivo registra tudo o que foi respondido na abertura, o que foi assumido e o que ainda está em aberto. Todo agente do squad lê este arquivo antes de escrever qualquer documento. Quando um documento depender de algo marcado como premissa, ele cita o ID (`P-nnn`, `L-nnn`, `R-nnn`).
 
-Atualizado em 2026-12-05, Fase 1.
+Atualizado em 2026-12-05, consolidação da Fase 1.
 
 ## 1. Respostas da abertura (decisões do Product Owner)
 
@@ -18,6 +18,7 @@ Atualizado em 2026-12-05, Fase 1.
 | D-008 | QA e revisão | QA do squad, roteiro para o Claude Cowork e o próprio Product Owner. O Product Owner é o revisor humano exigido pelo nível N3. Como o projeto tem uma pessoa só nesse papel, a revisão pelo próprio autor do pedido fica registrada como risco aceito (R-004). | Resposta 8 |
 | D-009 | Modo demonstração | Precisa existir uma versão de demonstração, ativável e desativável, com dados fictícios realistas, para o Product Owner fazer apresentações. | Resposta 9 |
 | D-010 | Portais de serviço | O portal é o diferencial comercial. Uma instalação pode ter um ou mais portais, cada um com catálogo, identidade e público próprios. Portais podem ser públicos para navegação, mas toda submissão exige autenticação. | Resposta 10 |
+| D-012 | Plano da Vercel | O desenvolvimento usa o plano Hobby e o ambiente local. O Product Owner assina o plano Pro no fim do desenvolvimento, antes da primeira demonstração a cliente e de qualquer produção. Restrições de uso comercial do Hobby não bloqueiam o trabalho até lá. | Mensagem de 2026-12-05 |
 | D-011 | Feed do usuário | Cada pessoa tem um feed com as atualizações dos seus registros, interações e comentários. A página inicial é escolhida pela pessoa: feed, painéis (dashboards) ou o portal. | Resposta 11 |
 
 ## 2. Decisões herdadas do prompt mestre (não reabrir)
@@ -56,7 +57,22 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-017 | **Hierarquia de grupos** opcional, um nível de pai por grupo, herança de visibilidade de cima para baixo apenas quando marcada. | Pedido do prompt, sem árvore complexa. |
 | P-018 | **Busca** no MVP com Postgres full text (`tsvector`, dicionário `portuguese`) respeitando RLS. Motor externo de busca descartado no MVP. | Volume de referência (D-003) cabe no Postgres. |
 | P-019 | **Slug do repositório e do pacote**: `feedsm`. Versão inicial `0.1.0`. | D-001 e skill. |
-| P-020 | **Ambiente de preview**: projeto Supabase separado para preview e demonstração enquanto no plano Free (Branching exige plano pago, a verificar). | D-002. |
+| P-020 | **Ambientes** (revista na consolidação): desenvolvimento com Supabase local (CLI); um projeto Supabase Free para a instalação de demonstração; um projeto Supabase Free para preview e QA. O Free permite dois projetos por pessoa dona (limite conferido em `10-system-design/limites-e-custos.md`), então cada instalação de cliente usa a organização Supabase do próprio cliente ou o plano Pro. | D-002, limite de projetos Free. |
+
+| P-021 | **Integrações acessam o banco por um papel Postgres dedicado** `feedsm_integracao`, sem `BYPASSRLS`, com a origem identificada por configuração local da transação (`feedsm.origem_id`) e políticas RLS por origem. Escopos de chave de API no vocabulário de `07-integracoes` (`incidentes:escrever`, `notas_privadas:ler`). Funcionamento com o pooler em modo transação a provar na Fase 2. | Menor privilégio; a secret key nunca é usada por rota de integração. |
+| P-022 | **Teams no MVP por Workflows** com Adaptive Card e botão que abre a página de confirmação no FeedSM (`Action.OpenUrl`). Ação sem sair do Teams exige bot registrado no Entra ID do cliente e fica para a Fase 2. Slack tem botões interativos no MVP. Cada empresa cria o próprio app do Slack a partir de um manifesto. | Conectores O365 do Teams foram aposentados (fonte em `07-integracoes`). |
+| P-023 | **Remetente de e-mail desconhecido vai para quarentena** e nunca recebe resposta automática; o administrador pode liberar domínios. | Evita spam virar chamado e laço de e-mail. |
+| P-024 | **Solicitante padrão por origem de webhook**: usuário real, obrigatório para ativar a origem. | Todo registro precisa de solicitante. |
+| P-025 | **Dados de referência**: papéis, estados, tipos de vínculo e matriz de prioridade entram por migração; SLA padrão, calendários, feriados, catálogo inicial e grupos de exemplo entram por `npm run db:seed -- --referencia`, idempotente e permitido em produção. | R9 e R10. |
+| P-026 | **Primeiro administrador** pelo seed com convite por e-mail (o segredo de produção marcado como Sensitive não volta no `vercel env pull`). Nenhuma rota de cadastro aberta. | Ver `06-acessos-e-administracao/bootstrap-do-primeiro-admin.md`. |
+| P-027 | **Retenção padrão proposta** (L-003): registros 5 anos após o fechamento, auditoria 5 anos, eventos de atividade 2 anos, feed exibe 90 dias, corpo das entregas de integração 7 dias. Configurável por instalação. | Proposta de `05-dados/retencao-e-lgpd.md`, aguardando o Product Owner. |
+| P-028 | **Exportação do titular (LGPD) sem notas privadas por padrão**; a encarregada de dados complementa manualmente, com auditoria. | Notas privadas citam terceiros e análises internas. |
+| P-029 | **Auditoria do lote de demonstração não é apagada**: as linhas de auditoria levam `lote_demo_id` e são filtradas da interface; a remoção do lote apaga os dados de negócio, não a trilha. A instalação dedicada de demonstração (P-008a) é o caminho recomendado. | A auditoria é imutável (ADR 0011); substitui a exceção proposta em RN-004. |
+| P-030 | **Bucket `marca` com leitura pública** só para logotipos e imagens de capa dos portais, sem dado pessoal, com SVG sanitizado. Todo outro arquivo fica em bucket privado. | Portal público anônimo precisa mostrar a marca (ADR 0012). |
+| P-031 | **Visibilidade do agente da SCTASK** (RN-115, RN-367): vê o RITM pai inteiro; das tarefas irmãs vê só número, título, grupo, estado e etapa; da REQ vê só número, solicitante e data; não vê os outros RITM. Implementado por visão restrita ou função `security definer`, porque RLS sozinha não restringe colunas. | Mínimo de dado de terceiros. |
+| P-032 | **Plano da Vercel nas instalações de cliente**: Pro. Região das funções `gru1`, próxima do Supabase `sa-east-1`. | D-012 e `limites-e-custos.md`. |
+| P-033 | **E-mail do Supabase Auth por SMTP próprio** desde a primeira instalação (o SMTP embutido envia poucas mensagens por hora e só para a equipe do projeto). | Convites e recuperação de senha (D-004). |
+| P-034 | **Volumes de referência de ITSM**: 1,5 registro por usuário por mês, 10 e-mails por registro, 35% dos registros com anexo de 0,8 MB em média. Revisar após 30 dias de piloto. | Estimativa de custo e de banco. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
@@ -67,6 +83,8 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | L-003 | Política de retenção padrão (quantos anos manter tickets fechados e auditoria) | LGPD, custo de storage | Product Owner | Portão da Fase 1 |
 | L-004 | Se usuários externos (clientes do cliente, terceirizados) entram no MVP | Modelo de papéis e portal | Product Owner | Portão da Fase 1 |
 | L-005 | Domínio e marca da primeira instalação e da instalação de demonstração | Provisionamento, e-mail, SSO | Product Owner | Fase 2 |
+| L-007 | Cifragem dos segredos recuperáveis de integração (Supabase Vault ou cifragem no app com chave em variável de ambiente) | Segredos de Slack, Teams e HMAC | Arquiteta e Segurança | Fase 2 (ADR) |
+| L-008 | Mecanismo de execução periódica e de filas (Vercel Cron ou Schedules, Vercel Queues, `pg_cron`, `pgmq`) | SLA, outbox, alertas | Arquiteta | Fase 2 (ADR) |
 | L-006 | Se o FeedSM é licenciado, vendido como serviço gerenciado ou os dois | Procedimento de atualização em várias instalações e acesso do fornecedor às instalações | Product Owner | Portão da Fase 1 |
 
 ## 5. Riscos registrados
@@ -81,6 +99,8 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | R-006 | Portal público expondo item ou artigo interno | Média | Médio | Privado por padrão, ato explícito de publicação, teste de acesso anônimo por item |
 | R-007 | Divergência entre instalações (versões e migrações) | Média | Alto | Procedimento de atualização em várias instalações, migrações expandir, migrar, contrair, inventário de versões |
 | R-008 | Limites do plano da Vercel e do Supabase (conexões, Realtime, Edge Functions) no porte D-003 | Média | Médio | Verificação na Fase 2 em `limites-e-custos.md` |
+| R-010 | Hook de token do Supabase Auth é um passo manual fora dos três comandos da R9 | Média | Alto | Item do checklist de go-live e teste do seed que detecta o hook desligado |
+| R-011 | Dono do banco consegue apagar partições de auditoria | Baixa | Alto | Acesso de dono restrito ao operador, MFA, registro de operações administrativas |
 | R-009 | Skill de desenvolvimento escrita para "apps pessoais" aplicada a produto replicável | Certa | Baixo | ADR 0002 registra a adaptação |
 
 ## 6. O que ficou para depois (adiado conscientemente)
