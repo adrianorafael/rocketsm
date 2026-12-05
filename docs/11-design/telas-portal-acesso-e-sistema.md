@@ -130,7 +130,7 @@ Lacunas e premissas novas da etapa 3B-3a (a registrar em `00-controle/lacunas-e-
 4. **Trocar e remover o segundo fator pela própria pessoa (premissa).** A TELA-026 oferece Trocar de aplicativo e Remover verificação. A RN-504 só descreve a remoção pelo administrador em caso de perda do dispositivo. Falta regra para a remoção pela própria pessoa; quando o papel dela exige o segundo fator, a remoção não pode ser oferecida.
 5. **Troca de senha no primeiro login (premissa).** O estado `primeiro login` da TELA-008 não pede a senha atual, porque a pessoa acabou de entrar com a senha provisória.
 6. **Reabertura pelo solicitante (premissa).** Na TELA-018 a mensagem de Informar que não foi atendido é opcional; nenhuma regra exige motivo.
-7. **Limite do carrinho na página do item (premissa).** A RN-070 descreve o limite no carrinho; a TELA-014 mostra o mesmo aviso ao tentar pôr mais um item.
+7. **Limite do carrinho na página do item (premissa).** A RN-070 descreve o limite no carrinho; a TELA-014 mostra o mesmo aviso ao tentar pôr mais um item. **Divergência no texto da regra:** a mensagem literal da RN-070 diz "O carrinho tem limite de 20 itens", mas o limite é de 20 linhas (e 50 itens por envio). As telas usam a mensagem literal; no quadro de limite ela aparece ao lado de "20 serviços, 23 itens no pedido", o que pode confundir. Convém corrigir o texto da regra para "20 serviços".
 8. **Marcas de Google e Microsoft.** O `Botao` agora aceita ícone, e os botões de provedor usam um ícone neutro de entrada. As marcas oficiais entram no código, seguindo as diretrizes de cada provedor (a verificar: [Google](https://developers.google.com/identity/branding-guidelines) e [Microsoft](https://learn.microsoft.com/entra/identity-platform/howto-add-branding-in-apps)).
 9. **Modo escuro.** As TELA-007 e TELA-008 e os estados novos das TELA-014, 015 e 018 foram desenhados só no claro. A TELA-026 tem claro e escuro.
 10. **Contagem do carrinho no cabeçalho.** Nas telas que não são do carrinho, o cabeçalho mostra a contagem padrão 2; nas telas do carrinho mostra 3, igual ao número de linhas. A contagem real vem dos dados.
@@ -153,7 +153,7 @@ Limites dos componentes encontrados ao montar as telas (para a próxima revisão
 Etapa 3B-1 e, de novo, ao fim da etapa 3B-3a (05/12/2026):
 
 - Varredura de travessão (U+2014 e U+2013) nos textos e nos nomes de camada da página 05: 0 ocorrências.
-- Preenchimentos sólidos sem variável e textos sem estilo, fora das instâncias, nos 28 quadros novos: 0.
+- Preenchimentos e traços sólidos sem variável, textos sem estilo e espaçamentos ou paddings sem variável, fora das instâncias, nos 28 quadros novos e nos 7 quadros alterados no lugar (TELA-016 e TELA-023 em 360): 0.
 - Quadros `TELA-` sobrepostos na página depois do deslocamento dos grupos: 0. Total conferido: 165 quadros em 32 telas.
 - Estouro horizontal: conferido em todos os quadros; restam só as abas do feed em 360 (TELA-023), que rolam na horizontal de propósito, e as barras do Esqueleto, recortadas pela própria instância.
 - Conferência visual por captura das telas principais em claro e escuro na 3B-1. Na 3B-3a, captura das telas novas (007, 008, 026), dos estados novos (014, 015, 016, 018, 023) e de amostras da reaplicação dos componentes (TELA-001, TELA-014 em 1280 e 360, TELA-022 com o modal).
