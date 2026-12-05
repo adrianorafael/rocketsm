@@ -35,7 +35,7 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 365 verificações (Fase 2 e revisão independente), todas passando
+-- de politicas-rls.md e exercitado por 390 verificações (Fase 2 e duas rodadas da revisão independente), todas passando
 -- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
 -- =====================================================================
 

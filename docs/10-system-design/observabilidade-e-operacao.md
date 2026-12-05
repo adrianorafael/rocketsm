@@ -152,9 +152,9 @@ Se o tique e o `pg_cron` pararem juntos, o batimento ausente e o monitor de `/ap
 
 ### SD-087: verificação de saúde `/api/saude` (MVP)
 
-- Resposta `200` com `{"estado":"ok"}` ou `{"estado":"degradado"}`, e `503` só com `{"estado":"falha"}`. `degradado` responde 200 de propósito: o monitor de disponibilidade de RNF-015 conta só o código HTTP, e fila atrasada não é instalação fora do ar nem deve apontar para RB-03; o monitor pode, opcionalmente, alertar pela palavra `degradado` no corpo, como aviso. Sem versão, sem nome de tabela, sem variável, sem contagem (RNF-087). `Cache-Control: no-store`.
-- Verifica, com tempo limite total de 250 ms (meta de 300 ms do RNF-087): (1) o banco responde, por uma RPC `public.saude()` `security definer`, executável por `anon`, que devolve três booleanos: banco ok, fila sem item pendente há mais de 15 min, tick de SLA há menos de 5 min; (2) nada mais. Provedor de e-mail, Slack e antivírus não entram: falha deles é degradação controlada (RNF-021) e não deve marcar a instalação como fora do ar.
-- `falha` = banco não respondeu; `degradado` = banco ok e fila ou SLA atrasados. O detalhe fica no painel técnico.
+- Resposta `200` com `{"estado":"ok"}` e `503` só com `{"estado":"falha"}`. O monitor de disponibilidade de RNF-015 conta só o código HTTP; fila atrasada não é instalação fora do ar e é avisada pelo caminho do SD-086, não por esta rota (REV-027). Sem versão, sem nome de tabela, sem variável, sem contagem (RNF-087). `Cache-Control: no-store`.
+- Verifica, com tempo limite total de 250 ms (meta de 300 ms do RNF-087): (1) o banco responde, por uma RPC `public.saude()` `security definer`, executável por `anon`, que devolve três booleanos: banco ok, fila sem item pendente há mais de 15 min, tick de SLA há menos de 5 min. Para `anon` e para quem não é administrador ou auditor com MFA, só `banco_ok` vem preenchido; os outros dois voltam nulos, para que um anônimo não saiba quando o despachante ou o SLA estão parados (REV-027); (2) nada mais. Provedor de e-mail, Slack e antivírus não entram: falha deles é degradação controlada (RNF-021) e não deve marcar a instalação como fora do ar.
+- `falha` = banco não respondeu; `ok` = banco respondeu. A rota é anônima e por isso não recebe fila nem SLA: o atraso de fila ou de SLA só aparece no painel técnico (SD-084), lido com sessão de administrador, que chama a mesma RPC e recebe os três campos. Tique e SLA parados continuam cobertos pelo batimento ausente e pelo vigia mútuo (SD-086).
 - Limite de taxa por IP igual ao do portal anônimo (CTRL-009), para não virar alvo de esgotamento do banco.
 - A linha "Leitura" de filas-jobs-e-sla.md SD-107 segue esta regra: a rota é anônima e devolve só o estado; a idade da última execução `ok` de `tique` e `sla` fica no painel técnico (SD-084).
 
@@ -224,7 +224,7 @@ Os runbooks RB-04, RB-05 e RB-11 usam os nomes canônicos: tabelas `fila_envios`
 
 > **Dado** a instalação `metalpar` com o despachante parado desde 10:20,
 > **Quando** o item mais antigo de `fila_envios` completa 15 minutos às 10:35,
-> **Então** o canal do operador recebe "metalpar: fila de envios com item mais antigo há 15 min (canal email). RB-05." por envio direto, sem passar por `fila_envios`, e `/api/saude` responde 200 com `{"estado":"degradado"}`.
+> **Então** o canal do operador recebe "metalpar: fila de envios com item mais antigo há 15 min (canal email). RB-05." por envio direto, sem passar por `fila_envios`, e `/api/saude` continua respondendo 200 com `{"estado":"ok"}`, porque a rota anônima não informa fila nem SLA (REV-027); o painel técnico mostra a fila atrasada.
 
 > **Dado** a agente Juliana Prates abrindo o INC0004512 com a descrição "Senha do banco é Metal@2026",
 > **Quando** a página é renderizada e um log `info` é gravado,

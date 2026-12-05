@@ -62,7 +62,7 @@ O disparo segue a ADR 0020 ([filas-jobs-e-sla.md](../10-system-design/filas-jobs
 | --- | --- | --- |
 | RN-584 | Todo e-mail sai de um modelo versionado com variáveis nomeadas (`{{registro.numero}}`). Variável é escapada para HTML na versão HTML e enviada como texto na versão texto; o modelo nunca aceita HTML vindo do registro (título, nota) sem escape (CTRL-012). Todo e-mail tem parte `text/plain`. | MVP |
 | RN-585 | **Cabeçalhos para threading.** Cada e-mail de um registro tem `Message-ID: <inc0004512.n<seq>.<aleatório>@<dominio-de-envio>>`, guardado em `mensagens_email`; `In-Reply-To` e `References` apontam para o primeiro e-mail do registro enviado àquele destinatário; o assunto leva `[INC0004512]`; `Reply-To` é o endereço de entrada do grupo (ver RN-577). Mais `Auto-Submitted: auto-generated` e `X-Auto-Response-Suppress: All` (RN-579). | MVP |
-| RN-586 | E-mail ao solicitante nunca inclui link assinado de anexo, nem dado de outro RITM da mesma REQ que ele não possa ver, nem campos internos (grupo de atendimento interno, nota de resolução marcada interna). Inclui o link para o registro no portal, que exige login. | MVP |
+| RN-586 | E-mail ao solicitante nunca inclui link assinado de anexo, nem dado de outro RITM da mesma REQ que ele não possa ver, nem campos internos (grupo de atendimento interno). A nota de resolução é sempre pública, porque é a solução que o solicitante recebe (RN-162); conteúdo interno vai em nota privada (REV-011). Inclui o link para o registro no portal, que exige login. | MVP |
 
 Domínio de envio com SPF, DKIM e DMARC publicados pelo cliente na instalação (item do checklist de go-live, CTRL-034). Provedor de envio: L-001, o mesmo ADR da entrada.
 

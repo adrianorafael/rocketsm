@@ -152,7 +152,7 @@ order by inicio_em desc
 limit 10;
 ```
 
-3. Sem linha recente de `sla` (gatilho `pg_cron`): conferir o job `feedsm_sla` em `cron.job` e as falhas em `cron.job_run_details` (supabase.com/docs/guides/cron). Sem linha recente de `tique` (gatilho `schedule`): conferir o Schedule com `vercel schedules executions list tique` (subcomando segundo a skill `vercel:vercel-schedules`, a verificar com `--help`) e o valor de `FEEDSM_PLANO_VERCEL`. Os dois parados ao mesmo tempo aparecem também no monitor externo de `/api/saude`. Não há rota de agendador nem segredo de chamada para conferir.
+3. Sem linha recente de `sla` (gatilho `pg_cron`): conferir o job `feedsm_sla` em `cron.job` e as falhas em `cron.job_run_details` (supabase.com/docs/guides/cron). Sem linha recente de `tique` (gatilho `schedule`): conferir o Schedule com `vercel schedules executions list tique` (subcomando segundo a skill `vercel:vercel-schedules`, a verificar com `--help`) e o valor de `FEEDSM_PLANO_VERCEL`. Os dois parados ao mesmo tempo aparecem também no alerta de batimento ausente (observabilidade-e-operacao.md SD-086); `/api/saude` não informa fila nem SLA a anônimo (REV-027). Não há rota de agendador nem segredo de chamada para conferir.
 4. Conferir se o calendário tem feriados carregados para o ano corrente (rotina anual da seção 2).
 
 **Ação.** Corrigir a causa (agendamento, migração do `pg_cron`, calendário). Executar o recálculo uma vez pelo botão "Recalcular SLA agora" do painel de administração (RF-230, filas-jobs-e-sla.md SD-117), que grava uma linha com `gatilho = 'manual'`. O recálculo usa os horários gravados nos eventos de estado: o relógio é reconstruído, não depende de o job ter rodado no momento.
