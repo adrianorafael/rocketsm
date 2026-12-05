@@ -77,6 +77,8 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-036 | **Acesso e sistema na página `05 Portal do Usuário`** do Figma, em grupos próprios (Acesso, Portal do usuário, Sistema), e não na página `04 Padrões`. Nome de quadro: `TELA-nnn \| Nome \| rota \| largura modo \| estado`. | Organização do arquivo Figma. |
 | P-037 | **`/feed`, `/aprovacoes` e `/meu-perfil` com o cabeçalho do portal** para quem só usa o portal; para quem atende, o cabeçalho do Atendimento (definido na etapa 3B-2). | Consistência de navegação por perfil. |
 | P-038 | **Lacunas da biblioteca de componentes corrigidas na etapa 3B-3**: CabecalhoPortal (item atual, contagem do carrinho, visitante, avatar em 360), Botao com ícone, token de véu de modal, EditorNota só pública, UploadAnexo com 25 MB e 10 arquivos, ajuste a 328 px. Telas ainda faltantes do portal (`/configurar-segundo-fator`, `/trocar-senha`, `/meu-perfil/seguranca`, linha indisponível RN-075, aviso de limite RN-070, próximos passos por item RN-082, ações de itens concluídos RF-021 e RF-069) entram na mesma etapa. | Relatório da designer da etapa 3B-1. |
+| P-039 | **Perfil de demonstração em instalação mista não exerce `administrador` nem `auditor`** (REV-029). Agente, coordenador e gestor de mudanças valem, com leitura e escrita presas ao lote. Na instalação de demonstração dedicada (`demo_dedicada = true`) os papéis valem por inteiro. | Contas demo têm senha conhecida da apresentação (RN-657). |
+| P-040 | **Portal com público restrito não pode ser público** (observação do REV-005). O banco recusa `publico = true` em portal com público restrito. | Evita que o anônimo veja artigos de um portal restrito. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
