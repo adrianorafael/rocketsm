@@ -22,7 +22,7 @@
     "db:migrate:conferir": "supabase db push --remote --dry-run",
     "db:status": "supabase migration list --remote",
     "db:reset:local": "supabase db reset",
-    "db:tipos": "supabase gen types typescript > types/banco.ts",
+    "db:tipos": "mkdir -p types && supabase gen types typescript > types/banco.ts",
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
     "db:seed:exemplos": "node --env-file-if-exists=.env.local scripts/seed.ts --com-exemplos",
     "db:ensaio": "bash qa/banco/rodar.sh",
