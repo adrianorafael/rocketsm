@@ -68,7 +68,7 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | Função | Retorno | Uso |
 | --- | --- | --- |
 | `privado.usuario_ativo()` | boolean | Perfil existe, `ativo` e não anonimizado. Base de todas as outras. |
-| `privado.papeis_atuais()` | text[] | Papéis da pessoa, sempre com `solicitante`. Vazio se inativa. |
+| `privado.papeis_atuais()` | text[] | Papéis da pessoa, sempre com `solicitante`. Vazio se inativa. Em instalação mista, sem `administrador` nem `auditor` para perfil do lote (RN-666, REV-029). |
 | `privado.tem_papel(text)` | boolean | Atalho legível para políticas. |
 | `privado.eh_atendente()` | boolean | `agente`, `coordenador` ou `gestor_de_mudancas`. |
 | `privado.eh_membro_do_grupo(bigint)` | boolean | Pertence ao grupo. |
@@ -97,8 +97,9 @@ Todas estão em [esquema-sql-inicial.sql](esquema-sql-inicial.sql), seção 22, 
 | `privado.pode_ver_item(bigint)` | boolean | Item publicado, num portal que a pessoa alcança e, se restrito em `acessos_item_catalogo`, com `pode_ver` para um grupo dela (RN-530, REV-004, REV-005). |
 | `privado.alcanca_portal(bigint)` | boolean | Portal ativo sem linha em `publico_portal`, ou com um grupo da pessoa na lista; administrador sempre (REV-005). |
 | `privado.envolvido_no_registro(bigint, uuid)` | boolean | A pessoa é solicitante ou beneficiária do registro. Usada para recusar autoaprovação e esconder a APR do delegado envolvido (RN-415, RN-420, REV-002). |
-| `privado.perfil_demo_isolado()` | boolean | Perfil do lote de demonstração numa instalação mista (`instalacao.demo_dedicada = false`): só alcança dado do lote (REV-014). Entra em `passa_trava_sensivel` e nos atalhos de `tarefas_select`. |
+| `privado.perfil_demo_isolado()` | boolean | Perfil do lote de demonstração numa instalação mista (`instalacao.demo_dedicada = false`): só alcança e só grava dado do lote (REV-014, REV-029). Entra em `papeis_atuais` (descarta `administrador` e `auditor`), em `passa_trava_sensivel`, nos atalhos de `tarefas_select`, nas restritivas da seção 5.15 e do Storage (10.3) e nas funções que leem sem RLS. |
 | `privado.artigo_alcanca_portal(bigint)` | boolean | Artigo ligado em `artigos_portais` a um portal que a pessoa alcança (RN-051, REV-005, segunda rodada). Usada por `artigos_select` para a visibilidade `portal` e `publico`. |
+| `privado.meu_lote_demo()` | uuid | Lote do perfil isolado; nulo para os demais. Usada pelo gatilho `carimbar_lote_demo`, que preenche `lote_demo_id` do que o perfil do lote grava (REV-029). Não é executável por `authenticated`. |
 | `privado.tarefa_do_lote(bigint)`, `privado.perfil_do_lote(uuid)`, `privado.grupo_do_lote(bigint)` | boolean | O registro, a pessoa ou o grupo pertence a um lote de demonstração. Usadas pelas políticas restritivas `*_demo_isolado` da seção 5.15 (RN-665, REV-014). |
 | `privado.prioridade_matriz(text, text)` | text | Prioridade da matriz (RN-300). Usada pelo gatilho que preenche a prioridade do INC e pela política do portal (REV-010). |
 | `privado.item_vitrine_anonima(bigint)`, `privado.artigo_vitrine_anonima(bigint)` | boolean | Item ou artigo de vitrine anônima, para as tabelas de ligação do portal público sem recursão de políticas (REV-023). Executáveis por `anon`. |
@@ -533,6 +534,11 @@ begin
   if privado.envolvido_no_registro(v_tarefa, v_uid) or privado.envolvido_no_registro(v_tarefa, v_aprovador) then
     raise exception 'aprovação não encontrada' using errcode = 'P0002';
   end if;
+  -- REV-029, RN-666: perfil do lote em instalação mista só decide APR de
+  -- registro do lote (a função lê sem RLS).
+  if privado.perfil_demo_isolado() and not privado.tarefa_do_lote(v_tarefa) then
+    raise exception 'aprovação fora do lote de demonstração' using errcode = '42501';
+  end if;
   if v_justificativa and coalesce(btrim(p_comentario), '') = '' then
     raise exception 'esta aprovação exige justificativa' using errcode = '22023';
   end if;
@@ -873,21 +879,29 @@ grant execute on function public.resumo_registros_sensiveis() to authenticated;
 
 O administrador sabe que o registro existe e em que grupo está (para corrigir atribuição ou lista de acesso), sem título, descrição, notas ou respostas. Para ler o conteúdo, alguém o inclui no grupo restrito, o que fica na auditoria.
 
-### 5.15 Lote de demonstração em instalação mista (RN-665, REV-014)
+### 5.15 Lote de demonstração em instalação mista (RN-665, RN-666, REV-014, REV-029)
 
-A RN-665 promete que, em instalação mista (`instalacao.demo_dedicada = false`), o perfil do lote não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel. A primeira correção pôs o filtro nas funções de registro e em `perfis`; a reconfirmação mostrou cinco políticas que ainda liam dado real (auditoria, violações de SLA, papéis, membros de grupo e execuções de job). A correção definitiva é uma política restritiva de leitura em **toda** tabela que tenha política permissiva de leitura para `authenticated`, escolhida pela forma da tabela. A restritiva soma com E às permissivas; para quem não é do lote, `perfil_demo_isolado()` é falso e nada muda.
+A RN-665 promete que, em instalação mista (`instalacao.demo_dedicada = false`), o perfil do lote não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel; a RN-666 completa que ele também não grava nada fora do lote. Três camadas:
+
+1. **Papel.** Para o perfil do lote em instalação mista, `privado.papeis_atuais()` descarta `administrador` e `auditor` (e por isso `tem_papel` também). Toda política, função `security definer` e tela de administração que confere esses papéis fica fechada para ele: marca e portais no Storage, `resumo_registros_sensiveis()`, o detalhe de `saude()`, a configuração. Agente, coordenador e gestor de mudanças continuam valendo, porque leitura e escrita deles passam pelas duas camadas seguintes. Na instalação dedicada, os papéis valem por inteiro. O gancho `gancho_token_acesso` aplica o mesmo filtro ao claim `app_metadata.papeis`, que é só para a interface; a autorização no servidor usa `exigirPapel`, que consulta `privado.tem_papel` (autenticacao-e-papeis.md).
+2. **Linha.** Uma política restritiva `<tabela>_demo_isolado`, `for all`, com a mesma condição em `using` e em `with check`, em **toda** tabela que tenha política permissiva para `authenticated`, escolhida pela forma da tabela. Vale para leitura e para insert, update e delete. O gatilho `privado.carimbar_lote_demo()` preenche `lote_demo_id` do que o perfil do lote grava (antes da checagem da política), então escrever dentro do lote funciona e escrever fora dele é recusado. Para quem não é do lote, `perfil_demo_isolado()` é falso e nada muda.
+3. **Funções que leem sem RLS.** `submeter_carrinho` recusa portal, item ou beneficiário fora do lote; `decidir_aprovacao` e `decidir_aprovacao_pelo_chat` recusam APR de registro fora do lote; `cabecalho_requisicao`, `resumo_tarefas_irmas` e `meu_feed` já dependem de `pode_ver_tarefa`. `privado.calcular_estado_requisicao` deixou de ser executável por `authenticated`.
 
 | Forma | Condição | Tabelas |
 | --- | --- | --- |
-| Tem `lote_demo_id` | A própria linha é do lote | `grupos`, `itens_catalogo`, `artigos`, `portais`, `tarefas` |
+| `tarefas` | A linha é do lote, e grupo atribuído, solicitante e responsável, quando preenchidos, também | `tarefas` |
+| Tem `lote_demo_id` | A própria linha é do lote | `grupos`, `itens_catalogo`, `artigos`, `portais` |
 | Tem `lote_demo_id` e `tarefa_id` | A linha ou o registro dela é do lote (linha filha gravada sem a coluna continua visível dentro do lote) | `anexos`, `aprovacoes`, `auditoria`, `eventos_atividade`, `notas_privadas`, `notas_publicas`, `violacoes_sla` |
-| Filha de registro | O registro (`tarefa_id`, ou `id` nas extensões, ou as duas pontas do vínculo) é do lote | `participantes_tarefa`, `relogios_sla`, `versoes_notas_privadas`, `incidentes`, `requisicoes`, `itens_requisicao`, `problemas`, `mudancas`, `tarefas_catalogo`, `tarefas_mudanca`, `vinculos_tarefas` |
-| Da pessoa | A pessoa da linha é do lote | `papeis_usuario`, `membros_grupo`, `carrinhos`, `notificacoes_app`, `visoes_salvas`, `solicitacoes_titular` |
+| Filha de registro | O registro (`tarefa_id`, ou `id` nas extensões, ou as duas pontas do vínculo) é do lote | `relogios_sla`, `versoes_notas_privadas`, `incidentes`, `requisicoes`, `itens_requisicao`, `problemas`, `mudancas`, `tarefas_catalogo`, `tarefas_mudanca`, `vinculos_tarefas` |
+| Registro e pessoa | O registro e a pessoa são do lote | `participantes_tarefa` |
+| Pessoa e grupo | A pessoa e o grupo são do lote | `membros_grupo` |
+| Da pessoa | A pessoa da linha é do lote | `papeis_usuario`, `carrinhos`, `notificacoes_app`, `visoes_salvas` |
+| Pessoa opcional | Sem pessoa, ou pessoa do lote | `servicos` (`dono_id`) |
 | Do grupo | O grupo da linha é do lote | `acessos_grupo_tipo`, `acessos_item_catalogo` |
-| Operação | Nunca, para o perfil do lote | `execucoes_job` |
-| `perfis` | Já tinha `perfis_demo_isolado` (seção 5.10) | `perfis` |
+| Operação e direito do titular | Nunca, para o perfil do lote (conta fictícia não tem dado pessoal real a pedir, e o pedido iria para a fila do administrador real) | `execucoes_job`, `solicitacoes_titular` |
+| `perfis` | `perfis_demo_isolado` (seção 5.10) para leitura; a escrita é só do próprio perfil, e `lote_demo_id` não muda pelo usuário | `perfis` |
 
-Ficam sem filtro, de propósito, as tabelas de configuração compartilhada que o lote usa para funcionar e que não têm registro nem pessoa: `calendarios`, `categorias_catalogo`, `categorias_conhecimento`, `categorias_registro`, `codigos_resolucao`, `definicoes_sla`, `estados_por_tipo`, `feriados`, `horarios_expediente`, `instalacao`, `matriz_prioridade`, `motivos_cancelamento`, `motivos_espera`, `servicos`, `slugs_antigos_portal`; as ligações só de ids `itens_catalogo_portais` e `artigos_portais`; e as que leem por subconsulta sob RLS uma tabela já filtrada, `itens_carrinho` (por `carrinhos`) e `versoes_formulario` (por `itens_catalogo`). O teste `w014k` da seção 11.3 lê o catálogo e falha se aparecer tabela com leitura para `authenticated` fora das duas listas, o que obriga quem criar tabela nova a classificá-la.
+Ficam sem filtro, de propósito, duas listas. **Configuração sem pessoa**, que o lote usa para funcionar e que não tem coluna de pessoa: `calendarios`, `categorias_catalogo`, `categorias_conhecimento`, `categorias_registro`, `codigos_resolucao`, `definicoes_sla`, `estados_por_tipo`, `feriados`, `horarios_expediente`, `instalacao`, `matriz_prioridade`, `motivos_cancelamento`, `motivos_espera`, `slugs_antigos_portal`, e as ligações só de ids `itens_catalogo_portais` e `artigos_portais`. **Herdam por subconsulta** sob RLS uma tabela já filtrada: `itens_carrinho` (por `carrinhos`; o beneficiário é conferido em `submeter_carrinho`) e `versoes_formulario` (por `itens_catalogo`; `publicado_por` é de quem publicou o item do lote). Os testes de catálogo da seção 11.3 falham se aparecer tabela com política permissiva para `authenticated` fora das listas e sem a restritiva, ou se uma tabela da lista de configuração ganhar coluna de pessoa (`uuid` ou FK para `perfis`).
 
 ```sql
 do $$
@@ -897,38 +911,48 @@ declare
   v_demo constant text := 'not (select privado.perfil_demo_isolado())';
 begin
   foreach v_par slice 1 in array array[
-    ['grupos', 'lote'], ['itens_catalogo', 'lote'], ['artigos', 'lote'], ['portais', 'lote'], ['tarefas', 'lote'],
+    ['tarefas', 'tarefas'],
+    ['grupos', 'lote'], ['itens_catalogo', 'lote'], ['artigos', 'lote'], ['portais', 'lote'],
     ['anexos', 'lote_tarefa'], ['aprovacoes', 'lote_tarefa'], ['auditoria', 'lote_tarefa'],
     ['eventos_atividade', 'lote_tarefa'], ['notas_privadas', 'lote_tarefa'], ['notas_publicas', 'lote_tarefa'],
     ['violacoes_sla', 'lote_tarefa'],
-    ['participantes_tarefa', 'tarefa_id'], ['relogios_sla', 'tarefa_id'], ['versoes_notas_privadas', 'tarefa_id'],
+    ['relogios_sla', 'tarefa_id'], ['versoes_notas_privadas', 'tarefa_id'],
     ['incidentes', 'id'], ['requisicoes', 'id'], ['itens_requisicao', 'id'], ['problemas', 'id'],
     ['mudancas', 'id'], ['tarefas_catalogo', 'id'], ['tarefas_mudanca', 'id'], ['vinculos_tarefas', 'vinculo'],
-    ['papeis_usuario', 'usuario_id'], ['membros_grupo', 'usuario_id'], ['carrinhos', 'usuario_id'],
-    ['notificacoes_app', 'destinatario_id'], ['visoes_salvas', 'dono_id'], ['solicitacoes_titular', 'titular_id'],
+    ['participantes_tarefa', 'tarefa_pessoa'], ['membros_grupo', 'pessoa_grupo'],
+    ['papeis_usuario', 'usuario_id'], ['carrinhos', 'usuario_id'],
+    ['notificacoes_app', 'destinatario_id'], ['visoes_salvas', 'dono_id'], ['solicitacoes_titular', 'nunca'],
+    ['servicos', 'dono_opcional'],
     ['acessos_grupo_tipo', 'grupo_id'], ['acessos_item_catalogo', 'grupo_id'],
     ['execucoes_job', 'nunca']]
   loop
     v_cond := case v_par[2]
+      when 'tarefas' then v_demo || ' or (lote_demo_id is not null'
+                         || ' and (grupo_atribuido_id is null or privado.grupo_do_lote(grupo_atribuido_id))'
+                         || ' and (solicitante_id is null or privado.perfil_do_lote(solicitante_id))'
+                         || ' and (responsavel_id is null or privado.perfil_do_lote(responsavel_id)))'
       when 'lote' then 'lote_demo_id is not null or ' || v_demo
       when 'lote_tarefa' then 'lote_demo_id is not null or ' || v_demo
                               || ' or (tarefa_id is not null and privado.tarefa_do_lote(tarefa_id))'
       when 'tarefa_id' then v_demo || ' or privado.tarefa_do_lote(tarefa_id)'
       when 'id' then v_demo || ' or privado.tarefa_do_lote(id)'
       when 'vinculo' then v_demo || ' or (privado.tarefa_do_lote(origem_id) and privado.tarefa_do_lote(destino_id))'
+      when 'tarefa_pessoa' then v_demo || ' or (privado.tarefa_do_lote(tarefa_id) and privado.perfil_do_lote(usuario_id))'
+      when 'pessoa_grupo' then v_demo || ' or (privado.perfil_do_lote(usuario_id) and privado.grupo_do_lote(grupo_id))'
+      when 'dono_opcional' then v_demo || ' or dono_id is null or privado.perfil_do_lote(dono_id)'
       when 'grupo_id' then v_demo || ' or privado.grupo_do_lote(grupo_id)'
       when 'nunca' then v_demo
       else v_demo || format(' or privado.perfil_do_lote(%I)', v_par[2])
     end;
     execute format('drop policy if exists %I on public.%I', v_par[1] || '_demo_isolado', v_par[1]);
-    execute format('create policy %I on public.%I as restrictive for select to authenticated using (%s)',
-      v_par[1] || '_demo_isolado', v_par[1], v_cond);
+    execute format('create policy %I on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
+      v_par[1] || '_demo_isolado', v_par[1], v_cond, v_cond);
   end loop;
 end;
 $$;
 ```
 
-Os nomes de tabela e de coluna vêm da lista fixa acima, citados por `%I`; nenhum dado de usuário entra no comando. A política é só de leitura: escrita do perfil do lote em dado real já é barrada pelas permissivas, que dependem de `pode_ver_tarefa` e das funções de papel.
+Os nomes de tabela e de coluna vêm da lista fixa acima, citados por `%I`; nenhum dado de usuário entra no comando. A primeira versão desta seção era só de leitura e dizia que a escrita do perfil do lote em dado real já era barrada pelas permissivas; a reconfirmação (REV-029) mostrou que isso valia para registro, não para o que depende só de papel, como a marca no Storage. Por isso a política passou a `for all`, o papel elevado deixou de valer e o Storage ganhou a restritiva da seção 10.3.
 
 ## 6. Portal público: o papel `anon`
 
@@ -1469,6 +1493,40 @@ create policy storage_marca_delete on storage.objects
 
 O limite de tamanho e a lista de tipos do bucket são conferidos pelo Storage no upload; a política acrescenta a extensão do nome. A conferência do tipo pelo conteúdo (assinatura do arquivo) e a sanitização do SVG ficam no servidor.
 
+### 10.3 Lote de demonstração no Storage (REV-029)
+
+Em instalação mista, o perfil do lote não grava, troca nem apaga objeto fora do lote: na `marca`, nunca (o papel de administrador já não vale para ele, seção 5.15, e esta política é a checagem explícita); em `anexos`, só no caminho `tarefas/<id>/` de registro do lote. A leitura de `anexos` já depende da linha de `public.anexos`, filtrada pela seção 5.15.
+
+```sql
+drop policy if exists storage_demo_isolado_insert on storage.objects;
+create policy storage_demo_isolado_insert on storage.objects
+  as restrictive for insert to authenticated
+  with check (
+    not (select privado.perfil_demo_isolado())
+    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
+        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
+        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+  );
+drop policy if exists storage_demo_isolado_update on storage.objects;
+create policy storage_demo_isolado_update on storage.objects
+  as restrictive for update to authenticated
+  using (
+    not (select privado.perfil_demo_isolado())
+    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
+        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
+        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+  );
+drop policy if exists storage_demo_isolado_delete on storage.objects;
+create policy storage_demo_isolado_delete on storage.objects
+  as restrictive for delete to authenticated
+  using (
+    not (select privado.perfil_demo_isolado())
+    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
+        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
+        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+  );
+```
+
 ## 11. Como testar
 
 Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra o Supabase local e, para os de API, com `curl` no projeto de preview, como manda a skill (CT-SEC-031 e CT-SEC-032). Os identificadores `CT-nnn` serão atribuídos na Fase 5; aqui ficam as linhas obrigatórias e o resultado do ensaio feito nesta fase.
@@ -1543,7 +1601,7 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 | Feed | `meu_feed()` e evento `nota_privada` | Evento invisível; nenhum `resumo` contém o texto |
 | Auditoria | `antes` e `depois` com o corpo | `registrar_auditoria('corpo')` omite; busca do texto em `auditoria` devolve zero linhas |
 | Notificação no app | `notificacoes_app.texto` | Regra de evento `nota_privada` só aceita destinatários internos (`responsavel`, `grupo_atribuido`, `coordenador`) e nunca e-mail (`ck_regras_nota_privada`, RN-580, REV-020); o aviso diz só "Nova nota privada em INC0004512". Teste: o solicitante não recebe notificação com o texto |
-| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003). A prova é o teste do canal: montar a mensagem de cada evento do registro e procurar o texto (CTRL-004). O gatilho `recusar_nota_privada_na_saida` é só defesa em profundidade: compara texto normalizado (sem HTML, entidades, caixa, acentos, caracteres de formato invisíveis e espaços repetidos) com as notas privadas e as versões anteriores de toda a árvore do registro (raiz, filhas, netas, o que inclui SCTASK irmãs) e dos registros vinculados a ela, a partir de 12 caracteres (REV-017, REV-028). Não pega paráfrase, trecho menor que a nota, nem nota de registro sem parentesco nem vínculo: comparar com todas as notas da instalação a cada mensagem custaria uma varredura por envio, desproporcional para uma defesa que não é a prova |
+| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003). A prova é o teste do canal: montar a mensagem de cada evento do registro e procurar o texto (CTRL-004). O gatilho `recusar_nota_privada_na_saida` é só defesa em profundidade: compara texto normalizado (sem HTML; entidades nomeadas comuns e numéricas, decimais e hexadecimais, decodificadas; sem caixa, acentos, caracteres de formato invisíveis; espaços Unicode, como U+00A0 e U+202F, e espaços repetidos reduzidos a um) com as notas privadas e as versões anteriores de toda a árvore do registro (raiz, filhas, netas, o que inclui SCTASK irmãs) e dos registros vinculados a ela, a partir de 12 caracteres (REV-017, REV-028). No webhook, compara também os valores de texto da carga JSON, sem aspas nem escapes. Não pega paráfrase (inclusive marcação markdown no meio e homóglifo, como o "o" cirílico), trecho menor que a nota, nem nota de registro sem parentesco nem vínculo: comparar com todas as notas da instalação a cada mensagem custaria uma varredura por envio, desproporcional para uma defesa que não é a prova |
 | Webhook de saída | `entregas_webhook.carga` | Não existe evento de nota privada na allowlist; o mesmo gatilho é defesa em profundidade, não prova |
 | Integração de entrada | `GET /api/v1/.../notas` | Sem `notas_privadas:ler`, zero (linha 31) |
 | E-mail para ticket (resposta) | Citação da conversa anterior no e-mail | Modelo cita só notas públicas |
@@ -1556,9 +1614,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 
 ### 11.3 Ensaio desta versão (resultado real)
 
-Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blocos SQL deste documento (21 na Fase 2, 22 depois da segunda rodada da revisão) foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Depois da revisão independente de segurança ([../09-seguranca/revisao-independente-fases-1-e-2.md](../09-seguranca/revisao-independente-fases-1-e-2.md)), a bateria foi refeita do zero mais uma vez, no mesmo dia, com as correções, e ganhou 92 verificações (bloco 16): cada ataque provado pela revisora virou teste de regressão, quase sempre com um gêmeo positivo, para que uma correção que negasse tudo não passasse. Os testes dos três achados ALTO e do REV-004 foram rodados também contra o esquema e as políticas de antes da correção: os ataques passaram lá (por exemplo, `v001a`, `v002a`, `v002e`, `v003b`, `v003c` e `v004a` falham no esquema antigo) e são recusados no novo. O catálogo final tem as mesmas 84 tabelas, 4 partições, 0 tabelas sem RLS e 35 gatilhos de auditoria, mais a visão `tarefas_internas`. Na segunda rodada (reconfirmação da revisora, seção 7 do relatório), a bateria ganhou mais 25 verificações (bloco 17) com os ataques que ela deixou abertos (REV-005 em artigos, REV-014 em cinco políticas, REV-027 e REV-028), e as políticas ganharam um bloco SQL (seção 5.15). Os 25 testes também rodaram contra o esquema e as políticas de antes da segunda rodada: os 17 ataques passam lá e os 8 gêmeos continuam verdes. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
+Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blocos SQL deste documento (21 na Fase 2, 22 depois da segunda rodada da revisão, 23 depois da terceira) foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Depois da revisão independente de segurança ([../09-seguranca/revisao-independente-fases-1-e-2.md](../09-seguranca/revisao-independente-fases-1-e-2.md)), a bateria foi refeita do zero mais uma vez, no mesmo dia, com as correções, e ganhou 92 verificações (bloco 16): cada ataque provado pela revisora virou teste de regressão, quase sempre com um gêmeo positivo, para que uma correção que negasse tudo não passasse. Os testes dos três achados ALTO e do REV-004 foram rodados também contra o esquema e as políticas de antes da correção: os ataques passaram lá (por exemplo, `v001a`, `v002a`, `v002e`, `v003b`, `v003c` e `v004a` falham no esquema antigo) e são recusados no novo. O catálogo final tem as mesmas 84 tabelas, 4 partições, 0 tabelas sem RLS e 35 gatilhos de auditoria, mais a visão `tarefas_internas`. Na segunda rodada (reconfirmação da revisora, seção 7 do relatório), a bateria ganhou mais 25 verificações (bloco 17) com os ataques que ela deixou abertos (REV-005 em artigos, REV-014 em cinco políticas, REV-027 e REV-028), e as políticas ganharam um bloco SQL (seção 5.15). Os 25 testes também rodaram contra o esquema e as políticas de antes da segunda rodada: os 17 ataques passam lá e os 8 gêmeos continuam verdes. Na terceira rodada (seção 9 do relatório), a bateria ganhou mais 45 verificações (bloco 18) para REV-029, `servicos` no REV-014, os três desvios baratos do REV-028 e a RN-530, e as políticas ganharam o bloco do Storage (seção 10.3). Contra o esquema e as políticas de antes da terceira rodada, os 26 ataques passam e os outros 19 (gêmeos, controles e caminhos que a leitura isolada e os grants já fechavam) continuam verdes; `w014k` também passa a falhar lá, porque `servicos` saiu da lista de exceções. Update e delete de nota, anexo, vínculo e aprovação nem têm grant para `authenticated`; o teste `x029y` confere, como dono, por resumo de cada tabela e do Storage, que nenhuma linha real mudou. Os ensaios limpam `request.jwt.claims` antes de cada carga feita como dono, porque o gatilho `carimbar_lote_demo` leria a sessão do perfil do lote que ficou para trás. Para o insert de registro na fila real, o teste roda com `set constraints all immediate`, senão o esquema antigo aceitaria a linha e só a recusaria no commit, pelo gatilho de extensão. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
 
-**Resultado: 390 verificações, 390 passaram, 0 falharam** (186 da Fase 1, 87 da Fase 2, 92 da revisão independente e 25 da segunda rodada). Saída das duas aplicações sem nenhuma linha `ERROR`. Duas verificações antigas mudaram de propósito. `a9` da Fase 2 esperava que `anon` recebesse da `public.saude()` o estado do SLA; agora confere só `banco_ok`, e o detalhe passou para `w027b` (administrador). E `m2` fazia a Paula, solicitante do RITM 2, aprovar a APR dele, que é exatamente a autoaprovação do REV-002; o aprovador passou a ser o Sérgio, sem vínculo com o pedido, e a tentativa da solicitante virou `v002e`.
+**Resultado: 435 verificações, 435 passaram, 0 falharam** (186 da Fase 1, 87 da Fase 2, 92 da revisão independente, 25 da segunda rodada e 45 da terceira). Saída das duas aplicações sem nenhuma linha `ERROR`. Duas verificações antigas mudaram de propósito. `a9` da Fase 2 esperava que `anon` recebesse da `public.saude()` o estado do SLA; agora confere só `banco_ok`, e o detalhe passou para `w027b` (administrador). E `m2` fazia a Paula, solicitante do RITM 2, aprovar a APR dele, que é exatamente a autoaprovação do REV-002; o aprovador passou a ser o Sérgio, sem vínculo com o pedido, e a tentativa da solicitante virou `v002e`.
 
 | Bloco | Verificações | Passaram | O que cobre |
 | --- | --- | --- | --- |
@@ -1601,6 +1659,10 @@ Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blo
 | (Segunda rodada) REV-014 lote em todas as tabelas | 12 | 12 | Administrador do lote com `aal2` não lê auditoria, violações, papéis, membros, execuções, relógios, extensões, grupos e portais reais; lê os próprios papéis e o INC do lote; administrador real segue lendo; instalação dedicada sem filtro; teste de catálogo e prova de que ele acusa tabela nova sem filtro |
 | (Segunda rodada) REV-027 saúde | 3 | 3 | `anon` e solicitante recebem só `banco_ok`; administrador recebe fila e SLA |
 | (Segunda rodada) REV-028 saída | 6 | 6 | Nota sem acento, com U+200B, de SCTASK irmã, de SCTASK de outro RITM do pedido e de registro vinculado recusadas; mensagem legítima sem acento passa |
+| (Terceira rodada) REV-029 papel e escrita do lote | 29 | 29 | Administrador do lote sem `administrador` e `auditor`, sem resumo de sensíveis, sem detalhe de saúde, sem gravar nem apagar na `marca`; agente do lote, membro de grupo real, não insere, altera nem apaga registro, nota, nota privada, vínculo, anexo, aprovação nem objeto do Storage real, não cria INC na fila real, não submete carrinho de portal real nem decide APR real; dono confere que nada real mudou e que tudo o que o lote gravou está no lote; gêmeos: INC, nota, anexo e upload no lote, carrinho do portal do lote, APR do lote, instalação dedicada; catálogo de escrita e do Storage |
+| (Terceira rodada) REV-014 `servicos` | 4 | 4 | Perfil do lote não lê serviço com dono real e lê o sem dono; pessoa real lê; catálogo acusa coluna de pessoa em tabela sem filtro do lote |
+| (Terceira rodada) REV-028 desvios baratos | 9 | 9 | Webhook com aspas e com quebra de linha, entidade nomeada, decimal e hexadecimal, U+00A0 e U+202F recusados; entidades inválidas e webhook legítimo passam |
+| (Terceira rodada) RN-530 portal | 3 | 3 | Portal restrito não vira público; portal público não ganha público restrito; edição normal segue |
 
 Três defeitos apareceram no ensaio e foram corrigidos antes desta versão, além de duas lacunas de regra: o agente da ITASK e da PTASK não via o registro pai, como pedem incidentes.md e problemas.md (ganhou o ramo e a função `atende_tarefa_filha`); e RN-364 e RN-371 pedem a versão anterior da nota na trilha, enquanto a auditoria omite o corpo de nota privada (a versão passou a ir para `versoes_notas_privadas`, e a auditoria de nota pública passou a guardar o corpo):
 

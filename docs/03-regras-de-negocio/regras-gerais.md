@@ -454,8 +454,16 @@ O modo demonstração atende D-009 com os dois formatos de P-008 e o tratamento 
 
 ### RN-665. Relatórios e feed em instalação mista (MVP)
 
-**Regra.** Em instalação mista, painéis, relatórios, busca, feed e exportações excluem por padrão registros do lote para usuários reais; o administrador real vê os dois. Os usuários fictícios veem só o lote: em instalação mista, o perfil com `lote_demo_id` não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel dele (RLS, `instalacao.demo_dedicada = false`, REV-014). A instalação dedicada não tem essa separação.
+**Regra.** Em instalação mista, painéis, relatórios, busca, feed e exportações excluem por padrão registros do lote para usuários reais; o administrador real vê os dois. Os usuários fictícios veem só o lote: em instalação mista, o perfil com `lote_demo_id` não alcança registro nem perfil real em nenhuma consulta, qualquer que seja o papel dele (RLS, `instalacao.demo_dedicada = false`, REV-014), e também não grava nada fora do lote (RN-666). A instalação dedicada não tem essa separação.
 
 **Aceite.** **Dado** uma instalação mista, **Quando** o coordenador real abre o painel operacional, **Então** os indicadores não incluem nenhum registro com `lote_demo_id`.
 
-### RN-666 a RN-699. Reservadas
+### RN-666. Papel e escrita do perfil do lote em instalação mista (MVP)
+
+**Regra.** Em instalação mista, o perfil com `lote_demo_id` não exerce `administrador` nem `auditor`, mesmo que o papel esteja atribuído a ele: o banco descarta esses dois papéis ao calcular os papéis da pessoa. Agente, coordenador e gestor de mudanças continuam valendo, porque o que eles leem e gravam fica restrito ao lote. Tudo o que o perfil do lote grava nasce no lote ou é linha da própria conta fictícia (carrinho, notificação, visão salva), e qualquer inclusão, alteração ou exclusão que atinja registro, nota, aprovação, vínculo, anexo, objeto do Storage (`marca` e `anexos`), configuração ou pessoa real é recusada. Na instalação de demonstração dedicada, os papéis valem por inteiro (REV-029).
+
+**Por quê.** A conta do lote tem senha conhecida da apresentação (RN-657); com papel de administrador numa instalação com dado real, ela trocaria a marca, leria a lista de registros sensíveis ou mudaria a configuração do cliente.
+
+**Aceite.** **Dado** uma instalação mista com o administrador do lote logado com segundo fator, **Quando** ele tenta apagar o logotipo da instalação ou abrir o resumo de registros sensíveis, **Então** a exclusão é recusada e o resumo vem vazio; **Dado** a mesma ação numa instalação dedicada, **Então** as duas funcionam.
+
+### RN-667 a RN-699. Reservadas

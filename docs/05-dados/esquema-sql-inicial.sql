@@ -35,7 +35,7 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 390 verificações (Fase 2 e duas rodadas da revisão independente), todas passando
+-- de politicas-rls.md e exercitado por 435 verificações (Fase 2 e três rodadas da revisão independente), todas passando
 -- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
 -- =====================================================================
 
@@ -592,6 +592,29 @@ create table if not exists public.publico_portal (
 );
 alter table public.publico_portal enable row level security;
 create index if not exists idx_publico_portal_grupo on public.publico_portal (grupo_id);
+
+-- RN-530 (REV-005, terceira rodada): portal com público restrito nunca é
+-- público para anônimo. As políticas de anon não leem publico_portal, por
+-- isso a contradição é recusada nos dois lados, em qualquer ordem.
+create or replace function privado.recusar_portal_publico_restrito() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_table_name = 'portais' then
+    if new.publico and exists (select 1 from public.publico_portal pp where pp.portal_id = new.id) then
+      raise exception 'portal com público restrito não pode ser público' using errcode = '23514';
+    end if;
+  elsif exists (select 1 from public.portais p where p.id = new.portal_id and p.publico) then
+    raise exception 'portal público não pode ter público restrito' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.recusar_portal_publico_restrito() from public, anon, authenticated;
+create or replace trigger trg_portais_publico_restrito before insert or update of publico on public.portais
+  for each row execute function privado.recusar_portal_publico_restrito();
+create or replace trigger trg_publico_portal_publico before insert or update on public.publico_portal
+  for each row execute function privado.recusar_portal_publico_restrito();
 
 create table if not exists public.categorias_catalogo (
   id         bigint   generated always as identity primary key,
@@ -1426,8 +1449,9 @@ as $$
   join public.estados_por_tipo e on e.tipo = t.tipo and e.estado = t.estado
   where t.pai_id = p_requisicao_id and t.tipo = 'item_requisicao';
 $$;
-revoke execute on function privado.calcular_estado_requisicao(bigint) from public, anon;
-grant execute on function privado.calcular_estado_requisicao(bigint) to authenticated;
+-- Só o gatilho (security definer) chama; não é exposta a authenticated, para
+-- não servir de oráculo do estado de REQ alheia (REV-029).
+revoke execute on function privado.calcular_estado_requisicao(bigint) from public, anon, authenticated;
 
 create or replace function privado.recalcular_estado_requisicao() returns trigger
 language plpgsql
@@ -2927,21 +2951,50 @@ create index if not exists idx_entregas_tarefa on public.entregas_webhook (taref
 -- por canal (CTRL-004, politicas-rls.md 11.2). Linha sem tarefa_id (aviso sem
 -- registro, como lembretes) não tem com o que comparar.
 create or replace function privado.normalizar_texto_saida(p_texto text) returns text
-language sql immutable set search_path = ''
+language plpgsql immutable set search_path = ''
 as $$
-  -- REV-028: além de HTML, entidades, caixa e espaços, tira os acentos
-  -- (translate, sem depender da extensão unaccent) e os caracteres de
-  -- formato invisíveis (U+00AD, U+200B a U+200F, U+202A a U+202E,
-  -- U+2060 a U+2064, U+FEFF).
-  select btrim(regexp_replace(
-           translate(lower(
-             regexp_replace(
-               replace(replace(replace(replace(replace(replace(
-                 regexp_replace(coalesce(p_texto, ''), '<[^>]*>', ' ', 'g'),
-                 '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'),
-               '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]', '', 'g')),
-             'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
-         '\s+', ' ', 'g'));
+declare
+  v text := coalesce(p_texto, '');
+  v_m text[];
+  v_cp bigint;
+begin
+  -- Marcação HTML vira espaço.
+  v := regexp_replace(v, '<[^>]*>', ' ', 'g');
+  -- REV-028 (terceira rodada): entidades HTML. Letras acentuadas nomeadas
+  -- (&atilde;, &Ccedil; ...) viram a letra base, já que o acento sai depois;
+  -- as demais nomeadas comuns, pelo caractere ASCII equivalente.
+  v := regexp_replace(v, '&([A-Za-z])(acute|grave|circ|tilde|uml|cedil|ring|slash);', '\1', 'g');
+  v := regexp_replace(v, '&(nbsp|ensp|emsp|thinsp);', ' ', 'gi');
+  v := regexp_replace(v, '&(ndash|mdash|minus|hyphen);', '-', 'gi');
+  v := regexp_replace(v, '&(lsquo|rsquo|sbquo|apos);', '''', 'gi');
+  v := regexp_replace(v, '&(ldquo|rdquo|bdquo|quot);', '"', 'gi');
+  v := regexp_replace(v, '&(laquo|raquo);', '"', 'gi');
+  v := regexp_replace(v, '&hellip;', '...', 'gi');
+  v := regexp_replace(v, '&(ordm|deg);', 'o', 'gi');
+  v := regexp_replace(v, '&ordf;', 'a', 'gi');
+  v := regexp_replace(v, '&lt;', '<', 'gi');
+  v := regexp_replace(v, '&gt;', '>', 'gi');
+  -- Numéricas decimais e hexadecimais, com limite de dígitos e de faixa:
+  -- fora de 1 a U+10FFFF, ou meio par substituto, vira espaço (nunca erro).
+  for v_m in select regexp_matches(v, '&#([0-9]{1,7}|[xX][0-9A-Fa-f]{1,6});', 'g') loop
+    if v_m[1] ~ '^[xX]' then
+      v_cp := ('x' || lpad(substr(v_m[1], 2), 8, '0'))::bit(32)::bigint;
+    else
+      v_cp := v_m[1]::bigint;
+    end if;
+    v := replace(v, '&#' || v_m[1] || ';',
+                 case when v_cp between 1 and 1114111 and v_cp not between 55296 and 57343
+                      then chr(v_cp::int) else ' ' end);
+  end loop;
+  v := replace(v, '&amp;', '&');
+  -- Caracteres de formato invisíveis somem; espaços Unicode viram espaço
+  -- (U+00A0, U+1680, U+2000 a U+200A, U+2028, U+2029, U+202F, U+205F,
+  -- U+3000), porque \s não os pega em todo collation.
+  v := regexp_replace(v, '[­​-‏‪-‮⁠-⁤﻿]', '', 'g');
+  v := regexp_replace(v, '[   -     　]', ' ', 'g');
+  v := translate(lower(v), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn');
+  return btrim(regexp_replace(v, '\s+', ' ', 'g'));
+end;
 $$;
 revoke execute on function privado.normalizar_texto_saida(text) from public, anon, authenticated;
 
@@ -2961,7 +3014,12 @@ begin
   if tg_table_name = 'fila_envios' then
     v_texto := coalesce(new.assunto, '') || ' ' || new.corpo;
   else
-    v_texto := new.carga::text;
+    -- REV-028: além do JSON serializado, os valores de texto da carga sem
+    -- aspas nem escapes (\" e \n viram o texto original).
+    v_texto := new.carga::text || ' ' || coalesce((
+      select string_agg(x #>> '{}', ' ')
+        from jsonb_path_query(new.carga, 'strict $.**') as x
+       where jsonb_typeof(x) = 'string'), '');
   end if;
   v_texto := privado.normalizar_texto_saida(v_texto);
   if exists (
@@ -3398,13 +3456,35 @@ as $$
   );
 $$;
 
+-- Perfil do lote de demonstração numa instalação mista (REV-014, RN-657,
+-- RN-665): só alcança dado do lote.
+create or replace function privado.perfil_demo_isolado() returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.perfis p
+                  where p.id = (select auth.uid()) and p.lote_demo_id is not null)
+     and not coalesce((select i.demo_dedicada from public.instalacao i limit 1), false);
+$$;
+
+-- Lote do perfil isolado (REV-029): preenche lote_demo_id do que o perfil do
+-- lote grava em instalação mista; nulo para todos os demais.
+create or replace function privado.meu_lote_demo() returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select p.lote_demo_id from public.perfis p
+   where p.id = (select auth.uid()) and privado.perfil_demo_isolado();
+$$;
+
 create or replace function privado.papeis_atuais() returns text[]
 language sql stable security definer set search_path = ''
 as $$
   select case when not privado.usuario_ativo() then '{}'::text[]
     else array['solicitante']::text[] || coalesce(
       (select array_agg(pu.papel order by pu.papel) from public.papeis_usuario pu
-        where pu.usuario_id = (select auth.uid()) and pu.papel <> 'solicitante'), '{}')
+        where pu.usuario_id = (select auth.uid()) and pu.papel <> 'solicitante'
+          -- REV-029, RN-666: em instalação mista, o perfil do lote não exerce
+          -- administrador nem auditor; os papéis de atendimento seguem valendo.
+          and not (pu.papel in ('administrador', 'auditor') and privado.perfil_demo_isolado())), '{}')
   end;
 $$;
 
@@ -3510,15 +3590,6 @@ as $$
   select coalesce((select t.sensivel from public.tarefas t where t.id = p_tarefa_id), false);
 $$;
 
--- Perfil do lote de demonstração numa instalação mista (REV-014, RN-657,
--- RN-665): só alcança dado do lote.
-create or replace function privado.perfil_demo_isolado() returns boolean
-language sql stable security definer set search_path = ''
-as $$
-  select exists (select 1 from public.perfis p
-                  where p.id = (select auth.uid()) and p.lote_demo_id is not null)
-     and not coalesce((select i.demo_dedicada from public.instalacao i limit 1), false);
-$$;
 
 -- Público do portal (RN-530, REV-005): sem linha em publico_portal, todo
 -- logado ativo; com linhas, só os grupos listados; administrador sempre.
@@ -3952,8 +4023,36 @@ grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), priv
   privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint), privado.atende_sctask_do_ritm(bigint),
   privado.atende_tarefa_filha(bigint),
   privado.pode_ler_interno(bigint), privado.pode_escrever_interno(bigint),
-  privado.eh_delegado_de(uuid), privado.mfa_satisfeito(), privado.calcular_estado_requisicao(bigint)
+  privado.eh_delegado_de(uuid), privado.mfa_satisfeito()
   to authenticated;
+
+-- REV-029: o que o perfil do lote grava em instalação mista nasce no lote.
+-- Antes da checagem de RLS (with check), por isso a política restritiva
+-- *_demo_isolado de politicas-rls.md 5.15 aceita a linha. Para os demais,
+-- meu_lote_demo() é nulo e nada muda.
+create or replace function privado.carimbar_lote_demo() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.lote_demo_id is null then
+    new.lote_demo_id := privado.meu_lote_demo();
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.carimbar_lote_demo() from public, anon, authenticated;
+do $$
+declare
+  v_tabela text;
+begin
+  foreach v_tabela in array array['tarefas', 'notas_publicas', 'notas_privadas', 'anexos', 'aprovacoes',
+    'eventos_atividade', 'fila_envios', 'artigos', 'grupos', 'itens_catalogo', 'portais']
+  loop
+    execute format('create or replace trigger trg_%s_lote_demo before insert on public.%I '
+                   'for each row execute function privado.carimbar_lote_demo()', v_tabela, v_tabela);
+  end loop;
+end;
+$$;
 
 -- ---------------------------------------------------------------------
 -- 23. Hook de token do Supabase Auth (Custom Access Token Hook)
@@ -3977,6 +4076,10 @@ begin
     into v_papeis, v_ativo
   from public.perfis p
   left join public.papeis_usuario pu on pu.usuario_id = p.id
+        -- RN-666 (REV-029): o mesmo filtro de privado.papeis_atuais, para a
+        -- interface não oferecer ao perfil do lote o que o banco recusa.
+        and not (pu.papel in ('administrador', 'auditor') and p.lote_demo_id is not null
+                 and not coalesce((select i.demo_dedicada from public.instalacao i limit 1), false))
   where p.id = (event ->> 'user_id')::uuid
   group by p.id;
 
@@ -3992,6 +4095,7 @@ revoke execute on function public.gancho_token_acesso(jsonb) from public, anon, 
 grant execute on function public.gancho_token_acesso(jsonb) to supabase_auth_admin;
 grant usage on schema public to supabase_auth_admin;
 grant select on public.perfis, public.papeis_usuario to supabase_auth_admin;
+grant select (demo_dedicada) on public.instalacao to supabase_auth_admin;
 -- O papel do Auth não ignora a RLS: precisa de política própria de leitura,
 -- como no exemplo da documentação (custom-claims-and-role-based-access-control-rbac).
 drop policy if exists perfis_select_auth_admin on public.perfis;
@@ -3999,6 +4103,9 @@ create policy perfis_select_auth_admin on public.perfis
   for select to supabase_auth_admin using (true);
 drop policy if exists papeis_select_auth_admin on public.papeis_usuario;
 create policy papeis_select_auth_admin on public.papeis_usuario
+  for select to supabase_auth_admin using (true);
+drop policy if exists instalacao_select_auth_admin on public.instalacao;
+create policy instalacao_select_auth_admin on public.instalacao
   for select to supabase_auth_admin using (true);
 
 -- ---------------------------------------------------------------------
@@ -4243,6 +4350,17 @@ begin
   -- Público do portal (RN-530, REV-005): fora dele, o portal não existe.
   if not privado.alcanca_portal(v_carrinho.portal_id) then
     raise exception 'carrinho não encontrado' using errcode = 'P0002';
+  end if;
+  -- REV-029: a função lê sem RLS; o perfil do lote em instalação mista só
+  -- pede em portal do lote, item do lote e para beneficiário do lote.
+  if privado.perfil_demo_isolado() and (
+       not exists (select 1 from public.portais p where p.id = v_carrinho.portal_id and p.lote_demo_id is not null)
+       or exists (select 1 from public.itens_carrinho ic
+                    join public.itens_catalogo i on i.id = ic.item_catalogo_id
+                    left join public.perfis b on b.id = ic.beneficiario_id
+                   where ic.carrinho_id = p_carrinho_id
+                     and (i.lote_demo_id is null or (ic.beneficiario_id is not null and b.lote_demo_id is null)))) then
+    raise exception 'pedido fora do lote de demonstração' using errcode = '42501';
   end if;
 
   -- Direito de pedir cada linha, antes de criar qualquer coisa.
@@ -4556,7 +4674,9 @@ begin
   -- RN-415, RN-420 (REV-002): nem o decisor nem o titular podem ser
   -- solicitante ou beneficiário do registro.
   if privado.envolvido_no_registro(v_a.tarefa_id, v_uid)
-     or privado.envolvido_no_registro(v_a.tarefa_id, v_a.aprovador_id) then
+     or privado.envolvido_no_registro(v_a.tarefa_id, v_a.aprovador_id)
+     -- REV-029: perfil do lote em instalação mista só decide APR do lote.
+     or (privado.perfil_demo_isolado() and not privado.tarefa_do_lote(v_a.tarefa_id)) then
     raise exception 'aprovação não encontrada' using errcode = 'P0002';
   end if;
   -- RN-426, RN-591: exige justificativa ou mudança emergencial, só pelo app.
