@@ -84,6 +84,10 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-043 | **Troca de senha no primeiro login não pede a senha atual** (a sessão veio do convite ou da senha temporária). | TELA-008. |
 | P-044 | **Limite do carrinho: 20 linhas ou 50 itens**, com aviso também na página do item (TELA-014). O texto da RN-070 é corrigido para citar os dois limites. | Divergência na RN-070. |
 | P-045 | **Regras de comportamento dos padrões de interface** (no máximo três toasts, filtros e aba refletidos no endereço, formulário de três a cinco etapas com revisão final) valem como padrão de interface, listadas em `11-design/padroes.md`, seção 9. Mensagem opcional ao informar item não atendido (RF-069). Na NavLateral, detalhes de INC, RITM, SCTASK e PRB marcam Filas; CHG marca Mudanças. | Relatório da etapa 3B-3a. |
+| P-046 | **Painel operacional também para o agente**, limitado aos grupos dele (RF-300, RF-303). | Divergência entre RF-300 e o mapa de rotas. |
+| P-047 | **Importação de usuários por CSV limitada a 2.000 linhas** (RF-323, RN-513). | Divergência com `painel-de-administracao.md`. |
+| P-048 | **Aprovação por maioria fica na Fase 2.** No MVP, os modos são todos, qualquer um e sequencial, conforme 03. | Só aparecia em `painel-de-administracao.md`. |
+| P-049 | **Kanban configurado em dois níveis**: o administrador cuida das visões globais em `/administracao/kanban` (TELA-223), e o coordenador das visões do próprio grupo, pela tela do kanban. Rotas novas: `/administracao/integracoes/entrada/nova` e `/administracao/integracoes/canais`. Na administração, a NavLateral fica recolhida e há uma subnavegação de 224 px. | Etapa 3B-3b. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
