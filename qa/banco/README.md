@@ -1,0 +1,52 @@
+# Ensaio do banco (RLS, gatilhos e funções)
+
+Bateria SQL que prova as políticas de [politicas-rls.md](../../docs/05-dados/politicas-rls.md) e o esquema de [esquema-sql-inicial.sql](../../docs/05-dados/esquema-sql-inicial.sql) num Postgres local, mais os ataques da revisão independente ([revisao-independente-fases-1-e-2.md](../../docs/09-seguranca/revisao-independente-fases-1-e-2.md)). Resultado e cobertura por bloco: politicas-rls.md, seção 11.3.
+
+## Pré-requisitos
+
+- PostgreSQL 16 com `initdb`, `pg_ctl` e `psql` (pacote do servidor, não só o cliente). O script acha os binários por `pg_config --bindir` ou em `/usr/lib/postgresql/<versão>/bin`; para outro lugar, defina `PG_BIN`.
+- Extensão `unaccent` (vem no pacote `contrib` da maioria das distribuições). Sem ela, o esquema cria a busca sem tirar acento e os testes de busca sem acento falham.
+- `python3` (só para extrair os blocos ` ```sql ` de politicas-rls.md).
+- Rodando como root, o cluster temporário pertence ao usuário `postgres`, que precisa existir. Os dois caminhos (root e usuário comum) foram exercitados em 2026-12-05, com bash 5.2.
+
+Nenhum serviço externo, nenhuma chave. As "provas" e "segredos" que aparecem nos arquivos (`segredo-slack`, `chave-1` e afins) são valores fictícios da própria bateria.
+
+## Como rodar
+
+```bash
+qa/banco/rodar.sh               # bateria e ataques
+qa/banco/rodar.sh --sem-ataques # só a bateria
+qa/banco/rodar.sh --manter      # mantém a pasta temporária com os logs
+```
+
+O script cria uma pasta temporária com `mktemp`, sobe um Postgres numa porta aleatória (ou `PG_PORTA`) só com socket local, aplica `stubs.sql`, o esquema e os blocos SQL de politicas-rls.md duas vezes (para conferir que reexecutam), roda `helpers.sql` e `bateria.sql` numa sessão e depois cada arquivo de `ataques/`, no mesmo banco. No fim imprime o total por grupo, cada verificação que falhou e a linha `TOTAL=... PASSOU=... FALHOU=...`. Ao sair, com sucesso ou não, para o Postgres e apaga a pasta.
+
+Código de saída: `0` só se tudo aplicou sem erro de SQL e nenhuma verificação falhou; `1` em falha de verificação ou erro de SQL; `2` em pré-requisito ausente.
+
+Para comparar com outra versão do esquema (por exemplo, a de antes de uma correção), passe os arquivos por variável: `ESQUEMA=/caminho/esquema.sql POLITICAS=/caminho/politicas.md qa/banco/rodar.sh --sem-ataques`.
+
+## Arquivos
+
+| Arquivo | O que cobre |
+| --- | --- |
+| `rodar.sh` | Sobe o Postgres temporário, aplica tudo, roda, resume e devolve o código de saída |
+| `stubs.sql` | Mínimo do Supabase para o esquema aplicar: papéis `anon`, `authenticated`, `service_role` e `supabase_auth_admin`; `auth.users`, `auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`; `storage.buckets`, `storage.objects` e `storage.foldername()`; `realtime.messages` e `realtime.topic()` |
+| `helpers.sql` | Harness no schema `teste`: tabela de resultados `teste.r`, `teste.ok` (condição), `teste.erro` (espera erro, com SQLSTATE opcional), `teste.exec` (linhas afetadas ou -1), `teste.como` (claims de uma pessoa e o `aal`), `teste.origem` (origem de integração e prova) e `teste.bloqueio` (estado gravado numa linha da fila de saída) |
+| `bateria.sql` | 464 verificações em 19 blocos: paridade de `tarefas` com `pode_ver_tarefa`, SCTASK e beneficiário, ITASK, sensível, níveis por tipo, solicitante e nota privada, papel `feedsm_integracao`, auditoria imutável, lote de demonstração, SLA, nota privada na saída, `anon` e portal público, aprovação, MFA, Storage, Realtime, versões de nota, Fase 2 (horas úteis, relógio, carrinho, chat, outbox, busca) e as quatro rodadas da revisão (blocos 16 a 19) |
+| `ataques/ataques.sql` | Ataques R da reconfirmação da revisora (REV-001 a REV-028), com verificações e consultas informativas |
+| `ataques/ataques2.sql` | Acréscimos R da revisora (neta de RITM sensível, prova pelo próprio hash) |
+| `ataques/ataques3.sql` | Ataques S da terceira rodada (artigos de portal restrito, caminhos laterais do lote, desvios do REV-028) |
+| `ataques/ataques4.sql` | Ataques T da quarta reconfirmação (REV-029: agente do lote em grupo real, chat, carrinho, Storage) |
+
+Os ataques ficam à parte, no formato em que a revisora os escreveu (mesmo harness, prefixos R, S e T, com linhas informativas que só imprimem valores); converter cada sonda informativa em verificação custaria mais do que ajuda. Correções de teste aplicadas na cópia versionada:
+
+- apontadas pela revisora: `R001c` (o coordenador do grupo restrito lê o registro de forma legítima; o teste agora exige a leitura), `R003g` (SCTASK e extensão na mesma transação), `R014e`, `R014g` e `S014e` (contam só linhas de registro real, fora do lote);
+- sondas de saída (R017, S028, T028): imprimiam só as linhas afetadas, e com o bloqueio do REV-031 uma linha bloqueada também conta uma linha; viraram verificações do estado gravado (`teste.bloqueio`), com o esperado de cada caso, inclusive os limites documentados (trecho, markdown, homóglifo) como `pendente` e as cargas de 20 mil entidades recusadas pelo limite do corpo;
+- achadas ao rodar com `ON_ERROR_STOP`: `R005b` (o número KB é gerado pelo sistema; o artigo é achado pelo título), `R008d` (a conexão de integração não lê o hash; fica só a versão de `ataques2.sql`), `S014a` (a função não tem coluna `nome`), `S005g0` (a configuração contraditória de portal agora é recusada pela RN-530), `T029e` (a recusa sai como `P0002`, sem revelar se a APR existe), carrinho repetido com `on conflict do nothing`, caminho de anexo, destino Slack e nonce de webhook no formato que o esquema exige.
+
+## Armadilhas conhecidas
+
+- Carga feita como dono precisa limpar `request.jwt.claims` antes (`select set_config('request.jwt.claims', '', false)`): o gatilho `carimbar_lote_demo` leria a sessão de perfil do lote que ficou para trás.
+- A extensão de tipo (`incidentes`, `tarefas_catalogo` e afins) é conferida no commit; para testar o insert de registro, use `begin; set constraints all immediate; ... commit;` ou ponha as duas linhas na mesma transação.
+- Uma subconsulta feita já sob o papel testado devolve nulo quando a pessoa não enxerga a linha; guarde o id como dono antes.
+- O Storage, o Realtime, o PostgREST e o gancho de token são stubs. O comportamento do Supabase real (por exemplo, como a API do Storage trata `..` na chave, REV-030) fica **a verificar** com T6 na Fase 4.

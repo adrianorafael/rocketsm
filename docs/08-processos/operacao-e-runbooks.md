@@ -253,8 +253,9 @@ where f.estado = 'enviado'
   and strpos(coalesce(f.assunto, '') || ' ' || f.corpo, p.corpo) > 0
 order by f.enviado_em desc;
 -- O mesmo para webhooks: entregas_webhook.carga::text no lugar de f.corpo.
--- O gatilho privado.recusar_nota_privada_na_saida já recusa essas linhas na
--- gravação; resultado aqui indica texto reformulado ou gatilho desligado.
+-- O gatilho privado.recusar_nota_privada_na_saida já bloqueia essas linhas na
+-- gravação (estado bloqueada_nota_privada, REV-031); resultado aqui indica
+-- texto reformulado ou gatilho desligado.
 ```
 
 **Ação.**

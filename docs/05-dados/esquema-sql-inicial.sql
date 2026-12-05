@@ -35,8 +35,10 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 435 verificações (Fase 2 e três rodadas da revisão independente), todas passando
--- (politicas-rls.md, seção 11.3). Não testado contra um projeto Supabase real.
+-- de politicas-rls.md e exercitado por 464 verificações da bateria (Fase 2 e
+-- quatro rodadas da revisão independente) e 141 dos ataques da revisora, todas
+-- passando (politicas-rls.md, seção 11.3; rodar com qa/banco/rodar.sh). Não
+-- testado contra um projeto Supabase real.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -1708,7 +1710,8 @@ create table if not exists public.anexos (
   nota_publica_id     bigint      references public.notas_publicas (id) on delete cascade,
   nota_privada_id     bigint      references public.notas_privadas (id) on delete cascade,
   visibilidade        text        not null check (visibilidade in ('publica', 'interna')),
-  caminho             text        not null unique check (char_length(caminho) <= 500 and caminho like 'tarefas/%'),
+  caminho             text        not null unique check (char_length(caminho) <= 500
+                        and caminho ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'),
   nome_original       text        not null check (char_length(nome_original) between 1 and 255),
   mime                text        not null check (char_length(mime) <= 100),
   tamanho             integer     not null check (tamanho > 0 and tamanho <= 26214400),
@@ -1723,6 +1726,10 @@ create table if not exists public.anexos (
   origem_integracao_id bigint     references public.origens_integracao (id) on delete set null,
   lote_demo_id        uuid        references public.lotes_demo (id) on delete cascade,
   criado_em           timestamptz not null default now(),
+  -- REV-030: só tarefas/<id do próprio registro>/<nome>, sem "..", sem
+  -- barra dupla e sem barra inicial (o nome começa por letra ou dígito e
+  -- não tem barra). O mesmo padrão vale nas políticas do Storage.
+  constraint ck_anexos_caminho_tarefa check (split_part(caminho, '/', 2) = tarefa_id::text),
   constraint ck_anexos_uma_nota check (nota_publica_id is null or nota_privada_id is null),
   constraint ck_anexos_visibilidade check (
     (nota_privada_id is null or visibilidade = 'interna') and (nota_publica_id is null or visibilidade = 'publica')
@@ -2692,7 +2699,9 @@ create index if not exists idx_lembretes_enviados_data on public.lembretes_envia
 -- mudança. O conteúdo é montado só pelo serializador único de saída
 -- (CTRL-003) a partir da projeção pública e de notas_publicas; não existe
 -- coluna para nota privada, e o gatilho privado.recusar_nota_privada_na_saida
--- recusa corpo que contenha o texto de uma nota privada do registro.
+-- bloqueia a linha cujo corpo contenha o texto de uma nota privada do
+-- registro (REV-031): estado bloqueada_nota_privada, motivo_bloqueio com o id
+-- da nota (nunca o texto), conteúdo substituído, sem nova tentativa.
 create table if not exists public.fila_envios (
   id               bigint      generated always as identity primary key,
   id_evento        uuid        not null default gen_random_uuid(),
@@ -2710,8 +2719,10 @@ create table if not exists public.fila_envios (
   assunto          text        check (char_length(assunto) <= 300),
   corpo            text        not null check (char_length(corpo) <= 50000),
   estado           text        not null default 'pendente'
-                               check (estado in ('pendente', 'enviando', 'enviado', 'falhou', 'dead_letter', 'suprimida', 'descartado')),
+                               check (estado in ('pendente', 'enviando', 'enviado', 'falhou', 'dead_letter', 'suprimida', 'descartado',
+                                                'bloqueada_nota_privada')),
   motivo_supressao text        check (char_length(motivo_supressao) <= 200),
+  motivo_bloqueio  text        check (char_length(motivo_bloqueio) <= 300),
   tentativas       smallint    not null default 0,
   proxima_tentativa_em timestamptz not null default now(),
   ultimo_erro      text        check (char_length(ultimo_erro) <= 1000),
@@ -2924,7 +2935,9 @@ create table if not exists public.entregas_webhook (
   tarefa_id       bigint      references public.tarefas (id) on delete set null,
   carga           jsonb       not null,
   estado          text        not null default 'pendente'
-                              check (estado in ('pendente', 'enviando', 'entregue', 'falhou', 'dead_letter', 'suprimida', 'descartado')),
+                              check (estado in ('pendente', 'enviando', 'entregue', 'falhou', 'dead_letter', 'suprimida', 'descartado',
+                                               'bloqueada_nota_privada')),
+  motivo_bloqueio text        check (char_length(motivo_bloqueio) <= 300),
   tentativas      smallint    not null default 0,
   status_http     smallint,
   ultimo_erro     text        check (char_length(ultimo_erro) <= 1000),
@@ -2941,7 +2954,8 @@ create index if not exists idx_entregas_pendentes on public.entregas_webhook (pr
 create index if not exists idx_entregas_tarefa on public.entregas_webhook (tarefa_id);
 
 -- Defesa em profundidade do serializador único (CTRL-003, CTRL-004, R-001):
--- recusa linha de saída cujo conteúdo contenha o texto de uma nota privada
+-- bloqueia (REV-031: estado bloqueada_nota_privada, sem erro e sem nova
+-- tentativa) a linha de saída cujo conteúdo contenha o texto de uma nota privada
 -- do registro, do registro pai, das tarefas filhas ou de versões anteriores
 -- dessas notas (versoes_notas_privadas). A comparação é sobre texto
 -- normalizado (sem marcação HTML, entidades comuns decodificadas, caixa e
@@ -2949,7 +2963,8 @@ create index if not exists idx_entregas_tarefa on public.entregas_webhook (taref
 -- normalizadas, para não recusar por coincidência de palavra curta. Não é
 -- prova de isolamento (REV-017): só pega cópia do texto. A prova é o teste
 -- por canal (CTRL-004, politicas-rls.md 11.2). Linha sem tarefa_id (aviso sem
--- registro, como lembretes) não tem com o que comparar.
+-- registro, como lembretes) não tem com o que comparar. A entidade numérica
+-- aceita zeros à esquerda e a falta do ponto e vírgula final, como o HTML.
 create or replace function privado.normalizar_texto_saida(p_texto text) returns text
 language plpgsql immutable set search_path = ''
 as $$
@@ -2966,8 +2981,9 @@ begin
   v := regexp_replace(v, '<[^>]*>', ' ', 'g');
   -- REV-028 (terceira rodada): entidades HTML. Letras acentuadas nomeadas
   -- (&atilde;, &Ccedil; ...) viram a letra base, já que o acento sai depois;
-  -- as demais nomeadas comuns, pelo caractere ASCII equivalente.
-  v := regexp_replace(v, '&([A-Za-z])(acute|grave|circ|tilde|uml|cedil|ring|slash);', '\1', 'g');
+  -- as demais nomeadas comuns, pelo caractere ASCII equivalente. Sem caixa
+  -- (&ATILDE; também), porque comparar a mais só custa um falso positivo.
+  v := regexp_replace(v, '&([A-Za-z])(acute|grave|circ|tilde|uml|cedil|ring|slash);', '\1', 'gi');
   v := regexp_replace(v, '&(nbsp|ensp|emsp|thinsp);', ' ', 'gi');
   v := regexp_replace(v, '&(ndash|mdash|minus|hyphen);', '-', 'gi');
   v := regexp_replace(v, '&(lsquo|rsquo|sbquo|apos);', '''', 'gi');
@@ -3026,10 +3042,38 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_texto text;
+  v_texto  text;
+  v_motivo text;
 begin
   if new.tarefa_id is null then
     return new;
+  end if;
+  -- REV-031: linha bloqueada não volta para a fila. Só pode ser descartada
+  -- (painel técnico); qualquer outra mudança de estado é ignorada.
+  if tg_op = 'UPDATE' and old.estado = 'bloqueada_nota_privada' then
+    if new.estado <> 'descartado' then
+      new.estado := old.estado;
+    end if;
+    new.motivo_bloqueio := old.motivo_bloqueio;
+    if tg_table_name = 'fila_envios' then
+      new.corpo := old.corpo; new.assunto := old.assunto;
+    else
+      new.carga := old.carga;
+    end if;
+    return new;
+  end if;
+  -- Troca só de estado (despachante marcando enviando, enviado, falhou) não
+  -- compara de novo: a linha já passou pelo gatilho quando o conteúdo foi
+  -- gravado, e uma nota privada escrita depois não pode reescrever o que já
+  -- saiu.
+  if tg_op = 'UPDATE' then
+    if tg_table_name = 'fila_envios' then
+      if new.corpo is not distinct from old.corpo and new.assunto is not distinct from old.assunto then
+        return new;
+      end if;
+    elsif new.carga is not distinct from old.carga then
+      return new;
+    end if;
   end if;
   -- Um ramo por tabela: em plpgsql, uma expressão só que citasse
   -- new.assunto e new.carga falharia na tabela que não tem a coluna.
@@ -3044,42 +3088,109 @@ begin
        where jsonb_typeof(x) = 'string'), '');
   end if;
   v_texto := privado.normalizar_texto_saida(v_texto);
-  if exists (
-    -- REV-028: a árvore inteira do registro (raiz, filhas e netas, o que
-    -- inclui as irmãs de uma SCTASK) e os registros vinculados a ela.
-    -- Nota de registro sem parentesco nem vínculo não é comparada: a prova
-    -- de isolamento é o teste por canal (CTRL-004, politicas-rls.md 11.2).
-    with recursive subida as (
-      select t.id, t.pai_id from public.tarefas t where t.id = new.tarefa_id
-      union all
-      select p.id, p.pai_id from public.tarefas p join subida s on p.id = s.pai_id
-    ), arvore as (
-      select s.id from subida s where s.pai_id is null
-      union
-      select f.id from public.tarefas f join arvore a on f.pai_id = a.id
-    ), alvo as (
-      select a.id from arvore a
-      union select new.tarefa_id
-      union select v.destino_id from public.vinculos_tarefas v join arvore a on a.id = v.origem_id
-      union select v.origem_id from public.vinculos_tarefas v join arvore a on a.id = v.destino_id
-    ), textos as (
-      select privado.normalizar_texto_saida(n.corpo) as x from public.notas_privadas n join alvo on alvo.id = n.tarefa_id
-      union all
-      select privado.normalizar_texto_saida(v.corpo_anterior) from public.versoes_notas_privadas v join alvo on alvo.id = v.tarefa_id
-    )
-    select 1 from textos where char_length(x) >= 12 and strpos(v_texto, x) > 0
-  ) then
-    raise exception 'conteúdo de saída contém nota privada do registro %', new.tarefa_id
-      using errcode = '42501';
+  -- REV-028: a árvore inteira do registro (raiz, filhas e netas, o que
+  -- inclui as irmãs de uma SCTASK) e os registros vinculados a ela.
+  -- Nota de registro sem parentesco nem vínculo não é comparada: a prova
+  -- de isolamento é o teste por canal (CTRL-004, politicas-rls.md 11.2).
+  with recursive subida as (
+    select t.id, t.pai_id from public.tarefas t where t.id = new.tarefa_id
+    union all
+    select p.id, p.pai_id from public.tarefas p join subida s on p.id = s.pai_id
+  ), arvore as (
+    select s.id from subida s where s.pai_id is null
+    union
+    select f.id from public.tarefas f join arvore a on f.pai_id = a.id
+  ), alvo as (
+    select a.id from arvore a
+    union select new.tarefa_id
+    union select v.destino_id from public.vinculos_tarefas v join arvore a on a.id = v.origem_id
+    union select v.origem_id from public.vinculos_tarefas v join arvore a on a.id = v.destino_id
+  ), textos as (
+    select 'nota privada ' || n.id as ref, privado.normalizar_texto_saida(n.corpo) as x
+      from public.notas_privadas n join alvo on alvo.id = n.tarefa_id
+    union all
+    select 'versão anterior da nota privada ' || v.nota_id, privado.normalizar_texto_saida(v.corpo_anterior)
+      from public.versoes_notas_privadas v join alvo on alvo.id = v.tarefa_id
+  )
+  select ref into v_motivo from textos where char_length(x) >= 12 and strpos(v_texto, x) > 0
+   order by ref limit 1;
+  if v_motivo is not null then
+    -- REV-031: a recusa nunca desfaz a ação de quem gerou o evento. A linha
+    -- fica na fila, bloqueada, sem nova tentativa (o índice de pendentes não
+    -- inclui o estado), com o motivo pelo id da nota, nunca pelo texto. O
+    -- conteúdo é substituído para que o texto da nota não fique copiado numa
+    -- tabela lida pelo painel técnico. O alerta ao coordenador sai pelo
+    -- gatilho de depois (privado.alertar_bloqueio_saida).
+    new.estado := 'bloqueada_nota_privada';
+    new.motivo_bloqueio := left('conteúdo continha texto da ' || v_motivo || ' (registro ' || new.tarefa_id || ')', 300);
+    if tg_table_name = 'fila_envios' then
+      new.assunto := null;
+      new.corpo := '[conteúdo retido: bloqueado por conter texto de nota privada]';
+    else
+      new.carga := jsonb_build_object('retido', true, 'motivo', 'bloqueada_nota_privada');
+    end if;
   end if;
   return new;
 end;
 $$;
 revoke execute on function privado.recusar_nota_privada_na_saida() from public, anon, authenticated;
-create or replace trigger trg_fila_envios_sem_nota_privada before insert or update of corpo, assunto on public.fila_envios
+create or replace trigger trg_fila_envios_sem_nota_privada before insert or update of corpo, assunto, estado on public.fila_envios
   for each row execute function privado.recusar_nota_privada_na_saida();
-create or replace trigger trg_entregas_webhook_sem_nota_privada before insert or update of carga on public.entregas_webhook
+create or replace trigger trg_entregas_webhook_sem_nota_privada before insert or update of carga, estado on public.entregas_webhook
   for each row execute function privado.recusar_nota_privada_na_saida();
+
+-- REV-031: alerta no app aos coordenadores ativos do grupo atribuído do
+-- registro quando uma linha de saída fica bloqueada. Sem coordenador ativo,
+-- avisa os administradores (mesmo desvio da RN-326). Só avisa perfis do mesmo
+-- lote do registro (registro real: perfis reais; REV-014, REV-029). O texto
+-- cita só o número do registro e o canal, nunca o conteúdo.
+create or replace function privado.alertar_bloqueio_saida() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_grupo  bigint;
+  v_numero text;
+  v_canal  text;
+  v_lote   uuid;
+begin
+  if new.estado <> 'bloqueada_nota_privada'
+     or (tg_op = 'UPDATE' and old.estado = 'bloqueada_nota_privada') then
+    return null;
+  end if;
+  select t.grupo_atribuido_id, t.numero, t.lote_demo_id into v_grupo, v_numero, v_lote
+    from public.tarefas t where t.id = new.tarefa_id;
+  v_canal := case when tg_table_name = 'fila_envios' then 'mensagem de ' || (to_jsonb(new) ->> 'canal') else 'webhook' end;
+  insert into public.notificacoes_app (destinatario_id, tarefa_id, titulo, texto)
+  select d.usuario_id, new.tarefa_id,
+         left('Saída bloqueada em ' || coalesce(v_numero, 'registro'), 200),
+         left('Uma ' || v_canal || ' de ' || coalesce(v_numero, 'registro')
+              || ' foi bloqueada por conter texto de nota privada e não será enviada. Veja o painel técnico ('
+              || tg_table_name || ' ' || new.id || ').', 1000)
+    from (
+      select m.usuario_id
+        from public.membros_grupo m join public.perfis p on p.id = m.usuario_id
+       where m.grupo_id = v_grupo and m.eh_coordenador and p.ativo and p.anonimizado_em is null
+         and p.lote_demo_id is not distinct from v_lote
+      union
+      select pu.usuario_id
+        from public.papeis_usuario pu join public.perfis p on p.id = pu.usuario_id
+       where pu.papel = 'administrador' and p.ativo and p.anonimizado_em is null
+         and p.lote_demo_id is not distinct from v_lote
+         and not exists (
+           select 1 from public.membros_grupo m join public.perfis p2 on p2.id = m.usuario_id
+            where m.grupo_id = v_grupo and m.eh_coordenador and p2.ativo and p2.anonimizado_em is null
+              and p2.lote_demo_id is not distinct from v_lote)
+    ) d;
+  return null;
+end;
+$$;
+revoke execute on function privado.alertar_bloqueio_saida() from public, anon, authenticated;
+create or replace trigger trg_fila_envios_alerta_bloqueio after insert or update of estado on public.fila_envios
+  for each row execute function privado.alertar_bloqueio_saida();
+create or replace trigger trg_entregas_webhook_alerta_bloqueio after insert or update of estado on public.entregas_webhook
+  for each row execute function privado.alertar_bloqueio_saida();
 
 -- Execuções de jobs periódicos (SLA, despachante, processador de entradas,
 -- expurgo, dump): base dos runbooks RB-04 e RB-05. Mecanismo em L-008.

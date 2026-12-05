@@ -115,7 +115,7 @@ Execução abandonada (instância caiu) fica registrada como `resultado = 'erro'
 | Execução presa | Linha `em_execucao` mais velha que 3 vezes a duração máxima do job vira `erro` com `erro = 'abandonada'` no início da próxima execução, que então prossegue |
 | Jobs de alta frequência | O `tique` grava uma linha por execução com `nome = 'tique'` e as contagens de cada etapa (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`) em `detalhes`; o `pg_cron` de SLA grava `nome = 'sla'`. Não usam exclusão mútua (o `skip locked` permite execuções paralelas) e ficam fora do predicado de `uq_execucoes_job_em_execucao`; gravam uma linha só, no fim da execução, já com o resultado final (`ok`, `parcial` ou `erro`). São 1.440 linhas por dia por job no Pro, cerca de 90 mil em 30 dias: volume pequeno, e toda execução prova vida |
 | Retenção | 30 dias (job `retencao_lgpd`) |
-| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, com a idade da última execução `ok` de `tique` e `sla`; `/api/saude` (RNF-087), anônima, devolve só o estado (`ok`, `degradado`, `falha`), conforme observabilidade-e-operacao.md SD-087 |
+| Leitura | Painel técnico do administrador (RNF-088) por função `security definer` restrita a `administrador`, com a idade da última execução `ok` de `tique` e `sla` e a lista de linhas `bloqueada_nota_privada` de `fila_envios` e `entregas_webhook` (registro, canal, `motivo_bloqueio`, data; sem corpo nem carga), com a ação de descartar (REV-031); `/api/saude` (RNF-087), anônima, devolve só o estado (`ok`, `degradado`, `falha`), conforme observabilidade-e-operacao.md SD-087 |
 
 ### SD-108. Vigia mútuo (MVP)
 
@@ -395,8 +395,9 @@ A tela calcula percentual e tempo restante com a porta TypeScript (`consumido_at
 | Jitter | `atraso = base * (0,8 + 0,4 * aleatório())` (variação de 20%, a mesma de RN-596) | Igual |
 | Esgotou | `estado = 'dead_letter'` (já previsto no esquema), fica 30 dias | Idem (RN-598) |
 | Supressão | `estado = 'suprimida'` quando o destinatário perdeu acesso entre o fan-out e o envio (RN-583) | Assinatura desativada: eventos novos não são enfileirados (RN-597) |
+| Bloqueio por nota privada (REV-031) | `estado = 'bloqueada_nota_privada'` com `motivo_bloqueio` (id da nota, nunca o texto), gravado pelo gatilho `privado.recusar_nota_privada_na_saida` sem desfazer a ação de origem; corpo e assunto trocados por aviso de retenção; nenhuma nova tentativa (o estado fica fora de `idx_fila_envios_pendentes`); só pode ir a `descartado`; alerta no app aos coordenadores ativos do grupo do registro (sem coordenador, aos administradores) | Igual, com a carga trocada por `{"retido": true, "motivo": "bloqueada_nota_privada"}` e fora de `idx_entregas_pendentes` |
 | Desativação | Não se aplica; falhas em série de um canal geram alerta técnico (RNF-089) | 20 falhas definitivas ou mortas seguidas, ou nenhum sucesso em 72 h com pendentes: `desativada_por_falhas` (RN-597); usa `webhooks_saida.estado` e `falhas_consecutivas`, já no esquema, e `ultimo_sucesso_em` (SD-140) |
-| Reenvio manual | Administrador reenvia linha `dead_letter` ou `falhou`: volta a `pendente`, `tentativas` zera, mesmo `id_evento` | RN-598: mesmo `id_evento`, conteúdo atual da projeção pública, `X-FeedSM-Tentativa` incrementado |
+| Reenvio manual | Administrador reenvia linha `dead_letter` ou `falhou`: volta a `pendente`, `tentativas` zera, mesmo `id_evento`. Linha `bloqueada_nota_privada` não tem reenvio | RN-598: mesmo `id_evento`, conteúdo atual da projeção pública, `X-FeedSM-Tentativa` incrementado |
 | Concorrência | SD-109, lote de 50, reserva de 120 s | SD-109, lote de 20, reserva de 60 s (timeout de 10 s por entrega, RN-595) |
 | Segurança | Conteúdo já montado pelo serializador; nenhum anexo de nota privada | SSRF conferido a cada entrega (RN-595), HMAC (CTRL-017) |
 
@@ -422,6 +423,8 @@ export function proximaTentativa(tentativa: number, escada: readonly number[], a
 **Dado** a nota pública da agente Juliana Prates no INC0004512 (P3) às 10h00 e outra às 10h01, **Quando** o tique roda às 10h03, **Então** a solicitante Marina Costa recebe um único e-mail "2 atualizações em INC0004512", e `fila_envios` tem uma linha `enviado` com as duas chaves de evento em `detalhes`.
 
 **Dado** o provedor de e-mail respondendo 503 por 40 minutos, **Quando** chegam 30 notificações nesse intervalo, **Então** nenhuma tela fica bloqueada, as linhas ficam em `falhou` com a próxima tentativa agendada, e todas saem em até 30 minutos depois da volta do provedor, sem duplicado.
+
+**Dado** a agente Juliana Prates que gravou como nota privada do INC0004512 a assinatura padrão da equipe, **Quando** ela resolve o chamado e o aviso de resolução contém a assinatura, **Então** o INC fica resolvido, a linha de `fila_envios` fica `bloqueada_nota_privada` com o id da nota em `motivo_bloqueio`, nenhuma tentativa de envio acontece, a coordenadora do grupo recebe o aviso no app e o painel técnico mostra a linha (REV-031).
 
 **Dado** duas instâncias do tique rodando ao mesmo tempo depois de uma reentrega do Schedules, **Quando** as duas reservam a fila, **Então** cada linha é enviada uma vez, porque a segunda instância não enxerga as linhas reservadas pela primeira.
 
@@ -562,6 +565,7 @@ Lista para a reconciliação de `05-dados/esquema-sql-inicial.sql` e `modelo-de-
 | `eventos_atividade` | `id_evento uuid not null default gen_random_uuid()`, `despachado_em timestamptz` e índice parcial `where despachado_em is null` | Outbox (SD-100, SD-119); o `id_evento` é copiado para `fila_envios` e `entregas_webhook` |
 | `fila_envios` | Já tem `id_evento`, `unique (id_evento, canal, destino)`, `dead_letter`, `suprimida` e `motivo_supressao`. Falta: `detalhes jsonb` (eventos agrupados por RN-599) e o índice parcial `idx_fila_envios_pendentes` cobrir `enviando` | RN-599, SD-109 |
 | `entregas_webhook` | Já tem `id_evento`, `enviando`, `dead_letter` e `ultimo_erro`. Falta: índice parcial `idx_entregas_pendentes` cobrir `enviando` | SD-109 |
+| `fila_envios` e `entregas_webhook` | Estado `bloqueada_nota_privada` e coluna `motivo_bloqueio text` (até 300 caracteres), já aplicados no esquema na quarta rodada da revisão, com os gatilhos `privado.recusar_nota_privada_na_saida` e `privado.alertar_bloqueio_saida` | REV-031 |
 | `webhooks_saida` | Já tem `estado` e `falhas_consecutivas`. Falta: `ultimo_sucesso_em timestamptz` (regra das 72 horas), `segredo_nonce bytea` e `versao_chave smallint` | RN-597; ADR 0023 |
 | `relogios_sla` | Colunas de SD-112 e índice `(proximo_marco_em) where proximo_marco_em is not null`; índice `idx_relogios_sla_vencimento` pode ser substituído pelo de marco | RN-308, RN-319, RN-321 |
 | `definicoes_sla` | Padrão de `alerta_percentuais` para `'{50,75}'` (SD-116) | RN-323 a RN-325 |

@@ -46,11 +46,22 @@ Tabelas: o DDL está em [esquema-sql-inicial.sql](../05-dados/esquema-sql-inicia
 
 | Tabela | Uma linha por | Colunas principais |
 | --- | --- | --- |
-| `fila_envios` | evento, canal (`email`, `slack`, `teams`) e destino | `id_evento`, `tipo_evento`, `canal`, `destino`, `destinatario_id`, `tarefa_id`, `nota_publica_id`, `assunto`, `corpo`, `estado` (`pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`), `motivo_supressao`, `tentativas`, `proxima_tentativa_em`, `ultimo_erro`; única em `(id_evento, canal, destino)` |
-| `entregas_webhook` | evento e webhook assinante | `id_evento`, `webhook_id`, `evento` (allowlist da seção 5.1), `tarefa_id`, `carga`, `estado` (`pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`), `tentativas`, `status_http`, `ultimo_erro`, `proxima_tentativa_em`; única em `(id_evento, webhook_id)` |
+| `fila_envios` | evento, canal (`email`, `slack`, `teams`) e destino | `id_evento`, `tipo_evento`, `canal`, `destino`, `destinatario_id`, `tarefa_id`, `nota_publica_id`, `assunto`, `corpo`, `estado` (`pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada`), `motivo_supressao`, `motivo_bloqueio`, `tentativas`, `proxima_tentativa_em`, `ultimo_erro`; única em `(id_evento, canal, destino)` |
+| `entregas_webhook` | evento e webhook assinante | `id_evento`, `webhook_id`, `evento` (allowlist da seção 5.1), `tarefa_id`, `carga`, `estado` (`pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada`), `motivo_bloqueio`, `tentativas`, `status_http`, `ultimo_erro`, `proxima_tentativa_em`; única em `(id_evento, webhook_id)` |
 | `notificacoes_app` | pessoa e evento | `destinatario_id`, `tarefa_id`, `titulo`, `texto`, `lida_em` |
 
-As três tabelas têm RLS ligada. `fila_envios` e `entregas_webhook` não têm grant para usuários: só o servidor lê e grava. Não existe coluna para nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` recusa a linha cujo corpo ou carga contenha o texto de uma nota privada do mesmo registro (defesa no banco, além do serializador único; [politicas-rls.md](../05-dados/politicas-rls.md), seção 8.4).
+As três tabelas têm RLS ligada. `fila_envios` e `entregas_webhook` não têm grant para usuários: só o servidor lê e grava. Não existe coluna para nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` bloqueia a linha cujo corpo ou carga contenha o texto de uma nota privada da árvore do registro ou de registro vinculado (defesa no banco, além do serializador único; [politicas-rls.md](../05-dados/politicas-rls.md), seção 8.4).
+
+**Destino da linha bloqueada (REV-031, decisão da orquestração na quarta rodada da revisão).** O gatilho pode acertar um falso positivo, por exemplo uma assinatura padrão gravada também como nota privada, e por isso não recusa a gravação:
+
+| Ponto | Comportamento |
+| --- | --- |
+| Ação do agente | Nunca é desfeita. A linha da fila nasce na mesma transação da mudança (outbox) e a gravação não falha: o chamado resolvido continua resolvido, a nota pública continua gravada |
+| Linha na fila | Fica em `fila_envios` (ou `entregas_webhook`) com `estado = 'bloqueada_nota_privada'` e `motivo_bloqueio` citando a nota pelo id e o registro (por exemplo, "conteúdo continha texto da nota privada 4182 (registro 10)"), nunca pelo texto. Assunto e corpo (ou a carga do webhook) são trocados por um aviso de retenção, para que o texto da nota não fique copiado numa tabela lida pelo painel técnico |
+| Nova tentativa | Nenhuma. O estado não entra no índice de pendentes do despachante, e o gatilho ignora qualquer troca de estado ou de conteúdo; o único destino possível é `descartado` |
+| Alerta | Aviso no app (`notificacoes_app`) para os coordenadores ativos do grupo atribuído do registro, pelo gatilho `privado.alertar_bloqueio_saida`; sem coordenador ativo, para os administradores (o mesmo desvio da RN-326). O aviso cita só o número do registro, o canal e a linha, nunca o conteúdo |
+| Painel técnico | Lista as linhas bloqueadas das duas filas, com registro, canal, motivo e data, e permite descartar ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-120) |
+| Correção | Quem investiga confere a nota citada no próprio registro. Se o texto veio de um modelo de mensagem, o modelo ou a nota é ajustado; o aviso perdido não é reenviado automaticamente, porque reenviar exigiria montar o conteúdo de novo pelo serializador. Ignorar na comparação as notas iguais a trechos de `modelos_mensagem` fica **a verificar** na Fase 4 |
 
 O disparo segue a ADR 0020 ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-100 a SD-121): o `after()` da requisição despacha na hora o que é P1 ou aprovação; o resto respeita o agrupamento de 2 minutos (RN-599) e sai pelo tique, um Vercel Schedule com alvo `function` a cada minuto no Pro (15 minutos no Hobby, só em desenvolvimento), com as etapas `despacho`, `envios` e `webhooks_saida` registradas em `execucoes_job.detalhes`. Meta de latência: notificação P1 em até 2 minutos do evento.
 

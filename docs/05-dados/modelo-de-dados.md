@@ -434,7 +434,7 @@ O feed pessoal é a função `public.meu_feed()` (politicas-rls.md, seção 5.9)
 
 ## 11. Notificações: fila de saída
 
-`notificacoes_app` é a caixa dentro do app. `fila_envios` é a fila de saída (outbox) de e-mail, Slack e Teams, uma linha por evento, canal e destino (`unique (id_evento, canal, destino)`); `entregas_webhook` é a de webhooks, uma linha por evento e webhook (`unique (id_evento, webhook_id)`). A transação que muda o registro grava as linhas; uma rotina agendada envia, com `tentativas`, `proxima_tentativa_em` (espera exponencial) e `estado`, até `dead_letter`; sem permissão no momento do envio, a linha vai a `suprimida` com `motivo_supressao` (RN-583). Assim uma falha do provedor não desfaz o atendimento, e nenhum envio sai de dentro de um gatilho. O texto é montado só com campos públicos e `nota_publica_id`; não existe coluna nem regra que referencie nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` recusa corpo ou carga com o texto de uma nota privada do mesmo registro. Regras em RN-450 a RN-499; a rotina agendada e o provedor (L-001) ficam para [../07-integracoes/](../07-integracoes/).
+`notificacoes_app` é a caixa dentro do app. `fila_envios` é a fila de saída (outbox) de e-mail, Slack e Teams, uma linha por evento, canal e destino (`unique (id_evento, canal, destino)`); `entregas_webhook` é a de webhooks, uma linha por evento e webhook (`unique (id_evento, webhook_id)`). A transação que muda o registro grava as linhas; uma rotina agendada envia, com `tentativas`, `proxima_tentativa_em` (espera exponencial) e `estado`, até `dead_letter`; sem permissão no momento do envio, a linha vai a `suprimida` com `motivo_supressao` (RN-583). Assim uma falha do provedor não desfaz o atendimento, e nenhum envio sai de dentro de um gatilho. O texto é montado só com campos públicos e `nota_publica_id`; não existe coluna nem regra que referencie nota privada, e o gatilho `privado.recusar_nota_privada_na_saida` bloqueia a linha cujo corpo ou carga tenha o texto de uma nota privada da árvore do registro ou de registro vinculado: `estado = 'bloqueada_nota_privada'`, `motivo_bloqueio` com o id da nota, conteúdo retido, sem nova tentativa e com alerta aos coordenadores do grupo, sem desfazer a ação de origem (REV-031). Regras em RN-450 a RN-499; a rotina agendada e o provedor (L-001) ficam para [../07-integracoes/](../07-integracoes/).
 
 Outbox de domínio (ADR 0020, SD-100 e SD-119): a linha de `eventos_atividade` gravada na mesma transação da mudança é o evento. Ela nasce com `id_evento` (único) e `despachado_em` nulo; o despachante lê as não despachadas pelo índice parcial `idx_eventos_nao_despachados`, grava as linhas de `fila_envios`, `notificacoes_app` e `entregas_webhook` com o mesmo `id_evento` e marca `despachado_em`. `fila_envios.detalhes` guarda as chaves dos eventos absorvidos pelo agrupamento de RN-599. Avisos que não nascem de mudança de registro (lembrete de aprovação, aviso de fechamento automático, aviso de carrinho, cota e webhook desativado) não passam por `eventos_atividade`: o job grava a chave em `lembretes_enviados` e, só se a chave for nova, a linha de `fila_envios` com `tipo_evento` `aprovacao.lembrete`, `incidente.aviso_fechamento`, `carrinho.aviso_expiracao`, `instalacao.cota` ou `webhook.desativado`. `fila_envios`, `entregas_webhook`, `eventos_atividade` e `eventos_recebidos` guardam o `id_correlacao` da requisição que as criou (padrão `privado.id_correlacao_atual()`, que devolve nulo para valor ausente ou malformado). Os índices de pendentes incluem `enviando`, para a reserva vencida voltar à fila (SD-109).
 
@@ -620,7 +620,7 @@ Metadados de cada arquivo anexado. O arquivo fica no bucket privado `anexos` do 
 | `nota_publica_id` | bigint | sim | não se aplica | Nota pública relacionada. FK para `notas_publicas`. |
 | `nota_privada_id` | bigint | sim | não se aplica | Nota privada a que o anexo pertence. FK para `notas_privadas`. |
 | `visibilidade` | text | não | não se aplica | Pública ou interna; interna quando ligada a nota privada. Valores: `publica`, `interna`. |
-| `caminho` | text | não | não se aplica | Caminho do objeto no Storage, gerado pelo servidor. |
+| `caminho` | text | não | não se aplica | Caminho do objeto no Storage, gerado pelo servidor. Único. Check (REV-030): só `tarefas/<tarefa_id>/<nome>`, com o id do próprio registro e nome de letras, dígitos, ponto, hífen e sublinhado que começa por letra ou dígito; recusa `..`, barra dupla, barra inicial e subpasta. |
 | `nome_original` | text | não | não se aplica | Nome do arquivo como enviado (exibição apenas). |
 | `mime` | text | não | não se aplica | Tipo MIME conferido pelos bytes. |
 | `tamanho` | integer | não | não se aplica | Tamanho em bytes (até 25 MB, P-015). |
@@ -876,7 +876,8 @@ Cada tentativa de entrega de um webhook de saída, com carga, estado e status HT
 | `evento` | text | não | não se aplica | Evento que dispara ou que foi registrado. Valores: `incidente.criado`, `incidente.atualizado`, `incidente.resolvido`, `incidente.fechado`, `nota_publica.criada`, `requisicao.criada`, `item_requisicao.atualizado`, `aprovacao.decidida`, `mudanca.agendada`, `mudanca.fechada`. |
 | `tarefa_id` | bigint | sim | não se aplica | Registro a que a linha pertence. FK para `tarefas`. |
 | `carga` | jsonb | não | não se aplica | Corpo JSON recebido ou enviado. |
-| `estado` | text | não | `'pendente'::text` | Estado atual. Valores: `pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`. |
+| `estado` | text | não | `'pendente'::text` | Estado atual. Valores: `pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada` (REV-031). |
+| `motivo_bloqueio` | text | sim | não se aplica | Por que a entrega foi bloqueada: id da nota privada e do registro, nunca o texto (REV-031). Até 300 caracteres. |
 | `tentativas` | smallint | não | `0` | Número de tentativas feitas. |
 | `status_http` | smallint | sim | não se aplica | Status HTTP da resposta. |
 | `ultimo_erro` | text | sim | não se aplica | Último erro do provedor, sem dado pessoal. |
@@ -1019,8 +1020,9 @@ Fila de saída (outbox) de e-mail, Slack e Teams, processada por rotina agendada
 | `modelo_id` | bigint | sim | não se aplica | Modelo. FK para `modelos_mensagem`. |
 | `assunto` | text | sim | não se aplica | Assunto da mensagem. |
 | `corpo` | text | não | não se aplica | Corpo final renderizado, só com conteúdo público. |
-| `estado` | text | não | `'pendente'::text` | Situação do envio. Valores: `pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`. |
+| `estado` | text | não | `'pendente'::text` | Situação do envio. Valores: `pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada` (REV-031: sem nova tentativa, só pode ir a `descartado`). |
 | `motivo_supressao` | text | sim | não se aplica | Por que a entrega foi suprimida (RN-583). |
+| `motivo_bloqueio` | text | sim | não se aplica | Por que a linha foi bloqueada: id da nota privada e do registro, nunca o texto (REV-031). Até 300 caracteres. |
 | `tentativas` | smallint | não | `0` | Número de tentativas feitas. |
 | `proxima_tentativa_em` | timestamptz | não | `now()` | Quando a rotina tenta de novo (espera exponencial). |
 | `ultimo_erro` | text | sim | não se aplica | Último erro do provedor, sem dado pessoal. |

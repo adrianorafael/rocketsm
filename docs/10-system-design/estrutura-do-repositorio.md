@@ -274,11 +274,11 @@ Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho �
 | `/redefinir-senha` | Nova senha, sem token no caminho | Anônimo com sessão de recuperação | Skill R15 |
 | `/aceitar-convite` | Definir senha a partir do convite | Anônimo com sessão do convite | 06-acessos |
 | `/api/autenticacao/confirmar` | Troca do código ou `token_hash` do Supabase Auth por sessão e redireciona (parâmetros e fluxo a verificar em https://supabase.com/docs/guides/auth/server-side/nextjs) | Anônimo | Nova |
-| `/trocar-senha` | Troca de senha, inclusive a obrigatória no primeiro login | Sessão | 06-acessos |
+| `/trocar-senha` | Troca de senha, inclusive a obrigatória no primeiro login, que não pede a senha atual (P-043) | Sessão | 06-acessos, RN-508 |
 | `/configurar-segundo-fator`, `/confirmar-segundo-fator` | MFA TOTP | Sessão | 06-acessos |
 | `/configuracao-inicial` | Assistente do primeiro administrador | Admin | bootstrap-do-primeiro-admin |
 | `/meu-perfil` | Dados e preferências da pessoa | Sessão | RF-420 |
-| `/meu-perfil/seguranca` | Senha, MFA, sessões | Sessão | 06-acessos (`/minha-conta/seguranca`) |
+| `/meu-perfil/seguranca` | Senha, MFA (troca do aplicativo, remoção só sem exigência), sessões e "Sair dos outros dispositivos" | Sessão | RF-429, RN-510, P-042 |
 | `/meu-perfil/preferencias` | Página inicial, fuso, notificações | Sessão | RF-424 |
 | `/meu-perfil/integracoes` | Vínculos de Slack | Sessão | RN-589 |
 | `/meu-perfil/vincular-slack` | Confirmação do vínculo (SD-063) | Sessão | RN-588 |

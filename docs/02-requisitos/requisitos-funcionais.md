@@ -2956,12 +2956,14 @@ Regras de referência: `03-regras-de-negocio/kanban-conhecimento-relatorios-e-bu
 
 - **Fase:** MVP
 - **Papéis:** todos os usuários
-- **Regras:** RN-504, RN-510 (autenticacao-e-papeis)
-- **Descrição:** em "Meu perfil": trocar senha (encerra as outras sessões), cadastrar ou remover fator de MFA (quando ligado), "Sair de todos os outros dispositivos" e últimos acessos (data e IP aproximado).
+- **Regras:** RN-504, RN-510 (autenticacao-e-papeis); P-041, P-042, P-043
+- **Descrição:** em "Meu perfil", rota `/meu-perfil/seguranca`: trocar senha (encerra as outras sessões); cadastrar o fator de MFA, trocar o aplicativo autenticador com nova verificação e remover o fator só quando a política da instalação não exige MFA; "Sair dos outros dispositivos" (encerra as demais sessões e mantém a atual); lista de sessões com navegador, sistema, cidade aproximada e acessos dos últimos 30 dias. Sem códigos de recuperação de MFA no MVP: quem perde o aplicativo pede ao administrador a remoção do fator (P-041). A troca obrigatória de senha do primeiro login fica em `/trocar-senha` e não pede a senha atual (P-043).
 
 **Critérios de aceite**
 
 - **Dado** Carla com sessões no notebook e no celular, **Quando** troca a senha no notebook, **Então** a sessão do celular é encerrada e a do notebook continua.
+- **Dado** Carla com sessões no notebook e no celular, **Quando** clica em "Sair dos outros dispositivos" no notebook, **Então** a sessão do celular é encerrada e a do notebook continua.
+- **Dado** a política que exige MFA para o papel `agente`, **Quando** o agente Carlos abre `/meu-perfil/seguranca`, **Então** vê "Trocar aplicativo" e não vê "Remover fator".
 
 ### RF-430 Fuso e formato pessoais
 

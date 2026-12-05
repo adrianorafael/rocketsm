@@ -161,9 +161,11 @@ Expressão regular personalizada e consulta a dado externo são fase 2.
 
 ### RN-070. Limite do carrinho (MVP)
 
-**Regra.** Um carrinho tem no máximo 20 linhas e, somando beneficiários e quantidades, gera no máximo 50 RITM numa submissão. Acima disso: "O carrinho tem limite de 20 itens. Envie este pedido e comece outro."
+**Regra.** Um carrinho tem no máximo 20 linhas e, somando beneficiários e quantidades, gera no máximo 50 itens (RITM) numa submissão. Acima de qualquer um dos dois limites: "O carrinho aceita até 20 linhas ou 50 itens. Envie este pedido e comece outro." O aviso aparece no carrinho e também na página do item, ao tentar adicionar, antes de gravar a linha (P-044).
 
-**Aceite.** **Dado** um carrinho com 20 linhas, **Quando** Ana tenta adicionar mais um item, **Então** recebe a mensagem acima e o item não é adicionado.
+**Aceite.** **Dado** um carrinho com 20 linhas, **Quando** Ana tenta adicionar mais um item na página do item, **Então** recebe a mensagem acima ali mesmo e o item não é adicionado.
+
+**Dado** um carrinho com 3 linhas que somam 48 itens, **Quando** Ana tenta adicionar uma linha "por pessoa" com 5 beneficiários, **Então** recebe a mesma mensagem e a linha não é adicionada.
 
 ### RN-071. Beneficiários diferentes por linha (MVP)
 

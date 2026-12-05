@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Ensaio do banco: sobe um Postgres local temporário, aplica o esquema e as
+# políticas (duas vezes, para conferir que reexecutam), roda a bateria e os
+# ataques da revisão independente e devolve código de saída diferente de
+# zero se qualquer passo falhar ou se qualquer verificação ficar falsa.
+#
+# Uso: qa/banco/rodar.sh [--sem-ataques] [--manter]
+#   --sem-ataques  roda só a bateria
+#   --manter       não apaga a pasta temporária (para inspecionar o log)
+# Variáveis opcionais: PG_BIN (pasta do initdb e do pg_ctl), PG_PORTA,
+# ESQUEMA e POLITICAS (outros arquivos, por exemplo uma versão anterior).
+set -euo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$AQUI/../.." && pwd)"
+ESQUEMA="${ESQUEMA:-$RAIZ/docs/05-dados/esquema-sql-inicial.sql}"
+POLITICAS="${POLITICAS:-$RAIZ/docs/05-dados/politicas-rls.md}"
+ATAQUES=1
+MANTER=0
+for a in "$@"; do
+  case "$a" in
+    --sem-ataques) ATAQUES=0 ;;
+    --manter) MANTER=1 ;;
+    *) echo "argumento desconhecido: $a" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "${PG_BIN:-}" ]; then
+  if command -v pg_config >/dev/null 2>&1 && [ -x "$(pg_config --bindir)/initdb" ]; then
+    PG_BIN="$(pg_config --bindir)"
+  else
+    PG_BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+  fi
+fi
+[ -x "$PG_BIN/initdb" ] || { echo "initdb não encontrado; defina PG_BIN" >&2; exit 2; }
+command -v psql >/dev/null || { echo "psql não encontrado" >&2; exit 2; }
+command -v python3 >/dev/null || { echo "python3 não encontrado" >&2; exit 2; }
+
+PORTA="${PG_PORTA:-$(( 40000 + RANDOM % 20000 ))}"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-qa-banco.XXXXXX")"
+chmod 755 "$TMP"
+
+# O initdb não roda como root: nesse caso o cluster é do usuário postgres.
+COMO=()
+if [ "$(id -u)" -eq 0 ]; then
+  id postgres >/dev/null 2>&1 || { echo "rodando como root sem usuário postgres" >&2; exit 2; }
+  chown postgres "$TMP"
+  COMO=(runuser -u postgres --)
+fi
+
+parar() {
+  if [ -f "$TMP/dados/postmaster.pid" ]; then
+    ${COMO[@]+"${COMO[@]}"} "$PG_BIN/pg_ctl" -D "$TMP/dados" -m immediate -w stop >/dev/null 2>&1 || true
+  fi
+  if [ "$MANTER" -eq 1 ]; then
+    echo "pasta mantida: $TMP"
+  else
+    rm -rf "$TMP"
+  fi
+}
+trap parar EXIT
+
+${COMO[@]+"${COMO[@]}"} "$PG_BIN/initdb" -D "$TMP/dados" -A trust -U postgres -E UTF8 --locale=C >"$TMP/initdb.log" 2>&1
+${COMO[@]+"${COMO[@]}"} "$PG_BIN/pg_ctl" -D "$TMP/dados" -l "$TMP/postgres.log" -w \
+  -o "-p $PORTA -k $TMP -c listen_addresses=" start >/dev/null
+
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORTA" -U postgres)
+
+# Blocos ```sql de politicas-rls.md, na ordem do documento.
+python3 - "$POLITICAS" "$TMP/politicas.sql" <<'PY'
+import re, sys
+texto = open(sys.argv[1], encoding='utf-8').read()
+blocos = re.findall(r"```sql\n(.*?)```", texto, re.S)
+open(sys.argv[2], 'w', encoding='utf-8').write("\n".join(blocos))
+print('blocos sql de politicas-rls.md:', len(blocos))
+PY
+
+"${PSQL[@]}" -d postgres -c "create database t" >/dev/null
+"${PSQL[@]}" -d t -f "$AQUI/stubs.sql" >/dev/null
+for i in 1 2; do
+  "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$ESQUEMA" >"$TMP/esquema_$i.log" 2>&1 \
+    || { echo "erro ao aplicar o esquema (vez $i):" >&2; tail -20 "$TMP/esquema_$i.log" >&2; exit 1; }
+  "${PSQL[@]}" -d t -c "set client_min_messages = warning" -f "$TMP/politicas.sql" >"$TMP/politicas_$i.log" 2>&1 \
+    || { echo "erro ao aplicar as políticas (vez $i):" >&2; tail -20 "$TMP/politicas_$i.log" >&2; exit 1; }
+  echo "esquema e políticas aplicados (vez $i)"
+done
+
+# Bateria: helpers.sql cria o harness (schema teste); bateria.sql grava cada
+# verificação em teste.r. ON_ERROR_STOP faz um erro de SQL abortar o ensaio.
+PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+  -f "$AQUI/helpers.sql" -f "$AQUI/bateria.sql" >"$TMP/bateria.log" 2>&1 \
+  || { echo "erro de SQL na bateria:" >&2; tail -20 "$TMP/bateria.log" >&2; exit 1; }
+grep -E '^(TOTAL|FALHOU)' "$TMP/bateria.log" || true
+
+if [ "$ATAQUES" -eq 1 ]; then
+  for f in ataques ataques2 ataques3 ataques4; do
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/ataques/$f.sql" >"$TMP/$f.log" 2>&1 \
+      || { echo "erro de SQL em ataques/$f.sql:" >&2; tail -20 "$TMP/$f.log" >&2; exit 1; }
+  done
+fi
+
+RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
+read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
+"${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
+echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"
+[ "$FALHOU" -eq 0 ] && [ "$TOTAL" -gt 0 ]

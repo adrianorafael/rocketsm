@@ -49,7 +49,8 @@ Este documento define como as pessoas entram no FeedSM (e-mail e senha de fábri
   3. Funções sensíveis (`decidir_aprovacao`, conceder papel, anonimizar) conferem `mfa_satisfeito()` dentro.
 - Padrão de fábrica: nenhuma exigência (P-006, D-004), com aviso persistente no painel enquanto `administrador` não estiver na lista (R-002). Recomendação escrita na tela: ligar para `administrador`, `coordenador`, `gestor_de_mudancas` e `agente`.
 - Ao ligar MFA para um papel, quem ainda não tem fator recebe o fluxo de cadastro no próximo acesso; não há período de carência no MVP.
-- Perda do dispositivo: o administrador remove os fatores da pessoa pela tela de usuários; a chamada do Auth Admin API para isso fica **a verificar** em [supabase.com/docs/reference/javascript/auth-mfa-api](https://supabase.com/docs/reference/javascript/auth-mfa-api). A ação exige `aal2` de quem executa e vai para a auditoria.
+- Perda do dispositivo: **sem códigos de recuperação no MVP** (P-041; ficam para a Fase 2). O único caminho de recuperação é o administrador remover os fatores da pessoa pela tela de usuários; no próximo login a pessoa cadastra o fator de novo (se o papel exige MFA, o fluxo de cadastro abre sozinho). A tela de confirmação do segundo fator mostra "Perdeu o acesso ao aplicativo? Fale com o administrador" no lugar de um link de código de recuperação. A chamada do Auth Admin API para remover o fator fica **a verificar** em [supabase.com/docs/reference/javascript/auth-mfa-api](https://supabase.com/docs/reference/javascript/auth-mfa-api). A ação exige `aal2` de quem executa e vai para a auditoria.
+- Pela própria pessoa, em `/meu-perfil/seguranca` (RN-510, RF-429, P-042): **trocar o aplicativo autenticador** exige nova verificação (código do fator atual, sessão em `aal2`, e depois o código do fator novo antes de remover o antigo); **remover o fator** só aparece quando a política da instalação não exige MFA para nenhum papel da pessoa.
 - O hook "MFA Verification Attempt" (limitar tentativas) só existe nos planos Teams e Enterprise ([supabase.com/docs/guides/auth/auth-hooks](https://supabase.com/docs/guides/auth/auth-hooks)): o FeedSM não depende dele.
 
 ## 3. Ciclo de vida da conta
@@ -84,7 +85,7 @@ Ligar o hook no painel do Supabase é passo manual fora dos três comandos da R9
 | Origem da conta | Primeiro acesso |
 | --- | --- |
 | Convite | Define a senha no link; se o papel exige MFA, cadastra o fator; vai para a página inicial escolhida (feed por padrão, D-011). |
-| Criada pelo administrador com senha provisória ou importada por CSV | `app_metadata.deve_trocar_senha = true`; o layout logado e cada Server Action redirecionam para `/trocar-senha` até a troca (padrão da skill, bootstrap §3). A troca zera a marca pelo servidor e encerra as outras sessões. |
+| Criada pelo administrador com senha provisória ou importada por CSV | `app_metadata.deve_trocar_senha = true`; o layout logado e cada Server Action redirecionam para `/trocar-senha` até a troca (padrão da skill, bootstrap §3). A tela pede só a senha nova e a confirmação, sem a senha atual (P-043). A troca zera a marca pelo servidor e encerra as outras sessões. |
 | SSO com provisionamento sob demanda | Perfil criado com papel `solicitante` e dados do provedor; tela de boas-vindas pede telefone (opcional) e página inicial. |
 | Seed do primeiro administrador | Ver [bootstrap-do-primeiro-admin.md](bootstrap-do-primeiro-admin.md). |
 
@@ -100,8 +101,9 @@ Ligar o hook no painel do Supabase é passo manual fora dos três comandos da R9
 | Sessão com prazo máximo (time-box), inatividade e sessão única | "only available on Pro Plans and up"; a checagem acontece na renovação, então a sessão cai depois do prazo **mais** a validade do token | mesma página |
 | Proposta para instalações no Pro | Time-box de 7 dias; inatividade de 12 horas; sessão única desligada (agentes usam dois navegadores) | proposta |
 | Instalações no Free | Sem time-box nem inatividade; sessão dura até sair ou ser revogada. Registrado como risco aceito no checklist do piloto | D-002 |
-| Troca de senha | `signOut({ scope: 'others' })` encerra as outras sessões (escopos conferidos pela skill) | skill |
-| Botão "Sair de todos os dispositivos" | `signOut({ scope: 'global' })` em `/minha-conta/seguranca` | skill |
+| Troca de senha | `signOut({ scope: 'others' })` encerra as outras sessões (escopos conferidos pela skill). Na troca obrigatória do primeiro login (`/trocar-senha`, RN-508) a tela não pede a senha atual, porque a sessão veio do convite ou da senha provisória (P-043); na troca comum, em `/meu-perfil/seguranca`, pede | skill, P-043 |
+| Tela de segurança da conta | Rota canônica `/meu-perfil/seguranca` (P-042, RF-429): troca de senha, MFA (troca do aplicativo com nova verificação; remoção só se a política não exige, RN-504), lista de sessões com navegador, sistema, cidade aproximada e acessos dos últimos 30 dias. De onde vem a lista (tabela `auth.sessions` lida pelo servidor ou registro próprio de acessos) fica **a verificar** na Fase 4 | P-042 |
+| Botão "Sair dos outros dispositivos" | `signOut({ scope: 'others' })` em `/meu-perfil/seguranca`: encerra as demais sessões e mantém a atual, como na RF-429 | skill, P-042 |
 | Revogar sessões de outra pessoa | Administrador desativa a conta (RN-511). Encerrar as sessões de outro usuário pelo Auth Admin API fica **a verificar** | a verificar |
 
 A RLS não depende do fim da sessão: usuário desativado perde acesso a todos os dados na consulta seguinte, mesmo com JWT válido (`privado.usuario_ativo()`).

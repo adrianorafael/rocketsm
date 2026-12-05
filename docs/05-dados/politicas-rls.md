@@ -465,7 +465,8 @@ create policy anexos_insert on public.anexos
     enviado_por = (select auth.uid())
     and origem_integracao_id is null
     and verificacao = 'pendente'
-    and caminho like 'tarefas/' || tarefa_id::text || '/%'
+    and caminho ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
+    and split_part(caminho, '/', 2) = tarefa_id::text
     and ( (visibilidade = 'publica' and privado.pode_ver_tarefa(tarefa_id))
        or (visibilidade = 'interna' and privado.pode_escrever_interno(tarefa_id)) )
     and (nota_privada_id is null or exists (select 1 from public.notas_privadas n
@@ -1237,7 +1238,9 @@ create policy anexos_insert_integracao on public.anexos
   for insert to feedsm_integracao
   with check (
     enviado_por is null and origem_integracao_id = (select privado.origem_atual())
-    and verificacao = 'pendente' and caminho like 'tarefas/' || tarefa_id::text || '/%'
+    and verificacao = 'pendente'
+    and caminho ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
+    and split_part(caminho, '/', 2) = tarefa_id::text
     and privado.integracao_alcanca(tarefa_id)
     and ( (visibilidade = 'publica' and ((select privado.origem_tem_escopo('notas_publicas:escrever'))
                                         or (select privado.origem_tem_escopo('incidentes:escrever'))))
@@ -1353,7 +1356,7 @@ As políticas de `incidentes`, `requisicoes`, `itens_requisicao`, `notas_publica
 
 ### 8.4 Nota privada nunca vai para a saída
 
-O texto de nota privada não entra em `fila_envios` nem em `entregas_webhook`. A camada estrutural é o serializador único de saída (CTRL-003, [../09-seguranca/controles-de-seguranca.md](../09-seguranca/controles-de-seguranca.md)), que monta a carga só de campos públicos e de `notas_publicas`. A camada de defesa no banco é o gatilho `privado.recusar_nota_privada_na_saida`, em `fila_envios` e `entregas_webhook`: recusa com `42501` a linha cujo corpo ou carga contenha o texto (20 caracteres ou mais) de qualquer nota privada do mesmo registro. O gatilho não prova ausência de vazamento parcial ou reformulado; a prova por conteúdo fica no teste de CTRL-004.
+O texto de nota privada não entra em `fila_envios` nem em `entregas_webhook`. A camada estrutural é o serializador único de saída (CTRL-003, [../09-seguranca/controles-de-seguranca.md](../09-seguranca/controles-de-seguranca.md)), que monta a carga só de campos públicos e de `notas_publicas`. A camada de defesa no banco é o gatilho `privado.recusar_nota_privada_na_saida`, em `fila_envios` e `entregas_webhook`: a linha cujo corpo ou carga contenha o texto (12 caracteres ou mais, depois de normalizado) de uma nota privada da árvore do registro ou de registro vinculado fica no estado `bloqueada_nota_privada`, com `motivo_bloqueio` citando a nota pelo id, o conteúdo substituído por um aviso de retenção e nenhuma nova tentativa (REV-031). A gravação não falha: a ação de quem gerou o evento nunca é desfeita. O gatilho `privado.alertar_bloqueio_saida` avisa no app os coordenadores ativos do grupo atribuído do registro (sem coordenador ativo, os administradores), sem o texto da nota, e o painel técnico lista as linhas bloqueadas ([../10-system-design/filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md)). Linha bloqueada só pode ir a `descartado`; o gatilho ignora qualquer outra troca de estado ou de conteúdo. O gatilho não prova ausência de vazamento parcial ou reformulado; a prova por conteúdo fica no teste de CTRL-004.
 
 ## 9. Realtime
 
@@ -1433,6 +1436,8 @@ create policy storage_anexos_insert on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'anexos'
+    -- REV-030: mesmo padrão do check de public.anexos.caminho.
+    and name ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
     and exists (select 1 from public.anexos a
                  where a.caminho = storage.objects.name and a.verificacao = 'pendente'
                    and a.enviado_por = (select auth.uid()))
@@ -1472,6 +1477,7 @@ create policy storage_marca_insert on storage.objects
   with check (
     bucket_id = 'marca'
     and (storage.foldername(name))[1] in ('instalacao', 'portais')
+    and name ~ '^(instalacao|portais/[1-9][0-9]{0,17})/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
     and lower(name) ~ '\.(png|jpe?g|webp|ico)$'
     and (select privado.tem_papel('administrador'))
     and (select privado.mfa_satisfeito())
@@ -1482,6 +1488,7 @@ create policy storage_marca_update on storage.objects
   for update to authenticated
   using (bucket_id = 'marca' and (select privado.tem_papel('administrador')) and (select privado.mfa_satisfeito()))
   with check (bucket_id = 'marca' and (storage.foldername(name))[1] in ('instalacao', 'portais')
+              and name ~ '^(instalacao|portais/[1-9][0-9]{0,17})/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
               and lower(name) ~ '\.(png|jpe?g|webp|ico)$' and (select privado.tem_papel('administrador'))
               and (select privado.mfa_satisfeito()));
 
@@ -1491,7 +1498,9 @@ create policy storage_marca_delete on storage.objects
   using (bucket_id = 'marca' and (select privado.tem_papel('administrador')) and (select privado.mfa_satisfeito()));
 ```
 
-O limite de tamanho e a lista de tipos do bucket são conferidos pelo Storage no upload; a política acrescenta a extensão do nome. A conferência do tipo pelo conteúdo (assinatura do arquivo) e a sanitização do SVG ficam no servidor.
+O limite de tamanho e a lista de tipos do bucket são conferidos pelo Storage no upload; a política acrescenta a extensão do nome e o formato do caminho.
+
+**Formato do caminho (REV-030).** Em `anexos`, o check de `public.anexos.caminho` e as políticas de Storage só aceitam `tarefas/<id>/<nome>`: o segundo segmento é o id do próprio registro (de 1 a 18 dígitos, sem zero à esquerda) e o nome começa por letra ou dígito e só tem letras, dígitos, ponto, hífen e sublinhado, sem barra. Isso recusa o segmento `..`, a barra dupla, a barra inicial e o terceiro nível de pasta. Na `marca`, o mesmo vale para `instalacao/<nome>` e `portais/<id>/<nome>`. O comportamento do Supabase real é **a verificar com T6**: se a API do Storage normaliza ou recusa `..`, `//` e `/` inicial antes de gravar `storage.objects.name` (e, portanto, antes da política), e se `storage.foldername()` trata esses casos como o stub usado no ensaio local. A conferência do tipo pelo conteúdo (assinatura do arquivo) e a sanitização do SVG ficam no servidor.
 
 ### 10.3 Lote de demonstração no Storage (REV-029)
 
@@ -1503,27 +1512,30 @@ create policy storage_demo_isolado_insert on storage.objects
   as restrictive for insert to authenticated
   with check (
     not (select privado.perfil_demo_isolado())
-    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
-        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
-        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+    or (bucket_id = 'anexos'
+        and case when name ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
+                 then privado.tarefa_do_lote(split_part(name, '/', 2)::bigint)
+                 else false end)
   );
 drop policy if exists storage_demo_isolado_update on storage.objects;
 create policy storage_demo_isolado_update on storage.objects
   as restrictive for update to authenticated
   using (
     not (select privado.perfil_demo_isolado())
-    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
-        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
-        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+    or (bucket_id = 'anexos'
+        and case when name ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
+                 then privado.tarefa_do_lote(split_part(name, '/', 2)::bigint)
+                 else false end)
   );
 drop policy if exists storage_demo_isolado_delete on storage.objects;
 create policy storage_demo_isolado_delete on storage.objects
   as restrictive for delete to authenticated
   using (
     not (select privado.perfil_demo_isolado())
-    or (bucket_id = 'anexos' and (storage.foldername(name))[1] = 'tarefas'
-        and (storage.foldername(name))[2] ~ '^[0-9]{1,18}$'
-        and privado.tarefa_do_lote(((storage.foldername(name))[2])::bigint))
+    or (bucket_id = 'anexos'
+        and case when name ~ '^tarefas/[1-9][0-9]{0,17}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$'
+                 then privado.tarefa_do_lote(split_part(name, '/', 2)::bigint)
+                 else false end)
   );
 ```
 
@@ -1568,7 +1580,7 @@ Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra
 | 31 | integração | Origem sem `notas_privadas:ler` lê notas privadas de INC alcançado; origem com o escopo lê notas fora dos grupos alcançados | `[]` nos dois; com escopo e grupo alcançado, lê |
 | 32 | integração | Origem cria INC em grupo não alcançado, com `origem_integracao_id` de outra origem ou sensível | Recusado nos três |
 | 33 | integração | Origem suspensa, valor inválido em `feedsm.origem_id`, transação sem origem, hash errado | Nada aparece |
-| 34 | saída | `fila_envios` ou `entregas_webhook` com o texto de uma nota privada do mesmo registro | Recusado com `42501` |
+| 34 | saída | `fila_envios` ou `entregas_webhook` com o texto de uma nota privada do mesmo registro | Linha gravada com `estado = 'bloqueada_nota_privada'`, sem erro (REV-031) |
 | 35 | lote de demonstração | Carregar e remover um lote | Registros somem; auditoria fica, marcada com `lote_demo_id` |
 | 36 | `violacoes_sla` | Segunda justificativa; apagar violação fora de lote | Recusados |
 | 37 | `storage.objects` | `anon` lista o bucket `marca`; administrador envia PNG e SVG; agente envia PNG | Só as pastas públicas; PNG aceito; SVG e agente recusados |
@@ -1587,7 +1599,7 @@ Os testes definitivos rodam na Fase 5 (QA) com `npm run test:integration` contra
 | 50 | integração | Nota privada de SCTASK com `notas_privadas:ler`; nota "de e-mail" sem ser origem de e-mail; `feedsm.origem_id` sem prova; RITM sob REQ alheia (REV-006 a REV-008, REV-016) | Recusa ou `[]` em todos; os gêmeos com a origem certa passam |
 | 51 | `tarefas` | Solicitante abre INC `resolvido`, P1, em grupo restrito ou com `incidente_grave`; `insert ... returning`; lê prioridade (REV-010, REV-011, REV-013) | Recusados; o `returning` funciona; prioridade só pela visão `tarefas_internas`, para quem atende |
 | 52 | demonstração | Administrador do lote em instalação mista lê registros e perfis reais (REV-014) | `[]`; na instalação dedicada, lê |
-| 53 | saída | Nota curta, versão anterior, nota da SCTASK na mensagem do RITM, HTML e caixa trocada (REV-017) | Recusados; mensagem legítima com palavras da nota passa |
+| 53 | saída | Nota curta, versão anterior, nota da SCTASK na mensagem do RITM, HTML e caixa trocada (REV-017) | Bloqueados (REV-031); mensagem legítima com palavras da nota fica `pendente` |
 | 54 | catálogo das políticas | Nenhuma política com `not exists` (REV-001, REV-004) | Zero políticas |
 
 ### 11.2 Isolamento de nota privada por canal
@@ -1601,7 +1613,7 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 | Feed | `meu_feed()` e evento `nota_privada` | Evento invisível; nenhum `resumo` contém o texto |
 | Auditoria | `antes` e `depois` com o corpo | `registrar_auditoria('corpo')` omite; busca do texto em `auditoria` devolve zero linhas |
 | Notificação no app | `notificacoes_app.texto` | Regra de evento `nota_privada` só aceita destinatários internos (`responsavel`, `grupo_atribuido`, `coordenador`) e nunca e-mail (`ck_regras_nota_privada`, RN-580, REV-020); o aviso diz só "Nova nota privada em INC0004512". Teste: o solicitante não recebe notificação com o texto |
-| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003). A prova é o teste do canal: montar a mensagem de cada evento do registro e procurar o texto (CTRL-004). O gatilho `recusar_nota_privada_na_saida` é só defesa em profundidade: compara texto normalizado (sem HTML; entidades nomeadas comuns e numéricas, decimais e hexadecimais, decodificadas; sem caixa, acentos, caracteres de formato invisíveis; espaços Unicode, como U+00A0 e U+202F, e espaços repetidos reduzidos a um) com as notas privadas e as versões anteriores de toda a árvore do registro (raiz, filhas, netas, o que inclui SCTASK irmãs) e dos registros vinculados a ela, a partir de 12 caracteres (REV-017, REV-028). No webhook, compara também os valores de texto da carga JSON, sem aspas nem escapes. Não pega paráfrase (inclusive marcação markdown no meio e homóglifo, como o "o" cirílico), trecho menor que a nota, nem nota de registro sem parentesco nem vínculo: comparar com todas as notas da instalação a cada mensagem custaria uma varredura por envio, desproporcional para uma defesa que não é a prova |
+| E-mail, Slack, Teams | `fila_envios.corpo` | Serializador único (CTRL-003). A prova é o teste do canal: montar a mensagem de cada evento do registro e procurar o texto (CTRL-004). O gatilho `recusar_nota_privada_na_saida` é só defesa em profundidade: bloqueia a linha, sem desfazer a ação (REV-031), quando o texto normalizado (sem HTML; entidades nomeadas comuns e numéricas, decimais e hexadecimais, decodificadas, inclusive com zeros à esquerda e sem o ponto e vírgula final; sem caixa, acentos, caracteres de formato invisíveis; espaços Unicode, como U+00A0 e U+202F, e espaços repetidos reduzidos a um) contém uma das notas privadas ou versões anteriores de toda a árvore do registro (raiz, filhas, netas, o que inclui SCTASK irmãs) e dos registros vinculados a ela, a partir de 12 caracteres (REV-017, REV-028). No webhook, compara também os valores de texto da carga JSON, sem aspas nem escapes. Não pega paráfrase (inclusive marcação markdown no meio e homóglifo, como o "o" cirílico), trecho menor que a nota, nem nota de registro sem parentesco nem vínculo: comparar com todas as notas da instalação a cada mensagem custaria uma varredura por envio, desproporcional para uma defesa que não é a prova |
 | Webhook de saída | `entregas_webhook.carga` | Não existe evento de nota privada na allowlist; o mesmo gatilho é defesa em profundidade, não prova |
 | Integração de entrada | `GET /api/v1/.../notas` | Sem `notas_privadas:ler`, zero (linha 31) |
 | E-mail para ticket (resposta) | Citação da conversa anterior no e-mail | Modelo cita só notas públicas |
@@ -1614,9 +1626,9 @@ R-001 pede prova em todo caminho de saída. Cada linha é um teste que insere a 
 
 ### 11.3 Ensaio desta versão (resultado real)
 
-Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blocos SQL deste documento (21 na Fase 2, 22 depois da segunda rodada da revisão, 23 depois da terceira) foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Depois da revisão independente de segurança ([../09-seguranca/revisao-independente-fases-1-e-2.md](../09-seguranca/revisao-independente-fases-1-e-2.md)), a bateria foi refeita do zero mais uma vez, no mesmo dia, com as correções, e ganhou 92 verificações (bloco 16): cada ataque provado pela revisora virou teste de regressão, quase sempre com um gêmeo positivo, para que uma correção que negasse tudo não passasse. Os testes dos três achados ALTO e do REV-004 foram rodados também contra o esquema e as políticas de antes da correção: os ataques passaram lá (por exemplo, `v001a`, `v002a`, `v002e`, `v003b`, `v003c` e `v004a` falham no esquema antigo) e são recusados no novo. O catálogo final tem as mesmas 84 tabelas, 4 partições, 0 tabelas sem RLS e 35 gatilhos de auditoria, mais a visão `tarefas_internas`. Na segunda rodada (reconfirmação da revisora, seção 7 do relatório), a bateria ganhou mais 25 verificações (bloco 17) com os ataques que ela deixou abertos (REV-005 em artigos, REV-014 em cinco políticas, REV-027 e REV-028), e as políticas ganharam um bloco SQL (seção 5.15). Os 25 testes também rodaram contra o esquema e as políticas de antes da segunda rodada: os 17 ataques passam lá e os 8 gêmeos continuam verdes. Na terceira rodada (seção 9 do relatório), a bateria ganhou mais 45 verificações (bloco 18) para REV-029, `servicos` no REV-014, os três desvios baratos do REV-028 e a RN-530, e as políticas ganharam o bloco do Storage (seção 10.3). Contra o esquema e as políticas de antes da terceira rodada, os 26 ataques passam e os outros 19 (gêmeos, controles e caminhos que a leitura isolada e os grants já fechavam) continuam verdes; `w014k` também passa a falhar lá, porque `servicos` saiu da lista de exceções. Update e delete de nota, anexo, vínculo e aprovação nem têm grant para `authenticated`; o teste `x029y` confere, como dono, por resumo de cada tabela e do Storage, que nenhuma linha real mudou. Os ensaios limpam `request.jwt.claims` antes de cada carga feita como dono, porque o gatilho `carimbar_lote_demo` leria a sessão do perfil do lote que ficou para trás. Para o insert de registro na fila real, o teste roda com `set constraints all immediate`, senão o esquema antigo aceitaria a linha e só a recusaria no commit, pelo gatilho de extensão. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
+Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blocos SQL deste documento (21 na Fase 2, 22 depois da segunda rodada da revisão, 23 depois da terceira e da quarta) foram aplicados duas vezes seguidas, sem erro (para conferir que reexecutam), num Postgres 16.15 local com stubs mínimos: schema `auth` (`auth.uid()` e `auth.jwt()` lendo `request.jwt.claims`), `storage.buckets` e `storage.objects` com `storage.foldername()`, e `realtime.messages` com `realtime.topic()`. Depois rodou uma bateria com 15 pessoas de teste, 9 grupos (um restrito com grupo pai, um em `nenhum`, um em `ler_atribuidos`, um em `ler_todos`), uma REQ com dois RITMs e três SCTASK em grupos diferentes, uma ITASK de outro grupo, notas privadas no RITM pai, no RITM irmão, na SCTASK e na SCTASK irmã, quatro INC, um RITM sensível e quatro origens de integração. Na Fase 2 (system design SD-100 a SD-140 e ADRs 0020 a 0026) a mesma bateria foi refeita do zero, no mesmo dia, sobre o esquema novo (84 tabelas, 4 partições de auditoria, 0 tabelas sem RLS, 35 gatilhos de auditoria) e ganhou 87 verificações: calendários de expediente com feriado, um INC P4 e um RITM com relógio, um carrinho com três beneficiários, uma origem de chat com vínculo Slack e um portal renomeado. A configuração `feedsm_portugues` foi criada com `unaccent`, que estava disponível no Postgres local; sem a extensão, o esquema cria a configuração só com o radical português (busca sem tirar acento), como documentado em [modelo-de-dados.md](modelo-de-dados.md), seção 15. Depois da revisão independente de segurança ([../09-seguranca/revisao-independente-fases-1-e-2.md](../09-seguranca/revisao-independente-fases-1-e-2.md)), a bateria foi refeita do zero mais uma vez, no mesmo dia, com as correções, e ganhou 92 verificações (bloco 16): cada ataque provado pela revisora virou teste de regressão, quase sempre com um gêmeo positivo, para que uma correção que negasse tudo não passasse. Os testes dos três achados ALTO e do REV-004 foram rodados também contra o esquema e as políticas de antes da correção: os ataques passaram lá (por exemplo, `v001a`, `v002a`, `v002e`, `v003b`, `v003c` e `v004a` falham no esquema antigo) e são recusados no novo. O catálogo final tem as mesmas 84 tabelas, 4 partições, 0 tabelas sem RLS e 35 gatilhos de auditoria, mais a visão `tarefas_internas`. Na segunda rodada (reconfirmação da revisora, seção 7 do relatório), a bateria ganhou mais 25 verificações (bloco 17) com os ataques que ela deixou abertos (REV-005 em artigos, REV-014 em cinco políticas, REV-027 e REV-028), e as políticas ganharam um bloco SQL (seção 5.15). Os 25 testes também rodaram contra o esquema e as políticas de antes da segunda rodada: os 17 ataques passam lá e os 8 gêmeos continuam verdes. Na terceira rodada (seção 9 do relatório), a bateria ganhou mais 45 verificações (bloco 18) para REV-029, `servicos` no REV-014, os três desvios baratos do REV-028 e a RN-530, e as políticas ganharam o bloco do Storage (seção 10.3). Contra o esquema e as políticas de antes da terceira rodada, os 26 ataques passam e os outros 19 (gêmeos, controles e caminhos que a leitura isolada e os grants já fechavam) continuam verdes; `w014k` também passa a falhar lá, porque `servicos` saiu da lista de exceções. Update e delete de nota, anexo, vínculo e aprovação nem têm grant para `authenticated`; o teste `x029y` confere, como dono, por resumo de cada tabela e do Storage, que nenhuma linha real mudou. Os ensaios limpam `request.jwt.claims` antes de cada carga feita como dono, porque o gatilho `carimbar_lote_demo` leria a sessão do perfil do lote que ficou para trás. Para o insert de registro na fila real, o teste roda com `set constraints all immediate`, senão o esquema antigo aceitaria a linha e só a recusaria no commit, pelo gatilho de extensão. Na quarta rodada (seção 12 do relatório), a bateria ganhou mais 29 verificações (bloco 19) para o REV-030 (caminho de anexo e da `marca`), o resto do REV-028 (zeros à esquerda e referência sem ponto e vírgula) e o REV-031 (bloqueio no lugar da recusa, troca só de estado sem nova comparação, alerta só a perfis do lote do registro); as 18 verificações antigas que esperavam erro `42501` do gatilho de saída (`o1`, `o3`, `v017a` a `v017d`, `w028a` a `w028e`, `x028a` a `x028g`) passaram a exigir o estado `bloqueada_nota_privada`, e os 6 controles de falso positivo (`o2`, `o4`, `v017e`, `w028f`, `x028h`, `x028i`) passaram a exigir `pendente`, porque uma linha gravada e bloqueada também conta como "1 linha". A bateria e os ataques da revisora agora estão versionados em [`qa/banco/`](../../qa/banco/README.md) e rodam com um comando só, `qa/banco/rodar.sh`, que sobe um Postgres temporário, aplica o esquema e os 23 blocos duas vezes e devolve código de saída diferente de zero em qualquer falha. Contra o esquema e as políticas de antes da quarta rodada (commit 26cb1ed), a bateria fica em 425 de 464: falham as 18 antigas convertidas, porque lá o gatilho recusa com erro, e 21 das 29 novas, entre elas `y028f`, que chama o decodificador direto; as 8 novas que passam lá são os gêmeos e controles (`y030g`, `y030m`, `y028e`), a barra inicial e o upload sem linha pendente, que o `like 'tarefas/%'` e a política antiga já recusavam (`y030c`, `y030h`, `y030l`), `y031e`, que não acha alerta nenhum para conferir, e `y031i`, porque lá o gatilho nem disparava na troca de estado. Os ataques ficam em 122 de 141: falham as 19 sondas de saída, que lá saem com erro em vez de bloqueio. Cada verificação grava passou ou falhou numa tabela de resultados; nada foi contado à mão.
 
-**Resultado: 435 verificações, 435 passaram, 0 falharam** (186 da Fase 1, 87 da Fase 2, 92 da revisão independente, 25 da segunda rodada e 45 da terceira). Saída das duas aplicações sem nenhuma linha `ERROR`. Duas verificações antigas mudaram de propósito. `a9` da Fase 2 esperava que `anon` recebesse da `public.saude()` o estado do SLA; agora confere só `banco_ok`, e o detalhe passou para `w027b` (administrador). E `m2` fazia a Paula, solicitante do RITM 2, aprovar a APR dele, que é exatamente a autoaprovação do REV-002; o aprovador passou a ser o Sérgio, sem vínculo com o pedido, e a tentativa da solicitante virou `v002e`.
+**Resultado: 464 verificações da bateria, 464 passaram, 0 falharam** (186 da Fase 1, 87 da Fase 2, 92 da revisão independente, 25 da segunda rodada, 45 da terceira e 29 da quarta). Os ataques da revisora, rodados em seguida no mesmo banco, somam mais 141 verificações, 141 passaram: 605 de 605 pelo `qa/banco/rodar.sh`, com código de saída 0. Saída das duas aplicações sem nenhuma linha `ERROR`. Duas verificações antigas mudaram de propósito. `a9` da Fase 2 esperava que `anon` recebesse da `public.saude()` o estado do SLA; agora confere só `banco_ok`, e o detalhe passou para `w027b` (administrador). E `m2` fazia a Paula, solicitante do RITM 2, aprovar a APR dele, que é exatamente a autoaprovação do REV-002; o aprovador passou a ser o Sérgio, sem vínculo com o pedido, e a tentativa da solicitante virou `v002e`.
 
 | Bloco | Verificações | Passaram | O que cobre |
 | --- | --- | --- | --- |
@@ -1630,7 +1642,7 @@ Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blo
 | (c) Auditoria imutável | 12 | 12 | `update`, `delete` e `truncate` recusados como dono, na tabela e direto na partição `auditoria_2026`, e como `service_role`; contagem intacta; sem texto de nota |
 | Lote de demonstração (P-029) | 3 | 3 | Auditoria marcada com `lote_demo_id` e mantida depois da remoção do lote |
 | Violação de SLA | 6 | 6 | Uma justificativa só; sem exclusão fora de lote; leitura só por quem atende |
-| Nota privada na saída | 5 | 5 | Gatilho em `fila_envios` e `entregas_webhook`; allowlist de eventos |
+| Nota privada na saída | 5 | 5 | Gatilho em `fila_envios` e `entregas_webhook` (linha bloqueada desde a quarta rodada); allowlist de eventos |
 | (d) `anon` e portal público | 9 | 9 | Só o portal público, só o item publicado e público, só o artigo publicado e público; erro de permissão no resto |
 | Aprovação, MFA, desativado, Storage, Realtime | 16 | 16 | Inclui o bucket `marca` |
 | Versões de nota (RN-364, RN-371) | 8 | 8 | Edição e exclusão de nota privada geram versão imutável, lida por quem lê a nota e pelo auditor, não pelo solicitante nem pelo administrador; auditoria sem o texto privado e com a versão anterior da nota pública |
@@ -1653,16 +1665,20 @@ Em 2026-12-05, [esquema-sql-inicial.sql](esquema-sql-inicial.sql) e todos os blo
 | (Revisão) REV-010, REV-011, REV-013 `tarefas` | 11 | 11 | INC do portal só em `novo`, com prioridade da matriz e extensão padrão; `insert ... returning` funciona; prioridade e motivo do ajuste fora do alcance do solicitante e lidos por quem atende pela visão interna |
 | (Revisão) REV-012 privilégio padrão | 2 | 2 | Função nova em `public` e em `privado` não nasce executável por `anon` |
 | (Revisão) REV-014 demonstração | 4 | 4 | Administrador do lote em instalação mista não lê registro nem perfil real; lê o lote; na dedicada, lê tudo |
-| (Revisão) REV-017 saída | 5 | 5 | Nota curta, versão anterior, nota da SCTASK filha e HTML recusados; controle de falso positivo |
+| (Revisão) REV-017 saída | 5 | 5 | Nota curta, versão anterior, nota da SCTASK filha e HTML bloqueados; controle de falso positivo |
 | (Revisão) REV-018 a REV-024, REV-026 | 22 | 22 | Auditoria pela sensibilidade atual; sem participante solicitante em SCTASK; regras de notificação; eventos de vínculo e de anexo; anexo interno fora da auditoria do administrador; ligações do portal público; MFA no Realtime e na marca; título da REQ com item sensível |
 | (Segunda rodada) REV-005 artigos | 4 | 4 | Artigo `portal` e `publico` ligado só ao portal restrito invisível para quem está fora do público, inclusive a ligação; membro do público lê |
 | (Segunda rodada) REV-014 lote em todas as tabelas | 12 | 12 | Administrador do lote com `aal2` não lê auditoria, violações, papéis, membros, execuções, relógios, extensões, grupos e portais reais; lê os próprios papéis e o INC do lote; administrador real segue lendo; instalação dedicada sem filtro; teste de catálogo e prova de que ele acusa tabela nova sem filtro |
 | (Segunda rodada) REV-027 saúde | 3 | 3 | `anon` e solicitante recebem só `banco_ok`; administrador recebe fila e SLA |
-| (Segunda rodada) REV-028 saída | 6 | 6 | Nota sem acento, com U+200B, de SCTASK irmã, de SCTASK de outro RITM do pedido e de registro vinculado recusadas; mensagem legítima sem acento passa |
+| (Segunda rodada) REV-028 saída | 6 | 6 | Nota sem acento, com U+200B, de SCTASK irmã, de SCTASK de outro RITM do pedido e de registro vinculado bloqueadas; mensagem legítima sem acento passa |
 | (Terceira rodada) REV-029 papel e escrita do lote | 29 | 29 | Administrador do lote sem `administrador` e `auditor`, sem resumo de sensíveis, sem detalhe de saúde, sem gravar nem apagar na `marca`; agente do lote, membro de grupo real, não insere, altera nem apaga registro, nota, nota privada, vínculo, anexo, aprovação nem objeto do Storage real, não cria INC na fila real, não submete carrinho de portal real nem decide APR real; dono confere que nada real mudou e que tudo o que o lote gravou está no lote; gêmeos: INC, nota, anexo e upload no lote, carrinho do portal do lote, APR do lote, instalação dedicada; catálogo de escrita e do Storage |
 | (Terceira rodada) REV-014 `servicos` | 4 | 4 | Perfil do lote não lê serviço com dono real e lê o sem dono; pessoa real lê; catálogo acusa coluna de pessoa em tabela sem filtro do lote |
-| (Terceira rodada) REV-028 desvios baratos | 9 | 9 | Webhook com aspas e com quebra de linha, entidade nomeada, decimal e hexadecimal, U+00A0 e U+202F recusados; entidades inválidas e webhook legítimo passam |
+| (Terceira rodada) REV-028 desvios baratos | 9 | 9 | Webhook com aspas e com quebra de linha, entidade nomeada, decimal e hexadecimal, U+00A0 e U+202F bloqueados; entidades inválidas e webhook legítimo passam |
 | (Terceira rodada) RN-530 portal | 3 | 3 | Portal restrito não vira público; portal público não ganha público restrito; edição normal segue |
+| (Quarta rodada) REV-030 caminho | 13 | 13 | Anexo com `..`, barra dupla, barra inicial, terceiro nível, pasta de outro registro e id com zero à esquerda recusado pelo check; perfil do lote não grava objeto com `..`; as seis políticas de Storage exigem o formato; `marca` com `..`, barra dupla e barra inicial recusada; gêmeos aceitos em `anexos` e na `marca` |
+| (Quarta rodada) REV-028 resto | 6 | 6 | Entidade decimal e hexadecimal com zeros à esquerda e sem ponto e vírgula bloqueadas; decodificador chamado direto; referência longa, só de zeros ou incompleta não derruba mensagem legítima |
+| (Quarta rodada) REV-031 bloqueio | 10 | 10 | Nota pública e linha da fila gravadas na mesma transação; motivo pelo id, sem o texto; linha bloqueada não volta para a fila nem troca o conteúdo; alerta só à coordenadora do grupo, sem o texto; webhook com carga retida; descarte pelo painel; coluna `motivo_bloqueio` nas duas tabelas; troca só de estado não bloqueia linha já gravada; sem coordenador, alerta aos administradores reais e não ao do lote |
+| (Ataques da revisora) `qa/banco/ataques/` | 141 | 141 | `ataques.sql` a `ataques4.sql`, prefixos R, S e T, mantidos à parte com as correções de teste que a revisora apontou (R001c, R003g, R014e, R014g, S014e) e outras (R005b, R008d, S014a, T029e; ver [`qa/banco/README.md`](../../qa/banco/README.md)). As sondas de saída (R017, S028, T028), que só imprimiam linhas afetadas, viraram verificações do estado gravado, porque com o bloqueio uma linha gravada e bloqueada também conta como uma linha |
 
 Três defeitos apareceram no ensaio e foram corrigidos antes desta versão, além de duas lacunas de regra: o agente da ITASK e da PTASK não via o registro pai, como pedem incidentes.md e problemas.md (ganhou o ramo e a função `atende_tarefa_filha`); e RN-364 e RN-371 pedem a versão anterior da nota na trilha, enquanto a auditoria omite o corpo de nota privada (a versão passou a ir para `versoes_notas_privadas`, e a auditoria de nota pública passou a guardar o corpo):
 
@@ -1678,7 +1694,7 @@ Na Fase 2 o ensaio achou um defeito e duas armadilhas de teste:
 
 Na rodada da revisão, a reprodução no esquema antigo pegou uma armadilha na própria bateria: buscar o id de um registro por subconsulta já sob o papel testado devolve nulo quando a pessoa não enxerga o registro, e o teste passaria sem provar nada. Os ids passaram a ser lidos antes, como dono.
 
-Limites do ensaio: os stubs não reproduzem o Supabase inteiro (PostgREST, Storage real, Realtime real, hook de token). Nada disso foi testado contra um projeto Supabase real: fica para a Fase 4, com os `curl` de CT-SEC-031 e CT-SEC-032. A bateria está fora do repositório nesta fase; a Fase 5 a transforma em testes de integração versionados.
+Limites do ensaio: os stubs não reproduzem o Supabase inteiro (PostgREST, Storage real, Realtime real, hook de token). Nada disso foi testado contra um projeto Supabase real: fica para a Fase 4, com os `curl` de CT-SEC-031 e CT-SEC-032. A bateria está versionada em `qa/banco/` desde a quarta rodada; a Fase 5 a transforma em testes de integração contra o Supabase local.
 
 ## 12. Desempenho da RLS e mitigação
 
