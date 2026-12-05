@@ -1,0 +1,27 @@
+# Dependências e build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Ambiente e segredos (R1)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Vercel e Supabase locais
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# Sistema e editores
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json

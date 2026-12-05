@@ -1,0 +1,18 @@
+# Registro de aprovações
+
+Cada portão do planejamento e do desenvolvimento é registrado aqui com data, o que foi aprovado e por quem. Nenhum agente registra aprovação em nome do Product Owner: quando o Product Owner autoriza seguir sem parar, o portão fica marcado como **autorizado a seguir, revisão pendente** e entra na [lista de pendências](pendencias.md) para revisão no fim.
+
+| Portão | Fase | Data | Situação | Quem | Observações |
+| --- | --- | --- | --- | --- | --- |
+| G0 | Perguntas de abertura | 2026-12-05 | Respondido | Product Owner | Respostas registradas como D-001 a D-011 em [lacunas-e-premissas.md](lacunas-e-premissas.md) |
+| G1 | Fase 1, planejamento em Markdown | 2026-12-05 | Autorizado a seguir, revisão pendente | Product Owner | Instrução de 2026-12-05: "Trabalhe sem parar e tome as melhores decisões. O que precisar crie uma lista de pendências para o final do desenvolvimento." |
+| G2 | Fase 2, system design | | Aguardando | | |
+| G3 | Fase 3, marca, design system e telas | | Aguardando | | |
+| G4 | Fase 4, protótipo HTML | | Aguardando | | |
+| G5 | Fase 5, specs, push e produção | | Aguardando | | Portões de spec, push e produção da skill continuam valendo para cada funcionalidade |
+
+## Autorizações avulsas
+
+| Data | Autorização | Escopo |
+| --- | --- | --- |
+| 2026-12-05 | Gravar no GitHub mesmo com o repositório ainda público; o renome para `feedsm` será feito depois pelo Product Owner | Push da documentação no ramo de trabalho. Registrado como conflito com a R2 no ADR 0002 e como pendência PEND-001 |
