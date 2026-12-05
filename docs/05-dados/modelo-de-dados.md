@@ -10,7 +10,7 @@ Este documento descreve o modelo de dados do FeedSM: entidades, relações, deci
 | Chaves | `bigint generated always as identity`; pessoas por `uuid`, o mesmo de `auth.users` | skill, `schema.sql.template` |
 | Domínios | `text` com `check` ou tabela de domínio com FK; nunca `enum` | skill, regra 6 do template |
 | Datas | `timestamptz` em UTC; o fuso de exibição vem de `instalacao.fuso` e `perfis.fuso` | P-014 |
-| RLS | Ligada logo depois de cada `create table`; nenhuma tabela de `public` sem ela (84 tabelas e 4 partições conferidas no catálogo) | P13 da skill |
+| RLS | Ligada logo depois de cada `create table`; nenhuma tabela de `public` sem ela (85 tabelas desde a RN-717; 84 e 4 partições conferidas no catálogo) | P13 da skill |
 | Funções | Auxiliares e gatilhos `security definer` no schema `privado`, fora da Data API, com `set search_path = ''` | skill, R5 |
 | Single-tenant | Sem `tenant_id`: cada empresa tem projeto Supabase próprio | D-022 |
 | Senha | Nunca no app: `auth.users` guarda a credencial; `perfis` guarda o resto | linha de base P3 |
@@ -215,6 +215,7 @@ erDiagram
   perfis ||--o{ visoes_salvas : "dono"
   grupos ||--o{ limites_wip : "WIP"
   estados_por_tipo ||--o{ limites_wip : "coluna"
+  grupos ||--o| configuracoes_kanban_grupo : "quadro do grupo"
   relogios_sla {
     bigint id PK
     text estado
@@ -807,6 +808,17 @@ Domínio editável de códigos de resolução (RN-163, RF-339). O administrador 
 | `ativo` | boolean | não | `true` | Desativado some das listas de escolha sem perder histórico. |
 | `ordem` | smallint | não | `0` | Ordem de exibição ou de execução. |
 
+#### `configuracoes_kanban_grupo`
+
+Configuração do quadro de um grupo (RN-717, P-049): raia padrão e colunas exibidas. O WIP do grupo fica em `limites_wip`. Sem linha, vale o padrão global de `/administracao/kanban`. Mesma RLS de `limites_wip`: membros do grupo, administrador e auditor leem; grava quem coordena o grupo ou o administrador; restritiva do lote pela forma "Do grupo"; auditada. MVP.
+
+| Coluna | Tipo | Nulo | Padrão | Descrição |
+| --- | --- | --- | --- | --- |
+| `grupo_id` | bigint | não | não se aplica | Grupo. Chave primária. FK para `grupos`, apagada em cascata. |
+| `raia_padrao` | text | sim | não se aplica | Raia com que o quadro do grupo abre (RN-705). Valores: `responsavel`, `prioridade`, `tipo`, `grupo`; nulo = sem raias. |
+| `colunas_exibidas` | text[] | não | as quatro colunas normalizadas | Colunas mostradas no quadro do grupo, de 1 a 6, entre `novo_ou_aberto`, `em_atendimento`, `em_espera`, `resolvido_ou_concluido` (RN-701), `pendente` e `cancelados` (RN-703). |
+| `atualizado_em` | timestamptz | não | `now()` | Última mudança, pelo gatilho `definir_atualizado_em`. |
+
 #### `definicoes_sla`
 
 Definições de SLA: tipo de registro, nível (pedido ou tarefa), métrica, prioridade ou item, duração e calendário. As padrão ITIL vêm marcadas com `padrao_itil` (D-007). MVP.
@@ -1263,7 +1275,7 @@ Chaves de lembretes e avisos já enviados (SD-129): idempotência dos avisos que
 
 #### `limites_wip`
 
-Limite de trabalho em andamento por grupo, tipo e estado, mostrado no kanban. MVP (WIP opcional).
+Limite de trabalho em andamento por grupo, tipo e estado, mostrado no kanban. MVP (WIP opcional). Membros do grupo, administrador e auditor leem; grava quem coordena o grupo (`privado.coordena_grupo`, na RLS) ou o administrador, pela tela do kanban (`/kanban/visoes`) ou por `/administracao/kanban` (RN-717). Restritiva do lote de demonstração pela forma "Do grupo" e auditoria de cada mudança.
 
 | Coluna | Tipo | Nulo | Padrão | Descrição |
 | --- | --- | --- | --- | --- |

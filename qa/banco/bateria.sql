@@ -2022,6 +2022,79 @@ select teste.ok('y031j REV-031 sem coordenador, alerta aos administradores reais
 update public.membros_grupo m set eh_coordenador = true from y031_coord c where c.grupo_id = m.grupo_id and c.usuario_id = m.usuario_id;
 drop table y031_coord;
 
+
+-- RN-717 (P-049): quadro do grupo. Grupo 5 (Redes) com Lucas coordenador e
+-- Rita membro comum; Nina coordena o grupo 6; o admin do lote (d1) é posto
+-- por engano como coordenador do grupo real 5 e coordena um grupo do lote.
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.instalacao set demo_dedicada = false;
+update public.membros_grupo set eh_coordenador = true where (grupo_id, usuario_id) in ((5, :'lucas'), (6, :'nina'));
+insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador) values (5, :'rita', false), (5, '00000000-0000-0000-0000-0000000000d1', true);
+insert into public.grupos (nome, lote_demo_id) values ('Equipe Demo Z717', '00000000-0000-0000-0000-0000000000d0');
+insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador)
+select id, '00000000-0000-0000-0000-0000000000d1', true from public.grupos where nome = 'Equipe Demo Z717';
+select set_config('teste.g_demo', (select id::text from public.grupos where nome = 'Equipe Demo Z717'), false);
+select teste.como(:'lucas', 'aal2'); set role authenticated;
+select teste.ok('z717a RN-717 coordenador grava raia padrao e WIP do proprio grupo',
+  teste.exec($q$insert into public.configuracoes_kanban_grupo (grupo_id, raia_padrao) values (5, 'responsavel')$q$) = 1
+  and teste.exec($q$insert into public.limites_wip (grupo_id, tipo, estado, limite) values (5, 'incidente', 'em_atendimento', 4)$q$) = 1);
+select teste.ok('z717b RN-717 coordenador muda as colunas exibidas',
+  teste.exec($q$update public.configuracoes_kanban_grupo set colunas_exibidas = array['novo_ou_aberto', 'em_atendimento', 'pendente'] where grupo_id = 5$q$) = 1);
+select teste.erro('z717c RN-717 coluna fora da lista recusada',
+  $q$update public.configuracoes_kanban_grupo set colunas_exibidas = array['qualquer'] where grupo_id = 5$q$, '23514');
+reset role;
+select teste.como(:'rita', 'aal2'); set role authenticated;
+select teste.ok('z717d RN-717 membro comum le a configuracao e o WIP do grupo',
+  (select count(*) from public.configuracoes_kanban_grupo where grupo_id = 5) = 1
+  and (select count(*) from public.limites_wip where grupo_id = 5) = 1);
+select teste.ok('z717e RN-717 membro comum nao muda a configuracao',
+  teste.exec($q$update public.configuracoes_kanban_grupo set raia_padrao = 'tipo' where grupo_id = 5$q$) <= 0
+  and teste.exec($q$delete from public.limites_wip where grupo_id = 5$q$) <= 0);
+select teste.erro('z717f RN-717 membro comum nao cria WIP',
+  $q$insert into public.limites_wip (grupo_id, tipo, estado, limite) values (5, 'incidente', 'em_espera', 3)$q$);
+reset role;
+select teste.como(:'nina', 'aal2'); set role authenticated;
+select teste.erro('z717g RN-717 coordenador de outro grupo nao cria WIP no grupo 5',
+  $q$insert into public.limites_wip (grupo_id, tipo, estado, limite) values (5, 'incidente', 'novo', 2)$q$);
+select teste.ok('z717h RN-717 coordenador de outro grupo nao le nem muda o quadro do grupo 5',
+  (select count(*) from public.configuracoes_kanban_grupo where grupo_id = 5) = 0
+  and teste.exec($q$update public.configuracoes_kanban_grupo set raia_padrao = 'grupo' where grupo_id = 5$q$) <= 0);
+select teste.ok('z717i RN-717 coordenador do grupo 6 grava o proprio quadro (gemeo)',
+  teste.exec($q$insert into public.configuracoes_kanban_grupo (grupo_id, raia_padrao) values (6, 'prioridade')$q$) = 1);
+reset role;
+select teste.como(:'mariana'); set role authenticated;
+select teste.ok('z717j RN-717 solicitante nao le o quadro de grupo',
+  (select count(*) from public.configuracoes_kanban_grupo) = 0 and (select count(*) from public.limites_wip) = 0);
+reset role;
+select teste.como(:'rafael', 'aal2'); set role authenticated;
+select teste.ok('z717k RN-717 administrador ajusta o WIP de qualquer grupo (visao global)',
+  teste.exec($q$update public.limites_wip set limite = 5 where grupo_id = 5 and estado = 'em_atendimento'$q$) = 1);
+reset role;
+select teste.como('00000000-0000-0000-0000-0000000000d1', 'aal2'); set role authenticated;
+select teste.erro('z717l RN-717 perfil do lote coordenador por engano de grupo real nao cria WIP',
+  $q$insert into public.limites_wip (grupo_id, tipo, estado, limite) values (5, 'incidente', 'em_espera', 9)$q$);
+select teste.ok('z717m RN-717 perfil do lote nao le nem muda o quadro do grupo real',
+  (select count(*) from public.configuracoes_kanban_grupo where grupo_id = 5) = 0
+  and teste.exec($q$update public.configuracoes_kanban_grupo set raia_padrao = 'grupo' where grupo_id = 5$q$) <= 0);
+select teste.ok('z717n RN-717 perfil do lote grava o quadro do grupo do lote (gemeo)',
+  teste.exec(format($q$insert into public.configuracoes_kanban_grupo (grupo_id, raia_padrao) values (%s, 'tipo')$q$, current_setting('teste.g_demo'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('z717o RN-717 quadro do grupo 5 intacto e mudancas na auditoria',
+  (select raia_padrao = 'responsavel' and colunas_exibidas = array['novo_ou_aberto', 'em_atendimento', 'pendente']
+     from public.configuracoes_kanban_grupo where grupo_id = 5)
+  and (select limite from public.limites_wip where grupo_id = 5 and estado = 'em_atendimento') = 5
+  and (select count(*) from public.limites_wip where grupo_id = 5) = 1
+  and (select count(*) from public.auditoria where tabela = 'configuracoes_kanban_grupo' and ator_id = :'lucas') >= 2
+  and (select count(*) from public.auditoria where tabela = 'limites_wip' and ator_id = :'rafael') = 1);
+-- Desfaz: os ataques rodam depois e contam com os grupos originais.
+delete from public.configuracoes_kanban_grupo;
+delete from public.limites_wip;
+delete from public.membros_grupo where (grupo_id, usuario_id) in ((5, :'rita'), (5, '00000000-0000-0000-0000-0000000000d1'));
+delete from public.membros_grupo where grupo_id = current_setting('teste.g_demo')::bigint;
+update public.membros_grupo set eh_coordenador = false where (grupo_id, usuario_id) in ((5, :'lucas'), (6, :'nina'));
+
 -- =====================================================================
 -- Resultado
 -- =====================================================================

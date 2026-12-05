@@ -35,8 +35,8 @@
 --
 -- Testado em: 2026-12-05, Postgres 16.15 local com stubs mínimos dos schemas
 -- auth, storage e realtime; aplicado duas vezes seguidas junto com os blocos
--- de politicas-rls.md e exercitado por 464 verificações da bateria (Fase 2 e
--- quatro rodadas da revisão independente) e 141 dos ataques da revisora, todas
+-- de politicas-rls.md e exercitado por 479 verificações da bateria (Fase 2,
+-- quatro rodadas da revisão independente e RN-717) e 141 dos ataques da revisora, todas
 -- passando (politicas-rls.md, seção 11.3; rodar com qa/banco/rodar.sh). Não
 -- testado contra um projeto Supabase real.
 -- =====================================================================
@@ -2570,6 +2570,25 @@ create table if not exists public.limites_wip (
 alter table public.limites_wip enable row level security;
 create index if not exists idx_limites_wip_estado on public.limites_wip (tipo, estado);
 
+-- Configuração do quadro por grupo (RN-717, P-049): raia padrão e colunas
+-- exibidas; o WIP do grupo fica em limites_wip. Uma linha por grupo; sem
+-- linha, vale o padrão global de /administracao/kanban. Membros leem;
+-- grava quem coordena o grupo (membros_grupo.eh_coordenador, conferido na
+-- RLS por privado.coordena_grupo) ou o administrador (politicas-rls.md 5.12).
+create table if not exists public.configuracoes_kanban_grupo (
+  grupo_id          bigint      primary key references public.grupos (id) on delete cascade,
+  raia_padrao       text        check (raia_padrao in ('responsavel', 'prioridade', 'tipo', 'grupo')),
+  -- Colunas normalizadas da RN-701 mais as ocultáveis da RN-703.
+  colunas_exibidas  text[]      not null default array['novo_ou_aberto', 'em_atendimento', 'em_espera', 'resolvido_ou_concluido']
+                                check (cardinality(colunas_exibidas) between 1 and 6
+                                       and colunas_exibidas <@ array['novo_ou_aberto', 'em_atendimento', 'em_espera',
+                                         'resolvido_ou_concluido', 'pendente', 'cancelados']::text[]),
+  atualizado_em     timestamptz not null default now()
+);
+alter table public.configuracoes_kanban_grupo enable row level security;
+create or replace trigger trg_config_kanban_atualizado_em before update on public.configuracoes_kanban_grupo
+  for each row execute function privado.definir_atualizado_em();
+
 -- ---------------------------------------------------------------------
 -- 15. Feed: eventos de atividade com visibilidade (D-011)
 -- ---------------------------------------------------------------------
@@ -3461,6 +3480,8 @@ begin
                          case tg_table_name
                            when 'membros_grupo' then (v_linha ->> 'grupo_id') || ':' || (v_linha ->> 'usuario_id')
                            when 'acessos_grupo_tipo' then (v_linha ->> 'grupo_id') || ':' || (v_linha ->> 'tipo')
+                           when 'limites_wip' then (v_linha ->> 'grupo_id') || ':' || (v_linha ->> 'tipo') || ':' || (v_linha ->> 'estado')
+                           when 'configuracoes_kanban_grupo' then v_linha ->> 'grupo_id'
                            when 'matriz_prioridade' then (v_linha ->> 'impacto') || ':' || (v_linha ->> 'urgencia')
                            when 'papeis_usuario' then (v_linha ->> 'usuario_id') || ':' || (v_linha ->> 'papel')
                            when 'grupos_origem_integracao' then (v_linha ->> 'origem_id') || ':' || (v_linha ->> 'grupo_id')
@@ -3529,6 +3550,11 @@ create or replace trigger trg_auditoria_definicoes_sla after insert or update or
 create or replace trigger trg_auditoria_grupos after insert or update or delete on public.grupos
   for each row execute function privado.registrar_auditoria('canal_teams_url_cifrada', 'canal_teams_url_nonce');
 create or replace trigger trg_auditoria_acessos_grupo_tipo after insert or update or delete on public.acessos_grupo_tipo
+  for each row execute function privado.registrar_auditoria();
+-- RN-717: quem mudou o quadro do grupo fica na auditoria (ator e antes e depois).
+create or replace trigger trg_auditoria_limites_wip after insert or update or delete on public.limites_wip
+  for each row execute function privado.registrar_auditoria();
+create or replace trigger trg_auditoria_config_kanban after insert or update or delete on public.configuracoes_kanban_grupo
   for each row execute function privado.registrar_auditoria();
 create or replace trigger trg_auditoria_grupos_acesso_sensivel after insert or update or delete on public.grupos_acesso_sensivel
   for each row execute function privado.registrar_auditoria();
@@ -3632,6 +3658,17 @@ create or replace function privado.eh_atendente() returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select privado.papeis_atuais() && array['agente', 'coordenador', 'gestor_de_mudancas']::text[];
+$$;
+
+-- Quem coordena o grupo (membros_grupo.eh_coordenador), ativo. Usada pela
+-- RLS da configuração do kanban por grupo (RN-717).
+create or replace function privado.coordena_grupo(p_grupo_id bigint) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select privado.usuario_ativo() and exists (
+    select 1 from public.membros_grupo m
+    where m.usuario_id = (select auth.uid()) and m.grupo_id = p_grupo_id and m.eh_coordenador
+  );
 $$;
 
 create or replace function privado.eh_membro_do_grupo(p_grupo_id bigint) returns boolean
@@ -4150,7 +4187,7 @@ grant execute on function privado.tarefa_sensivel(bigint), privado.perfil_demo_i
 grant execute on function privado.item_vitrine_anonima(bigint), privado.artigo_vitrine_anonima(bigint)
   to anon, authenticated;
 grant execute on function privado.usuario_ativo(), privado.papeis_atuais(), privado.tem_papel(text),
-  privado.eh_atendente(), privado.eh_membro_do_grupo(bigint), privado.meus_grupos(),
+  privado.eh_atendente(), privado.eh_membro_do_grupo(bigint), privado.coordena_grupo(bigint), privado.meus_grupos(),
   privado.meus_grupos_diretos(), privado.nivel_grupo_tipo(bigint, text), privado.acessos_atribuidos(text),
   privado.tipos_ler_todos(), privado.tipo_tarefa(bigint), privado.passa_trava_sensivel(bigint),
   privado.pode_ver_tarefa(bigint), privado.pode_atender_tarefa(bigint), privado.atende_sctask_do_ritm(bigint),
