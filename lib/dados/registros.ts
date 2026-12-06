@@ -164,6 +164,15 @@ export type NovoIncidente = {
   responsavelId: string | null;
 };
 
+/**
+ * Registra um incidente pela RPC `registrar_incidente`, como a pessoa da sessão.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param i - Campos do incidente, já validados.
+ * @param idCorrelacao - Id da requisição, gravado no evento e no outbox.
+ * @returns Gravação com id, número, estado e versão; 22023 vira responsável fora do grupo.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function registrarIncidente(cliente: ClienteRegistros, i: NovoIncidente, idCorrelacao: string) {
   return gravacao(
     await chamar(
@@ -189,6 +198,15 @@ export async function registrarIncidente(cliente: ClienteRegistros, i: NovoIncid
 
 export type MudancaDeEstado = { tarefaId: number; versao: number; para: string; motivoEspera: string | null; nota: string | null; notaPublica: boolean };
 
+/**
+ * Muda o estado pela RPC `mudar_estado_registro`, com trava de versão.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param m - Registro, versão lida, estado de destino, motivo de espera e nota opcional.
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação com o novo estado e a nova versão, ou o erro de domínio do SQLSTATE.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function mudarEstado(cliente: ClienteRegistros, m: MudancaDeEstado, idCorrelacao: string) {
   return gravacao(
     await chamar(cliente, 'mudar_estado_registro', {
@@ -205,6 +223,15 @@ export async function mudarEstado(cliente: ClienteRegistros, m: MudancaDeEstado,
 
 export type Atribuicao = { tarefaId: number; versao: number; grupoId: number; responsavelId: string | null; motivo: string | null };
 
+/**
+ * Atribui grupo e responsável pela RPC `atribuir_registro`.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param a - Registro, versão, grupo, responsável e motivo (só na troca de grupo).
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação com `visivel` (falso quando a pessoa deixa de ver o registro); 22023 vira responsável fora do grupo.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function atribuir(cliente: ClienteRegistros, a: Atribuicao, idCorrelacao: string) {
   return gravacao(
     await chamar(
@@ -225,6 +252,15 @@ export async function atribuir(cliente: ClienteRegistros, a: Atribuicao, idCorre
 
 export type NovaTarefaFilha = { paiId: number; titulo: string; descricao: string | null; grupoId: number; responsavelId: string | null; fase: string | null };
 
+/**
+ * Cria ITASK, PTASK ou CTASK pela RPC `criar_tarefa_filha`.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param t - Pai, título, descrição, grupo, responsável e fase (só CTASK).
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação da filha; 23514 vira pai que não aceita tarefa.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function criarTarefaFilha(cliente: ClienteRegistros, t: NovaTarefaFilha, idCorrelacao: string) {
   return gravacao(
     await chamar(
@@ -244,6 +280,17 @@ export async function criarTarefaFilha(cliente: ClienteRegistros, t: NovaTarefaF
   );
 }
 
+/**
+ * Grava nota pública ou privada pela RPC `adicionar_nota`.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param tarefaId - Registro.
+ * @param corpo - Texto da nota.
+ * @param privada - Verdadeiro para nota privada (só quem escreve no interno).
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação da nota; 23514 vira nota pública em registro encerrado.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function adicionarNota(cliente: ClienteRegistros, tarefaId: number, corpo: string, privada: boolean, idCorrelacao: string) {
   return gravacao(
     await chamar(
@@ -255,6 +302,18 @@ export async function adicionarNota(cliente: ClienteRegistros, tarefaId: number,
   );
 }
 
+/**
+ * Vincula dois registros pela RPC `vincular_registros`.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param origemId - Registro de origem (a pessoa atende).
+ * @param destinoId - Registro de destino (a pessoa vê).
+ * @param tipo - Tipo de vínculo.
+ * @param idCorrelacao - Id da requisição.
+ * @param repetido - Mensagem para o vínculo que já existe (23505).
+ * @returns Gravação do vínculo ou o erro de domínio.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function vincular(cliente: ClienteRegistros, origemId: number, destinoId: number, tipo: TipoDeVinculo, idCorrelacao: string, repetido: string) {
   return gravacao(
     await chamar(
@@ -266,6 +325,18 @@ export async function vincular(cliente: ClienteRegistros, origemId: number, dest
   );
 }
 
+/**
+ * Resolve um incidente pela RPC `resolver_incidente` (código e solução obrigatórios).
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param tarefaId - Incidente.
+ * @param versao - Versão lida.
+ * @param codigo - Código de resolução.
+ * @param solucao - Texto da solução, publicado ao solicitante.
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação com estado `resolvido` e a nova versão, ou o erro de domínio.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function resolverIncidente(cliente: ClienteRegistros, tarefaId: number, versao: number, codigo: string, solucao: string, idCorrelacao: string) {
   return gravacao(
     await chamar(cliente, 'resolver_incidente', {
@@ -280,6 +351,16 @@ export async function resolverIncidente(cliente: ClienteRegistros, tarefaId: num
 
 export type Cancelamento = { tarefaId: number; versao: number; motivoId: number; observacao: string | null };
 
+/**
+ * Cancela pela RPC `cancelar_registro` (atendente), cancelando as filhas abertas.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param c - Registro, versão, motivo e observação.
+ * @param idCorrelacao - Id da requisição.
+ * @param motivoInvalido - Mensagem para motivo recusado (22023).
+ * @returns Gravação com o estado cancelado, ou o erro de domínio.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function cancelar(cliente: ClienteRegistros, c: Cancelamento, idCorrelacao: string, motivoInvalido: string) {
   return gravacao(
     await chamar(
@@ -291,6 +372,16 @@ export async function cancelar(cliente: ClienteRegistros, c: Cancelamento, idCor
   );
 }
 
+/**
+ * Cancela o próprio incidente pela RPC `cancelar_meu_incidente` (solicitante, antes de resolvido).
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param c - Incidente, versão, motivo e observação.
+ * @param idCorrelacao - Id da requisição.
+ * @param motivoInvalido - Mensagem para motivo recusado (22023).
+ * @returns Gravação com estado `cancelado`, ou o erro de domínio.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function cancelarMeuIncidente(cliente: ClienteRegistros, c: Cancelamento, idCorrelacao: string, motivoInvalido: string) {
   return gravacao(
     await chamar(
@@ -302,6 +393,18 @@ export async function cancelarMeuIncidente(cliente: ClienteRegistros, c: Cancela
   );
 }
 
+/**
+ * Resposta do solicitante à solução pela RPC `responder_solucao_incidente`: fecha ou reabre.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param tarefaId - Incidente resolvido.
+ * @param versao - Versão lida.
+ * @param resolvido - Verdadeiro fecha; falso reabre.
+ * @param motivo - Motivo da reabertura (obrigatório quando reabre).
+ * @param idCorrelacao - Id da requisição.
+ * @returns Gravação com o novo estado; 23514 vira incidente que não está resolvido.
+ * @throws FalhaDeDependencia quando o banco falha sem SQLSTATE conhecido.
+ */
 export async function responderSolucao(cliente: ClienteRegistros, tarefaId: number, versao: number, resolvido: boolean, motivo: string | null, idCorrelacao: string) {
   return gravacao(
     await chamar(

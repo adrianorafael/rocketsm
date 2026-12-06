@@ -5,6 +5,14 @@ import { decidirNota } from '@/lib/dominio/registros/regras';
 import type { Gravacao } from '@/lib/dados/registros';
 import { type ContextoRegistros, naoEncontrado } from './contexto';
 
+/**
+ * Adiciona nota pública ou privada depois de conferir quem escreve e o estado do registro.
+ *
+ * @param contexto - Acesso a dados e id de correlação da requisição.
+ * @param entrada - Entrada já validada pelo Zod.
+ * @returns Gravação ou recusa (404, 403, 422).
+ * @throws FalhaDeDependencia quando o banco está fora do ar.
+ */
 export async function adicionarNota(contexto: ContextoRegistros, entrada: EntradaAdicionarNota): Promise<Resultado<Gravacao>> {
   const { dados, idCorrelacao } = contexto;
   const c = await dados.registros.lerContexto(entrada.tarefaId);

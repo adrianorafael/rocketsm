@@ -9,6 +9,14 @@ import { decidirAtribuicao } from '@/lib/dominio/registros/regras';
 import type { Gravacao } from '@/lib/dados/registros';
 import { conflitoDeVersao, type ContextoRegistros, naoEncontrado } from './contexto';
 
+/**
+ * Atribui grupo e responsável: lê o contexto, confere a versão e a regra, e grava.
+ *
+ * @param contexto - Acesso a dados e id de correlação da requisição.
+ * @param entrada - Entrada já validada pelo Zod.
+ * @returns Gravação ou recusa (404, 409, 403, 422).
+ * @throws FalhaDeDependencia quando o banco está fora do ar.
+ */
 export async function atribuir(contexto: ContextoRegistros, entrada: EntradaAtribuir): Promise<Resultado<Gravacao>> {
   const { dados, idCorrelacao } = contexto;
   const c = await dados.registros.lerContexto(entrada.tarefaId);
