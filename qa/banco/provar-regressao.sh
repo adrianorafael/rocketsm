@@ -30,6 +30,16 @@
 # da API; com o filtro, passa.
 # Prova 6, spec 0006: sem a migração 20261206150000, a autenticação genérica
 # antiga continua no banco e falha exatamente INT45.
+#
+# Prova 7, spec 0007 (CT-C32): sem a migração 20261207100100, o carrinho
+# aceita pela Data API mais de 20 linhas ou 50 itens e falham exatamente as
+# verificações CAT06; a submissão continua recusando pelo próprio limite.
+#
+# Prova 8, spec 0007 (CT-C33, REV-002): com a exclusão do solicitante
+# sabotada em privado.criar_aprovacoes_nivel (cópia da migração
+# 20261207100000), a APR vai à própria solicitante e falham exatamente as
+# verificações de autoaprovação: CAT08 e as da bateria e dos ataques que já
+# provavam a REV-002 (v002d, R002b, R002g), agora pela mesma função.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -203,3 +213,57 @@ if [ "$CODIGO6" -eq 0 ] || [ "$FALHAS6" != "$ESPERADAS6" ]; then
   exit 1
 fi
 echo "✅ a autenticação genérica que aceitava token de webhook não existe mais, e o ensaio prova"
+
+# Prova 7 (spec 0007, limite do carrinho).
+LIMITE7="20261207100100_limita_carrinho.sql"
+ESPERADAS7="CAT06a CAT06b CAT06c"
+PASTA7="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao7.XXXXXX")"
+chmod 755 "$PASTA7"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA7/"
+[ -f "$PASTA7/$LIMITE7" ] || { echo "❌ a migração $LIMITE7 não está na pasta" >&2; exit 1; }
+rm "$PASTA7/$LIMITE7"
+chmod 644 "$PASTA7"/*.sql
+
+set +e
+SAIDA7="$(MIGRACOES="$PASTA7" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO7=$?
+set -e
+rm -rf "$PASTA7"
+
+FALHAS7="$(printf '%s\n' "$SAIDA7" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA7" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem $LIMITE7, falharam: ${FALHAS7:-nenhuma}"
+
+if [ "$CODIGO7" -eq 0 ] || [ "$FALHAS7" != "$ESPERADAS7" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS7" >&2
+  printf '%s\n' "$SAIDA7" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o banco recusa o carrinho acima do limite gravado pela Data API, e o ensaio prova"
+
+# Prova 8 (spec 0007, autoaprovação).
+FLUXO="20261207100000_cria_catalogo_carrinho_e_fluxo.sql"
+ESPERADAS8="CAT08a CAT08b R002b R002g v002d"
+PASTA8="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao8.XXXXXX")"
+chmod 755 "$PASTA8"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA8/"
+sed -i 's/v_excluidos := array\[v_ritm.solicitante_id, v_ritm.beneficiario_id\];/v_excluidos := array[v_ritm.beneficiario_id];/' "$PASTA8/$FLUXO"
+grep -q 'v_excluidos := array\[v_ritm.beneficiario_id\];' "$PASTA8/$FLUXO" || { echo "❌ a sabotagem da Prova 8 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA8"/*.sql
+
+set +e
+SAIDA8="$(MIGRACOES="$PASTA8" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO8=$?
+set -e
+rm -rf "$PASTA8"
+
+FALHAS8="$(printf '%s\n' "$SAIDA8" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA8" | grep -E '^TOTAL=' | tail -1 || true
+echo "com a exclusão do solicitante sabotada, falharam: ${FALHAS8:-nenhuma}"
+
+if [ "$CODIGO8" -eq 0 ] || [ "$FALHAS8" != "$ESPERADAS8" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS8" >&2
+  printf '%s\n' "$SAIDA8" | tail -20 >&2
+  exit 1
+fi
+echo "✅ solicitante e beneficiário nunca recebem a APR do próprio pedido, e o ensaio prova"

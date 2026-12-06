@@ -56,5 +56,17 @@
     { "nome": "cumprir depois do prazo sem o tique marca a violação no prazo", "calendario": "plantao", "meta": 60, "marcos": [100],
       "eventos": [["iniciar", "2026-12-07T10:00:00-03:00"], ["cumprir", "2026-12-07T11:30:00-03:00"]],
       "esperado": { "estado": "violado", "consumido": 90, "meta": 60, "prazo": "2026-12-07T11:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 100, "proximo_marco_em": null } }
+  ],
+  "dias_uteis": [
+    { "nome": "RF-C18 sexta antes do feriado de segunda: a segunda não conta", "calendario": "padrao", "de": "2027-01-22T15:00:00-03:00", "ate": "2027-01-29T10:00:00-03:00", "esperado": 4 },
+    { "nome": "RF-C18 sexto dia útil pelo calendário com feriado", "calendario": "padrao", "de": "2027-01-22T15:00:00-03:00", "ate": "2027-02-01T10:00:00-03:00", "esperado": 5 },
+    { "nome": "RF-C18 sétimo dia útil passa do prazo", "calendario": "padrao", "de": "2027-01-22T15:00:00-03:00", "ate": "2027-02-02T10:00:00-03:00", "esperado": 6 },
+    { "nome": "mesmo dia conta zero", "calendario": "padrao", "de": "2026-12-07T08:00:00-03:00", "ate": "2026-12-07T19:00:00-03:00", "esperado": 0 },
+    { "nome": "intervalo invertido conta zero", "calendario": "padrao", "de": "2026-12-14T09:00:00-03:00", "ate": "2026-12-11T09:00:00-03:00", "esperado": 0 },
+    { "nome": "sábado com expediente conta", "calendario": "almoco", "de": "2026-12-11T09:00:00-03:00", "ate": "2026-12-14T09:00:00-03:00", "esperado": 2 },
+    { "nome": "24x7 conta todos os dias", "calendario": "plantao", "de": "2026-12-11T09:00:00-03:00", "ate": "2026-12-14T09:00:00-03:00", "esperado": 3 },
+    { "nome": "o dia é o do fuso do calendário", "calendario": "manaus", "de": "2026-12-11T23:30:00-03:00", "ate": "2026-12-14T00:30:00-03:00", "esperado": 0 },
+    { "nome": "sem calendário: segunda a sexta, sem feriado", "calendario": null, "de": "2027-01-22T15:00:00-03:00", "ate": "2027-01-29T10:00:00-03:00", "esperado": 5 },
+    { "nome": "sem calendário: fim de semana não conta", "calendario": null, "de": "2026-12-11T16:00:00-03:00", "ate": "2026-12-14T09:00:00-03:00", "esperado": 1 }
   ]
 }

@@ -4,7 +4,7 @@
 // aplicar_evento_relogio.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { minutosUteisEntre, somarMinutosUteis, type Calendario } from '@/lib/dominio/sla/calendario';
+import { diasUteisEntre, minutosUteisEntre, somarMinutosUteis, type Calendario } from '@/lib/dominio/sla/calendario';
 import { aplicarEvento, novoRelogio, type DefinicaoDoRelogio, type EventoRelogio } from '@/lib/dominio/sla/relogio';
 
 type CalendarioBruto = { fuso: string; vinte_quatro_sete: boolean; feriados: string[]; horarios: [number, string, string][] };
@@ -12,6 +12,8 @@ type Fixtures = {
   calendarios: Record<string, CalendarioBruto>;
   somar: { nome: string; calendario: string; inicio: string; minutos: number; esperado: string }[];
   entre: { nome: string; calendario: string; de: string; ate: string; esperado: number }[];
+  /** Spec 0007, RF-C19 (CT-C26): dias úteis pelo calendário; `null` é segunda a sexta. */
+  dias_uteis: { nome: string; calendario: string | null; de: string; ate: string; esperado: number }[];
   relogios: {
     nome: string; calendario: string; meta: number; marcos: number[];
     eventos: [string, string, number?][];
@@ -41,6 +43,13 @@ describe('somarMinutosUteis contra as fixtures do SQL', () => {
 describe('minutosUteisEntre contra as fixtures do SQL', () => {
   test.each(fixtures.entre)('$nome', (c) => {
     expect(minutosUteisEntre(calendario(c.calendario), new Date(c.de), new Date(c.ate))).toBe(c.esperado);
+  });
+});
+
+describe('diasUteisEntre contra as fixtures do SQL (spec 0007, CT-C26)', () => {
+  test.each(fixtures.dias_uteis)('$nome', (c) => {
+    const cal = c.calendario === null ? null : calendario(c.calendario);
+    expect(diasUteisEntre(cal, new Date(c.de), new Date(c.ate))).toBe(c.esperado);
   });
 });
 

@@ -138,3 +138,30 @@ export function minutosUteisEntre(cal: Calendario, de: Date, ate: Date): number 
   }
   return total;
 }
+
+/** Fuso da instalação quando o registro não tem calendário (RN-014). */
+export const FUSO_DA_INSTALACAO = 'America/Sao_Paulo';
+
+/**
+ * Dias úteis depois do dia de `de` até o dia de `ate`, inclusive, no fuso
+ * do calendário (PEND-027, spec 0007 RF-C19): dia útil tem expediente e não
+ * é feriado; 24x7 conta todos. Sem calendário (`null`): segunda a sexta, sem
+ * feriados, no fuso da instalação. Igual a `privado.dias_uteis_entre`
+ * (fixtures `dias_uteis` de tests/fixtures/sla-casos.json).
+ *
+ * @example diasUteisEntre(padrao, sexta 15h antes do feriado de segunda, sexta seguinte) === 4
+ */
+export function diasUteisEntre(cal: Calendario | null, de: Date, ate: Date, fuso: string = FUSO_DA_INSTALACAO): number {
+  const f = cal?.fuso ?? fuso;
+  const primeiro = Math.floor(paraParede(de.getTime(), f) / DIA) * DIA;
+  const ultimo = Math.floor(paraParede(ate.getTime(), f) / DIA) * DIA;
+  let uteis = 0;
+  for (let dia = primeiro + DIA; dia <= ultimo; dia += DIA) {
+    const dow = new Date(dia).getUTCDay();
+    const util = cal === null
+      ? dow !== 0 && dow !== 6
+      : cal.vinteQuatroSete || (cal.horarios.some((h) => h.diaSemana === dow) && !cal.feriados.includes(dataIso(dia)));
+    if (util) uteis += 1;
+  }
+  return uteis;
+}

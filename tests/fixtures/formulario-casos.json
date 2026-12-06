@@ -1,0 +1,1499 @@
+{
+ "sobre": "Contrato entre a porta TypeScript do formulário dinâmico (lib/dominio/catalogo/formulario.ts) e privado.validar_respostas (spec 0007, RF-C04, CT-C13). Lido por tests/unit/catalogo-paridade.test.ts e por qa/banco/catalogo.sql. Esperado: respostas saneadas, ou o primeiro erro (campo e código). Hoje fixo para as datas relativas; pessoa e grupo sem conferência de existência.",
+ "hoje": "2026-12-07",
+ "casos": [
+  {
+   "nome": "RN-065 variável oculta é descartada e a linha é aceita",
+   "definicao": [
+    {
+     "nome_tecnico": "tipo_acesso",
+     "rotulo": "Tipo de acesso",
+     "tipo": "escolha_unica",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "erp",
+       "rotulo": "ERP"
+      },
+      {
+       "valor": "email",
+       "rotulo": "E-mail"
+      },
+      {
+       "valor": "vpn",
+       "rotulo": "VPN",
+       "ativa": false
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "modulo",
+     "rotulo": "Qual módulo do ERP?",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "tipo_acesso",
+       "operador": "igual",
+       "valor": "erp"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "tipo_acesso": "email",
+    "modulo": "financeiro"
+   },
+   "esperado": {
+    "respostas": {
+     "tipo_acesso": "email"
+    }
+   }
+  },
+  {
+   "nome": "RN-063 variável visível e obrigatória sem resposta",
+   "definicao": [
+    {
+     "nome_tecnico": "tipo_acesso",
+     "rotulo": "Tipo de acesso",
+     "tipo": "escolha_unica",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "erp",
+       "rotulo": "ERP"
+      },
+      {
+       "valor": "email",
+       "rotulo": "E-mail"
+      },
+      {
+       "valor": "vpn",
+       "rotulo": "VPN",
+       "ativa": false
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "modulo",
+     "rotulo": "Qual módulo do ERP?",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "tipo_acesso",
+       "operador": "igual",
+       "valor": "erp"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "tipo_acesso": "erp"
+   },
+   "esperado": {
+    "campo": "modulo",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "RN-063 obrigatória quando a condição é verdadeira",
+   "definicao": [
+    {
+     "nome_tecnico": "tipo_acesso",
+     "rotulo": "Tipo de acesso",
+     "tipo": "escolha_unica",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "erp",
+       "rotulo": "ERP"
+      },
+      {
+       "valor": "email",
+       "rotulo": "E-mail"
+      },
+      {
+       "valor": "vpn",
+       "rotulo": "VPN",
+       "ativa": false
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "justificativa",
+     "rotulo": "Justificativa",
+     "tipo": "texto_longo",
+     "obrigatoria_quando": [
+      {
+       "variavel": "tipo_acesso",
+       "operador": "igual",
+       "valor": "erp"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "tipo_acesso": "erp"
+   },
+   "esperado": {
+    "campo": "justificativa",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "RN-063 obrigatória quando a condição é falsa fica opcional",
+   "definicao": [
+    {
+     "nome_tecnico": "tipo_acesso",
+     "rotulo": "Tipo de acesso",
+     "tipo": "escolha_unica",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "erp",
+       "rotulo": "ERP"
+      },
+      {
+       "valor": "email",
+       "rotulo": "E-mail"
+      },
+      {
+       "valor": "vpn",
+       "rotulo": "VPN",
+       "ativa": false
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "justificativa",
+     "rotulo": "Justificativa",
+     "tipo": "texto_longo",
+     "obrigatoria_quando": [
+      {
+       "variavel": "tipo_acesso",
+       "operador": "igual",
+       "valor": "erp"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "tipo_acesso": "email"
+   },
+   "esperado": {
+    "respostas": {
+     "tipo_acesso": "email"
+    }
+   }
+  },
+  {
+   "nome": "chave fora da definição é descartada",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto"
+    }
+   ],
+   "respostas": {
+    "nome": "Ana",
+    "papel": "admin"
+   },
+   "esperado": {
+    "respostas": {
+     "nome": "Ana"
+    }
+   }
+  },
+  {
+   "nome": "texto é aparado",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto"
+    }
+   ],
+   "respostas": {
+    "nome": "  Ana Souza \n"
+   },
+   "esperado": {
+    "respostas": {
+     "nome": "Ana Souza"
+    }
+   }
+  },
+  {
+   "nome": "texto acima do máximo da variável",
+   "definicao": [
+    {
+     "nome_tecnico": "sigla",
+     "rotulo": "Sigla",
+     "tipo": "texto",
+     "validacao": {
+      "max_caracteres": 5
+     }
+    }
+   ],
+   "respostas": {
+    "sigla": "ABCDEF"
+   },
+   "esperado": {
+    "campo": "sigla",
+    "codigo": "muito_longo"
+   }
+  },
+  {
+   "nome": "texto com acento conta caracteres, não bytes",
+   "definicao": [
+    {
+     "nome_tecnico": "sigla",
+     "rotulo": "Sigla",
+     "tipo": "texto",
+     "validacao": {
+      "max_caracteres": 5
+     }
+    }
+   ],
+   "respostas": {
+    "sigla": "ação!"
+   },
+   "esperado": {
+    "respostas": {
+     "sigla": "ação!"
+    }
+   }
+  },
+  {
+   "nome": "texto que não é texto",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto"
+    }
+   ],
+   "respostas": {
+    "nome": 42
+   },
+   "esperado": {
+    "campo": "nome",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "texto longo acima de 4.000",
+   "definicao": [
+    {
+     "nome_tecnico": "detalhe",
+     "rotulo": "Detalhe",
+     "tipo": "texto_longo"
+    }
+   ],
+   "respostas": {
+    "detalhe": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "esperado": {
+    "campo": "detalhe",
+    "codigo": "muito_longo"
+   }
+  },
+  {
+   "nome": "texto longo de 4.000 aceito",
+   "definicao": [
+    {
+     "nome_tecnico": "detalhe",
+     "rotulo": "Detalhe",
+     "tipo": "texto_longo"
+    }
+   ],
+   "respostas": {
+    "detalhe": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "esperado": {
+    "respostas": {
+     "detalhe": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    }
+   }
+  },
+  {
+   "nome": "e-mail sem domínio",
+   "definicao": [
+    {
+     "nome_tecnico": "contato",
+     "rotulo": "E-mail de contato",
+     "tipo": "email"
+    }
+   ],
+   "respostas": {
+    "contato": "ana\u0040empresa"
+   },
+   "esperado": {
+    "campo": "contato",
+    "codigo": "formato"
+   }
+  },
+  {
+   "nome": "e-mail aparado e aceito",
+   "definicao": [
+    {
+     "nome_tecnico": "contato",
+     "rotulo": "E-mail de contato",
+     "tipo": "email"
+    }
+   ],
+   "respostas": {
+    "contato": " ana\u0040empresa.com.br "
+   },
+   "esperado": {
+    "respostas": {
+     "contato": "ana\u0040empresa.com.br"
+    }
+   }
+  },
+  {
+   "nome": "e-mail com espaço no meio",
+   "definicao": [
+    {
+     "nome_tecnico": "contato",
+     "rotulo": "E-mail de contato",
+     "tipo": "email"
+    }
+   ],
+   "respostas": {
+    "contato": "ana souza\u0040empresa.com"
+   },
+   "esperado": {
+    "campo": "contato",
+    "codigo": "formato"
+   }
+  },
+  {
+   "nome": "número não inteiro",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    }
+   ],
+   "respostas": {
+    "qtd": 2.5
+   },
+   "esperado": {
+    "campo": "qtd",
+    "codigo": "nao_inteiro"
+   }
+  },
+  {
+   "nome": "número abaixo do mínimo",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    }
+   ],
+   "respostas": {
+    "qtd": 0
+   },
+   "esperado": {
+    "campo": "qtd",
+    "codigo": "abaixo_do_minimo"
+   }
+  },
+  {
+   "nome": "número acima do máximo",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    }
+   ],
+   "respostas": {
+    "qtd": 11
+   },
+   "esperado": {
+    "campo": "qtd",
+    "codigo": "acima_do_maximo"
+   }
+  },
+  {
+   "nome": "número em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    }
+   ],
+   "respostas": {
+    "qtd": "3"
+   },
+   "esperado": {
+    "campo": "qtd",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "número aceito",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    }
+   ],
+   "respostas": {
+    "qtd": 10
+   },
+   "esperado": {
+    "respostas": {
+     "qtd": 10
+    }
+   }
+  },
+  {
+   "nome": "data inexistente",
+   "definicao": [
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Data de início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 2,
+      "max_dias": 30
+     }
+    }
+   ],
+   "respostas": {
+    "inicio": "2027-02-30"
+   },
+   "esperado": {
+    "campo": "inicio",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "data em outro formato",
+   "definicao": [
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Data de início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 2,
+      "max_dias": 30
+     }
+    }
+   ],
+   "respostas": {
+    "inicio": "10/12/2026"
+   },
+   "esperado": {
+    "campo": "inicio",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "data antes do mínimo relativo a hoje",
+   "definicao": [
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Data de início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 2,
+      "max_dias": 30
+     }
+    }
+   ],
+   "respostas": {
+    "inicio": "2026-12-08"
+   },
+   "esperado": {
+    "campo": "inicio",
+    "codigo": "antes_do_minimo"
+   }
+  },
+  {
+   "nome": "data depois do máximo relativo a hoje",
+   "definicao": [
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Data de início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 2,
+      "max_dias": 30
+     }
+    }
+   ],
+   "respostas": {
+    "inicio": "2027-01-07"
+   },
+   "esperado": {
+    "campo": "inicio",
+    "codigo": "depois_do_maximo"
+   }
+  },
+  {
+   "nome": "data no limite aceita",
+   "definicao": [
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Data de início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 2,
+      "max_dias": 30
+     }
+    }
+   ],
+   "respostas": {
+    "inicio": "2026-12-09"
+   },
+   "esperado": {
+    "respostas": {
+     "inicio": "2026-12-09"
+    }
+   }
+  },
+  {
+   "nome": "data e hora com deslocamento",
+   "definicao": [
+    {
+     "nome_tecnico": "quando",
+     "rotulo": "Data e hora",
+     "tipo": "data_hora"
+    }
+   ],
+   "respostas": {
+    "quando": "2026-12-10T14:30-03:00"
+   },
+   "esperado": {
+    "respostas": {
+     "quando": "2026-12-10T14:30-03:00"
+    }
+   }
+  },
+  {
+   "nome": "data e hora com hora 24",
+   "definicao": [
+    {
+     "nome_tecnico": "quando",
+     "rotulo": "Data e hora",
+     "tipo": "data_hora"
+    }
+   ],
+   "respostas": {
+    "quando": "2026-12-10T24:00:00Z"
+   },
+   "esperado": {
+    "campo": "quando",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "data e hora sem fuso",
+   "definicao": [
+    {
+     "nome_tecnico": "quando",
+     "rotulo": "Data e hora",
+     "tipo": "data_hora"
+    }
+   ],
+   "respostas": {
+    "quando": "2026-12-10T10:00"
+   },
+   "esperado": {
+    "campo": "quando",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "escolha única em opção inativa",
+   "definicao": [
+    {
+     "nome_tecnico": "tipo_acesso",
+     "rotulo": "Tipo de acesso",
+     "tipo": "escolha_unica",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "erp",
+       "rotulo": "ERP"
+      },
+      {
+       "valor": "email",
+       "rotulo": "E-mail"
+      },
+      {
+       "valor": "vpn",
+       "rotulo": "VPN",
+       "ativa": false
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "tipo_acesso": "vpn"
+   },
+   "esperado": {
+    "campo": "tipo_acesso",
+    "codigo": "opcao_invalida"
+   }
+  },
+  {
+   "nome": "escolha múltipla repetida",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    }
+   ],
+   "respostas": {
+    "sistemas": [
+     "a",
+     "a"
+    ]
+   },
+   "esperado": {
+    "campo": "sistemas",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "escolha múltipla com opção inativa",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    }
+   ],
+   "respostas": {
+    "sistemas": [
+     "a",
+     "d"
+    ]
+   },
+   "esperado": {
+    "campo": "sistemas",
+    "codigo": "opcao_invalida"
+   }
+  },
+  {
+   "nome": "escolha múltipla com poucas escolhas",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    }
+   ],
+   "respostas": {
+    "sistemas": [
+     "a"
+    ]
+   },
+   "esperado": {
+    "campo": "sistemas",
+    "codigo": "poucas_escolhas"
+   }
+  },
+  {
+   "nome": "escolha múltipla aceita",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    }
+   ],
+   "respostas": {
+    "sistemas": [
+     "c",
+     "a"
+    ]
+   },
+   "esperado": {
+    "respostas": {
+     "sistemas": [
+      "c",
+      "a"
+     ]
+    }
+   }
+  },
+  {
+   "nome": "escolha múltipla que não é lista",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    }
+   ],
+   "respostas": {
+    "sistemas": "a"
+   },
+   "esperado": {
+    "campo": "sistemas",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "lista vazia é resposta vazia",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "obrigatoria": true,
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "sistemas": []
+   },
+   "esperado": {
+    "campo": "sistemas",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "sim ou não obrigatório exige verdadeiro",
+   "definicao": [
+    {
+     "nome_tecnico": "ciente",
+     "rotulo": "Li e concordo",
+     "tipo": "sim_nao",
+     "obrigatoria": true
+    }
+   ],
+   "respostas": {
+    "ciente": false
+   },
+   "esperado": {
+    "campo": "ciente",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "sim ou não opcional guarda falso",
+   "definicao": [
+    {
+     "nome_tecnico": "urgente",
+     "rotulo": "Urgente?",
+     "tipo": "sim_nao"
+    }
+   ],
+   "respostas": {
+    "urgente": false
+   },
+   "esperado": {
+    "respostas": {
+     "urgente": false
+    }
+   }
+  },
+  {
+   "nome": "sim ou não em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "urgente",
+     "rotulo": "Urgente?",
+     "tipo": "sim_nao"
+    }
+   ],
+   "respostas": {
+    "urgente": "sim"
+   },
+   "esperado": {
+    "campo": "urgente",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "usuário em maiúsculas vira minúsculas",
+   "definicao": [
+    {
+     "nome_tecnico": "gestor",
+     "rotulo": "Gestor",
+     "tipo": "usuario"
+    }
+   ],
+   "respostas": {
+    "gestor": "0A1B2C3D-0000-4000-8000-00000000ABCD"
+   },
+   "esperado": {
+    "respostas": {
+     "gestor": "0a1b2c3d-0000-4000-8000-00000000abcd"
+    }
+   }
+  },
+  {
+   "nome": "usuário fora do formato",
+   "definicao": [
+    {
+     "nome_tecnico": "gestor",
+     "rotulo": "Gestor",
+     "tipo": "usuario"
+    }
+   ],
+   "respostas": {
+    "gestor": "ana"
+   },
+   "esperado": {
+    "campo": "gestor",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "grupo fracionário",
+   "definicao": [
+    {
+     "nome_tecnico": "time",
+     "rotulo": "Time",
+     "tipo": "grupo"
+    }
+   ],
+   "respostas": {
+    "time": 1.5
+   },
+   "esperado": {
+    "campo": "time",
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "grupo aceito",
+   "definicao": [
+    {
+     "nome_tecnico": "time",
+     "rotulo": "Time",
+     "tipo": "grupo"
+    }
+   ],
+   "respostas": {
+    "time": 3
+   },
+   "esperado": {
+    "respostas": {
+     "time": 3
+    }
+   }
+  },
+  {
+   "nome": "anexo opcional vazio é descartado",
+   "definicao": [
+    {
+     "nome_tecnico": "arquivo",
+     "rotulo": "Arquivo",
+     "tipo": "anexo"
+    },
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto"
+    }
+   ],
+   "respostas": {
+    "nome": "Ana"
+   },
+   "esperado": {
+    "respostas": {
+     "nome": "Ana"
+    }
+   }
+  },
+  {
+   "nome": "anexo com valor falha fechado",
+   "definicao": [
+    {
+     "nome_tecnico": "arquivo",
+     "rotulo": "Arquivo",
+     "tipo": "anexo"
+    }
+   ],
+   "respostas": {
+    "arquivo": "x.pdf"
+   },
+   "esperado": {
+    "campo": "arquivo",
+    "codigo": "nao_suportado"
+   }
+  },
+  {
+   "nome": "dado pessoal cifrado obrigatório falha fechado",
+   "definicao": [
+    {
+     "nome_tecnico": "cpf",
+     "rotulo": "CPF",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "sensivel": true
+    }
+   ],
+   "respostas": {},
+   "esperado": {
+    "campo": "cpf",
+    "codigo": "nao_suportado"
+   }
+  },
+  {
+   "nome": "tipo desconhecido com valor",
+   "definicao": [
+    {
+     "nome_tecnico": "cor",
+     "rotulo": "Cor",
+     "tipo": "cor"
+    }
+   ],
+   "respostas": {
+    "cor": "azul"
+   },
+   "esperado": {
+    "campo": "cor",
+    "codigo": "nao_suportado"
+   }
+  },
+  {
+   "nome": "definição antiga sem tipo vale como texto",
+   "definicao": [
+    {
+     "nome_tecnico": "perfil_erp",
+     "obrigatoria": true
+    }
+   ],
+   "respostas": {
+    "perfil_erp": " compras "
+   },
+   "esperado": {
+    "respostas": {
+     "perfil_erp": "compras"
+    }
+   }
+  },
+  {
+   "nome": "só espaços é resposta vazia",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto",
+     "obrigatoria": true
+    }
+   ],
+   "respostas": {
+    "nome": "   "
+   },
+   "esperado": {
+    "campo": "nome",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "nulo é resposta vazia e opcional some",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto"
+    }
+   ],
+   "respostas": {
+    "nome": null
+   },
+   "esperado": {
+    "respostas": {}
+   }
+  },
+  {
+   "nome": "condição fora do formato esconde a variável",
+   "definicao": [
+    {
+     "nome_tecnico": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": {
+      "variavel": "x"
+     }
+    }
+   ],
+   "respostas": {},
+   "esperado": {
+    "respostas": {}
+   }
+  },
+  {
+   "nome": "operador diferente com a variável ausente",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "diferente",
+       "valor": "x"
+      }
+     ]
+    }
+   ],
+   "respostas": {},
+   "esperado": {
+    "campo": "b",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "operador contem em lista",
+   "definicao": [
+    {
+     "nome_tecnico": "sistemas",
+     "rotulo": "Sistemas",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      },
+      {
+       "valor": "c",
+       "rotulo": "C"
+      },
+      {
+       "valor": "d",
+       "rotulo": "D",
+       "ativa": false
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 2,
+      "max_escolhas": 3
+     }
+    },
+    {
+     "nome_tecnico": "obs",
+     "rotulo": "Observação",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "sistemas",
+       "operador": "contem",
+       "valor": "b"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "sistemas": [
+     "a",
+     "b"
+    ]
+   },
+   "esperado": {
+    "campo": "obs",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "operador contem em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "contem",
+       "valor": "urg"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "a": "muito urgente"
+   },
+   "esperado": {
+    "campo": "b",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "operador maior em número e E entre comparações",
+   "definicao": [
+    {
+     "nome_tecnico": "qtd",
+     "rotulo": "Quantidade de licenças",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": true,
+      "minimo": 1,
+      "maximo": 10
+     }
+    },
+    {
+     "nome_tecnico": "aprovacao",
+     "rotulo": "Aprovação extra",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "qtd",
+       "operador": "maior",
+       "valor": 5
+      },
+      {
+       "variavel": "qtd",
+       "operador": "menor",
+       "valor": 9
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "qtd": 9
+   },
+   "esperado": {
+    "respostas": {
+     "qtd": 9
+    }
+   }
+  },
+  {
+   "nome": "operador menor em data",
+   "definicao": [
+    {
+     "nome_tecnico": "ate",
+     "rotulo": "Até",
+     "tipo": "data"
+    },
+    {
+     "nome_tecnico": "motivo",
+     "rotulo": "Motivo",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "ate",
+       "operador": "menor",
+       "valor": "2027-01-01"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "ate": "2026-12-20"
+   },
+   "esperado": {
+    "campo": "motivo",
+    "codigo": "obrigatoria"
+   }
+  },
+  {
+   "nome": "operador maior entre tipos diferentes é falso",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "maior",
+       "valor": 3
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "a": "5"
+   },
+   "esperado": {
+    "respostas": {
+     "a": "5"
+    }
+   }
+  },
+  {
+   "nome": "operadores preenchida e nao_preenchida",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "c",
+     "rotulo": "C",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "nao_preenchida"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "a": "x",
+    "b": "y"
+   },
+   "esperado": {
+    "respostas": {
+     "a": "x",
+     "b": "y"
+    }
+   }
+  },
+  {
+   "nome": "operador desconhecido é falso",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "parece"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "a": "x"
+   },
+   "esperado": {
+    "respostas": {
+     "a": "x"
+    }
+   }
+  },
+  {
+   "nome": "visibilidade usa só respostas já saneadas",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria": true,
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      }
+     ]
+    }
+   ],
+   "respostas": {
+    "a": "não é número"
+   },
+   "esperado": {
+    "campo": "a",
+    "codigo": "tipo"
+   }
+  }
+ ]
+}
