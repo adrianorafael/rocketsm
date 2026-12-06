@@ -43,7 +43,7 @@ O servidor passa a registrar e conduzir incidentes e tarefas pelo ciclo de vida 
 | RF-N09 | Atribuir grupo e responsável (RF-083): responsável membro do grupo (RN-006); trocar de grupo exige motivo, limpa o responsável que não é membro do novo grupo e soma 1 em `reatribuicoes` (RN-008). O motivo vai no evento. |
 | RF-N10 | Criar tarefa filha (RF-163): ITASK sob INC, PTASK sob PRB, CTASK (com fase) sob CHG; pai não terminal; nasce `aberta`. |
 | RF-N11 | Nota pública e nota privada (RF-180, RF-181): pública recusada em registro terminal (RN-011) e em tarefa filha (RN-368); privada só por quem atende (RN-351). |
-| RF-N12 | Vincular registros (RN-020, RN-027): `causado_por` (INC para CHG ou PRB), `resolve` (CHG para PRB), `duplicado_de` e `pai_filho` (mesmo tipo, sem ciclo, sem neto), `relacionado` (qualquer); nunca consigo mesmo, repetido, nem demonstração com real. |
+| RF-N12 | Vincular registros (RN-020, RN-027): `causado_por` (INC para CHG ou PRB), `resolve` (CHG para PRB), `duplicado_de` e `pai_filho` (mesmo tipo, sem ciclo, sem neto), `relacionado` (qualquer); nunca consigo mesmo, repetido, nem demonstração com real. Um INC é `causado_por` no máximo um PRB (RN-021, decidida pelo coordenador depois da entrega da 0.3.0); CHG fora do limite. |
 | RF-N13 | Resolver incidente (RF-085, RN-162): código ativo (sem `duplicado` e `resolvido_pela_origem`), solução de 20 a 5000 caracteres, categoria preenchida (RN-155), nenhuma ITASK aberta (RN-160), PRB vinculado para `solucao_contorno` e para incidente grave (RN-177). A solução vira nota pública "Solução: ...". |
 | RF-N14 | Fechar incidente (RN-165, RN-166): o solicitante confirma (`resolvido` para `fechado`) ou diz que não foi resolvido, com motivo em nota pública (`resolvido` para `em_atendimento`, reabertura). |
 | RF-N15 | Cancelar (RF-093, RN-161): o agente cancela INC, PRB, CHG ou tarefa não terminal com motivo de cancelamento ativo do tipo; o solicitante cancela o próprio INC antes de `resolvido`. Cancelar o INC cancela as ITASK abertas. |
@@ -58,7 +58,7 @@ O servidor passa a registrar e conduzir incidentes e tarefas pelo ciclo de vida 
 
 ## 5. Modelo de dados
 
-Duas migrações aditivas e idempotentes (R10). A primeira traz a regra (tabela, gatilhos, eventos); a segunda, as RPCs que a usam. A divisão deixa a prova de regressão (CT-N23) tirar só os gatilhos de transição.
+Três migrações aditivas e idempotentes (R10). A primeira traz a regra (tabela, gatilhos, eventos); a segunda, as RPCs que a usam; a terceira, o limite de um problema por incidente (RN-021). A divisão deixa a prova de regressão (CT-N23) tirar só os gatilhos de transição.
 
 `20261205150000_cria_transicoes_e_acoes_de_registro.sql`:
 
@@ -80,6 +80,8 @@ Duas migrações aditivas e idempotentes (R10). A primeira traz a regra (tabela,
 | `public.registrar_incidente`, `mudar_estado_registro`, `atribuir_registro`, `criar_tarefa_filha`, `adicionar_nota`, `vincular_registros`, `resolver_incidente`, `cancelar_registro` | `security invoker`: gravam como a pessoa, sob a RLS e os grants por coluna; `select ... for update` e conferência de versão (`40001`) |
 | `public.responder_solucao_incidente`, `public.cancelar_meu_incidente` | `security definer`, só o solicitante do próprio INC (desvio 1) |
 | `privado.cancelar_filhas_abertas`, `privado.dias_confirmacao_incidente` e auxiliares | apoio às RPCs, sem execução para `authenticated` exceto onde a RPC invoker precisa |
+
+`20261206100000_limita_problema_por_incidente.sql` (RN-021): gatilho `trg_vinculos_problema_unico` e `privado.conferir_problema_unico()`, que travam a linha do INC e recusam com `23514` o segundo `causado_por` para outro PRB. Por gatilho, porque `vinculos_tarefas` não guarda o tipo do destino.
 
 ## 6. Telas e rotas
 
@@ -160,8 +162,9 @@ RF-N13
 | CT-N21 | RF-N17: Server Actions (Zod, sessão, papel 403, falha de dependência no log, defeito de código não engolido) | Unitário | idem | passa |
 | CT-N15, CT-N16 | RF-N16: serializador por leitor e propriedade com notas aleatórias (semente fixa, 500 e 200 casos), allowlist | Unitário | `tests/unit/registros-serializador.test.ts` | passa |
 | CT-N25 | `lib/dominio/registros/` a 100% (linhas, ramos, funções) | Cobertura | `npm run test:cobertura` | passa |
-| CT-N22 | RF-N05, RF-N06, RF-N07 a RF-N15 no banco (REG01 a REG59): transição recusada pela Data API, inserção fora do estado inicial, carimbos e contadores forjados, eventos e visibilidade, RPCs como agente, como solicitante e como estranho, versão, transferência para grupo alheio (RN-009) | Ensaio de banco | `qa/banco/registros.sql` via `qa/banco/rodar.sh` | passa |
+| CT-N22 | RF-N05, RF-N06, RF-N07 a RF-N15 no banco (REG01 a REG64, com RN-021 em REG60 a REG64): transição recusada pela Data API, inserção fora do estado inicial, carimbos e contadores forjados, eventos e visibilidade, RPCs como agente, como solicitante e como estranho, versão, transferência para grupo alheio (RN-009) | Ensaio de banco | `qa/banco/registros.sql` via `qa/banco/rodar.sh` | passa |
 | CT-N23 | CT-N22 pega o furo: sem os gatilhos de transição, falham exatamente REG01, REG02, REG06, REG26 e REG54 | Regressão de banco | `qa/banco/provar-regressao.sh` (prova 2) | passa |
+| CT-N26 | RN-021: sem `20261206100000`, falham exatamente REG60, REG63 e REG64 | Regressão de banco | `qa/banco/provar-regressao.sh` (prova 3) | passa |
 | CT-N24 | RPCs pelo PostgREST real (`returning` com grants por coluna, `set_config` local por requisição) | Integração (QA) | projeto Supabase | a verificar |
 
 ## 11. Impacto na documentação e no release

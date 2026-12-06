@@ -184,7 +184,7 @@ O vínculo INC para PRB é o `causado_por` da tabela acima, com a semântica de 
 
 ### RN-021. Vários incidentes para um problema (MVP)
 
-**Regra.** Um INC aponta no máximo um PRB; um PRB tem quantos INC forem necessários. Vincular exige acesso de leitura aos dois. Ao vincular, o INC passa a exibir para agentes a causa e a solução de contorno do PRB, quando houver (RN-206). O contador "incidentes vinculados" do PRB é atualizado.
+**Regra.** Um INC aponta no máximo um PRB, pelo vínculo `causado_por` (RN-020); um PRB tem quantos INC forem necessários. O vínculo do INC com CHG não entra nesse limite. Aplicada pela spec 0004: domínio (`validarVinculo`) e banco (migração `20261206100000`). Vincular exige acesso de leitura aos dois. Ao vincular, o INC passa a exibir para agentes a causa e a solução de contorno do PRB, quando houver (RN-206). O contador "incidentes vinculados" do PRB é atualizado.
 
 **Aceite.** **Dado** o PRB0000087 com 4 incidentes vinculados, **Quando** o agente vincula o INC0004620, **Então** o PRB mostra 5 incidentes e o INC0004620 mostra o painel "Problema PRB0000087: contorno disponível".
 
