@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.3.1` · **Última migração:** `20261206100000_limita_problema_por_incidente` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.4.0` · **Última migração:** `20261206120000_cria_despacho_e_agenda_de_jobs` · **Revisado em:** `2026-12-06`
 
 ---
 
@@ -32,6 +32,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Uma mensagem de login ou senha | `MENSAGENS` em `lib/dominio/autenticacao.ts` (pt-BR, sem revelar se o e-mail existe) | CT-A14, CT-A17 |
 | Um limite de taxa | `LIMITES` em `lib/dominio/autenticacao.ts` (CTRL-009); contador em `lib/dados/limite.ts` | `tests/unit/limite.test.ts` |
 | A renovação da sessão | `lib/supabase/proxy.ts`, chamado por `proxy.ts` | CT-A30 |
+| O prazo ou o escalonamento de SLA | SQL de `privado.*` em nova migração e a porta em `lib/dominio/sla/` (as duas iguais) | `tests/fixtures/sla-casos.json`, `tests/unit/sla-paridade.test.ts`, `qa/banco/sla.sql`, spec 0005 |
+| O texto de uma notificação | `lib/dominio/notificacoes/mensagem.ts` (sem título em sensível, sem corpo de nota) | `tests/unit/notificacoes-mensagem.test.ts` |
+| A escada de novas tentativas | `ESCADA_SEGUNDOS` em `lib/dominio/filas/atraso.ts` | `tests/unit/filas-atraso.test.ts`, `tests/unit/jobs-despacho-e-envio.test.ts` |
+| Uma etapa do tique | `lib/casos-de-uso/jobs/tique.ts`; acesso ao banco em `lib/dados/filas.ts`; agenda em `vercel.json` | `tests/unit/jobs-despacho-e-envio.test.ts`, `tests/unit/agenda-vercel.test.ts` |
+| O provedor de e-mail | Adaptador em `lib/integracoes/email/` que implementa `ProvedorEmail` | `tests/unit/resend.test.ts` |
 
 ## 2. Rotina
 
@@ -52,6 +57,9 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Pessoa presa em `/entrar` com sessão válida | `minha_autorizacao()` sem linha (sem perfil) ou `ativo = false` | Perfil não criado, ou conta desativada |
 | Login sempre "Não foi possível entrar agora." | Log `autenticacao.limite_indisponivel` | `POSTGRES_URL` errada ou pooler fora: o limitador falha fechado |
 | `/api/saude` em 429 | Log `saude.limitada` | Monitor com intervalo curto demais, ou vários monitores atrás do mesmo IP |
+| Tique em 401 | Log `job.tique` com `codigo_erro` `nao_autorizado` | `CRON_SECRET` ausente no ambiente ou diferente da que a Vercel manda |
+| E-mail não sai | `execucoes_job.detalhes.etapas.envios` e `fila_envios.ultimo_erro` | Variáveis do provedor ausentes (`sem_provedor`), domínio não verificado no Resend (`dead_letter` com 403) ou linha `bloqueada_nota_privada` |
+| Tique não roda | Schedules no painel da Vercel e `execucoes_job` com `nome = 'tique'` | Schedule inativo no ambiente, manutenção ligada (o proxy reescreve para 503) ou cadência do Hobby |
 | Commit recusado | Mensagem do hook | Hook de `commit-msg` recusa atribuição de IA; `pre-commit` roda os scanners |
 
 ## 4. Decisões que limitam a evolução
@@ -59,7 +67,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 - [ADR 0025](00-controle/registro-de-decisoes/0025-camadas-e-acesso-a-dados.md): camadas e acesso a dados.
 - [ADR 0019](00-controle/registro-de-decisoes/0019-primeiro-admin-por-seed.md): primeiro administrador por convite, nunca senha em variável.
 - [ADR 0008](00-controle/registro-de-decisoes/0008-integracoes-por-papel-postgres-dedicado.md): papel `feedsm_integracao` sob RLS.
-- Specs [0001](../specs/0001-fundacao.md), [0002](../specs/0002-banco-e-rls.md), [0003](../specs/0003-autenticacao-e-autorizacao.md) e [0004](../specs/0004-nucleo-de-registros.md).
+- Specs [0001](../specs/0001-fundacao.md), [0002](../specs/0002-banco-e-rls.md), [0003](../specs/0003-autenticacao-e-autorizacao.md), [0004](../specs/0004-nucleo-de-registros.md) e [0005](../specs/0005-sla-filas-e-jobs.md).
 
 ## 5. Dívida técnica registrada
 
@@ -67,7 +75,9 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | --- | --- | --- | --- |
 | CSP em Report-Only | Não há telas para provar a política aplicada | Baixo enquanto não houver tela | Spec da primeira tela |
 | Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
-| Job `limpeza_limites` (SD-137) não existe | Jobs agendados vêm com a spec de filas | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de filas e jobs |
+| Job `limpeza_limites` (SD-137) não existe | A spec 0005 trouxe o tique, mas só com SLA, despacho e envio | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de retenção e limpeza |
+| Slack e Teams só com interface e dublê | Destino e segredo cifrado vêm com a spec das integrações de chat | Baixo: esses canais contam `sem_destino` no tique | Spec das integrações de chat |
+| E-mail sem link para o registro | Ainda não há tela de registro | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
 | Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
 | Migrações nunca aplicadas num Supabase real | Não há projeto | Médio | CT-B08 a CT-B11 na primeira instalação |

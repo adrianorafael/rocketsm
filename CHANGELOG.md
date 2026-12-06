@@ -12,6 +12,20 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.4.0] - 2026-12-06
+
+### Adicionado
+- Prazos de SLA que escalonam sozinhos: ao atingir cada marco, o aviso vai ao responsável, ao coordenador do grupo ou aos administradores, e as regras de escalonamento podem reatribuir o grupo ou subir a prioridade (spec 0005).
+- Notificações no app e por e-mail a partir do histórico de atividade, para quem tem acesso ao registro: o autor da ação não é avisado, registro sensível nunca mostra o título, nota privada nunca sai por e-mail, e várias atualizações do mesmo registro em 2 minutos viram um só e-mail (P1 e aprovação saem na hora).
+- Envio de e-mail pelo Resend quando `EMAIL_PROVEDOR_CHAVE_API` e `EMAIL_REMETENTE_PADRAO` estão configuradas, com novas tentativas em 1 min, 5 min, 30 min, 2 h e 6 h e sem envio duplicado. Sem as variáveis, nada sai para a rede e as mensagens esperam na fila.
+- Tique dos jobs em `POST /api/interno/tique`, agendado no `vercel.json` (Vercel Schedules) a cada minuto e protegido por `CRON_SECRET`; cada execução fica registrada em `execucoes_job`. As ações de registro também despacham logo depois de gravar.
+
+### Mudado
+- `CRON_SECRET` passa a ser obrigatória em Production: cadastre no painel da Vercel antes de atualizar.
+
+### Migrações
+- `20261206120000_cria_despacho_e_agenda_de_jobs.sql` (spec 0005): funções `privado.escalonar_marco`, `privado.destinatario_pode`, `privado.reservar_eventos`, `privado.gravar_despacho`, `privado.reservar_envios`, `privado.concluir_envio`, `privado.iniciar_execucao` e `privado.concluir_execucao`; `privado.avaliar_slas` substituída com a mesma assinatura (escalonamento por marco); liga `pg_cron` se disponível e agenda `feedsm_sla` a cada minuto. Aditiva e idempotente; execute só para o dono (revogado de anon e authenticated). Nenhuma tabela nova.
+
 ## [0.3.1] - 2026-12-06
 
 ### Mudado

@@ -130,7 +130,14 @@ O e-mail do destinatário é lido de `perfis` na reserva e gravado em `fila_envi
 
 ## 12. Evidências
 
-Preenchidas na entrega: números de `npm test`, `npm run test:cobertura`, `npm run db:ensaio`, `npm run db:ensaio:regressao` e o estado da CI.
+Na entrega (2026-12-06, versão 0.4.0):
+
+- `npm test`: 30 arquivos, 282 testes passando.
+- `npm run test:cobertura`: domínio (`lib/dominio/registros`, `sla`, `filas`, `notificacoes`) a 100% de linhas, ramos, funções e comandos.
+- `npm run db:ensaio`: 795 de 795 (bateria 479, ataques 141, autenticação 42, registros 64, SLA e despacho 69).
+- `npm run db:ensaio:regressao`: as quatro provas passam; a Prova 4, com a reserva aceitando `bloqueada_nota_privada`, derruba exatamente DSP12, DSP13, DSP15 e DSP16.
+- Ensaio manual de `lib/dados/filas.ts` contra o Postgres local com as migrações e a bateria (descartado depois): 112 eventos despachados num tique, 12 envios pelo provedor falso, uma falha transitória reagendada e o mesmo `ce-id` recusado na segunda entrega. Achado corrigido: JSON vai como `::text::jsonb` (sem o `::text`, o driver manda `json` e o banco recebe uma string).
+- `npm run lint`, `npm run typecheck`, `npm run build` e `npm run scan` limpos. Estado da CI: no relatório da entrega.
 
 ## 13. Questões em aberto
 
@@ -149,3 +156,6 @@ Preenchidas na entrega: números de `npm test`, `npm run test:cobertura`, `npm r
 1. **Tique com alvo `path` e `CRON_SECRET`, não alvo `function` sem segredo** (ADR 0020 item 2, SD-060, SD-066). A documentação do Vercel Schedules (https://vercel.com/docs/schedules/handle-runs, consultada em 2026-12-06) diz que o alvo `function` não recebe `authorization` e que `handleSchedule` só lê cabeçalhos, sem autenticar. O identificador de build de uma rota do App Router e a privacidade dela com o gatilho `schedule/v1beta` não se conferem sem `vercel build` e deploy; se o gatilho não pegasse, a rota ficaria pública sem autenticação. O alvo `path` com `CRON_SECRET` é o mecanismo documentado para rota autenticada e é o plano de saída da própria ADR 0020 (item 8, SD-105). ADR nova proposta no relatório.
 2. **Ações de `regras_escalonamento` no banco, não no despachante** (comentário de `avaliar_slas` na migração 20261205120200). SD-115 já as punha em `avaliar_slas`; no banco elas valem com a Vercel parada, como a reatribuição de RN-326.
 3. **`ProvedorEmail` só com `enviar`** (ADR 0021 item 1): `normalizarEntrada` entra com a spec de e-mail de entrada.
+4. **Slack e Teams não geram linha de `fila_envios`**: sem modelo de destino (canal ou webhook, e o segredo cifrado) até a spec das integrações de chat, o despacho conta esses canais como `sem_destino` em `execucoes_job.detalhes`. O mesmo vale para perfil sem e-mail.
+5. **Linhas reservadas que o prazo do tique não alcança voltam a `pendente` sem gastar tentativa** (`concluir_envio` com `sem_provedor`, erro `prazo_da_execucao`): a função já existia para o caso sem provedor, e evita perder um degrau da escada por falta de tempo da execução.
+6. **O tique também roda `avaliar_slas`** além do `pg_cron` (RF-S10): onde o `pg_cron` não existir, o SLA anda na cadência do agendador da Vercel. As duas execuções são idempotentes por marco (`ultimo_alerta_percentual`).

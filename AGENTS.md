@@ -60,6 +60,9 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - `scripts/seed.ts` roda direto no Node (remoção de tipos): sem o apelido `@/`, sem `lib/env.ts` e só com sintaxe de tipo apagável.
 - O ensaio do banco (`qa/banco/rodar.sh`) roda com stubs do Supabase: papéis, Storage, Realtime e gancho de token reais ficam a verificar num projeto.
 - Todo registro nasce no estado inicial do tipo e só muda de estado pelas arestas de `public.transicoes_estado` (spec 0004), inclusive como dono: fixture que precisa de um INC em atendimento insere `novo` e faz a transição na mesma transação. O grafo é o de `lib/dominio/registros/maquina.ts`; mudar um exige mudar o outro (`tests/unit/registros-paridade.test.ts`).
+- postgres.js com `${JSON.stringify(x)}::jsonb` manda o parâmetro como `json` e o banco grava uma string JSON: use `::text::jsonb` (lib/dados/filas.ts). `bigint` volta como texto: passe por `Number`.
+- Num módulo `'use server'` todo export precisa ser função assíncrona: helper síncrono das ações fica fora (lib/casos-de-uso/jobs/registros-afetados.ts).
+- A porta TypeScript do relógio (`lib/dominio/sla/`) e o SQL de `privado.somar_minutos_uteis`, `minutos_uteis_entre` e `aplicar_evento_relogio` são provados pelas mesmas fixtures (`tests/fixtures/sla-casos.json`, lidas por `tests/unit/sla-paridade.test.ts` e por `qa/banco/sla.sql`): mudar um exige mudar o outro.
 - RPC `security invoker` que insere em `tarefas` não usa `returning`: a política de leitura relê a linha por função, que não a enxerga no mesmo comando. O id vem de `currval(pg_get_serial_sequence('public.tarefas', 'id'))`.
 
 ## Comandos
@@ -70,7 +73,7 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 726 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 795 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # os ataques das specs 0003 e 0004 falham sem a correção que testam
 npm audit --omit=dev --audit-level=critical
 
