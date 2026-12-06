@@ -1,0 +1,60 @@
+{
+  "sobre": "Contrato entre a porta TypeScript (lib/dominio/sla) e as funções SQL do relógio (SD-111). Lido por tests/unit/sla-paridade.test.ts e por qa/banco/sla.sql. Horários em ISO 8601 com deslocamento; RN-318, RN-304, RN-311, RN-314, RN-316, RN-319 e RN-321.",
+  "calendarios": {
+    "padrao": { "fuso": "America/Sao_Paulo", "vinte_quatro_sete": false, "feriados": ["2027-01-25"],
+      "horarios": [[1, "08:00", "18:00"], [2, "08:00", "18:00"], [3, "08:00", "18:00"], [4, "08:00", "18:00"], [5, "08:00", "18:00"]] },
+    "almoco": { "fuso": "America/Sao_Paulo", "vinte_quatro_sete": false, "feriados": [],
+      "horarios": [[1, "08:00", "12:00"], [1, "13:00", "17:00"], [2, "08:00", "12:00"], [2, "13:00", "17:00"], [3, "08:00", "12:00"], [3, "13:00", "17:00"], [4, "08:00", "12:00"], [4, "13:00", "17:00"], [5, "08:00", "12:00"], [5, "13:00", "17:00"], [6, "08:00", "12:00"], [6, "13:00", "17:00"]] },
+    "plantao": { "fuso": "America/Sao_Paulo", "vinte_quatro_sete": true, "feriados": [], "horarios": [] },
+    "manaus": { "fuso": "America/Manaus", "vinte_quatro_sete": false, "feriados": [],
+      "horarios": [[1, "08:00", "18:00"], [2, "08:00", "18:00"], [3, "08:00", "18:00"], [4, "08:00", "18:00"], [5, "08:00", "18:00"]] }
+  },
+  "somar": [
+    { "nome": "RN-318 sexta 16h mais 240 min passa o fim de semana", "calendario": "padrao", "inicio": "2026-12-11T16:00:00-03:00", "minutos": 240, "esperado": "2026-12-14T10:00:00-03:00" },
+    { "nome": "RN-304 24x7 soma minutos corridos", "calendario": "plantao", "inicio": "2026-12-25T22:00:00-03:00", "minutos": 240, "esperado": "2026-12-26T02:00:00-03:00" },
+    { "nome": "RN-311 início fora do expediente começa no próximo minuto útil", "calendario": "padrao", "inicio": "2026-12-08T19:40:00-03:00", "minutos": 0, "esperado": "2026-12-09T08:00:00-03:00" },
+    { "nome": "virada de dia: segunda 17h30 mais 60 min", "calendario": "padrao", "inicio": "2026-12-07T17:30:00-03:00", "minutos": 60, "esperado": "2026-12-08T08:30:00-03:00" },
+    { "nome": "RN-319 feriado na segunda empurra para terça", "calendario": "padrao", "inicio": "2027-01-22T17:00:00-03:00", "minutos": 300, "esperado": "2027-01-26T12:00:00-03:00" },
+    { "nome": "termina exatamente no fim do expediente", "calendario": "padrao", "inicio": "2026-12-07T10:00:00-03:00", "minutos": 480, "esperado": "2026-12-07T18:00:00-03:00" },
+    { "nome": "RN-314 retomada terça 09h30 com 240 restantes", "calendario": "padrao", "inicio": "2026-12-08T09:30:00-03:00", "minutos": 240, "esperado": "2026-12-08T13:30:00-03:00" },
+    { "nome": "intervalo de almoço não conta", "calendario": "almoco", "inicio": "2026-12-07T11:30:00-03:00", "minutos": 60, "esperado": "2026-12-07T13:30:00-03:00" },
+    { "nome": "sábado com expediente e domingo sem", "calendario": "almoco", "inicio": "2026-12-12T16:30:00-03:00", "minutos": 60, "esperado": "2026-12-14T08:30:00-03:00" },
+    { "nome": "fuso de Manaus", "calendario": "manaus", "inicio": "2026-12-07T21:00:00Z", "minutos": 120, "esperado": "2026-12-08T13:00:00Z" },
+    { "nome": "início no sábado", "calendario": "padrao", "inicio": "2026-12-12T10:00:00-03:00", "minutos": 30, "esperado": "2026-12-14T08:30:00-03:00" },
+    { "nome": "zero minutos dentro do expediente", "calendario": "padrao", "inicio": "2026-12-07T10:00:00-03:00", "minutos": 0, "esperado": "2026-12-07T10:00:00-03:00" },
+    { "nome": "minutos negativos valem zero", "calendario": "padrao", "inicio": "2026-12-07T10:00:00-03:00", "minutos": -30, "esperado": "2026-12-07T10:00:00-03:00" },
+    { "nome": "segundos do início são preservados", "calendario": "padrao", "inicio": "2026-12-07T10:00:30-03:00", "minutos": 10, "esperado": "2026-12-07T10:10:30-03:00" }
+  ],
+  "entre": [
+    { "nome": "sexta 17h a segunda 9h", "calendario": "padrao", "de": "2026-12-11T17:00:00-03:00", "ate": "2026-12-14T09:00:00-03:00", "esperado": 120 },
+    { "nome": "feriado no meio", "calendario": "padrao", "de": "2027-01-22T17:00:00-03:00", "ate": "2027-01-26T09:00:00-03:00", "esperado": 120 },
+    { "nome": "intervalo invertido", "calendario": "padrao", "de": "2026-12-14T09:00:00-03:00", "ate": "2026-12-11T17:00:00-03:00", "esperado": 0 },
+    { "nome": "24x7", "calendario": "plantao", "de": "2026-12-25T22:00:00-03:00", "ate": "2026-12-26T02:00:00-03:00", "esperado": 240 },
+    { "nome": "atravessa o almoço", "calendario": "almoco", "de": "2026-12-07T11:00:00-03:00", "ate": "2026-12-07T13:30:00-03:00", "esperado": 90 },
+    { "nome": "virada de dia", "calendario": "padrao", "de": "2026-12-07T10:00:00-03:00", "ate": "2026-12-08T09:30:00-03:00", "esperado": 570 },
+    { "nome": "dia inteiro em Manaus", "calendario": "manaus", "de": "2026-12-07T12:00:00Z", "ate": "2026-12-07T22:00:00Z", "esperado": 600 }
+  ],
+  "relogios": [
+    { "nome": "SD-118 pausa às 14h e retomada na terça 09h30", "calendario": "padrao", "meta": 480, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2026-12-07T10:00:00-03:00"], ["pausar", "2026-12-07T14:00:00-03:00"], ["retomar", "2026-12-08T09:30:00-03:00"]],
+      "esperado": { "estado": "em_curso", "consumido": 240, "meta": 480, "prazo": "2026-12-08T13:30:00-03:00", "minutos_pausados": 1170, "proximo_marco_percentual": 50, "proximo_marco_em": "2026-12-08T09:30:00-03:00" } },
+    { "nome": "RN-316 parada e reabertura retomam de onde parou", "calendario": "padrao", "meta": 480, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2026-12-07T10:00:00-03:00"], ["cumprir", "2026-12-07T15:00:00-03:00"], ["reabrir", "2026-12-09T10:00:00-03:00"]],
+      "esperado": { "estado": "em_curso", "consumido": 300, "meta": 480, "prazo": "2026-12-09T13:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 50, "proximo_marco_em": "2026-12-09T10:00:00-03:00" } },
+    { "nome": "RN-321 reclassificação mantém o decorrido", "calendario": "padrao", "meta": 1800, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2026-12-07T09:00:00-03:00"], ["reclassificar", "2026-12-07T15:00:00-03:00", 480]],
+      "esperado": { "estado": "em_curso", "consumido": 360, "meta": 480, "prazo": "2026-12-07T17:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 50, "proximo_marco_em": "2026-12-07T15:00:00-03:00" } },
+    { "nome": "RN-321 reclassificação que já passou da meta viola", "calendario": "padrao", "meta": 1800, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2026-12-07T09:00:00-03:00"], ["reclassificar", "2026-12-08T10:00:00-03:00", 480]],
+      "esperado": { "estado": "violado", "consumido": 660, "meta": 480, "prazo": "2026-12-10T09:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 50, "proximo_marco_em": "2026-12-08T10:00:00-03:00", "violado_por_reclassificacao": true } },
+    { "nome": "cancelar em pausa soma os minutos pausados", "calendario": "padrao", "meta": 480, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2026-12-07T10:00:00-03:00"], ["pausar", "2026-12-07T11:00:00-03:00"], ["cancelar", "2026-12-07T13:30:00-03:00"]],
+      "esperado": { "estado": "cancelado", "consumido": 60, "meta": 480, "prazo": "2026-12-07T18:00:00-03:00", "minutos_pausados": 150, "proximo_marco_percentual": 50, "proximo_marco_em": null } },
+    { "nome": "feriado e virada: marco de 50% na terça 11h", "calendario": "padrao", "meta": 600, "marcos": [50, 75, 100],
+      "eventos": [["iniciar", "2027-01-22T16:00:00-03:00"]],
+      "esperado": { "estado": "em_curso", "consumido": 0, "meta": 600, "prazo": "2027-01-26T16:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 50, "proximo_marco_em": "2027-01-26T11:00:00-03:00" } },
+    { "nome": "cumprir depois do prazo sem o tique marca a violação no prazo", "calendario": "plantao", "meta": 60, "marcos": [100],
+      "eventos": [["iniciar", "2026-12-07T10:00:00-03:00"], ["cumprir", "2026-12-07T11:30:00-03:00"]],
+      "esperado": { "estado": "violado", "consumido": 90, "meta": 60, "prazo": "2026-12-07T11:00:00-03:00", "minutos_pausados": 0, "proximo_marco_percentual": 100, "proximo_marco_em": null } }
+  ]
+}

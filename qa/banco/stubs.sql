@@ -19,3 +19,12 @@ alter table realtime.messages enable row level security;
 create function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic', true) $$;
 grant usage on schema realtime to authenticated; grant select, insert on realtime.messages to authenticated;
 grant execute on function realtime.topic() to authenticated;
+-- Spec 0005: pg_cron de mentira. O Postgres do ensaio não tem a extensão; a
+-- migração 20261206120000 agenda o job só se cron.schedule existir. Mesma
+-- semântica de upsert pelo nome (supabase.com/docs/guides/cron/quickstart).
+create schema cron;
+create table cron.job (jobid bigint generated always as identity primary key, jobname text unique, schedule text not null, command text not null);
+create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+  insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+  returning jobid $$;

@@ -141,11 +141,19 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/registros.sql" >"$TMP/registros.log" 2>&1 \
       || { echo "erro de SQL em registros.sql:" >&2; tail -20 "$TMP/registros.log" >&2; exit 1; }
   fi
+  # Spec 0005: SLA, despacho, envio e agenda. Recebe as fixtures de
+  # tests/fixtures/sla-casos.json, as mesmas do Vitest (SD-111).
+  if [ -f "$MIGRACOES/20261206120000_cria_despacho_e_agenda_de_jobs.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v sla_casos="$(cat "$RAIZ/tests/fixtures/sla-casos.json")" \
+      -f "$AQUI/sla.sql" >"$TMP/sla.log" 2>&1 \
+      || { echo "erro de SQL em sla.sql:" >&2; tail -20 "$TMP/sla.log" >&2; exit 1; }
+  fi
 fi
 
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"

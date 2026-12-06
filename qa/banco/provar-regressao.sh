@@ -18,6 +18,11 @@
 #
 # Prova 3, RN-021: sem a migração 20261206100000, falham exatamente as
 # verificações REG que dependem do banco recusar o segundo problema.
+#
+# Prova 4, spec 0005 (REV-031): com a reserva de envios aceitando também
+# bloqueada_nota_privada (cópia sabotada da migração 20261206120000), falham
+# exatamente as verificações DSP que provam que a linha bloqueada nunca é
+# reservada nem tentada; com o filtro, passam.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,3 +113,31 @@ if [ "$CODIGO3" -eq 0 ] || [ "$FALHAS3" != "$ESPERADAS3" ] || [ -n "$OUTRAS3" ];
   exit 1
 fi
 echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"
+
+# Prova 4 (spec 0005, REV-031).
+DESPACHO="20261206120000_cria_despacho_e_agenda_de_jobs.sql"
+ESPERADAS4="DSP12 DSP13 DSP15 DSP16"
+PASTA4="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao4.XXXXXX")"
+trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3" "$PASTA4"' EXIT
+chmod 755 "$PASTA4"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA4/"
+sed -i "s/('pendente', 'falhou', 'enviando')/('pendente', 'falhou', 'enviando', 'bloqueada_nota_privada')/g" "$PASTA4/$DESPACHO"
+chmod 644 "$PASTA4"/*.sql
+
+set +e
+SAIDA4="$(MIGRACOES="$PASTA4" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO4=$?
+set -e
+
+FALHAS4="$(printf '%s\n' "$SAIDA4" | sed -n 's/^FALHOU: \(DSP[0-9]*\) .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')"
+OUTRAS4="$(printf '%s\n' "$SAIDA4" | grep '^FALHOU: ' | grep -v '^FALHOU: DSP' || true)"
+echo "$SAIDA4" | grep -E '^TOTAL=' | tail -1 || true
+echo "com a reserva sabotada, falharam: ${FALHAS4:-nenhuma}"
+
+if [ "$CODIGO4" -eq 0 ] || [ "$FALHAS4" != "$ESPERADAS4" ] || [ -n "$OUTRAS4" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS4" >&2
+  [ -n "$OUTRAS4" ] && echo "$OUTRAS4" >&2
+  printf '%s\n' "$SAIDA4" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a linha bloqueada por nota privada fica fora da reserva, e o ensaio prova"
