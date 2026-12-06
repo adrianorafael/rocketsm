@@ -270,9 +270,14 @@ export function validarRespostas(definicao: Definicao, respostas: Respostas, hoj
   return erros.length === 0 ? { ok: true, respostas: saneadas } : { ok: false, erros };
 }
 
-function codigoDaFalha(e: z.ZodError): CodigoDeCampo {
-  const m = e.issues[0]?.message;
-  return (CODIGOS_DE_CAMPO as readonly string[]).includes(m ?? '') ? (m as CodigoDeCampo) : 'tipo';
+/**
+ * Código do campo a partir da falha do esquema da variável. Todo esquema de
+ * `esquemaDaVariavel` emite um código da lista; mensagem fora dela vale `tipo`.
+ */
+export function codigoDaFalha(e: z.ZodError): CodigoDeCampo {
+  const codigos: readonly string[] = CODIGOS_DE_CAMPO;
+  const m = e.issues.map((i) => i.message).find((x) => codigos.includes(x));
+  return (m as CodigoDeCampo | undefined) ?? 'tipo';
 }
 
 /**

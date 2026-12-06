@@ -1,7 +1,8 @@
 // Formulário dinâmico (spec 0007, RF-C04 e RF-C05; CT-C01 a CT-C12).
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
 import {
-  aparar, CODIGOS_DE_CAMPO, condicaoVerdadeira, esquemaDaVariavel, esquemaDoFormulario, mensagemDeCampo,
+  aparar, codigoDaFalha, CODIGOS_DE_CAMPO, condicaoVerdadeira, esquemaDaVariavel, esquemaDoFormulario, mensagemDeCampo,
   validarRespostas, type Definicao, type Variavel,
 } from '@/lib/dominio/catalogo/formulario';
 
@@ -41,6 +42,9 @@ describe('CT-C01 a CT-C03: visibilidade e obrigatoriedade (RN-062 a RN-065)', ()
     expect(condicaoVerdadeira([{ variavel: 'n', operador: 'maior', valor: 'a' }], { n: 10 })).toBe(false);
     expect(condicaoVerdadeira([{ variavel: 't', operador: 'maior', valor: 'a' }], { t: 'b' })).toBe(true);
     expect(condicaoVerdadeira([{ variavel: 'n', operador: 'menor', valor: 11 }], { n: 10 })).toBe(true);
+    expect(condicaoVerdadeira([{ variavel: 't', operador: 'diferente', valor: 'a' }], { t: 'a' })).toBe(false);
+    expect(condicaoVerdadeira([{ variavel: 't', operador: 'diferente', valor: 'a' }], { t: 'b' })).toBe(true);
+    expect(condicaoVerdadeira([{ variavel: 't', operador: 'diferente', valor: 'a' }], {})).toBe(true);
   });
 });
 
@@ -49,6 +53,12 @@ describe('CT-C04 a CT-C09: tipos e limites (RN-061)', () => {
     const v = { rotulo: 'Campo X', validacao: { minimo: 1, maximo: 9, min_escolhas: 2, max_escolhas: 3 } };
     for (const c of CODIGOS_DE_CAMPO) expect(mensagemDeCampo(c, v)).toMatch(/\S/);
     expect(mensagemDeCampo('abaixo_do_minimo', v)).toBe('Campo X precisa ser no mínimo 1.');
+  });
+
+  test('falha sem código da lista vale tipo', () => {
+    const r = z.string().safeParse(1);
+    expect(r.success).toBe(false);
+    if (!r.success) expect(codigoDaFalha(r.error)).toBe('tipo');
   });
 
   test('aparar tira só espaço, tabulação e quebra de linha', () => {
