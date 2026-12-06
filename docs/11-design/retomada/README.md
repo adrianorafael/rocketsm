@@ -34,6 +34,23 @@ Inventário somente leitura feito em 2026-12-05 após a parada: arquivo íntegro
 
 Pendências que ficam da 3B-4a: o `Alternador` sem variante de largura cheia e os espaçamentos de 6 px (e 3, 9, 10 px) sem token (os dois em `componentes.md`, seção 14). A barra do `IndicadorSLA` foi resolvida com a propriedade `progresso` (seção 14). Ficam nos quadros da 3B-4c, que não foram tocados: a TELA-115 com "Vence hoje às 19:52" (fora do expediente; pela P-054 seria "Vence na segunda, 07/12, às 09:32"), a TELA-122 com o RITM0001311 ainda em "Vence em 3 h 05 min" e no prazo, eventos de 05/12 (por exemplo "05/12/2026 às 14:32") e as respostas cumpridas com a barra no padrão 30.
 
+**3B-4d: concluída em 2026-12-06** (resíduos da 3B-4a e da 3B-4c), pela designer no Opus (P-053). Item por item:
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| 1. Larguras 320, 560 e 640 | feito | variáveis `coluna/lateral-compacta`, `modal/largura-media`, `modal/largura-larga` (`138:77319` a `138:77321`), 117 nós ligados; o que vale onde em `fundamentos-e-tokens.md`, seção 11 |
+| 1. NavLateral | feito | propriedade de texto corrigida nas nove variantes expandidas; item "Estrutura organizacional" em 64 quadros antigos da página 07 (`componentes.md`, seção 15) |
+| 2. Meu perfil | feito | cinco abas em nove quadros de 1280 e seleção `Seção do perfil` em nove de 360 (TELA-024 a 026) |
+| 3. TELA-115 | feito | INC0004527, sem responsável, aberto hoje às 13:58 (`114:56970`, `114:57153`, `114:57246`, `114:57417`) |
+| 4. Telas novas | feito | TELA-129 (`/mudancas/configuracao`), TELA-130 (cancelar REQ pelo agente), TELA-131 (erro conhecido), TELA-132 (diálogos de motivo), TELA-247 (endereço de e-mail) e aba Microsoft Teams da TELA-230 |
+| 5. Ligações parciais | feito | RF-224 (TELA-219), RF-225 (TELA-106, `148:80837`), RF-228 (TELA-017, 018 e 037), RF-371 (TELA-227) |
+| 6. RF-408 | feito | TELA-238: `148:25576`, `148:25630`, `148:25938` |
+| 7. RF-258 | feito | TELA-244 com as cinco esperas; premissa da contagem em `telas-administracao-e-relatorios.md`, seção 7, item 17 |
+| 8. Decisões em aberto | premissas propostas | TELA-022 e 111 (P-051, só registro); abas de 360 das TELA-222, 236 e 242 rolam na horizontal; TELA-253 sem as opções extras; escuro da TELA-100 (`148:80840`) e da TELA-105 (`148:80913`) |
+| 9. Varredura | feita | 0 travessão nas páginas 05 a 08 e em `docs/11-design`; 0 valor sem variável nos quadros novos e editados das páginas 06 e 07; 0 quadro solto (um modelo esquecido na página 07 foi apagado); 0 sobreposição entre nós de topo, rótulos incluídos, nas páginas 05 a 08 |
+
+Pendências que ficam da 3B-4d: divergências de conteúdo entre o portal e o atendimento (nomes dos aprovadores do REQ0001024 e estado do RITM0001311, `telas-atendimento.md`, seção 7, item 7); "Pausado" e "Atrasado" do RF-228 sem quadro de exemplo; o "N1" da NavLateral recolhida segue sem propriedade.
+
 **3B-4b:** não começou. Páginas 09 e 10 vazias, nenhuma interação de protótipo nas páginas 05 a 08, capa e índice da página 00 ainda com o conteúdo da etapa 3A.
 
 ## Escopo da 3B-4a (consistência final, páginas 02 a 08)

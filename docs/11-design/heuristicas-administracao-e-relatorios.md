@@ -1,6 +1,6 @@
 # Heurísticas aplicadas nas telas de administração e relatórios (etapa 3B-3b)
 
-Este documento mostra como as telas das páginas `07 Administração` (TELA-200 a TELA-240) e `08 Relatórios` (TELA-250 a TELA-253) atendem as dez heurísticas de Nielsen e quais princípios de Gestalt organizam cada composição. Os identificadores, as rotas e os nós do Figma estão em `telas-administracao-e-relatorios.md`.
+Este documento mostra como as telas das páginas `07 Administração` (TELA-200 a TELA-247) e `08 Relatórios` (TELA-250 a TELA-253) atendem as dez heurísticas de Nielsen e quais princípios de Gestalt organizam cada composição. Os identificadores, as rotas e os nós do Figma estão em `telas-administracao-e-relatorios.md`.
 
 Abreviações: H1 a H10 são as heurísticas de Nielsen, na ordem usual.
 
@@ -561,6 +561,29 @@ Gestalt: Indicadores, dois gráficos e uma tabela, na mesma ordem do painel oper
 | H9 | Limite de linhas e de frequência dizem o número, o limite e o que fazer. |
 
 Gestalt: Diálogo como figura sobre o véu; opções em grupo de rádio.
+
+### TELA-247 Endereço de entrada por e-mail (3B-4d)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | O cartão Quarentena diz quantas mensagens estão retidas e desde quando. |
+| H5 | Quarentena é o padrão para remetente desconhecido; nada responde a quem não está cadastrado. |
+| H9 | Domínio não verificado aparece no campo do endereço, com o que fazer. |
+| H10 | O cartão de autenticação explica, em frases, o que acontece com DMARC reprovado e sem SPF ou DKIM. |
+
+Gestalt: Quatro cartões numerados na ordem da decisão; campos de destino em pares.
+
+### Acréscimos da 3B-4d às telas existentes
+
+| Tela | Heurística | Como atende |
+|---|---|---|
+| TELA-230, aba Microsoft Teams | H5 | Faixa pede co-dono do fluxo antes que o aviso pare; o diálogo pede `Enviar teste` antes de salvar. |
+| TELA-230, aba Microsoft Teams | H9 | Teste que falhou diz a hora, o motivo provável e `Testar de novo`. |
+| TELA-238, contas de apresentação | H5 | A senha atual nunca aparece; a nova aparece uma vez, com aviso e confirmação de que foi guardada. |
+| TELA-244, reenvios | H1 | O detalhe mostra cada envio e as próximas horas de tentativa. |
+| TELA-219, duplicar | H7 | `Duplicar definição` começa uma definição parecida sem redigitar. |
+| TELA-227, conta de integração | H2 | Escopos com o nome técnico e a explicação ao lado. |
+| TELA-253, exportação | H8 | Uma saída só, a lista que está na tela, sem opções que o RF-304 não pede. |
 
 ## 3. Princípios de Gestalt, em resumo
 
