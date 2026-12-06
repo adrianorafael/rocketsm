@@ -298,6 +298,38 @@ select teste.ok('REG53 evento de vinculo interno, com quem vinculou da sessao',
       and ator_id = :'ag_a') = 2
   and (select bool_and(criado_por = :'ag_a') from public.vinculos_tarefas where origem_id = current_setting('reg.incv')::bigint));
 
+-- RN-021 (migração 20261206100000): um INC aponta no máximo um PRB pelo
+-- causado_por; CHG fora do limite; vários INC para o mesmo PRB.
+begin;
+insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id) values
+ ('problema', 'novo', 'PRB REG segundo problema', current_setting('reg.ga')::bigint),
+ ('mudanca', 'rascunho', 'CHG REG causadora', current_setting('reg.ga')::bigint);
+insert into public.problemas (id) select id from public.tarefas where titulo = 'PRB REG segundo problema';
+insert into public.mudancas (id, tipo_mudanca) select id, 'normal' from public.tarefas where titulo = 'CHG REG causadora';
+commit;
+select set_config('reg.prb2', (select id::text from public.tarefas where titulo = 'PRB REG segundo problema'), false);
+select set_config('reg.chgc', (select id::text from public.tarefas where titulo = 'CHG REG causadora'), false);
+select teste.como(:'ag_a'); set role authenticated;
+select teste.erro('REG60 RN-021: segundo PRB para o mesmo INC recusado',
+  format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$, current_setting('reg.incv'), current_setting('reg.prb2')),
+  '23514');
+select teste.ok('REG61 RN-021: INC com PRB tambem causado por CHG',
+  teste.exec(format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$,
+    current_setting('reg.incv'), current_setting('reg.chgc'))) = 1);
+select teste.ok('REG62 RN-021: varios INC para o mesmo PRB',
+  teste.exec(format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$,
+    current_setting('reg.incf'), current_setting('reg.prb'))) = 1);
+reset role;
+select teste.erro('REG63 RN-021: nem o dono grava o segundo PRB direto na tabela',
+  format($q$insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values (%s, %s, 'causado_por')$q$,
+    current_setting('reg.incf'), current_setting('reg.prb2')),
+  '23514');
+select teste.ok('REG64 RN-021: um causado_por para PRB por INC, nada gravado a mais',
+  (select count(*) from public.vinculos_tarefas v join public.tarefas d on d.id = v.destino_id
+    where v.tipo = 'causado_por' and d.tipo = 'problema'
+      and v.origem_id in (current_setting('reg.incv')::bigint, current_setting('reg.incf')::bigint)) = 2
+  and not exists (select 1 from public.vinculos_tarefas where destino_id = current_setting('reg.prb2')::bigint));
+
 -- ---------------------------------------------------------------------
 -- Mudança: CTASK com fase e grafo por variante
 -- ---------------------------------------------------------------------

@@ -15,6 +15,9 @@
 # conferem a transição (removidos numa cópia da migração 20261205150000),
 # falham exatamente as verificações REG que dependem do banco recusar a
 # transição; com eles, passam.
+#
+# Prova 3, RN-021: sem a migração 20261206100000, falham exatamente as
+# verificações REG que dependem do banco recusar o segundo problema.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,3 +80,31 @@ if [ "$CODIGO2" -eq 0 ] || [ "$FALHAS2" != "$ESPERADAS2" ] || [ -n "$OUTRAS2" ];
   exit 1
 fi
 echo "✅ o banco recusa a transição fora do grafo, e o ensaio prova"
+
+# Prova 3 (RN-021).
+LIMITE="20261206100000_limita_problema_por_incidente.sql"
+ESPERADAS3="REG60 REG63 REG64"
+PASTA3="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao3.XXXXXX")"
+trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3"' EXIT
+chmod 755 "$PASTA3"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA3/"
+rm "$PASTA3/$LIMITE"
+chmod 644 "$PASTA3"/*.sql
+
+set +e
+SAIDA3="$(MIGRACOES="$PASTA3" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO3=$?
+set -e
+
+FALHAS3="$(printf '%s\n' "$SAIDA3" | sed -n 's/^FALHOU: \(REG[0-9]*\) .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')"
+OUTRAS3="$(printf '%s\n' "$SAIDA3" | grep '^FALHOU: ' | grep -v '^FALHOU: REG' || true)"
+echo "$SAIDA3" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem $LIMITE, falharam: ${FALHAS3:-nenhuma}"
+
+if [ "$CODIGO3" -eq 0 ] || [ "$FALHAS3" != "$ESPERADAS3" ] || [ -n "$OUTRAS3" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS3" >&2
+  [ -n "$OUTRAS3" ] && echo "$OUTRAS3" >&2
+  printf '%s\n' "$SAIDA3" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"

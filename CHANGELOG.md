@@ -12,6 +12,9 @@ tag do Git.
 
 ## [Não publicado]
 
+### Migrações
+- `20261206100000_limita_problema_por_incidente.sql` (spec 0004, RN-021): gatilho `trg_vinculos_problema_unico` em `vinculos_tarefas` e a função `privado.conferir_problema_unico()`. Recusa (23514) um segundo `causado_por` do mesmo incidente para outro problema; incidente causado por mudança não entra no limite. Aditiva e idempotente; não mexe em vínculos já gravados.
+
 ## [0.3.0] - 2026-12-06
 
 ### Adicionado
