@@ -75,6 +75,17 @@ export type ResultadoDoMapeamento =
   | { ok: true; alertas: Alerta[] }
   | { ok: false; erros: string[] };
 
+/**
+ * Texto do problema em pt-BR (R17): as mensagens padrão do Zod são em
+ * inglês, então só a mensagem própria (`refine`) passa; o resto vira texto fixo.
+ */
+export function descreverProblema(issue: z.core.$ZodIssue): string {
+  const onde = issue.path.join('.') || 'corpo';
+  if (issue.code === 'unrecognized_keys') return `${onde}: campo não permitido (${issue.keys.join(', ')})`;
+  if (issue.code === 'custom') return `${onde}: ${issue.message}`;
+  return `${onde}: valor ausente ou inválido`;
+}
+
 const ENUMS: Partial<Record<CampoDoAlerta, readonly string[]>> = {
   status: ['disparado', 'resolvido'], impacto: IMPACTOS, urgencia: URGENCIAS,
 };
@@ -124,7 +135,7 @@ type CampoCompilado = {
 export function compilarMapeamento(regras: unknown):
   { ok: true; iterar: Caminho | null; campos: CampoCompilado[] } | { ok: false; erros: string[] } {
   const r = EsquemaMapeamento.safeParse(regras);
-  if (!r.success) return { ok: false, erros: r.error.issues.map((i) => `mapeamento: ${i.path.join('.') || 'regras'}: ${i.message}`) };
+  if (!r.success) return { ok: false, erros: r.error.issues.map((i) => `mapeamento: ${descreverProblema(i)}`) };
   const erros: string[] = [];
   let iterar: Caminho | null = null;
   if (r.data.iterar_em !== undefined) {
@@ -204,7 +215,7 @@ export function mapearEntrega(mensagem: unknown, regras: unknown | null): Result
   brutos.forEach((b, n) => {
     const r = EsquemaAlerta.safeParse(b);
     if (r.success) alertas.push(r.data);
-    else erros.push(...r.error.issues.map((i) => `alerta ${n}: ${i.path.join('.') || 'corpo'}: ${i.message}`));
+    else erros.push(...r.error.issues.map((i) => `alerta ${n}: ${descreverProblema(i)}`));
   });
   return erros.length ? { ok: false, erros } : { ok: true, alertas };
 }
