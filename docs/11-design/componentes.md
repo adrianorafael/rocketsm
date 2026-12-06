@@ -112,7 +112,7 @@ No Figma, `DataHora`, `SeletorPessoa`, `UploadAnexo` e `ArquivoAnexo` ficam na s
 | `LinhaTabela` | `estado`: padrao, hover, foco, selecionada, carregando | A altura segue `densidade/linha/altura` (56 ou 40 px). O número do registro é o link para o detalhe; a linha inteira não é clicável, para não competir com a caixa de seleção e com as ações. Selecionada tem fundo e caixa marcada. |
 | `Aba` | `estado`: padrao, hover, foco, selecionada, desabilitada. Propriedades `rotulo` e `com-contador` | `role="tab"` dentro de `tablist`. A selecionada tem barra inferior de 3 px e texto mais escuro. Setas trocam de aba; Tab entra no painel. Pode ter contador. |
 | `Migalhas` | `formato`: completo, recolhido | `nav` com nome acessível. O último item é a página atual, sem link, com `aria-current="page"`. Em 360 px mostra só o nível anterior, com seta de voltar. |
-| `Paginacao` | `posicao`: inicio, meio, fim | `nav` com nome acessível. Mostra o intervalo e o total ("Mostrando 1 a 25 de 312 registros"). A página atual tem fundo sólido e `aria-current="page"`. Anterior e Próxima ficam desabilitados nas pontas. As reticências não são clicáveis. |
+| `Paginacao` | `posicao`: inicio, meio, fim. Propriedade `com-paginas` (ligada por padrão) | `nav` com nome acessível. Em 328 px, `com-paginas` desligada deixa só o intervalo, Anterior e Próxima. Mostra o intervalo e o total ("Mostrando 1 a 25 de 312 registros"). A página atual tem fundo sólido e `aria-current="page"`. Anterior e Próxima ficam desabilitados nas pontas. As reticências não são clicáveis. |
 | `ItemMenu` | `estado`: padrao, hover, foco, desabilitado, perigo. Propriedade `rotulo` | `role="menuitem"`, com ícone, rótulo e atalho opcional. Ação destrutiva usa cor e ícone e fica separada no fim do menu. |
 | `Menu` | componente único | `role="menu"`. Abre abaixo do botão que o chamou, fecha com Esc e devolve o foco. Setas percorrem os itens. Item desabilitado continua visível, para explicar o que falta. |
 | `Tooltip` | `posicao`: acima, abaixo. Propriedade `texto` | Para nomear botão só com ícone e mostrar atalho. Aparece em hover e em foco depois de 500 ms e some com Esc. Nunca carrega informação essencial nem conteúdo interativo. |
@@ -122,14 +122,14 @@ No Figma, `DataHora`, `SeletorPessoa`, `UploadAnexo` e `ArquivoAnexo` ficam na s
 | Componente | Variantes | Regras |
 |---|---|---|
 | `ItemNav` | `estado`: padrao, hover, foco, atual. Propriedades `rotulo`, `icone`, `contador` e `com-contador` | Item da navegação lateral do atendimento. O atual tem fundo mais claro, texto branco, barra Brasa de 3 px à esquerda e `aria-current="page"`. O foco usa contorno branco de 2 px, que contrasta com o fundo Tinta. |
-| `NavLateral` | `formato`: expandida, recolhida. `atual`: atendimento, filas, kanban, aprovacoes, mudancas, conhecimento, relatorios, administracao. Propriedades `ver-aprovacoes`, `ver-mudancas`, `ver-relatorios`, `ver-administracao`, `grupo`, `nome` e `papel` | Navegação da área de atendimento, sobre Tinta. Os itens seguem o papel da pessoa (ver seção 12). Expandida (248 px) a partir de 1280 px; recolhida (64 px) entre 1024 e 1279 px, com tooltip em cada ícone; abaixo de 1024 px vira folha lateral aberta pelo botão de menu. O seletor no topo troca o grupo de atendimento. |
+| `NavLateral` | `formato`: expandida, recolhida. `atual`: atendimento, filas, kanban, aprovacoes, mudancas, conhecimento, relatorios, administracao, nenhum. Propriedades `ver-aprovacoes`, `ver-mudancas`, `ver-relatorios`, `ver-administracao`, `grupo`, `nome` e `papel` | Navegação da área de atendimento, sobre Tinta. `atual=nenhum` serve a páginas sem item correspondente (404). Os itens seguem o papel da pessoa (ver seção 12). Expandida (248 px) a partir de 1280 px; recolhida (64 px) entre 1024 e 1279 px, com tooltip em cada ícone; abaixo de 1024 px vira folha lateral aberta pelo botão de menu. O seletor no topo troca o grupo de atendimento. |
 | `CabecalhoPortal` | `largura`: 1280, 360. `sessao`: conectada, visitante. `atual`: catalogo, conhecimento, solicitacoes, nenhum. Propriedades `carrinho-contagem`, `com-contagem` e `portal` | Cabeçalho do portal de serviços. O logotipo e o nome vêm da configuração de cada portal; a marca FeedSM é o padrão. O sino abre o feed pessoal; o ponto Brasa indica novidade e vem com texto para leitor de tela ("Feed, 3 novidades"). Em 360 px a navegação vai para o menu e a busca abre em tela cheia. |
 | `Modal` | `tipo`: padrao, perigo, livre. Propriedades `titulo`, `conteudo` e `com-rodape` (usadas pelo tipo livre) | `dialog` com `aria-modal` e título ligado por `aria-labelledby`. Só para decisão que bloqueia o fluxo. O foco entra no primeiro campo, fica preso dentro do modal e volta ao botão de origem ao fechar. Esc fecha. O véu atrás usa `superficie/veu`. Em 360 px ocupa a largura da tela menos 16 px de cada lado (como desenhado nas telas e no PADRAO-06). No tipo perigo, o botão de confirmação repete o verbo do título e o foco inicial fica em Voltar. |
 | `FolhaLateral` | componente único | Painel que desliza da direita, para filtros, detalhes rápidos e edição sem sair da lista. Mesmo comportamento de foco do modal. Rodapé fixo com as ações. Em 360 px ocupa a tela inteira. |
 | `Toast` | `tom`: sucesso, informacao, alerta, critico | Confirma o que acabou de acontecer, no canto inferior. Fica 6 segundos (10 quando tem ação) e pausa com hover ou foco. Sucesso e informação usam `role="status"`; alerta e crítico usam `role="alert"`. Não usar para erro que exige correção em formulário. |
-| `FaixaAviso` | `tom`: informacao, sucesso, alerta, critico, demonstracao | Aviso no topo da página ou de uma seção, para o que a pessoa precisa saber antes de agir. Cada tom tem ícone, fundo e borda próprios. A faixa de modo demonstração é fixa no topo de todas as telas enquanto houver dados fictícios, não pode ser fechada e só mostra o link de remoção para administradores. |
+| `FaixaAviso` | `tom`: informacao, sucesso, alerta, critico, demonstracao | Aviso no topo da página ou de uma seção, para o que a pessoa precisa saber antes de agir. Cada tom tem ícone, fundo e borda próprios. Mensagem e ação ficam num bloco que quebra de linha: quando a mensagem teria menos que `layout/aviso/mensagem-minima` (200 px), a ação desce para a linha de baixo, e o botão de fechar fica na primeira linha. Na faixa de demonstração, o texto desce para baixo do rótulo. A faixa de modo demonstração é fixa no topo de todas as telas enquanto houver dados fictícios, não pode ser fechada e só mostra o link de remoção para administradores. |
 | `EstadoVazio` | `tipo`: vazio, sem-resultados, erro, sem-permissao | Sempre diz o que aconteceu e oferece o próximo passo. Sem ilustração: ícone simples, título e uma frase. A mensagem de sem permissão não revela dados do registro além do número. |
-| `Esqueleto` | `tipo`: texto, cartao, linha | Reserva o mesmo espaço do conteúdo final, para o leiaute não saltar. A região tem `aria-busy` e um texto Carregando para leitor de tela. Com movimento reduzido, fica estático. |
+| `Esqueleto` | `tipo`: texto, cartao, linha. Propriedade `colunas-extras` (ligada por padrão) | Reserva o mesmo espaço do conteúdo final, para o leiaute não saltar. A região tem `aria-busy` e um texto Carregando para leitor de tela. Com movimento reduzido, fica estático. As barras longas preenchem a largura; em 328 px, o tipo linha usa `colunas-extras` desligada. |
 
 ## 7. Conversa e feed
 
@@ -163,7 +163,7 @@ A última seção da página mostra o mesmo conjunto de componentes em quatro co
 
 ## 10. Limites conhecidos
 
-1. Três campos não têm a variante hover desenhada: `AreaTexto`, `Combobox` e `SeletorPessoa`. O hover deles é o mesmo do `CampoTexto`. Fica como pendência desenhar essas variantes se a etapa de telas mostrar necessidade.
+1. Resolvido na 3B-4a: `AreaTexto`, `Combobox` e `SeletorPessoa` têm a variante hover (`103:58408`, `103:58414`, `103:58421`), igual à do `CampoTexto`.
 2. Propriedades de troca de ícone e de texto são compartilhadas entre as variantes de um conjunto no Figma. Por isso alguns conjuntos não oferecem troca de ícone por propriedade (por exemplo `ItemMenu` e `Toast`): o ícone é fixo por variante.
 3. Os estados são variantes estáticas. Não há protótipo com transições nesta etapa.
 4. Na amostra de tabela, as linhas repetem o mesmo registro de exemplo. Dados variados entram na etapa de telas.
@@ -196,7 +196,7 @@ Limites destes componentes:
 1. O texto de aviso do `EditorNotaMovel` é fixo por variante, de propósito. Uma propriedade de texto compartilhada entre as variantes fazia o aviso da nota privada receber o texto da nota pública, e foi removida.
 2. `CartaoQuadro`, `LinhaFila` e `LinhaTarefa` usam instâncias fixas de etiqueta de estado, prioridade e SLA. Nas telas, o valor é trocado na instância aninhada.
 3. O ícone trocado dentro de um `Botao` primário podia herdar a cor de traço do ícone original. Resolvido na 3B-3a: o ícone do `Botao` passou a ser uma máscara pintada com a cor do texto da variante (seção 12).
-4. `ColunaKanbanCabecalho` e `CartaoQuadro` têm largura definida na tela (264 ou 280 px), que não é variável. As demais larguras de coluna ganharam variáveis na 3B-3a (seção 12).
+4. Resolvido na 3B-4a: a largura padrão de `ColunaKanbanCabecalho`, `CartaoQuadro` e `CartaoKanban` usa `layout/kanban/coluna-larga` (280 px), e as colunas de 264 px das TELA-103 e TELA-104 usam `layout/kanban/coluna`. Onde a coluna preenche a largura (TELA-102), não há valor fixo.
 
 ## 12. Corrigidos e acrescentados na etapa 3B-3a
 
@@ -232,14 +232,47 @@ Variáveis acrescentadas na coleção `layout`, com sintaxe de código `var(--la
 | `layout/navegacao/recolhida` | 64 px | `NavLateral` recolhida |
 | `layout/modal/largura` | 480 px | `Modal` |
 
-A coluna de leitura de 720 px já existia (`layout/leitura/largura-maxima`). O véu do modal já existia (`cor/superficie/veu`, com valor para claro e escuro) e passou a ser usado em todos os véus da página 05. Estas sete variáveis ainda precisam entrar em `fundamentos-e-tokens.md`, seção 11.
+A coluna de leitura de 720 px já existia (`layout/leitura/largura-maxima`). O véu do modal já existia (`cor/superficie/veu`, com valor para claro e escuro) e passou a ser usado em todos os véus da página 05. Estas sete variáveis entraram em `fundamentos-e-tokens.md`, seção 11, na 3B-4a.
 
 O que continua pendente na biblioteca:
 
-1. `Alternador` e `Esqueleto` ainda não se ajustam sozinhos a 328 px; as telas de 360 usam sobrescrita.
-2. `AreaTexto`, `Combobox` e `SeletorPessoa` continuam sem a variante hover desenhada (item 1 da seção 10).
+1. `Esqueleto` se ajusta a 328 px desde a 3B-4a (seção 14). O `Alternador` continua com a raiz abraçando o conteúdo, de propósito (seção 14).
+2. Resolvido na 3B-4a: hover de `AreaTexto`, `Combobox` e `SeletorPessoa` (item 1 da seção 10).
 3. O conteúdo do `Modal` livre entra por troca de instância, não por slot nativo do Figma.
-4. As larguras do quadro Kanban (264 e 280 px) continuam sem variável.
+4. Resolvido na 3B-4a: larguras do quadro Kanban em variável (item 4 dos limites da seção 11).
 5. O código QR da TELA-007 é um ícone no lugar da imagem; não existe componente de código QR.
-6. As instâncias de `Botao` com ícone das páginas 06, 07 e 08 herdam a nova construção do ícone. Foram conferidos por captura dois quadros da página 06 (a TELA-108 e o quadro `55:16975`, de aprovações); as demais ficam para a revisão de quem cuida dessas páginas.
+6. As instâncias de `Botao` com ícone das páginas 06, 07 e 08 herdam a nova construção do ícone. Foram conferidos por captura dois quadros da página 06 (a TELA-108 e o quadro `55:16975`, de aprovações); as demais ficam para a revisão de quem cuida dessas páginas. Na 3B-4a a página 07 foi conferida: nenhum dos 778 `Botao` e `BotaoIcone` tem conteúdo saindo da instância, rótulo quebrado ou ícone sem componente principal; capturas da TELA-226 e da TELA-235 sem quebra.
 
+## 13. Acrescentados na etapa 3B-3b
+
+Sete componentes criados para as páginas `07 Administração` e `08 Relatórios`, na seção `Acrescentados na etapa 3B-3b` da página 03 (nó `72:13062`). As regras completas estão em `telas-administracao-e-relatorios.md`; aqui fica o resumo, para a biblioteca ter uma entrada por componente. O `PassoEtapa` (`76:2928`), da página `04 Padrões`, está na seção 12.
+
+| Componente | Nó | Variantes e propriedades | Regras de uso |
+|---|---|---|---|
+| `ItemSubNav` | `72:13137` | `estado`: padrao, hover, foco, atual. Propriedade `rotulo` | Item da subnavegação de 224 px da administração. O atual tem barra lateral, fundo, peso de fonte e `aria-current="page"`. Em 360 a subnavegação vira seleção. |
+| `Selo` | `72:13172` | `tom`: neutro, sucesso, alerta, critico, informacao. Propriedade `rotulo` | Situação de um item de configuração (Ativa, Desativada por falhas). Sempre ícone e texto. Não substitui a `EtiquetaEstado`, que é do estado de registro. |
+| `CartaoIndicador` | `72:13201` | `tom`: neutro, alerta, critico. Propriedades `rotulo`, `valor` e `detalhe` | Número de destaque dos painéis. O cartão é link para a lista filtrada; o nome acessível junta rótulo, valor e detalhe. Alerta e crítico têm ícone além da borda. |
+| `BlocoCodigo` | `72:13238` | `tipo`: padrao, segredo. Propriedades `rotulo` e `codigo` | Texto para copiar (URL, payload, configuração), com botão Copiar e confirmação anunciada. O tipo segredo tem borda tracejada, ícone e aviso de que o valor não aparece de novo. |
+| `ItemChecklist` | `72:13318` | `situacao`: automatico-ok, automatico-pendente, manual-ok, manual-pendente. Propriedades `titulo` e `detalhe` | Linha do checklist de go-live. Diz em texto se a verificação é automática ou manual e se está concluída. |
+| `LinhaVariavel` | `72:13425` | `estado`: padrao, selecionada, foco, arrastando. Propriedades `rotulo`, `nome`, `tipo`, `condicao-texto`, `com-condicao` e `obrigatoria` | Variável na lista do editor de formulário. Alça de arrasto com alternativa por teclado; a condição aparece em frase. |
+| `EtapaModelo` | `72:13463` | `condicional`: nao, sim. Propriedades `titulo`, `grupo`, `prazo` e `condicao` | Tarefa dentro de uma etapa do modelo de tarefas. A condicional mostra a condição em texto e ícone. |
+
+## 14. Corrigidos na etapa 3B-4a
+
+Consistência final da biblioteca, com a mesma regra da seção 12: só acréscimo, sem renomear nem remover variante ou propriedade em uso. Cada mudança foi testada a 328 px num quadro temporário (apagado depois) e conferida por captura; as instâncias existentes foram medidas depois da mudança e, na página 07, também antes. Data de referência: 06/12/2026.
+
+| Componente | Nó | O que mudou | Efeito nas instâncias |
+|---|---|---|---|
+| `NavLateral` | `10:765` | Variante `atual=nenhum`, expandida (`103:58341`) e recolhida (`103:58378`), com as propriedades `ver-aprovacoes`, `ver-mudancas`, `ver-relatorios` e `ver-administracao` ligadas aos itens como nas outras variantes. Na forma recolhida, o item Administração aparece com `ver-administracao` ligada e é o item marcado em `atual=administracao` (`64:8659`) | Nenhum, até a tela escolher a variante nova. A TELA-239 passou a usá-la |
+| `AreaTexto`, `Combobox`, `SeletorPessoa` | `5:117`, `5:272`, `6:397` | Variante `estado=hover` (`103:58408`, `103:58414`, `103:58421`) | Nenhum |
+| `FaixaAviso` | `10:1016` | Mensagem e ação dentro do bloco `conteudo`, que quebra de linha; a mensagem fica num quadro `texto` com largura mínima `layout/aviso/mensagem-minima`. Na variante de demonstração, a raiz também quebra de linha | As 7 instâncias estreitas da página 07 têm as mesmas medidas de antes; as das páginas 05 e 06 (de 294 a 1280 px) foram medidas e capturadas depois, sem quebra. Sobrescritas de texto preservadas |
+| `Paginacao` | `7:794` | Propriedade booleana `com-paginas`, ligada por padrão, que mostra ou esconde o grupo de números (`paginas`) | Nenhum com o padrão. A TELA-235 em 360 (`86:16944`) usa `com-paginas` desligada |
+| `Esqueleto` | `10:1087` | No tipo texto, as duas barras longas preenchem a largura; no tipo cartão, a última linha preenche; no tipo linha, a barra do título preenche e a propriedade `colunas-extras` (ligada por padrão) mostra as duas últimas colunas | No tipo linha, a barra do título passou a ocupar a sobra, o que fica mais perto da tabela real nas instâncias de 918 e 944 px da página 07. As medidas das instâncias não mudaram |
+| `ColunaKanbanCabecalho`, `CartaoQuadro`, `CartaoKanban` | `38:4603`, `39:2130`, `7:494` | Largura padrão ligada a `layout/kanban/coluna-larga` | Nenhum: as instâncias das telas preenchem a coluna ou usam `layout/kanban/coluna` |
+| `icone/copy`, `icone/download` | `71:2684`, `71:2689` | Duplicados `72:13069` e `72:13082` apagados, depois de trocar as instâncias que os usavam (2 na página 03, 13 na 07 e 13 na 08) | Nenhum visual: o desenho é o mesmo |
+
+Decisão sobre o `Alternador` (`5:447`): continua com a raiz abraçando o conteúdo. Testado em cópia temporária, o rótulo que preenche a largura impede a raiz de encolher, e cerca de 40 instâncias das tabelas das TELA-222 e TELA-224 (88 a 119 px) dependem desse encolhimento. Em 360 a instância usa largura cheia e o rótulo com quebra de linha, como já desenhado. Resolver de vez pede uma variante própria de largura cheia, que fica para a Fase 4 se o código mostrar necessidade.
+
+Limpeza: o texto oculto `_tmp_snapshot` (`103:58340`) foi apagado da página 03, e a seção `Conversa e feed` e a seguinte desceram 752 px, porque a seção `Estrutura e retorno` tinha crescido por cima delas.
+
+Valores sem variável que continuam, por não existir token: o espaçamento de 6 px entre rótulo, campo e ajuda dos campos de formulário (cerca de 140 auto layouts da página 03, sem passo de 6 px na coleção `espaco`), as larguras de quadro e de coluna de tabela já registradas em `telas-atendimento.md` e a espessura de borda.

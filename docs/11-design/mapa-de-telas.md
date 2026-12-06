@@ -170,7 +170,7 @@ Cada rota da seção 1 foi comparada, pelo padrão (o número ou o identificador
 
 | Tela | Divergência |
 | --- | --- |
-| TELA-251 Painel operacional | O documento de telas diz que o mapa dá a rota a coordenador, administrador e auditor, e o agente vê o estado sem permissão. Hoje o SD-056 dá `/paineis/operacional` também ao agente, só com os próprios grupos (RF-300, RF-303, P-046). A variante do agente está no escopo da 3B-4a (item 12) e não foi feita. |
+| TELA-251 Painel operacional | O documento de telas diz que o mapa dá a rota a coordenador, administrador e auditor, e o agente vê o estado sem permissão. Hoje o SD-056 dá `/paineis/operacional` também ao agente, só com os próprios grupos (RF-300, RF-303, P-046). A variante do agente foi desenhada na 3B-4a (`115:4030`). |
 | TELA-022 e TELA-111 Aprovações | As duas telas usam `/aprovacoes`. No mapa é uma rota só, em `app/(conta)/aprovacoes/`, para qualquer aprovador. A TELA-022 usa o cabeçalho do portal e a TELA-111 usa a navegação lateral do atendimento. Falta registrar no mapa que a moldura muda pelo papel de quem abre, ou separar as rotas. |
 | TELA-239 Página não encontrada na administração | A tela responde 404 a quem não é administrador nem auditor, sem dizer que a rota existe (RN-532). O SD-054 diz que acesso negado é 403 na própria rota. A regra RN-532 explica o 404; convém o mapa registrar essa exceção para `/administracao/*`. |
 | TELA-112 Criação rápida de incidente | Desenhada como diálogo sobre a tela atual em 1280. O mapa dá a ela rota própria, `/incidentes/registrar-incidente`. Falta definir o que aparece quando a pessoa abre essa rota direto, em 1280. |

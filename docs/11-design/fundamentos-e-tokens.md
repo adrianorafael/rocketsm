@@ -499,6 +499,16 @@ Na densidade compacta o alvo cai para 32 px, acima dos 24 px exigidos pela WCAG 
 | `leitura/largura-maxima` | 720 px | `--layout-leitura-largura-maxima` | Limite da coluna de texto corrido |
 | `alvo/toque-minimo` | 44 px | `--layout-alvo-toque-minimo` | Alvo mínimo em tela de toque |
 | `alvo/ponteiro-minimo` | 24 px | `--layout-alvo-ponteiro-minimo` | Piso da WCAG 2.5.8 para ponteiro |
+| `coluna/lateral` | 384 px | `--layout-coluna-lateral` | Coluna lateral de página e painel lateral do detalhe (3B-3a) |
+| `coluna/estreita` | 480 px | `--layout-coluna-estreita` | Formulário das telas de acesso e painel da marca (3B-3a) |
+| `coluna/media` | 640 px | `--layout-coluna-media` | Coluna única de confirmação (3B-3a) |
+| `coluna/larga` | 800 px | `--layout-coluna-larga` | Coluna de formulário longo (3B-3a) |
+| `navegacao/expandida` | 248 px | `--layout-navegacao-expandida` | `NavLateral` expandida (3B-3a) |
+| `navegacao/recolhida` | 64 px | `--layout-navegacao-recolhida` | `NavLateral` recolhida (3B-3a) |
+| `modal/largura` | 480 px | `--layout-modal-largura` | Largura do `Modal` e dos diálogos desenhados nas telas (3B-3a) |
+| `kanban/coluna` | 264 px | `--layout-kanban-coluna` | Coluna de largura fixa do quadro que rola na horizontal (TELA-103, TELA-104) (3B-4a) |
+| `kanban/coluna-larga` | 280 px | `--layout-kanban-coluna-larga` | Largura padrão de `ColunaKanbanCabecalho`, `CartaoQuadro` e `CartaoKanban` (3B-4a) |
+| `aviso/mensagem-minima` | 200 px | `--layout-aviso-mensagem-minima` | Largura mínima da mensagem da `FaixaAviso` antes de a ação descer de linha (3B-4a) |
 
 O breakpoint `sm` do Tailwind (640 px) não é usado: propor `--breakpoint-sm: initial` para removê-lo e evitar uso por engano.
 

@@ -88,7 +88,7 @@ Os quatro pontos levantados na etapa 3B-1 foram resolvidos na etapa 3B-3a:
 
 Pontos que continuam abertos depois da 3B-3a:
 
-1. H5 e H9: a TELA-002 oferece Usar um código de recuperação, mas não há regra que defina esses códigos e a TELA-007 não os entrega. Enquanto isso não for decidido, o link promete um caminho que não existe.
+1. H5 e H9 (resolvido na 3B-4a): a TELA-002 oferecia Usar um código de recuperação sem regra que definisse esses códigos. Pela P-041 o link saiu e a tela diz o caminho real: "Perdeu o acesso ao aplicativo? Fale com o administrador."
 2. H4: o RF-429 e a RN-510 usam textos diferentes para a saída das sessões. A TELA-026 segue o RF-429.
 3. H1: nas telas que não são do carrinho, a contagem do cabeçalho é o valor padrão do componente (2), e não a do exemplo do carrinho (3).
 4. H4: as telas 007 e 008 e os estados novos das telas 014, 015 e 018 não têm versão no modo escuro.

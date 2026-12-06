@@ -21,7 +21,7 @@ Abreviações: H1 a H10 são as heurísticas de Nielsen, na ordem usual.
 
 | Heurística | Decisão comum | Onde se vê |
 |---|---|---|
-| H1 | O relógio de SLA mais urgente acompanha o registro em toda parte (linha da fila, cartão do quadro, cabeçalho e resumo do detalhe), sempre com texto e ícone. O item atual da navegação fica marcado. Contadores dizem quanto há em cada fila, aba e coluna. Quando o tempo real cai, uma faixa avisa. | TELA-100 a 109 |
+| H1 | O relógio de SLA mais urgente acompanha o registro em toda parte (linha da fila, cartão do quadro, cabeçalho e resumo do detalhe), sempre com texto e ícone. O item atual da navegação fica marcado; página que não corresponde a nenhum item (a 404 da TELA-239) usa a `NavLateral` sem item atual, para a navegação não afirmar um lugar que não é o da pessoa. Contadores dizem quanto há em cada fila, aba e coluna. Quando o tempo real cai, uma faixa avisa. | TELA-100 a 109 |
 | H2 | Vocabulário de quem atende, em português: fila, quadro, raia, em espera, resposta ao solicitante, nota privada, janela, congelamento. Datas no formato 05/12/2026 e horas em 24 h. Prazos escritos como a pessoa fala (`Vence em 42 min`, `Atrasado há 25 min`). | Todas |
 | H3 | Todo painel sobreposto fecha com `Esc` e com botão visível. Arrasto tem cancelar. Filtros são fichas que saem com um clique e têm `Limpar filtros`. Ações em lote têm `Limpar seleção`. Nada é enviado ao solicitante sem um botão que diga isso. | TELA-101, 102, 106, 112, 113, 114 |
 | H4 | Todos os detalhes têm a mesma estrutura: migalhas, cabeçalho, abas na mesma ordem (sete nos registros, quatro na tarefa), conteúdo e painel de resumo. Os mesmos componentes de estado, prioridade e SLA em todas as telas. Ação principal sempre à direita do cabeçalho e uma só por tela. | TELA-105 a 109 |
@@ -82,6 +82,8 @@ Gestalt: **continuidade** nas colunas alinhadas, que deixam correr o olho pela c
 | H8 | O cartão não mostra trecho de nota nem campos secundários. Raia vazia ocupa pouco espaço. |
 | H9 | Se o servidor recusa o movimento, o cartão volta e um aviso diz o motivo (por exemplo, registro alterado por outra pessoa). |
 | H10 | Quadro vazio explica o que entra ali e oferece ir para a fila. |
+
+Diálogo do coordenador (3B-4a, P-049): H2 e H6 nos rótulos de coluna iguais aos do quadro e no total de hoje embaixo de cada limite; H5 na faixa de valores escrita antes do campo (1 a 999, vazio é sem limite) e na coluna terminal sem campo; H1 e H10 na frase que diz quem é afetado (todo o grupo, não as visões pessoais) e que a mudança fica na auditoria; H3 em Cancelar, Esc e no botão de fechar.
 
 Gestalt: **região comum** das colunas e das raias; **proximidade** dos cartões de uma mesma célula; **similaridade** dos cartões, quebrada de propósito no cartão em arrasto e no cartão bloqueado; **destino comum** durante o arrasto, quando cartão e sombra andam juntos.
 

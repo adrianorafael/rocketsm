@@ -6,28 +6,32 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 
 ## Estado na parada
 
-Inventário somente leitura feito em 2026-12-05 após a parada. O arquivo está íntegro: nenhuma instância com componente principal ausente nas páginas 00 a 08 e nenhum travessão. As amostras TELA-010, 106, 226 e 251 foram conferidas por captura, sem quebra.
+Inventário somente leitura feito em 2026-12-05 após a parada: arquivo íntegro, nenhuma instância sem componente principal nas páginas 00 a 08 e nenhum travessão.
 
-**3B-4a, item por item:**
+**3B-4a: concluída em 2026-12-06** pela designer no Opus (P-053), com a 3B-4c correndo em paralelo nas páginas 05 a 08. Item por item:
 
 | Item | Situação | Evidência |
 | --- | --- | --- |
-| 1. NavLateral sem item atual | feito | 103:58341 (expandida) e 103:58378 (recolhida) |
-| 1. Administração na forma recolhida | provavelmente feito | 64:8659 em uso na TELA-226 e na TELA-235; confirmar |
-| 2. Ícones duplicados | não feito | `icone/copy` 71:2684 e 72:13069 (2 instâncias); `icone/download` 71:2689 e 72:13082 |
-| 3. FaixaAviso, Paginacao, Alternador e Esqueleto a 328 px | não feito no componente | as instâncias das telas 360 foram ajustadas uma a uma |
-| 4. Hover de AreaTexto, Combobox e SeletorPessoa | feito | 103:58408, 103:58414, 103:58421 |
-| 5. Variáveis do kanban | parcial | `kanban/coluna` e `kanban/coluna-larga` criadas, ainda não ligadas aos quadros 44:11010, 44:11968, 44:12898, 46:7000 |
-| 6. TELA-239 sem item atual | não feito | instância 88:18122 ainda com `atual=atendimento` |
-| 7. Paginacao da TELA-235 em 360 | provavelmente feito | 86:16745 com 328 px; conferir por captura |
-| 8. Link da TELA-002 | não feito | 33:362 e 33:390 |
-| 9. Data da TELA-100 | não feito | 3 ocorrências na página 06 |
-| 10. SLA P3 | a conferir | não há texto "SLA P3"; conferir os prazos mostrados contra RN-303 |
-| 11. Página 07 após mudança do Botao | não conferido | amostra TELA-226 sem quebra; o selo "Desativada" da linha Zabbix encosta na borda da tabela |
-| 12. Agente na TELA-251 | não feito | não feito |
-| 13. Diálogo do coordenador na página 06 | não feito | não feito |
-| 14. Escuro | 014, 015, 018 e 026 existem; 007 e 008 não feitos | 39:4381, 39:5407, 44:5116, 73:17471 |
-| Limpeza | a fazer | apagar o texto oculto `_tmp_snapshot` (103:58340) na página 03 |
+| 1. NavLateral sem item atual | feito | `103:58341` (expandida) e `103:58378` (recolhida); propriedades `ver-*` ligadas aos itens como nas outras variantes |
+| 1. Administração na forma recolhida | conferido | `64:8659` mostra o item marcado (capturas da TELA-226 e da TELA-235); nas demais variantes recolhidas aparece com `ver-administracao` |
+| 2. Ícones duplicados | feito | ficaram `71:2684` e `71:2689`; 28 instâncias trocadas (páginas 03, 07 e 08); `72:13069` e `72:13082` apagados; nenhuma instância órfã nas páginas 03 a 08 |
+| 3. FaixaAviso, Paginacao, Esqueleto a 328 px | feito | `FaixaAviso` com bloco que quebra de linha e `layout/aviso/mensagem-minima`; `Paginacao` com `com-paginas`; `Esqueleto` com barras que preenchem e `colunas-extras` |
+| 3. Alternador a 328 px | decidido, sem mudança | a raiz precisa abraçar o conteúdo nas tabelas das TELA-222 e 224; registrado em `componentes.md`, seção 14 |
+| 4. Hover de AreaTexto, Combobox e SeletorPessoa | conferido | `103:58408`, `103:58414`, `103:58421` |
+| 5. Variáveis do kanban | feito | `kanban/coluna` em 20 nós das TELA-103 e 104 (`46:7000`, `46:8512`); `kanban/coluna-larga` nas 15 variantes de `ColunaKanbanCabecalho`, `CartaoQuadro` e `CartaoKanban`. A TELA-102 usa colunas que preenchem, sem valor fixo |
+| 6. TELA-239 sem item atual | feito | `88:18122` com `atual=nenhum`; o quadro de 360 não tem `NavLateral` |
+| 7. Paginacao da TELA-235 em 360 | conferido | `86:16944` com `com-paginas` desligada, 328 px, por captura |
+| 8. Link da TELA-002 | feito | `33:343`, `33:376`, `33:412`, `33:450` (P-041) |
+| 9. Data da TELA-100 | feito | `43:3247`, `43:3792`, `43:4204`; datas relativas conferidas contra 14:12 |
+| 10. SLA P3 | feito | TELA-112 (30 h úteis), TELA-105 (50 h úteis), TELA-109 (20 h úteis e prazo); página 07 já seguia a RN-303 |
+| 11. Página 07 após mudança do Botao | conferido | 778 `Botao` e `BotaoIcone` sem quebra; coluna Situação da TELA-226 com 128 px (`83:11839`, `83:12173`) |
+| 12. Agente na TELA-251 | feito | `115:4030` (1280 claro, visão do agente); cartão Painel operacional na visão do agente da TELA-250 (`115:36482`) |
+| 13. Diálogo do coordenador | feito | `117:30998` (1280) e `117:31700` (360), estados da TELA-102 |
+| 14. Escuro | feito | 007: `117:47950`, `117:47984`; 008: `117:48015`, `117:48035`; 014: `117:48052`; 015: `117:48099`, `117:48195`; 018: `117:48294`, `117:48432`; 026 já existia (`73:17471`, `73:17632`) |
+| Limpeza | feito | `_tmp_snapshot` (`103:58340`) apagado |
+| Varredura | feita | 0 travessão nas páginas 02 a 08 e em `docs/11-design`; 0 preenchimento, borda ou espaçamento sem variável fora das instâncias nas páginas 05 a 08; 0 quadro solto; sobreposições corrigidas (página 03: seções descidas 752 px; página 07: TELA-221 em diante descida 160 px) |
+
+Pendências que ficam da 3B-4a: o `Alternador` sem variante de largura cheia e o espaçamento de 6 px dos campos sem token (os dois em `componentes.md`, seção 14).
 
 **3B-4b:** não começou. Páginas 09 e 10 vazias, nenhuma interação de protótipo nas páginas 05 a 08, capa e índice da página 00 ainda com o conteúdo da etapa 3A.
 
