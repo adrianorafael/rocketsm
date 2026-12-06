@@ -10,10 +10,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Spec 0004: o domínio dos registros fica a 100% (npm run test:cobertura).
+    // Specs 0004 e 0005: o domínio (registros, SLA, filas, notificações) fica a 100% (npm run test:cobertura).
     coverage: {
       provider: 'v8',
-      include: ['lib/dominio/registros/**/*.ts'],
+      include: ['lib/dominio/registros/**/*.ts', 'lib/dominio/sla/**/*.ts', 'lib/dominio/filas/**/*.ts', 'lib/dominio/notificacoes/**/*.ts'],
       reporter: ['text'],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
     },
