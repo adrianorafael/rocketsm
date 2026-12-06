@@ -405,3 +405,25 @@ select teste.ok('DSP33 authenticated e anon não executam as funções novas',
   and not has_function_privilege('authenticated', 'privado.escalonar_marco(bigint, smallint)', 'execute')
   and not has_function_privilege('authenticated', 'privado.iniciar_execucao(text, text, text)', 'execute')
   and not has_function_privilege('anon', 'privado.concluir_execucao(bigint, text, integer, jsonb, text)', 'execute'));
+
+-- PEND-029: fecho automático da execução presa (migração 20261206130000).
+insert into public.execucoes_job (nome, gatilho, inicio_em, resultado)
+values ('tique', 'schedule', now() - interval '10 minutes', 'em_execucao'),
+       ('sla', 'pg_cron', now() - interval '10 minutes', 'em_execucao');
+select set_config('sla.presas', privado.fechar_execucoes_presas('tique', 360)::text, false);
+select teste.ok('DSP34 execução do tique aberta há 10 min vira erro abandonada, com fim e a marca',
+  current_setting('sla.presas') = '1'
+  and (select count(*) from public.execucoes_job
+        where nome = 'tique' and erro = 'abandonada' and resultado = 'erro' and fim_em is not null
+          and detalhes ->> 'fechada_automaticamente' = 'true') = 1);
+select teste.ok('DSP35 execução recente do tique e a de outro job ficam abertas',
+  (select count(*) from public.execucoes_job where nome = 'tique' and resultado = 'em_execucao') >= 2
+  and not exists (select 1 from public.execucoes_job where nome = 'tique' and erro = 'abandonada'
+                   and inicio_em > now() - interval '1 minute')
+  and (select count(*) from public.execucoes_job where nome = 'sla' and resultado = 'em_execucao') = 1
+  and privado.fechar_execucoes_presas('tique', 360) = 0);
+select teste.erro('DSP36 idade abaixo de 60 s é recusada (não fecha execução viva por engano)',
+  $q$select privado.fechar_execucoes_presas('tique', 5)$q$, '22023');
+select teste.ok('DSP37 authenticated e anon não executam o fecho',
+  not has_function_privilege('authenticated', 'privado.fechar_execucoes_presas(text, integer)', 'execute')
+  and not has_function_privilege('anon', 'privado.fechar_execucoes_presas(text, integer)', 'execute'));

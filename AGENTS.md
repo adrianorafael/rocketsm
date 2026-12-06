@@ -73,7 +73,7 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 795 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 799 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # os ataques das specs 0003 e 0004 falham sem a correção que testam
 npm audit --omit=dev --audit-level=critical
 

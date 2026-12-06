@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { despacharEventos, planejarDespacho } from '@/lib/casos-de-uso/jobs/despachar';
 import { chaveDeIdempotencia, enviarPendentes } from '@/lib/casos-de-uso/jobs/enviar';
-import { CADENCIA_SEGUNDOS, despacharAposCommit, executarTique, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
+import { CADENCIA_SEGUNDOS, IDADE_EXECUCAO_PRESA_SEG, despacharAposCommit, executarTique, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
 import { ESCADA_SEGUNDOS } from '@/lib/dominio/filas/atraso';
 import { criarProvedorEmailFalso } from '@/lib/integracoes/email/falso';
 import { criarFilasFalsas, eventoDeExemplo } from './jobs-filas-falsas';
@@ -234,6 +234,29 @@ describe('executarTique (CT-S43 e CT-S44)', () => {
     banco.falhas.envios = 'texto' as unknown as Error;
     const r = await executarTique(dep);
     expect(r).toMatchObject({ status: 'erro', etapas: { despacho: { codigo: 'TypeError' }, envios: { codigo: 'desconhecido' } } });
+  });
+});
+
+describe('fecho da execução presa (PEND-029, CT-S56)', () => {
+  test('CT-S56 a execução presa vira erro abandonada antes da nova, e a contagem vai para detalhes', async () => {
+    const { banco, dep } = cenario();
+    banco.execucoes.push({ id: 1, resultado: 'em_execucao', presa: true });
+    const r = await executarTique(dep);
+    expect(r).toMatchObject({ status: 'ok', execucaoId: 2 });
+    expect(banco.execucoes[0]).toMatchObject({ resultado: 'erro', erro: 'abandonada' });
+    expect(banco.execucoes[1]!.detalhes).toMatchObject({ abandonadas_fechadas: 1 });
+  });
+
+  test('CT-S57 falha no fecho vai para o log e o tique roda mesmo assim', async () => {
+    const { banco, dep, logs } = cenario();
+    banco.falhas.fechar = Object.assign(new Error('x'), { code: '57014' });
+    expect(await executarTique(dep)).toMatchObject({ status: 'ok' });
+    expect(banco.execucoes[0]!.detalhes).toMatchObject({ abandonadas_fechadas: 0 });
+    expect(logs.find((l) => l[0] === 'erro')).toEqual(['erro', 'job.etapa', { job: 'tique.fecho', codigo_erro: '57014' }]);
+  });
+
+  test('a idade é três vezes o maxDuration da rota', () => {
+    expect(IDADE_EXECUCAO_PRESA_SEG).toBe(360);
   });
 });
 

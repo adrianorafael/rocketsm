@@ -10,6 +10,16 @@ const estado = vi.hoisted(() => ({
   resposta: { status: 'ok' } as unknown,
   lancar: false,
   logs: [] as Array<[string, string, Record<string, unknown> | undefined]>,
+  limite: { cabe: true, lancar: false, chamadas: [] as Array<[string, string]> },
+}));
+vi.mock('@/lib/dados/limite', () => ({
+  limitador: () => ({
+    permitir: async (regra: { prefixo: string }, valor: string) => {
+      estado.limite.chamadas.push([regra.prefixo, valor]);
+      if (estado.limite.lancar) throw new Error('banco fora');
+      return estado.limite.cabe;
+    },
+  }),
 }));
 vi.mock('@/lib/env', () => ({ env: estado.env }));
 vi.mock('@/lib/observabilidade', () => ({
@@ -41,6 +51,34 @@ beforeEach(() => {
   estado.logs.length = 0;
   estado.resposta = { status: 'ok' };
   estado.lancar = false;
+  estado.limite.cabe = true;
+  estado.limite.lancar = false;
+  estado.limite.chamadas.length = 0;
+});
+
+describe('limite de taxa do tique (PEND-029)', () => {
+  test('CT-S58 acima do limite: 429 antes do segredo, mesmo com o segredo certo, sem motivo no corpo', async () => {
+    estado.limite.cabe = false;
+    const r = await pedir({ ...AUTORIZADO, 'x-real-ip': '203.0.113.7' });
+    expect(r.status).toBe(429);
+    expect(r.headers.get('retry-after')).toBe('300');
+    expect(await r.json()).toEqual({ estado: 'nao_autorizado' });
+    expect(estado.chamadas).toHaveLength(0);
+    expect(estado.limite.chamadas).toEqual([['tique_ip', '203.0.113.7']]);
+  });
+
+  test('CT-S59 tentativa com segredo errado também conta no balde', async () => {
+    const r = await pedir({ authorization: 'Bearer ERRADO-DE-TESTE-0000' }); // scan-secrets:allow (fictício)
+    expect(r.status).toBe(401);
+    expect(estado.limite.chamadas).toEqual([['tique_ip', 'desconhecido']]);
+  });
+
+  test('CT-S60 contador fora do ar: segue para o segredo (falha aberta) e registra o aviso', async () => {
+    estado.limite.lancar = true;
+    expect((await pedir()).status).toBe(401);
+    expect((await pedir(AUTORIZADO)).status).toBe(200);
+    expect(estado.logs.some((l) => l[2]?.codigo_erro === 'limite_indisponivel')).toBe(true);
+  });
 });
 
 describe('rota do tique', () => {

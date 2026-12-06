@@ -5,6 +5,8 @@
  * duas vezes (mesmo `ce-id` do Vercel Schedules) não roda de novo.
  *
  * Erro numa etapa não impede as seguintes: a execução termina `parcial`.
+ * Antes de começar, fecha como `abandonada` a execução anterior que ficou
+ * presa em `em_execucao` (PEND-029) e conta em `detalhes.abandonadas_fechadas`.
  * As etapas de outras specs (entrada de e-mail, webhooks de saída e
  * antivírus) ficam registradas como `pendente_de_spec`.
  */
@@ -35,6 +37,11 @@ export const CADENCIA_SEGUNDOS = { pro: 60, hobby: 900 } as const;
 /** Etapas de outras specs, registradas para o painel saber que ainda não rodam. */
 export const ETAPAS_PENDENTES = ['entradas', 'webhooks_saida', 'antivirus'] as const;
 const LOTES_DE_DESPACHO = 5;
+/**
+ * Idade a partir da qual uma execução do tique ainda `em_execucao` é dada como
+ * abandonada: 3 vezes o `maxDuration` de 120 s da rota (SD-107; PEND-029).
+ */
+export const IDADE_EXECUCAO_PRESA_SEG = 3 * 120;
 /** Prazo do envio no `after()`, menor que a reserva de 120 s de `reservar_envios`. */
 const PRAZO_POS_COMMIT_MS = 60_000;
 
@@ -54,6 +61,14 @@ export async function executarTique(
 ): Promise<ResultadoDoTique> {
   const agora = dep.agora ?? (() => new Date());
   const inicio = agora().getTime();
+  // PEND-029: execução presa (função derrubada no maxDuration, conclusão que
+  // falhou) é fechada antes de a nova começar. Falha aqui não impede o tique.
+  let abandonadas = 0;
+  try {
+    abandonadas = await dep.filas.fecharExecucoesPresas('tique', IDADE_EXECUCAO_PRESA_SEG);
+  } catch (erro) {
+    dep.log.erro('job.etapa', { job: 'tique.fecho', codigo_erro: codigoDe(erro) });
+  }
   const reservada = await dep.filas.iniciarExecucao('tique', 'schedule', opcoes.chaveExecucao);
   if (reservada === null) {
     dep.log.info('job.tique', { job: 'tique', status: 409 });
@@ -100,7 +115,7 @@ export async function executarTique(
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 
   const status: ResultadoDeExecucao = erros === 0 ? 'ok' : erros === 3 ? 'erro' : 'parcial';
-  const detalhes = { cadencia_segundos: CADENCIA_SEGUNDOS[dep.plano], etapas };
+  const detalhes = { cadencia_segundos: CADENCIA_SEGUNDOS[dep.plano], abandonadas_fechadas: abandonadas, etapas };
   await dep.filas.concluirExecucao(execucaoId, status, itens, detalhes, erros ? `${erros} etapa(s) com erro` : undefined);
   dep.log.info('job.tique', { job: 'tique', execucao_id: execucaoId, duracao_ms: agora().getTime() - inicio, status: erros ? 500 : 200 });
   return { status, execucaoId, etapas };

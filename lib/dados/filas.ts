@@ -68,6 +68,8 @@ export type RepositorioFilas = {
   /** `null` quando a mesma ocorrência (`chave`) já rodou. */
   iniciarExecucao(nome: string, gatilho: GatilhoDeExecucao, chave?: string): Promise<number | null>;
   concluirExecucao(id: number, resultado: ResultadoDeExecucao, itens: number, detalhes: Record<string, unknown>, erro?: string): Promise<void>;
+  /** `privado.fechar_execucoes_presas`: fecha como `erro`/`abandonada` as abertas há mais de `idadeSeg` (PEND-029). */
+  fecharExecucoesPresas(nome: string, idadeSeg: number): Promise<number>;
 };
 
 /** O mínimo do driver: a tag parametrizada e `begin`. */
@@ -124,6 +126,10 @@ export function criarRepositorioFilas(sql: ConexaoSql): RepositorioFilas {
     },
     async concluirExecucao(id, resultado, itens, detalhes, erro) {
       await sql`select privado.concluir_execucao(${id}, ${resultado}, ${itens}, ${JSON.stringify(detalhes)}::text::jsonb, ${erro ?? null})`;
+    },
+    async fecharExecucoesPresas(nome, idadeSeg) {
+      const [l] = await sql<Linha<{ r: number }>>`select privado.fechar_execucoes_presas(${nome}, ${idadeSeg}) as r`;
+      return Number(l?.r ?? 0);
     },
   };
 }

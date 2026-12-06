@@ -12,6 +12,15 @@ tag do Git.
 
 ## [Não publicado]
 
+### Segurança
+- A rota do tique (`POST /api/interno/tique`) passa a ter limite de taxa por IP (30 em 5 minutos), contado antes da conferência do segredo; acima dele, 429 com `Retry-After` e o mesmo corpo neutro (PEND-029).
+
+### Corrigido
+- Execução do tique que ficava presa em `em_execucao` (função derrubada no tempo máximo, conclusão que falhou) agora é fechada como `erro` com `erro = 'abandonada'` no início da execução seguinte, depois de 6 minutos, e a contagem vai para `detalhes.abandonadas_fechadas` (PEND-029, SD-107).
+
+### Migrações
+- `20261206130000_fecha_execucoes_presas.sql`: função `privado.fechar_execucoes_presas(nome, idade_seg)`. Aditiva e idempotente; execute só para o dono.
+
 ## [0.4.0] - 2026-12-06
 
 ### Adicionado

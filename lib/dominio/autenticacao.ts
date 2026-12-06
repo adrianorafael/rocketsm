@@ -117,6 +117,11 @@ export const LIMITES = {
   recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 60 * 60 },
   /** SD-087: igual ao portal anônimo de CTRL-009 (300 em 5 minutos por IP), com chave própria. */
   saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 5 * 60 },
+  /**
+   * PEND-029, CTRL-009: rota do tique. O agendador chama uma vez por minuto
+   * (mais reentregas); 30 em 5 minutos por IP deixa folga e corta a força bruta.
+   */
+  tique: { prefixo: 'tique_ip', maximo: 30, janelaSegundos: 5 * 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------

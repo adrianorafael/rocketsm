@@ -76,7 +76,6 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | CSP em Report-Only | Não há telas para provar a política aplicada | Baixo enquanto não houver tela | Spec da primeira tela |
 | Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
 | Job `limpeza_limites` (SD-137) não existe | A spec 0005 trouxe o tique, mas só com SLA, despacho e envio | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de retenção e limpeza |
-| Execução de job presa em `em_execucao` | Nenhum job fecha a linha quando a função cai no `maxDuration` ou o `concluir_execucao` falha | Baixo: o painel mostra uma execução sem fim; a seguinte roda normalmente (chave diferente) | Spec do painel de jobs (fechar como `erro`, `abandonada`, SD-107) |
 | Slack e Teams só com interface e dublê | Destino e segredo cifrado vêm com a spec das integrações de chat | Baixo: esses canais contam `sem_destino` no tique | Spec das integrações de chat |
 | E-mail sem link para o registro | Ainda não há tela de registro | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
 | Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
