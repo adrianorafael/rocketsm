@@ -88,6 +88,7 @@ describe('limitador', () => {
       recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 3600 },
       recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
       saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },
+      tique: { prefixo: 'tique_ip', maximo: 30, janelaSegundos: 300 },
     });
   });
 
