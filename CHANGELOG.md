@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.3.0] - 2026-12-06
+
 ### Adicionado
 - Ciclo de vida dos registros garantido pelo banco: cada tipo (incidente, item de requisição, tarefas, problema, mudança, aprovação) só nasce no estado inicial e só muda de estado pelas transições do workflow; datas de resolução e de fechamento, reaberturas e trocas de grupo são gravadas pelo próprio banco (spec 0004).
 - Histórico de atividade automático: abertura, mudança de estado, atribuição (com o motivo da troca de grupo), nota pública, nota privada e vínculo geram evento na mesma gravação. Nota privada, atribuição e vínculo só aparecem para quem atende.
