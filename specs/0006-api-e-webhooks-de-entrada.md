@@ -131,9 +131,13 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 | Caso | Onde | O quê |
 | --- | --- | --- |
 | CT-I01 a CT-I20 | `tests/unit/integracoes-jsonpath.test.ts`, `tests/unit/integracoes-mapeador.test.ts` | Caminhos válidos e proibidos (filtro, `..`, fatia, função, aspas duplas, `__proto__`, `constructor`), profundidade, tamanho, curinga fora de `iterar_em`, modelo sem reexpansão, conversão por propriedade própria, padrão, truncamento, payload Alertmanager de 07, genérico, mais de 500 alertas |
-| CT-I21 a CT-I30 | `tests/unit/integracoes-credenciais.test.ts`, `tests/unit/integracoes-escopos.test.ts` | Formato e leitura da chave, token e identificador gerados, hash, escopo exigido por operação, chave na query |
-| CT-I31 a CT-I50 | `tests/unit/integracoes-api.test.ts` | Casos de uso com repositório falso: 401, 403 antes de 404, 404, 422 com `erros`, idempotência (replay, conflito, obrigatória), notas com e sem escopo, status |
-| CT-I51 a CT-I60 | `tests/unit/integracoes-webhook.test.ts`, `tests/unit/integracoes-http.test.ts` | Corpo acima do limite contado em bytes, JSON inválido, entrega gravada antes e marcada `erro`, 202, problem+json, rotas com módulos falsos |
+| CT-I21 a CT-I26, CT-I30 | `tests/unit/integracoes-credenciais.test.ts` | Formato e leitura da chave, token e identificador gerados, alfabeto sem viés, escopo exigido por operação, problema no formato de 07 |
+| CT-I27 a CT-I29 | `tests/unit/integracoes-escopos.test.ts` | `NovoIncidente` estrito (prioridade e campo desconhecido 422 por campo), mensagens em pt-BR, número de INC e de registro (7 a 12 dígitos), chave de idempotência |
+| CT-I31 a CT-I50 | `tests/unit/integracoes-api.test.ts` (repositório falso em `tests/unit/apoio/integracao-falsa.ts`) | 401 igual para toda recusa, token de webhook na API, chave na query, bloqueio do IP por falhas, falha aberta do contador, 403 antes de 404, chave de outra origem (REV-016), número fora do padrão, notas com e sem escopo, 42501 do banco vira 403, 201 com `Location`, 422 com `erros`, 400, 413, 415, limite de escrita, idempotência (replay, conflito, em andamento, obrigatória), status, 500 e 503 sem detalhe |
+| CT-I51 a CT-I59 | `tests/unit/integracoes-webhook.test.ts` | 202 com `id_entrega`, replay só soma ocorrências, token de outra origem e chave de API no webhook, 413, 400, 415, mapeamento com JSONPath proibido (422 e entrega `erro`), mais de 500 alertas, falha no processamento desfeita, corpo acima de 64 KB guardado só como tamanho, limite do identificador, origem desativada entre as transações, teste do mapeamento sem gravar (regras maliciosas) |
+| CT-I60 a CT-I62 | `tests/unit/integracoes-http.test.ts` | Corpo contado em bytes no stream (sem confiar no `Content-Length`), 415, credencial na query, problem+json; repositório SQL (autentica antes, nada roda sem credencial, JSON como `::text::jsonb`); criação de origem (credencial em claro uma vez, banco recebe só prefixo e hash, escopo sensível e origem de webhook sem solicitante recusados) |
+| CT-I63, CT-I64 | `tests/unit/rota-api-v1.test.ts` | As sete rotas com as dependências trocadas: número, `Idempotency-Key`, IP e query chegam ao caso de uso; `Location`, `Idempotent-Replayed`, problem+json; webhook com `X-FeedSM-Token` |
+| CT-A27 (acréscimo) | `tests/unit/limite.test.ts` | `bloqueado` só lê: conta as falhas e não gasta o balde |
 | INT01 em diante | `qa/banco/integracoes.sql` | As funções novas como `feedsm_integracao`: autenticação por tipo, IP, suspensa; chave de outra origem; criação com grupo, solicitante e prioridade; escopo de nota; REV-016; idempotência; deduplicação, replay, reincidência, correlação, auto-resolução com e sem intervenção; criação de origem como administrador e recusa para os demais |
 | Prova 5 | `qa/banco/provar-regressao.sh` | Com a função de autenticação da API sabotada para aceitar qualquer tipo, falham exatamente as verificações do token cruzado |
 
@@ -145,12 +149,19 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 
 ## 12. Evidências
 
-Preenchidas na entrega.
+- Unitários: 354 testes em 38 arquivos (`npm test`), domínio de integrações a 100% de linhas, ramos e funções (`npm run test:cobertura`).
+- Banco: `npm run db:ensaio` com 843 verificações, 44 delas em `qa/banco/integracoes.sql` (INT44: origem criada por `criar_origem_integracao` com os argumentos do caso de uso grava a entrega e cria o INC como `feedsm_integracao`); `npm run db:ensaio:regressao` com a Prova 5.
+- Driver real: `lib/dados/integracao.ts` rodou com postgres.js 3.4.10 contra o Postgres do ensaio, logado como `feedsm_integracao` (LOGIN só no cluster descartável): `Buffer` para `bytea`, `::text::jsonb`, `null::inet`, criação, leitura, nota, lista, status, idempotência, entrega e deduplicação. Script descartado depois (não versionado).
+- Build: as sete rotas aparecem como dinâmicas (`ƒ`) no `next build`.
+- Formato do Alertmanager conferido em https://prometheus.io/docs/alerting/latest/configuration/#webhook_config em 2026-12-06 (RF-I15).
 
 ## 13. Questões em aberto
 
 - A verificar no primeiro projeto Supabase: `set_config(..., true)` com o pooler em modo transação (07, seção 8), e o papel `feedsm_integracao` com `LOGIN` e senha na URL própria.
 - A verificar no primeiro deploy: corpo lido em fluxo no Route Handler da Vercel com o limite de 1 MB (o limite da plataforma para o corpo de função é outro número).
+- A verificar no primeiro projeto Supabase: o hash da criação de origem vai pelo PostgREST como texto `\x<hex>` para o parâmetro `bytea` (lib/dados/origens.ts).
+- Entrega que fica em `processando` (origem suspensa entre as transações, função derrubada no meio) não tem limpeza: entra com o job de limpeza de `entregas_recebidas` (P-027).
+- A função antiga `public.integracao_autenticar(prefixo, chave)` (20261205121000) ainda aceita origem de token; nenhum código a chama. Revogar ou trocar numa migração nova.
 
 ## Aprovação
 
@@ -164,4 +175,7 @@ Preenchidas na entrega.
 2. **Comparação da credencial sem tempo constante no servidor** (CTRL-007, pedido da tarefa). O papel de integração não lê `hash_chave` nem `hash_prova` (REV-008, i27, R008d), e trazer o hash para o Node aumentaria a superfície. A igualdade fica no banco, entre o SHA-256 da credencial enviada e o guardado: o tempo dela não revela nada útil sobre uma credencial de 238 bits (REV-025, RN-555). O tempo constante continua valendo para o segredo HMAC, quando ele existir, e para o `CRON_SECRET`.
 3. **`servico_afetado` e `referencia_externa` aceitos e guardados na nota privada de abertura**, não em coluna: `tarefas` não tem referência externa e o papel não lê `servicos`. O `Incidente` devolvido não traz esses dois campos, nem `responsavel_nome`, `sla_vence_em` e `url` (o papel não lê `perfis` nem `relogios_sla`, e a tela do registro não existe). Pedido de esquema no relatório.
 4. **Id da nota é o número da linha em texto**, não `uuid` como no rascunho do OpenAPI: as tabelas de notas usam `bigint`.
-5. **Bloqueio por falhas de autenticação por IP aproximado**: 20 respostas 401 em 5 minutos bloqueiam até a janela de 5 minutos esvaziar, não por 15 minutos fixos (o limitador conta numa janela deslizante, sem estado de bloqueio).
+5. **Bloqueio por falhas de autenticação por IP aproximado**: 20 respostas 401 em 5 minutos bloqueiam até a janela de 5 minutos esvaziar, não por 15 minutos fixos (o limitador conta numa janela deslizante, sem estado de bloqueio). O contador fica em `eventos_limite` pela conexão `POSTGRES_URL` (lib/dados/limite.ts, como pede a regra do projeto), não pelo papel de integração.
+6. **Número do registro de 7 a 12 dígitos**, não exatamente 7 como o padrão `NumeroIncidente` do OpenAPI de 07: `privado.gerar_numero` usa "no mínimo sete" (depois de INC9999999 vem INC10000000). Com o padrão de 07, um INC acima de 9.999.999 viraria 404 para sempre.
+7. **Origem de webhook nasce com `incidentes:escrever` e exige solicitante padrão**: a política `tarefas_insert_integracao` pede o escopo e um solicitante para o INC do alerta. Sem os dois, toda entrega daria 500.
+8. **As rotas de nota privada existem, mas nenhuma origem criada pelo produto as usa hoje**: `criarOrigemIntegracao` e `criar_origem_integracao` recusam `notas_privadas:*` (escopo sensível, seção 2). Só uma origem cadastrada à mão pelo dono do banco teria o escopo.

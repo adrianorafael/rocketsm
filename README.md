@@ -2,7 +2,7 @@
 
 Sistema de gerenciamento de serviços de TI (ITSM) para Service Desk e processos ITIL de requisição, incidente, problema e mudança, instalado de forma isolada para cada empresa.
 
-Estado: **fundação** (Fase 5, versão 0.1.0, não publicada). Há ambiente validado, logs, cabeçalhos de segurança, página de manutenção, `GET /api/saude`, o tique dos jobs (`POST /api/interno/tique`: SLA, despacho e envio de notificações) e o banco em migrações versionadas. Ainda não há tela de negócio.
+Estado: **fundação** (Fase 5, versão 0.5.0, não publicada). Há ambiente validado, logs, cabeçalhos de segurança, página de manutenção, `GET /api/saude`, o tique dos jobs (`POST /api/interno/tique`: SLA, despacho e envio de notificações), a API REST pública v1 em `/api/v1` e o webhook de entrada por origem (`POST /api/v1/webhooks/entrada/{identificador}`, spec 0006), e o banco em migrações versionadas. Ainda não há tela de negócio.
 
 - Documentação e índice: [docs/00-controle/README.md](docs/00-controle/README.md)
 - Premissas e decisões de abertura: [docs/00-controle/lacunas-e-premissas.md](docs/00-controle/lacunas-e-premissas.md)
@@ -25,7 +25,7 @@ npm run check:env               # confere as variáveis (o build também confere
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                    # os quatro scanners de scripts/scan/
 npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem a migração que o corrige
-npm run db:ensaio               # qa/banco/rodar.sh: migrações + 799 verificações de RLS, autenticação, registros, SLA e despacho num Postgres 16 local
+npm run db:ensaio               # qa/banco/rodar.sh: migrações + 843 verificações de RLS, autenticação, registros, SLA, despacho e integrações num Postgres 16 local
 ```
 
 Banco: as migrações em `supabase/migrations/` são a fonte canônica. Os comandos `db:migrate`, `db:status`, `db:tipos` e `db:reset:local` usam o Supabase CLI e exigem um projeto vinculado ou o stack local (Docker). Ver [qa/banco/README.md](qa/banco/README.md) e a [spec 0002](specs/0002-banco-e-rls.md). Autenticação e autorização no servidor: [spec 0003](specs/0003-autenticacao-e-autorizacao.md).
@@ -37,3 +37,5 @@ Todas listadas em [.env.example](.env.example) e validadas por [lib/env.ts](lib/
 ## Agendamento
 
 `vercel.json` declara o schedule `tique` do Vercel Schedules (spec 0005): `POST /api/interno/tique` a cada minuto, autenticado por `Authorization: Bearer <CRON_SECRET>`. Cadastre `CRON_SECRET` (16 caracteres ou mais, aleatório) no painel da Vercel antes do deploy; sem ela a rota responde 401 a tudo. No plano Hobby a Vercel não aceita menos de 15 minutos: troque a linha para `"schedule": "*/15 * * * *"` e remova `jitter`. O SLA também é avaliado a cada minuto pelo `pg_cron` do banco, quando a extensão existe.
+
+A API pública e o webhook (spec 0006) falam com o banco pelo papel `feedsm_integracao`, na URL `FEEDSM_INTEGRACAO_POSTGRES_URL` (nunca a chave secreta do Supabase). A chave de API vai só em `Authorization: Bearer fsm_<ambiente>_<PREFIXO>_<segredo>`; o token do webhook em `Authorization: Bearer` ou `X-FeedSM-Token`. Credencial na query string é recusada. Enquanto a tela de integrações não existe, a origem é criada pelo caso de uso `criarOrigemIntegracao`, que mostra a credencial uma única vez.

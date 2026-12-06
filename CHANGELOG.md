@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.5.0] - 2026-12-06
+
 ### Adicionado
 - API REST pública v1 (spec 0006): `POST /api/v1/incidentes`, `GET /api/v1/incidentes/{numero}`, `GET /api/v1/incidentes/{numero}/notas`, `POST /api/v1/incidentes/{numero}/notas-publicas` e `.../notas-privadas`, e `GET /api/v1/registros/{numero}/status`, com chave de API por `Authorization: Bearer`, escopos, `Idempotency-Key`, erros em `application/problem+json` e limites de 120 leituras e 60 escritas por minuto por origem.
 - Webhook de entrada por origem em `POST /api/v1/webhooks/entrada/{identificador}`, com token no cabeçalho, predefinição para o Prometheus Alertmanager e payload genérico, deduplicação por chave, reabertura, correlação e resolução automática. Responde 202 com o id da entrega.

@@ -48,7 +48,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Limite de taxa só por `lib/dados/limite.ts` (Postgres, `public.eventos_limite`), nunca em memória. IP do cliente só por `lib/seguranca/ip.ts`.
 - `forbidden()` depende de `experimental.authInterrupts` em `next.config.ts` (spec 0003).
 - Migrações em `supabase/migrations/<AAAAMMDDHHMMSS>_<verbo>_<objeto>.sql`, por `npx supabase migration new`, tabela nova com RLS no mesmo arquivo, nunca editar migração aplicada. `supabase/config.jsonc` (formato do CLI 3.5.0), não `config.toml`.
-- Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e `tests/rls/`, do QA. Casos numerados nas specs (`CT-nnn`, `CT-Bnn`, `CT-Ann`). Cliente do Supabase simulado em `tests/unit/apoio/supabase-falso.ts`.
+- Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e `tests/rls/`, do QA. Casos numerados nas specs (`CT-nnn`, `CT-Bnn`, `CT-Ann`, `CT-Snn`, `CT-Inn`). Cliente do Supabase simulado em `tests/unit/apoio/supabase-falso.ts`; repositório do papel de integração em `tests/unit/apoio/integracao-falsa.ts`.
 - `package-lock.json` versionado; `npm ci` na CI; versões exatas; pacote novo conferido com `npm view`.
 
 ## Armadilhas já encontradas aqui
@@ -64,6 +64,9 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Num módulo `'use server'` todo export precisa ser função assíncrona: helper síncrono das ações fica fora (lib/casos-de-uso/jobs/registros-afetados.ts).
 - A porta TypeScript do relógio (`lib/dominio/sla/`) e o SQL de `privado.somar_minutos_uteis`, `minutos_uteis_entre` e `aplicar_evento_relogio` são provados pelas mesmas fixtures (`tests/fixtures/sla-casos.json`, lidas por `tests/unit/sla-paridade.test.ts` e por `qa/banco/sla.sql`): mudar um exige mudar o outro.
 - RPC `security invoker` que insere em `tarefas` não usa `returning`: a política de leitura relê a linha por função, que não a enxerga no mesmo comando. O id vem de `currval(pg_get_serial_sequence('public.tarefas', 'id'))`.
+- No `qa/banco`, `teste.ok('X', f() = 1 and g())` não garante a ordem: o Postgres pode avaliar `g()` antes de `f()`. Guarde o resultado da chamada com `set_config('int.x', ..., true)` e confira depois. Verificação dentro de transação com `rollback` some de `teste.r`: termine com `commit`. Cada arquivo do ensaio usa um prefixo de UUID próprio nas fixtures (`d1000000-...` em `integracoes.sql`) para não colidir com os outros.
+- A API e o webhook (spec 0006) autenticam na mesma transação do efeito (`lib/dados/integracao.ts`): nunca chame a conexão de fora dentro do callback de `sql.begin` (com `max: 1`, trava esperando a si mesma).
+- A política `tarefas_insert_integracao` pede `incidentes:escrever` e solicitante também para o webhook: origem de webhook sem os dois falha toda entrega.
 
 ## Comandos
 
@@ -73,7 +76,7 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 799 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 843 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # os ataques das specs 0003 e 0004 falham sem a correção que testam
 npm audit --omit=dev --audit-level=critical
 

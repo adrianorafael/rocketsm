@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.4.0` · **Última migração:** `20261206120000_cria_despacho_e_agenda_de_jobs` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.5.0` · **Última migração:** `20261206140000_cria_funcoes_da_api_e_dos_webhooks` · **Revisado em:** `2026-12-06`
 
 ---
 
@@ -37,6 +37,8 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | A escada de novas tentativas | `ESCADA_SEGUNDOS` em `lib/dominio/filas/atraso.ts` | `tests/unit/filas-atraso.test.ts`, `tests/unit/jobs-despacho-e-envio.test.ts` |
 | Uma etapa do tique | `lib/casos-de-uso/jobs/tique.ts`; acesso ao banco em `lib/dados/filas.ts`; agenda em `vercel.json` | `tests/unit/jobs-despacho-e-envio.test.ts`, `tests/unit/agenda-vercel.test.ts` |
 | O provedor de e-mail | Adaptador em `lib/integracoes/email/` que implementa `ProvedorEmail` | `tests/unit/resend.test.ts` |
+| Uma operação da API pública | `lib/casos-de-uso/integracoes/api.ts` (ordem: corpo, IP, credencial, escopo, limite, validação, idempotência, efeito); escopo em `lib/dominio/integracoes/escopos.ts`; corpo em `lib/dominio/integracoes/entradas-da-api.ts`; SQL em nova migração, invoker sob a RLS de `feedsm_integracao` | `tests/unit/integracoes-api.test.ts`, `qa/banco/integracoes.sql`, spec 0006 |
+| O webhook de entrada ou uma predefinição | `lib/casos-de-uso/integracoes/webhook.ts`; mapeador e JSONPath em `lib/dominio/integracoes/`; predefinição em `predefinicoes.ts` | `tests/unit/integracoes-mapeador.test.ts`, `tests/unit/integracoes-webhook.test.ts`, `npm run test:cobertura` |
 
 ## 2. Rotina
 
@@ -80,4 +82,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | E-mail sem link para o registro | Ainda não há tela de registro | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
 | Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
+| Tela de integrações não existe | Espera o design (P-050); `criarOrigemIntegracao` e `testarMapeamento` estão prontos | Baixo: origem só pelo caso de uso | Spec da tela de Administração > Integrações |
+| Entrega presa em `processando` | Origem suspensa entre as transações do webhook ou função derrubada no meio | Baixo: a entrega fica sem desfecho, nada é criado pela metade | Job de limpeza de `entregas_recebidas` (P-027) |
+| `public.integracao_autenticar(prefixo, chave)` antiga aceita origem de token | Migração 20261205121000, sem chamador no código | Baixo: o papel já tem as funções por tipo | Migração que revoga o execute |
 | Migrações nunca aplicadas num Supabase real | Não há projeto | Médio | CT-B08 a CT-B11 na primeira instalação |
