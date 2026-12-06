@@ -172,13 +172,13 @@ Reabrir exige nota com o motivo (pública quando quem reabre é o solicitante; p
 
 | Vínculo | De | Para | Cardinalidade | Efeito automático |
 | --- | --- | --- | --- | --- |
-| `causado_por` | INC | CHG | vários INC para uma CHG | Notifica o responsável da CHG (RN-023) |
+| `causado_por` | INC | CHG ou PRB | vários INC para uma CHG ou um PRB | Com CHG, notifica o responsável da CHG (RN-023); com PRB, ver RN-021 |
 | `resolve` | CHG | PRB | uma CHG resolve vários PRB; um PRB pode ter várias CHG | Propõe resolver o PRB (RN-022) |
 | `duplicado_de` | registro | registro do mesmo tipo | vários para um | Encerra o duplicado (RN-024) |
 | `relacionado` | qualquer | qualquer | muitos para muitos | Nenhum |
 | `pai_filho` | registro | registro do mesmo tipo | um pai, vários filhos | Ver RN-025 |
 
-O vínculo INC para PRB é feito pelo campo `problema_id` do incidente, com a mesma semântica de vínculo (RN-021). A hierarquia estrutural REQ, RITM e tarefas (glossário, seção 1) não é vínculo: é a relação de pai do tipo e não pode ser alterada.
+O vínculo INC para PRB é o `causado_por` da tabela acima, com a semântica de RN-021; não existe coluna `problema_id` no incidente (ajustado pela P-052). A hierarquia estrutural REQ, RITM e tarefas (glossário, seção 1) não é vínculo: é a relação de pai do tipo e não pode ser alterada.
 
 **Aceite.** **Dado** o INC0004512, **Quando** o agente tenta criar `resolve` do INC0004512 para o PRB0000087, **Então** o servidor recusa com "O vínculo Resolve só liga uma mudança a um problema."
 

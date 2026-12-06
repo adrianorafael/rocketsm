@@ -572,7 +572,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, solicitante
 - **Regras:** RN-158, RN-162, RN-165, RN-166, RN-170, RN-171 (incidentes); `04-workflows/workflows-por-tipo.md`
-- **Descrição:** transições permitidas no MVP: `novo` para `em_atendimento` (ao assumir ou ao primeiro trabalho), `novo` ou `em_atendimento` para `em_espera` (com motivo), `em_espera` para `em_atendimento`, `em_atendimento` para `resolvido` (com código e nota de resolução), `resolvido` para `em_atendimento` (reabertura), `resolvido` para `fechado` (confirmação ou prazo), qualquer não terminal para `cancelado` (com motivo, só agente). Transição fora da lista é recusada no servidor.
+- **Descrição:** transições permitidas no MVP: as de `04-workflows/workflows-por-tipo.md`: `novo` para `em_atendimento` (ao assumir ou ao primeiro trabalho), `novo` ou `em_atendimento` para `em_espera` (com motivo), `em_espera` para `em_atendimento`, `novo`, `em_atendimento` ou `em_espera` para `resolvido` (com código e nota de resolução), `resolvido` para `em_atendimento` (reabertura), `resolvido` para `fechado` (confirmação ou prazo), `novo`, `em_atendimento` ou `em_espera` para `cancelado` (com motivo, pelo agente ou pelo próprio solicitante, RN-161). `resolvido` não vai a `cancelado`. Transição fora da lista é recusada no servidor. (Ajustado pela P-052.)
 
 **Critérios de aceite**
 
@@ -654,11 +654,11 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 - **Fase:** MVP
 - **Papéis:** agente
 - **Regras:** RN-020, RN-021, RN-023, RN-024, RN-025, RN-027 (regras-gerais); RN-178, RN-179 (incidentes); RN-282 (mudancas)
-- **Descrição:** vínculos `duplicado_de` (INC para INC), `pai_filho` (INC para INC), `causado_por` (INC para CHG), `relacionado` (qualquer) e o vínculo com PRB. Marcar como `duplicado_de` cancela o INC duplicado com motivo "Duplicado" e copia o solicitante como observador do original.
+- **Descrição:** vínculos `duplicado_de` (INC para INC), `pai_filho` (INC para INC), `causado_por` (INC para CHG ou para PRB), `relacionado` (qualquer). Marcar como `duplicado_de` leva o INC duplicado a `fechado` com o código `duplicado` (RN-024), sem passar por `cancelado`, e copia o solicitante como observador do original. (Ajustado pela P-052.)
 
 **Critérios de aceite**
 
-- **Dado** o INC0004515 aberto por Letícia com o mesmo problema do INC0004512, **Quando** Rafael marca INC0004515 como duplicado de INC0004512, **Então** o INC0004515 vai a `cancelado` com motivo "Duplicado de INC0004512" e Letícia passa a receber as notas públicas do INC0004512.
+- **Dado** o INC0004515 aberto por Letícia com o mesmo problema do INC0004512, **Quando** Rafael marca INC0004515 como duplicado de INC0004512, **Então** o INC0004515 vai a `fechado` com o código `duplicado` e a nota "Duplicado de INC0004512", e Letícia passa a receber as notas públicas do INC0004512.
 
 ### RF-089 Incidente pai propaga resolução aos filhos
 
@@ -709,7 +709,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 - **Fase:** MVP
 - **Papéis:** agente, solicitante
 - **Regras:** RN-161 (incidentes)
-- **Descrição:** o agente cancela com motivo ("Aberto por engano", "Duplicado", "Não é incidente"). O solicitante pode retirar o próprio INC enquanto está em `novo`.
+- **Descrição:** o agente cancela com motivo ("Aberto por engano", "Duplicado", "Não é incidente"). O solicitante pode cancelar o próprio INC enquanto ele não está `resolvido` (`novo`, `em_atendimento` ou `em_espera`), com o motivo "Não preciso mais de ajuda" (RN-161). (Ajustado pela P-052.)
 
 **Critérios de aceite**
 
