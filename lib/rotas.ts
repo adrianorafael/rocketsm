@@ -15,6 +15,14 @@ export const ROTAS = {
   manutencao: '/manutencao',
   'api.saude': '/api/saude',
   'api.interno.tique': '/api/interno/tique',
+  // API pública v1 e webhooks de entrada (spec 0006, SD-058, SD-059).
+  'api.v1.incidentes': '/api/v1/incidentes',
+  'api.v1.incidente': '/api/v1/incidentes/[numero]',
+  'api.v1.incidente.notas': '/api/v1/incidentes/[numero]/notas',
+  'api.v1.incidente.notas-publicas': '/api/v1/incidentes/[numero]/notas-publicas',
+  'api.v1.incidente.notas-privadas': '/api/v1/incidentes/[numero]/notas-privadas',
+  'api.v1.registro.status': '/api/v1/registros/[numero]/status',
+  'api.v1.webhook': '/api/v1/webhooks/entrada/[identificador]',
   // Autenticação e conta (SD-054). Telas pendentes do design (P-050).
   entrar: '/entrar',
   'recuperar-acesso': '/recuperar-acesso',

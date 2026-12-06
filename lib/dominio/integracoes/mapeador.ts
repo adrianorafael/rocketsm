@@ -18,6 +18,8 @@ import { IMPACTOS, URGENCIAS, prioridadeDaMatriz, type Prioridade } from '@/lib/
 
 /** RN-568: até 500 alertas por entrega. */
 export const MAXIMO_DE_ALERTAS = 500;
+/** Erro de entrega acima de 500 alertas; a rota responde 413 (RF-I13). */
+export const ERRO_MUITOS_ALERTAS = 'entrega com mais de 500 alertas';
 /** 07, seção 3.3: valor extraído truncado em 20.000 caracteres. */
 export const TAMANHO_MAXIMO_DO_VALOR = 20_000;
 /** 07, seção 3.2: `detalhes` guardado até 32 KB. */
@@ -198,7 +200,7 @@ export function mapearEntrega(mensagem: unknown, regras: unknown | null): Result
     const compilado = compilarMapeamento(regras);
     if (!compilado.ok) return compilado;
     const itens = compilado.iterar ? avaliarLista(compilado.iterar, mensagem) : [mensagem];
-    if (itens.length > MAXIMO_DE_ALERTAS) return { ok: false, erros: ['entrega com mais de 500 alertas'] };
+    if (itens.length > MAXIMO_DE_ALERTAS) return { ok: false, erros: [ERRO_MUITOS_ALERTAS] };
     const mapeados: unknown[] = [];
     const erros: string[] = [];
     itens.forEach((item, n) => {

@@ -12,8 +12,14 @@ tag do Git.
 
 ## [Não publicado]
 
+### Adicionado
+- API REST pública v1 (spec 0006): `POST /api/v1/incidentes`, `GET /api/v1/incidentes/{numero}`, `GET /api/v1/incidentes/{numero}/notas`, `POST /api/v1/incidentes/{numero}/notas-publicas` e `.../notas-privadas`, e `GET /api/v1/registros/{numero}/status`, com chave de API por `Authorization: Bearer`, escopos, `Idempotency-Key`, erros em `application/problem+json` e limites de 120 leituras e 60 escritas por minuto por origem.
+- Webhook de entrada por origem em `POST /api/v1/webhooks/entrada/{identificador}`, com token no cabeçalho, predefinição para o Prometheus Alertmanager e payload genérico, deduplicação por chave, reabertura, correlação e resolução automática. Responde 202 com o id da entrega.
+- Casos de uso prontos para a futura tela de integrações: criar origem (a credencial aparece uma única vez) e testar o mapeamento com um payload colado, sem gravar nada.
+
 ### Segurança
 - A rota do tique (`POST /api/interno/tique`) passa a ter limite de taxa por IP (30 em 5 minutos), contado antes da conferência do segredo; acima dele, 429 com `Retry-After` e o mesmo corpo neutro (PEND-029).
+- API e webhook: 20 credenciais recusadas em 5 minutos bloqueiam o IP com 429; credencial na query string é recusada; corpo acima de 256 KB (API) ou 1 MB (webhook) recebe 413, contado nos bytes lidos.
 
 ### Corrigido
 - Execução do tique que ficava presa em `em_execucao` (função derrubada no tempo máximo, conclusão que falhou) agora é fechada como `erro` com `erro = 'abandonada'` no início da execução seguinte, depois de 6 minutos, e a contagem vai para `detalhes.abandonadas_fechadas` (PEND-029, SD-107).
