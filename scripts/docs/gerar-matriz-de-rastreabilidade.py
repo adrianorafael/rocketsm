@@ -84,11 +84,29 @@ def telas_por_rf() -> dict:
     return mapa
 
 
+def specs_por_rf() -> dict:
+    """Mapeia número do RF para as specs que o citam.
+
+    Lê cada `specs/<nnnn>-<slug>.md` e liga a spec a todo `RF-nnn` citado no
+    texto (identificadores locais como `RF-A01` e `RNF-nnn` não contam).
+    """
+    mapa: dict = {}
+    pasta = RAIZ / "specs"
+    if not pasta.exists():
+        return mapa
+    for arq in sorted(pasta.glob("[0-9][0-9][0-9][0-9]-*.md")):
+        spec = arq.name[:4]
+        for rf in re.findall(r"(?<![A-Z])RF-(\d{3})(?!\d)", arq.read_text(encoding="utf-8")):
+            mapa.setdefault(int(rf), set()).add(spec)
+    return mapa
+
+
 def main() -> None:
     texto = RF_ARQ.read_text(encoding="utf-8")
     blocos = re.split(r"^### (?=RF-\d{3})", texto, flags=re.M)[1:]
     pa = processos_por_rf()
     telas = telas_por_rf()
+    specs = specs_por_rf()
     linhas = []
     for b in blocos:
         cab = b.splitlines()[0]
@@ -101,7 +119,10 @@ def main() -> None:
         rn_txt = ", ".join(rns) if rns else "sem regra específica"
         pa_txt = ", ".join(sorted(pa.get(n, []))) or "não se aplica"
         tela_txt = ", ".join(sorted(telas.get(n, []))) or "Fase 3"
-        linhas.append(f"| RF-{n:03d} | {titulo} | {fase} | {rn_txt} | {epico(n)} | {pa_txt} | Fase 5 | {tela_txt} | Fase 5 |")
+        sp = sorted(specs.get(n, []))
+        spec_txt = ", ".join(f"spec {x}" for x in sp) or "Fase 5"
+        teste_txt = ", ".join(f"CT da spec {x}" for x in sp) or "Fase 5"
+        linhas.append(f"| RF-{n:03d} | {titulo} | {fase} | {rn_txt} | {epico(n)} | {pa_txt} | {spec_txt} | {tela_txt} | {teste_txt} |")
     total = len(linhas)
     mvp = sum(1 for l in linhas if "| MVP |" in l)
     cab = f"""# Matriz de rastreabilidade

@@ -53,20 +53,20 @@ Total: 256 requisitos, 218 no MVP.
 | RF-067 | Encerramento de SCTASK com resultado | MVP | RN-111, RN-113, RN-114, RN-368 | EP-05 | PA-01 | Fase 5 | TELA-105, TELA-109 | Fase 5 |
 | RF-068 | Copiar dados do RITM para um incidente ou para outro pedido | Fase 2 | RN-020, RN-333 | EP-05 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-069 | Reabertura do item | MVP | RN-012, RN-122, RN-123 | EP-05 | não se aplica | Fase 5 | TELA-018 | Fase 5 |
-| RF-080 | Registrar incidente pelo agente | MVP | RN-150, RN-152, RN-155, RN-156, RN-157, RN-726 | EP-06 | PA-02 | Fase 5 | TELA-112 | Fase 5 |
-| RF-081 | Estados e transições do incidente | MVP | RN-158, RN-162, RN-165, RN-166, RN-170, RN-171 | EP-06 | PA-02 | Fase 5 | TELA-103, TELA-106 | Fase 5 |
+| RF-080 | Registrar incidente pelo agente | MVP | RN-150, RN-152, RN-155, RN-156, RN-157, RN-726 | EP-06 | PA-02 | spec 0004 | TELA-112 | CT da spec 0004 |
+| RF-081 | Estados e transições do incidente | MVP | RN-158, RN-162, RN-165, RN-166, RN-170, RN-171 | EP-06 | PA-02 | spec 0004 | TELA-103, TELA-106 | CT da spec 0004 |
 | RF-082 | Classificação com categoria, serviço e sistema afetado | MVP | RN-028, RN-029, RN-155 | EP-06 | PA-02 | Fase 5 | TELA-106 | Fase 5 |
-| RF-083 | Atribuição e reatribuição | MVP | RN-006, RN-007, RN-008, RN-009, RN-157, RN-529 | EP-06 | PA-02 | Fase 5 | TELA-106 | Fase 5 |
-| RF-084 | Colocar em espera com motivo | MVP | RN-158, RN-314, RN-315 | EP-06 | PA-02 | Fase 5 | TELA-106 | Fase 5 |
-| RF-085 | Resolução, confirmação e fechamento automático | MVP | RN-162, RN-163, RN-165, RN-170 | EP-06 | PA-02 | Fase 5 | TELA-106 | Fase 5 |
+| RF-083 | Atribuição e reatribuição | MVP | RN-006, RN-007, RN-008, RN-009, RN-157, RN-529 | EP-06 | PA-02 | spec 0004 | TELA-106 | CT da spec 0004 |
+| RF-084 | Colocar em espera com motivo | MVP | RN-158, RN-314, RN-315 | EP-06 | PA-02 | spec 0004 | TELA-106 | CT da spec 0004 |
+| RF-085 | Resolução, confirmação e fechamento automático | MVP | RN-162, RN-163, RN-165, RN-170 | EP-06 | PA-02 | spec 0004 | TELA-106 | CT da spec 0004 |
 | RF-086 | Reabertura pelo solicitante | MVP | RN-012, RN-166, RN-167, RN-171, RN-316 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-087 | Incidente grave | MVP | RN-175, RN-176, RN-177 | EP-06 | PA-03 | Fase 5 | TELA-106 | Fase 5 |
-| RF-088 | Vínculos do incidente | MVP | RN-020, RN-021, RN-023, RN-024, RN-025, RN-027, RN-178, RN-179, RN-282 | EP-06 | PA-03 | Fase 5 | TELA-106 | Fase 5 |
+| RF-088 | Vínculos do incidente | MVP | RN-020, RN-021, RN-023, RN-024, RN-025, RN-027, RN-178, RN-179, RN-282 | EP-06 | PA-03 | spec 0004 | TELA-106 | CT da spec 0004 |
 | RF-089 | Incidente pai propaga resolução aos filhos | MVP | RN-025, RN-175, RN-176 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-090 | Criar problema a partir de incidentes | MVP | RN-021, RN-200, RN-210 | EP-06 | PA-03 | Fase 5 | Fase 3 | Fase 5 |
 | RF-091 | Artigos e erros conhecidos sugeridos | MVP | RN-208, RN-725, RN-726, RN-728 | EP-06 | PA-04 | Fase 5 | TELA-106 | Fase 5 |
 | RF-092 | Incidentes criados por integração | MVP | RN-154, RN-180, RN-181, RN-550, RN-571, RN-573 | EP-06 | PA-03 | Fase 5 | Fase 3 | Fase 5 |
-| RF-093 | Cancelamento de incidente | MVP | RN-161 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-093 | Cancelamento de incidente | MVP | RN-161 | EP-06 | não se aplica | spec 0004 | Fase 3 | CT da spec 0004 |
 | RF-094 | Pesquisa de satisfação | Fase 2 | RN-165 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-095 | Modelos de incidente | Fase 2 | RN-152, RN-155 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-110 | Registrar problema | MVP | RN-200, RN-201, RN-202, RN-203 | EP-07 | PA-04 | Fase 5 | Fase 3 | Fase 5 |
@@ -96,8 +96,8 @@ Total: 256 requisitos, 218 no MVP.
 | RF-144 | Mudança aberta e fechada por CI/CD | Fase 2 | RN-284 | EP-08 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-160 | Modelo de tarefas sequencial e paralelo | MVP | RN-090, RN-091, RN-094, RN-097, RN-107, RN-108, RN-113 | EP-09 | PA-01 | Fase 5 | TELA-104 | Fase 5 |
 | RF-161 | Condição simples em tarefa do modelo | MVP | RN-092, RN-107 | EP-09 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-162 | Ciclo de vida comum das tarefas | MVP | RN-108, RN-110, RN-112, RN-113, RN-114, RN-123, RN-329 | EP-09 | não se aplica | Fase 5 | TELA-104, TELA-109 | Fase 5 |
-| RF-163 | Tarefa avulsa criada pelo agente | MVP | RN-116, RN-159, RN-211, RN-276 | EP-09 | PA-02 | Fase 5 | Fase 3 | Fase 5 |
+| RF-162 | Ciclo de vida comum das tarefas | MVP | RN-108, RN-110, RN-112, RN-113, RN-114, RN-123, RN-329 | EP-09 | não se aplica | spec 0004 | TELA-104, TELA-109 | CT da spec 0004 |
+| RF-163 | Tarefa avulsa criada pelo agente | MVP | RN-116, RN-159, RN-211, RN-276 | EP-09 | PA-02 | spec 0004 | Fase 3 | CT da spec 0004 |
 | RF-164 | Aprovação como entidade ligável a qualquer registro | MVP | RN-400, RN-410, RN-411 | EP-09 | PA-01, PA-05 | Fase 5 | TELA-105, TELA-111 | Fase 5 |
 | RF-165 | Regras de aprovação por item de catálogo | MVP | RN-401, RN-402, RN-404, RN-405, RN-415, RN-417 | EP-09 | PA-01 | Fase 5 | Fase 3 | Fase 5 |
 | RF-166 | Resultado do nível e do conjunto | MVP | RN-405, RN-406, RN-407, RN-409, RN-411 | EP-09 | PA-05 | Fase 5 | TELA-022, TELA-105, TELA-111 | Fase 5 |
@@ -107,8 +107,8 @@ Total: 256 requisitos, 218 no MVP.
 | RF-170 | Minhas aprovações | MVP | RN-403, RN-421 | EP-09 | não se aplica | Fase 5 | TELA-100, TELA-111 | Fase 5 |
 | RF-171 | Minhas tarefas | MVP | RN-108, RN-712 | EP-09 | não se aplica | Fase 5 | TELA-100 | Fase 5 |
 | RF-172 | Aprovação de artigo e de outros alvos | Fase 2 | RN-410, RN-730 | EP-09 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-180 | Nota pública | MVP | RN-350, RN-351, RN-369, RN-455 | EP-10 | PA-02 | Fase 5 | TELA-018, TELA-106 | Fase 5 |
-| RF-181 | Nota privada | MVP | RN-350, RN-351, RN-352 | EP-10 | PA-02 | Fase 5 | TELA-106, TELA-109 | Fase 5 |
+| RF-180 | Nota pública | MVP | RN-350, RN-351, RN-369, RN-455 | EP-10 | PA-02 | spec 0004 | TELA-018, TELA-106 | CT da spec 0004 |
+| RF-181 | Nota privada | MVP | RN-350, RN-351, RN-352 | EP-10 | PA-02 | spec 0004 | TELA-106, TELA-109 | CT da spec 0004 |
 | RF-182 | Privacidade da nota privada em toda saída | MVP | RN-355, RN-356, RN-357, RN-358, RN-359, RN-373, RN-580, RN-761 | EP-10 | PA-02 | Fase 5 | TELA-018, TELA-023, TELA-106, TELA-114 | Fase 5 |
 | RF-183 | Linha do tempo de atividade | MVP | RN-003, RN-015, RN-366, RN-370 | EP-10 | não se aplica | Fase 5 | TELA-018, TELA-106 | Fase 5 |
 | RF-184 | Menção a colegas | MVP | RN-362, RN-363, RN-456 | EP-10 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -213,7 +213,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-342 | Chaves de API | MVP | RN-541, RN-553, RN-554, RN-555, RN-556, RN-557, RN-558 | EP-17 | não se aplica | Fase 5 | TELA-232, TELA-233 | Fase 5 |
 | RF-343 | Trilha de auditoria | MVP | RN-003, RN-004, RN-544, RN-618, RN-754 | EP-17 | não se aplica | Fase 5 | TELA-235 | Fase 5 |
 | RF-344 | Parâmetros gerais | MVP | RN-014, RN-170, RN-544 | EP-17 | não se aplica | Fase 5 | TELA-237, TELA-238 | Fase 5 |
-| RF-345 | Autenticação por e-mail e senha | MVP | RN-500, RN-509, RN-514 | EP-17 | não se aplica | Fase 5 | TELA-001, TELA-003, TELA-004, TELA-005, TELA-008, TELA-234 | Fase 5 |
+| RF-345 | Autenticação por e-mail e senha | MVP | RN-500, RN-509, RN-514 | EP-17 | não se aplica | spec 0003 | TELA-001, TELA-003, TELA-004, TELA-005, TELA-008, TELA-234 | CT da spec 0003 |
 | RF-346 | SSO ligável com Google e Microsoft Entra ID | MVP | RN-501, RN-502, RN-542 | EP-17 | não se aplica | Fase 5 | TELA-001, TELA-234 | Fase 5 |
 | RF-347 | MFA ligável e recomendado | MVP | RN-504, RN-548 | EP-17 | não se aplica | Fase 5 | TELA-002, TELA-006, TELA-007, TELA-026, TELA-200, TELA-234 | Fase 5 |
 | RF-348 | Primeiro administrador | MVP | RN-545, RN-546, RN-547, RN-548, RN-549 | EP-17 | não se aplica | Fase 5 | TELA-005, TELA-006 | Fase 5 |
@@ -265,6 +265,6 @@ Total: 256 requisitos, 218 no MVP.
 | RF-426 | Tema claro, escuro e do sistema | MVP | RN-766 | EP-18 | não se aplica | Fase 5 | TELA-025 | Fase 5 |
 | RF-427 | Preferências de notificação | MVP | RN-452, RN-453, RN-770 | EP-18 | não se aplica | Fase 5 | TELA-025 | Fase 5 |
 | RF-428 | Exportar meus dados | MVP | RN-611, RN-753, RN-771 | EP-18 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-429 | Sessões e segurança da conta | MVP | RN-504, RN-510 | EP-18 | não se aplica | Fase 5 | TELA-026 | Fase 5 |
+| RF-429 | Sessões e segurança da conta | MVP | RN-504, RN-510 | EP-18 | não se aplica | spec 0003 | TELA-026 | CT da spec 0003 |
 | RF-430 | Fuso e formato pessoais | MVP | RN-014, RN-768 | EP-18 | não se aplica | Fase 5 | TELA-025 | Fase 5 |
 | RF-431 | Atalhos de teclado | Fase 2 | RN-773 | EP-18 | não se aplica | Fase 5 | TELA-112, TELA-113 | Fase 5 |

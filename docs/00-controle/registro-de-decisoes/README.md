@@ -32,3 +32,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0026](0026-portal-por-caminho.md) | Portal resolvido por caminho `/portais/<slug>` | Aceita |
 | [0027](0027-desvios-locais-da-fundacao.md) | Desvios locais da fundação da Fase 5 (bootstrap, migrações, CI) | Aceita |
 | [0028](0028-decisoes-da-autenticacao-no-servidor.md) | Decisões da autenticação no servidor (spec 0003) | Aceita |
+| [0029](0029-acoes-do-solicitante-e-motivos-de-evento.md) | Ações do solicitante por função security definer e motivos de evento por configuração local | Aceita |
