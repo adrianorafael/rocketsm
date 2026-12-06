@@ -34,3 +34,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0028](0028-decisoes-da-autenticacao-no-servidor.md) | Decisões da autenticação no servidor (spec 0003) | Aceita |
 | [0029](0029-acoes-do-solicitante-e-motivos-de-evento.md) | Ações do solicitante por função security definer e motivos de evento por configuração local | Aceita |
 | [0030](0030-tique-por-schedules-com-alvo-path.md) | Tique pelo Vercel Schedules com alvo path e CRON_SECRET (substitui o item 2 da ADR 0020) | Aceita |
+| [0031](0031-webhook-processado-na-requisicao.md) | Webhook processado na própria requisição pelo papel de integração | Aceita |

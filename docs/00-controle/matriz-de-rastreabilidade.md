@@ -225,24 +225,24 @@ Total: 256 requisitos, 218 no MVP.
 | RF-354 | Exportar e importar configuração entre instalações | Fase 2 | RN-544 | EP-17 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-355 | Papéis personalizados | Fase 3 | RN-515 | EP-17 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-356 | SSO por SAML | Fase 2 | RN-503 | EP-17 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-370 | API REST de entrada | MVP | RN-550, RN-557, RN-561, RN-562, RN-563 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-370 | API REST de entrada | MVP | RN-550, RN-557, RN-561, RN-562, RN-563 | EP-15 | não se aplica | spec 0006 | Fase 3 | CT da spec 0006 |
 | RF-371 | Contas de integração | MVP | RN-551 | EP-15 | PA-08 | Fase 5 | Fase 3 | Fase 5 |
 | RF-372 | Webhook de entrada com token por origem | MVP | RN-564, RN-565, RN-566, RN-567, RN-568 | EP-15 | PA-03, PA-08 | Fase 5 | Fase 3 | Fase 5 |
-| RF-373 | Mapeador genérico de payload | MVP | RN-569, RN-570 | EP-15 | PA-08 | Fase 5 | Fase 3 | Fase 5 |
+| RF-373 | Mapeador genérico de payload | MVP | RN-569, RN-570 | EP-15 | PA-08 | spec 0006 | Fase 3 | CT da spec 0006 |
 | RF-374 | Predefinições Alertmanager e Grafana | MVP | sem regra específica | EP-15 | PA-03, PA-08 | Fase 5 | Fase 3 | Fase 5 |
 | RF-375 | Deduplicação | MVP | RN-571, RN-572 | EP-15 | PA-03, PA-08 | Fase 5 | Fase 3 | Fase 5 |
 | RF-376 | Correlação | MVP | RN-573 | EP-15 | PA-03, PA-08 | Fase 5 | Fase 3 | Fase 5 |
-| RF-377 | Auto-resolução | MVP | RN-574, RN-575, RN-576 | EP-15 | PA-03, PA-08 | Fase 5 | Fase 3 | Fase 5 |
-| RF-378 | E-mail para ticket | MVP | RN-011, RN-153, RN-577, RN-578, RN-579 | EP-15 | PA-02 | Fase 5 | Fase 3 | Fase 5 |
+| RF-377 | Auto-resolução | MVP | RN-574, RN-575, RN-576 | EP-15 | PA-03, PA-08 | spec 0006 | Fase 3 | CT da spec 0006 |
+| RF-378 | E-mail para ticket | MVP | RN-011, RN-153, RN-577, RN-578, RN-579 | EP-15 | PA-02 | spec 0006 | Fase 3 | CT da spec 0006 |
 | RF-379 | Threading de respostas por e-mail | MVP | RN-011, RN-353, RN-354, RN-577, RN-585 | EP-15 | PA-02 | Fase 5 | Fase 3 | Fase 5 |
-| RF-380 | Proteção contra laço e ruído de e-mail | MVP | RN-464, RN-579 | EP-15 | PA-02 | Fase 5 | Fase 3 | Fase 5 |
-| RF-381 | Webhooks de saída assinados | MVP | RN-357, RN-580, RN-582, RN-595, RN-596, RN-597, RN-598 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-380 | Proteção contra laço e ruído de e-mail | MVP | RN-464, RN-579 | EP-15 | PA-02 | spec 0006 | Fase 3 | CT da spec 0006 |
+| RF-381 | Webhooks de saída assinados | MVP | RN-357, RN-580, RN-582, RN-595, RN-596, RN-597, RN-598 | EP-15 | não se aplica | spec 0006 | Fase 3 | CT da spec 0006 |
 | RF-382 | Slack: conexão e vínculo de contas | MVP | RN-468, RN-588, RN-589 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-383 | Teams: cadastro dos canais | MVP | RN-467, RN-594 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-384 | Ações bidirecionais pelo chat: assumir e aprovar | MVP | RN-426, RN-469, RN-590, RN-591, RN-592, RN-593 | EP-15 | PA-01 | Fase 5 | Fase 3 | Fase 5 |
-| RF-385 | Registro de chamadas de integração | MVP | RN-570 | EP-15 | PA-08 | Fase 5 | Fase 3 | Fase 5 |
-| RF-386 | Limite de taxa por origem e por chave | MVP | RN-568 | EP-15 | PA-08 | Fase 5 | Fase 3 | Fase 5 |
-| RF-387 | Idempotência na entrada | MVP | RN-559, RN-560 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-385 | Registro de chamadas de integração | MVP | RN-570 | EP-15 | PA-08 | spec 0006 | Fase 3 | CT da spec 0006 |
+| RF-386 | Limite de taxa por origem e por chave | MVP | RN-568 | EP-15 | PA-08 | spec 0006 | Fase 3 | CT da spec 0006 |
+| RF-387 | Idempotência na entrada | MVP | RN-559, RN-560 | EP-15 | não se aplica | spec 0006 | Fase 3 | CT da spec 0006 |
 | RF-388 | Predefinições adicionais de monitoramento | Fase 2 | RN-569, RN-570 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-389 | Integração de CI/CD para mudança | Fase 2 | RN-284 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-390 | Mais ações pelo chat | Fase 2 | RN-590, RN-591 | EP-15 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
