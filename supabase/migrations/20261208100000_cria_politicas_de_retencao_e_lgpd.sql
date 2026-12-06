@@ -200,6 +200,10 @@ alter table public.solicitacoes_titular add column if not exists campos jsonb
 alter table public.solicitacoes_titular add column if not exists resposta text
   check (char_length(resposta) <= 2000);
 create index if not exists idx_solicitacoes_fila on public.solicitacoes_titular (estado, prazo_em);
+-- O pedido entra só pela RPC pedir_direito_titular, que fixa o prazo no
+-- banco (RF-L14). O insert direto da migração 20261205120900 deixava o
+-- titular escolher prazo_em; nenhum código o usa (R10).
+revoke insert on public.solicitacoes_titular from authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. Restritivas de todas as tabelas de public (politicas-rls.md)

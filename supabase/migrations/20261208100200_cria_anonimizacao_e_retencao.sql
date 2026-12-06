@@ -44,15 +44,25 @@ revoke execute on function privado.pseudonimo(uuid) from public, anon, authentic
 -- contados em UTC; ano a menos em 29/02 cai em 28/02, como no Postgres e na
 -- porta lib/dominio/lgpd/retencao.ts (fixtures tests/fixtures/lgpd-casos.json).
 -- Categoria inativa ou inexistente: nulo, e nenhuma comparação casa.
+create or replace function privado.corte_por_prazo(p_agora timestamptz, p_unidade text, p_prazo integer)
+returns timestamptz
+language sql
+immutable
+set search_path = ''
+as $$
+  select ((p_agora at time zone 'UTC')
+          - case p_unidade when 'anos' then make_interval(years => p_prazo) else make_interval(days => p_prazo) end)
+         at time zone 'UTC';
+$$;
+revoke execute on function privado.corte_por_prazo(timestamptz, text, integer) from public, anon, authenticated;
+
 create or replace function privado.corte_retencao(p_categoria text, p_agora timestamptz) returns timestamptz
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select ((p_agora at time zone 'UTC')
-          - case p.unidade when 'anos' then make_interval(years => p.prazo) else make_interval(days => p.prazo) end)
-         at time zone 'UTC'
+  select privado.corte_por_prazo(p_agora, p.unidade, p.prazo)
     from public.politicas_retencao p
    where p.categoria = p_categoria and p.ativo;
 $$;
