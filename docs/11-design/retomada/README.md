@@ -47,9 +47,9 @@ Pendências que ficam da 3B-4a: o `Alternador` sem variante de largura cheia e o
 | 6. RF-408 | feito | TELA-238: `148:25576`, `148:25630`, `148:25938` |
 | 7. RF-258 | feito | TELA-244 com as cinco esperas; premissa da contagem em `telas-administracao-e-relatorios.md`, seção 7, item 17 |
 | 8. Decisões em aberto | premissas propostas | TELA-022 e 111 (P-051, só registro); abas de 360 das TELA-222, 236 e 242 rolam na horizontal; TELA-253 sem as opções extras; escuro da TELA-100 (`148:80840`) e da TELA-105 (`148:80913`) |
-| 9. Varredura | feita | 0 travessão nas páginas 05 a 08 e em `docs/11-design`; 0 valor sem variável nos quadros novos e editados das páginas 06 e 07; 0 quadro solto (um modelo esquecido na página 07 foi apagado); 0 sobreposição entre nós de topo, rótulos incluídos, nas páginas 05 a 08 |
+| 9. Varredura | feita | 0 travessão nas páginas 02 a 08 e em `docs/11-design`; 0 preenchimento, estilo de texto ou espaçamento entre itens sem variável nos quadros novos e editados das páginas 06 e 07 (raio, borda e respiro interno não foram varridos nesta etapa); 0 quadro solto (um modelo esquecido na página 07 foi apagado); 0 sobreposição entre nós de topo, rótulos incluídos, nas páginas 05 a 08 |
 
-Pendências que ficam da 3B-4d: divergências de conteúdo entre o portal e o atendimento (nomes dos aprovadores do REQ0001024 e estado do RITM0001311, `telas-atendimento.md`, seção 7, item 7); "Pausado" e "Atrasado" do RF-228 sem quadro de exemplo; o "N1" da NavLateral recolhida segue sem propriedade.
+Pendências que ficam da 3B-4d: o lote do modo demonstração diz "40 pessoas fictícias em 6 grupos" na TELA-238, contra 300 usuários e 12 grupos da RN-654; divergências de conteúdo entre o portal e o atendimento (nomes dos aprovadores do REQ0001024 e estado do RITM0001311, `telas-atendimento.md`, seção 7, item 7); "Pausado" e "Atrasado" do RF-228 sem quadro de exemplo; o "N1" da NavLateral recolhida segue sem propriedade.
 
 **3B-4b:** não começou. Páginas 09 e 10 vazias, nenhuma interação de protótipo nas páginas 05 a 08, capa e índice da página 00 ainda com o conteúdo da etapa 3A.
 

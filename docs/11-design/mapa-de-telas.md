@@ -122,7 +122,7 @@ Como ler as colunas:
 | TELA-227 | Nova origem a partir de predefinição | `/administracao/integracoes/entrada/nova` | Administrador | RF-341, RF-371, RF-374, RF-373 | 07 Administração (`2:8`) | [`83:12823`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-12823) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-228 | Origem: testar payload | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341, RF-373 | 07 Administração (`2:8`) | [`83:13367`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-13367) | Quadros: 1280 claro, 1280 escuro, 360 claro. Estados, abas e variantes: erro de JSON inválido | MVP |
 | TELA-229 | Token exibido uma única vez | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341, RF-372 | 07 Administração (`2:8`) | [`83:14333`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-14333) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-230 | Slack e Teams | `/administracao/integracoes/canais` | Administrador | RF-341, RF-253, RF-254, RF-383 | 07 Administração (`2:8`) | [`85:13497`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-13497) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: aba Microsoft Teams (1280 e 360); diálogo cadastrar canal do Teams; diálogo, teste enviado | MVP |
+| TELA-230 | Slack e Teams | `/administracao/integracoes/canais` (aba Teams em `?aba=teams`, premissa proposta) | Administrador | RF-341, RF-253, RF-254, RF-383 | 07 Administração (`2:8`) | [`85:13497`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-13497) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: aba Microsoft Teams (1280 e 360); diálogo cadastrar canal do Teams; diálogo, teste enviado | MVP |
 | TELA-231 | Webhook de saída | `/administracao/integracoes/saida/<id>` | Administrador | RF-341, RF-381 | 07 Administração (`2:8`) | [`85:14205`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-14205) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de endereço interno | MVP |
 | TELA-232 | Chaves de API | `/administracao/chaves-de-api` | Administrador | RF-342 | 07 Administração (`2:8`) | [`85:15222`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-15222) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-233 | Nova chave de API | `/administracao/chaves-de-api/nova` | Administrador | RF-342 | 07 Administração (`2:8`) | [`85:15720`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-15720) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: chave exibida uma única vez | MVP |
@@ -217,7 +217,7 @@ A lista fica como registro de onde cada RF passou a estar desenhado. Os RF tamb�
 
 | RF | Título | Tela da etapa 3B-4c | Observação |
 | --- | --- | --- | --- |
-| RF-060 | Cancelamento da REQ em cascata | TELA-038 | nenhuma |
+| RF-060 | Cancelamento da REQ em cascata | TELA-038 | o cancelamento pelo agente ganhou a TELA-130 na 3B-4d |
 | RF-064 | Pedido em nome de outra pessoa pelo agente | TELA-118 | rota `/requisicoes/registrar-pedido` é premissa proposta |
 | RF-086 | Reabertura pelo solicitante | TELA-037 | nenhuma |
 | RF-089 | Incidente pai propaga resolução aos filhos | TELA-124 | nenhuma |
@@ -225,7 +225,7 @@ A lista fica como registro de onde cada RF passou a estar desenhado. Os RF tamb�
 | RF-093 | Cancelamento de incidente | TELA-121 (agente), TELA-037 (solicitante) | nenhuma |
 | RF-110 | Registrar problema | TELA-116 | nenhuma |
 | RF-130 | Registrar mudança por tipo | TELA-117 | nenhuma |
-| RF-132 | Mudança padrão a partir de modelo pré-aprovado | TELA-117 | o cadastro de modelos em `/mudancas/configuracao` continua sem tela |
+| RF-132 | Mudança padrão a partir de modelo pré-aprovado | TELA-117 | o cadastro de modelos em `/mudancas/configuracao` ganhou a TELA-129 na 3B-4d |
 | RF-135 | Mudança emergencial | TELA-117 | nenhuma |
 | RF-141 | Incidente causado por mudança | TELA-125 | nenhuma |
 | RF-163 | Tarefa avulsa criada pelo agente | TELA-123 | nenhuma |
@@ -236,7 +236,7 @@ A lista fica como registro de onde cada RF passou a estar desenhado. Os RF tamb�
 | RF-258 | Fila de envio, reenvio e registro de entrega | TELA-244 | rota é premissa proposta |
 | RF-280 | Criar e editar artigo | TELA-127 | nenhuma |
 | RF-281 | Publicar e arquivar artigo | TELA-126, TELA-128 | nenhuma |
-| RF-284 | Erro conhecido ligado a problema | TELA-126, TELA-127, TELA-128 | o selo de erro conhecido no detalhe do incidente não tem quadro |
+| RF-284 | Erro conhecido ligado a problema | TELA-126, TELA-127, TELA-128 | o selo de erro conhecido no detalhe do incidente ganhou a TELA-131 na 3B-4d |
 | RF-286 | Vincular artigo a registro | TELA-128, TELA-124 | nenhuma |
 | RF-287 | Histórico de versões do artigo | TELA-128 | nenhuma |
 | RF-324 | Estrutura organizacional | TELA-241 | rota é premissa proposta |
@@ -249,7 +249,7 @@ A lista fica como registro de onde cada RF passou a estar desenhado. Os RF tamb�
 
 ### 3.2 Com provável cobertura por tela existente, sem ligação nos documentos (24 RF)
 
-A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1. Conferido na etapa 3B-4c pela leitura dos textos dos quadros 1280 de cada tela no Figma (e da aba Slack da TELA-230; a aba Microsoft Teams não tem quadro); o resultado está na última coluna.
+A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1. Conferido na etapa 3B-4c pela leitura dos textos dos quadros 1280 de cada tela no Figma (e da aba Slack da TELA-230; a aba Microsoft Teams ganhou quadros na 3B-4d); o resultado está na última coluna.
 
 | RF | Título | Interface que a descrição pede | Tela que provavelmente cobre | Conferência da etapa 3B-4c |
 | --- | --- | --- | --- | --- |

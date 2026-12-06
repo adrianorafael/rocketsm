@@ -505,61 +505,61 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 
 | Heurística | Como a tela atende |
 |---|---|
-| H1 | Situação e data da pré-aprovação em cada modelo. |
-| H2 | `Pré-aprovado`, `Janela máxima`, nomes do vocabulário de mudanças. |
-| H3 | Editar abre diálogo com Cancelar; nada muda até salvar. |
-| H4 | Tabela no padrão das listas da administração. |
-| H5 | O texto do topo explica que ativar é pré-aprovar, antes da ação. |
-| H6 | Grupo, serviço e janela à vista, sem abrir o modelo. |
-| H7 | Usos dos últimos 90 dias ajudam a decidir o que desativar. |
-| H8 | Só as colunas que decidem; o detalhe fica no diálogo. |
-| H9 | Sem permissão diz por quê e quem pode editar. |
-| H10 | O diálogo explica que a mudança vale só para pedidos novos. |
+| H1 | Situação e data da pré-aprovação em cada linha. |
+| H2 | `Pré-aprovado em`, `Janela máxima`, `Mudança padrão`, termos do processo de mudanças. |
+| H3 | `Voltar` fecha o diálogo sem salvar; Suspenso tira o modelo da escolha sem apagar. |
+| H4 | Tabela no padrão das listas; diálogo no padrão dos formulários. |
+| H5 | O texto do topo diz, antes da ação, que ativar é pré-aprovar. |
+| H6 | Grupo, serviço, situação e janela à vista na lista. |
+| H7 | Coluna `Usos` ajuda a decidir o que suspender. |
+| H8 | Planos e tarefas ficam no diálogo, não na lista. |
+| H9 | Sem permissão diz quem configura e oferece `Registrar mudança`. |
+| H10 | O diálogo explica cada situação e que alterar não muda as mudanças já criadas. |
 
 ### TELA-130 Cancelar pedido pelo agente (3B-4d)
 
 | Heurística | Como a tela atende |
 |---|---|
-| H1 | O diálogo lista os itens que serão cancelados. |
-| H2 | `Cancelar itens do meu grupo`, sem jargão de banco. |
+| H1 | O diálogo diz o que acontece com cada item (tarefas e aprovações canceladas). |
+| H2 | Título em pergunta: `Cancelar o pedido REQ0001024?`. |
 | H3 | `Voltar` sem efeito; foco inicial no motivo. |
-| H4 | Mesmo diálogo dos demais cancelamentos (TELA-121). |
-| H5 | Diz quantos itens são de outros grupos e continuam. |
-| H6 | Itens em leitura no próprio diálogo. |
-| H7 | Motivo é um campo só, sem passos extras. |
-| H8 | Só o que decide: itens, motivo e aviso. |
+| H4 | Mesmo formato dos outros diálogos de cancelamento (TELA-121, TELA-038). |
+| H5 | Diz que os 2 itens de outros grupos continuam. |
+| H6 | Itens listados no próprio diálogo, com número, situação e beneficiário. |
+| H7 | O botão traz a contagem: `Cancelar 3 itens`. |
+| H8 | Só itens, motivo e efeito no SLA. |
 | H9 | Motivo vazio mostra o erro no campo, com ícone e texto. |
-| H10 | O texto diz que o solicitante recebe o motivo. |
+| H10 | O texto diz que o motivo vai ao solicitante e ao beneficiário. |
 
 ### TELA-131 Erro conhecido sugerido (3B-4d)
 
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | Selo no cabeçalho e faixa com o artigo sugerido. |
-| H2 | `Erro conhecido`, o termo da base de conhecimento. |
-| H3 | A sugestão pode ser ignorada; vincular pode ser desfeito na aba Vínculos. |
+| H2 | `Erro conhecido` e `Solução de contorno`, termos da base de conhecimento. |
+| H3 | Vincular pode ser desfeito na aba Vínculos. |
 | H4 | Mesmo selo da lista de artigos (TELA-126). |
-| H5 | Sugere só artigo de erro conhecido do mesmo serviço. |
-| H6 | Número e título do artigo à vista, sem busca. |
-| H7 | Vincular em um clique a partir da faixa. |
-| H8 | Uma faixa só, fechável. |
+| H5 | A sugestão vem só de artigo ligado a problema com o mesmo sintoma. |
+| H6 | Número, título, problema e contorno à vista, sem busca. |
+| H7 | `Ver e vincular` direto da faixa. |
+| H8 | Uma faixa só, abaixo do cabeçalho. |
 | H9 | Não se aplica: não há erro nesta tela. |
-| H10 | A faixa resume a solução de contorno. |
+| H10 | Vinculado, a faixa diz o que foi enviado ao solicitante. |
 
 ### TELA-132 Diálogos de motivo (3B-4d)
 
 | Heurística | Como a tela atende |
 |---|---|
-| H1 | A faixa diz se o relógio do SLA pausa na espera. |
-| H2 | Motivos da lista configurada, na língua da equipe. |
-| H3 | Cancelar fecha sem efeito; nada é gravado antes de confirmar. |
+| H1 | Cada motivo de espera diz se pausa o SLA; a faixa diz quanto tempo resta. |
+| H2 | Motivos na língua da equipe (`Aguardando usuário`, `Aguardando fornecedor`). |
+| H3 | `Voltar` fecha sem efeito; nada é gravado antes de confirmar. |
 | H4 | Os três diálogos têm a mesma estrutura e a mesma largura (560). |
-| H5 | Tarefa aberta bloqueia a resolução antes do envio, com o número da tarefa. |
-| H6 | Opções de motivo à vista, sem lista suspensa em 1280. |
-| H7 | `Outro` abre o texto livre só quando escolhido. |
+| H5 | Tarefa aberta bloqueia a resolução antes do envio, com o número da tarefa e o atalho para ela. |
+| H6 | Opções de motivo à vista, sem lista suspensa. |
+| H7 | `Outro` abre o texto livre só quando escolhido; a pergunta ao solicitante é opcional. |
 | H8 | Só motivo e texto; o resto do registro fica atrás do véu. |
-| H9 | Erro no campo: motivo curto diz o mínimo de 10 caracteres. |
-| H10 | O texto diz quem recebe o motivo (solicitante ou equipe). |
+| H9 | Erro no campo: motivo curto diz o mínimo de 10 caracteres; solução pede 20. |
+| H10 | O texto diz quem recebe o motivo e o que acontece depois. |
 
 ## 3. Princípios de Gestalt, em resumo
 
