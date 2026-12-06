@@ -6,7 +6,7 @@ import { type PontaDoVinculo, validarVinculo } from '@/lib/dominio/registros/vin
 
 let proximo = 1;
 function ponta(tipo: TipoDeRegistro, extra: Partial<PontaDoVinculo> = {}): PontaDoVinculo {
-  return { id: proximo++, tipo, estado: tipo === 'mudanca' ? 'em_implementacao' : 'novo', loteDemoId: null, paiPorVinculoId: null, temFilhosPorVinculo: false, duplicadoDeId: null, ...extra };
+  return { id: proximo++, tipo, estado: tipo === 'mudanca' ? 'em_implementacao' : 'novo', loteDemoId: null, paiPorVinculoId: null, temFilhosPorVinculo: false, duplicadoDeId: null, temProblemaCausador: false, ...extra };
 }
 function mensagem(r: ReturnType<typeof validarVinculo>) {
   if (r.ok) throw new Error('esperava recusa');
@@ -26,6 +26,16 @@ describe('vínculos (CT-N08)', () => {
     expect(validarVinculo('causado_por', ponta('incidente'), ponta('problema')).ok).toBe(true);
     expect(mensagem(validarVinculo('causado_por', ponta('problema'), ponta('mudanca')))).toBe(M.causadoPor);
     expect(mensagem(validarVinculo('causado_por', ponta('incidente'), ponta('incidente')))).toBe(M.causadoPor);
+  });
+
+  test('RN-021: um INC aponta no máximo um PRB; CHG fora do limite; vários INC para o mesmo PRB', () => {
+    const comProblema = ponta('incidente', { temProblemaCausador: true });
+    expect(mensagem(validarVinculo('causado_por', comProblema, ponta('problema')))).toBe(M.umProblemaPorIncidente);
+    expect(validarVinculo('causado_por', comProblema, ponta('mudanca')).ok).toBe(true);
+    expect(validarVinculo('relacionado', comProblema, ponta('problema')).ok).toBe(true);
+    const prb = ponta('problema');
+    expect(validarVinculo('causado_por', ponta('incidente'), prb).ok).toBe(true);
+    expect(validarVinculo('causado_por', ponta('incidente'), prb).ok).toBe(true);
   });
 
   test('RN-020: resolve só de CHG para PRB', () => {

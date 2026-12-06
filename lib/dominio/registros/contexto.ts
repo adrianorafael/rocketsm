@@ -93,5 +93,7 @@ export function pontaDoVinculo(c: ContextoDeAcao): PontaDoVinculo {
     paiPorVinculoId: c.vinculoPaiId,
     temFilhosPorVinculo: c.temFilhosPorVinculo ?? false,
     duplicadoDeId: c.duplicadoDeId,
+    // Sem leitura interna o sinal vem nulo: conta como já vinculado (recusa).
+    temProblemaCausador: c.temProblemaVinculado ?? true,
   };
 }

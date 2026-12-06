@@ -47,9 +47,12 @@ describe('quem pede, a partir do contexto do banco', () => {
   });
 
   test('ponta do vínculo', () => {
-    expect(pontaDoVinculo(contexto({ vinculoPaiId: 3, temFilhosPorVinculo: null, duplicadoDeId: 9 }))).toEqual({
+    expect(pontaDoVinculo(contexto({ vinculoPaiId: 3, temFilhosPorVinculo: null, duplicadoDeId: 9, temProblemaVinculado: false }))).toEqual({
       id: 7, tipo: 'incidente', estado: 'em_atendimento', loteDemoId: null, paiPorVinculoId: 3, temFilhosPorVinculo: false, duplicadoDeId: 9,
+      temProblemaCausador: false,
     });
+    expect(pontaDoVinculo(contexto({ temProblemaVinculado: null })).temProblemaCausador).toBe(true);
+    expect(pontaDoVinculo(contexto({ temProblemaVinculado: true })).temProblemaCausador).toBe(true);
   });
 });
 

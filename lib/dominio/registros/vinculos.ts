@@ -5,7 +5,10 @@
  *
  * Sentido: `origem` faz o vínculo com `destino`.
  *   causado_por  INC é causado por CHG ou por PRB (o vínculo INC para PRB do
- *                glossário; `incidentes.problema_id` de RN-020 não existe);
+ *                glossário; `incidentes.problema_id` de RN-020 não existe).
+ *                Um INC aponta no máximo um PRB (RN-021); CHG fora do limite.
+ *                O banco repete em `privado.conferir_problema_unico`
+ *                (migração 20261206100000);
  *   resolve      CHG resolve PRB;
  *   duplicado_de origem é duplicada do destino, do mesmo tipo e aberto;
  *   pai_filho    origem é pai do destino, do mesmo tipo, sem neto;
@@ -28,6 +31,8 @@ export type PontaDoVinculo = {
   temFilhosPorVinculo: boolean;
   /** Original de que este registro é duplicado, se houver. */
   duplicadoDeId: number | null;
+  /** Já é causado por um problema (RN-021). Desconhecido conta como sim. */
+  temProblemaCausador: boolean;
 };
 
 /**
@@ -40,7 +45,9 @@ export function validarVinculo(tipo: TipoDeVinculo, origem: PontaDoVinculo, dest
   if (origem.loteDemoId !== destino.loteDemoId) return recusa(M.demonstracaoComReal);
   switch (tipo) {
     case 'causado_por':
-      return origem.tipo === 'incidente' && (destino.tipo === 'mudanca' || destino.tipo === 'problema') ? sucesso(true) : recusa(M.causadoPor);
+      if (origem.tipo !== 'incidente' || (destino.tipo !== 'mudanca' && destino.tipo !== 'problema')) return recusa(M.causadoPor);
+      if (destino.tipo === 'problema' && origem.temProblemaCausador) return recusa(M.umProblemaPorIncidente);
+      return sucesso(true);
     case 'resolve':
       return origem.tipo === 'mudanca' && destino.tipo === 'problema' ? sucesso(true) : recusa(M.resolve);
     case 'duplicado_de':

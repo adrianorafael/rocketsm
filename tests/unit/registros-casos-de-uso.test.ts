@@ -283,6 +283,9 @@ describe('atribuição, tarefa filha, nota e vínculo (CT-N19 a CT-N21)', () => 
     expect(recusa(await m.vinculos.vincular(contexto({ 7: ctxJson() }), { origemId: 7, destinoId: 8, tipo: 'causado_por' }))[0]).toBe('nao_encontrado');
     expect(recusa(await m.vinculos.vincular(contexto({ ...pontas, 7: ctxJson({ pode_atender: false }) }), { origemId: 7, destinoId: 8, tipo: 'causado_por' }))[0]).toBe('sem_permissao');
     expect(recusa(await m.vinculos.vincular(contexto(pontas), { origemId: 7, destinoId: 8, tipo: 'resolve' }))).toEqual(['regra_violada', MV.resolve]);
+    expect(recusa(await m.vinculos.vincular(contexto({ ...pontas, 7: ctxJson({ tem_problema_vinculado: true }) }), { origemId: 7, destinoId: 8, tipo: 'causado_por' })))
+      .toEqual(['regra_violada', MV.umProblemaPorIncidente]);
+    expect(escritas()).toHaveLength(0);
     expect(recusa(await m.vinculos.vincular(contexto(pontas, erroDb('23505')), { origemId: 7, destinoId: 8, tipo: 'causado_por' }))).toEqual(['regra_violada', MV.repetido]);
     expect((await m.vinculos.vincular(contexto(pontas), { origemId: 7, destinoId: 8, tipo: 'causado_por' })).ok).toBe(true);
   });
