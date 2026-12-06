@@ -10,7 +10,7 @@ Fontes: os três documentos de telas citados acima; o estado registrado em `reto
 
 Como ler as colunas:
 
-- **ID**: identificador estável. Faixas: TELA-001 a TELA-099 (acesso, portal e sistema), TELA-100 a TELA-199 (atendimento), TELA-200 a TELA-249 (administração) e TELA-250 a TELA-299 (relatórios). Em uso: 001 a 008, 010 a 026, 030 a 036, 100 a 114, 200 a 240 e 250 a 253, num total de 92 telas.
+- **ID**: identificador estável. Faixas: TELA-001 a TELA-099 (acesso, portal e sistema), TELA-100 a TELA-199 (atendimento), TELA-200 a TELA-249 (administração) e TELA-250 a TELA-299 (relatórios). Em uso: 001 a 008, 010 a 026, 030 a 042, 100 a 128, 200 a 246 e 250 a 253, num total de 118 telas (26 delas da etapa 3B-4c: TELA-037 a 042, TELA-115 a 128 e TELA-241 a 246).
 - **Rota**: a rota do documento de telas, com o registro de exemplo usado no desenho. Quando ela diverge do mapa de rotas, a célula diz isso e a seção 2 explica.
 - **Perfis**: papéis de fábrica do glossário (Solicitante, Agente, Coordenador de grupo, Gestor de mudanças, Administrador, Auditor). "Todos os papéis" quer dizer os seis. Aprovador não é papel: aparece como situação entre parênteses. Todo usuário tem o papel Solicitante, por isso as telas do portal aparecem só com ele.
 - **RF**: os requisitos funcionais que o documento de telas diz que a tela desenha. Regras de negócio (RN) citadas nesses documentos ficaram de fora desta coluna; o RNF-088 da TELA-240 ficou, por ser requisito. Nenhum RF foi acrescentado aqui: ligações prováveis que faltam estão na seção 3.
@@ -36,24 +36,24 @@ Como ler as colunas:
 | TELA-014 | Item do catálogo com formulário | `/portais/central-de-ti/itens/acesso-ao-erp` | Solicitante | RF-004, RF-008, RF-009, RF-010, RF-011, RF-018, RF-050, RF-052, RF-054 | 05 Portal do Usuário (`2:6`) | [`39:4224`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=39-4224) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: erro de validação; visitante; limite do carrinho | MVP |
 | TELA-015 | Carrinho | `/portais/central-de-ti/carrinho` | Solicitante | RF-050, RF-051, RF-052, RF-053, RF-055 | 05 Portal do Usuário (`2:6`) | [`39:5209`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=39-5209) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: vazio; erro de envio; enviando; linha indisponível; limite do carrinho | MVP |
 | TELA-016 | Confirmação de envio | `/portais/central-de-ti/carrinho` (pedido enviado) | Solicitante | RF-055, RF-056, RF-061 | 05 Portal do Usuário (`2:6`) | [`39:6659`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=39-6659) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-017 | Minhas solicitações | `/portais/central-de-ti/minhas-solicitacoes` | Solicitante | RF-015, RF-056, RF-061 | 05 Portal do Usuário (`2:6`) | [`44:3889`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-3889) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: carregando; vazio; erro | MVP |
-| TELA-018 | Detalhe da requisição | `/portais/central-de-ti/minhas-solicitacoes/REQ0001024` | Solicitante | RF-021, RF-056, RF-057, RF-058, RF-059, RF-061, RF-069, RF-180, RF-182, RF-183, RF-186 | 05 Portal do Usuário (`2:6`) | [`44:4808`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-4808) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: itens concluídos; informar que não foi atendido | MVP |
+| TELA-017 | Minhas solicitações | `/portais/central-de-ti/minhas-solicitacoes` | Solicitante | RF-015, RF-056, RF-061, RF-228 | 05 Portal do Usuário (`2:6`) | [`44:3889`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-3889) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: carregando; vazio; erro | MVP |
+| TELA-018 | Detalhe da requisição | `/portais/central-de-ti/minhas-solicitacoes/REQ0001024` | Solicitante | RF-021, RF-056, RF-057, RF-058, RF-059, RF-061, RF-069, RF-180, RF-182, RF-183, RF-186, RF-228 | 05 Portal do Usuário (`2:6`) | [`44:4808`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-4808) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: itens concluídos; informar que não foi atendido | MVP |
 | TELA-019 | Relatar um problema | `/portais/central-de-ti/relatar-problema` | Solicitante | RF-014, RF-018, RF-285 | 05 Portal do Usuário (`2:6`) | [`44:5514`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-5514) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de validação | MVP |
 | TELA-020 | Base de conhecimento, lista | `/portais/central-de-ti/artigos` | Solicitante | RF-017, RF-282, RF-283, RF-285 | 05 Portal do Usuário (`2:6`) | [`44:6025`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-6025) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: carregando; sem resultados; erro | MVP |
 | TELA-021 | Artigo | `/portais/central-de-ti/artigos/configurar-vpn-no-windows-11` | Solicitante | RF-017, RF-289 | 05 Portal do Usuário (`2:6`) | [`44:6595`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=44-6595) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-022 | Aprovações | `/aprovacoes` | Solicitante (quando designado aprovador) | RF-065, RF-166 | 05 Portal do Usuário (`2:6`) | [`45:13527`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=45-13527) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: rejeitar com motivo; carregando; vazio; erro | MVP |
 | TELA-023 | Feed pessoal | `/feed` | Solicitante | RF-182, RF-187, RF-188, RF-189, RF-424 | 05 Portal do Usuário (`2:6`) | [`45:14485`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=45-14485) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: carregando; vazio; erro | MVP |
 | TELA-024 | Meu perfil | `/meu-perfil` | Todos os papéis | RF-423 | 05 Portal do Usuário (`2:6`) | [`45:15571`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=45-15571) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de validação | MVP |
-| TELA-025 | Preferências | `/meu-perfil/preferencias` | Todos os papéis | RF-424, RF-425, RF-426, RF-427, RF-430 | 05 Portal do Usuário (`2:6`) | [`45:16102`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=45-16102) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: salvo | MVP |
+| TELA-025 | Preferências | `/meu-perfil/preferencias` | Todos os papéis | RF-424, RF-425, RF-426, RF-427, RF-430, RF-256 | 05 Portal do Usuário (`2:6`) | [`45:16102`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=45-16102) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: salvo | MVP |
 | TELA-026 | Segurança da conta | `/meu-perfil/seguranca` | Todos os papéis | RF-347, RF-429 | 05 Portal do Usuário (`2:6`) | [`73:17155`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=73-17155) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: segundo fator desligado; confirmar saída | MVP |
 | TELA-030 | Estados vazios úteis | sem rota própria (padrão) | Todos os papéis | RF-013, RF-015 | 05 Portal do Usuário (`2:6`) | [`47:8690`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8690) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-031 | Sem permissão (403) | qualquer rota com resposta 403 | Todos os papéis | RF-006, RF-007 | 05 Portal do Usuário (`2:6`) | [`47:8776`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8776) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-032 | Página não encontrada (404) | `app/not-found.tsx` | Todos os papéis | não se aplica | 05 Portal do Usuário (`2:6`) | [`47:8827`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8827) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP (sem RF; SD-050, `app/not-found.tsx`) |
 | TELA-033 | Erro inesperado (500) | `app/error.tsx` | Todos os papéis | não se aplica | 05 Portal do Usuário (`2:6`) | [`47:8879`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8879) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP (sem RF; SD-050, `app/error.tsx`) |
-| TELA-034 | Manutenção programada | página estática (resposta 503) (diverge do mapa, ver seção 2) | Todos os papéis | não se aplica | 05 Portal do Usuário (`2:6`) | [`47:8931`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8931) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP (sem RF; SD-054, `/manutencao`) |
+| TELA-034 | Manutenção programada | `/manutencao` | Todos os papéis | não se aplica | 05 Portal do Usuário (`2:6`) | [`47:8931`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-8931) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP (sem RF; SD-054, `/manutencao`) |
 | TELA-035 | Indicadores de carregamento | sem rota própria (padrão) | Todos os papéis | não se aplica | 05 Portal do Usuário (`2:6`) | [`47:9027`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-9027) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | não se aplica (padrão sem RF) |
 | TELA-036 | Faixa de modo demonstração | `/portais/central-de-ti` (todas as páginas) | Todos os papéis | RF-404 | 05 Portal do Usuário (`2:6`) | [`47:9095`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-9095) | Quadros: 1280 claro, 360 claro, 1280 escuro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-037 | Incidente na visão do solicitante | `/portais/central-de-ti/minhas-solicitacoes/INC0004512` | Solicitante | RF-086, RF-093 | 05 Portal do Usuário (`2:6`) | [`122:13407`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=122-13407) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: resolvido; reaberto; fechado; diálogo cancelar | MVP |
+| TELA-037 | Incidente na visão do solicitante | `/portais/central-de-ti/minhas-solicitacoes/INC0004512` | Solicitante | RF-086, RF-093, RF-228 | 05 Portal do Usuário (`2:6`) | [`122:13407`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=122-13407) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: resolvido; reaberto; fechado; diálogo cancelar | MVP |
 | TELA-038 | Cancelar pedido inteiro | `/portais/central-de-ti/minhas-solicitacoes/REQ0001024` (diálogo sobre a TELA-018) | Solicitante | RF-060 | 05 Portal do Usuário (`2:6`) | [`122:14439`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=122-14439) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: parcial; erro | MVP |
 | TELA-039 | Integrações pessoais | `/meu-perfil/integracoes` | Todos os papéis | RF-382 | 05 Portal do Usuário (`2:6`) | [`123:21226`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=123-21226) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: vinculada; confirmar desvínculo; desvinculada; Slack não conectado | MVP |
 | TELA-040 | Confirmar vínculo com o Slack | `/meu-perfil/vincular-slack` | Todos os papéis | RF-382 | 05 Portal do Usuário (`2:6`) | [`123:21846`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=123-21846) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: vinculado; expirado | MVP |
@@ -65,7 +65,7 @@ Como ler as colunas:
 | TELA-103 | Kanban por tipo (incidentes) | `/kanban/visoes/12` | Agente, Coordenador de grupo, Gestor de mudanças | RF-081, RF-203, RF-204, RF-206, RF-207, RF-208 | 06 Atendimento (`2:7`) | [`46:7000`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=46-7000) | Quadros: 1280 claro, 1536 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-104 | Kanban do pai (tarefas da CHG0000412) | `/kanban/visoes/18` | Agente, Coordenador de grupo, Gestor de mudanças | RF-136, RF-160, RF-162, RF-204, RF-207 | 06 Atendimento (`2:7`) | [`46:8512`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=46-8512) | Quadros: 1280 claro, 1536 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-105 | Detalhe do RITM | `/requisicoes/RITM0001311` | Agente, Coordenador de grupo, Gestor de mudanças | RF-062, RF-063, RF-066, RF-067, RF-164, RF-166, RF-229, RF-234 | 06 Atendimento (`2:7`) | [`51:11986`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=51-11986) (aba Detalhes) | Quadros: 1280 claro, 1536 claro. Estados, abas e variantes: aba Detalhes; aba Tarefas; aba Aprovações | MVP |
-| TELA-106 | Detalhe do incidente | `/incidentes/INC0004512` | Agente, Coordenador de grupo, Gestor de mudanças | RF-081, RF-082, RF-083, RF-084, RF-085, RF-087, RF-088, RF-091, RF-180, RF-181, RF-182, RF-183, RF-185, RF-190, RF-227, RF-234 | 06 Atendimento (`2:7`) | [`47:17896`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-17896) (Atividade, editor em nota privada) | Quadros: 1280 claro, 1536 claro, 1280 escuro, 360 claro. Estados, abas e variantes: Atividade, editor em nota privada; Atividade, editor em resposta ao solicitante; Atividade; aba Detalhes; aba Tarefas; aba Vínculos; aba Aprovações; aba SLA; aba Histórico; erro ao salvar; carregando; sem permissão | MVP |
+| TELA-106 | Detalhe do incidente | `/incidentes/INC0004512` | Agente, Coordenador de grupo, Gestor de mudanças | RF-081, RF-082, RF-083, RF-084, RF-085, RF-087, RF-088, RF-091, RF-180, RF-181, RF-182, RF-183, RF-185, RF-190, RF-227, RF-234, RF-225 | 06 Atendimento (`2:7`) | [`47:17896`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=47-17896) (Atividade, editor em nota privada) | Quadros: 1280 claro, 1536 claro, 1280 escuro, 360 claro. Estados, abas e variantes: Atividade, editor em nota privada; Atividade, editor em resposta ao solicitante; Atividade; aba Detalhes; aba Tarefas; aba Vínculos; aba Aprovações; aba SLA; aba Histórico; erro ao salvar; carregando; sem permissão | MVP |
 | TELA-107 | Detalhe do problema | `/problemas/PRB0000087` | Agente, Coordenador de grupo, Gestor de mudanças | RF-111, RF-112, RF-113, RF-114, RF-115, RF-116, RF-117 | 06 Atendimento (`2:7`) | [`52:13885`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=52-13885) (aba Detalhes) | Quadros: 1280 claro, 1536 claro. Estados, abas e variantes: aba Detalhes; aba Vínculos; aba Tarefas | MVP |
 | TELA-108 | Detalhe da mudança | `/mudancas/CHG0000412` | Agente, Coordenador de grupo, Gestor de mudanças | RF-131, RF-133, RF-134, RF-136, RF-138, RF-139, RF-140, RF-142 | 06 Atendimento (`2:7`) | [`52:15204`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=52-15204) (aba Detalhes) | Quadros: 1280 claro, 1536 claro, 360 claro. Estados, abas e variantes: aba Detalhes; aba Tarefas; aba Aprovações; aba SLA | MVP |
 | TELA-109 | Detalhe da tarefa (SCTASK) | `/tarefas/SCTASK0002055` | Agente, Coordenador de grupo, Gestor de mudanças | RF-062, RF-066, RF-067, RF-162, RF-181, RF-229 | 06 Atendimento (`2:7`) | [`51:13534`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=51-13534) (aba Detalhes) | Quadros: 1280 claro, 1536 claro. Estados, abas e variantes: aba Detalhes; aba Atividade | MVP |
@@ -100,33 +100,33 @@ Como ler as colunas:
 | TELA-209 | Catálogo: itens e categorias | `/administracao/catalogo` | Administrador | RF-331 | 07 Administração (`2:8`) | [`74:5208`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=74-5208) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-210 | Editor de item de catálogo | `/administracao/catalogo/itens/<id>` | Administrador | RF-331 | 07 Administração (`2:8`) | [`74:5954`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=74-5954) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-211 | Editor de formulário | `/administracao/catalogo/itens/<id>/formulario` | Administrador | RF-332 | 07 Administração (`2:8`) | [`75:17260`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=75-17260) | Quadros: 1280 claro, 1536 claro, 360 claro. Estados, abas e variantes: erro de condição | MVP |
-| TELA-212 | Aprovações do item | `/administracao/catalogo/itens/<id>/aprovacoes` | Administrador | RF-334 | 07 Administração (`2:8`) | [`75:19438`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=75-19438) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-213 | Modelo de tarefas | `/administracao/modelos-de-tarefas/<id>` | Administrador | RF-333 | 07 Administração (`2:8`) | [`75:19994`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=75-19994) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-212 | Aprovações do item | `/administracao/catalogo/itens/<id>/aprovacoes` | Administrador | RF-334, RF-165 | 07 Administração (`2:8`) | [`75:19438`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=75-19438) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-213 | Modelo de tarefas | `/administracao/modelos-de-tarefas/<id>` | Administrador | RF-333, RF-161 | 07 Administração (`2:8`) | [`75:19994`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=75-19994) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-214 | Portais | `/administracao/portais` | Administrador | RF-335 | 07 Administração (`2:8`) | [`76:10144`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-10144) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-215 | Configuração do portal | `/administracao/portais/<slug>` | Administrador | RF-335 | 07 Administração (`2:8`) | [`76:10516`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-10516) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: confirmar portal público | MVP |
 | TELA-216 | Identidade visual do portal | `/administracao/portais/<slug>/identidade-visual` | Administrador | RF-335 | 07 Administração (`2:8`) | [`76:11473`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-11473) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de contraste | MVP |
 | TELA-217 | Marca da instalação | `/administracao/marca` | Administrador | RF-336 | 07 Administração (`2:8`) | [`76:12227`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-12227) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-218 | SLA | `/administracao/sla` | Administrador | RF-337 | 07 Administração (`2:8`) | [`80:8918`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-8918) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-219 | Definição de SLA | `/administracao/sla/<id>` | Administrador | RF-337 | 07 Administração (`2:8`) | [`80:9662`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-9662) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-220 | Calendário de expediente | `/administracao/calendarios/<id>` | Administrador | RF-337 | 07 Administração (`2:8`) | [`80:10137`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-10137) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-218 | SLA | `/administracao/sla` | Administrador | RF-337, RF-222, RF-224 | 07 Administração (`2:8`) | [`80:8918`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-8918) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-219 | Definição de SLA | `/administracao/sla/<id>` | Administrador | RF-337, RF-222, RF-224 | 07 Administração (`2:8`) | [`80:9662`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-9662) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-220 | Calendário de expediente | `/administracao/calendarios/<id>` | Administrador | RF-337, RF-226 | 07 Administração (`2:8`) | [`80:10137`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-10137) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-221 | Matriz de prioridade | `/administracao/prioridade` | Administrador | RF-350 | 07 Administração (`2:8`) | [`80:10878`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-10878) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-222 | Estados e motivos de espera | `/administracao/estados-e-motivos` | Administrador | RF-339 | 07 Administração (`2:8`) | [`82:10272`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-10272) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-223 | Configuração do kanban | `/administracao/kanban` | Administrador | RF-351 | 07 Administração (`2:8`) | [`82:11213`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-11213) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-224 | Notificações: regras | `/administracao/notificacoes/regras` | Administrador | RF-340 | 07 Administração (`2:8`) | [`82:34900`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-34900) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-225 | Notificações: modelo de mensagem | `/administracao/notificacoes/modelos` | Administrador | RF-340 | 07 Administração (`2:8`) | [`82:12529`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-12529) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-226 | Integrações | `/administracao/integracoes` | Administrador | RF-341 | 07 Administração (`2:8`) | [`83:11742`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-11742) | Quadros: 1280 claro, 1280 escuro, 360 claro. Estados, abas e variantes: vazio | MVP |
-| TELA-227 | Nova origem a partir de predefinição | `/administracao/integracoes/entrada/nova` | Administrador | RF-341 | 07 Administração (`2:8`) | [`83:12823`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-12823) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-228 | Origem: testar payload | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341 | 07 Administração (`2:8`) | [`83:13367`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-13367) | Quadros: 1280 claro, 1280 escuro, 360 claro. Estados, abas e variantes: erro de JSON inválido | MVP |
-| TELA-229 | Token exibido uma única vez | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341 | 07 Administração (`2:8`) | [`83:14333`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-14333) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-230 | Slack e Teams | `/administracao/integracoes/canais` | Administrador | RF-341 | 07 Administração (`2:8`) | [`85:13497`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-13497) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-231 | Webhook de saída | `/administracao/integracoes/saida/<id>` | Administrador | RF-341 | 07 Administração (`2:8`) | [`85:14205`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-14205) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de endereço interno | MVP |
+| TELA-224 | Notificações: regras | `/administracao/notificacoes/regras` | Administrador | RF-340, RF-255 | 07 Administração (`2:8`) | [`82:34900`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-34900) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-225 | Notificações: modelo de mensagem | `/administracao/notificacoes/modelos` | Administrador | RF-340, RF-257 | 07 Administração (`2:8`) | [`82:12529`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-12529) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-226 | Integrações | `/administracao/integracoes` | Administrador | RF-341, RF-371, RF-378 | 07 Administração (`2:8`) | [`83:11742`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-11742) | Quadros: 1280 claro, 1280 escuro, 360 claro. Estados, abas e variantes: vazio | MVP |
+| TELA-227 | Nova origem a partir de predefinição | `/administracao/integracoes/entrada/nova` | Administrador | RF-341, RF-371, RF-374, RF-373 | 07 Administração (`2:8`) | [`83:12823`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-12823) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-228 | Origem: testar payload | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341, RF-373 | 07 Administração (`2:8`) | [`83:13367`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-13367) | Quadros: 1280 claro, 1280 escuro, 360 claro. Estados, abas e variantes: erro de JSON inválido | MVP |
+| TELA-229 | Token exibido uma única vez | `/administracao/integracoes/entrada/<id>` | Administrador | RF-341, RF-372 | 07 Administração (`2:8`) | [`83:14333`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=83-14333) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-230 | Slack e Teams | `/administracao/integracoes/canais` | Administrador | RF-341, RF-253, RF-254, RF-383 | 07 Administração (`2:8`) | [`85:13497`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-13497) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-231 | Webhook de saída | `/administracao/integracoes/saida/<id>` | Administrador | RF-341, RF-381 | 07 Administração (`2:8`) | [`85:14205`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-14205) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de endereço interno | MVP |
 | TELA-232 | Chaves de API | `/administracao/chaves-de-api` | Administrador | RF-342 | 07 Administração (`2:8`) | [`85:15222`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-15222) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-233 | Nova chave de API | `/administracao/chaves-de-api/nova` | Administrador | RF-342 | 07 Administração (`2:8`) | [`85:15720`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=85-15720) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: chave exibida uma única vez | MVP |
 | TELA-234 | Autenticação | `/administracao/autenticacao` | Administrador | RF-345, RF-346, RF-347 | 07 Administração (`2:8`) | [`86:15118`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=86-15118) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro ao desligar e-mail e senha sem SSO testado | MVP |
 | TELA-235 | Trilha de auditoria | `/administracao/auditoria` | Administrador; Auditor (leitura) | RF-343 | 07 Administração (`2:8`) | [`86:15985`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=86-15985) | Quadros: 1280 claro, 1536 claro, 360 claro. Estados, abas e variantes: sem resultados; carregando; visão do auditor | MVP |
 | TELA-236 | Privacidade e retenção | `/administracao/privacidade-e-retencao` | Administrador; Auditor (leitura) | RF-352 | 07 Administração (`2:8`) | [`86:17843`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=86-17843) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: confirmar anonimização | MVP |
 | TELA-237 | Parâmetros gerais | `/administracao/parametros` | Administrador | RF-344 | 07 Administração (`2:8`) | [`88:17022`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=88-17022) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-238 | Modo demonstração | `/administracao/modo-demonstracao` | Administrador | RF-344 | 07 Administração (`2:8`) | [`88:17443`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=88-17443) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: ativo; não permitido na instalação | MVP |
+| TELA-238 | Modo demonstração | `/administracao/modo-demonstracao` | Administrador | RF-344, RF-400, RF-401, RF-402, RF-403 | 07 Administração (`2:8`) | [`88:17443`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=88-17443) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: ativo; não permitido na instalação | MVP |
 | TELA-239 | Página não encontrada (sem papel de administração) | `/administracao/*` | Agente, Coordenador de grupo, Gestor de mudanças (sem papel de administração) | RF-320 | 07 Administração (`2:8`) | [`88:18108`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=88-18108) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-240 | Saúde técnica | `/administracao/saude-tecnica` | Administrador; Auditor (leitura) | RF-320, RNF-088 | 07 Administração (`2:8`) | [`88:18328`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=88-18328) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: relógio de SLA atrasado; visão do auditor | MVP |
 | TELA-241 | Estrutura organizacional | `/administracao/estrutura-organizacional` (premissa proposta: o mapa não define rota) | Administrador; Auditor (leitura) | RF-324 | 07 Administração (`2:8`) | [`124:55056`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=124-55056) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: aba Localizações; aba Gestores; ciclo de gestores; novo departamento | MVP |
@@ -151,7 +151,7 @@ Telas com RF de fases diferentes (a tela entra no MVP; só a TELA-018 registra q
 
 Nenhuma tela tem só RF de Fase 2 ou Fase 3. Telas sem RF: TELA-032, TELA-033 e TELA-034 (MVP pelo system design) e TELA-035 (folha de padrão).
 
-Contagem por faixa: 32 telas de acesso, portal e sistema (TELA-001 a TELA-036), 15 de atendimento (TELA-100 a TELA-114), 41 de administração (TELA-200 a TELA-240) e 4 de relatórios (TELA-250 a TELA-253).
+Contagem por faixa: 38 telas de acesso, portal e sistema (TELA-001 a TELA-042), 29 de atendimento (TELA-100 a TELA-128), 47 de administração (TELA-200 a TELA-246) e 4 de relatórios (TELA-250 a TELA-253).
 
 ## 2. Divergências de rota
 
@@ -162,7 +162,7 @@ Cada rota da seção 1 foi comparada, pelo padrão (o número ou o identificador
 | Tela | Rota no documento de telas | O que diz o mapa | O que falta decidir |
 | --- | --- | --- | --- |
 | TELA-100 Visão geral do agente | `/atendimento`, como página com indicadores e blocos | SD-055: `/atendimento` é a entrada do console e redireciona para a fila padrão da pessoa | Ou o mapa passa a dar a `/atendimento` a página de visão geral, ou a visão geral ganha outra rota e a TELA-100 muda de rota. Decisão do system design com a designer. |
-| TELA-034 Manutenção programada | "página estática (resposta 503)" | SD-054 e SD-050: rota `/manutencao`, em `app/(publico)/manutencao/page.tsx`, servida pelo `proxy.ts` quando a instalação está em manutenção | O mapa já decide: a tela é `/manutencao`. Falta só corrigir o documento de telas e o nome do quadro. |
+| TELA-034 Manutenção programada | "página estática (resposta 503)" | SD-054 e SD-050: rota `/manutencao`, em `app/(publico)/manutencao/page.tsx`, servida pelo `proxy.ts` quando a instalação está em manutenção | Resolvido na etapa 3B-4c: documento e nome dos quadros passaram a `/manutencao`. |
 
 ### 2.2 Divergências registradas nos documentos de telas que o mapa atual já resolveu
 
@@ -185,7 +185,7 @@ Cada rota da seção 1 foi comparada, pelo padrão (o número ou o identificador
 | TELA-251 Painel operacional | O documento de telas diz que o mapa dá a rota a coordenador, administrador e auditor, e o agente vê o estado sem permissão. Hoje o SD-056 dá `/paineis/operacional` também ao agente, só com os próprios grupos (RF-300, RF-303, P-046). A variante do agente foi desenhada na 3B-4a (`115:4030`). |
 | TELA-022 e TELA-111 Aprovações | As duas telas usam `/aprovacoes`. No mapa é uma rota só, em `app/(conta)/aprovacoes/`, para qualquer aprovador. A TELA-022 usa o cabeçalho do portal e a TELA-111 usa a navegação lateral do atendimento. Falta registrar no mapa que a moldura muda pelo papel de quem abre, ou separar as rotas. |
 | TELA-239 Página não encontrada na administração | A tela responde 404 a quem não é administrador nem auditor, sem dizer que a rota existe (RN-532). O SD-054 diz que acesso negado é 403 na própria rota. A regra RN-532 explica o 404; convém o mapa registrar essa exceção para `/administracao/*`. |
-| TELA-112 Criação rápida de incidente | Desenhada como diálogo sobre a tela atual em 1280. O mapa dá a ela rota própria, `/incidentes/registrar-incidente`. Falta definir o que aparece quando a pessoa abre essa rota direto, em 1280. |
+| TELA-112 Criação rápida de incidente | Desenhada como diálogo sobre a tela atual em 1280. O mapa dá a ela rota própria, `/incidentes/registrar-incidente`. Falta definir o que aparece quando a pessoa abre essa rota direto, em 1280. Etapa 3B-4c: a TELA-125 desenha a rota aberta direto em 1280 como página (P-051). |
 | TELA-223 Configuração do kanban | Coerente com o mapa (só administrador). O coordenador configura o quadro do próprio grupo em `/kanban/visoes` (SD-055, RF-351, RN-717, P-049), que não tem tela; o diálogo do coordenador está no escopo da 3B-4a (item 13). |
 | TELA-114 Painel de notificações | Sem rota, e o mapa também não tem. Coerente; se a Fase 4 quiser uma página com o histórico completo, falta a rota. |
 
@@ -198,76 +198,80 @@ Rotas de página (não API, não redirecionamento) que o mapa traz e que nenhuma
 - Administração: `/administracao/grupos/novo`, `/administracao/catalogo/categorias`, `/administracao/modelos-de-tarefas` (lista), `/administracao/categorias`, `/administracao/servicos` e `/administracao/calendarios` (lista). `telas-administracao-e-relatorios.md` registra que estas seguem o padrão de lista e formulário já desenhado.
 - Fase 2: `/paineis/gerencial` e `/administracao/configuracao/exportar`.
 
+Atualização da etapa 3B-4c: passaram a ter tela `/portais/central-de-ti/minhas-solicitacoes/INC0004512` (TELA-037), `/meu-perfil/integracoes` (TELA-039), `/meu-perfil/vincular-slack` (TELA-040), `/meu-perfil/meus-dados` (TELA-041), `/aprovacoes/APR0003310` (TELA-042), `/incidentes/INC0004512/assumir` (TELA-115), `/problemas/registrar-problema` (TELA-116), `/mudancas/registrar-mudanca` (TELA-117), `/conhecimento` (TELA-126), `/conhecimento/escrever-artigo` (TELA-127), `/conhecimento/KB0000150` (TELA-128), `/administracao/categorias` (TELA-242) e `/administracao/servicos` (TELA-243). Continuam sem tela as demais rotas desta lista, entre elas `/mudancas/configuracao` (modelos de mudança padrão, citada pelo RF-132).
+
 ## 3. RF do MVP com interface e sem tela
 
 Critério: RF marcado MVP em `requisitos-funcionais.md` que nenhum dos três documentos de telas cita na coluna de RF e cuja descrição pede uma tela, um estado de tela ou uma ação da pessoa na interface. Ficam de fora os RF só de backend, de job ou de API (lista em 3.3, para conferência).
 
-Números: dos 218 RF do MVP, 148 têm tela ligada e 70 não têm. Desses 70, 53 pedem interface (29 sem tela que cubra e 24 com provável cobertura por uma tela existente, ainda sem ligação) e 17 são de backend, job ou API.
+Números (2026-12-05): dos 218 RF do MVP, 148 tinham tela ligada e 70 não tinham. Desses 70, 53 pediam interface (29 sem tela que cobrisse e 24 com provável cobertura por uma tela existente, ainda sem ligação) e 17 são de backend, job ou API. Depois da etapa 3B-4c (2026-12-06): os 29 da seção 3.1 têm tela nova e 23 dos 24 da seção 3.2 foram ligados, 6 deles só em parte (RF-225, RF-228, RF-254, RF-371, RF-378 e RF-383); fica sem ligação o RF-408, como diz a seção 3.2.
 
-### 3.1 Sem tela que cubra (29 RF)
+### 3.1 Sem tela que cubra (0 RF; os 29 da lista de 2026-12-05 ganharam tela na etapa 3B-4c)
 
-| RF | Título | Interface que a descrição pede | Rota do mapa ou lugar provável | Observação |
-| --- | --- | --- | --- | --- |
-| RF-060 | Cancelamento da REQ em cascata | ação de cancelar a REQ inteira, com motivo e confirmação | `/portais/central-de-ti/minhas-solicitacoes/<numero>` e `/requisicoes/<numero>` | a TELA-018 desenha só o cancelamento por item (RF-059) |
-| RF-064 | Pedido em nome de outra pessoa pelo agente | formulário do agente para pedir em nome de outra pessoa | console de atendimento; rota não definida no mapa | nenhuma tela de pedido no console |
-| RF-086 | Reabertura pelo solicitante | botões "Não, continua" e "Relatar de novo" no incidente resolvido ou fechado | `/portais/central-de-ti/minhas-solicitacoes/INC0004512` | a visão do incidente pelo solicitante não tem tela |
-| RF-089 | Incidente pai propaga resolução aos filhos | opção "enviar também aos filhos" no editor de nota do incidente pai | `/incidentes/<numero>` | a TELA-106 não mostra incidente pai |
-| RF-090 | Criar problema a partir de incidentes | ação "Criar problema" no incidente e na seleção da fila | `/incidentes/<numero>` e `/filas/...` | não aparece nas TELA-101 e TELA-106 |
-| RF-093 | Cancelamento de incidente | ação de cancelar com motivo e retirada pelo solicitante | `/incidentes/<numero>` e portal | diálogo de motivo citado só como especificação na 3B-2 |
-| RF-110 | Registrar problema | formulário de registro de problema | `/problemas/registrar-problema` | rota do mapa sem tela |
-| RF-130 | Registrar mudança por tipo | formulário de registro de mudança por tipo | `/mudancas/registrar-mudanca` | rota do mapa sem tela |
-| RF-132 | Mudança padrão a partir de modelo pré-aprovado | escolha do modelo de mudança padrão e campos travados | `/mudancas/registrar-mudanca` e `/mudancas/configuracao` | rotas do mapa sem tela |
-| RF-135 | Mudança emergencial | envio da mudança emergencial com vínculo ou justificativa | `/mudancas/registrar-mudanca` | a TELA-108 é uma mudança normal |
-| RF-141 | Incidente causado por mudança | lista de incidentes causados na mudança e sugestão de causa ao registrar incidente | `/mudancas/<numero>` e `/incidentes/registrar-incidente` | não aparece nas TELA-108 e TELA-112 |
-| RF-163 | Tarefa avulsa criada pelo agente | criação de tarefa avulsa com grupo, responsável e posição | abas Tarefas dos detalhes | as abas Tarefas desenhadas não mostram o formulário |
-| RF-184 | Menção a colegas | sugestão de pessoas ao digitar `@` no editor | editor de nota | `telas-atendimento.md` registra que não foi desenhada |
-| RF-191 | Edição e exclusão de nota | editar e excluir a própria nota, com marca "editada" e "Nota excluída" | linha do tempo dos detalhes | sem estado desenhado |
-| RF-221 | Ajuste manual de prioridade | sobrepor a prioridade com motivo e voltar à calculada | detalhes de registro | sem diálogo desenhado |
-| RF-233 | Escalonamento manual | ação "Escalar" funcional e hierárquica, com motivo | detalhes de registro | sem diálogo desenhado |
-| RF-258 | Fila de envio, reenvio e registro de entrega | marca de canal "com problema" e consulta de entregas pelo administrador | `/administracao/notificacoes/...` | a aba de entregas de notificação ficou de fora na 3B-3b |
-| RF-280 | Criar e editar artigo | editor de artigo | `/conhecimento/escrever-artigo` e `/conhecimento/KB0000150` | base de conhecimento interna sem tela |
-| RF-281 | Publicar e arquivar artigo | publicar, arquivar e duplicar artigo | `/conhecimento/KB0000150` | idem |
-| RF-284 | Erro conhecido ligado a problema | marca de erro conhecido no artigo e selo na lista e no incidente | `/conhecimento/...` e `/incidentes/<numero>` | idem |
-| RF-286 | Vincular artigo a registro | vincular artigo a registro, com "usado na resolução" | detalhes de registro e artigo | a aba Vínculos da TELA-106 trata vínculos entre registros |
-| RF-287 | Histórico de versões do artigo | comparar e restaurar versões do artigo | `/conhecimento/KB0000150` | idem |
-| RF-324 | Estrutura organizacional | cadastro de departamentos, localizações e gestor | administração; rota não definida no mapa | `telas-administracao-e-relatorios.md` diz que segue o padrão de lista e formulário |
-| RF-338 | Categorias e serviços (CMDB leve) | cadastro de categorias, serviços e sistemas afetados | `/administracao/categorias` e `/administracao/servicos` | idem |
-| RF-382 | Slack: conexão e vínculo de contas | vínculo da conta do Slack pela própria pessoa | `/meu-perfil/integracoes` e `/meu-perfil/vincular-slack` | rotas do mapa sem tela |
-| RF-384 | Ações bidirecionais pelo chat: assumir e aprovar | página de confirmação aberta pelos botões do Teams | `/incidentes/<numero>/assumir` e `/aprovacoes/APR0003310` | rotas do mapa sem tela (SD-062) |
-| RF-385 | Registro de chamadas de integração | registro das últimas entregas por origem e destino | `/administracao/integracoes/entrada/<id>` | a aba Entregas aparece só como aba não selecionada |
-| RF-407 | Nenhuma saída externa real com dados fictícios | caixa de saída interna de demonstração visível ao administrador | `/administracao/modo-demonstracao` | a TELA-238 não a cita |
-| RF-428 | Exportar meus dados | baixar os próprios dados em JSON | `/meu-perfil/meus-dados` | rota do mapa sem tela |
+A lista fica como registro de onde cada RF passou a estar desenhado. Os RF também estão na coluna RF da seção 1.
+
+| RF | Título | Tela da etapa 3B-4c | Observação |
+| --- | --- | --- | --- |
+| RF-060 | Cancelamento da REQ em cascata | TELA-038 | nenhuma |
+| RF-064 | Pedido em nome de outra pessoa pelo agente | TELA-118 | rota `/requisicoes/registrar-pedido` é premissa proposta |
+| RF-086 | Reabertura pelo solicitante | TELA-037 | nenhuma |
+| RF-089 | Incidente pai propaga resolução aos filhos | TELA-124 | nenhuma |
+| RF-090 | Criar problema a partir de incidentes | TELA-122, TELA-116 | nenhuma |
+| RF-093 | Cancelamento de incidente | TELA-121 (agente), TELA-037 (solicitante) | nenhuma |
+| RF-110 | Registrar problema | TELA-116 | nenhuma |
+| RF-130 | Registrar mudança por tipo | TELA-117 | nenhuma |
+| RF-132 | Mudança padrão a partir de modelo pré-aprovado | TELA-117 | o cadastro de modelos em `/mudancas/configuracao` continua sem tela |
+| RF-135 | Mudança emergencial | TELA-117 | nenhuma |
+| RF-141 | Incidente causado por mudança | TELA-125 | nenhuma |
+| RF-163 | Tarefa avulsa criada pelo agente | TELA-123 | nenhuma |
+| RF-184 | Menção a colegas | TELA-124 | nenhuma |
+| RF-191 | Edição e exclusão de nota | TELA-124 | nenhuma |
+| RF-221 | Ajuste manual de prioridade | TELA-119 | nenhuma |
+| RF-233 | Escalonamento manual | TELA-120 | nenhuma |
+| RF-258 | Fila de envio, reenvio e registro de entrega | TELA-244 | rota é premissa proposta |
+| RF-280 | Criar e editar artigo | TELA-127 | nenhuma |
+| RF-281 | Publicar e arquivar artigo | TELA-126, TELA-128 | nenhuma |
+| RF-284 | Erro conhecido ligado a problema | TELA-126, TELA-127, TELA-128 | o selo de erro conhecido no detalhe do incidente não tem quadro |
+| RF-286 | Vincular artigo a registro | TELA-128, TELA-124 | nenhuma |
+| RF-287 | Histórico de versões do artigo | TELA-128 | nenhuma |
+| RF-324 | Estrutura organizacional | TELA-241 | rota é premissa proposta |
+| RF-338 | Categorias e serviços (CMDB leve) | TELA-242, TELA-243 | nenhuma |
+| RF-382 | Slack: conexão e vínculo de contas | TELA-039, TELA-040 | nenhuma |
+| RF-384 | Ações bidirecionais pelo chat: assumir e aprovar | TELA-115, TELA-042 | nenhuma |
+| RF-385 | Registro de chamadas de integração | TELA-245 | parâmetro `?aba=entregas` é premissa proposta |
+| RF-407 | Nenhuma saída externa real com dados fictícios | TELA-246 | rota é premissa proposta |
+| RF-428 | Exportar meus dados | TELA-041 | nenhuma |
 
 ### 3.2 Com provável cobertura por tela existente, sem ligação nos documentos (24 RF)
 
-A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1.
+A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1. Conferido na etapa 3B-4c pelos quadros do Figma; o resultado está na última coluna.
 
-| RF | Título | Interface que a descrição pede | Tela que provavelmente cobre |
-| --- | --- | --- | --- |
-| RF-161 | Condição simples em tarefa do modelo | condição em tarefa do modelo | TELA-213 (componente `EtapaModelo` com variante condicional) |
-| RF-165 | Regras de aprovação por item de catálogo | níveis e fontes de aprovação do item | TELA-212 |
-| RF-222 | Definições de SLA por tipo, prioridade e nível | definição de SLA | TELA-218 e TELA-219 |
-| RF-224 | SLA criado pelo administrador | criar, editar, duplicar e desativar SLA, com pré-visualização | TELA-218 e TELA-219 |
-| RF-225 | Seleção do SLA aplicável | o registro mostra a definição de SLA aplicada e o motivo | aba SLA da TELA-106 |
-| RF-226 | Calendários de expediente e feriados | calendário com faixas e feriados | TELA-220 |
-| RF-228 | Usuário vê o SLA do pedido | data prevista e estado do SLA no portal | TELA-017 e TELA-018 |
-| RF-253 | Canal Slack | conexão do Slack e canais por grupo | TELA-230 |
-| RF-254 | Canal Microsoft Teams | URL do fluxo do Teams por canal | TELA-230 |
-| RF-255 | Regras de notificação configuráveis | regras de notificação | TELA-224 |
-| RF-256 | Preferências pessoais de notificação | preferências pessoais de notificação | TELA-025 |
-| RF-257 | Modelos de mensagem | modelos de mensagem com pré-visualização | TELA-225 |
-| RF-371 | Contas de integração | cadastro da conta de integração | TELA-226 a TELA-228 |
-| RF-372 | Webhook de entrada com token por origem | URL da origem e token exibido uma vez | TELA-228 e TELA-229 |
-| RF-373 | Mapeador genérico de payload | mapeador e testador de payload | TELA-228 |
-| RF-374 | Predefinições Alertmanager e Grafana | predefinições Alertmanager e Grafana | TELA-227 |
-| RF-378 | E-mail para ticket | endereços de entrada de e-mail | TELA-226 |
-| RF-381 | Webhooks de saída assinados | inscrição de webhook de saída | TELA-231 |
-| RF-383 | Teams: cadastro dos canais | cadastro e teste dos canais do Teams | TELA-230 |
-| RF-400 | Bloqueio por variável de ambiente | "Indisponível nesta instalação" na seção de demonstração | TELA-238 (estado não permitido na instalação) |
-| RF-401 | Ativar e desativar o modo demonstração | ativar e desativar o modo demonstração com confirmação | TELA-238 |
-| RF-402 | Carregar lote de dados fictícios | carregar o lote de demonstração | TELA-238 |
-| RF-403 | Remover lote completo | remover o lote completo | TELA-238 |
-| RF-408 | Contas de demonstração por persona | senhas das contas de apresentação | TELA-238 |
+| RF | Título | Interface que a descrição pede | Tela que provavelmente cobre | Conferência da etapa 3B-4c |
+| --- | --- | --- | --- | --- |
+| RF-161 | Condição simples em tarefa do modelo | condição em tarefa do modelo | TELA-213 (componente `EtapaModelo` com variante condicional) | ligado |
+| RF-165 | Regras de aprovação por item de catálogo | níveis e fontes de aprovação do item | TELA-212 | ligado |
+| RF-222 | Definições de SLA por tipo, prioridade e nível | definição de SLA | TELA-218 e TELA-219 | ligado à TELA-218 e à TELA-219 |
+| RF-224 | SLA criado pelo administrador | criar, editar, duplicar e desativar SLA, com pré-visualização | TELA-218 e TELA-219 | ligado à TELA-218 e à TELA-219 |
+| RF-225 | Seleção do SLA aplicável | o registro mostra a definição de SLA aplicada e o motivo | aba SLA da TELA-106 | ligado em parte: a aba SLA mostra a definição e o calendário aplicados; o motivo da escolha não está escrito |
+| RF-226 | Calendários de expediente e feriados | calendário com faixas e feriados | TELA-220 | ligado |
+| RF-228 | Usuário vê o SLA do pedido | data prevista e estado do SLA no portal | TELA-017 e TELA-018 | ligado em parte à TELA-017, TELA-018 e TELA-037: a data prevista aparece; o estado em texto ("No prazo", "Pausado: aguardando sua resposta", "Atrasado") não |
+| RF-253 | Canal Slack | conexão do Slack e canais por grupo | TELA-230 | ligado |
+| RF-254 | Canal Microsoft Teams | URL do fluxo do Teams por canal | TELA-230 | ligado em parte: a aba Microsoft Teams da TELA-230 não tem quadro |
+| RF-255 | Regras de notificação configuráveis | regras de notificação | TELA-224 | ligado |
+| RF-256 | Preferências pessoais de notificação | preferências pessoais de notificação | TELA-025 | ligado |
+| RF-257 | Modelos de mensagem | modelos de mensagem com pré-visualização | TELA-225 | ligado |
+| RF-371 | Contas de integração | cadastro da conta de integração | TELA-226 a TELA-228 | ligado em parte à TELA-226 e à TELA-227: nome, tipo, grupo e solicitante aparecem; escopos e responsável humano não |
+| RF-372 | Webhook de entrada com token por origem | URL da origem e token exibido uma vez | TELA-228 e TELA-229 | ligado |
+| RF-373 | Mapeador genérico de payload | mapeador e testador de payload | TELA-228 | ligado à TELA-227 e à TELA-228 |
+| RF-374 | Predefinições Alertmanager e Grafana | predefinições Alertmanager e Grafana | TELA-227 | ligado |
+| RF-378 | E-mail para ticket | endereços de entrada de e-mail | TELA-226 | ligado em parte: a TELA-226 lista a origem de e-mail; a configuração do endereço não tem quadro |
+| RF-381 | Webhooks de saída assinados | inscrição de webhook de saída | TELA-231 | ligado |
+| RF-383 | Teams: cadastro dos canais | cadastro e teste dos canais do Teams | TELA-230 | ligado em parte: a aba Microsoft Teams da TELA-230 não tem quadro |
+| RF-400 | Bloqueio por variável de ambiente | "Indisponível nesta instalação" na seção de demonstração | TELA-238 (estado não permitido na instalação) | ligado (o texto da tela explica a variável no lugar de "Indisponível nesta instalação") |
+| RF-401 | Ativar e desativar o modo demonstração | ativar e desativar o modo demonstração com confirmação | TELA-238 | ligado |
+| RF-402 | Carregar lote de dados fictícios | carregar o lote de demonstração | TELA-238 | ligado (carregar o lote é parte de ativar) |
+| RF-403 | Remover lote completo | remover o lote completo | TELA-238 | ligado |
+| RF-408 | Contas de demonstração por persona | senhas das contas de apresentação | TELA-238 | não coberto: as senhas das contas de apresentação não aparecem na TELA-238 |
 
 ### 3.3 Excluídos por serem de backend, job ou API (17 RF)
 
@@ -298,14 +302,14 @@ Leitura adotada: telas já desenhadas (com quadro registrado nos documentos de t
 | Tela | Pendência fora do escopo da 3B-4 | Origem |
 | --- | --- | --- |
 | TELA-100 | Rota: a página de visão geral diverge do redirecionamento que o mapa dá a `/atendimento`. A 3B-4a só corrige a data. | Seção 2.1 |
-| TELA-034 | Nome do quadro e documento com "página estática" no lugar de `/manutencao`. | Seção 2.1 |
+| TELA-034 | Nome do quadro e documento com "página estática" no lugar de `/manutencao`. Resolvido na 3B-4c. | Seção 2.1 |
 | TELA-022 e TELA-111 | Duas molduras para a mesma rota `/aprovacoes`, sem decisão registrada no mapa. | Seção 2.3 |
-| TELA-112 | Falta o desenho da rota aberta direto em 1280 (hoje só diálogo). | Seção 2.3 |
-| TELA-106 e o componente `EditorNota` | Menção a colegas (RF-184, MVP) não desenhada. Respostas prontas (RF-192) é Fase 2. | `telas-atendimento.md`, seção 6, item 16 |
+| TELA-112 | Falta o desenho da rota aberta direto em 1280 (hoje só diálogo). Resolvido na 3B-4c pela TELA-125. | Seção 2.3 |
+| TELA-106 e o componente `EditorNota` | Menção a colegas (RF-184, MVP) não desenhada. Respostas prontas (RF-192) é Fase 2. Menção resolvida na 3B-4c pela TELA-124. | `telas-atendimento.md`, seção 6, item 16 |
 | TELA-106 e demais detalhes do atendimento | Diálogos de motivo (espera, rejeição, resolução), menu `Mover para` e lista de atalhos só como especificação, sem quadro. | `telas-atendimento.md`, seção 6, item 17 |
 | TELA-222 e TELA-236 | Abas que passam de 328 px em 360 e rolam na horizontal. | `telas-administracao-e-relatorios.md`, seção 7, item 16 |
 | TELA-253 | Opções "série diária" e "todos os registros do período" além do que o RF-304 descreve (premissa ainda sem decisão em `lacunas-e-premissas.md`). | `telas-administracao-e-relatorios.md`, seção 7, item 14 |
-| TELA-014 e TELA-015 | Os quadros de limite do carrinho usam o texto antigo da RN-070 ("limite de 20 itens"). A P-044 corrigiu a regra para "O carrinho aceita até 20 linhas ou 50 itens. Envie este pedido e comece outro." Os quadros precisam do texto novo. | `telas-portal-acesso-e-sistema.md`, seção 5, lista de lacunas e premissas da 3B-3a, item 7; P-044 |
+| TELA-014 e TELA-015 | Os quadros de limite do carrinho usam o texto antigo da RN-070 ("limite de 20 itens"). A P-044 corrigiu a regra para "O carrinho aceita até 20 linhas ou 50 itens. Envie este pedido e comece outro." Os quadros precisam do texto novo. Resolvido na 3B-4c nos seis quadros de limite. | `telas-portal-acesso-e-sistema.md`, seção 5, lista de lacunas e premissas da 3B-3a, item 7; P-044 |
 | Telas da página 06, exceto TELA-101, TELA-102 e TELA-106 | Escuro não conferido por captura. | `telas-atendimento.md`, seção 6, item 12 |
-| TELA-212, 213, 218, 219, 220, 224, 225, 226, 227, 228, 229, 230, 231, 238, 017, 018, 025 e 106 | Ligação a RF que a tela provavelmente desenha e o documento não cita. | Seção 3.2 |
-| TELA-020 | O documento de telas ainda marca a rota como proposta e ausente no mapa. | Seção 2.2 |
+| TELA-212, 213, 218, 219, 220, 224, 225, 226, 227, 228, 229, 230, 231, 238, 017, 018, 025 e 106 | Ligação a RF que a tela provavelmente desenha e o documento não cita. Conferido na 3B-4c: ver a última coluna da seção 3.2. | Seção 3.2 |
+| TELA-020 | O documento de telas ainda marca a rota como proposta e ausente no mapa. Resolvido na 3B-4c no documento de telas. | Seção 2.2 |
