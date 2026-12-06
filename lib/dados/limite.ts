@@ -70,6 +70,14 @@ export type Limitador = {
    * @throws FalhaDeDependencia quando o banco não responde.
    */
   zerar: (regra: RegraDeLimite, valor: string) => Promise<void>;
+  /**
+   * Diz se a chave já passou do limite na janela, sem registrar tentativa.
+   * Usado pelo bloqueio por falhas (spec 0006 RF-I11): só a falha conta
+   * (`permitir`), e a consulta antes da autenticação só lê.
+   *
+   * @throws FalhaDeDependencia quando o banco não responde.
+   */
+  bloqueado: (regra: RegraDeLimite, valor: string) => Promise<boolean>;
 };
 
 /**
@@ -96,6 +104,21 @@ export function criarLimitador(sql: ExecutorSql): Limitador {
         const total = Number(linhas[0]?.total);
         if (!Number.isFinite(total)) throw new Error('contagem sem resultado');
         return total <= regra.maximo;
+      } catch (causa) {
+        throw new FalhaDeDependencia('banco', causa);
+      }
+    },
+    async bloqueado(regra, valor) {
+      const chave = chaveDeLimite(regra.prefixo, valor);
+      try {
+        const linhas = await sql<{ total: number }[]>`
+          select count(*)::int as total from public.eventos_limite
+           where chave = ${chave}
+             and criado_em > now() - make_interval(secs => ${regra.janelaSegundos})
+        `;
+        const total = Number(linhas[0]?.total);
+        if (!Number.isFinite(total)) throw new Error('contagem sem resultado');
+        return total >= regra.maximo;
       } catch (causa) {
         throw new FalhaDeDependencia('banco', causa);
       }

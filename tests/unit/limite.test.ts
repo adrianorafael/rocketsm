@@ -34,6 +34,7 @@ function criarSqlFalso(opcoes: { falhar?: boolean } = {}) {
       return Promise.resolve([{ total }]);
     }
     if (texto.includes('delete from public.eventos_limite')) tabela.delete(chave);
+    if (texto.includes('select count(*)::int as total')) return Promise.resolve([{ total: tabela.get(chave) ?? 0 }]);
     return Promise.resolve([]);
   };
   return { sql: sql as unknown as import('@/lib/dados/limite').ExecutorSql, tabela, consultas };
@@ -66,6 +67,22 @@ describe('limitador', () => {
     expect(await l.permitir(LIMITES.login, 'ana@exemplo.com.br')).toBe(true);
   });
 
+  test('bloqueado só lê: conta as falhas registradas e não gasta o balde (CT-A27)', async () => {
+    const { sql, tabela } = criarSqlFalso();
+    const l = limite.criarLimitador(sql);
+    const regra = { prefixo: 'falha', maximo: 2, janelaSegundos: 60 };
+    expect(await l.bloqueado(regra, '203.0.113.7')).toBe(false);
+    expect(tabela.size).toBe(0);
+    await l.permitir(regra, '203.0.113.7');
+    expect(await l.bloqueado(regra, '203.0.113.7')).toBe(false);
+    await l.permitir(regra, '203.0.113.7');
+    expect(await l.bloqueado(regra, '203.0.113.7')).toBe(true);
+    const falho = limite.criarLimitador(criarSqlFalso({ falhar: true }).sql);
+    await expect(falho.bloqueado(regra, 'x')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    const vazio = limite.criarLimitador((() => Promise.resolve([])) as unknown as import('@/lib/dados/limite').ExecutorSql);
+    await expect(vazio.bloqueado(regra, 'x')).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('valores vão como parâmetros, nunca no texto do SQL (CT-A27)', async () => {
     const { sql, consultas } = criarSqlFalso();
     const malicioso = "x'); drop table public.auditoria; --";
@@ -89,6 +106,10 @@ describe('limitador', () => {
       recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
       saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },
       tique: { prefixo: 'tique_ip', maximo: 30, janelaSegundos: 300 },
+      apiLeitura: { prefixo: 'api_leitura', maximo: 120, janelaSegundos: 60 },
+      apiEscrita: { prefixo: 'api_escrita', maximo: 60, janelaSegundos: 60 },
+      integracaoFalhaIp: { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 300 },
+      webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },
     });
   });
 

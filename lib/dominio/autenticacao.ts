@@ -122,6 +122,14 @@ export const LIMITES = {
    * (mais reentregas); 30 em 5 minutos por IP deixa folga e corta a força bruta.
    */
   tique: { prefixo: 'tique_ip', maximo: 30, janelaSegundos: 5 * 60 },
+  /** RF-386, spec 0006 RF-I11: leitura da API, 120 por minuto por origem. */
+  apiLeitura: { prefixo: 'api_leitura', maximo: 120, janelaSegundos: 60 },
+  /** RF-386, spec 0006 RF-I11: escrita da API, 60 por minuto por origem. */
+  apiEscrita: { prefixo: 'api_escrita', maximo: 60, janelaSegundos: 60 },
+  /** Spec 0006 RF-I11: 20 credenciais recusadas em 5 minutos bloqueiam o IP (API e webhook). */
+  integracaoFalhaIp: { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 5 * 60 },
+  /** RF-386, spec 0006 RF-I11: 600 entregas por minuto por identificador de webhook. */
+  webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------

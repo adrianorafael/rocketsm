@@ -7,12 +7,13 @@ import 'server-only';
 import { lerSaude, type ClienteComRpc } from './saude';
 import * as autenticacao from './autenticacao';
 import * as registros from './registros';
+import * as origens from './origens';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -59,6 +60,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         registros.cancelarMeuIncidente(cliente, c, idCorrelacao, motivoInvalido),
       responderSolucao: (tarefaId: number, versao: number, resolvido: boolean, motivo: string | null, idCorrelacao: string) =>
         registros.responderSolucao(cliente, tarefaId, versao, resolvido, motivo, idCorrelacao),
+    },
+    // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
+    integracoes: {
+      criarOrigem: (o: origens.NovaOrigem) => origens.criarOrigem(cliente, o),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {
