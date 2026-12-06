@@ -24,6 +24,8 @@ export type ConfiguracaoFalsa = {
   erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify', string>>;
   /** Resposta das RPCs de auditoria e de senha. */
   rpcs?: Partial<Record<string, { data: unknown; error: unknown }>>;
+  /** Resposta calculada pelos argumentos (spec 0004); quando devolve undefined, vale `rpcs`. */
+  rpcPor?: (nome: string, argumentos: Record<string, unknown> | undefined) => { data: unknown; error: unknown } | undefined;
 };
 
 export const LINHA_PADRAO: LinhaDeAutorizacaoFalsa = {
@@ -68,7 +70,7 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
         const data = config.linha === null ? [] : [{ ...LINHA_PADRAO, ...config.linha }];
         return Object.assign(Promise.resolve({ data, error: null }), { abortSignal: () => Promise.resolve({ data, error: null }) });
       }
-      const r = config.rpcs?.[nome] ?? { data: true, error: null };
+      const r = config.rpcPor?.(nome, argumentos) ?? config.rpcs?.[nome] ?? { data: true, error: null };
       return Object.assign(Promise.resolve(r), { abortSignal: () => Promise.resolve(r) });
     },
   };

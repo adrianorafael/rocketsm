@@ -15,6 +15,7 @@ tag do Git.
 ### Adicionado
 - Ciclo de vida dos registros garantido pelo banco: cada tipo (incidente, item de requisição, tarefas, problema, mudança, aprovação) só nasce no estado inicial e só muda de estado pelas transições do workflow; datas de resolução e de fechamento, reaberturas e trocas de grupo são gravadas pelo próprio banco (spec 0004).
 - Histórico de atividade automático: abertura, mudança de estado, atribuição (com o motivo da troca de grupo), nota pública, nota privada e vínculo geram evento na mesma gravação. Nota privada, atribuição e vínculo só aparecem para quem atende.
+- Ações de registro no servidor, ainda sem tela: registrar incidente, mudar estado (com motivo de espera), atribuir grupo e responsável, criar tarefa filha, nota pública e privada, vincular registros, resolver, responder à solução, fechar e cancelar. Cada ação confere a regra antes de gravar e o banco confere de novo; registro alterado por outra pessoa no meio do caminho é recusado com aviso para recarregar.
 
 ### Migrações
 - `20261205150000_cria_transicoes_e_acoes_de_registro.sql` (spec 0004): tabela `public.transicoes_estado` (leitura para logados, sem escrita), gatilhos de transição, carimbos e eventos em `tarefas`, `aprovacoes`, notas e vínculos, regras de vínculo, e `privado.registrar_violacao_sla()` substituída com a mesma assinatura. Aditiva e idempotente. Muda comportamento para quem grava direto: transição fora do workflow passa a ser recusada (23514).

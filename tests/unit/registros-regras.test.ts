@@ -134,3 +134,16 @@ describe('entradas (CT-N12; R6)', () => {
     expect(EsquemaResponderSolucao.parse({ tarefaId: 7, versao: 1, resolvido: 'false', motivo: 'Voltou' })).toMatchObject({ resolvido: false });
   });
 });
+
+describe('estado da ação de registro (RF-N17)', () => {
+  test('erro sem campo cai em formulario; repetido no mesmo campo guarda a primeira mensagem', async () => {
+    const { z } = await import('zod');
+    const { estadoDaValidacao } = await import('@/lib/dominio/registros/estado-da-acao');
+    const r = z.object({ a: z.string().min(3, 'curta').regex(/x/, 'sem x') }).refine(() => false, 'geral').safeParse({ a: 'b' });
+    const estado = estadoDaValidacao(r.error!);
+    expect(estado.ok ? {} : estado.campos).toEqual({ a: 'curta', formulario: 'geral' });
+    const geral = z.object({ a: z.string() }).refine(() => false, 'geral').safeParse({ a: 'ok' });
+    const e2 = estadoDaValidacao(geral.error!);
+    expect(e2.ok ? {} : e2.campos).toEqual({ formulario: 'geral' });
+  });
+});

@@ -6,11 +6,13 @@
 import 'server-only';
 import { lerSaude, type ClienteComRpc } from './saude';
 import * as autenticacao from './autenticacao';
+import * as registros from './registros';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
+import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -37,6 +39,26 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         autenticacao.registrarEventoDeAcesso(cliente, acao, meta),
       concluirDefinicaoDeSenha: (motivo: autenticacao.MotivoDeSenha, meta: autenticacao.MetadadosDeAuditoria) =>
         autenticacao.concluirDefinicaoDeSenha(cliente, motivo, meta),
+    },
+    // Spec 0004: só RPCs, como a pessoa da sessão (RLS e grants por coluna).
+    registros: {
+      lerContexto: (tarefaId: number) => registros.lerContexto(cliente, tarefaId),
+      registrarIncidente: (i: registros.NovoIncidente, idCorrelacao: string) => registros.registrarIncidente(cliente, i, idCorrelacao),
+      mudarEstado: (m: registros.MudancaDeEstado, idCorrelacao: string) => registros.mudarEstado(cliente, m, idCorrelacao),
+      atribuir: (a: registros.Atribuicao, idCorrelacao: string) => registros.atribuir(cliente, a, idCorrelacao),
+      criarTarefaFilha: (t: registros.NovaTarefaFilha, idCorrelacao: string) => registros.criarTarefaFilha(cliente, t, idCorrelacao),
+      adicionarNota: (tarefaId: number, corpo: string, privada: boolean, idCorrelacao: string) =>
+        registros.adicionarNota(cliente, tarefaId, corpo, privada, idCorrelacao),
+      vincular: (origemId: number, destinoId: number, tipo: TipoDeVinculo, idCorrelacao: string, repetido: string) =>
+        registros.vincular(cliente, origemId, destinoId, tipo, idCorrelacao, repetido),
+      resolverIncidente: (tarefaId: number, versao: number, codigo: string, solucao: string, idCorrelacao: string) =>
+        registros.resolverIncidente(cliente, tarefaId, versao, codigo, solucao, idCorrelacao),
+      cancelar: (c: registros.Cancelamento, idCorrelacao: string, motivoInvalido: string) =>
+        registros.cancelar(cliente, c, idCorrelacao, motivoInvalido),
+      cancelarMeuIncidente: (c: registros.Cancelamento, idCorrelacao: string, motivoInvalido: string) =>
+        registros.cancelarMeuIncidente(cliente, c, idCorrelacao, motivoInvalido),
+      responderSolucao: (tarefaId: number, versao: number, resolvido: boolean, motivo: string | null, idCorrelacao: string) =>
+        registros.responderSolucao(cliente, tarefaId, versao, resolvido, motivo, idCorrelacao),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {
