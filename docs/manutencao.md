@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.6.0` · **Última migração:** `20261207100200_cria_efeitos_de_aprovacao_e_tarefas` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.7.0` · **Última migração:** `20261208100300_cria_exportacao_do_titular` · **Revisado em:** `2026-12-06`
 
 ---
 
@@ -44,6 +44,10 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Uma ação de catálogo, pedido ou aprovação | `app/_acoes/catalogo.ts`, `lib/casos-de-uso/catalogo/`, `lib/dados/catalogo.ts` | `tests/unit/catalogo-casos-de-uso.test.ts` |
 | Quem aprova e o efeito da decisão | `privado.criar_aprovacoes_nivel`, `privado.resultado_do_nivel` e o gatilho `trg_aprovacoes_efeito`; a porta em `lib/dominio/aprovacoes/decisao.ts` | `tests/unit/aprovacoes.test.ts`, `qa/banco/catalogo.sql`, Prova 8 |
 | O avanço das SCTASK ou o estado da REQ | `privado.avancar_item_requisicao`, `privado.calcular_estado_requisicao`; a porta em `lib/dominio/requisicoes/fluxo.ts` | `tests/unit/requisicoes.test.ts`, `qa/banco/catalogo.sql` |
+| Um prazo de retenção padrão ou uma categoria nova | Seed e limites de `public.politicas_retencao` em nova migração; o bloco da categoria em `privado.executar_retencao` (só linhas terminais, em lote); o corte em `lib/dominio/lgpd/retencao.ts` e `privado.corte_por_prazo` (as duas iguais) | `tests/fixtures/lgpd-casos.json`, `tests/unit/lgpd-paridade.test.ts`, `qa/banco/lgpd.sql`, spec 0008 |
+| O que a anonimização apaga ou mantém | `privado.anonimizar_titular` e `privado.anonimizar_registro`; a redação da trilha em `privado.registrar_auditoria` (migração 20261208100100) e a máscara em `privado.mascarar_carga_auditoria` | `qa/banco/lgpd.sql` (LGP09 a LGP11, LGP16), Prova 10 |
+| O conteúdo da exportação do titular | `public.exportar_meus_dados` em nova migração e o esquema estrito `EsquemaDaExportacao` em `lib/dominio/lgpd/titular.ts`, juntos (chave a mais faz a ação falhar) | `tests/unit/lgpd-titular.test.ts`, `qa/banco/lgpd.sql` (LGP12, LGP13), Prova 9 |
+| A etapa de retenção do tique ou os adaptadores do Auth e do Storage | `lib/casos-de-uso/jobs/retencao.ts` (janela, lote, orçamento, `PortaLgpdExterna`), `lib/dados/retencao.ts`; o adaptador real entra em `lib/supabase/admin.ts` e em `lib/casos-de-uso/jobs/dependencias.ts` | `tests/unit/jobs-retencao.test.ts` |
 
 ## 2. Rotina
 

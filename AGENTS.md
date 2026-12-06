@@ -71,6 +71,10 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Fixture JSON com e-mail escreve `@` como `\u0040`: o `scan-secrets.sh` do pre-commit lê o conteúdo staged e não respeita `.secretscanignore` nesse modo.
 - Dias úteis de reabertura (PEND-027) vêm de `privado.dias_uteis_entre` pelo calendário do RITM, no contexto (`dias_uteis_desde_termino`); a porta `diasUteisEntre` em `lib/dominio/sla/calendario.ts` é provada pelo bloco `dias_uteis` de `tests/fixtures/sla-casos.json`.
 - O cliente do Supabase tipado não cabe num tipo estrutural de `from()` (TS2589): `lib/dados/catalogo.ts` declara `from(tabela): unknown` e estreita por dentro.
+- Tabela nova legível pela sessão precisa das restritivas `<tabela>_mfa` e `<tabela>_demo_isolado` na mesma migração: a bateria recusa (w014k, x014p). O laço da migração 20261205120900 só cobriu as tabelas daquela época (spec 0008, desvio 1).
+- O corte de retenção tem duas portas, `cortePara` em `lib/dominio/lgpd/retencao.ts` e `privado.corte_por_prazo` (spec 0008), provadas pelas mesmas fixtures (`tests/fixtures/lgpd-casos.json`, lidas por `tests/unit/lgpd-paridade.test.ts` e por `qa/banco/lgpd.sql` LGP01): mudar uma exige mudar a outra.
+- Registro ou perfil com `anonimizado_em` grava trilha redigida (`acao = 'lgpd.redigido'`, sem `antes`, só as chaves em `depois`) pela migração 20261208100100; a linha antiga nunca muda e quem a lê passa por `privado.mascarar_carga_auditoria` (ADR 0033 proposta). `carimbar_transicao` reescreve `fechado_em` em todo update: no ensaio, a retenção de registros vencidos roda com `p_agora` adiantado, nunca com `fechado_em` forjado.
+- Num arquivo do ensaio, `teste.como(...)` grava os claims na sessão e `reset role` não os apaga: antes de verificar "sem sessão" ou "como sistema", limpe com `select set_config('request.jwt.claims', '', false)`.
 - A política `tarefas_insert_integracao` pede `incidentes:escrever` e solicitante também para o webhook: origem de webhook sem os dois falha toda entrega.
 
 ## Comandos
@@ -81,8 +85,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 994 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # oito provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1119 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # dez provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

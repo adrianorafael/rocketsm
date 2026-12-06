@@ -93,7 +93,7 @@ Seed da política (prazo padrão, limites):
 
 `20261208100100_redige_auditoria_anonimizada.sql`: `privado.registrar_auditoria` (mesma assinatura) com a redação de RF-L11; migração própria para a Prova 10.
 
-`20261208100200_cria_anonimizacao_e_retencao.sql`: `privado.pseudonimo`, `privado.corte_retencao`, `privado.mascarar_carga_auditoria`, `privado.registrar_acao_lgpd`, `privado.anonimizar_titular`, `privado.registro_pode_anonimizar`, `privado.anonimizar_registro`, `privado.executar_retencao`, `privado.reservar_pendencias_lgpd`, `privado.concluir_pendencia_lgpd`, `privado.fuso_da_instalacao`; `privado.validar_respostas_item` e `privado.registrar_evento_tarefa` (mesma assinatura) deixam passar o registro anonimizado; as RPCs públicas de RF-L02, RF-L03, RF-L09, RF-L14 e RF-L15.
+`20261208100200_cria_anonimizacao_e_retencao.sql`: `privado.pseudonimo`, `privado.corte_retencao`, `privado.mascarar_carga_auditoria`, `privado.registrar_acao_lgpd`, `privado.anonimizar_titular`, `privado.registro_pode_anonimizar`, `privado.anonimizar_registro`, `privado.executar_retencao`, `privado.reservar_pendencias_lgpd`, `privado.concluir_pendencia_lgpd`, `privado.fuso_da_instalacao`; `privado.corte_por_prazo` (a conta pura do corte, para a paridade); `privado.validar_respostas_item` (mesma assinatura) deixa passar o registro anonimizado; as RPCs públicas de RF-L02, RF-L03, RF-L09, RF-L14 e RF-L15.
 
 `20261208100300_cria_exportacao_do_titular.sql`: `public.exportar_meus_dados` (RF-L12, RF-L13); migração própria para a Prova 9.
 
@@ -129,11 +129,11 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 
 | Item | Decisão |
 | --- | --- |
-| **Superfície** | Sete Server Actions; sete RPCs públicas novas, só `authenticated` (nenhuma para `anon`; `finalidades_tratamento` é tabela legível por `anon`); três tabelas novas, todas com RLS; uma etapa nova no tique |
+| **Superfície** | Oito Server Actions; sete RPCs públicas novas, só `authenticated` (nenhuma para `anon`; `finalidades_tratamento` é tabela legível por `anon`); três tabelas novas, todas com RLS; uma etapa nova no tique |
 | **Confiança** | Titular, prazo, papel, aal2 e limite vêm do banco; a exportação não recebe identidade; o resultado é validado no servidor por um esquema estrito (`.strict()`) antes de sair, e chave a mais faz a ação falhar fechada |
 | **Imutabilidade x eliminação** | (1) nenhuma linha antiga da trilha é alterada nem apagada; (2) linha nova de registro ou perfil anonimizado guarda só as chaves das colunas; (3) a carga antiga com nome e e-mail fica até o drop da partição (RN-618), com base em RN-603 (art. 7, VI e IX; art. 16, I e II, a conferir), lida pela máscara do pseudônimo; (4) `ator_id` continua o uuid e resolve para o pseudônimo. ADR 0033 proposta |
 | **Forja da redação** | A redação depende de `anonimizado_em`, coluna sem grant de escrita para `authenticated`; só as funções `privado` a gravam |
-| **Eventos** | A troca de responsável no registro vencido não gera evento nem envio: o gatilho de eventos ignora o registro anonimizado |
+| **Eventos** | A troca de responsável no registro vencido não gera evento nem envio: `anonimizar_registro` apaga os eventos do registro por último, na mesma transação, e leva o `atribuido` que o gatilho acabou de gravar (desvio 2) |
 | **Anonimização** | Irreversível; administrador, aal2, confirmação pelo e-mail, motivo; auditada sem o nome |
 | **Riscos residuais** | (1) até o adaptador do Auth, o e-mail real continua em `auth.users` e a conta não é banida, mas `usuario_ativo()` já nega tudo à pessoa anonimizada; (2) texto livre escrito por outros pode citar o nome (Fase 2); (3) a carga antiga da trilha guarda nome e e-mail até a partição vencer; (4) resposta de variável `email` ou `texto` pode conter dado de terceiro na exportação do beneficiário; (5) o dono do banco ainda pode apagar partições (R-011) |
 | **Revisor humano (N3)** | pendente; o agente não preenche |
@@ -204,7 +204,12 @@ RF-L14
 
 ## 12. Evidências
 
-A preencher na entrega da 0.7.0.
+Na entrega da 0.7.0 (2026-12-06):
+
+- `npm test`: 669 testes; `npm run test:cobertura`: 100% de linhas, ramos, funções e instruções em `lib/dominio/{registros,integracoes,sla,filas,notificacoes,catalogo,requisicoes,aprovacoes,lgpd}`.
+- `npm run db:ensaio`: 1119 de 1119 (bateria 479, ataques 141, autenticação 42, registros 64, SLA 73, integrações 49, catálogo 146, LGPD 125), com as migrações aplicadas duas vezes.
+- `npm run db:ensaio:regressao`: as dez provas passam; a 9 derruba exatamente LGP12a e LGP12b, e a 10 exatamente LGP05h, LGP09l, LGP09m e LGP11a.
+- `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) e `npm run scan` limpos.
 
 ## 13. Questões em aberto
 
@@ -226,4 +231,12 @@ A preencher na entrega da 0.7.0.
 
 ## Desvios na implementação
 
-Nenhum até aqui.
+1. **Restritivas nas tabelas novas**: `finalidades_tratamento`, `politicas_retencao` e `pendencias_lgpd_externas` ganharam `<tabela>_mfa` e `<tabela>_demo_isolado` (REV-014, P-006), que a bateria exige de toda tabela legível pela sessão (w014k, x014p). O perfil isolado do lote de demonstração não lê a política nem a base legal pela sessão; a política de privacidade continua legível como `anon`.
+2. **Eventos do registro anonimizado**: em vez de mudar `privado.registrar_evento_tarefa`, `anonimizar_registro` apaga os eventos do registro como último passo, o que leva também o `atribuido` gerado pela troca de responsável. O gatilho fica como estava (menos superfície alterada).
+3. **Insert direto em `solicitacoes_titular` revogado** de `authenticated`: o grant por coluna da migração 20261205120900 incluía `prazo_em`, o que deixaria o titular escolher o prazo se a política mudasse. Nenhum código usava (R10); o pedido entra só pela RPC (LGP04c).
+4. **`privado.corte_por_prazo(agora, unidade, prazo)`**: a conta do corte saiu de `corte_retencao` para uma função imutável, que o ensaio prova contra as fixtures sem mexer na tabela. A porta TypeScript é `cortePara(agora, unidade, prazo)`, com `corteDaPolitica(politica, agora)` para a linha inteira.
+5. **`restantes` em `detalhes`**: `privado.concluir_execucao` (spec 0005) não grava a coluna `execucoes_job.restantes`; a etapa põe `restantes` em `detalhes` e fecha `parcial` quando sobra. O que sobrar fica para o dia seguinte (a chave do dia já foi usada).
+6. **Pendências sem porta não são reservadas**: com a porta ausente (hoje, sempre), a etapa não reserva nada e conta `pendencias: sem_adaptador`; com porta, o objeto de bucket que ela não trata (a foto, sem bucket) volta sem gastar tentativa.
+7. **`mascarar_carga_auditoria(tabela, registro, tarefa, carga)`**: a assinatura leva também o id da tarefa, para mascarar a carga de qualquer linha de registro anonimizado (`{"lgpd": "mascarado"}`).
+8. **Fila como Server Action**: `lerFilaDePedidos` em `app/_acoes/privacidade.ts`, para administrador e auditor; as demais ações só para o administrador.
+9. **Numeração dos casos de teste**: LGP00 a LGP16 no ensaio (125 verificações); a Prova 10 derruba também LGP05h, porque a chave das tabelas novas na trilha (`codigo`, `categoria`) vem da mesma migração da redação.

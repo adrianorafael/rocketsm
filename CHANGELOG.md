@@ -12,6 +12,23 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.7.0] - 2026-12-06
+
+### Adicionado
+- LGPD no servidor, ainda sem tela (spec 0008): política de retenção por categoria de dado, com prazo padrão, limites fixos e finalidade; base legal por finalidade, proposta de fábrica e confirmada pelo administrador; anonimização de quem saiu, pelo administrador (com confirmação pelo e-mail e motivo) ou pela retenção, trocando o nome por "Pessoa anonimizada XXXX" e mantendo registros, SLA e relatórios; anonimização do registro fechado há mais que o prazo, sem notas, anexos nem pessoas; exportação dos próprios dados em JSON (`meus-dados-AAAA-MM-DD.json`), só do titular, sem nota privada e sem dado de terceiro; pedidos de correção e de eliminação com prazo de 15 dias e fila para o administrador. Casos de uso em `lib/casos-de-uso/lgpd/` e Server Actions em `app/_acoes/meus-dados.ts` e `app/_acoes/privacidade.ts`.
+- Etapa `retencao` no tique: uma vez por dia, depois das 03:15 no fuso da instalação, apaga em lotes o que venceu (só linhas já processadas), anonimiza registros e perfis vencidos, sinaliza as partições de auditoria vencidas e grava a execução em `execucoes_job`.
+
+### Segurança
+- A trilha de auditoria continua imutável: linha nova de registro ou perfil anonimizado guarda só as colunas alteradas, sem os valores; a linha antiga fica até a partição vencer e é lida com a máscara do pseudônimo (ADR 0033 proposta).
+- Exportação limitada a 3 por pessoa em 24 horas, contada no banco, também para quem chama a RPC direto.
+- O pedido do titular entra só pela RPC, com o prazo definido no banco: o insert direto em `solicitacoes_titular` foi revogado da sessão.
+
+### Migrações
+- `20261208100000_cria_politicas_de_retencao_e_lgpd.sql`: tabelas `finalidades_tratamento`, `politicas_retencao` e `pendencias_lgpd_externas` com RLS e restritivas de MFA e de demonstração; `tarefas.anonimizado_em`; `solicitacoes_titular.campos` e `resposta`; gatilho que propaga as colunas antigas `instalacao.retencao_*` para a política (R10); revoga o insert direto de `solicitacoes_titular`. Aditiva e idempotente.
+- `20261208100100_redige_auditoria_anonimizada.sql`: `privado.registrar_auditoria` recriada com a mesma assinatura, com a redação de registro e perfil anonimizados e a chave das tabelas novas. Nenhuma linha existente muda.
+- `20261208100200_cria_anonimizacao_e_retencao.sql`: funções de corte, pseudônimo, máscara, anonimização, retenção e pendências em `privado`; RPCs `alterar_politica_retencao`, `registrar_base_legal`, `pedir_direito_titular`, `fila_pedidos_titular`, `atender_pedido_titular` e `anonimizar_titular`; `privado.validar_respostas_item` recriada com a mesma assinatura. Os `delete from` estão nos corpos das funções (expurgo por prazo), não rodam na migração. Aditiva.
+- `20261208100300_cria_exportacao_do_titular.sql`: `public.exportar_meus_dados`. Aditiva.
+
 ## [0.6.0] - 2026-12-06
 
 ### Adicionado
