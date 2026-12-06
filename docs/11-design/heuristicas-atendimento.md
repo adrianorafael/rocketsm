@@ -296,14 +296,14 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | O resumo mostra estado, prioridade e SLA atuais; depois de assumir, a página confirma com o nome de quem assumiu. |
-| H2 | Verbo do dia a dia: `Assumir incidente`, `Abrir incidente`. |
+| H2 | Verbo do dia a dia: `Assumir`, `Abrir sem assumir`, `Abrir o incidente`. |
 | H3 | Nada acontece ao abrir o link; `Cancelar` volta sem alterar o registro. |
 | H4 | Mesmo resumo e etiquetas do detalhe do incidente. |
 | H5 | A confirmação explícita evita que uma pré-visualização de link no chat assuma o registro. |
 | H6 | Número e título juntos; não é preciso lembrar o que o cartão do Teams dizia. |
 | H7 | Um clique depois do link do chat. |
 | H8 | Só o resumo e uma ação. |
-| H9 | Sem permissão explica o motivo (`Você não faz parte do grupo Service Desk N2`) e como pedir acesso. |
+| H9 | Sem permissão explica o motivo (`Você não faz parte do grupo Service Desk N1 e não pode assumir este incidente. Nada mudou.`) e oferece `Ver minha fila`. |
 | H10 | O texto curto acima do botão diz o que acontece ao assumir. |
 
 ### TELA-116 Registrar problema
@@ -312,7 +312,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 |---|---|
 | H1 | A prioridade calculada aparece ao lado de impacto e urgência assim que os dois são escolhidos. |
 | H2 | Rótulos da gestão de problemas em português: causa provável, contorno, serviço afetado. |
-| H3 | Os incidentes trazidos podem sair com `Remover`; `Cancelar` volta à origem. |
+| H3 | `Cancelar` volta à origem sem criar nada; os incidentes trazidos aparecem em `Incidentes vinculados` antes de confirmar. |
 | H4 | Mesmo formulário e mesma matriz da criação de incidente. |
 | H5 | Campos obrigatórios marcados; serviço e categoria são listas fechadas. |
 | H6 | Os incidentes de origem ficam visíveis durante todo o preenchimento. |
@@ -341,7 +341,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | O solicitante escolhido fica fixo no topo, com nome e departamento. |
-| H2 | `Pedir em nome de` e `Aberto por`, termos do atendimento. |
+| H2 | `Pedido em nome de outra pessoa` e `Aberto por`, termos do atendimento. |
 | H3 | Trocar o solicitante limpa só o que depende dele, com aviso. |
 | H4 | O formulário do item é o mesmo do portal (TELA-014). |
 | H5 | Itens fora do público da pessoa ficam indisponíveis antes do preenchimento. |
@@ -355,7 +355,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 
 | Heurística | Como a tela atende |
 |---|---|
-| H1 | Calculada e nova lado a lado; depois do ajuste, o resumo marca `Ajustada manualmente`. |
+| H1 | Calculada e nova lado a lado; depois do ajuste, o resumo marca `P1, ajustada por Juliana Prado`. |
 | H2 | Prioridade, impacto e urgência como na matriz. |
 | H3 | `Voltar à calculada` desfaz o ajuste a qualquer momento. |
 | H4 | Mesma etiqueta de prioridade do restante do atendimento. |
@@ -386,7 +386,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | O cabeçalho passa a `Cancelado` e a linha do tempo registra o motivo. |
-| H2 | `Cancelar incidente` e `Manter incidente`, sem ambiguidade com fechar o diálogo. |
+| H2 | `Cancelar incidente` e `Voltar`, sem ambiguidade com fechar o diálogo. |
 | H3 | O botão secundário mantém o incidente; nada muda sem confirmação. |
 | H4 | Tipo perigo como nas outras ações destrutivas. |
 | H5 | Motivo obrigatório e aviso de que o solicitante recebe o motivo. |
@@ -407,7 +407,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | H5 | A ação só aparece com incidentes selecionados. |
 | H6 | O aviso de sucesso traz o número do problema. |
 | H7 | Ação em lote e atalho no detalhe. |
-| H8 | A ação fica em `Mais ações` no detalhe, sem disputar com a principal. |
+| H8 | A ação fica no menu de ações secundárias do detalhe, sem disputar com a principal. |
 | H9 | Se a criação falha, a seleção é preservada. |
 | H10 | O menu descreve cada ação. |
 
@@ -446,8 +446,8 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | A sugestão aparece logo ao escolher o serviço. |
-| H2 | `Pode ter sido causado pela CHG0000412`. |
-| H3 | `Dispensar` some com a sugestão; a marca pode ser removida. |
+| H2 | `Mudança recente neste serviço` e `Causado por CHG0000412`. |
+| H3 | Nada é marcado sem o clique em `Marcar como causa`; a sugestão não impede `Criar incidente`. |
 | H4 | Mesma faixa de aviso e mesma aba Vínculos. |
 | H5 | A sugestão não marca nada sozinha. |
 | H6 | Número, título e janela da mudança visíveis na sugestão. |
@@ -462,7 +462,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 |---|---|
 | H1 | Contagem de artigos e filtros ativos em fichas. |
 | H2 | Rascunho, publicado e arquivado; público interno ou portal. |
-| H3 | `Limpar filtros`. |
+| H3 | As abas de filtro voltam a `Todos` com um clique; a busca sem resultados diz como seguir. |
 | H4 | Mesma tabela das filas. |
 | H5 | O selo de erro conhecido evita publicar contorno como solução definitiva. |
 | H6 | Estado e público na linha. |
@@ -491,13 +491,13 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 | Heurística | Como a tela atende |
 |---|---|
 | H1 | Estado, versão e data de atualização no cabeçalho. |
-| H2 | `Usado na resolução`, `Restaurar esta versão`. |
+| H2 | `Usado na resolução`, `Restaurar versão 3`. |
 | H3 | Restaurar cria versão nova; arquivar pode ser desfeito. |
 | H4 | Abas e cabeçalho no padrão dos detalhes. |
 | H5 | Arquivar pede confirmação e avisa onde o artigo deixa de aparecer. |
 | H6 | A comparação mostra as duas versões lado a lado. |
 | H7 | Duplicar para começar um artigo parecido. |
-| H8 | Ações secundárias em `Mais ações`. |
+| H8 | Ações secundárias no menu (Duplicar como rascunho, Ver no portal, Arquivar). |
 | H9 | A faixa do problema fechado diz o que revisar. |
 | H10 | O diálogo de vincular explica `Usado na resolução`. |
 
