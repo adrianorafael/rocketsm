@@ -25,6 +25,7 @@ export const EXTRAS_DE_PRODUCAO: Record<string, string> = {
   EMAIL_REMETENTE_PADRAO: 'FeedSM <nao-responda@seu-dominio.com.br>',
   FEEDSM_ALERTA_OPERADOR_URL: 'https://SEU-CANAL-DE-ALERTA.example.com',
   ANTIVIRUS_CHAVE_API: 'SUA-CHAVE-DO-ANTIVIRUS',
+  CRON_SECRET: 'SEU-SEGREDO-DO-AGENDADOR',
 };
 
 /** Aplica o ambiente válido com vi.stubEnv antes de importar módulos que leem lib/env.ts. */

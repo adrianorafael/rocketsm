@@ -11,8 +11,17 @@
  *
  * CSRF: Server Actions têm a conferência de Origin do Next (CTRL-023,
  * linha de base §4), mantida sem `allowedOrigins`.
+ *
+ * Depois de uma gravação aceita, `after()` despacha e envia os eventos dos
+ * registros tocados (spec 0005 RF-S12, SD-102), pelas mesmas reservas do
+ * tique. É melhor esforço: erro vai para o log, a resposta já saiu e o tique
+ * recolhe o que sobrar.
  */
+import { after } from 'next/server';
 import type { z } from 'zod';
+import { despacharAposCommit } from '@/lib/casos-de-uso/jobs/tique';
+import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
+import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
 import { atribuir as casoAtribuir } from '@/lib/casos-de-uso/registros/atribuicao';
 import type { ContextoRegistros } from '@/lib/casos-de-uso/registros/contexto';
 import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/casos-de-uso/registros/estado';
@@ -60,6 +69,19 @@ function camposDe(formulario: FormData): Record<string, string | undefined> {
   return campos;
 }
 
+/** Agenda o despacho pós-commit dos registros tocados (RF-S12). Nunca lança. */
+function despacharDepois(ids: number[], idCorrelacao: string): void {
+  if (ids.length === 0) return;
+  after(async () => {
+    try {
+      const dep = dependenciasDosJobs();
+      for (const id of ids) await despacharAposCommit(dep, id);
+    } catch (erro) {
+      log.erro('job.pos_commit', { id_correlacao: idCorrelacao, codigo_erro: 'pos_commit_indisponivel', pilha: pilhaSemMensagem(erro) });
+    }
+  });
+}
+
 function contextoDe(sessao: Sessao): ContextoRegistros {
   return { dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() };
 }
@@ -78,7 +100,9 @@ async function executar<S extends z.ZodType>(
   const r = esquema.safeParse(camposDe(formulario));
   if (!r.success) return estadoDaValidacao(r.error);
   try {
-    return estadoDoResultado(await caso(contextoDe(sessao), r.data));
+    const resultado = await caso(contextoDe(sessao), r.data);
+    if (resultado.ok) despacharDepois(registrosAfetados(r.data, resultado.valor), sessao.idCorrelacao);
+    return estadoDoResultado(resultado);
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro(evento, { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });

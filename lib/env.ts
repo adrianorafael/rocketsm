@@ -95,6 +95,9 @@ const EsquemaServidor = z.object({
   // Operação (SD-080, SD-086).
   FEEDSM_ALERTA_OPERADOR_URL: z.url({ protocol: /^https$/, error: 'precisa ser uma URL https' }).optional(),
   FEEDSM_PULSO_URL: z.url({ protocol: /^https$/, error: 'precisa ser uma URL https' }).optional(),
+  // Segredo do agendador no tique (spec 0005 RF-S11): a Vercel manda
+  // `Authorization: Bearer <CRON_SECRET>` ao alvo `path`. Obrigatória em Production.
+  CRON_SECRET: z.string().min(16, 'precisa ter pelo menos 16 caracteres').optional(),
   FEEDSM_LOG_NIVEL: z.enum(['debug', 'info', 'aviso', 'erro'], { error: 'precisa ser debug, info, aviso ou erro' }).optional(),
   FEEDSM_MODO_TESTE: BOOLEANO_TEXTO.optional(),
 
@@ -127,7 +130,7 @@ export function regrasPorAmbiente(e: EnvBruto): Problema[] {
   const hospedado = producao || e.VERCEL_ENV === 'preview';
 
   if (producao) {
-    for (const nome of ['EMAIL_PROVEDOR_CHAVE_API', 'EMAIL_REMETENTE_PADRAO', 'FEEDSM_ALERTA_OPERADOR_URL'] as const) {
+    for (const nome of ['EMAIL_PROVEDOR_CHAVE_API', 'EMAIL_REMETENTE_PADRAO', 'FEEDSM_ALERTA_OPERADOR_URL', 'CRON_SECRET'] as const) {
       if (!e[nome]) problemas.push({ nome, mensagem: 'não definida (obrigatória em Production)' });
     }
     const antivirusDesligadoNaDemo = e.FEEDSM_ANTIVIRUS === 'desligado' && e.FEEDSM_PERMITE_DEMO === 'true';

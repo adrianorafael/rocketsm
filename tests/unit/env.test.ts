@@ -64,7 +64,7 @@ describe('lib/env.ts', () => {
     const r = modulo.validarAmbiente({ ...AMBIENTE_VALIDO, VERCEL_ENV: 'production' });
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      for (const nome of ['EMAIL_PROVEDOR_CHAVE_API', 'EMAIL_REMETENTE_PADRAO', 'FEEDSM_ALERTA_OPERADOR_URL', 'ANTIVIRUS_CHAVE_API']) {
+      for (const nome of ['EMAIL_PROVEDOR_CHAVE_API', 'EMAIL_REMETENTE_PADRAO', 'FEEDSM_ALERTA_OPERADOR_URL', 'ANTIVIRUS_CHAVE_API', 'CRON_SECRET']) {
         expect(r.linhas.some((l) => l.startsWith(`  - ${nome}: não definida`))).toBe(true);
       }
     }

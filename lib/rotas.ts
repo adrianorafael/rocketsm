@@ -14,6 +14,7 @@ export type NomeDeRota = keyof typeof ROTAS;
 export const ROTAS = {
   manutencao: '/manutencao',
   'api.saude': '/api/saude',
+  'api.interno.tique': '/api/interno/tique',
   // Autenticação e conta (SD-054). Telas pendentes do design (P-050).
   entrar: '/entrar',
   'recuperar-acesso': '/recuperar-acesso',

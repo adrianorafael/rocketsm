@@ -10,6 +10,19 @@ import { MENSAGENS_DE_REGISTRO as MR, MENSAGENS_DE_TRANSICAO as MT, MENSAGENS_DE
 
 vi.mock('server-only', () => ({}));
 
+// Spec 0005 RF-S12: o after() das ações vira uma fila que o teste roda.
+const posCommit = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<void>>, despachados: [] as number[], falhar: false }));
+vi.mock('next/server', () => ({ after: (fn: () => Promise<void>) => { posCommit.tarefas.push(fn); } }));
+vi.mock('@/lib/casos-de-uso/jobs/dependencias', () => ({
+  dependenciasDosJobs: () => {
+    if (posCommit.falhar) throw new Error('sem banco');
+    return {};
+  },
+}));
+vi.mock('@/lib/casos-de-uso/jobs/tique', () => ({
+  despacharAposCommit: async (_dep: unknown, id: number) => { posCommit.despachados.push(id); },
+}));
+
 class Interrupcao extends Error {
   constructor(readonly tipo: 'redirect' | 'forbidden' | 'notFound', readonly destino?: string) {
     super(`${tipo}${destino ? ` ${destino}` : ''}`);
@@ -357,6 +370,25 @@ describe('Server Actions (CT-N21; RF-N17)', () => {
     cliente = { ...base, rpc: comDefeito } as typeof cliente;
     await expect(m.acoes.cancelar(null, formulario(campos))).rejects.toBeInstanceOf(TypeError);
     expect(chamadasDe(base, 'rpc:minha_autorizacao')).toHaveLength(1);
+  });
+
+  test('gravação aceita agenda o despacho pós-commit do registro; recusa não agenda (spec 0005 RF-S12)', async () => {
+    posCommit.tarefas.length = 0;
+    posCommit.despachados.length = 0;
+    comoAgente();
+    await m.acoes.mudarEstado(null, formulario({ tarefaId: '7', versao: '3', para: 'em_espera' }));
+    expect(posCommit.tarefas).toHaveLength(0);
+    comoAgente();
+    await m.acoes.mudarEstado(null, formulario({ tarefaId: '7', versao: '3', para: 'em_espera', motivoEspera: 'outro' }));
+    expect(posCommit.tarefas).toHaveLength(1);
+    await posCommit.tarefas[0]!();
+    expect(posCommit.despachados).toEqual([7]);
+    posCommit.falhar = true;
+    comoAgente();
+    await m.acoes.mudarEstado(null, formulario({ tarefaId: '7', versao: '3', para: 'em_espera', motivoEspera: 'outro' }));
+    await expect(posCommit.tarefas[1]!()).resolves.toBeUndefined();
+    posCommit.falhar = false;
+    expect(saidaDeLog.join('\n')).toContain('pos_commit_indisponivel');
   });
 
   test('todas as ações respondem com a sessão certa', async () => {
