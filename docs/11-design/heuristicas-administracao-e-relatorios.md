@@ -454,6 +454,72 @@ Gestalt: Figura única centralizada no topo do conteúdo.
 
 Gestalt: Indicadores no topo, tabelas por assunto abaixo. Semelhança dos selos de resultado.
 
+### TELA-241 Estrutura organizacional (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H5 | O ciclo de gestores é recusado no próprio campo, antes de salvar. |
+| H9 | A mensagem diz quem já é gestor de quem e o que fazer. |
+| H1 | Departamento sem gestor tem selo de alerta e a consequência escrita. |
+| H4 | Mesma tabela e mesmo diálogo das outras listas da administração. |
+
+Gestalt: Abas agrupam os três cadastros; selos alinhados à direita.
+
+### TELA-242 Categorias (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H5 | Desativar avisa quantos registros usam a categoria e que eles não mudam. |
+| H3 | Desativar é reversível e diz isso. |
+| H6 | Subcategorias e uso na própria linha. |
+| H10 | O vazio explica para que servem as categorias. |
+
+Gestalt: Uma linha por categoria, subcategorias próximas do nome.
+
+### TELA-243 Serviços (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H2 | Criticidade e janela de manutenção em palavras de quem opera. |
+| H5 | Nome repetido recusado no campo. |
+| H6 | Dono e grupo padrão visíveis na lista. |
+| H8 | Sistemas afetados como lista simples, sem relações de CMDB. |
+
+Gestalt: Criticidade por semelhança de selo; janela na última coluna.
+
+### TELA-244 Entregas de notificação (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Resultado em selo com texto e tentativas com a próxima hora. |
+| H9 | Erro do provedor resumido e canal com problema em faixa, com quem é afetado. |
+| H3 | Tentar agora no detalhe. |
+| H8 | Sem o corpo da mensagem, só o necessário para diagnóstico. |
+
+Gestalt: Faixa acima dos filtros; selos de resultado com a mesma forma.
+
+### TELA-245 Origem: entregas (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Resultado, código e registro criado ou atualizado em cada linha. |
+| H9 | O payload guardado mostra o motivo da falha e o campo que faltou. |
+| H7 | Reprocessar depois de ajustar o mapeamento. |
+| H4 | Mesma moldura da TELA-228, com a aba Entregas selecionada. |
+
+Gestalt: Continuidade com as outras abas da origem.
+
+### TELA-246 Caixa de saída da demonstração (3B-4c)
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Faixa de demonstração sempre visível. |
+| H2 | "Canal pretendido" diz para onde a mensagem teria ido. |
+| H5 | Nada sai da instalação; webhooks do lote aparecem como suspensos. |
+| H10 | A prévia diz que foi montada com o modelo atual. |
+
+Gestalt: Faixa de demonstração separa a área do restante da administração.
+
 ### TELA-250 Painéis
 
 | Heurística | Como a tela atende |
