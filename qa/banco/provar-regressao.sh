@@ -23,6 +23,11 @@
 # bloqueada_nota_privada (cópia sabotada da migração 20261206120000), falham
 # exatamente as verificações DSP que provam que a linha bloqueada nunca é
 # reservada nem tentada; com o filtro, passam.
+#
+# Prova 5, spec 0006: com a autenticação da API sabotada para aceitar
+# qualquer tipo de origem (cópia da migração 20261206140000 sem o filtro de
+# tipo e modo), falha exatamente INT02, o token de webhook usado como chave
+# da API; com o filtro, passa.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,7 +123,7 @@ echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"
 DESPACHO="20261206120000_cria_despacho_e_agenda_de_jobs.sql"
 ESPERADAS4="DSP12 DSP13 DSP15 DSP16"
 PASTA4="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao4.XXXXXX")"
-trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3" "$PASTA4"' EXIT
+trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3" "$PASTA4" "${PASTA5:-}"' EXIT
 chmod 755 "$PASTA4"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA4/"
 sed -i "s/('pendente', 'falhou', 'enviando')/('pendente', 'falhou', 'enviando', 'bloqueada_nota_privada')/g" "$PASTA4/$DESPACHO"
@@ -141,3 +146,31 @@ if [ "$CODIGO4" -eq 0 ] || [ "$FALHAS4" != "$ESPERADAS4" ] || [ -n "$OUTRAS4" ];
   exit 1
 fi
 echo "✅ a linha bloqueada por nota privada fica fora da reserva, e o ensaio prova"
+
+# Prova 5 (spec 0006, token cruzado).
+API="20261206140000_cria_funcoes_da_api_e_dos_webhooks.sql"
+ESPERADAS5="INT02"
+PASTA5="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao5.XXXXXX")"
+chmod 755 "$PASTA5"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA5/"
+sed -i "s/and o.tipo = 'api_rest' and o.modo_autenticacao = 'chave_api'/and true/" "$PASTA5/$API"
+grep -q "and o.tipo = 'api_rest'" "$PASTA5/$API" && { echo "❌ a sabotagem da Prova 5 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA5"/*.sql
+
+set +e
+SAIDA5="$(MIGRACOES="$PASTA5" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO5=$?
+set -e
+
+FALHAS5="$(printf '%s\n' "$SAIDA5" | sed -n 's/^FALHOU: \(INT[0-9]*\) .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')"
+OUTRAS5="$(printf '%s\n' "$SAIDA5" | grep '^FALHOU: ' | grep -v '^FALHOU: INT' || true)"
+echo "$SAIDA5" | grep -E '^TOTAL=' | tail -1 || true
+echo "com a autenticação da API sem o filtro de tipo, falharam: ${FALHAS5:-nenhuma}"
+
+if [ "$CODIGO5" -eq 0 ] || [ "$FALHAS5" != "$ESPERADAS5" ] || [ -n "$OUTRAS5" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS5" >&2
+  [ -n "$OUTRAS5" ] && echo "$OUTRAS5" >&2
+  printf '%s\n' "$SAIDA5" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o token de webhook não autentica na API, e o ensaio prova"

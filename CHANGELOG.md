@@ -20,6 +20,7 @@ tag do Git.
 
 ### Migrações
 - `20261206130000_fecha_execucoes_presas.sql`: função `privado.fechar_execucoes_presas(nome, idade_seg)`. Aditiva e idempotente; execute só para o dono.
+- `20261206140000_cria_funcoes_da_api_e_dos_webhooks.sql` (spec 0006): autenticação da API e do webhook por tipo e IP, configuração da origem, operações da API e do webhook sob a RLS de `feedsm_integracao` e `public.criar_origem_integracao` para o administrador com MFA. Aditiva e idempotente; nenhuma tabela, coluna ou política alterada.
 
 ## [0.4.0] - 2026-12-06
 
