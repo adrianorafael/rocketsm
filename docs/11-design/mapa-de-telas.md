@@ -106,8 +106,8 @@ Como ler as colunas:
 | TELA-215 | Configuração do portal | `/administracao/portais/<slug>` | Administrador | RF-335 | 07 Administração (`2:8`) | [`76:10516`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-10516) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: confirmar portal público | MVP |
 | TELA-216 | Identidade visual do portal | `/administracao/portais/<slug>/identidade-visual` | Administrador | RF-335 | 07 Administração (`2:8`) | [`76:11473`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-11473) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de contraste | MVP |
 | TELA-217 | Marca da instalação | `/administracao/marca` | Administrador | RF-336 | 07 Administração (`2:8`) | [`76:12227`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=76-12227) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-218 | SLA | `/administracao/sla` | Administrador | RF-337, RF-222, RF-224 | 07 Administração (`2:8`) | [`80:8918`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-8918) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
-| TELA-219 | Definição de SLA | `/administracao/sla/<id>` | Administrador | RF-337, RF-222, RF-224 | 07 Administração (`2:8`) | [`80:9662`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-9662) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-218 | SLA | `/administracao/sla` | Administrador | RF-337, RF-222, RF-224 (em parte) | 07 Administração (`2:8`) | [`80:8918`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-8918) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
+| TELA-219 | Definição de SLA | `/administracao/sla/<id>` | Administrador | RF-337, RF-222, RF-224 (em parte) | 07 Administração (`2:8`) | [`80:9662`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-9662) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-220 | Calendário de expediente | `/administracao/calendarios/<id>` | Administrador | RF-337, RF-226 | 07 Administração (`2:8`) | [`80:10137`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-10137) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-221 | Matriz de prioridade | `/administracao/prioridade` | Administrador | RF-350 | 07 Administração (`2:8`) | [`80:10878`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=80-10878) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
 | TELA-222 | Estados e motivos de espera | `/administracao/estados-e-motivos` | Administrador | RF-339 | 07 Administração (`2:8`) | [`82:10272`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=82-10272) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: não se aplica | MVP |
@@ -204,7 +204,7 @@ Atualização da etapa 3B-4c: passaram a ter tela `/portais/central-de-ti/minhas
 
 Critério: RF marcado MVP em `requisitos-funcionais.md` que nenhum dos três documentos de telas cita na coluna de RF e cuja descrição pede uma tela, um estado de tela ou uma ação da pessoa na interface. Ficam de fora os RF só de backend, de job ou de API (lista em 3.3, para conferência).
 
-Números (2026-12-05): dos 218 RF do MVP, 148 tinham tela ligada e 70 não tinham. Desses 70, 53 pediam interface (29 sem tela que cobrisse e 24 com provável cobertura por uma tela existente, ainda sem ligação) e 17 são de backend, job ou API. Depois da etapa 3B-4c (2026-12-06): os 29 da seção 3.1 têm tela nova e 23 dos 24 da seção 3.2 foram ligados, 6 deles só em parte (RF-225, RF-228, RF-254, RF-371, RF-378 e RF-383); fica sem ligação o RF-408, como diz a seção 3.2.
+Números (2026-12-05): dos 218 RF do MVP, 148 tinham tela ligada e 70 não tinham. Desses 70, 53 pediam interface (29 sem tela que cobrisse e 24 com provável cobertura por uma tela existente, ainda sem ligação) e 17 são de backend, job ou API. Depois da etapa 3B-4c (2026-12-06): os 29 da seção 3.1 têm tela nova e 23 dos 24 da seção 3.2 foram ligados, 7 deles só em parte (RF-224, RF-225, RF-228, RF-254, RF-371, RF-378 e RF-383); fica sem ligação o RF-408, como diz a seção 3.2.
 
 ### 3.1 Sem tela que cubra (0 RF; os 29 da lista de 2026-12-05 ganharam tela na etapa 3B-4c)
 
@@ -244,14 +244,14 @@ A lista fica como registro de onde cada RF passou a estar desenhado. Os RF tamb�
 
 ### 3.2 Com provável cobertura por tela existente, sem ligação nos documentos (24 RF)
 
-A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1. Conferido na etapa 3B-4c pelos quadros do Figma; o resultado está na última coluna.
+A designer confere se a tela desenha o RF e, se sim, acrescenta a ligação no documento de telas e na coluna RF da seção 1. Conferido na etapa 3B-4c pela leitura dos textos dos quadros 1280 de cada tela no Figma (e da aba Slack da TELA-230; a aba Microsoft Teams não tem quadro); o resultado está na última coluna.
 
 | RF | Título | Interface que a descrição pede | Tela que provavelmente cobre | Conferência da etapa 3B-4c |
 | --- | --- | --- | --- | --- |
 | RF-161 | Condição simples em tarefa do modelo | condição em tarefa do modelo | TELA-213 (componente `EtapaModelo` com variante condicional) | ligado |
 | RF-165 | Regras de aprovação por item de catálogo | níveis e fontes de aprovação do item | TELA-212 | ligado |
 | RF-222 | Definições de SLA por tipo, prioridade e nível | definição de SLA | TELA-218 e TELA-219 | ligado à TELA-218 e à TELA-219 |
-| RF-224 | SLA criado pelo administrador | criar, editar, duplicar e desativar SLA, com pré-visualização | TELA-218 e TELA-219 | ligado à TELA-218 e à TELA-219 |
+| RF-224 | SLA criado pelo administrador | criar, editar, duplicar e desativar SLA, com pré-visualização | TELA-218 e TELA-219 | ligado em parte à TELA-218 e à TELA-219: criar (`Nova definição`), editar, desativar e o painel `Efeito da alteração` aparecem; duplicar não |
 | RF-225 | Seleção do SLA aplicável | o registro mostra a definição de SLA aplicada e o motivo | aba SLA da TELA-106 | ligado em parte: a aba SLA mostra a definição e o calendário aplicados; o motivo da escolha não está escrito |
 | RF-226 | Calendários de expediente e feriados | calendário com faixas e feriados | TELA-220 | ligado |
 | RF-228 | Usuário vê o SLA do pedido | data prevista e estado do SLA no portal | TELA-017 e TELA-018 | ligado em parte à TELA-017, TELA-018 e TELA-037: a data prevista aparece; o estado em texto ("No prazo", "Pausado: aguardando sua resposta", "Atrasado") não |
