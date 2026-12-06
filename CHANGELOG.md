@@ -20,6 +20,9 @@ tag do Git.
 - `20261205150000_cria_transicoes_e_acoes_de_registro.sql` (spec 0004): tabela `public.transicoes_estado` (leitura para logados, sem escrita), gatilhos de transição, carimbos e eventos em `tarefas`, `aprovacoes`, notas e vínculos, regras de vínculo, e `privado.registrar_violacao_sla()` substituída com a mesma assinatura. Aditiva e idempotente. Muda comportamento para quem grava direto: transição fora do workflow passa a ser recusada (23514).
 - `20261205150100_cria_rpcs_de_registro.sql` (spec 0004): RPCs `contexto_de_acao`, `registrar_incidente`, `mudar_estado_registro`, `atribuir_registro`, `criar_tarefa_filha`, `adicionar_nota`, `vincular_registros`, `resolver_incidente`, `cancelar_registro`, `responder_solucao_incidente` e `cancelar_meu_incidente`, só para `authenticated`; política `tarefas_mudanca_insert`; grant de update em `motivo_cancelamento_id` e `observacao_cancelamento`. Aditiva e idempotente.
 
+### Dependências
+- `@vitest/coverage-v8` 5.1.2 (desenvolvimento): cobertura do domínio dos registros, exigida a 100% por `npm run test:cobertura` (spec 0004). Mesma versão do `vitest`, que ela exige como par.
+
 ## [0.2.0] - 2026-12-05
 
 ### Adicionado
