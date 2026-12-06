@@ -103,7 +103,7 @@ Escopos (allowlist fechada):
 | `incidentes:escrever` | Criar e atualizar campos permitidos de incidente | Transições seguem o workflow |
 | `notas_publicas:escrever` | Adicionar nota pública | Gera notificação ao solicitante |
 | `notas_privadas:ler` | Ler notas privadas dos registros alcançados | Escopo sensível: exige marcação "equivalente a agente" e aprovação de um segundo administrador (RN-558) |
-| `notas_privadas:escrever` | Adicionar nota privada | Mesmo cuidado |
+| `notas_privadas:escrever` | Adicionar nota privada | Mesmo cuidado. Ajustado pela spec 0006: os dois escopos de nota privada ainda não podem ser concedidos pelo produto (a criação de origem os recusa até existir a aprovação de RN-558), então as rotas de nota privada respondem 403 |
 | `requisicoes:escrever` | Criar REQ com RITM a partir de item de catálogo marcado como "disponível pela API" | Item sensível (RH, segurança) nunca é disponível pela API no MVP |
 | `requisicoes:ler` | Consultar REQ e RITM criados pela origem | Não vê SCTASK nem notas privadas |
 | `registros:status` | `GET /registros/{numero}/status` para qualquer tipo alcançado | Só estado, prioridade e datas |
@@ -361,6 +361,11 @@ paths:
     post:
       tags: [incidentes]
       summary: Adiciona nota privada (só times)
+      description: >-
+        Ajustado pela spec 0006: exige o escopo sensível notas_privadas:escrever
+        (RN-558), que o produto ainda não concede (a criação de origem recusa
+        escopo sensível até existir a aprovação do segundo administrador).
+        Hoje a rota responde 403 a toda origem criada pelo produto.
       operationId: adicionarNotaPrivada
       x-escopos: [notas_privadas:escrever]
       parameters:
@@ -453,7 +458,9 @@ components:
       required: true
       schema:
         type: string
-        pattern: '^INC[0-9]{7}$'
+        # Ajustado pela spec 0006: sete dígitos ou mais (privado.gerar_numero
+        # passa de INC9999999 para INC10000000); a implementação aceita até 12.
+        pattern: '^INC[0-9]{7,}$'
     Limite:
       name: limite
       in: query
@@ -498,6 +505,10 @@ components:
         solicitante_email: { type: string, format: email, maxLength: 254 }
         impacto: { $ref: '#/components/schemas/Nivel' }
         urgencia: { $ref: '#/components/schemas/NivelUrgencia' }
+        # Ajustado pela spec 0006: servico_afetado e referencia_externa são
+        # aceitos e guardados na nota privada de abertura ("Serviço afetado
+        # informado pela integração: ...", "Referência externa: ..."), não em
+        # coluna: tarefas não tem a referência e o papel não lê servicos.
         servico_afetado: { type: string, maxLength: 120 }
         grupo: { type: string, maxLength: 120 }
         referencia_externa: { type: string, maxLength: 200 }
@@ -528,6 +539,10 @@ components:
         urgencia: { $ref: '#/components/schemas/NivelUrgencia' }
         prioridade: { $ref: '#/components/schemas/Prioridade' }
         grupo: { type: [string, 'null'] }
+        # Ajustado pela spec 0006: a resposta ainda não traz responsavel_nome,
+        # servico_afetado, referencia_externa, sla_vence_em nem url (os dois
+        # do meio ficam na nota de abertura; os outros dependem de leituras
+        # que o papel de integração não tem e da tela do registro).
         responsavel_nome: { type: [string, 'null'] }
         servico_afetado: { type: [string, 'null'] }
         referencia_externa: { type: [string, 'null'] }
@@ -546,7 +561,9 @@ components:
       type: object
       required: [id, visibilidade, texto, criado_em]
       properties:
-        id: { type: string, format: uuid }
+        # Ajustado pela spec 0006: o id é o número da linha (bigint) em texto,
+        # por exemplo "35", não uuid; as tabelas de notas usam bigint.
+        id: { type: string, examples: ['35'] }
         visibilidade: { type: string, enum: [publica, privada] }
         texto: { type: string }
         autor_nome: { type: string }
@@ -752,10 +769,10 @@ Cada origem tem uma URL própria com um identificador público não sequencial e
 | ID | Regra | Fase |
 | --- | --- | --- |
 | RN-564 | O segredo da origem nunca vai na URL, porque URL aparece em log de proxy, histórico e captura de tela. O identificador `whk_...` sozinho não autentica. | MVP |
-| RN-565 | Token de cabeçalho: gerado pelo FeedSM (32 bytes, base64url), exibido uma vez, guardado como SHA-256 (CTRL-007). Segredo HMAC: precisa ser recuperável para recalcular a assinatura, então é guardado cifrado (CTRL-018), nunca em texto claro. | MVP |
+| RN-565 | Token de cabeçalho: gerado pelo FeedSM (32 bytes, base64url), exibido uma vez, guardado como SHA-256 (CTRL-007). Segredo HMAC: precisa ser recuperável para recalcular a assinatura, então é guardado cifrado (CTRL-018), nunca em texto claro. Ajustado pela spec 0006: a origem de webhook nasce com o escopo `incidentes:escrever` (a política de inserção em `tarefas` do papel de integração o exige para o INC do alerta) e a criação recusa origem de webhook sem solicitante padrão (RN-551). | MVP |
 | RN-566 | Com HMAC e timestamp, mensagem com timestamp a mais de 5 minutos do relógio do servidor é recusada (proteção contra replay). Sem timestamp (origem que não envia), a deduplicação (seção 5) é a proteção contra replay. | MVP |
 | RN-567 | Falha de autenticação devolve 401 sem corpo explicativo e conta em `webhook:auth_falha:<origem_id>`; 10 falhas em 5 minutos geram alerta ao administrador (CTRL-032). Origem `suspensa` devolve 401 igual, sem revelar o estado. | MVP |
-| RN-568 | Limites por origem: 600 requisições por minuto, corpo até 1 MB, até 500 alertas por requisição; excedente devolve 429 ou 413. A resposta de sucesso é 202 com `{"recebido": true, "id_entrega": "<uuid>"}`: o processamento (mapeamento, deduplicação, criação) é assíncrono pela fila interna, para responder rápido à origem. | MVP |
+| RN-568 | Limites por origem: 600 requisições por minuto, corpo até 1 MB, até 500 alertas por requisição; excedente devolve 429 ou 413. A resposta de sucesso é 202 com `{"recebido": true, "id_entrega": "<uuid>"}`: o processamento (mapeamento, deduplicação, criação) é assíncrono pela fila interna, para responder rápido à origem. Ajustado pela spec 0006: o processamento roda na própria requisição, logo depois de gravar a entrega, porque a prova da origem só vale na transação que autenticou (REV-008; ADR 0031); entrega presa em `processando` por mais de 15 minutos vira `erro` pelo tique e não é reprocessada. | MVP |
 
 ### 3.2 Payload genérico do FeedSM
 
