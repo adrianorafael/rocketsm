@@ -16,7 +16,7 @@ tag do Git.
 
 ### Adicionado
 - LGPD no servidor, ainda sem tela (spec 0008): política de retenção por categoria de dado, com prazo padrão, limites fixos e finalidade; base legal por finalidade, proposta de fábrica e confirmada pelo administrador; anonimização de quem saiu, pelo administrador (com confirmação pelo e-mail e motivo) ou pela retenção, trocando o nome por "Pessoa anonimizada XXXX" e mantendo registros, SLA e relatórios; anonimização do registro fechado há mais que o prazo, sem notas, anexos nem pessoas; exportação dos próprios dados em JSON (`meus-dados-AAAA-MM-DD.json`), só do titular, sem nota privada e sem dado de terceiro; pedidos de correção e de eliminação com prazo de 15 dias e fila para o administrador. Casos de uso em `lib/casos-de-uso/lgpd/` e Server Actions em `app/_acoes/meus-dados.ts` e `app/_acoes/privacidade.ts`.
-- Etapa `retencao` no tique: uma vez por dia, depois das 03:15 no fuso da instalação, apaga em lotes o que venceu (só linhas já processadas), anonimiza registros e perfis vencidos, sinaliza as partições de auditoria vencidas e grava a execução em `execucoes_job`.
+- Etapa `retencao` no tique: uma vez por dia, depois das 03:15 no fuso da instalação, apaga em lotes o que venceu (só linhas já processadas), anonimiza registros e perfis vencidos, sinaliza as partições de auditoria vencidas e grava a execução em `execucoes_job`. Repete o lote só enquanto a chamada anterior andou e cabe em 30 s; o que sobra fica para o dia seguinte.
 
 ### Segurança
 - A trilha de auditoria continua imutável: linha nova de registro ou perfil anonimizado guarda só as colunas alteradas, sem os valores; a linha antiga fica até a partição vencer e é lida com a máscara do pseudônimo (ADR 0033 proposta).
