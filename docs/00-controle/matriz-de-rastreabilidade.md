@@ -145,11 +145,11 @@ Total: 256 requisitos, 218 no MVP.
 | RF-228 | Usuário vê o SLA do pedido | MVP | RN-309, RN-310 | EP-12 | PA-01 | Fase 5 | Fase 3 | Fase 5 |
 | RF-229 | Time vê o SLA da tarefa | MVP | RN-309 | EP-12 | PA-01, PA-02 | Fase 5 | TELA-100, TELA-101, TELA-105, TELA-109 | Fase 5 |
 | RF-230 | Recalcular SLA ao mudar prioridade | MVP | RN-321, RN-322 | EP-12 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-231 | Alertas de limiar | MVP | RN-323, RN-324, RN-325, RN-450, RN-453 | EP-12 | PA-03 | Fase 5 | TELA-114 | Fase 5 |
-| RF-232 | Escalonamento automático | MVP | RN-325, RN-326 | EP-12 | PA-03 | Fase 5 | Fase 3 | Fase 5 |
+| RF-231 | Alertas de limiar | MVP | RN-323, RN-324, RN-325, RN-450, RN-453 | EP-12 | PA-03 | spec 0005 | TELA-114 | CT da spec 0005 |
+| RF-232 | Escalonamento automático | MVP | RN-325, RN-326 | EP-12 | PA-03 | spec 0005 | Fase 3 | CT da spec 0005 |
 | RF-233 | Escalonamento manual | MVP | RN-328 | EP-12 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-234 | Indicadores de SLA no registro | MVP | RN-317, RN-332 | EP-12 | não se aplica | Fase 5 | TELA-100, TELA-101, TELA-105, TELA-106 | Fase 5 |
-| RF-235 | Subir prioridade por escalonamento | Fase 2 | RN-302, RN-321, RN-328 | EP-12 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-235 | Subir prioridade por escalonamento | Fase 2 | RN-302, RN-321, RN-328 | EP-12 | não se aplica | spec 0005 | Fase 3 | CT da spec 0005 |
 | RF-236 | Acordos com fornecedores e OLA | Fase 2 | RN-314 | EP-12 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-250 | Catálogo de eventos notificáveis | MVP | RN-450, RN-454, RN-457 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-251 | Canal e-mail | MVP | RN-451, RN-457, RN-462, RN-464, RN-466, RN-584, RN-585, RN-586 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -157,8 +157,8 @@ Total: 256 requisitos, 218 no MVP.
 | RF-253 | Canal Slack | MVP | RN-467, RN-468, RN-580, RN-587, RN-588 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-254 | Canal Microsoft Teams | MVP | RN-467, RN-580, RN-594 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-255 | Regras de notificação configuráveis | MVP | RN-454, RN-471, RN-540 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-256 | Preferências pessoais de notificação | MVP | RN-452, RN-453 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-257 | Modelos de mensagem | MVP | RN-457, RN-465, RN-584 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-256 | Preferências pessoais de notificação | MVP | RN-452, RN-453 | EP-13 | não se aplica | spec 0005 | Fase 3 | CT da spec 0005 |
+| RF-257 | Modelos de mensagem | MVP | RN-457, RN-465, RN-584 | EP-13 | não se aplica | spec 0005 | Fase 3 | CT da spec 0005 |
 | RF-258 | Fila de envio, reenvio e registro de entrega | MVP | RN-470, RN-581, RN-582, RN-583 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-259 | Ações automáticas fixas dos workflows | MVP | RN-102, RN-108, RN-170, RN-315 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-260 | Automações "quando X, então Y" | Fase 2 | RN-480, RN-481, RN-482 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |

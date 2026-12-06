@@ -6,6 +6,8 @@ Fontes: `05-dados/esquema-sql-inicial.sql` (nomes canônicos de tabela e coluna)
 
 Marcação de fase: todo item SD deste documento é **MVP**, salvo marca diferente na própria linha (por exemplo `cadeia_auditoria`, Fase 2). A tabela de jobs (SD-132) e as mudanças de esquema (SD-140) são MVP.
 
+> Atualização de 2026-12-06 (ADR 0030): o tique usa alvo `path` para `POST /api/interno/tique` com `CRON_SECRET` e chave de idempotência `ce-id`; vale sobre o alvo `function` descrito abaixo.
+
 ## 1. Restrições que decidem
 
 | Fato | Valor | Fonte |
