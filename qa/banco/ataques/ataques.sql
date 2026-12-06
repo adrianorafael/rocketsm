@@ -298,8 +298,10 @@ select teste.ok('R023a anon nao ve ligacao do item sensivel', (select count(*) f
 reset role;
 insert into public.itens_carrinho (carrinho_id, item_catalogo_id, versao_formulario_id, beneficiario_id)
 select c.id, 2, 2, :'paula' from public.carrinhos c where c.usuario_id = :'mariana' and c.portal_id = 1 order by c.id limit 1;
-insert into public.itens_carrinho (carrinho_id, item_catalogo_id, versao_formulario_id, beneficiario_id)
-select c.id, 1, 1, :'paula' from public.carrinhos c where c.usuario_id = :'mariana' and c.portal_id = 1 order by c.id limit 1;
+-- Spec 0007 (RN-064): a submissão valida contra a versão vigente do
+-- formulário (a 2, com perfil_erp obrigatório), não a da linha.
+insert into public.itens_carrinho (carrinho_id, item_catalogo_id, versao_formulario_id, beneficiario_id, respostas)
+select c.id, 1, 1, :'paula', '{"perfil_erp":"compras"}' from public.carrinhos c where c.usuario_id = :'mariana' and c.portal_id = 1 order by c.id limit 1;
 select teste.como(:'mariana'); set role authenticated;
 select set_config('rv.sub_m', public.submeter_carrinho((select c.id from public.carrinhos c where c.usuario_id = auth.uid() and c.portal_id = 1 order by c.id limit 1), 'Desligamento da Paula e ERP')::text, false);
 reset role;
