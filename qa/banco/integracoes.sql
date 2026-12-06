@@ -342,3 +342,27 @@ select teste.ok('INT43 anon e authenticated sem execução nas funções novas d
   and not has_function_privilege('authenticated', 'public.integracao_autenticar_webhook(text, text, inet)', 'execute')
   and not has_function_privilege('authenticated', 'privado.integracao_incidente_alcancado(text)', 'execute')
   and not has_function_privilege('anon', 'public.criar_origem_integracao(text, text, text, bytea, text, text[], boolean, bigint[], bigint, uuid, integer, text, jsonb, boolean)', 'execute'));
+
+-- ---------------------------------------------------------------------
+-- Entrega presa em 'processando' (migração 20261206160000)
+-- ---------------------------------------------------------------------
+reset role;
+insert into public.entregas_recebidas (origem_id, corpo, tamanho_bytes, estado, tentativas, recebida_em, erro) values
+  (current_setting('int.owh')::bigint, '{"p": "velha"}', 13, 'processando', 1, now() - interval '20 minutes', null),
+  (current_setting('int.owh')::bigint, '{"p": "nova"}', 12, 'processando', 1, now() - interval '2 minutes', null),
+  (current_setting('int.owh')::bigint, '{"p": "pendente"}', 16, 'pendente', 0, now() - interval '20 minutes', null);
+select set_config('int.presas', privado.fechar_entregas_presas(900)::text, false);
+select teste.ok('INT46 entrega em processando há 20 min vira erro com o motivo e a data, sem nova tentativa',
+  current_setting('int.presas')::integer = 1
+  and (select estado = 'erro' and erro like 'abandonada:%' and processada_em is not null and tentativas = 1
+         from public.entregas_recebidas where corpo ->> 'p' = 'velha'));
+select teste.ok('INT47 entrega recente em processando e entrega pendente ficam como estão',
+  (select estado from public.entregas_recebidas where corpo ->> 'p' = 'nova') = 'processando'
+  and (select estado from public.entregas_recebidas where corpo ->> 'p' = 'pendente') = 'pendente'
+  and privado.fechar_entregas_presas(900) = 0);
+select teste.erro('INT48 idade abaixo de 600 s é recusada (não fecha entrega em processamento)',
+  $q$select privado.fechar_entregas_presas(60)$q$, '22023');
+select teste.ok('INT49 nenhum papel de aplicação executa o fecho das entregas',
+  not has_function_privilege('anon', 'privado.fechar_entregas_presas(integer, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'privado.fechar_entregas_presas(integer, integer)', 'execute')
+  and not has_function_privilege('feedsm_integracao', 'privado.fechar_entregas_presas(integer, integer)', 'execute'));

@@ -70,6 +70,11 @@ export type RepositorioFilas = {
   concluirExecucao(id: number, resultado: ResultadoDeExecucao, itens: number, detalhes: Record<string, unknown>, erro?: string): Promise<void>;
   /** `privado.fechar_execucoes_presas`: fecha como `erro`/`abandonada` as abertas há mais de `idadeSeg` (PEND-029). */
   fecharExecucoesPresas(nome: string, idadeSeg: number): Promise<number>;
+  /**
+   * `privado.fechar_entregas_presas`: entrega de webhook em `processando` há
+   * mais de `idadeSeg` vira `erro` com o motivo; nunca é reprocessada (spec 0006).
+   */
+  fecharEntregasPresas(idadeSeg: number): Promise<number>;
 };
 
 /** O mínimo do driver: a tag parametrizada e `begin`. */
@@ -129,6 +134,10 @@ export function criarRepositorioFilas(sql: ConexaoSql): RepositorioFilas {
     },
     async fecharExecucoesPresas(nome, idadeSeg) {
       const [l] = await sql<Linha<{ r: number }>>`select privado.fechar_execucoes_presas(${nome}, ${idadeSeg}) as r`;
+      return Number(l?.r ?? 0);
+    },
+    async fecharEntregasPresas(idadeSeg) {
+      const [l] = await sql<Linha<{ r: number }>>`select privado.fechar_entregas_presas(${idadeSeg}) as r`;
       return Number(l?.r ?? 0);
     },
   };

@@ -15,8 +15,12 @@ tag do Git.
 ### Segurança
 - Removida a função antiga de autenticação genérica das integrações, que aceitava o token de um webhook como chave da API. A API e o webhook já usavam as funções por tipo.
 
+### Corrigido
+- Entrega de webhook que ficava em `processando` (origem suspensa no meio, função interrompida) agora vira `erro` com o motivo depois de 15 minutos, pelo tique, e conta em `execucoes_job` na etapa `entregas_presas`. Ela não é reprocessada: a origem precisa reenviar, e a deduplicação evita incidente duplicado.
+
 ### Migrações
 - `20261206150000_remove_autenticacao_generica_da_integracao.sql` (spec 0006): revoga e remove `public.integracao_autenticar(text, text)`. Idempotente; nenhuma tabela, coluna ou política muda.
+- `20261206160000_fecha_entregas_presas.sql` (spec 0006): função `privado.fechar_entregas_presas(idade_seg, lote)`, idade mínima de 600 s. Aditiva e idempotente; execute só para o dono.
 
 ## [0.5.0] - 2026-12-06
 

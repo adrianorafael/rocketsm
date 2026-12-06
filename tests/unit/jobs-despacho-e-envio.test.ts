@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { despacharEventos, planejarDespacho } from '@/lib/casos-de-uso/jobs/despachar';
 import { chaveDeIdempotencia, enviarPendentes } from '@/lib/casos-de-uso/jobs/enviar';
-import { CADENCIA_SEGUNDOS, IDADE_EXECUCAO_PRESA_SEG, despacharAposCommit, executarTique, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
+import { CADENCIA_SEGUNDOS, IDADE_ENTREGA_PRESA_SEG, IDADE_EXECUCAO_PRESA_SEG, despacharAposCommit, executarTique, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
 import { ESCADA_SEGUNDOS } from '@/lib/dominio/filas/atraso';
 import { criarProvedorEmailFalso } from '@/lib/integracoes/email/falso';
 import { criarFilasFalsas, eventoDeExemplo } from './jobs-filas-falsas';
@@ -207,6 +207,7 @@ describe('executarTique (CT-S43 e CT-S44)', () => {
       cadencia_segundos: 60,
       etapas: {
         sla: { resultado: 'ok', alertas: 2 }, despacho: { resultado: 'ok', eventos: 1 }, envios: { resultado: 'ok', enviados: 1 },
+        entregas_presas: { resultado: 'ok', fechadas: 0 },
         entradas: { resultado: 'pendente_de_spec' }, webhooks_saida: { resultado: 'pendente_de_spec' }, antivirus: { resultado: 'pendente_de_spec' },
       },
     });
@@ -224,7 +225,7 @@ describe('executarTique (CT-S43 e CT-S44)', () => {
     expect(banco.execucoes[0]!.chave).toBeUndefined();
   });
 
-  test('CT-S44 erro numa etapa deixa parcial; nas três, erro; o código vai para o log sem mensagem', async () => {
+  test('CT-S44 erro numa etapa deixa parcial; em todas, erro; o código vai para o log sem mensagem', async () => {
     const { banco, dep, logs } = cenario();
     banco.falhas.sla = Object.assign(new Error('relation x does not exist'), { code: '42P01' });
     expect(await executarTique(dep)).toMatchObject({ status: 'parcial' });
@@ -232,6 +233,8 @@ describe('executarTique (CT-S43 e CT-S44)', () => {
     expect(logs.find((l) => l[0] === 'erro')).toEqual(['erro', 'job.etapa', { job: 'tique.sla', execucao_id: 1, codigo_erro: '42P01' }]);
     banco.falhas.despacho = new TypeError('x');
     banco.falhas.envios = 'texto' as unknown as Error;
+    expect(await executarTique(dep)).toMatchObject({ status: 'parcial' });
+    banco.falhas.entregas = new Error('y');
     const r = await executarTique(dep);
     expect(r).toMatchObject({ status: 'erro', etapas: { despacho: { codigo: 'TypeError' }, envios: { codigo: 'desconhecido' } } });
   });
@@ -257,6 +260,19 @@ describe('fecho da execução presa (PEND-029, CT-S56)', () => {
 
   test('a idade é três vezes o maxDuration da rota', () => {
     expect(IDADE_EXECUCAO_PRESA_SEG).toBe(360);
+    expect(IDADE_ENTREGA_PRESA_SEG).toBe(900);
+  });
+
+  test('CT-S61 entrega de webhook presa em processando vira erro, sem reprocessar, e a contagem vai para detalhes (spec 0006)', async () => {
+    const { banco, dep, logs } = cenario();
+    banco.entregas.push({ estado: 'processando', presa: true }, { estado: 'processando' }, { estado: 'pendente', presa: true });
+    const r = await executarTique(dep);
+    expect(r).toMatchObject({ status: 'ok', etapas: { entregas_presas: { resultado: 'ok', fechadas: 1 } } });
+    expect(banco.entregas.map((e) => e.estado)).toEqual(['erro', 'processando', 'pendente']);
+    expect(banco.execucoes[0]!.detalhes).toMatchObject({ etapas: { entregas_presas: { fechadas: 1 } } });
+    banco.falhas.entregas = Object.assign(new Error('x'), { code: '57014' });
+    expect(await executarTique(dep)).toMatchObject({ status: 'parcial', etapas: { entregas_presas: { resultado: 'erro', codigo: '57014' } } });
+    expect(logs.find((l) => l[0] === 'erro')).toEqual(['erro', 'job.etapa', { job: 'tique.entregas_presas', execucao_id: 2, codigo_erro: '57014' }]);
   });
 });
 

@@ -7,6 +7,8 @@
  * Erro numa etapa não impede as seguintes: a execução termina `parcial`.
  * Antes de começar, fecha como `abandonada` a execução anterior que ficou
  * presa em `em_execucao` (PEND-029) e conta em `detalhes.abandonadas_fechadas`.
+ * A etapa `entregas_presas` (spec 0006) fecha como `erro` a entrega de webhook
+ * presa em `processando`, sem reprocessar.
  * As etapas de outras specs (entrada de e-mail, webhooks de saída e
  * antivírus) ficam registradas como `pendente_de_spec`.
  */
@@ -42,6 +44,12 @@ const LOTES_DE_DESPACHO = 5;
  * abandonada: 3 vezes o `maxDuration` de 120 s da rota (SD-107; PEND-029).
  */
 export const IDADE_EXECUCAO_PRESA_SEG = 3 * 120;
+/**
+ * Spec 0006: entrega de webhook em `processando` há mais de 15 minutos
+ * (três vezes o teto de 300 s da função na Vercel) vira `erro`. A prova da
+ * origem não pode ser refeita, então a entrega não é reprocessada: a origem reenvia.
+ */
+export const IDADE_ENTREGA_PRESA_SEG = 15 * 60;
 /** Prazo do envio no `after()`, menor que a reserva de 120 s de `reservar_envios`. */
 const PRAZO_POS_COMMIT_MS = 60_000;
 
@@ -112,9 +120,14 @@ export async function executarTique(
     const c = await enviarPendentes(dep, { lote: 50, prazo });
     return { itens: c.reservados, contagem: c };
   });
+  await etapa('entregas_presas', async () => {
+    const fechadas = await dep.filas.fecharEntregasPresas(IDADE_ENTREGA_PRESA_SEG);
+    return { itens: fechadas, contagem: { fechadas } };
+  });
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 
-  const status: ResultadoDeExecucao = erros === 0 ? 'ok' : erros === 3 ? 'erro' : 'parcial';
+  const executadas = Object.values(etapas).filter((e) => e.resultado !== 'pendente_de_spec').length;
+  const status: ResultadoDeExecucao = erros === 0 ? 'ok' : erros === executadas ? 'erro' : 'parcial';
   const detalhes = { cadencia_segundos: CADENCIA_SEGUNDOS[dep.plano], abandonadas_fechadas: abandonadas, etapas };
   await dep.filas.concluirExecucao(execucaoId, status, itens, detalhes, erros ? `${erros} etapa(s) com erro` : undefined);
   dep.log.info('job.tique', { job: 'tique', execucao_id: execucaoId, duracao_ms: agora().getTime() - inicio, status: erros ? 500 : 200 });

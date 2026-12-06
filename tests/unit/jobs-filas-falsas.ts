@@ -12,7 +12,8 @@ export function criarFilasFalsas(relogio: { agora: number }) {
   const fila: LinhaFalsa[] = [];
   const avisos: Array<{ destinatario_id: string; titulo: string; texto: string }> = [];
   const execucoes: Array<{ id: number; chave?: string; resultado: string; itens?: number; detalhes?: Record<string, unknown>; erro?: string; presa?: boolean }> = [];
-  const falhas: Partial<Record<'sla' | 'despacho' | 'envios' | 'concluir' | 'fechar', Error>> = {};
+  const falhas: Partial<Record<'sla' | 'despacho' | 'envios' | 'concluir' | 'fechar' | 'entregas', Error>> = {};
+  const entregas: Array<{ estado: string; presa?: boolean; erro?: string }> = [];
   let proximoId = 1;
 
   const tx: TransacaoDeDespacho = {
@@ -77,12 +78,18 @@ export function criarFilasFalsas(relogio: { agora: number }) {
       for (const x of execucoes) if (x.resultado === 'em_execucao' && x.presa) { x.resultado = 'erro'; x.erro = 'abandonada'; n++; }
       return n;
     },
+    async fecharEntregasPresas() {
+      if (falhas.entregas) throw falhas.entregas;
+      let n = 0;
+      for (const e of entregas) if (e.estado === 'processando' && e.presa) { e.estado = 'erro'; e.erro = 'abandonada'; n++; }
+      return n;
+    },
     async concluirExecucao(id, resultado, itens, detalhes, erro) {
       if (falhas.concluir) throw falhas.concluir;
       Object.assign(execucoes[id - 1]!, { resultado, itens, detalhes, erro });
     },
   };
-  return { filas, eventos, fila, avisos, execucoes, falhas };
+  return { filas, eventos, fila, avisos, execucoes, falhas, entregas };
 }
 
 let seq = 0;
