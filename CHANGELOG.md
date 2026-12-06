@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.5.1] - 2026-12-06
+
 ### Segurança
 - Removida a função antiga de autenticação genérica das integrações, que aceitava o token de um webhook como chave da API. A API e o webhook já usavam as funções por tipo.
 

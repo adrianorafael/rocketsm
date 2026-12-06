@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.5.0` · **Última migração:** `20261206140000_cria_funcoes_da_api_e_dos_webhooks` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.5.1` · **Última migração:** `20261206160000_fecha_entregas_presas` · **Revisado em:** `2026-12-06`
 
 ---
 
@@ -83,6 +83,4 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
 | Tela de integrações não existe | Espera o design (P-050); `criarOrigemIntegracao` e `testarMapeamento` estão prontos | Baixo: origem só pelo caso de uso | Spec da tela de Administração > Integrações |
-| Entrega presa em `processando` | Origem suspensa entre as transações do webhook ou função derrubada no meio | Baixo: a entrega fica sem desfecho, nada é criado pela metade | Job de limpeza de `entregas_recebidas` (P-027) |
-| `public.integracao_autenticar(prefixo, chave)` antiga aceita origem de token | Migração 20261205121000, sem chamador no código | Baixo: o papel já tem as funções por tipo | Migração que revoga o execute |
 | Migrações nunca aplicadas num Supabase real | Não há projeto | Médio | CT-B08 a CT-B11 na primeira instalação |

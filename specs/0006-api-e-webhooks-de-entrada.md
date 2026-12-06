@@ -140,6 +140,7 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 | CT-A27 (acréscimo) | `tests/unit/limite.test.ts` | `bloqueado` só lê: conta as falhas e não gasta o balde |
 | INT01 em diante | `qa/banco/integracoes.sql` | As funções novas como `feedsm_integracao`: autenticação por tipo, IP, suspensa; chave de outra origem; criação com grupo, solicitante e prioridade; escopo de nota; REV-016; idempotência; deduplicação, replay, reincidência, correlação, auto-resolução com e sem intervenção; criação de origem como administrador e recusa para os demais |
 | Prova 5 | `qa/banco/provar-regressao.sh` | Com a função de autenticação da API sabotada para aceitar qualquer tipo, falham exatamente as verificações do token cruzado |
+| Prova 6 | `qa/banco/provar-regressao.sh` | Sem a migração 20261206150000, a autenticação genérica antiga continua no banco e falha exatamente INT45 |
 
 ## 11. Impacto na documentação e no release
 
@@ -149,8 +150,8 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 
 ## 12. Evidências
 
-- Unitários: 354 testes em 38 arquivos (`npm test`), domínio de integrações a 100% de linhas, ramos e funções (`npm run test:cobertura`).
-- Banco: `npm run db:ensaio` com 843 verificações, 44 delas em `qa/banco/integracoes.sql` (INT44: origem criada por `criar_origem_integracao` com os argumentos do caso de uso grava a entrega e cria o INC como `feedsm_integracao`); `npm run db:ensaio:regressao` com a Prova 5.
+- Unitários: 355 testes em 38 arquivos (0.5.1) (`npm test`), domínio de integrações a 100% de linhas, ramos e funções (`npm run test:cobertura`).
+- Banco: `npm run db:ensaio` com 848 verificações (0.5.1), 49 delas em `qa/banco/integracoes.sql` (INT44: origem criada por `criar_origem_integracao` com os argumentos do caso de uso grava a entrega e cria o INC como `feedsm_integracao`); `npm run db:ensaio:regressao` com as Provas 5 e 6.
 - Driver real: `lib/dados/integracao.ts` rodou com postgres.js 3.4.10 contra o Postgres do ensaio, logado como `feedsm_integracao` (LOGIN só no cluster descartável): `Buffer` para `bytea`, `::text::jsonb`, `null::inet`, criação, leitura, nota, lista, status, idempotência, entrega e deduplicação. Script descartado depois (não versionado).
 - Build: as sete rotas aparecem como dinâmicas (`ƒ`) no `next build`.
 - Formato do Alertmanager conferido em https://prometheus.io/docs/alerting/latest/configuration/#webhook_config em 2026-12-06 (RF-I15).
@@ -160,8 +161,9 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 - A verificar no primeiro projeto Supabase: `set_config(..., true)` com o pooler em modo transação (07, seção 8), e o papel `feedsm_integracao` com `LOGIN` e senha na URL própria.
 - A verificar no primeiro deploy: corpo lido em fluxo no Route Handler da Vercel com o limite de 1 MB (o limite da plataforma para o corpo de função é outro número).
 - A verificar no primeiro projeto Supabase: o hash da criação de origem vai pelo PostgREST como texto `\x<hex>` para o parâmetro `bytea` (lib/dados/origens.ts).
-- Entrega que fica em `processando` (origem suspensa entre as transações, função derrubada no meio) não tem limpeza: entra com o job de limpeza de `entregas_recebidas` (P-027).
-- A função antiga `public.integracao_autenticar(prefixo, chave)` (20261205121000) ainda aceita origem de token; nenhum código a chama. Revogar ou trocar numa migração nova.
+- Resolvido em 0.5.1: entrega presa em `processando` há mais de 15 minutos vira `erro` com o motivo pela etapa `entregas_presas` do tique (`privado.fechar_entregas_presas`, migração 20261206160000; INT46 a INT49, CT-S61), sem reprocessar.
+- Resolvido em 0.5.1: a função antiga `public.integracao_autenticar(prefixo, chave)` foi removida (migração 20261206150000; INT45 e Prova 6). As verificações da bateria que a usavam passam por `teste.autenticar`, que chama a função vigente.
+- Resolvido em 0.5.1: docs/07-integracoes alinhado à implementação (itens marcados "ajustado pela spec 0006").
 
 ## Aprovação
 
