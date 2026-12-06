@@ -6,8 +6,9 @@
  * (índice `uq_execucoes_job_chave`), e o índice de exclusão mútua
  * `uq_execucoes_job_em_execucao` impede duas ao mesmo tempo (23505 vira
  * `em_andamento`). Antes, fecha a execução presa há mais de 15 minutos. O
- * lote se repete enquanto houver `restantes` e couber nos 30 s; o que
- * sobrar fica para o dia seguinte e aparece em `detalhes.restantes`.
+ * lote se repete enquanto houver `restantes`, a chamada anterior tiver
+ * andado e couber nos 30 s; o que sobrar fica para o dia seguinte e
+ * aparece em `detalhes.restantes`.
  *
  * As pendências externas (conta no Auth, objeto no Storage) andam a cada
  * tique, quando há adaptador: a conta anonimizada já não entra (perfil
@@ -15,7 +16,7 @@
  */
 import type { RepositorioFilas } from '@/lib/dados/filas';
 import type { PendenciaExterna, RepositorioRetencao } from '@/lib/dados/retencao';
-import { janelaDeRetencao, LIMITES_DA_RETENCAO, NOME_DO_JOB, restantesDe, somarContagens } from '@/lib/dominio/lgpd/retencao';
+import { itensDe, janelaDeRetencao, LIMITES_DA_RETENCAO, NOME_DO_JOB, restantesDe, somarContagens } from '@/lib/dominio/lgpd/retencao';
 
 /**
  * Porta para o que fica fora do banco. A implementação real
@@ -108,20 +109,23 @@ export async function executarRetencaoDoDia(dep: DependenciasRetencao, prazo?: D
   const total: Record<string, unknown> = {};
   let chamadas = 0;
   try {
+    // Para também quando a chamada não andou: o que sobra está adiado
+    // (registro ligado a aberto, perfil com registro aberto) e repetir só
+    // gravaria outra linha de auditoria igual.
     let restantes: number;
+    let andou: boolean;
     do {
       const c = await dep.retencao.executar(agora(), LIMITES_DA_RETENCAO.lote, LIMITES_DA_RETENCAO.registros, LIMITES_DA_RETENCAO.titulares);
       somarContagens(total, c);
       chamadas++;
       restantes = restantesDe(c);
-    } while (restantes > 0 && agora().getTime() < limite);
+      andou = itensDe(c) > 0;
+    } while (restantes > 0 && andou && agora().getTime() < limite);
   } catch (erro) {
     await dep.filas.concluirExecucao(execucao, 'erro', 0, { chave: janela.chave, chamadas, ...total }, codigoDe(erro));
     throw erro;
   }
-  const itens = Object.entries(total)
-    .filter(([k, v]) => typeof v === 'number' && !['restantes', 'acessos_dado_pessoal_vencidos'].includes(k) && !k.endsWith('_adiados'))
-    .reduce((s, [, v]) => s + (v as number), 0);
+  const itens = itensDe(total);
   const detalhes = { chave: janela.chave, chamadas, abandonadas_fechadas: abandonadas, ...total };
   await dep.filas.concluirExecucao(execucao, restantesDe(total) > 0 ? 'parcial' : 'ok', itens, detalhes);
   return { itens, contagem: { situacao: 'executada', execucao_id: execucao, ...detalhes, ...pendencias } };

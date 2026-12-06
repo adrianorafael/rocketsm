@@ -165,7 +165,7 @@ if [ "$MODO" = migracoes ]; then
       || { echo "erro de SQL em catalogo.sql:" >&2; tail -20 "$TMP/catalogo.log" >&2; exit 1; }
   fi
   # Spec 0008: retenção, anonimização, pedidos e exportação do titular.
-  # Recebe tests/fixtures/lgpd-casos.json, o mesmo do Vitest (CT-L01). Por
+  # Recebe tests/fixtures/lgpd-casos.json, o mesmo do Vitest (CT-L07). Por
   # último: a retenção com o relógio adiantado anonimiza o que os arquivos
   # anteriores fecharam.
   if [ -f "$MIGRACOES/20261208100200_cria_anonimizacao_e_retencao.sql" ]; then

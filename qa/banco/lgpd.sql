@@ -7,9 +7,9 @@
 -- (lgpd_casos), o mesmo arquivo do Vitest. Fixtures próprias, com o prefixo
 -- f1000000 nos UUIDs.
 --
--- Prova 9 (provar-regressao.sh) espera que, com o filtro do titular
+-- Prova 9 (provar-regressao.sh, CT-L17) espera que, com o filtro do titular
 -- sabotado em exportar_meus_dados, falhem só LGP12a e LGP12b; a Prova 10
--- espera que, sem 20261208100100, falhem só LGP05h, LGP09l, LGP09m e
+-- (CT-L18) espera que, sem 20261208100100, falhem só LGP05h, LGP09l, LGP09m e
 -- LGP11a (trilha redigida e chave das tabelas novas).
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -31,7 +31,7 @@ select set_config('lgp.casos', :'lgpd_casos', false);
 update public.instalacao set mfa_obrigatorio_papeis = '{}';
 
 -- ---------------------------------------------------------------------
--- Paridade com a porta TypeScript (CT-L01)
+-- Paridade com a porta TypeScript (CT-L07)
 -- ---------------------------------------------------------------------
 select teste.ok('LGP01.' || n || ' corte: ' || (c ->> 'nome'),
   privado.corte_por_prazo((c ->> 'agora')::timestamptz, c ->> 'unidade', (c ->> 'prazo')::integer)
@@ -40,7 +40,7 @@ select teste.ok('LGP01.' || n || ' corte: ' || (c ->> 'nome'),
   from jsonb_array_elements(current_setting('lgp.casos')::jsonb -> 'cortes') with ordinality as x (c, n);
 
 -- ---------------------------------------------------------------------
--- Política de retenção e finalidades (CT-L02, CT-L03)
+-- Política de retenção e finalidades (CT-L16, RF-L01 a RF-L03)
 -- ---------------------------------------------------------------------
 select teste.ok('LGP02a doze categorias, cada uma com finalidade e prazo dentro dos limites',
   (select count(*) = 12 and bool_and(p.prazo between p.minimo and p.maximo)
@@ -144,7 +144,7 @@ select teste.ok('LGP00 fixtures: três INC fechados e os demais abertos',
   (select count(*) from public.tarefas where titulo like 'INC LGP %' and fechado_em is not null) = 3);
 
 -- ---------------------------------------------------------------------
--- RLS das tabelas novas (CT-L04)
+-- RLS das tabelas novas (CT-L16)
 -- ---------------------------------------------------------------------
 select teste.ok('LGP04a RLS ligada nas três tabelas novas',
   (select bool_and(relrowsecurity) and count(*) = 3 from pg_class
@@ -185,7 +185,7 @@ select teste.erro('LGP04n nem o administrador lê as pendências externas',
 reset role;
 
 -- ---------------------------------------------------------------------
--- RPCs de administração: prazo e base legal (CT-L05, CT-L06)
+-- RPCs de administração: prazo e base legal (CT-L16, RF-L02, RF-L03)
 -- ---------------------------------------------------------------------
 select teste.como(:'adm', 'aal1'); set role authenticated;
 select teste.erro('LGP05a alterar prazo exige aal2',
@@ -229,7 +229,7 @@ select teste.ok('LGP06e base legal com quem confirmou e quando, auditada',
 update public.politicas_retencao set prazo = 180 where categoria = 'notificacoes';
 
 -- ---------------------------------------------------------------------
--- Pseudônimo (CT-L07)
+-- Pseudônimo (CT-L16, RF-L08)
 -- ---------------------------------------------------------------------
 select teste.ok('LGP07a pseudônimo no formato da RN-612 e determinístico',
   privado.pseudonimo(:'saulo') ~ '^Pessoa anonimizada [0-9A-F]{4}$'
@@ -238,7 +238,7 @@ select teste.ok('LGP07b pessoas diferentes, pseudônimos diferentes',
   privado.pseudonimo(:'saulo') <> privado.pseudonimo(:'eli'));
 
 -- ---------------------------------------------------------------------
--- Pedidos do titular (CT-L14 a CT-L16)
+-- Pedidos do titular (CT-L16, RF-L14, RF-L15)
 -- ---------------------------------------------------------------------
 select set_config('request.jwt.claims', '', false);
 set role anon;
@@ -304,7 +304,7 @@ select teste.ok('LGP08s titular pede outra correção depois de fechada',
 reset role;
 
 -- ---------------------------------------------------------------------
--- Anonimização do titular (CT-L08 a CT-L10)
+-- Anonimização do titular (CT-L16, RF-L08, RF-L09, RF-L11)
 -- ---------------------------------------------------------------------
 select set_config('lgp.trilha_antes',
   (select count(*)::text from public.auditoria where tabela = 'perfis' and registro_id = :'saulo'), false);
@@ -395,7 +395,7 @@ select teste.ok('LGP09r pedido de eliminação fechado como atendido com a respo
   and (select anonimizado_em is not null from public.perfis where id = :'eli'));
 
 -- ---------------------------------------------------------------------
--- Anonimização de registro (CT-L11, CT-L12)
+-- Anonimização de registro (CT-L16, RF-L10, RF-L11)
 -- ---------------------------------------------------------------------
 select set_config('lgp.relogios', (select string_agg(row(r.*)::text, ';' order by r.id) from public.relogios_sla r
                                      where r.tarefa_id = :inc_anon), false);
@@ -444,7 +444,7 @@ select teste.ok('LGP11b a trilha antiga do registro fica, lida pela máscara',
                                        '{"descricao":"Titulo secreto LGP"}') = '{"lgpd":"mascarado"}'::jsonb);
 
 -- ---------------------------------------------------------------------
--- Exportação dos próprios dados (CT-L13; Prova 9: LGP12)
+-- Exportação dos próprios dados (CT-L16, RF-L12, RF-L13; Prova 9, CT-L17: LGP12)
 -- ---------------------------------------------------------------------
 insert into public.acessos_dado_pessoal (leitor_id, titular_id, recurso, finalidade)
 values (:'ag', :'ana', 'perfil_completo', 'Atendimento LGP'), (:'ana', :'ana', 'perfil_completo', 'Proprio LGP');
@@ -463,9 +463,15 @@ select teste.ok('LGP13b formato, perfil e preferências do titular',
   (select e ->> 'formato' = 'feedsm.meus-dados.v1' and e -> 'perfil' ->> 'email' = 'lgp03@exemplo.invalid' -- scan-secrets:allow (fixture fictícia)
           and e -> 'perfil' ->> 'id' = :'ana' and e ? 'preferencias' and jsonb_typeof(e -> 'papeis') = 'array'
      from (select current_setting('lgp.exp')::jsonb e) x));
-select teste.ok('LGP12a só os registros do titular',
+-- O agente alcança a fila inteira pela RLS (divergência 7): a exportação
+-- dele não leva nenhum registro que ele só atende.
+select teste.como(:'ag'); set role authenticated;
+select set_config('lgp.exp_ag', public.exportar_meus_dados()::text, false);
+reset role;
+select teste.ok('LGP12a só os registros do titular; quem só atende exporta nenhum',
   (select jsonb_agg(r ->> 'titulo') from jsonb_array_elements(current_setting('lgp.exp')::jsonb -> 'registros') r)
-    = '["INC LGP da Ana"]'::jsonb);
+    = '["INC LGP da Ana"]'::jsonb
+  and current_setting('lgp.exp_ag')::jsonb -> 'registros' = '[]'::jsonb);
 select teste.ok('LGP12b nada de registro, nota ou pessoa de terceiro',
   current_setting('lgp.exp') not like '%NOTA-DA-BIA%' and current_setting('lgp.exp') not like '%Bia LGP%'
   and current_setting('lgp.exp') not like '%Descricao da Bia%');
@@ -516,7 +522,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 
 -- ---------------------------------------------------------------------
--- Pendências externas (CT-L17)
+-- Pendências externas (CT-L16, RF-L07)
 -- ---------------------------------------------------------------------
 select set_config('lgp.pend', (select string_agg(id::text, ',') from privado.reservar_pendencias_lgpd(500, 60)), false);
 select teste.ok('LGP14a reserva devolve as abertas e não as entrega de novo dentro da reserva',
@@ -545,7 +551,7 @@ select teste.erro('LGP14e resultado fora da lista',
   format($q$select privado.concluir_pendencia_lgpd(%s, 'talvez')$q$, current_setting('lgp.p_auth')), '22023');
 
 -- ---------------------------------------------------------------------
--- Retenção por categoria, em lote e com limite (CT-L18, CT-L19)
+-- Retenção por categoria, em lote e com limite (CT-L16, RF-L05)
 -- ---------------------------------------------------------------------
 insert into public.eventos_limite (chave, criado_em) values
  ('lgp:velho1', now() - interval '2 days'), ('lgp:velho2', now() - interval '3 days'), ('lgp:novo', now());

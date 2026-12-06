@@ -41,11 +41,11 @@
 # verificações de autoaprovação: CAT08 e as da bateria e dos ataques que já
 # provavam a REV-002 (v002d, R002b, R002g), agora pela mesma função.
 #
-# Prova 9, spec 0008 (CT-L13): com o filtro do titular sabotado em
+# Prova 9, spec 0008 (CT-L17): com o filtro do titular sabotado em
 # exportar_meus_dados (cópia da migração 20261208100300), a exportação leva
 # registros e notas de terceiros e falham exatamente LGP12a e LGP12b.
 #
-# Prova 10, spec 0008 (ADR 0033 proposta): sem a migração 20261208100100, a
+# Prova 10, spec 0008 (CT-L18, ADR 0033 proposta): sem a migração 20261208100100, a
 # trilha volta a gravar nome, e-mail e conteúdo de perfil e registro
 # anonimizados e falham exatamente LGP05h, LGP09l, LGP09m e LGP11a.
 set -euo pipefail

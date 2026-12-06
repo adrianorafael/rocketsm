@@ -140,6 +140,21 @@ export function restantesDe(contagens: Record<string, unknown>): number {
 }
 
 /**
+ * Linhas apagadas e anonimizadas numa chamada (ou no acumulado): soma os
+ * números, fora `restantes`, a contagem de acessos vencidos (só sinalizada)
+ * e os `*_adiados`.
+ *
+ * @param contagens - O jsonb devolvido por `privado.executar_retencao`.
+ */
+export function itensDe(contagens: Record<string, unknown>): number {
+  let n = 0;
+  for (const [k, v] of Object.entries(contagens)) {
+    if (typeof v === 'number' && k !== 'restantes' && k !== 'acessos_dado_pessoal_vencidos' && !k.endsWith('_adiados')) n += v;
+  }
+  return n;
+}
+
+/**
  * Soma as contagens numéricas de várias chamadas; listas e textos ficam com
  * o valor da última (partições vencidas, por exemplo).
  *

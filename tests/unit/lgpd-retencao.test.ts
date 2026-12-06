@@ -2,7 +2,7 @@
 // RF-L01, RF-L02, RF-L04, RF-L06; CT-L01 a CT-L06).
 import { describe, expect, test } from 'vitest';
 import {
-  ACOES, corteDaPolitica, cortePara, INICIO_DA_JANELA, janelaDeRetencao, LIMITES_DA_RETENCAO, MENSAGENS_DE_RETENCAO,
+  ACOES, corteDaPolitica, cortePara, INICIO_DA_JANELA, itensDe, janelaDeRetencao, LIMITES_DA_RETENCAO, MENSAGENS_DE_RETENCAO,
   NOME_DO_JOB, restantesDe, somarContagens, UNIDADES, validarMudancaDePrazo, type PoliticaDeRetencao,
 } from '@/lib/dominio/lgpd/retencao';
 
@@ -79,6 +79,11 @@ describe('CT-L06 contagens das chamadas', () => {
     expect(restantesDe({ restantes: '3' })).toBe(0);
     expect(restantesDe({ restantes: Number.POSITIVE_INFINITY })).toBe(0);
     expect(restantesDe({})).toBe(0);
+  });
+  test('itens: soma o que andou, sem restantes, acessos vencidos, adiados nem listas', () => {
+    expect(itensDe({ eventos_limite: 2, registros_anonimizados: 1, registros_adiados: 9, titulares_adiados: 3, restantes: 7,
+      acessos_dado_pessoal_vencidos: 5, auditoria_particoes_vencidas: ['a'] })).toBe(3);
+    expect(itensDe({})).toBe(0);
   });
   test('soma números; restantes, acessos vencidos e listas ficam com o último', () => {
     const total: Record<string, unknown> = {};

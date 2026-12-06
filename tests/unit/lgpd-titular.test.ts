@@ -1,6 +1,7 @@
 // Direitos do titular no domínio: pedidos, prazo, atendimento, anonimização,
 // esquema estrito da exportação, nome do arquivo, entradas e estado da ação
 // (spec 0008: RF-L09, RF-L12, RF-L14 a RF-L16; CT-L08 a CT-L11).
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { ErroDeDominio, falha, sucesso } from '@/lib/dominio/erros';
 import {
@@ -109,6 +110,13 @@ function exportacao(extra: Record<string, unknown> = {}) {
 describe('CT-L11 esquema estrito da exportação e nome do arquivo (RF-L12)', () => {
   test('o formato v1 passa', () => {
     expect(EsquemaDaExportacao.safeParse(exportacao()).success).toBe(true);
+  });
+  test('a saída real da função no ensaio passa pelo esquema (paridade com o SQL)', () => {
+    const real = (JSON.parse(readFileSync('tests/fixtures/lgpd-exportacao.json', 'utf8')) as { exportacao: unknown }).exportacao;
+    const r = EsquemaDaExportacao.safeParse(real);
+    expect(r.error?.issues ?? []).toEqual([]);
+    expect(r.data?.registros.some((x) => x.notas_publicas.length > 0)).toBe(true);
+    expect(r.data?.acessos_de_terceiros).toHaveLength(1);
   });
   test('chave a mais em qualquer nível é recusada (nada de dado não previsto)', () => {
     expect(EsquemaDaExportacao.safeParse(exportacao({ notas_privadas: [] })).success).toBe(false);

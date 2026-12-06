@@ -206,7 +206,7 @@ RF-L14
 
 Na entrega da 0.7.0 (2026-12-06):
 
-- `npm test`: 669 testes; `npm run test:cobertura`: 100% de linhas, ramos, funções e instruções em `lib/dominio/{registros,integracoes,sla,filas,notificacoes,catalogo,requisicoes,aprovacoes,lgpd}`.
+- `npm test`: 672 testes; `npm run test:cobertura`: 100% de linhas, ramos, funções e instruções em `lib/dominio/{registros,integracoes,sla,filas,notificacoes,catalogo,requisicoes,aprovacoes,lgpd}`.
 - `npm run db:ensaio`: 1119 de 1119 (bateria 479, ataques 141, autenticação 42, registros 64, SLA 73, integrações 49, catálogo 146, LGPD 125), com as migrações aplicadas duas vezes.
 - `npm run db:ensaio:regressao`: as dez provas passam; a 9 derruba exatamente LGP12a e LGP12b, e a 10 exatamente LGP05h, LGP09l, LGP09m e LGP11a.
 - `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) e `npm run scan` limpos.
@@ -239,4 +239,7 @@ Na entrega da 0.7.0 (2026-12-06):
 6. **Pendências sem porta não são reservadas**: com a porta ausente (hoje, sempre), a etapa não reserva nada e conta `pendencias: sem_adaptador`; com porta, o objeto de bucket que ela não trata (a foto, sem bucket) volta sem gastar tentativa.
 7. **`mascarar_carga_auditoria(tabela, registro, tarefa, carga)`**: a assinatura leva também o id da tarefa, para mascarar a carga de qualquer linha de registro anonimizado (`{"lgpd": "mascarado"}`).
 8. **Fila como Server Action**: `lerFilaDePedidos` em `app/_acoes/privacidade.ts`, para administrador e auditor; as demais ações só para o administrador.
-9. **Numeração dos casos de teste**: LGP00 a LGP16 no ensaio (125 verificações); a Prova 10 derruba também LGP05h, porque a chave das tabelas novas na trilha (`codigo`, `categoria`) vem da mesma migração da redação.
+9. **Lote sem progresso para**: a etapa repete a chamada só enquanto a anterior apagou ou anonimizou alguma coisa; quando o que sobra está todo adiado (registro ligado a aberto, perfil com registro aberto), para na primeira chamada, sem gravar linhas `retencao.executar` repetidas.
+10. **Esquema da exportação conferido contra a saída real**: `tests/fixtures/lgpd-exportacao.json` é a saída de `exportar_meus_dados()` no ensaio, e o teste exige que o esquema estrito a aceite. Mudar a função exige regravar o arquivo.
+11. **Beneficiário de RITM na exportação**: coberto no ensaio só pela função `privado.respostas_para_titular` (LGP12z); o registro de RITM inteiro fica para o projeto (CT-L19) ou para quando o ensaio de catálogo expuser a fixture.
+12. **Numeração dos casos de teste**: LGP00 a LGP16 no ensaio (125 verificações); a Prova 10 derruba também LGP05h, porque a chave das tabelas novas na trilha (`codigo`, `categoria`) vem da mesma migração da redação.

@@ -1,0 +1,95 @@
+{
+  "descricao": "Saída real de public.exportar_meus_dados() no ensaio (qa/banco/lgpd.sql, titular Bia LGP), conferida pelo esquema estrito em tests/unit/lgpd-titular.test.ts. Mudar a função exige regravar este arquivo.",
+  "exportacao": {
+    "grupos": [],
+    "papeis": [
+      "solicitante"
+    ],
+    "perfil": {
+      "id": "f1000000-0000-0000-0000-000000000004",
+      "vip": false,
+      "nome": "Bia LGP",
+      "cargo": null,
+      "email": "lgp04\u0040exemplo.invalid",
+      "telefone": null,
+      "criado_em": "2026-12-06T03:46:09.468948+00:00",
+      "localidade": null,
+      "tem_gestor": false,
+      "departamento": null,
+      "nome_exibicao": null
+    },
+    "formato": "feedsm.meus-dados.v1",
+    "pedidos": [
+      {
+        "tipo": "informacao",
+        "campos": null,
+        "estado": "recebida",
+        "prazo_em": "2020-12-06T03:46:09.62328+00:00",
+        "resposta": "Pedido aberto antigo LGP",
+        "criado_em": "2020-12-06T03:46:09.62328+00:00",
+        "atendida_em": null,
+        "justificativa": null
+      }
+    ],
+    "gerado_em": "2026-12-06T04:08:14.986968+00:00",
+    "registros": [
+      {
+        "item": null,
+        "tipo": "incidente",
+        "estado": "novo",
+        "numero": "INC0000002",
+        "titulo": "INC LGP da Bia",
+        "criado_em": "2026-12-06T03:46:09.481611+00:00",
+        "descricao": "Descricao da Bia LGP",
+        "respostas": null,
+        "seu_papel": [
+          "solicitante"
+        ],
+        "fechado_em": null,
+        "prioridade": "P3",
+        "solicitante": "voce",
+        "beneficiario": null,
+        "resolvido_em": null,
+        "notas_publicas": [
+          {
+            "corpo": "NOTA-DA-BIA",
+            "autoria": "voce",
+            "criado_em": "2026-12-06T03:46:09.513193+00:00"
+          }
+        ]
+      },
+      {
+        "item": null,
+        "tipo": "incidente",
+        "estado": "fechado",
+        "numero": "INC0000006",
+        "titulo": "INC LGP ligado a PRB aberto",
+        "criado_em": "2026-12-06T03:46:09.481611+00:00",
+        "descricao": "Ligado LGP",
+        "respostas": null,
+        "seu_papel": [
+          "solicitante"
+        ],
+        "fechado_em": "2026-12-06T03:46:09.526164+00:00",
+        "prioridade": "P3",
+        "solicitante": "voce",
+        "beneficiario": null,
+        "resolvido_em": null,
+        "notas_publicas": []
+      }
+    ],
+    "preferencias": {
+      "fuso": null,
+      "tema": "sistema",
+      "densidade": "confortavel",
+      "pagina_inicial": "feed",
+      "painel_inicial": "meu_trabalho"
+    },
+    "acessos_de_terceiros": [
+      {
+        "recurso": "perfil_completo",
+        "acessado_em": "2026-12-06T04:08:14.960684+00:00"
+      }
+    ]
+  }
+}

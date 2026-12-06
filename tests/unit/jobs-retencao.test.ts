@@ -103,9 +103,16 @@ describe('lote e orçamento (RF-L05, RF-L06)', () => {
     expect(banco.execucoes[0]).toMatchObject({ resultado: 'parcial' });
   });
 
+  test('para quando a chamada não andou (só adiados), sem repetir a auditoria', async () => {
+    const { banco, r, dep } = cenario({ rodadas: [{ eventos_limite: 0, registros_adiados: 600, restantes: 600 }] });
+    await executarRetencaoDoDia(dep);
+    expect(r.chamadas).toHaveLength(1);
+    expect(banco.execucoes[0]).toMatchObject({ resultado: 'parcial', itens: 0 });
+  });
+
   test('o prazo do tique, menor que o orçamento, também para', async () => {
     const { r, dep, relogio } = cenario({ rodadas: [{ restantes: 5 }] });
-    r.repo.executar = async (agora) => { r.chamadas.push(agora); relogio.agora += 1_000; return { restantes: 5 }; };
+    r.repo.executar = async (agora) => { r.chamadas.push(agora); relogio.agora += 1_000; return { eventos_limite: 1, restantes: 5 }; };
     await executarRetencaoDoDia(dep, new Date(DEPOIS + 1_500));
     expect(r.chamadas).toHaveLength(2);
   });
