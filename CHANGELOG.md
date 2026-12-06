@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.3.1] - 2026-12-06
+
 ### Mudado
 - Um incidente passa a ser causado por no máximo um problema (RN-021): vincular um segundo problema é recusado com a orientação de desfazer o vínculo atual antes. Um problema continua aceitando vários incidentes, e o vínculo com mudança não muda.
 

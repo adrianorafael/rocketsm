@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.3.0` · **Última migração:** `20261205150100_cria_rpcs_de_registro` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.3.1` · **Última migração:** `20261206100000_limita_problema_por_incidente` · **Revisado em:** `2026-12-06`
 
 ---
 
