@@ -45,6 +45,18 @@ create function teste.origem(p_id text, p_prova text) returns void
 language sql as $$
   select set_config('feedsm.origem_id', p_id, true), set_config('feedsm.origem_prova', p_prova, true);
 $$;
+-- Autenticação da chave de API pela função vigente: a genérica
+-- `integracao_autenticar(text, text)` saiu na migração 20261206150000
+-- (spec 0006); o modo histórico (--docs) ainda só tem ela. Invoker: quem
+-- chama precisa do execute na função de verdade.
+create function teste.autenticar(p_prefixo text, p_chave text) returns bigint
+language plpgsql as $$
+begin
+  if to_regprocedure('public.integracao_autenticar_api(text, text, inet)') is not null then
+    return public.integracao_autenticar_api(p_prefixo, p_chave, null);
+  end if;
+  return public.integracao_autenticar(p_prefixo, p_chave);
+end $$;
 grant execute on all functions in schema teste to public;
 -- REV-031: executa um insert na fila de saída e devolve o estado gravado
 -- ('bloqueada_nota_privada', 'pendente'...) ou 'erro <sqlstate>'.

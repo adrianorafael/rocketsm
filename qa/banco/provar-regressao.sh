@@ -28,6 +28,8 @@
 # qualquer tipo de origem (cópia da migração 20261206140000 sem o filtro de
 # tipo e modo), falha exatamente INT02, o token de webhook usado como chave
 # da API; com o filtro, passa.
+# Prova 6, spec 0006: sem a migração 20261206150000, a autenticação genérica
+# antiga continua no banco e falha exatamente INT45.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -123,7 +125,7 @@ echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"
 DESPACHO="20261206120000_cria_despacho_e_agenda_de_jobs.sql"
 ESPERADAS4="DSP12 DSP13 DSP15 DSP16"
 PASTA4="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao4.XXXXXX")"
-trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3" "$PASTA4" "${PASTA5:-}"' EXIT
+trap 'rm -rf "$PASTA" "$PASTA2" "$PASTA3" "$PASTA4" "${PASTA5:-}" "${PASTA6:-}"' EXIT
 chmod 755 "$PASTA4"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA4/"
 sed -i "s/('pendente', 'falhou', 'enviando')/('pendente', 'falhou', 'enviando', 'bloqueada_nota_privada')/g" "$PASTA4/$DESPACHO"
@@ -174,3 +176,30 @@ if [ "$CODIGO5" -eq 0 ] || [ "$FALHAS5" != "$ESPERADAS5" ] || [ -n "$OUTRAS5" ];
   exit 1
 fi
 echo "✅ o token de webhook não autentica na API, e o ensaio prova"
+
+# Prova 6 (spec 0006, autenticação genérica removida).
+REMOCAO="20261206150000_remove_autenticacao_generica_da_integracao.sql"
+ESPERADAS6="INT45"
+PASTA6="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao6.XXXXXX")"
+chmod 755 "$PASTA6"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA6/"
+[ -f "$PASTA6/$REMOCAO" ] || { echo "❌ a migração $REMOCAO não está na pasta" >&2; exit 1; }
+rm "$PASTA6/$REMOCAO"
+chmod 644 "$PASTA6"/*.sql
+
+set +e
+SAIDA6="$(MIGRACOES="$PASTA6" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO6=$?
+set -e
+rm -rf "$PASTA6"
+
+FALHAS6="$(printf '%s\n' "$SAIDA6" | sed -n 's/^FALHOU: \([A-Z]*[0-9]*\) .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA6" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem $REMOCAO, falharam: ${FALHAS6:-nenhuma}"
+
+if [ "$CODIGO6" -eq 0 ] || [ "$FALHAS6" != "$ESPERADAS6" ]; then
+  echo "❌ esperado: falhar exatamente $ESPERADAS6" >&2
+  printf '%s\n' "$SAIDA6" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a autenticação genérica que aceitava token de webhook não existe mais, e o ensaio prova"

@@ -294,7 +294,7 @@ select teste.origem('x; drop', 'chave-1');
 select teste.ok('i11 valor invalido no GUC nega', (select count(*) from public.tarefas) = 0);
 commit;
 begin;
-select teste.ok('i12 autenticar com hash correto devolve a origem', public.integracao_autenticar('AAAA0001', 'chave-1') = 1);
+select teste.ok('i12 autenticar com hash correto devolve a origem', teste.autenticar('AAAA0001', 'chave-1') = 1);
 select teste.ok('i13 autenticar grava a origem na transacao', current_setting('feedsm.origem_id', true) = '1');
 select teste.ok('i14 origem 1 ve o INC 10 do grupo Infra', (select count(*) from public.tarefas where id = 10) = 1);
 select teste.ok('i15 origem 1 nao le nota privada (sem escopo)', (select count(*) from public.notas_privadas where tarefa_id = 10) = 0);
@@ -329,7 +329,7 @@ select teste.erro('i29 fila de entrada de outra origem recusada',
   $q$insert into public.entregas_recebidas (origem_id, corpo, tamanho_bytes) values (2, '{}', 2)$q$);
 commit;
 begin;
-select teste.ok('i30 autenticar com hash errado devolve nulo', public.integracao_autenticar('AAAA0001', 'errada') is null);
+select teste.ok('i30 autenticar com hash errado devolve nulo', teste.autenticar('AAAA0001', 'errada') is null);
 select teste.ok('i31 e nada aparece', (select count(*) from public.tarefas) = 0);
 commit;
 reset role;
@@ -339,7 +339,7 @@ select teste.ok('i32 INC da integracao auditado como integracao',
 select teste.ok('i33 papel de integracao sem BYPASSRLS',
   (select not rolbypassrls from pg_roles where rolname = 'feedsm_integracao'));
 select teste.como(:'julia'); set role authenticated;
-select teste.erro('i34 usuario nao chama integracao_autenticar', $q$select public.integracao_autenticar('AAAA0001', 'chave-1')$q$);
+select teste.erro('i34 usuario nao chama integracao_autenticar', $q$select teste.autenticar('AAAA0001', 'chave-1')$q$);
 reset role;
 
 -- =====================================================================
@@ -1223,7 +1223,7 @@ select teste.origem('2', 'chave-2');
 select teste.ok('v008c REV-008 com a prova da credencial vale (gemeo)', privado.origem_atual() = 2);
 commit;
 begin;
-select teste.ok('v016a autentica a origem Pedidos API', public.integracao_autenticar('AAAA0005', 'chave-5') is not null);
+select teste.ok('v016a autentica a origem Pedidos API', teste.autenticar('AAAA0005', 'chave-5') is not null);
 select teste.erro('v016b REV-016 RITM sob REQ de usuario recusado',
   format($q$insert into public.tarefas (tipo, pai_id, estado, titulo, solicitante_id, canal_abertura, origem_integracao_id)
      values ('item_requisicao', 1, 'aberto', 'RITM injetado pela API na REQ da Paula', '00000000-0000-0000-0000-000000000010', 'api', %s)$q$,

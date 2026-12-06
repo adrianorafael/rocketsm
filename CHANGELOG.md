@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não publicado]
 
+### Segurança
+- Removida a função antiga de autenticação genérica das integrações, que aceitava o token de um webhook como chave da API. A API e o webhook já usavam as funções por tipo.
+
+### Migrações
+- `20261206150000_remove_autenticacao_generica_da_integracao.sql` (spec 0006): revoga e remove `public.integracao_autenticar(text, text)`. Idempotente; nenhuma tabela, coluna ou política muda.
+
 ## [0.5.0] - 2026-12-06
 
 ### Adicionado

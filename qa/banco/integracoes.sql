@@ -332,6 +332,10 @@ select teste.erro('INT42 o papel de integração não cria origem',
   $q$select public.criar_origem_integracao('INT w', 'api_rest', 'INTA0096', sha256('k'::bytea), null,
     '{incidentes:ler}', false, null, null, null, 365, null, null, false)$q$);
 reset role;
+select teste.ok('INT45 a autenticação genérica antiga não existe mais (migração 20261206150000)',
+  to_regprocedure('public.integracao_autenticar(text, text)') is null
+  and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                   where n.nspname = 'public' and p.proname = 'integracao_autenticar'));
 select teste.ok('INT43 anon e authenticated sem execução nas funções novas da integração',
   not has_function_privilege('anon', 'public.integracao_processar_alerta(jsonb, bigint)', 'execute')
   and not has_function_privilege('authenticated', 'public.integracao_criar_incidente(jsonb)', 'execute')
