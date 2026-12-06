@@ -572,7 +572,7 @@ Regras de referência: `03-regras-de-negocio/incidentes.md` (RN-150 a RN-199), `
 - **Fase:** MVP
 - **Papéis:** agente, coordenador, solicitante
 - **Regras:** RN-158, RN-162, RN-165, RN-166, RN-170, RN-171 (incidentes); `04-workflows/workflows-por-tipo.md`
-- **Descrição:** transições permitidas no MVP: as de `04-workflows/workflows-por-tipo.md`: `novo` para `em_atendimento` (ao assumir ou ao primeiro trabalho), `novo` ou `em_atendimento` para `em_espera` (com motivo), `em_espera` para `em_atendimento`, `novo`, `em_atendimento` ou `em_espera` para `resolvido` (com código e nota de resolução), `resolvido` para `em_atendimento` (reabertura), `resolvido` para `fechado` (confirmação ou prazo), `novo`, `em_atendimento` ou `em_espera` para `cancelado` (com motivo, pelo agente ou pelo próprio solicitante, RN-161). `resolvido` não vai a `cancelado`. Transição fora da lista é recusada no servidor. (Ajustado pela P-052.)
+- **Descrição:** transições permitidas no MVP, as de `04-workflows/workflows-por-tipo.md`: `novo` para `em_atendimento` (ao assumir ou ao primeiro trabalho), `novo` ou `em_atendimento` para `em_espera` (com motivo), `em_espera` para `em_atendimento`, `novo`, `em_atendimento` ou `em_espera` para `resolvido` (com código e nota de resolução), `resolvido` para `em_atendimento` (reabertura), `resolvido` para `fechado` (confirmação ou prazo), `novo`, `em_atendimento` ou `em_espera` para `cancelado` (com motivo, pelo agente ou pelo próprio solicitante, RN-161). `resolvido` não vai a `cancelado`. Transição fora da lista é recusada no servidor. (Ajustado pela P-052.)
 
 **Critérios de aceite**
 
