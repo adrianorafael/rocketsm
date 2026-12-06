@@ -6,7 +6,7 @@ Data de referência: 05/12/2026. Etapa 3A.
 
 ## 1. Como os tokens se organizam
 
-São 9 coleções de variáveis e 209 variáveis no total.
+São 9 coleções de variáveis e 212 variáveis no total.
 
 | Coleção | Variáveis | Modos | Conteúdo |
 |---|---|---|---|
@@ -17,7 +17,7 @@ São 9 coleções de variáveis e 209 variáveis no total.
 | `tipo` | 23 | valor | Famílias, tamanhos, alturas de linha e pesos. |
 | `elevacao` | 6 | valor | Deslocamento e desfoque das três sombras. |
 | `densidade` | 10 | confortavel, compacta | Alturas, paddings e texto que mudam com a densidade. |
-| `layout` | 19 | valor | Breakpoints, larguras máximas, alvos mínimos e, desde a 3B-4a, larguras de coluna, navegação, modal, kanban e a largura mínima da mensagem da `FaixaAviso` (seção 11). |
+| `layout` | 22 | valor | Breakpoints, larguras máximas, alvos mínimos e, desde a 3B-4a, larguras de coluna, navegação, modal, kanban e a largura mínima da mensagem da `FaixaAviso`; na 3B-4d, a coluna lateral compacta e duas larguras de diálogo (seção 11). |
 | `movimento` | 7 | valor | Durações e curvas. |
 
 Regras de uso:
@@ -509,6 +509,21 @@ Na densidade compacta o alvo cai para 32 px, acima dos 24 px exigidos pela WCAG 
 | `kanban/coluna` | 264 px | `--layout-kanban-coluna` | Coluna de largura fixa do quadro que rola na horizontal (TELA-103, TELA-104) (3B-4a) |
 | `kanban/coluna-larga` | 280 px | `--layout-kanban-coluna-larga` | Largura padrão de `ColunaKanbanCabecalho`, `CartaoQuadro` e `CartaoKanban` (3B-4a) |
 | `aviso/mensagem-minima` | 200 px | `--layout-aviso-mensagem-minima` | Largura mínima da mensagem da `FaixaAviso` antes de a ação descer de linha (3B-4a) |
+| `coluna/lateral-compacta` | 320 px | `--layout-coluna-lateral-compacta` | Coluna lateral das telas compactas: painel de resumo dos detalhes do atendimento, coluna de apoio das páginas de registro, delegação da TELA-111 e coluna lateral da administração (3B-4d) |
+| `modal/largura-media` | 560 px | `--layout-modal-largura-media` | Diálogo com formulário curto: motivo, prioridade, escalar, cancelar, tarefa avulsa, cadastro simples; também a coluna da TELA-040 (3B-4d) |
+| `modal/largura-larga` | 640 px | `--layout-modal-largura-larga` | Diálogo com formulário longo ou com valor exibido uma única vez: criação rápida, token, senha nova, serviço (3B-4d) |
+
+**Qual largura vale onde (3B-4d).** Duas colunas laterais e três larguras de diálogo, cada uma com um uso:
+
+| Largura | Variável | Onde vale |
+| --- | --- | --- |
+| 384 px | `coluna/lateral` | Portal, em densidade confortável: resumo do pedido e do serviço, artigos sugeridos, "Sobre o feed" e o painel lateral da TELA-037. É a largura do PADRAO-03 quando o detalhe é do portal |
+| 320 px | `coluna/lateral-compacta` | Atendimento e administração, em densidade compacta: resumo dos detalhes (TELA-105 a 109, 119 a 128), coluna lateral das páginas de registro (TELA-116 a 118, 125, 127), delegação (TELA-111) e coluna lateral das telas da administração |
+| 480 px | `modal/largura` | Confirmação simples sem formulário, pelo componente `Modal`, e o diálogo do coordenador da TELA-102 |
+| 560 px | `modal/largura-media` | Diálogo com um a três campos (motivo, prioridade, escalar, cancelar, tarefa avulsa, categoria, departamento, anonimizar) |
+| 640 px | `modal/largura-larga` | Diálogo com formulário longo ou com valor mostrado uma única vez (criação rápida da TELA-112, token da TELA-229, senha nova da TELA-238, serviço da TELA-243, cancelar pedido da TELA-038). A coluna única de confirmação de página (TELA-042, TELA-115) continua em `coluna/media`, que tem o mesmo valor e outro uso |
+
+Na 3B-4d as larguras de 320, 560 e 640 px foram ligadas em todos os quadros das páginas 05 a 07 que as usavam (117 nós; o diálogo `123:21612` da TELA-039, que tinha 520 px, passou a 560 px, e as cinco colunas laterais da TELA-037 passaram de 320 para 384 px, por ser tela do portal). Ficam soltas de propósito: as larguras padrão dos componentes na página 03 (campos de formulário com 320 px, notas e feed com 560 px, `ItemAprovacao` e `Esqueleto` de linha com 640 px), que são o tamanho inicial da instância e não um quadro de tela; as sete instâncias de `Selecao` com 320 px dos filtros da TELA-020 e da região da TELA-025, que são largura de campo; e o título de 320 px que abraça o texto na TELA-102 (`46:6668`).
 
 O breakpoint `sm` do Tailwind (640 px) não é usado: propor `--breakpoint-sm: initial` para removê-lo e evitar uso por engano.
 

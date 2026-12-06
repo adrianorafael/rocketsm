@@ -295,7 +295,7 @@ Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título
 
 | Heurística | Como a tela atende |
 |---|---|
-| H1 | O resumo mostra estado, prioridade e SLA atuais; depois de assumir, a página confirma com o nome de quem assumiu. |
+| H1 | O resumo mostra estado, prioridade e SLA atuais; depois de assumir, a página confirma com o nome de quem assumiu. Desde a 3B-4d o exemplo é o INC0004527 (P2, aberto hoje às 13:58, "Ninguém ainda" como responsável, no prazo, vence na segunda, 07/12, às 11:58), para não contradizer o INC0004512, que já tem responsável nas outras telas (P-057). |
 | H2 | Verbo do dia a dia: `Assumir`, `Abrir sem assumir`, `Abrir o incidente`. |
 | H3 | Nada acontece ao abrir o link; `Cancelar` volta sem alterar o registro. |
 | H4 | Mesmo resumo e etiquetas do detalhe do incidente. |
