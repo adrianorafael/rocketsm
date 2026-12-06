@@ -25,7 +25,7 @@ npm run check:env               # confere as variáveis (o build também confere
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                    # os quatro scanners de scripts/scan/
 npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem a migração que o corrige
-npm run db:ensaio               # qa/banco/rodar.sh: migrações + 662 verificações de RLS e autenticação num Postgres 16 local
+npm run db:ensaio               # qa/banco/rodar.sh: migrações + 721 verificações de RLS, autenticação e registros num Postgres 16 local
 ```
 
 Banco: as migrações em `supabase/migrations/` são a fonte canônica. Os comandos `db:migrate`, `db:status`, `db:tipos` e `db:reset:local` usam o Supabase CLI e exigem um projeto vinculado ou o stack local (Docker). Ver [qa/banco/README.md](qa/banco/README.md) e a [spec 0002](specs/0002-banco-e-rls.md). Autenticação e autorização no servidor: [spec 0003](specs/0003-autenticacao-e-autorizacao.md).

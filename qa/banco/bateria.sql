@@ -255,7 +255,10 @@ select teste.ok('p3 solicitante nao le nota privada (direto e por juncao)',
   (select count(n.id) from public.tarefas t left join public.notas_privadas n on n.tarefa_id = t.id where t.id = 7) = 0);
 select teste.ok('p4 solicitante ve o proprio INC', (select count(*) from public.tarefas where id = 7) = 1);
 select teste.ok('p5 solicitante nao ve evento interno', (select count(*) from public.eventos_atividade where visibilidade = 'interna') = 0);
-select teste.ok('p6 solicitante ve evento publico', (select count(*) from public.eventos_atividade where visibilidade = 'publica') = 1);
+-- Spec 0004: os gatilhos também gravam eventos públicos (criação do INC, nota
+-- pública); a verificação olha o evento da fixture.
+select teste.ok('p6 solicitante ve evento publico',
+  (select count(*) from public.eventos_atividade where visibilidade = 'publica' and resumo = 'Estamos verificando') = 1);
 select teste.ok('p7 autor da nota vem da sessao', (select bool_and(autor_id = auth.uid()) from public.notas_publicas where corpo = 'Obrigada'));
 select teste.erro('p8 solicitante nao muda a propria coluna vip', $q$update public.perfis set vip = true where id = auth.uid()$q$);
 select teste.ok('p9 solicitante muda tema e densidade', teste.exec($q$update public.perfis set tema = 'escuro', densidade = 'compacta' where id = auth.uid()$q$) = 1);
@@ -699,9 +702,12 @@ update public.membros_grupo set eh_coordenador = true where grupo_id = 1 and usu
 begin;
 insert into public.tarefas (tipo, estado, titulo, prioridade, solicitante_id, grupo_atribuido_id, criado_em)
 values ('incidente', 'novo', 'Switch do andar 2 sem energia', 'P1', :'mariana', 1, now() - interval '20 minutes');
+-- Spec 0004: todo registro nasce no estado inicial do tipo; o INC entra em
+-- atendimento por transição, na mesma transação.
 insert into public.tarefas (tipo, estado, titulo, prioridade, solicitante_id, grupo_atribuido_id, responsavel_id, criado_em)
-values ('incidente', 'em_atendimento', 'Wi-Fi da recepção caiu', 'P1', :'mariana', 1, :'nina', now() - interval '20 minutes');
+values ('incidente', 'novo', 'Wi-Fi da recepção caiu', 'P1', :'mariana', 1, :'nina', now() - interval '20 minutes');
 insert into public.incidentes (id) select id from public.tarefas where titulo in ('Switch do andar 2 sem energia', 'Wi-Fi da recepção caiu');
+update public.tarefas set estado = 'em_atendimento' where titulo = 'Wi-Fi da recepção caiu';
 commit;
 select privado.avaliar_slas();
 select privado.avaliar_slas();
@@ -1513,7 +1519,8 @@ select teste.ok('w014j REV-014 na instalacao dedicada o filtro some (gemeo)',
 reset role;
 update public.instalacao set demo_dedicada = false;
 -- Catálogo: toda tabela com leitura para authenticated tem a restritiva do
--- lote ou está na lista de configuração compartilhada de politicas-rls.md 5.15.
+-- lote ou está na lista de configuração compartilhada de politicas-rls.md 5.15
+-- (mais o grafo de estados da spec 0004, configuração igual a estados_por_tipo).
 select teste.ok('w014k REV-014 catalogo: nenhuma tabela com leitura para authenticated sem filtro do lote',
   not exists (
     select 1 from pg_policies p
@@ -1523,7 +1530,7 @@ select teste.ok('w014k REV-014 catalogo: nenhuma tabela com leitura para authent
          'categorias_registro', 'codigos_resolucao', 'definicoes_sla', 'estados_por_tipo', 'feriados',
          'horarios_expediente', 'instalacao', 'matriz_prioridade', 'motivos_cancelamento',
          'motivos_espera', 'slugs_antigos_portal', 'itens_catalogo_portais',
-         'artigos_portais', 'itens_carrinho', 'versoes_formulario')
+         'artigos_portais', 'itens_carrinho', 'versoes_formulario', 'transicoes_estado')
        and not exists (select 1 from pg_policies r
                         where r.schemaname = 'public' and r.tablename = p.tablename
                           and r.permissive = 'RESTRICTIVE' and r.cmd in ('SELECT', 'ALL')

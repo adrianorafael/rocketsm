@@ -59,6 +59,8 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - A CSP com nonce só funciona com renderização dinâmica: `app/layout.tsx` chama `await connection()`.
 - `scripts/seed.ts` roda direto no Node (remoção de tipos): sem o apelido `@/`, sem `lib/env.ts` e só com sintaxe de tipo apagável.
 - O ensaio do banco (`qa/banco/rodar.sh`) roda com stubs do Supabase: papéis, Storage, Realtime e gancho de token reais ficam a verificar num projeto.
+- Todo registro nasce no estado inicial do tipo e só muda de estado pelas arestas de `public.transicoes_estado` (spec 0004), inclusive como dono: fixture que precisa de um INC em atendimento insere `novo` e faz a transição na mesma transação. O grafo é o de `lib/dominio/registros/maquina.ts`; mudar um exige mudar o outro (`tests/unit/registros-paridade.test.ts`).
+- RPC `security invoker` que insere em `tarefas` não usa `returning`: a política de leitura relê a linha por função, que não a enxerga no mesmo comando. O id vem de `currval(pg_get_serial_sequence('public.tarefas', 'id'))`.
 
 ## Comandos
 
@@ -68,8 +70,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 662 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # os ataques da spec 0003 falham sem a migração que os corrige
+npm run db:ensaio                # migrações + 721 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # os ataques das specs 0003 e 0004 falham sem a correção que testam
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

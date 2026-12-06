@@ -134,11 +134,18 @@ if [ "$MODO" = migracoes ]; then
   PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
     -f "$AQUI/autenticacao.sql" >"$TMP/autenticacao.log" 2>&1 \
     || { echo "erro de SQL em autenticacao.sql:" >&2; tail -20 "$TMP/autenticacao.log" >&2; exit 1; }
+  # Spec 0004: grafo de estados, eventos e RPCs de registros. Só quando as
+  # migrações da spec estão na pasta (provar-regressao.sh roda sem elas).
+  if [ -f "$MIGRACOES/20261205150100_cria_rpcs_de_registro.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/registros.sql" >"$TMP/registros.log" 2>&1 \
+      || { echo "erro de SQL em registros.sql:" >&2; tail -20 "$TMP/registros.log" >&2; exit 1; }
+  fi
 fi
 
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"

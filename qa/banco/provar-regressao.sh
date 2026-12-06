@@ -7,10 +7,14 @@
 # outro motivo.
 #
 # Uso: qa/banco/provar-regressao.sh
-# Hoje cobre o risco residual 1 da spec 0003: sem
+# Prova 1, risco residual 1 da spec 0003: sem
 # 20261205140000_protege_conclusao_de_senha_e_eventos_de_acesso.sql, quem chama
 # a RPC direto zera a marca de troca de senha sem trocar a senha, conclui o
 # bootstrap e forja eventos de login.
+# Prova 2, spec 0004: com as migrações todas, mas sem os gatilhos que
+# conferem a transição (removidos numa cópia da migração 20261205150000),
+# falham exatamente as verificações REG que dependem do banco recusar a
+# transição; com eles, passam.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,3 +48,32 @@ if [ "$CODIGO" -eq 0 ] || [ "$FALHAS" != "$ESPERADAS" ] || [ -n "$OUTRAS" ]; the
   exit 1
 fi
 echo "✅ os ataques passam sem a correção e são barrados com ela"
+
+# Prova 2 (spec 0004).
+GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
+ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
+PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
+trap 'rm -rf "$PASTA" "$PASTA2"' EXIT
+chmod 755 "$PASTA2"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA2/"
+printf '\n%s\n%s\n' 'drop trigger if exists trg_tarefas_transicao on public.tarefas;' \
+  'drop trigger if exists trg_aprovacoes_transicao on public.aprovacoes;' >>"$PASTA2/$GRAFO"
+chmod 644 "$PASTA2"/*.sql
+
+set +e
+SAIDA2="$(MIGRACOES="$PASTA2" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO2=$?
+set -e
+
+FALHAS2="$(printf '%s\n' "$SAIDA2" | sed -n 's/^FALHOU: \(REG[0-9]*\) .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')"
+OUTRAS2="$(printf '%s\n' "$SAIDA2" | grep '^FALHOU: ' | grep -v '^FALHOU: REG' || true)"
+echo "$SAIDA2" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem os gatilhos de transição, falharam: ${FALHAS2:-nenhuma}"
+
+if [ "$CODIGO2" -eq 0 ] || [ "$FALHAS2" != "$ESPERADAS2" ] || [ -n "$OUTRAS2" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS2" >&2
+  [ -n "$OUTRAS2" ] && echo "$OUTRAS2" >&2
+  printf '%s\n' "$SAIDA2" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o banco recusa a transição fora do grafo, e o ensaio prova"
