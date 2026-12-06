@@ -119,7 +119,7 @@ O e-mail do destinatário é lido de `perfis` na reserva e gravado em `fila_envi
 | CT-S53 a CT-S55 | `tests/unit/resend.test.ts`, `tests/unit/agenda-vercel.test.ts` | Requisição ao Resend com `fetch` falso (URL, cabeçalhos, chave de idempotência), classificação de 4xx, 429 e 5xx; `vercel.json` com o schedule `tique` e o alvo `path` |
 | SLA01 em diante | `qa/banco/sla.sql` | Fixtures contra o SQL, relógio pelos gatilhos, escalonamento, agenda do `pg_cron` (stub) |
 | DSP01 em diante | `qa/banco/sla.sql` | Reserva de eventos e envios, destinatários e supressão, agrupamento, conclusão, bloqueio, `execucoes_job` |
-| Prova 4 | `qa/banco/provar-regressao.sh` | Sem a migração desta spec, falham exatamente as verificações SLA e DSP que dependem dela |
+| Prova 4 | `qa/banco/provar-regressao.sh` | Com `reservar_envios` sabotada para aceitar `bloqueada_nota_privada`, falham exatamente DSP12, DSP13, DSP15 e DSP16 (REV-031) |
 
 ## 11. Impacto na documentação e no release
 
@@ -132,11 +132,13 @@ O e-mail do destinatário é lido de `perfis` na reserva e gravado em `fila_envi
 
 Na entrega (2026-12-06, versão 0.4.0):
 
-- `npm test`: 30 arquivos, 282 testes passando.
+- `npm test`: 30 arquivos, 283 testes passando.
 - `npm run test:cobertura`: domínio (`lib/dominio/registros`, `sla`, `filas`, `notificacoes`) a 100% de linhas, ramos, funções e comandos.
 - `npm run db:ensaio`: 795 de 795 (bateria 479, ataques 141, autenticação 42, registros 64, SLA e despacho 69).
 - `npm run db:ensaio:regressao`: as quatro provas passam; a Prova 4, com a reserva aceitando `bloqueada_nota_privada`, derruba exatamente DSP12, DSP13, DSP15 e DSP16.
 - Ensaio manual de `lib/dados/filas.ts` contra o Postgres local com as migrações e a bateria (descartado depois): 112 eventos despachados num tique, 12 envios pelo provedor falso, uma falha transitória reagendada e o mesmo `ce-id` recusado na segunda entrega. Achado corrigido: JSON vai como `::text::jsonb` (sem o `::text`, o driver manda `json` e o banco recebe uma string).
+- Critérios de aceite: 1 em `qa/banco/bateria.sql` r1 a r6 (o cenário de segunda e terça) e r11 e r12 (pelos gatilhos); 2 em SLA12 a SLA19; 3 em DSP02, DSP07 e CT-S32; 4 em CT-S22, CT-S35 e DSP21; 5 em CT-S37, DSP13 e na Prova 4; 6 em CT-S43, CT-S51 e DSP30; 7 em CT-S49 e CT-S50.
+- Concorrência de `avaliar_slas` entre o tique e o `pg_cron`: os dois laços usam `for update skip locked`; em read committed a linha liberada por outra execução é reavaliada contra `proximo_marco_em <= now()` e sai do laço, então o marco não dispara duas vezes (revisão de código, sem teste concorrente no ensaio).
 - `npm run lint`, `npm run typecheck`, `npm run build` e `npm run scan` limpos. Estado da CI: no relatório da entrega.
 
 ## 13. Questões em aberto

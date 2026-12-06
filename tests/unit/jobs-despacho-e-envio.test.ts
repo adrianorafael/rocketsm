@@ -252,6 +252,17 @@ describe('despacharAposCommit (CT-S45)', () => {
     expect(logs.at(-1)).toEqual(['info', 'job.pos_commit', { job: 'pos_commit', tarefa_id: 99, status: 204 }]);
   });
 
+  test('envio do pós-commit para antes de vencer a reserva', async () => {
+    const { banco, dep, email, relogio } = cenario();
+    banco.eventos.push(eventoDeExemplo({ tarefa: 10, prioridade: 'P1' }));
+    const enviar = email.enviar.bind(email);
+    email.enviar = async (...a) => { relogio.agora += 61_000; return enviar(...a); };
+    banco.eventos.push(eventoDeExemplo({ tarefa: 10, prioridade: 'P1' }));
+    await despacharAposCommit(dep, 10);
+    expect(email.chamadas).toHaveLength(1);
+    expect(banco.fila.map((l) => [l.estado, l.tentativas])).toEqual([['enviado', 1], ['pendente', 0]]);
+  });
+
   test('erro vai para o log e não lança', async () => {
     const { banco, dep, logs } = cenario();
     banco.falhas.despacho = Object.assign(new Error('x'), { code: '57014' });

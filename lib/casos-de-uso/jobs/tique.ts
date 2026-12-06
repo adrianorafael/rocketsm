@@ -35,6 +35,8 @@ export const CADENCIA_SEGUNDOS = { pro: 60, hobby: 900 } as const;
 /** Etapas de outras specs, registradas para o painel saber que ainda não rodam. */
 export const ETAPAS_PENDENTES = ['entradas', 'webhooks_saida', 'antivirus'] as const;
 const LOTES_DE_DESPACHO = 5;
+/** Prazo do envio no `after()`, menor que a reserva de 120 s de `reservar_envios`. */
+const PRAZO_POS_COMMIT_MS = 60_000;
 
 function codigoDe(erro: unknown): string {
   if (erro && typeof erro === 'object' && 'code' in erro && typeof erro.code === 'string') return erro.code.slice(0, 40);
@@ -108,12 +110,15 @@ export async function executarTique(
  * Despacho e envio de um registro logo após o commit da ação (RF-S12,
  * SD-102), chamado dentro de `after()`. Passa pelas mesmas reservas do tique:
  * nunca envia o que não foi reservado, e o que falhar fica para o tique.
+ * O envio para em 60 s, antes de vencer a reserva de 120 s: linha não
+ * alcançada volta a `pendente` e não corre o risco de sair duas vezes.
  * Nunca lança: erro vai para o log.
  */
 export async function despacharAposCommit(dep: DependenciasTique, tarefaId: number): Promise<void> {
   try {
     const d = await despacharEventos(dep, { lote: 20, tarefaId });
-    const e = await enviarPendentes(dep, { lote: 20, tarefaId });
+    const agora = dep.agora ?? (() => new Date());
+    const e = await enviarPendentes(dep, { lote: 20, tarefaId, prazo: new Date(agora().getTime() + PRAZO_POS_COMMIT_MS) });
     dep.log.info('job.pos_commit', { job: 'pos_commit', tarefa_id: tarefaId, status: d.eventos + e.enviados > 0 ? 200 : 204 });
   } catch (erro) {
     dep.log.erro('job.pos_commit', { job: 'pos_commit', tarefa_id: tarefaId, codigo_erro: codigoDe(erro) });
