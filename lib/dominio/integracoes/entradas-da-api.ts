@@ -26,9 +26,14 @@ export const EsquemaNovaNota = z.strictObject({
   texto: texto(1, 20_000, 'Envie o texto da nota, de 1 a 20.000 caracteres.'),
 });
 
-/** Número de INC (`NumeroIncidente`) e de qualquer registro (`/registros/{numero}/status`). */
-export const NUMERO_INCIDENTE = /^INC[0-9]{7}$/;
-export const NUMERO_REGISTRO = /^(REQ|RITM|SCTASK|INC|ITASK|PRB|PTASK|CHG|CTASK)[0-9]{7}$/;
+/**
+ * Número de INC (`NumeroIncidente`) e de qualquer registro
+ * (`/registros/{numero}/status`). O OpenAPI de 07 diz sete dígitos, mas
+ * `privado.gerar_numero` usa "no mínimo sete" (INC10000000 depois de
+ * INC9999999, bateria.sql): aceitamos de 7 a 12 (desvio 6 da spec).
+ */
+export const NUMERO_INCIDENTE = /^INC[0-9]{7,12}$/;
+export const NUMERO_REGISTRO = /^(REQ|RITM|SCTASK|INC|ITASK|PRB|PTASK|CHG|CTASK)[0-9]{7,12}$/;
 /** RN-559. */
 export const CHAVE_IDEMPOTENCIA = /^[A-Za-z0-9_-]{1,128}$/;
 

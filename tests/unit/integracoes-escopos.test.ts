@@ -29,6 +29,9 @@ describe('entradas da API', () => {
 
   test('CT-I29 número de INC, de registro e chave de idempotência', () => {
     expect(NUMERO_INCIDENTE.test('INC0000123')).toBe(true);
+    expect(NUMERO_INCIDENTE.test('INC10000000')).toBe(true); // depois de INC9999999 (gerar_numero)
+    expect(NUMERO_INCIDENTE.test('INC000012')).toBe(false);
+    expect(NUMERO_INCIDENTE.test(`INC${'1'.repeat(13)}`)).toBe(false);
     expect(NUMERO_INCIDENTE.test('inc0000123')).toBe(false);
     expect(NUMERO_INCIDENTE.test('REQ0000123')).toBe(false);
     expect(NUMERO_REGISTRO.test('SCTASK0000001')).toBe(true);

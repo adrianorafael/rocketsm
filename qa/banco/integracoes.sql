@@ -315,6 +315,19 @@ begin;
 select teste.ok('INT41 a origem criada autentica pelo webhook com o token devolvido',
   public.integracao_autenticar_webhook('whk_IntegraNova0009', 'token-novo-9', null) = current_setting('int.nova')::bigint);
 commit;
+-- A origem criada pela função (os argumentos que criarOrigemIntegracao manda
+-- para webhook: escopo incidentes:escrever e solicitante padrão) recebe e
+-- processa um alerta de verdade sob a RLS do papel.
+begin;
+select public.integracao_autenticar_webhook('whk_IntegraNova0009', 'token-novo-9', '203.0.113.9');
+select set_config('int.ent9', (public.integracao_registrar_entrega('{"alerts": []}', 14, '203.0.113.9') ->> 'id'), true);
+select set_config('int.r9', public.integracao_processar_alerta(
+  '{"status": "disparado", "chave_deduplicacao": "nova-9", "titulo": "Disco cheio no db-9"}', current_setting('int.ent9')::bigint)::text, true);
+select public.integracao_concluir_entrega(current_setting('int.ent9')::bigint, 'processada', null);
+select teste.ok('INT44 a origem criada pela função grava a entrega e cria o INC do alerta',
+  current_setting('int.r9')::jsonb ->> 'acao' = 'criado'
+  and (current_setting('int.r9')::jsonb ->> 'numero') like 'INC%');
+commit;
 select teste.erro('INT42 o papel de integração não cria origem',
   $q$select public.criar_origem_integracao('INT w', 'api_rest', 'INTA0096', sha256('k'::bytea), null,
     '{incidentes:ler}', false, null, null, null, 365, null, null, false)$q$);

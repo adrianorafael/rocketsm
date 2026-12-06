@@ -113,6 +113,7 @@ describe('repositório SQL', () => {
 });
 
 describe('criação de origem (RF-I21)', () => {
+  const SOLIC = 'd1000000-0000-4000-8000-000000000004';
   const gerador = { bytes: (n: number) => new Uint8Array(n).fill(7), resumo: (t: string) => `h(${t.length})` };
   function contexto(resposta: { ok: true; valor: number } | { ok: false; erro: unknown } = { ok: true, valor: 9 }) {
     const chamadas: unknown[] = [];
@@ -132,18 +133,18 @@ describe('criação de origem (RF-I21)', () => {
     expect(a.chamadas[0]).toMatchObject({ hashHex: `h(${chave.length})`, identificador: null, predefinicao: null, regras: null });
 
     const w = contexto();
-    const rw = await criarOrigemIntegracao(w.ctx, gerador, { nome: 'Alertmanager prod', tipo: 'alertmanager', escopos: ['incidentes:escrever'], autoResolver: true });
+    const rw = await criarOrigemIntegracao(w.ctx, gerador, { nome: 'Alertmanager prod', tipo: 'alertmanager', solicitantePadraoId: SOLIC, autoResolver: true });
     expect(rw.ok && rw.valor.credencial).toMatchObject({ tipo: 'webhook', caminho: expect.stringMatching(/^\/api\/v1\/webhooks\/entrada\/whk_[A-Za-z0-9]{16}$/) });
-    expect(w.chamadas[0]).toMatchObject({ predefinicao: 'alertmanager', escopos: [], autoResolver: true });
+    expect(w.chamadas[0]).toMatchObject({ predefinicao: 'alertmanager', escopos: ['incidentes:escrever'], solicitantePadraoId: SOLIC, autoResolver: true });
     expect((w.chamadas[0] as { regras: unknown }).regras).toBeTruthy();
     const token = rw.ok ? (rw.valor.credencial as { token: string }).token : '';
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(JSON.stringify(w.chamadas)).not.toContain(token);
 
     const g = contexto();
-    await criarOrigemIntegracao(g.ctx, gerador, { nome: 'Genérico', tipo: 'webhook_generico' });
+    await criarOrigemIntegracao(g.ctx, gerador, { nome: 'Genérico', tipo: 'webhook_generico', solicitantePadraoId: SOLIC });
     expect(g.chamadas[0]).toMatchObject({ predefinicao: null, regras: null });
-    await criarOrigemIntegracao(g.ctx, gerador, { nome: 'Genérico 2', tipo: 'webhook_generico', regras: { campos: { titulo: { caminho: '$.t' } } } });
+    await criarOrigemIntegracao(g.ctx, gerador, { nome: 'Genérico 2', tipo: 'webhook_generico', solicitantePadraoId: SOLIC, regras: { campos: { titulo: { caminho: '$.t' } } } });
     expect(g.chamadas[1]).toMatchObject({ predefinicao: 'generico' });
 
     // Recusas: escopo sensível, entrada inválida, regras na API, recusa do banco.
@@ -152,11 +153,12 @@ describe('criação de origem (RF-I21)', () => {
       { nome: 'Chat', tipo: 'api_rest' as const, escopos: ['chat:acoes' as const] },
       { nome: 'Com regras', tipo: 'api_rest' as const, regras: { campos: {} } },
       { nome: 'Validade', tipo: 'api_rest' as const, validadeDias: 999 },
+      { nome: 'Sem solicitante', tipo: 'alertmanager' as const },
     ]) expect((await criarOrigemIntegracao(contexto().ctx, gerador, e)).ok).toBe(false);
     const negada = contexto({ ok: false, erro: { codigo: 'sem_permissao' } });
     expect(await criarOrigemIntegracao(negada.ctx, gerador, { nome: 'Sem MFA', tipo: 'api_rest' })).toEqual({ ok: false, erro: { codigo: 'sem_permissao' } });
     const semBytes = { bytes: () => new Uint8Array(0), resumo: () => '' };
     await expect(criarOrigemIntegracao(contexto().ctx, semBytes, { nome: 'Sem bytes', tipo: 'api_rest' })).rejects.toThrow();
-    await expect(criarOrigemIntegracao(contexto().ctx, semBytes, { nome: 'Sem bytes', tipo: 'alertmanager' })).rejects.toThrow();
+    await expect(criarOrigemIntegracao(contexto().ctx, semBytes, { nome: 'Sem bytes', tipo: 'alertmanager', solicitantePadraoId: SOLIC })).rejects.toThrow();
   });
 });

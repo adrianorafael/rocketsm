@@ -38,6 +38,7 @@ export type CredencialCriada =
   | { tipo: 'webhook'; identificador: string; token: string; caminho: string };
 
 const MENSAGEM_INVALIDA = 'Confira o tipo, os escopos, os grupos e a validade da origem.';
+const MENSAGEM_SEM_SOLICITANTE = 'Escolha o solicitante padrão dos incidentes que o webhook abrir.';
 const MENSAGEM_SENSIVEL = 'Escopos de notas privadas e de ações de chat pedem aprovação própria e não são criados aqui.';
 
 /**
@@ -57,6 +58,9 @@ export async function criarOrigemIntegracao(
   if (e.escopos.some((s) => ESCOPOS_SENSIVEIS.includes(s))) return falha(new ErroDeDominio('entrada_invalida', MENSAGEM_SENSIVEL));
   const ehApi = e.tipo === 'api_rest';
   if (ehApi && e.regras) return falha(new ErroDeDominio('entrada_invalida', MENSAGEM_INVALIDA));
+  // O alerta vira INC pelo papel de integração: a política de `tarefas` pede
+  // `incidentes:escrever` e um solicitante (o padrão da origem).
+  if (!ehApi && !e.solicitantePadraoId) return falha(new ErroDeDominio('entrada_invalida', MENSAGEM_SEM_SOLICITANTE));
 
   let credencial: CredencialCriada;
   let segredo: string;
@@ -80,7 +84,7 @@ export async function criarOrigemIntegracao(
 
   const r = await contexto.dados.integracoes.criarOrigem({
     nome: e.nome, tipo: e.tipo, prefixo, hashHex: gerador.resumo(segredo), identificador,
-    escopos: ehApi ? e.escopos : [], todosOsGrupos: e.todosOsGrupos, grupos: e.grupos,
+    escopos: ehApi ? e.escopos : ['incidentes:escrever'], todosOsGrupos: e.todosOsGrupos, grupos: e.grupos,
     grupoPadraoId: e.grupoPadraoId, solicitantePadraoId: e.solicitantePadraoId, validadeDias: e.validadeDias,
     predefinicao: regras ? predefinicao : null, regras, autoResolver: e.autoResolver,
   });
