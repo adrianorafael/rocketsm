@@ -191,7 +191,12 @@ RF-C18
 
 ## 12. Evidências
 
-Preenchidas na entrega (seção "Desvios na implementação" e relatório).
+Na entrega da 0.6.0 (2026-12-07):
+
+- `npm test`: 587 testes; `npm run test:cobertura`: 100% de linhas, ramos, funções e instruções em `lib/dominio/{registros,integracoes,sla,filas,notificacoes,catalogo,requisicoes,aprovacoes}`.
+- `npm run db:ensaio`: 994 de 994 (bateria 479, ataques 141, autenticação 42, registros 64, SLA 73, integrações 49, catálogo 146), com as migrações aplicadas duas vezes.
+- `npm run db:ensaio:regressao`: as oito provas passam; a 7 derruba exatamente CAT06a, CAT06b e CAT06c, e a 8 exatamente CAT08a, CAT08b, R002b, R002g e v002d.
+- `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) e `npm run scan` limpos.
 
 ## 13. Questões em aberto
 
@@ -213,4 +218,13 @@ Preenchidas na entrega (seção "Desvios na implementação" e relatório).
 
 ## Desvios na implementação
 
-Preenchidos na entrega.
+1. **Variável sem `tipo`** vale `texto` em `privado.validar_respostas` e em `validarRespostas` (R10): as definições gravadas antes desta spec (inclusive as das fixtures da revisora) não têm o campo. Com tipo desconhecido, a variável continua recusada (`nao_suportado`).
+2. **Fixture do ataque R026** (`qa/banco/ataques/ataques.sql`): a linha do carrinho ganhou `respostas`, porque a submissão passou a validar contra a versão vigente (divergência 7). O ataque continua o mesmo; o comentário na linha explica.
+3. **`quantidade_maxima` padrão 1** nos itens existentes: item antigo aceita uma unidade por linha até o painel do catálogo ajustar. Aditivo (R10).
+4. **`from()` tipado como `unknown`** em `ClienteCatalogo` (`lib/dados/catalogo.ts`): comparar o construtor genérico do postgrest-js com um tipo estrutural estoura a profundidade do TypeScript (TS2589). O módulo estreita por dentro, com a forma conferida no cabeçalho.
+5. **Leituras sem Server Action**: `resumirCarrinho` (RF-C08, RF-C10) e `listarMinhasAprovacoes` (RF-C13) são casos de uso prontos para as telas; ação de leitura só faz sentido com a página (Server Component), que espera o design.
+6. **Despacho pós-commit**: as ações de catálogo não chamam o despacho imediato de `app/_acoes/registros.ts`, porque a submissão devolve números, não ids. Os eventos saem no tique seguinte (spec 0005).
+7. **Pedido de cancelamento** usa `public.adicionar_nota` (spec 0004), sem RPC nova; o caso de uso confere antes se a pessoa é solicitante ou beneficiária e se o item está aberto.
+8. **Formulário recusado na submissão**: o banco devolve linha, campo e código, sem o rótulo; a ação devolve o campo com uma mensagem genérica ("Este campo não vale mais como foi preenchido..."). Ao acrescentar ou alterar a linha, a mensagem é a do campo, com o rótulo.
+9. **Item fora do portal ao acrescentar**: o caso de uso não confere o portal do item; a linha grava (é dado da própria pessoa) e `privado.motivo_indisponivel` a marca `fora_do_portal`, e a submissão a pula (RN-075).
+10. **Numeração dos casos de teste**: os `describe` dos testes unitários seguem a tabela da seção 10 (CT-C14 a CT-C18 no carrinho, CT-C19 a CT-C22 nas requisições, CT-C23 a CT-C25 nas aprovações, CT-C27 a CT-C30 nos casos de uso).

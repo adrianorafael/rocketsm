@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.5.1` · **Última migração:** `20261206160000_fecha_entregas_presas` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.6.0` · **Última migração:** `20261207100200_cria_efeitos_de_aprovacao_e_tarefas` · **Revisado em:** `2026-12-07`
 
 ---
 
@@ -39,6 +39,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | O provedor de e-mail | Adaptador em `lib/integracoes/email/` que implementa `ProvedorEmail` | `tests/unit/resend.test.ts` |
 | Uma operação da API pública | `lib/casos-de-uso/integracoes/api.ts` (ordem: corpo, IP, credencial, escopo, limite, validação, idempotência, efeito); escopo em `lib/dominio/integracoes/escopos.ts`; corpo em `lib/dominio/integracoes/entradas-da-api.ts`; SQL em nova migração, invoker sob a RLS de `feedsm_integracao` | `tests/unit/integracoes-api.test.ts`, `qa/banco/integracoes.sql`, spec 0006 |
 | O webhook de entrada ou uma predefinição | `lib/casos-de-uso/integracoes/webhook.ts`; mapeador e JSONPath em `lib/dominio/integracoes/`; predefinição em `predefinicoes.ts` | `tests/unit/integracoes-mapeador.test.ts`, `tests/unit/integracoes-webhook.test.ts`, `npm run test:cobertura` |
+| O formulário dinâmico do item | `lib/dominio/catalogo/formulario.ts` e `privado.validar_respostas` em nova migração (as duas iguais) | `tests/fixtures/formulario-casos.json`, `tests/unit/catalogo-paridade.test.ts`, `qa/banco/catalogo.sql`, spec 0007 |
+| O limite ou a forma da linha do carrinho | `lib/dominio/catalogo/carrinho.ts` e o gatilho `trg_itens_carrinho_limite` ou `privado.motivo_indisponivel` em nova migração | `tests/unit/catalogo-carrinho.test.ts`, `qa/banco/catalogo.sql`, Prova 7 |
+| Uma ação de catálogo, pedido ou aprovação | `app/_acoes/catalogo.ts`, `lib/casos-de-uso/catalogo/`, `lib/dados/catalogo.ts` | `tests/unit/catalogo-casos-de-uso.test.ts` |
+| Quem aprova e o efeito da decisão | `privado.criar_aprovacoes_nivel`, `privado.resultado_do_nivel` e o gatilho `trg_aprovacoes_efeito`; a porta em `lib/dominio/aprovacoes/decisao.ts` | `tests/unit/aprovacoes.test.ts`, `qa/banco/catalogo.sql`, Prova 8 |
+| O avanço das SCTASK ou o estado da REQ | `privado.avancar_item_requisicao`, `privado.calcular_estado_requisicao`; a porta em `lib/dominio/requisicoes/fluxo.ts` | `tests/unit/requisicoes.test.ts`, `qa/banco/catalogo.sql` |
 
 ## 2. Rotina
 

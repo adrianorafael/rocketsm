@@ -66,6 +66,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - RPC `security invoker` que insere em `tarefas` não usa `returning`: a política de leitura relê a linha por função, que não a enxerga no mesmo comando. O id vem de `currval(pg_get_serial_sequence('public.tarefas', 'id'))`.
 - No `qa/banco`, `teste.ok('X', f() = 1 and g())` não garante a ordem: o Postgres pode avaliar `g()` antes de `f()`. Guarde o resultado da chamada com `set_config('int.x', ..., true)` e confira depois. Verificação dentro de transação com `rollback` some de `teste.r`: termine com `commit`. Cada arquivo do ensaio usa um prefixo de UUID próprio nas fixtures (`d1000000-...` em `integracoes.sql`) para não colidir com os outros.
 - A API e o webhook (spec 0006) autenticam na mesma transação do efeito (`lib/dados/integracao.ts`): nunca chame a conexão de fora dentro do callback de `sql.begin` (com `max: 1`, trava esperando a si mesma).
+- O formulário do item tem duas portas, `lib/dominio/catalogo/formulario.ts` e `privado.validar_respostas` (spec 0007), provadas pelas mesmas fixtures (`tests/fixtures/formulario-casos.json`, lidas por `tests/unit/catalogo-paridade.test.ts` e por `qa/banco/catalogo.sql` CAT01): mudar uma exige mudar a outra. Variável sem `tipo` vale `texto` nas duas (definições antigas).
+- A submissão revalida cada linha contra a versão VIGENTE do formulário (RN-064), não a da linha: fixture de carrinho precisa das respostas da versão atual (ver a linha do R026 em `qa/banco/ataques/ataques.sql`).
+- Fixture JSON com e-mail escreve `@` como `\u0040`: o `scan-secrets.sh` do pre-commit lê o conteúdo staged e não respeita `.secretscanignore` nesse modo.
+- Dias úteis de reabertura (PEND-027) vêm de `privado.dias_uteis_entre` pelo calendário do RITM, no contexto (`dias_uteis_desde_termino`); a porta `diasUteisEntre` em `lib/dominio/sla/calendario.ts` é provada pelo bloco `dias_uteis` de `tests/fixtures/sla-casos.json`.
+- O cliente do Supabase tipado não cabe num tipo estrutural de `from()` (TS2589): `lib/dados/catalogo.ts` declara `from(tabela): unknown` e estreita por dentro.
 - A política `tarefas_insert_integracao` pede `incidentes:escrever` e solicitante também para o webhook: origem de webhook sem os dois falha toda entrega.
 
 ## Comandos
@@ -76,8 +81,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 848 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # os ataques das specs 0003 e 0004 falham sem a correção que testam
+npm run db:ensaio                # migrações + 994 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # oito provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

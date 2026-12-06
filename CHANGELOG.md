@@ -12,6 +12,26 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.6.0] - 2026-12-07
+
+### Adicionado
+- Catálogo, carrinho, pedidos e aprovações no servidor, ainda sem tela (spec 0007): ler o portal pelo slug (inclusive como anônimo, com redirecionamento do slug antigo) e o formulário vigente do item; acrescentar, alterar e remover linhas do carrinho; resumo com disponibilidade e prazo típico em dias úteis; enviar o pedido com chave de idempotência e comentário; aprovar ou rejeitar; delegar aprovações por escopo; cancelar o próprio item ou o pedido inteiro; pedir cancelamento por comentário; informar que não foi atendido. Casos de uso em `lib/casos-de-uso/catalogo/` e Server Actions em `app/_acoes/catalogo.ts`.
+- Formulário dinâmico validado igual no servidor e no banco: variáveis condicionais, obrigatoriedade condicional, descarte do que está oculto ou fora da definição, tipos e limites, com o erro de cada campo em português.
+- Item "por pessoa": uma linha com até 25 pessoas vira um item de pedido por pessoa, cada um com as aprovações do próprio gestor.
+- Tarefas do modelo do item: etapas sequenciais e paralelas, obrigatórias e opcionais; o item conclui, ou fica não concluído, quando as tarefas terminam.
+
+### Mudado
+- O carrinho aceita até 20 linhas ou 50 itens; acima disso o banco recusa a gravação e o envio: "O carrinho aceita até 20 linhas ou 50 itens. Envie este pedido e comece outro."
+- Linha indisponível (item despublicado, sem permissão, pessoa inativa ou fora do público do item) fica no carrinho e é pulada no envio; formulário inválido aborta o envio inteiro, com a linha e o campo.
+- Quem pede e quem recebe nunca aprovam o próprio pedido: a aprovação vai para o substituto da regra RN-415, com a observação do motivo.
+- Rejeitar exige motivo de pelo menos 10 caracteres, também pelo chat.
+- O prazo de 5 dias úteis para reabrir (ou informar que não foi atendido) conta pelo calendário de expediente, com feriados (PEND-027).
+
+### Migrações
+- `20261207100000_cria_catalogo_carrinho_e_fluxo.sql`: colunas aditivas com padrão (`itens_catalogo.por_pessoa`, `aceita_outra_pessoa`, `quantidade_maxima`; `itens_carrinho.beneficiarios`, `atualizado_em`; `etapas_modelo_tarefas.obrigatoria`, com `grupo_id` passando a aceitar nulo; `tarefas_catalogo.obrigatoria`; `itens_requisicao.fluxo`; `requisicoes.chave_envio` e `comentario`; `delegacoes.itens_catalogo_ids` e `inclui_pendentes`), funções de validação do formulário, dias úteis e fluxo, e `public.portal_por_slug`, `formulario_do_item`, `disponibilidade_carrinho`. `public.submeter_carrinho(bigint, text)` dá lugar a `submeter_carrinho(bigint, text, uuid default null, text default null)`: a chamada antiga, com dois argumentos, continua funcionando (R10). O `delete from` do diff está dentro do corpo da função (limpa as linhas enviadas), não é migração destrutiva.
+- `20261207100100_limita_carrinho.sql`: gatilho `trg_itens_carrinho_limite`. Aditiva.
+- `20261207100200_cria_efeitos_de_aprovacao_e_tarefas.sql`: gatilhos de efeito da decisão, avanço das tarefas, cancelamento abaixo do item e prazo de reabertura; `decidir_aprovacao` e `decidir_aprovacao_pelo_chat` recriadas com a mesma assinatura; `criar_delegacao`, `minhas_aprovacoes`, `cancelar_meu_item`, `cancelar_minha_requisicao`, `informar_nao_atendido`; `contexto_de_acao` ganha `dias_uteis_desde_termino`. Aditiva.
+
 ## [0.5.1] - 2026-12-06
 
 ### Segurança
