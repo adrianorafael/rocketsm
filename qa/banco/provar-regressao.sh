@@ -40,6 +40,14 @@
 # 20261207100000), a APR vai à própria solicitante e falham exatamente as
 # verificações de autoaprovação: CAT08 e as da bateria e dos ataques que já
 # provavam a REV-002 (v002d, R002b, R002g), agora pela mesma função.
+#
+# Prova 9, spec 0008 (CT-L13): com o filtro do titular sabotado em
+# exportar_meus_dados (cópia da migração 20261208100300), a exportação leva
+# registros e notas de terceiros e falham exatamente LGP12a e LGP12b.
+#
+# Prova 10, spec 0008 (ADR 0033 proposta): sem a migração 20261208100100, a
+# trilha volta a gravar nome, e-mail e conteúdo de perfil e registro
+# anonimizados e falham exatamente LGP05h, LGP09l, LGP09m e LGP11a.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -267,3 +275,59 @@ if [ "$CODIGO8" -eq 0 ] || [ "$FALHAS8" != "$ESPERADAS8" ]; then
   exit 1
 fi
 echo "✅ solicitante e beneficiário nunca recebem a APR do próprio pedido, e o ensaio prova"
+
+# Prova 9 (spec 0008, exportação só do titular).
+EXPORTACAO="20261208100300_cria_exportacao_do_titular.sql"
+ESPERADAS9="LGP12a LGP12b"
+PASTA9="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao9.XXXXXX")"
+chmod 755 "$PASTA9"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA9/"
+sed -i 's/and (t.solicitante_id = v_uid or ir.beneficiario_id = v_uid)/and true/' "$PASTA9/$EXPORTACAO"
+grep -q '^       and true$' "$PASTA9/$EXPORTACAO" || { echo "❌ a sabotagem da Prova 9 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA9"/*.sql
+
+set +e
+SAIDA9="$(MIGRACOES="$PASTA9" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO9=$?
+set -e
+rm -rf "$PASTA9"
+
+FALHAS9="$(printf '%s\n' "$SAIDA9" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA9" | grep -E '^TOTAL=' | tail -1 || true
+echo "com o filtro do titular sabotado, falharam: ${FALHAS9:-nenhuma}"
+
+if [ "$CODIGO9" -eq 0 ] || [ "$FALHAS9" != "$ESPERADAS9" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS9" >&2
+  printf '%s\n' "$SAIDA9" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a exportação leva só os dados do titular, e o ensaio prova"
+
+# Prova 10 (spec 0008, trilha redigida).
+REDACAO="20261208100100"
+ESPERADAS10="LGP05h LGP09l LGP09m LGP11a"
+PASTA10="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao10.XXXXXX")"
+chmod 755 "$PASTA10"
+for f in "$RAIZ"/supabase/migrations/*.sql; do
+  n="$(basename "$f")"
+  [[ "$n" == "$REDACAO"_* ]] || cp "$f" "$PASTA10/$n"
+done
+[ ! -e "$PASTA10/${REDACAO}_redige_auditoria_anonimizada.sql" ] || { echo "❌ a Prova 10 não tirou a migração" >&2; exit 1; }
+chmod 644 "$PASTA10"/*.sql
+
+set +e
+SAIDA10="$(MIGRACOES="$PASTA10" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO10=$?
+set -e
+rm -rf "$PASTA10"
+
+FALHAS10="$(printf '%s\n' "$SAIDA10" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA10" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem $REDACAO, falharam: ${FALHAS10:-nenhuma}"
+
+if [ "$CODIGO10" -eq 0 ] || [ "$FALHAS10" != "$ESPERADAS10" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS10" >&2
+  printf '%s\n' "$SAIDA10" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a trilha de perfil e registro anonimizados sai redigida, e o ensaio prova"

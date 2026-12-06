@@ -1,0 +1,14 @@
+{
+  "descricao": "Cortes de retenção (spec 0008, RF-L04). Lidos por tests/unit/lgpd-paridade.test.ts e por qa/banco/lgpd.sql (privado.corte_por_prazo): mudar um exige mudar o outro.",
+  "cortes": [
+    { "nome": "cinco anos", "agora": "2026-12-06T10:00:00.000Z", "unidade": "anos", "prazo": 5, "esperado": "2021-12-06T10:00:00.000Z" },
+    { "nome": "um ano a partir de 29/02 cai em 28/02", "agora": "2024-02-29T12:00:00.000Z", "unidade": "anos", "prazo": 1, "esperado": "2023-02-28T12:00:00.000Z" },
+    { "nome": "quatro anos de 29/02 a 29/02", "agora": "2028-02-29T23:59:59.000Z", "unidade": "anos", "prazo": 4, "esperado": "2024-02-29T23:59:59.000Z" },
+    { "nome": "vinte anos", "agora": "2026-01-01T00:00:00.000Z", "unidade": "anos", "prazo": 20, "esperado": "2006-01-01T00:00:00.000Z" },
+    { "nome": "sete dias atravessando o fim de fevereiro", "agora": "2026-03-01T03:00:00.000Z", "unidade": "dias", "prazo": 7, "esperado": "2026-02-22T03:00:00.000Z" },
+    { "nome": "um dia", "agora": "2026-12-06T00:30:00.000Z", "unidade": "dias", "prazo": 1, "esperado": "2026-12-05T00:30:00.000Z" },
+    { "nome": "noventa dias atravessando o ano", "agora": "2026-01-15T00:00:00.000Z", "unidade": "dias", "prazo": 90, "esperado": "2025-10-17T00:00:00.000Z" },
+    { "nome": "horario com fuso vira UTC", "agora": "2026-06-10T21:30:00.000-03:00", "unidade": "dias", "prazo": 30, "esperado": "2026-05-12T00:30:00.000Z" },
+    { "nome": "setecentos e trinta dias em ano bissexto", "agora": "2025-03-01T00:00:00.000Z", "unidade": "dias", "prazo": 730, "esperado": "2023-03-02T00:00:00.000Z" }
+  ]
+}
