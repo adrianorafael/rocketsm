@@ -330,11 +330,30 @@ describe('Server Actions (CT-N21; RF-N17)', () => {
     expect(saidaDeLog.join('\n')).not.toContain('mensagem interna do banco');
   });
 
-  test('defeito que não é de dependência segue para o erro genérico do Next', async () => {
+  test('exceção do cliente vira falha de dependência; defeito de código segue para o erro genérico do Next', async () => {
+    const campos = { tarefaId: '7', versao: '3', motivoId: '1' };
     comoAgente();
-    const quebrado = { ...cliente, rpc: (nome: string, args?: Record<string, unknown>) => (nome === 'contexto_de_acao' ? Promise.reject(new TypeError('defeito')) : cliente.rpc(nome, args)) };
-    cliente = quebrado as typeof cliente;
-    await expect(m.acoes.cancelar(null, formulario({ tarefaId: '7', versao: '3', motivoId: '1' }))).rejects.toBeInstanceOf(FalhaDeDependencia);
+    const original = cliente;
+    const rejeita = (nome: string, args?: Record<string, unknown>) =>
+      nome === 'contexto_de_acao' ? Promise.reject(new Error('rede')) : original.rpc(nome, args);
+    cliente = { ...original, rpc: rejeita } as typeof cliente;
+    expect(await m.acoes.cancelar(null, formulario(campos))).toEqual({ ok: false, codigo: 'falha_de_dependencia', mensagem: MR.falhaDoBanco });
+    expect(saidaDeLog.join('\n')).toContain('registros.cancelamento_falhou');
+
+    comoAgente();
+    const base = cliente;
+    // Resposta cujo `error` lança: defeito fora da chamada ao banco, não FalhaDeDependencia.
+    const defeituosa = {
+      get error(): unknown {
+        throw new TypeError('defeito');
+      },
+      data: null,
+    };
+    const comDefeito = (nome: string, args?: Record<string, unknown>) =>
+      nome === 'contexto_de_acao' ? Promise.resolve(defeituosa) : base.rpc(nome, args);
+    cliente = { ...base, rpc: comDefeito } as typeof cliente;
+    await expect(m.acoes.cancelar(null, formulario(campos))).rejects.toBeInstanceOf(TypeError);
+    expect(chamadasDe(base, 'rpc:minha_autorizacao')).toHaveLength(1);
   });
 
   test('todas as ações respondem com a sessão certa', async () => {

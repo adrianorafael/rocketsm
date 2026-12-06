@@ -99,11 +99,11 @@ Nenhuma tela nem rota nova. Arquitetura (ADR 0025): `app/_acoes/registros.ts` ch
 
 | Item | Decisão |
 | --- | --- |
-| **Superfície** | Onze Server Actions (CSRF pela conferência de Origin do Next); onze RPCs novas, só `authenticated`; uma tabela de leitura |
+| **Superfície** | Dez Server Actions (CSRF pela conferência de Origin do Next); onze RPCs novas, só `authenticated` (`contexto_de_acao` é a leitura, sem ação própria); uma tabela de leitura |
 | **Autorização** | Papel do banco (`lib/sessao.ts`) para entrar na ação; `pode_atender_tarefa` e afins pelo `contexto_de_acao` para decidir; RLS e grants por coluna na gravação (RPC invoker) |
 | **Transição** | Domínio e banco. O gatilho vale para todo papel, inclusive o dono: as funções do sistema só gravam transições da tabela |
 | **Eventos** | Por gatilho `security definer`: gravação direta pela Data API também gera evento; `authenticated` continua sem insert em `eventos_atividade` |
-| **Nota privada** | Serializador único e teste de propriedade (CT-N20); RLS de `notas_privadas` inalterada |
+| **Nota privada** | Serializador único e teste de propriedade (CT-N16); RLS de `notas_privadas` inalterada |
 | **Desvio 1** (ADR proposta) | Confirmar, "não foi resolvido" e cancelar pelo solicitante são `security definer`: o solicitante não tem política de update em `tarefas`, e abrir uma política daria a ele os grants por coluna do atendente (prioridade, grupo). A função confere `auth.uid()` = solicitante, conta ativa, MFA e estado, e é atacada em `qa/banco/registros.sql` |
 | **Desvio 2** (ADR proposta) | Motivo de reatribuição sem coluna: a RPC grava `feedsm.motivo_reatribuicao` com `set_config(..., true)` e o gatilho o copia para `dados` do evento, o mesmo mecanismo de `feedsm.id_correlacao` |
 | **Desvio 3** (ADR proposta) | `privado.registrar_violacao_sla()` (spec 0002) recriada na migração `20261205150000`: em vez de gravar o próprio evento `atribuido`, marca o motivo `sla_violado` e deixa o gatilho de eventos gravar um só. Mesmo efeito, mesma assinatura; a bateria do SLA continua passando |
@@ -118,8 +118,8 @@ Nenhum campo novo. Notas e eventos já existiam; o evento guarda ids, nunca corp
 
 ```
 RF-N05
-  DADO o INC em novo
-  QUANDO a pessoa atualiza estado para fechado pela Data API
+  DADO o INC em resolvido
+  QUANDO a pessoa atualiza estado para cancelado pela Data API
   ENTÃO o banco recusa com 23514 e o estado não muda
 
 RF-N03
@@ -156,8 +156,8 @@ RF-N13
 | CT-N07 | RF-N01, RF-N04, RF-N05: semente da migração igual ao domínio (transições e matriz) | Unitário | `tests/unit/registros-paridade.test.ts` | passa |
 | CT-N08 | RF-N12: combinações e proibições de vínculo | Unitário | `tests/unit/registros-vinculos.test.ts` | passa |
 | CT-N09 a CT-N12 | RF-N07 a RF-N12 (regras de atribuição, nota, tarefa filha), contexto da decisão e entradas Zod | Unitário | `tests/unit/registros-regras.test.ts` | passa |
-| CT-N13 a CT-N20 | RF-N07 a RF-N15: casos de uso e `lib/dados/registros.ts` com o cliente simulado (sucesso, recusa de domínio, 404, 409, tradução de cada SQLSTATE, falha do banco sem vazar a mensagem) | Unitário | `tests/unit/registros-casos-de-uso.test.ts` | passa |
-| CT-N21 | RF-N17: Server Actions (Zod, sessão, papel 403, falha de dependência no log) | Unitário | idem | passa |
+| CT-N13, CT-N14, CT-N17 a CT-N20 | RF-N07 a RF-N15: casos de uso e `lib/dados/registros.ts` com o cliente simulado (sucesso, recusa de domínio, 404, 409, tradução de cada SQLSTATE, falha do banco sem vazar a mensagem) | Unitário | `tests/unit/registros-casos-de-uso.test.ts` | passa |
+| CT-N21 | RF-N17: Server Actions (Zod, sessão, papel 403, falha de dependência no log, defeito de código não engolido) | Unitário | idem | passa |
 | CT-N15, CT-N16 | RF-N16: serializador por leitor e propriedade com notas aleatórias (semente fixa, 500 e 200 casos), allowlist | Unitário | `tests/unit/registros-serializador.test.ts` | passa |
 | CT-N25 | `lib/dominio/registros/` a 100% (linhas, ramos, funções) | Cobertura | `npm run test:cobertura` | passa |
 | CT-N22 | RF-N05, RF-N06, RF-N07 a RF-N15 no banco (REG01 a REG59): transição recusada pela Data API, inserção fora do estado inicial, carimbos e contadores forjados, eventos e visibilidade, RPCs como agente, como solicitante e como estranho, versão, transferência para grupo alheio (RN-009) | Ensaio de banco | `qa/banco/registros.sql` via `qa/banco/rodar.sh` | passa |
