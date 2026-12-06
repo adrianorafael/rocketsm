@@ -326,6 +326,9 @@ describe('CT-C30: aprovações, delegação e ações do solicitante (RF-C12, RF
     expect(chamadasDe(cliente, 'rpc:decidir_aprovacao')[0]?.[0]).toEqual({ p_aprovacao_id: 1, p_decisao: 'aprovada', p_comentario: 'ok' });
     const fora = contexto({ rpc: { decidir_aprovacao: erroDb('P0002') } });
     expect(recusa(await m.aprovacoes.decidirAprovacao(fora, { aprovacaoId: 1, decisao: 'aprovada', comentario: null, exigeJustificativa: false }))).toEqual(['nao_encontrado', MENSAGENS_DE_APROVACAO.naoEncontrada]);
+    const semJustificativa = contexto({ rpc: { decidir_aprovacao: erroDb('22023') } });
+    expect(recusa(await m.aprovacoes.decidirAprovacao(semJustificativa, { aprovacaoId: 1, decisao: 'aprovada', comentario: null, exigeJustificativa: false }))).toEqual(['entrada_invalida', MENSAGENS_DE_APROVACAO.justificativa]);
+    expect(recusa(await m.aprovacoes.decidirAprovacao(semJustificativa, { aprovacaoId: 1, decisao: 'rejeitada', comentario: 'motivo longo o bastante', exigeJustificativa: false }))).toEqual(['entrada_invalida', MENSAGENS_DE_APROVACAO.motivoCurto]);
   });
 
   test('delegar: o domínio recusa para si; a válida grava com datas ISO', async () => {

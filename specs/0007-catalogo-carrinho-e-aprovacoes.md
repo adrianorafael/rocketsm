@@ -177,7 +177,7 @@ RF-C18
 | CT-C19 a CT-C22 | RF-C15, RF-C16, RF-C17: derivação (15 combinações), etapas, desfecho, quem cancela | Unitário | `tests/unit/requisicoes.test.ts` |
 | CT-C23 a CT-C25 | RF-C12, RF-C13: resultado do nível, delegação, motivo | Unitário | `tests/unit/aprovacoes.test.ts` |
 | CT-C26 | RF-C19: dias úteis pelo calendário, paridade | Unitário e banco | `tests/unit/sla-paridade.test.ts`, `qa/banco/catalogo.sql` (CAT02) |
-| CT-C27 a CT-C30 | RF-C01 a RF-C03, RF-C06, RF-C09, RF-C12, RF-C13, RF-C17, RF-C18, RF-C21: casos de uso, dados e ações com o cliente simulado | Unitário | `tests/unit/catalogo-casos-de-uso.test.ts` |
+| CT-C27 a CT-C30 | RF-C01, RF-C03, RF-C06, RF-C09, RF-C12, RF-C13, RF-C17, RF-C18, RF-C21: casos de uso, dados e ações com o cliente simulado | Unitário | `tests/unit/catalogo-casos-de-uso.test.ts` |
 | CT-C31 | Banco (CAT03 em diante): portal e item para anônimo e logado, formulário, limite, por pessoa, indisponível, idempotência, comentário, fluxo guardado, autoaprovação, níveis, efeitos, etapas, conclusão, cancelamentos, reabertura com feriado, delegação, P-031 | Ensaio de banco | `qa/banco/catalogo.sql` |
 | CT-C32 | Prova 7: sem a migração `20261207100100`, falham exatamente as verificações do limite gravado pela Data API | Regressão de banco | `qa/banco/provar-regressao.sh` |
 | CT-C33 | Prova 8: com a exclusão do solicitante sabotada em `criar_aprovacoes_nivel`, falham exatamente as verificações de autoaprovação | Regressão de banco | `qa/banco/provar-regressao.sh` |
@@ -191,7 +191,7 @@ RF-C18
 
 ## 12. Evidências
 
-Na entrega da 0.6.0 (2026-12-07):
+Na entrega da 0.6.0 (2026-12-06):
 
 - `npm test`: 587 testes; `npm run test:cobertura`: 100% de linhas, ramos, funções e instruções em `lib/dominio/{registros,integracoes,sla,filas,notificacoes,catalogo,requisicoes,aprovacoes}`.
 - `npm run db:ensaio`: 994 de 994 (bateria 479, ataques 141, autenticação 42, registros 64, SLA 73, integrações 49, catálogo 146), com as migrações aplicadas duas vezes.
@@ -203,7 +203,7 @@ Na entrega da 0.6.0 (2026-12-07):
 1. Aceitar a premissa do calendário da reabertura (RF-C19)?
 2. Aceitar as oito decisões da seção 7?
 3. Aceitar a falha fechada de `anexo`, dado pessoal cifrado e `maioria` até as specs que os habilitam?
-4. A verificar no primeiro projeto Supabase: as RPCs pelo PostgREST real (CT-C34).
+4. A verificar no primeiro projeto Supabase: as RPCs pelo PostgREST real (CT-C34), inclusive o carrinho pela Data API em `lib/dados/catalogo.ts` (recurso embutido `itens_catalogo(por_pessoa)`, `update` e `delete` com `select().maybeSingle()` sob a RLS) e o `error.details` com o JSON da linha recusada em `submeter_carrinho`.
 
 ---
 
@@ -227,4 +227,6 @@ Na entrega da 0.6.0 (2026-12-07):
 7. **Pedido de cancelamento** usa `public.adicionar_nota` (spec 0004), sem RPC nova; o caso de uso confere antes se a pessoa é solicitante ou beneficiária e se o item está aberto.
 8. **Formulário recusado na submissão**: o banco devolve linha, campo e código, sem o rótulo; a ação devolve o campo com uma mensagem genérica ("Este campo não vale mais como foi preenchido..."). Ao acrescentar ou alterar a linha, a mensagem é a do campo, com o rótulo.
 9. **Item fora do portal ao acrescentar**: o caso de uso não confere o portal do item; a linha grava (é dado da própria pessoa) e `privado.motivo_indisponivel` a marca `fora_do_portal`, e a submissão a pula (RN-075).
-10. **Numeração dos casos de teste**: os `describe` dos testes unitários seguem a tabela da seção 10 (CT-C14 a CT-C18 no carrinho, CT-C19 a CT-C22 nas requisições, CT-C23 a CT-C25 nas aprovações, CT-C27 a CT-C30 nos casos de uso).
+10. **RF-C02 sem leitor TypeScript**: a leitura do catálogo do portal (categorias e itens visíveis) é a própria RLS de `categorias_catalogo`, `itens_catalogo` e `itens_catalogo_portais`, provada em `qa/banco/catalogo.sql` (portal e item para anônimo e logado) e na bateria (`anon` e portal público). A consulta em `lib/dados/` entra com a tela do portal, que define colunas, ordem e paginação; a tabela da seção 10 foi corrigida.
+11. **Mensagens do 22023**: na decisão, 22023 vira motivo curto se for rejeição e justificativa que faltou se for aprovação; na submissão, carrinho vazio, comentário longo e item com nível por maioria chegam com o mesmo SQLSTATE, e a mensagem cobre os casos ("O carrinho está vazio ou tem um item que ainda não pode ser pedido...").
+12. **Numeração dos casos de teste**: os `describe` dos testes unitários seguem a tabela da seção 10 (CT-C14 a CT-C18 no carrinho, CT-C19 a CT-C22 nas requisições, CT-C23 a CT-C25 nas aprovações, CT-C27 a CT-C30 nos casos de uso).

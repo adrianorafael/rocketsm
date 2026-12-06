@@ -13,7 +13,9 @@
  * `from(tabela).select(colunas).eq(coluna, valor).maybeSingle()`,
  * `insert(linha).select(colunas).single()`, `update(campos).eq()`,
  * `delete().eq()` devolvem `{ data, error }`, e `PostgrestError` traz `code`
- * e `details`. 2026-12-07.
+ * e `details: string` (dist/index.d.mts da 2.120.0). 2026-12-06. O PostgREST real (recurso
+ * embutido `itens_catalogo(por_pessoa)`, `error.details` da RPC) fica a verificar
+ * no primeiro projeto (CT-C34).
  */
 import 'server-only';
 import { z } from 'zod';
@@ -424,18 +426,21 @@ function formularioRecusado(detalhes: unknown): z.infer<typeof FormularioRecusad
 // Aprovações e delegação (RF-C12, RF-C13)
 // ---------------------------------------------------------------------
 
-const APROVACAO: Traducoes = {
-  P0002: { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
-  '42501': { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
-  '22023': { codigo: 'entrada_invalida', mensagem: MENSAGENS_DE_APROVACAO.motivoCurto },
-};
+/** 22023 na rejeição é motivo curto; na aprovação, justificativa que faltou (RN-408, RN-426). */
+function traducoesDaDecisao(decisao: 'aprovada' | 'rejeitada'): Traducoes {
+  return {
+    P0002: { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
+    '42501': { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
+    '22023': { codigo: 'entrada_invalida', mensagem: decisao === 'rejeitada' ? MENSAGENS_DE_APROVACAO.motivoCurto : MENSAGENS_DE_APROVACAO.justificativa },
+  };
+}
 
 /**
  * Decide a aprovação (`public.decidir_aprovacao`). O efeito no RITM vem do
  * gatilho em `aprovacoes`.
  */
 export async function decidirAprovacao(cliente: ClienteCatalogo, aprovacaoId: number, decisao: 'aprovada' | 'rejeitada', comentario: string | null): Promise<Resultado<{ id: number }>> {
-  const r = await chamar(cliente, 'decidir_aprovacao', { p_aprovacao_id: aprovacaoId, p_decisao: decisao, p_comentario: comentario }, APROVACAO);
+  const r = await chamar(cliente, 'decidir_aprovacao', { p_aprovacao_id: aprovacaoId, p_decisao: decisao, p_comentario: comentario }, traducoesDaDecisao(decisao));
   return r.ok ? sucesso({ id: aprovacaoId }) : r;
 }
 

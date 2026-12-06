@@ -24,14 +24,13 @@ export const MENSAGENS_DO_CARRINHO = {
   soParaVoce: 'Este item só pode ser pedido para você.',
   quantidadePorPessoa: 'No item por pessoa, cada pessoa recebe uma unidade.',
   quantidadeInvalida: 'A quantidade precisa ser um número inteiro entre 1 e o máximo do item.',
-  carrinhoVazio: 'O carrinho está vazio.',
   nenhumaDisponivel: 'Nenhum item do carrinho pode ser pedido agora. Remova os indisponíveis e tente de novo.',
   linhaNaoEncontrada: 'Este item não está mais no carrinho.',
   itemNaoEncontrado: 'Este item não está disponível para você.',
   naoPodePedir: 'Você pode ver este item, mas não pode pedi-lo. Fale com o responsável pelo catálogo.',
   carrinhoNaoEncontrado: 'Este carrinho não existe mais. Atualize a página.',
   formularioMudou: 'Este campo não vale mais como foi preenchido. Abra a linha, confira as respostas e envie de novo.',
-  naoPodeSerPedido: 'Este item ainda não pode ser pedido. Remova do carrinho.',
+  naoPodeSerPedido: 'O carrinho está vazio ou tem um item que ainda não pode ser pedido. Confira as linhas e tente de novo.',
 } as const;
 
 /** Motivos de linha indisponível, como `privado.motivo_indisponivel` devolve (RN-075). */

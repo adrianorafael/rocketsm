@@ -12,7 +12,7 @@ tag do Git.
 
 ## [Não publicado]
 
-## [0.6.0] - 2026-12-07
+## [0.6.0] - 2026-12-06
 
 ### Adicionado
 - Catálogo, carrinho, pedidos e aprovações no servidor, ainda sem tela (spec 0007): ler o portal pelo slug (inclusive como anônimo, com redirecionamento do slug antigo) e o formulário vigente do item; acrescentar, alterar e remover linhas do carrinho; resumo com disponibilidade e prazo típico em dias úteis; enviar o pedido com chave de idempotência e comentário; aprovar ou rejeitar; delegar aprovações por escopo; cancelar o próprio item ou o pedido inteiro; pedir cancelamento por comentário; informar que não foi atendido. Casos de uso em `lib/casos-de-uso/catalogo/` e Server Actions em `app/_acoes/catalogo.ts`.

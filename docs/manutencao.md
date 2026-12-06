@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.6.0` · **Última migração:** `20261207100200_cria_efeitos_de_aprovacao_e_tarefas` · **Revisado em:** `2026-12-07`
+**Versão atual:** `0.6.0` · **Última migração:** `20261207100200_cria_efeitos_de_aprovacao_e_tarefas` · **Revisado em:** `2026-12-06`
 
 ---
 
