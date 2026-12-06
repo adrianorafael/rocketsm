@@ -265,6 +265,11 @@ export type PedidoDeTransicao = {
   temProblemaVinculado?: boolean;
   /** Quando o registro chegou ao estado terminal (reabertura do RITM). */
   terminoEm?: Date | null;
+  /**
+   * Dias úteis desde o término contados pelo banco no calendário do registro,
+   * com feriados (spec 0007, RF-C19, PEND-027). Ausente: segunda a sexta.
+   */
+  diasUteisDesdeTermino?: number | null;
   agora?: Date;
   paiTerminal?: boolean;
   /** O original do duplicado existe, é do mesmo tipo e não é terminal (RN-024). */
@@ -340,7 +345,7 @@ function conferirGuarda(guarda: Guarda, p: PedidoDeTransicao): string | null {
       return p.codigoResolucao === 'solucao_contorno' ? m.contornoSemProblema : null;
     case 'prazo_reabertura': {
       if (!p.terminoEm) return m.prazoDeReaberturaEsgotado;
-      const dias = diasUteisEntre(p.terminoEm, p.agora ?? new Date());
+      const dias = p.diasUteisDesdeTermino ?? diasUteisEntre(p.terminoEm, p.agora ?? new Date());
       return dias <= DIAS_UTEIS_PARA_REABRIR ? null : m.prazoDeReaberturaEsgotado;
     }
     case 'pai_nao_terminal':

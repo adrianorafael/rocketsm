@@ -24,6 +24,8 @@ export type ContextoDeAcao = {
   loteDemoId: string | null;
   categoriaPreenchida: boolean;
   terminoEm: Date | null;
+  /** Dias úteis desde o término pelo calendário do registro (spec 0007, RF-C19); nulo sem término. */
+  diasUteisDesdeTermino: number | null;
   ehSolicitante: boolean;
   ehBeneficiario: boolean;
   podeAtender: boolean;
@@ -66,7 +68,7 @@ export function sinaisDoRegistro(
   c: ContextoDeAcao,
 ): Pick<
   PedidoDeTransicao,
-  'tipo' | 'variante' | 'de' | 'grupoPreenchido' | 'categoriaPreenchida' | 'filhasAbertas' | 'incidenteGrave' | 'temProblemaVinculado' | 'terminoEm' | 'paiTerminal'
+  'tipo' | 'variante' | 'de' | 'grupoPreenchido' | 'categoriaPreenchida' | 'filhasAbertas' | 'incidenteGrave' | 'temProblemaVinculado' | 'terminoEm' | 'diasUteisDesdeTermino' | 'paiTerminal'
 > {
   return {
     tipo: c.tipo,
@@ -79,6 +81,7 @@ export function sinaisDoRegistro(
     incidenteGrave: c.incidenteGrave ?? false,
     temProblemaVinculado: c.temProblemaVinculado ?? false,
     terminoEm: c.terminoEm,
+    diasUteisDesdeTermino: c.diasUteisDesdeTermino,
     paiTerminal: c.paiTerminal ?? true,
   };
 }

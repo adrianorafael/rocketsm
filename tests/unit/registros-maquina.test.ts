@@ -237,6 +237,12 @@ describe('guardas (CT-N03, CT-N05)', () => {
     expect(decidirTransicao(pedido({ ...base, terminoEm: new Date() })).ok).toBe(true);
   });
 
+  test('PEND-027: com a contagem do banco pelo calendário (feriados), a guarda usa a contagem', () => {
+    const base = { tipo: 'item_requisicao' as const, de: 'concluido', para: 'em_atendimento', quem: todos('beneficiario'), nota: 'O acesso ao ERP não funciona', terminoEm: new Date('2026-12-07T19:00:00Z'), agora: new Date('2026-12-15T15:00:00Z') };
+    expect(decidirTransicao(pedido({ ...base, diasUteisDesdeTermino: 5 })).ok).toBe(true);
+    expect(erroDe(pedido({ ...base, diasUteisDesdeTermino: 6 })).message).toBe(M.prazoDeReaberturaEsgotado);
+  });
+
   test('RN-123: tarefa só reabre com o pai aberto', () => {
     const base = { tipo: 'tarefa_problema' as const, de: 'nao_concluida', para: 'em_atendimento', quem: todos('coordenador'), nota: 'refazer' };
     expect(erroDe(pedido({ ...base, paiTerminal: true })).message).toBe(M.paiEncerrado);

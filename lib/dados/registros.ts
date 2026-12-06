@@ -86,6 +86,8 @@ const Contexto = z.object({
   lote_demo_id: z.string().nullable(),
   categoria_preenchida: z.boolean(),
   termino_em: z.string().nullable(),
+  // Spec 0007 (RF-C19): ausente no banco anterior à migração 20261207100200.
+  dias_uteis_desde_termino: z.number().int().nullable().optional(),
   eh_solicitante: z.boolean(),
   eh_beneficiario: z.boolean(),
   pode_atender: z.boolean(),
@@ -130,6 +132,7 @@ export async function lerContexto(cliente: ClienteRegistros, tarefaId: number): 
     loteDemoId: c.lote_demo_id,
     categoriaPreenchida: c.categoria_preenchida,
     terminoEm: c.termino_em === null ? null : new Date(c.termino_em),
+    diasUteisDesdeTermino: c.dias_uteis_desde_termino ?? null,
     ehSolicitante: c.eh_solicitante,
     ehBeneficiario: c.eh_beneficiario,
     podeAtender: c.pode_atender,

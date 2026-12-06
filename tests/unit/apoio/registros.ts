@@ -16,6 +16,7 @@ export function contexto(extra: Partial<ContextoDeAcao> = {}): ContextoDeAcao {
     loteDemoId: null,
     categoriaPreenchida: true,
     terminoEm: null,
+    diasUteisDesdeTermino: null,
     ehSolicitante: false,
     ehBeneficiario: false,
     podeAtender: true,
