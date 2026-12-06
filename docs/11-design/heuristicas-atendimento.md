@@ -1,6 +1,6 @@
 # Heurísticas aplicadas nas telas de atendimento (etapa 3B-2)
 
-Este documento mostra como as telas da página `06 Atendimento` (TELA-100 a TELA-114) atendem as dez heurísticas de Nielsen e quais princípios de Gestalt organizam cada composição. Os identificadores, as rotas e os nós do Figma estão em `telas-atendimento.md`. As telas de acesso, portal e sistema estão em `heuristicas-aplicadas.md`, seção 1.
+Este documento mostra como as telas da página `06 Atendimento` (TELA-100 a TELA-128; as TELA-115 a TELA-128 vieram da etapa 3B-4c) atendem as dez heurísticas de Nielsen e quais princípios de Gestalt organizam cada composição. Os identificadores, as rotas e os nós do Figma estão em `telas-atendimento.md`. As telas de acesso, portal e sistema estão em `heuristicas-aplicadas.md`, seção 1.
 
 Abreviações: H1 a H10 são as heurísticas de Nielsen, na ordem usual.
 
@@ -288,6 +288,216 @@ Gestalt: **proximidade e título de grupo** separam os tipos de resultado; **sim
 | H10 | Vazio: explica que tipos de aviso aparecem ali. |
 
 Gestalt: **similaridade** separa lidas de não lidas; **proximidade** de título, resumo e hora em cada item; **região comum** do painel ancorado no sino mostra a origem; **continuidade** da lista vertical.
+
+### TELA-115 Confirmar assumir incidente
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | O resumo mostra estado, prioridade e SLA atuais; depois de assumir, a página confirma com o nome de quem assumiu. |
+| H2 | Verbo do dia a dia: `Assumir incidente`, `Abrir incidente`. |
+| H3 | Nada acontece ao abrir o link; `Cancelar` volta sem alterar o registro. |
+| H4 | Mesmo resumo e etiquetas do detalhe do incidente. |
+| H5 | A confirmação explícita evita que uma pré-visualização de link no chat assuma o registro. |
+| H6 | Número e título juntos; não é preciso lembrar o que o cartão do Teams dizia. |
+| H7 | Um clique depois do link do chat. |
+| H8 | Só o resumo e uma ação. |
+| H9 | Sem permissão explica o motivo (`Você não faz parte do grupo Service Desk N2`) e como pedir acesso. |
+| H10 | O texto curto acima do botão diz o que acontece ao assumir. |
+
+### TELA-116 Registrar problema
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | A prioridade calculada aparece ao lado de impacto e urgência assim que os dois são escolhidos. |
+| H2 | Rótulos da gestão de problemas em português: causa provável, contorno, serviço afetado. |
+| H3 | Os incidentes trazidos podem sair com `Remover`; `Cancelar` volta à origem. |
+| H4 | Mesmo formulário e mesma matriz da criação de incidente. |
+| H5 | Campos obrigatórios marcados; serviço e categoria são listas fechadas. |
+| H6 | Os incidentes de origem ficam visíveis durante todo o preenchimento. |
+| H7 | Vindo da fila, título e serviço chegam preenchidos. |
+| H8 | Campos opcionais agrupados no fim. |
+| H9 | Resumo de erros no topo com link para cada campo, e o erro junto do campo. |
+| H10 | Ajuda curta sob impacto e urgência. |
+
+### TELA-117 Registrar mudança
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | O tipo escolhido fica marcado no topo e muda o formulário na hora. |
+| H2 | Normal, Padrão e Emergencial, como o processo chama. |
+| H3 | Trocar o tipo preserva os campos comuns. |
+| H4 | Mesma estrutura de seções da TELA-108. |
+| H5 | Campos do modelo travados com cadeado; o conflito de janela aparece antes do envio; a emergencial exige vínculo ou justificativa. |
+| H6 | O modelo escolhido continua visível com o que ele define. |
+| H7 | Mudança padrão nasce do modelo, sem redigitar. |
+| H8 | A faixa de alerta só aparece na emergencial. |
+| H9 | Erro de janela diz o que conflita e como resolver. |
+| H10 | Ajuda curta sob cada tipo explica quando usar. |
+
+### TELA-118 Pedido em nome de outra pessoa
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | O solicitante escolhido fica fixo no topo, com nome e departamento. |
+| H2 | `Pedir em nome de` e `Aberto por`, termos do atendimento. |
+| H3 | Trocar o solicitante limpa só o que depende dele, com aviso. |
+| H4 | O formulário do item é o mesmo do portal (TELA-014). |
+| H5 | Itens fora do público da pessoa ficam indisponíveis antes do preenchimento. |
+| H6 | O nome do solicitante acompanha o botão de envio. |
+| H7 | Busca de pessoas e itens por digitação. |
+| H8 | Um passo por vez: pessoa, item, formulário. |
+| H9 | Item não permitido explica o motivo e sugere outro caminho. |
+| H10 | A confirmação diz que o solicitante recebe o aviso. |
+
+### TELA-119 Ajustar prioridade
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Calculada e nova lado a lado; depois do ajuste, o resumo marca `Ajustada manualmente`. |
+| H2 | Prioridade, impacto e urgência como na matriz. |
+| H3 | `Voltar à calculada` desfaz o ajuste a qualquer momento. |
+| H4 | Mesma etiqueta de prioridade do restante do atendimento. |
+| H5 | Motivo obrigatório; o aviso diz que o SLA será recalculado. |
+| H6 | A matriz aparece no diálogo, sem pedir que a pessoa lembre dela. |
+| H7 | Um diálogo curto, aberto pelo resumo. |
+| H8 | Só os campos do ajuste. |
+| H9 | O erro mantém o motivo digitado. |
+| H10 | O texto explica quando ajustar. |
+
+### TELA-120 Escalar
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Depois de escalar, o selo `Escalado` fica no cabeçalho. |
+| H2 | Hierárquico e funcional, com uma frase de explicação em cada. |
+| H3 | `Cancelar` fecha sem efeito; o diálogo fecha com `Esc`. |
+| H4 | Mesmo padrão de diálogo de motivo das outras ações. |
+| H5 | O funcional pede o grupo de destino; o motivo é obrigatório. |
+| H6 | A opção escolhida mostra quem será avisado. |
+| H7 | Grupo de destino sugerido pelo nível seguinte. |
+| H8 | Duas opções e o motivo, nada mais. |
+| H9 | Erro de campo junto do campo. |
+| H10 | Ajuda sob cada opção. |
+
+### TELA-121 Cancelar incidente
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | O cabeçalho passa a `Cancelado` e a linha do tempo registra o motivo. |
+| H2 | `Cancelar incidente` e `Manter incidente`, sem ambiguidade com fechar o diálogo. |
+| H3 | O botão secundário mantém o incidente; nada muda sem confirmação. |
+| H4 | Tipo perigo como nas outras ações destrutivas. |
+| H5 | Motivo obrigatório e aviso de que o solicitante recebe o motivo. |
+| H6 | O número e o título estão no título do diálogo. |
+| H7 | Motivos frequentes em lista. |
+| H8 | Só o motivo. |
+| H9 | O erro diz que nada foi alterado e mantém o texto. |
+| H10 | O texto explica a diferença entre cancelar e resolver. |
+
+### TELA-122 Criar problema a partir de incidentes
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | A barra de lote diz quantos incidentes estão selecionados. |
+| H2 | `Criar problema`, como o processo chama. |
+| H3 | `Limpar seleção` desfaz a seleção. |
+| H4 | Mesma barra de ações em lote da TELA-101. |
+| H5 | A ação só aparece com incidentes selecionados. |
+| H6 | O aviso de sucesso traz o número do problema. |
+| H7 | Ação em lote e atalho no detalhe. |
+| H8 | A ação fica em `Mais ações` no detalhe, sem disputar com a principal. |
+| H9 | Se a criação falha, a seleção é preservada. |
+| H10 | O menu descreve cada ação. |
+
+### TELA-123 Nova tarefa avulsa
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | A tarefa aparece na lista na posição escolhida. |
+| H2 | Grupo, responsável e posição, termos da aba Tarefas. |
+| H3 | `Cancelar` e `Esc` fecham sem criar. |
+| H4 | Mesmo diálogo usado nas outras abas Tarefas. |
+| H5 | O texto diz que a tarefa não altera o modelo. |
+| H6 | A lista de tarefas atuais aparece na escolha da posição. |
+| H7 | Responsável opcional. |
+| H8 | Só os campos necessários. |
+| H9 | Erro junto do campo. |
+| H10 | Ajuda sob a posição. |
+
+### TELA-124 Nota: menção, edição, exclusão e incidente pai
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | A marca `editada` e o texto `Nota excluída` mantêm a linha do tempo honesta. |
+| H2 | `@` para mencionar, como nos chats. |
+| H3 | A edição tem `Cancelar`; excluir pede confirmação. |
+| H4 | O editor é o mesmo componente do detalhe. |
+| H5 | Pessoas sem acesso aparecem desabilitadas, com o motivo; o botão do pai diz quantos filhos recebem. |
+| H6 | A sugestão mostra nome, grupo e avatar. |
+| H7 | Navegação da lista de menções por setas e `Enter`. |
+| H8 | Ações da nota em menu, só na própria nota. |
+| H9 | Aviso de que o solicitante não vê o artigo interno, antes do envio. |
+| H10 | Texto curto sob a opção dos filhos. |
+
+### TELA-125 Incidente causado por mudança
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | A sugestão aparece logo ao escolher o serviço. |
+| H2 | `Pode ter sido causado pela CHG0000412`. |
+| H3 | `Dispensar` some com a sugestão; a marca pode ser removida. |
+| H4 | Mesma faixa de aviso e mesma aba Vínculos. |
+| H5 | A sugestão não marca nada sozinha. |
+| H6 | Número, título e janela da mudança visíveis na sugestão. |
+| H7 | Marcar como causa num clique. |
+| H8 | A faixa só aparece quando há mudança recente no serviço. |
+| H9 | Se a ligação falha, o incidente é registrado assim mesmo e o aviso diz isso. |
+| H10 | A contagem de incidentes causados fica na aba da mudança. |
+
+### TELA-126 Base de conhecimento interna
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Contagem de artigos e filtros ativos em fichas. |
+| H2 | Rascunho, publicado e arquivado; público interno ou portal. |
+| H3 | `Limpar filtros`. |
+| H4 | Mesma tabela das filas. |
+| H5 | O selo de erro conhecido evita publicar contorno como solução definitiva. |
+| H6 | Estado e público na linha. |
+| H7 | Busca por número ou palavra. |
+| H8 | Colunas essenciais. |
+| H9 | Sem resultados sugere limpar filtros ou escrever artigo. |
+| H10 | O estado vazio explica para que serve a base. |
+
+### TELA-127 Escrever artigo
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Estado do rascunho e hora do último salvamento visíveis. |
+| H2 | Público interno e portal, sem jargão. |
+| H3 | Rascunho salvo; `Cancelar` não apaga o rascunho. |
+| H4 | Mesmo formulário de edição em toda a base. |
+| H5 | Erro conhecido exige problema ligado. |
+| H6 | O público escolhido aparece ao lado do botão de publicar. |
+| H7 | Salvar como rascunho e publicar no mesmo lugar. |
+| H8 | Campos opcionais recolhidos. |
+| H9 | Erro junto do campo do problema. |
+| H10 | Ajuda sob o público. |
+
+### TELA-128 Artigo interno
+
+| Heurística | Como a tela atende |
+|---|---|
+| H1 | Estado, versão e data de atualização no cabeçalho. |
+| H2 | `Usado na resolução`, `Restaurar esta versão`. |
+| H3 | Restaurar cria versão nova; arquivar pode ser desfeito. |
+| H4 | Abas e cabeçalho no padrão dos detalhes. |
+| H5 | Arquivar pede confirmação e avisa onde o artigo deixa de aparecer. |
+| H6 | A comparação mostra as duas versões lado a lado. |
+| H7 | Duplicar para começar um artigo parecido. |
+| H8 | Ações secundárias em `Mais ações`. |
+| H9 | A faixa do problema fechado diz o que revisar. |
+| H10 | O diálogo de vincular explica `Usado na resolução`. |
 
 ## 3. Princípios de Gestalt, em resumo
 
