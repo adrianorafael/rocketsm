@@ -1,4 +1,4 @@
-// Carrinho (spec 0007, RF-C06 a RF-C10; CT-C14 a CT-C22).
+// Carrinho (spec 0007, RF-C06 a RF-C10; CT-C14 a CT-C18).
 import { describe, expect, test } from 'vitest';
 import {
   conferirLimite, itensDaLinha, LIMITE_DO_CARRINHO, mensagemDeIndisponibilidade, MENSAGENS_DO_CARRINHO,
@@ -13,7 +13,7 @@ function mensagem(r: ReturnType<typeof validarFormaDaLinha>): string | null {
   return r.ok ? null : r.erro.message;
 }
 
-describe('CT-C14 a CT-C17: forma da linha', () => {
+describe('CT-C14 e CT-C15: forma da linha', () => {
   test('item comum: um beneficiário e quantidade até o máximo', () => {
     expect(validarFormaDaLinha(comum, { beneficiarios: ['b'], quantidade: 3 }, EU)).toEqual({ ok: true, valor: { beneficiarios: ['b'], quantidade: 3 } });
     expect(mensagem(validarFormaDaLinha(comum, { beneficiarios: ['b', 'c'], quantidade: 1 }, EU))).toBe(MENSAGENS_DO_CARRINHO.umBeneficiario);
@@ -41,7 +41,7 @@ describe('CT-C14 a CT-C17: forma da linha', () => {
   });
 });
 
-describe('CT-C18 a CT-C20: limite de 20 linhas ou 50 itens (RN-070, P-044)', () => {
+describe('CT-C16: limite de 20 linhas ou 50 itens (RN-070, P-044)', () => {
   const linha = (id: number, quantidade = 1): LinhaGravada => ({ id, porPessoa: false, beneficiarios: ['b'], quantidade });
 
   test('itens da linha: beneficiários no item por pessoa, quantidade nos demais', () => {
@@ -70,7 +70,7 @@ describe('CT-C18 a CT-C20: limite de 20 linhas ou 50 itens (RN-070, P-044)', () 
   });
 });
 
-describe('CT-C21: indisponíveis (RN-075)', () => {
+describe('CT-C17: indisponíveis (RN-075)', () => {
   test('todo motivo tem texto em pt-BR', () => {
     const textos = MOTIVOS_DE_INDISPONIBILIDADE.map(mensagemDeIndisponibilidade);
     expect(textos.every((t) => t.length > 10)).toBe(true);
@@ -81,7 +81,7 @@ describe('CT-C21: indisponíveis (RN-075)', () => {
   });
 });
 
-describe('CT-C22: prazo típico (RF-C10, RN-096)', () => {
+describe('CT-C18: prazo típico (RF-C10, RN-096)', () => {
   test.each([
     [null, null],
     [{ minutos: 0, minutosPorDia: 600, vinteQuatroSete: false }, null],

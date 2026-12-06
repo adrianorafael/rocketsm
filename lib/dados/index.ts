@@ -8,12 +8,13 @@ import { lerSaude, type ClienteComRpc } from './saude';
 import * as autenticacao from './autenticacao';
 import * as registros from './registros';
 import * as origens from './origens';
+import * as catalogo from './catalogo';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -60,6 +61,29 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         registros.cancelarMeuIncidente(cliente, c, idCorrelacao, motivoInvalido),
       responderSolucao: (tarefaId: number, versao: number, resolvido: boolean, motivo: string | null, idCorrelacao: string) =>
         registros.responderSolucao(cliente, tarefaId, versao, resolvido, motivo, idCorrelacao),
+    },
+    // Spec 0007: RPCs e o carrinho pela Data API, como a pessoa da sessão (ou anônimo no portal público).
+    catalogo: {
+      lerPortal: (slug: string) => catalogo.lerPortal(cliente, slug),
+      lerFormulario: (itemId: number) => catalogo.lerFormulario(cliente, itemId),
+      lerCarrinho: (usuarioId: string, portalId: number) => catalogo.lerCarrinho(cliente, usuarioId, portalId),
+      lerLinha: (linhaId: number) => catalogo.lerLinha(cliente, linhaId),
+      criarCarrinho: (usuarioId: string, portalId: number) => catalogo.criarCarrinho(cliente, usuarioId, portalId),
+      acrescentarLinha: (carrinhoId: number, itemId: number, l: catalogo.LinhaAGravar) => catalogo.acrescentarLinha(cliente, carrinhoId, itemId, l),
+      alterarLinha: (linhaId: number, l: catalogo.LinhaAGravar) => catalogo.alterarLinha(cliente, linhaId, l),
+      removerLinha: (linhaId: number) => catalogo.removerLinha(cliente, linhaId),
+      lerDisponibilidade: (carrinhoId: number) => catalogo.lerDisponibilidade(cliente, carrinhoId),
+      submeterCarrinho: (e: catalogo.Envio) => catalogo.submeterCarrinho(cliente, e),
+      decidirAprovacao: (aprovacaoId: number, decisao: 'aprovada' | 'rejeitada', comentario: string | null) =>
+        catalogo.decidirAprovacao(cliente, aprovacaoId, decisao, comentario),
+      criarDelegacao: (d: catalogo.DelegacaoAGravar) => catalogo.criarDelegacao(cliente, d),
+      minhasAprovacoes: () => catalogo.minhasAprovacoes(cliente),
+      cancelarMeuItem: (tarefaId: number, versao: number, motivoId: number, observacao: string | null, idCorrelacao: string) =>
+        catalogo.cancelarMeuItem(cliente, tarefaId, versao, motivoId, observacao, idCorrelacao),
+      cancelarMinhaRequisicao: (requisicaoId: number, motivoId: number, observacao: string | null, idCorrelacao: string) =>
+        catalogo.cancelarMinhaRequisicao(cliente, requisicaoId, motivoId, observacao, idCorrelacao),
+      informarNaoAtendido: (tarefaId: number, versao: number, motivo: string, idCorrelacao: string) =>
+        catalogo.informarNaoAtendido(cliente, tarefaId, versao, motivo, idCorrelacao),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {

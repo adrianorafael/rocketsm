@@ -26,6 +26,18 @@ export type ConfiguracaoFalsa = {
   rpcs?: Partial<Record<string, { data: unknown; error: unknown }>>;
   /** Resposta calculada pelos argumentos (spec 0004); quando devolve undefined, vale `rpcs`. */
   rpcPor?: (nome: string, argumentos: Record<string, unknown> | undefined) => { data: unknown; error: unknown } | undefined;
+  /** Resposta da Data API (spec 0007), pela operação montada; ausente = `{ data: null, error: null }`. */
+  tabelaPor?: (op: OperacaoDeTabela) => { data: unknown; error: unknown } | undefined;
+};
+
+/** Uma consulta da Data API como o falso a viu: tabela, operação, valor, filtros e colunas devolvidas. */
+export type OperacaoDeTabela = {
+  tabela: string;
+  operacao: 'select' | 'insert' | 'update' | 'delete';
+  valor?: Record<string, unknown>;
+  filtros: Record<string, unknown>;
+  colunas?: string;
+  uma?: 'single' | 'maybeSingle';
 };
 
 export const LINHA_PADRAO: LinhaDeAutorizacaoFalsa = {
@@ -63,6 +75,28 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
         listFactors: async () => (registrar('listFactors'), { data: { totp: config.fatores ?? [] }, error: null }),
         challengeAndVerify: (p: { factorId: string; code: string }) => (registrar('challengeAndVerify', p), resposta('challengeAndVerify')),
       },
+    },
+    from: (tabela: string) => {
+      const construtor = (op: OperacaoDeTabela) => {
+        const responder = () => {
+          registrar(`from:${tabela}`, op);
+          return Promise.resolve(config.tabelaPor?.(op) ?? { data: null, error: null });
+        };
+        const c = {
+          select: (colunas: string) => construtor({ ...op, colunas }),
+          eq: (coluna: string, valor: unknown) => construtor({ ...op, filtros: { ...op.filtros, [coluna]: valor } }),
+          single: () => construtor({ ...op, uma: 'single' }),
+          maybeSingle: () => construtor({ ...op, uma: 'maybeSingle' }),
+          then: <A, B>(ok?: ((v: { data: unknown; error: unknown }) => A) | null, erro?: ((e: unknown) => B) | null) => responder().then(ok, erro),
+        };
+        return c;
+      };
+      return {
+        select: (colunas: string) => construtor({ tabela, operacao: 'select', filtros: {}, colunas }),
+        insert: (valor: Record<string, unknown>) => construtor({ tabela, operacao: 'insert', valor, filtros: {} }),
+        update: (valor: Record<string, unknown>) => construtor({ tabela, operacao: 'update', valor, filtros: {} }),
+        delete: () => construtor({ tabela, operacao: 'delete', filtros: {} }),
+      };
     },
     rpc: (nome: string, argumentos?: Record<string, unknown>) => {
       registrar(`rpc:${nome}`, argumentos);

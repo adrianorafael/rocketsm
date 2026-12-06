@@ -1,4 +1,4 @@
-// Aprovações (spec 0007, RF-C11 a RF-C13; CT-C31 a CT-C38).
+// Aprovações (spec 0007, RF-C11 a RF-C13; CT-C23 a CT-C25).
 import { describe, expect, test } from 'vitest';
 import {
   delegacaoCobre, MENSAGENS_DE_APROVACAO, resultadoDoNivel, validarDecisao, validarDelegacao,
@@ -7,7 +7,7 @@ import {
 
 const a = (modo: ModoDoNivel, estado: EstadoDaAprovacao) => ({ modo, estado });
 
-describe('CT-C31 e CT-C32: resultado do nível (RN-405, RN-407)', () => {
+describe('CT-C23: resultado do nível (RN-405, RN-407)', () => {
   test.each([
     [[], null],
     [[a('todos', 'cancelada')], null],
@@ -24,7 +24,7 @@ describe('CT-C31 e CT-C32: resultado do nível (RN-405, RN-407)', () => {
   });
 });
 
-describe('CT-C33: decisão (RN-408, RN-426)', () => {
+describe('CT-C25: decisão (RN-408, RN-426)', () => {
   test('rejeição pede 10 caracteres de motivo', () => {
     const r = validarDecisao('rejeitada', ' curto ', false);
     expect(r.ok).toBe(false);
@@ -46,7 +46,7 @@ const AGORA = new Date('2026-12-07T12:00:00Z');
 const DIA = 86_400_000;
 const base: NovaDelegacao = { delegadoId: 'd', inicio: AGORA, fim: new Date(AGORA.getTime() + 7 * DIA), escopo: 'aprovacoes', itens: null, incluiPendentes: true };
 
-describe('CT-C34 e CT-C35: criar delegação (RN-418 a RN-421)', () => {
+describe('CT-C24: criar delegação (RN-418 a RN-421)', () => {
   test('válida', () => {
     expect(validarDelegacao(base, 'eu', AGORA)).toEqual({ ok: true, valor: base });
   });
@@ -75,7 +75,7 @@ describe('CT-C34 e CT-C35: criar delegação (RN-418 a RN-421)', () => {
   });
 });
 
-describe('CT-C36 a CT-C38: a delegação cobre a APR (RN-419, RN-422)', () => {
+describe('CT-C24: a delegação cobre a APR (RN-419, RN-422)', () => {
   const apr = { criadaEm: AGORA, tipoDoRegistro: 'item_requisicao', itemId: 3 };
   const d = { ...base, inicio: new Date(AGORA.getTime() - DIA) };
 

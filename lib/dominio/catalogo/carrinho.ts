@@ -27,6 +27,11 @@ export const MENSAGENS_DO_CARRINHO = {
   carrinhoVazio: 'O carrinho está vazio.',
   nenhumaDisponivel: 'Nenhum item do carrinho pode ser pedido agora. Remova os indisponíveis e tente de novo.',
   linhaNaoEncontrada: 'Este item não está mais no carrinho.',
+  itemNaoEncontrado: 'Este item não está disponível para você.',
+  naoPodePedir: 'Você pode ver este item, mas não pode pedi-lo. Fale com o responsável pelo catálogo.',
+  carrinhoNaoEncontrado: 'Este carrinho não existe mais. Atualize a página.',
+  formularioMudou: 'Este campo não vale mais como foi preenchido. Abra a linha, confira as respostas e envie de novo.',
+  naoPodeSerPedido: 'Este item ainda não pode ser pedido. Remova do carrinho.',
 } as const;
 
 /** Motivos de linha indisponível, como `privado.motivo_indisponivel` devolve (RN-075). */

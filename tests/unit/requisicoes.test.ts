@@ -1,11 +1,11 @@
-// Requisição, itens e tarefas (spec 0007, RF-C15 a RF-C18; CT-C23 a CT-C30).
+// Requisição, itens e tarefas (spec 0007, RF-C15 a RF-C18; CT-C19 a CT-C22).
 import { describe, expect, test } from 'vitest';
 import {
   dentroDoPrazoDeReabertura, desfechoDoItem, estadoDaRequisicao, ESTADOS_DO_ITEM, etapaQueAbre, itemTerminal,
   notaDePedidoDeCancelamento, solicitanteCancelaSozinho, type TarefaDoItem,
 } from '@/lib/dominio/requisicoes/fluxo';
 
-describe('CT-C23: estado derivado da REQ (RN-100 a RN-102)', () => {
+describe('CT-C19: estado derivado da REQ (RN-100 a RN-102)', () => {
   test('sem item, aberta', () => {
     expect(estadoDaRequisicao([])).toBe('aberta');
   });
@@ -27,7 +27,7 @@ describe('CT-C23: estado derivado da REQ (RN-100 a RN-102)', () => {
 
 const t = (ordem: number, estado: TarefaDoItem['estado'], obrigatoria = true): TarefaDoItem => ({ ordem, estado, obrigatoria });
 
-describe('CT-C24 a CT-C26: SCTASK sequenciais e paralelas (RN-109)', () => {
+describe('CT-C20: SCTASK sequenciais e paralelas (RN-109)', () => {
   test('nada pendente, nada abre', () => {
     expect(etapaQueAbre([])).toBeNull();
     expect(etapaQueAbre([t(1, 'concluida')])).toBeNull();
@@ -49,7 +49,7 @@ describe('CT-C24 a CT-C26: SCTASK sequenciais e paralelas (RN-109)', () => {
   });
 });
 
-describe('CT-C27: desfecho do RITM (RN-111, RN-113)', () => {
+describe('CT-C21: desfecho do RITM (RN-111, RN-113)', () => {
   test.each([
     [[], null],
     [[t(1, 'concluida'), t(2, 'aberta')], null],
@@ -62,7 +62,7 @@ describe('CT-C27: desfecho do RITM (RN-111, RN-113)', () => {
   });
 });
 
-describe('CT-C28: o solicitante cancela sozinho (RN-118, RN-119)', () => {
+describe('CT-C22: o solicitante cancela sozinho (RN-118, RN-119)', () => {
   test.each([
     ['aguardando_aprovacao', [t(1, 'em_atendimento')], true],
     ['aberto', [], true],
@@ -76,7 +76,7 @@ describe('CT-C28: o solicitante cancela sozinho (RN-118, RN-119)', () => {
   });
 });
 
-describe('CT-C29 e CT-C30: reabertura e pedido de cancelamento', () => {
+describe('CT-C22: reabertura e pedido de cancelamento', () => {
   test('prazo de 5 dias úteis pelo calendário (PEND-027)', () => {
     expect(dentroDoPrazoDeReabertura(null)).toBe(false);
     expect(dentroDoPrazoDeReabertura(0)).toBe(true);
