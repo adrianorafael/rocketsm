@@ -6,7 +6,7 @@ Data de referência: 05/12/2026. Etapa 3A.
 
 ## 1. Como os tokens se organizam
 
-São 9 coleções de variáveis e 199 variáveis no total.
+São 9 coleções de variáveis e 209 variáveis no total.
 
 | Coleção | Variáveis | Modos | Conteúdo |
 |---|---|---|---|
@@ -17,7 +17,7 @@ São 9 coleções de variáveis e 199 variáveis no total.
 | `tipo` | 23 | valor | Famílias, tamanhos, alturas de linha e pesos. |
 | `elevacao` | 6 | valor | Deslocamento e desfoque das três sombras. |
 | `densidade` | 10 | confortavel, compacta | Alturas, paddings e texto que mudam com a densidade. |
-| `layout` | 9 | valor | Breakpoints, larguras máximas e alvos mínimos. |
+| `layout` | 19 | valor | Breakpoints, larguras máximas, alvos mínimos e, desde a 3B-4a, larguras de coluna, navegação, modal, kanban e a largura mínima da mensagem da `FaixaAviso` (seção 11). |
 | `movimento` | 7 | valor | Durações e curvas. |
 
 Regras de uso:
