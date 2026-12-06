@@ -9,6 +9,10 @@
  * presa em `em_execucao` (PEND-029) e conta em `detalhes.abandonadas_fechadas`.
  * A etapa `entregas_presas` (spec 0006) fecha como `erro` a entrega de webhook
  * presa em `processando`, sem reprocessar.
+ * A etapa `retencao` (spec 0008) entrega as pendências externas da LGPD e,
+ * uma vez por dia depois das 03:15 locais, roda a retenção
+ * (lib/casos-de-uso/jobs/retencao.ts). Sem o repositório nas dependências,
+ * fica `desligada` e não conta para o resultado.
  * As etapas de outras specs (entrada de e-mail, webhooks de saída e
  * antivírus) ficam registradas como `pendente_de_spec`.
  */
@@ -16,6 +20,7 @@ import type { RepositorioFilas, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
 import { enviarPendentes, type DependenciasEnvio } from './enviar';
+import { executarRetencaoDoDia, type DependenciasRetencao } from './retencao';
 
 /** O pedaço do log que os jobs usam (lib/observabilidade satisfaz). */
 export type LogDeJob = {
@@ -28,6 +33,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   /** `FEEDSM_PLANO_VERCEL`: define a cadência registrada (SD-108). */
   plano: 'pro' | 'hobby';
   log: LogDeJob;
+  /** Spec 0008: repositório da retenção e porta externa; ausente nos testes antigos. */
+  retencao?: Pick<DependenciasRetencao, 'retencao' | 'porta'>;
 };
 
 export type ResultadoDoTique =
@@ -124,9 +131,15 @@ export async function executarTique(
     const fechadas = await dep.filas.fecharEntregasPresas(IDADE_ENTREGA_PRESA_SEG);
     return { itens: fechadas, contagem: { fechadas } };
   });
+  const retencao = dep.retencao;
+  if (retencao) {
+    await etapa('retencao', () => executarRetencaoDoDia({ ...retencao, filas: dep.filas, agora }, prazo));
+  } else {
+    etapas.retencao = { resultado: 'desligada' };
+  }
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 
-  const executadas = Object.values(etapas).filter((e) => e.resultado !== 'pendente_de_spec').length;
+  const executadas = Object.values(etapas).filter((e) => e.resultado !== 'pendente_de_spec' && e.resultado !== 'desligada').length;
   const status: ResultadoDeExecucao = erros === 0 ? 'ok' : erros === executadas ? 'erro' : 'parcial';
   const detalhes = { cadencia_segundos: CADENCIA_SEGUNDOS[dep.plano], abandonadas_fechadas: abandonadas, etapas };
   await dep.filas.concluirExecucao(execucaoId, status, itens, detalhes, erros ? `${erros} etapa(s) com erro` : undefined);
