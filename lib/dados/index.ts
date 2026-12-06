@@ -9,12 +9,14 @@ import * as autenticacao from './autenticacao';
 import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
+import * as lgpd from './lgpd';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
+import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -84,6 +86,19 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         catalogo.cancelarMinhaRequisicao(cliente, requisicaoId, motivoId, observacao, idCorrelacao),
       informarNaoAtendido: (tarefaId: number, versao: number, motivo: string, idCorrelacao: string) =>
         catalogo.informarNaoAtendido(cliente, tarefaId, versao, motivo, idCorrelacao),
+    },
+    // Spec 0008: direitos do titular e administração da LGPD, só RPCs, como a pessoa da sessão.
+    lgpd: {
+      exportarMeusDados: (idCorrelacao: string) => lgpd.exportarMeusDados(cliente, idCorrelacao),
+      pedirDireito: (p: PedidoValidado, idCorrelacao: string) => lgpd.pedirDireito(cliente, p, idCorrelacao),
+      filaDePedidos: () => lgpd.filaDePedidos(cliente),
+      atenderPedido: (id: number, estado: EstadoDeAtendimento, resposta: string | null, idCorrelacao: string) =>
+        lgpd.atenderPedido(cliente, id, estado, resposta, idCorrelacao),
+      anonimizarTitular: (a: lgpd.Anonimizacao, idCorrelacao: string) => lgpd.anonimizarTitular(cliente, a, idCorrelacao),
+      alterarPolitica: (categoria: string, prazo: number, motivo: string, idCorrelacao: string) =>
+        lgpd.alterarPolitica(cliente, categoria, prazo, motivo, idCorrelacao),
+      registrarBaseLegal: (codigo: string, baseLegal: string, motivo: string, idCorrelacao: string) =>
+        lgpd.registrarBaseLegal(cliente, codigo, baseLegal, motivo, idCorrelacao),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {
