@@ -26,6 +26,9 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | A prova de que a senha foi trocada | `privado.senhas_conhecidas` e `public.concluir_definicao_de_senha()` (migração `20261205140000`); nunca guardar o hash, só o resumo | AUT31 a AUT42, `npm run db:ensaio:regressao` |
 | Papel, lote ou exigência de MFA da sessão | `public.minha_autorizacao()` (nova migração) e `lib/dados/autenticacao.ts`; nunca o claim do JWT | `qa/banco/autenticacao.sql`, CT-A01 a CT-A05 |
 | Uma ação de autenticação | `app/_acoes/autenticacao.ts` (porta) e `lib/casos-de-uso/autenticacao/` | `tests/unit/autenticacao-acoes.test.ts` |
+| Uma transição de estado | `TRANSICOES` em `lib/dominio/registros/maquina.ts` e a semente de `public.transicoes_estado` em nova migração (as duas iguais) | `tests/unit/registros-paridade.test.ts`, `qa/banco/registros.sql`, spec 0004 |
+| Uma ação de registro | `app/_acoes/registros.ts`, `lib/casos-de-uso/registros/`, regra em `lib/dominio/registros/regras.ts`, RPC em nova migração | `tests/unit/registros-casos-de-uso.test.ts`, `npm run test:cobertura` |
+| O que sai de um registro para a tela | `serializarRegistro` em `lib/dominio/registros/serializador.ts` (allowlist; nota privada só com `podeLerInterno`) | `tests/unit/registros-serializador.test.ts` |
 | Uma mensagem de login ou senha | `MENSAGENS` em `lib/dominio/autenticacao.ts` (pt-BR, sem revelar se o e-mail existe) | CT-A14, CT-A17 |
 | Um limite de taxa | `LIMITES` em `lib/dominio/autenticacao.ts` (CTRL-009); contador em `lib/dados/limite.ts` | `tests/unit/limite.test.ts` |
 | A renovação da sessão | `lib/supabase/proxy.ts`, chamado por `proxy.ts` | CT-A30 |
@@ -56,7 +59,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 - [ADR 0025](00-controle/registro-de-decisoes/0025-camadas-e-acesso-a-dados.md): camadas e acesso a dados.
 - [ADR 0019](00-controle/registro-de-decisoes/0019-primeiro-admin-por-seed.md): primeiro administrador por convite, nunca senha em variável.
 - [ADR 0008](00-controle/registro-de-decisoes/0008-integracoes-por-papel-postgres-dedicado.md): papel `feedsm_integracao` sob RLS.
-- Specs [0001](../specs/0001-fundacao.md), [0002](../specs/0002-banco-e-rls.md) e [0003](../specs/0003-autenticacao-e-autorizacao.md).
+- Specs [0001](../specs/0001-fundacao.md), [0002](../specs/0002-banco-e-rls.md), [0003](../specs/0003-autenticacao-e-autorizacao.md) e [0004](../specs/0004-nucleo-de-registros.md).
 
 ## 5. Dívida técnica registrada
 
