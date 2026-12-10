@@ -156,7 +156,7 @@ Verificação feita: os sinais de forma (faixa, cadeado, tracejado, rótulo) for
 
 ## 8. Ícones
 
-72 ícones da biblioteca Lucide, como componentes com o nome `icone/<nome-no-lucide>` (por exemplo `icone/circle-check`). Tamanhos e traços em `fundamentos-e-tokens.md`, seção 12.
+72 ícones da biblioteca Lucide na etapa 3A, como componentes com o nome `icone/<nome-no-lucide>` (por exemplo `icone/circle-check`). Contagem na 3B-4b: 89 ícones, com os acrescentados pelas telas das etapas 3B. Tamanhos e traços em `fundamentos-e-tokens.md`, seção 12.
 
 ## 9. Modos e densidades
 

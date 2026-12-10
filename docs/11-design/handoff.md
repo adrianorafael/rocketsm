@@ -359,6 +359,9 @@ Gerado das variáveis do arquivo nesta etapa (valores, aliases e modos). É prop
   --font-*: initial;
   --font-interface: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* O preflight lê --default-font-family, que aponta para --font-sans; sem --font-sans, a fonte do corpo vem daqui (a verificar). */
+  --default-font-family: var(--font-interface);
+  --default-mono-font-family: var(--font-mono);
 
   --text-*: initial;
   --text-xs: 0.75rem;
@@ -396,11 +399,8 @@ Gerado das variáveis do arquivo nesta etapa (valores, aliases e modos). É prop
   --radius-gg: 0.75rem;
   --radius-total: calc(infinity * 1px);
 
-  --breakpoint-*: initial;
-  --breakpoint-md: 48rem;
-  --breakpoint-lg: 64rem;
-  --breakpoint-xl: 80rem;
-  --breakpoint-2xl: 96rem;
+  /* md 48rem, lg 64rem, xl 80rem e 2xl 96rem já são os padrões do Tailwind e iguais às quebras do FeedSM. */
+  --breakpoint-sm: initial;
 
   --shadow-*: initial;
   --shadow-1: 0 1px 2px 0 var(--sombra-ambiente);
@@ -425,6 +425,7 @@ Notas:
 1. `--radius-total` usa `calc(infinity * 1px)`, o mesmo valor que a classe `rounded-full` gera no Tailwind 4.3.5 (conferido em `dist/lib.js`).
 2. `--sombra-ambiente` é cor de sombra, não cor de interface; está no tema só para o Figma e o código terem o mesmo nome. Pode sair do `@theme inline` se a Fase 4 preferir não gerar `bg-sombra-ambiente`.
 3. Os valores em rem supõem a raiz de 16 px.
+4. `--font-*: initial` apaga o `--font-sans` padrão, e o `theme.css` do Tailwind 4.3.5 define `--default-font-family: --theme(--font-sans, initial)`, que o preflight usa no `html`. Por isso o bloco redefine `--default-font-family` e `--default-mono-font-family`; o efeito no navegador fica a verificar na Fase 4.
 
 ## 2. Anatomia dos componentes centrais
 

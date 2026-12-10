@@ -29,7 +29,7 @@ Interações lidas de volta no arquivo depois de montadas: todos os destinos sã
 | J-04 | J-04 Marcos configura o conector do Alertmanager | 07 Administração | `83:11742` (TELA-226) | 21 |
 | Total | | | | 128 |
 
-Por página: 32 interações na 05, 75 na 06 e 21 na 07. Uma interação é temporizada: o estado Enviando do carrinho (`39:6337`) avança sozinho para a confirmação (`39:6659`) em 1,5 s. As demais são cliques que navegam.
+Por página: 32 interações na 05, 75 na 06 e 21 na 07. Regra da contagem por fluxo: cada quadro conta no fluxo de cujo diagrama ele faz parte, inclusive os desvios que só entram pelo link do nó; o link do INC0004512 que a fila da TELA-101 (`41:70`) carrega conta na J-01, que é dona desse quadro. Contagem conferida por leitura de volta, percorrendo os destinos a partir de cada ponto de partida. Uma interação é temporizada: o estado Enviando do carrinho (`39:6337`) avança sozinho para a confirmação (`39:6659`) em 1,5 s. As demais são cliques que navegam.
 
 ## 4. Diagramas
 
@@ -78,7 +78,8 @@ Legenda: caminho feliz com borda contínua e seta contínua; desvio com fundo re
 | Principal | TELA-106 `47:17896` | Atividade, nota privada | 2. Diagnóstico; Salvar nota privada |
 | Desvio | TELA-119 `114:60706` | Ajustar prioridade | Clique na etiqueta de prioridade |
 | Desvio | TELA-119 `114:61087` | Prioridade ajustada | Ajustar prioridade no diálogo |
-| Desvio | TELA-120 `114:61450` | Escalar | Entrada pelo link do nó; Escalar leva ao escalado |
+| Desvio | TELA-119 `114:60913` | Erro de validação do ajuste | Só no documento: o quadro tem interação de volta à TELA-106, mas não tem passo no diagrama nem gatilho de entrada |
+| Desvio | TELA-120 `114:61450` | Escalar | Entrada pelo link do nó; Escalar leva ao escalado (`114:61694`) |
 | Principal | TELA-106 `48:10324` | Aba Tarefas | 3. Delegar: Criar tarefa |
 | Principal | TELA-123 `114:62023` | Nova tarefa avulsa | ITASK para Redes; Criar tarefa volta à aba |
 | Desvio | TELA-123 `114:62233` | Erro de validação | Entrada pelo link do nó |
@@ -135,7 +136,7 @@ Detalhes em `telas-portal-acesso-e-sistema.md`, `telas-atendimento.md`, `telas-a
 
 ## 6. Limites
 
-1. Desvios sem gatilho no quadro de origem: `39:5918`, `75:10941`, `75:11417`, `122:14904`, `123:23159`, `145:37438` (TELA-130), `114:61450` (TELA-120), `114:62233`, `142:58306`, `83:14086`, `126:22742` e a passagem para a TELA-130 a partir da TELA-105. São alcançados pelos links do diagrama.
+1. Desvios sem gatilho no quadro de origem: `39:5918`, `75:10941`, `75:11417`, `122:14904`, `123:23159`, `145:37438` (TELA-130), `114:61450` (TELA-120, que leva ao escalado `114:61694`), `114:60913` (erro de validação da TELA-119, também fora do diagrama da página 09), `114:62233`, `142:58306`, `83:14086`, `126:22742` e a passagem para a TELA-130 a partir da TELA-105. São alcançados pelos links do diagrama.
 2. Etapas sem quadro: notícia de conclusão no feed e e-mail (J-01), tarefa concluída pelo outro grupo (J-02), revisão pós-implementação (J-03). Na J-04, o incidente criado pelo alerta está na página 06.
 3. Os protótipos não simulam dados: cada clique leva a um quadro estático. Campos não aceitam digitação.
 4. Formato do link de compartilhamento do protótipo: a verificar no Figma ao publicar para a revisão.
