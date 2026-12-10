@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.9.0` · **Última migração:** `20261210100200_cria_rpcs_de_conhecimento` · **Revisado em:** `2026-12-10`
+**Versão atual:** `0.10.0` · **Última migração:** `20261211100200_corta_sessoes_encerradas` · **Revisado em:** `2026-12-10`
 
 ---
 
@@ -57,6 +57,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Quem lê um artigo | Política `artigos_select` e `privado.pode_ler_artigo_interno` em nova migração | `qa/banco/conhecimento.sql` (KB07), Prova 12 |
 | O HTML do corpo do artigo | `lib/dominio/conhecimento/markdown.ts` (escape completo, esquemas de link permitidos) | `tests/unit/conhecimento-dominio.test.ts` (CT-K11) |
 | Uma ação da base de conhecimento | `app/_acoes/conhecimento.ts`, `lib/casos-de-uso/conhecimento/`, `lib/dados/conhecimento.ts` | `tests/unit/conhecimento-casos-de-uso.test.ts` |
+| A combinação de papéis, o ciclo de gestores ou a hierarquia do grupo | `lib/dominio/administracao/{papeis,pessoas,grupos}.ts` e `privado.papeis_combinam`, `gestor_cria_ciclo`, `hierarquia_de_grupo_valida` em nova migração (as duas iguais) | `tests/fixtures/administracao-casos.json`, `tests/unit/administracao-paridade.test.ts`, `qa/banco/administracao.sql` (ADM01), spec 0011 |
+| O corte de sessões ou o início da sessão | `privado.usuario_ativo()`, `privado.inicio_da_sessao()` e `privado.cortar_sessoes` em nova migração | `qa/banco/administracao.sql` (ADM14, ADM15), Prova 13 |
+| A matriz de permissões ou o "por que vê" | `lib/dominio/administracao/matriz.ts` (com o documento de papéis) e `explicacao.ts`; `privado.motivos_de_acesso` em nova migração, junto do esquema Zod do motivo | `tests/unit/administracao-dominio.test.ts`, `qa/banco/administracao.sql` (ADM13) |
+| A etapa `contas` do tique ou o adaptador do Auth Admin | `lib/casos-de-uso/jobs/contas.ts` (`PortaContasExterna`, lote, reserva), `lib/dados/contas.ts`; o adaptador real entra em `lib/supabase/admin.ts` e em `lib/casos-de-uso/jobs/dependencias.ts` | `tests/unit/jobs-contas.test.ts` |
+| Uma ação de pessoas, grupos ou papéis | `app/_acoes/administracao.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/administracao.ts` | `tests/unit/administracao-casos-de-uso.test.ts` |
 
 ## 2. Rotina
 

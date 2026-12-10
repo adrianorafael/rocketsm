@@ -12,6 +12,31 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.10.0] - 2026-12-10
+
+### Adicionado
+- Pessoas, grupos, papéis e sessões no servidor, ainda sem tela (spec 0011): editar o usuário com trava (departamento, localização e gestor sem ciclo), cadastrar e convidar (o pedido de conta entra na fila e a conta no Auth nasce pela etapa `contas` do tique), reenviar e cancelar o convite, desativar (com o aviso dos registros e das aprovações que continuam com a pessoa) e reativar com os mesmos papéis; papéis pela combinação da RN-506, com confirmação para administrador e auditor; departamentos e localizações; grupos de um nível de hierarquia, membros e coordenadores, desativação sem registro novo; os dez níveis de acesso por tipo do grupo (RF-327) e os grupos do item sensível (RF-330); lista de pessoas e grupos, matriz de permissões em três vistas com CSV e "por que esta pessoa vê este registro". Casos de uso em `lib/casos-de-uso/administracao/` e Server Actions em `app/_acoes/administracao.ts`.
+- Etapa `contas` no tique: cria a conta, bane e desbane pelo Auth Admin, em lotes de 20 com reserva de 120 s. Sem o adaptador (`lib/supabase/admin.ts`, spec 0012) grava `desligada` e os pedidos esperam na fila.
+
+### Mudado
+- Encerrar as sessões de uma pessoa (RF-349, PEND-039): a desativação, a troca de papéis e o pedido do administrador gravam o corte, e toda sessão iniciada antes dele deixa de valer na próxima consulta, sem esperar o token vencer.
+- Nunca fica sem administrador ativo: revogar o papel, desativar ou anonimizar o último é recusado pelo banco.
+- Grupo desativado não recebe registro novo; o gestor do departamento precisa estar ativo.
+- O cadastro aberto por convite passa a nascer desligado em instalação nova (RF-322, D-004); a instalação existente não muda.
+
+### Segurança
+- A sessão não grava direto em perfis, papéis, grupos, membros, acessos, departamentos nem localizações: toda escrita passa por função que confere conta ativa, MFA, lote de demonstração e papel (ADR 0036 proposta). O Auth Admin só é chamado pela fila da etapa `contas`, com a conexão dos jobs.
+- `privado.usuario_ativo()` recusa a sessão iniciada antes de `perfis.sessoes_encerradas_em` (pelo claim `amr`, ou por `auth.sessions`), e falha fechada quando não sabe o início. A Prova 13 mostra que, sem esse corte, a sessão encerrada continua lendo.
+- O CSV da matriz neutraliza fórmula no começo da célula.
+
+### Migrações
+- `20261211100000_cria_estrutura_e_pedidos_de_conta.sql`: tabelas `departamentos`, `localizacoes`, `convites_usuario` e `pendencias_contas` com RLS e as restritivas de MFA e de demonstração; colunas anuláveis `perfis.departamento_id`, `localizacao_id` e `sessoes_encerradas_em` (fora do grant de update da sessão); regras com porta TypeScript em `privado`; gatilhos de guarda (gestor sem ciclo, último administrador, hierarquia do grupo, gestor do departamento, grupo ativo no registro novo). O padrão de `instalacao.convites_ativos` passa a `false`; a linha existente não muda. Aditiva e idempotente.
+- `20261211100100_cria_rpcs_de_pessoas_e_grupos.sql`: as RPCs públicas da spec 0011 e as funções de `privado` da etapa `contas`; `privado.motivos_de_acesso` ganha o motivo `aprovador`. Os `delete from` estão nos corpos das funções (membros, papéis, acessos e itens sensíveis trocados; sessões em `auth.sessions`), não rodam na migração. Aditiva.
+- `20261211100200_corta_sessoes_encerradas.sql`: `privado.inicio_da_sessao()` nova e `privado.usuario_ativo()` recriada com a mesma assinatura. Aditiva.
+
+### Testes
+- 60 arquivos e 936 testes unitários; `lib/dominio/**` a 100%. Ensaio do banco com 39 migrações e 1579 verificações (130 de `qa/banco/administracao.sql`). Prova 13 nova. O ensaio ganhou o stub de `auth.sessions`.
+
 ## [0.9.0] - 2026-12-10
 
 ### Adicionado

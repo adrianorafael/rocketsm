@@ -97,7 +97,8 @@ Três migrações aditivas e idempotentes (R10). Nenhuma coluna removida, nenhum
 | `public.convites_usuario` (nome, e-mail, campos, papéis, grupos, modo, estado, tentativas, reserva, `usuario_id`) | RF-U02, RF-U12 |
 | `public.pendencias_contas` (tipo `banir` ou `desbanir`, usuário, estado, tentativas, reserva) | RF-U03, RF-U12 |
 | `privado.gestor_cria_ciclo`, `privado.hierarquia_de_grupo_valida`, `privado.papeis_combinam` | regras com porta TypeScript |
-| gatilhos `trg_perfis_conferir_gestor`, `trg_perfis_ultimo_administrador`, `trg_papeis_usuario_conferir`, `trg_grupos_conferir`, `trg_departamentos_conferir`, `trg_tarefas_grupo_ativo` e a trilha das tabelas novas | RF-U20 |
+| gatilhos `trg_perfis_conferir_gestor`, `trg_perfis_ultimo_administrador`, `trg_papeis_usuario_ultimo_administrador`, `trg_grupos_conferir`, `trg_departamentos_conferir`, `trg_tarefas_grupo_ativo` e a trilha das tabelas novas | RF-U20 |
+| `ck_convites_usuario_combinam` (combinação de papéis do pedido de conta; a de `papeis_usuario` fica na RPC, desvio 1) | RF-U05 |
 | `instalacao.convites_ativos` com padrão `false` | RF-322 e D-004 (a linha existente não muda) |
 
 Toda tabela nova com RLS, as restritivas `_mfa` e `_demo_isolado` e as políticas no mesmo arquivo. A sessão só tem `select` (administrador e auditor; departamentos e localizações também a quem está logado, para o formulário de pedido).
@@ -146,7 +147,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 
 ## 9b. Dados pessoais
 
-Campos de pessoa novos: `convites_usuario` (nome, e-mail, telefone, cargo; finalidade criar a conta; apagado o conteúdo quando o convite termina, mantidos id, estado e datas), `departamentos.gestor_id`, `perfis.departamento_id`, `localizacao_id` e `sessoes_encerradas_em`. A anonimização (spec 0008) passa a limpar também os ids de departamento e localização do perfil e os convites da pessoa (divergência registrada como desvio se não couber nesta entrega).
+Campos de pessoa novos: `convites_usuario` (nome, e-mail, telefone, cargo; finalidade criar a conta; a limpeza do conteúdo quando o convite termina ficou para a spec 0012, desvio 2), `departamentos.gestor_id`, `perfis.departamento_id`, `localizacao_id` e `sessoes_encerradas_em`. A anonimização (spec 0008) ainda não limpa os ids de departamento e localização do perfil nem os convites da pessoa (desvio 3).
 
 ## 10. Critérios de aceite
 
@@ -214,7 +215,15 @@ RF-U18 (RF-329)
 
 ## 13. Evidências
 
-Preenchida na entrega (ver "Desvios na implementação" e o CHANGELOG da 0.10.0).
+| Conferência | Resultado |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) | limpos |
+| `npm test` | 60 arquivos, 936 testes, 0 falhas (78 da administração, em 4 arquivos) |
+| `npm run test:cobertura` | 100% de linhas, ramos, funções e instruções nos domínios incluídos, inclusive `administracao` |
+| `npm run db:ensaio` | 39 migrações, 1579 verificações, 0 falhas (130 de `administracao.sql`) |
+| `npm run db:ensaio:regressao` | as treze provas passam (a Prova 13 espera exatamente ADM14a, ADM14b, ADM14c e ADM14d) |
+| `npm run scan`, `npm audit --omit=dev --audit-level=critical`, busca de travessões | limpos |
+| CT-U17 (adaptador do Auth Admin, `auth.sessions`, claim `amr` num projeto) | a verificar |
 
 ## 14. Questões em aberto
 
@@ -238,7 +247,12 @@ Preenchida na entrega (ver "Desvios na implementação" e o CHANGELOG da 0.10.0)
 
 ## Desvios na implementação
 
-Preenchido na entrega.
+1. **Combinação de papéis sem gatilho em `papeis_usuario`.** O gatilho `trg_papeis_usuario_conferir` derrubava a fixture do REV-029 em `qa/banco/bateria.sql`, que grava combinações que a RN-506 recusa. A combinação (RN-506) é conferida em `public.definir_papeis_usuario` e no `check` de `convites_usuario`; a sessão não grava em `papeis_usuario` (só há políticas de leitura), então a regra vale para todo caminho da sessão. O dono do banco ainda grava qualquer combinação.
+2. **Conteúdo do convite não é apagado ao terminar.** Nome, e-mail, telefone e cargo do convite aceito ou cancelado ficam na linha. A limpeza entra com a retenção da categoria nova na spec 0012 (PEND proposta).
+3. **Anonimização não estendida.** `privado.anonimizar_titular` (spec 0008) não limpa `departamento_id`, `localizacao_id` nem os convites da pessoa. O texto de departamento e localidade já era limpo; os ids apontam para cadastro da empresa, não para dado da pessoa. Fica para a spec 0012 (PEND proposta).
+4. **Frase da desativação sem gênero.** RF-U03 citava "continuam com ela"; o domínio diz "2 registros continuam atribuídos a Letícia. Reatribuir agora?", porque o perfil não guarda gênero.
+5. **Tabela de stub `auth.sessions` no ensaio.** `qa/banco/stubs.sql` ganhou `auth.sessions (id, user_id, created_at)`; o privilégio real de `delete` do dono das funções sobre `auth.sessions` num projeto fica a verificar (a função segue sem ele, pegando `insufficient_privilege`, e o corte pelo `privado.usuario_ativo()` vale de todo jeito).
+6. **Adaptador do Auth Admin ausente.** A etapa `contas` do tique roda com `porta: null` e grava `desligada`; os pedidos esperam na fila até o adaptador de `lib/supabase/admin.ts` (spec 0012). As chamadas `inviteUserByEmail`, `generateLink`, `createUser` e `updateUserById` com `ban_duration` foram conferidas em `node_modules/@supabase/auth-js` (2.120.0), mas não exercitadas.
 
 ## Rastreabilidade com os requisitos de produto
 
