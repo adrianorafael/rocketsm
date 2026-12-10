@@ -13,16 +13,19 @@ import * as lgpd from './lgpd';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
+import * as administracao from './administracao';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
 import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
 import type { Visibilidade } from '@/lib/dominio/conhecimento/tipos';
+import type { NivelDeAcesso, PapelGravavel, TipoDeAcesso } from '@/lib/dominio/administracao/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
-  & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento;
+  & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
+  & administracao.ClienteAdministracao;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -175,6 +178,42 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {
       criarOrigem: (o: origens.NovaOrigem) => origens.criarOrigem(cliente, o),
+    },
+    // Spec 0011: pessoas, grupos, papéis e sessões, só RPCs definer, como a pessoa da sessão.
+    administracao: {
+      salvarUsuario: (id: string, atualizadoEm: string, p: administracao.CamposDaPessoa, idCorrelacao: string) =>
+        administracao.salvarUsuario(cliente, id, atualizadoEm, p, idCorrelacao),
+      convidarUsuario: (
+        p: administracao.CamposDaPessoa & { email: string; papeis: readonly PapelGravavel[]; grupos: readonly administracao.GrupoDoPedido[] },
+        confirmacao: boolean, idCorrelacao: string,
+      ) => administracao.convidarUsuario(cliente, p, confirmacao, idCorrelacao),
+      reenviarConvite: (id: number, idCorrelacao: string) => administracao.reenviarConvite(cliente, id, idCorrelacao),
+      cancelarConvite: (id: number, idCorrelacao: string) => administracao.cancelarConvite(cliente, id, idCorrelacao),
+      desativarUsuario: (id: string, idCorrelacao: string) => administracao.desativarUsuario(cliente, id, idCorrelacao),
+      reativarUsuario: (id: string, idCorrelacao: string) => administracao.reativarUsuario(cliente, id, idCorrelacao),
+      encerrarSessoesUsuario: (id: string, idCorrelacao: string) => administracao.encerrarSessoesUsuario(cliente, id, idCorrelacao),
+      definirPapeisUsuario: (id: string, papeis: readonly PapelGravavel[], confirmacao: boolean, idCorrelacao: string) =>
+        administracao.definirPapeisUsuario(cliente, id, papeis, confirmacao, idCorrelacao),
+      salvarDepartamento: (d: administracao.Departamento, idCorrelacao: string) => administracao.salvarDepartamento(cliente, d, idCorrelacao),
+      salvarLocalizacao: (l: administracao.Localizacao, idCorrelacao: string) => administracao.salvarLocalizacao(cliente, l, idCorrelacao),
+      salvarGrupo: (g: administracao.GrupoAGravar, confirmacao: boolean, idCorrelacao: string) =>
+        administracao.salvarGrupo(cliente, g, confirmacao, idCorrelacao),
+      incluirMembroGrupo: (grupoId: number, usuarioId: string, coordenador: boolean, idCorrelacao: string) =>
+        administracao.incluirMembroGrupo(cliente, grupoId, usuarioId, coordenador, idCorrelacao),
+      retirarMembroGrupo: (grupoId: number, usuarioId: string, idCorrelacao: string) =>
+        administracao.retirarMembroGrupo(cliente, grupoId, usuarioId, idCorrelacao),
+      definirAcessosGrupo: (grupoId: number, acessos: Partial<Record<TipoDeAcesso, NivelDeAcesso>>, idCorrelacao: string) =>
+        administracao.definirAcessosGrupo(cliente, grupoId, acessos, idCorrelacao),
+      definirGruposSensiveisItem: (itemId: number, grupos: readonly number[], idCorrelacao: string) =>
+        administracao.definirGruposSensiveisItem(cliente, itemId, grupos, idCorrelacao),
+      listarUsuarios: (f: administracao.FiltrosDePessoas) => administracao.listarUsuarios(cliente, f),
+      lerUsuario: (id: string) => administracao.lerUsuario(cliente, id),
+      listarGrupos: () => administracao.listarGrupos(cliente),
+      lerGrupo: (id: number) => administracao.lerGrupo(cliente, id),
+      listarEstrutura: () => administracao.listarEstrutura(cliente),
+      matrizDeAcessos: () => administracao.matrizDeAcessos(cliente),
+      contagemPorPapel: () => administracao.contagemPorPapel(cliente),
+      explicarAcesso: (pessoaId: string, numero: string) => administracao.explicarAcesso(cliente, pessoaId, numero),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

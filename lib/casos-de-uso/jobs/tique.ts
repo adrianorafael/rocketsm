@@ -13,11 +13,15 @@
  * uma vez por dia depois das 03:15 locais, roda a retenção
  * (lib/casos-de-uso/jobs/retencao.ts). Sem o repositório nas dependências,
  * fica `desligada` e não conta para o resultado.
+ * A etapa `contas` (spec 0011) entrega ao Auth os pedidos de conta e os
+ * pedidos `banir` e `desbanir` (lib/casos-de-uso/jobs/contas.ts); sem o
+ * repositório, fica `desligada`.
  * As etapas de outras specs (entrada de e-mail, webhooks de saída e
  * antivírus) ficam registradas como `pendente_de_spec`.
  */
 import type { RepositorioFilas, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
+import { processarContas, type DependenciasContas } from './contas';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
 import { enviarPendentes, type DependenciasEnvio } from './enviar';
 import { executarRetencaoDoDia, type DependenciasRetencao } from './retencao';
@@ -35,6 +39,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   log: LogDeJob;
   /** Spec 0008: repositório da retenção e porta externa; ausente nos testes antigos. */
   retencao?: Pick<DependenciasRetencao, 'retencao' | 'porta'>;
+  /** Spec 0011: fila de contas e porta do Auth; ausente nos testes antigos. */
+  contas?: DependenciasContas;
 };
 
 export type ResultadoDoTique =
@@ -136,6 +142,12 @@ export async function executarTique(
     await etapa('retencao', () => executarRetencaoDoDia({ ...retencao, filas: dep.filas, agora }, prazo));
   } else {
     etapas.retencao = { resultado: 'desligada' };
+  }
+  const contas = dep.contas;
+  if (contas) {
+    await etapa('contas', () => processarContas(contas));
+  } else {
+    etapas.contas = { resultado: 'desligada' };
   }
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 
