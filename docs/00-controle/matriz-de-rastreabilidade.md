@@ -30,7 +30,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-014 | Relatar um problema pelo portal | MVP | RN-150, RN-151, RN-726, RN-727 | EP-04 | não se aplica | Fase 5 | TELA-019 | Fase 5 |
 | RF-015 | Minhas solicitações no portal | MVP | RN-033, RN-034, RN-035, RN-127, RN-351 | EP-04 | não se aplica | Fase 5 | TELA-017, TELA-030 | Fase 5 |
 | RF-016 | Página inicial do portal e avisos | MVP | RN-050, RN-053, RN-176 | EP-04 | PA-03 | Fase 5 | TELA-010 | Fase 5 |
-| RF-017 | Artigos de conhecimento no portal | MVP | RN-053, RN-054, RN-722, RN-729 | EP-04 | não se aplica | Fase 5 | TELA-010, TELA-020, TELA-021 | Fase 5 |
+| RF-017 | Artigos de conhecimento no portal | MVP | RN-053, RN-054, RN-722, RN-729 | EP-04 | não se aplica | spec 0010 (parcial) | TELA-010, TELA-020, TELA-021 | CT da spec 0010 |
 | RF-018 | Anexos no pedido | MVP | RN-013, RN-061 | EP-04 | não se aplica | Fase 5 | TELA-014, TELA-019 | Fase 5 |
 | RF-019 | Itens favoritos e mais pedidos | Fase 2 | RN-057 | EP-04 | não se aplica | Fase 5 | TELA-010 | Fase 5 |
 | RF-020 | Domínio próprio por portal | Fase 2 | RN-536 | EP-04 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -75,7 +75,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-111 | Estados e transições do problema | MVP | RN-204, RN-205, RN-207, RN-213, RN-217, RN-219, RN-220 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
 | RF-112 | Vincular vários incidentes a um problema | MVP | RN-021, RN-210 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
 | RF-113 | Análise de causa raiz | MVP | RN-202, RN-205 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
-| RF-114 | Solução de contorno e erro conhecido | MVP | RN-206, RN-207, RN-208, RN-209, RN-725 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
+| RF-114 | Solução de contorno e erro conhecido | MVP | RN-206, RN-207, RN-208, RN-209, RN-725 | EP-07 | PA-04 | spec 0009 (parcial), spec 0010 (parcial) | TELA-107 | CT da spec 0009, CT da spec 0010 |
 | RF-115 | Tarefas de problema | MVP | RN-211, RN-212, RN-303 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
 | RF-116 | Mudança que resolve o problema | MVP | RN-022, RN-214, RN-216 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
 | RF-117 | Resolver o problema propõe resolver os incidentes | MVP | RN-164, RN-215 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
@@ -170,14 +170,14 @@ Total: 256 requisitos, 218 no MVP.
 | RF-264 | Resumo diário | Fase 2 | RN-462 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-265 | Horário silencioso | Fase 2 | RN-472 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-266 | WhatsApp e SMS | Fase 3 | RN-451 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-280 | Criar e editar artigo | MVP | RN-720, RN-721 | EP-14 | não se aplica | Fase 5 | TELA-127 | Fase 5 |
-| RF-281 | Publicar e arquivar artigo | MVP | RN-012, RN-720, RN-729 | EP-14 | não se aplica | Fase 5 | TELA-126, TELA-128 | Fase 5 |
-| RF-282 | Categorias de conhecimento | MVP | RN-720, RN-722 | EP-14 | não se aplica | Fase 5 | TELA-020 | Fase 5 |
-| RF-283 | Visibilidade por portal e público | MVP | RN-053, RN-722, RN-723, RN-724 | EP-14 | não se aplica | Fase 5 | TELA-020 | Fase 5 |
-| RF-284 | Erro conhecido ligado a problema | MVP | RN-207, RN-208, RN-218, RN-725 | EP-14 | PA-04 | Fase 5 | TELA-126, TELA-127, TELA-128, TELA-131 | Fase 5 |
-| RF-285 | Busca e sugestão de artigos | MVP | RN-722, RN-726, RN-760 | EP-14 | não se aplica | Fase 5 | TELA-012, TELA-019, TELA-020 | Fase 5 |
-| RF-286 | Vincular artigo a registro | MVP | RN-724, RN-728 | EP-14 | não se aplica | Fase 5 | TELA-124, TELA-128 | Fase 5 |
-| RF-287 | Histórico de versões do artigo | MVP | RN-721 | EP-14 | não se aplica | Fase 5 | TELA-128 | Fase 5 |
+| RF-280 | Criar e editar artigo | MVP | RN-720, RN-721 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-127 | CT da spec 0010 |
+| RF-281 | Publicar e arquivar artigo | MVP | RN-012, RN-720, RN-729 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-126, TELA-128 | CT da spec 0010 |
+| RF-282 | Categorias de conhecimento | MVP | RN-720, RN-722 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-020 | CT da spec 0010 |
+| RF-283 | Visibilidade por portal e público | MVP | RN-053, RN-722, RN-723, RN-724 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-020 | CT da spec 0010 |
+| RF-284 | Erro conhecido ligado a problema | MVP | RN-207, RN-208, RN-218, RN-725 | EP-14 | PA-04 | spec 0010 (parcial) | TELA-126, TELA-127, TELA-128, TELA-131 | CT da spec 0010 |
+| RF-285 | Busca e sugestão de artigos | MVP | RN-722, RN-726, RN-760 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-012, TELA-019, TELA-020 | CT da spec 0010 |
+| RF-286 | Vincular artigo a registro | MVP | RN-724, RN-728 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-124, TELA-128 | CT da spec 0010 |
+| RF-287 | Histórico de versões do artigo | MVP | RN-721 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-128 | CT da spec 0010 |
 | RF-288 | Fluxo de revisão e aprovação de artigo | Fase 2 | RN-410, RN-415, RN-730 | EP-14 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-289 | Avaliação do artigo | Fase 2 | RN-731 | EP-14 | não se aplica | Fase 5 | TELA-021 | Fase 5 |
 | RF-290 | Validade e revisão periódica | Fase 2 | RN-731 | EP-14 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
