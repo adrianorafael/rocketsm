@@ -174,11 +174,20 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/lgpd.sql" >"$TMP/lgpd.log" 2>&1 \
       || { echo "erro de SQL em lgpd.sql:" >&2; tail -20 "$TMP/lgpd.log" >&2; exit 1; }
   fi
+  # Spec 0010: base de conhecimento. Recebe tests/fixtures/conhecimento-casos.json,
+  # o mesmo do Vitest (CT-K13). Depois de lgpd.sql: fixtures próprias (cb000000),
+  # que a retenção com o relógio adiantado não alcança.
+  if [ -f "$MIGRACOES/20261210100200_cria_rpcs_de_conhecimento.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v conhecimento_casos="$(cat "$RAIZ/tests/fixtures/conhecimento-casos.json")" \
+      -f "$AQUI/conhecimento.sql" >"$TMP/conhecimento.log" 2>&1 \
+      || { echo "erro de SQL em conhecimento.sql:" >&2; tail -20 "$TMP/conhecimento.log" >&2; exit 1; }
+  fi
 fi
 
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' when nome ~ '^KB[0-9]' then 'conhecimento' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"
