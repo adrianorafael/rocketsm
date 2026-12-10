@@ -343,13 +343,23 @@ begin
   if to_regclass('public.modelos_mudanca') is null then
     insert into public.mudancas (id, tipo_mudanca) select id, 'padrao' from public.tarefas where titulo = 'CHG REG padrao';
   else
+    -- Completa, para que REG54 dependa só do grafo (Prova 2): a guarda de
+    -- dados da spec 0009 recusaria a CHG incompleta mesmo sem ele.
+    insert into public.servicos (nome) values ('Servico REG padrao');
+    update public.tarefas
+       set descricao = 'Aplicar o pacote', responsavel_id = 'b0000000-0000-0000-0000-000000000001',
+           servico_id = (select id from public.servicos where nome = 'Servico REG padrao')
+     where titulo = 'CHG REG padrao';
     execute $q$
       with m as (
         insert into public.modelos_mudanca (nome, plano_implementacao, plano_teste, plano_reversao,
                                             tempo_reversao_minutos, janela_maxima_minutos, situacao)
         values ('Modelo REG', 'Aplicar', 'Testar', 'Voltar', 30, 120, 'ativo') returning id)
-      insert into public.mudancas (id, tipo_mudanca, modelo_id)
-      select t.id, 'padrao', m.id from public.tarefas t, m where t.titulo = 'CHG REG padrao'$q$;
+      insert into public.mudancas (id, tipo_mudanca, modelo_id, justificativa, plano_implementacao, plano_teste,
+                                   plano_reversao, tempo_reversao_minutos, janela_inicio, janela_fim)
+      select t.id, 'padrao', m.id, 'Rotina', 'Aplicar', 'Testar', 'Voltar', 30,
+             now() + interval '2 days', now() + interval '2 days 1 hour'
+        from public.tarefas t, m where t.titulo = 'CHG REG padrao'$q$;
   end if;
 end;
 $$;

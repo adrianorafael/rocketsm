@@ -25,6 +25,7 @@
 \set cab3  'e9000000-0000-0000-0000-000000000007'
 \set sol   'e9000000-0000-0000-0000-000000000008'
 \set outro 'e9000000-0000-0000-0000-000000000009'
+\set ag2   'e9000000-0000-0000-0000-00000000000a'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -52,12 +53,13 @@ insert into auth.users (id, email) values
  (:'cab2', 'cab2.pm@exemplo.invalid'), -- scan-secrets:allow (fixture fictícia)
  (:'cab3', 'cab3.pm@exemplo.invalid'), -- scan-secrets:allow (fixture fictícia)
  (:'sol', 'sol.pm@exemplo.invalid'), -- scan-secrets:allow (fixture fictícia)
- (:'outro', 'outro.pm@exemplo.invalid'); -- scan-secrets:allow (fixture fictícia)
+ (:'outro', 'outro.pm@exemplo.invalid'), -- scan-secrets:allow (fixture fictícia)
+ (:'ag2', 'ag2.pm@exemplo.invalid'); -- scan-secrets:allow (fixture fictícia)
 insert into public.perfis (id, nome, email) select id, split_part(email, '@', 1), email from auth.users
  where id::text like 'e9000000-%';
 insert into public.papeis_usuario (usuario_id, papel) values
  (:'ag', 'agente'), (:'ges', 'agente'), (:'ges', 'gestor_de_mudancas'), (:'ges2', 'agente'),
- (:'ges2', 'gestor_de_mudancas'), (:'dono', 'agente'), (:'outro', 'agente');
+ (:'ges2', 'gestor_de_mudancas'), (:'dono', 'agente'), (:'outro', 'agente'), (:'ag2', 'agente');
 insert into public.grupos (nome) values ('PM A'), ('PM B');
 insert into public.grupos (nome, finalidade) values ('PM CAB', 'cab');
 select set_config('pm.ga', (select id::text from public.grupos where nome = 'PM A'), false);
@@ -66,12 +68,15 @@ select set_config('pm.gcab', (select id::text from public.grupos where nome = 'P
 insert into public.membros_grupo (grupo_id, usuario_id) values
  (current_setting('pm.ga')::bigint, :'ag'), (current_setting('pm.gb')::bigint, :'outro'),
  (current_setting('pm.gcab')::bigint, :'cab1'), (current_setting('pm.gcab')::bigint, :'cab2'),
- (current_setting('pm.gcab')::bigint, :'cab3'), (current_setting('pm.gcab')::bigint, :'ag');
+ (current_setting('pm.gcab')::bigint, :'cab3'), (current_setting('pm.gcab')::bigint, :'ag'),
+ (current_setting('pm.ga')::bigint, :'ag2');
 insert into public.servicos (nome, criticidade, dono_id) values ('PM ERP', 'alta', :'dono'), ('PM Intranet', 'baixa', :'dono');
 select set_config('pm.salta', (select id::text from public.servicos where nome = 'PM ERP'), false);
 select set_config('pm.sbaixa', (select id::text from public.servicos where nome = 'PM Intranet'), false);
 insert into public.categorias_registro (tipo, nome) values ('incidente', 'PM Rede');
 select set_config('pm.cat', (select id::text from public.categorias_registro where nome = 'PM Rede'), false);
+insert into public.motivos_cancelamento (tipo, rotulo, uso) values ('problema', 'PM Duplicado', 'agente');
+select set_config('pm.motivo', (select id::text from public.motivos_cancelamento where rotulo = 'PM Duplicado'), false);
 
 -- Incidentes: dois do grupo A (um sem categoria) e um do grupo B.
 begin;
@@ -248,6 +253,20 @@ select teste.erro('PRB14 solicitante nao registra PRB',
 reset role;
 select set_config('request.jwt.claims', '', false);
 
+select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.ok('PRB15 INC vinculado ao PRB proativo',
+  teste.exec(format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$,
+    current_setting('pm.inc4'), current_setting('pm.prb1'))) = 1);
+select teste.ok('PRB15b PRB cancelado',
+  teste.exec(format($q$select public.cancelar_registro(%1$s, teste.versao_pm(%1$s), %2$s)$q$,
+    current_setting('pm.prb1'), current_setting('pm.motivo'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('PRB15c INC vinculado recebe a nota do cancelamento',
+  exists (select 1 from public.notas_privadas n join public.tarefas p on p.id = current_setting('pm.prb1')::bigint
+           where n.tarefa_id = current_setting('pm.inc4')::bigint and n.origem = 'sistema'
+             and n.corpo = 'Problema ' || p.numero || ' cancelado.'));
+
 -- ---------------------------------------------------------------------
 -- Mudança normal de risco alto: rascunho até fechada (RF-P09 a RF-P22)
 -- ---------------------------------------------------------------------
@@ -288,6 +307,9 @@ select teste.erro('MUD07b tipo sem grant de update',
 select teste.ok('MUD08 completa vai a avaliacao',
   teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'avaliacao')$q$,
     current_setting('pm.a'))) = 1);
+select teste.erro('MUD08b plano nao muda fora do rascunho',
+  format($q$select public.salvar_mudanca(%1$s, teste.versao_pm(%1$s), jsonb_build_object('plano_teste', 'Outro'))$q$,
+    current_setting('pm.a')), '23514');
 reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('MUD06b pontuacao 18 e risco alto pelo banco',
@@ -463,6 +485,52 @@ select teste.ok('MUD22d CHG volta ao rascunho com o motivo em nota privada',
                 and origem = 'sistema' and corpo like 'Mudança rejeitada por %: Janela no fechamento do mês')
   and not exists (select 1 from public.aprovacoes where tarefa_id = current_setting('pm.b')::bigint and estado = 'pendente'));
 
+select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.ok('MUD22e CHG rejeitada volta a avaliacao',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'avaliacao')$q$,
+    current_setting('pm.b'))) = 1);
+select teste.ok('MUD22f janela a menos de 3 dias uteis',
+  teste.exec(format($q$select public.salvar_mudanca(%1$s, teste.versao_pm(%1$s), jsonb_build_object(
+    'janela_inicio', now() + interval '1 day', 'janela_fim', now() + interval '1 day 1 hour'))$q$,
+    current_setting('pm.b'))) = 1);
+select teste.como(:'ges', 'aal2');
+select teste.ok('MUD22g gestor eleva o risco a alto',
+  teste.exec(format($q$select public.elevar_risco_mudanca(%1$s, teste.versao_pm(%1$s), 'alto', 'Afeta o faturamento inteiro')$q$,
+    current_setting('pm.b'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.mudancas set grupo_cab_id = current_setting('pm.gcab')::bigint where id = current_setting('pm.b')::bigint;
+select teste.como(:'ges', 'aal2'); set role authenticated;
+select teste.erro('MUD22h menos de 3 dias uteis sem justificativa nao vai a aprovacao',
+  format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'aguardando_aprovacao')$q$, current_setting('pm.b')),
+  '23514');
+select teste.ok('MUD22i com o aceite fora do prazo vai a aprovacao',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'aguardando_aprovacao', null, null,
+    'Correção pedida pela auditoria')$q$, current_setting('pm.b'))) = 1);
+select teste.como(:'dono', 'aal2');
+select teste.ok('MUD22j dono aprova o nivel 1',
+  teste.exec(format($q$select public.decidir_aprovacao(%s, 'aprovada', null)$q$,
+    (select id from public.aprovacoes where tarefa_id = current_setting('pm.b')::bigint and aprovador_id = :'dono'
+       and estado = 'pendente'))) = 1);
+select teste.como(:'cab1', 'aal2');
+select teste.ok('MUD22k primeira rejeicao do CAB nao decide',
+  teste.exec(format($q$select public.decidir_aprovacao(%s, 'rejeitada', 'Risco alto demais agora')$q$,
+    (select id from public.aprovacoes where tarefa_id = current_setting('pm.b')::bigint and aprovador_id = :'cab1'
+       and estado = 'pendente'))) = 1);
+select teste.ok('MUD22l um voto em tres ainda aguarda',
+  (select estado from public.tarefas where id = current_setting('pm.b')::bigint) = 'aguardando_aprovacao');
+select teste.como(:'cab2', 'aal2');
+select teste.ok('MUD22m segunda rejeicao torna a maioria impossivel',
+  teste.exec(format($q$select public.decidir_aprovacao(%s, 'rejeitada', 'Sem plano de comunicação')$q$,
+    (select id from public.aprovacoes where tarefa_id = current_setting('pm.b')::bigint and aprovador_id = :'cab2'
+       and estado = 'pendente'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('MUD22n maioria rejeitada devolve ao rascunho e cancela o voto restante',
+  (select estado from public.tarefas where id = current_setting('pm.b')::bigint) = 'rascunho'
+  and (select estado from public.aprovacoes where tarefa_id = current_setting('pm.b')::bigint and aprovador_id = :'cab3')
+      = 'cancelada');
+
 -- ---------------------------------------------------------------------
 -- Emergencial (RF-P14, RF-P15)
 -- ---------------------------------------------------------------------
@@ -495,6 +563,41 @@ select teste.ok('MUD23d nivel unico dos gestores em qualquer_um, prazo de 4 hora
                     and prazo_em between now() + interval '3 hours 50 minutes' and now() + interval '4 hours 10 minutes')
           and bool_or(aprovador_id = :'ges') and bool_or(aprovador_id = :'ges2') and not bool_or(aprovador_id = :'ag')
      from public.aprovacoes where tarefa_id = current_setting('pm.e')::bigint));
+
+select teste.como(:'ges', 'aal2'); set role authenticated;
+select teste.ok('MUD23e gestor aprova a emergencial',
+  teste.exec(format($q$select public.decidir_aprovacao(%s, 'aprovada', null)$q$,
+    (select id from public.aprovacoes where tarefa_id = current_setting('pm.e')::bigint and aprovador_id = :'ges'))) = 1);
+select teste.ok('MUD23f gestor inicia antes da janela',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'em_implementacao', null, null, null,
+    'Certificado já disponível')$q$, current_setting('pm.e'))) = 1);
+select teste.como(:'ag', 'aal2');
+select teste.ok('MUD23g responsavel leva a revisao',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'em_revisao')$q$,
+    current_setting('pm.e'))) = 1);
+select teste.como(:'ag2', 'aal2');
+select teste.erro('MUD23h quem nao e responsavel nem gestor nao registra o resultado',
+  format($q$select public.registrar_resultado_mudanca(%1$s, teste.versao_pm(%1$s), 'sucesso')$q$, current_setting('pm.e')),
+  '42501');
+select teste.como(:'ag', 'aal2');
+select teste.ok('MUD23i responsavel registra sucesso',
+  teste.exec(format($q$select public.registrar_resultado_mudanca(%1$s, teste.versao_pm(%1$s), 'sucesso')$q$,
+    current_setting('pm.e'))) = 1);
+select teste.erro('MUD23j emergencial nao fecha sem a revisao pos-implementacao',
+  format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'fechada')$q$, current_setting('pm.e')), '23514');
+select teste.erro('MUD23k so o gestor escreve a revisao',
+  format($q$select public.registrar_revisao_pos_implementacao(%1$s, teste.versao_pm(%1$s),
+    'Troca feita sem impacto; faltou alerta de vencimento')$q$, current_setting('pm.e')), '42501');
+select teste.como(:'ges', 'aal2');
+select teste.ok('MUD23l gestor registra a revisao',
+  teste.exec(format($q$select public.registrar_revisao_pos_implementacao(%1$s, teste.versao_pm(%1$s),
+    'Troca feita sem impacto; faltou alerta de vencimento')$q$, current_setting('pm.e'))) = 1);
+select teste.como(:'ag', 'aal2');
+select teste.ok('MUD23m com a revisao a emergencial fecha',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'fechada')$q$,
+    current_setting('pm.e'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
 
 -- ---------------------------------------------------------------------
 -- Congelamento (RF-P13) e reprogramação (RF-P17)
@@ -550,6 +653,43 @@ select teste.ok('MUD25c reprogramacao: conjunto 2, nivel unico dos gestores',
      from public.tarefas t join public.mudancas m on m.id = t.id where t.id = current_setting('pm.c')::bigint)
   and (select bool_and(nivel = 1 and modo = 'qualquer_um') and bool_or(aprovador_id = :'ges2') and not bool_or(aprovador_id = :'ag')
          from public.aprovacoes where tarefa_id = current_setting('pm.c')::bigint and conjunto = 2));
+
+select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.erro('MUD25d servico da CHG em aprovacao nao muda pela Data API',
+  format($q$update public.tarefas set servico_id = %s where id = %s$q$, current_setting('pm.salta'), current_setting('pm.c')),
+  '23514');
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.tarefas set responsavel_id = :'ges2' where id = current_setting('pm.c')::bigint;
+select teste.como(:'ges2', 'aal2'); set role authenticated;
+select teste.erro('MUD25e quem passou a responsavel nao decide a APR',
+  format($q$select public.decidir_aprovacao(%s, 'aprovada', null)$q$,
+    (select id from public.aprovacoes where tarefa_id = current_setting('pm.c')::bigint and aprovador_id = :'ges2'
+       and estado = 'pendente')), 'P0002');
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.tarefas set responsavel_id = :'ag' where id = current_setting('pm.c')::bigint;
+select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.ok('MUD25f emergencial no congelamento preenchida',
+  teste.exec(format($q$select public.registrar_mudanca('emergencial', 'CHG PM certificado no fechamento', 'Certificado',
+    %s, %L, %s)$q$, current_setting('pm.ga'), :'ag', current_setting('pm.sbaixa'))) = 1);
+select teste.ok('MUD25g emergencial no congelamento com a justificativa',
+  teste.exec(format($q$select public.salvar_mudanca(%1$s, teste.versao_pm(%1$s), jsonb_build_object(
+    'justificativa', 'Certificado vence no fechamento', 'plano_implementacao', 'Trocar o certificado',
+    'plano_teste', 'Abrir a intranet', 'plano_reversao', 'Voltar o anterior', 'tempo_reversao_minutos', 5,
+    'justificativa_emergencia', 'Vencimento no meio do fechamento',
+    'janela_inicio', date_trunc('minute', now()) + interval '20 days 3 hours',
+    'janela_fim', date_trunc('minute', now()) + interval '20 days 4 hours',
+    'respostas_risco', jsonb_build_object('usuarios', 'menos_de_50', 'indisponibilidade', false,
+                                          'historico', 'sucesso', 'reversao', 'testada')))$q$,
+    teste.id_pm('CHG PM certificado no fechamento'))) = 1);
+select teste.ok('MUD25h emergencial passa pelo congelamento',
+  teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'aguardando_aprovacao')$q$,
+    teste.id_pm('CHG PM certificado no fechamento'))) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('MUD25i aviso de congelamento gravado na emergencial',
+  (select aviso_congelamento is not null from public.mudancas where id = teste.id_pm('CHG PM certificado no fechamento')));
 
 -- ---------------------------------------------------------------------
 -- Padrão e modelos (RF-P18, RF-P23, RF-P24)
@@ -623,6 +763,15 @@ select teste.ok('MUD27h padrao agenda sem aprovacao, pre-aprovada pelo modelo',
 select teste.ok('MUD27h.2 padrao agendada',
   teste.exec(format($q$select public.avancar_mudanca(%1$s, teste.versao_pm(%1$s), 'agendada')$q$,
     current_setting('pm.p'))) = 1);
+select teste.erro('MUD27j padrao agendada nao se reprograma para o congelamento',
+  format($q$select public.reprogramar_mudanca(%1$s, teste.versao_pm(%1$s), now() + interval '20 days 5 hours',
+    now() + interval '20 days 6 hours')$q$, current_setting('pm.p')), '23514');
+select teste.erro('MUD27k padrao agendada nao passa do maximo do modelo',
+  format($q$select public.reprogramar_mudanca(%1$s, teste.versao_pm(%1$s), now() + interval '3 days',
+    now() + interval '3 days 3 hours')$q$, current_setting('pm.p')), '23514');
+select teste.ok('MUD27l padrao reprogramada continua agendada',
+  (select public.reprogramar_mudanca(current_setting('pm.p')::bigint, teste.versao_pm(current_setting('pm.p')::bigint),
+     now() + interval '3 days', now() + interval '3 days 1 hour') ->> 'estado') = 'agendada');
 select teste.erro('MUD28 converter em normal so no rascunho',
   format($q$select public.converter_em_normal(%1$s, teste.versao_pm(%1$s))$q$, current_setting('pm.p')), '23514');
 reset role;

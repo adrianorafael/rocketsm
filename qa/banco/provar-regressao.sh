@@ -88,9 +88,7 @@ echo "✅ os ataques passam sem a correção e são barrados com ela"
 
 # Prova 2 (spec 0004).
 GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
-# REG54 saiu com a spec 0009: a CHG padrão do fixture está incompleta e a
-# guarda de dados (20261209100100) também a recusa, sem o grafo.
-ESPERADAS2="REG01 REG02 REG06 REG26"
+ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
 PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
 trap 'rm -rf "$PASTA" "$PASTA2"' EXIT
 chmod 755 "$PASTA2"
