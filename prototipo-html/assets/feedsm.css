@@ -227,7 +227,7 @@ select.controle { background-image: none; }
 .nav-lateral { width: 248px; flex: none; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--superficie-marca); }
 .nav-lateral .grupo { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--texto-sobre-marca-secundario); border-radius: var(--radius-m); color: var(--texto-sobre-marca); background: transparent; }
 .nav-lateral ul { display: flex; flex-direction: column; gap: 2px; }
-.item-nav { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-m); color: var(--texto-sobre-marca-secundario); text-decoration: none; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; }
+.item-nav { display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 12px; border-radius: var(--radius-m); color: var(--texto-sobre-marca-secundario); text-decoration: none; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; }
 .item-nav .contador-nav { margin-left: auto; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .item-nav:hover { background: var(--superficie-marca-hover); }
 .item-nav[aria-current="page"] { background: var(--superficie-marca-hover); color: var(--texto-sobre-marca); border-left: 3px solid var(--marca-brasa); padding-left: 9px; }
@@ -331,7 +331,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* NavLateral recolhida (64 px) e ItemSubNav da administração. */
 .nav-lateral--recolhida { width: 64px; padding: 16px 10px; align-items: center; }
 .nav-lateral--recolhida .grupo { width: 44px; height: 44px; justify-content: center; padding: 0; }
-.nav-lateral--recolhida .item-nav { width: 44px; justify-content: center; padding: 0; }
+.nav-lateral--recolhida .item-nav { width: 44px; min-height: 44px; justify-content: center; padding: 0; }
 .nav-lateral--recolhida .item-nav[aria-current="page"] { padding-left: 0; }
 .nav-lateral--recolhida .pe { border-top: 0; padding: 0; }
 .sub-nav { width: 224px; flex: none; display: flex; flex-direction: column; gap: 16px; padding: 16px 12px; background: var(--superficie-elevada); border-right: 1px solid var(--borda-sutil); }
@@ -353,3 +353,16 @@ h1[tabindex="-1"]:focus { outline: none; }
 .estado-vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 16px; }
 .estado-vazio .icone-vazio { width: 56px; height: 56px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
 dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
+/* NotaPrivada (faixa sólida no topo), EditorNota com seletor de visibilidade e LinhaTarefa. */
+.nota-privada { background: var(--estado-privado-fundo); border: 1px dashed var(--estado-privado-solido); border-radius: var(--radius-m); overflow: hidden; }
+.nota-privada .faixa-privada { display: flex; align-items: center; gap: 8px; padding: 6px 16px; background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
+.editor-nota--privada { background: var(--estado-privado-fundo); border-color: var(--estado-privado-solido); border-style: dashed; }
+.editor-nota .editor-topo { flex-wrap: nowrap; }
+.segmentado { display: inline-flex; gap: 2px; padding: 2px; background: var(--superficie-rebaixada); border-radius: var(--radius-m); flex: none; }
+.segmento { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-p); background: transparent; color: var(--texto-secundario); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; cursor: pointer; }
+.segmento.sel-publica { background: var(--acao-primaria-fundo); color: var(--acao-primaria-texto); }
+.segmento.sel-privada { background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
+.linha-tarefa { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; }
+.linha-tarefa:focus-within { outline: 2px solid var(--borda-foco); outline-offset: -2px; }
+.controle:disabled { background: var(--acao-desabilitada-fundo); color: var(--texto-desabilitado); border-color: var(--borda-padrao); }
+.truncar { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

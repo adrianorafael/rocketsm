@@ -40,7 +40,15 @@ for (const [no, q] of Object.entries(QUADROS)) {
   // Com diálogo aberto, o diálogo nativo centra na janela e o véu cobre só a janela:
   // a captura fica na janela de 800 px de altura, o que a pessoa vê ao abrir.
   const comDialogo = await pagina.evaluate(() => !!document.querySelector('dialog[open]'));
+  // Se há captura do Figma, a janela toma a altura do quadro: o diálogo centra no
+  // mesmo lugar que no Figma (altura lida do cabeçalho IHDR do PNG).
+  const pngFigmaDialogo = join(saida, `figma-${no.replace(':', '-')}${largura !== 1280 ? '-' + largura : ''}${tema === 'escuro' ? '-escuro' : ''}.png`);
+  if (comDialogo && existsSync(pngFigmaDialogo)) {
+    const alturaQuadro = readFileSync(pngFigmaDialogo).readUInt32BE(20);
+    await pagina.setViewportSize({ width: largura, height: alturaQuadro });
+  }
   await pagina.screenshot({ path: pngHtml, fullPage: !comDialogo });
+  await pagina.setViewportSize({ width: largura, height: 800 });
   const info = await pagina.evaluate(() => {
     const textos = [];
     const andar = (el) => {
