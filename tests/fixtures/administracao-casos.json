@@ -1,0 +1,32 @@
+{
+  "papeis": [
+    { "nome": "vazio vale só solicitante", "entrada": [], "esperado": [] },
+    { "nome": "agente sozinho", "entrada": ["agente"], "esperado": ["agente"] },
+    { "nome": "repetição e ordem", "entrada": ["coordenador", "agente", "coordenador"], "esperado": ["agente", "coordenador"] },
+    { "nome": "administrador com agente", "entrada": ["administrador", "agente"], "esperado": ["administrador", "agente"] },
+    { "nome": "todos os de escrita", "entrada": ["gestor_de_mudancas", "administrador", "coordenador", "agente"], "esperado": ["administrador", "agente", "coordenador", "gestor_de_mudancas"] },
+    { "nome": "auditor sozinho", "entrada": ["auditor"], "esperado": ["auditor"] },
+    { "nome": "auditor com agente", "entrada": ["auditor", "agente"], "esperado": null },
+    { "nome": "auditor com coordenador", "entrada": ["coordenador", "auditor"], "esperado": null },
+    { "nome": "auditor com gestor de mudanças", "entrada": ["auditor", "gestor_de_mudancas"], "esperado": null },
+    { "nome": "auditor com administrador", "entrada": ["administrador", "auditor"], "esperado": null },
+    { "nome": "solicitante é implícito e não se grava", "entrada": ["solicitante"], "esperado": null },
+    { "nome": "papel desconhecido", "entrada": ["agente", "root"], "esperado": null },
+    { "nome": "maiúscula não é papel", "entrada": ["Agente"], "esperado": null }
+  ],
+  "ciclos": [
+    { "nome": "sem gestor acima", "pessoa": "p1", "cadeia": [], "ciclo": false },
+    { "nome": "o gestor é a própria pessoa", "pessoa": "p1", "cadeia": ["p1"], "ciclo": true },
+    { "nome": "cadeia sem a pessoa", "pessoa": "p1", "cadeia": ["p2", "p3", "p4"], "ciclo": false },
+    { "nome": "a pessoa é gestora do gestor", "pessoa": "p1", "cadeia": ["p2", "p1"], "ciclo": true },
+    { "nome": "a pessoa aparece no fim da cadeia", "pessoa": "p1", "cadeia": ["p2", "p3", "p4", "p1"], "ciclo": true }
+  ],
+  "hierarquia": [
+    { "nome": "grupo raiz", "temPai": false, "paiTemPai": false, "paiAtivo": false, "temFilhos": false, "valida": true },
+    { "nome": "grupo raiz com filhos", "temPai": false, "paiTemPai": false, "paiAtivo": false, "temFilhos": true, "valida": true },
+    { "nome": "filho de raiz ativa", "temPai": true, "paiTemPai": false, "paiAtivo": true, "temFilhos": false, "valida": true },
+    { "nome": "neto (pai já é filho)", "temPai": true, "paiTemPai": true, "paiAtivo": true, "temFilhos": false, "valida": false },
+    { "nome": "pai inativo", "temPai": true, "paiTemPai": false, "paiAtivo": false, "temFilhos": false, "valida": false },
+    { "nome": "grupo com filhos ganha pai", "temPai": true, "paiTemPai": false, "paiAtivo": true, "temFilhos": true, "valida": false }
+  ]
+}

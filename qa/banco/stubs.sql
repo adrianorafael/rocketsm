@@ -2,6 +2,9 @@ do $$ begin create role anon nologin; create role authenticated nologin; create 
 grant anon, authenticated, service_role to postgres;
 create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, encrypted_password varchar(255), raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
+-- Sessões do Auth (spec 0011): o corte de sessões apaga as linhas da pessoa e
+-- lê created_at pelo claim session_id quando o JWT não traz amr.
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub','')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
 grant usage on schema auth to anon, authenticated, service_role;

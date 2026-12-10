@@ -1,0 +1,80 @@
+/**
+ * Textos da administração de pessoas e grupos (spec 0011), em pt-BR, um por
+ * situação (R17). As frases citadas pela documentação de produto seguem o
+ * texto dela. Nenhuma mensagem do banco chega à pessoa (CTRL-045).
+ */
+import { LIMITES_DA_ADMINISTRACAO as L } from './tipos';
+
+function plural(n: number, um: string, varios: string): string {
+  return `${n} ${n === 1 ? um : varios}`;
+}
+
+export const MENSAGENS_DE_ADMINISTRACAO = {
+  semPermissao: 'Você não pode fazer esta mudança.',
+  pessoaNaoEncontrada: 'Usuário não encontrado.',
+  grupoNaoEncontrado: 'Grupo não encontrado.',
+  conviteNaoEncontrado: 'Convite não encontrado.',
+  itemNaoEncontrado: 'Item não encontrado.',
+  registroNaoEncontrado: 'Pessoa ou registro não encontrado.',
+  estruturaNaoEncontrada: 'Departamento ou localização não encontrado.',
+  conflitoDeVersao: 'O cadastro mudou desde que você abriu. Atualize a página e tente de novo.',
+  entradaInvalida: 'Confira os campos destacados.',
+  recusadoPeloBanco: 'Não foi possível concluir. Atualize a página e tente de novo.',
+  falhaDoBanco: 'O serviço está indisponível agora. Tente de novo em instantes.',
+  nome: `Escreva um nome de 1 a ${L.nomeMaximo} caracteres.`,
+  email: 'Informe um e-mail válido.',
+  telefone: `O telefone tem até ${L.telefoneMaximo} caracteres.`,
+  cargo: `O cargo tem até ${L.cargoMaximo} caracteres.`,
+  descricao: `A descrição tem até ${L.descricaoMaximo} caracteres.`,
+  fuso: 'Escolha um fuso horário da lista.',
+  camposDaPessoa: 'Confira o fuso horário e escolha departamento, localização, gestor e grupos ativos.',
+  nomeRepetido: 'Já existe um cadastro com este nome.',
+  /** RF-321. */
+  emailRepetido: 'Já existe um usuário com este e-mail',
+  /** RF-324. */
+  cicloDeGestores: 'Esta escolha cria um ciclo de gestores',
+  gestorInativo: 'Escolha um gestor ativo.',
+  /** RN-516. */
+  auditorSemEscrita: 'O papel auditor não combina com agente, coordenador, gestor de mudanças nem administrador.',
+  papelDesconhecido: 'Papel desconhecido.',
+  /** RN-517. */
+  ultimoAdministrador: 'A instalação precisa de pelo menos um administrador ativo',
+  /** Painel 3.1. */
+  confirmeOPapel: (papeis: readonly string[]) =>
+    `Conceder ${papeis.join(' e ')} dá acesso amplo a dados de terceiros. Confirme para continuar.`,
+  /** RN-510, divergência 6. */
+  propriaSessao: 'Para encerrar as suas outras sessões, use Sair dos outros dispositivos',
+  propriaConta: 'Você não pode desativar a própria conta.',
+  /**
+   * RN-042, RF-321. A frase da spec ("continuam com ela") fica sem gênero:
+   * "2 registros continuam atribuídos a Letícia. Reatribuir agora?".
+   */
+  avisoDeDesativacao: (nome: string, registros: number, aprovacoes: number) => {
+    const partes: string[] = [];
+    if (registros > 0) partes.push(`${plural(registros, 'registro continua atribuído', 'registros continuam atribuídos')} a ${nome}`);
+    if (aprovacoes > 0) partes.push(`${plural(aprovacoes, 'aprovação pendente continua', 'aprovações pendentes continuam')} com ${nome}`);
+    return partes.length === 0 ? null : `${partes.join('; ')}. Reatribuir agora?`;
+  },
+  conviteEncerrado: 'Este convite já foi aceito ou cancelado.',
+  conviteAceito: 'A pessoa já definiu a senha: desative a conta em vez de cancelar o convite.',
+  /** RN-523, P-017. */
+  hierarquia: 'O grupo pai precisa estar ativo e não pode ter pai; um grupo que já é pai não vira filho.',
+  /** Painel 3.2. */
+  finalidadeEmUso: 'A finalidade não muda depois que o grupo recebeu registros ou aprovações.',
+  grupoInativo: 'O grupo está desativado e não recebe registros nem membros novos.',
+  confirmeORestrito: 'Grupo restrito limita quem vê os registros sensíveis. Confirme para continuar.',
+  /** RN-520. */
+  confirmeADesativacaoDoGrupo: (abertos: number) =>
+    `${plural(abertos, 'registro aberto continua', 'registros abertos continuam')} no grupo e ${abertos === 1 ? 'fica visível' : 'ficam visíveis'} a quem já os atende. Confirme para desativar.`,
+  canalSlack: 'Informe o id do canal do Slack (letras maiúsculas e números).',
+  canalTeams: 'O canal do Teams se configura na tela de integrações.',
+  /** RN-522. */
+  coordenadorSemMarca: 'Só o administrador concede ou retira a marca de coordenador.',
+  membroNaoEncontrado: 'A pessoa não é membro deste grupo.',
+  pessoaInativa: 'A pessoa está desativada.',
+  /** RF-330. */
+  itemNaoSensivel: 'Este item não é sensível: o acesso segue os níveis dos grupos.',
+  gruposSensiveis: `Escolha até ${L.gruposSensiveis} grupos de atendimento ativos.`,
+  niveis: 'Escolha um nível para cada tipo de registro.',
+  filtros: 'Filtros inválidos.',
+} as const;

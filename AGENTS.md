@@ -84,6 +84,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - A base de conhecimento (spec 0010) tem duas portas provadas pelas mesmas fixtures (`tests/fixtures/conhecimento-casos.json`, lidas por `tests/unit/conhecimento-paridade.test.ts` e por `qa/banco/conhecimento.sql` KB01): o grafo do artigo, o termo de busca, o slug, a normalização do texto e as referências a artigos numa nota. Mudar uma exige mudar a outra. Texto longo na fixture vai como `{ "repetir": "...", "vezes": n }`: o arquivo inteiro passa ao `psql -v`, que não aceita argumento acima de 128 KB.
 - O corpo do artigo é Markdown guardado como texto; o HTML só sai de `lib/dominio/conhecimento/markdown.ts`, na leitura, com escape completo. Nunca devolva `corpo` cru para a página. A sessão não grava nas tabelas da base: toda escrita é RPC `security definer` (ADR 0035 proposta).
 - Uma sabotagem da leitura de artigos também derruba as verificações antigas do REV-005 (R005b, S005a, S005b, w005a, w005d): a Prova 12 as espera junto com KB07a e KB07d.
+- As regras de pessoas e grupos (spec 0011) têm duas portas: a combinação de papéis, o ciclo de gestores e a hierarquia do grupo em `lib/dominio/administracao/` e em `privado.papeis_combinam`, `gestor_cria_ciclo` e `hierarquia_de_grupo_valida`, provadas pelas mesmas fixtures (`tests/fixtures/administracao-casos.json`, lidas por `tests/unit/administracao-paridade.test.ts` e por `qa/banco/administracao.sql` ADM01). Mudar uma exige mudar a outra. A combinação de papéis não tem gatilho em `papeis_usuario` (derrubava o REV-029): só a RPC e o `check` do convite a conferem.
+- O corte de sessões (RF-349) mora em `privado.usuario_ativo()`: a sessão vale só se começou depois de `perfis.sessoes_encerradas_em`, pelo menor `timestamp` do claim `amr` ou por `auth.sessions` (claim `session_id`), e falha fechada sem início. Toda RPC que tira acesso chama `privado.cortar_sessoes`. No ensaio, `teste.como_sessao(uid, inicio, sessao)` monta o claim; o stub de `auth.sessions` está em `qa/banco/stubs.sql`. A Prova 13 espera exatamente ADM14a a ADM14d.
+- O método `password` no `amr` de uma fixture SQL e os e-mails em testes TypeScript são acusados pelo `scan-secrets.sh` do pre-commit (conteúdo staged): marque a linha com `scan-secrets:allow (motivo)`.
+- Tarefa de tipo com extensão (incidente) inserida numa fixture precisa da extensão na mesma transação (`begin ... commit`): a conferência `conferir_extensao_tarefa` é adiada para o fim dela.
+- O Auth Admin só é chamado pela etapa `contas` do tique (`lib/casos-de-uso/jobs/contas.ts`, `PortaContasExterna`); enquanto `lib/supabase/admin.ts` não existir, a etapa grava `sem_adaptador` sem reservar nada e os pedidos esperam em `convites_usuario` e `pendencias_contas`.
 
 ## Comandos
 
@@ -93,8 +98,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1449 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # doze provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1579 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # treze provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)
