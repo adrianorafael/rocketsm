@@ -26,9 +26,11 @@ export function para(no) {
 }
 
 // Botao: tipo primario, secundario, terciario ou perigo.
-export function botao(rotulo, { tipo = 'secundario', icone, href, attrs = '', compacto = false } = {}) {
-  const cls = `botao botao--${tipo}${compacto ? ' botao--compacto' : ''}`;
-  const miolo = `${icone ? ic(icone, 20) : ''}<span>${rotulo}</span>`;
+export function botao(rotulo, { tipo = 'secundario', icone, href, attrs = '', compacto = false, carregando = false, desabilitado = false, largo = false } = {}) {
+  const cls = `botao botao--${tipo}${compacto ? ' botao--compacto' : ''}${carregando ? ' botao--carregando' : ''}${largo ? ' largura-total' : ''}`;
+  if (carregando) attrs += ' aria-busy="true" aria-disabled="true"';
+  if (desabilitado) attrs += ' aria-disabled="true"';
+  const miolo = `${carregando ? ic('loader-circle', 20, 'gira') : icone ? ic(icone, 20) : ''}<span>${rotulo}</span>`;
   if (href) return `<a class="${cls}" ${href} ${attrs}>${miolo}</a>`;
   return `<button type="button" class="${cls}" ${attrs}>${miolo}</button>`;
 }
@@ -155,7 +157,7 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {} } =
   <div class="busca-area" role="search"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
     <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce" style="border:0;background:none;padding:0;outline:none" placeholder="Busque um serviço ou artigo"></div></div>
   <div class="acoes">
-    <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}">${ic('shopping-cart', 20)}<span class="contagem" aria-hidden="true">${carrinho}</span></a>
+    <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
     <a class="botao-icone" href="#" aria-label="Feed pessoal, há novidade">${ic('bell', 20)}<span class="ponto-novidade" aria-hidden="true"></span></a>
     <button type="button" class="botao-icone" aria-label="Perfil de Carla Mendes" style="width:32px;height:32px;border-radius:9999px">${avatar('CM', 'm')}</button>
   </div>

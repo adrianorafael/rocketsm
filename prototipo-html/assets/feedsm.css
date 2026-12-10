@@ -301,3 +301,8 @@ dialog.modal::backdrop { background: var(--superficie-veu); }
 [data-tema="escuro"] .logo-claro { display: none; }
 [data-tema="escuro"] .logo-escuro { display: block; }
 h1[tabindex="-1"]:focus { outline: none; }
+.botao[aria-disabled="true"]:not(.botao--carregando) { color: var(--texto-desabilitado); cursor: not-allowed; }
+.botao--primario[aria-disabled="true"]:not(.botao--carregando) { background: var(--acao-desabilitada-fundo); }
+.botao--carregando { cursor: progress; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.gira { animation: girar 1s linear infinite; }
