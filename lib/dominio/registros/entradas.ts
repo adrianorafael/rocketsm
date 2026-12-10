@@ -33,15 +33,15 @@ export const MENSAGENS_DE_ENTRADA = {
 } as const;
 const M = MENSAGENS_DE_ENTRADA;
 
-/** Inteiro positivo vindo de formulário (texto) ou de JSON (número). */
-const Id = (mensagem: string) => z.coerce.number({ error: mensagem }).int(mensagem).positive(mensagem).max(Number.MAX_SAFE_INTEGER, mensagem);
-const Versao = z.coerce.number({ error: M.versao }).int(M.versao).min(1, M.versao).max(2_147_483_647, M.versao);
+/** Inteiro positivo vindo de formulário (texto) ou de JSON (número). Também usado pelas specs 0009 em diante. */
+export const Id = (mensagem: string) => z.coerce.number({ error: mensagem }).int(mensagem).positive(mensagem).max(Number.MAX_SAFE_INTEGER, mensagem);
+export const Versao = z.coerce.number({ error: M.versao }).int(M.versao).min(1, M.versao).max(2_147_483_647, M.versao);
 /** Campo opcional: vazio vira null. */
-const opcional = <T extends z.ZodType>(esquema: T) =>
+export const opcional = <T extends z.ZodType>(esquema: T) =>
   z.preprocess((v) => (v === '' || v === undefined ? null : v), esquema.nullable());
-const Pessoa = z.guid({ error: M.pessoa });
-const Texto = (maximo: number, mensagem: string) => z.string({ error: mensagem }).trim().max(maximo, mensagem);
-const Titulo = z.string({ error: M.titulo }).trim().min(L.tituloMinimo, M.titulo).max(L.tituloMaximo, M.titulo);
+export const Pessoa = z.guid({ error: M.pessoa });
+export const Texto = (maximo: number, mensagem: string) => z.string({ error: mensagem }).trim().max(maximo, mensagem);
+export const Titulo = z.string({ error: M.titulo }).trim().min(L.tituloMinimo, M.titulo).max(L.tituloMaximo, M.titulo);
 
 export const EsquemaRegistrarIncidente = z.object({
   titulo: Titulo,
