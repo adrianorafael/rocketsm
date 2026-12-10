@@ -149,14 +149,17 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pe
     ['solicitacoes', 'Minhas solicitações', links.solicitacoes],
   ].map(([k, t, h]) => `<li><a ${h || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${t}</a></li>`).join('');
   return `<header class="cabecalho-portal">
+  <button type="button" class="botao-icone so-movel" data-menu aria-expanded="false" aria-controls="nav-portal" aria-label="Menu">${ic('menu', 24)}</button>
   <a class="marca" href="#" aria-label="FeedSM, Central de TI: início">
-    <img src="../assets/marca/logotipo-horizontal.svg" width="101" height="24" alt="" class="logo-claro"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="" class="logo-escuro">
+    <span class="marca-completa"><img src="../assets/marca/logotipo-horizontal.svg" width="101" height="24" alt="" class="logo-claro"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="" class="logo-escuro"></span>
+    <span class="marca-compacta" aria-hidden="true"><img src="../assets/marca/simbolo.svg" width="24" height="24" alt="" class="logo-claro"><img src="../assets/marca/simbolo-negativo.svg" width="24" height="24" alt="" class="logo-escuro"><span class="t-rotulo-m">SM</span></span>
     <span class="separador" aria-hidden="true"></span><span class="t-rotulo-m c-secundario nome-portal">Central de TI</span>
   </a>
-  <nav aria-label="Principal"><ul>${nav}</ul></nav>
+  <nav id="nav-portal" aria-label="Principal"><ul>${nav}</ul></nav>
   <div class="busca-area" role="search"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
     <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce" style="border:0;background:none;padding:0;outline:none" placeholder="Busque um serviço ou artigo"></div></div>
   <div class="acoes">
+    <a class="botao-icone so-movel" href="#" aria-label="Buscar no portal">${ic('search', 20)}</a>
     <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
     <a class="botao-icone" href="#" aria-label="Feed pessoal, há novidade">${ic('bell', 20)}<span class="ponto-novidade" aria-hidden="true"></span></a>
     <button type="button" class="botao-icone" aria-label="Perfil de ${pessoa[1]}" style="width:32px;height:32px;border-radius:9999px">${avatar(pessoa[0], 'm')}</button>
@@ -195,7 +198,7 @@ const NAV_RECOLHIDA = [...NAV_ATENDIMENTO, ['administracao', 'Administração', 
 // avatar. Usada na administração (TELA-200 a TELA-245).
 function navRecolhida({ atual, grupo = 'N1', pessoa = ['MO', 'Marcos Oliveira'], links = {} }) {
   const lis = NAV_RECOLHIDA.map(([k, t, icone]) => `<li><a class="item-nav" ${links[k] || 'href="#"'} aria-label="${t}" title="${t}"${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}</a></li>`).join('');
-  return `<nav class="nav-lateral nav-lateral--recolhida" aria-label="Navegação principal">
+  return `<nav id="nav-principal" class="nav-lateral nav-lateral--recolhida" aria-label="Navegação principal">
   <div class="lin centro" style="height:40px"><img src="../assets/marca/simbolo-negativo.svg" width="28" height="28" alt="FeedSM"></div>
   <button type="button" class="grupo t-rotulo-p" aria-label="Grupo atual: ${grupo}. Trocar de grupo">${grupo}</button>
   <ul>${lis}</ul>
@@ -205,7 +208,7 @@ function navRecolhida({ atual, grupo = 'N1', pessoa = ['MO', 'Marcos Oliveira'],
 export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service Desk N1', pessoa = ['RS', 'Rafael Souza', 'Agente'], links = {}, recolhida = false }) {
   if (recolhida) return navRecolhida({ atual, links, ...(pessoa[0] === 'RS' ? {} : { pessoa }) });
   const lis = itens.map(([k, t, icone, n]) => `<li><a class="item-nav" ${links[k] || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}<span>${t}</span>${n ? `<span class="contador-nav">${n}</span>` : ''}</a></li>`).join('');
-  return `<nav class="nav-lateral" aria-label="Navegação do atendimento">
+  return `<nav id="nav-principal" class="nav-lateral" aria-label="Navegação do atendimento">
   <div class="lin" style="padding:4px 8px;height:40px"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM"></div>
   ${grupo ? `<button type="button" class="grupo t-rotulo-m" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
   <ul>${lis}</ul>
@@ -223,12 +226,27 @@ export function barraSuperior({ novo = true, sino = '3' } = {}) {
 </header>`;
 }
 
+/**
+ * Barra do aplicativo abaixo de 768 px (quadros de 360 do Figma): menu, título da
+ * página, busca, novo registro e notificações. A NavLateral abre pelo menu.
+ */
+export function barraMovel({ titulo, sino = '3' } = {}) {
+  return `<header class="barra-movel">
+  <button type="button" class="botao-icone" data-menu aria-expanded="false" aria-controls="nav-principal" aria-label="Menu">${ic('menu', 24)}</button>
+  <p class="t-titulo-4 cresce truncar">${titulo}</p>
+  <a class="botao-icone" href="#" aria-label="Buscar registros, pessoas e artigos">${ic('search', 24)}</a>
+  <a class="botao-icone" href="#" aria-label="Novo incidente">${ic('plus', 24)}</a>
+  <a class="botao-icone" href="#" aria-label="Notificações, ${sino} novas">${ic('bell', 24)}<span class="contador-sino" aria-hidden="true">${sino}</span></a>
+</header>`;
+}
+
 /** Página do atendimento ou da administração: NavLateral + BarraSuperior + conteúdo. */
-export function paginaApp({ no, tela, titulo, nav, barra = {}, conteudo, depois = '', classeConteudo = 'conteudo-app' }) {
+export function paginaApp({ no, tela, titulo, tituloMovel, nav, barra = {}, conteudo, depois = '', classeConteudo = 'conteudo-app' }) {
   const corpo = `<a class="ir-para-conteudo" href="#conteudo">Ir para o conteúdo</a>
 <div class="app quadro">
 ${navLateral(nav)}
 <div class="area">
+${barraMovel({ titulo: tituloMovel || titulo, sino: barra.sino })}
 ${barraSuperior(barra)}
 <main id="conteudo" tabindex="-1" class="${classeConteudo}">
 ${conteudo}

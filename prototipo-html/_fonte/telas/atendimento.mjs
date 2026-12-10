@@ -7,8 +7,14 @@ const c = (rotulo, opcoes = {}) => botao(rotulo, { compacto: true, ...opcoes });
 const leitura = (r, v) => `<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">${r}</dt><dd class="t-corpo-m">${v}</dd></div>`;
 const atividade = (texto, quando) => `<li class="item-atividade">${ic('circle-dot', 16, 'class="c-secundario"')}<span class="t-corpo-m c-secundario">${texto}</span><span class="t-legenda c-secundario">${quando}</span></li>`;
 const JULIANA = ['JP', 'Juliana Prado', 'Coordenador de grupo'];
+// Título da barra do aplicativo abaixo de 768 px, lido dos quadros de 360 do Figma.
+const TITULO_MOVEL = {
+  'TELA-100': 'Visão geral', 'TELA-101': 'Fila do grupo', 'TELA-106': 'INC0004512', 'TELA-108': 'CHG0000412',
+  'TELA-110': 'Calendário de mudanças', 'TELA-111': 'Aprovações', 'TELA-117': 'Registrar mudança',
+  'TELA-119': 'INC0004512', 'TELA-120': 'INC0004512', 'TELA-123': 'INC0004512', 'TELA-132': 'INC0004512',
+};
 function pagina(q, { nav = {}, conteudo, depois = '' }) {
-  const html = paginaApp({ no: q.no, tela: q.tela, titulo: q.nome, nav: { atual: 'filas', ...nav }, conteudo, depois });
+  const html = paginaApp({ no: q.no, tela: q.tela, titulo: q.nome, tituloMovel: TITULO_MOVEL[q.tela], nav: { atual: 'filas', ...nav }, conteudo, depois });
   return depois ? html.replace('<div class="app quadro">', '<div class="app quadro" inert>') : html;
 }
 
@@ -59,7 +65,7 @@ ${notaPublica('CM', 'Carla Mendes', 'Solicitante, Vendas. Por e-mail. 03/12/2026
 ${secao('Relógio da tarefa', 'O grupo Redes acompanha o prazo da tarefa, não o do incidente', slaDetalhado('no-prazo', 'ITASK0000733, resolução: No prazo', 'Meta: 4 h úteis', 50, 'Vence em 1 h 53 min. Vence hoje às 16:05.'))}
 ${secao('Alertas e escalonamento', '', `<ol>${atividade('75% do prazo de resolução: Rafael Souza e Juliana Prado foram avisados.', '04/12/2026 às 12:54')}${atividade('Aos 100%: aviso de violação para a coordenadora Juliana Prado. O incidente continua com Rafael Souza.', 'Previsto para as 14:54')}</ol>`)}`;
   }
-  const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-inc">
+  const resumo = `<aside class="cartao-padrao col g-3 p-4 resumo-registro" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-inc">
   <h2 id="resumo-inc" class="t-titulo-4">Resumo</h2>
   ${slaDetalhado('no-prazo', 'Resposta: Cumprido', 'Meta: 30 min', 10, 'Respondido em 4 min, em 03/12/2026 às 16:58.')}
   ${slaDetalhado('em-risco', 'Resolução: Em risco', 'Meta: 8 h úteis', 90, 'Vence em 42 min. Vence hoje às 14:54.')}
@@ -285,7 +291,7 @@ ${listaTarefas(TAREFAS_RITM.map((t) => linhaTarefaItem({ ...t, href: t.n === 'SC
     painel = `<article class="cartao-padrao col g-2 p-4" style="border-radius:var(--radius-m)"><div class="lin g-2"><span class="t-mono-p c-secundario">APR0003310</span>${estado('aprovada')}<span class="t-legenda c-secundario">Decidida em 30/11/2026 às 11:17</span></div><h2 class="t-corpo-m-forte">RITM0001311: Acesso ao ERP Financeiro para Bruno Tavares</h2><p class="t-corpo-m c-secundario">Aprovada por Henrique Lopes, gestor do centro de custo 3120 Vendas. Nível 1 de 1: gestor do centro de custo.</p></article>
 <p class="t-legenda c-secundario">A regra de aprovação vem do item de catálogo. As tarefas só foram criadas depois da aprovação.</p>`;
   }
-  const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-ritm">
+  const resumo = `<aside class="cartao-padrao col g-3 p-4 resumo-registro" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-ritm">
   <h2 id="resumo-ritm" class="t-titulo-4">Resumo</h2>
   ${slaDetalhado('em-risco', 'Resolução: Em risco', 'Meta: 50 h úteis', 90, 'Vence em 7 h 05 min, na segunda 07/12/2026 às 11:17.')}
   <dl class="col g-3">${[['Beneficiário', 'Bruno Tavares, Vendas'], ['Solicitante', 'Carla Mendes, Vendas'], ['Requisição', 'REQ0001024, 5 itens'], ['Item de catálogo', 'Acesso ao ERP Financeiro'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Débora Martins'], ['Aberto em', '30/11/2026 às 11:17']].map(([r, v]) => leitura(r, v)).join('')}</dl>
@@ -323,7 +329,7 @@ ${atividade('Aline Rocha assumiu a tarefa.', '03/12/2026 às 14:02')}
 ${atividade('Tarefa aberta quando a SCTASK0002046 foi concluída.', '03/12/2026 às 09:30')}
 </ol>`;
     }
-    const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-tarefa">
+    const resumo = `<aside class="cartao-padrao col g-3 p-4 resumo-registro" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-tarefa">
   <h2 id="resumo-tarefa" class="t-titulo-4">Resumo</h2>
   ${slaDetalhado('no-prazo', 'Resolução da tarefa: No prazo', 'Meta: 20 h úteis', 70, 'Vence em 5 h 18 min, na segunda 07/12/2026 às 09:30.')}
   <dl class="col g-3">${[['Item pai', 'RITM0001311'], ['Etapa', '2 de 3, em paralelo com a SCTASK0002047'], ['Grupo', 'Acessos e Identidade'], ['Responsável', 'Aline Rocha'], ['Aberta em', '03/12/2026 às 09:30']].map(([r, v]) => leitura(r, v)).join('')}</dl>
