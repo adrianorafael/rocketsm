@@ -29,7 +29,7 @@ Regras de uso:
 
 ## 2. Proposta de tema para o Tailwind 4
 
-A proposta abaixo é o ponto de partida da Fase 4 e deve ser confirmada na implementação. Os namespaces `--color-*`, `--font-*`, `--text-*`, `--font-weight-*`, `--breakpoint-*`, `--spacing`, `--radius-*`, `--shadow-*` e `--ease-*` foram conferidos na documentação do Tailwind 4 (tailwindcss.com/docs/theme, consulta em 05/12/2026). A documentação consultada não lista um namespace `--duration-*`; as durações ficam como variáveis CSS comuns até a confirmação na Fase 4.
+A proposta abaixo é o ponto de partida da Fase 4 e deve ser confirmada na implementação. Os namespaces `--color-*`, `--font-*`, `--text-*`, `--font-weight-*`, `--breakpoint-*`, `--spacing`, `--radius-*`, `--shadow-*` e `--ease-*` foram conferidos na documentação do Tailwind 4 (tailwindcss.com/docs/theme, consulta em 05/12/2026). Na etapa 3B-4b, o código do `tailwindcss` 4.3.5 instalado em `node_modules` mostrou que a classe `duration-*` lê o namespace `--transition-duration-*`; as durações passam a esse namespace e a sintaxe de código das quatro variáveis no Figma foi trocada para `var(--transition-duration-<nome>)`. O bloco completo, gerado das variáveis do arquivo, está em `handoff.md`.
 
 ```css
 @import "tailwindcss";
@@ -39,7 +39,6 @@ A proposta abaixo é o ponto de partida da Fase 4 e deve ser confirmada na imple
   --prim-neutro-50: #F7F8FA;            /* ... todas as rampas da seção 3 */
   --superficie-base: var(--prim-neutro-50);
   --densidade-controle-altura: 2.75rem; /* 44 px */
-  --duration-rapida: 150ms;
 }
 [data-tema="escuro"] {
   --superficie-base: var(--prim-neutro-950);
@@ -60,10 +59,11 @@ A proposta abaixo é o ponto de partida da Fase 4 e deve ser confirmada na imple
   --radius-m: 0.375rem;
   --breakpoint-sm: initial;             /* 640 px não é usado */
   --ease-padrao: cubic-bezier(0.2, 0, 0, 1);
+  --transition-duration-rapida: 150ms;  /* classe duration-rapida */
 }
 ```
 
-Pontos a confirmar na Fase 4: a forma exata de trocar o modo escuro (atributo `data-tema`, classe ou `prefers-color-scheme` com preferência salva), o uso de `@theme inline` para cores que apontam para variáveis, e o destino das durações.
+Pontos a confirmar na Fase 4: a forma exata de trocar o modo escuro (atributo `data-tema`, classe ou `prefers-color-scheme` com preferência salva) e o uso de `@theme inline` para cores que apontam para variáveis.
 
 ## 3. Cores primitivas (coleção `primitivos`)
 
@@ -553,10 +553,10 @@ Nesta etapa há 72 ícones como componentes na página `03 Componentes`, com o n
 
 | Nome no Figma | Valor | Variável CSS proposta | Uso |
 |---|---|---|---|
-| `duracao/instantanea` | 100 ms | `--duration-instantanea` (a confirmar) | Mudança de cor em hover e ao pressionar |
-| `duracao/rapida` | 150 ms | `--duration-rapida` (a confirmar) | Anel de foco, alternador, caixa de seleção, tooltip |
-| `duracao/media` | 200 ms | `--duration-media` (a confirmar) | Menu, toast, troca de aba, expansão de linha |
-| `duracao/lenta` | 300 ms | `--duration-lenta` (a confirmar) | Modal, folha lateral, cartão que muda de coluna |
+| `duracao/instantanea` | 100 ms | `--transition-duration-instantanea` | Mudança de cor em hover e ao pressionar |
+| `duracao/rapida` | 150 ms | `--transition-duration-rapida` | Anel de foco, alternador, caixa de seleção, tooltip |
+| `duracao/media` | 200 ms | `--transition-duration-media` | Menu, toast, troca de aba, expansão de linha |
+| `duracao/lenta` | 300 ms | `--transition-duration-lenta` | Modal, folha lateral, cartão que muda de coluna |
 | `curva/padrao` | `cubic-bezier(0.2, 0, 0, 1)` | `--ease-padrao` | Elementos que mudam de lugar ou tamanho e continuam na tela |
 | `curva/entrada` | `cubic-bezier(0, 0, 0, 1)` | `--ease-entrada` | Elementos que entram |
 | `curva/saida` | `cubic-bezier(0.3, 0, 1, 1)` | `--ease-saida` | Elementos que saem |
