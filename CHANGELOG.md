@@ -12,6 +12,25 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.8.0] - 2026-12-10
+
+### Adicionado
+- Problemas no servidor, ainda sem tela (spec 0009): registrar o PRB proativo ou a partir de um ou vários incidentes (copiando título, descrição, serviço e categoria do primeiro e vinculando cada um), análise com causa raiz, método, contorno e solução definitiva, erro conhecido como vínculo com o artigo publicado, resolução que resolve os incidentes escolhidos que a pessoa pode atender e deixa a sugestão nos de outro grupo, e fechamento depois de 10 dias úteis de observação ou com justificativa. Casos de uso em `lib/casos-de-uso/problemas/` e Server Actions em `app/_acoes/problemas.ts`.
+- Mudanças no servidor, ainda sem tela (spec 0009): padrão, normal e emergencial; questionário de risco de cinco perguntas com faixas, elevação pelo gestor só para cima; aprovação pelo plano fixo (dono do serviço, gestores de mudança e CAB por maioria), sem quem pediu nem o responsável; janela de até 72 horas, conflito por serviço e janela com a justificativa "ciente do conflito", congelamento com aviso na emergencial e exceção pelo gestor, antecedência de 3 dias úteis, reprogramação; implementação de 15 minutos antes do início até o fim da janela, reversão, resultado com lições e revisão pós-implementação da emergencial; CTASK que abrem por fase; aviso na CHG que causou um incidente. Modelos de mudança padrão com pré-aprovação auditada, duração máxima e suspensão automática depois de duas falhas em 90 dias; calendário de mudanças com conflitos e congelamentos. Casos de uso em `lib/casos-de-uso/mudancas/` e Server Actions em `app/_acoes/mudancas.ts`.
+
+### Mudado
+- A mudança normal só chega a `agendada` quando o conjunto de aprovações corrente termina aprovado; rejeitada, volta ao rascunho com o motivo em nota privada.
+- A CTASK de implementação, teste e revisão nasce `pendente` e abre quando a mudança chega à fase; a de planejamento nasce aberta.
+
+### Segurança
+- As guardas de problema e de mudança valem também para quem grava direto pela Data API: gatilhos no banco recusam o avanço sem os dados exigidos, a mudança encerrada, o tipo e o modelo trocados e as colunas protegidas (risco, resultado, revisão, exceção, janela aprovada).
+- As ações do gestor de mudanças (elevar risco, exceção ao congelamento, revisão, modelos, congelamentos) conferem papel, conta ativa e MFA na própria RPC (ADR 0034 proposta); reverter e registrar o resultado, o responsável ou o gestor.
+
+### Migrações
+- `20261209100000_cria_problemas_e_mudancas.sql`: colunas novas em `problemas` e `mudancas`; tabelas `modelos_mudanca`, `tarefas_modelo_mudanca`, `servicos_mudanca`, `congelamentos_mudanca` e `servicos_congelamento`, com RLS e as restritivas de MFA e de demonstração; políticas de insert e update de `problemas` e `mudancas` e grants por coluna; funções de regra em `privado`; 22 RPCs públicas. Os `delete from` estão nos corpos das funções (serviços afetados e tarefas do modelo trocados), não rodam na migração. Aditiva e idempotente.
+- `20261209100100_protege_avanco_de_problemas_e_mudancas.sql`: gatilhos de guarda em `tarefas`, `mudancas` e `servicos_mudanca`. Aditiva.
+- `20261209100200_cria_efeitos_de_problemas_e_mudancas.sql`: gatilhos de efeito (aprovações, decisão do conjunto, CTASK por fase, notas, suspensão do modelo); `criar_tarefa_filha` e `privado.envolvido_no_registro` recriadas com a mesma assinatura. Aditiva.
+
 ## [0.7.0] - 2026-12-06
 
 ### Adicionado
