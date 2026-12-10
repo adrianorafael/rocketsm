@@ -48,6 +48,10 @@
 # Prova 10, spec 0008 (CT-L18, ADR 0033 proposta): sem a migração 20261208100100, a
 # trilha volta a gravar nome, e-mail e conteúdo de perfil e registro
 # anonimizados e falham exatamente LGP05h, LGP09l, LGP09m e LGP11a.
+#
+# Prova 11, spec 0009 (CT-P21): com a conferência do conjunto aprovado
+# sabotada em 20261209100100, a CHG normal vai de aguardando_aprovacao a
+# agendada sem aprovação e falham exatamente MUD13a e MUD13b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,7 +88,9 @@ echo "✅ os ataques passam sem a correção e são barrados com ela"
 
 # Prova 2 (spec 0004).
 GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
-ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
+# REG54 saiu com a spec 0009: a CHG padrão do fixture está incompleta e a
+# guarda de dados (20261209100100) também a recusa, sem o grafo.
+ESPERADAS2="REG01 REG02 REG06 REG26"
 PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
 trap 'rm -rf "$PASTA" "$PASTA2"' EXIT
 chmod 755 "$PASTA2"
@@ -331,3 +337,30 @@ if [ "$CODIGO10" -eq 0 ] || [ "$FALHAS10" != "$ESPERADAS10" ]; then
   exit 1
 fi
 echo "✅ a trilha de perfil e registro anonimizados sai redigida, e o ensaio prova"
+
+# Prova 11 (spec 0009, agendada só com o conjunto aprovado).
+GUARDAS="20261209100100_protege_avanco_de_problemas_e_mudancas.sql"
+ESPERADAS11="MUD13a MUD13b"
+PASTA11="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao11.XXXXXX")"
+chmod 755 "$PASTA11"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA11/"
+sed -i 's/elsif not privado.aprovacao_mudanca_concluida(new.id) then/elsif false then/' "$PASTA11/$GUARDAS"
+grep -q 'elsif false then' "$PASTA11/$GUARDAS" || { echo "❌ a sabotagem da Prova 11 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA11"/*.sql
+
+set +e
+SAIDA11="$(MIGRACOES="$PASTA11" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO11=$?
+set -e
+rm -rf "$PASTA11"
+
+FALHAS11="$(printf '%s\n' "$SAIDA11" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA11" | grep -E '^TOTAL=' | tail -1 || true
+echo "com a conferência do conjunto sabotada, falharam: ${FALHAS11:-nenhuma}"
+
+if [ "$CODIGO11" -eq 0 ] || [ "$FALHAS11" != "$ESPERADAS11" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS11" >&2
+  printf '%s\n' "$SAIDA11" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a mudança só chega a agendada com o conjunto aprovado, e o ensaio prova"
