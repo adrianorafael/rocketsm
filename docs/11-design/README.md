@@ -4,7 +4,7 @@ Arquivo Figma: [FeedSM: Design System e Telas](https://www.figma.com/design/8BWZ
 
 - Link: https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K
 - fileKey: `8BWZwPyLpRqwpVbzWirW8K`
-- Situação: etapa 3B-4 concluída (3B-4a, 3B-4b, 3B-4c e 3B-4d), pronta para a revisão do portão G3. Todas as páginas, de `00` a `10`, estão preenchidas.
+- Situação: portão G3 aprovado com ressalvas (`revisao-g3.md`) e ressalvas corrigidas na etapa 3B-5 (seção "Correções da Designer" do mesmo arquivo). Todas as páginas, de `00` a `10`, estão preenchidas.
 - Data de referência dos textos das telas: sexta 04/12/2026 às 14:12 (P-054). Última atualização deste documento: 10/12/2026.
 
 ## O que há nesta pasta

@@ -15,7 +15,7 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 | Achado 8 | feito | carregando e erro das TELA-100 (`190:42117`, `190:42640`) e 105 (`190:43101`, `190:43535`); regra do PADRAO-05 em `../handoff.md`, seção 4.1 |
 | Baixos | 9, 13 e 14 feitos; 10, 11 e 16 registrados para a Fase 4 no `handoff.md`; 12 e 15 abertos | ver `../revisao-g3.md` |
 | Pronto para desenvolvimento | a verificar | a API recusa escrever `devStatus` ("not yet supported"); marcar à mão no Figma (`../handoff.md`, seção 6, item 6) |
-| Varredura | feita | 0 travessão em textos e nomes das páginas 00 a 10 e em `docs/11-design`; 0 domínio registrável nas páginas 00 a 10; 0 sobreposição entre quadros de topo nas páginas 05, 06 e 09 |
+| Varredura | feita | 0 travessão em textos e nomes das páginas 00 a 10 e em `docs/11-design`; 0 domínio registrável nas páginas 00 a 10; 0 sobreposição entre quadros de topo nas páginas 00, 03, 05, 06, 07 e 09; protótipos com 2, 3 e 1 pontos de partida e 32, 75 e 21 interações nas páginas 05, 06 e 07 |
 
 Premissas propostas na 3B-5 (para registro em `docs/00-controle/lacunas-e-premissas.md`, que só se edita com pedido explícito): exceção da J-01 à P-054; selo "Sem prazo: aguardando aprovação" para RITM antes da aprovação; contexto da J-01 (Carla de Vendas, perfil Consulta, centro de custo 3120, sem término, Henrique gestor do centro de custo 3120 Vendas); domínios de exemplo só `aurora.example` e `.invalid`.
 
