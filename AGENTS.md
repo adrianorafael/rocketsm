@@ -88,7 +88,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - O corte de sessões (RF-349) mora em `privado.usuario_ativo()`: a sessão vale só se começou depois de `perfis.sessoes_encerradas_em`, pelo menor `timestamp` do claim `amr` ou por `auth.sessions` (claim `session_id`), e falha fechada sem início. Toda RPC que tira acesso chama `privado.cortar_sessoes`. No ensaio, `teste.como_sessao(uid, inicio, sessao)` monta o claim; o stub de `auth.sessions` está em `qa/banco/stubs.sql`. A Prova 13 espera exatamente ADM14a a ADM14d.
 - O método `password` no `amr` de uma fixture SQL e os e-mails em testes TypeScript são acusados pelo `scan-secrets.sh` do pre-commit (conteúdo staged): marque a linha com `scan-secrets:allow (motivo)`.
 - Tarefa de tipo com extensão (incidente) inserida numa fixture precisa da extensão na mesma transação (`begin ... commit`): a conferência `conferir_extensao_tarefa` é adiada para o fim dela.
-- O Auth Admin só é chamado pela etapa `contas` do tique (`lib/casos-de-uso/jobs/contas.ts`, `PortaContasExterna`); enquanto `lib/supabase/admin.ts` não existir, a etapa grava `desligada` e os pedidos esperam em `convites_usuario` e `pendencias_contas`.
+- O Auth Admin só é chamado pela etapa `contas` do tique (`lib/casos-de-uso/jobs/contas.ts`, `PortaContasExterna`); enquanto `lib/supabase/admin.ts` não existir, a etapa grava `sem_adaptador` sem reservar nada e os pedidos esperam em `convites_usuario` e `pendencias_contas`.
 
 ## Comandos
 

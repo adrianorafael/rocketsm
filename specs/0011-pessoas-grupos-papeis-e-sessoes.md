@@ -217,7 +217,7 @@ RF-U18 (RF-329)
 
 | Conferência | Resultado |
 | --- | --- |
-| `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) | limpos |
+| `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) | limpos; depois da junção com o ramo base, o lint sai com 0 e um aviso em `prototipo-html/_fonte/telas/atendimento.mjs` (variável sem uso, fora desta spec) |
 | `npm test` | 60 arquivos, 936 testes, 0 falhas (78 da administração, em 4 arquivos) |
 | `npm run test:cobertura` | 100% de linhas, ramos, funções e instruções nos domínios incluídos, inclusive `administracao` |
 | `npm run db:ensaio` | 39 migrações, 1579 verificações, 0 falhas (130 de `administracao.sql`) |
@@ -252,7 +252,7 @@ RF-U18 (RF-329)
 3. **Anonimização não estendida.** `privado.anonimizar_titular` (spec 0008) não limpa `departamento_id`, `localizacao_id` nem os convites da pessoa. O texto de departamento e localidade já era limpo; os ids apontam para cadastro da empresa, não para dado da pessoa. Fica para a spec 0012 (PEND proposta).
 4. **Frase da desativação sem gênero.** RF-U03 citava "continuam com ela"; o domínio diz "2 registros continuam atribuídos a Letícia. Reatribuir agora?", porque o perfil não guarda gênero.
 5. **Tabela de stub `auth.sessions` no ensaio.** `qa/banco/stubs.sql` ganhou `auth.sessions (id, user_id, created_at)`; o privilégio real de `delete` do dono das funções sobre `auth.sessions` num projeto fica a verificar (a função segue sem ele, pegando `insufficient_privilege`, e o corte pelo `privado.usuario_ativo()` vale de todo jeito).
-6. **Adaptador do Auth Admin ausente.** A etapa `contas` do tique roda com `porta: null` e grava `desligada`; os pedidos esperam na fila até o adaptador de `lib/supabase/admin.ts` (spec 0012). As chamadas `inviteUserByEmail`, `generateLink`, `createUser` e `updateUserById` com `ban_duration` foram conferidas em `node_modules/@supabase/auth-js` (2.120.0), mas não exercitadas.
+6. **Adaptador do Auth Admin ausente.** A etapa `contas` do tique roda com `porta: null` e grava `sem_adaptador` sem reservar nada; os pedidos esperam na fila até o adaptador de `lib/supabase/admin.ts` (spec 0012). As chamadas `inviteUserByEmail`, `generateLink`, `createUser` e `updateUserById` com `ban_duration` foram conferidas em `node_modules/@supabase/auth-js` (2.120.0), mas não exercitadas.
 
 ## Rastreabilidade com os requisitos de produto
 
