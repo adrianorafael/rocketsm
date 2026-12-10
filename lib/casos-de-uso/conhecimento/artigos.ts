@@ -145,7 +145,7 @@ export async function vincularArtigo(contexto: ContextoConhecimento, entrada: En
   return contexto.dados.conhecimento.vincularArtigo(a.valor.id, entrada.tarefaId, entrada.usadoNaResolucao, contexto.idCorrelacao);
 }
 
-/** Cria ou altera a categoria (RF-K09, RF-282). */
+/** Cria ou altera a categoria (RF-K08, RF-282). */
 export function salvarCategoria(contexto: ContextoConhecimento, entrada: EntradaSalvarCategoria): Promise<Resultado<{ id: number }>> {
   if (entrada.id !== null && entrada.paiId === entrada.id) {
     return Promise.resolve(falha(new ErroDeDominio('entrada_invalida', M.categoriaDoisNiveis)));

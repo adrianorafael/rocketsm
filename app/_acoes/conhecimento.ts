@@ -127,7 +127,7 @@ export async function vincularArtigo(_anterior: unknown, formulario: FormData) {
   return executar(comPapel(ATENDIMENTO), EsquemaVincularArtigo, formulario, casoVincular);
 }
 
-/** Cria ou altera a categoria (RF-K09): administrador ou coordenador do grupo dono, conferido no banco. */
+/** Cria ou altera a categoria (RF-K08): administrador ou coordenador do grupo dono, conferido no banco. */
 export async function salvarCategoriaDeConhecimento(_anterior: unknown, formulario: FormData) {
   return executar(comPapel(['coordenador', 'administrador']), EsquemaSalvarCategoria, formulario, casoCategoria);
 }
