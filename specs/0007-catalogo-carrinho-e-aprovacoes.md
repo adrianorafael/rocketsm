@@ -254,7 +254,7 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-C17, RF-C21 | RF-059 | parcial (servidor; tela pendente) | Cancelamento na janela, pedido de cancelamento por nota pública e cascata para SCTASK e APR pendentes. |
 | RF-C17 | RF-060 | parcial (servidor; tela pendente) | Cancela o que a pessoa pode, nota pública nos demais, cascata; terminais e decididas não mudam. |
 | RF-C20 | RF-062 | parcial | Provado no banco que o agente da SCTASK não acha o outro RITM e que o resumo das irmãs não traz nota; as funções são da spec 0002. API, busca e kanban ficam com as suas specs. |
-| RF-C12 | RF-065 | total | RITM vai a `rejeitado`, nenhuma SCTASK nasce e o motivo vira nota pública. |
+| RF-C12 | RF-065 | total | RITM vai a `rejeitado`, nenhuma SCTASK nasce e o motivo vira nota pública (CAT12i). |
 | RF-C18, RF-C19 | RF-069 | parcial (servidor; tela pendente) | "Informar que não foi atendido" em até 5 dias úteis pelo calendário, RITM sem responsável e REQ de volta a `aberta`. A reabertura pelo agente e pelo coordenador é a do grafo da spec 0004. |
 | RF-C14, RF-C15 | RF-160 | parcial | Etapas sequenciais e paralelas, futuras em `pendente`, avanço automático. SLA próprio por tarefa do modelo e edição do modelo ficam fora (seção 2). |
 | RF-C14 | RF-161 | parcial | Condição por variável avaliada uma vez na criação. Grupo vindo de variável do tipo grupo não foi conferido. |
@@ -264,3 +264,6 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-C12 | RF-167 | parcial | Caso de uso de decidir, com motivo obrigatório na rejeição. Página, link do e-mail, Slack e Teams ficam pendentes (seção 2). |
 | RF-C13 | RF-168 | parcial | Delegação pelo próprio delegante, para pessoa ativa, até 90 dias, com as pendentes opcionais. Delegação pelo administrador e o texto "em delegação de" não foram conferidos. |
 | RF-C13 | RF-170 | parcial (servidor; tela pendente) | `minhas_aprovacoes` com as próprias e as delegadas no escopo. A página e a decisão em lote esperam o design. |
+| RF-C06 | RF-050 | parcial (servidor; tela pendente) | Carrinho no banco, um por pessoa e portal, linha validada antes de gravar. A expiração em 30 dias com aviso é job de outra spec (seção 2); contador e anúncio são da tela. |
+| RF-C06, RF-C17, RF-C18 | RF-058 | parcial | Beneficiário distinto por linha; o beneficiário pede cancelamento e informa que não foi atendido. A visibilidade de cada um é a RLS da spec 0002, e as notificações ao beneficiário não foram conferidas. |
+| RF-C09 | RF-228 | parcial | A submissão devolve o prazo de cada RITM. A data prevista e o estado do SLA no portal não existem. |

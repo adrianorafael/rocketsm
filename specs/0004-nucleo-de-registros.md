@@ -223,7 +223,7 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-N13, RF-N14 | RF-085 | parcial | Código ativo, solução como nota pública e bloqueio por ITASK aberta; confirmação e "não foi resolvido" pelo solicitante. O fechamento automático em 3 dias úteis é job de outra spec, e a pergunta ao solicitante espera tela e notificação. |
 | RF-N03, RF-N14 | RF-086 | parcial | "Não, continua" reabre com nota e soma em `reaberturas`. "Relatar de novo" depois de `fechado`, com o vínculo `relacionado`, não existe. |
 | RF-N12 | RF-088 | parcial | Os quatro tipos de vínculo com as proibições e um problema por incidente. O efeito do duplicado (fechar com o código `duplicado` e copiar o solicitante) fica fora (seção 2). |
-| RF-N15 | RF-093 | parcial (servidor; tela pendente) | Agente cancela com motivo ativo; solicitante cancela o próprio INC antes de `resolvido`; as ITASK abertas são canceladas. O aviso ao grupo no app sai pelo despacho da spec 0005. |
+| RF-N15 | RF-093 | parcial (servidor; tela pendente) | Agente cancela com motivo ativo; solicitante cancela o próprio INC antes de `resolvido`; as ITASK abertas são canceladas. Os relógios parados sem violação e o aviso ao grupo no app não foram conferidos aqui. |
 | RF-N01 | RF-111 | parcial | Transições e quem pode estão no grafo. As guardas (causa raiz, erro conhecido, CHG fechada) ficam para a spec de problemas (seção 2). |
 | RF-N01 | RF-131 | parcial | Transições das três variantes de mudança no grafo. As guardas de janela, congelamento e justificativa ficam para a spec de mudanças (seção 2). |
 | RF-N01, RF-N08 | RF-162 | parcial | Estados e transições comuns às quatro tarefas, com motivo de espera e nota na conclusão. A passagem de `pendente` a `aberta` é do sistema (spec 0007); a mensagem do critério ao assumir tarefa pendente não foi conferida. |
@@ -232,4 +232,12 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-N11, RF-N16 | RF-181 | parcial (servidor; tela pendente) | Só quem atende escreve nota privada; o serializador e a RLS não deixam o texto nem a contagem sair. O editor com as duas abas espera o design. |
 | RF-N16 | RF-182 | parcial | Serializador único com teste de propriedade para a saída do servidor. Canais externos, busca, exportação e webhooks de saída ficam com as suas specs. |
 | RF-N06 | RF-183 | parcial (servidor; tela pendente) | Eventos de atividade na mesma transação, públicos ou internos, com o motivo da reatribuição. A linha do tempo com filtros não existe. |
-| RF-N04 | RF-220 | parcial | Matriz de fábrica no domínio, igual à semente do banco, aplicada ao INC. A prioridade padrão do RITM vem do item (spec 0007). |
+| RF-N04 | RF-220 | parcial | Matriz de fábrica no domínio, igual à semente do banco, aplicada ao INC. A prioridade padrão do RITM a partir do item não foi conferida aqui. |
+| RF-N07, RF-N13 | RF-082 | parcial | Categoria, serviço e sistema afetado opcionais no registro; categoria exigida para resolver (RN-155). Subcategoria e a sugestão do grupo pelo serviço não existem; sem tela. |
+| RF-N08 | RF-067 | parcial | Conclusão e não conclusão de tarefa exigem nota, gravada na mesma transação. Código de fechamento, mínimo de 10 caracteres do motivo e a oferta da nota no RITM não foram conferidos; sem tela. |
+| RF-N12 | RF-112 | parcial (servidor; tela pendente) | Vários INC por PRB e no máximo um PRB por INC, com a mensagem da recusa (RN-021). As listas nas páginas do PRB e do INC esperam o design. |
+| RF-N10 | RF-115 | parcial | PTASK manual sob PRB não terminal, nascendo `aberta` e seguindo o ciclo comum. O bloqueio da resolução do PRB por PTASK aberta é guarda da spec de problemas. |
+| RF-N12 | RF-116 | parcial | Vínculo `resolve` de CHG para PRB. "Criar mudança" a partir do PRB e o aviso quando a CHG fecha não existem. |
+| RF-N10 | RF-136 | parcial | CTASK com fase sob CHG não terminal. Ordem e paralelismo do modelo e a abertura das de implementação em `em_implementacao` não existem. |
+| RF-N12 | RF-141 | parcial | Vínculo `causado_por` de INC para CHG. A lista na página da CHG, o indicador e a sugestão de mudança recente não existem. |
+| RF-N09 | RF-202 | parcial | Atribuição ao próprio agente, membro do grupo, com conferência de versão: o segundo recebe conflito e nada é sobrescrito. A ação "Assumir" e a mensagem "Já assumido por" não existem como tais. |

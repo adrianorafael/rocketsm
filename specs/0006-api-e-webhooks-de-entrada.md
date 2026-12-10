@@ -194,7 +194,7 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-I14, RF-I20 | RF-373 | parcial (servidor; tela pendente) | Mapeador declarativo e testador puro, sem gravar. O editor do mapeamento espera o design. |
 | RF-I15 | RF-374 | parcial | Predefinição do Alertmanager. A do Grafana depende do HMAC (seção 2). |
 | RF-I16, RF-I17 | RF-375 | parcial | Deduplicação e reabertura dentro da janela, com a nota privada. Fora da janela, o INC novo cita o anterior na nota privada, sem o vínculo `relacionado` (seção 2). |
-| RF-I18 | RF-376 | total | Anexa ao INC não terminal dentro da janela da origem (0 desliga), com nota privada do resumo; a prioridade só sobe. |
+| RF-I18 | RF-376 | total | Anexa ao INC não terminal dentro da janela da origem (0 desliga), com nota privada do resumo; a prioridade só sobe (INT25). A janela de 0 a 240 minutos é limitada pelo `check` da tabela de origens. |
 | RF-I19 | RF-377 | parcial | Auto-resolução sem intervenção humana e só nota privada com intervenção. A notificação ao responsável sai pelo despacho da spec 0005 e não foi conferida para esse caso. |
 | RF-I11 | RF-386 | parcial | Leitura, escrita, webhook e 401 por IP contados em `eventos_limite`, com 429 e `Retry-After`. O bloqueio dura a janela deslizante, não 15 minutos fixos (desvio 5); limites configuráveis por origem e a marca no registro de chamadas ficam pendentes. |
 | RF-I05 | RF-387 | parcial | Chave obrigatória quando a origem exige, repetição com `Idempotent-Replayed`, 422 com outro corpo e 409 em andamento. A criação de requisição pela API não existe. |

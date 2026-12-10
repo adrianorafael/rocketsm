@@ -180,3 +180,4 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-S05 | RF-252 | parcial (servidor; tela pendente) | `notificacoes_app` gravada no despacho. Sino, contador, marcar como lida e tempo real esperam o design. |
 | RF-S05, RF-S07 a RF-S09 | RF-258 | parcial | Outbox na mesma transação, nova tentativa, idempotência, supressão por permissão e bloqueio de nota privada. A escada é a da SD-120 (1 min, 5 min, 30 min, 2 h, 6 h), não a do requisito; Slack e Teams sem destino; o canal "com problema" e o registro de entregas na tela ficam pendentes. |
 | RF-S02, RF-S03, RF-S10 | RF-259 | parcial | Alertas e escalonamento de SLA rodam sozinhos. As demais ações fixas são de outras specs, e a lista na administração espera o design. |
+| RF-S05 | RF-255 | parcial | O despacho usa as regras ativas de fábrica, com destinatários e canais. A configuração pelo administrador, as condições simples e Slack e Teams ficam pendentes. |
