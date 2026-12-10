@@ -39,3 +39,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0033](0033-trilha-imutavel-e-eliminacao.md) | Trilha de auditoria imutável e direito de eliminação | Aceita |
 | [0034](0034-guardas-por-gatilho-e-acoes-do-gestor.md) | Guardas de problema e mudança por gatilho e ações do gestor em security definer | Aceita |
 | [0035](0035-base-de-conhecimento-gravada-por-funcao-e-html-na-leitura.md) | Base de conhecimento gravada só por função e HTML montado na leitura | Aceita |
+| [0036](0036-pessoas-grupos-e-papeis-por-funcao-e-auth-admin-pelo-tique.md) | Pessoas, grupos e papéis gravados por função e Auth Admin só pelo tique | Aceita |

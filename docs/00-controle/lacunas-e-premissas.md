@@ -112,6 +112,10 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-080 | **Fidelidade medida a 1280 px.** A comparação de pixels da Fase 4 usa 1280 px no tema claro; 1440 serve só para conferir que o layout não quebra. | Relatório da Fase 4 (`11-design/fidelidade-fase-4.md`). |
 | P-081 | **Diálogo nativo centralizado e Toast fixo.** O protótipo usa `<dialog>` centralizado na janela e o Toast fixo no canto inferior direito; a posição desenhada no Figma é ilustração. | Relatório da Fase 4, D-01. |
 | P-082 | **Abas do protótipo são links.** Abas que trocam de quadro no Figma viram links entre arquivos no protótipo HTML. | Relatório da Fase 4. |
+| P-090 | **Pessoas, grupos e papéis só por função definer.** As RPCs conferem conta ativa, MFA, lote de demonstração e papel; a sessão grava só as próprias preferências em `perfis` (ADR 0036). | Spec 0011. |
+| P-091 | **Sempre há um administrador ativo.** O banco recusa revogar, desativar ou anonimizar o último. | Spec 0011. |
+| P-092 | **Encerrar sessões por marca no perfil.** Desativação, troca de papel e pedido do administrador (RF-349) gravam `perfis.sessoes_encerradas_em`; sessão iniciada antes para na próxima consulta por `privado.usuario_ativo()`, que fecha na falha. | Spec 0011. |
+| P-093 | **Cadastro por convite desligado por padrão** em instalação nova (D-004); instalação existente não muda. | Spec 0011. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
