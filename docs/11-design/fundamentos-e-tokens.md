@@ -463,9 +463,9 @@ A cor das sombras é `sombra/ambiente` (`#0F12181F` no claro, `#00000080` no esc
 | `elevacao/1` | `1/y`, `1/desfoque` | y 1 px, desfoque 2 px | `--shadow-1` | Cartão de kanban, cabeçalho fixo |
 | `elevacao/2` | `2/y`, `2/desfoque` | y 4 px, desfoque 12 px | `--shadow-2` | Menu, tooltip, toast, combobox aberto |
 | `elevacao/3` | `3/y`, `3/desfoque` | y 12 px, desfoque 32 px | `--shadow-3` | Modal, folha lateral |
-| `foco/anel` | usa `superficie/base` e `borda/foco` | 2 px na cor da superfície e mais 2 px em `borda/foco` | `--shadow-foco` (proposto) | Anel de foco de todo elemento interativo |
+| `foco/anel` | usa `superficie/base` e `borda/foco` | 2 px na cor da superfície e mais 2 px em `borda/foco` | sem token de sombra: `outline` (proposta abaixo) | Anel de foco de todo elemento interativo, exceto o `ItemNav` (traço próprio, `componentes.md`, seção 17) |
 
-Exemplo: `--shadow-2: 0 4px 12px var(--color-sombra-ambiente);`. O anel de foco pode ser implementado com `outline: 2px solid var(--color-borda-foco); outline-offset: 2px;`, que tem o mesmo resultado visual e funciona no modo de alto contraste do sistema. Essa escolha fica para a Fase 4.
+Exemplo: `--shadow-2: 0 4px 12px var(--color-sombra-ambiente);`. O anel de foco é implementado com `outline: 2px solid var(--color-borda-foco); outline-offset: 2px;` em `:focus-visible`, que tem o mesmo resultado visual e funciona no modo de alto contraste do sistema; o token `--shadow-foco` proposto antes saiu (etapa 3B-5, achado 14 do G3), igual a `handoff.md`, seção 4.
 
 ## 10. Densidade (coleção `densidade`)
 

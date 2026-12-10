@@ -459,6 +459,9 @@ Cada TELA tem quadro de 1280 px; as principais também têm 1536 e 360 px (colun
 - Anel de foco: 2 px na cor da superfície e 2 px em `borda/foco` (estilo `foco/anel`). Proposta no código: `outline: 2px solid var(--color-borda-foco); outline-offset: 2px;` em `:focus-visible`, porque o contorno aparece no modo de alto contraste do sistema e a sombra não.
 - Ordem de foco: `Ir para o conteúdo`, navegação lateral, barra superior, conteúdo (título, ações, abas, corpo, painel de resumo). Na troca de rota o foco vai para o `h1`.
 - Alvo mínimo: 44 px na densidade confortável e 32 px na compacta (só a partir de 1024 px).
+- Exceção registrada: o `ItemNav` em foco usa traço interno de 2 px em `texto/sobre-marca` sobre `superficie/marca` (15,62:1), e não o estilo `foco/anel`, porque o anel padrão some sobre o fundo Tinta da navegação. Proposta no código: `outline: 2px solid var(--color-texto-sobre-marca); outline-offset: -2px;`.
+- Componentes clicáveis sem variante de foco desenhada: `Migalhas` (links), `Paginacao` (números de página), `ItemNotificacao`, `LinhaTarefa` e `EventoCalendario`. Ficam cobertos pela regra geral (contorno em `:focus-visible` em todo elemento interativo); a variante `estado=foco` deles fica para o próximo passe da biblioteca.
+- Alvo de toque das `Migalhas` em 360: o desenho tem 24 px de altura; na implementação cada link ganha área de clique de 44 px de altura (respiro vertical), sem mudar o desenho.
 - Amostras de foco na página 10: `Botao` (`4:13`), `CampoTexto` (`5:49`), `Aba` (`7:704`) e `CartaoKanban` (`7:382`).
 
 | Tecla | Ação | Onde |
@@ -472,6 +475,10 @@ Cada TELA tem quadro de 1280 px; as principais também têm 1536 e 360 px (colun
 | Setas, `Home`, `End` | Trocam de aba; `Tab` entra no painel | Componente `Aba` (PADRAO-03) |
 
 Atalhos de uma tecla só valem fora de campos de texto e podem ser desligados no perfil (RN-773, WCAG 2.1.4). Todo atalho tem botão visível equivalente. As regras de teclado e de leitor de tela são especificação: ainda não foram testadas com tecnologia assistiva.
+
+### 4.1 Estados de dados (PADRAO-05)
+
+Toda região que carrega dados aplica o PADRAO-05 (`padroes.md`, seção 6): esqueleto (`Esqueleto` nos tipos `linha`, `cartao` e `texto`) só depois de 300 ms, com `aria-busy="true"` na região; `EstadoVazio` nos tipos `vazio`, `sem-resultados`, `erro` e `sem-permissao`, no lugar exato do conteúdo e só na região que falhou. Isso vale também para as telas que não têm quadro de estado desenhado, entre elas as de maior uso: TELA-107, 108, 109, 110, 200, 206, 209, 218 e 250. Quadros de referência: TELA-101 (`42:2300` vazio, `42:2491` sem resultados, `42:2697` carregando, `42:2961` erro, `42:3153` sem permissão), TELA-100 (`190:42117` carregando, `190:42640` erro) e TELA-105 (`190:43101` carregando, `190:43535` erro), estes quatro da etapa 3B-5.
 
 ## 5. Ativos
 
@@ -490,4 +497,4 @@ Atalhos de uma tecla só valem fora de campos de texto e podem ser desligados no
 3. Componentes têm descrição no próprio componente (página 03); comportamento em `componentes.md` e `padroes.md`.
 4. Os textos das telas são conteúdo real de exemplo, com "agora" em sexta 04/12/2026 14:12 (P-054) e números da RN-654.
 5. Protótipos: página 09 e fluxos nas páginas 05, 06 e 07 (`prototipos-e-fluxos.md`).
-6. Nenhum quadro está marcado como pronto para desenvolvimento: a marcação entra depois da aprovação do portão G3.
+6. Depois do G3 (aprovado com ressalvas) e das correções da etapa 3B-5, os quadros de topo das telas do MVP nas páginas 05 a 08 estão marcados como prontos para desenvolvimento no modo Dev (`devStatus` = `READY_FOR_DEV`). A TELA-035 (folha de padrão, sem fase) não está marcada.
