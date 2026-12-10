@@ -216,10 +216,10 @@ RF-K04 (RN-729)
 | Conferência | Resultado |
 | --- | --- |
 | `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) | limpos |
-| `npm test` | 52 arquivos, 773 testes, 0 falhas (101 da base de conhecimento, em 3 arquivos) |
+| `npm test` | 56 arquivos, 858 testes, 0 falhas, com a spec 0009 integrada (101 da base de conhecimento, em 3 arquivos) |
 | `npm run test:cobertura` | 100% de linhas, ramos, funções e instruções nos domínios incluídos, inclusive `conhecimento` |
-| `npm run db:ensaio` | 36 migrações, 1258 verificações, 0 falhas (139 de `conhecimento.sql`) |
-| `npm run db:ensaio:regressao` | as provas 1 a 10 e 12 passam (a Prova 12 espera exatamente KB07a, KB07d, R005b, S005a, S005b, w005a e w005d; a Prova 11 é da spec 0009 e não está no script) |
+| `npm run db:ensaio` | 36 migrações, 1449 verificações, 0 falhas (139 de `conhecimento.sql`, 191 de `problemas-e-mudancas.sql`) |
+| `npm run db:ensaio:regressao` | as doze provas passam (a Prova 12 espera exatamente KB07a, KB07d, R005b, S005a, S005b, w005a e w005d) |
 | `npm run scan` | segredos, SQL concatenado e linguagem limpos; travessão: nenhum |
 
 ## 14. Questões em aberto
@@ -244,7 +244,7 @@ RF-K04 (RN-729)
 
 ## Desvios na implementação
 
-1. **Prova 2 sem REG54.** Desde a `20261209100100` (spec 0009), a guarda da mudança incompleta também recusa a CHG padrão em `avaliacao` com 23514, antes do grafo; sem os gatilhos de transição, REG54 continua passando. A Prova 2 passa a esperar REG01, REG02, REG06 e REG26 (`qa/banco/provar-regressao.sh`, `qa/banco/README.md`). Nada desta spec mexe em mudanças: o ensaio com as 33 migrações da base (sem as desta spec) e sem os gatilhos de transição também não derruba REG54 (1119 verificações, falham só REG01, REG02, REG06 e REG26).
+1. **Fixture da spec 0009 com categoria.** `qa/banco/problemas-e-mudancas.sql` publicava o erro conhecido por update direto sem categoria; com a guarda da RN-720 (`privado.conferir_artigo`) o banco recusa até o dono. A fixture passa a criar a categoria "PM categoria" e a gravá-la na mesma atualização. Nenhuma verificação da 0009 mudou.
 2. **Falso positivo do `scan-doc-sync.sh`.** O scanner acusa "migração destrutiva" pelo `delete from` dentro das funções (troca dos portais de um artigo e de uma categoria). Nenhuma tabela, coluna ou linha existente é apagada pela migração; registrado no CHANGELOG.
 3. **Prova 12 sabota uma cláusula anterior.** A cláusula de visibilidade e portal da `artigos_select` já existia em `20261205120900`; por isso caem também as verificações do REV-005. O que esta spec restringe de novo (bastidores pelo grupo da categoria, leitura por coluna) é provado pelo ensaio (KB07, KB03) mas não tem prova de sabotagem própria.
 4. **Fixtures longas.** O texto do teto da comparação e do corpo máximo vai nas fixtures como `{ "repetir": "...", "vezes": n }`: o arquivo inteiro passa ao `psql -v` e um argumento passa de 128 KB.

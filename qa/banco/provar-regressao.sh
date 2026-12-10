@@ -14,9 +14,7 @@
 # Prova 2, spec 0004: com as migrações todas, mas sem os gatilhos que
 # conferem a transição (removidos numa cópia da migração 20261205150000),
 # falham exatamente as verificações REG que dependem do banco recusar a
-# transição; com eles, passam. REG54 saiu da lista na spec 0010: desde a
-# 20261209100100 (spec 0009) a guarda da mudança incompleta também recusa a
-# padrão em avaliação com 23514, antes do grafo.
+# transição; com eles, passam.
 #
 # Prova 3, RN-021: sem a migração 20261206100000, falham exatamente as
 # verificações REG que dependem do banco recusar o segundo problema.
@@ -51,13 +49,17 @@
 # trilha volta a gravar nome, e-mail e conteúdo de perfil e registro
 # anonimizados e falham exatamente LGP05h, LGP09l, LGP09m e LGP11a.
 #
+# Prova 11, spec 0009 (CT-P21): com a conferência do conjunto aprovado
+# sabotada em 20261209100100, a CHG normal vai de aguardando_aprovacao a
+# agendada sem aprovação e falham exatamente MUD13a e MUD13b.
+#
 # Prova 12, spec 0010 (CT-K21): com o filtro de visibilidade e de portal
 # tirado da política artigos_select (cópia da migração 20261210100100),
 # todo artigo publicado vale para qualquer pessoa logada e falham
 # exatamente KB07a (o interno vaza para a solicitante), KB07d (o artigo
 # do portal restrito vaza para quem está fora do público dele) e as
 # verificações antigas do mesmo furo (REV-005: R005b, S005a, S005b, w005a e
-# w005d). A Prova 11 fica para a spec 0009.
+# w005d).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,7 +96,7 @@ echo "✅ os ataques passam sem a correção e são barrados com ela"
 
 # Prova 2 (spec 0004).
 GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
-ESPERADAS2="REG01 REG02 REG06 REG26"
+ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
 PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
 trap 'rm -rf "$PASTA" "$PASTA2"' EXIT
 chmod 755 "$PASTA2"
@@ -342,6 +344,33 @@ if [ "$CODIGO10" -eq 0 ] || [ "$FALHAS10" != "$ESPERADAS10" ]; then
 fi
 echo "✅ a trilha de perfil e registro anonimizados sai redigida, e o ensaio prova"
 
+# Prova 11 (spec 0009, agendada só com o conjunto aprovado).
+GUARDAS="20261209100100_protege_avanco_de_problemas_e_mudancas.sql"
+ESPERADAS11="MUD13a MUD13b"
+PASTA11="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao11.XXXXXX")"
+chmod 755 "$PASTA11"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA11/"
+sed -i 's/elsif not privado.aprovacao_mudanca_concluida(new.id) then/elsif false then/' "$PASTA11/$GUARDAS"
+grep -q 'elsif false then' "$PASTA11/$GUARDAS" || { echo "❌ a sabotagem da Prova 11 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA11"/*.sql
+
+set +e
+SAIDA11="$(MIGRACOES="$PASTA11" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO11=$?
+set -e
+rm -rf "$PASTA11"
+
+FALHAS11="$(printf '%s\n' "$SAIDA11" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA11" | grep -E '^TOTAL=' | tail -1 || true
+echo "com a conferência do conjunto sabotada, falharam: ${FALHAS11:-nenhuma}"
+
+if [ "$CODIGO11" -eq 0 ] || [ "$FALHAS11" != "$ESPERADAS11" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS11" >&2
+  printf '%s\n' "$SAIDA11" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a mudança só chega a agendada com o conjunto aprovado, e o ensaio prova"
+#
 # Prova 12 (spec 0010, leitura do artigo pela visibilidade e pelo portal).
 LEITURA="20261210100100_protege_leitura_de_artigos.sql"
 ESPERADAS12="KB07a KB07d R005b S005a S005b w005a w005d"

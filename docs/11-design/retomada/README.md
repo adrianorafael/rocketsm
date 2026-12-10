@@ -6,6 +6,8 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 
 ## Estado na parada
 
+**Situação atual (2026-12-10): etapa 3B-4 concluída, pronta para revisão do G3.** As quatro subetapas (3B-4a, 3B-4b, 3B-4c e 3B-4d) estão fechadas; o que resta aberto está nas pendências de cada subetapa abaixo e nos documentos de telas. Falta a revisão por outro papel e o registro do portão G3.
+
 Inventário somente leitura feito em 2026-12-05 após a parada: arquivo íntegro, nenhuma instância sem componente principal nas páginas 00 a 08 e nenhum travessão.
 
 **3B-4a: concluída em 2026-12-06** pela designer no Opus (P-053), com a 3B-4c correndo em paralelo nas páginas 05 a 08. Item por item:
@@ -49,9 +51,23 @@ Pendências que ficam da 3B-4a: o `Alternador` sem variante de largura cheia e o
 | 8. Decisões em aberto | premissas propostas | TELA-022 e 111 (P-051, só registro); abas de 360 das TELA-222, 236 e 242 rolam na horizontal; TELA-253 sem as opções extras; escuro da TELA-100 (`148:80840`) e da TELA-105 (`148:80913`) |
 | 9. Varredura | feita | 0 travessão nas páginas 02 a 08 e em `docs/11-design`; 0 preenchimento, estilo de texto ou espaçamento entre itens sem variável nos quadros novos e editados das páginas 06 e 07 (raio, borda e respiro interno não foram varridos nesta etapa); 0 quadro solto (um modelo esquecido na página 07 foi apagado); 0 sobreposição entre nós de topo, rótulos incluídos, nas páginas 05 a 08 |
 
-Pendências que ficam da 3B-4d: o lote do modo demonstração diz "40 pessoas fictícias em 6 grupos" na TELA-238, contra 300 usuários e 12 grupos da RN-654; divergências de conteúdo entre o portal e o atendimento (nomes dos aprovadores do REQ0001024 e estado do RITM0001311, `telas-atendimento.md`, seção 7, item 7); "Pausado" e "Atrasado" do RF-228 sem quadro de exemplo; o "N1" da NavLateral recolhida segue sem propriedade.
+Pendências que ficam da 3B-4d: o lote do modo demonstração diz "40 pessoas fictícias em 6 grupos" na TELA-238, contra 300 usuários e 12 grupos da RN-654; divergências de conteúdo entre o portal e o atendimento (nomes dos aprovadores do REQ0001024 e estado do RITM0001311, `telas-atendimento.md`, seção 7, item 7); "Pausado" e "Atrasado" do RF-228 sem quadro de exemplo; o "N1" da NavLateral recolhida segue sem propriedade. Todas as quatro foram resolvidas na 3B-4b (itens 1 a 4 da tabela abaixo).
 
-**3B-4b:** não começou. Páginas 09 e 10 vazias, nenhuma interação de protótipo nas páginas 05 a 08, capa e índice da página 00 ainda com o conteúdo da etapa 3A.
+**3B-4b: concluída em 2026-12-10** pela designer no Opus (P-053), com uma parada por limite de uso no meio. Item por item:
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| 1. REQ0001024 e RITM0001311 | feito | Aprovador único Henrique Lopes, gestor de Contas a Pagar, nas TELA-016, 017, 018, 022, 024, 038, 042, 105 e 130; RITM0001311 em atendimento, aprovado às 10:48 pelo Teams (cartões `44:4808`, `44:5115`, `44:5116`, `44:5249`, `122:14439`, `122:14904`, `122:14715`); TELA-022 com APR0003312 do RITM0001313; beneficiários Nogueira e Farias na página 06; botão `Cancelar pedido` no resumo da TELA-018 (`162:16245`). Detalhes em `telas-portal-acesso-e-sistema.md` e `telas-atendimento.md`, seção 7, item 7 |
+| 2. TELA-238 | feito | números da RN-654 em cinco quadros (`88:17443`, `88:17635`, `88:17703`, `88:17906`, `148:25630`) |
+| 3. Pausado e Atrasado (RF-228) | feito | componente `PrazoPedido` (`159:85786`) com no prazo, pausado e atrasado; as telas seguem com a linha montada à mão (`componentes.md`, seção 16) |
+| 4. Sigla da NavLateral recolhida | feito | propriedade `grupo-sigla#159:0` nas nove variantes recolhidas; siglas INF, AI, RED e SG nas instâncias das páginas 06 e 08 |
+| 5. Protótipos (página 09) | feito | 128 interações: 32 na página 05, 75 na 06 e 21 na 07; por fluxo, J-01 48 (24 portal, 8 aprovação, 16 atendimento), J-02 35, J-03 24, J-04 21, recontadas por leitura de volta (regra em `prototipos-e-fluxos.md`, seção 3); seis pontos de partida (J-01 em três, por o Figma só navegar na mesma página); diagramas `165:70`, `165:331`, `165:476`, `165:579` e cabeçalho `165:80749`; `prototipos-e-fluxos.md` |
+| 6. Handoff (página 10) | feito | quadro `168:70`: tokens e trecho do tema, anatomia de oito componentes, quebras, foco e teclado, ativos e modo Dev; `handoff.md` com o bloco de tema inteiro gerado das variáveis; durações passaram ao namespace `--transition-duration-*` (conferido no `tailwindcss` 4.3.5) |
+| 7. Mapa de telas | feito | 123 nós conferidos no Figma (existem, quadro de topo, 1280 px, claro, nome com o ID, página certa); nenhum quadro TELA fora do mapa; colunas `Nó 1280` e `Estados`. O gerador da matriz não foi rodado nesta etapa (outro papel estava mudando o script); a mudança não altera a coluna RF que ele lê |
+| 8. Capa, índice e README | feito | página 00 (`25:15`, `25:159`) com a situação de cada página; `README.md` de 11-design revisto |
+| 9. Varredura | feita | 0 travessão em textos e nomes das páginas 00 a 10 e em `docs/11-design`; 0 preenchimento, borda, raio, espaçamento ou texto sem variável ou estilo fora de instâncias nas páginas 09 e 10 e no `PrazoPedido`; 0 sobreposição entre quadros de topo nas páginas 00, 03 e 05 a 10 (na 05, os dois quadros de 360 da TELA-018, que cresceram com o texto novo do RITM0001311, invadiam 12 px a TELA-019: as linhas da TELA-019 em diante desceram 240 px; nenhum ID mudou); nas páginas 05 a 08 só há quadros TELA e os rótulos de seção e de quadro (cinco rótulos com nome de camada errado, das TELA-129 a 132 e 247, corrigidos) |
+
+Pendências que ficam da 3B-4b, a primeira em aberto (divergência, não premissa): (1) a data do REQ0001024. O portal diz "04/12/2026 às 10:12" em 32 textos das TELA-018, 038 e 042, e a TELA-016 é a confirmação do envio; o atendimento diz "Aberto em 30/11/2026 às 11:17" nas TELA-105 (`51:11986`, `51:12425`, `51:12856`, `51:13250`, `148:80913`), 109 (`51:13534`, `51:13945`) e 130 (`145:37438`, `145:37592`), e o SLA de 50 h úteis do RITM0001311 (86% consumido, vence 07/12 às 11:17, "SLA em risco" na TELA-101) só fecha com a abertura em 30/11. A linha "Prazo previsto: até 07/12/2026 às 11:17" do portal faz parte da mesma conta. Mudar qualquer lado mexe em dezenas de textos e na narrativa da J-01; fica para decisão do revisor do G3 qual data vale. (2) Desvios sem gatilho visível no quadro de origem e etapas de jornada sem quadro (lista em `prototipos-e-fluxos.md`, seção 6); rodar `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` quando o outro papel terminar a mudança no script; marcar os quadros como prontos para desenvolvimento depois do G3.
 
 ## Escopo da 3B-4a (consistência final, páginas 02 a 08)
 

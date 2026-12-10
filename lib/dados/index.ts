@@ -11,6 +11,8 @@ import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
 import * as conhecimento from './conhecimento';
+import * as problemas from './problemas';
+import * as mudancas from './mudancas';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
@@ -19,7 +21,8 @@ import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
 import type { Visibilidade } from '@/lib/dominio/conhecimento/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd & conhecimento.ClienteConhecimento;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
+  & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -130,6 +133,44 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerVersao: (id: number, numeroVersao: number) => conhecimento.lerVersao(cliente, id, numeroVersao),
       vinculosDoArtigo: (id: number) => conhecimento.vinculosDoArtigo(cliente, id),
       categoriasDoPortal: (portalId: number) => conhecimento.categoriasDoPortal(cliente, portalId),
+    },
+    // Spec 0009: problemas, só RPCs, como a pessoa da sessão (avanços genéricos em `registros`).
+    problemas: {
+      lerContexto: (tarefaId: number) => problemas.lerContexto(cliente, tarefaId),
+      registrarProblema: (p: problemas.NovoProblema, idCorrelacao: string) => problemas.registrarProblema(cliente, p, idCorrelacao),
+      registrarAnalise: (a: problemas.Analise, idCorrelacao: string) => problemas.registrarAnalise(cliente, a, idCorrelacao),
+      vincularErroConhecido: (tarefaId: number, versao: number, artigoId: number, idCorrelacao: string) =>
+        problemas.vincularErroConhecido(cliente, tarefaId, versao, artigoId, idCorrelacao),
+      resolverProblema: (r: problemas.Resolucao, idCorrelacao: string) => problemas.resolverProblema(cliente, r, idCorrelacao),
+      fecharProblema: (tarefaId: number, versao: number, justificativa: string | null, idCorrelacao: string) =>
+        problemas.fecharProblema(cliente, tarefaId, versao, justificativa, idCorrelacao),
+    },
+    // Spec 0009: mudanças, modelos, congelamentos e calendário, só RPCs, como a pessoa da sessão.
+    mudancas: {
+      lerContexto: (tarefaId: number) => mudancas.lerContexto(cliente, tarefaId),
+      registrarMudanca: (m: mudancas.NovaMudanca, idCorrelacao: string) => mudancas.registrarMudanca(cliente, m, idCorrelacao),
+      salvarMudanca: (tarefaId: number, versao: number, campos: Record<string, unknown>, idCorrelacao: string) =>
+        mudancas.salvarMudanca(cliente, tarefaId, versao, campos, idCorrelacao),
+      avancarMudanca: (a: mudancas.Avanco, idCorrelacao: string) => mudancas.avancarMudanca(cliente, a, idCorrelacao),
+      reprogramarMudanca: (tarefaId: number, versao: number, inicio: Date, fim: Date, justificativaConflito: string | null, idCorrelacao: string) =>
+        mudancas.reprogramarMudanca(cliente, tarefaId, versao, inicio, fim, justificativaConflito, idCorrelacao),
+      elevarRisco: (tarefaId: number, versao: number, risco: string, justificativa: string, idCorrelacao: string) =>
+        mudancas.elevarRisco(cliente, tarefaId, versao, risco, justificativa, idCorrelacao),
+      converterEmNormal: (tarefaId: number, versao: number, idCorrelacao: string) => mudancas.converterEmNormal(cliente, tarefaId, versao, idCorrelacao),
+      concederExcecao: (tarefaId: number, versao: number, justificativa: string, idCorrelacao: string) =>
+        mudancas.concederExcecao(cliente, tarefaId, versao, justificativa, idCorrelacao),
+      reverterMudanca: (tarefaId: number, versao: number, motivo: string, idCorrelacao: string) =>
+        mudancas.reverterMudanca(cliente, tarefaId, versao, motivo, idCorrelacao),
+      registrarResultado: (r: mudancas.ResultadoAGravar, idCorrelacao: string) => mudancas.registrarResultado(cliente, r, idCorrelacao),
+      registrarRevisao: (tarefaId: number, versao: number, texto: string, idCorrelacao: string) =>
+        mudancas.registrarRevisao(cliente, tarefaId, versao, texto, idCorrelacao),
+      criarCongelamento: (c: mudancas.Congelamento) => mudancas.criarCongelamento(cliente, c),
+      salvarModelo: (id: number | null, dados: Record<string, unknown>, tarefas: Record<string, unknown>[] | null) =>
+        mudancas.salvarModelo(cliente, id, dados, tarefas),
+      definirSituacaoModelo: (id: number, situacao: string, justificativa: string | null) =>
+        mudancas.definirSituacaoModelo(cliente, id, situacao, justificativa),
+      conflitos: (tarefaId: number) => mudancas.conflitos(cliente, tarefaId),
+      calendario: (de: Date, ate: Date) => mudancas.calendario(cliente, de, ate),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {

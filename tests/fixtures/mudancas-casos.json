@@ -1,0 +1,45 @@
+{
+  "descricao": "Fixtures compartilhadas da spec 0009: lidas por tests/unit/mudancas-paridade.test.ts e por qa/banco/problemas-e-mudancas.sql (MUD01). Mudar um lado exige mudar o outro.",
+  "risco": [
+    { "nome": "tudo no mínimo", "respostas": { "usuarios": "menos_de_50", "indisponibilidade": false, "historico": "sucesso", "reversao": "testada" }, "criticidade": "baixa", "pontos": 0, "faixa": "baixo" },
+    { "nome": "limite do baixo", "respostas": { "usuarios": "de_50_a_500", "indisponibilidade": true, "historico": "sucesso", "reversao": "testada" }, "criticidade": "baixa", "pontos": 5, "faixa": "baixo" },
+    { "nome": "primeiro médio", "respostas": { "usuarios": "de_50_a_500", "indisponibilidade": false, "historico": "com_problemas", "reversao": "nao_testada" }, "criticidade": "baixa", "pontos": 6, "faixa": "medio" },
+    { "nome": "limite do médio", "respostas": { "usuarios": "mais_de_500", "indisponibilidade": true, "historico": "sucesso", "reversao": "testada" }, "criticidade": "alta", "pontos": 11, "faixa": "medio" },
+    { "nome": "alto com histórico", "respostas": { "usuarios": "mais_de_500", "indisponibilidade": false, "historico": "com_problemas", "reversao": "nao_testada" }, "criticidade": "alta", "pontos": 12, "faixa": "alto" },
+    { "nome": "tudo no máximo", "respostas": { "usuarios": "mais_de_500", "indisponibilidade": true, "historico": "nunca", "reversao": "impossivel" }, "criticidade": "alta", "pontos": 18, "faixa": "alto" },
+    { "nome": "criticidade média", "respostas": { "usuarios": "menos_de_50", "indisponibilidade": false, "historico": "nunca", "reversao": "testada" }, "criticidade": "media", "pontos": 5, "faixa": "baixo" },
+    { "nome": "resposta faltando", "respostas": { "usuarios": "menos_de_50", "historico": "sucesso", "reversao": "testada" }, "criticidade": "baixa", "pontos": null, "faixa": null },
+    { "nome": "resposta fora da lista", "respostas": { "usuarios": "todos", "indisponibilidade": false, "historico": "sucesso", "reversao": "testada" }, "criticidade": "baixa", "pontos": null, "faixa": null },
+    { "nome": "sem serviço", "respostas": { "usuarios": "menos_de_50", "indisponibilidade": false, "historico": "sucesso", "reversao": "testada" }, "criticidade": null, "pontos": null, "faixa": null }
+  ],
+  "nivel": [
+    { "modo": "todos", "aprovadas": 2, "rejeitadas": 0, "total": 2, "resultado": "aprovado" },
+    { "modo": "todos", "aprovadas": 1, "rejeitadas": 0, "total": 2, "resultado": null },
+    { "modo": "todos", "aprovadas": 1, "rejeitadas": 1, "total": 2, "resultado": "rejeitado" },
+    { "modo": "qualquer_um", "aprovadas": 1, "rejeitadas": 1, "total": 3, "resultado": "aprovado" },
+    { "modo": "qualquer_um", "aprovadas": 0, "rejeitadas": 2, "total": 3, "resultado": null },
+    { "modo": "qualquer_um", "aprovadas": 0, "rejeitadas": 3, "total": 3, "resultado": "rejeitado" },
+    { "modo": "maioria", "aprovadas": 2, "rejeitadas": 0, "total": 3, "resultado": "aprovado" },
+    { "modo": "maioria", "aprovadas": 1, "rejeitadas": 1, "total": 3, "resultado": null },
+    { "modo": "maioria", "aprovadas": 1, "rejeitadas": 2, "total": 3, "resultado": "rejeitado" },
+    { "modo": "maioria", "aprovadas": 2, "rejeitadas": 0, "total": 4, "resultado": null },
+    { "modo": "maioria", "aprovadas": 3, "rejeitadas": 0, "total": 4, "resultado": "aprovado" },
+    { "modo": "maioria", "aprovadas": 0, "rejeitadas": 2, "total": 4, "resultado": "rejeitado" },
+    { "modo": "maioria", "aprovadas": 0, "rejeitadas": 0, "total": 0, "resultado": null }
+  ],
+  "sobreposicao": [
+    { "a": ["2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"], "b": ["2026-12-20T11:00:00Z", "2026-12-20T13:00:00Z"], "sobrepoe": true },
+    { "a": ["2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"], "b": ["2026-12-20T12:00:00Z", "2026-12-20T13:00:00Z"], "sobrepoe": false },
+    { "a": ["2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"], "b": ["2026-12-20T09:00:00Z", "2026-12-20T14:00:00Z"], "sobrepoe": true },
+    { "a": ["2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"], "b": ["2026-12-20T08:00:00Z", "2026-12-20T10:00:00Z"], "sobrepoe": false },
+    { "a": ["2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"], "b": [null, "2026-12-20T13:00:00Z"], "sobrepoe": false }
+  ],
+  "plano": [
+    { "variante": "padrao", "risco": "baixo", "reprogramacao": false, "niveis": [] },
+    { "variante": "normal", "risco": "baixo", "reprogramacao": false, "niveis": [{ "nivel": 1, "alvo": "gestores", "modo": "qualquer_um" }] },
+    { "variante": "normal", "risco": "medio", "reprogramacao": false, "niveis": [{ "nivel": 1, "alvo": "dono_servico", "modo": "todos" }, { "nivel": 2, "alvo": "gestores", "modo": "qualquer_um" }] },
+    { "variante": "normal", "risco": "alto", "reprogramacao": false, "niveis": [{ "nivel": 1, "alvo": "dono_servico", "modo": "todos" }, { "nivel": 2, "alvo": "cab", "modo": "maioria" }] },
+    { "variante": "normal", "risco": "alto", "reprogramacao": true, "niveis": [{ "nivel": 1, "alvo": "gestores", "modo": "qualquer_um" }] },
+    { "variante": "emergencial", "risco": "alto", "reprogramacao": false, "niveis": [{ "nivel": 1, "alvo": "gestores", "modo": "qualquer_um" }] }
+  ]
+}

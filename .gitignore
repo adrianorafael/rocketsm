@@ -73,3 +73,6 @@ yarn-error.log*
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Worktrees temporárias de agentes locais
+.claude/worktrees/

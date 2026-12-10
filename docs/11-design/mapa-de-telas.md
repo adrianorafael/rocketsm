@@ -2,9 +2,9 @@
 
 Este arquivo é a fonte única dos identificadores `TELA-nnn` do FeedSM. Para cada tela desenhada no arquivo Figma `8BWZwPyLpRqwpVbzWirW8K`, diz a rota, os papéis que a usam, os requisitos funcionais que ela desenha, onde está no Figma, quais quadros e estados existem e em que fase entra. Os documentos de telas por área (`telas-portal-acesso-e-sistema.md`, `telas-atendimento.md` e `telas-administracao-e-relatorios.md`) continuam com as notas de comportamento, foco e teclado; quando um identificador TELA divergir entre eles e este mapa, vale este mapa. Rotas seguem o mapa de rotas do system design (divergências na seção 2), e ligações a RF seguem os documentos de telas até a designer conferir a seção 3. O script `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê a tabela da seção 1 para preencher a coluna Tela de `docs/00-controle/matriz-de-rastreabilidade.md`.
 
-Gerado a partir dos documentos de telas em 2026-12-05 por outro papel, enquanto a Designer estava indisponível (PEND-020); a conferir pela designer na retomada da etapa 3B-4.
+Gerado a partir dos documentos de telas em 2026-12-05 por outro papel, enquanto a Designer estava indisponível (PEND-020). Conferido pela Designer no Figma na etapa 3B-4b (10/12/2026): os 123 nós da coluna `Nó 1280` existem, são quadros de topo na página indicada, têm 1280 px, estão no modo claro e o nome começa pelo ID da linha; nenhuma página de telas (05 a 08) tem quadro `TELA-nnn` fora desta tabela, e nenhuma linha está sem quadro. Os rótulos de quadro das TELA-129 a 132 e 247 estavam com o nome de camada de outra tela e foram corrigidos.
 
-Fontes: os três documentos de telas citados acima; o estado registrado em `retomada/README.md`; o mapa de rotas de `docs/10-system-design/estrutura-do-repositorio.md` (SD-050 e SD-053 a SD-057); os papéis de `docs/00-controle/glossario.md` (seção 3); as fases de `docs/02-requisitos/requisitos-funcionais.md`. Nada foi conferido no Figma: os nós e os estados são os registrados nos documentos de telas.
+Fontes: os três documentos de telas citados acima; o estado registrado em `retomada/README.md`; o mapa de rotas de `docs/10-system-design/estrutura-do-repositorio.md` (SD-050 e SD-053 a SD-057); os papéis de `docs/00-controle/glossario.md` (seção 3); as fases de `docs/02-requisitos/requisitos-funcionais.md`. Os nós foram conferidos no Figma na 3B-4b (parágrafo acima); a coluna `Estados` continua sendo a dos documentos de telas, que listam quadro a quadro.
 
 ## 1. Tabela principal
 
@@ -15,11 +15,11 @@ Como ler as colunas:
 - **Perfis**: papéis de fábrica do glossário (Solicitante, Agente, Coordenador de grupo, Gestor de mudanças, Administrador, Auditor). "Todos os papéis" quer dizer os seis. Aprovador não é papel: aparece como situação entre parênteses. Todo usuário tem o papel Solicitante, por isso as telas do portal aparecem só com ele.
 - **RF**: os requisitos funcionais que o documento de telas diz que a tela desenha. Regras de negócio (RN) citadas nesses documentos ficaram de fora desta coluna; o RNF-088 da TELA-240 ficou, por ser requisito. Nenhum RF foi acrescentado aqui: ligações prováveis que faltam estão na seção 3.
 - **Página Figma**: página do arquivo, com o nó da página.
-- **Nó 1280 claro**: o primeiro quadro de 1280 px no modo claro listado no documento de telas. Quando esse quadro já mostra uma aba ou um estado, o nome vem entre parênteses.
-- **Estados desenhados**: as combinações de largura e modo que têm quadro e, depois, os estados, abas e variantes com quadro próprio. Nos documentos da administração e dos relatórios, os quadros de estado não dizem a largura nem o modo.
+- **Nó 1280**: o primeiro quadro de 1280 px no modo claro listado no documento de telas. Quando esse quadro já mostra uma aba ou um estado, o nome vem entre parênteses.
+- **Estados**: as combinações de largura e modo que têm quadro e, depois, os estados, abas e variantes com quadro próprio. Nos documentos da administração e dos relatórios, os quadros de estado não dizem a largura nem o modo.
 - **Fase**: a fase mais cedo entre os RF da linha, pela marca de `requisitos-funcionais.md`. As telas com RF de fases diferentes estão listadas logo abaixo da tabela. Telas sem RF: MVP quando o system design traz a rota ou o arquivo no MVP; "não se aplica" para folhas de padrão.
 
-| ID | Tela | Rota | Perfis | RF | Página Figma | Nó 1280 claro | Estados desenhados | Fase |
+| ID | Tela | Rota | Perfis | RF | Página Figma | Nó 1280 | Estados | Fase |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | TELA-001 | Login | `/entrar` | Todos os papéis, antes de entrar (sem sessão) | RF-004, RF-345, RF-346 | 05 Portal do Usuário (`2:6`) | [`33:120`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=33-120) | Quadros: 1280 claro, 360 claro, 1280 escuro, 360 escuro. Estados, abas e variantes: erro de credenciais | MVP |
 | TELA-002 | Verificação em duas etapas | `/confirmar-segundo-fator` | Todos os papéis, durante a entrada | RF-347 | 05 Portal do Usuário (`2:6`) | [`33:362`](https://www.figma.com/design/8BWZwPyLpRqwpVbzWirW8K?node-id=33-362) | Quadros: 1280 claro, 360 claro. Estados, abas e variantes: erro de código | MVP |

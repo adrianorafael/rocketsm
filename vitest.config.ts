@@ -10,10 +10,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Specs 0004 a 0006: o domínio (registros, SLA, filas, notificações, integrações) fica a 100% (npm run test:cobertura).
+    // Specs 0004 a 0010: o domínio (registros, SLA, filas, notificações, integrações, catálogo, LGPD, problemas, mudanças e conhecimento) fica a 100% (npm run test:cobertura).
     coverage: {
       provider: 'v8',
-      include: ['lib/dominio/registros/**/*.ts', 'lib/dominio/integracoes/**/*.ts', 'lib/dominio/sla/**/*.ts', 'lib/dominio/filas/**/*.ts', 'lib/dominio/notificacoes/**/*.ts', 'lib/dominio/catalogo/**/*.ts', 'lib/dominio/requisicoes/**/*.ts', 'lib/dominio/aprovacoes/**/*.ts', 'lib/dominio/lgpd/**/*.ts', 'lib/dominio/conhecimento/**/*.ts'],
+      include: ['lib/dominio/registros/**/*.ts', 'lib/dominio/integracoes/**/*.ts', 'lib/dominio/sla/**/*.ts', 'lib/dominio/filas/**/*.ts', 'lib/dominio/notificacoes/**/*.ts', 'lib/dominio/catalogo/**/*.ts', 'lib/dominio/requisicoes/**/*.ts', 'lib/dominio/aprovacoes/**/*.ts', 'lib/dominio/lgpd/**/*.ts', 'lib/dominio/problemas/**/*.ts', 'lib/dominio/mudancas/**/*.ts', 'lib/dominio/conhecimento/**/*.ts'],
       reporter: ['text'],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
     },

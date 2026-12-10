@@ -352,6 +352,15 @@ begin
        and (m.janela_aprovada_inicio is distinct from m.janela_inicio or m.janela_aprovada_fim is distinct from m.janela_fim) then
       raise exception 'janela diferente da aprovada' using errcode = '23514';
     end if;
+    -- A padrão não tem janela aprovada: modelo, máximo e congelamento de novo.
+    if v_variante = 'padrao' then
+      select x.situacao, x.janela_maxima_minutos into v_modelo from public.modelos_mudanca x where x.id = m.modelo_id;
+      if v_modelo.situacao is distinct from 'ativo'
+         or m.janela_fim - m.janela_inicio > make_interval(mins => v_modelo.janela_maxima_minutos)
+         or privado.congelamento_da_mudanca(new.id) is not null then
+        raise exception 'modelo inativo, janela acima do máximo ou em congelamento' using errcode = '23514';
+      end if;
+    end if;
   end if;
 
   -- RN-277: implementação e teste terminados para ir à revisão.
@@ -376,3 +385,57 @@ revoke execute on function privado.conferir_avanco_mudanca() from public, anon, 
 drop trigger if exists trg_tarefas_avanco_mudanca on public.tarefas;
 create trigger trg_tarefas_avanco_mudanca before update of estado on public.tarefas
   for each row when (new.tipo = 'mudanca') execute function privado.conferir_avanco_mudanca();
+
+-- RF-P17: a padrão agendada que muda de janela (reprogramar ou salvar)
+-- confere de novo o modelo, o máximo, o congelamento e o conflito. Depois
+-- do update, para ler a janela nova nas funções.
+create or replace function privado.conferir_janela_padrao() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_modelo record;
+begin
+  if new.tipo_mudanca <> 'padrao'
+     or (new.janela_inicio, new.janela_fim) is not distinct from (old.janela_inicio, old.janela_fim)
+     or not exists (select 1 from public.tarefas t where t.id = new.id and t.estado = 'agendada') then
+    return null;
+  end if;
+  select x.situacao, x.janela_maxima_minutos into v_modelo from public.modelos_mudanca x where x.id = new.modelo_id;
+  if v_modelo.situacao is distinct from 'ativo'
+     or new.janela_fim - new.janela_inicio > make_interval(mins => v_modelo.janela_maxima_minutos)
+     or privado.congelamento_da_mudanca(new.id) is not null then
+    raise exception 'modelo inativo, janela acima do máximo ou em congelamento' using errcode = '23514';
+  end if;
+  if cardinality(privado.conflitos_mudanca(new.id)) > 0
+     and char_length(coalesce(btrim(new.justificativa_conflito), '')) < 10 then
+    raise exception 'mudança em conflito sem justificativa' using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function privado.conferir_janela_padrao() from public, anon, authenticated;
+drop trigger if exists trg_mudancas_janela_padrao on public.mudancas;
+create trigger trg_mudancas_janela_padrao after update of janela_inicio, janela_fim on public.mudancas
+  for each row execute function privado.conferir_janela_padrao();
+
+-- O serviço principal decide risco, aprovadores, conflito e congelamento:
+-- da CHG, só muda no rascunho e na avaliação (fora a anonimização).
+create or replace function privado.conferir_servico_mudanca() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.servico_id is distinct from old.servico_id and old.estado not in ('rascunho', 'avaliacao')
+     and new.anonimizado_em is null then
+    raise exception 'o serviço da mudança só muda no rascunho e na avaliação' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function privado.conferir_servico_mudanca() from public, anon, authenticated;
+drop trigger if exists trg_tarefas_servico_mudanca on public.tarefas;
+create trigger trg_tarefas_servico_mudanca before update of servico_id on public.tarefas
+  for each row when (new.tipo = 'mudanca') execute function privado.conferir_servico_mudanca();
