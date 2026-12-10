@@ -69,10 +69,8 @@ ${secao('Alertas e escalonamento', '', `<ol>${atividade('75% do prazo de resolu�
 ${migalhas([{ t: 'Atendimento', href: para('43:3109') }, { t: 'Incidentes', href: para('41:70') }, { t: 'INC0004512', mono: true }])}
 <div class="lin-topo g-3">
   <div class="col g-1 cresce"><div class="lin g-2"><span class="t-mono-m c-secundario">INC0004512</span>${estado('em_atendimento')}${ajustada ? prioridade('p1') + '<span class="t-legenda c-secundario">P1, ajustada por Juliana Prado</span>' : prioridade('p2', aba === 'atividade' && privada ? ir('114:60706') : '')}</div><h1 class="t-titulo-3">VPN não conecta para o time de Vendas</h1></div>
-  <div class="lin g-2">${c('Resolver', { tipo: 'primario', icone: 'check', href: resolver })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause', href: aba === 'atividade' && privada ? ir('142:57853') : '' })}${c('Atribuir', { tipo: 'secundario', icone: 'user' })}${botaoIcone('ellipsis', 'Mais ações', { tam: 32 })}</div>
+  <div class="lin g-2">${c('Resolver', { tipo: 'primario', icone: 'check', href: resolver })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause', href: aba === 'atividade' && privada ? ir('142:57853') : '' })}${c('Atribuir', { tipo: 'secundario', icone: 'user' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
 </div>
-${ajustada ? faixa('sucesso', 'circle-check', 'Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', { acao: c('Voltar à calculada', { tipo: 'terciario' }), fechar: true }) : ''}
-${escalado ? faixa('sucesso', 'circle-check', 'Escalado para coordenação. Juliana Prado foi avisada com o motivo.', { fechar: true }) : ''}
 ${abas('Seções do incidente', abasItens)}
 <div class="lin-topo g-6"><div class="col g-4 cresce" id="painel" role="tabpanel" aria-labelledby="aba-${aba}" style="min-width:0">${painel}</div>${resumo}</div>`;
 }
@@ -102,9 +100,12 @@ function dialogo(q, { id, titulo, corpo, rodape, nav, base = {} }) {
   return pagina(q, { nav, conteudo: corpo106({ aba: 'atividade', ...base }), depois: dlg });
 }
 
+// Toast de sucesso (componente Toast, tom=sucesso): no Figma fica no canto inferior direito.
+const toast = (texto, acao = '') => `<div class="toast toast--fixo" role="status">${ic('circle-check', 20, 'class="toast-icone"')}<p class="t-corpo-m cresce">${texto}</p>${acao}<button type="button" class="toast-fechar" aria-label="Fechar aviso">${ic('x', 16)}</button></div>`;
+
 function tela119(variante) {
   return (q) => {
-    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, linksAbas: { atividade: ir('47:17896') } }) });
+    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', '<button type="button" class="toast-acao t-rotulo-m">Voltar à calculada</button>') });
     const erro = variante === 'erro';
     return dialogo(q, { id: 'prioridade', titulo: 'Ajustar prioridade', nav: { pessoa: JULIANA },
       corpo: `<p class="t-corpo-m c-secundario">Pela matriz, o INC0004512 é P2 (impacto alto, urgência média). Ao ajustar, o recálculo por impacto e urgência fica congelado até alguém voltar à prioridade calculada, e os prazos de SLA são recalculados.</p>
@@ -115,7 +116,7 @@ ${area('motivo', 'Motivo', erro ? 'Urgente' : 'Diretoria de Vendas parada às v�
 }
 function tela120(variante) {
   return (q) => {
-    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', escalado: true, linksAbas: { atividade: ir('47:17896') } }) });
+    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', escalado: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
     return dialogo(q, { id: 'escalar', titulo: 'Escalar o INC0004512',
       corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1, true)}
 <dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora do Service Desk N1')}</dl>
@@ -128,14 +129,13 @@ function tela123(erro) {
     const combo = (id, rotulo, valor, placeholder, msgErro) => `<div class="campo" style="flex:1 1 0"><label class="campo-rotulo" for="${id}">${rotulo}</label><div class="controle-com-icone"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);display:inline-flex;color:var(--texto-secundario)">${ic('search', 20)}</span><input id="${id}" class="controle" role="combobox" aria-expanded="false" style="padding-left:40px" value="${valor}" placeholder="${placeholder}"${msgErro ? ` aria-invalid="true" aria-describedby="${id}-erro"` : ''}>${ic('chevron-down', 20)}</div>${msgErro ? `<p class="erro-campo lin g-1" id="${id}-erro">${ic('circle-alert', 16)}${msgErro}</p>` : ''}</div>`;
     const voltar = ir('48:10324');
     const dlg = modal({ id: 'tarefa', titulo: 'Nova tarefa no INC0004512', largura: 'media', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: ARQ('48:10324'), fecharAttrs: voltar,
-      corpo: `${erro ? faixa('critico', 'circle-alert', 'Escolha o grupo que vai fazer a tarefa.') : ''}
-<div class="campo"><label class="campo-rotulo" for="titulo-tarefa">Título</label><input id="titulo-tarefa" class="controle" value="Verificar regra de firewall"></div>
+      corpo: `<div class="campo"><label class="campo-rotulo" for="titulo-tarefa">Título</label><input id="titulo-tarefa" class="controle" value="Verificar regra de firewall"></div>
 ${area('descricao', 'Descrição', 'Conferir se a regra 4410 do firewall de borda bloqueia o pool de IPs da VPN.', '').replace('<p class="ajuda" id="descricao-ajuda"></p>', '').replace(' aria-describedby="descricao-ajuda"', '')}
-<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai executar a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>
+<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai fazer a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>${erro ? `<p class="erro-campo lin g-1">${ic('circle-alert', 16)}Escolha o grupo que vai executar a tarefa.</p>` : ''}
 ${radios('posicao', 'Posição', ['Paralela à etapa atual (etapa 1)', 'Nova etapa ao fim (etapa 2)'], 0)}
 ${faixa('informacao', 'info', 'O grupo Redes passa a ver o contexto do INC0004512: título, descrição e notas públicas e privadas.', { fechar: true })}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: voltar })}${c('Criar tarefa', { tipo: 'primario', href: voltar })}` });
-    return pagina(q, { conteudo: corpo106({ aba: 'tarefas' }), depois: dlg });
+    return pagina(q, { conteudo: corpo106({ aba: 'atividade' }), depois: dlg });
   };
 }
 function tela132(variante) {
@@ -203,7 +203,44 @@ ${linhaTarefaAgente(['3', 'SCTASK0002051', 'Entregar notebook para Letícia Nune
   return pagina(q, { nav: { atual: 'atendimento' }, conteudo });
 }
 
+// TELA-101 Fila por equipe (41:70), início das etapas 6 e 7 do J-01.
+const FILA101 = [
+  ['INC0004498', 'ERP Financeiro lento no fechamento do mês', 'em_atendimento', 'p1', 'violado', 'Atrasado há 25 min', 'LF', 'Lucas Ferreira', false],
+  ['INC0004512', 'VPN não conecta para o time de Vendas', 'em_atendimento', 'p2', 'em-risco', 'Vence em 42 min', 'RS', 'Rafael Souza', true, '47:17896'],
+  ['INC0004515', 'E-mail corporativo não sincroniza no celular', 'novo', 'p2', 'em-risco', 'Vence em 1 h 10 min', '', 'Sem responsável', true],
+  ['SCTASK0002047', 'Criar usuário no ERP Financeiro', 'aberta', 'p3', 'no-prazo', 'Vence em 4 h 30 min', '', 'Sem responsável', true],
+  ['INC0004514', 'Impressora do 2º andar não imprime', 'novo', 'p3', 'no-prazo', 'Vence em 5 h 20 min', 'RS', 'Rafael Souza', false],
+  ['RITM0001311', 'Acesso ao ERP Financeiro para Bruno Tavares', 'em_atendimento', 'p3', 'em-risco', 'Vence em 7 h 05 min', 'DM', 'Débora Martins', false, '51:11986'],
+  ['INC0004509', 'Notebook não liga depois da atualização', 'em_espera', 'p3', 'pausado', 'Em pausa: usuário', 'LF', 'Lucas Ferreira', false],
+  ['RITM0001318', 'Novo notebook para Letícia Nunes', 'aguardando_aprovacao', 'p3', 'sem-prazo', 'Sem prazo: aguardando aprovação', '', 'Sem responsável', false],
+  ['INC0004520', 'Wi-Fi de visitantes sem acesso à internet', 'em_atendimento', 'p4', 'no-prazo', 'Vence em 2 dias úteis', 'LF', 'Lucas Ferreira', false],
+  ['INC0004523', 'Teclado com teclas falhando', 'novo', 'p4', 'no-prazo', 'Vence em 4 dias úteis', '', 'Sem responsável', false],
+  ['RITM0001322', 'Instalar leitor de PDF no notebook', 'aberto', 'p4', 'no-prazo', 'Vence em 6 dias úteis', 'DM', 'Débora Martins', false],
+  ['INC0004507', 'Senha do ERP Financeiro expirada', 'resolvido', 'p3', 'no-prazo', 'Cumprido no prazo', 'RS', 'Rafael Souza', false],
+];
+function tela101(q) {
+  const col = (t, ord = 'nenhuma') => `<th scope="col"${ord === 'crescente' ? ' aria-sort="ascending"' : ''}><button type="button" class="cabecalho-coluna">${t}${ic(ord === 'crescente' ? 'arrow-up' : 'chevrons-up-down', 16)}</button></th>`;
+  const chip = (t) => `<span class="chip-filtro t-rotulo-p">${t}<button type="button" class="chip-fechar" aria-label="Remover filtro ${t}">${ic('x', 16)}</button></span>`;
+  const linhas = FILA101.map(([n, t, est, p, se, st, ini, resp, marcado, destino]) => `<tr${marcado ? ' class="selecionada"' : ''}><td><input type="checkbox" aria-label="Selecionar ${n}"${marcado ? ' checked' : ''}></td><td><a class="link-simples t-mono-m" ${destino && QUADROS[destino] ? ir(destino) : 'href="#"'}>${n}</a></td><td><span class="truncar" style="max-width:174px">${t}</span></td><td>${estado(est)}</td><td>${prioridade(p)}</td><td>${sla(se, st)}</td><td><span class="lin g-2">${ini ? avatar(ini, 'p') : `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`}<span class="truncar">${resp}</span></span></td></tr>`).join('\n');
+  const conteudo = `
+<div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3">Fila do grupo Service Desk N1</h1><p class="t-corpo-m c-secundario">132 registros. O que vence primeiro fica no topo.</p></div>${c('Filtros', { tipo: 'secundario', icone: 'funnel' })}${c('Salvar visão', { tipo: 'terciario' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
+${abas('Filas prontas', [{ id: 'grupo', t: 'Do meu grupo', n: 132, atual: true }, { id: 'sem', t: 'Sem responsável', n: 18 }, { id: 'meus', t: 'Atribuídos a mim', n: 12 }, { id: 'tarefas', t: 'Minhas tarefas', n: 5 }], 'tabela-fila')}
+<div class="lin g-2 quebra">${chip('Estado: não encerrados')}${chip('Tipo: incidentes, itens e tarefas')}<a class="link t-rotulo-m" href="#">Limpar filtros</a></div>
+<div class="barra-lote lin g-2" role="toolbar" aria-label="Ações em lote"><p class="t-corpo-m-forte">3 selecionados</p>${c('Atribuir a mim', { tipo: 'secundario', icone: 'user-check' })}${['Atribuir a alguém', 'Mudar grupo', 'Mudar prioridade', 'Adicionar nota'].map((r) => c(r, { tipo: 'secundario' })).join('')}<span class="cresce"></span>${c('Limpar seleção', { tipo: 'terciario' })}</div>
+<div class="tabela-fila-caixa" id="tabela-fila" role="tabpanel" aria-labelledby="aba-grupo">
+<table class="tabela-fila"><caption class="visualmente-oculto">Fila do grupo Service Desk N1, ordenada por prazo de SLA</caption>
+<colgroup><col style="width:44px"><col style="width:128px"><col style="width:198px"><col style="width:180px"><col style="width:108px"><col style="width:176px"><col></colgroup>
+<thead><tr><th scope="col"><input type="checkbox" aria-label="Selecionar todos" data-indeterminado></th>${col('Número')}${col('Assunto')}${col('Estado')}${col('Prioridade')}${col('Prazo de SLA', 'crescente')}${col('Responsável')}</tr></thead>
+<tbody>
+${linhas}
+</tbody></table>
+<div class="lin g-3" style="padding:8px 12px"><p class="t-corpo-m c-secundario cresce">Mostrando 50 de 132 registros</p>${c('Carregar mais 50', { tipo: 'secundario' })}</div>
+</div>`;
+  return pagina(q, { nav: { atual: 'filas' }, conteudo }).replace('</body>', '<script>document.querySelectorAll("[data-indeterminado]").forEach((e) => { e.indeterminate = true; });</script>\n</body>');
+}
+
 export const TELAS = {
+  '41:70': tela101,
   '43:3109': tela100,
   '47:17896': tela106('atividade', true),
   '47:18287': tela106('atividade', false),

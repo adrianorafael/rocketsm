@@ -377,3 +377,24 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .conteudo-portal ul.lin, .conteudo-portal ul.lin-topo { flex-wrap: wrap; }
   .conteudo-portal ul.lin > li, .conteudo-portal ul.lin-topo > li { max-width: 100%; }
 }
+
+/* TELA-101: tabela da fila, chips de filtro e barra de ações em lote. */
+.chip-filtro { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 12px; border: 1px solid var(--borda-padrao); border-radius: 9999px; background: var(--superficie-selecionada); color: var(--texto-primario); }
+.chip-fechar { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 4px; }
+.barra-lote { padding: 8px 12px; border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); background: var(--superficie-selecionada); }
+.tabela-fila-caixa { background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-g); overflow: hidden; }
+.tabela-fila { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tabela-fila th { height: 40px; padding: 0; text-align: left; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-padrao); }
+.tabela-fila th:first-child, .tabela-fila td:first-child { padding-left: 12px; }
+.tabela-fila td { height: 40px; padding: 0 0 0 12px; border-bottom: 1px solid var(--borda-sutil); white-space: nowrap; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.tabela-fila tr.selecionada td { background: var(--superficie-selecionada); }
+.tabela-fila input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--acao-primaria-fundo); vertical-align: middle; }
+.cabecalho-coluna { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); cursor: pointer; }
+.toast--fixo { position: fixed; right: 24px; bottom: 24px; width: 400px; z-index: 10; }
+.toast-icone { color: var(--estado-sucesso-solido); flex: none; }
+.toast-acao, .toast-fechar { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-p); background: none; color: inherit; cursor: pointer; white-space: nowrap; }
+.tabela-fila td:nth-child(6) { white-space: normal; }
+.tabela-fila td:last-child > span { overflow: hidden; }
+.tabela-fila td:last-child > span > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.tabela-fila td:nth-child(6) .etiqueta { white-space: normal; }
+.toast-acao { text-decoration: underline; }
