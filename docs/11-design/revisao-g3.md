@@ -22,8 +22,8 @@ As ressalvas são de conteúdo fictício e de acabamento:
 | Bloqueante | 0 |
 | Alta | 1 |
 | Média | 7 |
-| Baixa | 7 |
-| **Total** | **15** |
+| Baixa | 8 |
+| **Total** | **16** |
 
 ## 2. Achados
 
@@ -68,7 +68,7 @@ Correção: a da seção 3.
 
 Correção:
 
-- Ficar com a versão do atendimento, que segue a J-01 (time de Vendas, perfil Consulta, sem término).
+- Ficar com a versão do atendimento. Ela segue a J-01 no perfil "Consulta" e a J-02 no time da Carla, que é Vendas (INC0004512, "VPN não conecta para o time de Vendas"). O "sem término" vem só da TELA-105.
 - Trocar o departamento e o perfil na TELA-022 e a justificativa na TELA-042.
 - Descrever Henrique como gestor do centro de custo 3120 Vendas onde hoje diz "gestor de Contas a Pagar", ou mudar a regra exibida para "dono do módulo Financeiro". Basta uma das duas, desde que seja a mesma em todas as telas.
 
@@ -84,11 +84,17 @@ Correção:
 - Pela RN-311, o relógio do RITM ainda não começou, e a P-059 já fixou "Sem prazo correndo" no portal para esse caso.
 - Correção: no selo de SLA das filas, usar "Sem prazo: aguardando aprovação", com o estilo neutro e sem o ícone de pausa. Procurar o mesmo selo nas TELA-100, 102, 113 e 114.
 
-**5. Prazo previsto incoerente para o mesmo item de catálogo.**
+**5. O prazo que o catálogo promete para o ERP não é o SLA do RITM0001311.**
 
-- Evidência: na TELA-018 (`44:4808`) e na TELA-038, RITM0001312 e RITM0001313 ("Acesso ao ERP Financeiro") dizem "Prazo previsto: 2 dias úteis depois da aprovação".
-- O RITM0001311, do mesmo item e da mesma prioridade, corre com meta de 50 h úteis (5 dias úteis).
-- Correção: "Prazo previsto: 5 dias úteis depois da aprovação" nas linhas dos dois itens, em todos os quadros das TELA-018 e 038.
+- Evidência: o portal promete "Prazo previsto: 2 dias úteis" para o "Acesso ao ERP Financeiro" em cerca de 50 textos:
+  - vitrines e catálogo: TELA-010 (4), 011 (2), 013 (2) e 036 (3);
+  - item, carrinho e pedido: TELA-014 (11), 015 (14), 018 (8) e 038 (6).
+- Equivalências do catálogo: 2 dias úteis são 20 h úteis. É a definição "RITM Acessos ERP P3: 20 h" do exemplo da RN-306 (`prioridade-sla-escalonamento.md`, linha 115), que vale justamente para o RITM0001311.
+- O RITM0001311 corre com a meta padrão de 50 h úteis (P-054; TELA-105, "Meta: 50 h úteis"). Nenhuma tela da administração (TELA-218, 219) mostra uma definição de 20 h.
+- A TELA-210, editor do Notebook, liga a promessa ao SLA: "Entrega em até 5 dias úteis" e "RITM P3: 8 h e 50 h úteis". Então a promessa do catálogo deve sair da definição que vale.
+- Correção recomendada, que mantém a P-054: a promessa do ERP passa a "5 dias úteis" nos cerca de 50 textos acima.
+- A alternativa é criar a definição de 20 h na TELA-218 e refazer o RITM0001311 com ela. Isso desfaz os 86% e a P-054, e por isso não a recomendo.
+- A promessa da VPN ("1 dia útil", 10 h) também supõe uma definição própria. Ela entra na seção 3, item 4.
 
 **6. Selos cortados na linha da fila (1280).**
 
@@ -148,6 +154,7 @@ Correção: trocar por subdomínios de `aurora.example` (por exemplo `servicos.a
 - Evidência: `prototipos-e-fluxos.md`, linha 20, diz "os pontos de partida ficaram só os quatro nomes abaixo", mas a tabela e o arquivo têm seis.
 - Lidos no Figma: 2 na página 05, 3 na 06 e 1 na 07.
 - Correção: "só os seis nomes abaixo".
+- No mesmo documento, a etapa 1 da J-01 é uma busca por "acesso ERP" (`docs/01-produto/personas-e-jornadas.md`, J-01), mas o protótipo começa com um clique no card da TELA-010. A TELA-012 é uma busca por "vpn". Registrar o desvio na seção 4.1 e no diagrama `165:70`, ou ligar o caminho pela busca com um termo de ERP.
 
 **14. Anel de foco descrito de dois jeitos e uma exceção sem registro.**
 
@@ -169,6 +176,19 @@ Não foram conferidos nesta revisão, porque dependem de navegador ou de outro p
 
 Correção: a Fase 4 confere e registra o resultado no próprio `handoff.md`.
 
+**16. Componentes clicáveis sem foco desenhado.**
+
+- Evidência: 25 dos 55 conjuntos da página 03 não têm propriedade de estado. Entre eles, cinco são clicáveis e não usam nenhum controle que tenha variante de foco:
+  - `Migalhas` (links);
+  - `Paginacao` (números de página desenhados sem `Botao`);
+  - `ItemNotificacao`;
+  - `LinhaTarefa`;
+  - `EventoCalendario`.
+- O `handoff.md` (seção 4) manda aplicar o contorno de foco em `:focus-visible` a todo elemento interativo. Por isso o risco na implementação é baixo.
+- Correção:
+  - Desenhar a variante `estado=foco` desses cinco componentes.
+  - Até lá, citar os cinco no `handoff.md` como cobertos pela regra geral.
+
 ## 3. Decisão sobre a data do REQ0001024
 
 **Vale 30/11/2026.** O REQ0001024 foi enviado na segunda, 30/11/2026, às 10:12. Henrique Lopes aprovou a APR0003310 do RITM0001311 pelo Teams no mesmo dia, às 11:17. Nesse momento o RITM entrou em `aberto` e o relógio de 50 h úteis começou (RN-311).
@@ -177,7 +197,7 @@ Correção: a Fase 4 confere e registra o resultado no próprio `handoff.md`.
 
 | Critério | Tudo em 30/11 (escolhida) | Tudo em 04/12 |
 | --- | --- | --- |
-| Textos a mudar | 61, só textos, listados abaixo | Mais de 90, e mais trocas de variante |
+| Textos a mudar | 63 textos e 7 trocas de variante do `PrazoPedido`, listados abaixo | Mais de 90 textos, e mais trocas de variante |
 | Selos de SLA | Nenhum muda | Cerca de 20 selos "SLA em risco" viram "No prazo" |
 | Ordem das filas | Não muda | Muda em 10 nós (`41:398`, `41:1322` e os demais da 3B-4a, item 10) |
 | Cadeia de tarefas | Não muda | SCTASK0002046, 0002047 e 0002055 (aberta em 03/12 às 09:30, assumida às 14:02) teriam de nascer depois de 04/12 às 10:48, com os prazos de "5 h 18 min" e "4 h 30 min" refeitos |
@@ -186,9 +206,11 @@ Correção: a Fase 4 confere e registra o resultado no próprio `handoff.md`.
 
 Em 30/11 a J-01 fica assim: Carla pede na segunda, Henrique aprova na mesma manhã e o atendimento corre na semana. Na sexta, 04/12, às 14:12, o item está em risco. Bruno recebe o acesso até segunda, 07/12, às 11:17.
 
-Os quadros da TELA-042 antes da decisão (`123:22751` e o erro de comentário `123:22956`) mostram o momento da aprovação, em 30/11. Eles são a exceção registrada à P-054, como já é o caso dos quadros de compra do carrinho.
+Os quadros da TELA-042 antes da decisão (`123:22751` e o erro de comentário `123:22956`) mostram o momento da aprovação, em 30/11. O mesmo vale para os quadros de compra das TELA-010 a 016 no caminho da J-01. Essa exceção à P-054 ainda não está escrita em lugar nenhum: deve ser registrada em `prototipos-e-fluxos.md` no mesmo passe.
 
-### Textos a mudar (61)
+Costura conhecida no protótipo: do quadro "Aprovada" (`123:23068`, "Você aprovou às 11:17") a J-01 vai para a TELA-022. Lá, as aprovações irmãs aparecem como "Venceu em 03/12/2026". Em 30/11 isso é coerente: Henrique decidiu só a do Bruno, e as outras venceram depois. A transição salta quatro dias, como todo protótipo estático, e o diagrama `165:70` deve dizer isso.
+
+### Textos a mudar (63)
 
 **Página 05 (Portal):**
 
@@ -203,7 +225,11 @@ Os quadros da TELA-042 antes da decisão (`123:22751` e o erro de comentário `1
    - "Aprovada por Henrique Lopes em 04/12 às 10:48, pelo Teams" (2) vira "Aprovada por Henrique Lopes em 30/11 às 11:17, pelo Teams";
    - "Esta aprovação já foi decidida em 04/12 às 10:48" (2) vira "Esta aprovação já foi decidida em 30/11 às 11:17";
    - "Você aprovou às 10:48." (1) vira "Você aprovou às 11:17.".
-4. RITM0001314 (Acesso à VPN, sem aprovação, aberto em 30/11 às 10:12, meta padrão de RITM P3 de 50 h úteis): "No prazo. Prazo previsto: até 07/12/2026, 1 dia útil." vira "No prazo. Prazo previsto: até 07/12/2026 às 10:12.". São 7 textos: TELA-018 (4) e TELA-038 (3). A TELA-017 ("Próximo prazo: Acesso à VPN, até 07/12/2026") continua certa.
+4. RITM0001314 (Acesso à VPN, sem aprovação): o catálogo promete 1 dia útil (TELA-010, 011, 012, 013, 015 e 036). Aberto em 30/11 às 10:12, o item venceu em 01/12 às 10:12, e em 04/12 ainda está em atendimento. Ele passa a ser o exemplo de "Atrasado" do RF-228, que a 3B-4b registrou sem quadro. São 9 textos:
+   - "No prazo. Prazo previsto: até 07/12/2026, 1 dia útil." vira "Atrasado. Prazo previsto era 01/12/2026 às 10:12.", com o `PrazoPedido` em `estado=atrasado`. São 7 textos: TELA-018 (4) e TELA-038 (3).
+   - "No prazo. Próximo prazo: Acesso à VPN, até 07/12/2026." vira "Atrasado: Acesso à VPN, previsto para 01/12/2026.". São 2 textos, na TELA-017.
+
+   Não usei a meta padrão de 50 h para manter a VPN no prazo: isso contrariaria os 11 textos da promessa do catálogo.
 5. TELA-022, APR0003311 e APR0003312, criadas com o pedido em 30/11 às 10:12: pela RN-412 venceram em 03/12 às 10:12 e, pela RN-414, continuam pendentes. "Expira em 2 dias úteis" vira "Venceu em 03/12/2026 às 10:12". São 8 textos, nos quadros `45:13527`, `45:13659`, `45:13800` e `45:13966`.
 
    Opcional: nas linhas dos RITM0001312, 1313 e 1315 da TELA-018, o aviso da RN-414 "A aprovação de Henrique Lopes está atrasada.".
@@ -216,7 +242,9 @@ Os quadros da TELA-042 antes da decisão (`123:22751` e o erro de comentário `1
 
 **Ficam como estão:** "Aberto em 30/11/2026 às 11:17" (TELA-105, 109 e 130), todos os prazos e selos do RITM0001311 e das SCTASK, a ordem das filas e a linha do portal "No prazo. Prazo previsto: até 07/12/2026 às 11:17".
 
-O "Rafael Souza começou o atendimento" do RITM0001314 em 04/12 às 11:32 e o feed da TELA-023 podem ficar. O relógio de resposta não aparece no portal (RN-310).
+Também ficam o "Rafael Souza começou o atendimento" do RITM0001314 em 04/12 às 11:32 e o feed da TELA-023. Com a VPN atrasada, o início tardio fica coerente. O relógio de resposta não aparece no portal (RN-310).
+
+A promessa de 2 dias úteis do ERP é tratada à parte, no achado 5, porque existe nas duas datas.
 
 **Documentos** (no mesmo passe da designer):
 
@@ -234,15 +262,17 @@ O "Rafael Souza começou o atendimento" do RITM0001314 em 04/12 às 11:32 e o fe
 | 1. Mapa | Os 123 nós da coluna `Nó 1280` | Todos existem, são quadros de topo na página indicada, têm 1280 px, estão no modo claro e o nome começa pelo ID. Nenhum quadro `TELA-nnn` fora do mapa nas páginas 05 a 08 |
 | 2. Travessão | Textos e nomes de camada das 11 páginas; `docs/11-design` com o comando da R17 | 0 |
 | 3. Contraste | Os 59 tokens de `cor`, resolvidos nos modos claro e escuro, em 79 pares de texto e fundo e de componente e fundo | Todos os pares de texto acima de 4,5:1 (menor: 4,99:1, `texto/terciario` sobre `superficie/rebaixada`, claro). Todos os de componente acima de 3:1 (menor: 3,22:1, `marca/brasa` sobre `superficie/elevada`, claro). Confere com `fundamentos-e-tokens.md`, seção 5. `borda/padrao` (1,65:1) aparece só em estado desabilitado, isento pelo critério 1.4.11; os campos usam `borda/forte` (5,70:1). `borda/foco` sobre `acao/primaria/fundo` não encosta, porque o anel tem 2 px de `superficie/base` entre os dois |
-| 3. Foco | Variantes `foco` dos 55 conjuntos da página 03 | 22 conjuntos interativos têm foco: 21 com o estilo `foco/anel` e o `ItemNav` com traço próprio (achado 14). Os 8 conjuntos sem variante de foco não são interativos (etiquetas, indicadores, notas, passos) |
-| 3. Alvos em 360 | Instâncias interativas de primeiro nível nos 180 quadros de 360 das páginas 05 a 08 (1.276 instâncias) | 0 abaixo de 24 px. 41 abaixo de 44 px, todas `Migalhas` (achado 10). Instâncias aninhadas dentro de outros componentes não entraram na conta |
+| 3. Foco | Variantes `foco` dos 55 conjuntos da página 03 | Os 55 conjuntos foram classificados assim:<br>- 22 têm variante de foco: 21 com o estilo `foco/anel` e o `ItemNav` com traço próprio (achado 14).<br>- 8 têm estado sem foco e não são interativos (etiquetas, indicadores, notas, passos).<br>- 25 não têm estado. Desses, 5 são clicáveis sem foco desenhado (achado 16) e os demais não são interativos ou usam `Botao` e `BotaoIcone`, que têm foco |
+| 3. Alvos em 360 | Instâncias de primeiro nível de 19 componentes interativos (`Botao`, `BotaoIcone`, campos, `Aba`, `ItemMenu`, `ItemNav`, `Paginacao`, `Migalhas`, `LinhaFila`, `CartaoKanban` e outros) nos 180 quadros de 360 das páginas 05 a 08: 1.276 instâncias | 0 abaixo de 24 px. 41 abaixo de 44 px, todas `Migalhas` (achado 10).<br>Não medidos: instâncias aninhadas, chips de filtro removíveis, links de texto soltos (por exemplo "Selecionar" na TELA-101 em 360) e componentes fora da lista. Na captura da TELA-101 em 360, os chips e o "Selecionar" parecem ter menos de 44 px de altura; a conferir na revisão de fidelidade |
 | 5. Design system | Nós fora de instância nas páginas 05 a 08: preenchimento sólido sem variável, texto sem estilo, gradiente | 0, 0 e 0. Gradiente também 0 nas páginas 00 a 04, 09 e 10 |
 | 5. Responsividade | Telas sem quadro de 360 | 5, todas na página 06 (achado 11) |
 | 7. Protótipos | Pontos de partida e destinos de toda interação nas páginas 05, 06 e 07 | 6 pontos de partida com os nomes do documento; 32 + 75 + 21 = 128 interações de navegação; nenhum destino inválido ou fora dos quadros de topo da página |
 | 8. Handoff | 57 tokens de cor opacos nos dois modos, mais véu e sombra, e as coleções `tipo`, `raio`, `elevacao`, `movimento`, `espaco`, `densidade` e `layout`, contra o bloco de `handoff.md` | 0 diferença de valor ou de nome |
 | 8. Tailwind | `node_modules/tailwindcss` | Versão 4.3.5. Os namespaces `--transition-duration`, `--font-weight`, `--radius`, `--shadow`, `--ease`, `--breakpoint`, `--text` e `--spacing` existem em `dist/lib.js`. `calc(infinity * 1px)` está em `dist/lib.js`. `--default-font-family: --theme(--font-sans, initial)` está em `theme.css`. As quebras padrão (md 48rem, lg 64rem, xl 80rem, 2xl 96rem) batem com 768, 1024, 1280 e 1536 px |
 | 6. Data do REQ0001024 | Todos os textos das páginas 05 e 06 com REQ0001024, RITM0001311 a 1315, 30/11, 10:12, 10:48, 11:17, 7 h 05, 1 dia útil e os prazos de aprovação | Base da seção 3 |
-| 9. Segredos | Textos com o token da TELA-229 | O token aparece só no `BlocoCodigo` do diálogo de exibição única; o trecho do `alertmanager.yml` usa `<token>` |
+| 9. Segredos | Todos os textos da página 07 com cara de chave, token ou senha: prefixo `fsm_`, `Bearer`, cadeias de 24 caracteres ou mais e o formato de senha de quatro blocos | Token de webhook só na TELA-229, no `BlocoCodigo` do diálogo de exibição única, em 1280 e 360; o trecho do `alertmanager.yml` usa `<token>`. Chave de API inteira só na TELA-233 (`85:16154`, quadro da chave recém-criada); a lista da TELA-232 (`85:15222`, `85:15533`) mostra só o prefixo (`fsm_k_9aT2` e outros). Senha de demonstração só nos quadros da senha nova da TELA-238 (`148:25630`, `148:25938`) |
+| 9. Nota privada no portal | Instâncias de `NotaPrivada` na página 05 | 0 |
+| 7. Diagramas | Textos dos quatro diagramas da página 09 (`165:70`, `165:331`, `165:476`, `165:579`) contra as tabelas de `prototipos-e-fluxos.md` e as etapas de J-01 a J-04 em `docs/01-produto/personas-e-jornadas.md` | Passos, nós e contagens batem com o documento. As etapas sem quadro estão marcadas. A J-01 começa por clique e não por busca (achado 13). A J-04 testa depois de ativar, desvio já explicado no documento |
 
 ### Amostrado (por captura de tela e leitura de textos)
 
@@ -269,4 +299,5 @@ Outros critérios:
 - Leitura por leitor de tela e navegação real por teclado. Só serão possíveis com a implementação; as regras de `handoff.md`, seção 5, são especificação.
 - Comportamento no navegador dos itens "a verificar" do handoff (achado 15).
 - Escuro por captura nas telas que não têm quadro escuro: elas herdam pelas variáveis, conforme a P-059.
-- As páginas 01 (Marca), 02 (Fundamentos), 04 (Padrões), 09 e 10 foram varridas por script (travessão, gradiente, protótipos), mas não revistas por captura.
+- As páginas 01 (Marca), 02 (Fundamentos), 04 (Padrões), 09 e 10 foram varridas por script (travessão, gradiente, protótipos, textos dos diagramas), mas não revistas por captura.
+- Segredos nas páginas 05 e 06 por varredura de padrão. Ali só conferi a ausência de nota privada no portal.
