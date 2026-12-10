@@ -6,7 +6,20 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 
 ## Estado na parada
 
-**Situação atual (2026-12-10): etapa 3B-4 concluída, pronta para revisão do G3.** As quatro subetapas (3B-4a, 3B-4b, 3B-4c e 3B-4d) estão fechadas; o que resta aberto está nas pendências de cada subetapa abaixo e nos documentos de telas. Falta a revisão por outro papel e o registro do portão G3.
+**Situação atual (2026-12-10): portão G3 aprovado com ressalvas (`../revisao-g3.md`) e etapa 3B-5 (correção das ressalvas) concluída** pela designer no Opus (P-053). O que foi feito por achado está em `../revisao-g3.md`, seção "Correções da Designer". Resumo:
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| Achado 1, data do REQ0001024 | feito | 30/11/2026 nos 63 textos das páginas 05 e 06 da lista do parecer; APR0003310 na aba Aprovações da TELA-105 (`51:13250`); RITM0001314 como exemplo de "Atrasado"; exceção da J-01 à P-054 em `../prototipos-e-fluxos.md`, seção 5, item 7, e no diagrama `165:70`. Fecha a pendência 1 da 3B-4b |
+| Achados 2 a 7 | feitos | contexto da J-01 unificado com o atendimento (TELA-014, 015, 022, 042 e 105); TELA-022 pela RN-412; selo `IndicadorSLA` `estado=sem-prazo` (`188:31992`) nas 11 linhas do RITM0001318; promessa do ERP em 5 dias úteis (50 textos); colunas da `LinhaFila` alargadas; `aurora.example` e `.invalid` no lugar de `acme.com.br`, `empresa.com.br` e `empresa-ti.com.br` (82 textos) e Aurora no lugar de Acme (43 textos) |
+| Achado 8 | feito | carregando e erro das TELA-100 (`190:42117`, `190:42640`) e 105 (`190:43101`, `190:43535`); regra do PADRAO-05 em `../handoff.md`, seção 4.1 |
+| Baixos | 9, 13 e 14 feitos; 10, 11 e 16 registrados para a Fase 4 no `handoff.md`; 12 e 15 abertos | ver `../revisao-g3.md` |
+| Pronto para desenvolvimento | a verificar | a API recusa escrever `devStatus` ("not yet supported"); marcar à mão no Figma (`../handoff.md`, seção 6, item 6) |
+| Varredura | feita | 0 travessão em textos e nomes das páginas 00 a 10 e em `docs/11-design`; 0 domínio registrável nas páginas 00 a 10; 0 sobreposição entre quadros de topo nas páginas 05, 06 e 09 |
+
+Premissas propostas na 3B-5 (para registro em `docs/00-controle/lacunas-e-premissas.md`, que só se edita com pedido explícito): exceção da J-01 à P-054; selo "Sem prazo: aguardando aprovação" para RITM antes da aprovação; contexto da J-01 (Carla de Vendas, perfil Consulta, centro de custo 3120, sem término, Henrique gestor do centro de custo 3120 Vendas); domínios de exemplo só `aurora.example` e `.invalid`.
+
+Histórico da 3B-4 (concluída em 2026-12-10, antes do G3): as quatro subetapas (3B-4a, 3B-4b, 3B-4c e 3B-4d) fecharam; o que restava aberto está nas pendências de cada subetapa abaixo.
 
 Inventário somente leitura feito em 2026-12-05 após a parada: arquivo íntegro, nenhuma instância sem componente principal nas páginas 00 a 08 e nenhum travessão.
 
@@ -67,7 +80,7 @@ Pendências que ficam da 3B-4d: o lote do modo demonstração diz "40 pessoas fi
 | 8. Capa, índice e README | feito | página 00 (`25:15`, `25:159`) com a situação de cada página; `README.md` de 11-design revisto |
 | 9. Varredura | feita | 0 travessão em textos e nomes das páginas 00 a 10 e em `docs/11-design`; 0 preenchimento, borda, raio, espaçamento ou texto sem variável ou estilo fora de instâncias nas páginas 09 e 10 e no `PrazoPedido`; 0 sobreposição entre quadros de topo nas páginas 00, 03 e 05 a 10 (na 05, os dois quadros de 360 da TELA-018, que cresceram com o texto novo do RITM0001311, invadiam 12 px a TELA-019: as linhas da TELA-019 em diante desceram 240 px; nenhum ID mudou); nas páginas 05 a 08 só há quadros TELA e os rótulos de seção e de quadro (cinco rótulos com nome de camada errado, das TELA-129 a 132 e 247, corrigidos) |
 
-Pendências que ficam da 3B-4b, a primeira em aberto (divergência, não premissa): (1) a data do REQ0001024. O portal diz "04/12/2026 às 10:12" em 32 textos das TELA-018, 038 e 042, e a TELA-016 é a confirmação do envio; o atendimento diz "Aberto em 30/11/2026 às 11:17" nas TELA-105 (`51:11986`, `51:12425`, `51:12856`, `51:13250`, `148:80913`), 109 (`51:13534`, `51:13945`) e 130 (`145:37438`, `145:37592`), e o SLA de 50 h úteis do RITM0001311 (86% consumido, vence 07/12 às 11:17, "SLA em risco" na TELA-101) só fecha com a abertura em 30/11. A linha "Prazo previsto: até 07/12/2026 às 11:17" do portal faz parte da mesma conta. Mudar qualquer lado mexe em dezenas de textos e na narrativa da J-01; fica para decisão do revisor do G3 qual data vale. (2) Desvios sem gatilho visível no quadro de origem e etapas de jornada sem quadro (lista em `prototipos-e-fluxos.md`, seção 6); rodar `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` quando o outro papel terminar a mudança no script; marcar os quadros como prontos para desenvolvimento depois do G3.
+Pendências que ficam da 3B-4b (a primeira foi fechada na 3B-5 pela decisão da revisora do G3: vale 30/11/2026): (1) a data do REQ0001024. O portal diz "04/12/2026 às 10:12" em 32 textos das TELA-018, 038 e 042, e a TELA-016 é a confirmação do envio; o atendimento diz "Aberto em 30/11/2026 às 11:17" nas TELA-105 (`51:11986`, `51:12425`, `51:12856`, `51:13250`, `148:80913`), 109 (`51:13534`, `51:13945`) e 130 (`145:37438`, `145:37592`), e o SLA de 50 h úteis do RITM0001311 (86% consumido, vence 07/12 às 11:17, "SLA em risco" na TELA-101) só fecha com a abertura em 30/11. A linha "Prazo previsto: até 07/12/2026 às 11:17" do portal faz parte da mesma conta. Mudar qualquer lado mexe em dezenas de textos e na narrativa da J-01; fica para decisão do revisor do G3 qual data vale. (2) Desvios sem gatilho visível no quadro de origem e etapas de jornada sem quadro (lista em `prototipos-e-fluxos.md`, seção 6); rodar `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` quando o outro papel terminar a mudança no script; marcar os quadros como prontos para desenvolvimento depois do G3.
 
 ## Escopo da 3B-4a (consistência final, páginas 02 a 08)
 
