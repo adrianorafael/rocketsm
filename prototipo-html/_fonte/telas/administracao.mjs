@@ -57,7 +57,7 @@ ${faixa('alerta', 'triangle-alert', 'MFA desligado para administradores. Recomen
   ${cartao('Falta configurar', 'O que impede declarar a instalação em produção. 6 de 10 itens do checklist estão concluídos.', `<ul>${pend.map(([t, l, tom], i) => `<li class="lin g-3 ${i < 3 ? 'divisor-b' : ''}" style="padding-block:8px"><div class="col g-0-5 cresce"><a class="link t-corpo-m" href="#">${t}</a><span class="t-legenda c-secundario">${l}</span></div>${tom === 'alerta' ? selo('alerta', 'triangle-alert', 'Pendente') : selo('neutro', 'circle', 'A confirmar')}</li>`).join('')}</ul><a class="link t-corpo-m" href="#">Abrir o checklist de go-live</a>`, ' style="flex:1 1 0"')}
   ${cartao('Alterações recentes', 'Últimas gravações de configuração. A lista completa está na auditoria.', `<ul>${alt.map(([d, t], i) => `<li class="lin-topo g-3 ${i < 4 ? 'divisor-b' : ''}" style="padding-block:8px"><span class="t-legenda c-secundario nao-encolhe" style="width:72px">${d}</span><span class="t-corpo-m">${t}</span></li>`).join('')}</ul><a class="link t-corpo-m" href="#">Ver a trilha de auditoria</a>`, ' style="flex:1 1 0"')}
 </div>
-${cartao('Atalhos', 'Tarefas mais comuns de quem administra.', `<div class="lin quebra g-2">${c('Convidar usuário', { tipo: 'secundario' })}${c('Novo item de catálogo', { tipo: 'secundario' })}${c('Nova origem de integração', { tipo: 'secundario', href: ir('83:12823') })}${c('Ver saúde técnica', { tipo: 'terciario' })}</div>`)}`;
+${cartao('Atalhos', 'Tarefas mais comuns de quem administra.', `<div class="lin quebra g-2">${c('Convidar usuário', { tipo: 'secundario', icone: 'plus' })}${c('Novo item de catálogo', { tipo: 'secundario', icone: 'plus' })}${c('Nova origem de integração', { tipo: 'secundario', icone: 'plug', href: ir('83:12823') })}${c('Ver saúde técnica', { tipo: 'terciario', icone: 'activity' })}</div>`)}`;
   return paginaAdmin(q, { atual: 'Visão geral', conteudo });
 }
 
@@ -160,7 +160,7 @@ const PAYLOAD = (virgula) => `{
 }`;
 function tela228(erro) {
   return (q) => {
-    const acoes = `<div class="lin g-2">${c('Testar payload', { tipo: 'primario', icone: 'flask-conical' })}${c('Restaurar o exemplo', { tipo: 'terciario', icone: 'rotate-ccw', href: erro ? ir('83:13367') : '' })}</div>`;
+    const acoes = `<div class="lin g-2">${c('Testar payload', { tipo: 'primario', icone: 'circle-play' })}${c('Restaurar o exemplo', { tipo: 'terciario', icone: 'rotate-ccw', href: erro ? ir('83:13367') : '' })}</div>`;
     const esquerda = erro
       ? cartao('Payload de exemplo', 'Cole um alerta real ou use o exemplo da predefinição. O teste não cria nada.', `<div class="campo"><label class="campo-rotulo" for="json">JSON do alerta</label><textarea id="json" class="controle t-mono-p" style="height:328px" aria-invalid="true" aria-describedby="json-erro">${PAYLOAD(false)}</textarea><p class="erro-campo lin g-1" id="json-erro">${ic('circle-alert', 16)}JSON inválido na linha 6: falta uma vírgula depois de "critical".</p></div>${acoes}`)
       : cartao('Payload de exemplo', 'Cole um alerta real ou use o exemplo da predefinição. O teste não cria nada.', `${bloco('JSON do alerta', PAYLOAD(true))}${acoes}`);

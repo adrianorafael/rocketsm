@@ -390,7 +390,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .tabela-fila tr.selecionada td { background: var(--superficie-selecionada); }
 .tabela-fila input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--acao-primaria-fundo); vertical-align: middle; }
 .cabecalho-coluna { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); cursor: pointer; }
-.toast--fixo { position: fixed; right: 24px; bottom: 24px; width: 400px; z-index: 10; }
+.toast--fixo { position: fixed; right: 24px; bottom: 24px; width: 400px; max-width: calc(100vw - 48px); z-index: 10; }
 .toast-icone { color: var(--estado-sucesso-solido); flex: none; }
 .toast-acao, .toast-fechar { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-p); background: none; color: inherit; cursor: pointer; white-space: nowrap; }
 .tabela-fila td:nth-child(6) { white-space: normal; }

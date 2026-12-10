@@ -378,7 +378,7 @@ ${abas('Filtrar aprovações', [{ id: 'pendentes', t: 'Pendentes', n: 3, atual: 
 ${itens.map(([n, prazo, tit, desc], i) => `<li class="cartao-padrao col g-2 p-4" style="max-width:800px;border-radius:var(--radius-m)">
   <div class="lin g-2"><span class="t-mono-p c-secundario">${n}</span>${estado('aguardando_aprovacao')}<span class="t-legenda c-secundario">${prazo}</span></div>
   <h2 class="t-corpo-m-forte">${tit}</h2><p class="t-corpo-m c-secundario">${desc}</p>
-  <div class="lin g-2">${botao('Aprovar', { tipo: 'primario' })}${botao('Rejeitar', { tipo: 'secundario', href: i === 0 && !rejeitar ? ir('45:13800') : '' })}${botao('Ver o pedido', { tipo: 'terciario' })}</div>
+  <div class="lin g-2">${botao('Aprovar', { tipo: 'primario', icone: 'thumbs-up' })}${botao('Rejeitar', { tipo: 'secundario', icone: 'thumbs-down', href: i === 0 && !rejeitar ? ir('45:13800') : '' })}${botao('Ver o pedido', { tipo: 'terciario' })}</div>
 </li>`).join('')}
 </ul>
 <p class="t-corpo-m c-secundario">Aprovar ou rejeitar vale só para o item mostrado. Ao rejeitar, você informa o motivo e quem pediu é avisado.</p>`;
@@ -403,7 +403,7 @@ function tela042(variante) {
     const erro = variante === 'erro';
     const comentario = decidida ? '' : `<div class="campo"><label class="campo-rotulo" for="comentario">Comentário</label><textarea id="comentario" class="controle" style="height:112px${erro ? ';border-color:var(--estado-critico-solido)' : ''}" ${erro ? 'aria-invalid="true" ' : 'placeholder="Ex.: aprovado até o fim do projeto" '}aria-describedby="comentario-ajuda"></textarea>${erro ? `<p class="erro-campo lin g-1" id="comentario-ajuda">${ic('circle-alert', 16)}Para rejeitar, escreva o motivo. Carla Mendes vai ler este comentário.</p>` : '<p class="ajuda" id="comentario-ajuda">Obrigatório para rejeitar. Opcional para aprovar.</p>'}</div>`;
     const acoes = decidida ? botao('Ver minhas aprovações', { tipo: 'secundario', href: ir('45:13527') })
-      : `${botao('Aprovar', { tipo: 'primario', icone: 'check', href: ir('123:23068') })}${botao('Rejeitar', { tipo: 'secundario', href: erro ? '' : ir('123:22956') })}`;
+      : `${botao('Aprovar', { tipo: 'primario', icone: 'check', href: ir('123:23068') })}${botao('Rejeitar', { tipo: 'secundario', icone: 'x', href: erro ? '' : ir('123:22956') })}`;
     const conteudo = `
 <div class="col g-5" style="max-width:640px;width:100%;margin-inline:auto">
   ${topo}

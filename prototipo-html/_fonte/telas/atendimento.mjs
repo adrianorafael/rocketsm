@@ -69,7 +69,7 @@ ${secao('Alertas e escalonamento', '', `<ol>${atividade('75% do prazo de resolu�
 ${migalhas([{ t: 'Atendimento', href: para('43:3109') }, { t: 'Incidentes', href: para('41:70') }, { t: 'INC0004512', mono: true }])}
 <div class="lin-topo g-3">
   <div class="col g-1 cresce"><div class="lin g-2"><span class="t-mono-m c-secundario">INC0004512</span>${estado('em_atendimento')}${ajustada ? prioridade('p1') + '<span class="t-legenda c-secundario">P1, ajustada por Juliana Prado</span>' : prioridade('p2', aba === 'atividade' && privada ? ir('114:60706') : '')}</div><h1 class="t-titulo-3">VPN não conecta para o time de Vendas</h1></div>
-  <div class="lin g-2">${c('Resolver', { tipo: 'primario', icone: 'check', href: resolver })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause', href: aba === 'atividade' && privada ? ir('142:57853') : '' })}${c('Atribuir', { tipo: 'secundario', icone: 'user' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
+  <div class="lin g-2">${c('Resolver', { tipo: 'primario', icone: 'check', href: resolver })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause', href: aba === 'atividade' && privada ? ir('142:57853') : '' })}${c('Atribuir', { tipo: 'secundario', icone: 'user-check' })}${botaoIcone('ellipsis', 'Mais ações', { tam: 32 })}</div>
 </div>
 ${abas('Seções do incidente', abasItens)}
 <div class="lin-topo g-6"><div class="col g-4 cresce" id="painel" role="tabpanel" aria-labelledby="aba-${aba}" style="min-width:0">${painel}</div>${resumo}</div>`;
@@ -244,7 +244,7 @@ const DEBORA = ['DM', 'Débora Martins', 'Agente'];
 const ALINE = ['AR', 'Aline Rocha', 'Agente'];
 const avatarGenerico = `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`;
 const secaoRegistro = (titulo, legenda, miolo) => `<section class="cartao-padrao col g-3 p-4" style="border-radius:var(--radius-g)"><div class="lin g-2"><h2 class="t-titulo-4">${titulo}</h2>${legenda ? `<p class="t-legenda c-secundario">${legenda}</p>` : ''}</div>${miolo}</section>`;
-const camposEmLinha = (pares) => `<dl class="lin-topo g-4">${pares.map(([r, v]) => `<div style="flex:1 1 0">${leitura(r, v)}</div>`).join('')}</dl>`;
+const camposEmLinha = (pares) => `<dl class="lin-topo g-4">${pares.map(([r, v]) => leitura(r, v).replace('class="campo-leitura"', 'class="campo-leitura" style="flex:1 1 0"')).join('')}</dl>`;
 // LinhaTarefa: acesso completo (número em link, SLA e avatar) ou só o resumo (fundo rebaixado, sem SLA).
 function linhaTarefaItem({ o, n, t, est, slaEst, slaTxt, grupo, ini, href, resumo = false }) {
   const numero = resumo ? `<span class="t-mono-m c-secundario">${n}</span>` : `<a class="link-simples t-mono-m" ${href || 'href="#"'}>${n}</a>`;
