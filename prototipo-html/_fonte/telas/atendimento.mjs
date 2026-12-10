@@ -239,7 +239,128 @@ ${linhas}
   return pagina(q, { nav: { atual: 'filas' }, conteudo }).replace('</body>', '<script>document.querySelectorAll("[data-indeterminado]").forEach((e) => { e.indeterminate = true; });</script>\n</body>');
 }
 
+// ---------- J-01 etapas 6 e 7: RITM0001311 (TELA-105), SCTASK0002055 (TELA-109), TELA-130 ----------
+const DEBORA = ['DM', 'Débora Martins', 'Agente'];
+const ALINE = ['AR', 'Aline Rocha', 'Agente'];
+const avatarGenerico = `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`;
+const secaoRegistro = (titulo, legenda, miolo) => `<section class="cartao-padrao col g-3 p-4" style="border-radius:var(--radius-g)"><div class="lin g-2"><h2 class="t-titulo-4">${titulo}</h2>${legenda ? `<p class="t-legenda c-secundario">${legenda}</p>` : ''}</div>${miolo}</section>`;
+const camposEmLinha = (pares) => `<dl class="lin-topo g-4">${pares.map(([r, v]) => `<div style="flex:1 1 0">${leitura(r, v)}</div>`).join('')}</dl>`;
+// LinhaTarefa: acesso completo (número em link, SLA e avatar) ou só o resumo (fundo rebaixado, sem SLA).
+function linhaTarefaItem({ o, n, t, est, slaEst, slaTxt, grupo, ini, href, resumo = false }) {
+  const numero = resumo ? `<span class="t-mono-m c-secundario">${n}</span>` : `<a class="link-simples t-mono-m" ${href || 'href="#"'}>${n}</a>`;
+  const fim = resumo ? `<span class="lin g-1 t-legenda c-secundario">${ic('eye-off', 16)}Só o resumo</span>` : '';
+  const pessoa = resumo ? '' : (ini ? avatar(ini, 'p') : avatarGenerico);
+  return `<li class="linha-tarefa${resumo ? ' rebaixado' : ''}"><span class="ordem">${o}</span><div class="col g-1 cresce" style="min-width:0"><div class="lin g-2">${numero}<span class="t-corpo-m truncar">${t}</span></div><div class="lin g-2">${estado(est)}${!resumo && slaEst ? sla(slaEst, slaTxt) : ''}<span class="t-legenda c-secundario">${grupo}</span>${fim}</div></div>${pessoa}</li>`;
+}
+const TAREFAS_RITM = [
+  { o: '1', n: 'SCTASK0002046', t: 'Conferir a aprovação e o centro de custo', est: 'concluida', slaEst: 'no-prazo', slaTxt: 'Cumprido no prazo', grupo: 'Service Desk N1', ini: 'DM' },
+  { o: '2', n: 'SCTASK0002047', t: 'Criar usuário no ERP Financeiro', est: 'aberta', slaEst: 'no-prazo', slaTxt: 'Vence em 4 h 30 min', grupo: 'Service Desk N1' },
+  { o: '2', n: 'SCTASK0002055', t: 'Liberar o perfil Consulta no módulo Financeiro', est: 'em_atendimento', slaEst: 'no-prazo', slaTxt: 'Vence em 5 h 18 min', grupo: 'Acessos e Identidade', ini: 'AR' },
+  { o: '3', n: 'SCTASK0002058', t: 'Avisar o beneficiário e conferir o primeiro acesso', est: 'pendente', grupo: 'Service Desk N1' },
+];
+const listaTarefas = (linhas) => `<ul class="lista-tarefas">${linhas.join('')}</ul>`;
+
+function cabecalhoRegistro({ migalha, numero, est, p, titulo, acoes }) {
+  return `${migalhas(migalha)}
+<div class="lin-topo g-3">
+  <div class="col g-1 cresce"><div class="lin g-2"><span class="t-mono-m c-secundario">${numero}</span>${estado(est)}${prioridade(p)}</div><h1 class="t-titulo-3">${titulo}</h1></div>
+  <div class="lin g-2">${acoes}</div>
+</div>`;
+}
+
+function corpo105(aba) {
+  const links = { detalhes: ir('51:11986'), tarefas: ir('51:12856'), aprovacoes: ir('51:13250') };
+  const itens = [{ id: 'detalhes', t: 'Detalhes' }, { id: 'tarefas', t: 'Tarefas', n: 4 }, { id: 'atividade', t: 'Atividade', n: 4 }, { id: 'vinculos', t: 'Vínculos', n: 1 }, { id: 'aprovacoes', t: 'Aprovações', n: 1 }, { id: 'sla', t: 'SLA' }, { id: 'historico', t: 'Histórico' }]
+    .map((a) => ({ ...a, atual: a.id === aba, href: links[a.id] }));
+  let painel;
+  if (aba === 'detalhes') {
+    painel = `${secaoRegistro('Beneficiário e solicitante', 'Os dois recebem as respostas e podem responder', camposEmLinha([['Beneficiário: quem recebe o acesso', 'Bruno Tavares, Vendas'], ['Solicitante: quem pediu', 'Carla Mendes, Vendas'], ['Um item por pessoa', 'Este é o item de Bruno. Letícia Nogueira e Diego Farias têm os itens RITM0001312 e RITM0001313.']]))}
+${secaoRegistro('Variáveis do formulário', 'Respondidas por Carla Mendes ao pedir', `${camposEmLinha([['Módulo', 'Financeiro'], ['Perfil de acesso', 'Consulta'], ['Centro de custo', '3120 Vendas']])}${camposEmLinha([['Acesso até', 'Sem data de término'], ['Gestor aprovador', 'Henrique Lopes'], ['Ambiente', 'Produção']])}<dl>${leitura('Justificativa', 'Bruno, Letícia e Diego vão acompanhar o fechamento de pedidos do time de Vendas a partir de dezembro.')}</dl><div>${c('Editar variáveis', { tipo: 'secundario', icone: 'pencil' })}</div>`)}
+${secaoRegistro('Andamento', '4 tarefas: 1 concluída, 2 em paralelo, 1 aguardando', listaTarefas(TAREFAS_RITM.map((t) => linhaTarefaItem(t))))}`;
+  } else if (aba === 'tarefas') {
+    painel = `<div class="lin g-2"><p class="t-corpo-m c-secundario cresce">4 tarefas na ordem do modelo. A etapa 2 corre em paralelo. A etapa 3 aguarda as anteriores.</p>${c('Ver no quadro', { tipo: 'terciario' })}${c('Criar tarefa avulsa', { tipo: 'secundario', icone: 'plus' })}</div>
+${listaTarefas(TAREFAS_RITM.map((t) => linhaTarefaItem({ ...t, href: t.n === 'SCTASK0002055' ? ir('51:13534') : '' })))}
+<p class="t-legenda c-secundario">Cada grupo vê o prazo da própria tarefa. O prazo do item inteiro aparece no resumo ao lado.</p>`;
+  } else {
+    painel = `<article class="cartao-padrao col g-2 p-4" style="border-radius:var(--radius-m)"><div class="lin g-2"><span class="t-mono-p c-secundario">APR0003310</span>${estado('aprovada')}<span class="t-legenda c-secundario">Decidida em 30/11/2026 às 11:17</span></div><h2 class="t-corpo-m-forte">RITM0001311: Acesso ao ERP Financeiro para Bruno Tavares</h2><p class="t-corpo-m c-secundario">Aprovada por Henrique Lopes, gestor do centro de custo 3120 Vendas. Nível 1 de 1: gestor do centro de custo.</p></article>
+<p class="t-legenda c-secundario">A regra de aprovação vem do item de catálogo. As tarefas só foram criadas depois da aprovação.</p>`;
+  }
+  const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-ritm">
+  <h2 id="resumo-ritm" class="t-titulo-4">Resumo</h2>
+  ${slaDetalhado('em-risco', 'Resolução: Em risco', 'Meta: 50 h úteis', 90, 'Vence em 7 h 05 min, na segunda 07/12/2026 às 11:17.')}
+  <dl class="col g-3">${[['Beneficiário', 'Bruno Tavares, Vendas'], ['Solicitante', 'Carla Mendes, Vendas'], ['Requisição', 'REQ0001024, 5 itens'], ['Item de catálogo', 'Acesso ao ERP Financeiro'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Débora Martins'], ['Aberto em', '30/11/2026 às 11:17']].map(([r, v]) => leitura(r, v)).join('')}</dl>
+</aside>`;
+  return `${cabecalhoRegistro({ migalha: [{ t: 'Atendimento', href: para('43:3109') }, { t: 'Requisições', href: para('41:70') }, { t: 'RITM0001311', mono: true }], numero: 'RITM0001311', est: 'em_atendimento', p: 'p3', titulo: 'Acesso ao ERP Financeiro para Bruno Tavares',
+    acoes: `${c('Concluir item', { tipo: 'primario', icone: 'check' })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause' })}${c('Atribuir', { tipo: 'secundario', icone: 'user-check' })}${botaoIcone('ellipsis', 'Mais ações', { tam: 32 })}` })}
+${abas('Seções do item', itens)}
+<div class="lin-topo g-6"><div class="col g-4 cresce" id="painel" role="tabpanel" aria-labelledby="aba-${aba}" style="min-width:0">${painel}</div>${resumo}</div>`;
+}
+const tela105 = (aba) => (q) => pagina(q, { nav: { pessoa: DEBORA }, conteudo: corpo105(aba) });
+
+function tela109(aba) {
+  return (q) => {
+    const itens = [{ id: 'detalhes', t: 'Detalhes' }, { id: 'atividade', t: 'Atividade', n: 2 }, { id: 'sla', t: 'SLA' }, { id: 'historico', t: 'Histórico' }]
+      .map((a) => ({ ...a, atual: a.id === aba, href: { detalhes: ir('51:13534'), atividade: ir('51:14348') }[a.id] }));
+    let painel;
+    if (aba === 'detalhes') {
+      const restrita = (t) => linhaTarefaItem({ ...t, resumo: t.n !== 'SCTASK0002055' });
+      painel = `${secaoRegistro('O que fazer', '', '<p class="t-corpo-m">Liberar o perfil Consulta no módulo Financeiro do ERP para Bruno Tavares. Conferir antes se o centro de custo 3120 está ativo.</p>')}
+${secaoRegistro('Item pai: RITM0001311', 'Você vê o item inteiro porque atende uma tarefa dele', `${camposEmLinha([['Item de catálogo', 'Acesso ao ERP Financeiro'], ['Beneficiário', 'Bruno Tavares, Vendas'], ['Solicitante', 'Carla Mendes, Vendas']])}${camposEmLinha([['Módulo', 'Financeiro'], ['Perfil de acesso', 'Consulta'], ['Centro de custo', '3120 Vendas']])}<div>${c('Abrir o RITM0001311', { tipo: 'secundario', icone: 'external-link', href: ir('51:11986') })}</div>`)}
+${secaoRegistro('Requisição', 'Da requisição você vê só o número, quem pediu e a data', camposEmLinha([['Número', 'REQ0001024'], ['Solicitante', 'Carla Mendes'], ['Data do pedido', '30/11/2026']]))}
+${secaoRegistro('Tarefas do mesmo item', 'Das tarefas de outros grupos você vê só etapa, número, título, grupo e estado', listaTarefas(TAREFAS_RITM.map(restrita)))}`;
+    } else {
+      painel = `<form class="editor-nota editor-nota--privada" onsubmit="return false">
+  <div class="editor-topo" style="padding:8px"><span class="segmentado"><span class="segmento sel-privada">${ic('lock', 16)}Nota privada</span></span><p class="t-legenda c-privado" id="ed-ajuda">Só a equipe de atendimento vai ver.</p></div>
+  <label class="visualmente-oculto" for="texto-nota">Nota privada</label>
+  <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="Escreva uma nota para a equipe."></textarea>
+  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce">Ctrl + Enter envia</span>${c('Salvar nota privada', { tipo: 'secundario' })}</div>
+</form>
+<div class="lin g-2">${ic('info', 20, 'class="c-secundario"')}<p class="t-corpo-m c-secundario cresce">Tarefas só aceitam nota privada. A conversa com a solicitante acontece no item pai.</p>${c('Responder ao solicitante no RITM0001311', { tipo: 'secundario', icone: 'external-link', href: ir('51:11986') })}</div>
+<div class="lin g-2"><h2 class="t-titulo-4">Linha do tempo</h2><p class="t-legenda c-secundario">Notas desta tarefa. Também aparecem no RITM0001311 para a equipe.</p></div>
+<ol class="col g-4">
+${notaPrivada('AR', 'Aline Rocha', 'Agente, Acessos e Identidade. 04/12/2026 às 10:15', 'Centro de custo 3120 conferido e ativo. Perfil Consulta solicitado ao dono do módulo, que libera até segunda.')}
+${atividade('Aline Rocha assumiu a tarefa.', '03/12/2026 às 14:02')}
+${atividade('Tarefa aberta quando a SCTASK0002046 foi concluída.', '03/12/2026 às 09:30')}
+</ol>`;
+    }
+    const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-tarefa">
+  <h2 id="resumo-tarefa" class="t-titulo-4">Resumo</h2>
+  ${slaDetalhado('no-prazo', 'Resolução da tarefa: No prazo', 'Meta: 20 h úteis', 70, 'Vence em 5 h 18 min, na segunda 07/12/2026 às 09:30.')}
+  <dl class="col g-3">${[['Item pai', 'RITM0001311'], ['Etapa', '2 de 3, em paralelo com a SCTASK0002047'], ['Grupo', 'Acessos e Identidade'], ['Responsável', 'Aline Rocha'], ['Aberta em', '03/12/2026 às 09:30']].map(([r, v]) => leitura(r, v)).join('')}</dl>
+</aside>`;
+    const conteudo = `${cabecalhoRegistro({ migalha: [{ t: 'Atendimento', href: para('43:3109') }, { t: 'Tarefas', href: '' }, { t: 'SCTASK0002055', mono: true }], numero: 'SCTASK0002055', est: 'em_atendimento', p: 'p3', titulo: 'Liberar o perfil Consulta no módulo Financeiro',
+      acoes: `${c('Concluir tarefa', { tipo: 'primario', icone: 'check' })}${c('Colocar em espera', { tipo: 'secundario', icone: 'circle-pause' })}${c('Não foi possível concluir', { tipo: 'secundario', icone: 'circle-x' })}${botaoIcone('ellipsis', 'Mais ações', { tam: 32 })}` })}
+${abas('Seções da tarefa', itens)}
+<div class="lin-topo g-6"><div class="col g-4 cresce" id="painel" role="tabpanel" aria-labelledby="aba-${aba}" style="min-width:0">${painel}</div>${resumo}</div>`;
+    return pagina(q, { nav: { pessoa: ALINE, grupo: 'Acessos e Identidade' }, conteudo });
+  };
+}
+
+// TELA-130 Cancelar pedido pelo agente, diálogo sobre o RITM0001311 (aba Detalhes).
+function tela130(erro) {
+  return (q) => {
+    const voltar = ir('51:11986');
+    const item = (r, v) => leitura(r, v);
+    const dlg = modal({ id: 'cancelar', titulo: 'Cancelar o pedido REQ0001024?', largura: 'larga', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: ARQ('51:11986'), fecharAttrs: voltar,
+      corpo: `<p class="t-corpo-m c-secundario">Cancela de uma vez os itens deste pedido que o seu grupo atende, com as tarefas abertas e as aprovações pendentes deles. Tarefas concluídas e aprovações já decididas ficam como histórico.</p>
+<section class="col g-2" aria-labelledby="itens-cancelados"><h3 id="itens-cancelados" class="t-rotulo-m">Itens do Service Desk N1 que serão cancelados</h3>
+<dl class="col g-2">${item('RITM0001311. Em atendimento. 3 tarefas abertas serão canceladas', 'Acesso ao ERP Financeiro, Bruno Tavares')}${item('RITM0001312. Aguardando aprovação. A aprovação pendente será cancelada', 'Acesso ao ERP Financeiro, Letícia Nogueira')}${item('RITM0001313. Aguardando aprovação. A aprovação pendente será cancelada', 'Acesso ao ERP Financeiro, Diego Farias')}</dl>
+<p class="t-corpo-m c-secundario">Outros 2 itens deste pedido são de outros grupos. Eles continuam e recebem o seu pedido de cancelamento como resposta ao solicitante.</p></section>
+${area('motivo', 'Motivo', erro ? '' : 'Projeto suspenso pela diretoria de Vendas, conforme e-mail de Carla Mendes de 04/12.', erro ? 'Escreva o motivo. Ele vai para cada item cancelado e para o solicitante.' : 'Vai para cada item cancelado como resposta ao solicitante e ao beneficiário.', { erro })}
+${faixa('informacao', 'info', 'Os relógios de SLA dos itens cancelados param com a situação Cancelado. O pedido REQ0001024 continua aberto enquanto os itens dos outros grupos estiverem em andamento.')}`,
+      rodape: `${c('Voltar', { tipo: 'secundario', href: voltar })}${c('Cancelar 3 itens', { tipo: 'perigo', href: erro ? '' : ir('145:37592') })}` });
+    return pagina(q, { nav: { pessoa: DEBORA }, conteudo: corpo105('detalhes'), depois: dlg });
+  };
+}
+
 export const TELAS = {
+  '51:11986': tela105('detalhes'),
+  '51:12856': tela105('tarefas'),
+  '51:13250': tela105('aprovacoes'),
+  '51:13534': tela109('detalhes'),
+  '51:14348': tela109('atividade'),
+  '145:37438': tela130(false),
+  '145:37592': tela130(true),
   '41:70': tela101,
   '43:3109': tela100,
   '47:17896': tela106('atividade', true),

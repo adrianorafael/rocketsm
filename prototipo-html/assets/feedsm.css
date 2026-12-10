@@ -398,3 +398,9 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .tabela-fila td:last-child > span > :last-child { overflow: hidden; text-overflow: ellipsis; }
 .tabela-fila td:nth-child(6) .etiqueta { white-space: normal; }
 .toast-acao { text-decoration: underline; }
+
+/* TELA-105 e TELA-109: lista de tarefas do item (LinhaTarefa, acesso completo ou só o resumo). */
+.lista-tarefas { border: 1px solid var(--borda-sutil); border-radius: var(--radius-m); overflow: hidden; }
+.lista-tarefas .linha-tarefa { padding: 8px 12px; min-height: 65px; background: var(--superficie-elevada); border-bottom: 1px solid var(--borda-sutil); }
+.lista-tarefas .linha-tarefa:last-child { border-bottom: 0; }
+.lista-tarefas .linha-tarefa.rebaixado { background: var(--superficie-rebaixada); border-radius: 0; }
