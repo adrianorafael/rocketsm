@@ -12,7 +12,7 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 const raiz = join(aqui, '..');
 const repo = join(raiz, '..');
 
-const modulos = ['portal', 'atendimento', 'administracao'];
+const modulos = ['portal', 'atendimento', 'mudancas', 'administracao'];
 const telas = {};
 for (const m of modulos) {
   let mod;

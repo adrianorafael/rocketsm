@@ -30,7 +30,7 @@ function editor(privada) {
 }
 
 // TELA-106 Detalhe do incidente INC0004512. aba: atividade | tarefas | sla.
-function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false, escalado = false }) {
+function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false }) {
   const abasItens = [
     { id: 'detalhes', t: 'Detalhes' }, { id: 'tarefas', t: 'Tarefas', n: 1 }, { id: 'atividade', t: 'Atividade', n: 7 }, { id: 'vinculos', t: 'Vínculos', n: 3 },
     { id: 'aprovacoes', t: 'Aprovações' }, { id: 'sla', t: 'SLA' }, { id: 'historico', t: 'Histórico' },
@@ -116,7 +116,7 @@ ${area('motivo', 'Motivo', erro ? 'Urgente' : 'Diretoria de Vendas parada às v�
 }
 function tela120(variante) {
   return (q) => {
-    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', escalado: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
+    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
     return dialogo(q, { id: 'escalar', titulo: 'Escalar o INC0004512',
       corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1, true)}
 <dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora do Service Desk N1')}</dl>
@@ -379,3 +379,6 @@ export const TELAS = {
   '143:35810': tela132('resolver-bloqueada'),
   '143:36260': tela132('resolver-preenchida'),
 };
+
+// Peças reaproveitadas pelas telas de mudança (mudancas.mjs).
+export { pagina, c, leitura, area, radios, secaoRegistro, camposEmLinha, linhaTarefaItem, avatarGenerico };

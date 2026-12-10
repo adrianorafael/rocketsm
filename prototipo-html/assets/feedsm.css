@@ -404,3 +404,26 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .lista-tarefas .linha-tarefa { padding: 8px 12px; min-height: 65px; background: var(--superficie-elevada); border-bottom: 1px solid var(--borda-sutil); }
 .lista-tarefas .linha-tarefa:last-child { border-bottom: 0; }
 .lista-tarefas .linha-tarefa.rebaixado { background: var(--superficie-rebaixada); border-radius: 0; }
+
+/* ---------- J-03: calendário, conflito, kanban e formulário de mudança ---------- */
+.semana-calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-g); overflow: hidden; min-height: 362px; }
+.dia-calendario { border-right: 1px solid var(--borda-sutil); min-width: 0; }
+.dia-calendario:last-child { border-right: 0; }
+.cabecalho-dia { display: flex; flex-direction: column; padding: 8px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-weight: inherit; }
+.evento-calendario { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--estado-informacao-borda); background: var(--estado-informacao-fundo); border-radius: var(--radius-p); color: var(--texto-primario); }
+.evento-calendario.tom-alerta { background: var(--estado-alerta-fundo); border-color: var(--estado-alerta-borda); color: var(--texto-primario); }
+.evento-calendario.tom-critico { background: var(--estado-critico-fundo); border-color: var(--estado-critico-borda); color: var(--texto-primario); }
+.evento-calendario.tracejado { border-style: dashed; }
+.evento-calendario:focus-within { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
+.congelamento { display: flex; align-items: flex-start; gap: 4px; padding: 4px; border: 1px dashed var(--estado-alerta-borda); background: var(--estado-alerta-fundo); color: var(--estado-alerta-texto); border-radius: var(--radius-p); }
+.aviso-conflito { display: flex; gap: 8px; padding: 12px; border: 1px dashed var(--estado-critico-borda); background: var(--estado-critico-fundo); border-radius: var(--radius-m); }
+.aviso-conflito > svg { color: var(--estado-critico-texto); flex: none; }
+.quadro-kanban { background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-g); overflow-x: auto; }
+.quadro-colunas { display: flex; min-width: max-content; }
+.coluna-quadro { width: 264px; flex: none; background: var(--superficie-rebaixada); border-right: 1px solid var(--borda-sutil); min-height: 503px; }
+.cabecalho-coluna-quadro { display: flex; align-items: center; gap: 8px; padding: 8px; height: 37px; background: var(--superficie-elevada); border-bottom: 1px solid var(--borda-padrao); font-weight: inherit; }
+.contagem-coluna { padding: 0 8px; border: 1px solid var(--estado-neutro-borda); background: var(--estado-neutro-fundo); color: var(--estado-neutro-texto); border-radius: 9999px; }
+.cartao-quadro { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); }
+.cartao-quadro--bloqueado { background: var(--superficie-rebaixada); border-style: dashed; }
+.cartao-form { padding: 12px; background: var(--superficie-elevada); border: 1px solid var(--borda-sutil); border-radius: var(--radius-g); }
+.icone-esquerda { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--texto-secundario); }
