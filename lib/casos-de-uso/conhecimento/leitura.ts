@@ -88,7 +88,7 @@ export async function buscarNoPortal(contexto: ContextoConhecimento, entrada: En
   });
 }
 
-/** Sugestão ao abrir o chamado (RF-K16, RF-286; RN-726): só a partir de 3 caracteres. */
+/** Sugestão ao abrir o chamado (RF-K16, RF-285; RN-726): só a partir de 3 caracteres. */
 export async function sugerirArtigos(contexto: ContextoConhecimento, entrada: EntradaSugerirArtigos): Promise<Resultado<Sugestao[]>> {
   const termo = termoValido(entrada.termo, L.termoDeSugestaoMinimo);
   if (termo === null) return termoCurto(M.termoDeSugestao);

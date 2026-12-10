@@ -1,6 +1,6 @@
 // Casos de uso, acesso a dados e Server Actions da base de conhecimento, com
 // o cliente do Supabase simulado (spec 0010: RF-K01 a RF-K19; CT-K14 a
-// CT-K20; ADR 0025, CTRL-045). O HTML do artigo é montado na leitura:
+// CT-K18 e CT-K20; ADR 0025, CTRL-045). O HTML do artigo é montado na leitura:
 // o `<script>` gravado direto pela Data API sai escapado (CT-K11).
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';

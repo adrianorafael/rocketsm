@@ -28,7 +28,7 @@ tag do Git.
 
 ### Migrações
 - `20261210100000_cria_base_de_conhecimento.sql`: colunas novas em `artigos` (slug, resumo, palavras-chave, serviço, sintomas, causa, contorno, versão, versão publicada, revisão, arquivamento, duplicação, revisão pedida, vetor de busca) e em `categorias_conhecimento` (ordem, ícone, grupo dono), todas anuláveis ou com padrão; tabelas `categorias_conhecimento_portais`, `versoes_artigo`, `rascunhos_artigo` e `vinculos_artigo` com RLS e as restritivas de MFA e de demonstração; funções de acesso e gatilhos de guarda. Linhas antigas recebem o slug pelo número. Aditiva e idempotente.
-- `20261210100100_protege_leitura_de_artigos.sql`: políticas de leitura de `artigos` recriadas com a visibilidade e o portal. Aditiva.
+- `20261210100100_protege_leitura_de_artigos.sql`: `artigos_select` recriada (os bastidores seguem o grupo da categoria) e leitura por coluna (`problema_id`, `autor_id` e as colunas de bastidor saem do grant da sessão; o atendente lê por `ler_artigo`). A política do anônimo não muda. Nenhum código anterior lê artigos.
 - `20261210100200_cria_rpcs_de_conhecimento.sql`: vinte RPCs públicas e o gatilho do aviso ao autor quando o problema fecha. Os `delete from` estão nos corpos das funções (troca dos portais de um artigo e de uma categoria), não rodam na migração: o aviso de "migração destrutiva" do `scan-doc-sync.sh` é falso positivo. Aditiva.
 
 ### Testes

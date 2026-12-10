@@ -54,10 +54,10 @@ Princípio desta spec, o mesmo das 0007 e 0009: **o banco é a barreira, o servi
 | RF-K07 | Versões (RF-287, RN-721): `public.versoes_do_artigo` (lista sem o corpo), `public.ler_versao_artigo` e a comparação linha a linha no servidor (`lib/dominio/conhecimento/versoes.ts`). `public.restaurar_versao_artigo(artigo, versao, numero)` publica uma versão nova com o conteúdo da escolhida e grava "restaurada da versão n"; nenhuma versão é apagada. Lê quem lê os bastidores do artigo, inclusive o auditor. |
 | RF-K08 | Categorias (RF-282): `public.salvar_categoria_conhecimento` cria ou altera nome (até 80), pai, ordem, ícone, grupo dono, ativo e os portais. Árvore de dois níveis (o pai não tem pai; categoria com filhas não vira filha), conferida por gatilho. Grava o administrador ou o coordenador do grupo dono. |
 | RF-K09 | Categorias no portal (RF-282, RF-017): `public.categorias_do_portal(portal)` devolve as categorias ativas ligadas ao portal que têm ao menos um artigo legível pela pessoa, em ordem manual. |
-| RF-K10 | Gerar erro conhecido (RF-114, RF-284, RN-207, RN-725): `public.gerar_erro_conhecido(problema)` cria o rascunho marcado como erro conhecido, ligado ao PRB, `interno`, com sintomas, causa e contorno copiados do PRB, e grava o vínculo no PRB quando ele ainda não tem. Só para PRB que a pessoa atende e que não está `fechado` nem `cancelado`. |
+| RF-K10 | Gerar erro conhecido (RF-114, RF-284, RN-207, RN-725): `public.gerar_erro_conhecido(problema)` cria o rascunho marcado como erro conhecido, ligado ao PRB, `interno`, com sintomas (a descrição), causa e contorno copiados do PRB e o corpo montado com as três seções. Não grava o vínculo no PRB: ele continua por `vincular_erro_conhecido` da spec 0009. Só para PRB que a pessoa atende e que não está `fechado` nem `cancelado`. |
 | RF-K11 | Erro conhecido (RF-284, RN-725): publicar exige PRB não cancelado; um só publicado por PRB (índice único e mensagem "O PRBnnnnnnn já tem o erro conhecido KBnnnnnnn. Atualize o artigo existente."); o PRB e a marca não mudam depois da primeira publicação. Publica o coordenador do grupo do PRB ou o administrador. Quando o PRB vai a `fechado`, o autor recebe a notificação "O problema PRBnnnnnnn foi fechado. Revise o erro conhecido KBnnnnnnn" e o artigo ganha `revisao_pedida_em`. |
 | RF-K12 | Vincular (RF-286, RN-728): `public.vincular_artigo(artigo, registro, usado_na_resolucao)` liga o artigo publicado a INC, RITM ou PRB que a pessoa atende; repetir só atualiza a marca. A contagem de usos aparece só para quem atende (RN-724). |
-| RF-K13 | Link em nota pública (RF-286, RN-728): ao gravar a nota pública, o caso de uso acha as referências a artigos (`KBnnnnnnn` e o endereço `/conhecimento/...` do portal, até 20) e `public.artigos_ilegiveis_no_registro(registro, referencias)` devolve as que o solicitante ou o beneficiário não abririam; havendo alguma, a nota é recusada com "Este artigo é interno e o solicitante não poderá abri-lo: KB.... Tire o link da nota pública." |
+| RF-K13 | Link em nota pública (RF-286, RN-728): ao gravar a nota pública, o caso de uso acha as referências a artigos (o número `KBnnnnnnn`, também dentro de `/conhecimento/KB...`, e o slug de `/portais/<portal>/artigos/<slug>`, até 20) e `public.artigos_ilegiveis_no_registro(registro, referencias)` devolve as que o solicitante ou o beneficiário não abririam; havendo alguma, a nota é recusada com "Este artigo é interno e o solicitante não poderá abri-lo: KB.... Tire o link da nota pública." |
 
 ### Leitura
 
@@ -66,7 +66,7 @@ Princípio desta spec, o mesmo das 0007 e 0009: **o banco é a barreira, o servi
 | RF-K14 | Artigo para quem atende (TELA-128): `public.ler_artigo(numero)` devolve conteúdo, estado, visibilidade, portais, versão publicada, se há a próxima versão em edição, autor, data da última revisão, PRB (número e estado só se a pessoa o lê, RN-724), contagem de usos, revisão pedida e as permissões (editar, publicar, arquivar, tornar público), calculadas no banco. O caso de uso devolve o corpo e a próxima versão já em HTML seguro. |
 | RF-K15 | Busca (RF-285, RN-760): `public.buscar_artigos(termo, portal, categoria, pagina)` procura em título (peso A), palavras-chave (B), resumo (C), corpo e campos do erro conhecido (D), com todas as palavras como prefixo, só nos publicados que a pessoa lê, 10 por página. Termo de 2 a 200 caracteres ou uma categoria. O termo nunca vai cru ao `to_tsquery`: cada palavra entra entre aspas. |
 | RF-K16 | Sugestão (RF-285, RN-726): `public.sugerir_artigos(termo, servico, portal)` devolve até 5 publicados que a pessoa lê, a partir de 3 caracteres, por título, palavras-chave e resumo, qualquer palavra como prefixo, com o erro conhecido do mesmo serviço primeiro. |
-| RF-K17 | Base interna (TELA-126): `public.listar_artigos(filtros, pagina)` por estado, visibilidade, categoria, autor, erro conhecido, revisão pedida e termo, 20 por página, só para quem atende e o auditor. |
+| RF-K17 | Base interna (TELA-126): `public.listar_artigos(termo, estado, categoria, visibilidade, erro_conhecido, limite, deslocamento)`, 20 por página na ação (até 100 no banco), só para quem atende e o auditor. |
 | RF-K18 | Server Actions sem tela em `app/_acoes/conhecimento.ts`, uma por caso de uso: `exigirPapel` (atendimento: agente, coordenador, gestor de mudanças e administrador; leitura interna também o auditor; categoria, coordenador e administrador), `exigirSessao` para a sugestão, o contexto da requisição (com ou sem sessão) para o portal; Zod; caso de uso; mensagens do domínio. |
 | RF-K19 | HTML seguro (R6): títulos, parágrafos, listas, citação, código em linha e em bloco, tabelas simples, negrito, itálico e links com esquema permitido; tudo o mais vira texto escapado. |
 | RF-K20 | Guardas do banco, que leem dados e não quem chama: transição pelo grafo `rascunho → publicado`, `rascunho → arquivado`, `publicado → arquivado`; publicar exige título, corpo e categoria; erro conhecido só ligado a problema, publicado só com PRB não cancelado, um por PRB; arquivado não muda (só a marca de revisão gravada pelo sistema); versão imutável; árvore de dois níveis. Vetor de busca mantido por gatilho. |
@@ -99,7 +99,7 @@ Três migrações aditivas e idempotentes (R10). Nenhuma coluna removida, nenhum
 
 Toda tabela nova com RLS, as restritivas `_mfa` e `_demo_isolado` e as políticas no mesmo arquivo. A sessão só tem `select` (por coluna em `artigos`).
 
-`20261210100100_protege_leitura_de_artigos.sql`: a política `artigos_select` passa a ser `(estado = 'publicado' and visibilidade in ('portal', 'publico') and privado.artigo_alcanca_portal(id)) or privado.pode_ler_artigo_interno(id)`, e a do anônimo, só o `publico` publicado em portal público ativo. Migração própria para a Prova 12.
+`20261210100100_protege_leitura_de_artigos.sql`: a política `artigos_select` é recriada como `(estado = 'publicado' and visibilidade in ('portal', 'publico') and privado.artigo_alcanca_portal(id)) or privado.pode_ler_artigo_interno(id)` (antes só o autor lia o rascunho; agora os bastidores seguem o grupo da categoria) e a leitura passa a ser por coluna: `problema_id`, `autor_id` e as colunas de bastidor saem do grant da sessão (RN-724) e o atendente as lê por `ler_artigo`. A política do anônimo (publicado, `publico`, num portal público ativo) não muda; ele ganha as colunas novas de leitura. Migração própria para a Prova 12.
 
 `20261210100200_cria_rpcs_de_conhecimento.sql`: as vinte RPCs públicas (dez de escrita em `security definer`, que conferem `auth.uid()`, conta ativa, MFA, lote de demonstração e `privado.pode_*`; leituras em `security invoker` sob a RLS, salvo `ler_artigo` e `privado.situacao_artigo_no_portal`, definer porque devolvem colunas que a sessão não lê ou dizem "arquivado" sem confirmar artigo interno) e o gatilho `trg_tarefas_erro_conhecido_fechado`.
 
@@ -124,7 +124,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 9. **Categoria sem portal.** RF-282 associa categoria a portais; não diz o que acontece com a categoria sem portal. Vale: não aparece na navegação de nenhum portal (o artigo dela continua na busca do portal em que foi publicado).
 10. **Categoria vazia.** Como no catálogo (RN-053), a categoria só aparece no portal com ao menos um artigo legível pela pessoa.
 11. **Duplicar.** RN-729 não diz a visibilidade da cópia. Vale `interno` e sem portais: tornar visível de novo é ato explícito (RN-723).
-12. **Slug.** RF-017 usa o endereço `/portais/<slug>/conhecimento/<slug>` sem dizer de onde vem o do artigo. Vale: do título na primeira publicação (minúsculas, sem acento, hífens, até 80), com o sufixo do número na colisão; estável depois, para não quebrar links.
+12. **Slug.** RF-017 usa o endereço `/portais/<slug>/artigos/<slug-do-artigo>` (estrutura-do-repositorio.md) sem dizer de onde vem o slug do artigo. Vale: do título na primeira publicação (minúsculas, sem acento, hífens, até 80), com o sufixo do número na colisão; estável depois, para não quebrar links.
 13. **Arquivar com a próxima versão em edição.** Não está nas regras. Vale: a próxima versão fica guardada e não é publicada; duplicar parte da última versão publicada.
 14. **PRB do erro conhecido depois de publicado.** RN-725 não diz se muda. Vale: o PRB e a marca de erro conhecido não mudam depois da primeira publicação ("Duplique o artigo para ligar a outro problema").
 15. **RN-727 (desvio por artigo).** Está no MVP, mas depende da tela "Relatar um problema" e do painel. Fica para a spec das telas do portal (questão 4).
@@ -198,9 +198,10 @@ RF-K04 (RN-729)
 | CT-K01 a CT-K08 | RF-K02 a RF-K07, RF-K12: grafo e decisões de cada ação com as mensagens | Unitário | `tests/unit/conhecimento-dominio.test.ts` |
 | CT-K09 a CT-K12 | RF-K13, RF-K15, RF-K16, RF-K19: termo, referências, Markdown seguro, entradas | Unitário | `tests/unit/conhecimento-dominio.test.ts` |
 | CT-K13 | RF-K20: paridade do grafo, do termo, do slug, da normalização e das referências com o banco pelas fixtures | Unitário e banco | `tests/unit/conhecimento-paridade.test.ts`, `qa/banco/conhecimento.sql` (KB01) |
-| CT-K14 a CT-K18 | RF-K01 a RF-K19: dados (tradução e formato), escrita, leitura com HTML seguro, nota pública, Server Actions com o cliente simulado | Unitário | `tests/unit/conhecimento-casos-de-uso.test.ts` |
-| CT-K19 | `lib/dominio/conhecimento` a 100% | Cobertura | `npm run test:cobertura` |
-| CT-K20 | Banco: KB02 em diante, cada regra como administrador, auditor, coordenador, agente, agente de outro grupo, agente só leitor, solicitante, anônimo, pela Data API e com MFA em aal1 | Ensaio de banco | `qa/banco/conhecimento.sql` |
+| CT-K14 a CT-K18, CT-K20 | RF-K01 a RF-K19: dados (tradução e formato), escrita, leitura com HTML seguro, nota pública, Server Actions com o cliente simulado | Unitário | `tests/unit/conhecimento-casos-de-uso.test.ts` |
+| CT-K19 | RF-K05, RF-K06: leitura pela RLS como solicitante, anônimo, agente de outro grupo e auditor | Ensaio de banco | `qa/banco/conhecimento.sql` (KB07) |
+| CT-K19b | `lib/dominio/conhecimento` a 100% | Cobertura | `npm run test:cobertura` |
+| CT-K20b | Banco: KB02 em diante, cada regra como administrador, auditor, coordenador, agente, agente de outro grupo, agente só leitor, solicitante, anônimo, pela Data API e com MFA em aal1 | Ensaio de banco | `qa/banco/conhecimento.sql` |
 | CT-K21 | Prova 12: com o filtro de visibilidade e de portal sabotado em `20261210100100`, falham exatamente KB07a, KB07d e as do REV-005 (R005b, S005a, S005b, w005a, w005d) | Regressão de banco | `qa/banco/provar-regressao.sh` |
 | CT-K22 | RPCs e leitura anônima pelo PostgREST real | Integração (QA) | projeto Supabase, a verificar |
 
@@ -208,7 +209,7 @@ RF-K04 (RN-729)
 
 - Versão 0.9.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
 - `AGENTS.md`, `README.md`, `qa/banco/README.md`: contagens, Prova 12 e armadilhas.
-- `docs/00-controle` (premissas P-070 a P-073, divergências da seção 8, ADR 0035, pendência do limite de taxa, matriz) e `docs/11-design`: texto proposto no relatório, sem edição.
+- `docs/00-controle` (premissas P-070 a P-073, divergências da seção 8, ADR 0035, PEND-040 do limite de taxa, matriz) e `docs/11-design`: texto proposto no relatório, sem edição.
 
 ## 13. Evidências
 
@@ -223,11 +224,11 @@ RF-K04 (RN-729)
 
 ## 14. Questões em aberto
 
-1. Aceitar as quinze decisões da seção 8 (P-070)?
+1. Aceitar as quinze decisões da seção 8 (P-070, com P-071 para a TELA-127 e P-073 para o slug estável)?
 2. Aceitar que tornar público e publicar o erro conhecido fiquem com o coordenador (P-072)?
 3. Aceitar a ADR 0035 (gravação da base só por funções definer, sem insert nem update da sessão)?
 4. RN-727 (desvio por artigo) entra na spec das telas do portal?
-5. Limite de taxa para a busca e a leitura anônimas do portal (PEND proposta): por IP, com `lib/dados/limite.ts`, na spec das telas do portal?
+5. Limite de taxa para a busca e a leitura anônimas do portal (PEND-040 proposta): por IP, com `lib/dados/limite.ts`, na spec das telas do portal?
 6. A anonimização (spec 0008) deve alcançar o texto dos artigos?
 
 ---
@@ -243,9 +244,10 @@ RF-K04 (RN-729)
 
 ## Desvios na implementação
 
-1. **Prova 2 sem REG54.** Desde a `20261209100100` (spec 0009), a guarda da mudança incompleta também recusa a CHG padrão em `avaliacao` com 23514, antes do grafo; sem os gatilhos de transição, REG54 continua passando. A Prova 2 passa a esperar REG01, REG02, REG06 e REG26 (`qa/banco/provar-regressao.sh`, `qa/banco/README.md`). Nada desta spec mexe nisso; a falha apareceu ao rodar as provas.
+1. **Prova 2 sem REG54.** Desde a `20261209100100` (spec 0009), a guarda da mudança incompleta também recusa a CHG padrão em `avaliacao` com 23514, antes do grafo; sem os gatilhos de transição, REG54 continua passando. A Prova 2 passa a esperar REG01, REG02, REG06 e REG26 (`qa/banco/provar-regressao.sh`, `qa/banco/README.md`). Nada desta spec mexe em mudanças: o ensaio com as 33 migrações da base (sem as desta spec) e sem os gatilhos de transição também não derruba REG54 (1119 verificações, falham só REG01, REG02, REG06 e REG26).
 2. **Falso positivo do `scan-doc-sync.sh`.** O scanner acusa "migração destrutiva" pelo `delete from` dentro das funções (troca dos portais de um artigo e de uma categoria). Nenhuma tabela, coluna ou linha existente é apagada pela migração; registrado no CHANGELOG.
-3. **Fixtures longas.** O texto do teto da comparação e do corpo máximo vai nas fixtures como `{ "repetir": "...", "vezes": n }`: o arquivo inteiro passa ao `psql -v` e um argumento passa de 128 KB.
+3. **Prova 12 sabota uma cláusula anterior.** A cláusula de visibilidade e portal da `artigos_select` já existia em `20261205120900`; por isso caem também as verificações do REV-005. O que esta spec restringe de novo (bastidores pelo grupo da categoria, leitura por coluna) é provado pelo ensaio (KB07, KB03) mas não tem prova de sabotagem própria.
+4. **Fixtures longas.** O texto do teto da comparação e do corpo máximo vai nas fixtures como `{ "repetir": "...", "vezes": n }`: o arquivo inteiro passa ao `psql -v` e um argumento passa de 128 KB.
 
 ## Rastreabilidade com os requisitos de produto
 
