@@ -12,6 +12,10 @@ tag do Git.
 
 ## [Não publicado]
 
+### Adicionado
+- Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): 54 dos 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. J-01, J-02 e J-04 navegáveis; J-03 falta.
+- Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-054).
+
 ## [0.10.0] - 2026-12-10
 
 ### Adicionado

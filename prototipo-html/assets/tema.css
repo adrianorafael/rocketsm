@@ -1,0 +1,361 @@
+/* Gerado por _fonte/tema.mjs a partir de docs/11-design/handoff.md, seção 1.1. Não editar à mão. */
+/* 1. Primitivos: variáveis CSS comuns, fora do tema (não geram classes). */
+:root {
+  --prim-neutro-0: #FFFFFF;
+  --prim-neutro-50: #F7F8FA;
+  --prim-neutro-100: #EEF0F3;
+  --prim-neutro-200: #DFE2E7;
+  --prim-neutro-300: #C5CAD3;
+  --prim-neutro-400: #9AA1AE;
+  --prim-neutro-500: #5F6775;
+  --prim-neutro-600: #4A5260;
+  --prim-neutro-700: #3D4450;
+  --prim-neutro-800: #272C36;
+  --prim-neutro-900: #181C24;
+  --prim-neutro-950: #0F1218;
+  --prim-tinta-50: #F3F5F9;
+  --prim-tinta-100: #E4E8F0;
+  --prim-tinta-200: #C8D0DF;
+  --prim-tinta-300: #A3AFC6;
+  --prim-tinta-400: #7686A3;
+  --prim-tinta-500: #566684;
+  --prim-tinta-600: #3F4E6C;
+  --prim-tinta-700: #2C3A57;
+  --prim-tinta-800: #1E2B47;
+  --prim-tinta-900: #15233F;
+  --prim-tinta-950: #0D1730;
+  --prim-brasa-100: #FDE6DD;
+  --prim-brasa-300: #F8A98C;
+  --prim-brasa-500: #F0623A;
+  --prim-brasa-600: #C9441B;
+  --prim-brasa-700: #A23512;
+  --prim-brasa-900: #4E1A09;
+  --prim-anil-50: #EEF2FE;
+  --prim-anil-100: #DCE4FD;
+  --prim-anil-300: #9DB4FA;
+  --prim-anil-400: #7392F5;
+  --prim-anil-600: #2F55D4;
+  --prim-anil-700: #2443AE;
+  --prim-anil-800: #1D3688;
+  --prim-anil-900: #16224D;
+  --prim-verde-50: #E8F5EE;
+  --prim-verde-100: #CDEBD9;
+  --prim-verde-300: #6FC596;
+  --prim-verde-400: #3FA970;
+  --prim-verde-600: #1B7A4A;
+  --prim-verde-700: #14603A;
+  --prim-verde-900: #0C3A23;
+  --prim-ambar-50: #FEF5DC;
+  --prim-ambar-100: #FCE9B2;
+  --prim-ambar-300: #F2C54B;
+  --prim-ambar-400: #E0A51A;
+  --prim-ambar-600: #96590A;
+  --prim-ambar-700: #7A4708;
+  --prim-ambar-900: #3F2504;
+  --prim-vermelho-50: #FDECEC;
+  --prim-vermelho-100: #FAD4D4;
+  --prim-vermelho-300: #F29C9C;
+  --prim-vermelho-400: #E66A6A;
+  --prim-vermelho-600: #C02B2B;
+  --prim-vermelho-700: #9C1F1F;
+  --prim-vermelho-900: #4F1010;
+  --prim-ameixa-50: #F6EFF7;
+  --prim-ameixa-100: #EADAEE;
+  --prim-ameixa-300: #CFA3D9;
+  --prim-ameixa-400: #B67CC4;
+  --prim-ameixa-600: #7C3F8C;
+  --prim-ameixa-700: #63306F;
+  --prim-ameixa-900: #3A1B42;
+}
+
+/* 2. Cores semânticas por modo. Claro é o padrão. */
+:root {
+  --superficie-base: var(--prim-neutro-50);
+  --superficie-elevada: var(--prim-neutro-0);
+  --superficie-rebaixada: var(--prim-neutro-100);
+  --superficie-sobreposta: var(--prim-neutro-0);
+  --superficie-hover: var(--prim-neutro-100);
+  --superficie-selecionada: var(--prim-anil-50);
+  --superficie-inversa: var(--prim-neutro-900);
+  --superficie-marca: var(--prim-tinta-900);
+  --superficie-marca-hover: var(--prim-tinta-700);
+  --superficie-veu: #0F121880;
+  --texto-primario: var(--prim-neutro-900);
+  --texto-secundario: var(--prim-neutro-600);
+  --texto-terciario: var(--prim-neutro-500);
+  --texto-desabilitado: var(--prim-neutro-400);
+  --texto-inverso: var(--prim-neutro-0);
+  --texto-link: var(--prim-anil-600);
+  --texto-sobre-marca: var(--prim-neutro-0);
+  --texto-sobre-marca-secundario: var(--prim-tinta-200);
+  --borda-sutil: var(--prim-neutro-200);
+  --borda-padrao: var(--prim-neutro-300);
+  --borda-forte: var(--prim-neutro-500);
+  --borda-foco: var(--prim-anil-600);
+  --acao-primaria-fundo: var(--prim-tinta-900);
+  --acao-primaria-fundo-hover: var(--prim-tinta-700);
+  --acao-primaria-fundo-ativo: var(--prim-tinta-950);
+  --acao-primaria-texto: var(--prim-neutro-0);
+  --acao-perigo-fundo: var(--prim-vermelho-600);
+  --acao-perigo-fundo-hover: var(--prim-vermelho-700);
+  --acao-perigo-fundo-ativo: var(--prim-vermelho-900);
+  --acao-perigo-texto: var(--prim-neutro-0);
+  --acao-desabilitada-fundo: var(--prim-neutro-200);
+  --marca-tinta: var(--prim-tinta-900);
+  --marca-brasa: var(--prim-brasa-500);
+  --estado-sucesso-fundo: var(--prim-verde-50);
+  --estado-sucesso-borda: var(--prim-verde-300);
+  --estado-sucesso-texto: var(--prim-verde-700);
+  --estado-sucesso-solido: var(--prim-verde-600);
+  --estado-alerta-fundo: var(--prim-ambar-50);
+  --estado-alerta-borda: var(--prim-ambar-300);
+  --estado-alerta-texto: var(--prim-ambar-700);
+  --estado-alerta-solido: var(--prim-ambar-600);
+  --estado-critico-fundo: var(--prim-vermelho-50);
+  --estado-critico-borda: var(--prim-vermelho-300);
+  --estado-critico-texto: var(--prim-vermelho-700);
+  --estado-critico-solido: var(--prim-vermelho-600);
+  --estado-informacao-fundo: var(--prim-anil-50);
+  --estado-informacao-borda: var(--prim-anil-300);
+  --estado-informacao-texto: var(--prim-anil-700);
+  --estado-informacao-solido: var(--prim-anil-600);
+  --estado-privado-fundo: var(--prim-ameixa-50);
+  --estado-privado-borda: var(--prim-ameixa-300);
+  --estado-privado-texto: var(--prim-ameixa-700);
+  --estado-privado-solido: var(--prim-ameixa-600);
+  --estado-neutro-fundo: var(--prim-neutro-100);
+  --estado-neutro-borda: var(--prim-neutro-300);
+  --estado-neutro-texto: var(--prim-neutro-700);
+  --estado-neutro-solido: var(--prim-neutro-600);
+  --estado-sobre-solido: var(--prim-neutro-0);
+  --sombra-ambiente: #0F12181F;
+}
+[data-tema="escuro"] {
+  --superficie-base: var(--prim-neutro-950);
+  --superficie-elevada: var(--prim-neutro-900);
+  --superficie-rebaixada: #0A0D12;
+  --superficie-sobreposta: var(--prim-neutro-800);
+  --superficie-hover: var(--prim-neutro-800);
+  --superficie-selecionada: var(--prim-anil-900);
+  --superficie-inversa: var(--prim-neutro-100);
+  --superficie-marca: var(--prim-tinta-950);
+  --superficie-marca-hover: var(--prim-tinta-800);
+  --superficie-veu: #000000A6;
+  --texto-primario: var(--prim-neutro-50);
+  --texto-secundario: var(--prim-neutro-400);
+  --texto-terciario: var(--prim-neutro-400);
+  --texto-desabilitado: var(--prim-neutro-600);
+  --texto-inverso: var(--prim-neutro-900);
+  --texto-link: var(--prim-anil-300);
+  --texto-sobre-marca: var(--prim-neutro-0);
+  --texto-sobre-marca-secundario: var(--prim-tinta-300);
+  --borda-sutil: var(--prim-neutro-800);
+  --borda-padrao: var(--prim-neutro-700);
+  --borda-forte: var(--prim-neutro-400);
+  --borda-foco: var(--prim-anil-300);
+  --acao-primaria-fundo: var(--prim-anil-300);
+  --acao-primaria-fundo-hover: var(--prim-anil-100);
+  --acao-primaria-fundo-ativo: var(--prim-anil-400);
+  --acao-primaria-texto: var(--prim-neutro-950);
+  --acao-perigo-fundo: var(--prim-vermelho-300);
+  --acao-perigo-fundo-hover: var(--prim-vermelho-100);
+  --acao-perigo-fundo-ativo: var(--prim-vermelho-400);
+  --acao-perigo-texto: var(--prim-neutro-950);
+  --acao-desabilitada-fundo: var(--prim-neutro-800);
+  --marca-tinta: var(--prim-neutro-0);
+  --marca-brasa: var(--prim-brasa-500);
+  --estado-sucesso-fundo: var(--prim-verde-900);
+  --estado-sucesso-borda: var(--prim-verde-700);
+  --estado-sucesso-texto: var(--prim-verde-300);
+  --estado-sucesso-solido: var(--prim-verde-400);
+  --estado-alerta-fundo: var(--prim-ambar-900);
+  --estado-alerta-borda: var(--prim-ambar-700);
+  --estado-alerta-texto: var(--prim-ambar-300);
+  --estado-alerta-solido: var(--prim-ambar-400);
+  --estado-critico-fundo: var(--prim-vermelho-900);
+  --estado-critico-borda: var(--prim-vermelho-700);
+  --estado-critico-texto: var(--prim-vermelho-300);
+  --estado-critico-solido: var(--prim-vermelho-400);
+  --estado-informacao-fundo: var(--prim-anil-900);
+  --estado-informacao-borda: var(--prim-anil-700);
+  --estado-informacao-texto: var(--prim-anil-300);
+  --estado-informacao-solido: var(--prim-anil-400);
+  --estado-privado-fundo: var(--prim-ameixa-900);
+  --estado-privado-borda: var(--prim-ameixa-700);
+  --estado-privado-texto: var(--prim-ameixa-300);
+  --estado-privado-solido: var(--prim-ameixa-400);
+  --estado-neutro-fundo: var(--prim-neutro-800);
+  --estado-neutro-borda: var(--prim-neutro-700);
+  --estado-neutro-texto: var(--prim-neutro-300);
+  --estado-neutro-solido: var(--prim-neutro-400);
+  --estado-sobre-solido: var(--prim-neutro-950);
+  --sombra-ambiente: #00000080;
+}
+
+/* 3. Densidade por modo. Confortável é o padrão. */
+:root {
+  --densidade-controle-altura: 2.75rem;
+  --densidade-controle-padding-x: 1rem;
+  --densidade-controle-espaco: 0.5rem;
+  --densidade-linha-altura: 3.5rem;
+  --densidade-celula-padding-x: 1rem;
+  --densidade-cartao-padding: 1rem;
+  --densidade-pilha-espaco: 1rem;
+  --densidade-secao-espaco: 2rem;
+  --densidade-texto-tamanho: 1rem;
+  --densidade-texto-altura-linha: 1.5rem;
+}
+[data-densidade="compacta"] {
+  --densidade-controle-altura: 2rem;
+  --densidade-controle-padding-x: 0.75rem;
+  --densidade-controle-espaco: 0.375rem;
+  --densidade-linha-altura: 2.5rem;
+  --densidade-celula-padding-x: 0.75rem;
+  --densidade-cartao-padding: 0.75rem;
+  --densidade-pilha-espaco: 0.5rem;
+  --densidade-secao-espaco: 1.5rem;
+  --densidade-texto-tamanho: 0.875rem;
+  --densidade-texto-altura-linha: 1.25rem;
+}
+
+/* 4. Medidas de layout sem namespace do Tailwind: variáveis CSS comuns. */
+:root {
+  --layout-quebra-base: 22.5rem;
+  --layout-conteudo-largura-maxima: 80rem;
+  --layout-leitura-largura-maxima: 45rem;
+  --layout-alvo-toque-minimo: 2.75rem;
+  --layout-alvo-ponteiro-minimo: 1.5rem;
+  --layout-coluna-lateral: 24rem;
+  --layout-coluna-lateral-compacta: 20rem;
+  --layout-coluna-estreita: 30rem;
+  --layout-coluna-media: 40rem;
+  --layout-coluna-larga: 50rem;
+  --layout-navegacao-expandida: 15.5rem;
+  --layout-navegacao-recolhida: 4rem;
+  --layout-modal-largura: 30rem;
+  --layout-modal-largura-media: 35rem;
+  --layout-modal-largura-larga: 40rem;
+  --layout-kanban-coluna: 16.5rem;
+  --layout-kanban-coluna-larga: 17.5rem;
+  --layout-aviso-mensagem-minima: 12.5rem;
+}
+
+/* 6. Cores do tema apontam para as variáveis de modo (inline, para trocar com o modo). */
+:root {
+  --color-superficie-base: var(--superficie-base);
+  --color-superficie-elevada: var(--superficie-elevada);
+  --color-superficie-rebaixada: var(--superficie-rebaixada);
+  --color-superficie-sobreposta: var(--superficie-sobreposta);
+  --color-superficie-hover: var(--superficie-hover);
+  --color-superficie-selecionada: var(--superficie-selecionada);
+  --color-superficie-inversa: var(--superficie-inversa);
+  --color-superficie-marca: var(--superficie-marca);
+  --color-superficie-marca-hover: var(--superficie-marca-hover);
+  --color-superficie-veu: var(--superficie-veu);
+  --color-texto-primario: var(--texto-primario);
+  --color-texto-secundario: var(--texto-secundario);
+  --color-texto-terciario: var(--texto-terciario);
+  --color-texto-desabilitado: var(--texto-desabilitado);
+  --color-texto-inverso: var(--texto-inverso);
+  --color-texto-link: var(--texto-link);
+  --color-texto-sobre-marca: var(--texto-sobre-marca);
+  --color-texto-sobre-marca-secundario: var(--texto-sobre-marca-secundario);
+  --color-borda-sutil: var(--borda-sutil);
+  --color-borda-padrao: var(--borda-padrao);
+  --color-borda-forte: var(--borda-forte);
+  --color-borda-foco: var(--borda-foco);
+  --color-acao-primaria-fundo: var(--acao-primaria-fundo);
+  --color-acao-primaria-fundo-hover: var(--acao-primaria-fundo-hover);
+  --color-acao-primaria-fundo-ativo: var(--acao-primaria-fundo-ativo);
+  --color-acao-primaria-texto: var(--acao-primaria-texto);
+  --color-acao-perigo-fundo: var(--acao-perigo-fundo);
+  --color-acao-perigo-fundo-hover: var(--acao-perigo-fundo-hover);
+  --color-acao-perigo-fundo-ativo: var(--acao-perigo-fundo-ativo);
+  --color-acao-perigo-texto: var(--acao-perigo-texto);
+  --color-acao-desabilitada-fundo: var(--acao-desabilitada-fundo);
+  --color-marca-tinta: var(--marca-tinta);
+  --color-marca-brasa: var(--marca-brasa);
+  --color-estado-sucesso-fundo: var(--estado-sucesso-fundo);
+  --color-estado-sucesso-borda: var(--estado-sucesso-borda);
+  --color-estado-sucesso-texto: var(--estado-sucesso-texto);
+  --color-estado-sucesso-solido: var(--estado-sucesso-solido);
+  --color-estado-alerta-fundo: var(--estado-alerta-fundo);
+  --color-estado-alerta-borda: var(--estado-alerta-borda);
+  --color-estado-alerta-texto: var(--estado-alerta-texto);
+  --color-estado-alerta-solido: var(--estado-alerta-solido);
+  --color-estado-critico-fundo: var(--estado-critico-fundo);
+  --color-estado-critico-borda: var(--estado-critico-borda);
+  --color-estado-critico-texto: var(--estado-critico-texto);
+  --color-estado-critico-solido: var(--estado-critico-solido);
+  --color-estado-informacao-fundo: var(--estado-informacao-fundo);
+  --color-estado-informacao-borda: var(--estado-informacao-borda);
+  --color-estado-informacao-texto: var(--estado-informacao-texto);
+  --color-estado-informacao-solido: var(--estado-informacao-solido);
+  --color-estado-privado-fundo: var(--estado-privado-fundo);
+  --color-estado-privado-borda: var(--estado-privado-borda);
+  --color-estado-privado-texto: var(--estado-privado-texto);
+  --color-estado-privado-solido: var(--estado-privado-solido);
+  --color-estado-neutro-fundo: var(--estado-neutro-fundo);
+  --color-estado-neutro-borda: var(--estado-neutro-borda);
+  --color-estado-neutro-texto: var(--estado-neutro-texto);
+  --color-estado-neutro-solido: var(--estado-neutro-solido);
+  --color-estado-sobre-solido: var(--estado-sobre-solido);
+  --color-sombra-ambiente: var(--sombra-ambiente);
+}
+
+/* 7. Tema: valores fixos. */
+:root {
+  --font-interface: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* O preflight lê --default-font-family, que aponta para --font-sans; sem --font-sans, a fonte do corpo vem daqui (a verificar). */
+  --default-font-family: var(--font-interface);
+  --default-mono-font-family: var(--font-mono);
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 2.5rem;
+  --text-5xl--line-height: 3rem;
+
+  --font-weight-regular: 400;
+  --font-weight-medio: 500;
+  --font-weight-seminegrito: 600;
+
+  --spacing: 0.25rem;
+
+  --radius-nenhum: 0;
+  --radius-pp: 0.125rem;
+  --radius-p: 0.25rem;
+  --radius-m: 0.375rem;
+  --radius-g: 0.5rem;
+  --radius-gg: 0.75rem;
+  --radius-total: 9999px;
+
+  /* md 48rem, lg 64rem, xl 80rem e 2xl 96rem já são os padrões do Tailwind e iguais às quebras do FeedSM. */
+
+  --shadow-1: 0 1px 2px 0 var(--sombra-ambiente);
+  --shadow-2: 0 4px 12px 0 var(--sombra-ambiente);
+  --shadow-3: 0 12px 32px 0 var(--sombra-ambiente);
+
+  --ease-padrao: cubic-bezier(0.2, 0, 0, 1);
+  --ease-entrada: cubic-bezier(0, 0, 0, 1);
+  --ease-saida: cubic-bezier(0.3, 0, 1, 1);
+
+  --transition-duration-instantanea: 100ms;
+  --transition-duration-rapida: 150ms;
+  --transition-duration-media: 200ms;
+  --transition-duration-lenta: 300ms;
+}

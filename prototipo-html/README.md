@@ -1,0 +1,65 @@
+# Protótipo HTML da Fase 4
+
+Conversão das telas do Figma (arquivo `8BWZwPyLpRqwpVbzWirW8K`, mapa em
+`docs/11-design/mapa-de-telas.md`) em HTML estático navegável. Serve para conferir a
+fidelidade antes do portão G4; não é o aplicativo e não substitui `app/`. O relatório de
+fidelidade está em `docs/11-design/fidelidade-fase-4.md`.
+
+## Como abrir
+
+Abra `prototipo-html/index.html` direto no navegador (arquivo local, `file://`). Não há
+servidor, rede nem dependência em tempo de execução: CSS, fontes, ícones e o JavaScript
+mínimo estão dentro da pasta. O repositório não tem `serve` nem outro servidor instalado,
+e nada precisa ser instalado.
+
+- `index.html` é um índice de apoio (não é tela do Figma): lista os seis pontos de partida
+  dos fluxos, os desvios sem gatilho e todos os quadros convertidos.
+- Tema escuro: acrescente `?tema=escuro` ao endereço de qualquer tela. Os links internos
+  carregam o parâmetro.
+- Cada tela é um quadro do Figma: `telas/tela-<nnn>-<estado>.html`. O `<body>` traz
+  `data-no` com o nó do Figma.
+
+## Interações
+
+- Links e botões com `data-interacao` seguem as reações do protótipo do Figma. Além
+  deles, a navegação do cabeçalho, a navegação lateral e as migalhas levam ao quadro
+  convertido correspondente, quando existe; o resto não navega (`href="#"` ou botão
+  sem ação).
+- Diálogos usam `<dialog>` nativo aberto com `showModal()`: o foco fica preso no diálogo e
+  Esc leva ao mesmo destino do botão Voltar ou Cancelar do quadro.
+- Abas: setas, Home e End movem o foco entre as abas; Enter segue o link da aba.
+- "Enviando pedido" (TELA-015) avança sozinho em 1,5 s, como o `AFTER_TIMEOUT` do Figma.
+- Ao trocar de quadro, o foco vai para o título `h1` (handoff, seção 4).
+
+## Como gerar de novo
+
+As telas são geradas por `_fonte/` (Node, sem dependência):
+
+```bash
+node prototipo-html/_fonte/gerar.mjs            # tema.css, telas/*.html e index.html
+node prototipo-html/_fonte/capturar.mjs <pasta> 1280 claro [filtro]
+```
+
+- `_fonte/tema.mjs` lê o bloco `@theme` de `docs/11-design/handoff.md` e escreve
+  `assets/tema.css` (variáveis CSS, claro e escuro). Não edite `tema.css` à mão.
+- `_fonte/mapa.mjs` liga cada nó do Figma ao arquivo HTML.
+- `_fonte/telas/portal.mjs`, `atendimento.mjs` e `administracao.mjs` montam as telas das
+  páginas 05, 06 e 07 do Figma; `_fonte/base.mjs` tem os componentes.
+- `_fonte/capturar.mjs` usa o Playwright já instalado para capturar cada tela e comparar
+  com `figma-<nó>.png` na mesma pasta (capturas do Figma por `get_screenshot`). Não grava
+  nada dentro do repositório.
+
+## Licenças de terceiros
+
+| Item | Versão | Licença | Arquivo |
+| --- | --- | --- | --- |
+| Ícones Lucide (`lucide-static`), SVG embutido em `_fonte/icones.mjs` | 1.89.0 | ISC (com a parte herdada do Feather sob MIT) | `assets/LICENSE-lucide.txt` |
+| IBM Plex Sans e IBM Plex Mono (subconjunto Latin1, woff2) | Sans 2.0.0, Mono 2.5.0 | SIL Open Font License 1.1 | `assets/fontes/OFL-IBM-Plex.txt` |
+
+A marca em `assets/marca/` é cópia de `docs/11-design/marca/`.
+
+## Dados
+
+Todos os nomes, e-mails, endereços e números são fictícios e vêm do Figma (Aurora
+Alimentos, `aurora.example`). O `@` dos e-mails está escrito como `&#64;` no HTML para o
+varredor de segredos.

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo HTML do FeedSM: pontos de partida</title>
+<link rel="icon" href="assets/marca/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/tema.css">
+<link rel="stylesheet" href="assets/feedsm.css">
+<script src="assets/prototipo.js"></script>
+<style>
+  .indice { max-width: 960px; margin: 0 auto; padding: 40px 24px; display: flex; flex-direction: column; gap: 24px; }
+  .indice table { width: 100%; }
+  .indice td, .indice th { text-align: left; padding: 8px; border-bottom: 1px solid var(--borda-sutil); vertical-align: top; }
+  .indice ul { display: flex; flex-direction: column; gap: 4px; }
+</style>
+</head>
+<body>
+<main class="indice" id="conteudo">
+  <img src="assets/marca/logotipo-horizontal.svg" width="101" height="24" alt="FeedSM" class="logo-claro"><img src="assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM" class="logo-escuro">
+  <h1 class="t-titulo-2">Protótipo HTML do FeedSM</h1>
+  <p class="t-corpo-g c-secundario">Página de apoio, fora do Figma. Cada link abre um quadro de 1280 px do arquivo Figma convertido em HTML. Para o modo escuro, acrescente <code>?tema=escuro</code> ao endereço.</p>
+  <section class="col g-3" aria-labelledby="pontos"><h2 id="pontos" class="t-titulo-3">Pontos de partida dos protótipos</h2>
+  <table><thead><tr><th>Jornada</th><th>Ponto de partida no Figma</th><th>Primeiro quadro</th><th>Página</th><th>Interações</th></tr></thead><tbody>
+<tr><td>J-01</td><td>J-01 Carla pede acesso ao ERP para três pessoas (portal)</td><td><a href="telas/tela-010-inicio-do-portal.html">TELA-010 Início do portal</a></td><td>05 Portal do Usuário</td><td>24</td></tr>
+<tr><td>J-01</td><td>J-01 etapa 5: Henrique aprova pelo Teams</td><td><a href="telas/tela-042-decidir-aprovacao.html">TELA-042 Decidir aprovação pelo chat</a></td><td>05 Portal do Usuário</td><td>8</td></tr>
+<tr><td>J-01</td><td>J-01 etapas 6 e 7: o pedido REQ0001024 no atendimento</td><td><a href="telas/tela-101-fila-por-equipe.html">TELA-101 Fila por equipe</a></td><td>06 Atendimento</td><td>16</td></tr>
+<tr><td>J-02</td><td>J-02 Rafael atende o INC0004512 com tarefa para Redes</td><td><a href="telas/tela-100-visao-geral-do-agente.html">TELA-100 Visão geral do agente</a></td><td>06 Atendimento</td><td>35</td></tr>
+<tr><td>J-03</td><td>J-03 Juliana aprova e acompanha a CHG0000412</td><td><span>TELA-110 Calendário de mudanças (ainda sem HTML)</span></td><td>06 Atendimento</td><td>24</td></tr>
+<tr><td>J-04</td><td>J-04 Marcos configura o conector do Alertmanager</td><td><a href="telas/tela-226-integracoes.html">TELA-226 Integrações</a></td><td>07 Administração</td><td>21</td></tr>
+  </tbody></table></section>
+  <section class="col g-3" aria-labelledby="desvios"><h2 id="desvios" class="t-titulo-3">Desvios sem gatilho no quadro de origem</h2>
+  <p class="t-corpo-m c-secundario">No Figma, estes quadros só se alcançam pelo link do nó no diagrama da página 09.</p>
+  <ul><li><a href="telas/tela-015-carrinho-erro-de-envio.html">TELA-015 Carrinho, erro de envio</a> <span class="t-legenda c-secundario">(nó 39:5918)</span></li>
+<li><a href="telas/tela-015-carrinho-linha-indisponivel.html">TELA-015 Carrinho, linha indisponível</a> <span class="t-legenda c-secundario">(nó 75:10941)</span></li>
+<li><a href="telas/tela-015-carrinho-limite.html">TELA-015 Carrinho, limite do carrinho</a> <span class="t-legenda c-secundario">(nó 75:11417)</span></li>
+<li><a href="telas/tela-038-erro-ao-cancelar.html">TELA-038 Cancelar pedido, erro</a> <span class="t-legenda c-secundario">(nó 122:14904)</span></li>
+<li><a href="telas/tela-042-ja-decidida.html">TELA-042 Decidir aprovação, já decidida</a> <span class="t-legenda c-secundario">(nó 123:23159)</span></li>
+<li><a href="telas/tela-130-cancelar-pelo-agente.html">TELA-130 Cancelar pedido pelo agente</a> <span class="t-legenda c-secundario">(nó 145:37438)</span></li>
+<li><a href="telas/tela-120-escalar.html">TELA-120 Escalar</a> <span class="t-legenda c-secundario">(nó 114:61450)</span></li>
+<li><a href="telas/tela-119-erro.html">TELA-119 Ajustar prioridade, erro</a> <span class="t-legenda c-secundario">(nó 114:60913)</span></li>
+<li><a href="telas/tela-123-erro-de-validacao.html">TELA-123 Nova tarefa avulsa, erro de validação</a> <span class="t-legenda c-secundario">(nó 114:62233)</span></li>
+<li><a href="telas/tela-132-espera-outro-sem-texto.html">TELA-132 Colocar em espera, Outro sem texto</a> <span class="t-legenda c-secundario">(nó 142:58306)</span></li>
+<li><a href="telas/tela-228-json-invalido.html">TELA-228 Origem: testar payload, JSON inválido</a> <span class="t-legenda c-secundario">(nó 83:14086)</span></li>
+<li><a href="telas/tela-245-falhas-24h.html">TELA-245 Origem: entregas, falhas nas últimas 24 horas</a> <span class="t-legenda c-secundario">(nó 126:22742)</span></li></ul></section>
+  <section class="col g-3" aria-labelledby="todos"><h2 id="todos" class="t-titulo-3">Todos os quadros convertidos</h2><ul><li><a href="telas/tela-010-inicio-do-portal.html">TELA-010 Início do portal</a> <span class="t-legenda c-secundario">(página 05, nó 38:813)</span></li>
+<li><a href="telas/tela-013-catalogo-por-categoria.html">TELA-013 Catálogo por categoria</a> <span class="t-legenda c-secundario">(página 05, nó 38:2397)</span></li>
+<li><a href="telas/tela-014-item-do-catalogo.html">TELA-014 Item do catálogo com formulário</a> <span class="t-legenda c-secundario">(página 05, nó 39:4224)</span></li>
+<li><a href="telas/tela-014-item-erro-de-validacao.html">TELA-014 Item do catálogo, erro de validação</a> <span class="t-legenda c-secundario">(página 05, nó 39:4661)</span></li>
+<li><a href="telas/tela-015-carrinho.html">TELA-015 Carrinho</a> <span class="t-legenda c-secundario">(página 05, nó 39:5209)</span></li>
+<li><a href="telas/tela-015-carrinho-erro-de-envio.html">TELA-015 Carrinho, erro de envio</a> <span class="t-legenda c-secundario">(página 05, nó 39:5918)</span></li>
+<li><a href="telas/tela-015-carrinho-linha-indisponivel.html">TELA-015 Carrinho, linha indisponível</a> <span class="t-legenda c-secundario">(página 05, nó 75:10941)</span></li>
+<li><a href="telas/tela-015-carrinho-limite.html">TELA-015 Carrinho, limite do carrinho</a> <span class="t-legenda c-secundario">(página 05, nó 75:11417)</span></li>
+<li><a href="telas/tela-015-carrinho-enviando.html">TELA-015 Carrinho, enviando</a> <span class="t-legenda c-secundario">(página 05, nó 39:6337)</span></li>
+<li><a href="telas/tela-016-confirmacao-de-envio.html">TELA-016 Confirmação de envio</a> <span class="t-legenda c-secundario">(página 05, nó 39:6659)</span></li>
+<li><a href="telas/tela-017-minhas-solicitacoes.html">TELA-017 Minhas solicitações</a> <span class="t-legenda c-secundario">(página 05, nó 44:3889)</span></li>
+<li><a href="telas/tela-018-detalhe-da-requisicao.html">TELA-018 Detalhe da requisição</a> <span class="t-legenda c-secundario">(página 05, nó 44:4808)</span></li>
+<li><a href="telas/tela-022-aprovacoes.html">TELA-022 Aprovações</a> <span class="t-legenda c-secundario">(página 05, nó 45:13527)</span></li>
+<li><a href="telas/tela-022-rejeitar-com-motivo.html">TELA-022 Aprovações, rejeitar com motivo</a> <span class="t-legenda c-secundario">(página 05, nó 45:13800)</span></li>
+<li><a href="telas/tela-038-cancelar-pedido.html">TELA-038 Cancelar pedido inteiro</a> <span class="t-legenda c-secundario">(página 05, nó 122:14439)</span></li>
+<li><a href="telas/tela-038-cancelamento-parcial.html">TELA-038 Cancelar pedido, cancelamento parcial</a> <span class="t-legenda c-secundario">(página 05, nó 122:14715)</span></li>
+<li><a href="telas/tela-038-erro-ao-cancelar.html">TELA-038 Cancelar pedido, erro</a> <span class="t-legenda c-secundario">(página 05, nó 122:14904)</span></li>
+<li><a href="telas/tela-042-decidir-aprovacao.html">TELA-042 Decidir aprovação pelo chat</a> <span class="t-legenda c-secundario">(página 05, nó 123:22751)</span></li>
+<li><a href="telas/tela-042-erro-de-comentario.html">TELA-042 Decidir aprovação, erro de comentário</a> <span class="t-legenda c-secundario">(página 05, nó 123:22956)</span></li>
+<li><a href="telas/tela-042-aprovada.html">TELA-042 Decidir aprovação, aprovada</a> <span class="t-legenda c-secundario">(página 05, nó 123:23068)</span></li>
+<li><a href="telas/tela-042-ja-decidida.html">TELA-042 Decidir aprovação, já decidida</a> <span class="t-legenda c-secundario">(página 05, nó 123:23159)</span></li>
+<li><a href="telas/tela-100-visao-geral-do-agente.html">TELA-100 Visão geral do agente</a> <span class="t-legenda c-secundario">(página 06, nó 43:3109)</span></li>
+<li><a href="telas/tela-101-fila-por-equipe.html">TELA-101 Fila por equipe</a> <span class="t-legenda c-secundario">(página 06, nó 41:70)</span></li>
+<li><span>TELA-104 Kanban do pai, CHG0000412 (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 46:8512)</span></li>
+<li><a href="telas/tela-105-detalhe-do-ritm.html">TELA-105 Detalhe do RITM, aba Detalhes</a> <span class="t-legenda c-secundario">(página 06, nó 51:11986)</span></li>
+<li><a href="telas/tela-105-aba-tarefas.html">TELA-105 Detalhe do RITM, aba Tarefas</a> <span class="t-legenda c-secundario">(página 06, nó 51:12856)</span></li>
+<li><a href="telas/tela-105-aba-aprovacoes.html">TELA-105 Detalhe do RITM, aba Aprovações</a> <span class="t-legenda c-secundario">(página 06, nó 51:13250)</span></li>
+<li><a href="telas/tela-106-atividade-nota-privada.html">TELA-106 Detalhe do incidente, Atividade, nota privada</a> <span class="t-legenda c-secundario">(página 06, nó 47:17896)</span></li>
+<li><a href="telas/tela-106-atividade-resposta.html">TELA-106 Detalhe do incidente, Atividade, resposta ao solicitante</a> <span class="t-legenda c-secundario">(página 06, nó 47:18287)</span></li>
+<li><a href="telas/tela-106-aba-tarefas.html">TELA-106 Detalhe do incidente, aba Tarefas</a> <span class="t-legenda c-secundario">(página 06, nó 48:10324)</span></li>
+<li><a href="telas/tela-106-aba-sla.html">TELA-106 Detalhe do incidente, aba SLA</a> <span class="t-legenda c-secundario">(página 06, nó 48:11288)</span></li>
+<li><span>TELA-108 Detalhe da mudança, aba Detalhes (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 52:15204)</span></li>
+<li><span>TELA-108 Detalhe da mudança, aba Tarefas (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 52:16168)</span></li>
+<li><span>TELA-108 Detalhe da mudança, aba Aprovações (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 52:16605)</span></li>
+<li><span>TELA-108 Detalhe da mudança, aba SLA (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 52:16899)</span></li>
+<li><a href="telas/tela-109-detalhe-da-tarefa.html">TELA-109 Detalhe da tarefa, aba Detalhes</a> <span class="t-legenda c-secundario">(página 06, nó 51:13534)</span></li>
+<li><a href="telas/tela-109-aba-atividade.html">TELA-109 Detalhe da tarefa, aba Atividade</a> <span class="t-legenda c-secundario">(página 06, nó 51:14348)</span></li>
+<li><span>TELA-110 Calendário de mudanças (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 55:16119)</span></li>
+<li><span>TELA-111 Central de aprovações (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 55:16975)</span></li>
+<li><span>TELA-117 Registrar mudança (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 114:59079)</span></li>
+<li><span>TELA-117 Registrar mudança, erro de validação (ainda sem HTML)</span> <span class="t-legenda c-secundario">(página 06, nó 114:60310)</span></li>
+<li><a href="telas/tela-119-ajustar-prioridade.html">TELA-119 Ajustar prioridade</a> <span class="t-legenda c-secundario">(página 06, nó 114:60706)</span></li>
+<li><a href="telas/tela-119-erro.html">TELA-119 Ajustar prioridade, erro</a> <span class="t-legenda c-secundario">(página 06, nó 114:60913)</span></li>
+<li><a href="telas/tela-119-prioridade-ajustada.html">TELA-119 Ajustar prioridade, ajustada</a> <span class="t-legenda c-secundario">(página 06, nó 114:61087)</span></li>
+<li><a href="telas/tela-120-escalar.html">TELA-120 Escalar</a> <span class="t-legenda c-secundario">(página 06, nó 114:61450)</span></li>
+<li><a href="telas/tela-120-escalado.html">TELA-120 Escalar, escalado</a> <span class="t-legenda c-secundario">(página 06, nó 114:61694)</span></li>
+<li><a href="telas/tela-123-nova-tarefa.html">TELA-123 Nova tarefa avulsa</a> <span class="t-legenda c-secundario">(página 06, nó 114:62023)</span></li>
+<li><a href="telas/tela-123-erro-de-validacao.html">TELA-123 Nova tarefa avulsa, erro de validação</a> <span class="t-legenda c-secundario">(página 06, nó 114:62233)</span></li>
+<li><a href="telas/tela-130-cancelar-pelo-agente.html">TELA-130 Cancelar pedido pelo agente</a> <span class="t-legenda c-secundario">(página 06, nó 145:37438)</span></li>
+<li><a href="telas/tela-130-erro.html">TELA-130 Cancelar pedido pelo agente, erro</a> <span class="t-legenda c-secundario">(página 06, nó 145:37592)</span></li>
+<li><a href="telas/tela-132-colocar-em-espera.html">TELA-132 Colocar em espera</a> <span class="t-legenda c-secundario">(página 06, nó 142:57853)</span></li>
+<li><a href="telas/tela-132-espera-outro-sem-texto.html">TELA-132 Colocar em espera, Outro sem texto</a> <span class="t-legenda c-secundario">(página 06, nó 142:58306)</span></li>
+<li><a href="telas/tela-132-resolucao-bloqueada.html">TELA-132 Resolução bloqueada por tarefa aberta</a> <span class="t-legenda c-secundario">(página 06, nó 143:35810)</span></li>
+<li><a href="telas/tela-132-resolucao-preenchida.html">TELA-132 Resolução preenchida</a> <span class="t-legenda c-secundario">(página 06, nó 143:36260)</span></li>
+<li><a href="telas/tela-200-painel-de-administracao.html">TELA-200 Painel de administração</a> <span class="t-legenda c-secundario">(página 07, nó 72:14356)</span></li>
+<li><a href="telas/tela-226-integracoes.html">TELA-226 Integrações</a> <span class="t-legenda c-secundario">(página 07, nó 83:11742)</span></li>
+<li><a href="telas/tela-227-nova-origem.html">TELA-227 Nova origem a partir de predefinição</a> <span class="t-legenda c-secundario">(página 07, nó 83:12823)</span></li>
+<li><a href="telas/tela-228-testar-payload.html">TELA-228 Origem: testar payload</a> <span class="t-legenda c-secundario">(página 07, nó 83:13367)</span></li>
+<li><a href="telas/tela-228-json-invalido.html">TELA-228 Origem: testar payload, JSON inválido</a> <span class="t-legenda c-secundario">(página 07, nó 83:14086)</span></li>
+<li><a href="telas/tela-229-token-exibido.html">TELA-229 Token exibido uma única vez</a> <span class="t-legenda c-secundario">(página 07, nó 83:14333)</span></li>
+<li><a href="telas/tela-245-entregas.html">TELA-245 Origem: entregas</a> <span class="t-legenda c-secundario">(página 07, nó 126:22258)</span></li>
+<li><a href="telas/tela-245-falhas-24h.html">TELA-245 Origem: entregas, falhas nas últimas 24 horas</a> <span class="t-legenda c-secundario">(página 07, nó 126:22742)</span></li>
+<li><a href="telas/tela-245-payload.html">TELA-245 Origem: payload de uma entrega</a> <span class="t-legenda c-secundario">(página 07, nó 126:23044)</span></li></ul></section>
+</main>
+</body>
+</html>
