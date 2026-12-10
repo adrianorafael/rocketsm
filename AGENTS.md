@@ -76,6 +76,9 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Registro ou perfil com `anonimizado_em` grava trilha redigida (`acao = 'lgpd.redigido'`, sem `antes`, só as chaves em `depois`) pela migração 20261208100100; a linha antiga nunca muda e quem a lê passa por `privado.mascarar_carga_auditoria` (ADR 0033 proposta). `carimbar_transicao` reescreve `fechado_em` em todo update: no ensaio, a retenção de registros vencidos roda com `p_agora` adiantado, nunca com `fechado_em` forjado.
 - Num arquivo do ensaio, `teste.como(...)` grava os claims na sessão e `reset role` não os apaga: antes de verificar "sem sessão" ou "como sistema", limpe com `select set_config('request.jwt.claims', '', false)`.
 - A política `tarefas_insert_integracao` pede `incidentes:escrever` e solicitante também para o webhook: origem de webhook sem os dois falha toda entrega.
+- A base de conhecimento (spec 0010) tem duas portas provadas pelas mesmas fixtures (`tests/fixtures/conhecimento-casos.json`, lidas por `tests/unit/conhecimento-paridade.test.ts` e por `qa/banco/conhecimento.sql` KB01): o grafo do artigo, o termo de busca, o slug, a normalização do texto e as referências a artigos numa nota. Mudar uma exige mudar a outra. Texto longo na fixture vai como `{ "repetir": "...", "vezes": n }`: o arquivo inteiro passa ao `psql -v`, que não aceita argumento acima de 128 KB.
+- O corpo do artigo é Markdown guardado como texto; o HTML só sai de `lib/dominio/conhecimento/markdown.ts`, na leitura, com escape completo. Nunca devolva `corpo` cru para a página. A sessão não grava nas tabelas da base: toda escrita é RPC `security definer` (ADR 0035 proposta).
+- Uma sabotagem da leitura de artigos também derruba as verificações antigas do REV-005 (R005b, S005a, S005b, w005a, w005d): a Prova 12 as espera junto com KB07a e KB07d. A Prova 2 não espera mais REG54, que a guarda da mudança incompleta (spec 0009) também barra.
 
 ## Comandos
 
@@ -85,8 +88,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1119 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # dez provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1258 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # onze provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

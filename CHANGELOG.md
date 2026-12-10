@@ -12,6 +12,28 @@ tag do Git.
 
 ## [Não publicado]
 
+## [0.9.0] - 2026-12-10
+
+### Adicionado
+- Base de conhecimento no servidor, ainda sem tela (spec 0010): criar o artigo em rascunho com o número KB, editar com trava (o publicado ganha a próxima versão e os leitores continuam na publicada), publicar, arquivar (terminal) e duplicar como rascunho; versões imutáveis, comparação linha a linha e restauração como versão nova; visibilidade interna, por portal ou pública, com a confirmação do público gravada na trilha; categorias em dois níveis com ordem, ícone, grupo dono e portais; artigo de erro conhecido gerado a partir do problema, um publicado por problema, e aviso ao autor quando o problema fecha; busca e sugestão pelo texto completo, só no que a pessoa pode ler, com o erro conhecido do mesmo serviço primeiro; vínculo do artigo com incidente, item de requisição e problema, com "usado na resolução". Casos de uso em `lib/casos-de-uso/conhecimento/` e Server Actions em `app/_acoes/conhecimento.ts`.
+- O corpo do artigo é Markdown e sai em HTML montado no servidor, com tudo escapado: HTML gravado não vale, links só `https`, `http` e `mailto`. Nenhuma biblioteca nova.
+
+### Mudado
+- A nota pública que cita um artigo que o solicitante ou o beneficiário não abriria é recusada: "Este artigo é interno e o solicitante não poderá abri-lo".
+- Publica e edita artigo quem atende a base de conhecimento pelo grupo da categoria (RF-327) e o administrador; tornar público e publicar o erro conhecido ficam com o coordenador (spec 0010, seção 8).
+
+### Segurança
+- A sessão não grava mais direto nas tabelas da base de conhecimento: toda escrita passa por função que confere conta ativa, MFA, lote de demonstração e permissão (ADR 0035 proposta).
+- A leitura de artigos pela sessão confere a visibilidade e o portal em toda consulta; a Prova 12 mostra que, sem esse filtro, o artigo interno e o de portal restrito vazam.
+
+### Migrações
+- `20261210100000_cria_base_de_conhecimento.sql`: colunas novas em `artigos` (slug, resumo, palavras-chave, serviço, sintomas, causa, contorno, versão, versão publicada, revisão, arquivamento, duplicação, revisão pedida, vetor de busca) e em `categorias_conhecimento` (ordem, ícone, grupo dono), todas anuláveis ou com padrão; tabelas `categorias_conhecimento_portais`, `versoes_artigo`, `rascunhos_artigo` e `vinculos_artigo` com RLS e as restritivas de MFA e de demonstração; funções de acesso e gatilhos de guarda. Linhas antigas recebem o slug pelo número. Aditiva e idempotente.
+- `20261210100100_protege_leitura_de_artigos.sql`: políticas de leitura de `artigos` recriadas com a visibilidade e o portal. Aditiva.
+- `20261210100200_cria_rpcs_de_conhecimento.sql`: vinte RPCs públicas e o gatilho do aviso ao autor quando o problema fecha. Os `delete from` estão nos corpos das funções (troca dos portais de um artigo e de uma categoria), não rodam na migração: o aviso de "migração destrutiva" do `scan-doc-sync.sh` é falso positivo. Aditiva.
+
+### Testes
+- 52 arquivos e 773 testes unitários; `lib/dominio/**` a 100%. Ensaio do banco com 36 migrações e 1258 verificações (139 de `qa/banco/conhecimento.sql`). Prova 12 nova; a Prova 2 não espera mais REG54, que a guarda da mudança incompleta da spec 0009 também barra.
+
 ## [0.7.0] - 2026-12-06
 
 ### Adicionado

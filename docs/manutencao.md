@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.7.0` · **Última migração:** `20261208100300_cria_exportacao_do_titular` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.9.0` · **Última migração:** `20261210100200_cria_rpcs_de_conhecimento` · **Revisado em:** `2026-12-10`
 
 ---
 
@@ -48,6 +48,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | O que a anonimização apaga ou mantém | `privado.anonimizar_titular` e `privado.anonimizar_registro`; a redação da trilha em `privado.registrar_auditoria` (migração 20261208100100) e a máscara em `privado.mascarar_carga_auditoria` | `qa/banco/lgpd.sql` (LGP09 a LGP11, LGP16), Prova 10 |
 | O conteúdo da exportação do titular | `public.exportar_meus_dados` em nova migração e o esquema estrito `EsquemaDaExportacao` em `lib/dominio/lgpd/titular.ts`, juntos (chave a mais faz a ação falhar) | `tests/unit/lgpd-titular.test.ts`, `qa/banco/lgpd.sql` (LGP12, LGP13), Prova 9 |
 | A etapa de retenção do tique ou os adaptadores do Auth e do Storage | `lib/casos-de-uso/jobs/retencao.ts` (janela, lote, orçamento, `PortaLgpdExterna`), `lib/dados/retencao.ts`; o adaptador real entra em `lib/supabase/admin.ts` e em `lib/casos-de-uso/jobs/dependencias.ts` | `tests/unit/jobs-retencao.test.ts` |
+| Uma regra do artigo (grafo, termo de busca, slug, normalização, referências em nota) | `lib/dominio/conhecimento/` e o SQL de `privado.transicao_artigo_valida`, `termo_de_busca`, `slug_do_titulo`, `normalizar_texto_artigo` em nova migração (as duas iguais) | `tests/fixtures/conhecimento-casos.json`, `tests/unit/conhecimento-paridade.test.ts`, `qa/banco/conhecimento.sql` (KB01), spec 0010 |
+| Quem edita, publica ou arquiva um artigo | `privado.pode_editar_artigo`, `pode_publicar_artigo`, `pode_arquivar_artigo` (pelo grupo da categoria, RF-327) em nova migração; a mensagem em `lib/dominio/conhecimento/maquina.ts` | `qa/banco/conhecimento.sql`, `tests/unit/conhecimento-dominio.test.ts` |
+| Quem lê um artigo | Política `artigos_select` e `privado.pode_ler_artigo_interno` em nova migração | `qa/banco/conhecimento.sql` (KB07), Prova 12 |
+| O HTML do corpo do artigo | `lib/dominio/conhecimento/markdown.ts` (escape completo, esquemas de link permitidos) | `tests/unit/conhecimento-dominio.test.ts` (CT-K11) |
+| Uma ação da base de conhecimento | `app/_acoes/conhecimento.ts`, `lib/casos-de-uso/conhecimento/`, `lib/dados/conhecimento.ts` | `tests/unit/conhecimento-casos-de-uso.test.ts` |
 
 ## 2. Rotina
 
