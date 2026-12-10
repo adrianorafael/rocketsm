@@ -60,6 +60,11 @@
 # do portal restrito vaza para quem está fora do público dele) e as
 # verificações antigas do mesmo furo (REV-005: R005b, S005a, S005b, w005a e
 # w005d).
+#
+# Prova 13, spec 0011 (CT-U17, RF-349): sem a migração 20261211100200,
+# privado.usuario_ativo ignora o corte de sessões e falham exatamente as
+# ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
+# cuja linha do Auth sumiu continuam lendo).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -397,3 +402,30 @@ if [ "$CODIGO12" -eq 0 ] || [ "$FALHAS12" != "$ESPERADAS12" ]; then
   exit 1
 fi
 echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do portal, e o ensaio prova"
+
+# Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
+CORTE="20261211100200_corta_sessoes_encerradas.sql"
+ESPERADAS13="ADM14a ADM14b ADM14c ADM14d"
+PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
+chmod 755 "$PASTA13"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
+rm -f "$PASTA13/$CORTE"
+[ ! -f "$PASTA13/$CORTE" ] || { echo "❌ a remoção da Prova 13 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA13"/*.sql
+
+set +e
+SAIDA13="$(MIGRACOES="$PASTA13" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO13=$?
+set -e
+rm -rf "$PASTA13"
+
+FALHAS13="$(printf '%s\n' "$SAIDA13" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA13" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem o corte de sessões, falharam: ${FALHAS13:-nenhuma}"
+
+if [ "$CODIGO13" -eq 0 ] || [ "$FALHAS13" != "$ESPERADAS13" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS13" >&2
+  printf '%s\n' "$SAIDA13" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a sessão anterior ao corte deixa de valer no banco, e o ensaio prova"

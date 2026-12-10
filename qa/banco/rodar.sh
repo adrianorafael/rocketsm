@@ -192,11 +192,20 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/conhecimento.sql" >"$TMP/conhecimento.log" 2>&1 \
       || { echo "erro de SQL em conhecimento.sql:" >&2; tail -20 "$TMP/conhecimento.log" >&2; exit 1; }
   fi
+  # Spec 0011: pessoas, grupos, papéis e sessões. Recebe
+  # tests/fixtures/administracao-casos.json, o mesmo do Vitest (CT-U16).
+  # Por último: fixtures próprias (ad000000) e o corte de sessões.
+  if [ -f "$MIGRACOES/20261211100100_cria_rpcs_de_pessoas_e_grupos.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v administracao_casos="$(cat "$RAIZ/tests/fixtures/administracao-casos.json")" \
+      -f "$AQUI/administracao.sql" >"$TMP/administracao.log" 2>&1 \
+      || { echo "erro de SQL em administracao.sql:" >&2; tail -20 "$TMP/administracao.log" >&2; exit 1; }
+  fi
 fi
 
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' when nome ~ '^(PRB|MUD)[0-9]' then 'problemas_e_mudancas' when nome ~ '^KB[0-9]' then 'conhecimento' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' when nome ~ '^(PRB|MUD)[0-9]' then 'problemas_e_mudancas' when nome ~ '^KB[0-9]' then 'conhecimento' when nome ~ '^ADM[0-9]' then 'administracao' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"
