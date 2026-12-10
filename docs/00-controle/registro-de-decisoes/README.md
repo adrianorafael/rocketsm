@@ -37,3 +37,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0031](0031-webhook-processado-na-requisicao.md) | Webhook processado na própria requisição pelo papel de integração | Aceita |
 | [0032](0032-banco-e-a-barreira-servidor-e-a-mensagem.md) | O banco é a barreira, o servidor é a mensagem | Aceita |
 | [0033](0033-trilha-imutavel-e-eliminacao.md) | Trilha de auditoria imutável e direito de eliminação | Aceita |
+| [0034](0034-guardas-por-gatilho-e-acoes-do-gestor.md) | Guardas de problema e mudança por gatilho e ações do gestor em security definer | Aceita |
