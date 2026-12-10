@@ -2,7 +2,7 @@
 
 Etapa 3B-4b. Quatro protótipos navegáveis das jornadas J-01 a J-04 (`docs/01-produto/personas-e-jornadas.md`), montados com interações reais do Figma entre os quadros TELA que já existem. Nenhum quadro foi copiado nem recriado. A página `09 Protótipos e Fluxos` traz o diagrama de cada protótipo, com caminho feliz, desvios e as etapas da jornada que ainda não têm quadro.
 
-Arquivo: Figma `8BWZwPyLpRqwpVbzWirW8K`. Data de referência dos textos: sexta 04/12/2026 14:12 (P-054).
+Arquivo: Figma `8BWZwPyLpRqwpVbzWirW8K`. Data de referência dos textos: sexta 04/12/2026 14:12 (P-054), com uma exceção na J-01: os quadros da compra (TELA-010 a 016) e da aprovação pelo Teams (TELA-042) mostram segunda, 30/11/2026 (seção 5, item 7).
 
 ## 1. Como abrir
 
@@ -17,7 +17,7 @@ Uma interação de navegação só aponta para um quadro de topo da mesma págin
 
 ## 3. Pontos de partida e interações
 
-Interações lidas de volta no arquivo depois de montadas: todos os destinos são quadros TELA de topo da mesma página, e os pontos de partida ficaram só os quatro nomes abaixo (os fluxos automáticos que o Figma cria ao ligar uma interação foram removidos).
+Interações lidas de volta no arquivo depois de montadas: todos os destinos são quadros TELA de topo da mesma página, e os pontos de partida ficaram só os seis nomes abaixo (os fluxos automáticos que o Figma cria ao ligar uma interação foram removidos).
 
 | Jornada | Ponto de partida (nome no menu de fluxos) | Página | Nó inicial | Interações |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ Legenda: caminho feliz com borda contínua e seta contínua; desvio com fundo re
 
 | Tipo | Tela e nó | Passo | Ação no protótipo |
 |---|---|---|---|
-| Principal | TELA-010 `38:813` | Início do portal | 1. Encontrar: clica em Acesso ao ERP Financeiro |
+| Principal | TELA-010 `38:813` | Início do portal | 1. Encontrar: clica em Acesso ao ERP Financeiro (desvio da jornada, que busca "acesso ERP": o protótipo começa pelo clique no card, e a busca desenhada, TELA-012, é por "vpn") |
 | Desvio | TELA-013 `38:2397` | Catálogo por categoria | Pelo menu Catálogo |
 | Principal | TELA-014 `39:4224` | Item do catálogo | 2 e 3. Perfil Consulta e três beneficiários; Adicionar ao carrinho |
 | Desvio | TELA-014 `39:4661` | Erro de validação | Solicitar agora com campo obrigatório vazio |
@@ -59,7 +59,7 @@ Legenda: caminho feliz com borda contínua e seta contínua; desvio com fundo re
 | Principal (2º ponto) | TELA-042 `123:22751` | Decidir aprovação pelo chat | 5. Henrique chega pelo cartão do Teams e aprova |
 | Desvio | TELA-042 `123:22956` | Erro de comentário | Rejeitar sem comentário |
 | Desvio | TELA-042 `123:23159` | Já decidida | Entrada pelo link do nó |
-| Principal | TELA-042 `123:23068` | Aprovada | Ver minhas aprovações |
+| Principal | TELA-042 `123:23068` | Aprovada | Ver minhas aprovações (o protótipo salta de 30/11, momento da aprovação, para 04/12, a TELA-022; no diagrama `165:70` o passo diz isso) |
 | Principal | TELA-022 `45:13527` | Aprovações | Pendentes de Letícia e Diego |
 | Desvio | TELA-022 `45:13800` | Rejeitar com motivo | Rejeitar no primeiro cartão |
 | Principal (3º ponto) | TELA-101 `41:70` | Fila por equipe | Clica no RITM0001311, SLA em risco |
@@ -125,12 +125,13 @@ Na J-04 a ordem das telas é criar, ver o token e testar, porque o token nasce n
 
 ## 5. Divergências de conteúdo corrigidas antes dos protótipos
 
-1. REQ0001024: aprovador único Henrique Lopes, gestor de Contas a Pagar, nas TELA-016, 017, 018, 022, 024, 038, 042, 105 e 130. Beneficiários Bruno Tavares, Letícia Nogueira e Diego Farias em todas as telas (a Letícia Nunes do RITM0001318 é outra pessoa).
-2. RITM0001311: em atendimento, aprovado por Henrique às 10:48 pelo Teams, com o Service Desk N1, no prazo até 07/12/2026 às 11:17, coerente com P-054 e com a J-01 (Bruno recebe o acesso). O cancelamento do pedido inteiro (TELA-038) cancela os 3 itens que aguardam aprovação; 1311 e 1314 ficam em atendimento e só o time pode cancelá-los. A TELA-018 ganhou o botão Cancelar pedido no resumo, que é o gatilho do diálogo.
+1. REQ0001024: aprovador único Henrique Lopes (na 3B-5, "gestor do centro de custo 3120 Vendas" onde o cargo aparece; era "gestor de Contas a Pagar"), nas TELA-016, 017, 018, 022, 024, 038, 042, 105 e 130. Beneficiários Bruno Tavares, Letícia Nogueira e Diego Farias em todas as telas (a Letícia Nunes do RITM0001318 é outra pessoa).
+2. RITM0001311: em atendimento, aprovado por Henrique em 30/11 às 11:17 pelo Teams (era "às 10:48"; corrigido na 3B-5), com o Service Desk N1, no prazo até 07/12/2026 às 11:17, coerente com P-054 e com a J-01 (Bruno recebe o acesso). O cancelamento do pedido inteiro (TELA-038) cancela os 3 itens que aguardam aprovação; 1311 e 1314 ficam em atendimento e só o time pode cancelá-los. A TELA-018 ganhou o botão Cancelar pedido no resumo, que é o gatilho do diálogo.
 3. TELA-022: a aprovação de exemplo passou a ser APR0003312 do RITM0001313 (Diego Farias), porque a 1311 já está aprovada.
 4. TELA-238: números do lote de demonstração alinhados à RN-654 (300 pessoas, 35 atendentes, 12 grupos, cerca de 900 registros).
 5. `NavLateral` recolhida: a sigla do grupo virou propriedade de texto `grupo-sigla`.
 6. Componente `PrazoPedido` (RF-228) com os estados no prazo, pausado e atrasado.
+7. **Exceção da J-01 à P-054 (etapa 3B-5, decisão da revisora do G3, `revisao-g3.md`, seção 3).** A J-01 vai de segunda, 30/11/2026 (pedido enviado às 10:12 e APR0003310 aprovada por Henrique pelo Teams às 11:17, quando o RITM0001311 entra em `aberto` e começa o relógio de 50 h úteis, RN-311) a sexta, 04/12/2026, às 14:12 (acompanhamento no portal e atendimento, P-054). Os quadros da compra (TELA-010 a 016) e os quadros da TELA-042 antes da decisão (`123:22751` e o erro de comentário `123:22956`) e o da decisão (`123:23068`) mostram o momento de 30/11; o "já decidida" (`123:23159`, `123:23251`) e as demais telas mostram 04/12. A passagem do quadro Aprovada para a TELA-022 salta quatro dias, como todo protótipo estático; lá as APR0003311 e 0003312 aparecem como "Venceu em 03/12/2026 às 10:12", coerente com a RN-412, porque Henrique decidiu só a do Bruno. O diagrama `165:70` diz isso na descrição e no passo "Ver minhas aprovações".
 
 Detalhes em `telas-portal-acesso-e-sistema.md`, `telas-atendimento.md`, `telas-administracao-e-relatorios.md` e `componentes.md` (seção 16).
 
