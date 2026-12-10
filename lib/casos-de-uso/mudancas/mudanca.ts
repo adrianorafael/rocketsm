@@ -65,7 +65,10 @@ export async function avancarMudanca(contexto: ContextoRegistros, e: EntradaAvan
   const c = await prepararMudanca(contexto, e.tarefaId, e.versao);
   if (!c.ok) return c;
   const agora = contexto.agora();
-  const decisao = decidirTransicao({ ...sinaisDoRegistro(c.valor), para: e.para, quem: quemDe(c.valor, true), nota: e.nota, agora });
+  // Quem abriu a CHG também a envia (arestas [S, R] do rascunho, RF-P15); a RLS ainda exige que atenda.
+  const quem = quemDe(c.valor, true);
+  if (c.valor.ehSolicitante) quem.add('solicitante');
+  const decisao = decidirTransicao({ ...sinaisDoRegistro(c.valor), para: e.para, quem, nota: e.nota, agora });
   if (!decisao.ok) return decisao;
   const m = await contexto.dados.mudancas.lerContexto(e.tarefaId);
   if (!m) return naoEncontrado();

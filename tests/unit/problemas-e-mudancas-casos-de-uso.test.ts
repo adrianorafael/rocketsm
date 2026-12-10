@@ -278,6 +278,10 @@ describe('casos de uso da mudança (CT-P17)', () => {
     expect(recusa(await m.chg.avancarMudanca(c, { ...avancar, para: 'avaliacao' }))).toEqual(['regra_violada', MM.camposFaltando(['janela'])]);
     c = contexto({ contexto_de_acao: ok(chgAcao({ eh_responsavel: true })) });
     expect(recusa(await m.chg.avancarMudanca(c, { ...avancar, para: 'avaliacao' }))[0]).toBe('nao_encontrado');
+    c = contexto({ contexto_de_acao: ok(chgAcao({ eh_solicitante: true })), contexto_de_mudanca: ok(chgJson()) });
+    expect((await m.chg.avancarMudanca(c, { ...avancar, para: 'avaliacao' })).ok).toBe(true);
+    c = contexto({ contexto_de_acao: ok(chgAcao()), contexto_de_mudanca: ok(chgJson()) });
+    expect(recusa(await m.chg.avancarMudanca(c, { ...avancar, para: 'avaliacao' }))).toEqual(['sem_permissao', MT.semPermissao]);
     c = contexto({ contexto_de_acao: ok(chgAcao({ estado: 'avaliacao' })), contexto_de_mudanca: ok(chgJson()) });
     expect(recusa(await m.chg.avancarMudanca(c, { ...avancar, para: 'aguardando_aprovacao' }))).toEqual(['sem_permissao', MT.semPermissao]);
     c = contexto({ contexto_de_acao: ok(chgAcao({ estado: 'avaliacao', gestor_de_mudancas: true })), contexto_de_mudanca: ok(chgJson()) });
