@@ -336,7 +336,23 @@ select teste.ok('REG64 RN-021: um causado_por para PRB por INC, nada gravado a m
 begin;
 insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id) values
  ('mudanca', 'rascunho', 'CHG REG padrao', current_setting('reg.ga')::bigint);
-insert into public.mudancas (id, tipo_mudanca) select id, 'padrao' from public.tarefas where titulo = 'CHG REG padrao';
+-- Spec 0009 (RN-252): a padrão nasce de um modelo ativo. Sem a migração
+-- dela (provar-regressao.sh), a coluna não existe e vale o insert antigo.
+do $$
+begin
+  if to_regclass('public.modelos_mudanca') is null then
+    insert into public.mudancas (id, tipo_mudanca) select id, 'padrao' from public.tarefas where titulo = 'CHG REG padrao';
+  else
+    execute $q$
+      with m as (
+        insert into public.modelos_mudanca (nome, plano_implementacao, plano_teste, plano_reversao,
+                                            tempo_reversao_minutos, janela_maxima_minutos, situacao)
+        values ('Modelo REG', 'Aplicar', 'Testar', 'Voltar', 30, 120, 'ativo') returning id)
+      insert into public.mudancas (id, tipo_mudanca, modelo_id)
+      select t.id, 'padrao', m.id from public.tarefas t, m where t.titulo = 'CHG REG padrao'$q$;
+  end if;
+end;
+$$;
 commit;
 select set_config('reg.chg', (select id::text from public.tarefas where titulo = 'CHG REG padrao'), false);
 select teste.erro('REG54 mudanca padrao nao vai a avaliacao (grafo por variante)',
