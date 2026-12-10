@@ -79,7 +79,7 @@ svg.ic { flex: none; display: block; fill: none; stroke: currentColor; stroke-li
 .c-privado { color: var(--estado-privado-texto); }
 .c-neutro { color: var(--estado-neutro-texto); }
 .sublinhado { text-decoration: underline; }
-a.link { color: var(--texto-link); text-decoration: underline; font-weight: 600; }
+a.link { color: var(--texto-link); text-decoration: underline; }
 a.link-simples { color: var(--texto-link); text-decoration: none; }
 a.link-simples:hover { text-decoration: underline; }
 
@@ -328,3 +328,28 @@ h1[tabindex="-1"]:focus { outline: none; }
 .selo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 9999px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; white-space: nowrap; }
 .selo-tipo { display: inline-flex; align-items: center; padding: 0 4px; height: 18px; border: 1px solid var(--estado-neutro-borda); border-radius: 2px; background: var(--estado-neutro-fundo); color: var(--estado-neutro-texto); font-family: var(--font-mono); font-size: 12px; }
 .item-atividade > :last-child { margin-left: auto; }
+/* NavLateral recolhida (64 px) e ItemSubNav da administração. */
+.nav-lateral--recolhida { width: 64px; padding: 16px 10px; align-items: center; }
+.nav-lateral--recolhida .grupo { width: 44px; height: 44px; justify-content: center; padding: 0; }
+.nav-lateral--recolhida .item-nav { width: 44px; justify-content: center; padding: 0; }
+.nav-lateral--recolhida .item-nav[aria-current="page"] { padding-left: 0; }
+.nav-lateral--recolhida .pe { border-top: 0; padding: 0; }
+.sub-nav { width: 224px; flex: none; display: flex; flex-direction: column; gap: 16px; padding: 16px 12px; background: var(--superficie-elevada); border-right: 1px solid var(--borda-sutil); }
+.sub-nav ul { display: flex; flex-direction: column; gap: 2px; }
+.item-sub-nav { display: block; padding: 2px 12px; border-radius: var(--radius-m); color: var(--texto-secundario); text-decoration: none; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.item-sub-nav:hover { background: var(--superficie-hover, var(--superficie-rebaixada)); }
+.item-sub-nav[aria-current="page"] { background: var(--superficie-selecionada); color: var(--texto-primario); font-weight: 600; border-left: 3px solid var(--marca-brasa); padding-left: 9px; }
+.corpo-admin { display: flex; flex: 1 1 auto; }
+.conteudo-admin { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding: 24px 24px 40px; }
+.bloco-codigo { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--superficie-rebaixada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); }
+.bloco-codigo pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--texto-primario); }
+.bloco-codigo--segredo { border-color: var(--estado-alerta-borda); border-style: dashed; }
+.tabela-admin { width: 100%; border: 1px solid var(--borda-sutil); border-radius: var(--radius-m); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.tabela-admin th { text-align: left; padding: 8px 12px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); }
+.tabela-admin td { padding: 4px 12px; white-space: nowrap; height: 48px; border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.tabela-admin tr:last-child td { border-bottom: 0; }
+.opcao-radio { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); background: var(--superficie-elevada); }
+.opcao-radio:has(input:checked) { background: var(--superficie-selecionada); border-color: var(--borda-foco); }
+.estado-vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 16px; }
+.estado-vazio .icone-vazio { width: 56px; height: 56px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
+dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */

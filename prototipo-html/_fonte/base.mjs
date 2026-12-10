@@ -123,7 +123,7 @@ export function abas(rotulo, itens, idPainel = 'painel') {
 
 // ---------- Cascas de página ----------
 
-function documento({ titulo, corpo, no, tela, raizRel = '..', classeCorpo = '' }) {
+export function documento({ titulo, corpo, no, tela, raizRel = '..', classeCorpo = '' }) {
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -185,11 +185,25 @@ ${depois}`;
 // Itens da NavLateral do atendimento (TELA-100, 43:3109).
 const NAV_ATENDIMENTO = [
   ['atendimento', 'Atendimento', 'inbox'], ['filas', 'Filas', 'list', '34'], ['kanban', 'Kanban', 'square-kanban'],
-  ['aprovacoes', 'Aprovações', 'user-check', '3'], ['mudancas', 'Mudanças', 'calendar'], ['conhecimento', 'Conhecimento', 'book-open'],
+  ['aprovacoes', 'Aprovações', 'user-check', '3'], ['mudancas', 'Mudanças', 'git-compare-arrows'], ['conhecimento', 'Conhecimento', 'book-open'],
   ['relatorios', 'Relatórios', 'chart-column'],
 ];
+// Na NavLateral recolhida da administração aparece também o item Administração (wrench).
+const NAV_RECOLHIDA = [...NAV_ATENDIMENTO, ['administracao', 'Administração', 'wrench']];
 
-export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service Desk N1', pessoa = ['RS', 'Rafael Souza', 'Agente'], links = {} }) {
+// NavLateral recolhida (64 px): símbolo, sigla do grupo, ícones com nome acessível e
+// avatar. Usada na administração (TELA-200 a TELA-245).
+function navRecolhida({ atual, grupo = 'N1', pessoa = ['MO', 'Marcos Oliveira'], links = {} }) {
+  const lis = NAV_RECOLHIDA.map(([k, t, icone]) => `<li><a class="item-nav" ${links[k] || 'href="#"'} aria-label="${t}" title="${t}"${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}</a></li>`).join('');
+  return `<nav class="nav-lateral nav-lateral--recolhida" aria-label="Navegação principal">
+  <div class="lin centro" style="height:40px"><img src="../assets/marca/simbolo-negativo.svg" width="28" height="28" alt="FeedSM"></div>
+  <button type="button" class="grupo t-rotulo-p" aria-label="Grupo atual: ${grupo}. Trocar de grupo">${grupo}</button>
+  <ul>${lis}</ul>
+  <div class="pe">${avatar(pessoa[0], 'm')}<span class="visualmente-oculto">${pessoa[1]}</span></div>
+</nav>`;
+}
+export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service Desk N1', pessoa = ['RS', 'Rafael Souza', 'Agente'], links = {}, recolhida = false }) {
+  if (recolhida) return navRecolhida({ atual, links, ...(pessoa[0] === 'RS' ? {} : { pessoa }) });
   const lis = itens.map(([k, t, icone, n]) => `<li><a class="item-nav" ${links[k] || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}<span>${t}</span>${n ? `<span class="contador-nav">${n}</span>` : ''}</a></li>`).join('');
   return `<nav class="nav-lateral" aria-label="Navegação do atendimento">
   <div class="lin" style="padding:4px 8px;height:40px"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM"></div>
@@ -204,6 +218,7 @@ export function barraSuperior({ novo = true, sino = '3' } = {}) {
   <div class="busca" role="search">${ic('search', 16)}<label class="visualmente-oculto" for="busca-global">Buscar registros, pessoas e artigos</label><input id="busca-global" class="cresce t-corpo-m" style="border:0;background:none;padding:0;outline:none;min-width:0" placeholder="Buscar registros, pessoas e artigos"><kbd class="tecla">Ctrl K</kbd></div>
   <span class="cresce"></span>
   ${novo ? `${botao('Novo incidente', { tipo: 'primario', icone: 'plus', compacto: true })}<kbd class="tecla" aria-label="Atalho N">N</kbd>` : ''}
+  <a class="botao-icone botao-icone--32" href="#" aria-label="Ajuda">${ic('circle-help', 20)}</a>
   <a class="botao-icone botao-icone--32" href="#" aria-label="Notificações, ${sino} novas">${ic('bell', 20)}<span class="contador-sino" aria-hidden="true">${sino}</span></a>
 </header>`;
 }
@@ -233,4 +248,3 @@ export function modal({ id = 'dialogo', titulo, corpo, rodape, largura = '', vol
 </dialog>`;
 }
 
-export { documento };
