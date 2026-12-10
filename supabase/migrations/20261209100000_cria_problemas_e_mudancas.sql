@@ -309,9 +309,11 @@ as $$
    where m.id = p_mudanca_id
      and o.estado in ('avaliacao', 'aguardando_aprovacao', 'agendada', 'em_implementacao')
      and privado.janelas_sobrepoem(m.janela_inicio, m.janela_fim, om.janela_inicio, om.janela_fim)
-     and privado.servicos_da_mudanca(m.id) && privado.servicos_da_mudanca(om.id);
+     and privado.servicos_da_mudanca(m.id) && privado.servicos_da_mudanca(om.id)
+     and (auth.uid() is null or privado.pode_ler_interno(p_mudanca_id));
 $$;
-revoke execute on function privado.conflitos_mudanca(bigint) from public, anon, authenticated;
+revoke execute on function privado.conflitos_mudanca(bigint) from public, anon;
+grant execute on function privado.conflitos_mudanca(bigint) to authenticated;
 
 -- Congelamento que alcança a CHG (RN-263): janela sobreposta e todos os
 -- serviços ou um dos serviços da CHG. Nulo: nenhum.
@@ -587,9 +589,11 @@ security definer
 set search_path = ''
 as $$
   select a.estado from public.artigos a
-   where a.id = p_artigo_id and a.erro_conhecido and a.problema_id = p_problema_id;
+   where a.id = p_artigo_id and a.erro_conhecido and a.problema_id = p_problema_id
+     and (auth.uid() is null or privado.pode_ler_interno(p_problema_id));
 $$;
-revoke execute on function privado.artigo_erro_conhecido(bigint, bigint) from public, anon, authenticated;
+revoke execute on function privado.artigo_erro_conhecido(bigint, bigint) from public, anon;
+grant execute on function privado.artigo_erro_conhecido(bigint, bigint) to authenticated;
 
 -- PTASK abertas do PRB (RN-212).
 create or replace function privado.filhas_abertas(p_pai_id bigint) returns integer
@@ -612,9 +616,11 @@ set search_path = ''
 as $$
   select coalesce(array_agg(v.origem_id order by v.origem_id), '{}')
     from public.vinculos_tarefas v join public.tarefas i on i.id = v.origem_id
-   where v.destino_id = p_problema_id and v.tipo = 'causado_por' and i.tipo = 'incidente';
+   where v.destino_id = p_problema_id and v.tipo = 'causado_por' and i.tipo = 'incidente'
+     and (auth.uid() is null or privado.pode_ler_interno(p_problema_id));
 $$;
-revoke execute on function privado.incidentes_do_problema(bigint) from public, anon, authenticated;
+revoke execute on function privado.incidentes_do_problema(bigint) from public, anon;
+grant execute on function privado.incidentes_do_problema(bigint) to authenticated;
 
 -- Confere quem chama uma RPC definer: sessão, conta ativa e MFA.
 create or replace function privado.exigir_sessao_ativa() returns uuid
@@ -691,6 +697,8 @@ begin
   if p_responsavel_id is not null and not privado.pessoa_no_grupo(p_grupo_id, p_responsavel_id) then
     raise exception 'responsável fora do grupo' using errcode = '22023';
   end if;
+  select null::text as titulo, null::text as descricao, null::bigint as servico_id, null::bigint as categoria_id
+    into v_inc;
   if p_incidentes is not null then
     -- Pela RLS: incidente que a pessoa não vê é "não encontrado".
     foreach v_i in array p_incidentes loop
@@ -1004,8 +1012,13 @@ begin
   if p_responsavel_id is not null and not privado.pessoa_no_grupo(p_grupo_id, p_responsavel_id) then
     raise exception 'responsável fora do grupo' using errcode = '22023';
   end if;
+  select null::bigint as id, null::text as nome, null::text as descricao, null::bigint as servico_id,
+         null::text as plano_implementacao, null::text as plano_teste, null::text as plano_reversao,
+         null::integer as tempo_reversao_minutos
+    into v_modelo;
   if p_variante = 'padrao' then
-    select m.* into v_modelo from public.modelos_mudanca m where m.id = p_modelo_id and m.situacao = 'ativo';
+    select m.id, m.nome, m.descricao, m.servico_id, m.plano_implementacao, m.plano_teste, m.plano_reversao,
+           m.tempo_reversao_minutos into v_modelo from public.modelos_mudanca m where m.id = p_modelo_id and m.situacao = 'ativo';
     if not found then
       raise exception 'modelo inativo' using errcode = '22023';
     end if;
