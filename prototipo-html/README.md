@@ -21,8 +21,10 @@ e nada precisa ser instalado.
 
 ## Interações
 
-- Links e botões com `data-interacao` seguem as reações do protótipo do Figma. O que não
-  tem reação no Figma não navega (`href="#"` ou botão sem ação).
+- Links e botões com `data-interacao` seguem as reações do protótipo do Figma. Além
+  deles, a navegação do cabeçalho, a navegação lateral e as migalhas levam ao quadro
+  convertido correspondente, quando existe; o resto não navega (`href="#"` ou botão
+  sem ação).
 - Diálogos usam `<dialog>` nativo aberto com `showModal()`: o foco fica preso no diálogo e
   Esc leva ao mesmo destino do botão Voltar ou Cancelar do quadro.
 - Abas: setas, Home e End movem o foco entre as abas; Enter segue o link da aba.

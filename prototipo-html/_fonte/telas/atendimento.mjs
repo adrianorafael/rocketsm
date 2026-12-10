@@ -96,7 +96,7 @@ function tela106(aba, privada = true) {
 const ARQ = (no) => QUADROS[no].arquivo;
 const sel = (id, rotulo, valor, { desab = false, erro = '' } = {}) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><div class="controle-com-icone"><select id="${id}" class="controle" style="appearance:none"${desab ? ' disabled' : ''}><option>${valor}</option></select>${ic('chevron-down', 20)}</div>${erro}</div>`;
 const area = (id, rotulo, valor, ajuda, { erro = false, desab = false, placeholder = '' } = {}) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><textarea id="${id}" class="controle" style="height:112px"${erro ? ' aria-invalid="true"' : ''}${desab ? ' disabled' : ''}${placeholder ? ` placeholder="${placeholder}"` : ''} aria-describedby="${id}-ajuda">${valor}</textarea>${erro ? `<p class="erro-campo lin g-1" id="${id}-ajuda">${ic('circle-alert', 16)}${ajuda}</p>` : `<p class="ajuda" id="${id}-ajuda">${ajuda}</p>`}</div>`;
-const radios = (nome, legenda, opcoes, marcada) => `<fieldset class="col g-2"><legend class="campo-rotulo">${legenda}</legend>${opcoes.map((o, i) => `<label class="radio t-corpo-m"><input type="radio" name="${nome}"${i === marcada ? ' checked' : ''}>${o}</label>`).join('')}</fieldset>`;
+const radios = (nome, legenda, opcoes, marcada, oculta = false) => `<fieldset class="col g-2"><legend class="${oculta ? 'visualmente-oculto' : 'campo-rotulo'}">${legenda}</legend>${opcoes.map((o, i) => `<label class="radio t-corpo-m"><input type="radio" name="${nome}"${i === marcada ? ' checked' : ''}>${o}</label>`).join('')}</fieldset>`;
 function dialogo(q, { id, titulo, corpo, rodape, nav, base = {} }) {
   const dlg = modal({ id, titulo, corpo, rodape, largura: 'media', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: ARQ('47:17896'), fecharAttrs: ir('47:17896') });
   return pagina(q, { nav, conteudo: corpo106({ aba: 'atividade', ...base }), depois: dlg });
@@ -117,7 +117,7 @@ function tela120(variante) {
   return (q) => {
     if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', escalado: true, linksAbas: { atividade: ir('47:17896') } }) });
     return dialogo(q, { id: 'escalar', titulo: 'Escalar o INC0004512',
-      corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1)}
+      corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1, true)}
 <dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora do Service Desk N1')}</dl>
 ${area('motivo', 'Motivo', 'Usuário cobra resposta da diretoria.', 'Obrigatório. O registro passa a mostrar "Escalado para coordenação".')}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: ir('47:17896') })}${c('Escalar', { tipo: 'primario', icone: 'arrow-up', href: ir('114:61694') })}` });
