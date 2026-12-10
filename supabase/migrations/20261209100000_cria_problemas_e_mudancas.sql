@@ -659,6 +659,19 @@ end;
 $$;
 revoke execute on function privado.travar_registro(bigint, text, integer) from public, anon, authenticated;
 
+-- Responsável da CHG ou gestor de mudanças (RN-279, RN-283): quem implementa,
+-- reverte e registra o resultado.
+create or replace function privado.responsavel_ou_gestor(p_tarefa_id bigint) returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select privado.tem_papel('gestor_de_mudancas')
+      or exists (select 1 from public.tarefas t where t.id = p_tarefa_id and t.responsavel_id = auth.uid());
+$$;
+revoke execute on function privado.responsavel_ou_gestor(bigint) from public, anon, authenticated;
+
 -- Soma 1 na versão do registro depois de gravar só a extensão (RN-018): o
 -- gatilho trg_tarefas_identidade incrementa em todo update da base. Invoker:
 -- sob a RLS de tarefas_update e o grant da coluna titulo.
@@ -1308,6 +1321,9 @@ begin
   perform privado.exigir_sessao_ativa();
   perform privado.marcar_correlacao(p_id_correlacao);
   v_estado := privado.travar_registro(p_tarefa_id, 'mudanca', p_versao);
+  if not privado.responsavel_ou_gestor(p_tarefa_id) then
+    raise exception 'só o responsável ou o gestor de mudanças' using errcode = '42501';
+  end if;
   if v_estado <> 'em_implementacao' then
     raise exception 'só a mudança em implementação se reverte' using errcode = '23514';
   end if;
@@ -1342,6 +1358,9 @@ begin
   perform privado.exigir_sessao_ativa();
   perform privado.marcar_correlacao(p_id_correlacao);
   v_estado := privado.travar_registro(p_tarefa_id, 'mudanca', p_versao);
+  if not privado.responsavel_ou_gestor(p_tarefa_id) then
+    raise exception 'só o responsável ou o gestor de mudanças' using errcode = '42501';
+  end if;
   if v_estado <> 'em_revisao' then
     raise exception 'resultado só em revisão' using errcode = '23514';
   end if;
