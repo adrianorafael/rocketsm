@@ -182,6 +182,7 @@ describe('entradas', () => {
   test('avançar, elevar, resultado e revisão', () => {
     expect(EsquemaAvancarMudanca.safeParse({ ...REG, para: 'avaliacao' }).success).toBe(true);
     expect(EsquemaAvancarMudanca.safeParse({ ...REG, para: 'resolvido' }).success).toBe(false);
+    expect(EsquemaAvancarMudanca.safeParse({ ...REG, para: 'avaliacao', justificativaConflito: 'curta' }).success).toBe(false);
     expect(EsquemaElevarRisco.safeParse({ ...REG, risco: 'alto', justificativa: 'curta' }).success).toBe(false);
     expect(EsquemaResultadoMudanca.safeParse({ ...REG, resultado: 'sucesso' }).success).toBe(true);
     expect(EsquemaResultadoMudanca.safeParse({ ...REG, resultado: 'falha', licoes: 'pouco' }).success).toBe(false);

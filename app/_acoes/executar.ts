@@ -57,7 +57,12 @@ export async function executarAcao<S extends z.ZodType, T extends Gravacao>(
   if (!r.success) return estadoDaValidacao(r.error);
   try {
     const resultado = await caso({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() }, r.data);
-    if (resultado.ok && despachar) despacharDepois(registrosAfetados(r.data, resultado.valor), sessao.idCorrelacao);
+    if (resultado.ok && despachar) {
+      // A resolução do PRB também resolve os INC (RF-P07): os eventos deles saem junto.
+      const resolvidos = (resultado.valor as { resolvidos?: unknown }).resolvidos;
+      const extras = Array.isArray(resolvidos) ? resolvidos.filter((id): id is number => typeof id === 'number') : [];
+      despacharDepois([...new Set([...registrosAfetados(r.data, resultado.valor), ...extras])], sessao.idCorrelacao);
+    }
     return estadoDoResultado(resultado);
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;

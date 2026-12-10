@@ -2,7 +2,7 @@
 // de avanço, escolha dos incidentes a resolver, entradas e mensagens.
 import { describe, expect, test } from 'vitest';
 import {
-  EsquemaAnaliseProblema, EsquemaAvancarProblema, EsquemaRegistrarProblema, EsquemaResolverProblema,
+  EsquemaAnaliseProblema, EsquemaAvancarProblema, EsquemaFecharProblema, EsquemaRegistrarProblema, EsquemaResolverProblema,
 } from '@/lib/dominio/problemas/entradas';
 import { conferirAvancoDeProblema, type ContextoDeProblema, previaDaResolucao } from '@/lib/dominio/problemas/guardas';
 import { MENSAGENS_DE_PROBLEMA as M } from '@/lib/dominio/problemas/mensagens';
@@ -82,5 +82,9 @@ describe('entradas (CT-P05)', () => {
     expect(EsquemaAvancarProblema.safeParse({ tarefaId: '5', versao: '1', para: 'resolvido' }).success).toBe(false);
     expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', texto: 'curto' }).success).toBe(false);
     expect(EsquemaResolverProblema.parse({ tarefaId: '5', versao: '1' }).incidentes).toBeUndefined();
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', solucao: 'curta' }).success).toBe(false);
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', justificativaSemMudanca: 'curta' }).success).toBe(false);
+    expect(EsquemaFecharProblema.safeParse({ tarefaId: '5', versao: '1', justificativa: 'curta' }).success).toBe(false);
+    expect(EsquemaFecharProblema.parse({ tarefaId: '5', versao: '1', justificativa: '' }).justificativa).toBeNull();
   });
 });

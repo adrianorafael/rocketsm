@@ -386,6 +386,18 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
     expect(saidaDeLog.join('\n')).toContain('problemas.fechamento_falhou');
   });
 
+  test('resolver o PRB despacha também os incidentes resolvidos', async () => {
+    posCommit.tarefas.length = 0;
+    posCommit.despachados.length = 0;
+    como(['agente'], {
+      contexto_de_acao: ok(acao({ estado: 'causa_identificada' })), contexto_de_problema: ok(prbJson()),
+      resolver_problema: ok({ id: 7, estado: 'resolvido', versao: 4, resolvidos: [11, 13], pendentes: [] }),
+    });
+    expect((await m.acoesPrb.resolverProblema(null, formulario({ tarefaId: '7', versao: '3' }))).ok).toBe(true);
+    await posCommit.tarefas[0]!();
+    expect(posCommit.despachados).toEqual([7, 11, 13]);
+  });
+
   test('modelo e congelamento não despacham eventos', async () => {
     posCommit.tarefas.length = 0;
     como(['gestor_de_mudancas'], { criar_congelamento: ok({ id: 5 }) });

@@ -73,7 +73,8 @@ const ListaDeIds = (maximo: number, mensagem: string) =>
 
 const Data = z.coerce.date({ error: M.data }).refine((d) => !Number.isNaN(d.getTime()), M.data);
 const Curta = Texto(T.justificativaCurtaMaxima, M.curta).min(T.justificativaCurtaMinima, M.curta);
-const CurtaOpcional = opcional(Texto(T.justificativaCurtaMaxima, M.curtaOpcional));
+// Vazia não vai; preenchida tem o mínimo da guarda, para a mensagem certa sair aqui e não do banco.
+const CurtaOpcional = opcional(Texto(T.justificativaCurtaMaxima, M.curta).min(T.justificativaCurtaMinima, M.curta));
 const Booleano = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean({ error: M.resposta }));
 const Registro = { tarefaId: Id(R.id), versao: Versao };
 

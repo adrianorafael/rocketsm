@@ -25,6 +25,8 @@ const T = LIMITES_DE_PROBLEMA;
 
 export const MENSAGENS_DE_ENTRADA_DE_PROBLEMA = {
   analise: `O texto passa de ${T.analiseMaxima} caracteres.`,
+  solucao: `Escreva a solução definitiva com 30 a ${T.analiseMaxima} caracteres.`,
+  justificativaCurta: `Escreva a justificativa com 10 a ${T.justificativaMaxima} caracteres.`,
   metodo: 'Escolha o método de análise.',
   justificativa: `A justificativa passa de ${T.justificativaMaxima} caracteres.`,
   incidentes: `Escolha de 1 a ${T.incidentesMaximo} incidentes.`,
@@ -82,8 +84,9 @@ export type EntradaAvancarProblema = z.infer<typeof EsquemaAvancarProblema>;
 
 export const EsquemaResolverProblema = z.object({
   ...Registro,
-  solucao: opcional(Texto(T.analiseMaxima, M.analise)),
-  justificativaSemMudanca: opcional(Texto(T.justificativaMaxima, M.justificativa)),
+  // Preenchidas, com o mínimo da guarda (RN-213), para a mensagem certa sair aqui e não do banco.
+  solucao: opcional(Texto(T.analiseMaxima, M.solucao).min(30, M.solucao)),
+  justificativaSemMudanca: opcional(Texto(T.justificativaMaxima, M.justificativaCurta).min(10, M.justificativaCurta)),
   // Ausente: todos os vinculados (RN-215).
   incidentes: ListaDeIncidentes.optional(),
   texto: opcional(Texto(T.textoDosIncidentesMaximo, M.textoDosIncidentes).min(T.textoDosIncidentesMinimo, M.textoDosIncidentes)),
@@ -92,6 +95,6 @@ export type EntradaResolverProblema = z.infer<typeof EsquemaResolverProblema>;
 
 export const EsquemaFecharProblema = z.object({
   ...Registro,
-  justificativa: opcional(Texto(T.justificativaMaxima, M.justificativa)),
+  justificativa: opcional(Texto(T.justificativaMaxima, M.justificativaCurta).min(10, M.justificativaCurta)),
 });
 export type EntradaFecharProblema = z.infer<typeof EsquemaFecharProblema>;
