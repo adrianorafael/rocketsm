@@ -36,8 +36,8 @@ function tela010(q) {
 </section>
 ${faixa('alerta', 'triangle-alert', 'E-mail corporativo com lentidão desde as 9h. A equipe já está atuando. Próxima atualização às 11h.', { acao: '<a class="link t-corpo-m" href="#">Ver detalhes</a>', fechar: true })}
 <ul class="lin quebra g-4" aria-label="Ações rápidas">
-  <li><a class="cartao cartao-p lin g-4" href="#" style="width:600px;text-decoration:none">${ic('shopping-cart', 24, 'c-primario')}<span class="col g-0-5 cresce"><span class="t-titulo-4 c-primario">Pedir um serviço</span><span class="t-corpo-m c-secundario">Acessos, equipamentos, programas e outros pedidos do catálogo.</span></span>${ic('chevron-right', 20, 'c-primario')}</a></li>
-  <li><a class="cartao cartao-p lin g-4" href="#" style="width:600px;text-decoration:none">${ic('triangle-alert', 24, 'c-primario')}<span class="col g-0-5 cresce"><span class="t-titulo-4 c-primario">Relatar um problema</span><span class="t-corpo-m c-secundario">Algo parou de funcionar? Conte o que aconteceu.</span></span>${ic('chevron-right', 20, 'c-primario')}</a></li>
+  <li><a class="cartao cartao-p lin g-4" href="#" style="width:600px;max-width:100%;text-decoration:none">${ic('shopping-cart', 24, 'c-primario')}<span class="col g-0-5 cresce"><span class="t-titulo-4 c-primario">Pedir um serviço</span><span class="t-corpo-m c-secundario">Acessos, equipamentos, programas e outros pedidos do catálogo.</span></span>${ic('chevron-right', 20, 'c-primario')}</a></li>
+  <li><a class="cartao cartao-p lin g-4" href="#" style="width:600px;max-width:100%;text-decoration:none">${ic('triangle-alert', 24, 'c-primario')}<span class="col g-0-5 cresce"><span class="t-titulo-4 c-primario">Relatar um problema</span><span class="t-corpo-m c-secundario">Algo parou de funcionar? Conte o que aconteceu.</span></span>${ic('chevron-right', 20, 'c-primario')}</a></li>
 </ul>
 <section class="col g-4" aria-labelledby="categorias">
   <h2 id="categorias" class="t-titulo-2">Categorias</h2>
@@ -102,7 +102,7 @@ function formularioItem(comErro) {
   const adicionar = botao('Adicionar ao carrinho', { tipo: 'secundario', href: ir('39:5209') });
   return `
 <div class="lin-topo g-8 colunas">
-  <form class="cartao col g-6 p-6" style="width:800px;flex:none" aria-labelledby="form-titulo" novalidate onsubmit="return false">
+  <form class="cartao col g-6 p-6 col-800" aria-labelledby="form-titulo" novalidate onsubmit="return false">
     <div class="col g-2"><h2 id="form-titulo" class="t-titulo-3">Preencha o pedido</h2><p class="t-corpo-m c-secundario">Todos os campos são obrigatórios, exceto os marcados como opcional.</p></div>
     <div class="campo"><span class="campo-rotulo" id="rot-pessoas">Para quem é o acesso</span>
       <div class="controle quebra" style="padding:6px 16px" role="group" aria-labelledby="rot-pessoas">${pessoaEscolhida('BT', 'Bruno Tavares')}${pessoaEscolhida('LN', 'Letícia Nogueira')}${pessoaEscolhida('DF', 'Diego Farias')}<input class="cresce t-corpo-m" aria-labelledby="rot-pessoas" aria-describedby="ajuda-pessoas" placeholder="Adicionar pessoa" style="border:0;background:none;padding:0;outline:none;min-width:120px"></div>
@@ -202,7 +202,7 @@ function carrinho(estado) {
 <div class="col g-2"><h1 class="t-titulo-1">Carrinho</h1><p class="t-corpo-g c-secundario">${subt}</p></div>
 ${estado === 'erro' ? faixa('critico', 'circle-alert', 'O pedido não foi enviado e nada foi criado. Corrija a linha marcada e envie de novo.', { fechar: true }) : ''}
 <div class="lin-topo g-8 colunas">
-  <div class="col g-4" style="width:800px;flex:none">
+  <div class="col g-4 col-800">
     ${faixaLinhas}
     <ul class="col g-4" aria-label="Linhas do carrinho">
       ${linhaCarrinho({ ...ERP, dupDesab: dup, erro: estado === 'erro' ? 'Diego Farias está com o cadastro inativo e não pode receber este acesso. Troque a pessoa ou tire o Diego desta linha.' : '', borda: estado === 'erro' })}
@@ -238,7 +238,7 @@ function tela016(q) {
     ['RITM0001315', 'Notebook padrão, para Diego Farias', 'Próximo passo: aguardando aprovação de Henrique Lopes.', 'aguardando_aprovacao'],
   ];
   const conteudo = `
-<div class="col g-6" style="width:640px;margin-inline:auto">
+<div class="col g-6" style="max-width:640px;width:100%;margin-inline:auto">
   <div class="lin g-3">${ic('circle-check', 24, 'class="c-sucesso"')}<h1 class="t-titulo-1">Pedido REQ0001024 enviado</h1></div>
   <p class="t-corpo-g c-secundario">5 itens criados. Enviamos uma cópia para carla.mendes&#64;aurora.example.</p>
   <section class="cartao p-4" aria-labelledby="itens-criados"><h2 id="itens-criados" class="t-titulo-4">Itens do pedido</h2>
@@ -256,7 +256,7 @@ function tela016(q) {
 // variante de foco no Figma (PEND-043): o foco sai da regra geral do handoff.
 function registro017({ n, titulo, est, linhas, msg, href }) {
   return `<li class="cartao col g-2 p-4">
-    <div class="lin g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}</div>
+    <div class="lin quebra g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}</div>
     ${linhas.map(([i, t, crit]) => crit ? `<p class="lin g-2 t-corpo-m c-critico">${ic(i, 16)}${t}</p>` : infoLinha(i, t)).join('')}
     <p class="lin g-2 t-corpo-m divisor-t" style="padding-top:8px">${ic('message-square', 16, 'class="c-secundario"')}${msg}</p>
     <div class="lin" style="min-height:44px"><a class="link t-corpo-m-forte" ${href || 'href="#"'}>Abrir ${n}</a></div>
@@ -288,7 +288,7 @@ function itemFechado({ n, titulo, est, para: [ini, nome], linhas, acao, parcial 
   if (parcial && n !== 'RITM0001311') { est = 'cancelado'; linhas = [['user-check', 'Cancelado por você hoje às 11:05. Motivo: Projeto suspenso.']]; acao = ''; }
   if (parcial && n === 'RITM0001311') { linhas = linhas.slice(0, 1); acao = ''; }
   return `<li class="cartao col g-3 p-4">
-    <div class="col g-2"><div class="lin g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}<button type="button" class="botao-icone botao-icone--32" aria-expanded="false" aria-label="Abrir ${n}" style="margin-left:auto">${ic('chevron-down', 20)}</button></div>
+    <div class="col g-2"><div class="lin quebra g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}<button type="button" class="botao-icone botao-icone--32" aria-expanded="false" aria-label="Abrir ${n}" style="margin-left:auto">${ic('chevron-down', 20)}</button></div>
     <div class="lin g-2"><span class="t-rotulo-m c-secundario">Para:</span>${avatar(ini, 'p')}<span class="t-corpo-m">${nome}</span></div></div>
     ${linhas.map(([i, t]) => infoLinha(i, t)).join('')}
     <div class="lin quebra g-1">${botao('Ver andamento e conversa', { tipo: 'terciario' })}${acao ? botao(acao, { tipo: 'terciario' }) : ''}</div>
@@ -300,9 +300,9 @@ ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Minhas solicita�
 <div class="lin g-3"><h1 class="t-titulo-1">Pedido REQ0001024</h1>${estado('aberta')}</div>
 ${parcial ? faixa('alerta', 'triangle-alert', '3 itens cancelados. Os itens RITM0001311 e RITM0001314 já estão em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado neles.', { fechar: true }) : ''}
 <div class="lin-topo g-8">
-  <ul class="col g-4" style="width:800px;flex:none" aria-label="Itens do pedido">
+  <ul class="col g-4 col-800" aria-label="Itens do pedido">
     <li class="cartao col g-4 p-4" style="border-color:var(--borda-forte)">
-      <div class="col g-2"><div class="lin g-3"><span class="t-mono-m">RITM0001314</span><h2 class="t-titulo-4">Acesso à VPN</h2>${estado('em_atendimento')}<button type="button" class="botao-icone botao-icone--32" aria-expanded="true" aria-label="Fechar RITM0001314" style="margin-left:auto">${ic('chevron-up', 20)}</button></div>
+      <div class="col g-2"><div class="lin quebra g-3"><span class="t-mono-m">RITM0001314</span><h2 class="t-titulo-4">Acesso à VPN</h2>${estado('em_atendimento')}<button type="button" class="botao-icone botao-icone--32" aria-expanded="true" aria-label="Fechar RITM0001314" style="margin-left:auto">${ic('chevron-up', 20)}</button></div>
       <div class="lin g-2"><span class="t-rotulo-m c-secundario">Para:</span>${avatar('CM', 'p')}<span class="t-corpo-m">Carla Mendes (você)</span></div></div>
       <p class="lin g-2 t-corpo-m c-critico">${ic('triangle-alert', 16)}Atrasado. Prazo previsto era 01/12/2026 às 10:12.</p>
       ${infoLinha('wrench', 'Com a equipe de Redes. Responsável: Rafael Souza.')}
@@ -375,7 +375,7 @@ function tela022(rejeitar) {
 <div class="col g-2"><h1 class="t-titulo-1">Aprovações</h1><p class="t-corpo-g c-secundario">Pedidos que dependem da sua decisão.</p></div>
 ${abas('Filtrar aprovações', [{ id: 'pendentes', t: 'Pendentes', n: 3, atual: true }, { id: 'decididas', t: 'Decididas', n: 12 }])}
 <ul class="col g-4" id="painel" role="tabpanel" aria-labelledby="aba-pendentes">
-${itens.map(([n, prazo, tit, desc], i) => `<li class="cartao-padrao col g-2 p-4" style="width:800px;border-radius:var(--radius-m)">
+${itens.map(([n, prazo, tit, desc], i) => `<li class="cartao-padrao col g-2 p-4" style="max-width:800px;border-radius:var(--radius-m)">
   <div class="lin g-2"><span class="t-mono-p c-secundario">${n}</span>${estado('aguardando_aprovacao')}<span class="t-legenda c-secundario">${prazo}</span></div>
   <h2 class="t-corpo-m-forte">${tit}</h2><p class="t-corpo-m c-secundario">${desc}</p>
   <div class="lin g-2">${botao('Aprovar', { tipo: 'primario' })}${botao('Rejeitar', { tipo: 'secundario', href: i === 0 && !rejeitar ? ir('45:13800') : '' })}${botao('Ver o pedido', { tipo: 'terciario' })}</div>
@@ -405,7 +405,7 @@ function tela042(variante) {
     const acoes = decidida ? botao('Ver minhas aprovações', { tipo: 'secundario', href: ir('45:13527') })
       : `${botao('Aprovar', { tipo: 'primario', icone: 'check', href: ir('123:23068') })}${botao('Rejeitar', { tipo: 'secundario', href: erro ? '' : ir('123:22956') })}`;
     const conteudo = `
-<div class="col g-5" style="width:640px;margin-inline:auto">
+<div class="col g-5" style="max-width:640px;width:100%;margin-inline:auto">
   ${topo}
   <h1 class="t-titulo-2">${decidida ? 'Aprovação APR0003310' : 'Aprovar o acesso do Bruno ao ERP?'}</h1>
   <section class="cartao col g-3 p-4" aria-labelledby="item-apr">

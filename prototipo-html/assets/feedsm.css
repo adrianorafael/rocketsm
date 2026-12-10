@@ -366,3 +366,14 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .linha-tarefa:focus-within { outline: 2px solid var(--borda-foco); outline-offset: -2px; }
 .controle:disabled { background: var(--acao-desabilitada-fundo); color: var(--texto-desabilitado); border-color: var(--borda-padrao); }
 .truncar { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Colunas de 800 px do portal (TELA-015 e TELA-018): empilham abaixo de 768 px. */
+.col-800 { width: 800px; flex: none; }
+@media (max-width: 767px) {
+  .col-800 { width: 100%; }
+  .conteudo-portal .lin-topo.g-8 { flex-direction: column; }
+  .conteudo-portal .lin-topo.g-8 > aside { width: 100%; }
+}
+@media (max-width: 767px) {
+  .conteudo-portal ul.lin, .conteudo-portal ul.lin-topo { flex-wrap: wrap; }
+  .conteudo-portal ul.lin > li, .conteudo-portal ul.lin-topo > li { max-width: 100%; }
+}
