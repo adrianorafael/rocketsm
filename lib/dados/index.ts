@@ -10,13 +10,16 @@ import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as conhecimento from './conhecimento';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
+import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
+import type { Visibilidade } from '@/lib/dominio/conhecimento/tipos';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
-export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd;
+export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd & conhecimento.ClienteConhecimento;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -99,6 +102,34 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         lgpd.alterarPolitica(cliente, categoria, prazo, motivo, idCorrelacao),
       registrarBaseLegal: (codigo: string, baseLegal: string, motivo: string, idCorrelacao: string) =>
         lgpd.registrarBaseLegal(cliente, codigo, baseLegal, motivo, idCorrelacao),
+    },
+    // Spec 0010: base de conhecimento, só RPCs, como a pessoa da sessão (ou anônimo no portal público).
+    conhecimento: {
+      lerArtigo: (numero: string) => conhecimento.lerArtigo(cliente, numero),
+      criarArtigo: (a: ArtigoValidado, idCorrelacao: string) => conhecimento.criarArtigo(cliente, a, idCorrelacao),
+      salvarArtigo: (id: number, versao: number, a: ArtigoValidado, idCorrelacao: string) =>
+        conhecimento.salvarArtigo(cliente, id, versao, a, idCorrelacao),
+      definirVisibilidade: (id: number, versao: number, v: Visibilidade, portais: readonly number[], confirmacao: boolean, idCorrelacao: string) =>
+        conhecimento.definirVisibilidade(cliente, id, versao, v, portais, confirmacao, idCorrelacao),
+      publicarArtigo: (id: number, versao: number, idCorrelacao: string) => conhecimento.publicarArtigo(cliente, id, versao, idCorrelacao),
+      arquivarArtigo: (id: number, versao: number, idCorrelacao: string) => conhecimento.arquivarArtigo(cliente, id, versao, idCorrelacao),
+      duplicarArtigo: (id: number, idCorrelacao: string) => conhecimento.duplicarArtigo(cliente, id, idCorrelacao),
+      restaurarVersao: (id: number, versao: number, numeroVersao: number, idCorrelacao: string) =>
+        conhecimento.restaurarVersao(cliente, id, versao, numeroVersao, idCorrelacao),
+      gerarErroConhecido: (problemaId: number, idCorrelacao: string) => conhecimento.gerarErroConhecido(cliente, problemaId, idCorrelacao),
+      vincularArtigo: (id: number, tarefaId: number, usado: boolean, idCorrelacao: string) =>
+        conhecimento.vincularArtigo(cliente, id, tarefaId, usado, idCorrelacao),
+      artigosIlegiveis: (tarefaId: number, referencias: readonly string[]) => conhecimento.artigosIlegiveis(cliente, tarefaId, referencias),
+      salvarCategoria: (c: conhecimento.CategoriaParaGravar, idCorrelacao: string) => conhecimento.salvarCategoria(cliente, c, idCorrelacao),
+      lerArtigoDoPortal: (portal: string, artigo: string) => conhecimento.lerArtigoDoPortal(cliente, portal, artigo),
+      buscarArtigos: (f: conhecimento.FiltrosDaBusca) => conhecimento.buscarArtigos(cliente, f),
+      sugerirArtigos: (termo: string, portalId: number | null, servicoId: number | null) =>
+        conhecimento.sugerirArtigos(cliente, termo, portalId, servicoId),
+      listarArtigos: (f: conhecimento.FiltrosDaLista) => conhecimento.listarArtigos(cliente, f),
+      versoesDoArtigo: (id: number) => conhecimento.versoesDoArtigo(cliente, id),
+      lerVersao: (id: number, numeroVersao: number) => conhecimento.lerVersao(cliente, id, numeroVersao),
+      vinculosDoArtigo: (id: number) => conhecimento.vinculosDoArtigo(cliente, id),
+      categoriasDoPortal: (portalId: number) => conhecimento.categoriasDoPortal(cliente, portalId),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {

@@ -1,0 +1,437 @@
+{
+ "transicoes": [
+  {
+   "de": "rascunho",
+   "para": "rascunho",
+   "valida": false
+  },
+  {
+   "de": "rascunho",
+   "para": "publicado",
+   "valida": true
+  },
+  {
+   "de": "rascunho",
+   "para": "arquivado",
+   "valida": true
+  },
+  {
+   "de": "publicado",
+   "para": "rascunho",
+   "valida": false
+  },
+  {
+   "de": "publicado",
+   "para": "publicado",
+   "valida": false
+  },
+  {
+   "de": "publicado",
+   "para": "arquivado",
+   "valida": true
+  },
+  {
+   "de": "arquivado",
+   "para": "rascunho",
+   "valida": false
+  },
+  {
+   "de": "arquivado",
+   "para": "publicado",
+   "valida": false
+  },
+  {
+   "de": "arquivado",
+   "para": "arquivado",
+   "valida": false
+  }
+ ],
+ "textos": [
+  {
+   "nome": "nulo continua nulo",
+   "entrada": null,
+   "esperado": null
+  },
+  {
+   "nome": "vazio vira nulo",
+   "entrada": "",
+   "esperado": null
+  },
+  {
+   "nome": "só espaço e quebra vira nulo",
+   "entrada": " \n\t \r\n ",
+   "esperado": null
+  },
+  {
+   "nome": "CRLF e CR viram LF",
+   "entrada": "a\r\nb\rc",
+   "esperado": "a\nb\nc"
+  },
+  {
+   "nome": "controles somem, tab fica",
+   "entrada": "a\u0001b\u0007c\tde\u000bf\fg\u001fh",
+   "esperado": "abc\tdefgh"
+  },
+  {
+   "nome": "pontas aparadas, meio intacto",
+   "entrada": "\n\n  Passo 1\n\n  Passo 2  \n\t",
+   "esperado": "Passo 1\n\n  Passo 2"
+  },
+  {
+   "nome": "acento e HTML ficam como texto",
+   "entrada": "Ação <script>alert(1)</script>",
+   "esperado": "Ação <script>alert(1)</script>"
+  }
+ ],
+ "palavras": [
+  {
+   "nome": "aparadas, minúsculas e sem repetição na ordem",
+   "entrada": [
+    "  VPN ",
+    "rede",
+    "vpn",
+    "Rede ",
+    "",
+    " "
+   ],
+   "esperado": [
+    "vpn",
+    "rede"
+   ]
+  },
+  {
+   "nome": "vazio",
+   "entrada": [],
+   "esperado": []
+  },
+  {
+   "nome": "vinte cabem",
+   "entrada": [
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18",
+    "p19"
+   ],
+   "esperado": [
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18",
+    "p19"
+   ]
+  },
+  {
+   "nome": "vinte e uma não",
+   "entrada": [
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18",
+    "p19",
+    "p20"
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "repetidas não contam para o limite",
+   "entrada": [
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18",
+    "p19",
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9"
+   ],
+   "esperado": [
+    "p0",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8",
+    "p9",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18",
+    "p19"
+   ]
+  },
+  {
+   "nome": "quarenta caracteres cabem",
+   "entrada": [
+    {
+     "repetir": "a",
+     "vezes": 40
+    }
+   ],
+   "esperado": [
+    {
+     "repetir": "a",
+     "vezes": 40
+    }
+   ]
+  },
+  {
+   "nome": "quarenta e um não",
+   "entrada": [
+    {
+     "repetir": "a",
+     "vezes": 41
+    }
+   ],
+   "esperado": null
+  }
+ ],
+ "termos": [
+  {
+   "nome": "busca aceita dois",
+   "entrada": "wi",
+   "minimo": 2,
+   "esperado": "wi"
+  },
+  {
+   "nome": "busca recusa um",
+   "entrada": " w ",
+   "minimo": 2,
+   "esperado": null
+  },
+  {
+   "nome": "sugestão recusa dois",
+   "entrada": "wi",
+   "minimo": 3,
+   "esperado": null
+  },
+  {
+   "nome": "sugestão aceita três",
+   "entrada": "vpn",
+   "minimo": 3,
+   "esperado": "vpn"
+  },
+  {
+   "nome": "espaços internos viram um",
+   "entrada": "  vpn \t\n caindo  ",
+   "minimo": 3,
+   "esperado": "vpn caindo"
+  },
+  {
+   "nome": "nulo",
+   "entrada": null,
+   "minimo": 2,
+   "esperado": null
+  },
+  {
+   "nome": "duzentos cabem",
+   "entrada": {
+    "repetir": "a",
+    "vezes": 200
+   },
+   "minimo": 2,
+   "esperado": {
+    "repetir": "a",
+    "vezes": 200
+   }
+  },
+  {
+   "nome": "duzentos e um não",
+   "entrada": {
+    "repetir": "a",
+    "vezes": 201
+   },
+   "minimo": 2,
+   "esperado": null
+  },
+  {
+   "nome": "acento conta um caractere",
+   "entrada": "çã",
+   "minimo": 2,
+   "esperado": "çã"
+  }
+ ],
+ "campos": [
+  {
+   "nome": "mínimo válido",
+   "titulo": "Wi-Fi",
+   "corpo": "x",
+   "valido": true
+  },
+  {
+   "nome": "título curto",
+   "titulo": "Wifi",
+   "corpo": "x",
+   "valido": false
+  },
+  {
+   "nome": "título aparado fica curto",
+   "titulo": "  Wifi  ",
+   "corpo": "x",
+   "valido": false
+  },
+  {
+   "nome": "título com acento conta caractere",
+   "titulo": "Ação",
+   "corpo": "x",
+   "valido": false
+  },
+  {
+   "nome": "título de 200",
+   "titulo": {
+    "repetir": "t",
+    "vezes": 200
+   },
+   "corpo": "x",
+   "valido": true
+  },
+  {
+   "nome": "título de 201",
+   "titulo": {
+    "repetir": "t",
+    "vezes": 201
+   },
+   "corpo": "x",
+   "valido": false
+  },
+  {
+   "nome": "corpo só com espaço",
+   "titulo": "Título ok",
+   "corpo": " \n ",
+   "valido": false
+  },
+  {
+   "nome": "corpo de 100000",
+   "titulo": "Título ok",
+   "corpo": {
+    "repetir": "c",
+    "vezes": 100000
+   },
+   "valido": true
+  },
+  {
+   "nome": "corpo de 100001",
+   "titulo": "Título ok",
+   "corpo": {
+    "repetir": "c",
+    "vezes": 100001
+   },
+   "valido": false
+  },
+  {
+   "nome": "resumo de 500",
+   "titulo": "Título ok",
+   "corpo": "x",
+   "resumo": {
+    "repetir": "r",
+    "vezes": 500
+   },
+   "valido": true
+  },
+  {
+   "nome": "resumo de 501",
+   "titulo": "Título ok",
+   "corpo": "x",
+   "resumo": {
+    "repetir": "r",
+    "vezes": 501
+   },
+   "valido": false
+  },
+  {
+   "nome": "sintomas de 10000",
+   "titulo": "Título ok",
+   "corpo": "x",
+   "sintomas": {
+    "repetir": "s",
+    "vezes": 10000
+   },
+   "valido": true
+  },
+  {
+   "nome": "contorno de 10001",
+   "titulo": "Título ok",
+   "corpo": "x",
+   "contorno": {
+    "repetir": "s",
+    "vezes": 10001
+   },
+   "valido": false
+  }
+ ]
+}

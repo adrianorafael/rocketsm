@@ -1,0 +1,352 @@
+/**
+ * Acesso a dados da base de conhecimento (spec 0010, RF-K01 a RF-K18). Tudo
+ * pelo cliente da pessoa (publishable key e cookies; no portal sem sessão,
+ * o papel anon), só por RPC das migrações 20261210100000 a 20261210100200;
+ * nenhuma chamada usa a secret key. A escrita é `security definer` e
+ * confere sessão, MFA, papel e grupo; a leitura do portal e da busca é
+ * `security invoker`, sob a RLS da pessoa.
+ *
+ * O SQLSTATE vira código de domínio com a mensagem do domínio; a do banco
+ * nunca sai (CTRL-045). O formato de cada resposta é conferido pelo Zod;
+ * resposta fora dele é falha de dependência.
+ *
+ * Conferido em @supabase/postgrest-js (dentro de supabase-js 2.120.0):
+ * `rpc(nome, argumentos)` devolve `{ data, error }` e `PostgrestError` traz
+ * `code` (dist/index.d.mts), como em lib/dados/lgpd.ts.
+ */
+import 'server-only';
+import { z } from 'zod';
+import { type CodigoDeErro, ErroDeDominio, falha, FalhaDeDependencia, type Resultado, sucesso } from '@/lib/dominio/erros';
+import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
+import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
+import { ESTADOS_DE_ARTIGO, VISIBILIDADES, type Visibilidade } from '@/lib/dominio/conhecimento/tipos';
+
+type Resposta = { data: unknown; error: unknown };
+
+/** O mínimo do cliente que este módulo usa; o cliente real satisfaz, os testes passam um falso. */
+export type ClienteConhecimento = { rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta> };
+
+type Traducao = { codigo: CodigoDeErro; mensagem: string };
+type Traducoes = Partial<Record<string, Traducao>>;
+
+const PADRAO: Record<string, Traducao> = {
+  '42501': { codigo: 'sem_permissao', mensagem: M.semPermissao },
+  P0002: { codigo: 'nao_encontrado', mensagem: M.naoEncontrado },
+  '40001': { codigo: 'conflito_de_versao', mensagem: M.conflitoDeVersao },
+  '22023': { codigo: 'entrada_invalida', mensagem: M.entradaInvalida },
+  '23514': { codigo: 'regra_violada', mensagem: M.recusadoPeloBanco },
+  '23505': { codigo: 'regra_violada', mensagem: M.erroConhecidoJaPublicado },
+};
+
+function codigoDe(erro: unknown): string | undefined {
+  const c = (erro as { code?: unknown }).code;
+  return typeof c === 'string' ? c : undefined;
+}
+
+async function chamar(
+  cliente: ClienteConhecimento, nome: string, argumentos: Record<string, unknown>, traducoes: Traducoes = {},
+): Promise<Resultado<unknown>> {
+  let r: Resposta;
+  try {
+    r = await cliente.rpc(nome, argumentos);
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (!r.error) return sucesso(r.data);
+  const codigo = codigoDe(r.error);
+  const t = codigo === undefined ? undefined : (traducoes[codigo] ?? PADRAO[codigo]);
+  if (!t) throw new FalhaDeDependencia('banco', r.error);
+  return falha(new ErroDeDominio(t.codigo, t.mensagem));
+}
+
+function formato<S extends z.ZodType>(esquema: S, valor: unknown): z.infer<S> {
+  const v = esquema.safeParse(valor);
+  if (!v.success) throw new FalhaDeDependencia('banco', v.error);
+  return v.data;
+}
+
+async function chamarComFormato<S extends z.ZodType>(
+  cliente: ClienteConhecimento, nome: string, argumentos: Record<string, unknown>, esquema: S, traducoes: Traducoes = {},
+): Promise<Resultado<z.infer<S>>> {
+  const r = await chamar(cliente, nome, argumentos, traducoes);
+  return r.ok ? sucesso(formato(esquema, r.valor)) : r;
+}
+
+const Data = z.string().nullable();
+const Estado = z.enum(ESTADOS_DE_ARTIGO);
+const VisibilidadeDoBanco = z.enum(VISIBILIDADES);
+const Nomeado = z.object({ id: z.number().int(), nome: z.string() }).nullable();
+
+// ---------------------------------------------------------------------
+// Leitura do atendente (ler_artigo)
+// ---------------------------------------------------------------------
+
+const ConteudoDaProxima = z.object({
+  titulo: z.string(), resumo: z.string().nullable(), corpo: z.string(), palavras_chave: z.array(z.string()),
+  sintomas: z.string().nullable(), causa: z.string().nullable(), contorno: z.string().nullable(),
+  categoria_id: z.number().int().nullable(), servico_id: z.number().int().nullable(),
+});
+const ProblemaDoBanco = z.union([
+  z.object({ visivel: z.literal(false) }),
+  z.object({
+    visivel: z.literal(true), id: z.number().int(), numero: z.string(), estado: z.string(), resolvido_em: Data,
+    fechado_em: Data, mudanca: z.string().nullable(), erro_conhecido_publicado: z.string().nullable(),
+  }),
+]);
+const ArtigoDoBanco = z.object({
+  id: z.number().int(), numero: z.string(), slug: z.string(), titulo: z.string(), resumo: z.string().nullable(),
+  corpo: z.string(), palavras_chave: z.array(z.string()), estado: Estado, visibilidade: VisibilidadeDoBanco,
+  erro_conhecido: z.boolean(), sintomas: z.string().nullable(), causa: z.string().nullable(), contorno: z.string().nullable(),
+  versao: z.number().int(), versao_publicada: z.number().int().nullable(), publicado_em: Data, revisado_em: Data,
+  arquivado_em: Data, revisao_pedida_em: Data, categoria: Nomeado, servico: Nomeado, autor: Nomeado,
+  duplicado_de: z.string().nullable(),
+  portais: z.array(z.object({ id: z.number().int(), nome: z.string(), slug: z.string(), publico: z.boolean() })),
+  proxima_versao: z.object({ numero_versao: z.number().int(), atualizado_em: z.string(), conteudo: ConteudoDaProxima.nullable() }).nullable(),
+  problema: ProblemaDoBanco.nullable(),
+  usos: z.number().int(), usos_na_resolucao: z.number().int(),
+  permissoes: z.object({ editar: z.boolean(), publicar: z.boolean(), arquivar: z.boolean(), tornar_publico: z.boolean() }),
+});
+export type ArtigoDoAtendente = z.infer<typeof ArtigoDoBanco>;
+
+/** O artigo inteiro para quem atende (`public.ler_artigo`); 404 sem acesso (SD-010). */
+export function lerArtigo(cliente: ClienteConhecimento, numero: string): Promise<Resultado<ArtigoDoAtendente>> {
+  return chamarComFormato(cliente, 'ler_artigo', { p_numero: numero }, ArtigoDoBanco);
+}
+
+// ---------------------------------------------------------------------
+// Escrita
+// ---------------------------------------------------------------------
+
+function argumentosDoConteudo(a: ArtigoValidado): Record<string, unknown> {
+  return {
+    p_titulo: a.titulo, p_corpo: a.corpo, p_resumo: a.resumo, p_categoria_id: a.categoriaId, p_servico_id: a.servicoId,
+    p_palavras_chave: a.palavrasChave, p_erro_conhecido: a.erroConhecido, p_problema_id: a.problemaId,
+    p_sintomas: a.sintomas, p_causa: a.causa, p_contorno: a.contorno,
+  };
+}
+
+const ArtigoCriado = z.object({ id: z.number().int(), numero: z.string(), versao: z.number().int() });
+export type ArtigoCriado = z.infer<typeof ArtigoCriado>;
+
+/** Novo rascunho (`public.criar_artigo`). */
+export function criarArtigo(cliente: ClienteConhecimento, a: ArtigoValidado, idCorrelacao: string): Promise<Resultado<ArtigoCriado>> {
+  return chamarComFormato(cliente, 'criar_artigo', { ...argumentosDoConteudo(a), p_id_correlacao: idCorrelacao }, ArtigoCriado);
+}
+
+const ArtigoSalvo = z.object({ id: z.number().int(), versao: z.number().int(), proxima_versao: z.number().int().nullable() });
+export type ArtigoSalvo = z.infer<typeof ArtigoSalvo>;
+
+/** Grava o rascunho, ou a próxima versão de um publicado (`public.salvar_artigo`). */
+export function salvarArtigo(
+  cliente: ClienteConhecimento, id: number, versao: number, a: ArtigoValidado, idCorrelacao: string,
+): Promise<Resultado<ArtigoSalvo>> {
+  return chamarComFormato(cliente, 'salvar_artigo',
+    { p_artigo_id: id, p_versao: versao, ...argumentosDoConteudo(a), p_id_correlacao: idCorrelacao }, ArtigoSalvo,
+    { '22023': { codigo: 'regra_violada', mensagem: M.erroConhecidoFixo } });
+}
+
+const Versionado = z.object({ id: z.number().int(), versao: z.number().int() });
+
+/** Visibilidade e portais (`public.definir_visibilidade_artigo`). */
+export function definirVisibilidade(
+  cliente: ClienteConhecimento, id: number, versao: number, visibilidade: Visibilidade, portais: readonly number[],
+  confirmacao: boolean, idCorrelacao: string,
+): Promise<Resultado<{ id: number; versao: number }>> {
+  return chamarComFormato(cliente, 'definir_visibilidade_artigo', {
+    p_artigo_id: id, p_versao: versao, p_visibilidade: visibilidade, p_portais: portais, p_confirmacao: confirmacao,
+    p_id_correlacao: idCorrelacao,
+  }, Versionado, { '22023': { codigo: 'entrada_invalida', mensagem: M.portalObrigatorio } });
+}
+
+const ArtigoPublicado = z.object({
+  id: z.number().int(), numero: z.string(), slug: z.string(), versao: z.number().int(), versao_publicada: z.number().int(),
+});
+export type ArtigoPublicado = z.infer<typeof ArtigoPublicado>;
+
+/** Publica o rascunho ou a próxima versão (`public.publicar_artigo`). */
+export function publicarArtigo(cliente: ClienteConhecimento, id: number, versao: number, idCorrelacao: string): Promise<Resultado<ArtigoPublicado>> {
+  return chamarComFormato(cliente, 'publicar_artigo', { p_artigo_id: id, p_versao: versao, p_id_correlacao: idCorrelacao }, ArtigoPublicado);
+}
+
+/** Arquiva (`public.arquivar_artigo`). */
+export function arquivarArtigo(cliente: ClienteConhecimento, id: number, versao: number, idCorrelacao: string): Promise<Resultado<{ id: number; versao: number }>> {
+  return chamarComFormato(cliente, 'arquivar_artigo', { p_artigo_id: id, p_versao: versao, p_id_correlacao: idCorrelacao }, Versionado);
+}
+
+/** Copia como rascunho interno (`public.duplicar_artigo`). */
+export function duplicarArtigo(cliente: ClienteConhecimento, id: number, idCorrelacao: string): Promise<Resultado<ArtigoCriado>> {
+  return chamarComFormato(cliente, 'duplicar_artigo', { p_artigo_id: id, p_id_correlacao: idCorrelacao }, ArtigoCriado);
+}
+
+const VersaoRestaurada = z.object({
+  id: z.number().int(), versao: z.number().int(), versao_publicada: z.number().int(), restaurada_de: z.number().int(),
+});
+export type VersaoRestaurada = z.infer<typeof VersaoRestaurada>;
+
+/** Publica de novo o conteúdo de uma versão anterior (`public.restaurar_versao_artigo`). */
+export function restaurarVersao(
+  cliente: ClienteConhecimento, id: number, versao: number, numeroVersao: number, idCorrelacao: string,
+): Promise<Resultado<VersaoRestaurada>> {
+  return chamarComFormato(cliente, 'restaurar_versao_artigo', {
+    p_artigo_id: id, p_versao: versao, p_numero_versao: numeroVersao, p_id_correlacao: idCorrelacao,
+  }, VersaoRestaurada, { P0002: { codigo: 'nao_encontrado', mensagem: M.versaoInexistente } });
+}
+
+/** Rascunho de erro conhecido a partir do PRB (`public.gerar_erro_conhecido`). */
+export function gerarErroConhecido(cliente: ClienteConhecimento, problemaId: number, idCorrelacao: string): Promise<Resultado<ArtigoCriado>> {
+  return chamarComFormato(cliente, 'gerar_erro_conhecido', { p_problema_id: problemaId, p_id_correlacao: idCorrelacao }, ArtigoCriado, {
+    P0002: { codigo: 'nao_encontrado', mensagem: M.registroNaoEncontrado },
+    '23514': { codigo: 'regra_violada', mensagem: M.problemaEncerrado },
+  });
+}
+
+/** Vínculo com o registro (`public.vincular_artigo`). */
+export function vincularArtigo(
+  cliente: ClienteConhecimento, id: number, tarefaId: number, usadoNaResolucao: boolean, idCorrelacao: string,
+): Promise<Resultado<{ id: number; usos: number }>> {
+  return chamarComFormato(cliente, 'vincular_artigo', {
+    p_artigo_id: id, p_tarefa_id: tarefaId, p_usado_na_resolucao: usadoNaResolucao, p_id_correlacao: idCorrelacao,
+  }, z.object({ id: z.number().int(), usos: z.number().int() }), {
+    '22023': { codigo: 'entrada_invalida', mensagem: M.tipoNaoVincula },
+    '23514': { codigo: 'regra_violada', mensagem: M.vinculoSoPublicado },
+  });
+}
+
+/**
+ * Das referências citadas numa nota pública, as que o solicitante ou o
+ * beneficiário do registro não abriria (`public.artigos_ilegiveis_no_registro`).
+ */
+export function artigosIlegiveis(cliente: ClienteConhecimento, tarefaId: number, referencias: readonly string[]): Promise<Resultado<string[]>> {
+  return chamarComFormato(cliente, 'artigos_ilegiveis_no_registro', { p_tarefa_id: tarefaId, p_referencias: referencias },
+    z.array(z.string()).nullable().transform((v) => v ?? []), {
+      P0002: { codigo: 'nao_encontrado', mensagem: M.registroNaoEncontrado },
+      '22023': { codigo: 'entrada_invalida', mensagem: M.referenciasDemais },
+    });
+}
+
+export type CategoriaParaGravar = {
+  id: number | null; nome: string; paiId: number | null; ordem: number; icone: string | null; grupoId: number | null;
+  portais: readonly number[]; ativo: boolean;
+};
+
+/** Cria ou altera a categoria (`public.salvar_categoria_conhecimento`). */
+export function salvarCategoria(cliente: ClienteConhecimento, c: CategoriaParaGravar, idCorrelacao: string): Promise<Resultado<{ id: number }>> {
+  return chamarComFormato(cliente, 'salvar_categoria_conhecimento', {
+    p_id: c.id, p_nome: c.nome, p_pai_id: c.paiId, p_ordem: c.ordem, p_icone: c.icone, p_grupo_id: c.grupoId,
+    p_portais: c.portais, p_ativo: c.ativo, p_id_correlacao: idCorrelacao,
+  }, z.object({ id: z.number().int() }), {
+    '42501': { codigo: 'sem_permissao', mensagem: M.semPermissaoNaCategoria },
+    '22023': { codigo: 'entrada_invalida', mensagem: M.categoriaDoisNiveis },
+  });
+}
+
+// ---------------------------------------------------------------------
+// Leitura do portal, busca e listas
+// ---------------------------------------------------------------------
+
+const ArtigoDoPortalBanco = z.union([
+  z.object({
+    situacao: z.literal('publicado'), numero: z.string(), slug: z.string(), titulo: z.string(), resumo: z.string().nullable(),
+    corpo: z.string(), palavras_chave: z.array(z.string()), erro_conhecido: z.boolean(), sintomas: z.string().nullable(),
+    causa: z.string().nullable(), contorno: z.string().nullable(), categoria_id: z.number().int().nullable(),
+    publicado_em: Data, revisado_em: Data,
+  }),
+  z.object({ situacao: z.enum(['arquivado', 'exige_login']) }),
+]).nullable();
+export type ArtigoDoPortalNoBanco = z.infer<typeof ArtigoDoPortalBanco>;
+
+/** O artigo pelo endereço do portal (`public.ler_artigo_do_portal`); nulo vira 404. */
+export function lerArtigoDoPortal(cliente: ClienteConhecimento, portal: string, artigo: string): Promise<Resultado<ArtigoDoPortalNoBanco>> {
+  return chamarComFormato(cliente, 'ler_artigo_do_portal', { p_portal_slug: portal, p_artigo_slug: artigo }, ArtigoDoPortalBanco);
+}
+
+const Achado = z.object({
+  id: z.number().int(), numero: z.string(), slug: z.string(), titulo: z.string(), resumo: z.string().nullable(),
+  erro_conhecido: z.boolean(), visibilidade: VisibilidadeDoBanco, categoria_id: z.number().int().nullable(), revisado_em: Data,
+});
+export type ArtigoAchado = z.infer<typeof Achado>;
+
+export type FiltrosDaBusca = { termo: string | null; portalId: number | null; categoriaId: number | null; limite: number; deslocamento: number };
+
+/** Busca nos publicados legíveis (`public.buscar_artigos`). */
+export function buscarArtigos(cliente: ClienteConhecimento, f: FiltrosDaBusca): Promise<Resultado<ArtigoAchado[]>> {
+  return chamarComFormato(cliente, 'buscar_artigos', {
+    p_termo: f.termo, p_portal_id: f.portalId, p_categoria_id: f.categoriaId, p_limite: f.limite, p_deslocamento: f.deslocamento,
+  }, z.array(Achado), { '22023': { codigo: 'entrada_invalida', mensagem: M.termoDeBusca } });
+}
+
+const Sugestao = z.object({
+  id: z.number().int(), numero: z.string(), slug: z.string(), titulo: z.string(), resumo: z.string().nullable(), erro_conhecido: z.boolean(),
+});
+export type Sugestao = z.infer<typeof Sugestao>;
+
+/** Até cinco sugestões (`public.sugerir_artigos`). */
+export function sugerirArtigos(
+  cliente: ClienteConhecimento, termo: string, portalId: number | null, servicoId: number | null,
+): Promise<Resultado<Sugestao[]>> {
+  return chamarComFormato(cliente, 'sugerir_artigos', { p_termo: termo, p_portal_id: portalId, p_servico_id: servicoId },
+    z.array(Sugestao), { '22023': { codigo: 'entrada_invalida', mensagem: M.termoDeSugestao } });
+}
+
+const ItemDaLista = z.object({
+  id: z.number().int(), numero: z.string(), titulo: z.string(), estado: Estado, visibilidade: VisibilidadeDoBanco,
+  erro_conhecido: z.boolean(), categoria_id: z.number().int().nullable(), atualizado_em: z.string(), tem_proxima_versao: z.boolean(),
+});
+export type ItemDaLista = z.infer<typeof ItemDaLista>;
+
+export type FiltrosDaLista = {
+  termo: string | null; estado: string | null; categoriaId: number | null; visibilidade: string | null;
+  erroConhecido: boolean | null; limite: number; deslocamento: number;
+};
+
+/** A base interna com filtros (`public.listar_artigos`). */
+export function listarArtigos(cliente: ClienteConhecimento, f: FiltrosDaLista): Promise<Resultado<ItemDaLista[]>> {
+  return chamarComFormato(cliente, 'listar_artigos', {
+    p_termo: f.termo, p_estado: f.estado, p_categoria_id: f.categoriaId, p_visibilidade: f.visibilidade,
+    p_erro_conhecido: f.erroConhecido, p_limite: f.limite, p_deslocamento: f.deslocamento,
+  }, z.array(ItemDaLista), { '22023': { codigo: 'entrada_invalida', mensagem: M.termoDeBusca } });
+}
+
+const VersaoNaLista = z.object({
+  numero_versao: z.number().int(), titulo: z.string(), autor: z.string().nullable(), publicado_em: z.string(),
+  restaurada_de: z.number().int().nullable(),
+});
+export type VersaoNaLista = z.infer<typeof VersaoNaLista>;
+
+/** Versões publicadas, da mais nova à mais antiga (`public.versoes_do_artigo`). */
+export function versoesDoArtigo(cliente: ClienteConhecimento, id: number): Promise<Resultado<VersaoNaLista[]>> {
+  return chamarComFormato(cliente, 'versoes_do_artigo', { p_artigo_id: id }, z.array(VersaoNaLista));
+}
+
+const VersaoInteira = VersaoNaLista.extend({
+  resumo: z.string().nullable(), corpo: z.string(), palavras_chave: z.array(z.string()), sintomas: z.string().nullable(),
+  causa: z.string().nullable(), contorno: z.string().nullable(), visibilidade: VisibilidadeDoBanco,
+}).nullable();
+export type VersaoInteira = z.infer<typeof VersaoInteira>;
+
+/** Uma versão inteira (`public.ler_versao_artigo`); nula se a pessoa não a lê. */
+export function lerVersao(cliente: ClienteConhecimento, id: number, numeroVersao: number): Promise<Resultado<VersaoInteira>> {
+  return chamarComFormato(cliente, 'ler_versao_artigo', { p_artigo_id: id, p_numero_versao: numeroVersao }, VersaoInteira);
+}
+
+const VinculoDoArtigo = z.object({
+  tarefa_id: z.number().int(), numero: z.string(), tipo: z.string(), estado: z.string(), titulo: z.string(),
+  usado_na_resolucao: z.boolean(), criado_em: z.string(),
+});
+export type VinculoDoArtigo = z.infer<typeof VinculoDoArtigo>;
+
+/** Registros ligados que a pessoa abre (`public.vinculos_do_artigo`). */
+export function vinculosDoArtigo(cliente: ClienteConhecimento, id: number): Promise<Resultado<VinculoDoArtigo[]>> {
+  return chamarComFormato(cliente, 'vinculos_do_artigo', { p_artigo_id: id }, z.array(VinculoDoArtigo));
+}
+
+const CategoriaDoPortal = z.object({
+  id: z.number().int(), nome: z.string(), pai_id: z.number().int().nullable(), ordem: z.number().int(),
+  icone: z.string().nullable(), artigos: z.number().int(),
+});
+export type CategoriaDoPortal = z.infer<typeof CategoriaDoPortal>;
+
+/** Categorias do portal com artigo legível (`public.categorias_do_portal`). */
+export function categoriasDoPortal(cliente: ClienteConhecimento, portalId: number): Promise<Resultado<CategoriaDoPortal[]>> {
+  return chamarComFormato(cliente, 'categorias_do_portal', { p_portal_id: portalId }, z.array(CategoriaDoPortal));
+}
