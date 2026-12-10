@@ -61,7 +61,7 @@
 # verificações antigas do mesmo furo (REV-005: R005b, S005a, S005b, w005a e
 # w005d).
 #
-# Prova 13, spec 0011 (CT-U17, RF-349): sem a migração 20261211100200,
+# Prova 13, spec 0011 (CT-U16, RF-349): sem a migração 20261211100200,
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
 # cuja linha do Auth sumiu continuam lendo).

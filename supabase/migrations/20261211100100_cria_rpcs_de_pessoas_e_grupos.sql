@@ -955,7 +955,10 @@ as $$
      where pai.id = t.pai_id and t.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
        and ((pai.grupo_atribuido_id::text || ':' || pai.tipo) = any (eu.alcance) or pai.responsavel_id = eu.uid)
     union all
-    select 12, jsonb_build_object('regra', 'trava_sensivel') from t where t.sensivel and not privado.passa_trava_sensivel(t.id)
+    select 12, jsonb_build_object('regra', 'aprovador')
+      from t, eu where exists (select 1 from public.aprovacoes a where a.tarefa_id = t.id and a.aprovador_id = eu.uid)
+    union all
+    select 13, jsonb_build_object('regra', 'trava_sensivel') from t where t.sensivel and not privado.passa_trava_sensivel(t.id)
   ) x;
 $$;
 

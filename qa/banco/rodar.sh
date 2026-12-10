@@ -193,7 +193,7 @@ if [ "$MODO" = migracoes ]; then
       || { echo "erro de SQL em conhecimento.sql:" >&2; tail -20 "$TMP/conhecimento.log" >&2; exit 1; }
   fi
   # Spec 0011: pessoas, grupos, papéis e sessões. Recebe
-  # tests/fixtures/administracao-casos.json, o mesmo do Vitest (CT-U16).
+  # tests/fixtures/administracao-casos.json, o mesmo do Vitest (CT-U08).
   # Por último: fixtures próprias (ad000000) e o corte de sessões.
   if [ -f "$MIGRACOES/20261211100100_cria_rpcs_de_pessoas_e_grupos.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \

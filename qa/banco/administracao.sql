@@ -8,7 +8,7 @@
 -- tests/fixtures/administracao-casos.json (administracao_casos), o mesmo
 -- arquivo do Vitest. Fixtures próprias, com o prefixo ad000000 nos UUIDs.
 --
--- Prova 13 (provar-regressao.sh, CT-U17) espera que, sem a migração
+-- Prova 13 (provar-regressao.sh, CT-U16) espera que, sem a migração
 -- 20261211100200 (a sessão anterior ao corte continua valendo), falhem
 -- daqui só as ADM14.
 -- =====================================================================
@@ -46,7 +46,7 @@ $$;
 grant execute on function teste.como_sessao(text, double precision, text) to public;
 
 -- ---------------------------------------------------------------------
--- ADM01: paridade com a porta TypeScript (CT-U16)
+-- ADM01: paridade com a porta TypeScript (CT-U08)
 -- ---------------------------------------------------------------------
 create function pg_temp.papeis_ok(p_entrada jsonb, p_esperado jsonb) returns boolean language plpgsql as $$
 declare v text[];
