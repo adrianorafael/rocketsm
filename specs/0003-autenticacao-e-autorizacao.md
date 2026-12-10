@@ -217,3 +217,16 @@ RF-A05
 | **Por** | pendente |
 | **Forma** | autorizado a seguir, revisão pendente (G1, P-050) |
 | **Alterações pedidas** | nenhuma até aqui |
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-A05, RF-A08, RF-A14 | RF-345 | parcial (servidor; tela pendente) | Login com mensagem única e limite de 5 em 15 minutos por e-mail; recuperação sempre neutra, com limites por e-mail e IP. Faltam as telas `/entrar` e `/recuperar-acesso`, a rota de confirmação do link (seção 2) e a proteção contra senha vazada do Auth hospedado (a verificar). |
+| RF-A03, RF-A12 | RF-347 | parcial (servidor; tela pendente) | MFA exigido por papel leva a confirmar ou a configurar o fator, e o TOTP é verificado. Faltam o cadastro do fator (`mfa.enroll`), a configuração pelo administrador, o aviso persistente no painel e o aal2 nas ações sensíveis da administração. |
+| RF-A10, RF-A11 | RF-348 | parcial | Aceitar o convite define a senha e grava `bootstrap_concluido_em`. O seed funcional, o envio do convite e a recusa de um segundo administrador ficam fora (seção 2). |
+| RF-A07, RF-A11 | RF-429 | parcial (servidor; tela pendente) | "Sair dos outros dispositivos" e a troca obrigatória do primeiro acesso encerram as outras sessões. Faltam a tela `/meu-perfil/seguranca`, a troca comum com a senha atual, cadastro, troca e remoção do fator e a lista de sessões. |
+| RF-A02, RF-A04 | RF-320 | parcial (servidor; tela pendente) | Autorização conferida em cada página e Server Action pelo papel do banco; `/administracao` sem o papel responde 404 e audita; o auditor só entra onde a página permite. As seções do painel não existem. |
+| RF-A04, RF-A05, RF-A11 | RF-343 | parcial | Grava na trilha o login de administrador e auditor, a senha definida, o acesso negado à administração e as sessões encerradas. Login com falha, os demais eventos, a consulta e a exportação ficam para as specs da administração. |

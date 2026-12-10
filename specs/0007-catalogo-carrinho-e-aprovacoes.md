@@ -230,3 +230,37 @@ Na entrega da 0.6.0 (2026-12-06):
 10. **RF-C02 sem leitor TypeScript**: a leitura do catálogo do portal (categorias e itens visíveis) é a própria RLS de `categorias_catalogo`, `itens_catalogo` e `itens_catalogo_portais`, provada em `qa/banco/catalogo.sql` (portal e item para anônimo e logado) e na bateria (`anon` e portal público). A consulta em `lib/dados/` entra com a tela do portal, que define colunas, ordem e paginação; a tabela da seção 10 foi corrigida.
 11. **Mensagens do 22023**: na decisão, 22023 vira motivo curto se for rejeição e justificativa que faltou se for aprovação; na submissão, carrinho vazio, comentário longo e item com nível por maioria chegam com o mesmo SQLSTATE, e a mensagem cobre os casos ("O carrinho está vazio ou tem um item que ainda não pode ser pedido...").
 12. **Numeração dos casos de teste**: os `describe` dos testes unitários seguem a tabela da seção 10 (CT-C14 a CT-C18 no carrinho, CT-C19 a CT-C22 nas requisições, CT-C23 a CT-C25 nas aprovações, CT-C27 a CT-C30 nos casos de uso).
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-C01, RF-C02 | RF-003 | parcial (servidor; tela pendente) | Anônimo só alcança portal público e ativo e vê só itens publicados, públicos e não sensíveis, pela RLS. Artigos públicos e as páginas ficam pendentes. |
+| RF-C03, RF-C21 | RF-004 | parcial (servidor; tela pendente) | `pode_solicitar` é falso para anônimo e toda ação exige sessão. O retorno ao item depois do login é da tela. |
+| RF-C02 | RF-005 | parcial | Categorias com ao menos um item visível e item em mais de um portal, pela RLS. Subcategoria e ordem definida pelo administrador não foram conferidas; sem leitor TypeScript (desvio 10). |
+| RF-C02, RF-C03, RF-C08 | RF-006 | parcial (servidor; tela pendente) | "Pode ver" pela RLS e `pode_solicitar` na leitura, no carrinho e na submissão. O aviso no item espera o design. |
+| RF-C03, RF-C10 | RF-008 | parcial (servidor; tela pendente) | Formulário vigente, marcas do item e prazo típico. A página, os artigos relacionados e "Solicitar agora" ficam pendentes (seção 2). |
+| RF-C04, RF-C05 | RF-009 | parcial | Tipos de RN-061 iguais no domínio e no banco. A variável `anexo` é recusada com `nao_suportado` até o antivírus (seção 2). |
+| RF-C04 | RF-010 | parcial | Condições de exibição e de obrigatoriedade reavaliadas no servidor; variável oculta descartada. Só a combinação "todas" (E) existe; "qualquer" não. |
+| RF-C04, RF-C05, RF-C09 | RF-011 | parcial | Esquema gerado da definição, aplicado ao acrescentar a linha e de novo na submissão. Anexo e dado pessoal cifrado recusados; a API de requisição não existe. |
+| RF-C06, RF-C08 | RF-051 | parcial (servidor; tela pendente) | Beneficiário por linha, item que não aceita outra pessoa, beneficiário ativo e no público do item. A restrição de quem pede para outra pessoa em item sensível não foi conferida. |
+| RF-C06, RF-C07, RF-C09 | RF-052 | parcial (servidor; tela pendente) | Até 25 beneficiários por linha, um RITM por beneficiário, limite de 20 linhas e 50 itens. Duplicar a linha é da tela. |
+| RF-C06, RF-C10 | RF-053 | parcial (servidor; tela pendente) | Alterar e remover linha, com o prazo por linha. A página do carrinho espera o design. |
+| RF-C09, RF-C11, RF-C14 | RF-055 | parcial | Uma transação, revalidação contra a versão vigente com a linha e o campo, idempotência pela chave. Linha indisponível é pulada e fica no carrinho (RN-077), em vez de abortar tudo como diz o requisito. |
+| RF-C16 | RF-056 | parcial | A derivação é da spec 0002; aqui o domínio ganhou a mesma tabela-verdade e o ensaio a prova no banco. |
+| RF-C12, RF-C14, RF-C15 | RF-057 | parcial | Nascimento conforme a aprovação, avanço pelas SCTASK, `concluido` e `nao_concluido` automáticos. A nota pública com o motivo da SCTASK não concluída não foi conferida. |
+| RF-C17, RF-C21 | RF-059 | parcial (servidor; tela pendente) | Cancelamento na janela, pedido de cancelamento por nota pública e cascata para SCTASK e APR pendentes. |
+| RF-C17 | RF-060 | parcial (servidor; tela pendente) | Cancela o que a pessoa pode, nota pública nos demais, cascata; terminais e decididas não mudam. |
+| RF-C20 | RF-062 | parcial | Provado no banco que o agente da SCTASK não acha o outro RITM e que o resumo das irmãs não traz nota; as funções são da spec 0002. API, busca e kanban ficam com as suas specs. |
+| RF-C12 | RF-065 | total | RITM vai a `rejeitado`, nenhuma SCTASK nasce e o motivo vira nota pública. |
+| RF-C18, RF-C19 | RF-069 | parcial (servidor; tela pendente) | "Informar que não foi atendido" em até 5 dias úteis pelo calendário, RITM sem responsável e REQ de volta a `aberta`. A reabertura pelo agente e pelo coordenador é a do grafo da spec 0004. |
+| RF-C14, RF-C15 | RF-160 | parcial | Etapas sequenciais e paralelas, futuras em `pendente`, avanço automático. SLA próprio por tarefa do modelo e edição do modelo ficam fora (seção 2). |
+| RF-C14 | RF-161 | parcial | Condição por variável avaliada uma vez na criação. Grupo vindo de variável do tipo grupo não foi conferido. |
+| RF-C11, RF-C12 | RF-164 | parcial | APR do RITM com decisão e efeito por gatilho. APR avulsa pelo agente e os outros alvos ficam pendentes. |
+| RF-C11 | RF-165 | parcial | Níveis em série, "todos" e "qualquer um", solicitante e beneficiário fora de toda APR (RN-415). Configuração pelo painel fora; "maioria" é Fase 2. |
+| RF-C12 | RF-166 | parcial | "Todos" e "qualquer um", com as pendentes do nível canceladas. "Maioria" é Fase 2 (P-048). |
+| RF-C12 | RF-167 | parcial | Caso de uso de decidir, com motivo obrigatório na rejeição. Página, link do e-mail, Slack e Teams ficam pendentes (seção 2). |
+| RF-C13 | RF-168 | parcial | Delegação pelo próprio delegante, para pessoa ativa, até 90 dias, com as pendentes opcionais. Delegação pelo administrador e o texto "em delegação de" não foram conferidos. |
+| RF-C13 | RF-170 | parcial (servidor; tela pendente) | `minhas_aprovacoes` com as próprias e as delegadas no escopo. A página e a decisão em lote esperam o design. |

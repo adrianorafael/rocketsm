@@ -162,3 +162,21 @@ Na entrega (2026-12-06, versão 0.4.0):
 4. **Slack e Teams não geram linha de `fila_envios`**: sem modelo de destino (canal ou webhook, e o segredo cifrado) até a spec das integrações de chat, o despacho conta esses canais como `sem_destino` em `execucoes_job.detalhes`. O mesmo vale para perfil sem e-mail.
 5. **Linhas reservadas que o prazo do tique não alcança voltam a `pendente` sem gastar tentativa** (`concluir_envio` com `sem_provedor`, erro `prazo_da_execucao`): a função já existia para o caso sem provedor, e evita perder um degrau da escada por falta de tempo da execução.
 6. **O tique também roda `avaliar_slas`** além do `pg_cron` (RF-S10): onde o `pg_cron` não existir, o SLA anda na cadência do agendador da Vercel. As duas execuções são idempotentes por marco (`ultimo_alerta_percentual`).
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-S01, RF-S16 | RF-226 | parcial | Horas úteis com feriado e fuso provadas pelas mesmas fixtures no TypeScript e no SQL, sobre a matemática da spec 0002. O cadastro de calendários e feriados é da administração. |
+| RF-S01 | RF-227 | parcial (servidor; tela pendente) | Pausa e retomada pelo motivo de espera reusam os gatilhos da spec 0002, provados aqui de ponta a ponta. O painel "Pausado desde" espera o design. |
+| RF-S01, RF-S03 | RF-230 | parcial | Reclassificação pelo gatilho da spec 0002, provada aqui. A auditoria da meta anterior e da nova e o indicador "violado por reclassificação" na tela não foram conferidos. |
+| RF-S02, RF-S05, RF-S10 | RF-231 | parcial | Marcos de 50, 75 e 100% notificam os destinatários de fábrica, avaliados a cada minuto. Faltam o selo "SLA em risco" na fila e no kanban e a justificativa do coordenador. |
+| RF-S02, RF-S03 | RF-232 | parcial | Em 100%, notificação ao coordenador (ou aos administradores) e reatribuição pelo caminho de RN-326. O nível de escalonamento (0, 1, 2) e o desligamento da reatribuição por definição não foram conferidos. |
+| RF-S03 | RF-235 | total | Ação `subir_prioridade` sobe um nível, uma vez por marco, registra em `dados.acoes` e reclassifica os relógios. |
+| RF-S05, RF-S06 | RF-250 | parcial | Destinatários pelas regras ativas, autor retirado e permissão conferida como o destinatário. A tela de regras, a menção e o incidente grave ficam com outras specs. |
+| RF-S07, RF-S13 | RF-251 | parcial | Adaptador Resend com idempotência; assunto com o número entre colchetes e texto do domínio, sem o título do registro. Versão HTML, cabeçalhos de threading e rodapé de preferências não existem; provedor sem ADR comercial (L-001). |
+| RF-S05 | RF-252 | parcial (servidor; tela pendente) | `notificacoes_app` gravada no despacho. Sino, contador, marcar como lida e tempo real esperam o design. |
+| RF-S05, RF-S07 a RF-S09 | RF-258 | parcial | Outbox na mesma transação, nova tentativa, idempotência, supressão por permissão e bloqueio de nota privada. A escada é a da SD-120 (1 min, 5 min, 30 min, 2 h, 6 h), não a do requisito; Slack e Teams sem destino; o canal "com problema" e o registro de entregas na tela ficam pendentes. |
+| RF-S02, RF-S03, RF-S10 | RF-259 | parcial | Alertas e escalonamento de SLA rodam sozinhos. As demais ações fixas são de outras specs, e a lista na administração espera o design. |

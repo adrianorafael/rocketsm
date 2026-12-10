@@ -181,3 +181,22 @@ RN-550 a RN-576 (trechos fora desta spec na seção 2), RN-011, RN-300; REV-006,
 6. **Número do registro de 7 a 12 dígitos**, não exatamente 7 como o padrão `NumeroIncidente` do OpenAPI de 07: `privado.gerar_numero` usa "no mínimo sete" (depois de INC9999999 vem INC10000000). Com o padrão de 07, um INC acima de 9.999.999 viraria 404 para sempre.
 7. **Origem de webhook nasce com `incidentes:escrever` e exige solicitante padrão**: a política `tarefas_insert_integracao` pede o escopo e um solicitante para o INC do alerta. Sem os dois, toda entrega daria 500.
 8. **As rotas de nota privada existem, mas nenhuma origem criada pelo produto as usa hoje**: `criarOrigemIntegracao` e `criar_origem_integracao` recusam `notas_privadas:*` (escopo sensível, seção 2). Só uma origem cadastrada à mão pelo dono do banco teria o escopo.
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-I01 a RF-I11 | RF-370 | parcial | Criar e ler INC, listar e criar notas, status do registro, erros em `problem+json`, prioridade nunca aceita na entrada. Listar e atualizar INC, criar RITM e listar o catálogo ficam para a spec seguinte da API (seção 2). |
+| RF-I02, RF-I12, RF-I21 | RF-371 | parcial (servidor; tela pendente) | Origem como entidade com escopos, estado e solicitante padrão exigido no webhook; origem suspensa ou revogada responde 401. O tipo e-mail e a tela das contas ficam pendentes. |
+| RF-I12, RF-I13 | RF-372 | parcial | Token no cabeçalho, identificador `whk_`, limites e resposta 202. HMAC e Basic dependem da cifragem (seção 2); processamento na própria requisição (desvio 1); alerta ao administrador e registro de chamadas pendentes. |
+| RF-I14, RF-I20 | RF-373 | parcial (servidor; tela pendente) | Mapeador declarativo e testador puro, sem gravar. O editor do mapeamento espera o design. |
+| RF-I15 | RF-374 | parcial | Predefinição do Alertmanager. A do Grafana depende do HMAC (seção 2). |
+| RF-I16, RF-I17 | RF-375 | parcial | Deduplicação e reabertura dentro da janela, com a nota privada. Fora da janela, o INC novo cita o anterior na nota privada, sem o vínculo `relacionado` (seção 2). |
+| RF-I18 | RF-376 | total | Anexa ao INC não terminal dentro da janela da origem (0 desliga), com nota privada do resumo; a prioridade só sobe. |
+| RF-I19 | RF-377 | parcial | Auto-resolução sem intervenção humana e só nota privada com intervenção. A notificação ao responsável sai pelo despacho da spec 0005 e não foi conferida para esse caso. |
+| RF-I11 | RF-386 | parcial | Leitura, escrita, webhook e 401 por IP contados em `eventos_limite`, com 429 e `Retry-After`. O bloqueio dura a janela deslizante, não 15 minutos fixos (desvio 5); limites configuráveis por origem e a marca no registro de chamadas ficam pendentes. |
+| RF-I05 | RF-387 | parcial | Chave obrigatória quando a origem exige, repetição com `Idempotent-Replayed`, 422 com outro corpo e 409 em andamento. A criação de requisição pela API não existe. |
+| RF-I01 a RF-I03, RF-I21 | RF-342 | parcial (servidor; tela pendente) | Formato da chave, só prefixo e SHA-256 guardados, exibida uma vez, escopos conferidos no servidor e na RLS, 401 para revogada. Escopos sensíveis recusados na criação (sem o segundo administrador); revogação e último uso pela tela pendentes. |
+| RF-I04, RF-I13, RF-I16 a RF-I18 | RF-092 | parcial | INC por API e webhook com canal e origem, deduplicação e correlação. O identificador externo vai na nota privada de abertura, não em coluna (desvio 3); e-mail de entrada fora. |

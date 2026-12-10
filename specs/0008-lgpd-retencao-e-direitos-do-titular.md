@@ -243,3 +243,12 @@ Na entrega da 0.7.0 (2026-12-06):
 10. **Esquema da exportação conferido contra a saída real**: `tests/fixtures/lgpd-exportacao.json` é a saída de `exportar_meus_dados()` no ensaio, e o teste exige que o esquema estrito a aceite. Mudar a função exige regravar o arquivo.
 11. **Beneficiário de RITM na exportação**: coberto no ensaio só pela função `privado.respostas_para_titular` (LGP12z); o registro de RITM inteiro fica para o projeto (CT-L19) ou para quando o ensaio de catálogo expuser a fixture.
 12. **Numeração dos casos de teste**: LGP00 a LGP16 no ensaio (125 verificações); a Prova 10 derruba também LGP05h, porque a chave das tabelas novas na trilha (`codigo`, `categoria`) vem da mesma migração da redação.
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-L12, RF-L13, RF-L16 | RF-428 | parcial (servidor; tela pendente) | Exportação filtrada pelo `auth.uid()`, sem nota privada, limite de 3 por dia, auditada. A tela "Meus dados" espera o design. |
+| RF-L01, RF-L02, RF-L08 a RF-L11, RF-L14 a RF-L16 | RF-352 | parcial | Retenção por tipo de dado com motivo e auditoria, anonimização pelo administrador com confirmação e pedido, fila de pedidos. Faltam a tela, a exportação dos dados de outra pessoa pelo administrador, o complemento manual da encarregada (seção 2) e os adaptadores do Auth e do Storage, sem os quais os anexos continuam guardados. |

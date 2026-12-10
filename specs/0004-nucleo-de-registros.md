@@ -209,3 +209,27 @@ RF-N13
 - Fixtures da bateria: o INC "Wi-Fi da recepção caiu" nasce em `novo` e passa a `em_atendimento` (inserir já em atendimento passou a ser recusado); o teste p6 confere só o evento da própria fixture, porque os gatilhos agora geram eventos públicos; `transicoes_estado` entrou na lista de configuração compartilhada do w014k.
 - Desvio 3 (seção 8).
 
+
+## Rastreabilidade com os requisitos de produto
+
+Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-funcionais.md`. Um RF de produto por linha; `scripts/docs/gerar-matriz-de-rastreabilidade.py` lê só as colunas "RF de produto" e "Cobertura". RF citado no resto da spec sem linha aqui não é ligado (fora de escopo ou divergência).
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-N07, RF-N17 | RF-080 | parcial (servidor; tela pendente) | Registro com os campos obrigatórios, nascimento em `novo` e prioridade pela matriz do banco. Faltam o formulário `/incidentes/registrar-incidente`, o atalho e a escolha do canal (a ação grava `agente`). |
+| RF-N01, RF-N05, RF-N08, RF-N13 a RF-N15 | RF-081 | parcial | Grafo do workflow no domínio e no banco, com a mensagem do primeiro critério. O SLA de resposta cumprido na primeira nota pública (segundo critério) depende dos relógios da spec 0002 e não foi conferido aqui. |
+| RF-N09 | RF-083 | parcial (servidor; tela pendente) | Responsável membro do grupo, motivo obrigatório na troca de grupo, contagem de reatribuições e 404 para quem não vê o registro. A fila de destino e a atividade na tela esperam o design. |
+| RF-N02, RF-N08 | RF-084 | parcial | Motivo canônico exigido para ir a `em_espera` e limpo ao sair. A retomada automática pela resposta do solicitante (RN-315) fica fora (seção 2). |
+| RF-N13, RF-N14 | RF-085 | parcial | Código ativo, solução como nota pública e bloqueio por ITASK aberta; confirmação e "não foi resolvido" pelo solicitante. O fechamento automático em 3 dias úteis é job de outra spec, e a pergunta ao solicitante espera tela e notificação. |
+| RF-N03, RF-N14 | RF-086 | parcial | "Não, continua" reabre com nota e soma em `reaberturas`. "Relatar de novo" depois de `fechado`, com o vínculo `relacionado`, não existe. |
+| RF-N12 | RF-088 | parcial | Os quatro tipos de vínculo com as proibições e um problema por incidente. O efeito do duplicado (fechar com o código `duplicado` e copiar o solicitante) fica fora (seção 2). |
+| RF-N15 | RF-093 | parcial (servidor; tela pendente) | Agente cancela com motivo ativo; solicitante cancela o próprio INC antes de `resolvido`; as ITASK abertas são canceladas. O aviso ao grupo no app sai pelo despacho da spec 0005. |
+| RF-N01 | RF-111 | parcial | Transições e quem pode estão no grafo. As guardas (causa raiz, erro conhecido, CHG fechada) ficam para a spec de problemas (seção 2). |
+| RF-N01 | RF-131 | parcial | Transições das três variantes de mudança no grafo. As guardas de janela, congelamento e justificativa ficam para a spec de mudanças (seção 2). |
+| RF-N01, RF-N08 | RF-162 | parcial | Estados e transições comuns às quatro tarefas, com motivo de espera e nota na conclusão. A passagem de `pendente` a `aberta` é do sistema (spec 0007); a mensagem do critério ao assumir tarefa pendente não foi conferida. |
+| RF-N10 | RF-163 | parcial | ITASK, PTASK e CTASK sob pai não terminal, nascendo `aberta`. A tarefa avulsa de RITM (RN-116) e a posição na etapa ficam fora. |
+| RF-N06, RF-N11 | RF-180 | parcial | Nota pública gravada com o evento, recusada em registro terminal e em tarefa filha. Formatação sanitizada, portal, feed e envio ficam para outras specs. |
+| RF-N11, RF-N16 | RF-181 | parcial (servidor; tela pendente) | Só quem atende escreve nota privada; o serializador e a RLS não deixam o texto nem a contagem sair. O editor com as duas abas espera o design. |
+| RF-N16 | RF-182 | parcial | Serializador único com teste de propriedade para a saída do servidor. Canais externos, busca, exportação e webhooks de saída ficam com as suas specs. |
+| RF-N06 | RF-183 | parcial (servidor; tela pendente) | Eventos de atividade na mesma transação, públicos ou internos, com o motivo da reatribuição. A linha do tempo com filtros não existe. |
+| RF-N04 | RF-220 | parcial | Matriz de fábrica no domínio, igual à semente do banco, aplicada ao INC. A prioridade padrão do RITM vem do item (spec 0007). |
