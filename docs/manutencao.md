@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.7.0` · **Última migração:** `20261208100300_cria_exportacao_do_titular` · **Revisado em:** `2026-12-06`
+**Versão atual:** `0.8.0` · **Última migração:** `20261209100200_cria_efeitos_de_problemas_e_mudancas` · **Revisado em:** `2026-12-10`
 
 ---
 
@@ -48,6 +48,10 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | O que a anonimização apaga ou mantém | `privado.anonimizar_titular` e `privado.anonimizar_registro`; a redação da trilha em `privado.registrar_auditoria` (migração 20261208100100) e a máscara em `privado.mascarar_carga_auditoria` | `qa/banco/lgpd.sql` (LGP09 a LGP11, LGP16), Prova 10 |
 | O conteúdo da exportação do titular | `public.exportar_meus_dados` em nova migração e o esquema estrito `EsquemaDaExportacao` em `lib/dominio/lgpd/titular.ts`, juntos (chave a mais faz a ação falhar) | `tests/unit/lgpd-titular.test.ts`, `qa/banco/lgpd.sql` (LGP12, LGP13), Prova 9 |
 | A etapa de retenção do tique ou os adaptadores do Auth e do Storage | `lib/casos-de-uso/jobs/retencao.ts` (janela, lote, orçamento, `PortaLgpdExterna`), `lib/dados/retencao.ts`; o adaptador real entra em `lib/supabase/admin.ts` e em `lib/casos-de-uso/jobs/dependencias.ts` | `tests/unit/jobs-retencao.test.ts` |
+| O risco, a janela, o plano de aprovação ou o resultado do nível da CHG | `lib/dominio/mudancas/{risco,janela,aprovacao}.ts` e `privado.pontuar_risco`, `faixa_risco`, `janelas_sobrepoem`, `plano_aprovacao_mudanca`, `resultado_nivel_mudanca` em nova migração (as duas iguais) | `tests/fixtures/mudancas-casos.json`, `tests/unit/mudancas-paridade.test.ts`, `qa/banco/problemas-e-mudancas.sql` (MUD01), spec 0009 |
+| Uma guarda de avanço do PRB ou da CHG | `lib/dominio/problemas/guardas.ts` ou `lib/dominio/mudancas/guardas.ts` e `privado.conferir_avanco_problema` ou `privado.conferir_avanco_mudanca` em nova migração (as duas iguais); o sinal novo entra em `public.contexto_de_problema` ou `contexto_de_mudanca` e no esquema estrito de `lib/dados/problemas.ts` ou `lib/dados/mudancas.ts` | `tests/unit/problemas.test.ts`, `tests/unit/mudancas.test.ts`, `qa/banco/problemas-e-mudancas.sql`, Prova 11 |
+| Quem aprova a CHG e o efeito da decisão | `privado.aprovadores_mudanca`, `privado.criar_aprovacoes_mudanca` e o gatilho `trg_aprovacoes_efeito_mudanca` (migração 20261209100200) | `qa/banco/problemas-e-mudancas.sql` (MUD12 a MUD15, MUD22, MUD25), Prova 11 |
+| Uma ação de problema, mudança, modelo ou congelamento | `app/_acoes/problemas.ts` ou `app/_acoes/mudancas.ts` (adaptador comum em `app/_acoes/executar.ts`), `lib/casos-de-uso/{problemas,mudancas}/`, `lib/dados/{problemas,mudancas}.ts` | `tests/unit/problemas-e-mudancas-casos-de-uso.test.ts` |
 
 ## 2. Rotina
 

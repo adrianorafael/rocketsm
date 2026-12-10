@@ -76,6 +76,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Registro ou perfil com `anonimizado_em` grava trilha redigida (`acao = 'lgpd.redigido'`, sem `antes`, só as chaves em `depois`) pela migração 20261208100100; a linha antiga nunca muda e quem a lê passa por `privado.mascarar_carga_auditoria` (ADR 0033 proposta). `carimbar_transicao` reescreve `fechado_em` em todo update: no ensaio, a retenção de registros vencidos roda com `p_agora` adiantado, nunca com `fechado_em` forjado.
 - Num arquivo do ensaio, `teste.como(...)` grava os claims na sessão e `reset role` não os apaga: antes de verificar "sem sessão" ou "como sistema", limpe com `select set_config('request.jwt.claims', '', false)`.
 - A política `tarefas_insert_integracao` pede `incidentes:escrever` e solicitante também para o webhook: origem de webhook sem os dois falha toda entrega.
+- As regras de problema e mudança (spec 0009) têm duas portas: o risco, a janela, o plano e o resultado do nível em `lib/dominio/mudancas/` e em `privado.pontuar_risco`, `faixa_risco`, `janelas_sobrepoem`, `plano_aprovacao_mudanca` e `resultado_nivel_mudanca`, provadas pelas mesmas fixtures (`tests/fixtures/mudancas-casos.json`, lidas por `tests/unit/mudancas-paridade.test.ts` e por `qa/banco/problemas-e-mudancas.sql` MUD01); as guardas de avanço em `lib/dominio/{problemas,mudancas}/guardas.ts` e nos gatilhos de 20261209100100. Mudar uma exige mudar a outra.
+- Num gatilho `before` que recusa com 23514, o WITH CHECK da RLS roda depois: o ataque pela Data API recebe 23514, não 42501 (MUD03b).
+- Fixture que insere CHG padrão precisa de modelo ativo (`public.modelos_mudanca`); a CHG normal só chega a `agendada` pelo efeito do conjunto de aprovações aprovado, nunca por update direto, nem como dono (Prova 11).
+- Ataque que, se passar, mudaria o estado das verificações seguintes vai num `do $x$ ... raise exception ... $x$` (MUD13): com a guarda sabotada pela prova, só a verificação do ataque falha.
+- `public.contexto_de_problema` e `contexto_de_mudanca` são lidos por esquema Zod estrito (`lib/dados/problemas.ts`, `lib/dados/mudancas.ts`): chave nova na RPC exige a chave no esquema no mesmo commit, senão a ação falha com `falha_de_dependencia`.
 
 ## Comandos
 
@@ -85,8 +90,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1119 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # dez provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1310 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # onze provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)
