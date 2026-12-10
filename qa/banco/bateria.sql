@@ -626,6 +626,10 @@ select teste.ok('r8 parada soma o trecho em curso e fica cumprido',
 select privado.aplicar_evento_relogio(:rel_a, 'reabrir', '2026-12-10 10:00-03');
 select teste.ok('r9 RN-316 reabertura retoma de onde parou: 150 min restantes, prazo 12h30',
   (select prazo_em = '2026-12-10 12:30-03' and estado = 'em_curso' and concluido_em is null from public.relogios_sla where id = :rel_a));
+-- Fecha de novo o relógio reaberto: com o prazo fixo em 2026-12-10, a partir
+-- dessa data ele entraria na avaliação periódica abaixo e somaria alertas
+-- que não são do caso a1.
+select privado.aplicar_evento_relogio(:rel_a, 'cumprir', '2026-12-10 10:30-03');
 
 -- Relógio pelos gatilhos de tarefas (horário real, calendário 24x7)
 begin;
