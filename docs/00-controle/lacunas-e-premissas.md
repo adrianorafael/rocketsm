@@ -109,6 +109,9 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-071 | **Três visibilidades no servidor.** O servidor aceita `interno`, `portal` e `publico` (RN-722, RF-283). A TELA-127 mostra só interno e portal; a tela decide como oferecer o `publico`. | Spec 0010, divergência 6. |
 | P-072 | **Coordenador torna público e publica o erro conhecido.** `publico` só pelo coordenador do grupo da categoria ou pelo administrador (R-006); o erro conhecido é publicado pelo coordenador do grupo do PRB ou pelo administrador, e o agente gera e edita o rascunho. | Spec 0010, divergências 1 e 2. |
 | P-073 | **Slug estável do artigo.** Vem do título na primeira publicação (minúsculas, sem acento, hífens, até 80 caracteres), com o sufixo do número na colisão, e não muda depois, para não quebrar links (RF-017). | Spec 0010, divergência 12. |
+| P-080 | **Fidelidade medida a 1280 px.** A comparação de pixels da Fase 4 usa 1280 px no tema claro; 1440 serve só para conferir que o layout não quebra. | Relatório da Fase 4 (`11-design/fidelidade-fase-4.md`). |
+| P-081 | **Diálogo nativo centralizado e Toast fixo.** O protótipo usa `<dialog>` centralizado na janela e o Toast fixo no canto inferior direito; a posição desenhada no Figma é ilustração. | Relatório da Fase 4, D-01. |
+| P-082 | **Abas do protótipo são links.** Abas que trocam de quadro no Figma viram links entre arquivos no protótipo HTML. | Relatório da Fase 4. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
