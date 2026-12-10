@@ -197,7 +197,7 @@ select.controle { background-image: none; }
 .caixa input { width: 20px; height: 20px; margin: 0; accent-color: var(--acao-primaria-fundo); }
 
 /* ---------- FaixaAviso ---------- */
-.faixa { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid; border-radius: var(--radius-m); color: var(--texto-primario); }
+.faixa { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-width: 1px; border-style: solid; border-radius: var(--radius-m); color: var(--texto-primario); }
 .faixa > svg { color: currentColor; }
 .faixa.tom-alerta > svg:first-child { color: var(--estado-alerta-texto); }
 .faixa.tom-critico > svg:first-child { color: var(--estado-critico-texto); }
@@ -306,3 +306,25 @@ h1[tabindex="-1"]:focus { outline: none; }
 .botao--carregando { cursor: progress; }
 @keyframes girar { to { transform: rotate(360deg); } }
 .gira { animation: girar 1s linear infinite; }
+
+/* NotaPublica e NotaPrivada (borda esquerda de 4 px no tom), EditorNota, ItemAtividade,
+   CampoLeitura e Paginacao. */
+.nota { background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); overflow: hidden; }
+.nota > div { border-left: 4px solid var(--estado-informacao-solido); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.nota--privada { background: var(--estado-privado-fundo); }
+.nota--privada > div { border-left-color: var(--estado-privado-solido); }
+.editor-nota { background: var(--superficie-elevada); border: 1px solid var(--borda-forte); border-radius: var(--radius-m); }
+.editor-nota > .editor-topo { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--borda-sutil); }
+.editor-nota textarea { display: block; width: 100%; min-height: 96px; padding: 16px; border: 0; background: transparent; font: inherit; color: var(--texto-primario); resize: vertical; }
+.editor-nota textarea::placeholder { color: var(--texto-terciario); }
+.editor-nota > .editor-base { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--borda-sutil); }
+.item-atividade { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+.campo-leitura { display: flex; flex-direction: column; gap: 2px; }
+.paginacao { display: flex; gap: 16px; align-items: center; }
+.paginacao .pagina { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border-radius: var(--radius-m); font-weight: 600; }
+.paginacao .pagina[aria-current="page"] { background: var(--acao-primaria-fundo); color: var(--acao-primaria-texto); }
+.rebaixado { background: var(--superficie-rebaixada); border-radius: var(--radius-m); }
+/* Selo (pílula de 22 px, ícone de 14 px) e SeloTipo (código do tipo de registro). */
+.selo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 9999px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; white-space: nowrap; }
+.selo-tipo { display: inline-flex; align-items: center; padding: 0 4px; height: 18px; border: 1px solid var(--estado-neutro-borda); border-radius: 2px; background: var(--estado-neutro-fundo); color: var(--estado-neutro-texto); font-family: var(--font-mono); font-size: 12px; }
+.item-atividade > :last-child { margin-left: auto; }

@@ -142,7 +142,7 @@ ${corpo}
 `;
 }
 
-export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {} } = {}) {
+export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pessoa = ['CM', 'Carla Mendes'] } = {}) {
   const nav = [
     ['catalogo', 'Catálogo', links.catalogo],
     ['conhecimento', 'Conhecimento', links.conhecimento],
@@ -159,7 +159,7 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {} } =
   <div class="acoes">
     <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
     <a class="botao-icone" href="#" aria-label="Feed pessoal, há novidade">${ic('bell', 20)}<span class="ponto-novidade" aria-hidden="true"></span></a>
-    <button type="button" class="botao-icone" aria-label="Perfil de Carla Mendes" style="width:32px;height:32px;border-radius:9999px">${avatar('CM', 'm')}</button>
+    <button type="button" class="botao-icone" aria-label="Perfil de ${pessoa[1]}" style="width:32px;height:32px;border-radius:9999px">${avatar(pessoa[0], 'm')}</button>
   </div>
 </header>`;
 }
@@ -169,10 +169,10 @@ export function rodapePortal() {
 }
 
 /** Página do portal do usuário (CabecalhoPortal + conteúdo + rodapé). */
-export function paginaPortal({ no, tela, titulo, atual, carrinho, links, conteudo, rodape = true, depois = '' }) {
+export function paginaPortal({ no, tela, titulo, atual, carrinho, links, conteudo, rodape = true, depois = '', pessoa }) {
   const corpo = `<a class="ir-para-conteudo" href="#conteudo">Ir para o conteúdo</a>
 <div class="quadro">
-${cabecalhoPortal({ atual, carrinho, links })}
+${cabecalhoPortal({ atual, carrinho, links, pessoa })}
 <main id="conteudo" tabindex="-1" class="conteudo-portal">
 ${conteudo}
 </main>
@@ -225,11 +225,11 @@ ${depois}`;
 }
 
 /** Diálogo modal (Modal, 10:893) aberto sobre o quadro; Esc leva ao destino de "voltar". */
-export function modal({ id = 'dialogo', titulo, corpo, rodape, largura = '', voltar, fecharAttrs }) {
+export function modal({ id = 'dialogo', titulo, corpo, rodape, largura = '', voltar, fecharAttrs, classeTitulo = 't-titulo-4', rodapeRebaixado = false }) {
   return `<dialog class="modal${largura ? ' modal--' + largura : ''}" id="${id}" aria-labelledby="${id}-titulo" data-abrir data-voltar="${voltar || ''}">
-  <div class="modal-cabecalho"><h2 id="${id}-titulo" class="t-titulo-4 cresce">${titulo}</h2>${fecharAttrs ? `<a class="botao-icone botao-icone--32" ${fecharAttrs} aria-label="Fechar">${ic('x', 20)}</a>` : ''}</div>
+  <div class="modal-cabecalho"><h2 id="${id}-titulo" class="${classeTitulo} cresce">${titulo}</h2>${fecharAttrs ? `<a class="botao-icone botao-icone--32" ${fecharAttrs} aria-label="Fechar">${ic('x', 20)}</a>` : ''}</div>
   <div class="modal-corpo">${corpo}</div>
-  ${rodape ? `<div class="modal-rodape">${rodape}</div>` : ''}
+  ${rodape ? `<div class="modal-rodape"${rodapeRebaixado ? ' style="background:var(--superficie-rebaixada)"' : ''}>${rodape}</div>` : ''}
 </dialog>`;
 }
 

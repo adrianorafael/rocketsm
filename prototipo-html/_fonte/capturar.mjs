@@ -37,7 +37,10 @@ for (const [no, q] of Object.entries(QUADROS)) {
   await pagina.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
   const sufixo = `${q.arquivo.replace('.html', '')}-${largura}${tema === 'escuro' ? '-escuro' : ''}`;
   const pngHtml = join(saida, `html-${sufixo}.png`);
-  await pagina.screenshot({ path: pngHtml, fullPage: true });
+  // Com diálogo aberto, o diálogo nativo centra na janela e o véu cobre só a janela:
+  // a captura fica na janela de 800 px de altura, o que a pessoa vê ao abrir.
+  const comDialogo = await pagina.evaluate(() => !!document.querySelector('dialog[open]'));
+  await pagina.screenshot({ path: pngHtml, fullPage: !comDialogo });
   const info = await pagina.evaluate(() => {
     const textos = [];
     const andar = (el) => {
