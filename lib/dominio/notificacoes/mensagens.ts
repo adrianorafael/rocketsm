@@ -26,4 +26,7 @@ export const MENSAGENS_DE_NOTIFICACOES = {
   modeloSemFabrica: 'Este modelo não tem texto de fábrica para restaurar.',
   regraNaoEncontrada: 'Esta regra não existe mais.',
   conflito: 'Outra pessoa alterou esta configuração. Recarregue para ver a versão atual.',
+  semPermissao: 'Você não pode fazer esta mudança.',
+  entradaInvalida: 'Confira os campos destacados.',
+  recusado: 'Não foi possível concluir. Atualize a página e tente de novo.',
 } as const;

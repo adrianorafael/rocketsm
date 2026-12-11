@@ -16,4 +16,7 @@ export const MENSAGENS_DE_SAIDA = {
   intervalo: 'Informe um intervalo válido de até 30 dias.',
   origemNaoEncontrada: 'Esta origem não existe mais.',
   conflito: 'Outra pessoa alterou esta configuração. Recarregue para ver a versão atual.',
+  semPermissao: 'Você não pode fazer esta mudança.',
+  entradaInvalida: 'Confira os campos destacados.',
+  recusado: 'Não foi possível concluir. Atualize a página e tente de novo.',
 } as const;

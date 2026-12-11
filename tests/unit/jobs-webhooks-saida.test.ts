@@ -7,7 +7,8 @@ import { describe, expect, test } from 'vitest';
 import type { EntregaWebhookReservada, ResultadoDeEntregaWebhook, SegredoARecifrar } from '@/lib/dados/filas';
 import { aadDoSegredo, recifrarSegredos } from '@/lib/casos-de-uso/jobs/segredos';
 import { executarTique, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
-import { aadDoSegredoDoWebhook, entregarWebhooks, type DependenciasWebhooksSaida } from '@/lib/casos-de-uso/jobs/webhooks-saida';
+import { entregarWebhooks, type DependenciasWebhooksSaida } from '@/lib/casos-de-uso/jobs/webhooks-saida';
+import { aadDoSegredoDoWebhook } from '@/lib/dominio/integracoes/webhooks-saida';
 import type { ResultadoDoEnvio } from '@/lib/integracoes/http/saida';
 import { criarFilasFalsas } from './jobs-filas-falsas';
 

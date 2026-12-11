@@ -38,6 +38,8 @@ const CamposDaAssinatura = {
     .max(TIPOS_DE_REGISTRO_DO_WEBHOOK.length * 2, M.tiposDeRegistro).transform(semRepetir)),
 };
 
+export const EsquemaNada = z.object({});
+
 export const EsquemaCriarWebhook = z.object(CamposDaAssinatura);
 export type EntradaCriarWebhook = z.infer<typeof EsquemaCriarWebhook>;
 

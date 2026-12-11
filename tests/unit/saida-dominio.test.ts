@@ -9,7 +9,7 @@ import {
 } from '@/lib/dominio/integracoes/entradas-de-saida';
 import { conferirUrlDeSaida, motivoDaUrlDeSaida } from '@/lib/dominio/integracoes/saida';
 import {
-  baseDaAssinatura, cabecalhoDaAssinatura, cabecalhosDaEntrega, corpoDaEntrega, desfechoDaFalha, desfechoDoStatus,
+  aadDoSegredoDoWebhook, baseDaAssinatura, cabecalhoDaAssinatura, cabecalhosDaEntrega, corpoDaEntrega, desfechoDaFalha, desfechoDoStatus,
   ESCADA_DO_WEBHOOK_SEGUNDOS, finalDoSegredo, segredoValido,
 } from '@/lib/dominio/integracoes/webhooks-saida';
 import { EsquemaLerRegistroDeEntregas, EsquemaPreviaModelo, EsquemaSalvarModelo, EsquemaSalvarRegra } from '@/lib/dominio/notificacoes/entradas';
@@ -66,6 +66,7 @@ describe('webhooks de saída (RF-X06, RF-X07)', () => {
     expect(segredoValido(segredo)).toBe(true);
     expect(segredoValido('whsec_curto')).toBe(false);
     expect(finalDoSegredo(segredo)).toBe('AAAZ');
+    expect(aadDoSegredoDoWebhook('u1')).toBe('webhooks_saida:segredo_cifrado:u1');
   });
   test('corpo na ordem da seção 5.1 e a base da assinatura', () => {
     const corpo = corpoDaEntrega({ idEvento: 'e1', evento: 'incidente.criado', ocorridoEm: '2026-12-11T10:00:00.000Z', instalacao: 'servicos.exemplo.com.br', dados: { numero: 'INC1' } });

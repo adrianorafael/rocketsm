@@ -20,7 +20,7 @@
  */
 import { lerRetryAfter, proximaTentativa } from '@/lib/dominio/filas/atraso';
 import {
-  baseDaAssinatura, cabecalhoDaAssinatura, cabecalhosDaEntrega, corpoDaEntrega, desfechoDaFalha, desfechoDoStatus,
+  aadDoSegredoDoWebhook, baseDaAssinatura, cabecalhoDaAssinatura, cabecalhosDaEntrega, corpoDaEntrega, desfechoDaFalha, desfechoDoStatus,
   ESCADA_DO_WEBHOOK_SEGUNDOS, type DesfechoDaEntrega,
 } from '@/lib/dominio/integracoes/webhooks-saida';
 import type { EntregaWebhookReservada, RepositorioSaida } from '@/lib/dados/filas';
@@ -43,11 +43,6 @@ export type DependenciasWebhooksSaida = {
   agora?: () => Date;
   aleatorio?: () => number;
 };
-
-/** O AAD do segredo do webhook: o identificador, nunca o id (divergência 4). */
-export function aadDoSegredoDoWebhook(identificador: string): string {
-  return `webhooks_saida:segredo_cifrado:${identificador}`;
-}
 
 type Tentativa = { desfecho: DesfechoDaEntrega; status?: number; erro: string; retryAfterSeg?: number };
 

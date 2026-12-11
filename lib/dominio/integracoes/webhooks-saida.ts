@@ -34,6 +34,15 @@ export function segredoValido(segredo: string): boolean {
   return /^whsec_[A-Za-z0-9_-]{43}$/.test(segredo);
 }
 
+/**
+ * O AAD do segredo do webhook (ADR 0023): o identificador gerado na
+ * criação, nunca o id da linha (divergência 4). O segredo anterior foi
+ * movido sem recifrar e continua com este mesmo AAD.
+ */
+export function aadDoSegredoDoWebhook(identificador: string): string {
+  return `webhooks_saida:segredo_cifrado:${identificador}`;
+}
+
 /** Os quatro últimos caracteres exibidos ("Segredo terminado em 9F2A", RF-341). */
 export function finalDoSegredo(segredo: string): string {
   return segredo.slice(-4);

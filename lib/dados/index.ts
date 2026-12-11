@@ -15,6 +15,8 @@ import * as problemas from './problemas';
 import * as mudancas from './mudancas';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
+import * as saida from './saida';
+import * as notificacoes from './notificacoes';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
@@ -27,7 +29,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
-  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao;
+  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -256,6 +258,33 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         configuracao.definirCanalTeamsGrupo(cliente, grupoId, atualizadoEm, c, idCorrelacao),
       removerCanalTeamsGrupo: (grupoId: number, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.removerCanalTeamsGrupo(cliente, grupoId, atualizadoEm, idCorrelacao),
+    },
+    // Spec 0014: só RPCs de administrador; nenhuma devolve segredo.
+    saida: {
+      lerWebhooks: () => saida.lerWebhooksSaida(cliente),
+      criarWebhook: (identificador: string, a: saida.AssinaturaAGravar, s: saida.SegredoCifrado, idCorrelacao: string) =>
+        saida.criarWebhookSaida(cliente, identificador, a, s, idCorrelacao),
+      salvarWebhook: (id: number, atualizadoEm: string, a: saida.AssinaturaAGravar, idCorrelacao: string) =>
+        saida.salvarWebhookSaida(cliente, id, atualizadoEm, a, idCorrelacao),
+      definirSituacaoWebhook: (id: number, atualizadoEm: string, ativa: boolean, idCorrelacao: string) =>
+        saida.definirSituacaoWebhook(cliente, id, atualizadoEm, ativa, idCorrelacao),
+      trocarSegredoWebhook: (id: number, atualizadoEm: string, identificador: string, s: saida.SegredoCifrado, idCorrelacao: string) =>
+        saida.trocarSegredoWebhook(cliente, id, atualizadoEm, identificador, s, idCorrelacao),
+      lerEntregas: (webhookId: number, estado: string | null) => saida.lerEntregasWebhook(cliente, webhookId, estado),
+      reenviarEntrega: (entregaId: number, idCorrelacao: string) => saida.reenviarEntregaWebhook(cliente, entregaId, idCorrelacao),
+      reenviarDeadLetter: (webhookId: number, desde: Date, ate: Date, idCorrelacao: string) =>
+        saida.reenviarDeadLetterWebhook(cliente, webhookId, desde, ate, idCorrelacao),
+      lerRegistroDeEntregas: (canal: string | null, estado: string | null) => saida.lerRegistroDeEntregas(cliente, canal, estado),
+      lerChamadasDeOrigem: (origemId: number, soFalhas: boolean) => saida.lerChamadasDeOrigem(cliente, origemId, soFalhas),
+    },
+    notificacoes: {
+      lerModelos: () => notificacoes.lerModelosMensagem(cliente),
+      salvarModelo: (id: number, atualizadoEm: string, m: { assunto: string | null; corpo: string; ativo: boolean }, idCorrelacao: string) =>
+        notificacoes.salvarModeloMensagem(cliente, id, atualizadoEm, m, idCorrelacao),
+      restaurarModelo: (id: number, atualizadoEm: string, idCorrelacao: string) =>
+        notificacoes.restaurarModeloMensagem(cliente, id, atualizadoEm, idCorrelacao),
+      lerRegras: () => notificacoes.lerRegrasNotificacao(cliente),
+      salvarRegra: (r: notificacoes.RegraAGravar, idCorrelacao: string) => notificacoes.salvarRegraNotificacao(cliente, r, idCorrelacao),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

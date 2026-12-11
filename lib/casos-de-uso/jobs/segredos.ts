@@ -11,7 +11,7 @@
  * Coluna nova cifrada entra nos dois e em `privado.segredos_a_recifrar`.
  */
 import type { BytesCifrados, RepositorioSaida, SegredoARecifrar } from '@/lib/dados/filas';
-import { aadDoSegredoDoWebhook } from './webhooks-saida';
+import { aadDoSegredoDoWebhook } from '@/lib/dominio/integracoes/webhooks-saida';
 
 export type ContagemDeSegredos = { lidos: number; recifrados: number; trocados_no_caminho: number; sem_chave: number; desconhecidos: number };
 
