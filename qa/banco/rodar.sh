@@ -209,7 +209,7 @@ if [ "$MODO" = migracoes ]; then
       || { echo "erro de SQL em contas.sql:" >&2; tail -20 "$TMP/contas.log" >&2; exit 1; }
   fi
   # Spec 0014: notificações e integrações de saída. Recebe
-  # tests/fixtures/saida-casos.json, o mesmo do Vitest (CT-X01). Antes da
+  # tests/fixtures/saida-casos.json, o mesmo do Vitest (CT-X02). Antes da
   # configuração: fixtures próprias (ab000000).
   if [ -f "$MIGRACOES/20261214100000_amplia_notificacoes_e_webhooks_de_saida.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \

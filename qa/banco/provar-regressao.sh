@@ -82,7 +82,7 @@
 # instalação permite e conclui o go-live. Falham exatamente CFG12a, CFG12b
 # e CFG12e.
 #
-# Prova 17, spec 0014 (CT-X03): sem a migração 20261214100300, o destino do
+# Prova 17, spec 0014 (CT-X08): sem a migração 20261214100300, o destino do
 # webhook de saída não tem guarda: a RPC e o dono do banco gravam IP
 # literal privado, localhost, porta fora da 443, credencial na URL e o
 # endereço de metadados, e falham exatamente as SAI05 (menos a SAI05i, o

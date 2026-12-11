@@ -4,10 +4,10 @@
 -- por falhas, reenvio), modelos de mensagem, regras de notificação,
 -- recifragem e os registros de entregas e de chamadas. Migrações
 -- 20261214100000 a 20261214100300. Recebe tests/fixtures/saida-casos.json
--- (saida_casos), o mesmo arquivo do Vitest (CT-X01). Fixtures próprias,
+-- (saida_casos), o mesmo arquivo do Vitest (CT-X02). Fixtures próprias,
 -- com o prefixo ab000000 nos UUIDs. Roda antes de configuracao.sql.
 --
--- Prova 17 (provar-regressao.sh, CT-X03) espera que, sem a migração
+-- Prova 17 (provar-regressao.sh, CT-X08) espera que, sem a migração
 -- 20261214100300 (a guarda do destino), falhem daqui só as SAI05. Cada
 -- ataque da SAI05 desfaz o próprio efeito se passar (MUD13). O destino
 -- http fica fora da SAI05: o check antigo da coluna (url like 'https://%')
@@ -39,7 +39,7 @@ end $$;
 grant execute on function teste.sai_versao(text, bigint) to public;
 
 -- ---------------------------------------------------------------------
--- SAI01: paridade com a porta TypeScript (CT-X01). Texto longo vem como
+-- SAI01: paridade com a porta TypeScript (CT-X02). Texto longo vem como
 -- {repetir, vezes}.
 -- ---------------------------------------------------------------------
 create function pg_temp.texto(p jsonb) returns text language sql immutable as $$

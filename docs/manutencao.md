@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.12.0` · **Última migração:** `20261213100400_le_permite_demo_do_banco` · **Revisado em:** `2026-12-11`
+**Versão atual:** `0.13.0` · **Última migração:** `20261214100300_protege_destino_de_webhook` · **Revisado em:** `2026-12-11`
 
 ---
 
@@ -67,9 +67,14 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | O que a anonimização apaga ou o prazo do convite encerrado | Nova cópia inteira de `privado.anonimizar_titular` ou `privado.executar_retencao` (partir de 20261212100300 e 20261212100200) | `qa/banco/contas.sql` (CNT09, CNT14), `qa/banco/lgpd.sql`, Prova 14 |
 | Uma ação de pessoas, grupos ou papéis | `app/_acoes/administracao.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/administracao.ts` | `tests/unit/administracao-casos-de-uso.test.ts` |
 | A faixa de um parâmetro, a matriz, a hierarquia de categoria ou um item do checklist de go-live | `lib/dominio/configuracao/` e `privado.parametro_invalido`, `matriz_prioridade_valida`, `hierarquia_de_categoria_valida`, `avaliar_go_live` (e `fatos_go_live`) em nova migração, com as fixtures de `tests/fixtures/configuracao-casos.json` | `tests/unit/configuracao-paridade.test.ts`, `qa/banco/configuracao.sql` (CFG01, CFG03), Prova 15 |
-| Um segredo cifrado na aplicação (canal do Teams) | `lib/cifragem.ts` (ADR 0023) e as RPCs `definir_canal_teams_grupo` e `remover_canal_teams_grupo` | `tests/unit/cifragem.test.ts`, `qa/banco/configuracao.sql` (CFG11) |
+| Um segredo cifrado na aplicação (canal do Teams, segredo do webhook de saída) | `lib/cifragem.ts` (ADR 0023) e as RPCs `definir_canal_teams_grupo`, `remover_canal_teams_grupo`, `criar_webhook_saida` e `trocar_segredo_webhook`; coluna cifrada nova também em `aadDoSegredo` (`lib/casos-de-uso/jobs/segredos.ts`), `privado.segredos_a_recifrar` e `privado.regravar_segredo` | `tests/unit/cifragem.test.ts`, `tests/unit/jobs-webhooks-saida.test.ts`, `qa/banco/configuracao.sql` (CFG11), `qa/banco/saida.sql` (SAI03, SAI08) |
 | O fato "permite demonstração" do checklist de go-live | `instalacao.permite_demo` (só o provisionamento grava, espelho de `FEEDSM_PERMITE_DEMO`) e `privado.fatos_go_live` (20261213100400); o parâmetro das RPCs não tem efeito | `qa/banco/configuracao.sql` (CFG12), Prova 16 |
 | Uma ação da configuração | `app/_acoes/configuracao.ts`, `lib/casos-de-uso/administracao/configuracao.ts`, `lib/dados/configuracao.ts` | `tests/unit/configuracao-casos-de-uso.test.ts` |
+| O que um destino de webhook aceita | `lib/dominio/integracoes/saida.ts` e `lib/dominio/enderecos.ts`, e `privado.url_de_saida_invalida` e `ip_reservado` em nova migração (as duas iguais); o DNS e a fixação do IP em `lib/integracoes/http/saida.ts` | `tests/fixtures/saida-casos.json`, `tests/unit/saida-paridade.test.ts`, `tests/unit/http-saida.test.ts`, `qa/banco/saida.sql` (SAI01, SAI05), Prova 17 |
+| O corpo, a assinatura ou a escada do webhook de saída | `lib/dominio/integracoes/webhooks-saida.ts`; a carga e o mapa de eventos em `privado.carga_webhook` e `privado.evento_de_webhook`; a etapa em `lib/casos-de-uso/jobs/webhooks-saida.ts` | `tests/unit/saida-dominio.test.ts`, `tests/unit/jobs-webhooks-saida.test.ts`, `qa/banco/saida.sql` (SAI07) |
+| As variáveis ou a validação de um modelo de mensagem | `lib/dominio/notificacoes/modelos.ts` e `privado.modelo_invalido` em nova migração (as duas iguais); modelo novo só por migração, com o texto de fábrica | `tests/fixtures/saida-casos.json`, `tests/unit/saida-paridade.test.ts`, `qa/banco/saida.sql` (SAI01, SAI04) |
+| A troca da chave de integrações | `FEEDSM_VERSAO_CHAVE_INTEGRACOES` e `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` no painel; a etapa `segredos` do tique recifra em lotes | `tests/unit/env.test.ts`, `tests/unit/jobs-webhooks-saida.test.ts`, `qa/banco/saida.sql` (SAI08) |
+| Uma ação de notificações ou de webhooks de saída | `app/_acoes/notificacoes.ts`, `app/_acoes/integracoes-de-saida.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/notificacoes.ts`, `lib/dados/saida.ts` | `tests/unit/saida-casos-de-uso.test.ts` |
 
 ## 2. Rotina
 

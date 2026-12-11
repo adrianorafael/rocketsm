@@ -140,7 +140,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 
 | Item | Decisão |
 | --- | --- |
-| **Superfície** | Dezoito Server Actions; dezesseis RPCs públicas novas, só `authenticated`; nenhuma tabela nova; duas etapas novas do tique (`webhooks_saida`, `segredos`) |
+| **Superfície** | Dezesseis Server Actions; quinze RPCs públicas novas, só `authenticated`; nenhuma tabela nova; duas etapas novas do tique (`webhooks_saida`, `segredos`) |
 | **Autorização** | `exigirAdministracao` em toda ação (404 e trilha); o banco exige de novo o administrador ativo com MFA |
 | **SSRF (RN-595)** | Conferência sintática nas duas portas e no gatilho; DNS no cadastro; a cada entrega, todos os endereços resolvidos conferidos e a conexão feita no endereço conferido, sem redirecionamento, com tempo e tamanho limitados |
 | **Segredo** | Gerado no servidor, cifrado na aplicação com AAD da linha (ADR 0023), exibido uma vez; o banco nunca vê o claro; a rotação recifra com troca condicionada ao nonce antigo |
@@ -199,23 +199,31 @@ RF-X11 (PEND-093)
 | CT-X01 | RF-X01, RF-X12, RF-X13, RF-X15: destino, validação e renderização do modelo, prévia, entradas Zod | Unitário | `tests/unit/saida-dominio.test.ts` |
 | CT-X02 | Paridade do destino e do modelo com o banco pelas fixtures | Unitário e banco | `tests/unit/saida-paridade.test.ts`, `qa/banco/saida.sql` (SAI01) |
 | CT-X03 | RF-X02: envio conferido com resolvedor e servidor locais (IP privado recusado sem conexão, IP fixado, 3xx, tempo, tamanho) | Unitário | `tests/unit/http-saida.test.ts` |
-| CT-X04 | RF-X07, RF-X08, RF-X11: etapas do tique com repositório e envio falsos (assinatura, dupla assinatura, escada, definitiva, prazo, recifragem) | Unitário | `tests/unit/jobs-webhooks-saida.test.ts`, `tests/unit/jobs-segredos.test.ts` |
+| CT-X04 | RF-X07, RF-X08, RF-X11: etapas do tique com repositório e envio falsos (assinatura, dupla assinatura, escada, definitiva, prazo, recifragem) | Unitário | `tests/unit/jobs-webhooks-saida.test.ts` (as duas etapas e o tique) |
 | CT-X05 | RF-X03 a RF-X21: dados, casos de uso e Server Actions com o cliente simulado; despacho com modelos | Unitário | `tests/unit/saida-casos-de-uso.test.ts`, `tests/unit/jobs-despacho-e-envio.test.ts` |
 | CT-X06 | Domínios a 100% | Cobertura | `npm run test:cobertura` |
 | CT-X07 | Banco: SAI02 em diante, cada RPC como administrador, auditor, agente, sem MFA e pela Data API; enfileirar, reservar, concluir, RN-597, reenvio, recifragem, trilha sem segredo | Ensaio de banco | `qa/banco/saida.sql` |
-| CT-X08 | Prova 17: sem `20261214100300`, a RPC e o dono gravam destino `http`, IP privado e porta fora da 443, e falham exatamente as SAI05 | Regressão de banco | `qa/banco/provar-regressao.sh` |
+| CT-X08 | Prova 17: sem `20261214100300`, a RPC e o dono gravam IP literal privado, `localhost`, porta fora da 443, credencial na URL e o endereço de metadados, e falham exatamente SAI05a a SAI05h | Regressão de banco | `qa/banco/provar-regressao.sh` |
 | CT-X09 | Entrega real a um receptor público e a fixação do IP atrás do proxy da Vercel | Integração (QA) | preview, a verificar |
 
 ## 12. Impacto na documentação e no release
 
 - Versão 0.13.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
-- `lib/env.ts`, `.env.example` e a CI com `FEEDSM_VERSAO_CHAVE_INTEGRACOES`.
+- `lib/env.ts` e `.env.example` com `FEEDSM_VERSAO_CHAVE_INTEGRACOES` (opcional, padrão 1: a CI não precisa dela).
 - `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md`: contagens, Prova 17, etapas novas do tique, rotação da chave e armadilhas.
 - `docs/00-controle` (premissas a partir de P-160, ADR 0039 proposta, pendências a partir de PEND-100, matriz): texto proposto no relatório, sem edição.
 
 ## 13. Evidências
 
-Preenchidas na entrega.
+Medidas em 2026-12-11, no ramo da spec, com as variáveis fictícias da CI:
+
+- `npm run lint` e `npm run typecheck`: sem erro.
+- `npm test`: 72 arquivos, 1346 testes. `npm run test:cobertura`: 100% de instruções, ramos, funções e linhas no escopo do `vitest.config.ts` (`lib/dominio/**`, `lib/dominio/enderecos.ts` incluído).
+- `npm run build`: sem erro.
+- `npm run db:ensaio`: 52 migrações aplicadas duas vezes, 2017 verificações, 185 de `qa/banco/saida.sql` (SAI01 a SAI09), nenhuma falha.
+- `npm run db:ensaio:regressao`: as dezessete provas; na Prova 17, sem `20261214100300`, falham exatamente SAI05a a SAI05h.
+- `npm run scan`: os quatro scanners limpos. `npm audit --omit=dev --audit-level=critical`: 0 vulnerabilidades.
+- Busca de travessões (R17): nada.
 
 ## 14. Questões em aberto
 
@@ -237,7 +245,13 @@ Preenchidas na entrega.
 
 ## Desvios na implementação
 
-Preenchidos na entrega.
+1. **Contagem da superfície.** A seção 9 previa dezoito Server Actions e dezesseis RPCs; saíram dezesseis ações (dez de webhooks, registros e chamadas em `app/_acoes/integracoes-de-saida.ts`, seis de modelos e regras em `app/_acoes/notificacoes.ts`) e quinze RPCs públicas. A seção 9 foi corrigida.
+2. **Sem URL do registro no corpo do webhook (RF-X07).** Ainda não existe rota de registro em `lib/rotas.ts` (as telas são da Fase 5 seguinte); o corpo leva `{id_evento, tipo, ocorrido_em, instalacao, dados}` e o link entra com a rota, na 0015.
+3. **`devolvida` na conclusão da entrega.** `privado.concluir_entrega_webhook` aceita um quinto resultado, `devolvida`: a linha reservada que o prazo da execução não alcançou volta a `pendente` sem gastar a tentativa e sem contar falha seguida. Sem ele, um tique curto gastaria a escada sem tentar.
+4. **Testes das etapas num arquivo só.** CT-X04 previa `tests/unit/jobs-segredos.test.ts`; os testes da recifragem ficaram em `tests/unit/jobs-webhooks-saida.test.ts`, com a etapa de entrega e o tique. A tabela da seção 11 foi corrigida.
+5. **DNS do canal do Teams.** O envio conferido (RF-X02) serve ao webhook; a URL do Teams continua com a conferência sintática da spec 0013 no cadastro. A conferência de DNS dela entra com o envio ao Teams pelo despacho, na 0015.
+6. **Prova 17 sem o destino `http`.** O check antigo da coluna (`url like 'https://%'`) já recusava `http` antes da spec, com o mesmo 23514; o caso ficou em SAI03b, fora da Prova.
+7. **Porta TypeScript do destino sem o último rótulo numérico.** O `URL` do WHATWG já recusa o host cujo último rótulo é número (lança), então o ramo morto saiu de `motivoDaUrlDeSaida`; o SQL mantém a conferência, e a fixture usa um host com sublinhado para o motivo `host`.
 
 ## Rastreabilidade com os requisitos de produto
 
