@@ -191,9 +191,9 @@ Total: 256 requisitos, 218 no MVP.
 | RF-307 | Painel do agente | MVP | RN-324, RN-746 | EP-16 | não se aplica | Fase 5 | TELA-250, TELA-252 | Fase 5 |
 | RF-308 | Relatório agendado por e-mail | Fase 3 | RN-755 | EP-16 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-320 | Painel de administração | MVP | RN-532, RN-533, RN-543, RN-544 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-200, TELA-239, TELA-240 | CT da spec 0003 |
-| RF-321 | Cadastro de usuários | MVP | RN-042, RN-511, RN-534, RN-616 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-202, TELA-203 | CT da spec 0011 |
-| RF-322 | Convite por e-mail | MVP | RN-505 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-204 | CT da spec 0011 |
-| RF-323 | Importação de usuários por CSV | MVP | RN-513, RN-534 | EP-17 | não se aplica | Fase 5 | TELA-205 | Fase 5 |
+| RF-321 | Cadastro de usuários | MVP | RN-042, RN-511, RN-534, RN-616 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial) | TELA-202, TELA-203 | CT da spec 0011, CT da spec 0012 |
+| RF-322 | Convite por e-mail | MVP | RN-505 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial) | TELA-204 | CT da spec 0011, CT da spec 0012 |
+| RF-323 | Importação de usuários por CSV | MVP | RN-513, RN-534 | EP-17 | não se aplica | spec 0012 (parcial) | TELA-205 | CT da spec 0012 |
 | RF-324 | Estrutura organizacional | MVP | RN-402, RN-534 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-241 | CT da spec 0011 |
 | RF-325 | Grupos de atendimento | MVP | RN-520, RN-521, RN-522 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-206, TELA-207 | CT da spec 0011 |
 | RF-326 | Hierarquia de grupos | MVP | RN-523 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-206 | CT da spec 0011 |
@@ -217,12 +217,12 @@ Total: 256 requisitos, 218 no MVP.
 | RF-344 | Parâmetros gerais | MVP | RN-014, RN-170, RN-544 | EP-17 | não se aplica | Fase 5 | TELA-237, TELA-238 | Fase 5 |
 | RF-345 | Autenticação por e-mail e senha | MVP | RN-500, RN-509, RN-514 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-001, TELA-003, TELA-004, TELA-005, TELA-008, TELA-234 | CT da spec 0003 |
 | RF-346 | SSO ligável com Google e Microsoft Entra ID | MVP | RN-501, RN-502, RN-542 | EP-17 | não se aplica | Fase 5 | TELA-001, TELA-234 | Fase 5 |
-| RF-347 | MFA ligável e recomendado | MVP | RN-504, RN-548 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-002, TELA-006, TELA-007, TELA-026, TELA-200, TELA-234 | CT da spec 0003 |
+| RF-347 | MFA ligável e recomendado | MVP | RN-504, RN-548 | EP-17 | não se aplica | spec 0003 (parcial), spec 0012 (parcial) | TELA-002, TELA-006, TELA-007, TELA-026, TELA-200, TELA-234 | CT da spec 0003, CT da spec 0012 |
 | RF-348 | Primeiro administrador | MVP | RN-545, RN-546, RN-547, RN-548, RN-549 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-005, TELA-006 | CT da spec 0003 |
 | RF-349 | Encerrar sessões de um usuário | MVP | RN-510, RN-511 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-203 | CT da spec 0011 |
 | RF-350 | Configuração da matriz de prioridade | MVP | RN-300, RN-539 | EP-17 | não se aplica | Fase 5 | TELA-221 | Fase 5 |
 | RF-351 | Configuração do kanban | MVP | RN-522, RN-704, RN-705, RN-706, RN-717 | EP-17 | não se aplica | Fase 5 | TELA-223 | Fase 5 |
-| RF-352 | Dados pessoais e LGPD | MVP | RN-543, RN-609, RN-611, RN-612, RN-613, RN-615 | EP-17 | não se aplica | spec 0008 (parcial) | TELA-236 | CT da spec 0008 |
+| RF-352 | Dados pessoais e LGPD | MVP | RN-543, RN-609, RN-611, RN-612, RN-613, RN-615 | EP-17 | não se aplica | spec 0008 (parcial), spec 0012 (parcial) | TELA-236 | CT da spec 0008, CT da spec 0012 |
 | RF-353 | Checklist de go-live | MVP | RN-544, RN-548, RN-650 | EP-17 | não se aplica | Fase 5 | TELA-200, TELA-201 | Fase 5 |
 | RF-354 | Exportar e importar configuração entre instalações | Fase 2 | RN-544 | EP-17 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-355 | Papéis personalizados | Fase 3 | RN-515 | EP-17 | não se aplica | Fase 5 | Fase 3 | Fase 5 |

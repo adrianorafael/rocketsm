@@ -116,6 +116,10 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-091 | **Sempre há um administrador ativo.** O banco recusa revogar, desativar ou anonimizar o último. | Spec 0011. |
 | P-092 | **Encerrar sessões por marca no perfil.** Desativação, troca de papel e pedido do administrador (RF-349) gravam `perfis.sessoes_encerradas_em`; sessão iniciada antes para na próxima consulta por `privado.usuario_ativo()`, que fecha na falha. | Spec 0011. |
 | P-093 | **Cadastro por convite desligado por padrão** em instalação nova (D-004); instalação existente não muda. | Spec 0011. |
+| P-100 | **Repasse da APR de quem é desativado.** Vai ao delegado vigente que cobre a APR; depois, pela RN-415, ao gestor, ao aprovador substituto do item e ao coordenador do grupo padrão; numa CHG, aos gestores de mudança. Ficam fora o solicitante, o beneficiário e quem já aprova o nível. Sem substituto, a APR segue pendente e os administradores são avisados. | Spec 0012, divergências 1 a 3. |
+| P-101 | **Troca de e-mail e MFA.** O link `email_change_new` do Auth vai ao endereço novo pelo provedor da instalação e o perfil segue o Auth por gatilho. Redefinir o MFA da própria conta é recusado; o banco exige aal2 e a reautenticação recente é da tela. | Spec 0012, divergências 4 a 6. |
+| P-102 | **Importação por CSV.** Colunas do painel 3.1 em qualquer ordem, até 2.000 linhas e 512 KiB, só UTF-8. O modo da conta segue `convites_ativos` (RF-322); "criar e atualizar" muda nome, cargo, departamento, localização e gestor; papel amplo só com confirmação; arquivo com erro só entra com "só válidas"; os convites ficam retidos até a liberação. | Spec 0012, divergências 7 a 11. |
+| P-103 | **Categoria de retenção `convites_encerrados`, de 30 dias.** | Spec 0012, divergência 12. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
