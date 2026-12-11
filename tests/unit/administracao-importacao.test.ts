@@ -85,6 +85,7 @@ describe('lerCsvDePessoas (CT-V01)', () => {
     expect(erroDe(lerCsvDePessoas(CABECALHO.replace('grupos', 'times')))).toBe(MI.cabecalho);
     expect(erroDe(lerCsvDePessoas(CABECALHO))).toBe(MI.semLinhas);
     expect(erroDe(lerCsvDePessoas(csv('"aberta')))).toBe(MI.aspas);
+    expect(erroDe(lerCsvDePessoas(csv(pessoa('Jo\uFFFDo', `j${A}x.invalid`))))).toBe(MI.codificacao);
     expect(erroDe(lerCsvDePessoas('é'.repeat(LIMITES_DA_IMPORTACAO.bytes / 2 + 1)))).toBe(MI.grande);
     const muitas = Array.from({ length: LIMITES_DA_IMPORTACAO.linhas + 1 }, (_, i) => pessoa('A', `p${i}${A}x.invalid`));
     expect(erroDe(lerCsvDePessoas(csv(...muitas)))).toBe(MI.linhas);

@@ -110,7 +110,7 @@ describe('criarPortaContas: banir, desbanir, trocar e-mail e fatores (CT-V04, RF
   test('erro sem código nem nome vira desconhecido', async () => {
     await expect((await porta(clienteFalso({ atualizar: { name: '' } }).cliente)).banir('u1')).rejects.toMatchObject({ code: 'desconhecido' });
   });
-  test('troca de e-mail gera o link do novo endereço e manda pelo provedor com chave estável', async () => {
+  test('troca de e-mail gera o link do novo endereço e manda pelo provedor com a chave do link', async () => {
     const f = clienteFalso();
     const e = emailFalso();
     const p = await porta(f.cliente, e.provedor);

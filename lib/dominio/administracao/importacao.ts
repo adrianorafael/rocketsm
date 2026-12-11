@@ -1,7 +1,7 @@
 /**
  * Importação de pessoas por CSV (spec 0012, RF-V10, RF-V12, RF-V13; RF-323,
  * RN-513, painel de administração 3.1). Leitor próprio, sem dependência:
- * UTF-8 com ou sem BOM, ponto e vírgula, aspas duplas (aspas dobradas
+ * UTF-8 com ou sem BOM (outra codificação é recusada), ponto e vírgula, aspas duplas (aspas dobradas
  * dentro), CRLF ou LF, cabeçalho obrigatório com as oito colunas em
  * qualquer ordem. Cada linha passa pelo Zod; o motivo sai em pt-BR
  * ("Linha 14: e-mail inválido"). Departamento, localização, grupos e gestor
@@ -50,6 +50,7 @@ export const MENSAGENS_DA_IMPORTACAO = {
   grande: `O arquivo passa de ${LIMITES_DA_IMPORTACAO.bytes / 1024} KB. Divida em partes menores.`,
   linhas: `O arquivo passa de ${LIMITES_DA_IMPORTACAO.linhas} linhas. Divida em partes menores.`,
   aspas: 'Há aspas sem fechamento no arquivo.',
+  codificacao: 'O arquivo não está em UTF-8. No Excel, salve como "CSV UTF-8".',
   cabecalho: `O cabeçalho precisa ter as colunas ${COLUNAS_DO_CSV.join(';')}, separadas por ponto e vírgula.`,
   semLinhas: 'O arquivo não tem nenhuma pessoa depois do cabeçalho.',
   comErros: 'Há linhas com erro. Corrija o arquivo ou escolha importar só as linhas válidas.',
@@ -144,6 +145,8 @@ export function lerCsvDePessoas(texto: string): Resultado<Previa> {
   if (new TextEncoder().encode(texto).length > LIMITES_DA_IMPORTACAO.bytes) {
     return falha(new ErroDeDominio('entrada_invalida', MENSAGENS_DA_IMPORTACAO.grande));
   }
+  // Arquivo em outra codificação (Windows-1252 do Excel) chega com U+FFFD no lugar dos acentos.
+  if (texto.includes('\uFFFD')) return falha(new ErroDeDominio('entrada_invalida', MENSAGENS_DA_IMPORTACAO.codificacao));
   const registros = lerRegistros(texto.replace(/^﻿/, ''));
   if (registros === null) return falha(new ErroDeDominio('entrada_invalida', MENSAGENS_DA_IMPORTACAO.aspas));
   const [cabecalho, ...dados] = registros;

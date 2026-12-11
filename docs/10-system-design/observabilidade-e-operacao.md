@@ -126,7 +126,6 @@ Dois níveis, para reconciliar RNF-089 (limiar do contrato) com limites-e-custos
 | Item mais antigo de `fila_envios` | 10 min | 15 min | Operador e administrador da instalação | Canal externo do operador; painel técnico | RB-05 |
 | Tique sem execução bem-sucedida | 3 min | 5 min | Operador | Batimento externo (SD-086) | RB-04 |
 | Job de SLA do `pg_cron` sem execução (`cron.job_run_details`) | Não se aplica | 3 min | Operador | Envio direto pelo tique (vigia mútuo, filas-jobs-e-sla.md SD-108) | RB-04 |
-| Etapa `contas` ou `retencao` do tique com falha (`detalhes->'etapas'`), ou pedido de conta `pendente` e liberado há mais tempo que o limiar, ou linha `falhou` em `convites_usuario` e `pendencias_contas` | 15 min ou 1 linha `falhou` | 60 min ou falha em todas as linhas da execução (chave ou Auth fora) | Operador e administrador da instalação | Canal externo do operador; painel técnico | RB-14 |
 | Webhook de saída desativado por falhas (RN-597) | Não se aplica | Ao desativar | Administrador da instalação | E-mail e notificação no app | RB-06 |
 | Taxa de 5xx | 1% em 5 min | 2% em 5 min | Operador | Alerta da Vercel, se o plano oferecer (a verificar em https://vercel.com/docs/observability), senão painel do operador | RB-01, RB-02 |
 | Dump diário (Free) | Atraso de 2 h | Falha ou arquivo vazio | Operador | Canal externo | RB-03 |

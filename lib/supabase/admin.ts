@@ -20,7 +20,8 @@
  *
  * A verificar num projeto (PEND-060, CT-V09): o reenvio de convite pela
  * recuperação de senha, o código `email_exists` na conta criada antes, se o
- * "secure email change" exige também o link do endereço atual, e os fatores.
+ * "secure email change" exige também o link do endereço atual, se um
+ * segundo `generateLink` invalida o primeiro, e os fatores.
  */
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -146,8 +147,9 @@ export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeCo
       lancar(r.error);
       const link = r.data.properties?.action_link;
       if (!link) throw new ErroDoAuth('sem_link');
-      // Mesma chave em toda tentativa do mesmo pedido: o provedor não manda duas vezes.
-      const chave = 'troca-email-' + createHash('sha256').update(`${usuarioId}:${novoEmail}`).digest('hex').slice(0, 32);
+      // Um e-mail por link gerado: a chave é o hash do link (nunca o endereço).
+      // Se um segundo generateLink invalida o primeiro, a verificar (PEND-060).
+      const chave = 'troca-email-' + createHash('sha256').update(link).digest('hex').slice(0, 32);
       const envio = await o.email.enviar({ para: novoEmail, ...mensagemDeTrocaDeEmail(link) }, chave);
       if (envio.tipo === 'falha') throw new ErroDoAuth(`email_${envio.codigo}`);
     },

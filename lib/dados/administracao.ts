@@ -157,7 +157,7 @@ const Importacao = z.object({
 });
 export type Importacao = z.infer<typeof Importacao>;
 
-/** Importa as linhas numa transação (`public.importar_usuarios`, RF-V12); a linha recusada volta com o código. */
+/** Importa as linhas numa transação (`public.importar_usuarios`, RF-V10, RF-V13); a linha recusada volta com o código. */
 export function importarUsuarios(
   cliente: ClienteAdministracao, linhas: readonly LinhaParaImportar[], modo: 'criar' | 'criar_e_atualizar', enviar: boolean,
   confirmacao: boolean, idCorrelacao: string,
@@ -167,7 +167,7 @@ export function importarUsuarios(
   }, Importacao, { '22023': t('entrada_invalida', M.entradaInvalida) });
 }
 
-/** Libera o envio dos convites guardados da importação (`public.liberar_convites`, RF-V13). */
+/** Libera o envio dos convites guardados da importação (`public.liberar_convites`, RF-V11). */
 export function liberarConvites(cliente: ClienteAdministracao, convites: readonly number[], idCorrelacao: string) {
   return chamar(cliente, 'liberar_convites', { p_convites: convites, p_id_correlacao: idCorrelacao },
     z.object({ liberados: z.number().int().min(0) }), { '22023': t('entrada_invalida', M.conviteNaoLiberado) });

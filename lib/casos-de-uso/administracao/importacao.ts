@@ -21,7 +21,7 @@ function porLinha(erros: readonly ErroDeLinha[]): ErroDeLinha[] {
   return [...erros].sort((a, b) => a.linha - b.linha);
 }
 
-/** Prévia (RF-V10): conta as válidas e diz o motivo de cada linha recusada. */
+/** Prévia (RF-V12): conta as válidas e diz o motivo de cada linha recusada. */
 export async function previaDaImportacao(_contexto: ContextoAdministracao, e: Pick<EntradaImportacao, 'texto'>): Promise<Resultado<PreviaFeita>> {
   const p = lerCsvDePessoas(e.texto);
   if (!p.ok) return p;
@@ -31,7 +31,7 @@ export async function previaDaImportacao(_contexto: ContextoAdministracao, e: Pi
 export type ImportacaoFeita = Omit<Importacao, 'erros_por_linha'> & { resumo: string; frases: string[] };
 
 /**
- * Importa (RF-V12): com erro de prévia só com `soValidas`; o relatório junta
+ * Importa (RF-V10, RF-V13): com erro de prévia só com `soValidas`; o relatório junta
  * os erros da prévia e os do banco, por linha.
  */
 export async function importarUsuarios(contexto: ContextoAdministracao, e: EntradaImportacao): Promise<Resultado<ImportacaoFeita>> {
@@ -47,7 +47,7 @@ export async function importarUsuarios(contexto: ContextoAdministracao, e: Entra
   return sucesso({ ...total, resumo: resumoDaImportacao(total), frases: erros.map(fraseDoErro) });
 }
 
-/** Libera o envio dos convites guardados da importação (RF-V13). */
+/** Libera o envio dos convites guardados da importação (RF-V11). */
 export async function liberarConvites(contexto: ContextoAdministracao, e: { convites: number[] }) {
   if (e.convites.length === 0) return falha(new ErroDeDominio('entrada_invalida', M.conviteNaoLiberado));
   return contexto.dados.administracao.liberarConvites(e.convites, contexto.idCorrelacao);

@@ -479,6 +479,8 @@ Todos os jobs são MVP, exceto `cadeia_auditoria` (Fase 2). Horários em `Americ
 | `envios` | Etapa do `tique`; `after()` | 1 min | 15 min | Até 60 s (lote de 50, timeout de 10 s por chamada) | SD-109, unicidade `(id_evento, canal, destino)`, `Message-ID` |
 | `webhooks_saida` | Etapa do `tique` | 1 min | 15 min | Até 60 s (lote de 20) | `id_evento` constante |
 | `antivirus` | Etapa do `tique`; `after()` da confirmação de upload | 1 min | 15 min | Até 30 s por anexo de 25 MB | `anexos.verificacao`; ver ADR 0022 |
+| `retencao` (specs 0008 e 0012) | Etapa do `tique`: as pendências externas da LGPD (Auth Admin e Storage) a cada execução; a retenção por categoria uma vez por dia, depois das 03h15 | 1 min | 15 min | Lote de pendências por execução; retenção em lotes de 500 | Reserva por `reservada_ate`; chave do dia em `execucoes_job` (`retencao_lgpd`) |
+| `contas` (specs 0011 e 0012) | Etapa do `tique`: pedidos de conta, banimento, desbanimento, troca de e-mail e remoção de fatores ao Auth Admin (RB-14) | 1 min | 15 min | Lotes de 20 com reserva de 120 s | `reservado_ate`; conta achada pelo e-mail na repetição; cinco tentativas e `falhou` |
 | `fechamento_automatico` | `pg_cron` `*/15 * * * *` | 15 min | 15 min | Menos de 1 s | Transição só de `resolvido`; lembretes por chave |
 | `lembretes_aprovacao` | Schedule `lembretes` (precisa de canais externos pelo despacho) | 15 min | 15 min (mínimo do Hobby) | Menos de 5 s | `lembretes_enviados` |
 | `expiracao_carrinho` | Schedule `diario-carrinho`, 03h30 | Diária | Diária | Menos de 30 s | Por data; lembretes por chave |

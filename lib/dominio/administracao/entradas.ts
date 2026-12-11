@@ -145,7 +145,7 @@ export const EsquemaExplicarAcesso = z.object({
 export type EntradaExplicarAcesso = z.infer<typeof EsquemaExplicarAcesso>;
 
 // ---------------------------------------------------------------------
-// Spec 0012: troca de e-mail, MFA e importação (RF-V08 a RF-V13)
+// Spec 0012: troca de e-mail, MFA e importação (RF-V08 a RF-V14)
 // ---------------------------------------------------------------------
 
 export const EsquemaTrocarEmail = z.object({ usuarioId: Pessoa, email: Email });

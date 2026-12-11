@@ -204,7 +204,18 @@ RF-V16 (PEND-064)
 
 ## 13. Evidências
 
-Preenchidas no fim da implementação (seção "Desvios na implementação" e relatório).
+Rodadas depois da junção com `origin/claude/vigilant-faraday-fp30fl` (protótipo e `docs/11-design` de outra frente).
+
+| Conferência | Resultado |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` (com as variáveis falsas da CI) | limpos |
+| `npm test` | 63 arquivos, 976 testes, 0 falhas (40 novos da spec 0012: três arquivos novos e um caso em `jobs-contas.test.ts`) |
+| `npm run test:cobertura` | 100% de linhas, ramos, funções e instruções nos domínios incluídos, inclusive `administracao` com o leitor de CSV |
+| `npm run db:ensaio` | 43 migrações, 1639 verificações, 0 falhas (60 de `contas.sql`; `lgpd.sql` com treze categorias) |
+| `npm run db:ensaio:regressao` | as catorze provas passam (a Prova 14 espera exatamente CNT14a a CNT14f) |
+| Scanners da CI, `npm audit --omit=dev --audit-level=critical`, travessão em todo arquivo versionado | limpos (o `scan-doc-sync` é consultivo) |
+| SQL do RB-14 | rodado no banco do ensaio (`rodar.sh --manter`): as duas consultas respondem |
+| CT-V09 (adaptador num projeto hospedado, gatilho em `auth.users`, troca segura de e-mail) | a verificar (PEND-060) |
 
 ## 14. Questões em aberto
 
@@ -232,7 +243,9 @@ Preenchidas no fim da implementação (seção "Desvios na implementação" e re
 4. **Sem provedor de e-mail, a troca fica na fila.** Sem `EMAIL_PROVEDOR_CHAVE_API` e `EMAIL_REMETENTE_PADRAO`, o pedido `trocar_email` falha com `sem_provedor_de_email` e vai a `falhou` depois de cinco tentativas, como qualquer falha da fila (RB-14). O texto do e-mail é simples e fixo em `lib/dominio/administracao/contas.ts` até os modelos de mensagem (RF-340, spec 0013).
 5. **Reenviar o convite também o libera.** `public.reenviar_convite` passou a gravar `envio_liberado = true`: o administrador que reenvia um convite retido da importação quer que ele saia.
 6. **Treze categorias de retenção no ensaio da LGPD.** `qa/banco/lgpd.sql` contava doze categorias (LGP02a, LGP04k, LGP04l); com `convites_encerrados` são treze, e as três verificações foram atualizadas, sem mudar o que provam.
-7. **A ação lê o arquivo até o teto mais um byte.** `previaDaImportacao` e `importarUsuarios` recebem o `File` no campo `arquivo` e o leem com `slice(0, 512 KiB + 1)`: o arquivo maior é recusado pelo domínio com a mensagem de tamanho, sem ler o resto. O limite do corpo da Server Action (1 MB) continua o teto de fora.
+7. **Arquivo fora de UTF-8 é recusado.** O CSV salvo pelo Excel em Windows-1252 chega com U+FFFD no lugar dos acentos; o leitor recusa o arquivo com "O arquivo não está em UTF-8" em vez de gravar nomes corrompidos.
+8. **Chave de idempotência pelo link.** O e-mail da troca usa o hash do link gerado como chave no provedor: um e-mail por link, e o pedido repetido com um link novo sai de novo. Se um segundo `generateLink` invalida o primeiro está a verificar (PEND-060).
+9. **A ação lê o arquivo até o teto mais um byte.** `previaDaImportacao` e `importarUsuarios` recebem o `File` no campo `arquivo` e o leem com `slice(0, 512 KiB + 1)`: o arquivo maior é recusado pelo domínio com a mensagem de tamanho, sem ler o resto. O limite do corpo da Server Action (1 MB) continua o teto de fora.
 
 ## Rastreabilidade com os requisitos de produto
 
