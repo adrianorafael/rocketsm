@@ -28,10 +28,10 @@ function notaPrivada(ini, nome, quando, texto) {
 function editor(privada) {
   const seg = (rotulo, icone, sel, cls) => `<button type="button" class="segmento${sel ? ' ' + cls : ''}" aria-pressed="${sel}">${ic(icone, 16)}${rotulo}</button>`;
   return `<form class="editor-nota${privada ? ' editor-nota--privada' : ''}" onsubmit="return false">
-  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'}" id="ed-ajuda">${privada ? 'Só a equipe de atendimento vai ver.' : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
+  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'} ajuda-editor" id="ed-ajuda">${privada ? `${ic('lock', 16, 'class="so-movel"')}<span>Só a equipe de atendimento vai ver.<span class="so-movel-texto"> Não vai por e-mail nem aparece no portal.</span></span>` : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
   <label class="visualmente-oculto" for="texto-nota">${privada ? 'Nota privada' : 'Resposta ao solicitante'}</label>
   <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="${privada ? 'Escreva uma nota para a equipe.' : 'Escreva para a solicitante.'}"></textarea>
-  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce">Ctrl + Enter envia</span>${privada ? c('Salvar nota privada', { tipo: 'secundario', href: ir('48:10324') }) : c('Enviar resposta para Carla Mendes e 1 pessoa em cópia', { tipo: 'primario', href: ir('142:57853') })}</div>
+  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce atalho-editor">Ctrl + Enter envia</span>${privada ? c('Salvar nota privada', { tipo: 'secundario', href: ir('48:10324') }) : c('Enviar resposta para Carla Mendes e 1 pessoa em cópia', { tipo: 'primario', href: ir('142:57853') })}</div>
 </form>`;
 }
 
@@ -319,7 +319,7 @@ ${secaoRegistro('Tarefas do mesmo item', 'Das tarefas de outros grupos você vê
   <div class="editor-topo" style="padding:8px"><span class="segmentado"><span class="segmento sel-privada">${ic('lock', 16)}Nota privada</span></span><p class="t-legenda c-privado" id="ed-ajuda">Só a equipe de atendimento vai ver.</p></div>
   <label class="visualmente-oculto" for="texto-nota">Nota privada</label>
   <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="Escreva uma nota para a equipe."></textarea>
-  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce">Ctrl + Enter envia</span>${c('Salvar nota privada', { tipo: 'secundario' })}</div>
+  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce atalho-editor">Ctrl + Enter envia</span>${c('Salvar nota privada', { tipo: 'secundario' })}</div>
 </form>
 <div class="lin g-2">${ic('info', 20, 'class="c-secundario"')}<p class="t-corpo-m c-secundario cresce">Tarefas só aceitam nota privada. A conversa com a solicitante acontece no item pai.</p>${c('Responder ao solicitante no RITM0001311', { tipo: 'secundario', icone: 'external-link', href: ir('51:11986') })}</div>
 <div class="lin g-2"><h2 class="t-titulo-4">Linha do tempo</h2><p class="t-legenda c-secundario">Notas desta tarefa. Também aparecem no RITM0001311 para a equipe.</p></div>

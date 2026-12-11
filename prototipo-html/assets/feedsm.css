@@ -345,7 +345,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .conteudo-admin { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding: 24px 24px 40px; }
 .bloco-codigo { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--superficie-rebaixada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); }
 .bloco-codigo pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--texto-primario); }
-.bloco-codigo--segredo { border-color: var(--estado-alerta-borda); border-style: dashed; }
+.bloco-codigo--segredo { border-color: var(--estado-alerta-borda); border-style: dashed; border-width: 2px; }
 .tabela-admin { width: 100%; border: 1px solid var(--borda-sutil); border-radius: var(--radius-m); border-collapse: separate; border-spacing: 0; overflow: hidden; }
 .tabela-admin th { text-align: left; padding: 8px 12px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); }
 .tabela-admin td { padding: 4px 12px; white-space: normal; height: 48px; border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
@@ -356,9 +356,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 .estado-vazio .icone-vazio { width: 56px; height: 56px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
 dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 /* NotaPrivada (faixa sólida no topo), EditorNota com seletor de visibilidade e LinhaTarefa. */
-.nota-privada { background: var(--estado-privado-fundo); border: 1px dashed var(--estado-privado-solido); border-radius: var(--radius-m); overflow: hidden; }
+.nota-privada { background: var(--estado-privado-fundo); border: 2px dashed var(--estado-privado-solido); border-radius: var(--radius-m); overflow: hidden; }
 .nota-privada .faixa-privada { display: flex; align-items: center; gap: 8px; padding: 6px 16px; background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
-.editor-nota--privada { background: var(--estado-privado-fundo); border-color: var(--estado-privado-solido); border-style: dashed; }
+.editor-nota--privada { background: var(--estado-privado-fundo); border-color: var(--estado-privado-solido); border-style: dashed; border-width: 2px; }
 .editor-nota .editor-topo { flex-wrap: nowrap; }
 .segmentado { display: inline-flex; gap: 2px; padding: 2px; background: var(--superficie-rebaixada); border-radius: var(--radius-m); flex: none; }
 .segmento { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-p); background: transparent; color: var(--texto-secundario); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; cursor: pointer; }
@@ -431,6 +431,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .icone-esquerda { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--texto-secundario); }
 
 .barra-movel, .secao-movel, .so-movel, .marca-compacta { display: none; }
+.so-movel-texto { display: none; }
 .marca-completa { display: contents; }
 /* ---------- Abaixo de 1024 px (faixas base e md do handoff, seção 3) ----------
    Navegação em gaveta: barra do aplicativo com menu, cabeçalho do portal reduzido e
@@ -546,9 +547,17 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .tabela-admin td:first-child { display: block; }
   .tabela-admin td:first-child::before, .tabela-admin td[data-rotulo="Ações"]::before { content: none; }
   .tabela-admin td[data-rotulo="Ações"] { display: block; }
-  .editor-nota > .editor-topo, .editor-nota > .editor-base { flex-wrap: wrap !important; }
-  .editor-nota > .editor-topo > p, .editor-nota > .editor-base > p { flex: 1 1 100%; min-width: 0; }
-  .editor-nota > .editor-base > .botao { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
+  /* EditorNotaMovel (componentes.md): controle segmentado na largura do editor, com
+     segmentos de 44 px; aviso completo com cadeado; botão na largura que sobra. */
+  .editor-nota > .editor-topo { flex-direction: column; align-items: stretch; gap: 8px; }
+  .editor-nota .segmentado { display: flex; width: 100%; }
+  .editor-nota .segmento { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; justify-content: center; white-space: normal; text-align: center; }
+  .editor-nota .ajuda-editor { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; }
+  .editor-nota .ajuda-editor > svg { flex: none; margin-top: 2px; }
+  .editor-nota .so-movel-texto { display: inline; }
+  .editor-nota .atalho-editor { display: none; }
+  .editor-nota > .editor-base { flex-wrap: nowrap; }
+  .editor-nota > .editor-base > .botao { flex: 1 1 0; min-width: 0; max-width: 100%; height: auto; min-height: 44px; white-space: normal; justify-content: center; }
   .tabela-admin td > * { justify-self: start; }
   .conteudo-admin [style*="width"], .conteudo-app .campo[style*="width"] { max-width: 100%; }
   .conteudo-admin .controle, .conteudo-app .controle { max-width: 100%; }
