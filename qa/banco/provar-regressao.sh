@@ -81,6 +81,12 @@
 # o administrador pela Data API diz false, aprova a demonstração que a
 # instalação permite e conclui o go-live. Falham exatamente CFG12a, CFG12b
 # e CFG12e.
+#
+# Prova 17, spec 0014 (CT-X03): sem a migração 20261214100300, o destino do
+# webhook de saída não tem guarda: a RPC e o dono do banco gravam IP
+# literal privado, localhost, porta fora da 443, credencial na URL e o
+# endereço de metadados, e falham exatamente as SAI05 (menos a SAI05i, o
+# destino público que continua aceito).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -526,3 +532,30 @@ if [ "$CODIGO16" -eq 0 ] || [ "$FALHAS16" != "$ESPERADAS16" ]; then
   exit 1
 fi
 echo "✅ a demonstração do checklist vem da instalação, não do parâmetro de quem chama, e o ensaio prova"
+
+# Prova 17 (spec 0014, o destino do webhook guardado pelo banco).
+DESTINO="20261214100300_protege_destino_de_webhook.sql"
+ESPERADAS17="SAI05a SAI05b SAI05c SAI05d SAI05e SAI05f SAI05g SAI05h"
+PASTA17="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao17.XXXXXX")"
+chmod 755 "$PASTA17"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA17/"
+rm -f "$PASTA17/$DESTINO"
+[ ! -f "$PASTA17/$DESTINO" ] || { echo "❌ a remoção da Prova 17 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA17"/*.sql
+
+set +e
+SAIDA17="$(MIGRACOES="$PASTA17" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO17=$?
+set -e
+rm -rf "$PASTA17"
+
+FALHAS17="$(printf '%s\n' "$SAIDA17" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA17" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a guarda do destino, falharam: ${FALHAS17:-nenhuma}"
+
+if [ "$CODIGO17" -eq 0 ] || [ "$FALHAS17" != "$ESPERADAS17" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS17" >&2
+  printf '%s\n' "$SAIDA17" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o destino do webhook de saída é guardado pelo banco, também para o dono, e o ensaio prova"
