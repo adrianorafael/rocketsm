@@ -5,10 +5,14 @@
  * o destino. Sem códigos de recuperação no MVP (P-041): o texto manda falar
  * com o administrador. "Voltar para o login" encerra a sessão (POST), senão
  * o login mandaria de volta para cá (spec 0018, divergência 6).
+ *
+ * Sem fator verificado (o administrador removeu o fator, ou o cadastro foi
+ * abandonado), vai ao cadastro, para a pessoa não ficar presa aqui (spec
+ * 0019, RF-G11).
  */
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { destinoDeVolta, destinoOuInicio } from '@/lib/rotas';
+import { comVoltar, destinoDeVolta, destinoOuInicio, rota } from '@/lib/rotas';
 import { exigirSessao } from '@/lib/sessao';
 import { BotaoSair, CabecalhoDeAcesso } from '@/components/acesso/comum';
 import { FormularioSegundoFator } from '@/components/acesso/formulario-segundo-fator';
@@ -19,6 +23,7 @@ export default async function ConfirmarSegundoFator({ searchParams }: { searchPa
   const voltar = destinoDeVolta((await searchParams).voltar);
   const sessao = await exigirSessao({ aceitaAal1: true });
   if (!sessao.autorizacao.mfaExigido || sessao.aal === 'aal2') redirect(destinoOuInicio(voltar));
+  if (!(await sessao.dados.autenticacao.temFatorVerificado())) redirect(comVoltar(rota('configurar-segundo-fator'), voltar));
   return (
     <>
       <CabecalhoDeAcesso titulo="Confirme que é você">Digite o código de 6 dígitos que aparece no seu aplicativo autenticador.</CabecalhoDeAcesso>

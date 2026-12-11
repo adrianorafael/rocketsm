@@ -22,6 +22,37 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.18.0] - 2026-12-11
+
+Spec 0019 (`specs/0019-convite-segundo-fator-e-limites-de-entrada.md`): o restante das telas de entrada que bloqueiam o go-live (PEND-190, PEND-191), os limites de entrada (PEND-197) e as correções da reconferência da 0018 (PEND-207 a PEND-209). Uma migração nova, compatível com a 0.17.2.
+
+### Adicionado
+- Aceite do convite (TELA-005) e do primeiro administrador (TELA-006) em `/aceitar-convite`: senha, aceite obrigatório da política de privacidade com o link para ela e, para o administrador, o aviso e o segundo fator marcado. A página exige conta de convite ou seed com a troca de senha pendente e sessão aberta pelo link do convite nos últimos 15 minutos; convite usado, vencido ou de outra conta mostra "Este convite não vale mais".
+- Cadastro do segundo fator (TELA-007) em `/configurar-segundo-fator`: QR, chave para digitar com "Copiar chave" e o código. Quem tem o segundo fator exigido e nenhum fator vai da confirmação para o cadastro.
+- `public.ler_meu_convite()` e `public.registrar_aceite_da_politica()` (migração `20261218100000`), só para a própria conta de convite ou seed com a troca pendente. O aceite fica na auditoria (`politica_aceita`), uma vez só.
+- Página 403 própria de `/redefinir-senha`, "Este link não vale mais", com "Pedir um novo link".
+
+### Segurança
+- O link do convite e o de definir a senha que o FeedSM manda são montados com o `hashed_token` do Auth para `/confirmar-acesso` (`token_hash` e `type`), sem passar pelo `/verify` do Auth num GET, que leitores de e-mail gastariam (ADR 0044 proposta). O destino do link sai do estado da conta: o convidado que pede "Esqueci minha senha" chega ao aceite do convite.
+- Limite de falhas de login por IP: 30 senhas erradas em 15 minutos bloqueiam o IP antes de chamar o Auth, também para a senha certa; o login certo não zera a conta (PEND-197).
+- Limite de códigos do segundo fator: 10 em 15 minutos por pessoa, na confirmação e no cadastro, zerado no acerto; sem o contador, falha fechada (PEND-197).
+- O aceite da política é gravado antes da senha: se ele falhar, a senha não muda e a troca pendente continua.
+- O fator usado na conclusão do cadastro é sempre o não verificado mais novo, escolhido no servidor; quem já tem fator verificado não cadastra outro pela TELA-007, e a falha ao listar os fatores fecha o cadastro.
+
+### Alterado
+- O 403 fora de `/redefinir-senha` tem texto genérico ("A sua conta não tem acesso a esta página.") e só "Ir para o início" (PEND-208).
+- O primeiro administrador vai ao início (`/`) depois do aceite, não a `/administracao`, que ainda não tem tela (P-263 proposta).
+
+### Corrigido
+- CAT17b do ensaio não passa mais no vazio: o CAT17b0 exige que o RITM da outra pessoa exista; o CAT17e cobre a beneficiária de um só item (PEND-207).
+- A seção 12 da spec 0018 cita as faixas registradas (PEND-209).
+
+### Testes
+- CT-G01 a CT-G08 em `tests/unit/autenticacao-acoes.test.ts` e `tests/unit/supabase-admin.test.ts`; cada barreira foi sabotada e um teste falhou sem ela (spec 0019, seção 13).
+- e2e: Letícia (convite), Ana (primeiro administrador até o segundo fator) e Rita (segundo fator exigido sem fator), convite inválido e malformado, link reusado, nos quatro temas e larguras e em 320 claro e escuro; os dois limites uma vez no fim.
+- 82 arquivos e 1573 testes unitários, cobertura a 100%.
+- `qa/banco/convite.sql` (CNV01a a CNV06a, 16 verificações). Ensaio do banco com 2229 verificações; trinta provas de regressão, sem prova nova (as RPCs novas não recriam função que uma prova remove).
+
 ## [0.17.2] - 2026-12-11
 
 Correções da revisão das telas da spec 0018 (`docs/11-design/revisao-telas-0018.md`, achados 1 a 5 e 8 a 14). Sem migração.

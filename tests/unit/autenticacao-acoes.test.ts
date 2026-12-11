@@ -1,8 +1,9 @@
 // Casos de uso e Server Actions de autenticação (spec 0003: RF-A05 a RF-A12;
-// CT-A13 a CT-A24; spec 0018: CT-E02 a CT-E04, RF-E06 a RF-E08; RN-500, RN-504, RN-508, RN-509, RN-510, RN-547, P-043, CTRL-009, CTRL-026).
+// CT-A13 a CT-A24; spec 0018: CT-E02 a CT-E04, RF-E06 a RF-E08; spec 0019:
+// CT-G01 a CT-G05, RF-G01 a RF-G14; RN-500, RN-504, RN-508, RN-509, RN-510, RN-547, P-043, CTRL-009, CTRL-026).
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';
-import { chamadasDe, criarClienteFalso, USUARIO, type ConfiguracaoFalsa } from './apoio/supabase-falso';
+import { CADASTRO_FALSO, chamadasDe, criarClienteFalso, USUARIO, type ConfiguracaoFalsa } from './apoio/supabase-falso';
 import { LIMITES, MENSAGENS, type RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { ContextoAutenticacao } from '@/lib/casos-de-uso/autenticacao/contexto';
 
@@ -43,6 +44,7 @@ type LimiteFalso = {
   falhar: boolean;
   permitir: (regra: RegraDeLimite, valor: string) => Promise<boolean>;
   zerar: (regra: RegraDeLimite, valor: string) => Promise<void>;
+  bloqueado: (regra: RegraDeLimite, valor: string) => Promise<boolean>;
 };
 function criarLimiteFalso(): LimiteFalso {
   const l: LimiteFalso = {
@@ -59,6 +61,10 @@ function criarLimiteFalso(): LimiteFalso {
       if (l.falhar) throw new Error('banco fora');
       l.contagem.delete(`${regra.prefixo}:${valor}`);
     },
+    async bloqueado(regra, valor) {
+      if (l.falhar) throw new Error('banco fora');
+      return (l.contagem.get(`${regra.prefixo}:${valor}`) ?? 0) >= regra.maximo;
+    },
   };
   return l;
 }
@@ -71,6 +77,7 @@ type Modulos = {
   senha: typeof import('@/lib/casos-de-uso/autenticacao/definir-senha');
   sessoes: typeof import('@/lib/casos-de-uso/autenticacao/encerrar-sessoes');
   fator: typeof import('@/lib/casos-de-uso/autenticacao/verificar-segundo-fator');
+  cadastro: typeof import('@/lib/casos-de-uso/autenticacao/cadastrar-segundo-fator');
   confirmar: typeof import('@/lib/casos-de-uso/autenticacao/confirmar-acesso');
   dados: typeof import('@/lib/dados');
   acoes: typeof import('@/app/_acoes/autenticacao');
@@ -87,6 +94,7 @@ beforeAll(async () => {
     senha: await import('@/lib/casos-de-uso/autenticacao/definir-senha'),
     sessoes: await import('@/lib/casos-de-uso/autenticacao/encerrar-sessoes'),
     fator: await import('@/lib/casos-de-uso/autenticacao/verificar-segundo-fator'),
+    cadastro: await import('@/lib/casos-de-uso/autenticacao/cadastrar-segundo-fator'),
     confirmar: await import('@/lib/casos-de-uso/autenticacao/confirmar-acesso'),
     dados: await import('@/lib/dados'),
     acoes: await import('@/app/_acoes/autenticacao'),
@@ -213,17 +221,17 @@ describe('confirmar o link de recuperação (RF-E08, CT-E04; revisão da 0018, a
   });
 
   test('token_hash de recuperação: verifyOtp; código do fluxo de recuperação: exchangeCodeForSession', async () => {
-    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(true);
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toEqual({ ok: true, destino: 'redefinir-senha' });
     expect(chamadasDe(cliente, 'verifyOtp')).toEqual([[{ token_hash: 'abc123', type: 'recovery' }]]);
     expect(chamadasDe(cliente, 'signOut')).toHaveLength(0);
-    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ codigo: 'c0d1g0-x_y.z' }), AGORA)).toBe(true);
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ codigo: 'c0d1g0-x_y.z' }), AGORA)).toEqual({ ok: true, destino: 'redefinir-senha' });
     expect(chamadasDe(cliente, 'exchangeCodeForSession')).toEqual([['c0d1g0-x_y.z']]);
     expect(chamadasDe(cliente, 'signOut')).toHaveLength(0);
   });
 
   test('código de outro fluxo PKCE (convite, link mágico, OAuth): sessão encerrada e false (achado 3)', async () => {
     for (const tipoDoFluxo of [null, 'signup', 'magiclink', 'invite', 'RECOVERY']) {
-      expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao(), tipoDoFluxo }), link({ codigo: 'c' }), AGORA), String(tipoDoFluxo)).toBe(false);
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao(), tipoDoFluxo }), link({ codigo: 'c' }), AGORA), String(tipoDoFluxo)).toEqual({ ok: false, tipo: 'recovery' });
       expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
     }
     expect(saidaDeLog.join('\n')).toContain('outro_fluxo');
@@ -237,16 +245,16 @@ describe('confirmar o link de recuperação (RF-E08, CT-E04; revisão da 0018, a
       deRecuperacao(AGORA + 61),
       null,
     ]) {
-      expect(await m.confirmar.confirmarAcesso(contexto({ claims }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(false);
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toEqual({ ok: false, tipo: 'recovery' });
       expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
     }
-    expect(await m.confirmar.confirmarAcesso(contexto({ claims: null, erros: { signOut: 'x' } }), link({ codigo: 'c' }), AGORA)).toBe(false);
+    expect((await m.confirmar.confirmarAcesso(contexto({ claims: null, erros: { signOut: 'x' } }), link({ codigo: 'c' }), AGORA)).ok).toBe(false);
     expect(saidaDeLog.join('\n')).toContain('sessao_nao_encerrada');
   });
 
   test('tipo diferente, valor fora do formato, nada no link ou recusa do Auth: false, sem mensagem do Auth', async () => {
     for (const l of [
-      link({ tokenHash: 'abc123', tipo: 'invite' }),
+      link({ tokenHash: 'abc123', tipo: 'magiclink' }),
       link({ tokenHash: 'abc123' }),
       link({ codigo: 'com espaço' }),
       link({ codigo: 'x'.repeat(513) }),
@@ -254,13 +262,13 @@ describe('confirmar o link de recuperação (RF-E08, CT-E04; revisão da 0018, a
       link({}),
     ]) {
       expect(m.confirmar.linkTemFormato(l)).toBe(false);
-      expect(await m.confirmar.confirmarAcesso(contexto(), l, AGORA)).toBe(false);
+      expect((await m.confirmar.confirmarAcesso(contexto(), l, AGORA)).ok).toBe(false);
       expect(chamadasDe(cliente, 'verifyOtp')).toHaveLength(0);
       expect(chamadasDe(cliente, 'exchangeCodeForSession')).toHaveLength(0);
     }
     expect(m.confirmar.linkTemFormato(link({ codigo: 'c' }))).toBe(true);
-    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { verifyOtp: 'otp_expired' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(false);
-    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { exchangeCodeForSession: 'flow_state_not_found' } }), link({ codigo: 'c' }), AGORA)).toBe(false);
+    expect((await m.confirmar.confirmarAcesso(contexto({ erros: { verifyOtp: 'otp_expired' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).ok).toBe(false);
+    expect((await m.confirmar.confirmarAcesso(contexto({ erros: { exchangeCodeForSession: 'flow_state_not_found' } }), link({ codigo: 'c' }), AGORA)).ok).toBe(false);
     expect(saidaDeLog.join('\n')).toContain('flow_state_not_found');
     expect(saidaDeLog.join('\n')).not.toContain('mensagem interna do Auth');
   });
@@ -387,18 +395,6 @@ describe('definir senha (RN-547, RN-508, RN-509, P-043)', () => {
     expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
   });
 
-  test('aceitar convite: sem a marca, 403; o primeiro administrador segue para /administracao (CT-A21)', async () => {
-    usarSessao({ troca_de_senha_pendente: false });
-    expect((await interrupcaoDe(m.acoes.aceitarConvite(null, formulario({ senha: SENHA, confirmacao: SENHA })))).tipo).toBe('forbidden');
-
-    usarSessao({ troca_de_senha_pendente: true, origem: 'convite', papeis: ['solicitante', 'administrador'], mfa_exigido: true }, { aal: 'aal1' });
-    const i = await interrupcaoDe(m.acoes.aceitarConvite(null, formulario({ senha: SENHA, confirmacao: SENHA })));
-    expect(i).toMatchObject({ tipo: 'redirect', destino: '/administracao' });
-
-    usarSessao({ troca_de_senha_pendente: true, origem: 'convite' }, {}, { concluir_definicao_de_senha: { data: false, error: null } });
-    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, formulario({ senha: SENHA, confirmacao: SENHA })))).toMatchObject({ destino: '/' });
-  });
-
   test('redefinir senha: só a sessão do link de recuperação recente (amr recovery há até 15 min); outra recebe 403 (CT-A22, achado 5)', async () => {
     const agora = Math.floor(Date.now() / 1000);
     for (const amr of [
@@ -442,13 +438,13 @@ describe('sair e sair dos outros dispositivos (RN-510, RF-429)', () => {
 
 describe('verificar o segundo fator (RN-504, RF-347)', () => {
   test('código certo: ok; errado: mensagem; sem fator: mensagem própria (CT-A24)', async () => {
-    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), { codigo: '123456' })).toEqual({ ok: true });
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' })).toEqual({ ok: true });
     expect(chamadasDe(cliente, 'challengeAndVerify')).toEqual([[{ factorId: 'f1', code: '123456' }]]);
-    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }], erros: { challengeAndVerify: 'mfa_verification_failed' } }), { codigo: '000000' })).toEqual({
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }], erros: { challengeAndVerify: 'mfa_verification_failed' } }), USUARIO, { codigo: '000000' })).toEqual({
       ok: false,
       mensagem: MENSAGENS.codigoInvalido,
     });
-    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [] }), { codigo: '123456' })).toEqual({ ok: false, mensagem: MENSAGENS.semFatorCadastrado });
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [] }), USUARIO, { codigo: '123456' })).toEqual({ ok: false, mensagem: MENSAGENS.semFatorCadastrado });
   });
 
   test('ação: aceita aal1 com MFA exigido, valida 6 dígitos e vai à volta ou ao início (CT-A24, RF-E06)', async () => {
@@ -468,3 +464,372 @@ function usarSessao(
 ) {
   cliente = criarClienteFalso({ linha, claims: { sub: USUARIO, aal: 'aal2', ...claims }, rpcs, fatores });
 }
+
+// ---------------------------------------------------------------------
+// Spec 0019: convite, cadastro do segundo fator e limites de entrada
+// ---------------------------------------------------------------------
+
+/** Elementos da árvore (sem renderizar componentes), para achar um pelo tipo. */
+function elementos(no: unknown): { type: unknown; props: Record<string, unknown> }[] {
+  if (Array.isArray(no)) return no.flatMap(elementos);
+  const el = no as { type?: unknown; props?: Record<string, unknown> } | null;
+  if (!el || typeof el !== 'object' || !el.props) return [];
+  return [el as { type: unknown; props: Record<string, unknown> }, ...elementos(el.props.children), ...elementos(el.props.acao)];
+}
+function nomeDoTipo(t: unknown): string {
+  return typeof t === 'function' ? t.name : String(t);
+}
+function textos(no: unknown): string {
+  if (typeof no === 'string') return no;
+  if (Array.isArray(no)) return no.map(textos).join(' ');
+  const props = (no as { props?: Record<string, unknown> } | null)?.props;
+  return props ? [props.children, props.titulo, props.texto, props.acao].map(textos).join(' ') : '';
+}
+
+const agoraS = () => Math.floor(Date.now() / 1000);
+const deConvite = (quando = agoraS() - 5) => ({ aal: 'aal1', amr: [{ method: 'invite', timestamp: quando }] });
+const CONVIDADA = { troca_de_senha_pendente: true, origem: 'convite' } as const;
+
+describe('link do convite em /confirmar-acesso (spec 0019, RF-G01 a RF-G03, CT-G01)', () => {
+  const link = (l: Partial<{ codigo: string | null; tokenHash: string | null; tipo: string | null }>) => ({ codigo: null, tokenHash: null, tipo: null, ...l });
+  const AGORA = 2_000_000_000;
+  const claimsDe = (metodo: string, quando = AGORA - 5) => ({ sub: USUARIO, aal: 'aal1', amr: [{ method: metodo, timestamp: quando }] });
+
+  test('convite pendente: verifyOtp com type=invite e destino no aceite', async () => {
+    const r = await m.confirmar.confirmarAcesso(contexto({ claims: claimsDe('invite'), linha: CONVIDADA }), link({ tokenHash: 'abc123', tipo: 'invite' }), AGORA);
+    expect(r).toEqual({ ok: true, destino: 'aceitar-convite' });
+    expect(chamadasDe(cliente, 'verifyOtp')).toEqual([[{ token_hash: 'abc123', type: 'invite' }]]);
+    expect(chamadasDe(cliente, 'signOut')).toHaveLength(0);
+  });
+
+  test('o destino vem da conta, não do link: convidado pendente pelo link de senha vai ao aceite', async () => {
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: claimsDe('recovery'), linha: { troca_de_senha_pendente: true, origem: 'seed' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA))
+      .toEqual({ ok: true, destino: 'aceitar-convite' });
+    // Pendente de origem manual (senha provisória) pelo link de senha: redefinição; pelo link de convite: recusado.
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: claimsDe('recovery'), linha: { troca_de_senha_pendente: true, origem: 'manual' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA))
+      .toEqual({ ok: true, destino: 'redefinir-senha' });
+  });
+
+  test('link de convite para conta que já aceitou, inativa ou sem perfil: sessão encerrada e recusa do tipo convite', async () => {
+    for (const linha of [{ troca_de_senha_pendente: false, origem: 'convite' }, { ...CONVIDADA, ativo: false }, null, { troca_de_senha_pendente: true, origem: 'manual' }]) {
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims: claimsDe('invite'), linha }), link({ tokenHash: 'abc123', tipo: 'invite' }), AGORA), JSON.stringify(linha))
+        .toEqual({ ok: false, tipo: 'invite' });
+      expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+    }
+    expect(saidaDeLog.join('\n')).toContain('sem_destino');
+  });
+
+  test('sem o método invite (ou recovery) recente no amr: recusa (falha fechada, PEND-212 proposta)', async () => {
+    for (const claims of [claimsDe('otp'), claimsDe('password'), claimsDe('invite', AGORA - 15 * 60 - 1), { sub: USUARIO, aal: 'aal1', amr: ['invite'] }]) {
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims, linha: CONVIDADA }), link({ tokenHash: 'abc123', tipo: 'invite' }), AGORA)).toEqual({ ok: false, tipo: 'invite' });
+      expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+    }
+  });
+
+  test('autorização ilegível depois da troca: recusa, com o erro no log', async () => {
+    const c = contexto({ claims: claimsDe('invite'), rpcs: { minha_autorizacao: { data: null, error: { message: 'x' } } } });
+    expect(await m.confirmar.confirmarAcesso(c, link({ tokenHash: 'abc123', tipo: 'invite' }), AGORA)).toEqual({ ok: false, tipo: 'invite' });
+    expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+  });
+
+  test('o tipo declarado: invite só com token_hash; o code é sempre de senha', () => {
+    expect(m.confirmar.tipoDeclarado(link({ tokenHash: 'a', tipo: 'invite' }))).toBe('invite');
+    expect(m.confirmar.tipoDeclarado(link({ codigo: 'c', tipo: 'invite' }))).toBe('recovery');
+    expect(m.confirmar.tipoDeclarado(link({ tipo: 'outro' }))).toBe('recovery');
+  });
+
+  test('ação: convite aceito vai ao aceite; recusado vai ao aviso do convite, não ao da senha', async () => {
+    cliente = criarClienteFalso({ claims: { sub: USUARIO, ...deConvite() }, linha: CONVIDADA });
+    expect(await interrupcaoDe(m.acoes.confirmarAcesso(formulario({ token_hash: 'abc123', type: 'invite' })))).toMatchObject({ destino: '/aceitar-convite' });
+    cliente = criarClienteFalso({ claims: { sub: USUARIO, ...deConvite() }, linha: CONVIDADA, erros: { verifyOtp: 'otp_expired' } });
+    expect(await interrupcaoDe(m.acoes.confirmarAcesso(formulario({ token_hash: 'abc123', type: 'invite' })))).toMatchObject({ destino: '/aceitar-convite?convite=invalido' });
+  });
+
+  test('página: convite malformado vai ao aviso do convite; o bom desenha "Aceitar o convite" e leva o type', async () => {
+    const { default: Pagina } = await import('@/app/(acesso)/confirmar-acesso/page');
+    const abrir = (busca: Record<string, string>) => Pagina({ searchParams: Promise.resolve(busca) });
+    cliente = criarClienteFalso({ claims: null });
+    expect(await interrupcaoDe(abrir({ token_hash: 'com espaço', type: 'invite' }))).toMatchObject({ destino: '/aceitar-convite?convite=invalido' });
+    const arvore = await abrir({ token_hash: 'abc123', type: 'invite' });
+    expect(textos(arvore)).toContain('Aceitar o convite');
+    expect(elementos(arvore).some((e) => e.type === 'input' && e.props.name === 'type' && e.props.value === 'invite')).toBe(true);
+  });
+});
+
+describe('aceitar o convite (spec 0019, RF-G04 a RF-G07, CT-G02)', () => {
+  const RPCS = { registrar_aceite_da_politica: { data: true, error: null }, concluir_definicao_de_senha: { data: true, error: null } };
+  const valido = (extra: Record<string, string> = {}) => formulario({ senha: SENHA, confirmacao: SENHA, politica: 'sim', ...extra });
+
+  test('barreiras: sem a troca pendente, conta de outra origem ou sem link recente: 403 sem gravar nada', async () => {
+    for (const [linha, claims] of [
+      [{ troca_de_senha_pendente: false, origem: 'convite' }, deConvite()],
+      [{ troca_de_senha_pendente: true, origem: 'manual' }, deConvite()],
+      [CONVIDADA, { aal: 'aal1', amr: [{ method: 'password', timestamp: agoraS() }] }],
+      [CONVIDADA, deConvite(agoraS() - 15 * 60 - 5)],
+    ] as const) {
+      usarSessao(linha, claims, RPCS);
+      expect((await interrupcaoDe(m.acoes.aceitarConvite(null, valido()))).tipo, JSON.stringify([linha, claims])).toBe('forbidden');
+      expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
+      expect(chamadasDe(cliente, 'rpc:registrar_aceite_da_politica')).toHaveLength(0);
+    }
+  });
+
+  test('sem a caixa da política: erro no campo, sem gravar a senha nem o aceite', async () => {
+    usarSessao(CONVIDADA, deConvite(), RPCS);
+    expect(await m.acoes.aceitarConvite(null, formulario({ senha: SENHA, confirmacao: SENHA }))).toMatchObject({ ok: false, campos: { politica: MENSAGENS.politicaObrigatoria } });
+    expect(await m.acoes.aceitarConvite(null, valido({ politica: 'nao' }))).toMatchObject({ campos: { politica: MENSAGENS.politicaObrigatoria } });
+    expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
+    expect(chamadasDe(cliente, 'rpc:registrar_aceite_da_politica')).toHaveLength(0);
+  });
+
+  test('o aceite é gravado antes da senha; sem o registro, a senha não é gravada', async () => {
+    usarSessao(CONVIDADA, deConvite(), RPCS);
+    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, valido()))).toMatchObject({ tipo: 'redirect', destino: '/' });
+    const ordem = cliente.chamadas.map((c) => c.metodo).filter((x) => x === 'updateUser' || x.startsWith('rpc:registrar_aceite') || x.startsWith('rpc:concluir'));
+    expect(ordem).toEqual(['rpc:registrar_aceite_da_politica', 'updateUser', 'rpc:concluir_definicao_de_senha']);
+    expect(chamadasDe(cliente, 'rpc:registrar_aceite_da_politica')[0]).toEqual([{ p_ip: '198.51.100.9', p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000002' }]);
+    expect(chamadasDe(cliente, 'rpc:concluir_definicao_de_senha')[0]).toEqual([expect.objectContaining({ p_motivo: 'convite' })]);
+
+    for (const resposta of [{ data: false, error: null }, { data: null, error: { message: 'interno' } }]) {
+      usarSessao(CONVIDADA, deConvite(), { ...RPCS, registrar_aceite_da_politica: resposta });
+      expect(await m.acoes.aceitarConvite(null, valido())).toEqual({ ok: false, mensagem: MENSAGENS.aceiteNaoRegistrado, campos: { politica: MENSAGENS.aceiteNaoRegistrado } });
+      expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
+    }
+    expect(saidaDeLog.join('\n')).not.toContain('interno');
+  });
+
+  test('destino: a volta conferida; com a caixa do segundo fator, o cadastro levando a volta; o primeiro administrador vai ao início (P-263)', async () => {
+    usarSessao(CONVIDADA, deConvite(), RPCS);
+    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, valido({ voltar: '/portais/ti' })))).toMatchObject({ destino: '/portais/ti' });
+    usarSessao({ ...CONVIDADA, origem: 'seed', papeis: ['solicitante', 'administrador'], mfa_exigido: true }, deConvite(), RPCS);
+    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, valido({ segundoFator: 'sim', voltar: '/portais/ti' }))))
+      .toMatchObject({ destino: '/configurar-segundo-fator?voltar=%2Fportais%2Fti' });
+    usarSessao({ ...CONVIDADA, origem: 'seed', papeis: ['solicitante', 'administrador'] }, deConvite(), RPCS);
+    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, valido()))).toMatchObject({ destino: '/' });
+  });
+
+  test('a sessão do link de senha também aceita o convite (o convidado que pediu "Esqueci minha senha")', async () => {
+    usarSessao(CONVIDADA, { aal: 'aal1', amr: [{ method: 'recovery', timestamp: agoraS() - 30 }] }, RPCS);
+    expect(await interrupcaoDe(m.acoes.aceitarConvite(null, valido()))).toMatchObject({ tipo: 'redirect', destino: '/' });
+  });
+
+  test('página: TELA-005 com o convite lido; TELA-006 para o primeiro administrador; aviso de convite inválido', async () => {
+    const { default: Pagina } = await import('@/app/(acesso)/aceitar-convite/page');
+    const abrir = (busca: Record<string, string> = {}) => Pagina({ searchParams: Promise.resolve(busca) });
+    const convite = (primeiro: boolean, convidadoPor: string | null = 'Marcos Oliveira', instalacao: string | null = 'Central de TI da Aurora Alimentos') => ({
+      ler_meu_convite: { data: [{ nome: 'Letícia Souza', email: 'leticia@exemplo.com.br', instalacao, convidado_por: convidadoPor, primeiro_administrador: primeiro }], error: null },
+    });
+
+    cliente = criarClienteFalso({ claims: null });
+    expect(nomeDoTipo((await abrir({ convite: 'invalido' })).type)).toBe('ConviteInvalido');
+
+    usarSessao(CONVIDADA, deConvite(), convite(false));
+    const t005 = await abrir({ voltar: '/portais/ti' });
+    expect(textos(t005)).toContain('Boas-vindas, Letícia');
+    expect(textos(t005)).toContain('Marcos Oliveira convidou você para a Central de TI da Aurora Alimentos.');
+    const form = elementos(t005).find((e) => nomeDoTipo(e.type) === 'FormularioAceitarConvite');
+    expect(form?.props).toMatchObject({ email: 'leticia@exemplo.com.br', primeiroAdministrador: false, voltar: '/portais/ti' });
+
+    usarSessao(CONVIDADA, deConvite(), convite(false, null, null));
+    expect(textos(await abrir())).toContain('Você recebeu um convite para o FeedSM.');
+
+    usarSessao({ ...CONVIDADA, origem: 'seed' }, deConvite(), convite(true, null));
+    const t006 = await abrir();
+    expect(textos(t006)).toContain('Configure o acesso de administrador');
+    expect(elementos(t006).find((e) => nomeDoTipo(e.type) === 'FormularioAceitarConvite')?.props.primeiroAdministrador).toBe(true);
+
+    // Link vencido, convite que não se lê: o aviso.
+    usarSessao(CONVIDADA, deConvite(agoraS() - 3600), convite(false));
+    expect(nomeDoTipo((await abrir()).type)).toBe('ConviteInvalido');
+    usarSessao(CONVIDADA, deConvite(), { ler_meu_convite: { data: [], error: null } });
+    expect(nomeDoTipo((await abrir()).type)).toBe('ConviteInvalido');
+    // Sem a troca pendente, segue; pendente de outra origem, a TELA-008.
+    usarSessao({ troca_de_senha_pendente: false, origem: 'convite' }, deConvite());
+    expect(await interrupcaoDe(abrir({ voltar: '/portais/ti' }))).toMatchObject({ destino: '/portais/ti' });
+    usarSessao({ troca_de_senha_pendente: true, origem: 'manual' }, deConvite());
+    expect(await interrupcaoDe(abrir())).toMatchObject({ destino: '/trocar-senha' });
+  });
+
+  test('leitura do convite: formato estrito, uma linha no máximo', async () => {
+    const ler = (data: unknown) => m.dados.criarAcessoDados(criarClienteFalso({ rpcs: { ler_meu_convite: { data, error: null } } })).autenticacao.lerMeuConvite();
+    await expect(ler([{ nome: 'a', email: 'b', instalacao: null, convidado_por: null, primeiro_administrador: false, extra: 1 }])).rejects.toThrow();
+    await expect(ler([1, 2])).rejects.toThrow();
+    await expect(m.dados.criarAcessoDados(criarClienteFalso({ rpcs: { ler_meu_convite: { data: null, error: { message: 'x' } } } })).autenticacao.lerMeuConvite()).rejects.toThrow();
+    expect(await ler([])).toBeNull();
+  });
+});
+
+describe('cadastro do segundo fator (spec 0019, RF-G08 a RF-G11, CT-G03)', () => {
+  const NAO_VERIFICADO = (id: string, criado: string) => ({ id, factor_type: 'totp', status: 'unverified', created_at: criado });
+  const VERIFICADO = { id: 'f-ok', factor_type: 'totp', status: 'verified', created_at: '2026-12-01T00:00:00Z' };
+  const AGORA = new Date('2026-12-11T12:00:00Z');
+
+  test('preparo: remove os não verificados e cadastra com nome único; QR recodificado e a chave', async () => {
+    const r = await m.cadastro.prepararCadastro(contexto({ todos: [NAO_VERIFICADO('velho', '2026-12-10T00:00:00Z')] }), AGORA);
+    expect(chamadasDe(cliente, 'unenroll')).toEqual([[{ factorId: 'velho' }]]);
+    expect(chamadasDe(cliente, 'enroll')).toEqual([[{ factorType: 'totp', friendlyName: 'Autenticador 2026-12-11T12:00:00.000Z', issuer: 'FeedSM' }]]);
+    expect(r).toEqual({ tipo: 'cadastro', qr: `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>')}`, chave: CADASTRO_FALSO.totp.secret });
+    expect(saidaDeLog.join('\n')).not.toContain(CADASTRO_FALSO.totp.secret);
+  });
+
+  test('barreira: com fator verificado não cadastra outro; lista em falha não cadastra (falha fechada)', async () => {
+    expect(await m.cadastro.prepararCadastro(contexto({ todos: [VERIFICADO, NAO_VERIFICADO('n', '2026-12-10T00:00:00Z')] }), AGORA)).toEqual({ tipo: 'ja_tem_fator' });
+    expect(chamadasDe(cliente, 'enroll')).toHaveLength(0);
+    expect(chamadasDe(cliente, 'unenroll')).toHaveLength(0);
+    for (const config of [{ erros: { listFactors: 'x' } }, { todos: null }] as const) {
+      expect(await m.cadastro.prepararCadastro(contexto(config), AGORA)).toEqual({ tipo: 'indisponivel' });
+      expect(chamadasDe(cliente, 'enroll')).toHaveLength(0);
+    }
+  });
+
+  test('cadastro recusado, QR ou chave fora do formato: indisponível; remoção que falha só vai ao log', async () => {
+    expect(await m.cadastro.prepararCadastro(contexto({ erros: { enroll: 'mfa_factor_name_conflict' } }), AGORA)).toEqual({ tipo: 'indisponivel' });
+    for (const cadastro of [
+      null,
+      { id: 'x', totp: { qr_code: '<svg/>', secret: CADASTRO_FALSO.totp.secret } },
+      { id: 'x', totp: { qr_code: 'data:image/svg+xml;utf-8,<script>1</script>', secret: CADASTRO_FALSO.totp.secret } },
+      { id: 'x', totp: { qr_code: CADASTRO_FALSO.totp.qr_code, secret: 'minúscula e curta' } }, // scan-secrets:allow (chave inválida de teste)
+    ]) {
+      expect(await m.cadastro.prepararCadastro(contexto({ cadastro }), AGORA)).toEqual({ tipo: 'indisponivel' });
+    }
+    const r = await m.cadastro.prepararCadastro(contexto({ todos: [NAO_VERIFICADO('n', '2026-12-10T00:00:00Z')], erros: { unenroll: 'x' } }), AGORA);
+    expect(r.tipo).toBe('cadastro');
+    expect(saidaDeLog.join('\n')).toContain('fator_nao_removido');
+  });
+
+  test('conclusão: o fator é o não verificado mais novo, escolhido no servidor; sucesso zera o limite', async () => {
+    limite.contagem.set(`segundo_fator:${USUARIO}`, 3);
+    const c = contexto({ todos: [NAO_VERIFICADO('antigo', '2026-12-10T00:00:00Z'), NAO_VERIFICADO('novo', '2026-12-11T00:00:00Z')] });
+    expect(await m.cadastro.concluirCadastro(c, USUARIO, { codigo: '123456' })).toEqual({ ok: true });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toEqual([[{ factorId: 'novo', code: '123456' }]]);
+    expect(limite.contagem.has(`segundo_fator:${USUARIO}`)).toBe(false);
+  });
+
+  test('conclusão sem fator a verificar, com fator verificado, código errado ou lista em falha', async () => {
+    expect(await m.cadastro.concluirCadastro(contexto({ todos: [] }), USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.cadastroDoFatorExpirou });
+    expect(await m.cadastro.concluirCadastro(contexto({ todos: [VERIFICADO, NAO_VERIFICADO('n', '2026-12-11T00:00:00Z')] }), USUARIO, { codigo: '123456' }))
+      .toMatchObject({ mensagem: MENSAGENS.cadastroDoFatorExpirou });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(0);
+    expect(await m.cadastro.concluirCadastro(contexto({ todos: [NAO_VERIFICADO('n', '2026-12-11T00:00:00Z')], erros: { challengeAndVerify: 'mfa_verification_failed' } }), USUARIO, { codigo: '000000' }))
+      .toEqual({ ok: false, mensagem: MENSAGENS.codigoInvalido, campos: { codigo: MENSAGENS.codigoInvalido } });
+    expect(await m.cadastro.concluirCadastro(contexto({ erros: { listFactors: 'x' } }), USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.segundoFatorIndisponivel });
+  });
+
+  test('ação: valida os 6 dígitos e vai à volta; página manda quem já tem fator à confirmação ou ao destino', async () => {
+    usarSessao({ mfa_exigido: true }, { aal: 'aal1' });
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, todos: [NAO_VERIFICADO('n', '2026-12-11T00:00:00Z')] });
+    expect(await m.acoes.cadastrarSegundoFator(null, formulario({ codigo: 'abc' }))).toMatchObject({ mensagem: MENSAGENS.codigoFormato });
+    expect(await interrupcaoDe(m.acoes.cadastrarSegundoFator(null, formulario({ codigo: '123456', voltar: '/portais/ti' })))).toMatchObject({ destino: '/portais/ti' });
+
+    const { default: Pagina } = await import('@/app/(acesso)/configurar-segundo-fator/page');
+    const abrir = (busca: Record<string, string> = {}) => Pagina({ searchParams: Promise.resolve(busca) });
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, fatores: [{ id: 'f1' }] });
+    expect(await interrupcaoDe(abrir({ voltar: '/portais/ti' }))).toMatchObject({ destino: '/confirmar-segundo-fator?voltar=%2Fportais%2Fti' });
+    cliente = criarClienteFalso({ linha: {}, claims: { sub: USUARIO, aal: 'aal2' }, fatores: [{ id: 'f1' }] });
+    expect(await interrupcaoDe(abrir())).toMatchObject({ destino: '/' });
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, erros: { listFactors: 'x' } });
+    expect(textos(await abrir())).toContain('Não foi possível preparar o cadastro');
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, fatores: [] });
+    const pagina = await abrir({ voltar: '/portais/ti' });
+    expect(textos(pagina)).toContain('A sua empresa exige um segundo fator');
+    expect(elementos(pagina).find((e) => nomeDoTipo(e.type) === 'FormularioCadastroFator')?.props).toMatchObject({ chave: CADASTRO_FALSO.totp.secret, voltar: '/portais/ti' });
+    cliente = criarClienteFalso({ linha: {}, claims: { sub: USUARIO, aal: 'aal1' }, fatores: [] });
+    expect(textos(await abrir())).toContain('Proteja a sua conta com um segundo fator');
+  });
+
+  test('quem tem o segundo fator exigido e nenhum fator não fica preso na confirmação (RF-G11)', async () => {
+    const { default: Pagina } = await import('@/app/(acesso)/confirmar-segundo-fator/page');
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, fatores: [] });
+    expect(await interrupcaoDe(Pagina({ searchParams: Promise.resolve({ voltar: '/portais/ti' }) }))).toMatchObject({ destino: '/configurar-segundo-fator?voltar=%2Fportais%2Fti' });
+  });
+});
+
+describe('limites de entrada (spec 0019, RF-G12 e RF-G13, CT-G04; PEND-197)', () => {
+  test('regras: 30 falhas por IP e 10 códigos por pessoa, em 15 minutos', () => {
+    expect(LIMITES.loginFalhaIp).toEqual({ prefixo: 'login_falha_ip', maximo: 30, janelaSegundos: 900 });
+    expect(LIMITES.segundoFator).toEqual({ prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 900 });
+  });
+
+  test('login por IP: 30 falhas com e-mails diferentes bloqueiam o IP, mesmo com a senha certa, sem chamar o Auth', async () => {
+    const c = contexto({ erros: { signInWithPassword: 'invalid_credentials' } }); // scan-secrets:allow (código de erro do Auth)
+    for (let i = 0; i < 30; i++) expect(await m.entrar.entrar(c, { email: `p${i}@exemplo.com.br`, senha: 'x' })).toEqual({ ok: false, mensagem: MENSAGENS.credenciaisInvalidas });
+    expect(limite.contagem.get('login_falha_ip:203.0.113.7')).toBe(30);
+    const c2 = contexto();
+    expect(await m.entrar.entrar(c2, { email: 'nova@exemplo.com.br', senha: SENHA })).toEqual({ ok: false, mensagem: MENSAGENS.muitasTentativas });
+    expect(chamadasDe(cliente, 'signInWithPassword')).toHaveLength(0);
+    expect(saidaDeLog.join('\n')).toContain('limite_ip');
+    // Outro IP continua entrando.
+    const c3 = { ...contexto(), ip: '203.0.113.8' };
+    expect(await m.entrar.entrar(c3, { email: 'nova@exemplo.com.br', senha: SENHA })).toEqual({ ok: true });
+  });
+
+  test('o login certo não apaga as falhas do IP; só a falha conta; IP ausente conta como desconhecido', async () => {
+    limite.contagem.set('login_falha_ip:203.0.113.7', 5);
+    expect(await m.entrar.entrar(contexto(), { email: 'ana@exemplo.com.br', senha: SENHA })).toEqual({ ok: true });
+    expect(limite.contagem.get('login_falha_ip:203.0.113.7')).toBe(5);
+    await m.entrar.entrar({ ...contexto({ erros: { signInWithPassword: 'invalid_credentials' } }), ip: null }, { email: 'ana@exemplo.com.br', senha: 'x' }); // scan-secrets:allow (código de erro do Auth)
+    expect(limite.contagem.get('login_falha_ip:desconhecido')).toBe(1);
+  });
+
+  test('falha ao contar a falha do IP: a resposta continua a da credencial, com aviso no log', async () => {
+    const c = contexto({ erros: { signInWithPassword: 'invalid_credentials' } }); // scan-secrets:allow (código de erro do Auth)
+    const permitir = limite.permitir;
+    limite.permitir = async (regra, valor) => {
+      if (regra.prefixo === 'login_falha_ip') throw new Error('banco fora');
+      return permitir(regra, valor);
+    };
+    expect(await m.entrar.entrar(c, { email: 'ana@exemplo.com.br', senha: 'x' })).toEqual({ ok: false, mensagem: MENSAGENS.credenciaisInvalidas });
+    expect(saidaDeLog.join('\n')).toContain('falha_nao_contada');
+  });
+
+  test('código do segundo fator: o 11º em 15 minutos é recusado sem chamar o Auth; o certo zera', async () => {
+    const c = contexto({ fatores: [{ id: 'f1' }], erros: { challengeAndVerify: 'mfa_verification_failed' } });
+    for (let i = 0; i < 10; i++) expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '000000' })).toMatchObject({ mensagem: MENSAGENS.codigoInvalido });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).toEqual({ ok: false, mensagem: MENSAGENS.muitosCodigos, campos: { codigo: MENSAGENS.muitosCodigos } });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(10);
+    // O limite é da pessoa: o cadastro do fator usa a mesma chave.
+    expect(await m.cadastro.concluirCadastro(contexto({ todos: [{ id: 'n', factor_type: 'totp', status: 'unverified', created_at: 'x' }] }), USUARIO, { codigo: '123456' }))
+      .toMatchObject({ mensagem: MENSAGENS.muitosCodigos });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(0);
+    limite.contagem.set(`segundo_fator:${USUARIO}`, 2);
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' })).toEqual({ ok: true });
+    expect(limite.contagem.has(`segundo_fator:${USUARIO}`)).toBe(false);
+  });
+
+  test('limitador fora do ar: o código não é conferido (falha fechada); zerar que falha não muda a resposta', async () => {
+    limite.falhar = true;
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.segundoFatorIndisponivel });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(0);
+    limite.falhar = false;
+    limite.zerar = async () => { throw new Error('banco fora'); };
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' })).toEqual({ ok: true });
+    expect(saidaDeLog.join('\n')).toContain('limite_nao_zerado');
+  });
+
+  test('ação: a chave do limite é o sub da sessão, nunca algo do formulário', async () => {
+    usarSessao({ mfa_exigido: true }, { aal: 'aal1' }, undefined, [{ id: 'f1' }]);
+    await interrupcaoDe(m.acoes.verificarSegundoFator(null, formulario({ codigo: '123456', usuario: 'outra-pessoa' })));
+    expect([...limite.contagem.keys()]).toEqual([]);
+    cliente = criarClienteFalso({ linha: { mfa_exigido: true }, claims: { sub: USUARIO, aal: 'aal1' }, fatores: [{ id: 'f1' }], erros: { challengeAndVerify: 'x' } });
+    await m.acoes.verificarSegundoFator(null, formulario({ codigo: '123456', usuario: 'outra-pessoa' }));
+    expect([...limite.contagem.keys()]).toEqual([`segundo_fator:${USUARIO}`]);
+  });
+});
+
+describe('403 genérico e o da senha (spec 0019, RF-G14, PEND-208)', () => {
+  test('o 403 comum não fala de link; o de /redefinir-senha fala e oferece pedir outro', async () => {
+    const telas = await import('@/lib/casos-de-uso/portal/telas');
+    expect(telas.TEXTO_DO_403).not.toMatch(/link|senha/i);
+    const raiz = (await import('@/app/forbidden')).default();
+    const entrada = (await import('@/app/(acesso)/forbidden')).default();
+    for (const arvore of [raiz, entrada]) {
+      expect(textos(arvore)).toContain(telas.TEXTO_DO_403);
+      expect(elementos(arvore).some((e) => e.props.href === '/')).toBe(true);
+      expect(textos(arvore)).not.toContain('Pedir um novo link');
+      expect(elementos(arvore).some((e) => e.props.href === '/recuperar-acesso')).toBe(false);
+    }
+    const senha = (await import('@/app/(acesso)/redefinir-senha/forbidden')).default();
+    expect(textos(senha)).toContain('Este link não vale mais');
+    expect(elementos(senha).some((e) => e.props.href === '/recuperar-acesso')).toBe(true);
+  });
+});

@@ -143,7 +143,7 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 
 - Versão 0.17.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
 - `README.md` (telas de entrada), `AGENTS.md` (armadilhas novas), `docs/manutencao.md` (modelo de e-mail e Redirect URLs).
-- `docs/00-controle`: a ADR 0043, P-240 a P-244 e PEND-190 a PEND-196 foram registradas pelo orquestrador (commit `6487b59`), por pedido dele, não pela implementação. As correções da revisão (0.17.2) propõem P-245 a P-259, PEND-197 a PEND-209 e a emenda da ADR 0043 só no relatório, sem editar `docs/00-controle`.
+- `docs/00-controle`: a ADR 0043, P-240 a P-244 e PEND-190 a PEND-196 foram registradas pelo orquestrador (commit `6487b59`), por pedido dele, não pela implementação. As correções da revisão (0.17.2) foram registradas depois pelo orquestrador como P-245 a P-251, PEND-197 a PEND-206 e a emenda da ADR 0043; a reconferência delas registrou PEND-207 a PEND-209. A implementação não editou `docs/00-controle` (correção desta seção pela spec 0019, RF-G16).
 
 ## 13. Evidências
 

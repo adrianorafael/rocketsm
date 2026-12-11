@@ -619,13 +619,18 @@ reset role;
 -- ---------------------------------------------------------------------
 select set_config('cat.num_req1', (select numero from public.tarefas where id = current_setting('cat.req1')::bigint), false);
 select set_config('cat.num_req_hel', (select numero from public.tarefas where id = current_setting('cat.req_hel')::bigint), false);
+-- Os ids dos RITM saem do dono (PEND-207): lidos pela sessão da Helena, a
+-- lista viria vazia e a verificação dos beneficiários passaria no vazio.
+select set_config('cat.ritms_req1', (select array_agg(t.id)::text from public.tarefas t where t.pai_id = current_setting('cat.req1')::bigint), false);
+select teste.ok('CAT17b0 a REQ da Ana tem RITM com beneficiario (a CAT17b nao passa no vazio)',
+  (select count(*) from public.itens_requisicao ir where ir.id = any (current_setting('cat.ritms_req1')::bigint[]) and ir.beneficiario_id is not null) > 0);
 select teste.como(:'helena'); set role authenticated;
 select teste.ok('CAT17a solicitante nao le a REQ de outra pessoa pelo numero',
   (select count(*) from public.tarefas where numero = current_setting('cat.num_req1') and tipo = 'requisicao') = 0);
 select teste.ok('CAT17b nem os RITM dela, nem os beneficiarios',
   (select count(*) from public.tarefas where pai_id = current_setting('cat.req1')::bigint) = 0
   and (select count(*) from public.itens_requisicao ir
-        where ir.id in (select t.id from public.tarefas t where t.pai_id = current_setting('cat.req1')::bigint)) = 0);
+        where ir.id = any (current_setting('cat.ritms_req1')::bigint[])) = 0);
 select teste.ok('CAT17c gemeo: a solicitante le a propria REQ pelo numero, com os RITM',
   (select count(*) from public.tarefas where numero = current_setting('cat.num_req_hel') and tipo = 'requisicao') = 1
   and (select count(*) from public.tarefas where pai_id = current_setting('cat.req_hel')::bigint and tipo = 'item_requisicao') > 0);
@@ -634,6 +639,16 @@ select teste.como(:'ana'); set role authenticated;
 select teste.ok('CAT17d e o contrario: Ana nao le a REQ da Helena pelo numero',
   (select count(*) from public.tarefas where numero = current_setting('cat.num_req_hel')) = 0
   and (select count(*) from public.tarefas where numero = current_setting('cat.num_req1')) = 1);
+reset role;
+-- PEND-207: o beneficiário de um item lê o próprio RITM, e não os RITM dos
+-- outros beneficiários do mesmo pedido.
+select teste.como(:'bruno'); set role authenticated;
+select teste.ok('CAT17e beneficiario de um item le o proprio RITM, nao os dos outros',
+  (select count(*) from public.tarefas t where t.pai_id = current_setting('cat.req1')::bigint) = 1
+  and (select count(*) from public.itens_requisicao ir
+        where ir.id = any (current_setting('cat.ritms_req1')::bigint[]) and ir.beneficiario_id = :'bruno') = 1
+  and (select count(*) from public.itens_requisicao ir
+        where ir.id = any (current_setting('cat.ritms_req1')::bigint[]) and ir.beneficiario_id <> :'bruno') = 0);
 reset role;
 select set_config('request.jwt.claims', '', false);
 

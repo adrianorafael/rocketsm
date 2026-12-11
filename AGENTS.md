@@ -131,6 +131,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - A TELA-018 só abre a REQ do portal da moldura e da própria pessoa (solicitante ou beneficiária de algum item); a lista de Minhas solicitações só mostra a REQ do portal em que foi pedida. A RLS deixa atendente, gestor, administrador e auditor lerem mais: a tela do solicitante filtra no caso de uso (CAT17 prova que solicitante comum não lê a REQ de outro pelo número).
 - Senha nova conta bytes UTF-8 (teto de 72, `TETO_DA_SENHA_EM_BYTES`), e os campos não têm `maxLength`: o navegador cortaria a frase colada sem aviso.
 - O e2e sobe um Postgres 16 local temporário (initdb do sistema, como `user postgres` quando roda como root) só com `public.eventos_limite`, porque o login passa pelo limite de taxa em `lib/dados/limite.ts`; sem ele, o login falha fechado. O Auth falso conhece três pessoas (`EMAILS`, `SENHA_E2E`): Carla sem MFA, Marcos com fator (`CODIGO_TOTP_E2E`) e Pedro com troca pendente; o link `LINK_DE_RECUPERACAO_E2E` abre sessão de recuperação da Carla. O axe só roda com o `<title>` presente e parado (PEND-169).
+- O link do convite e o de definir a senha (spec 0019) são montados pelo FeedSM com o `hashed_token` do `generateLink` (`linkDe` em `lib/supabase/admin.ts`): `<site>/confirmar-acesso?token_hash=...&type=invite` ou `recovery`. Nunca mande o `action_link`: ele passa pelo `/verify` do Auth num GET e volta com o token no fragmento. O destino do link sai de `destinoDoLink` (`lib/dominio/autenticacao.ts`) pelo estado da conta, não pelo tipo: convidado com a troca pendente vai a `/aceitar-convite` mesmo pelo link de recuperação.
+- O aceite da política (RF-G07) é gravado na auditoria por `public.registrar_aceite_da_politica` ANTES de `definirSenha`: se a senha fosse gravada primeiro e o aceite falhasse, a troca pendente já teria caído e a pessoa entraria sem aceite. O portão de `/aceitar-convite` é `invite` recente no `amr` (`sessaoDeLinkRecente`), que o `AMRMethods` do auth-js não lista: a verificar (PEND-212 proposta); nunca afrouxe para `otp`.
+- O fator TOTP não verificado é sempre escolhido no servidor (o mais novo de `listFactors().all`), nunca vindo do formulário; o cadastro falha fechado se a lista falha, e quem já tem fator verificado não cadastra outro pela TELA-007. Confirmação e cadastro gastam a mesma chave `segundo_fator:<usuario>` (10 em 15 min), zerada no acerto.
+- O limite do login por IP (`login_falha_ip`) só lê (`bloqueado`) antes do Auth e só conta (`permitir`) na senha errada; nunca o zere no acerto. Sem cabeçalho de IP, todos caem em `desconhecido`.
+- Na spec 0019 os requisitos e casos são RF-G e CT-G (a spec 0001 já usa RF-F e CT-F). O e2e ganhou Letícia (convite), Ana (seed, primeiro administrador, MFA exigido) e Rita (MFA exigido sem fator); os links `LINK_DE_CONVITE_E2E` e `LINK_DO_PRIMEIRO_ADMIN_E2E` abrem sessão com `invite` no `amr`, e o Auth falso conhece `POST` e `DELETE /factors` com a chave `CHAVE_TOTP_E2E`. O teste dos limites (`limitesDeEntrada`) usa IPs próprios no `x-vercel-forwarded-for` e roda uma vez só, no fim.
 
 ## Comandos
 
@@ -141,7 +146,7 @@ npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
 NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal contra um Supabase falso (spec 0015)
-npm run db:ensaio                # migrações + 2211 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 2229 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # trinta provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 

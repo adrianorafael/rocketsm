@@ -54,8 +54,14 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       gravarSenha: (senha: string) => autenticacao.gravarSenha(cliente, senha),
       renovarSessao: () => autenticacao.renovarSessao(cliente),
       trocarCodigoPorSessao: (codigo: string) => autenticacao.trocarCodigoPorSessao(cliente, codigo),
-      verificarLinkDeRecuperacao: (tokenHash: string) => autenticacao.verificarLinkDeRecuperacao(cliente, tokenHash),
+      verificarLinkDoEmail: (tokenHash: string, tipo: 'recovery' | 'invite') => autenticacao.verificarLinkDoEmail(cliente, tokenHash, tipo),
       verificarCodigoTotp: (codigo: string) => autenticacao.verificarCodigoTotp(cliente, codigo),
+      listarFatores: () => autenticacao.listarFatores(cliente),
+      removerFator: (fatorId: string) => autenticacao.removerFator(cliente, fatorId),
+      cadastrarFatorTotp: (nome: string) => autenticacao.cadastrarFatorTotp(cliente, nome),
+      verificarCodigoDoFator: (fatorId: string, codigo: string) => autenticacao.verificarCodigoDoFator(cliente, fatorId, codigo),
+      lerMeuConvite: () => autenticacao.lerMeuConvite(cliente),
+      registrarAceiteDaPolitica: (meta: autenticacao.MetadadosDeAuditoria) => autenticacao.registrarAceiteDaPolitica(cliente, meta),
       registrarEventoDeAcesso: (acao: autenticacao.AcaoDeAcesso, meta: autenticacao.MetadadosDeAuditoria) =>
         autenticacao.registrarEventoDeAcesso(cliente, acao, meta),
       concluirDefinicaoDeSenha: (motivo: autenticacao.MotivoDeSenha, meta: autenticacao.MetadadosDeAuditoria) =>
@@ -320,6 +326,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     limite: {
       permitir: (regra: RegraDeLimite, valor: string) => limitador().permitir(regra, valor),
       zerar: (regra: RegraDeLimite, valor: string) => limitador().zerar(regra, valor),
+      // Spec 0019, RF-G12: consulta sem registrar (o login por IP conta só a falha).
+      bloqueado: (regra: RegraDeLimite, valor: string) => limitador().bloqueado(regra, valor),
     },
   };
 }

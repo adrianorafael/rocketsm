@@ -22,8 +22,12 @@ import { definirSenha } from '@/lib/casos-de-uso/autenticacao/definir-senha';
 import { sair as casoSair, sairDosOutrosDispositivos as casoSairDosOutros } from '@/lib/casos-de-uso/autenticacao/encerrar-sessoes';
 import { entrar as casoEntrar } from '@/lib/casos-de-uso/autenticacao/entrar';
 import { recuperarAcesso as casoRecuperar } from '@/lib/casos-de-uso/autenticacao/recuperar-acesso';
+import { registrarAceiteDaPolitica } from '@/lib/casos-de-uso/autenticacao/registrar-aceite';
+import { concluirCadastro } from '@/lib/casos-de-uso/autenticacao/cadastrar-segundo-fator';
 import { verificarSegundoFator as casoVerificar } from '@/lib/casos-de-uso/autenticacao/verificar-segundo-fator';
 import {
+  contaDeConvite,
+  EsquemaAceiteDoConvite,
   EsquemaCodigoTotp,
   EsquemaEntrar,
   EsquemaRecuperar,
@@ -33,8 +37,8 @@ import {
   type EstadoDoFormulario,
 } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
-import { destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
-import { contextoDaRequisicao, contextoDaSessao, exigirSessao, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
+import { comVoltar, destinoDeVolta, destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
+import { contextoDaRequisicao, contextoDaSessao, exigirSessao, sessaoDeLinkRecente, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
 
 /** Valor de um campo do formulário como texto; arquivo ou ausente vira undefined (o Zod recusa). */
 function campo(formulario: FormData, nome: string): string | undefined {
@@ -82,15 +86,18 @@ export async function recuperarAcesso(_anterior: EstadoDoFormulario | null, form
 }
 
 /**
- * Trocar o link de recuperação por sessão (spec 0018, RF-E08), no POST do
- * botão "Continuar" de `/confirmar-acesso`: o GET do link não gasta nada
- * (revisão da spec 0018, achado 4), e a Server Action tem a conferência de
- * Origin do Next. Os destinos são fixos do mapa.
+ * Trocar o link do e-mail por sessão (spec 0018, RF-E08; spec 0019, RF-G01 a
+ * RF-G03), no POST do botão "Continuar" de `/confirmar-acesso`: o GET do link
+ * não gasta nada (revisão da spec 0018, achado 4), e a Server Action tem a
+ * conferência de Origin do Next. O destino sai do estado da conta, nunca do
+ * `type` do link: convite pendente vai ao aceite, o resto à redefinição.
+ * Link recusado volta à tela do seu tipo (o convite inválido tem tela própria).
  */
 export async function confirmarAcesso(formulario: FormData): Promise<void> {
   const link = { codigo: campo(formulario, 'code') ?? null, tokenHash: campo(formulario, 'token_hash') ?? null, tipo: campo(formulario, 'type') ?? null };
   const confirmado = await casoConfirmar(await contextoDaRequisicao(), link, Math.floor(Date.now() / 1000));
-  redirect(confirmado ? rota('redefinir-senha') : `${rota('recuperar-acesso')}?link=invalido`);
+  if (confirmado.ok) redirect(rota(confirmado.destino));
+  redirect(confirmado.tipo === 'invite' ? `${rota('aceitar-convite')}?convite=invalido` : `${rota('recuperar-acesso')}?link=invalido`);
 }
 
 /**
@@ -110,19 +117,34 @@ export async function redefinirSenha(_anterior: EstadoDoFormulario | null, formu
 }
 
 /**
- * Aceitar o convite: definir a primeira senha (RN-505, RN-547). Só para quem
- * tem a troca pendente; o primeiro administrador conclui o bootstrap.
+ * Aceitar o convite: aceitar a política e definir a primeira senha (RN-505,
+ * RN-547; spec 0019, RF-G05 a RF-G07). Só para a conta de convite (ou do
+ * provisionamento) com a troca pendente e que chegou por um link aberto há
+ * pouco (convite ou senha, P-247); qualquer outra sessão recebe 403.
+ *
+ * O aceite é gravado ANTES da senha (P-262 proposta): a RPC exige a troca
+ * pendente, e sem o registro a conta não nasce (a caixa só vale gravada).
+ * Depois: o cadastro do segundo fator, se a caixa da TELA-006 foi marcada;
+ * senão a volta conferida ou o início (P-263 proposta: `/administracao`
+ * ainda não tem tela).
  */
 export async function aceitarConvite(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   // A senha vem antes do segundo fator (RN-508): aceita aal1 aqui.
   const sessao = await exigirSessao({ aceitaTrocaPendente: true, aceitaAal1: true });
-  if (!sessao.autorizacao.trocaDeSenhaPendente) forbidden();
-  const r = EsquemaSenhaNova.safeParse({ senha: campo(formulario, 'senha'), confirmacao: campo(formulario, 'confirmacao') });
+  if (!sessao.autorizacao.trocaDeSenhaPendente || !contaDeConvite(sessao.autorizacao) || !sessaoDeLinkRecente(sessao)) forbidden();
+  const r = EsquemaAceiteDoConvite.safeParse({
+    senha: campo(formulario, 'senha'),
+    confirmacao: campo(formulario, 'confirmacao'),
+    politica: campo(formulario, 'politica'),
+    segundoFator: campo(formulario, 'segundoFator'),
+  });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
-  const resultado = await definirSenha(contextoDaSessao(sessao), r.data, 'convite');
+  const contexto = contextoDaSessao(sessao);
+  if (!(await registrarAceiteDaPolitica(contexto))) return { ok: false, mensagem: MENSAGENS.aceiteNaoRegistrado, campos: { politica: MENSAGENS.aceiteNaoRegistrado } };
+  const resultado = await definirSenha(contexto, { senha: r.data.senha }, 'convite');
   if (!resultado.ok) return resultado;
-  // RN-548: o primeiro administrador segue para a administração (o checklist de go-live vem com a tela).
-  redirect(resultado.bootstrapConcluido ? rota('administracao') : destino(formulario));
+  if (r.data.segundoFator === 'sim') redirect(comVoltar(rota('configurar-segundo-fator'), destinoDeVolta(campo(formulario, 'voltar'))));
+  redirect(destino(formulario));
 }
 
 /**
@@ -144,7 +166,21 @@ export async function verificarSegundoFator(_anterior: EstadoDoFormulario | null
   const sessao = await exigirSessao({ aceitaAal1: true });
   const r = EsquemaCodigoTotp.safeParse({ codigo: campo(formulario, 'codigo') });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
-  const resultado = await casoVerificar(contextoDaSessao(sessao), r.data);
+  const resultado = await casoVerificar(contextoDaSessao(sessao), sessao.usuarioId, r.data);
+  if (!resultado.ok) return resultado;
+  redirect(destino(formulario));
+}
+
+/**
+ * Concluir o cadastro do aplicativo autenticador (TELA-007; spec 0019,
+ * RF-G08 a RF-G10). O fator vem da conta, escolhido no servidor; nenhum id
+ * chega pelo formulário. Sucesso: a sessão já está em aal2.
+ */
+export async function cadastrarSegundoFator(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
+  const sessao = await exigirSessao({ aceitaAal1: true });
+  const r = EsquemaCodigoTotp.safeParse({ codigo: campo(formulario, 'codigo') });
+  if (!r.success) return estadoDeErroDeValidacao(r.error);
+  const resultado = await concluirCadastro(contextoDaSessao(sessao), sessao.usuarioId, r.data);
   if (!resultado.ok) return resultado;
   redirect(destino(formulario));
 }

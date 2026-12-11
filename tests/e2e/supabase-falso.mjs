@@ -6,8 +6,12 @@
 //   - o mínimo do Auth das telas de entrada (spec 0018): token por senha e por
 //     renovação, /user (fatores e troca de senha), desafio e verificação do
 //     TOTP, /recover, /verify do link de recuperação e /logout;
+//   - o do convite e do cadastro do fator (spec 0019): /verify do link de
+//     convite (`invite` no `amr`), POST /factors (cadastro), DELETE
+//     /factors/<id>, desafio e verificação de qualquer fator da pessoa;
 //   - /rest/v1/rpc/<nome> para minha_autorizacao, portal_por_slug,
-//     formulario_do_item, disponibilidade_carrinho e submeter_carrinho;
+//     formulario_do_item, disponibilidade_carrinho, submeter_carrinho,
+//     ler_meu_convite e registrar_aceite_da_politica;
 //   - /rest/v1/<tabela> para as leituras e escritas da Data API.
 // Os formatos seguem os esquemas Zod de lib/dados (catalogo.ts, portal.ts,
 // autenticacao.ts): um formato errado aqui derruba a página, como faria no banco.
@@ -28,10 +32,21 @@ export const LINK_DE_RECUPERACAO_E2E = 'e2e-recuperacao';
  * (revisão da spec 0018, achado 5): a troca dá sessão, mas não de recuperação recente.
  */
 export const LINK_DE_RECUPERACAO_ANTIGO_E2E = 'e2e-recuperacao-antiga';
+/** Links do convite (spec 0019): o da Letícia (TELA-005) e o da primeira administradora (TELA-006). */
+export const LINK_DE_CONVITE_E2E = 'e2e-convite';
+export const LINK_DO_PRIMEIRO_ADMIN_E2E = 'e2e-primeiro-admin';
+/** Chave TOTP que o cadastro devolve (base32, fictícia). */
+export const CHAVE_TOTP_E2E = 'JBSWY3DPEHPK3PXPJBSWY3DP';
+const LETICIA = 'e2e00000-0000-4000-8000-000000000004';
+const ANA = 'e2e00000-0000-4000-8000-000000000005';
+// `mfa`: segundo fator exigido; `fator`: já tem um TOTP verificado (spec 0019: Ana e Rita, exigido e sem fator).
 const PESSOAS = {
-  [USUARIO]: { email: 'carla\u0040e2e.invalid', perfil: PERFIL, mfa: false, origem: 'manual' },
-  'e2e00000-0000-4000-8000-000000000002': { email: 'marcos\u0040e2e.invalid', perfil: { nome: 'Marcos Oliveira', nome_exibicao: null }, mfa: true, origem: 'manual' },
-  'e2e00000-0000-4000-8000-000000000003': { email: 'pedro\u0040e2e.invalid', perfil: { nome: 'Pedro Lima', nome_exibicao: null }, mfa: false, origem: 'manual', trocaPendente: true },
+  [USUARIO]: { email: 'carla\u0040e2e.invalid', perfil: PERFIL, mfa: false, fator: false, origem: 'manual' },
+  'e2e00000-0000-4000-8000-000000000002': { email: 'marcos\u0040e2e.invalid', perfil: { nome: 'Marcos Oliveira', nome_exibicao: null }, mfa: true, fator: true, origem: 'manual' },
+  'e2e00000-0000-4000-8000-000000000003': { email: 'pedro\u0040e2e.invalid', perfil: { nome: 'Pedro Lima', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', trocaPendente: true },
+  [LETICIA]: { email: 'leticia\u0040e2e.invalid', perfil: { nome: 'Letícia Souza', nome_exibicao: null }, mfa: false, fator: false, origem: 'convite', trocaPendente: true },
+  [ANA]: { email: 'ana\u0040e2e.invalid', perfil: { nome: 'Ana Ribeiro', nome_exibicao: null }, mfa: true, fator: false, origem: 'seed', trocaPendente: true, papeis: ['solicitante', 'administrador'] },
+  'e2e00000-0000-4000-8000-000000000006': { email: 'rita\u0040e2e.invalid', perfil: { nome: 'Rita Alves', nome_exibicao: null }, mfa: true, fator: false, origem: 'manual' },
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -104,6 +119,10 @@ function formulario(id) {
 const ESTADO_INICIAL = () => ({
   // Troca de senha pendente por pessoa; a conclusão no banco zera (spec 0003, RN-508).
   trocaPendente: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, Boolean(p.trocaPendente)])),
+  // Fatores por pessoa (spec 0019): o cadastro acrescenta um não verificado; a verificação o marca.
+  fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: '2026-12-01T00:00:00Z' }] : []])),
+  proximoFator: 1,
+  aceites: 0,
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -171,7 +190,7 @@ export async function subirSupabaseFalso(porta) {
 
   function usuarioDoAuth(sub) {
     return { id: sub, aud: 'authenticated', role: 'authenticated', email: JSON.parse(`"${PESSOAS[sub].email}"`), app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z',
-      factors: PESSOAS[sub].mfa ? [{ id: 'f1', factor_type: 'totp', status: 'verified', friendly_name: 'Autenticador', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }] : [] };
+      factors: estado.fatores[sub].map((f) => ({ id: f.id, factor_type: 'totp', status: f.status, friendly_name: `Autenticador ${f.id}`, created_at: f.criado_em, updated_at: f.criado_em })) };
   }
 
   function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
@@ -209,10 +228,30 @@ export async function subirSupabaseFalso(porta) {
       return [200, sessaoPara(r.sub, r.aal, r.metodo, r.desde)];
     }
     if (caminho === '/user' && sub && PESSOAS[sub]) return [200, usuarioDoAuth(sub)];
-    if (req.method === 'POST' && caminho === '/factors/f1/challenge' && sub) return [200, { id: 'desafio-e2e', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }];
-    if (req.method === 'POST' && caminho === '/factors/f1/verify' && sub) {
-      if (corpo.code !== CODIGO_TOTP_E2E) throw ERRO_AUTH(422, 'mfa_verification_failed');
-      return [200, sessaoPara(sub, 'aal2')];
+    // Cadastro do fator (auth-js@2.120.0, `_enroll`: POST /factors; o pacote prefixa o qr_code com `data:`).
+    if (req.method === 'POST' && caminho === '/factors' && sub && PESSOAS[sub]) {
+      if (corpo.factor_type !== 'totp') throw ERRO_AUTH(422, 'validation_failed');
+      const id = `fator-${estado.proximoFator++}`;
+      estado.fatores[sub].push({ id, status: 'unverified', criado_em: new Date(Date.now() + estado.proximoFator).toISOString() });
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="21" height="21" fill="#fff"/><rect x="1" y="1" width="7" height="7"/><rect x="13" y="1" width="7" height="7"/><rect x="1" y="13" width="7" height="7"/></svg>';
+      return [200, { id, type: 'totp', friendly_name: corpo.friendly_name, totp: { qr_code: svg, secret: CHAVE_TOTP_E2E, uri: `otpauth://totp/FeedSM?secret=${CHAVE_TOTP_E2E}` } }];
+    }
+    const fator = /^\/factors\/([\w-]+)(?:\/(challenge|verify))?$/.exec(caminho);
+    if (fator && sub && PESSOAS[sub]) {
+      const [, id, acao] = fator;
+      const lista = estado.fatores[sub];
+      const alvo = lista.find((f) => f.id === id);
+      if (!alvo) throw ERRO_AUTH(404, 'mfa_factor_not_found');
+      if (req.method === 'DELETE' && !acao) {
+        estado.fatores[sub] = lista.filter((f) => f.id !== id);
+        return [200, { id }];
+      }
+      if (req.method === 'POST' && acao === 'challenge') return [200, { id: `desafio-${id}`, type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }];
+      if (req.method === 'POST' && acao === 'verify') {
+        if (corpo.code !== CODIGO_TOTP_E2E) throw ERRO_AUTH(422, 'mfa_verification_failed');
+        alvo.status = 'verified';
+        return [200, sessaoPara(sub, 'aal2')];
+      }
     }
     if (req.method === 'POST' && caminho === '/recover') return [200, {}];
     if (req.method === 'POST' && caminho === '/verify') {
@@ -220,6 +259,9 @@ export async function subirSupabaseFalso(porta) {
       if (corpo.type === 'recovery' && corpo.token_hash === LINK_DE_RECUPERACAO_ANTIGO_E2E) {
         return [200, sessaoPara(USUARIO, 'aal1', 'recovery', Math.floor(Date.now() / 1000) - 20 * 60)];
       }
+      // Spec 0019: o `amr` do link de convite traz `invite` (o método real do Auth fica a verificar, PEND-212 proposta).
+      if (corpo.type === 'invite' && corpo.token_hash === LINK_DE_CONVITE_E2E && estado.trocaPendente[LETICIA]) return [200, sessaoPara(LETICIA, 'aal1', 'invite')];
+      if (corpo.type === 'invite' && corpo.token_hash === LINK_DO_PRIMEIRO_ADMIN_E2E && estado.trocaPendente[ANA]) return [200, sessaoPara(ANA, 'aal1', 'invite')];
       if (corpo.type !== 'recovery' || corpo.token_hash !== LINK_DE_RECUPERACAO_E2E) throw ERRO_AUTH(403, 'otp_expired');
       return [200, sessaoPara(USUARIO, 'aal1', 'recovery')];
     }
@@ -242,10 +284,20 @@ export async function subirSupabaseFalso(porta) {
 
   const rpcs = {
     minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
-      ativo: true, papeis: ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
+      ativo: true, papeis: PESSOAS[sub].papeis ?? ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
       troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
     }] : []),
     registrar_evento_de_acesso: () => null,
+    // Spec 0019: o que public.ler_meu_convite() devolve só para o convite pendente.
+    ler_meu_convite: (_corpo, sub) => (PESSOAS[sub] && estado.trocaPendente[sub] && ['convite', 'seed'].includes(PESSOAS[sub].origem) ? [{
+      nome: PESSOAS[sub].perfil.nome, email: JSON.parse(`"${PESSOAS[sub].email}"`), instalacao: 'Central de TI da Aurora Alimentos',
+      convidado_por: sub === LETICIA ? 'Marcos Oliveira' : null, primeiro_administrador: sub === ANA,
+    }] : []),
+    registrar_aceite_da_politica: (_corpo, sub) => {
+      if (!estado.trocaPendente[sub]) throw { status: 403, corpo: { code: '42501', message: 'aceite fora do convite', details: null, hint: null } };
+      estado.aceites += 1;
+      return true;
+    },
     concluir_definicao_de_senha: (_corpo, sub) => {
       estado.trocaPendente[sub] = false;
       return false;
@@ -408,6 +460,8 @@ export async function subirSupabaseFalso(porta) {
     reiniciar() {
       estado = ESTADO_INICIAL();
     },
+    /** Quantos aceites da política foram gravados (spec 0019). */
+    aceites: () => estado.aceites,
     /** Quantas vezes o link do e-mail foi verificado no Auth (`POST /verify`). */
     verificacoesDoLink: () => verificacoesDoLink,
     /** Minhas solicitações sem nenhum registro, para o estado vazio. */

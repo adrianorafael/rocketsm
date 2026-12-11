@@ -26,7 +26,7 @@ export const ROTAS = {
   'api.v1.incidente.notas-privadas': '/api/v1/incidentes/[numero]/notas-privadas',
   'api.v1.registro.status': '/api/v1/registros/[numero]/status',
   'api.v1.webhook': '/api/v1/webhooks/entrada/[identificador]',
-  // Autenticação e conta (SD-054). Telas da spec 0018; convite e cadastro do fator sem tela.
+  // Autenticação e conta (SD-054). Telas das specs 0018 e 0019.
   entrar: '/entrar',
   'recuperar-acesso': '/recuperar-acesso',
   'redefinir-senha': '/redefinir-senha', // scan-secrets:allow (nome de rota, não credencial)
@@ -56,8 +56,6 @@ export const ROTAS = {
  * daqui no mesmo commit.
  */
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
-  'aceitar-convite',
-  'configurar-segundo-fator',
   'feed',
   'administracao',
 ]);
@@ -66,10 +64,11 @@ export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
  * Telas de entrada que nunca são destino de volta: a pessoa voltaria para a
  * tela de que acabou de sair (spec 0018, RF-E06). As de senha ficam de fora
  * da lista: a sessão do link de recuperação com MFA exigido passa pelo
- * segundo fator e precisa voltar a `/redefinir-senha`.
+ * segundo fator e precisa voltar a `/redefinir-senha`. O aceite do convite
+ * entra (spec 0019): ele vem antes do segundo fator e nunca é a volta dele.
  */
 const TELAS_DE_ENTRADA: readonly NomeDeRota[] = [
-  'entrar', 'recuperar-acesso', 'configurar-segundo-fator', 'confirmar-segundo-fator', 'confirmar-acesso',
+  'entrar', 'recuperar-acesso', 'aceitar-convite', 'configurar-segundo-fator', 'confirmar-segundo-fator', 'confirmar-acesso',
 ];
 
 /**

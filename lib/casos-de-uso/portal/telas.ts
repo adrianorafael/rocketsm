@@ -19,9 +19,17 @@ import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 /** Mensagem única para portal, categoria e item fora do alcance (inexistente e invisível são iguais). */
 export const NAO_ENCONTRADO = 'Esta página não existe ou não está disponível para você.';
 
-/** Título e texto do 403 (`app/forbidden.tsx` e `app/(acesso)/forbidden.tsx`; revisão da spec 0018, achado 2). */
+/**
+ * Título e texto do 403 (`app/forbidden.tsx` e `app/(acesso)/forbidden.tsx`;
+ * revisão da spec 0018, achado 2). Genérico (spec 0019, RF-G14, PEND-208):
+ * o texto do link de senha mora só no 403 de `/redefinir-senha`.
+ */
 export const TITULO_DO_403 = 'Você não pode abrir esta página';
-export const TEXTO_DO_403 = 'Se você chegou aqui pelo link de criar a senha, ele não vale mais: peça um novo. Se não, volte ao início.';
+export const TEXTO_DO_403 = 'A sua conta não tem acesso a esta página. Se acha que deveria ter, fale com quem administra o FeedSM na sua empresa.';
+
+/** 403 de `/redefinir-senha` (`app/(acesso)/redefinir-senha/forbidden.tsx`): a sessão não veio de um link de senha recente. */
+export const TITULO_DO_403_DA_SENHA = 'Este link não vale mais'; // scan-secrets:allow (texto da página 403, não credencial)
+export const TEXTO_DO_403_DA_SENHA = 'O link de criar a senha só pode ser usado uma vez e por 15 minutos. Peça um novo link.'; // scan-secrets:allow (texto da página 403, não credencial)
 
 /** Id numérico de um segmento de rota; o resto é "não encontrado" (divergência 1 da spec). */
 export function idDoSegmento(segmento: string): number | null {

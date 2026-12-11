@@ -11,7 +11,10 @@
 // Telas de entrada (spec 0018, CT-E08): o laço sem sessão, entrar com erro e
 // com volta ao endereço de origem, o segundo fator, recuperar acesso, o link
 // de recuperação válido e inválido, criar a senha pelo link e a troca do
-// primeiro acesso. O limite de taxa do login é contado num Postgres local
+// primeiro acesso. Spec 0019 (CT-G07): o link do convite (válido, malformado
+// e vencido), a TELA-005, a TELA-006 com o cadastro do fator (TELA-007),
+// quem tem o segundo fator exigido e nenhum fator, e os limites por IP e
+// de código, também em 320 px. O limite de taxa do login é contado num Postgres local
 // temporário só com `public.eventos_limite` (o initdb do sistema, como o
 // ensaio do banco); o resto do Auth é o Supabase falso.
 //
@@ -25,7 +28,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, r
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CODIGO_TOTP_E2E, EMAILS, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, SENHA_E2E, subirSupabaseFalso } from './supabase-falso.mjs';
+import {
+  CHAVE_TOTP_E2E, CODIGO_TOTP_E2E, EMAILS, LINK_DE_CONVITE_E2E, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, LINK_DO_PRIMEIRO_ADMIN_E2E, SENHA_E2E,
+  subirSupabaseFalso,
+} from './supabase-falso.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -347,9 +353,10 @@ async function percorrer(navegador, supabase, variante) {
   }
 
   // Achado 2: sessão comum em /redefinir-senha recebe o 403 em português, com saída e sem estilo inline.
+  // Spec 0019 (RF-G14, PEND-208): o texto do link mora só no 403 desta página.
   const proibido = await abrir(page, '/redefinir-senha');
   conferir(proibido.status() === 403, `${variante.nome}: sessão sem o link recente recebe 403 em /redefinir-senha (${proibido.status()})`);
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Você não pode abrir esta página' })), `${variante.nome}: 403 em português`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Este link não vale mais' })), `${variante.nome}: 403 do link de senha em português`);
   conferir(await visivel(page.getByRole('link', { name: 'Pedir um novo link' })), `${variante.nome}: 403 com saída para pedir outro link`);
   const html403 = await (await page.request.get(`${APP}/redefinir-senha`)).text();
   conferir(!/\sstyle=/.test(html403) && !html403.includes('could not be accessed'), `${variante.nome}: 403 sem estilo inline nem o texto padrão do Next`);
@@ -706,6 +713,182 @@ async function percorrerEntrada(navegador, supabase, variante) {
   conferir(erros.length === 0, `${variante.nome}: nenhum erro de JavaScript nas telas de entrada (${erros.join(' | ')})`);
 }
 
+/** Spec 0019 (CT-G07): convite, primeiro administrador, cadastro do fator e quem não pode ficar preso. */
+async function percorrerConvite(navegador, supabase, variante) {
+  supabase.reiniciar();
+  escrever(`\n== convite ${variante.nome} ==`);
+  const erros = [];
+
+  // Link de convite malformado e vencido: o aviso do convite (quadro 33:828), não o da senha.
+  let contexto = await contextoSemSessao(navegador, variante);
+  let page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/confirmar-acesso?type=invite');
+  conferir(page.url() === `${APP}/aceitar-convite?convite=invalido`, `${variante.nome}: convite malformado vai ao aviso do convite (${page.url()})`);
+  const antes = supabase.verificacoesDoLink();
+  await abrir(page, '/confirmar-acesso?token_hash=vencido&type=invite');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Aceitar o convite' })), `${variante.nome}: o link do convite abre "Aceitar o convite"`);
+  conferir(supabase.verificacoesDoLink() === antes, `${variante.nome}: o GET do convite não gasta o link`);
+  await inspecionar(page, '005-confirmar-convite', variante);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/aceitar-convite?convite=invalido`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Este convite não vale mais' })), `${variante.nome}: convite vencido mostra o aviso do quadro 33:828`);
+  await inspecionar(page, '005-convite-invalido', variante);
+  await page.getByRole('button', { name: 'Voltar para o login' }).click();
+  await page.waitForURL(`${APP}/entrar`);
+  await contexto.close();
+
+  // TELA-005: Letícia aceita o convite.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_CONVITE_E2E}&type=invite`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/aceitar-convite`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Boas-vindas, Letícia' })), `${variante.nome}: TELA-005 com o nome do convite`);
+  conferir(await visivel(page.getByText('Marcos Oliveira convidou você para a Central de TI da Aurora Alimentos.', { exact: false })), `${variante.nome}: quem convidou e a instalação`);
+  conferir(await page.getByLabel('E-mail').isDisabled() && await page.getByLabel('E-mail').inputValue() === EMAILS['letícia'], `${variante.nome}: e-mail do convite, desabilitado`);
+  conferir(await focoEm(page, 'senha'), `${variante.nome}: foco inicial na senha do convite`);
+  conferir(await page.getByLabel('Ativar a verificação em duas etapas agora').count() === 0, `${variante.nome}: a caixa do segundo fator é só da TELA-006`);
+  await inspecionar(page, '005-aceitar-convite', variante);
+  await page.getByLabel('Senha', { exact: true }).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a senha').fill('uma frase longa de teste');
+  await page.getByRole('button', { name: 'Criar senha e entrar' }).click();
+  conferir(await visivel(page.getByText('Para criar a conta, aceite a política de privacidade.')), `${variante.nome}: sem a política, o erro no campo`);
+  conferir(await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'politica', null, { timeout: 3000 }).then(() => true, () => false), `${variante.nome}: foco na caixa da política`);
+  conferir(supabase.aceites() === 0, `${variante.nome}: nada gravado sem a política`);
+  await inspecionar(page, '005-aceitar-convite-erro', variante);
+  await page.getByLabel('Senha', { exact: true }).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a senha').fill('uma frase longa de teste');
+  await page.getByLabel('Li e aceito a política de privacidade').check();
+  await page.getByRole('button', { name: 'Criar senha e entrar' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Letícia. Como podemos ajudar?' })), `${variante.nome}: convite aceito abre o portal`);
+  conferir(supabase.aceites() === 1, `${variante.nome}: o aceite da política foi gravado`);
+  // O link já usado não vale de novo.
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_CONVITE_E2E}&type=invite`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/aceitar-convite?convite=invalido`);
+  await contexto.close();
+
+  // TELA-006 e TELA-007: a primeira administradora cria a senha e cadastra o fator.
+  contexto = await contextoSemSessao(navegador, variante);
+  await contexto.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: APP });
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DO_PRIMEIRO_ADMIN_E2E}&type=invite`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/aceitar-convite`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Configure o acesso de administrador' })), `${variante.nome}: TELA-006 para a primeira administradora`);
+  conferir(await page.getByLabel('Ativar a verificação em duas etapas agora').isChecked(), `${variante.nome}: segundo fator marcado por padrão`);
+  conferir(await visivel(page.getByText('Recomendado: ative a verificação em duas etapas.', { exact: false })), `${variante.nome}: o aviso do quadro 33:934`);
+  await inspecionar(page, '006-primeiro-admin', variante);
+  await page.getByRole('button', { name: 'Fechar o aviso' }).click();
+  conferir(await page.getByText('Recomendado: ative a verificação em duas etapas.', { exact: false }).count() === 0, `${variante.nome}: o aviso fecha`);
+  await page.getByLabel('Senha', { exact: true }).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a senha').fill('uma frase longa de teste');
+  await page.getByLabel('Li e aceito a política de privacidade').check();
+  await page.getByRole('button', { name: 'Criar senha e continuar' }).click();
+  await page.waitForURL(`${APP}/configurar-segundo-fator`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Configure a verificação em duas etapas' })), `${variante.nome}: a caixa marcada leva ao cadastro do fator`);
+  conferir(await visivel(page.getByRole('img', { name: 'QR code para o aplicativo autenticador' })), `${variante.nome}: QR code visível`);
+  conferir(await visivel(page.getByText(CHAVE_TOTP_E2E, { exact: true })), `${variante.nome}: a chave para digitar`);
+  conferir(await focoEm(page, 'codigo'), `${variante.nome}: foco inicial no código do cadastro`);
+  await inspecionar(page, '007-configurar-segundo-fator', variante);
+  await page.getByRole('button', { name: 'Copiar chave' }).click();
+  conferir(await visivel(page.getByText('Chave copiada.')), `${variante.nome}: a chave vai para a área de transferência`);
+  await page.getByLabel('Código de verificação').fill('000000');
+  await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
+  conferir(await visivel(page.getByText('Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.')), `${variante.nome}: código errado no cadastro`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'erro-codigo' && await focoEm(page, 'codigo'), `${variante.nome}: erro do cadastro ligado ao campo, com o foco`);
+  await inspecionar(page, '007-configurar-segundo-fator-erro', variante);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Ana. Como podemos ajudar?' })), `${variante.nome}: fator cadastrado abre o portal em aal2`);
+  await contexto.close();
+
+  // RF-G11: Rita tem o segundo fator exigido e nenhum fator; não fica presa.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/entrar');
+  await page.getByLabel('E-mail').fill(EMAILS.rita);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/configurar-segundo-fator`);
+  conferir(await visivel(page.getByText('A sua empresa exige um segundo fator para o seu acesso.', { exact: false })), `${variante.nome}: MFA exigido sem fator leva ao cadastro`);
+  await abrir(page, '/confirmar-segundo-fator');
+  conferir(new URL(page.url()).pathname === '/configurar-segundo-fator', `${variante.nome}: a confirmação sem fator manda ao cadastro (${page.url()})`);
+  await page.getByRole('button', { name: 'Sair e voltar para o login' }).click();
+  await page.waitForURL(`${APP}/entrar`);
+  await contexto.close();
+
+  conferir(erros.length === 0, `${variante.nome}: nenhum erro de JavaScript no convite e no cadastro (${erros.join(' | ')})`);
+}
+
+/**
+ * Limites da spec 0019 (RF-G12 e RF-G13), uma vez, no fim: 30 falhas pelo
+ * mesmo IP bloqueiam até a senha certa; 10 códigos errados bloqueiam o
+ * 11º, mesmo certo. O IP vem do cabeçalho que a Vercel grava (o falso não
+ * é a Vercel: fora dela o cabeçalho é do cliente, ver lib/seguranca/ip.ts).
+ */
+async function limitesDeEntrada(navegador) {
+  escrever('\n== limites de entrada ==');
+  const variante = { nome: 'limites', largura: 1280, tema: 'light' };
+  const comIp = async (ip) => {
+    const c = await navegador.newContext({ extraHTTPHeaders: { 'x-vercel-forwarded-for': ip } });
+    await c.addInitScript(() => {
+      window.__violacoesCsp = [];
+      document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+    return c;
+  };
+  let contexto = await comIp('198.51.100.77');
+  let page = await contexto.newPage();
+  await abrir(page, '/entrar');
+  for (let i = 0; i < 30; i += 1) {
+    await page.getByLabel('E-mail').fill(`limite${i}\u0040e2e.invalid`);
+    await page.getByLabel('Senha').fill('senha errada de propósito');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByText('E-mail ou senha não conferem', { exact: false }).waitFor();
+    await page.getByRole('button', { name: 'Fechar o aviso' }).click();
+  }
+  await page.getByLabel('E-mail').fill(EMAILS.carla);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  conferir(await visivel(page.getByText('Muitas tentativas. Tente de novo em 15 minutos.')), 'limites: 30 falhas pelo mesmo IP bloqueiam até a senha certa');
+  await contexto.close();
+  contexto = await comIp('198.51.100.78');
+  page = await contexto.newPage();
+  await abrir(page, '/entrar');
+  await page.getByLabel('E-mail').fill(EMAILS.marcos);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/confirmar-segundo-fator`);
+  conferir(true, 'limites: outro IP entra');
+  for (let i = 0; i < 10; i += 1) {
+    await page.getByLabel('Código de verificação').fill('000000');
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/confirmar-segundo-fator'),
+      page.getByRole('button', { name: 'Confirmar' }).click(),
+    ]);
+    const erro = page.locator('#erro-codigo');
+    await erro.waitFor();
+    const texto = await erro.textContent();
+    if (!texto.includes('Código incorreto ou vencido.')) {
+      conferir(false, `limites: o código errado ${i + 1} deveria ser só recusado (${texto})`);
+      break;
+    }
+  }
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Muitas tentativas. Espere 15 minutos e digite o código que aparece agora no aplicativo.')), 'limites: o 11º código, mesmo certo, é recusado');
+  conferir(new URL(page.url()).pathname === '/confirmar-segundo-fator', `limites: continua na confirmação (${page.url()})`);
+  await inspecionar(page, '002-segundo-fator-limite', variante);
+  await contexto.close();
+}
+
 async function semSessao(navegador) {
   const contexto = await navegador.newContext();
   const page = await contexto.newPage();
@@ -770,8 +953,18 @@ async function principal() {
         { nome: '360-escuro', largura: 360, tema: 'dark' },
       ]) {
         await percorrerEntrada(navegador, supabase, variante);
+        await percorrerConvite(navegador, supabase, variante);
         await percorrer(navegador, supabase, variante);
       }
+      // Spec 0019: as telas novas também em 320 px.
+      for (const variante of [
+        { nome: '320-claro', largura: 320, tema: 'light' },
+        { nome: '320-escuro', largura: 320, tema: 'dark' },
+      ]) {
+        await percorrerConvite(navegador, supabase, variante);
+      }
+      // Por último: o bloqueio do código dura 15 minutos para o Marcos.
+      await limitesDeEntrada(navegador);
     } finally {
       await navegador.close();
     }

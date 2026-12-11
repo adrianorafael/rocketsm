@@ -12,7 +12,7 @@ type Erro = { name: string; code?: string } | null;
 const SITE = 'https://feedsm.exemplo.invalid';
 
 function clienteFalso(o: {
-  convite?: Erro; criar?: Erro; semUsuario?: boolean; atualizar?: Erro; reset?: Erro; link?: Erro; semLink?: boolean;
+  convite?: Erro; criar?: Erro; semUsuario?: boolean; atualizar?: Erro; reset?: Erro; link?: Erro; semLink?: boolean; hash?: string | null;
   fatores?: { id: string }[] | null; listar?: Erro; apagar?: Erro; remover?: Erro;
 } = {}) {
   const chamadas: unknown[][] = [];
@@ -28,7 +28,7 @@ function clienteFalso(o: {
           chamadas.push(['link', p]);
           return {
             data: {
-              properties: o.link || o.semLink ? null : { action_link: 'https://auth.exemplo.invalid/verify?t=1' },
+              properties: o.link || o.semLink ? null : { action_link: 'https://auth.exemplo.invalid/verify?t=1', ...(o.hash === null ? {} : { hashed_token: o.hash ?? 'hash-1_a.B' }) },
               user: o.link || o.semUsuario ? null : { id: 'auth-1' },
             },
             error: o.link ?? null,
@@ -69,7 +69,7 @@ describe('criarPortaContas: criarConta (CT-V04, RF-V02)', () => {
   test('convite usa inviteUserByEmail com o destino de redefinição de senha', async () => {
     const f = clienteFalso();
     expect(await (await porta(f.cliente)).criarConta({ ...PEDIDO, modo: 'convite' })).toBe('auth-1');
-    expect(f.chamadas).toEqual([['convite', PEDIDO.email, { data: { nome: 'Ana' }, redirectTo: `${SITE}/redefinir-senha` }]]);
+    expect(f.chamadas).toEqual([['convite', PEDIDO.email, { data: { nome: 'Ana' }, redirectTo: `${SITE}/confirmar-acesso` }]]);
   });
   test('cadastro cria a conta confirmada e manda o link de senha', async () => {
     const f = clienteFalso();
@@ -104,17 +104,31 @@ describe('criarPortaContas: criarConta (CT-V04, RF-V02)', () => {
 });
 
 describe('criarPortaContas com provedor: convite e senha pelos modelos (spec 0016, RF-Y13)', () => {
-  const LINK = 'https://auth.exemplo.invalid/verify?t=1';
+  const LINK = `${SITE}/confirmar-acesso?token_hash=hash-1_a.B&type=invite`;
   test('convite gera o link do Auth e manda pelo provedor com o texto de fábrica e o nome', async () => {
     const f = clienteFalso();
     const e = emailFalso();
     expect(await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'convite' })).toBe('auth-1');
-    expect(f.chamadas).toEqual([['link', { type: 'invite', email: PEDIDO.email, options: { data: { nome: 'Ana' }, redirectTo: `${SITE}/redefinir-senha` } }]]);
+    expect(f.chamadas).toEqual([['link', { type: 'invite', email: PEDIDO.email, options: { data: { nome: 'Ana' }, redirectTo: `${SITE}/confirmar-acesso` } }]]);
     const [m, chave] = e.enviados[0]! as [{ para: string; assunto: string; texto: string }, string];
     expect(m).toMatchObject({ para: PEDIDO.email, assunto: 'Seu acesso ao FeedSM' });
     expect(m.texto).toContain('Olá, Ana.');
     expect(m.texto).toContain(LINK);
+    // Spec 0019, RF-G01: nunca o action_link (a sessão voltaria no fragmento, que o servidor não vê).
+    expect(m.texto).not.toContain('auth.exemplo.invalid');
     expect(chave).toMatch(/^conta_convite_email-[0-9a-f]{32}$/);
+  });
+  test('o link de senha também vai por /confirmar-acesso, com type=recovery (spec 0019, RF-G01)', async () => {
+    const e = emailFalso();
+    await (await porta(clienteFalso().cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'cadastro' });
+    expect((e.enviados[0]![0] as { texto: string }).texto).toContain(`${SITE}/confirmar-acesso?token_hash=hash-1_a.B&type=recovery`);
+  });
+  test('hashed_token ausente ou fora do formato: sem_link, nada enviado (spec 0019, RF-G01)', async () => {
+    for (const hash of [null, '', 'com espaço', 'a&type=recovery', 'x'.repeat(513)]) {
+      const e = emailFalso();
+      await expect((await porta(clienteFalso({ hash }).cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'convite' })).rejects.toMatchObject({ code: 'sem_link' });
+      expect(e.enviados).toHaveLength(0);
+    }
   });
   test('o modelo ativo prevalece', async () => {
     const { criarPortaContas } = await import('@/lib/supabase/admin');
@@ -130,7 +144,7 @@ describe('criarPortaContas com provedor: convite e senha pelos modelos (spec 001
     await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'cadastro' });
     await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'convite', usuarioId: 'auth-9' });
     expect(f.chamadas.map((c) => c[0])).toEqual(['criar', 'link', 'link']);
-    expect(f.chamadas[1]).toEqual(['link', { type: 'recovery', email: PEDIDO.email, options: { redirectTo: `${SITE}/redefinir-senha` } }]);
+    expect(f.chamadas[1]).toEqual(['link', { type: 'recovery', email: PEDIDO.email, options: { redirectTo: `${SITE}/confirmar-acesso` } }]);
     expect(e.enviados.map((x) => (x[0] as { assunto: string }).assunto)).toEqual(['Defina a sua senha no FeedSM', 'Defina a sua senha no FeedSM']);
     expect(e.enviados[0]![1]).toMatch(/^conta_definir_senha_email-[0-9a-f]{32}$/);
     const g = clienteFalso({ link: { name: 'AuthApiError', code: 'email_exists' } });

@@ -120,15 +120,54 @@ export const TOLERANCIA_DO_RELOGIO_SEGUNDOS = 60;
  * Diz se a sessão veio de um link de recuperação usado há pouco: o método
  * `recovery` do claim `amr` com horário dentro do prazo. Sem horário (claim
  * sem o método ou no formato só com nomes), ou com horário no futuro além da
- * folga, não vale (falha fechada).
+ * folga, não vale (falha fechada). O mesmo prazo vale para o método `invite`
+ * do link do convite (spec 0019, RF-G03).
  *
- * @param recuperacaoEm - Horário do método `recovery`, em segundos desde 1970, ou null.
+ * @param recuperacaoEm - Horário do método `recovery` (ou `invite`), em segundos desde 1970, ou null.
  * @param agoraSegundos - Relógio do servidor, em segundos desde 1970 (injetado).
  */
 export function recuperacaoRecente(recuperacaoEm: number | null, agoraSegundos: number): boolean {
   if (recuperacaoEm === null) return false;
   if (recuperacaoEm > agoraSegundos + TOLERANCIA_DO_RELOGIO_SEGUNDOS) return false;
   return agoraSegundos - recuperacaoEm <= PRAZO_DA_RECUPERACAO_SEGUNDOS;
+}
+
+/**
+ * Horários dos métodos de link no claim `amr` (spec 0019, RF-G03): o
+ * `recovery` do link de senha e o `invite` do link do convite. O nome
+ * `invite` no `amr` está a verificar num projeto (PEND-212 proposta): o
+ * `AMRMethods` do auth-js 2.120.0 não lista nem `recovery` nem `invite`, e
+ * sem o método o link falha fechado.
+ */
+export type MetodosDeLink = { recuperacaoEm: number | null; conviteEm: number | null };
+
+/** Diz se a sessão veio de um link de convite ou de senha usado há pouco. */
+export function linkRecente(metodos: MetodosDeLink, agoraSegundos: number): boolean {
+  return recuperacaoRecente(metodos.recuperacaoEm, agoraSegundos) || recuperacaoRecente(metodos.conviteEm, agoraSegundos);
+}
+
+/** Origens de conta em que a senha nasce pelo link do convite (RN-508, RN-547). */
+export function contaDeConvite(autorizacao: Pick<Autorizacao, 'origem'>): boolean {
+  return ORIGENS_DE_CONVITE.has(autorizacao.origem);
+}
+
+/** Tipos de link aceitos por `/confirmar-acesso` (spec 0018, RF-E08; spec 0019, RF-G02). */
+export type TipoDeLink = 'recovery' | 'invite';
+
+/**
+ * Para onde a sessão de um link vai (spec 0019, RF-G03): pelo estado da
+ * conta, não pelo tipo do link. Conta ativa com a troca pendente e origem de
+ * convite vai ao aceite (o convidado que pediu o link de senha também);
+ * senão, o link de senha vai à redefinição e o de convite não serve (null:
+ * quem chama encerra a sessão).
+ *
+ * @param tipo - O tipo do link confirmado.
+ * @param autorizacao - A linha de `minha_autorizacao()` da sessão nova, ou null.
+ */
+export function destinoDoLink(tipo: TipoDeLink, autorizacao: Autorizacao | null): 'aceitar-convite' | 'redefinir-senha' | null {
+  if (!autorizacao || !autorizacao.ativo) return null;
+  if (autorizacao.trocaDeSenhaPendente && contaDeConvite(autorizacao)) return 'aceitar-convite';
+  return tipo === 'recovery' ? 'redefinir-senha' : null;
 }
 
 // ---------------------------------------------------------------------
@@ -141,6 +180,19 @@ export type RegraDeLimite = { prefixo: string; maximo: number; janelaSegundos: n
 export const LIMITES = {
   /** RN-500, RNF-031: 5 tentativas em 15 minutos por e-mail. */
   login: { prefixo: 'login', maximo: 5, janelaSegundos: 15 * 60 },
+  /**
+   * Spec 0019, RF-G12 (PEND-197, P-260 proposta): 30 credenciais recusadas
+   * em 15 minutos por IP. Conta só a falha (`permitir` depois da recusa) e
+   * consulta antes do Auth (`bloqueado`): um escritório atrás de um IP só
+   * não é barrado pelos logins certos. Nunca zerado pelo login certo.
+   */
+  loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 30, janelaSegundos: 15 * 60 },
+  /**
+   * Spec 0019, RF-G13 (PEND-197, P-261 proposta): 10 códigos do segundo
+   * fator em 15 minutos por pessoa, na confirmação (TELA-002) e no cadastro
+   * (TELA-007). Conta toda tentativa antes do Auth; o código certo zera.
+   */
+  segundoFator: { prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 15 * 60 },
   /** RN-509: 3 pedidos por hora por e-mail. */
   recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 60 * 60 },
   /** CTRL-009: 20 pedidos por hora por IP. */
@@ -188,6 +240,14 @@ export const MENSAGENS = {
   codigoInvalido: 'Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.',
   codigoFormato: 'Informe os 6 números do aplicativo autenticador.',
   semFatorCadastrado: 'Nenhum aplicativo autenticador cadastrado nesta conta.',
+  // Spec 0019, RF-G13.
+  muitosCodigos: 'Muitas tentativas. Espere 15 minutos e digite o código que aparece agora no aplicativo.',
+  // Spec 0019, RF-G10: o fator não verificado sumiu (outra aba, prazo do Auth).
+  cadastroDoFatorExpirou: 'O cadastro expirou. Recarregue a página para gerar um novo código.',
+  segundoFatorIndisponivel: 'Não foi possível confirmar o código agora. Tente de novo em alguns minutos.',
+  // Spec 0019, RF-G07.
+  politicaObrigatoria: 'Para criar a conta, aceite a política de privacidade.',
+  aceiteNaoRegistrado: 'Não foi possível registrar o aceite da política. Tente de novo.',
   sessoesNaoEncerradas: 'Não foi possível encerrar as outras sessões. Tente de novo.',
 } as const;
 
@@ -235,6 +295,19 @@ export const EsquemaSenhaNova = z
   .object({ senha: SenhaNova, confirmacao: z.string({ error: MENSAGENS.senhasDiferentes }) })
   .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
 
+/**
+ * Aceite do convite (spec 0019, RF-G07): a senha nova, a caixa da política
+ * (obrigatória) e a do segundo fator (só a TELA-006 desenha; ausente é não).
+ */
+export const EsquemaAceiteDoConvite = z
+  .object({
+    senha: SenhaNova,
+    confirmacao: z.string({ error: MENSAGENS.senhasDiferentes }),
+    politica: z.literal('sim', { error: MENSAGENS.politicaObrigatoria }),
+    segundoFator: z.literal('sim').optional(),
+  })
+  .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
+
 export const EsquemaCodigoTotp = z.object({
   codigo: z.string({ error: MENSAGENS.codigoFormato }).trim().regex(/^\d{6}$/, MENSAGENS.codigoFormato),
 });
@@ -243,12 +316,14 @@ export const EsquemaCodigoTotp = z.object({
 const ValorDoLink = z.string().regex(/^[A-Za-z0-9._-]{1,512}$/);
 
 /**
- * Parâmetros do link de recuperação (spec 0018, RF-E08): o `token_hash` com
- * `type=recovery`, ou só o `code` do fluxo PKCE. Qualquer outra combinação
- * é recusada; o `tipo` sem `token_hash` não muda nada.
+ * Parâmetros do link do e-mail (spec 0018, RF-E08; spec 0019, RF-G02): o
+ * `token_hash` com `type=recovery` ou `type=invite`, ou só o `code` do fluxo
+ * PKCE (que só existe na recuperação pedida neste navegador; o convite nasce
+ * no servidor e não tem verificador). Qualquer outra combinação é recusada;
+ * o `tipo` sem `token_hash` não muda nada.
  */
 export const EsquemaLinkDeAcesso = z.union([
-  z.object({ tokenHash: ValorDoLink, tipo: z.literal('recovery') }).transform((v) => ({ tokenHash: v.tokenHash })),
+  z.object({ tokenHash: ValorDoLink, tipo: z.enum(['recovery', 'invite']) }).transform((v) => ({ tokenHash: v.tokenHash, tipo: v.tipo as TipoDeLink })),
   z.object({ tokenHash: z.null(), codigo: ValorDoLink }).transform((v) => ({ codigo: v.codigo })),
 ]);
 

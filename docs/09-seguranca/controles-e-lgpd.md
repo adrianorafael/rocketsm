@@ -138,6 +138,8 @@ Contador na tabela `eventos_limite` (RLS ligada, sem política, alcançada só p
 | Rota ou ação | Chave | Limite padrão | Ao estourar |
 | --- | --- | --- | --- |
 | Login (`/entrar`) | `login:<email>` | 5 em 15 min | Mensagem "Muitas tentativas. Aguarde 15 minutos." |
+| Login por IP (spec 0019) | `login_falha_ip:<ip>` | 30 senhas erradas em 15 min; só a falha conta, o acerto não zera | Mensagem "Muitas tentativas. Tente de novo em 15 minutos.", antes de chamar o Auth |
+| Código do segundo fator, na confirmação e no cadastro (spec 0019) | `segundo_fator:<usuario>` | 10 em 15 min; zera no acerto | Mensagem no campo do código; sem contador, falha fechada |
 | Recuperação de senha | `recuperar:<email>` e `recuperar_ip:<ip>` | 3 por hora por e-mail; 20 por hora por IP | Mesma mensagem neutra de sucesso |
 | Convite e cadastro (se ligado) | `cadastro_ip:<ip>` | 10 por hora | 429 |
 | Portal anônimo (navegar, buscar artigos) | `portal_anon:<ip>` | 300 por 5 min | 429 com página amigável |

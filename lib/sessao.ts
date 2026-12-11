@@ -36,6 +36,7 @@ import {
   type Decisao,
   type Exigencia,
   type NivelDeGarantia,
+  linkRecente,
   type Papel,
   recuperacaoRecente,
 } from '@/lib/dominio/autenticacao';
@@ -55,6 +56,8 @@ export type Sessao = Requisicao & {
   metodos: readonly string[];
   /** Horário do método `recovery` no `amr`, em segundos desde 1970, ou null (revisão da spec 0018, achado 5). */
   recuperacaoEm: number | null;
+  /** Horário do método `invite` no `amr`, ou null (spec 0019, RF-G03). */
+  conviteEm: number | null;
   autorizacao: Autorizacao;
   dados: AcessoDados;
 };
@@ -98,6 +101,7 @@ export async function exigirSessao(exigencia: Exigencia = {}): Promise<Sessao> {
     aal: identidade.aal,
     metodos: identidade.metodos,
     recuperacaoEm: identidade.recuperacaoEm,
+    conviteEm: identidade.conviteEm,
     autorizacao: autorizacao!,
     dados,
   };
@@ -152,6 +156,15 @@ export async function contextoDaRequisicao(): Promise<ContextoAutenticacao> {
  */
 export function sessaoDeRecuperacaoRecente(sessao: Pick<Sessao, 'recuperacaoEm'>): boolean {
   return recuperacaoRecente(sessao.recuperacaoEm, Math.floor(Date.now() / 1000));
+}
+
+/**
+ * Diz se a sessão veio de um link de convite ou de senha aberto há pouco
+ * (spec 0019, RF-G03 e RF-G06): o aceite do convite exige um dos dois, porque
+ * o convidado que pediu "Esqueci minha senha" chega pelo link de senha.
+ */
+export function sessaoDeLinkRecente(sessao: Pick<Sessao, 'recuperacaoEm' | 'conviteEm'>): boolean {
+  return linkRecente(sessao, Math.floor(Date.now() / 1000));
 }
 
 /** Contexto dos casos de uso a partir de uma sessão já aceita. */

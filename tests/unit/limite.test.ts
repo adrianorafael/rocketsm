@@ -102,6 +102,9 @@ describe('limitador', () => {
   test('regras de CTRL-009 e SD-087 (CT-A27)', () => {
     expect(LIMITES).toEqual({
       login: { prefixo: 'login', maximo: 5, janelaSegundos: 900 },
+      // Spec 0019, RF-G12 e RF-G13 (PEND-197).
+      loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 30, janelaSegundos: 900 },
+      segundoFator: { prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 900 },
       recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 3600 },
       recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
       saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },

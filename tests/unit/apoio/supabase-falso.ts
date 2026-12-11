@@ -20,8 +20,15 @@ export type ConfiguracaoFalsa = {
   linha?: Partial<LinhaDeAutorizacaoFalsa> | null;
   /** Fatores TOTP verificados. */
   fatores?: { id: string }[];
+  /**
+   * Todos os fatores, como `listFactors().all` (spec 0019); ausente = os de
+   * `fatores`, verificados; `null` = resposta sem a lista.
+   */
+  todos?: { id: string; factor_type: string; status: string; created_at: string }[] | null;
+  /** O que `mfa.enroll` devolve (spec 0019); ausente = um TOTP válido. */
+  cadastro?: { id: string; totp: { qr_code: string; secret: string } } | null;
   /** Código de erro de cada operação do Auth (ausente = sucesso). */
-  erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify' | 'exchangeCodeForSession' | 'verifyOtp', string>>;
+  erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify' | 'exchangeCodeForSession' | 'verifyOtp' | 'listFactors' | 'enroll' | 'unenroll', string>>;
   /**
    * `redirectType` que `exchangeCodeForSession` devolve no `data` (auth-js@2.120.0,
    * fora do tipo público); ausente = `'recovery'` (revisão da spec 0018, achado 3).
@@ -60,6 +67,12 @@ export const LINHA_PADRAO: LinhaDeAutorizacaoFalsa = {
 
 export const USUARIO = '0b9e6c1e-1f2a-4c3d-8e4f-5a6b7c8d9e0f';
 
+/** Cadastro TOTP como o auth-js@2.120.0 devolve: `qr_code` já com o prefixo `data:` e o SVG cru. */
+export const CADASTRO_FALSO = {
+  id: 'fator-novo',
+  totp: { qr_code: 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', secret: 'JBSWY3DPEHPK3PXPJBSWY3DP' }, // scan-secrets:allow (chave TOTP fictícia de exemplo, pública)
+};
+
 export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
   const chamadas: { metodo: string; argumentos: unknown[] }[] = [];
   const registrar = (metodo: string, ...argumentos: unknown[]) => chamadas.push({ metodo, argumentos });
@@ -85,10 +98,27 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
         const redirectType = config.tipoDoFluxo === undefined ? 'recovery' : config.tipoDoFluxo;
         return { data: error ? { user: null, session: null, redirectType: null } : { redirectType }, error };
       },
-      verifyOtp: (p: { token_hash: string; type: 'recovery' }) => (registrar('verifyOtp', p), resposta('verifyOtp')),
+      verifyOtp: (p: { token_hash: string; type: 'recovery' | 'invite' }) => (registrar('verifyOtp', p), resposta('verifyOtp')),
       mfa: {
-        listFactors: async () => (registrar('listFactors'), { data: { totp: config.fatores ?? [] }, error: null }),
+        listFactors: async () => {
+          registrar('listFactors');
+          const { error } = await resposta('listFactors');
+          if (error) return { data: null, error };
+          const verificados = config.fatores ?? [];
+          const todos = config.todos === undefined
+            ? verificados.map((f) => ({ id: f.id, factor_type: 'totp', status: 'verified', created_at: '2026-12-01T00:00:00Z' }))
+            : config.todos;
+          return { data: todos === null ? { totp: verificados } : { totp: verificados, all: todos }, error: null };
+        },
         challengeAndVerify: (p: { factorId: string; code: string }) => (registrar('challengeAndVerify', p), resposta('challengeAndVerify')),
+        enroll: async (p: { factorType: 'totp'; friendlyName?: string; issuer?: string }) => {
+          registrar('enroll', p);
+          const { error } = await resposta('enroll');
+          if (error) return { data: null, error };
+          const cadastro = config.cadastro === undefined ? CADASTRO_FALSO : config.cadastro;
+          return { data: cadastro, error: null };
+        },
+        unenroll: (p: { factorId: string }) => (registrar('unenroll', p), resposta('unenroll')),
       },
     },
     from: (tabela: string) => {

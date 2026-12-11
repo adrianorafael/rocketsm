@@ -32,6 +32,15 @@
  * próprio Auth e que o `invite` cria a conta como o `inviteUserByEmail`
  * estão a verificar num projeto (PEND-060). Sem provedor, o caminho da
  * spec 0012.
+ *
+ * Spec 0019 (RF-G01; ADR 0044 proposta): o link do convite e o de senha
+ * nunca são o `action_link` (que passa pelo `/verify` do Auth e volta com a
+ * sessão no fragmento, que o servidor não vê). O FeedSM monta
+ * `/confirmar-acesso?token_hash=<properties.hashed_token>&type=invite|recovery`,
+ * e a página troca o `token_hash` por sessão com `verifyOtp` no POST.
+ * `hashed_token` conferido em `GenerateLinkProperties` (lib/types.d.ts).
+ * Sem provedor, o `redirectTo` é `/confirmar-acesso` e o modelo de e-mail do
+ * projeto precisa do mesmo formato (docs/manutencao.md; a verificar).
  */
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -63,7 +72,7 @@ export type ClienteAuthAdmin = {
         | { type: 'email_change_new'; email: string; newEmail: string; options?: { redirectTo?: string } }
         | { type: 'invite'; email: string; options?: { data?: object; redirectTo?: string } }
         | { type: 'recovery'; email: string; options?: { redirectTo?: string } }): Promise<{
-        data: { properties: { action_link: string } | null; user?: { id: string } | null }; error: ErroBruto | null;
+        data: { properties: { action_link: string; hashed_token?: string } | null; user?: { id: string } | null }; error: ErroBruto | null;
       }>;
       mfa: {
         listFactors(p: { userId: string }): Promise<{ data: { factors: { id: string }[] } | null; error: ErroBruto | null }>;
@@ -121,7 +130,8 @@ export type OpcoesDaPortaDeContas = {
  */
 export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeContas): PortaContasExterna {
   const admin = cliente.auth.admin;
-  const destinoDaSenha = urlAbsoluta(o.site, rota('redefinir-senha'));
+  // Os links do e-mail chegam por /confirmar-acesso (spec 0019, RF-G01).
+  const destinoDosLinks = urlAbsoluta(o.site, rota('confirmar-acesso'));
 
   /** Manda o link pelo provedor, com o modelo ativo ou o texto de fábrica; a chave é o hash do link. */
   async function enviarPeloModelo(
@@ -133,27 +143,28 @@ export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeCo
     if (envio.tipo === 'falha') throw new ErroDoAuth(`email_${envio.codigo}`);
   }
 
-  function linkDe(r: { data: { properties: { action_link: string } | null }; error: ErroBruto | null }): string {
+  /** Link do e-mail a partir do `hashed_token`, no formato que `/confirmar-acesso` aceita. */
+  function linkDe(r: { data: { properties: { hashed_token?: string } | null }; error: ErroBruto | null }, tipo: 'invite' | 'recovery'): string {
     lancar(r.error);
-    const link = r.data.properties?.action_link;
-    if (!link) throw new ErroDoAuth('sem_link');
-    return link;
+    const hash = r.data.properties?.hashed_token;
+    if (!hash || !/^[A-Za-z0-9._-]{1,512}$/.test(hash)) throw new ErroDoAuth('sem_link');
+    return `${destinoDosLinks}?token_hash=${hash}&type=${tipo}`;
   }
 
   async function enviarLinkDeSenha(email: string, nome: string): Promise<void> {
     if (!o.email) {
-      lancar((await cliente.auth.resetPasswordForEmail(email, { redirectTo: destinoDaSenha })).error);
+      lancar((await cliente.auth.resetPasswordForEmail(email, { redirectTo: destinoDosLinks })).error);
       return;
     }
-    const link = linkDe(await admin.generateLink({ type: 'recovery', email, options: { redirectTo: destinoDaSenha } }));
+    const link = linkDe(await admin.generateLink({ type: 'recovery', email, options: { redirectTo: destinoDosLinks } }), 'recovery');
     await enviarPeloModelo(o.email, email, link, 'conta_definir_senha_email', DEFINIR_SENHA_DE_FABRICA, nome);
   }
 
   /** Convite com provedor: o Auth cria a conta e devolve o link, o FeedSM manda o e-mail. */
   async function convidarPeloModelo(provedor: ProvedorEmail, email: string, nome: string): Promise<RespostaDeUsuario & { link?: string }> {
-    const r = await admin.generateLink({ type: 'invite', email, options: { data: { nome }, redirectTo: destinoDaSenha } });
+    const r = await admin.generateLink({ type: 'invite', email, options: { data: { nome }, redirectTo: destinoDosLinks } });
     if (r.error) return { data: { user: null }, error: r.error };
-    const link = linkDe(r);
+    const link = linkDe(r, 'invite');
     return { data: { user: r.data.user ?? null }, error: null, link };
   }
 
@@ -175,7 +186,7 @@ export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeCo
         ? await admin.createUser({ email: p.email, email_confirm: true, user_metadata: { nome: p.nome } })
         : provedor
           ? await convidarPeloModelo(provedor, p.email, p.nome)
-          : await admin.inviteUserByEmail(p.email, { data: { nome: p.nome }, redirectTo: destinoDaSenha });
+          : await admin.inviteUserByEmail(p.email, { data: { nome: p.nome }, redirectTo: destinoDosLinks });
       if (r.error) {
         // Conta criada numa tentativa anterior que falhou depois.
         const existente = CONTA_EXISTE.has(r.error.code ?? '') ? await o.contaPorEmail(p.email) : null;

@@ -22,7 +22,16 @@
  * 'invalid_credentials', 'same_password', 'weak_password' em lib/error-codes.d.ts. scan-secrets:allow (códigos de erro do pacote)
  * 2026-12-05. Spec 0018: exchangeCodeForSession(authCode) e verifyOtp({
  * token_hash, type }) com EmailOtpType 'recovery' (GoTrueClient.d.ts e
- * lib/types.d.ts, VerifyTokenHashParams), 2026-12-11.
+ * lib/types.d.ts, VerifyTokenHashParams), 2026-12-11. Spec 0019: EmailOtpType
+ * 'invite'; mfa.enroll({ factorType: 'totp', friendlyName, issuer }) com
+ * `totp.qr_code` já prefixado por `data:image/svg+xml;utf-8,` pelo próprio
+ * pacote (GoTrueClient.js, `_enroll`), `totp.secret` e `totp.uri`;
+ * mfa.unenroll({ factorId }); mfa.listFactors() com `all` (inclusive os não
+ * verificados, `status` e `created_at`) lido de `getUser()`
+ * (GoTrueClient.js, `_listFactors`); friendlyName único entre os fatores da
+ * pessoa (lib/types.d.ts). A API de MFA do Auth real (enroll em aal1,
+ * unenroll de fator não verificado em aal1) fica a verificar num projeto
+ * (PEND-212 proposta). 2026-12-11.
  */
 import 'server-only';
 import { z } from 'zod';
@@ -30,6 +39,9 @@ import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { PAPEIS, type Autorizacao, type NivelDeGarantia, nivelDoClaim, type Papel } from '@/lib/dominio/autenticacao';
 
 type RespostaAuth = { error: { code?: string | undefined } | null };
+
+/** Um fator como `listFactors().all` o devolve (lib/types.d.ts, `Factor`). */
+type FatorBruto = { id: string; factor_type: string; status: string; created_at: string };
 
 /**
  * O mínimo do cliente do Supabase que este módulo usa. O cliente real de
@@ -45,10 +57,14 @@ export type ClienteAuth = {
     refreshSession(): Promise<{ error: unknown }>;
     // `data` como unknown: `redirectType` vem no retorno em tempo de execução, mas não no tipo público (ver trocarCodigoPorSessao).
     exchangeCodeForSession(codigo: string): Promise<{ data: unknown; error: unknown }>;
-    verifyOtp(parametros: { token_hash: string; type: 'recovery' }): Promise<{ error: unknown }>;
+    verifyOtp(parametros: { token_hash: string; type: 'recovery' | 'invite' }): Promise<{ error: unknown }>;
     mfa: {
-      listFactors(): Promise<{ data: { totp: { id: string }[] } | null; error: unknown }>;
+      listFactors(): Promise<{ data: { totp: { id: string }[]; all?: readonly FatorBruto[] } | null; error: unknown }>;
       challengeAndVerify(parametros: { factorId: string; code: string }): Promise<RespostaAuth>;
+      enroll(parametros: { factorType: 'totp'; friendlyName?: string; issuer?: string }): Promise<{
+        data: { id: string; totp: { qr_code: string; secret: string } } | null; error: unknown;
+      }>;
+      unenroll(parametros: { factorId: string }): Promise<{ error: unknown }>;
     };
   };
   rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
@@ -60,7 +76,14 @@ export type ClienteAuth = {
  * 1970), que diz se a sessão veio de um link de recuperação e há quanto tempo
  * (revisão da spec 0018, achado 5). Sem o horário no claim, `null`.
  */
-export type Identidade = { usuarioId: string; aal: NivelDeGarantia; metodos: readonly string[]; recuperacaoEm: number | null };
+export type Identidade = {
+  usuarioId: string;
+  aal: NivelDeGarantia;
+  metodos: readonly string[];
+  recuperacaoEm: number | null;
+  /** Horário do método `invite` no `amr` (spec 0019, RF-G03; a verificar, PEND-212 proposta). */
+  conviteEm: number | null;
+};
 
 /**
  * Métodos do claim `amr`, que o tipo do pacote aceita em dois formatos:
@@ -82,11 +105,20 @@ export function metodosDoClaim(amr: unknown): string[] {
  * vale a mais recente.
  */
 export function recuperacaoDoClaim(amr: unknown): number | null {
+  return horarioDoMetodo(amr, 'recovery');
+}
+
+/**
+ * Horário mais recente de um método no claim `amr`, no formato com horário;
+ * `null` sem o método ou sem horário (falha fechada). Spec 0019: o mesmo
+ * para o `invite` do link do convite.
+ */
+export function horarioDoMetodo(amr: unknown, metodo: string): number | null {
   if (!Array.isArray(amr)) return null;
   let maior: number | null = null;
   for (const item of amr as unknown[]) {
     const entrada = item as { method?: unknown; timestamp?: unknown } | null;
-    if (typeof entrada !== 'object' || entrada === null || entrada.method !== 'recovery') continue;
+    if (typeof entrada !== 'object' || entrada === null || entrada.method !== metodo) continue;
     if (typeof entrada.timestamp !== 'number' || !Number.isFinite(entrada.timestamp)) continue;
     if (maior === null || entrada.timestamp > maior) maior = entrada.timestamp;
   }
@@ -107,6 +139,7 @@ export async function lerIdentidade(cliente: ClienteAuth): Promise<Identidade | 
       aal: nivelDoClaim(data.claims.aal),
       metodos: metodosDoClaim(data.claims.amr),
       recuperacaoEm: recuperacaoDoClaim(data.claims.amr),
+      conviteEm: horarioDoMetodo(data.claims.amr, 'invite'),
     };
   } catch {
     // Token ilegível, JWKS fora do ar: sem sessão, nunca com uma sessão suposta.
@@ -236,9 +269,13 @@ export async function trocarCodigoPorSessao(cliente: ClienteAuth, codigo: string
   }
 }
 
-/** Verifica o `token_hash` do link de recuperação e grava a sessão (spec 0018, RF-E08). */
-export function verificarLinkDeRecuperacao(cliente: ClienteAuth, tokenHash: string): Promise<ResultadoAuth> {
-  return chamar(() => cliente.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }));
+/**
+ * Verifica o `token_hash` do link do e-mail e grava a sessão: recuperação
+ * (spec 0018, RF-E08) ou convite (spec 0019, RF-G02). O tipo é o do link,
+ * já restrito pelo esquema a `recovery` ou `invite`.
+ */
+export function verificarLinkDoEmail(cliente: ClienteAuth, tokenHash: string, tipo: 'recovery' | 'invite'): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.verifyOtp({ token_hash: tokenHash, type: tipo }));
 }
 
 /** Grava a senha nova da sessão atual (RN-547, RN-508, RN-509). */
@@ -266,6 +303,134 @@ export async function verificarCodigoTotp(cliente: ClienteAuth, codigo: string):
   } catch {
     return { ok: false, codigo: 'sem_resposta' };
   }
+}
+
+// ---------------------------------------------------------------------
+// Cadastro do segundo fator (spec 0019, RF-G08 a RF-G10)
+// ---------------------------------------------------------------------
+
+/** Fatores da pessoa, lidos sem supor nada: só com a resposta inteira. */
+export type FatoresDaConta = { ok: true; verificados: number; totpNaoVerificados: readonly { id: string; criadoEm: string }[] } | { ok: false; codigo: string };
+
+/**
+ * Lista os fatores para o cadastro. Diferente de `temFatorVerificado`, a
+ * falha aqui é falha (o cadastro não começa): tratar a falha como "nenhum
+ * fator" deixaria cadastrar outro fator por cima de um verificado.
+ */
+export async function listarFatores(cliente: ClienteAuth): Promise<FatoresDaConta> {
+  try {
+    const { data, error } = await cliente.auth.mfa.listFactors();
+    if (error || !data || !Array.isArray(data.all)) return { ok: false, codigo: error ? codigoDe(error) : 'sem_lista' };
+    const verificados = data.all.filter((f) => f.status === 'verified').length;
+    const totpNaoVerificados = data.all
+      .filter((f) => f.factor_type === 'totp' && f.status !== 'verified')
+      .map((f) => ({ id: f.id, criadoEm: f.created_at }));
+    return { ok: true, verificados, totpNaoVerificados };
+  } catch {
+    return { ok: false, codigo: 'sem_resposta' };
+  }
+}
+
+/** Remove um fator (o não verificado de um cadastro abandonado). */
+export function removerFator(cliente: ClienteAuth, fatorId: string): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.mfa.unenroll({ factorId: fatorId }));
+}
+
+/** O que a tela mostra de um cadastro novo. Nunca vai ao log (SD-080). */
+export type CadastroDeFator = { ok: true; fatorId: string; qr: string; chave: string } | { ok: false; codigo: string };
+
+/**
+ * Cadastra um fator TOTP não verificado. `qr` é a imagem SVG em `data:`,
+ * que o pacote já prefixa (`data:image/svg+xml;utf-8,`); aqui ela é
+ * recodificada com `encodeURIComponent`, para o `src` do `<img>` não
+ * depender de caracteres crus do SVG. Outro formato é recusado.
+ *
+ * @param nome - `friendlyName` único entre os fatores da pessoa.
+ */
+export async function cadastrarFatorTotp(cliente: ClienteAuth, nome: string): Promise<CadastroDeFator> {
+  try {
+    const { data, error } = await cliente.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'FeedSM' });
+    if (error || !data) return { ok: false, codigo: error ? codigoDe(error) : 'sem_fator' };
+    const qr = imagemDoQr(data.totp.qr_code);
+    if (!qr || !/^[A-Z2-7]{16,128}$/.test(data.totp.secret)) return { ok: false, codigo: 'formato' };
+    return { ok: true, fatorId: data.id, qr, chave: data.totp.secret };
+  } catch {
+    return { ok: false, codigo: 'sem_resposta' };
+  }
+}
+
+const PREFIXO_DO_QR = 'data:image/svg+xml;utf-8,';
+
+/** `data:` seguro para o `<img>` a partir do QR do pacote; null fora do formato esperado. */
+export function imagemDoQr(qr: string): string | null {
+  if (!qr.startsWith(PREFIXO_DO_QR)) return null;
+  const svg = qr.slice(PREFIXO_DO_QR.length);
+  if (!svg.trimStart().startsWith('<svg') || svg.length > 200_000) return null;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** Desafia e verifica o código contra um fator (o cadastro ou a confirmação). Sucesso eleva a sessão a aal2. */
+export function verificarCodigoDoFator(cliente: ClienteAuth, fatorId: string, codigo: string): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.mfa.challengeAndVerify({ factorId: fatorId, code: codigo }));
+}
+
+function codigoDe(erro: unknown): string {
+  const codigo = (erro as { code?: unknown } | null)?.code;
+  return typeof codigo === 'string' ? codigo : 'desconhecido';
+}
+
+// ---------------------------------------------------------------------
+// Convite (spec 0019, RF-G04 a RF-G07)
+// ---------------------------------------------------------------------
+
+const LinhaDoConvite = z.strictObject({
+  nome: z.string(),
+  email: z.string(),
+  instalacao: z.string().nullable(),
+  convidado_por: z.string().nullable(),
+  primeiro_administrador: z.boolean(),
+});
+const RespostaDoConvite = z.array(LinhaDoConvite).max(1);
+
+/** O que a TELA-005 e a TELA-006 mostram. */
+export type Convite = { nome: string; email: string; instalacao: string | null; convidadoPor: string | null; primeiroAdministrador: boolean };
+
+/**
+ * Lê o convite da sessão em `public.ler_meu_convite()` (security definer,
+ * só `auth.uid()`): o nome de quem convidou não é legível pela RLS.
+ *
+ * @returns O convite, ou null quando a sessão não é de convite pendente.
+ * @throws FalhaDeDependencia quando o banco falha ou o formato muda.
+ */
+export async function lerMeuConvite(cliente: ClienteAuth): Promise<Convite | null> {
+  let resposta: { data: unknown; error: unknown };
+  try {
+    resposta = await cliente.rpc('ler_meu_convite');
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (resposta.error) throw new FalhaDeDependencia('banco', resposta.error);
+  const r = RespostaDoConvite.safeParse(resposta.data);
+  if (!r.success) throw new FalhaDeDependencia('banco', r.error);
+  const linha = r.data[0];
+  if (!linha) return null;
+  return {
+    nome: linha.nome,
+    email: linha.email,
+    instalacao: linha.instalacao,
+    convidadoPor: linha.convidado_por,
+    primeiroAdministrador: linha.primeiro_administrador,
+  };
+}
+
+/**
+ * Registra o aceite da política de privacidade na auditoria (spec 0019,
+ * RF-G07). O ator é o da sessão, decidido no banco.
+ *
+ * @throws FalhaDeDependencia quando o banco falha.
+ */
+export async function registrarAceiteDaPolitica(cliente: ClienteAuth, meta: MetadadosDeAuditoria): Promise<boolean> {
+  return rpcBooleana(cliente, 'registrar_aceite_da_politica', { p_ip: meta.ip, p_id_correlacao: meta.idCorrelacao });
 }
 
 /** Ações aceitas por public.registrar_evento_de_acesso (lista fechada na migração). */
