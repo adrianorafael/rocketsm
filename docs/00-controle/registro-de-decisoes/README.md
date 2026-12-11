@@ -42,3 +42,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0036](0036-pessoas-grupos-e-papeis-por-funcao-e-auth-admin-pelo-tique.md) | Pessoas, grupos e papéis gravados por função e Auth Admin só pelo tique | Aceita |
 | [0037](0037-adaptador-auth-admin-no-tique.md) | Adaptador do Auth Admin e do Storage só no tique; perfil segue o Auth por gatilho | Aceita |
 | [0038](0038-configuracao-por-funcao-e-segredo-cifrado-na-aplicacao.md) | Configuração gravada só por função, trava otimista e segredo cifrado na aplicação | Aceita |
+| [0039](0039-saida-conferida-e-fixada-e-segredo-de-webhook-cifrado.md) | Saída para destino externo conferida e fixada; segredo de webhook cifrado na aplicação | Aceita |
