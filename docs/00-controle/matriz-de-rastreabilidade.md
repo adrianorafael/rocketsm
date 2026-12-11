@@ -17,7 +17,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-001 | Vários portais por instalação | MVP | RN-050, RN-051, RN-052, RN-536 | EP-04 | PA-01 | spec 0015 (parcial) | TELA-010 | CT da spec 0015 |
 | RF-002 | Identidade visual por portal | MVP | RN-050, RN-536 | EP-04 | não se aplica | Fase 5 | TELA-010 | Fase 5 |
 | RF-003 | Portal público para navegação | MVP | RN-053, RN-054 | EP-04 | não se aplica | spec 0007 (parcial) | TELA-011 | CT da spec 0007 |
-| RF-004 | Login exigido para submeter, com retorno ao item | MVP | RN-055 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-001, TELA-011, TELA-014 | CT da spec 0007 |
+| RF-004 | Login exigido para submeter, com retorno ao item | MVP | RN-055 | EP-04 | PA-01 | spec 0007 (parcial), spec 0018 | TELA-001, TELA-011, TELA-014 | CT da spec 0007, CT da spec 0018 |
 | RF-005 | Catálogo por portal com categorias | MVP | RN-052, RN-060 | EP-04 | não se aplica | spec 0007 (parcial), spec 0015 (parcial) | TELA-010, TELA-013 | CT da spec 0007, CT da spec 0015 |
 | RF-006 | Quem vê e quem solicita cada item | MVP | RN-057, RN-058, RN-059, RN-530 | EP-04 | não se aplica | spec 0007 (parcial), spec 0015 (parcial) | TELA-013, TELA-031 | CT da spec 0007, CT da spec 0015 |
 | RF-007 | Item sensível com restrição extra | MVP | RN-030, RN-031, RN-032, RN-115, RN-525 | EP-04 | não se aplica | Fase 5 | TELA-031 | Fase 5 |
@@ -216,8 +216,8 @@ Total: 256 requisitos, 218 no MVP.
 | RF-343 | Trilha de auditoria | MVP | RN-003, RN-004, RN-544, RN-618, RN-754 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-235 | CT da spec 0003 |
 | RF-344 | Parâmetros gerais | MVP | RN-014, RN-170, RN-544 | EP-17 | não se aplica | spec 0013 (parcial) | TELA-237, TELA-238 | CT da spec 0013 |
 | RF-345 | Autenticação por e-mail e senha | MVP | RN-500, RN-509, RN-514 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-001, TELA-003, TELA-004, TELA-005, TELA-008, TELA-234 | CT da spec 0003 |
-| RF-346 | SSO ligável com Google e Microsoft Entra ID | MVP | RN-501, RN-502, RN-542 | EP-17 | não se aplica | Fase 5 | TELA-001, TELA-234 | Fase 5 |
-| RF-347 | MFA ligável e recomendado | MVP | RN-504, RN-548 | EP-17 | não se aplica | spec 0003 (parcial), spec 0012 (parcial) | TELA-002, TELA-006, TELA-007, TELA-026, TELA-200, TELA-234 | CT da spec 0003, CT da spec 0012 |
+| RF-346 | SSO ligável com Google e Microsoft Entra ID | MVP | RN-501, RN-502, RN-542 | EP-17 | não se aplica | spec 0018 | TELA-001, TELA-234 | CT da spec 0018 |
+| RF-347 | MFA ligável e recomendado | MVP | RN-504, RN-548 | EP-17 | não se aplica | spec 0003 (parcial), spec 0012 (parcial), spec 0018 | TELA-002, TELA-006, TELA-007, TELA-026, TELA-200, TELA-234 | CT da spec 0003, CT da spec 0012, CT da spec 0018 |
 | RF-348 | Primeiro administrador | MVP | RN-545, RN-546, RN-547, RN-548, RN-549 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-005, TELA-006 | CT da spec 0003 |
 | RF-349 | Encerrar sessões de um usuário | MVP | RN-510, RN-511 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-203 | CT da spec 0011 |
 | RF-350 | Configuração da matriz de prioridade | MVP | RN-300, RN-539 | EP-17 | não se aplica | spec 0013 (parcial) | TELA-221 | CT da spec 0013 |
