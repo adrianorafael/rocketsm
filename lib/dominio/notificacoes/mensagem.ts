@@ -8,7 +8,8 @@
  * - SLA tem texto próprio a partir de `dados` (métrica e percentual).
  *
  * O gatilho `privado.recusar_nota_privada_na_saida` continua como segunda
- * barreira no banco. Modelos editáveis (RF-257) ficam para outra spec.
+ * barreira no banco. Os modelos editáveis (RF-257) ficam em modelos.ts
+ * (spec 0014), que volta a este texto quando não há modelo.
  */
 
 export type EventoParaMensagem = {

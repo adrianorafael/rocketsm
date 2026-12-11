@@ -1,0 +1,19 @@
+/**
+ * Mensagens das integrações de saída (spec 0014), em pt-BR e num lugar só
+ * (R17, RN-458). Nenhuma mensagem do banco chega à pessoa (CTRL-045): o
+ * caso de uso troca o código do banco por uma destas.
+ */
+export const MENSAGENS_DE_SAIDA = {
+  urlDeSaida: 'Use um endereço público com HTTPS.',
+  destinoInterno: 'Este endereço aponta para uma rede interna e não pode receber webhooks.',
+  destinoSemResposta: 'Não foi possível encontrar este endereço. Confira o nome e tente de novo.',
+  nome: 'Dê um nome de 1 a 120 caracteres.',
+  eventos: 'Escolha ao menos um evento da lista.',
+  tiposDeRegistro: 'Escolha tipos de registro da lista.',
+  webhookNaoEncontrado: 'Este webhook não existe mais.',
+  entregaNaoEncontrada: 'Esta entrega não existe mais.',
+  entregaNaoReenviavel: 'Esta entrega está em andamento. Aguarde o resultado antes de reenviar.',
+  intervalo: 'Informe um intervalo válido de até 30 dias.',
+  origemNaoEncontrada: 'Esta origem não existe mais.',
+  conflito: 'Outra pessoa alterou esta configuração. Recarregue para ver a versão atual.',
+} as const;
