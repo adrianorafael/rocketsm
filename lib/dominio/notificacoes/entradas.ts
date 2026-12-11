@@ -45,7 +45,11 @@ export type EntradaSalvarModelo = z.infer<typeof EsquemaSalvarModelo>;
 
 export const EsquemaRestaurarModelo = z.object({ id: Id, atualizadoEm: Versao });
 
-export const EsquemaPreviaModelo = z.object(CamposDoTexto);
+/** Spec 0016: o código opcional escolhe os valores de exemplo da família (conta, aviso ou evento). */
+export const EsquemaPreviaModelo = z.object({
+  codigo: z.preprocess(vazioNulo, z.string({ error: E.id }).regex(/^[a-z][a-z0-9_]{0,59}$/, E.id).nullable().optional()),
+  ...CamposDoTexto,
+});
 
 /** Criar (sem `id`) ou editar uma regra. */
 export const EsquemaSalvarRegra = z.object({

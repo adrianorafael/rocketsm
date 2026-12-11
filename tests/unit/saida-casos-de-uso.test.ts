@@ -77,7 +77,7 @@ const WEBHOOK = {
 };
 const MODELO = {
   id: 3, codigo: 'nota_publica_email', canal: 'email', assunto: '[{{registro.numero}}]', corpo: 'x {{link}}', ativo: true,
-  de_fabrica: true, restauravel: true, atualizado_em: V,
+  de_fabrica: true, restauravel: true, atualizado_em: V, variaveis: ['link'],
 };
 const REGRA = {
   id: 2, nome: 'Avisar solicitante', tipo_registro: null, evento: 'criado', destinatarios: ['solicitante'], canais: ['email'], ativo: false,

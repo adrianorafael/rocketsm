@@ -1,0 +1,29 @@
+{
+  "_comentario": "Spec 0016 (CT-Y02): as mesmas fixtures provam as duas portas. modelos: motivoDoModeloInvalido e privado.modelo_invalido pelas famílias de variáveis (RF-Y09). renderizacoes: renderizar e privado.renderizar_modelo (RF-Y10). Lidas por tests/unit/canais-paridade.test.ts e por qa/banco/canais.sql (CAN01).",
+  "modelos": [
+    { "nome": "aviso com as duas variáveis", "codigo": "aviso_conta_email", "canal": "email", "assunto": "{{aviso.titulo}}", "corpo": "{{ aviso.texto }}", "motivo": null },
+    { "nome": "aviso sem link é aceito", "codigo": "aviso_conta_email", "canal": "email", "assunto": "Aviso", "corpo": "Texto fixo", "motivo": null },
+    { "nome": "aviso não lê variável de evento", "codigo": "aviso_conta_email", "canal": "email", "assunto": "x", "corpo": "{{registro.numero}}", "motivo": "variavel_desconhecida" },
+    { "nome": "aviso não lê o link", "codigo": "aviso_conta_email", "canal": "email", "assunto": "x", "corpo": "{{link}}", "motivo": "variavel_desconhecida" },
+    { "nome": "conta com o nome da pessoa", "codigo": "conta_convite_email", "canal": "email", "assunto": "Olá {{pessoa.nome}}", "corpo": "Abra {{link}}", "motivo": null },
+    { "nome": "conta não lê variável de evento", "codigo": "conta_convite_email", "canal": "email", "assunto": "x", "corpo": "{{link}} {{registro.titulo}}", "motivo": "variavel_desconhecida" },
+    { "nome": "conta sem link continua recusada", "codigo": "conta_definir_senha_email", "canal": "email", "assunto": "x", "corpo": "{{pessoa.nome}}", "motivo": "link_obrigatorio" },
+    { "nome": "evento não lê o nome da pessoa", "codigo": "criado_teams", "canal": "teams", "assunto": null, "corpo": "{{pessoa.nome}}", "motivo": "variavel_desconhecida" },
+    { "nome": "evento no teams", "codigo": "criado_teams", "canal": "teams", "assunto": null, "corpo": "{{registro.numero}} {{evento.frase}}", "motivo": null },
+    { "nome": "aviso com nome que lembra nota interna", "codigo": "aviso_conta_email", "canal": "email", "assunto": "x", "corpo": "{{aviso.interno}}", "motivo": "variavel_proibida" }
+  ],
+  "renderizacoes": [
+    { "nome": "troca simples", "texto": "Olá, {{pessoa.nome}}. Abra {{link}}", "valores": { "pessoa.nome": "Juliana", "link": "https://l.exemplo.com.br/x" }, "esperado": "Olá, Juliana. Abra https://l.exemplo.com.br/x" },
+    { "nome": "espaços dentro da chave", "texto": "[{{  aviso.titulo  }}]", "valores": { "aviso.titulo": "T" }, "esperado": "[T]" },
+    { "nome": "valor com chave não é expandido", "texto": "{{aviso.titulo}}-{{aviso.texto}}", "valores": { "aviso.titulo": "{{aviso.texto}}", "aviso.texto": "B" }, "esperado": "{{aviso.texto}}-B" },
+    { "nome": "variável sem valor vira vazio", "texto": "a{{link}}b", "valores": {}, "esperado": "ab" },
+    { "nome": "variável fora das famílias vira vazio", "texto": "a{{desconhecida}}b{{constructor}}c", "valores": { "desconhecida": "x", "constructor": "y" }, "esperado": "abc" },
+    { "nome": "chave sem fechar fica como está", "texto": "a {{link b", "valores": { "link": "x" }, "esperado": "a {{link b" },
+    { "nome": "chave aninhada troca só a de dentro", "texto": "{{ {{link}} }}", "valores": { "link": "x" }, "esperado": "{{ x }}" },
+    { "nome": "repetida", "texto": "{{registro.numero}} e {{registro.numero}}", "valores": { "registro.numero": "INC0000001" }, "esperado": "INC0000001 e INC0000001" },
+    { "nome": "valor com acento e quebra de linha", "texto": "{{aviso.texto}}!", "valores": { "aviso.texto": "Ação\nconcluída" }, "esperado": "Ação\nconcluída!" },
+    { "nome": "texto sem chave", "texto": "Mensagem fixa", "valores": { "link": "x" }, "esperado": "Mensagem fixa" },
+    { "nome": "chave vazia", "texto": "a{{}}b{{ }}c", "valores": {}, "esperado": "abc" },
+    { "nome": "valor com cifrão e barra", "texto": "<{{aviso.titulo}}>", "valores": { "aviso.titulo": "$1 \\1 $&" }, "esperado": "<$1 \\1 $&>" }
+  ]
+}

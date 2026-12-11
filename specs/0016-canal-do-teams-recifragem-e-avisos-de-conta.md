@@ -6,7 +6,7 @@
 | **Status** | autorizado a seguir, revisão pendente (G1, P-050). Não aprovada |
 | **Autor** | squad da Fase 5 |
 | **Data** | 2026-12-11 |
-| **Versão alvo** | 0.14.0 (ou 0.15.0, se a spec 0015 sair antes; ver seção 12) |
+| **Versão alvo** | 0.15.0 (a spec 0015 saiu como 0.14.0) |
 | **Stack** | Next.js 16.5.0, @supabase/supabase-js 2.120.0, zod 4.6.7, postgres 3.4.10, Postgres 16 nos testes locais, vitest 5.1.2, `node:crypto` (AES-256-GCM, SHA-256), o envio conferido da spec 0014 (`node:dns`, `node:https`). Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
@@ -211,7 +211,7 @@ RF-Y11, RF-Y12 (PEND-061)
 
 ## 12. Impacto na documentação e no release
 
-- Versão no `package.json`, no `package-lock.json` e no CHANGELOG: 0.14.0, ou 0.15.0 se a spec 0015 (telas do portal) já tiver saído como 0.14.0 no merge.
+- Versão 0.15.0 no `package.json`, no `package-lock.json` e no CHANGELOG, acima da 0.14.0 da spec 0015.
 - `lib/env.ts`, `.env.example` e `tests/unit/apoio/ambiente.ts` com `FEEDSM_VERSAO_CHAVE_DADOS` (opcional, padrão 1).
 - `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md` e o runbook da rotação (`docs/08-processos/operacao-e-runbooks.md`, RB-12): contagens, Prova 18, etapa nova, rotação da chave de dados e armadilhas.
 - `docs/00-controle` (premissas a partir de P-200, ADR 0041 proposta, pendências a partir de PEND-140, matriz): texto proposto no relatório, sem edição.
