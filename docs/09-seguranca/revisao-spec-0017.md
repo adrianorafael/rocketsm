@@ -166,3 +166,123 @@ select privado.regra_casa('{"grupos":[2]}', 4), regra_casa('{"grupos":[2.0]}', 4
 ## 5. Limites desta revisão
 
 Nada foi testado contra um projeto Supabase real (PostgREST, isolamento das transações da Data API, gatilho como dono das migrações) nem contra o provedor de e-mail real (CT-Z09, a verificar num preview). A skill `security-audit` não foi rodada. O revisor humano do N3 continua pendente (seção 9 da spec, R-004). Nenhum arquivo além deste relatório foi alterado; os testes de banco rodaram num cluster temporário descartado ao fim.
+
+## 6. Reconferência (0.16.1)
+
+Revisor: o mesmo agente de segurança e código da seção 1, sem participação nas correções (R19). Data: 2026-12-11. Base: branch `claude/vigilant-faraday-fp30fl`, ponta `e890e65`, versão 0.16.1. Correções reconferidas: `0825e35` (migrações `20261217100400` a `20261217101100`, LIM04e, LIM05h, LIM12 a LIM16, Provas 21 a 26), `7efb5c4` (R0017-09 e mapeamento do `54000`), `09d92d0` (R0017-10), `95f4f13` (uma espera da trava por transação) e a emenda da ADR 0042 em `e890e65`.
+
+**Veredito: aprovado com ressalvas.** Os dez achados foram tratados: oito corrigidos e dois em parte (R0017-07 e R0017-09, este como o próprio autor declara). As correções trouxeram três achados novos, todos baixos (seção 6.3). Nenhum é crítico, alto ou médio.
+
+### 6.1 Situação de cada achado
+
+| ID | Situação | Evidência |
+| --- | --- | --- |
+| R0017-01 | Corrigido | `20261217100400_limita_testes_por_hora.sql:21-32`: `privado.conferir_limite_de_testes` conta `modelo_testado` e `webhook_testado` do ator na trilha da última hora, sob trava por pessoa, e recusa com `54000`. É chamada nas duas RPCs (`:51` e `:84`); o diff com `20261217100100` só mostra essa linha (e o `v_uid` do webhook). LIM12a e LIM12b recusam o sexto teste pela RPC, sem a Server Action; LIM12c conta as linhas. A Prova 21 falha exatamente LIM12a a LIM12c. `lib/dados/notificacoes.ts` e `lib/dados/saida.ts` mapeiam `54000` para `limite_de_taxa`. |
+| R0017-02 | Corrigido, com um resto novo (R0017-11) | `20261217100900_reconfere_reenvio.sql:46-65`: perfil ativo, não anonimizado, mesmo lote, mesmo endereço e `destinatario_pode` de hoje; senão `suprimida:destinatario_inativo` e `{"reenviado": false}`. `:67-75`: o e-mail reenviado ganha `criado_em = now()` e passa por `motivo_de_retencao_de_email`. LIM13a a LIM13d; a Prova 22 falha exatamente essas quatro. A conferência do interno só olha o evento da linha, não os agrupados (R0017-11). |
+| R0017-03 | Corrigido | `20261217100600_cria_trava_do_limite_de_email.sql:36-60`: `pg_try_advisory_xact_lock` de 20 em 20 ms por até 1 s, uma espera por transação (`feedsm_limite.esperou`). Quem não pega a trava retém a linha como `limite_trava_ocupada`, que o tique decide de novo (`20261217101000_completa_resumo_da_hora.sql:51-67`). LIM14b (ordem inversa em duas conexões, sem deadlock) passa; a Prova 23 (trava que espera) falha exatamente a LIM14b. O deadlock virou atraso de até um tique (seção 6.2, T15). |
+| R0017-04 | Corrigido, com um resto novo (R0017-12) | `20261217100500_isenta_avisos_de_seguranca_e_repasse.sql:28-38` (`conta.seguranca` isento), `:98-104` (RN-517) e `:178-180` (`aprovacao.repassada`, isento pelo prefixo). O diff com `20261211100100`, `20261212100100` e `20261216100200` só mostra as linhas marcadas "R0017-04"; `avisar_pessoas` passa a delegar a `avisar_pessoas_com_tipo` com `conta.aviso`, mesmo corpo. LIM15a a LIM15c; a Prova 25 falha exatamente essas três. A decisão continua com o PO (PEND-184). |
+| R0017-05 | Corrigido (sem prova própria, ver R0017-13) | `20261217101000_completa_resumo_da_hora.sql:94-143`: a retida só vira `resumida` quando entra num resumo gravado; a que chega depois vai a um complementar com id por endereço, hora e menor id; sem gravar, fica `retida`. LIM05h passa. Com a migração removida, falham LIM05h e LIM14c (T14). |
+| R0017-06 | Corrigido | (a) `20261217100600_cria_trava_do_limite_de_email.sql:42-44`: fora de READ COMMITTED a trava devolve falso e a linha fica `limite_trava_ocupada`; LIM14d passa, e falha quando só essas três linhas são retiradas (T14). (b) LIM14a, com duas conexões pelo `dblink`, prova a trava: a Prova 24 (sem trava) falha LIM14a e LIM14b. |
+| R0017-07 | Em parte | `20261217100800_ajusta_limite_de_email.sql:25`: a linha que nasce `falhou` também conta (LIM04e; a Prova 19 a inclui). O `criado_em` retroativo do dono continua fora da guarda, agora declarado no cabeçalho da migração (`:11-17`) e no comentário da Prova 19; a sugestão de forçar `criado_em := now()` não foi adotada. O efeito segue restrito ao dono e a funções `security definer`, e nenhuma grava `criado_em` retroativo. |
+| R0017-08 | Corrigido | `20261217101100_compara_condicoes_como_numero.sql:35-52`: comparação por `numeric`, só para elementos `number`. Fixture nova em `tests/fixtures/regras-casos.json`; LIM16a e LIM16b. A Prova 26 falha exatamente a LIM16a. |
+| R0017-09 | Em parte (como o autor declara) | `lib/dominio/notificacoes/canal-com-problema.ts` e `lib/casos-de-uso/jobs/enviar.ts:136-139`: só `resend:400:validation_error` marca; 401, 403, `sem_id`, cota e rede contam em `falhas_do_provedor`. O adaptador produz `resend:${status}:${nome}` (`lib/integracoes/email/resend.ts:85`), então o código casa. Resta o 400 `validation_error` também para chave inválida e o bounce assíncrono: PEND-182 e PEND-183. |
+| R0017-10 | Corrigido | Spec 0017 linha 165 e `CHANGELOG.md:34` dizem oito RPCs; `observabilidade-e-operacao.md:73` lista `resumos_email`; `saida-chat-email-whatsapp-sms.md:49` lista `retida` e `resumida`. |
+
+### 6.2 O que foi procurado nas correções
+
+- **Segurar a trava para reter e-mail de outra pessoa (T15).** Só segura a trava do endereço X quem insere em `fila_envios`, para X, um e-mail que conta: o despacho e os jobs (conexão do servidor) e as RPCs da administração que avisam pessoas. A sessão comum não tem grant em `fila_envios` nem em `eventos_atividade` (`has_table_privilege` falso), e `travar_endereco_de_email`, `motivo_de_retencao_de_email` e `avisar_pessoas_com_tipo` não são executáveis por `anon` nem `authenticated`. Mesmo segurando, nada se perde: com a sessão A segurando X por 6 s, 30 `conta.aviso` da sessão B esperaram 1,01 s no total (uma espera por transação) e ficaram `limite_trava_ocupada`, os isentos (`conta.seguranca`, `aprovacao.repassada`) saíram `pendente` na hora, o tique durante A não mexeu nelas e, depois do commit de A, o tique deixou 20 contando na hora (a de A mais 19) e 11 em `limite_por_hora`. O custo é atraso de até um tique, já registrado na PEND-186.
+- **Isenções forjadas.** `tipo_evento` do despacho é `<tipo da tarefa>.<tipo do evento>`, e o evento só nasce por gatilho: inserir em `eventos_atividade` como solicitante dá `permission denied` (T16). Os dois tipos novos (`conta.seguranca`, `aprovacao.repassada`) só saem de literais em funções `security definer` sem grant para a sessão. Nenhum caminho deixa quem chama escolher o tipo.
+- **Cópias por diff.** `definir_papeis_usuario`, `repassar_aprovacoes`, `avisar_pessoas`, `email_conta_no_limite`, `enviar_teste_modelo`, `enviar_evento_teste_webhook` e `regra_casa` comparadas com a última versão: só as linhas marcadas mudam. `search_path = ''` nas catorze funções tocadas; as RPCs públicas seguem `anon = f`, `authenticated = t`; as de `privado`, `f` e `f` (T17).
+- **Resumo complementar.** Sem colisão possível do id complementar em uso normal (as linhas resumidas ganham `detalhes.resumo` na mesma transação do insert). A retida que já tem `detalhes.resumo` volta a `resumida` sem reenvio, como antes.
+- **Observações sem achado.** (a) A linha `limite_trava_ocupada` é decidida pela hora da própria `criado_em` (`20261217101000_completa_resumo_da_hora.sql:60`): a que fica presa na virada sai na hora seguinte contada na anterior, então o relógio de parede pode ver um pouco mais de 20 por hora para o mesmo endereço; limitado às linhas presas no último tique da hora. (b) A decisão de novo devolve a `pendente` sem reconferir o perfil (o resumo suprime inativo; a fila comum também não reconfere no envio, seção 3). (c) Com a 0.16.0 no ar, a sexta chamada de teste pela Server Action nunca chega ao banco; pela RPC, o `54000` sai como erro genérico (R10 aceitável).
+
+### 6.3 Achados novos
+
+| ID | Sev. | Arquivo e linha | Descrição | Prova | Correção sugerida |
+| --- | --- | --- | --- | --- | --- |
+| R0017-11 | baixa | `supabase/migrations/20261217100900_reconfere_reenvio.sql:53-57` | O reenvio decide "interno" só pelo `id_evento` da linha. Uma linha agrupada (`detalhes.eventos`, `gravar_despacho` de 20261206120000) pode ter um primeiro evento público e outro interno no corpo; quem perdeu o acesso interno desde o despacho, mas ainda vê o registro, recebe de novo o corpo com o texto interno. Exige o administrador reenviar e uma pessoa que perdeu o acesso interno depois do despacho. | T13: linha `dead_letter` para o solicitante (`destinatario_pode(sol, t, true) = f`, `(sol, t, false) = t`) com `detalhes.eventos = [público, interno]`: `{"reenviado": true}`, linha volta à fila (`retida` só porque o endereço já tinha 20 na hora) | Interno quando qualquer evento de `detalhes.eventos` (ou o `id_evento`) for `interna`; verificação no LIM13. |
+| R0017-12 | baixa | `20261217100500_isenta_avisos_de_seguranca_e_repasse.sql:33` e `:98-104` | Efeito da correção do R0017-04: `conta.seguranca` não tem teto nenhum. Um administrador com `aal2` chama `definir_papeis_usuario` em laço pela Data API (trocar `auditor` não corta sessões) e cada chamada manda um e-mail a cada outro administrador. Antes da 0.16.1 esses avisos paravam em 20 por hora e iam ao resumo. Mesma classe do R0017-01 (administrador sem a Server Action); cada chamada muda papéis de verdade e fica na trilha. | T18: 30 chamadas numa transação: 377 linhas `conta.seguranca` `pendente` para 13 endereços (cerca de 29 por endereço, acima de 20) | Teto próprio no banco para `conta.seguranca` (por exemplo, agrupar avisos do mesmo destinatário na hora, ou limitar `definir_papeis_usuario` por ator como o `conferir_limite_de_testes`), a decidir junto da PEND-184. |
+| R0017-13 | baixa | `qa/banco/provar-regressao.sh:725-737` | Lacuna de prova: o R0017-05 (resumo complementar) e a conferência do isolamento do R0017-06 não têm prova própria; as Provas 23 e 24 mantêm o teste do isolamento. O ensaio pega as duas (T14), mas nada garante que continue pegando. | T14 | Provas 27 (sem `20261217101000`: falham LIM05h e LIM14c) e 28 (trava sem o teste do isolamento: falha LIM14d). |
+
+### 6.4 Testes e saídas
+
+Comandos rodados no worktree desta reconferência (`e890e65`), com `npm ci` antes.
+
+**T1. Testes unitários.** `npm test`:
+
+```
+ Test Files  82 passed (82)
+      Tests  1514 passed (1514)
+```
+
+**T2. Ensaio.** `npm run db:ensaio` (`bash qa/banco/rodar.sh --manter`):
+
+```
+  limites_e_regras: 112 de 112
+TOTAL=2203 PASSOU=2203 FALHOU=0
+```
+
+**T3. Provas.** `npm run db:ensaio:regressao` (`bash qa/banco/provar-regressao.sh`), as Provas 19 a 26 da spec 0017:
+
+```
+sem o limite de e-mails por hora, falharam: LIM04a LIM04b LIM04c LIM04d LIM04e LIM14a LIM14b LIM14d
+sem a guarda das condições da regra, falharam: LIM08a LIM08b LIM08c LIM08d LIM08e
+Prova 21, sem o limite de testes no banco, falharam: LIM12a LIM12b LIM12c
+Prova 22, sem a reconferência do reenvio, falharam: LIM13a LIM13b LIM13c LIM13d
+Prova 23, com a trava que espera, falharam: LIM14b
+Prova 24, sem a trava do endereço, falharam: LIM14a LIM14b
+Prova 25, sem a isenção dos avisos de segurança e do repasse, falharam: LIM15a LIM15b LIM15c
+Prova 26, sem o casamento por número, falharam: LIM16a
+EXIT=0          -- 26 provas, todas com exatamente as falhas esperadas
+```
+
+**T13. Reenvio de linha agrupada (R0017-11).** Como dono: dois eventos no registro do solicitante (`nota_publica` pública, `nota_privada` interna), linha `dead_letter` com `id_evento` do público e `detalhes.eventos` com os dois; como o administrador `aal2`, `public.reenviar_envio`:
+
+```
+sol_le_interno | sol_ve_tarefa
+ f              | t
+{"reenviado": true}
+331 | retida | limite_por_hora
+```
+
+**T14. Sabotagens sem prova própria (R0017-13).** `MIGRACOES=<cópia> bash qa/banco/rodar.sh`, uma cópia sem `20261217101000` e outra com `20261217100600` sem as três linhas do isolamento:
+
+```
+-- sem 20261217101000
+FALHOU: LIM05h a retida gravada depois do resumo da hora vai a um resumo complementar que a lista
+FALHOU: LIM14c o tique decide de novo a retida por trava ocupada: cabe, volta a pendente; não cabe, espera o resumo da hora
+TOTAL=2203 PASSOU=2201 FALHOU=2
+-- trava sem a conferência do isolamento
+FALHOU: LIM14d em REPEATABLE READ o e-mail que conta fica retido por trava ocupada
+TOTAL=2203 PASSOU=2202 FALHOU=1
+```
+
+**T15. Trava segurada por outra transação.** Sessão A: `begin`, um e-mail que conta para o endereço X, `pg_sleep(6)`, `commit`. Sessão B, durante A: dois isentos, depois 30 `conta.aviso` num comando, depois `gerar_resumos_email()`; de novo depois do commit de A:
+
+```
+Time: 6.099 ms                      -- conta.seguranca e aprovacao.repassada
+Time: 1011.792 ms (00:01.012)       -- 30 conta.aviso
+B apr|pendente||1
+B aviso|retida|limite_trava_ocupada|30
+B seg|pendente||1
+durante A|retida|limite_trava_ocupada|30
+-- depois do commit de A e de um tique
+depois de A|pendente||22
+depois de A|retida|limite_por_hora|11
+```
+
+**T16. Evento forjado.** `has_table_privilege('authenticated', ...)` em `eventos_atividade` (insert, update) e `fila_envios` (insert): `f|f|f`. Como o solicitante, `insert into public.eventos_atividade (..., 'aprovacao_solicitada', ...)`: `ERROR: permission denied for table eventos_atividade`.
+
+**T17. Privilégios.** `pg_proc` das catorze funções tocadas: todas com `search_path=""`; `enviar_teste_modelo`, `enviar_evento_teste_webhook`, `reenviar_envio` e `definir_papeis_usuario` com `anon = f`, `authenticated = t`; `conferir_limite_de_testes`, `travar_endereco_de_email`, `motivo_de_retencao_de_email`, `avisar_pessoas_com_tipo`, `avisar_pessoas`, `email_conta_no_limite`, `vigiar_limite_de_email`, `gerar_resumos_email`, `regra_casa` e `repassar_aprovacoes` com `f` e `f`.
+
+**T18. Avisos de segurança sem teto (R0017-12).** Como o administrador `aal2`, numa transação, `definir_papeis_usuario` 30 vezes alternando `auditor` no mesmo perfil:
+
+```
+conta.seguranca | pendente | 377 | 13      -- linhas, endereços distintos
+```
+
+**R17.** `LC_ALL=C.UTF-8 grep -rnP "[\x{2014}\x{2013}]" --exclude-dir=node_modules --exclude-dir=.git .` sem resultado.
+
+### 6.5 Limites desta reconferência
+
+Os mesmos da seção 5: nada contra um projeto Supabase real nem contra o provedor de e-mail real. Não foi testado se a Data API alcança as funções de trava do `pg_catalog` (`pg_advisory_lock` e afins) para segurar a chave de um endereço sem inserir na fila; o PostgREST só expõe os esquemas configurados, e a chave sai de `hashtextextended`, previsível (a verificar num projeto). Os testes de banco rodaram em clusters temporários, e as linhas das sondagens T13, T15 e T18 ficaram só no cluster mantido pelo `--manter`, descartado ao fim. Só este relatório foi alterado.
