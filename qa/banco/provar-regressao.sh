@@ -87,6 +87,10 @@
 # literal privado, localhost, porta fora da 443, credencial na URL e o
 # endereço de metadados, e falham exatamente as SAI05 (menos a SAI05i, o
 # destino público que continua aceito).
+# Prova 18, spec 0016 (CT-Y07): sem a migração 20261216100300, a fila do
+# canal do Teams não tem guarda: o dono do banco grava linha com a URL no
+# destino, para grupo sem canal ou inativo, do lote de demonstração e de
+# nota privada, e falham exatamente as CAN08.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -559,3 +563,30 @@ if [ "$CODIGO17" -eq 0 ] || [ "$FALHAS17" != "$ESPERADAS17" ]; then
   exit 1
 fi
 echo "✅ o destino do webhook de saída é guardado pelo banco, também para o dono, e o ensaio prova"
+
+# Prova 18 (spec 0016, a fila do canal do Teams guardada pelo banco).
+GUARDA_CANAL="20261216100300_protege_saida_ao_canal.sql"
+ESPERADAS18="CAN08a CAN08b CAN08c CAN08d CAN08e CAN08f CAN08g"
+PASTA18="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao18.XXXXXX")"
+chmod 755 "$PASTA18"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA18/"
+rm -f "$PASTA18/$GUARDA_CANAL"
+[ ! -f "$PASTA18/$GUARDA_CANAL" ] || { echo "❌ a remoção da Prova 18 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA18"/*.sql
+
+set +e
+SAIDA18="$(MIGRACOES="$PASTA18" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO18=$?
+set -e
+rm -rf "$PASTA18"
+
+FALHAS18="$(printf '%s\n' "$SAIDA18" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA18" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a guarda da fila do canal, falharam: ${FALHAS18:-nenhuma}"
+
+if [ "$CODIGO18" -eq 0 ] || [ "$FALHAS18" != "$ESPERADAS18" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS18" >&2
+  printf '%s\n' "$SAIDA18" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a fila do canal do Teams é guardada pelo banco, também para o dono, e o ensaio prova"
