@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import {
-  contadorDeCaracteres, estaAberto, estadoDe, filtroDe, iniciais, juntar, paginaDe, passaNoFiltro, primeiroNome,
+  contadorDeCaracteres, dataEHora, itensDoPedido, paraQuem, estaAberto, estadoDe, filtroDe, iniciais, juntar, paginaDe, passaNoFiltro, primeiroNome,
   resumoDasRespostas, resumoDoPedido, resumoDosItens, rotuloDoEnvio, rotulosComErro, subtituloDoCarrinho,
   fechoDaLinhaIndisponivel, textoDeFaltas, textoDeIgnoradas, textoDeIndisponiveis, textoDeServicos,
 } from '@/lib/dominio/portal/apresentacao';
@@ -203,5 +203,26 @@ describe('informação que o portal não coleta (spec 0018, CT-E10; PEND-167)', 
 
   test('o aviso diz o que fazer, sem supor a equipe', () => {
     expect(AVISO_INFORMACAO_NAO_COLETADA).toContain('Fale com a equipe de atendimento.');
+  });
+});
+
+describe('detalhe do pedido, TELA-018 (spec 0018, CT-E09)', () => {
+  test('data e hora de Brasília como no quadro; data ilegível dá null', () => {
+    expect(dataEHora('2026-11-30T13:12:00Z')).toBe('30/11/2026 às 10:12');
+    expect(dataEHora('2026-12-01T02:05:00Z')).toBe('30/11/2026 às 23:05');
+    expect(dataEHora('ontem')).toBeNull();
+  });
+
+  test('para quem: você com o nome, outra pessoa, ou nada', () => {
+    expect(paraQuem('u', 'u', 'Carla Mendes')).toBe('Carla Mendes (você)');
+    expect(paraQuem('u', 'u', '')).toBe('Você (você)');
+    expect(paraQuem('v', 'u', 'Carla')).toBe('Outra pessoa');
+    expect(paraQuem(null, 'u', 'Carla')).toBeNull();
+  });
+
+  test('itens do pedido com a contagem por estado', () => {
+    expect(itensDoPedido([])).toBe('Nenhum item.');
+    expect(itensDoPedido(['novo'])).toBe('1 item: 1 novo.');
+    expect(itensDoPedido(['em_atendimento', 'novo', 'em_atendimento'])).toBe('3 itens: 2 em atendimento, 1 novo.');
   });
 });

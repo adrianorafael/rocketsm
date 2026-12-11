@@ -288,12 +288,19 @@ export async function subirSupabaseFalso(porta) {
           .filter((i) => f.eq.item_catalogo_id === undefined || String(i.id) === f.eq.item_catalogo_id)
           .map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
         : []),
-      tarefas: (f) => {
+      tarefas: (f, _corpo, sub) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
+        // TELA-018: a REQ pelo número (só a da Carla, como a RLS) e os itens dela.
+        if (f.eq.numero) return estado.tarefas.filter((t) => t.numero === f.eq.numero && t.tipo === f.eq.tipo && sub === USUARIO).map((t) => ({ ...t, solicitante_id: USUARIO }));
+        if (f.eq.pai_id) return estado.tarefas.filter((t) => String(t.pai_id) === f.eq.pai_id && t.tipo === f.eq.tipo).sort((a, b) => a.numero.localeCompare(b.numero)).map(({ id, numero, estado: e, titulo }) => ({ id, numero, estado: e, titulo }));
         return estado.tarefas.filter((t) => (f.in.tipo ?? []).includes(t.tipo));
       },
-      itens_requisicao: () => [],
+      // Beneficiário dos itens (TELA-018): o RITM0002402 é de outra pessoa.
+      itens_requisicao: (f) => (f.in.id ?? []).map((id) => {
+        const t = estado.tarefas.find((x) => String(x.id) === id);
+        return { id: Number(id), beneficiario_id: t?.numero === 'RITM0002402' ? 'e2e00000-0000-4000-8000-000000000002' : USUARIO };
+      }),
     },
     POST: {
       carrinhos: () => {

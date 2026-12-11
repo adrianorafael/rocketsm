@@ -228,3 +228,33 @@ export function resumoDasRespostas(definicao: Definicao | null, respostas: Respo
     .filter((p): p is string => p !== null);
   return partes.length > 0 ? partes.join(' ') : null;
 }
+
+const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+/**
+ * "30/11/2026 às 10:12" no horário de Brasília, como no quadro da TELA-018
+ * (spec 0018, RF-E09). Data que não se lê dá `null` e a tela omite a linha.
+ */
+export function dataEHora(iso: string): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = Object.fromEntries(DATA_E_HORA.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
+}
+
+/** Item de um pedido para a TELA-018: "Carla Mendes (você)", "Outra pessoa" ou nada quando a leitura não trouxe. */
+export function paraQuem(beneficiarioId: string | null, usuarioId: string, nomePessoa: string): string | null {
+  if (beneficiarioId === null) return null;
+  return beneficiarioId === usuarioId ? `${nomePessoa || 'Você'} (você)` : 'Outra pessoa';
+}
+
+/** "5 itens: 3 aguardando aprovação, 2 em atendimento." da caixa de resumo da TELA-018. */
+export function itensDoPedido(estados: readonly string[]): string {
+  if (estados.length === 0) return 'Nenhum item.';
+  const contagem = new Map<string, number>();
+  for (const e of estados) contagem.set(e, (contagem.get(e) ?? 0) + 1);
+  const partes = [...contagem.entries()].map(([e, n]) => `${n} ${estadoDe(e).rotulo.toLowerCase()}`);
+  return `${plural(estados.length, 'item', 'itens')}: ${partes.join(', ')}.`;
+}

@@ -304,14 +304,42 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await page.getByRole('heading', { level: 1 }).evaluate((el) => el === document.activeElement), `${variante.nome}: foco no título da confirmação`);
   conferir(await visivel(page.getByText('1 serviço ficou no carrinho por estar indisponível.')), `${variante.nome}: confirmação com o serviço que ficou`);
   await inspecionar(page, '016-confirmacao', variante);
-  // Até a TELA-018 existir, "Acompanhar o pedido" leva a Minhas solicitações (PEND-165).
+  // "Acompanhar o pedido" abre a TELA-018 do pedido novo (PEND-165).
   await page.getByRole('link', { name: 'Acompanhar o pedido' }).click();
-  await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes`);
-  conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 da confirmação para Minhas solicitações`);
-  await page.getByRole('link', { name: /Abrir REQ0001301/ }).click();
   await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes/REQ0001301`);
-  conferir(await focoNoTitulo(page, 'REQ0001301'), `${variante.nome}: foco no h1 da lista para a página provisória do pedido`);
+  conferir(await focoNoTitulo(page, 'Pedido REQ0001301'), `${variante.nome}: foco no h1 da confirmação para o pedido`);
+  conferir(await visivel(page.getByRole('heading', { level: 3, name: 'Acesso ao sistema financeiro' })), `${variante.nome}: item do pedido novo no detalhe`);
+  await peloMenu(page, variante, 'Minhas solicitações');
+  conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 do pedido para Minhas solicitações`);
+
+  // TELA-018 só de leitura: a REQ antiga, com um item de outra pessoa.
+  await page.getByRole('link', { name: /Abrir REQ0001200/ }).click();
+  await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes/REQ0001200`);
+  conferir(await focoNoTitulo(page, 'Pedido REQ0001200'), `${variante.nome}: foco no h1 da lista para o detalhe do pedido`);
+  conferir(await page.getByRole('heading', { level: 3 }).count() === 2, `${variante.nome}: os dois itens do pedido`);
+  conferir(await visivel(page.getByText('Para: Carla Mendes (você)')), `${variante.nome}: item para a própria pessoa`);
+  conferir(await visivel(page.getByText('Para: Outra pessoa')), `${variante.nome}: item de outra pessoa sem o nome`);
+  conferir(await visivel(page.getByText('2 itens: 1 aguardando aprovação, 1 em atendimento.')), `${variante.nome}: resumo dos itens do pedido`);
+  conferir(await visivel(page.getByText('08/12/2026 às 10:00')), `${variante.nome}: enviado em, no horário de Brasília`);
+  const sobrepostos = await page.evaluate(() => [...document.querySelectorAll('main li')].filter((li) => {
+    const a = li.querySelector('h3')?.getBoundingClientRect();
+    const b = li.querySelector('.etiqueta')?.getBoundingClientRect();
+    return a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  }).length);
+  conferir(sobrepostos === 0, `${variante.nome}: título do item não passa por baixo da etiqueta (${sobrepostos})`);
+  await inspecionar(page, '018-detalhe-do-pedido', variante);
+
+  // Pedido de outra pessoa ou inexistente: a mesma página de não encontrado.
+  // Sob o loading.tsx do portal, o notFound() sai com status 200 e noindex (AGENTS.md).
+  await abrir(page, '/portais/ti/minhas-solicitacoes/REQ0009999');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })), `${variante.nome}: pedido fora do alcance dá a página de não encontrado`);
+  conferir(await page.locator('meta[name="robots"][content*="noindex"]').count() > 0, `${variante.nome}: não encontrado do pedido com noindex`);
+
+  // INC ainda sem tela: o aviso provisório continua.
+  await abrir(page, '/portais/ti/minhas-solicitacoes/INC0000456');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'INC0000456' })), `${variante.nome}: incidente abre o aviso provisório`);
   await inspecionar(page, '018-em-construcao', variante);
+  await abrir(page, '/portais/ti');
   await peloMenu(page, variante, 'Minhas solicitações');
   conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 pelo menu para Minhas solicitações`);
   conferir(await page.locator('details.menu-portal[open]').count() === 0, `${variante.nome}: a gaveta do menu fecha na troca de rota`);

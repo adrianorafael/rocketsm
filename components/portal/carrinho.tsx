@@ -146,8 +146,8 @@ function Confirmacao({ pedido, inicioHref, slug }: { pedido: Pedido; inicioHref:
         <Info icone="rss">Você acompanha cada item em Minhas solicitações.</Info>
       </section>
       <div className="flex flex-wrap gap-3 pilha-estreita">
-        {/* Até a TELA-018 existir, o acompanhamento é a lista (PEND-165; spec 0015, desvio 14). */}
-        <BotaoLink tipo="primario" href={rota('portal.solicitacoes', { portal: slug })}>Acompanhar o pedido</BotaoLink>
+        {/* O acompanhamento é o detalhe do pedido, a TELA-018 (spec 0018; PEND-165). */}
+        <BotaoLink tipo="primario" href={rota('portal.solicitacao', { portal: slug, numero: pedido.requisicao })}>Acompanhar o pedido</BotaoLink>
         <BotaoLink tipo="secundario" href={inicioHref}>Voltar ao início</BotaoLink>
       </div>
     </div>
