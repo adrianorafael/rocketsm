@@ -15,9 +15,10 @@
 -- há deadlock por esta trava. Quem não consegue a trava devolve false, e o
 -- chamador retém a linha com o motivo limite_trava_ocupada, que a etapa
 -- resumos_email do tique decide de novo (20261217101000): falha fechada,
--- nunca um e-mail a mais. Na mesma transação, o endereço que já falhou não
--- espera de novo (marca local feedsm_limite.ocupado_<md5>), para um lote de
--- linhas não somar um segundo por linha.
+-- nunca um e-mail a mais. Uma transação espera no máximo uma vez: depois
+-- da primeira espera sem trava (marca local feedsm_limite.esperou), toda
+-- trava ocupada devolve false na hora, para um lote de linhas ou de
+-- endereços em disputa não somar um segundo por linha.
 --
 -- R0017-06: a conta só enxerga a linha de outra transação porque roda em
 -- READ COMMITTED, com instantâneo novo depois da trava (função volátil).
@@ -37,7 +38,6 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_chave bigint := hashtextextended('fila_envios.email:' || lower(p_destino), 0);
-  v_marca text := 'feedsm_limite.ocupado_' || md5(lower(p_destino));
 begin
   if current_setting('transaction_isolation') <> 'read committed' then
     return false;
@@ -45,7 +45,7 @@ begin
   if pg_try_advisory_xact_lock(v_chave) then
     return true;
   end if;
-  if current_setting(v_marca, true) = '1' then
+  if current_setting('feedsm_limite.esperou', true) = '1' then
     return false;
   end if;
   for i in 1 .. 50 loop
@@ -54,7 +54,7 @@ begin
       return true;
     end if;
   end loop;
-  perform set_config(v_marca, '1', true);
+  perform set_config('feedsm_limite.esperou', '1', true);
   return false;
 end;
 $$;

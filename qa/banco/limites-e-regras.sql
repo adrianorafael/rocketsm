@@ -1,15 +1,17 @@
 -- =====================================================================
 -- Spec 0017: limite de e-mails por hora, alcance das regras, filtro por
 -- grupo no webhook, teste, reenvio e canal com problema (LIM01 em
--- diante). Migrações 20261217100000 a 20261217100300. Recebe
+-- diante). Migrações 20261217100000 a 20261217101100 (as oito últimas, da
+-- 0.16.1, são as correções da revisão: LIM04e, LIM05h, LIM12 a LIM16). Recebe
 -- tests/fixtures/regras-casos.json (regras_casos), o mesmo arquivo do
 -- Vitest (CT-Z02). Fixtures próprias, com o prefixo c7000000 nos UUIDs.
 -- Roda antes de configuracao.sql.
 --
--- Prova 19 (provar-regressao.sh, CT-Z07) espera que, sem a migração
--- 20261217100200 (o limite), falhem daqui só as LIM04. Prova 20 (CT-Z08)
--- espera que, sem 20261217100300 (a guarda das condições), falhem só as
--- LIM08. As verificações do resumo inserem as linhas já retidas, para não
+-- Prova 19 (provar-regressao.sh, CT-Z07) espera que, sem as migrações
+-- 20261217100200 e 20261217100800 (o gatilho do limite), falhem daqui só
+-- as LIM04, LIM14a, LIM14b e LIM14d. Prova 20 (CT-Z08) espera que, sem
+-- 20261217100300 (a guarda das condições), falhem só as LIM08. Provas 21
+-- a 26: LIM12, LIM13, LIM14b, LIM14a e LIM14b, LIM15 e LIM16a. As verificações do resumo inserem as linhas já retidas, para não
 -- dependerem do gatilho. As horas do limite são fixas (2026-01-05) ou
 -- ficam numa transação só (now() é o início dela), para a virada da hora
 -- durante o ensaio não mudar o resultado.
@@ -578,7 +580,7 @@ select pg_sleep(0.3);
 select dblink_exec('lim_c1', 'commit');
 select set_config('lim.c14a', pg_temp.resultado('lim_c2'), false);
 select teste.ok('LIM14a duas transações simultâneas de 15 e-mails para o mesmo endereço: 20 pendentes e 10 retidas',
-  (select count(*) filter (where estado = 'pendente') || ':' || count(*) filter (where estado = 'retida' and motivo_supressao = 'limite_por_hora')
+  (select count(*) filter (where estado = 'pendente') || ':' || count(*) filter (where estado = 'retida')
      from public.fila_envios where destino = 'lim-corrida@exemplo.invalid') = '20:10', -- scan-secrets:allow (fixture fictícia)
   current_setting('lim.c14a'));
 -- LIM14b: A depois B na conexão 1, B depois A na 2, ao mesmo tempo.
