@@ -53,7 +53,7 @@ tag do Git.
 - `20261217100200_limita_emails_por_hora.sql` e `20261217100300_protege_condicoes_de_regra.sql`: os dois gatilhos, em migrações próprias para as Provas 19 e 20.
 
 ### Testes
-- 81 arquivos e 1493 testes unitários; `lib/dominio/**` a 100%. Ensaio do banco com 60 migrações e 2184 verificações (93 de `qa/banco/limites-e-regras.sql`). Provas 19 e 20 novas.
+- 81 arquivos e 1497 testes unitários; `lib/dominio/**` a 100%. Ensaio do banco com 60 migrações e 2184 verificações (93 de `qa/banco/limites-e-regras.sql`). Provas 19 e 20 novas.
 
 ## [0.15.0] - 2026-12-11
 

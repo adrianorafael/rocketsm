@@ -219,7 +219,14 @@ RF-Z11, RF-Z12 (RN-470)
 
 ## 13. Evidências
 
-Preenchidas no fim da implementação (seção "Desvios" e CHANGELOG).
+Em 2026-12-11, no worktree já juntado com a base (a7c1990):
+
+- `npm run lint`, `npm run typecheck` e `npm run build` (com as variáveis fictícias da CI) sem erro.
+- `npm run test:cobertura`: 81 arquivos, 1497 testes; `lib/dominio/**` a 100% (linhas, ramos, funções e instruções).
+- `npm run db:ensaio`: 60 migrações, 2184 verificações, nenhuma falha; `limites-e-regras.sql` com 93 (LIM01 a LIM11).
+- `npm run db:ensaio:regressao`: vinte provas; a Prova 19 derruba exatamente LIM04a a LIM04d e a Prova 20 exatamente LIM08a a LIM08e.
+- `npm run scan`, `npm audit --omit=dev --audit-level=critical` (0 vulnerabilidades) e a busca por travessão limpos.
+- CT-Z09 (provedor real) fica a verificar num preview.
 
 ## 14. Questões em aberto
 
