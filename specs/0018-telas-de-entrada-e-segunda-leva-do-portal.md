@@ -73,8 +73,8 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 
 | Leitura | Tabela e colunas | Política |
 | --- | --- | --- |
-| Pedido | `tarefas (id, numero, tipo, estado, titulo, criado_em)` com `numero` e `tipo = 'requisicao'` | `tarefas_select` (atalho 3) |
-| Itens do pedido | `tarefas (id, numero, estado, titulo)` com `pai_id` e `tipo = 'item_requisicao'`; `itens_requisicao (id, beneficiario_id)` com `id in (...)` | `tarefas_select`, `itens_requisicao_select` |
+| Pedido | `tarefas (id, numero, tipo, estado, titulo, criado_em, pai_id, solicitante_id)` com `numero` e `tipo = 'requisicao'` | `tarefas_select` (atalho 3) |
+| Itens do pedido | `tarefas (id, numero, estado, titulo)` com `pai_id` e `tipo = 'item_requisicao'`; `itens_requisicao (id, beneficiario_id)` com `id in (...)` | `tarefas_select`, `itens_requisicao_select` (`privado.pode_ver_tarefa(id)`; que o solicitante da REQ vê o RITM de outro beneficiário fica a verificar no ensaio) |
 
 ## 7. Telas e rotas
 
@@ -146,8 +146,8 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 Em 2026-12-11, no worktree da implementação, depois do merge da ponta da base:
 
 - `npm run lint`, `npm run typecheck`, `npm test` (82 arquivos, 1533 casos, já com a base 0.16.1) e `npm run build` (com o ambiente fictício da CI): limpos. Cobertura do domínio em 100% (linhas, ramos, funções, instruções).
-- `npm run test:e2e`: 1167 verificações, 0 falha, três rodadas seguidas sem a falha de `document-title` (PEND-169). Capturas das telas novas nas quatro variantes no relatório.
-- Prova de que o e2e falha sem cada correção de acessibilidade (uma compilação por grupo de sabotagens): sem `autoFocus` no E-mail, sem `aria-describedby` no código, sem foco no título do link enviado e sem foco no campo com erro da senha nova, 4 falhas de cada (uma por variante, 21 no total com um `document-title` que motivou a espera nova); sem a largura mínima do link de acesso, 8 falhas ("Sair" com 25 px); sem o aviso da PEND-167, 12 falhas; sem o empilhamento do cartão do item a 360, 2 falhas.
+- `npm run test:e2e`: 1171 verificações, 0 falha, três rodadas seguidas sem a falha de `document-title` (PEND-169). Capturas das telas novas nas quatro variantes no relatório.
+- Prova de que o e2e falha sem cada correção de acessibilidade (uma compilação por grupo de sabotagens): sem `autoFocus` no E-mail, sem `aria-describedby` no código, sem foco no título do link enviado e sem foco no campo com erro da senha nova, 4 falhas de cada (uma por variante, 21 no total com um `document-title` que motivou a espera nova); sem a largura mínima do link de acesso, 8 falhas ("Sair" com 25 px); sem o aviso da PEND-167, 12 falhas; sem o foco na faixa do erro de credenciais, 4; sem o foco no aviso do envio barrado, 4; sem o empilhamento do cartão do item a 360, 2 falhas.
 - `npm run scan`, `npm audit --omit=dev --audit-level=critical` e a busca por travessão: limpos.
 - Sem migração: `npm run db:ensaio` não se aplica.
 
@@ -156,6 +156,9 @@ Em 2026-12-11, no worktree da implementação, depois do merge da ponta da base:
 1. O recorte serve (entrada sem convite e sem cadastro do fator; TELA-018 só leitura)?
 2. Aceitar as divergências 1 a 8 (P-240 a P-244) e a ADR 0043 proposta?
 3. As mensagens do quadro podem substituir as da spec 0003 (divergência 3)?
+4. Conta inativa que acerta a senha volta ao login sem mensagem (desvio 1): basta como está até a tela de conta bloqueada?
+5. "Para: Outra pessoa" sem o nome do beneficiário serve até haver leitura do nome (desvio 5)?
+6. A data da TELA-018 pode ficar no horário de Brasília até o fuso da instalação ser legível pelo solicitante (desvio 9)?
 
 ---
 
@@ -178,3 +181,4 @@ Em 2026-12-11, no worktree da implementação, depois do merge da ponta da base:
 6. **TELA-018 sem `<title>` próprio**, como as outras telas do portal (só "FeedSM").
 7. **e2e com Postgres local**: o limite de taxa do login (`lib/dados/limite.ts`) precisa de `public.eventos_limite`; o e2e sobe um Postgres 16 temporário só com essa tabela. Sem o initdb do sistema, o e2e não roda.
 8. **Botão "Sair" e "Voltar para o login" com largura mínima de 44 px**: o e2e acusou "Sair" com 25 px.
+9. **Data da TELA-018 no fuso de Brasília fixo** (`dataEHora` em `lib/dominio/portal/apresentacao.ts`): o fuso da instalação (spec 0013) só se lê por `public.ler_parametros`, da administração, e não há leitura dele para o solicitante. Instalação em outro fuso mostra a hora de Brasília. Proposta PEND-196.

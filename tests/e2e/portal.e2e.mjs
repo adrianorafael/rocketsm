@@ -526,6 +526,7 @@ async function percorrerEntrada(navegador, supabase, variante) {
   const erroLogin = page.getByText('E-mail ou senha não conferem. Confira os dois campos ou redefina a senha.');
   conferir(await visivel(erroLogin), `${variante.nome}: erro de credenciais na faixa`);
   conferir(await page.getByRole('alert').filter({ hasText: 'E-mail ou senha não conferem' }).count() === 1, `${variante.nome}: a faixa é um alerta`);
+  conferir(await page.waitForFunction(() => document.activeElement?.querySelector('[role="alert"]') != null, null, { timeout: 3000 }).then(() => true, () => false), `${variante.nome}: foco na faixa do erro de credenciais`);
   conferir(await page.getByLabel('E-mail').inputValue() === EMAILS.carla, `${variante.nome}: o e-mail fica depois do erro`);
   conferir(await page.getByLabel('Senha').inputValue() === '', `${variante.nome}: a senha é apagada depois do erro`);
   conferir(await page.getByPlaceholder('Digite a senha de novo').count() === 1, `${variante.nome}: placeholder pede a senha de novo`);
