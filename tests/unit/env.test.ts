@@ -60,6 +60,16 @@ describe('lib/env.ts', () => {
     }
   });
 
+  test('número da chave de integrações: inteiro de 1 a 32767, opcional (spec 0014, RF-X10)', () => {
+    const ok = modulo.validarAmbiente({ ...AMBIENTE_VALIDO, FEEDSM_VERSAO_CHAVE_INTEGRACOES: '2' });
+    expect(ok.ok && ok.env.FEEDSM_VERSAO_CHAVE_INTEGRACOES).toBe(2);
+    expect(modulo.validarAmbiente({ ...AMBIENTE_VALIDO, FEEDSM_VERSAO_CHAVE_INTEGRACOES: undefined }).ok).toBe(true);
+    for (const ruim of ['0', '32768', '1.5', 'dois']) {
+      const r = modulo.validarAmbiente({ ...AMBIENTE_VALIDO, FEEDSM_VERSAO_CHAVE_INTEGRACOES: ruim });
+      expect(!r.ok && r.linhas.join('\n')).toMatch(/FEEDSM_VERSAO_CHAVE_INTEGRACOES: precisa ser um inteiro de 1 a 32767/);
+    }
+  });
+
   test('Production exige as variáveis "Sim em P" (SD-067, CT-005)', () => {
     const r = modulo.validarAmbiente({ ...AMBIENTE_VALIDO, VERCEL_ENV: 'production' });
     expect(r.ok).toBe(false);
