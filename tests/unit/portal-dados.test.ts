@@ -271,7 +271,7 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
   });
 });
 
-describe('detalhe do pedido, TELA-018 (spec 0018, CT-E09)', () => {
+describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
   test('lê a REQ pelo número, os itens em ordem e o beneficiário de cada um', async () => {
     const c = clientePor((op) => {
       if (op.tabela === 'tarefas' && op.filtros.numero) return ok({ ...registro(9, 'REQ0000009', 'requisicao', 'aberta', '2026-11-30T13:12:00Z'), solicitante_id: USUARIO });

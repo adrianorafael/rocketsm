@@ -194,7 +194,7 @@ export type PedidoParaTela = {
 };
 
 /**
- * TELA-018 só de leitura (spec 0018, RF-E09): a REQ, os itens com estado e
+ * TELA-018 só de leitura (spec 0018, RF-E12): a REQ, os itens com estado e
  * para quem, e o resumo. Número que não é de REQ, ou REQ que a RLS esconde,
  * dá a mesma resposta de não encontrado (RN-006).
  *

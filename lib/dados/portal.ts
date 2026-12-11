@@ -234,7 +234,7 @@ export async function lerEstadosDosItens(cliente: ClientePortal, requisicoes: re
 }
 
 // ---------------------------------------------------------------------
-// Detalhe do pedido (TELA-018; spec 0018, RF-E09)
+// Detalhe do pedido (TELA-018; spec 0018, RF-E12)
 // ---------------------------------------------------------------------
 
 const Pedido = Registro.extend({ solicitante_id: z.string() });

@@ -4,7 +4,7 @@
  * vê dá 404; item que vê e não pode pedir mostra o aviso (RF-006).
  * "Solicitar agora", anexos e outras pessoas ficam fora (seção 3). Item que
  * pede sempre uma informação que o portal não coleta mostra o aviso no lugar
- * do formulário (spec 0018, RF-E10; PEND-167).
+ * do formulário (spec 0018, RF-E09; PEND-167).
  */
 import { notFound } from 'next/navigation';
 import { MENSAGENS_DO_CARRINHO } from '@/lib/dominio/catalogo/carrinho';

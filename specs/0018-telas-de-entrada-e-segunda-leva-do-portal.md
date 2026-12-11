@@ -42,8 +42,8 @@ Princípio, o mesmo da 0015: **a tela é casca, a regra está no servidor**. As 
 
 ### Entrada (TELA-001 a TELA-004, TELA-008)
 
-- **RF-E01** Moldura das telas de entrada (`components/acesso/moldura-de-acesso.tsx`): em 1280, painel da marca à esquerda (480 px) com o logotipo e o link "Política de privacidade", formulário à direita; abaixo de 768 px, a marca vira uma faixa no topo e o link da política vai para o fim (quadros 33:120 e 33:164). Sem a moldura do portal e sem sessão exigida.
-- **RF-E02** TELA-001 `/entrar`: título "Entrar", apoio "Use o e-mail e a senha da empresa.", campos E-mail e Senha, botão "Entrar", link "Esqueci minha senha". Erro numa faixa única acima do formulário, anunciada como alerta, que não diz qual campo está errado e fecha pelo X ("Fechar o aviso"); o e-mail fica, a senha é apagada (o placeholder vira "Digite a senha de novo", quadro 33:274). Foco inicial no E-mail; depois do erro, na faixa. Com sessão válida, a página manda para o destino (RF-E06).
+- **RF-E01** Moldura das telas de entrada (`app/(acesso)/layout.tsx`, com as peças comuns em `components/acesso/`): em 1280, painel da marca à esquerda (480 px) com o logotipo e o link "Política de privacidade", formulário à direita; abaixo de 768 px, a marca vira uma faixa no topo e o link da política vai para o fim (quadros 33:120 e 33:164). Sem a moldura do portal e sem sessão exigida.
+- **RF-E02** TELA-001 `/entrar`: título "Entrar", apoio "Use o e-mail e a senha da empresa.", campos E-mail e Senha, botão "Entrar", link "Esqueci minha senha". Erro numa faixa única acima do formulário, anunciada como alerta, que não diz qual campo está errado e fecha pelo X ("Fechar o aviso"); o e-mail fica, a senha é apagada (o placeholder vira "Digite a senha de novo", quadro 33:274). Foco inicial no E-mail; depois do erro, na faixa. A página não redireciona quem já tem sessão (desvio 1).
 - **RF-E03** TELA-002 `/confirmar-segundo-fator`: título "Confirme que é você", apoio "Digite o código de 6 dígitos que aparece no seu aplicativo autenticador.", campo "Código de verificação" (`inputmode=numeric`, `autocomplete=one-time-code`), botão "Confirmar", o texto "Perdeu o acesso ao aplicativo? Fale com o administrador." (P-041) e o link "Voltar para o login", que encerra a sessão pela ação `sair` (SD-054, nunca GET). Erro no próprio campo, ligado por `aria-describedby`. Foco inicial no código. Exige sessão em aal1 (`aceitaAal1`); sem MFA exigido ou já em aal2, vai ao destino.
 - **RF-E04** TELA-003 `/recuperar-acesso`: título "Recuperar acesso", apoio "Informe o seu e-mail. Se ele estiver cadastrado, enviaremos um link para criar uma nova senha.", campo E-mail, botão "Enviar link", link "Voltar para o login". Depois do envio, sempre o estado "link enviado" (quadro 33:560): título "Confira o seu e-mail", "Se <e-mail> estiver cadastrado, o link para criar uma nova senha chega em alguns minutos.", a faixa informativa "Não chegou? Confira a caixa de spam ou peça um novo link daqui a 2 minutos." e o botão "Voltar para o login"; o foco vai para o título. Erro de formato no campo.
 - **RF-E05** TELA-004 `/redefinir-senha` e TELA-008 `/trocar-senha`: título "Criar nova senha" (004) ou "Crie a sua senha" (008, primeiro acesso), campos "Nova senha" e "Repetir a nova senha" com a regra visível antes de digitar ("Mínimo de 12 caracteres. Uma frase fácil de lembrar é uma boa senha."), erros no campo, o aviso "Ao salvar, as outras sessões abertas com a sua conta são encerradas." (004) ou "Você só chega às outras páginas depois de salvar a nova senha." e o link "Sair" (008). A TELA-004 exige a sessão do link (`recovery` no `amr`; outra sessão recebe 403, como a ação); a TELA-008 exige a troca pendente (sem ela, vai ao destino).
@@ -53,13 +53,13 @@ Princípio, o mesmo da 0015: **a tela é casca, a regra está no servidor**. As 
 
 ### Correções da 0015
 
-- **RF-E09** PEND-167: item com campo obrigatório que o portal não desenha (usuário, grupo, anexo, sem condição) mostra no topo a faixa de alerta "Este serviço ainda não pode ser pedido pelo portal, porque precisa de uma informação que o portal não coleta. Fale com a equipe de atendimento." e não mostra o formulário nem "Adicionar ao carrinho". Campo opcional continua com o aviso no campo.
+- **RF-E09** PEND-167: item com campo obrigatório que o portal não desenha (usuário, grupo, anexo, sem condição) mostra no topo a faixa de alerta "Este serviço ainda não pode ser pedido pelo portal, porque precisa de uma informação que o portal não coleta. Fale com a equipe de atendimento." e não mostra o formulário nem "Adicionar ao carrinho". Campo opcional continua com o aviso no campo. Campo não desenhável que só fica visível ou obrigatório por condição deixa o formulário aparecer; o envio é barrado no navegador com a mesma mensagem, em faixa de alerta com o foco, antes de chamar o servidor (funções puras `itemBloqueadoPeloPortal` e `camposNaoColetadosAgora`).
 - **RF-E10** PEND-168: a política de privacidade provisória acrescenta, com o texto da revisão: "Também guarda registros técnicos de acesso, como data, hora e endereço de rede, para a segurança do serviço, e um cookie que mantém você conectado."
 - **RF-E11** PEND-169: o e2e espera o `<title>` da página antes do axe; o apoio de "Nenhum portal disponível para você" passa a "Quando um portal for liberado para você, ele abre aqui.".
 
 ### Detalhe do pedido (TELA-018)
 
-- **RF-E12** `/portais/[portal]/minhas-solicitacoes/[numero]` com número de REQ: título com o número, o título do pedido, o estado em etiqueta, a data de envio e os itens (RITM) em cartões com número, serviço, estado e para quem; resumo do pedido à direita em 1280 e no fim em 360 (quadro 44:4808). Número que não é REQ, ou REQ fora do alcance da pessoa: a página provisória continua para INC (TELA-037 fora) e o 404 para o resto. "Acompanhar o pedido" da confirmação volta a apontar para o pedido (PEND-165).
+- **RF-E12** `/portais/[portal]/minhas-solicitacoes/[numero]` com número de REQ: título "Pedido <número>" com o estado em etiqueta e os itens (RITM) em cartões com número, serviço, estado e "Para: <nome> (você)" ou "Para: Outra pessoa"; caixa "Resumo do pedido" com "Pedido por", "Enviado em" (horário de Brasília) e "Itens" ("2 itens: 1 aguardando aprovação, 1 em atendimento."), à direita em 1280 e no fim em 360 (quadro 44:4808). REQ fora do alcance ou inexistente dá a página de não encontrado. Número que não começa por REQ (INC, RITM) continua com o aviso provisório da 0015, sem consulta. "Acompanhar o pedido" da confirmação aponta para o pedido (PEND-165).
 
 ## 5. Requisitos não funcionais
 
@@ -74,7 +74,7 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 | Leitura | Tabela e colunas | Política |
 | --- | --- | --- |
 | Pedido | `tarefas (id, numero, tipo, estado, titulo, criado_em)` com `numero` e `tipo = 'requisicao'` | `tarefas_select` (atalho 3) |
-| Itens do pedido | `tarefas (id, numero, estado, titulo)` com `pai_id` e `tipo = 'item_requisicao'`; `itens_requisicao (tarefa_id, beneficiario_id)` | `tarefas_select`, `itens_requisicao_select` |
+| Itens do pedido | `tarefas (id, numero, estado, titulo)` com `pai_id` e `tipo = 'item_requisicao'`; `itens_requisicao (id, beneficiario_id)` com `id in (...)` | `tarefas_select`, `itens_requisicao_select` |
 
 ## 7. Telas e rotas
 
@@ -125,13 +125,13 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 
 | Caso | Cobre | Tipo | Onde |
 | --- | --- | --- | --- |
-| CT-E01 | `destinoDeVolta`: caminhos aceitos e ataques recusados; `comVoltar` | Unitário | `tests/unit/autorizacao.test.ts` |
+| CT-E01 | `destinoDeVolta`: caminhos aceitos e ataques recusados; `comVoltar` | Unitário | `tests/unit/rotas.test.ts` |
 | CT-E02 | Ações de entrada com `voltar` e destino `/`; mensagens do quadro | Unitário | `tests/unit/autenticacao-acoes.test.ts` |
 | CT-E03 | `exigirSessao` leva o caminho atual em `?voltar=` | Unitário | `tests/unit/autenticacao-acoes.test.ts` |
-| CT-E04 | `/confirmar-acesso`: código, `token_hash`, tipo errado, falha | Unitário | `tests/unit/confirmar-acesso.test.ts` |
-| CT-E05 | PEND-167: `itemBloqueadoPeloPortal` | Unitário | `tests/unit/portal-apresentacao.test.ts` |
+| CT-E04 | `/confirmar-acesso`: código, `token_hash`, tipo errado, falha | Unitário | `tests/unit/autenticacao-acoes.test.ts` |
+| CT-E05 | PEND-167: `itemBloqueadoPeloPortal` e `camposNaoColetadosAgora` | Unitário | `tests/unit/portal-apresentacao.test.ts` |
 | CT-E06 | Rotas novas com pasta e `ROTAS_SEM_TELA` coerente | Unitário | `tests/unit/rotas.test.ts` (CT-030) |
-| CT-E07 | Leitura do detalhe do pedido | Unitário | `tests/unit/portal-dados.test.ts` |
+| CT-E07 | Leitura e caso de uso do detalhe do pedido; data, para quem e resumo dos itens | Unitário | `tests/unit/portal-dados.test.ts`, `tests/unit/portal-apresentacao.test.ts` |
 | CT-E08 | e2e: laço sem sessão, entrar (erro, sucesso com volta), segundo fator (erro, sucesso), recuperar (link enviado, link inválido), redefinir pelo link, troca do primeiro acesso, item bloqueado, detalhe do pedido; axe, 44 px, rolagem, CSP e foco em cada tela, 1280 e 360, claro e escuro | E2E | `tests/e2e/portal.e2e.mjs` |
 | CT-E09 | O mesmo contra o Auth real (cookies, PKCE, `verifyOtp`, `amr` de recuperação) | Integração (QA) | a verificar |
 
@@ -143,7 +143,13 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 
 ## 13. Evidências
 
-Preenchidas na implementação (seção "Desvios na implementação").
+Em 2026-12-11, no worktree da implementação, depois do merge da ponta da base:
+
+- `npm run lint`, `npm run typecheck`, `npm test` (81 arquivos, 1516 casos) e `npm run build`: limpos. Cobertura do domínio em 100% (linhas, ramos, funções, instruções).
+- `npm run test:e2e`: 1167 verificações, 0 falha, três rodadas seguidas sem a falha de `document-title` (PEND-169). Capturas das telas novas nas quatro variantes no relatório.
+- Prova de que o e2e falha sem cada correção de acessibilidade (uma compilação por grupo de sabotagens): sem `autoFocus` no E-mail, sem `aria-describedby` no código, sem foco no título do link enviado e sem foco no campo com erro da senha nova, 4 falhas de cada (uma por variante, 21 no total com um `document-title` que motivou a espera nova); sem a largura mínima do link de acesso, 8 falhas ("Sair" com 25 px); sem o aviso da PEND-167, 12 falhas; sem o empilhamento do cartão do item a 360, 2 falhas.
+- `npm run scan`, `npm audit --omit=dev --audit-level=critical` e a busca por travessão: limpos.
+- Sem migração: `npm run db:ensaio` não se aplica.
 
 ## 14. Questões em aberto
 
@@ -164,4 +170,11 @@ Preenchidas na implementação (seção "Desvios na implementação").
 
 ## Desvios na implementação
 
-(preenchido ao fim da implementação)
+1. **`/entrar` não redireciona quem já tem sessão** (RF-E02). Com sessão de conta sem perfil ativo, `exigirSessao` manda para `/entrar` e a página mandaria de volta ao destino: laço. A pessoa vê o formulário; entrar de novo funciona. Efeito colateral: conta inativa que acerta a senha volta ao formulário sem mensagem. Proposta PEND-193.
+2. **Mensagens de senha do domínio mantidas.** O quadro 33:625 mostra "A senha tem 9 caracteres..."; ficam as de `lib/dominio/autenticacao.ts` ("A senha precisa ter pelo menos 12 caracteres.", "As duas senhas precisam ser iguais."), que a ação já devolve por campo.
+3. **Recuperar acesso sem placeholder** no E-mail: o rótulo basta, e o placeholder do quadro repetia o rótulo.
+4. **Faixa "Não chegou?" pode ser fechada** e não tem o reenvio automático em 2 minutos: o texto pede para pedir de novo, e o limite de taxa da recuperação (spec 0003) é quem decide.
+5. **TELA-018 só de leitura**: sem andamento, conversa, prazo, responsável, aprovação e cancelamento (TELA-038), e sem o nome de outra pessoa beneficiária ("Outra pessoa"): `perfis_select` só deixa a pessoa ler o próprio perfil. Propostas PEND-194 e PEND-195.
+6. **TELA-018 sem `<title>` próprio**, como as outras telas do portal (só "FeedSM").
+7. **e2e com Postgres local**: o limite de taxa do login (`lib/dados/limite.ts`) precisa de `public.eventos_limite`; o e2e sobe um Postgres 16 temporário só com essa tabela. Sem o initdb do sistema, o e2e não roda.
+8. **Botão "Sair" e "Voltar para o login" com largura mínima de 44 px**: o e2e acusou "Sair" com 25 px.

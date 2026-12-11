@@ -235,7 +235,7 @@ const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
 
 /**
  * "30/11/2026 às 10:12" no horário de Brasília, como no quadro da TELA-018
- * (spec 0018, RF-E09). Data que não se lê dá `null` e a tela omite a linha.
+ * (spec 0018, RF-E12). Data que não se lê dá `null` e a tela omite a linha.
  */
 export function dataEHora(iso: string): string | null {
   const d = new Date(iso);

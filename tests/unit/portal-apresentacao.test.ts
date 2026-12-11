@@ -170,7 +170,7 @@ describe('conversão do formulário HTML (CT-T05)', () => {
   });
 });
 
-describe('informação que o portal não coleta (spec 0018, CT-E10; PEND-167)', () => {
+describe('informação que o portal não coleta (spec 0018, CT-E05; PEND-167)', () => {
   const texto = { nome_tecnico: 'motivo', rotulo: 'Motivo', tipo: 'texto', obrigatoria: true } as const;
   const sempre: Definicao = [texto, { nome_tecnico: 'quem', rotulo: 'Quem', tipo: 'usuario', obrigatoria: true }];
   const opcional: Definicao = [texto, { nome_tecnico: 'anexo', rotulo: 'Anexo', tipo: 'anexo' }];
@@ -206,7 +206,7 @@ describe('informação que o portal não coleta (spec 0018, CT-E10; PEND-167)', 
   });
 });
 
-describe('detalhe do pedido, TELA-018 (spec 0018, CT-E09)', () => {
+describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
   test('data e hora de Brasília como no quadro; data ilegível dá null', () => {
     expect(dataEHora('2026-11-30T13:12:00Z')).toBe('30/11/2026 às 10:12');
     expect(dataEHora('2026-12-01T02:05:00Z')).toBe('30/11/2026 às 23:05');

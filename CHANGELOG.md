@@ -28,14 +28,20 @@ tag do Git.
 - Telas de entrada (spec 0018): `/entrar` (TELA-001), `/confirmar-segundo-fator` (TELA-002), `/recuperar-acesso` com o estado "link enviado" (TELA-003), `/redefinir-senha` (TELA-004) e `/trocar-senha` no primeiro acesso (TELA-008), sobre as ações da spec 0003. Fecha o laço da PEND-147: sem sessão, o portal, o 404 e a política levam a uma tela de entrada que existe.
 - Volta ao endereço de origem depois de entrar (RF-004): `exigirSessao` leva o caminho atual em `?voltar=`, aceito só como caminho interno (`destinoDeVolta` em `lib/rotas.ts`).
 - `/confirmar-acesso`: troca o link de recuperação do e-mail por sessão no servidor (`exchangeCodeForSession` ou `verifyOtp` com `token_hash`); a recuperação passa a pedir o link com esse destino.
+- Detalhe do pedido só de leitura (TELA-018): a REQ com os itens, o estado e para quem de cada um, e o resumo do pedido. Andamento, conversa, prazo e cancelamento ficam para a PEND-129.
+- e2e das telas de entrada contra o Auth do Supabase falso, com o limite de taxa do login num Postgres local temporário (`public.eventos_limite`).
 
 ### Alterado
 - Depois de entrar, do segundo fator e das trocas de senha, o destino padrão é `/` (que abre o portal), não `/feed`, que não tem tela.
 - Mensagens do quadro: "E-mail ou senha não conferem. Confira os dois campos ou redefina a senha." e "Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.".
+- "Acompanhar o pedido" da confirmação leva ao detalhe do pedido, não mais a Minhas solicitações (PEND-165).
+- Item que pede uma informação que o portal não coleta (usuário, grupo, anexo): sempre obrigatória, o aviso aparece no lugar do formulário; obrigatória por condição, o envio é barrado no navegador com o mesmo aviso (PEND-167). O seletor de pessoa e de grupo e o anexo continuam fora.
 
 ### Corrigido
 - Política de privacidade provisória diz também que o portal guarda registros técnicos de acesso e um cookie de sessão (PEND-168).
 - "Nenhum portal disponível para você" sem supor a equipe de TI (PEND-169).
+- e2e: o axe só roda com o título da rota nova presente e parado, o que tira a falha intermitente de `document-title` na confirmação (PEND-169).
+- Botões "Sair" e "Voltar para o login" das telas de entrada com alvo de 44 px de largura.
 
 ## [0.16.0] - 2026-12-11
 

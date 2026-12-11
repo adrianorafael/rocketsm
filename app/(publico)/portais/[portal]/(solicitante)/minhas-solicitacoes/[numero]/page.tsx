@@ -1,6 +1,6 @@
 /**
  * TELA-018 Detalhe da requisição, só de leitura (Figma 44:4808; spec 0018,
- * RF-E09): o pedido, cada item com estado e para quem, e o resumo. Andamento,
+ * RF-E12): o pedido, cada item com estado e para quem, e o resumo. Andamento,
  * conversa, prazo, responsável e os cancelamentos (TELA-038) ficam fora
  * (PEND-129). INC e RITM ainda não têm tela: o número abre o aviso que a
  * spec 0015 deixou (divergência 9), sem consultar nada.
