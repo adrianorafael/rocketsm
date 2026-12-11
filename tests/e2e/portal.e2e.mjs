@@ -63,6 +63,31 @@ function visivel(localizador) {
   return localizador.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
 }
 
+/**
+ * Foco no `h1` depois de uma troca de rota pelo cliente (RF-T04, PEND-160):
+ * espera o título do conteúdo novo e confere, por até 3 s, que o foco está nele.
+ */
+async function focoNoTitulo(page, nome) {
+  const h1 = page.getByRole('heading', { level: 1, name: nome, exact: true });
+  await h1.waitFor({ timeout: 10000 });
+  try {
+    await page.waitForFunction((n) => document.activeElement?.tagName === 'H1' && document.activeElement.textContent?.trim() === n, nome, { timeout: 3000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Abre um item da navegação principal: a 360 px, pela gaveta do menu. */
+async function peloMenu(page, variante, rotulo) {
+  if (variante.largura < 768) {
+    await page.locator('summary', { hasText: 'Menu' }).click();
+    await page.getByRole('navigation', { name: 'Principal no celular' }).getByRole('link', { name: rotulo }).click();
+  } else {
+    await page.getByRole('navigation', { name: 'Principal', exact: true }).getByRole('link', { name: rotulo }).click();
+  }
+}
+
 function rodar(comando, argumentos, opcoes = {}) {
   return new Promise((resolver, rejeitar) => {
     const p = spawn(comando, argumentos, { stdio: 'inherit', env: { ...process.env, ...AMBIENTE }, ...opcoes });
@@ -157,12 +182,12 @@ async function percorrer(navegador, supabase, variante) {
 
   // TELA-013 categoria.
   await page.getByRole('link', { name: /Acessos e permissões/ }).click();
-  await page.getByRole('heading', { level: 1, name: 'Acessos e permissões' }).waitFor();
+  conferir(await focoNoTitulo(page, 'Acessos e permissões'), `${variante.nome}: foco no h1 do início para a categoria`);
   await inspecionar(page, '013-categoria', variante);
 
   // TELA-014 item, envio vazio: erro por campo e faixa.
   await page.getByRole('link', { name: /Acesso ao sistema financeiro/ }).click();
-  await page.getByRole('heading', { level: 1, name: 'Acesso ao sistema financeiro' }).waitFor();
+  conferir(await focoNoTitulo(page, 'Acesso ao sistema financeiro'), `${variante.nome}: foco no h1 da categoria para o item`);
   await inspecionar(page, '014-item', variante);
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   const faixa = page.getByText('Faltam 3 informações para enviar o pedido: perfil de acesso, centro de custo e justificativa. Os campos estão marcados abaixo.');
@@ -180,7 +205,7 @@ async function percorrer(navegador, supabase, variante) {
   await page.locator('#campo-justificativa').fill('Fechamento contábil do mês.');
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   await page.waitForURL(`${APP}/portais/ti/carrinho`);
-  await page.getByRole('heading', { level: 1, name: 'Carrinho' }).waitFor();
+  conferir(await focoNoTitulo(page, 'Carrinho'), `${variante.nome}: foco no h1 do item para o carrinho`);
   conferir(await visivel(page.getByText('Perfil de acesso: Consulta. Centro de custo: 3120. É urgente: Não.')), `${variante.nome}: resumo das respostas na linha`);
   await inspecionar(page, '015-carrinho', variante);
 
@@ -205,10 +230,19 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('heading', { level: 1, name: 'Pedido REQ0001301 enviado' }).waitFor();
   conferir(await page.getByRole('heading', { level: 1 }).evaluate((el) => el === document.activeElement), `${variante.nome}: foco no título da confirmação`);
   await inspecionar(page, '016-confirmacao', variante);
+  // Até a TELA-018 existir, "Acompanhar o pedido" leva a Minhas solicitações (PEND-165).
   await page.getByRole('link', { name: 'Acompanhar o pedido' }).click();
+  await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes`);
+  conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 da confirmação para Minhas solicitações`);
+  await page.getByRole('link', { name: /Abrir REQ0001301/ }).click();
   await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes/REQ0001301`);
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'REQ0001301' })), `${variante.nome}: destino do acompanhamento`);
+  conferir(await focoNoTitulo(page, 'REQ0001301'), `${variante.nome}: foco no h1 da lista para a página provisória do pedido`);
   await inspecionar(page, '018-em-construcao', variante);
+  await peloMenu(page, variante, 'Minhas solicitações');
+  conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 pelo menu para Minhas solicitações`);
+  conferir(await page.locator('details.menu-portal[open]').count() === 0, `${variante.nome}: a gaveta do menu fecha na troca de rota`);
+  await page.getByRole('link', { name: /FeedSM, Portal de TI: início/ }).click();
+  conferir(await focoNoTitulo(page, 'Olá, Carla. Como podemos ajudar?'), `${variante.nome}: foco no h1 pela marca para o início`);
 
   // Remover: a linha indisponível que ficou no carrinho sai, e o carrinho fica vazio.
   await abrir(page, '/portais/ti/carrinho');
