@@ -28,3 +28,10 @@ A spec 0003 previa `/api/autenticacao/confirmar`, e o link de recuperação de a
 
 - **Melhora:** o link de recuperação abre sessão no servidor, sem expor motivo de falha.
 - **Custa:** o provisionamento precisa pôr `<site>/confirmar-acesso` nas Redirect URLs; com `token_hash`, o modelo do e-mail fica `{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=recovery`. Comportamento real a verificar num projeto (PEND-192).
+
+## Emenda (versão 0.17.2, revisão da spec 0018)
+
+- `/confirmar-acesso` é uma página: o GET só desenha "Continuar" sem tocar no token (varredores de link não o gastam), e a troca roda numa Server Action (POST, com a conferência de Origin do Next). O `route.ts` saiu; a URL não mudou.
+- O ramo `?code=` só aceita o fluxo de recuperação; `redirectType` serve só de indício (fora do tipo público, a verificar).
+- A barreira que decide, no link e na redefinição da senha, é `recovery` recente (15 minutos, 60 s de tolerância) no claim `amr` assinado (P-247, P-249). Se o Auth real gravar outro método, a recuperação falha fechada com 403 (PEND-201).
+- O modelo de e-mail com `token_hash` é o recomendado, condicionado à PEND-201 (PEND-203).

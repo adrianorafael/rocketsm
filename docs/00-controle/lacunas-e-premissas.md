@@ -207,6 +207,13 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-242 | As mensagens de erro do login e do código são as dos quadros 33:274 e 33:431, únicas e sem revelar o campo errado (CTRL-026). | Spec 0018. |
 | P-243 | O painel da marca das telas de entrada mostra só o logotipo e a política, sem nome do portal nem da empresa (sem sessão; `nome_empresa` fora do grant de `anon`). | Spec 0018. |
 | P-244 | Item que sempre pede usuário, grupo ou anexo mostra aviso no lugar do formulário; exigência por condição barra o envio no navegador com o mesmo aviso, até existirem seletor e anexo. | Spec 0018. |
+| P-245 | O endereço de volta precisa sair igual quando conferido de novo (ponto fixo); barra codificada (`%2F`, `%5C`) é recusada. | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-246 | A lista e o detalhe de Minhas solicitações filtram pelo `portal_id` do portal e por solicitante ou beneficiário, além da RLS. | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-247 | A sessão de recuperação só redefine a senha com `recovery` no `amr` nos últimos 15 minutos, com 60 s de tolerância de relógio. | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-248 | O GET de `/confirmar-acesso` só desenha "Continuar"; a troca do link por sessão é um POST (Server Action). | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-249 | `redirectType` de `exchangeCodeForSession` é só indício; quem decide é o `amr` assinado. | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-250 | Acesso negado (403) tem página própria em português nas telas do app e nas de entrada (`app/forbidden.tsx` e `app/(acesso)/forbidden.tsx`). | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-251 | O limite da senha é de 72 bytes UTF-8, não de 72 caracteres; a mensagem avisa que letra acentuada conta como dois ou mais. | Correção da revisão da spec 0018 (versão 0.17.2). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
