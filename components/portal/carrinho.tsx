@@ -60,7 +60,7 @@ function Remover({ linhaId, nome, rotulo }: { linhaId: number; nome: string; rot
   );
 }
 
-function Linha({ l, nomePessoa, erro }: { l: LinhaParaTela; nomePessoa: string; erro: string | null }) {
+function Linha({ l, nomePessoa, erro, slug }: { l: LinhaParaTela; nomePessoa: string; erro: boolean; slug: string }) {
   if (!l.disponivel) {
     return (
       <li className="linha-indisponivel flex flex-col gap-3 p-4">
@@ -81,8 +81,17 @@ function Linha({ l, nomePessoa, erro }: { l: LinhaParaTela; nomePessoa: string; 
       {l.resumo ? <p className="t-corpo-m text-texto-secundario">{l.resumo}</p> : null}
       {l.prazo ? <Info icone="clock">{`Prazo previsto: ${l.prazo}`}</Info> : null}
       {l.itens > 1 ? <Info icone="users">{`Gera ${l.itens} itens, um por pessoa.`}</Info> : null}
-      {erro ? <p className="flex items-start gap-2 t-corpo-m text-estado-critico-texto"><Icone nome="circle-alert" tamanho={16} className="mt-0.5" />{erro}</p> : null}
-      <div className="flex flex-wrap gap-1"><Remover linhaId={l.id} nome={l.nome} rotulo="Remover" /></div>
+      {/* Sem "Editar respostas" (RF-053 parcial), a saída é remover e pedir de novo (PEND-163). */}
+      {erro ? <p className="flex items-start gap-2 t-corpo-m text-estado-critico-texto"><Icone nome="circle-alert" tamanho={16} className="mt-0.5" />As respostas desta linha não foram aceitas. Remova a linha e peça o serviço de novo.</p> : null}
+      <div className="flex flex-wrap gap-1">
+        <Remover linhaId={l.id} nome={l.nome} rotulo="Remover" />
+        {erro ? (
+          <BotaoLink tipo="terciario" href={rota('portal.item', { portal: slug, item: String(l.itemId) })}>
+            <span aria-hidden="true">Pedir de novo</span>
+            <span className="visualmente-oculto">{`Pedir de novo: ${l.nome}`}</span>
+          </BotaoLink>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -180,7 +189,6 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
   const itens = paraResumo.filter((l) => l.disponivel).reduce((s, l) => s + l.itens, 0);
   const cheio = linhas.length >= LIMITE_DO_CARRINHO.linhas || itens >= LIMITE_DO_CARRINHO.itens;
   const linhaComErro = estado && !estado.ok && 'linha' in estado ? estado.linha : null;
-  const erroDaLinha = estado && !estado.ok && linhaComErro !== null ? estado.mensagem : null;
 
   function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -197,7 +205,7 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
       </div>
       {estado && !estado.ok ? (
         <div ref={faixaRef} tabIndex={-1}>
-          <Faixa tom="critico">{linhaComErro !== null ? 'O pedido não foi enviado e nada foi criado. Corrija a linha marcada e envie de novo.' : estado.mensagem}</Faixa>
+          <Faixa tom="critico">{linhaComErro !== null ? 'O pedido não foi enviado e nada foi criado. Remova a linha marcada e peça o serviço de novo pelo catálogo.' : estado.mensagem}</Faixa>
         </div>
       ) : null}
       <div className="flex flex-col lg:flex-row items-start gap-8">
@@ -210,7 +218,7 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
             <Faixa tom="informacao">Itens com aprovação só começam depois de aprovados.</Faixa>
           )}
           <ul className="flex flex-col gap-4" aria-label="Linhas do carrinho">
-            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro ? erroDaLinha : null} />)}
+            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro} slug={slug} />)}
           </ul>
         </div>
         <aside className="cartao flex flex-col gap-4 p-4 w-full lg:w-(--layout-coluna-lateral) flex-none" aria-labelledby="resumo">
