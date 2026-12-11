@@ -192,6 +192,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-227 | "Com problema" é uma marca em `privado.canais_com_problema`, lida pela administração; nada deixa de ser enviado por causa dela. | Spec 0017, seção 8. |
 | P-228 | O teste de webhook usa o evento `feedsm.teste` (não assinável, carga sintética); o teste do modelo vai só ao e-mail de quem chama. Limite de 5 por hora por pessoa. | Spec 0017, seção 8. |
 | P-229 | O SSO (RF-346) foi só desenhado: provedor SAML do Supabase Auth com o gancho "Before User Created" exigindo convite, a verificar. | Spec 0017, seção 8. |
+| P-230 | O aviso de segurança da conta (RN-517, `conta.seguranca`) e a "Nova aprovação" do repasse (`aprovacao.repassada`) ficam fora do limite de 20 e-mails por hora (decisão do squad, confirmação na PEND-184). | Correção da revisão da spec 0017 (versão 0.16.1). |
+| P-231 | A trava do limite de e-mail é tentada por até 1 s, uma vez por transação; sem ela, ou fora de READ COMMITTED, a linha fica `limite_trava_ocupada` e o tique decide de novo. | Correção da revisão da spec 0017 (versão 0.16.1). |
+| P-232 | O reenvio de e-mail confere de novo o destinatário, move `criado_em` para agora e passa pelo limite; quem não pode mais receber leva a linha a `suprimida` e a `reenviado: false`. | Correção da revisão da spec 0017 (versão 0.16.1). |
+| P-233 | O limite de testes conta as ações `modelo_testado` e `webhook_testado` do próprio ator em janela móvel de 1 h, juntas, e recusa com `54000`. | Correção da revisão da spec 0017 (versão 0.16.1). |
+| P-234 | O canal só fica "com problema" por falha atribuível ao endereço (hoje o 400 `validation_error` do Resend); o resto conta como falha do provedor. | Correção da revisão da spec 0017 (versão 0.16.1). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
