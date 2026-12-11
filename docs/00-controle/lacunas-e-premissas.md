@@ -197,6 +197,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-232 | O reenvio de e-mail confere de novo o destinatário, move `criado_em` para agora e passa pelo limite; quem não pode mais receber leva a linha a `suprimida` e a `reenviado: false`. | Correção da revisão da spec 0017 (versão 0.16.1). |
 | P-233 | O limite de testes conta as ações `modelo_testado` e `webhook_testado` do próprio ator em janela móvel de 1 h, juntas, e recusa com `54000`. | Correção da revisão da spec 0017 (versão 0.16.1). |
 | P-234 | O canal só fica "com problema" por falha atribuível ao endereço (hoje o 400 `validation_error` do Resend); o resto conta como falha do provedor. | Correção da revisão da spec 0017 (versão 0.16.1). |
+| P-240 | Depois de entrar, do segundo fator e das trocas de senha, o destino padrão é `/`, que abre o portal da pessoa; o primeiro administrador continua indo a `/administracao`. | Spec 0018. |
+| P-241 | O endereço de volta (RF-004) vai na URL como `?voltar=`; só vale caminho interno com uma barra inicial, sem barra invertida nem caractere de controle, até 2.000 caracteres e fora das telas de entrada; o resto vira `/` (`destinoDeVolta`). | Spec 0018. |
+| P-242 | As mensagens de erro do login e do código são as dos quadros 33:274 e 33:431, únicas e sem revelar o campo errado (CTRL-026). | Spec 0018. |
+| P-243 | O painel da marca das telas de entrada mostra só o logotipo e a política, sem nome do portal nem da empresa (sem sessão; `nome_empresa` fora do grant de `anon`). | Spec 0018. |
+| P-244 | Item que sempre pede usuário, grupo ou anexo mostra aviso no lugar do formulário; exigência por condição barra o envio no navegador com o mesmo aviso, até existirem seletor e anexo. | Spec 0018. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

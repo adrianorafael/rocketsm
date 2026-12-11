@@ -6,7 +6,7 @@ import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { FalhaDeDependencia, sucesso } from '@/lib/dominio/erros';
 import * as portal from '@/lib/dados/portal';
 import {
-  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerPortalDeEntrada, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
+  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerPedidoParaTela, lerPortalDeEntrada, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
 } from '@/lib/casos-de-uso/portal/telas';
 
 vi.mock('server-only', () => ({}));
@@ -268,5 +268,63 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
 
     const nenhuma = await lerSolicitacoes(contexto({ portal: { lerMinhasSolicitacoes: async () => [], lerEstadosDosItens } }), 'todas', 1);
     expect(nenhuma).toMatchObject({ cartoes: [], pagina: 1, paginas: 1, total: 0, primeiro: 0, ultimo: 0 });
+  });
+});
+
+describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
+  test('lê a REQ pelo número, os itens em ordem e o beneficiário de cada um', async () => {
+    const c = clientePor((op) => {
+      if (op.tabela === 'tarefas' && op.filtros.numero) return ok({ ...registro(9, 'REQ0000009', 'requisicao', 'aberta', '2026-11-30T13:12:00Z'), solicitante_id: USUARIO });
+      if (op.tabela === 'tarefas') return ok([{ id: 91, numero: 'RITM0000091', estado: 'novo', titulo: 'Notebook' }, { id: 92, numero: 'RITM0000092', estado: 'em_atendimento', titulo: 'Monitor' }]);
+      return ok([{ id: 91, beneficiario_id: USUARIO }]);
+    });
+    const lido = await portal.lerPedido(c, 'REQ0000009');
+    expect(lido!.pedido).toMatchObject({ id: 9, numero: 'REQ0000009', solicitanteId: USUARIO });
+    expect(lido!.itens).toEqual([
+      { numero: 'RITM0000091', titulo: 'Notebook', estado: 'novo', beneficiarioId: USUARIO },
+      { numero: 'RITM0000092', titulo: 'Monitor', estado: 'em_atendimento', beneficiarioId: null },
+    ]);
+    const [req, filhos, benef] = operacoes(c);
+    expect(req!.filtros).toEqual({ numero: 'REQ0000009', tipo: 'requisicao' });
+    expect(filhos!.filtros).toEqual({ pai_id: 9, tipo: 'item_requisicao' });
+    expect(benef!.filtros).toEqual({ 'in:id': [91, 92] });
+  });
+
+  test('REQ que a RLS esconde dá null; REQ sem itens não lê beneficiários', async () => {
+    expect(await portal.lerPedido(clientePor(() => ok(null)), 'REQ0000001')).toBeNull();
+    const c = clientePor((op) => (op.filtros.numero ? ok({ ...registro(9, 'REQ0000009', 'requisicao', 'aberta', 'x'), solicitante_id: 'outra' }) : ok([])));
+    expect((await portal.lerPedido(c, 'REQ0000009'))!.itens).toEqual([]);
+    expect(operacoes(c)).toHaveLength(2);
+  });
+
+  test('caso de uso: número fora do formato e REQ invisível são não encontrado; itens, para quem e resumo', async () => {
+    const lerPedido = vi.fn(async (n: string) => (n === 'REQ0000009'
+      ? {
+        pedido: { id: 9, numero: 'REQ0000009', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: '2026-11-30T13:12:00Z', paiId: null, solicitanteId: USUARIO },
+        itens: [
+          { numero: 'RITM1', titulo: 'Notebook', estado: 'aguardando_aprovacao', beneficiarioId: USUARIO },
+          { numero: 'RITM2', titulo: 'Notebook', estado: 'aguardando_aprovacao', beneficiarioId: 'outra' },
+          { numero: 'RITM3', titulo: 'Monitor', estado: 'em_atendimento', beneficiarioId: null },
+        ],
+      }
+      : n === 'REQ0000010'
+        ? { pedido: { id: 10, numero: 'REQ0000010', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: 'x', paiId: null, solicitanteId: 'outra' }, itens: [] }
+        : null));
+    const ctx = contexto({ portal: { lerPedido } });
+    for (const n of ['INC0000456', 'REQ1', 'req0000009', "REQ0000009'"]) expect((await lerPedidoParaTela(ctx, n, 'Carla')).ok).toBe(false);
+    expect(lerPedido).not.toHaveBeenCalled();
+    expect((await lerPedidoParaTela(ctx, 'REQ0000001', 'Carla')).ok).toBe(false);
+    const r = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes');
+    expect(r.ok && r.valor).toEqual({
+      numero: 'REQ0000009', estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
+      itens: [
+        { numero: 'RITM1', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Carla Mendes (você)' },
+        { numero: 'RITM2', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Outra pessoa' },
+        { numero: 'RITM3', titulo: 'Monitor', estado: 'em_atendimento', paraQuem: null },
+      ],
+      resumoDosItens: '3 itens: 2 aguardando aprovação, 1 em atendimento.',
+    });
+    const outro = await lerPedidoParaTela(ctx, 'REQ0000010', '');
+    expect(outro.ok && outro.valor).toMatchObject({ pedidoPor: 'Outra pessoa', enviadoEm: null, itens: [], resumoDosItens: 'Nenhum item.' });
   });
 });

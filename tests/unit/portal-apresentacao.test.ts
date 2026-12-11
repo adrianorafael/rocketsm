@@ -2,12 +2,12 @@
 import { describe, expect, test } from 'vitest';
 import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import {
-  contadorDeCaracteres, estaAberto, estadoDe, filtroDe, iniciais, juntar, paginaDe, passaNoFiltro, primeiroNome,
+  contadorDeCaracteres, dataEHora, itensDoPedido, paraQuem, estaAberto, estadoDe, filtroDe, iniciais, juntar, paginaDe, passaNoFiltro, primeiroNome,
   resumoDasRespostas, resumoDoPedido, resumoDosItens, rotuloDoEnvio, rotulosComErro, subtituloDoCarrinho,
   fechoDaLinhaIndisponivel, textoDeFaltas, textoDeIgnoradas, textoDeIndisponiveis, textoDeServicos,
 } from '@/lib/dominio/portal/apresentacao';
 import {
-  deslocamento, desenhavel, obrigatoriaAgora, respostasDoFormulario, tipoDaVariavel, variaveisVisiveis,
+  AVISO_INFORMACAO_NAO_COLETADA, camposNaoColetadosAgora, deslocamento, desenhavel, itemBloqueadoPeloPortal, obrigatoriaAgora, respostasDoFormulario, tipoDaVariavel, variaveisVisiveis,
 } from '@/lib/dominio/portal/formulario';
 
 describe('estados (CT-T05)', () => {
@@ -167,5 +167,62 @@ describe('conversão do formulário HTML (CT-T05)', () => {
     expect(obrigatoriaAgora(motivo, { urgente: true })).toBe(true);
     expect(obrigatoriaAgora(DEFINICAO[0]!, {})).toBe(true);
     expect(obrigatoriaAgora(DEFINICAO[1]!, {})).toBe(false);
+  });
+});
+
+describe('informação que o portal não coleta (spec 0018, CT-E05; PEND-167)', () => {
+  const texto = { nome_tecnico: 'motivo', rotulo: 'Motivo', tipo: 'texto', obrigatoria: true } as const;
+  const sempre: Definicao = [texto, { nome_tecnico: 'quem', rotulo: 'Quem', tipo: 'usuario', obrigatoria: true }];
+  const opcional: Definicao = [texto, { nome_tecnico: 'anexo', rotulo: 'Anexo', tipo: 'anexo' }];
+  const comVisibilidade: Definicao = [
+    { nome_tecnico: 'outro', rotulo: 'Para outra pessoa', tipo: 'sim_nao' },
+    { nome_tecnico: 'quem', rotulo: 'Quem', tipo: 'usuario', obrigatoria: true, condicao_visibilidade: [{ variavel: 'outro', operador: 'igual', valor: true }] },
+  ];
+  const obrigatoriaQuando: Definicao = [
+    { nome_tecnico: 'outro', rotulo: 'Para outra pessoa', tipo: 'sim_nao' },
+    { nome_tecnico: 'grupo', rotulo: 'Grupo', tipo: 'grupo', obrigatoria_quando: [{ variavel: 'outro', operador: 'igual', valor: true }] },
+  ];
+
+  test('bloqueia só com variável não desenhada, obrigatória e visível sempre', () => {
+    expect(itemBloqueadoPeloPortal(sempre)).toBe(true);
+    expect(itemBloqueadoPeloPortal(opcional)).toBe(false);
+    expect(itemBloqueadoPeloPortal(comVisibilidade)).toBe(false);
+    expect(itemBloqueadoPeloPortal(obrigatoriaQuando)).toBe(false);
+    expect(itemBloqueadoPeloPortal([texto])).toBe(false);
+    expect(itemBloqueadoPeloPortal([{ ...sempre[1]!, condicao_visibilidade: null }])).toBe(true);
+  });
+
+  test('no envio, acusa as que a condição tornou visíveis ou obrigatórias', () => {
+    expect(camposNaoColetadosAgora(sempre, {})).toEqual(['quem']);
+    expect(camposNaoColetadosAgora(opcional, {})).toEqual([]);
+    expect(camposNaoColetadosAgora(comVisibilidade, { outro: false })).toEqual([]);
+    expect(camposNaoColetadosAgora(comVisibilidade, { outro: true })).toEqual(['quem']);
+    expect(camposNaoColetadosAgora(obrigatoriaQuando, {})).toEqual([]);
+    expect(camposNaoColetadosAgora(obrigatoriaQuando, { outro: true })).toEqual(['grupo']);
+  });
+
+  test('o aviso diz o que fazer, sem supor a equipe', () => {
+    expect(AVISO_INFORMACAO_NAO_COLETADA).toContain('Fale com a equipe de atendimento.');
+  });
+});
+
+describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
+  test('data e hora de Brasília como no quadro; data ilegível dá null', () => {
+    expect(dataEHora('2026-11-30T13:12:00Z')).toBe('30/11/2026 às 10:12');
+    expect(dataEHora('2026-12-01T02:05:00Z')).toBe('30/11/2026 às 23:05');
+    expect(dataEHora('ontem')).toBeNull();
+  });
+
+  test('para quem: você com o nome, outra pessoa, ou nada', () => {
+    expect(paraQuem('u', 'u', 'Carla Mendes')).toBe('Carla Mendes (você)');
+    expect(paraQuem('u', 'u', '')).toBe('Você (você)');
+    expect(paraQuem('v', 'u', 'Carla')).toBe('Outra pessoa');
+    expect(paraQuem(null, 'u', 'Carla')).toBeNull();
+  });
+
+  test('itens do pedido com a contagem por estado', () => {
+    expect(itensDoPedido([])).toBe('Nenhum item.');
+    expect(itensDoPedido(['novo'])).toBe('1 item: 1 novo.');
+    expect(itensDoPedido(['em_atendimento', 'novo', 'em_atendimento'])).toBe('3 itens: 2 em atendimento, 1 novo.');
   });
 });

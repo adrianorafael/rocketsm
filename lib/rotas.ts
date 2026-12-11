@@ -26,7 +26,7 @@ export const ROTAS = {
   'api.v1.incidente.notas-privadas': '/api/v1/incidentes/[numero]/notas-privadas',
   'api.v1.registro.status': '/api/v1/registros/[numero]/status',
   'api.v1.webhook': '/api/v1/webhooks/entrada/[identificador]',
-  // Autenticação e conta (SD-054). Telas pendentes do design (P-050).
+  // Autenticação e conta (SD-054). Telas da spec 0018; convite e cadastro do fator sem tela.
   entrar: '/entrar',
   'recuperar-acesso': '/recuperar-acesso',
   'redefinir-senha': '/redefinir-senha', // scan-secrets:allow (nome de rota, não credencial)
@@ -34,6 +34,8 @@ export const ROTAS = {
   'trocar-senha': '/trocar-senha', // scan-secrets:allow (nome de rota, não credencial)
   'configurar-segundo-fator': '/configurar-segundo-fator',
   'confirmar-segundo-fator': '/confirmar-segundo-fator',
+  // Troca do link do e-mail por sessão no servidor (spec 0018, RF-E08).
+  'confirmar-acesso': '/confirmar-acesso',
   // Página inicial padrão depois do login (RN-508, D-011) e área de administração (SD-057).
   feed: '/feed',
   administracao: '/administracao',
@@ -54,16 +56,71 @@ export const ROTAS = {
  * daqui no mesmo commit.
  */
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
-  'entrar',
-  'recuperar-acesso',
-  'redefinir-senha',
   'aceitar-convite',
-  'trocar-senha',
   'configurar-segundo-fator',
-  'confirmar-segundo-fator',
   'feed',
   'administracao',
 ]);
+
+/**
+ * Telas de entrada que nunca são destino de volta: a pessoa voltaria para a
+ * tela de que acabou de sair (spec 0018, RF-E06). As de senha ficam de fora
+ * da lista: a sessão do link de recuperação com MFA exigido passa pelo
+ * segundo fator e precisa voltar a `/redefinir-senha`.
+ */
+const TELAS_DE_ENTRADA: readonly NomeDeRota[] = [
+  'entrar', 'recuperar-acesso', 'configurar-segundo-fator', 'confirmar-segundo-fator', 'confirmar-acesso',
+];
+
+/**
+ * Cabeçalho em que o proxy grava o caminho pedido (com a busca), para
+ * `exigirSessao` montar o `?voltar=`. O proxy sobrescreve o que o cliente
+ * mandar, e o valor ainda passa por `destinoDeVolta`.
+ */
+export const CABECALHO_DO_CAMINHO = 'x-feedsm-caminho';
+
+/** Tamanho máximo do endereço de volta, em caracteres. */
+export const TAMANHO_MAXIMO_DA_VOLTA = 2000;
+
+/** Origem fictícia só para o `URL` resolver o caminho; nunca sai daqui. */
+const ORIGEM_DE_CONFERENCIA = 'http://feedsm.invalid';
+
+/**
+ * Confere o endereço de volta depois de entrar (RF-004; spec 0018, RF-E06).
+ * O valor vem da URL (`?voltar=`) ou de um campo do formulário, então é dado
+ * de fora: só passa caminho interno, que começa com uma barra só, sem barra
+ * invertida nem caractere de controle, até 2.000 caracteres, e que não seja
+ * uma tela de entrada nem o próprio início. O caminho é o que o `URL` do
+ * WHATWG resolve (`/a/../entrar` conta como `/entrar`).
+ *
+ * @param valor - O que veio da requisição, de qualquer tipo.
+ * @returns O caminho com a busca, ou null quando não serve (quem chama usa `/`).
+ * @example
+ *   destinoDeVolta('/portais/ti/carrinho') // '/portais/ti/carrinho'
+ *   destinoDeVolta('//outro.exemplo')      // null
+ */
+export function destinoDeVolta(valor: unknown): string | null {
+  if (typeof valor !== 'string' || valor.length === 0 || valor.length > TAMANHO_MAXIMO_DA_VOLTA) return null;
+  if (!valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return null;
+  for (const caractere of valor) {
+    const codigo = caractere.codePointAt(0) ?? 0;
+    if (codigo < 0x20 || codigo === 0x7f) return null;
+  }
+  const url = new URL(valor, ORIGEM_DE_CONFERENCIA);
+  if (url.origin !== ORIGEM_DE_CONFERENCIA) return null;
+  if (url.pathname === ROTAS.inicio || TELAS_DE_ENTRADA.some((nome) => url.pathname === ROTAS[nome])) return null;
+  return `${url.pathname}${url.search}`;
+}
+
+/**
+ * Acrescenta `?voltar=` a um caminho do mapa, quando há volta.
+ *
+ * @param caminho - Resultado de `rota()`, sem busca.
+ * @param voltar - Resultado de `destinoDeVolta`.
+ */
+export function comVoltar(caminho: string, voltar: string | null): string {
+  return voltar ? `${caminho}?voltar=${encodeURIComponent(voltar)}` : caminho;
+}
 
 /** Nomes dos segmentos dinâmicos de um modelo: '/a/[numero]' dá 'numero'. */
 type Segmentos<M extends string> = M extends `${string}[${infer S}]${infer Resto}` ? S | Segmentos<Resto> : never;

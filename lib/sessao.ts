@@ -39,7 +39,7 @@ import {
   type Papel,
 } from '@/lib/dominio/autenticacao';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe, log, pilhaSemMensagem } from '@/lib/observabilidade';
-import { rota } from '@/lib/rotas';
+import { CABECALHO_DO_CAMINHO, comVoltar, destinoDeVolta, rota } from '@/lib/rotas';
 import { ipDoCliente } from '@/lib/seguranca/ip';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 
@@ -69,6 +69,7 @@ export async function lerRequisicao(): Promise<Requisicao> {
 /**
  * Exige sessão e aplica a exigência. Redireciona, renderiza 403 ou 404
  * conforme a decisão de `decidirAcesso`; só volta quando o acesso é permitido.
+ * Os redirecionamentos levam o caminho atual em `?voltar=` (RF-004).
  *
  * @param exigencia - Papéis aceitos e exceções das telas de senha e segundo fator.
  * @returns A sessão aceita.
@@ -79,7 +80,7 @@ export async function exigirSessao(exigencia: Exigencia = {}): Promise<Sessao> {
   const requisicao = await lerRequisicao();
   const dados = criarAcessoDados(await criarClienteServidor());
   const identidade = await dados.autenticacao.lerIdentidade();
-  if (!identidade) redirect(rota('entrar'));
+  if (!identidade) redirect(comVoltar(rota('entrar'), await caminhoDeVolta()));
 
   const autorizacao = await dados.autenticacao.lerAutorizacao(identidade.usuarioId);
   const precisaDoFator = Boolean(autorizacao?.mfaExigido) && identidade.aal !== 'aal2' && !exigencia.aceitaAal1;
@@ -150,13 +151,21 @@ async function aplicar(decisao: Decisao, dados: AcessoDados, requisicao: Requisi
     case 'permitido':
       return;
     case 'redirecionar':
-      redirect(rota(decisao.destino));
+      redirect(comVoltar(rota(decisao.destino), await caminhoDeVolta()));
     case 'proibido':
       forbidden();
     case 'nao_encontrado':
       await auditarAcessoNegado(dados, requisicao, usuarioId);
       notFound();
   }
+}
+
+/**
+ * O caminho da requisição atual como endereço de volta (RF-004; spec 0018,
+ * RF-E06): o proxy o grava no cabeçalho, e só passa caminho interno.
+ */
+async function caminhoDeVolta(): Promise<string | null> {
+  return destinoDeVolta((await headers()).get(CABECALHO_DO_CAMINHO));
 }
 
 /** RN-532: a tentativa vai para a auditoria. Falha aqui não muda a resposta (continua 404). */

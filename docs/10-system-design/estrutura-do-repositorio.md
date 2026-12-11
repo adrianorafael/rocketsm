@@ -273,7 +273,7 @@ Decisões: o carrinho e as solicitações ficam sob o portal porque o carrinho �
 | `/recuperar-acesso` | Pedido de redefinição | Anônimo | Skill R15 |
 | `/redefinir-senha` | Nova senha, sem token no caminho | Anônimo com sessão de recuperação | Skill R15 |
 | `/aceitar-convite` | Definir senha a partir do convite | Anônimo com sessão do convite | 06-acessos |
-| `/api/autenticacao/confirmar` | Troca do código ou `token_hash` do Supabase Auth por sessão e redireciona (parâmetros e fluxo a verificar em https://supabase.com/docs/guides/auth/server-side/nextjs) | Anônimo | Nova |
+| `/confirmar-acesso` | Troca do código (`exchangeCodeForSession`) ou do `token_hash` de recuperação (`verifyOtp`) do Supabase Auth por sessão e redireciona para `/redefinir-senha`; link ruim vai a `/recuperar-acesso?link=invalido` (spec 0018, RF-E08; o nome substitui `/api/autenticacao/confirmar`, ADR 0043 proposta; modelo de e-mail e Redirect URLs a verificar num projeto) | Anônimo | Spec 0018 |
 | `/trocar-senha` | Troca de senha, inclusive a obrigatória no primeiro login, que não pede a senha atual (P-043) | Sessão | 06-acessos, RN-508 |
 | `/configurar-segundo-fator`, `/confirmar-segundo-fator` | MFA TOTP | Sessão | 06-acessos |
 | `/configuracao-inicial` | Assistente do primeiro administrador | Admin | bootstrap-do-primeiro-admin |
@@ -410,7 +410,7 @@ Rotas técnicas fora de `/api/v1` (parte do mapa de rotas):
 | --- | --- | --- | --- |
 | `GET /api/saude` | Monitor externo do operador (RNF-015) | Anônima; resposta só com o estado (SD-087 de observabilidade-e-operacao.md); limite de taxa por IP (CTRL-009) | MVP |
 | `POST /api/erros-cliente` | `reportError` do navegador (SD-091 de observabilidade-e-operacao.md) | Anônima: corpo validado por Zod (campos fixos, até 2 KB), limite de taxa por IP (CTRL-009), nunca grava no banco, só no log | MVP |
-| `GET /api/autenticacao/confirmar` | Link de e-mail do Supabase Auth | Token de uso único do Auth | MVP |
+| `GET /confirmar-acesso` | Link de e-mail do Supabase Auth (Route Handler em `app/(acesso)/confirmar-acesso/route.ts`, spec 0018) | Token de uso único do Auth | MVP |
 
 ### SD-061: rota canônica por tipo de registro (MVP)
 

@@ -22,7 +22,7 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
-## [0.16.2] - 2026-12-11
+## [0.17.1] - 2026-12-11
 
 Correções dos três achados baixos da reconferência da spec 0017 (`docs/09-seguranca/revisao-spec-0017.md`, seção 6.3, R0017-11 a R0017-13; PEND-188, PEND-189 e PEND-149).
 
@@ -33,11 +33,32 @@ Correções dos três achados baixos da reconferência da spec 0017 (`docs/09-se
 ### Testes
 - Provas próprias para o resumo complementar (Prova 27: sem `20261217101000`, falham exatamente LIM05h e LIM14c) e para a conferência do isolamento na trava do limite (Prova 28: a trava real sem as três linhas do isolamento, falha exatamente a LIM14d) (R0017-13, PEND-149).
 - A Prova 22 remove também `20261217101200` e a Prova 25 também `20261217101300`, que recriam a função que cada uma tira; as duas esperam ainda a verificação nova (LIM13e e as LIM17).
-- 82 arquivos e 1514 testes unitários, sem mudança no TypeScript; cobertura a 100%. Ensaio do banco com 70 migrações e 2207 verificações (116 de `qa/banco/limites-e-regras.sql`, LIM13e e LIM17a a LIM17c novas). Provas 27 a 30 novas: trinta provas.
+- 82 arquivos e 1533 testes unitários (depois do merge da 0.17.0), sem mudança no TypeScript; cobertura a 100%. Ensaio do banco com 70 migrações e 2207 verificações (116 de `qa/banco/limites-e-regras.sql`, LIM13e e LIM17a a LIM17c novas). Provas 27 a 30 novas: trinta provas.
 
 ### Migrações
 - `20261217101200_reconfere_eventos_agrupados_no_reenvio.sql`: `public.reenviar_envio` por cópia inteira de `20261217100900`, mesma assinatura e mesma resposta.
-- `20261217101300_agrupa_avisos_de_seguranca.sql`: `privado.avisar_seguranca_da_conta` nova (sem grant para a sessão) e `public.definir_papeis_usuario` por cópia inteira de `20261217100500`, mesma assinatura e mesma resposta. As duas aditivas; o código da 0.16.1 continua funcionando com elas (R10).
+- `20261217101300_agrupa_avisos_de_seguranca.sql`: `privado.avisar_seguranca_da_conta` nova (sem grant para a sessão) e `public.definir_papeis_usuario` por cópia inteira de `20261217100500`, mesma assinatura e mesma resposta. As duas aditivas; o código da 0.17.0 continua funcionando com elas (R10).
+
+## [0.17.0] - 2026-12-11
+
+### Adicionado
+- Telas de entrada (spec 0018): `/entrar` (TELA-001), `/confirmar-segundo-fator` (TELA-002), `/recuperar-acesso` com o estado "link enviado" (TELA-003), `/redefinir-senha` (TELA-004) e `/trocar-senha` no primeiro acesso (TELA-008), sobre as ações da spec 0003. Fecha o laço da PEND-147: sem sessão, o portal, o 404 e a política levam a uma tela de entrada que existe.
+- Volta ao endereço de origem depois de entrar (RF-004): `exigirSessao` leva o caminho atual em `?voltar=`, aceito só como caminho interno (`destinoDeVolta` em `lib/rotas.ts`).
+- `/confirmar-acesso`: troca o link de recuperação do e-mail por sessão no servidor (`exchangeCodeForSession` ou `verifyOtp` com `token_hash`); a recuperação passa a pedir o link com esse destino.
+- Detalhe do pedido só de leitura (TELA-018): a REQ com os itens, o estado e para quem de cada um, e o resumo do pedido. Andamento, conversa, prazo e cancelamento ficam para a PEND-129.
+- e2e das telas de entrada contra o Auth do Supabase falso, com o limite de taxa do login num Postgres local temporário (`public.eventos_limite`).
+
+### Alterado
+- Depois de entrar, do segundo fator e das trocas de senha, o destino padrão é `/` (que abre o portal), não `/feed`, que não tem tela.
+- Mensagens do quadro: "E-mail ou senha não conferem. Confira os dois campos ou redefina a senha." e "Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.".
+- "Acompanhar o pedido" da confirmação leva ao detalhe do pedido, não mais a Minhas solicitações (PEND-165).
+- Item que pede uma informação que o portal não coleta (usuário, grupo, anexo): sempre obrigatória, o aviso aparece no lugar do formulário; obrigatória por condição, o envio é barrado no navegador com o mesmo aviso (PEND-167). O seletor de pessoa e de grupo e o anexo continuam fora.
+
+### Corrigido
+- Política de privacidade provisória diz também que o portal guarda registros técnicos de acesso e um cookie de sessão (PEND-168).
+- "Nenhum portal disponível para você" sem supor a equipe de TI (PEND-169).
+- e2e: o axe só roda com o título da rota nova presente e parado, o que tira a falha intermitente de `document-title` na confirmação (PEND-169).
+- Botões "Sair" e "Voltar para o login" das telas de entrada com alvo de 44 px de largura.
 
 ## [0.16.1] - 2026-12-11
 

@@ -234,6 +234,39 @@ export async function lerEstadosDosItens(cliente: ClientePortal, requisicoes: re
 }
 
 // ---------------------------------------------------------------------
+// Detalhe do pedido (TELA-018; spec 0018, RF-E12)
+// ---------------------------------------------------------------------
+
+const Pedido = Registro.extend({ solicitante_id: z.string() });
+const ItemDoPedido = z.object({ id: z.number().int(), numero: z.string(), estado: z.string(), titulo: z.string() });
+const Beneficiario = z.object({ id: z.number().int(), beneficiario_id: z.string() });
+
+export type ItemDoPedidoLido = { numero: string; titulo: string; estado: string; beneficiarioId: string | null };
+export type PedidoLido = { pedido: RegistroDoSolicitante & { solicitanteId: string }; itens: ItemDoPedidoLido[] };
+
+/**
+ * A REQ pelo número e os RITM dela, em ordem de número. A RLS decide o que a
+ * pessoa vê: REQ de outra pessoa volta `null` como a inexistente (RN-006).
+ * O beneficiário vem de `itens_requisicao`; item que a RLS não mostra fica
+ * sem beneficiário.
+ */
+export async function lerPedido(cliente: ClientePortal, numero: string): Promise<PedidoLido | null> {
+  const r = await ler(Pedido.nullable(), () =>
+    consulta(cliente, 'tarefas', `${COLUNAS_DO_REGISTRO}, solicitante_id`).eq('numero', numero).eq('tipo', 'requisicao').maybeSingle());
+  if (!r) return null;
+  const filhos = await ler(z.array(ItemDoPedido), () =>
+    consulta(cliente, 'tarefas', 'id, numero, estado, titulo').eq('pai_id', r.id).eq('tipo', 'item_requisicao').order('numero', { ascending: true }).limit(TETO_DA_LISTA));
+  const beneficiarios = filhos.length === 0
+    ? []
+    : await ler(z.array(Beneficiario), () => consulta(cliente, 'itens_requisicao', 'id, beneficiario_id').in('id', filhos.map((f) => f.id)));
+  const de = new Map(beneficiarios.map((b) => [b.id, b.beneficiario_id]));
+  return {
+    pedido: { ...registro(r), solicitanteId: r.solicitante_id },
+    itens: filhos.map((f) => ({ numero: f.numero, titulo: f.titulo, estado: f.estado, beneficiarioId: de.get(f.id) ?? null })),
+  };
+}
+
+// ---------------------------------------------------------------------
 // A própria pessoa (boas-vindas, avatar)
 // ---------------------------------------------------------------------
 

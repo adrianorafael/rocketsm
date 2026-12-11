@@ -3,7 +3,7 @@
 -- grupo no webhook, teste, reenvio e canal com problema (LIM01 em
 -- diante). Migrações 20261217100000 a 20261217101300 (de 20261217100400 a
 -- 20261217101100, da 0.16.1, as correções da revisão: LIM04e, LIM05h, LIM12
--- a LIM16; 20261217101200 e 20261217101300, da 0.16.2, as da reconferência:
+-- a LIM16; 20261217101200 e 20261217101300, da 0.17.1, as da reconferência:
 -- LIM13e e LIM17). Recebe
 -- tests/fixtures/regras-casos.json (regras_casos), o mesmo arquivo do
 -- Vitest (CT-Z02). Fixtures próprias, com o prefixo c7000000 nos UUIDs.

@@ -5,7 +5,9 @@
  * têm leitura sem sessão: esta página traz um texto MÍNIMO E PROVISÓRIO,
  * marcado na tela, até a tela de textos legais da administração existir.
  * Sem quadro próprio no Figma: segue a composição das páginas de estado do
- * portal, com o link do rodapé dos quadros como entrada.
+ * portal, com o link do rodapé dos quadros como entrada. O texto não
+ * subdeclara o que o sistema guarda: registros técnicos de acesso e o
+ * cookie de sessão (PEND-168, spec 0018, RF-E10).
  */
 import type { Metadata } from 'next';
 import { rota } from '@/lib/rotas';
@@ -24,7 +26,8 @@ export default function PoliticaDePrivacidade() {
         <Faixa tom="informacao">Texto provisório. A empresa que mantém este portal ainda vai publicar a política completa aqui.</Faixa>
         <p className="t-corpo-g">
           Este portal guarda o seu nome, o seu e-mail e o que você pede ou relata, para que a equipe de atendimento cuide dos
-          seus pedidos.
+          seus pedidos. Também guarda registros técnicos de acesso, como data, hora e endereço de rede, para a segurança do
+          serviço, e um cookie que mantém você conectado.
         </p>
         <p className="t-corpo-g">
           Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o

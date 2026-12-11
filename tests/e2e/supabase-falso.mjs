@@ -1,8 +1,11 @@
 // Supabase falso para o e2e das telas do portal (spec 0015, CT-T08).
 //
-// Atende, num servidor HTTP local, só o que as telas do portal pedem:
+// Atende, num servidor HTTP local, só o que as telas do portal e de entrada pedem:
 //   - /auth/v1/.well-known/jwks.json com uma chave ES256 gerada a cada execução,
 //     para o getClaims() conferir a assinatura do token como num projeto real;
+//   - o mínimo do Auth das telas de entrada (spec 0018): token por senha e por
+//     renovação, /user (fatores e troca de senha), desafio e verificação do
+//     TOTP, /recover, /verify do link de recuperação e /logout;
 //   - /rest/v1/rpc/<nome> para minha_autorizacao, portal_por_slug,
 //     formulario_do_item, disponibilidade_carrinho e submeter_carrinho;
 //   - /rest/v1/<tabela> para as leituras e escritas da Data API.
@@ -15,6 +18,17 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
+
+// Pessoas das telas de entrada (spec 0018). Senhas e código fictícios, só deste falso.
+export const SENHA_E2E = 'senha de teste do e2e'; // scan-secrets:allow (fictícia, só no Supabase falso)
+export const CODIGO_TOTP_E2E = '123456';
+export const LINK_DE_RECUPERACAO_E2E = 'e2e-recuperacao';
+const PESSOAS = {
+  [USUARIO]: { email: 'carla\u0040e2e.invalid', perfil: PERFIL, mfa: false, origem: 'manual' },
+  'e2e00000-0000-4000-8000-000000000002': { email: 'marcos\u0040e2e.invalid', perfil: { nome: 'Marcos Oliveira', nome_exibicao: null }, mfa: true, origem: 'manual' },
+  'e2e00000-0000-4000-8000-000000000003': { email: 'pedro\u0040e2e.invalid', perfil: { nome: 'Pedro Lima', nome_exibicao: null }, mfa: false, origem: 'manual', trocaPendente: true },
+};
+export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
 const PORTAIS = {
   ti: { id: 1, slug: 'ti', nome: 'Portal de TI', descricao: null, publico: false, texto_boas_vindas: null, cor_primaria: null, cor_secundaria: null },
@@ -33,6 +47,9 @@ const ITENS = [
   { id: 11, nome: 'Notebook', descricao_curta: 'Para quem chega ou troca de equipamento.', categoria_id: 2 },
   { id: 12, nome: 'Monitor adicional', descricao_curta: null, categoria_id: 2 },
   { id: 13, nome: 'Licença de programa de desenho', descricao_curta: null, categoria_id: 3 },
+  // PEND-167: informação que o portal não coleta, sempre (14) e só com a condição (15).
+  { id: 14, nome: 'Acesso a pasta de rede', descricao_curta: null, categoria_id: 3 },
+  { id: 15, nome: 'Cópia de arquivos', descricao_curta: null, categoria_id: 3 },
 ];
 const PRAZO = { minutos: 1440, minutos_por_dia: 480, vinte_quatro_sete: false };
 
@@ -51,6 +68,19 @@ const DEFINICAO_ACESSO = [
   },
 ];
 
+const DEFINICOES = {
+  10: DEFINICAO_ACESSO,
+  14: [{ nome_tecnico: 'grupo_dono', rotulo: 'Grupo dono da pasta', tipo: 'grupo', obrigatoria: true }],
+  15: [
+    { nome_tecnico: 'de_outra_pessoa', rotulo: 'Os arquivos são de outra pessoa', tipo: 'sim_nao' },
+    {
+      nome_tecnico: 'dona', rotulo: 'Pessoa dona dos arquivos', tipo: 'usuario',
+      condicao_visibilidade: [{ variavel: 'de_outra_pessoa', operador: 'igual', valor: true }],
+      obrigatoria_quando: [{ variavel: 'de_outra_pessoa', operador: 'igual', valor: true }],
+    },
+  ],
+};
+
 function formulario(id) {
   const item = ITENS.find((i) => i.id === id);
   if (!item) return null;
@@ -59,7 +89,7 @@ function formulario(id) {
     descricao: id === 10 ? 'Libera o acesso ao sistema financeiro no perfil escolhido. O gestor do centro de custo aprova.' : null,
     por_pessoa: false, aceita_outra_pessoa: false, quantidade_maxima: 1,
     versao_formulario_id: id * 100, versao: 1,
-    definicao: id === 10 ? DEFINICAO_ACESSO : [],
+    definicao: DEFINICOES[id] ?? [],
     pode_solicitar: id !== 13,
     prazo: id === 13 ? null : PRAZO,
     hoje: '2026-12-11',
@@ -67,6 +97,8 @@ function formulario(id) {
 }
 
 const ESTADO_INICIAL = () => ({
+  // Troca de senha pendente por pessoa; a conclusão no banco zera (spec 0003, RN-508).
+  trocaPendente: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, Boolean(p.trocaPendente)])),
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -110,15 +142,73 @@ export async function subirSupabaseFalso(porta) {
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
   let estado = ESTADO_INICIAL();
 
-  function token() {
+  function token(sub = USUARIO, aal = 'aal1', metodo = 'password') {
     const agora = Math.floor(Date.now() / 1000);
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
-      sub: USUARIO, role: 'authenticated', aud: 'authenticated', aal: 'aal1',
+      sub, role: 'authenticated', aud: 'authenticated', aal,
+      amr: [{ method: metodo, timestamp: agora }],
       iat: agora, exp: agora + 6 * 3600, session_id: randomUUID(),
     }));
     const assinatura = sign('sha256', Buffer.from(`${cabecalho}.${corpo}`), { key: privateKey, dsaEncoding: 'ieee-p1363' });
     return `${cabecalho}.${corpo}.${base64url(assinatura)}`;
+  }
+
+  // Renovação: o refresh token devolve a mesma identidade (sub, aal, método).
+  const renovacoes = new Map();
+
+  function usuarioDoAuth(sub) {
+    return { id: sub, aud: 'authenticated', role: 'authenticated', email: JSON.parse(`"${PESSOAS[sub].email}"`), app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z',
+      factors: PESSOAS[sub].mfa ? [{ id: 'f1', factor_type: 'totp', status: 'verified', friendly_name: 'Autenticador', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }] : [] };
+  }
+
+  function sessaoPara(sub, aal = 'aal1', metodo = 'password') {
+    const agora = Math.floor(Date.now() / 1000);
+    const renovacao = randomUUID();
+    renovacoes.set(renovacao, { sub, aal, metodo });
+    return { access_token: token(sub, aal, metodo), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
+  }
+
+  /** O `sub` do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
+  function subDe(req) {
+    const t = (req.headers.authorization ?? '').replace(/^Bearer /, '').split('.')[1];
+    if (!t) return null;
+    try {
+      return JSON.parse(Buffer.from(t, 'base64url').toString()).sub ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  const ERRO_AUTH = (status, codigo) => ({ status, corpo: { code: status, error_code: codigo, msg: codigo } });
+
+  /** Rotas do Auth das telas de entrada. Devolve [status, corpo] ou null quando não é do Auth. */
+  function auth(req, url, corpo) {
+    const caminho = url.pathname.slice('/auth/v1'.length);
+    const sub = subDe(req);
+    if (req.method === 'POST' && caminho === '/token' && url.searchParams.get('grant_type') === 'password') {
+      const id = Object.keys(PESSOAS).find((k) => JSON.parse(`"${PESSOAS[k].email}"`) === corpo.email);
+      if (!id || corpo.password !== SENHA_E2E) throw ERRO_AUTH(400, 'invalid_credentials');
+      return [200, sessaoPara(id)];
+    }
+    if (req.method === 'POST' && caminho === '/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+      const r = renovacoes.get(corpo.refresh_token);
+      if (!r) throw ERRO_AUTH(400, 'refresh_token_not_found');
+      return [200, sessaoPara(r.sub, r.aal, r.metodo)];
+    }
+    if (caminho === '/user' && sub && PESSOAS[sub]) return [200, usuarioDoAuth(sub)];
+    if (req.method === 'POST' && caminho === '/factors/f1/challenge' && sub) return [200, { id: 'desafio-e2e', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }];
+    if (req.method === 'POST' && caminho === '/factors/f1/verify' && sub) {
+      if (corpo.code !== CODIGO_TOTP_E2E) throw ERRO_AUTH(422, 'mfa_verification_failed');
+      return [200, sessaoPara(sub, 'aal2')];
+    }
+    if (req.method === 'POST' && caminho === '/recover') return [200, {}];
+    if (req.method === 'POST' && caminho === '/verify') {
+      if (corpo.type !== 'recovery' || corpo.token_hash !== LINK_DE_RECUPERACAO_E2E) throw ERRO_AUTH(403, 'otp_expired');
+      return [200, sessaoPara(USUARIO, 'aal1', 'recovery')];
+    }
+    if (req.method === 'POST' && caminho === '/logout') return [204, null];
+    return null;
   }
 
   function linhasDoCarrinho(f) {
@@ -135,7 +225,15 @@ export async function subirSupabaseFalso(porta) {
   }
 
   const rpcs = {
-    minha_autorizacao: () => [{ ativo: true, papeis: ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: false, troca_de_senha_pendente: false, origem: 'manual' }],
+    minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
+      ativo: true, papeis: ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
+      troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
+    }] : []),
+    registrar_evento_de_acesso: () => null,
+    concluir_definicao_de_senha: (_corpo, sub) => {
+      estado.trocaPendente[sub] = false;
+      return false;
+    },
     portal_por_slug: ({ p_slug }) => {
       if (p_slug === 'antigo') return { redirecionar: 'ti' };
       if (p_slug === 'quebrado') throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
@@ -173,7 +271,7 @@ export async function subirSupabaseFalso(porta) {
 
   const tabelas = {
     GET: {
-      perfis: () => [PERFIL],
+      perfis: (_f, _corpo, sub) => [PESSOAS[sub]?.perfil ?? PERFIL],
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -190,12 +288,19 @@ export async function subirSupabaseFalso(porta) {
           .filter((i) => f.eq.item_catalogo_id === undefined || String(i.id) === f.eq.item_catalogo_id)
           .map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
         : []),
-      tarefas: (f) => {
+      tarefas: (f, _corpo, sub) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
+        // TELA-018: a REQ pelo número (só a da Carla, como a RLS) e os itens dela.
+        if (f.eq.numero) return estado.tarefas.filter((t) => t.numero === f.eq.numero && t.tipo === f.eq.tipo && sub === USUARIO).map((t) => ({ ...t, solicitante_id: USUARIO }));
+        if (f.eq.pai_id) return estado.tarefas.filter((t) => String(t.pai_id) === f.eq.pai_id && t.tipo === f.eq.tipo).sort((a, b) => a.numero.localeCompare(b.numero)).map(({ id, numero, estado: e, titulo }) => ({ id, numero, estado: e, titulo }));
         return estado.tarefas.filter((t) => (f.in.tipo ?? []).includes(t.tipo));
       },
-      itens_requisicao: () => [],
+      // Beneficiário dos itens (TELA-018): o RITM0002402 é de outra pessoa.
+      itens_requisicao: (f) => (f.in.id ?? []).map((id) => {
+        const t = estado.tarefas.find((x) => String(x.id) === id);
+        return { id: Number(id), beneficiario_id: t?.numero === 'RITM0002402' ? 'e2e00000-0000-4000-8000-000000000002' : USUARIO };
+      }),
     },
     POST: {
       carrinhos: () => {
@@ -228,11 +333,20 @@ export async function subirSupabaseFalso(porta) {
     };
     try {
       if (url.pathname === '/auth/v1/.well-known/jwks.json') return responder(200, { keys: [jwk] });
+      if (url.pathname.startsWith('/auth/v1/')) {
+        const r = auth(req, url, corpo);
+        if (!r) return responder(404, { code: 404, error_code: 'not_found', msg: `${req.method} ${url.pathname} ausente no falso` });
+        if (r[0] === 204) {
+          res.writeHead(204);
+          return res.end();
+        }
+        return responder(r[0], r[1]);
+      }
       if (url.pathname.startsWith('/rest/v1/rpc/')) {
         const nome = url.pathname.slice('/rest/v1/rpc/'.length);
         const rpc = rpcs[nome];
         if (!rpc) return responder(404, { code: 'PGRST202', message: `rpc ${nome} ausente no falso`, details: null, hint: null });
-        return responder(200, rpc(corpo));
+        return responder(200, rpc(corpo, subDe(req)));
       }
       if (url.pathname.startsWith('/rest/v1/')) {
         const tabela = url.pathname.slice('/rest/v1/'.length);
@@ -242,7 +356,7 @@ export async function subirSupabaseFalso(porta) {
         // Portal "lento": segura a lista de categorias para a tela de carregamento aparecer.
         if (tabela === 'categorias_catalogo' && f.eq.portal_id === '2') await new Promise((r) => setTimeout(r, 4000));
         if (tabela === 'tarefas' && estado.atrasarSolicitacoes) await new Promise((r) => setTimeout(r, 3000));
-        let linhas = atender(f, corpo);
+        let linhas = atender(f, corpo, subDe(req));
         if (f.limit !== null) linhas = linhas.slice(0, f.limit);
         const objeto = (req.headers.accept ?? '').includes('vnd.pgrst.object');
         if (objeto) return linhas.length === 1 ? responder(200, linhas[0]) : responder(406, { code: 'PGRST116', message: 'linhas', details: null, hint: null });

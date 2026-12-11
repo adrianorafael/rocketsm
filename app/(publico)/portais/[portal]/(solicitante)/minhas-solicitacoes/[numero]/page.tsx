@@ -1,29 +1,91 @@
 /**
- * Destino do "Abrir REQ..." e do "Acompanhar o pedido" até a TELA-018 chegar
- * (próxima spec de telas do portal). Spec 0015, divergência 9: a rota existe para os links não
- * quebrarem, com sessão exigida como as outras.
+ * TELA-018 Detalhe da requisição, só de leitura (Figma 44:4808; spec 0018,
+ * RF-E12): o pedido, cada item com estado e para quem, e o resumo. Andamento,
+ * conversa, prazo, responsável e os cancelamentos (TELA-038) ficam fora
+ * (PEND-129). INC e RITM ainda não têm tela: o número abre o aviso que a
+ * spec 0015 deixou (divergência 9), sem consultar nada.
  */
+import { notFound } from 'next/navigation';
+import { lerPedidoParaTela } from '@/lib/casos-de-uso/portal/telas';
 import { rota } from '@/lib/rotas';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
+import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
+import { Icone } from '@/components/ui/icone';
 import { Migalhas } from '@/components/ui/migalhas';
 import { sessaoDoPortal } from '../../../_sessao';
 
-export default async function DetalheDaSolicitacao({ params }: { params: Promise<{ portal: string; numero: string }> }) {
+type Parametros = { params: Promise<{ portal: string; numero: string }> };
+
+const NUMERO_DE_REGISTRO = /^[A-Z]{2,6}\d{4,10}$/;
+
+export default async function DetalheDaSolicitacao({ params }: Parametros) {
   const { portal, numero } = await params;
-  const { moldura } = await sessaoDoPortal(portal);
+  const { contexto, moldura } = await sessaoDoPortal(portal);
   const lista = rota('portal.solicitacoes', { portal: moldura.slug });
-  const numeroSeguro = /^[A-Z]{2,6}\d{4,10}$/.test(numero) ? numero : 'Solicitação';
+  const migalhaDe = (rotulo: string) => (
+    <Migalhas itens={[{ rotulo: moldura.nomePortal, href: rota('portal', { portal: moldura.slug }) }, { rotulo: 'Minhas solicitações', href: lista }, { rotulo, mono: true }]} />
+  );
+
+  if (!numero.startsWith('REQ')) {
+    const numeroSeguro = NUMERO_DE_REGISTRO.test(numero) ? numero : 'Solicitação';
+    return (
+      <>
+        {migalhaDe(numeroSeguro)}
+        <EstadoVazio
+          nivel={1}
+          icone="ticket"
+          titulo={numeroSeguro}
+          texto="O acompanhamento deste registro chega na próxima versão do portal. Por enquanto, veja o estado em Minhas solicitações."
+          acao={<BotaoLink tipo="secundario" href={lista}>Ver minhas solicitações</BotaoLink>}
+        />
+      </>
+    );
+  }
+
+  const r = await lerPedidoParaTela(contexto, numero, moldura.nomePessoa);
+  if (!r.ok) notFound();
+  const p = r.valor;
   return (
     <>
-      <Migalhas itens={[{ rotulo: moldura.nomePortal, href: rota('portal', { portal: moldura.slug }) }, { rotulo: 'Minhas solicitações', href: lista }, { rotulo: numeroSeguro, mono: true }]} />
-      <EstadoVazio
-        nivel={1}
-        icone="ticket"
-        titulo={numeroSeguro}
-        texto="O acompanhamento item por item chega na próxima versão do portal. Por enquanto, veja o estado do pedido em Minhas solicitações."
-        acao={<BotaoLink tipo="secundario" href={lista}>Ver minhas solicitações</BotaoLink>}
-      />
+      {migalhaDe(p.numero)}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="t-titulo-1">{`Pedido ${p.numero}`}</h1>
+        <EtiquetaEstado codigo={p.estado} />
+      </div>
+      <div className="flex flex-col lg:flex-row items-start gap-8">
+        <section className="flex flex-col gap-4 flex-1 min-w-0 w-full" aria-labelledby="itens-do-pedido">
+          <h2 id="itens-do-pedido" className="visualmente-oculto">Itens do pedido</h2>
+          {p.itens.length === 0 ? (
+            <p className="t-corpo-m text-texto-secundario">Os itens deste pedido ainda não aparecem aqui. Atualize a página em alguns minutos.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {p.itens.map((i) => (
+                <li key={i.numero} className="cartao flex flex-col gap-2 p-4">
+                  {/* A 360 px, número, título e estado empilham: o título longo não passa por baixo da etiqueta. */}
+                  <div className="flex flex-col items-start gap-2 lg:flex-row lg:items-center lg:gap-3">
+                    <span className="t-mono-m">{i.numero}</span>
+                    <h3 className="t-titulo-4 lg:flex-1 min-w-0">{i.titulo}</h3>
+                    <EtiquetaEstado codigo={i.estado} />
+                  </div>
+                  {i.paraQuem ? (
+                    <p className="flex items-center gap-2 t-corpo-m text-texto-secundario"><Icone nome="users" tamanho={16} />{`Para: ${i.paraQuem}`}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <aside className="cartao flex flex-col gap-4 p-4 w-full lg:w-(--layout-coluna-lateral) flex-none" aria-labelledby="resumo-do-pedido">
+          <h2 id="resumo-do-pedido" className="t-titulo-4">Resumo do pedido</h2>
+          <dl className="flex flex-col gap-3 t-corpo-m">
+            <div className="flex flex-col gap-1"><dt className="text-texto-secundario">Pedido por</dt><dd>{p.pedidoPor}</dd></div>
+            {p.enviadoEm ? <div className="flex flex-col gap-1"><dt className="text-texto-secundario">Enviado em</dt><dd>{p.enviadoEm}</dd></div> : null}
+            <div className="flex flex-col gap-1"><dt className="text-texto-secundario">Itens</dt><dd>{p.resumoDosItens}</dd></div>
+          </dl>
+          <p className="t-corpo-m text-texto-secundario">O estado do pedido acompanha os itens. Ele só é concluído quando todos os itens terminam.</p>
+        </aside>
+      </div>
     </>
   );
 }

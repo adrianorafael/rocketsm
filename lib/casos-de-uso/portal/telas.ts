@@ -9,7 +9,7 @@ import { prazoEmTexto } from '@/lib/dominio/catalogo/carrinho';
 import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import {
-  estadoDe, type FiltroDeSolicitacoes, passaNoFiltro, resumoDasRespostas, resumoDosItens,
+  dataEHora, estadoDe, type FiltroDeSolicitacoes, itensDoPedido, paraQuem, passaNoFiltro, resumoDasRespostas, resumoDosItens,
 } from '@/lib/dominio/portal/apresentacao';
 import type { CategoriaDoPortal, ItemDaLista } from '@/lib/dados/portal';
 import type { FormularioDoItem } from '@/lib/dados/catalogo';
@@ -178,4 +178,39 @@ export async function lerSolicitacoes(contexto: ContextoCatalogo, filtro: Filtro
     primeiro,
     ultimo: primeiro === 0 ? 0 : primeiro + daPagina.length - 1,
   };
+}
+
+/** Número de REQ aceito no segmento da TELA-018; o resto é "não encontrado". */
+const NUMERO_DE_PEDIDO = /^REQ\d{4,10}$/;
+
+export type ItemDoPedidoParaTela = { numero: string; titulo: string; estado: string; paraQuem: string | null };
+export type PedidoParaTela = {
+  numero: string;
+  estado: string;
+  pedidoPor: string;
+  enviadoEm: string | null;
+  itens: ItemDoPedidoParaTela[];
+  resumoDosItens: string;
+};
+
+/**
+ * TELA-018 só de leitura (spec 0018, RF-E12): a REQ, os itens com estado e
+ * para quem, e o resumo. Número que não é de REQ, ou REQ que a RLS esconde,
+ * dá a mesma resposta de não encontrado (RN-006).
+ *
+ * @param nomePessoa - Nome da moldura, para "Carla Mendes (você)".
+ */
+export async function lerPedidoParaTela(contexto: ContextoCatalogo, numero: string, nomePessoa: string): Promise<Resultado<PedidoParaTela>> {
+  if (!NUMERO_DE_PEDIDO.test(numero)) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+  const lido = await contexto.dados.portal.lerPedido(numero);
+  if (!lido) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+  const { pedido, itens } = lido;
+  return sucesso({
+    numero: pedido.numero,
+    estado: pedido.estado,
+    pedidoPor: paraQuem(pedido.solicitanteId, contexto.usuarioId, nomePessoa) ?? 'Outra pessoa',
+    enviadoEm: dataEHora(pedido.criadoEm),
+    itens: itens.map((i) => ({ numero: i.numero, titulo: i.titulo, estado: i.estado, paraQuem: paraQuem(i.beneficiarioId, contexto.usuarioId, nomePessoa) })),
+    resumoDosItens: itensDoPedido(itens.map((i) => i.estado)),
+  });
 }

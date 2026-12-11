@@ -46,3 +46,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0040](0040-csp-obrigatoria-e-telas-sem-estilo-em-linha.md) | CSP obrigatória e telas sem estilo em linha | Aceita |
 | [0041](0041-canal-do-grupo-pela-fila-com-destino-indireto.md) | Canal do grupo pela fila de saída com destino indireto | Aceita |
 | [0042](0042-limite-de-email-na-fila-e-alcance-no-despacho.md) | Limite de e-mail na fila e alcance da regra no despacho | Aceita |
+| [0043](0043-rota-do-link-de-email-do-auth.md) | Rota do link de e-mail do Auth | Aceita |

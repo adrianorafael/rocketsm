@@ -2,10 +2,13 @@
  * TELA-014 Item do catálogo com formulário (Figma 39:4224; spec 0015,
  * RF-T07). O segmento é o id do item (divergência 1). Item que a pessoa não
  * vê dá 404; item que vê e não pode pedir mostra o aviso (RF-006).
- * "Solicitar agora", anexos e outras pessoas ficam fora (seção 3).
+ * "Solicitar agora", anexos e outras pessoas ficam fora (seção 3). Item que
+ * pede sempre uma informação que o portal não coleta mostra o aviso no lugar
+ * do formulário (spec 0018, RF-E09; PEND-167).
  */
 import { notFound } from 'next/navigation';
 import { MENSAGENS_DO_CARRINHO } from '@/lib/dominio/catalogo/carrinho';
+import { AVISO_INFORMACAO_NAO_COLETADA, itemBloqueadoPeloPortal } from '@/lib/dominio/portal/formulario';
 import { lerItem } from '@/lib/casos-de-uso/portal/telas';
 import { rota } from '@/lib/rotas';
 import { FormularioDoItem } from '@/components/portal/formulario-do-item';
@@ -46,7 +49,7 @@ export default async function ItemDoCatalogo({ params }: { params: Promise<{ por
         <h1 className="t-titulo-1">{i.nome}</h1>
         {i.descricao ?? i.descricaoCurta ? <p className="t-corpo-g text-texto-secundario whitespace-pre-line">{i.descricao ?? i.descricaoCurta}</p> : null}
       </div>
-      {i.podeSolicitar && i.versaoFormularioId !== null ? (
+      {i.podeSolicitar && i.versaoFormularioId !== null && !itemBloqueadoPeloPortal(i.definicao) ? (
         <FormularioDoItem
           portalId={moldura.portalId}
           itemId={i.id}
@@ -58,7 +61,7 @@ export default async function ItemDoCatalogo({ params }: { params: Promise<{ por
         />
       ) : (
         <div className="flex flex-col lg:flex-row items-start gap-8">
-          <div className="flex-1 min-w-0 w-full"><Faixa tom="alerta">{MENSAGENS_DO_CARRINHO.naoPodePedir}</Faixa></div>
+          <div className="flex-1 min-w-0 w-full"><Faixa tom="alerta">{i.podeSolicitar && i.versaoFormularioId !== null ? AVISO_INFORMACAO_NAO_COLETADA : MENSAGENS_DO_CARRINHO.naoPodePedir}</Faixa></div>
           {sobre}
         </div>
       )}
