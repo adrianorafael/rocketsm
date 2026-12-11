@@ -70,6 +70,11 @@
 # anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
 # estrutura, a troca de e-mail pendente e a gestão do departamento, e
 # falham exatamente as CNT14.
+#
+# Prova 15, spec 0013 (CT-W07): sem a migração 20261213100200, o valor do
+# parâmetro não tem guarda: a RPC e o dono do banco gravam prazo fora da
+# RN-170, tipo de conteúdo ativo, texto no lugar do número e chave sem
+# regra, e falham exatamente as CFG03.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -461,3 +466,30 @@ if [ "$CODIGO14" -eq 0 ] || [ "$FALHAS14" != "$ESPERADAS14" ]; then
   exit 1
 fi
 echo "✅ a anonimização não deixa nome nem e-mail no convite, e o ensaio prova"
+
+# Prova 15 (spec 0013, guarda do valor do parâmetro).
+GUARDA="20261213100200_protege_parametros.sql"
+ESPERADAS15="CFG03a CFG03b CFG03c CFG03d CFG03e CFG03f"
+PASTA15="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao15.XXXXXX")"
+chmod 755 "$PASTA15"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA15/"
+rm -f "$PASTA15/$GUARDA"
+[ ! -f "$PASTA15/$GUARDA" ] || { echo "❌ a remoção da Prova 15 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA15"/*.sql
+
+set +e
+SAIDA15="$(MIGRACOES="$PASTA15" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO15=$?
+set -e
+rm -rf "$PASTA15"
+
+FALHAS15="$(printf '%s\n' "$SAIDA15" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA15" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a guarda do parâmetro, falharam: ${FALHAS15:-nenhuma}"
+
+if [ "$CODIGO15" -eq 0 ] || [ "$FALHAS15" != "$ESPERADAS15" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS15" >&2
+  printf '%s\n' "$SAIDA15" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o valor do parâmetro é guardado pelo banco, também para o dono, e o ensaio prova"
