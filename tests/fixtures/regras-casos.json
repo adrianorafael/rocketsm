@@ -2,6 +2,7 @@
   "_comentario": "Spec 0017 (CT-Z02): as mesmas fixtures provam as duas portas da conferência das condições da regra de notificação (RF-Z04): motivoDasCondicoes (lib/dominio/notificacoes/alcance.ts) e privado.condicoes_de_regra_invalidas. Lidas por tests/unit/regras-paridade.test.ts e por qa/banco/limites-e-regras.sql (LIM01).",
   "condicoes": [
     { "nome": "vazia casa com tudo", "condicoes": {}, "motivo": null },
+    { "nome": "número não canônico vale como inteiro (R0017-08)", "condicoes": { "grupos": [2.0], "servicos": [3e0] }, "motivo": null },
     { "nome": "as quatro chaves", "condicoes": { "prioridades": ["P1", "P2"], "grupos": [1, 2], "servicos": [3], "itens_catalogo": [9007199254740991] }, "motivo": null },
     { "nome": "só prioridade", "condicoes": { "prioridades": ["P4"] }, "motivo": null },
     { "nome": "lista no lugar do objeto", "condicoes": [], "motivo": "formato" },

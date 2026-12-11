@@ -178,6 +178,12 @@ select teste.ok('LIM04d o aviso por e-mail da administração que passa de 20 na
   (select f.estado from public.fila_envios f where f.tipo_evento = 'conta.aviso' and f.destinatario_id = :'adm'
       and f.corpo like '%Texto LIM04b%') = 'retida');
 
+-- R0017-07: a linha que o dono grava já em falhou (reservar_envios a pega) também conta.
+insert into public.fila_envios (tipo_evento, canal, destino, assunto, corpo, estado, criado_em)
+values ('incidente.atribuido', 'email', 'lim-a@exemplo.invalid', 'Falhou LIM04e', 'Corpo LIM', 'falhou', '2026-01-05 10:54:00+00'); -- scan-secrets:allow (fixture fictícia)
+select teste.ok('LIM04e a linha que nasce falhou depois de 20 na hora também fica retida',
+  (select estado || ':' || motivo_supressao from public.fila_envios where assunto = 'Falhou LIM04e') = 'retida:limite_por_hora');
+
 -- ---------------------------------------------------------------------
 -- LIM05: o resumo da hora (RF-Z03). As linhas entram já retidas.
 -- ---------------------------------------------------------------------
@@ -224,6 +230,23 @@ select teste.ok('LIM05g a função devolve só contagens',
   and (current_setting('lim.r1')::jsonb ->> 'suprimidas')::integer >= 1
   and (select array_agg(k order by k) from jsonb_object_keys(current_setting('lim.r1')::jsonb) k)
       = array['resumidas', 'resumos', 'suprimidas']);
+
+-- R0017-05: a retida da hora 10 gravada depois do resumo dessa hora (a
+-- transação que começou antes da virada) vai a um resumo complementar, que
+-- a lista; nunca vira resumida sem estar num resumo.
+insert into public.fila_envios (tipo_evento, canal, destino, destinatario_id, assunto, corpo, estado, criado_em)
+values ('incidente.atribuido', 'email', 'lim05@exemplo.invalid', :'dona', 'Atrasada LIM05h', 'Corpo', 'retida', -- scan-secrets:allow (fixture fictícia)
+        '2026-01-05 10:59:59+00');
+select set_config('lim.r4', privado.gerar_resumos_email('2026-01-05 11:03:00+00')::text, false);
+select teste.ok('LIM05h a retida gravada depois do resumo da hora vai a um resumo complementar que a lista',
+  (select estado from public.fila_envios where assunto = 'Atrasada LIM05h') = 'resumida'
+  and exists (select 1 from public.fila_envios r, public.fila_envios a
+               where a.assunto = 'Atrasada LIM05h' and r.tipo_evento = 'notificacao.resumo'
+                 and r.id_evento::text = a.detalhes ->> 'resumo' and r.corpo like '%- Atrasada LIM05h%'
+                 and r.assunto = 'Você tem 1 atualização do FeedSM' and r.corpo not like '%Atualização 1%')
+  and (select count(*) from public.fila_envios where tipo_evento = 'notificacao.resumo'
+         and lower(destino) = 'lim05@exemplo.invalid') = 2 -- scan-secrets:allow (fixture fictícia)
+  and (current_setting('lim.r4')::jsonb ->> 'resumos')::integer = 1);
 
 -- ---------------------------------------------------------------------
 -- LIM06: alcance das regras pelas RPCs (RF-Z07)
@@ -402,9 +425,9 @@ select teste.ok('LIM10g os testes viram ACAO na trilha',
 -- LIM11: reenvio e canal com problema (RF-Z11 a RF-Z13)
 -- ---------------------------------------------------------------------
 insert into public.fila_envios (tipo_evento, canal, destino, destinatario_id, assunto, corpo, estado, tentativas, ultimo_erro)
-values ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'dona', 'Definitiva LIM', 'Corpo', 'dead_letter', 1, 'resend:422'), -- scan-secrets:allow (fixture fictícia)
-       ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'dona', 'Enviado LIM', 'Corpo', 'enviado', 1, null), -- scan-secrets:allow (fixture fictícia)
-       ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'dona', 'Pendente LIM', 'Corpo', 'pendente', 0, null); -- scan-secrets:allow (fixture fictícia)
+values ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'extra', 'Definitiva LIM', 'Corpo', 'dead_letter', 1, 'resend:422'), -- scan-secrets:allow (fixture fictícia)
+       ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'extra', 'Enviado LIM', 'Corpo', 'enviado', 1, null), -- scan-secrets:allow (fixture fictícia)
+       ('incidente.criado', 'email', 'lim05@exemplo.invalid', :'extra', 'Pendente LIM', 'Corpo', 'pendente', 0, null); -- scan-secrets:allow (fixture fictícia)
 select set_config('lim.f_' || x.k, (select id::text from public.fila_envios where assunto = x.n), false)
   from (values ('def', 'Definitiva LIM'), ('env', 'Enviado LIM'), ('pend', 'Pendente LIM')) x (k, n);
 select teste.ok('LIM11a só marca linha de e-mail em dead_letter com destinatário',
@@ -416,8 +439,8 @@ select teste.como(:'aud', 'aal2');
 select set_config('lim.cp', public.ler_canais_com_problema()::text, false);
 select teste.ok('LIM11b a leitura mostra nome, canal e código, sem endereço',
   exists (select 1 from jsonb_array_elements(current_setting('lim.cp')::jsonb) c
-           where (c ->> 'usuario_id')::uuid = :'dona' and c ->> 'canal' = 'email' and c ->> 'codigo' = 'resend:422'
-             and c ->> 'nome' = 'Pessoa LIM 04')
+           where (c ->> 'usuario_id')::uuid = :'extra' and c ->> 'canal' = 'email' and c ->> 'codigo' = 'resend:422'
+             and c ->> 'nome' = 'Pessoa LIM 05')
   and current_setting('lim.cp') not like '%exemplo.invalid%');
 select teste.como(:'adm', 'aal2');
 select teste.erro('LIM11c envio já enviado não é reenviável',
@@ -430,7 +453,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('LIM11f o reenvio volta a linha a pendente com zero tentativas e desmarca o canal',
   (select estado || ':' || tentativas from public.fila_envios where id = current_setting('lim.f_def')::bigint) = 'pendente:0'
-  and not exists (select 1 from privado.canais_com_problema where usuario_id = :'dona'));
+  and not exists (select 1 from privado.canais_com_problema where usuario_id = :'extra'));
 select teste.ok('LIM11g o reenvio vira ACAO na trilha, sem endereço nem corpo',
   exists (select 1 from public.auditoria where operacao = 'ACAO' and acao = 'envio_reenviado' and ator_id = :'adm'
             and registro_id = current_setting('lim.f_def'))
@@ -441,7 +464,7 @@ select set_config('lim.m2', privado.marcar_canal_com_problema(current_setting('l
 update public.fila_envios set estado = 'enviando' where id = current_setting('lim.f_pend')::bigint;
 update public.fila_envios set estado = 'enviado' where id = current_setting('lim.f_pend')::bigint;
 select teste.ok('LIM11h o próximo envio bem-sucedido ao mesmo destinatário desmarca o canal',
-  current_setting('lim.m2')::boolean and not exists (select 1 from privado.canais_com_problema where usuario_id = :'dona'));
+  current_setting('lim.m2')::boolean and not exists (select 1 from privado.canais_com_problema where usuario_id = :'extra'));
 select set_config('lim.m3', privado.marcar_canal_com_problema(current_setting('lim.f_def')::bigint, 'resend:422')::text, false);
 update public.perfis set anonimizado_em = now() where id = :'fora';
 insert into privado.canais_com_problema (usuario_id, canal, codigo) values (:'fora', 'email', 'resend:422');
@@ -449,7 +472,185 @@ update public.perfis set anonimizado_em = null where id = :'fora';
 update public.perfis set anonimizado_em = now() where id = :'fora';
 select teste.ok('LIM11i a anonimização tira a marca da pessoa',
   current_setting('lim.m3')::boolean and not exists (select 1 from privado.canais_com_problema where usuario_id = :'fora'));
-delete from privado.canais_com_problema where usuario_id = :'dona';
+delete from privado.canais_com_problema where usuario_id = :'extra';
+
+-- ---------------------------------------------------------------------
+-- LIM12: o limite de 5 testes por hora mora no banco (R0017-01; Prova 21).
+-- O LIM10 já gastou dois (um de cada); o limite é dos dois juntos.
+-- ---------------------------------------------------------------------
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('lim.t12', (select count(public.enviar_teste_modelo(current_setting('lim.m_aviso')::bigint))
+                                from generate_series(1, 3))::text, false);
+select teste.erro('LIM12a o sexto teste da hora pelo modelo é recusado pela RPC, sem a Server Action',
+  format($q$select public.enviar_teste_modelo(%s)$q$, current_setting('lim.m_aviso')), '54000');
+select teste.erro('LIM12b o sexto teste da hora pelo webhook também (os dois contam juntos)',
+  format($q$select public.enviar_evento_teste_webhook(%s)$q$, current_setting('lim.w')), '54000');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('LIM12c só os cinco testes da hora chegaram à fila e às entregas',
+  current_setting('lim.t12') = '3'
+  and (select count(*) from public.fila_envios where tipo_evento = 'notificacao.teste' and destinatario_id = :'adm') = 4
+  and (select count(*) from public.entregas_webhook
+        where webhook_id = current_setting('lim.w')::bigint and evento = 'feedsm.teste') = 1);
+
+-- ---------------------------------------------------------------------
+-- LIM13: o reenvio confere o destinatário de novo e passa pelo limite
+-- (R0017-02; Prova 22)
+-- ---------------------------------------------------------------------
+insert into public.fila_envios (tipo_evento, canal, destino, destinatario_id, tarefa_id, assunto, corpo, estado, tentativas, ultimo_erro, criado_em)
+values ('incidente.criado', 'email', 'lim07@exemplo.invalid', :'inativo', null, 'Reenvio inativo LIM13', 'Corpo', 'dead_letter', 1, 'x', now() - interval '1 day'), -- scan-secrets:allow (fixture fictícia)
+       ('incidente.criado', 'email', 'lim08@exemplo.invalid', :'membro', current_setting('lim.t_p1erp')::bigint, -- scan-secrets:allow (fixture fictícia)
+        'Reenvio sem acesso LIM13', 'Corpo', 'dead_letter', 1, 'x', now() - interval '1 day'),
+       ('incidente.criado', 'email', 'lim02-antigo@exemplo.invalid', :'aud', null, 'Reenvio outro endereço LIM13', 'Corpo', -- scan-secrets:allow (fixture fictícia)
+        'falhou', 1, 'x', now() - interval '1 day'),
+       ('incidente.criado', 'email', 'lim09@exemplo.invalid', :'sol', current_setting('lim.t_p1erp')::bigint, -- scan-secrets:allow (fixture fictícia)
+        'Reenvio acima do limite LIM13', 'Corpo', 'dead_letter', 1, 'x', now() - interval '1 day');
+select set_config('lim.f13_' || x.k, (select id::text from public.fila_envios where assunto = x.n), false)
+  from (values ('inativo', 'Reenvio inativo LIM13'), ('acesso', 'Reenvio sem acesso LIM13'),
+               ('endereco', 'Reenvio outro endereço LIM13'), ('limite', 'Reenvio acima do limite LIM13')) x (k, n);
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('lim.re13', jsonb_build_object(
+  'inativo', public.reenviar_envio(current_setting('lim.f13_inativo')::bigint),
+  'acesso', public.reenviar_envio(current_setting('lim.f13_acesso')::bigint),
+  'endereco', public.reenviar_envio(current_setting('lim.f13_endereco')::bigint))::text,
+  false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('LIM13a pessoa desativada: o reenvio suprime a linha e responde reenviado falso',
+  (select estado || ':' || motivo_supressao from public.fila_envios where assunto = 'Reenvio inativo LIM13') = 'suprimida:destinatario_inativo'
+  and current_setting('lim.re13')::jsonb -> 'inativo' = '{"reenviado": false}'::jsonb);
+select teste.ok('LIM13b pessoa sem acesso ao registro hoje: o reenvio suprime',
+  (select estado from public.fila_envios where assunto = 'Reenvio sem acesso LIM13') = 'suprimida'
+  and current_setting('lim.re13')::jsonb -> 'acesso' = '{"reenviado": false}'::jsonb);
+select teste.ok('LIM13c endereço que não é mais o do perfil: o reenvio suprime',
+  (select estado from public.fila_envios where assunto = 'Reenvio outro endereço LIM13') = 'suprimida'
+  and current_setting('lim.re13')::jsonb -> 'endereco' = '{"reenviado": false}'::jsonb);
+-- Na mesma transação (o mesmo now()): 20 linhas da hora e o reenvio da de ontem.
+begin;
+insert into public.fila_envios (tipo_evento, canal, destino, assunto, corpo)
+select 'incidente.atribuido', 'email', 'lim09@exemplo.invalid', 'Assunto LIM13', 'Corpo LIM' from generate_series(1, 20); -- scan-secrets:allow (fixture fictícia)
+set local role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('lim.re13d', public.reenviar_envio(current_setting('lim.f13_limite')::bigint)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('lim.e13d', (select estado || ':' || motivo_supressao || ':' || (criado_em = now())::text
+  from public.fila_envios where assunto = 'Reenvio acima do limite LIM13'), false);
+commit;
+select teste.ok('LIM13d o reenvio de e-mail conta como envio novo: acima de 20 na hora atual fica retido',
+  current_setting('lim.e13d') = 'retida:limite_por_hora:true'
+  and current_setting('lim.re13d')::jsonb = '{"reenviado": true}'::jsonb);
+
+-- ---------------------------------------------------------------------
+-- LIM14: a trava por endereço nunca espera (R0017-03) e vale na corrida
+-- (R0017-06). Duas conexões de verdade pelo dblink (contrib do Postgres),
+-- com horas fixas. Provas 23 (trava que espera: deadlock) e 24 (sem trava).
+-- ---------------------------------------------------------------------
+create extension if not exists dblink;
+select set_config('lim.conexao', format('dbname=%s user=postgres host=%s port=%s', current_database(),
+  split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port')), false);
+select dblink_connect('lim_c1', current_setting('lim.conexao'));
+select dblink_connect('lim_c2', current_setting('lim.conexao'));
+select dblink_exec('lim_c1', 'set lock_timeout = ''10s''');
+select dblink_exec('lim_c2', 'set lock_timeout = ''10s''');
+create function pg_temp.linhas(p_destino text, p_n integer, p_hora text) returns text language sql as $$
+  select format($i$insert into public.fila_envios (tipo_evento, canal, destino, assunto, corpo, criado_em)
+                   select 'incidente.atribuido', 'email', %L, 'Corrida LIM14', 'Corpo', %L::timestamptz
+                     from generate_series(1, %s)$i$, p_destino, p_hora, p_n);
+$$;
+create function pg_temp.resultado(p_conexao text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  select x into v from dblink_get_result(p_conexao, false) as t (x text);
+  perform 1 from dblink_get_result(p_conexao, false) as t (x text);
+  return coalesce(v, '') || '|' || dblink_error_message(p_conexao);
+end;
+$$;
+-- LIM14a: a conexão 1 grava 15 sem confirmar; a 2 tenta mais 15 para o mesmo
+-- endereço e só conta depois que a 1 confirma.
+select dblink_exec('lim_c1', 'begin');
+select dblink_exec('lim_c1', pg_temp.linhas('lim-corrida@exemplo.invalid', 15, '2026-01-05 12:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select dblink_send_query('lim_c2', pg_temp.linhas('lim-corrida@exemplo.invalid', 15, '2026-01-05 12:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select pg_sleep(0.3);
+select dblink_exec('lim_c1', 'commit');
+select set_config('lim.c14a', pg_temp.resultado('lim_c2'), false);
+select teste.ok('LIM14a duas transações simultâneas de 15 e-mails para o mesmo endereço: 20 pendentes e 10 retidas',
+  (select count(*) filter (where estado = 'pendente') || ':' || count(*) filter (where estado = 'retida' and motivo_supressao = 'limite_por_hora')
+     from public.fila_envios where destino = 'lim-corrida@exemplo.invalid') = '20:10', -- scan-secrets:allow (fixture fictícia)
+  current_setting('lim.c14a'));
+-- LIM14b: A depois B na conexão 1, B depois A na 2, ao mesmo tempo.
+select dblink_exec('lim_c1', 'begin');
+select dblink_exec('lim_c2', 'begin');
+select dblink_exec('lim_c1', pg_temp.linhas('lim-ida@exemplo.invalid', 1, '2026-01-05 13:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select dblink_exec('lim_c2', pg_temp.linhas('lim-volta@exemplo.invalid', 1, '2026-01-05 13:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select dblink_send_query('lim_c1', pg_temp.linhas('lim-volta@exemplo.invalid', 1, '2026-01-05 13:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select dblink_send_query('lim_c2', pg_temp.linhas('lim-ida@exemplo.invalid', 1, '2026-01-05 13:00:00+00')); -- scan-secrets:allow (fixture fictícia)
+select set_config('lim.c14b', pg_temp.resultado('lim_c1') || ' / ' || pg_temp.resultado('lim_c2'), false);
+select dblink_exec('lim_c1', 'commit');
+select dblink_exec('lim_c2', 'commit');
+select teste.ok('LIM14b endereços em ordem inversa em duas transações: nenhum deadlock, as duas linhas em disputa ficam retidas por trava ocupada',
+  current_setting('lim.c14b') = 'INSERT 0 1|OK / INSERT 0 1|OK'
+  and (select count(*) from public.fila_envios where destino in ('lim-ida@exemplo.invalid', 'lim-volta@exemplo.invalid') -- scan-secrets:allow (fixture fictícia)
+         and estado = 'retida' and motivo_supressao = 'limite_trava_ocupada') = 2
+  and (select count(*) from public.fila_envios where destino in ('lim-ida@exemplo.invalid', 'lim-volta@exemplo.invalid') -- scan-secrets:allow (fixture fictícia)
+         and estado = 'pendente') = 2,
+  current_setting('lim.c14b'));
+select dblink_disconnect('lim_c1');
+select dblink_disconnect('lim_c2');
+-- LIM14c: o tique decide de novo a retida por trava ocupada, na hora dela.
+insert into public.fila_envios (tipo_evento, canal, destino, assunto, corpo, estado, motivo_supressao, criado_em)
+values ('incidente.atribuido', 'email', 'lim-trava@exemplo.invalid', 'Trava cabe LIM14c', 'Corpo', 'retida', 'limite_trava_ocupada', -- scan-secrets:allow (fixture fictícia)
+        '2026-01-05 13:10:00+00'),
+       ('incidente.atribuido', 'email', 'lim-a@exemplo.invalid', 'Trava não cabe LIM14c', 'Corpo', 'retida', 'limite_trava_ocupada', -- scan-secrets:allow (fixture fictícia)
+        '2026-01-05 10:58:00+00');
+select set_config('lim.r14c', privado.gerar_resumos_email('2026-01-05 10:59:00+00')::text, false);
+select teste.ok('LIM14c o tique decide de novo a retida por trava ocupada: cabe, volta a pendente; não cabe, espera o resumo da hora',
+  (select estado || ':' || coalesce(motivo_supressao, '') from public.fila_envios where assunto = 'Trava cabe LIM14c') = 'pendente:'
+  and (select estado || ':' || motivo_supressao from public.fila_envios where assunto = 'Trava não cabe LIM14c') = 'retida:limite_por_hora'
+  and not exists (select 1 from public.fila_envios where motivo_supressao = 'limite_trava_ocupada' and estado = 'retida'
+                     and destino in ('lim-trava@exemplo.invalid', 'lim-a@exemplo.invalid', -- scan-secrets:allow (fixture fictícia)
+                                     'lim-ida@exemplo.invalid', 'lim-volta@exemplo.invalid'))); -- scan-secrets:allow (fixture fictícia)
+-- LIM14d (R0017-06): fora de READ COMMITTED a conta não enxergaria a outra
+-- transação; a linha é retida como trava ocupada e o tique decide.
+begin isolation level repeatable read;
+select set_config('lim.rr', pg_temp.email('lim-rr@exemplo.invalid', 'incidente.atribuido', '2026-01-05 14:00:00+00'), false); -- scan-secrets:allow (fixture fictícia)
+commit;
+select teste.ok('LIM14d em REPEATABLE READ o e-mail que conta fica retido por trava ocupada',
+  current_setting('lim.rr') = 'retida'
+  and (select motivo_supressao from public.fila_envios where destino = 'lim-rr@exemplo.invalid') = 'limite_trava_ocupada'); -- scan-secrets:allow (fixture fictícia)
+
+-- ---------------------------------------------------------------------
+-- LIM15: o aviso de segurança da conta e a aprovação repassada não contam
+-- (R0017-04; Prova 25). As linhas dos arquivos anteriores
+-- (administracao.sql e contas.sql) já saíram pelos caminhos reais.
+-- ---------------------------------------------------------------------
+select teste.ok('LIM15a "Papéis de administração alterados" sai como conta.seguranca',
+  exists (select 1 from public.fila_envios where tipo_evento = 'conta.seguranca' and corpo like '%agora são:%')
+  and not exists (select 1 from public.fila_envios where tipo_evento = 'conta.aviso' and corpo like '%agora são:%'));
+select teste.ok('LIM15b "Nova aprovação" do repasse sai como aprovacao.repassada',
+  exists (select 1 from public.fila_envios where tipo_evento = 'aprovacao.repassada'
+            and corpo like '%chegou a você porque o aprovador anterior foi desativado%')
+  and not exists (select 1 from public.fila_envios where tipo_evento = 'conta.aviso'
+                    and corpo like '%chegou a você porque o aprovador anterior foi desativado%'));
+select set_config('lim.e15', (select string_agg(pg_temp.email('lim-seg@exemplo.invalid', 'conta.aviso', -- scan-secrets:allow (fixture fictícia)
+  timestamptz '2026-01-05 15:00:00+00' + make_interval(mins => i)), ',') from generate_series(0, 19) i), false);
+select teste.ok('LIM15c depois de 20 e-mails na hora, o aviso de segurança e a aprovação repassada continuam pendentes',
+  pg_temp.email('lim-seg@exemplo.invalid', 'conta.seguranca', '2026-01-05 15:30:00+00') = 'pendente' -- scan-secrets:allow (fixture fictícia)
+  and pg_temp.email('lim-seg@exemplo.invalid', 'aprovacao.repassada', '2026-01-05 15:31:00+00') = 'pendente' -- scan-secrets:allow (fixture fictícia)
+  and not privado.email_conta_no_limite('conta.seguranca', null));
+
+-- ---------------------------------------------------------------------
+-- LIM16: o casamento compara os ids como número (R0017-08)
+-- ---------------------------------------------------------------------
+select teste.ok('LIM16a grupo e serviço em número não canônico (2.0, 2e0) casam como o inteiro',
+  privado.regra_casa(format('{"grupos": [%s.0]}', current_setting('lim.g_redes'))::jsonb, current_setting('lim.t_p1erp')::bigint)
+  and privado.regra_casa(format('{"servicos": [%se0]}', current_setting('lim.s_erp'))::jsonb, current_setting('lim.t_p1erp')::bigint)
+  and privado.condicoes_de_regra_invalidas(format('{"grupos": [%s.0]}', current_setting('lim.g_redes'))::jsonb) is null);
+select teste.ok('LIM16b o número não canônico de outro grupo continua não casando',
+  not privado.regra_casa(format('{"grupos": [%s.0]}', current_setting('lim.g_banco'))::jsonb, current_setting('lim.t_p1erp')::bigint));
 
 reset role;
 select set_config('request.jwt.claims', '', false);

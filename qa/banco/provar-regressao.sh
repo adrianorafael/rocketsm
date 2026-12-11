@@ -91,14 +91,31 @@
 # canal do Teams não tem guarda: o dono do banco grava linha com a URL no
 # destino, para grupo sem canal ou inativo, do lote de demonstração e de
 # nota privada, e falham exatamente as CAN08.
-# Prova 19, spec 0017 (CT-Z07): sem a migração 20261217100200, a fila não
-# tem o limite de 20 e-mails por hora (RN-463): a 21ª linha da hora, em
-# maiúsculas, pelo despacho e pelo aviso da administração sai pendente, e
-# falham exatamente as LIM04.
+# Prova 19, spec 0017 (CT-Z07): sem as migrações 20261217100200 e
+# 20261217100800 (o gatilho e a sua revisão), a fila não tem o limite de
+# 20 e-mails por hora (RN-463): a 21ª linha da hora, em maiúsculas, pelo
+# despacho, pelo aviso da administração e a que nasce falhou sai pendente,
+# a corrida passa de 20 e nada é retido por trava ocupada nem fora de READ
+# COMMITTED. Falham exatamente as LIM04, LIM14a, LIM14b e LIM14d. O que a
+# guarda não cobre: o dono que grava criado_em retroativo (R0017-07).
 # Prova 20, spec 0017 (CT-Z08): sem a migração 20261217100300, o dono do
 # banco grava condição de regra com chave desconhecida, lista vazia, valor
 # fora do domínio, id em texto e lista no lugar do objeto, e falham
 # exatamente as LIM08.
+# Provas 21 a 26, correções da revisão da spec 0017
+# (docs/09-seguranca/revisao-spec-0017.md), pela função provar_sem:
+# - 21 (R0017-01): sem 20261217100400, a RPC aceita o sexto teste da hora
+#   e falham exatamente as LIM12;
+# - 22 (R0017-02): sem 20261217100900, o reenvio volta a pendente a linha
+#   de quem não pode mais receber e fura o limite, e falham as LIM13;
+# - 23 (R0017-03): com a trava que espera no lugar de 20261217100600, as
+#   duas conexões em ordem inversa terminam em deadlock e falha só a LIM14b;
+# - 24 (R0017-06): sem trava nenhuma em 20261217100600, a corrida passa
+#   de 20 e nada é retido por trava ocupada: falham LIM14a e LIM14b;
+# - 25 (R0017-04): sem 20261217100500, o aviso de segurança da conta e a
+#   aprovação repassada saem como conta.aviso e contam: falham as LIM15;
+# - 26 (R0017-08): sem 20261217101100, o número não canônico não casa e
+#   falha só a LIM16a.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -601,12 +618,14 @@ echo "✅ a fila do canal do Teams é guardada pelo banco, também para o dono, 
 
 # Prova 19 (spec 0017, o limite de e-mails por hora guardado pelo banco).
 LIMITE_EMAIL="20261217100200_limita_emails_por_hora.sql"
-ESPERADAS19="LIM04a LIM04b LIM04c LIM04d"
+LIMITE_EMAIL_REVISTO="20261217100800_ajusta_limite_de_email.sql"
+ESPERADAS19="LIM04a LIM04b LIM04c LIM04d LIM04e LIM14a LIM14b LIM14d"
 PASTA19="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao19.XXXXXX")"
 chmod 755 "$PASTA19"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA19/"
-rm -f "$PASTA19/$LIMITE_EMAIL"
-[ ! -f "$PASTA19/$LIMITE_EMAIL" ] || { echo "❌ a remoção da Prova 19 não pegou" >&2; exit 1; }
+rm -f "$PASTA19/$LIMITE_EMAIL" "$PASTA19/$LIMITE_EMAIL_REVISTO"
+[ ! -f "$PASTA19/$LIMITE_EMAIL" ] && [ ! -f "$PASTA19/$LIMITE_EMAIL_REVISTO" ] \
+  || { echo "❌ a remoção da Prova 19 não pegou" >&2; exit 1; }
 chmod 644 "$PASTA19"/*.sql
 
 set +e
@@ -652,3 +671,67 @@ if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
   exit 1
 fi
 echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"
+
+# Provas 21 a 26 (correções da revisão da spec 0017). provar_sem N
+# "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
+# pasta (remove ou troca um arquivo) e exige que falhem exatamente as
+# esperadas.
+provar_sem() {
+  local n="$1" descricao="$2" esperadas="$3" preparo="$4" pasta saida codigo falhas
+  pasta="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao$n.XXXXXX")"
+  chmod 755 "$pasta"
+  cp "$RAIZ"/supabase/migrations/*.sql "$pasta/"
+  "$preparo" "$pasta" || { echo "❌ o preparo da Prova $n não pegou" >&2; rm -rf "$pasta"; exit 1; }
+  chmod 644 "$pasta"/*.sql
+  set +e
+  saida="$(MIGRACOES="$pasta" bash "$AQUI/rodar.sh" 2>&1)"
+  codigo=$?
+  set -e
+  rm -rf "$pasta"
+  falhas="$(printf '%s\n' "$saida" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+  echo "$saida" | grep -E '^TOTAL=' | tail -1 || true
+  echo "Prova $n, $descricao, falharam: ${falhas:-nenhuma}"
+  if [ "$codigo" -eq 0 ] || [ "$falhas" != "$esperadas" ]; then
+    echo "❌ esperado: falharem exatamente $esperadas" >&2
+    printf '%s\n' "$saida" | tail -20 >&2
+    exit 1
+  fi
+  echo "✅ Prova $n: o ensaio pega o furo sem a correção"
+}
+
+remover() { local pasta="$1"; shift; for f in "$@"; do rm -f "$pasta/$f"; [ ! -f "$pasta/$f" ] || return 1; done; }
+TRAVA_EMAIL="20261217100600_cria_trava_do_limite_de_email.sql"
+# A trava do limite sabotada: a que espera (Prova 23) e nenhuma (Prova 24),
+# as duas com a mesma conferência do isolamento.
+trava_sabotada() {
+  local pasta="$1" corpo="$2"
+  cat >"$pasta/$TRAVA_EMAIL" <<SQL
+create or replace function privado.travar_endereco_de_email(p_destino text) returns boolean
+language plpgsql security definer set search_path = ''
+as \$\$
+begin
+  if current_setting('transaction_isolation') <> 'read committed' then
+    return false;
+  end if;
+  $corpo
+  return true;
+end;
+\$\$;
+revoke execute on function privado.travar_endereco_de_email(text) from public, anon, authenticated;
+SQL
+  grep -q 'pg_try_advisory_xact_lock' "$pasta/$TRAVA_EMAIL" && return 1
+  return 0
+}
+prova21() { remover "$1" 20261217100400_limita_testes_por_hora.sql; }
+prova22() { remover "$1" 20261217100900_reconfere_reenvio.sql; }
+prova23() { trava_sabotada "$1" "perform pg_advisory_xact_lock(hashtextextended('fila_envios.email:' || lower(p_destino), 0));"; }
+prova24() { trava_sabotada "$1" "-- sem trava"; }
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql; }
+prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
+
+provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
+provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d" prova22
+provar_sem 23 "com a trava que espera" "LIM14b" prova23
+provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c" prova25
+provar_sem 26 "sem o casamento por número" "LIM16a" prova26
