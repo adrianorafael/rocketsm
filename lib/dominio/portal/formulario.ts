@@ -87,3 +87,27 @@ export function obrigatoriaAgora(v: Variavel, respostas: Respostas): boolean {
   if (v.obrigatoria) return true;
   return Array.isArray(v.obrigatoria_quando) && v.obrigatoria_quando.length > 0 && condicaoVerdadeira(v.obrigatoria_quando, respostas);
 }
+
+/**
+ * Aviso do item que pede uma informação que o portal não coleta (usuário,
+ * grupo, anexo e os outros tipos fora de `TIPOS_DESENHADOS`): a pessoa não
+ * consegue enviar, então a tela diz antes (spec 0018, RF-E10; PEND-167).
+ */
+export const AVISO_INFORMACAO_NAO_COLETADA =
+  'Este serviço ainda não pode ser pedido pelo portal, porque precisa de uma informação que o portal não coleta. Fale com a equipe de atendimento.';
+
+/**
+ * Item que o portal não consegue pedir em caso nenhum: uma variável que a
+ * tela não desenha, obrigatória sempre e visível sempre. Com condição, o
+ * formulário aparece e o envio confere `camposNaoColetadosAgora`.
+ */
+export function itemBloqueadoPeloPortal(definicao: Definicao): boolean {
+  return definicao.some((v) => !desenhavel(v) && v.obrigatoria === true && (v.condicao_visibilidade ?? null) === null);
+}
+
+/** Nomes das variáveis visíveis e obrigatórias agora que a tela não desenha (RF-E10). */
+export function camposNaoColetadosAgora(definicao: Definicao, respostas: Respostas): string[] {
+  return definicao
+    .filter((v) => !desenhavel(v) && condicaoVerdadeira(v.condicao_visibilidade, respostas) && obrigatoriaAgora(v, respostas))
+    .map((v) => v.nome_tecnico);
+}

@@ -18,7 +18,7 @@ import { acrescentarLinha } from '@/app/_acoes/catalogo';
 import { LIMITES_DO_FORMULARIO, type Definicao, type Respostas, type Variavel } from '@/lib/dominio/catalogo/formulario';
 import { contadorDeCaracteres, rotulosComErro, textoDeFaltas } from '@/lib/dominio/portal/apresentacao';
 import {
-  desenhavel, deslocamento, obrigatoriaAgora, respostasDoFormulario, tipoDaVariavel, variaveisVisiveis, type ValoresDoFormulario,
+  AVISO_INFORMACAO_NAO_COLETADA, camposNaoColetadosAgora, desenhavel, deslocamento, obrigatoriaAgora, respostasDoFormulario, tipoDaVariavel, variaveisVisiveis, type ValoresDoFormulario,
 } from '@/lib/dominio/portal/formulario';
 import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
@@ -135,6 +135,8 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
   const [respostas, setRespostas] = useState<Respostas>({});
   // A faixa fechada vale para aquele erro; um envio novo com erro a mostra de novo.
   const [fechadaPara, setFechadaPara] = useState<unknown>(null);
+  // Envio barrado aqui: a condição tornou obrigatório um campo que o portal não coleta (PEND-167).
+  const [barrado, setBarrado] = useState<{ texto: string } | null>(null);
   const visiveis = variaveisVisiveis(definicao, respostas);
 
   useEffect(() => {
@@ -149,6 +151,10 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
     (primeiro ?? faixaRef.current)?.focus();
   }, [estado, router, carrinhoHref]);
 
+  useEffect(() => {
+    if (barrado) faixaRef.current?.focus();
+  }, [barrado]);
+
   function aoMudar() {
     if (formRef.current) setRespostas(respostasDoFormulario(definicao, valoresDe(formRef.current, definicao), offsetAgora()));
   }
@@ -157,6 +163,11 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
     e.preventDefault();
     if (pendente) return;
     const atuais = respostasDoFormulario(definicao, valoresDe(e.currentTarget, definicao), offsetAgora());
+    if (camposNaoColetadosAgora(definicao, atuais).length > 0) {
+      setBarrado({ texto: AVISO_INFORMACAO_NAO_COLETADA });
+      return;
+    }
+    setBarrado(null);
     const fd = new FormData();
     fd.set('portalId', String(portalId));
     fd.set('itemId', String(itemId));
@@ -168,10 +179,12 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
 
   const campos = estado && !estado.ok && 'campos' in estado ? (estado.campos ?? {}) : {};
   const rotulos = rotulosComErro(definicao, campos);
-  const mensagem = estado && !estado.ok ? (rotulos.length > 0 ? textoDeFaltas(rotulos) : estado.mensagem) : null;
+  const doServidor = estado && !estado.ok ? (rotulos.length > 0 ? textoDeFaltas(rotulos) : estado.mensagem) : null;
+  const mensagem = barrado?.texto ?? doServidor;
+  const vezDaFaixa = barrado ?? estado;
 
   function fecharFaixa() {
-    setFechadaPara(estado);
+    setFechadaPara(vezDaFaixa);
     // O botão some com a faixa: o foco volta ao primeiro campo marcado, ou ao formulário.
     const primeiro = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     (primeiro ?? formRef.current)?.focus();
@@ -179,10 +192,10 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
 
   return (
     <>
-      {mensagem && fechadaPara !== estado ? (
+      {mensagem && fechadaPara !== vezDaFaixa ? (
         <div ref={faixaRef} tabIndex={-1}>
           <Faixa
-            tom="critico"
+            tom={barrado ? 'alerta' : 'critico'}
             acao={<button type="button" className="botao-icone" onClick={fecharFaixa}><Icone nome="x" /><span className="visualmente-oculto">Fechar o aviso</span></button>}
           >
             {mensagem}

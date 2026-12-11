@@ -401,6 +401,25 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await page.getByRole('button', { name: 'Adicionar ao carrinho' }).count() === 0, `${variante.nome}: sem botão para quem não pode pedir`);
   await inspecionar(page, '014-item-sem-permissao', variante);
 
+  // PEND-167: o aviso vem antes, no lugar do formulário ou no envio.
+  const avisoNaoColetada = 'Este serviço ainda não pode ser pedido pelo portal, porque precisa de uma informação que o portal não coleta. Fale com a equipe de atendimento.';
+  await abrir(page, '/portais/ti/itens/14');
+  conferir(await visivel(page.getByText(avisoNaoColetada)), `${variante.nome}: item com informação que o portal não coleta avisa antes`);
+  conferir(await page.getByRole('button', { name: 'Adicionar ao carrinho' }).count() === 0, `${variante.nome}: sem formulário quando o portal nunca coleta a informação`);
+  await inspecionar(page, '014-item-nao-coletado', variante);
+  await abrir(page, '/portais/ti/itens/15');
+  await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
+  await page.waitForURL(`${APP}/portais/ti/carrinho`);
+  conferir(true, `${variante.nome}: sem a condição, o item com informação não coletada vai ao carrinho`);
+  await abrir(page, '/portais/ti/itens/15');
+  await page.getByRole('radio', { name: 'Sim' }).check();
+  await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
+  const avisoNoEnvio = page.locator('.faixa').filter({ hasText: avisoNaoColetada });
+  conferir(await visivel(avisoNoEnvio), `${variante.nome}: a condição que pede informação não coletada barra o envio com aviso`);
+  conferir(await page.evaluate(() => document.activeElement?.contains(document.querySelector('.faixa')) ?? false), `${variante.nome}: foco no aviso do envio barrado`);
+  conferir(page.url() === `${APP}/portais/ti/itens/15`, `${variante.nome}: o envio barrado não sai da página`);
+  await inspecionar(page, '014-item-nao-coletado-envio', variante);
+
   await abrir(page, '/portais/quebrado');
   conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar esta página' })), `${variante.nome}: página de erro`);
   await inspecionar(page, '000-erro', variante);

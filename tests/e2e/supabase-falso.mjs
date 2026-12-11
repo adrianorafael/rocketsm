@@ -47,6 +47,9 @@ const ITENS = [
   { id: 11, nome: 'Notebook', descricao_curta: 'Para quem chega ou troca de equipamento.', categoria_id: 2 },
   { id: 12, nome: 'Monitor adicional', descricao_curta: null, categoria_id: 2 },
   { id: 13, nome: 'Licença de programa de desenho', descricao_curta: null, categoria_id: 3 },
+  // PEND-167: informação que o portal não coleta, sempre (14) e só com a condição (15).
+  { id: 14, nome: 'Acesso a pasta de rede', descricao_curta: null, categoria_id: 3 },
+  { id: 15, nome: 'Cópia de arquivos', descricao_curta: null, categoria_id: 3 },
 ];
 const PRAZO = { minutos: 1440, minutos_por_dia: 480, vinte_quatro_sete: false };
 
@@ -65,6 +68,19 @@ const DEFINICAO_ACESSO = [
   },
 ];
 
+const DEFINICOES = {
+  10: DEFINICAO_ACESSO,
+  14: [{ nome_tecnico: 'grupo_dono', rotulo: 'Grupo dono da pasta', tipo: 'grupo', obrigatoria: true }],
+  15: [
+    { nome_tecnico: 'de_outra_pessoa', rotulo: 'Os arquivos são de outra pessoa', tipo: 'sim_nao' },
+    {
+      nome_tecnico: 'dona', rotulo: 'Pessoa dona dos arquivos', tipo: 'usuario',
+      condicao_visibilidade: [{ variavel: 'de_outra_pessoa', operador: 'igual', valor: true }],
+      obrigatoria_quando: [{ variavel: 'de_outra_pessoa', operador: 'igual', valor: true }],
+    },
+  ],
+};
+
 function formulario(id) {
   const item = ITENS.find((i) => i.id === id);
   if (!item) return null;
@@ -73,7 +89,7 @@ function formulario(id) {
     descricao: id === 10 ? 'Libera o acesso ao sistema financeiro no perfil escolhido. O gestor do centro de custo aprova.' : null,
     por_pessoa: false, aceita_outra_pessoa: false, quantidade_maxima: 1,
     versao_formulario_id: id * 100, versao: 1,
-    definicao: id === 10 ? DEFINICAO_ACESSO : [],
+    definicao: DEFINICOES[id] ?? [],
     pode_solicitar: id !== 13,
     prazo: id === 13 ? null : PRAZO,
     hoje: '2026-12-11',
