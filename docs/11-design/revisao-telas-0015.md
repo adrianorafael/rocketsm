@@ -228,3 +228,81 @@ Correção pedida:
 | PEND-164 | Link de saída no 404 e no erro da raiz | Achado 5 |
 | PEND-165 | "Acompanhar o pedido" para Minhas solicitações até a TELA-018 | Achado 6 |
 | PEND-166 | Diferenças baixas de composição e texto (migalha com categoria, faixa de erro acima do formulário, texto e concordância da linha indisponível, confirmação, "Carregar mais" em 360, subtítulo do início); declarar ou corrigir | Achados 7 a 12 |
+
+## 6. Reconferência das correções (PEND-160 a PEND-166)
+
+- Objeto: a base `a7c1990` (correções de `44b113e` a `cd3b211`, desvios 12 refeito e 14 a 20 da spec 0015).
+- Método: worktree próprio com `npm ci`.
+  - `NODE_PATH=/opt/node-tools/node_modules npm run test:e2e`, duas vezes;
+  - o mesmo e2e com o `foco-no-titulo.tsx` anterior ao `44b113e`, restaurado depois;
+  - os meus scripts da revisão (foco por clique, J-01 só por teclado, axe) e um script novo para os estados e as saídas, contra `next build` e `next start` com o Supabase falso.
+- As capturas ficaram fora do repositório.
+
+### 6.1 Resultado por achado
+
+| Achado | Pendência | Resultado | Evidência |
+| --- | --- | --- | --- |
+| 1 (alta) | PEND-160 | Confirmado | Foco no `h1` depois de cada troca: categoria, item, Minhas solicitações, carrinho, marca para o início, confirmação e "Acompanhar o pedido", por clique e só por teclado, em 1280 claro e 360 escuro. Mover o foco à mão enquanto o esqueleto está na tela não o tira da pessoa quando o conteúdo chega. A gaveta do menu fecha na troca. |
+| 2 (média) | PEND-161 | Confirmado | Carrinho vazio, Minhas solicitações vazia (as três abas), com erro e carregando, e categoria vazia e com erro com o texto dos quadros 39:5696, 44:4326, 44:4465, 44:4190, 56:9174 e 56:9322. Concluídas e Todas seguem a seção 4. |
+| 3 (média) | PEND-162 | Confirmado, com ressalva (6.3, achado 15) | Link "Política de privacidade" no rodapé em todas as telas do portal; a página abre sem sessão (200). |
+| 4 (média) | PEND-163 | Confirmado | A faixa e a linha pedem o que a tela permite ("Remova a linha marcada e peça o serviço de novo..."), e "Pedir de novo" abre o item. |
+| 5 (média) | PEND-164 | Confirmado com sessão; laço sem sessão (6.2) | 404 e erro da raiz com "Ir para o início", que leva a `/` e dali ao portal `ti`. |
+| 6 (média) | PEND-165 | Confirmado | "Acompanhar o pedido" leva a Minhas solicitações, com foco no `h1`. |
+| 7 a 12 (baixa) | PEND-166 | Confirmados ou declarados | Migalha com a categoria (a 360 px a volta é a categoria). Faixa de erro acima do formulário, com "Fechar o aviso", que devolve o foco ao primeiro campo marcado. "O outro serviço segue normalmente." "por estarem indisponíveis" no plural. Subtítulo "Peça um serviço do catálogo.". Declarados no desvio 20: a data da linha indisponível e a paginação a 360 px. |
+| 13 (baixa) | PEND-161 | Em parte, declarado | Só Minhas solicitações mostra o texto do quadro; os outros esqueletos ficam com "Carregando" para o leitor de tela (desvio 15). Aceito: só há quadro para esse. |
+
+**A prova da correção do foco se reproduz.** Com o componente antigo e o resto igual, o e2e dá 19 falhas, e com a correção, 0 (duas rodadas de 591 verificações).
+
+Das 19 falhas, 18 são as que a spec descreve:
+- início para categoria;
+- categoria para item;
+- marca para o início;
+- Minhas solicitações depois do carregando;
+- a 360 px, a gaveta que não fecha.
+
+A 19ª é `document-title` do axe na confirmação, em 1280 escuro. Ela não depende do foco: parece corrida entre a navegação pelo cliente e o `<title>` (achado 17).
+
+**Verificado de novo por script, sem falha, em 1280 claro e 360 escuro:**
+- 17 páginas e estados, com axe-core sem violação, sem rolagem lateral e sem violação de CSP;
+- 66 e 62 paradas de Tab, todas com anel de foco.
+
+### 6.2 Os quatro pontos que o autor deixou sem aplicar
+
+1. **Aviso de campo não suportado continua "em parte".**
+   - Aceito como está para esta versão, mas não sem pendência: com um campo obrigatório de usuário, grupo ou anexo, a pessoa preenche tudo e não consegue enviar. Nenhuma pendência registra isso.
+   - Proponho a PEND-167 (média): o item com campo obrigatório não desenhável mostra o aviso no topo, no lugar de "Adicionar ao carrinho", com o caminho para a equipe. Ou o catálogo não o publica no portal até o campo existir.
+   - O texto "Este campo ainda não pode ser preenchido pelo portal. Fale com a equipe de atendimento." serve para campo opcional.
+2. **Cartão "Pedir um serviço" sem categorias.** Aceito. É baixa: o cartão leva a `#categorias` da mesma página, onde o vazio explica a situação. Não pede pendência própria.
+3. **Laço sem sessão via `/entrar` (PEND-147).**
+   - Reproduzido: sem sessão, `/portais/nada` (404) segue "Ir para o início" para `/` e depois `/entrar`, que é 404 de novo, com o mesmo botão.
+   - Aceito só como provisório: quem tem a sessão vencida e abre um link antigo fica preso. A PEND-147 precisa bloquear o go-live, não só "a spec das telas de entrada". A tela de entrada tem de existir antes de qualquer pessoa real usar o portal.
+4. **Política provisória (PEND-146).** A página e o link bastam para fechar a PEND-162 em desenvolvimento, e a PEND-146 já bloqueia o go-live. Há uma ressalva de texto (achado 15).
+
+### 6.3 Achados novos
+
+- **Achado 14 (média): campo obrigatório não suportado sem pendência.** Ver 6.2, item 1. Proposta: PEND-167.
+- **Achado 15 (média): o texto provisório da política diz menos do que o sistema guarda.**
+  - "Este portal guarda o seu nome, o seu e-mail e o que você pede ou relata" omite o que o FeedSM também trata: registros técnicos de acesso (data, hora, endereço de rede, para segurança e trilha de auditoria) e o cookie de sessão.
+  - Um texto de transparência, mesmo provisório, não pode subdeclarar.
+  - Proposta de acréscimo: "Também guarda registros técnicos de acesso, como data, hora e endereço de rede, para a segurança do serviço, e um cookie que mantém você conectado."
+  - Revisão do DPO na PEND-146. Proposta: PEND-168.
+- **Achado 16 (baixa): textos da PEND-148.**
+  - Servem sem mudança:
+    - os dois erros do carrinho;
+    - "Pedir de novo" (com o nome acessível "Pedir de novo: serviço");
+    - "Fechar o aviso";
+    - a migalha "Serviços da categoria".
+  - "Nenhum portal disponível para você" serve, mas o apoio "Quando a equipe de TI liberar um portal para você, ele abre aqui." supõe TI, e o FeedSM tem portais de outras áreas. Proposta: "Quando um portal for liberado para você, ele abre aqui."
+  - O vazio da categoria, do quadro, afirma "Os serviços de <categoria> dependem da sua área", também quando a categoria simplesmente não tem item. Ele ainda convida a "relatar" sem tela de relato (desvio 2). Fica com o Figma; registro para o próximo passe da Designer.
+- **Achado 17 (baixa): possível instabilidade do e2e.** Uma falha `document-title` na confirmação, em 1280 escuro, numa das três rodadas, sem relação com o que a rodada mudava. Proposta: o e2e espera o `<title>` da rota nova antes do axe (PEND-169).
+
+### 6.4 Veredito
+
+**Aprovado com ressalvas.**
+
+Todos os achados da revisão estão corrigidos ou declarados de forma aceitável, e o alto (foco) está corrigido e provado pelo e2e. Não há bloqueante nem alta nova.
+
+Ressalvas para o controle:
+- a PEND-147 passa a bloquear o go-live;
+- registrar a PEND-167 (campo obrigatório não suportado, média) e a PEND-168 (texto provisório da política, média) antes da revisão humana das telas;
+- a PEND-169 (estabilidade do e2e, baixa) e o achado 16 entram no próximo passe.
