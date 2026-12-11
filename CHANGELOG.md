@@ -13,8 +13,8 @@ tag do Git.
 ## [Não publicado]
 
 ### Adicionado
-- Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): 54 dos 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. J-01, J-02 e J-04 navegáveis; J-03 falta.
-- Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-054).
+- Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): os 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. Os seis pontos de partida dos fluxos J-01 a J-04 navegam de ponta a ponta, J-03 incluído (TELA-104, 108, 110, 111 e 117). Abaixo de 768 px: barra do aplicativo com menu, título, busca, novo e sino; cabeçalho do portal com menu, busca e marca reduzida; seletor de seção na administração; diálogos em tela cheia; fila e tabelas da administração em cartões; calendário em agenda.
+- Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro (e só no recorte do diálogo, nos 16 quadros com diálogo), revisão quadro a quadro das 63 linhas, comparação de 36 quadros de 360 px, 14 do tema escuro e 4 de 360 escuro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-055).
 
 ## [0.11.0] - 2026-12-11
 

@@ -30,6 +30,9 @@ e nada precisa ser instalado.
 - Abas: setas, Home e End movem o foco entre as abas; Enter segue o link da aba.
 - "Enviando pedido" (TELA-015) avança sozinho em 1,5 s, como o `AFTER_TIMEOUT` do Figma.
 - Ao trocar de quadro, o foco vai para o título `h1` (handoff, seção 4).
+- Abaixo de 768 px (quadros de 360 do Figma): o botão Menu mostra e esconde a navegação
+  (Esc fecha); na administração, o seletor "Seção da administração" leva ao quadro da
+  seção, quando existe; diálogos ocupam a tela inteira.
 
 ## Como gerar de novo
 
@@ -37,17 +40,19 @@ As telas são geradas por `_fonte/` (Node, sem dependência):
 
 ```bash
 node prototipo-html/_fonte/gerar.mjs            # tema.css, telas/*.html e index.html
-node prototipo-html/_fonte/capturar.mjs <pasta> 1280 claro [filtro]
+node prototipo-html/_fonte/capturar.mjs <pasta> <1280|360> <claro|escuro> [filtro]
 ```
 
 - `_fonte/tema.mjs` lê o bloco `@theme` de `docs/11-design/handoff.md` e escreve
   `assets/tema.css` (variáveis CSS, claro e escuro). Não edite `tema.css` à mão.
 - `_fonte/mapa.mjs` liga cada nó do Figma ao arquivo HTML.
-- `_fonte/telas/portal.mjs`, `atendimento.mjs` e `administracao.mjs` montam as telas das
-  páginas 05, 06 e 07 do Figma; `_fonte/base.mjs` tem os componentes.
+- `_fonte/telas/portal.mjs`, `atendimento.mjs`, `mudancas.mjs` e `administracao.mjs`
+  montam as telas das páginas 05, 06 (atendimento e mudanças) e 07 do Figma; `_fonte/base.mjs` tem os componentes.
 - `_fonte/capturar.mjs` usa o Playwright já instalado para capturar cada tela e comparar
-  com `figma-<nó>.png` na mesma pasta (capturas do Figma por `get_screenshot`). Não grava
-  nada dentro do repositório.
+  com `figma-<nó>.png` na mesma pasta (capturas do Figma por `get_screenshot`; a 360 px
+  e no escuro, `figma-<nó de 1280>-360.png`, `-escuro.png` e `-360-escuro.png`). Em
+  quadro com diálogo, mede também só o recorte do diálogo. Não grava nada dentro do
+  repositório.
 
 ## Licenças de terceiros
 

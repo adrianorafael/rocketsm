@@ -81,7 +81,7 @@ ${itemAprovacao({ apr: 'APR0003305', est: 'aprovada', quando: 'Decidida em 30/11
     } else {
       painel = secaoRegistro('Prazo da mudança', 'Mudanças não têm SLA de fábrica. O prazo é a janela planejada', `${camposEmLinha([['Janela planejada', '12/12/2026, das 22:00 às 00:00'], ['Faltam', '7 dias para o início'], ['Tarefas', '1 de 6 concluídas']])}<p class="lin-topo g-2 t-corpo-m c-secundario">${ic('info', 20)}Se a implementação passar do fim da janela, a mudança aparece como atrasada no calendário e a gestora de mudanças é avisada. O administrador pode criar um SLA próprio para mudanças.</p>`);
     }
-    const resumo = `<aside class="cartao-padrao col g-3 p-4" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-chg">
+    const resumo = `<aside class="cartao-padrao col g-3 p-4 resumo-registro" style="width:320px;flex:none;border-radius:var(--radius-g)" aria-labelledby="resumo-chg">
   <h2 id="resumo-chg" class="t-titulo-4">Resumo</h2>
   ${conflito('Conflito com a CHG0000409', TXT_CONFLITO)}
   <dl class="col g-3">${[['Tipo', 'Mudança normal'], ['Janela planejada', '12/12/2026, das 22:00 às 00:00'], ['Risco', 'Médio, 11 de 20 pontos'], ['Grupo', 'Redes'], ['Responsável', 'Tiago Alves'], ['Serviço afetado', 'Rede corporativa, 3º andar'], ['Aprovação', 'Aprovada com ressalva em 01/12/2026'], ['Tarefas', '1 de 6 concluídas']].map(([r, v]) => leitura(r, v)).join('')}</dl>

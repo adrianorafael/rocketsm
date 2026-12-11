@@ -1,7 +1,7 @@
 // Página 07 do Figma: administração (TELA-200, TELA-226 a TELA-229 e TELA-245).
 // Fluxo J-04: do painel à nova origem de integração, ao token, ao teste e às entregas.
 import { QUADROS } from '../mapa.mjs';
-import { ic, ir, para, botao, faixa, migalhas, prioridade, abas, modal, documento, navLateral, barraSuperior } from '../base.mjs';
+import { ic, ir, para, botao, faixa, migalhas, prioridade, abas, modal, documento, navLateral, barraSuperior, barraMovel } from '../base.mjs';
 
 const GRUPOS = [
   ['Início', ['Visão geral', 'Checklist de go-live']],
@@ -16,14 +16,33 @@ const LINKS_SUB = { 'Visão geral': para('72:14356'), 'Integrações': ir('83:11
 
 function subNav(atual) {
   const grupos = GRUPOS.map(([g, itens], i) => `<div class="col g-0-5"><h3 class="t-rotulo-p c-secundario" id="sub-${i}">${g}</h3><ul aria-labelledby="sub-${i}">${itens.map((t) => `<li><a class="item-sub-nav" ${LINKS_SUB[t] || 'href="#"'}${t === atual ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul></div>`).join('');
-  return `<nav class="sub-nav" aria-labelledby="titulo-admin"><h2 id="titulo-admin" class="t-titulo-4">Administração</h2>${grupos}</nav>`;
+  // Abaixo de 768 px a SubNav vira o seletor "Seção da administração" (quadros de 360).
+  const opcoes = GRUPOS.map(([g, itens]) => `<optgroup label="${g}">${itens.map((t) => `<option${t === atual ? ' selected' : ''}${LINKS_SUB[t] ? ` data-href="${LINKS_SUB[t].match(/href="([^"]+)"/)[1]}"` : ''}>${t}</option>`).join('')}</optgroup>`).join('');
+  return `<div class="secao-movel campo"><label class="t-rotulo-m" for="secao-admin">Seção da administração</label><select id="secao-admin" class="controle" data-navegar>${opcoes}</select></div>
+<nav class="sub-nav" aria-labelledby="titulo-admin"><h2 id="titulo-admin" class="t-titulo-4">Administração</h2>${grupos}</nav>`;
 }
 
-function paginaAdmin({ no, tela, nome }, { atual, conteudo, depois = '', inerte = false }) {
+// Abaixo de 768 px cada linha das tabelas vira um cartão (quadros de 360): cada célula
+// leva o rótulo da coluna em data-rotulo, que o CSS mostra antes do valor.
+function rotularTabelas(html) {
+  return html.replace(/<table class="tabela-admin">[\s\S]*?<\/table>/g, (tabela) => {
+    const rotulos = [...tabela.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    return tabela.replace(/<tr>([\s\S]*?)<\/tr>/g, (linha, miolo) => {
+      let i = 0;
+      return `<tr>${miolo.replace(/<td(?=[\s>])/g, () => `<td data-rotulo="${rotulos[i++] || ''}"`)}</tr>`;
+    });
+  });
+}
+
+function paginaAdmin({ no, tela, nome }, opcoes) {
+  return paginaAdminBruta({ no, tela, nome }, { ...opcoes, conteudo: rotularTabelas(opcoes.conteudo), depois: rotularTabelas(opcoes.depois || '') });
+}
+function paginaAdminBruta({ no, tela, nome }, { atual, conteudo, depois = '', inerte = false }) {
   const corpo = `<a class="ir-para-conteudo" href="#conteudo">Ir para o conteúdo</a>
 <div class="app quadro"${inerte ? ' inert' : ''}>
 ${navLateral({ atual: 'administracao', recolhida: true, pessoa: ['MO', 'Marcos Oliveira'] })}
 <div class="area">
+${barraMovel({ titulo: 'Administração' })}
 ${barraSuperior()}
 <div class="corpo-admin">
 ${subNav(atual)}

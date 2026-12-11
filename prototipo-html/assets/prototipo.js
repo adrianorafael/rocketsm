@@ -7,6 +7,8 @@
  *  3. Abas: setas, Home e End movem o foco entre as abas; Enter segue o link.
  *  4. Avanço temporizado: <body data-avancar="arquivo.html" data-espera="1500">.
  *  5. Troca de quadro: o foco vai para o h1 (handoff, seção 4), menos quando há diálogo.
+ *  6. Abaixo de 768 px: o botão Menu ([data-menu]) mostra e esconde a navegação, e o
+ *     seletor de seção (select[data-navegar]) leva ao quadro da opção (data-href).
  */
 (function () {
   'use strict';
@@ -49,6 +51,25 @@
         else if (ev.key === 'Home') alvo = abas[0];
         else if (ev.key === 'End') alvo = abas[abas.length - 1];
         if (alvo) { ev.preventDefault(); abas.forEach(function (a) { a.tabIndex = -1; }); alvo.tabIndex = 0; alvo.focus(); }
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-menu]'), function (botao) {
+      botao.addEventListener('click', function () {
+        var aberto = document.body.classList.toggle('menu-aberto');
+        botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+      });
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || !document.body.classList.contains('menu-aberto')) return;
+      document.body.classList.remove('menu-aberto');
+      var botao = document.querySelector('[data-menu]');
+      if (botao) { botao.setAttribute('aria-expanded', 'false'); botao.focus(); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('select[data-navegar]'), function (sel) {
+      sel.addEventListener('change', function () {
+        var href = sel.options[sel.selectedIndex].getAttribute('data-href');
+        if (href) window.location.href = comTema(href);
       });
     });
 
