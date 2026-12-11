@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.10.0` · **Última migração:** `20261211100200_corta_sessoes_encerradas` · **Revisado em:** `2026-12-10`
+**Versão atual:** `0.11.0` · **Última migração:** `20261212100300_completa_anonimizacao` · **Revisado em:** `2026-12-11`
 
 ---
 
@@ -60,7 +60,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | A combinação de papéis, o ciclo de gestores ou a hierarquia do grupo | `lib/dominio/administracao/{papeis,pessoas,grupos}.ts` e `privado.papeis_combinam`, `gestor_cria_ciclo`, `hierarquia_de_grupo_valida` em nova migração (as duas iguais) | `tests/fixtures/administracao-casos.json`, `tests/unit/administracao-paridade.test.ts`, `qa/banco/administracao.sql` (ADM01), spec 0011 |
 | O corte de sessões ou o início da sessão | `privado.usuario_ativo()`, `privado.inicio_da_sessao()` e `privado.cortar_sessoes` em nova migração | `qa/banco/administracao.sql` (ADM14, ADM15), Prova 13 |
 | A matriz de permissões ou o "por que vê" | `lib/dominio/administracao/matriz.ts` (com o documento de papéis) e `explicacao.ts`; `privado.motivos_de_acesso` em nova migração, junto do esquema Zod do motivo | `tests/unit/administracao-dominio.test.ts`, `qa/banco/administracao.sql` (ADM13) |
-| A etapa `contas` do tique ou o adaptador do Auth Admin | `lib/casos-de-uso/jobs/contas.ts` (`PortaContasExterna`, lote, reserva), `lib/dados/contas.ts`; o adaptador real entra em `lib/supabase/admin.ts` e em `lib/casos-de-uso/jobs/dependencias.ts` | `tests/unit/jobs-contas.test.ts` |
+| A etapa `contas` do tique ou o adaptador do Auth Admin | `lib/casos-de-uso/jobs/contas.ts` (`PortaContasExterna`, despacho exaustivo pelo tipo, lote, reserva), `lib/dados/contas.ts` (`privado.reservar_pedidos_de_conta`), `lib/supabase/admin.ts` (chamadas do Auth Admin e do Storage) e `lib/casos-de-uso/jobs/dependencias.ts` (onde o adaptador é montado) | `tests/unit/jobs-contas.test.ts`, `tests/unit/supabase-admin.test.ts`, RB-14 |
+| O repasse das aprovações de quem é desativado | `privado.repassar_aprovacoes` em nova migração (ordem: delegado, sequência da RN-415, gestores de mudança) | `qa/banco/contas.sql` (CNT08), spec 0012 |
+| A importação de pessoas por CSV | `lib/dominio/administracao/importacao.ts` (leitor, colunas, limites, frases), `lib/casos-de-uso/administracao/importacao.ts`; `public.importar_usuarios` e `privado.importar_linha` em nova migração (os códigos de erro das duas pontas em `MOTIVOS_DA_LINHA`) | `tests/unit/administracao-importacao.test.ts`, `qa/banco/contas.sql` (CNT07) |
+| A troca de e-mail ou a redefinição do MFA | `public.trocar_email_usuario`, `public.redefinir_mfa_usuario` e o gatilho `trg_auth_users_sincronizar_email` em nova migração; o texto do e-mail em `lib/dominio/administracao/contas.ts` | `tests/unit/administracao-contas.test.ts`, `qa/banco/contas.sql` (CNT03 a CNT05) |
+| O que a anonimização apaga ou o prazo do convite encerrado | Nova cópia inteira de `privado.anonimizar_titular` ou `privado.executar_retencao` (partir de 20261212100300 e 20261212100200) | `qa/banco/contas.sql` (CNT09, CNT14), `qa/banco/lgpd.sql`, Prova 14 |
 | Uma ação de pessoas, grupos ou papéis | `app/_acoes/administracao.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/administracao.ts` | `tests/unit/administracao-casos-de-uso.test.ts` |
 
 ## 2. Rotina

@@ -70,7 +70,7 @@ Métricas do MVP (emitidas por `lib/observabilidade/metricas.ts`, que envolve `m
 | `webhook.processado` | total do lote | `resultado` (`criado`, `deduplicado`, `correlacionado`, `resolvido`, `erro`) | Consumidor |
 | `email.recebido` | 1 | `resultado` (`nota`, `novo`, `quarentena`, `descartado`) | `receberEmail` |
 | `slack.interacao` | 1 | `acao` (`assumir`, `aprovar`), `resultado` (`ok`, `sem_permissao`, `assinatura_invalida`, `ja_decidido`) | Rota de interações |
-| `job.execucao` | 1 | `job` (nome de `execucoes_job.nome`, filas-jobs-e-sla.md SD-132: `tique`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`), `etapa` do tique (`sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`), `resultado` (`ok`, `parcial`, `erro`) | Toda função agendada, uma vez por etapa |
+| `job.execucao` | 1 | `job` (nome de `execucoes_job.nome`, filas-jobs-e-sla.md SD-132: `tique`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`), `etapa` do tique (`sla`, `entradas`, `despacho`, `envios`, `entregas_presas`, `webhooks_saida`, `antivirus`, `retencao`, `contas`; as duas últimas entregam as filas da LGPD e dos pedidos de conta ao Auth Admin e ao Storage, specs 0008, 0011 e 0012), `resultado` (`ok`, `parcial`, `erro`) | Toda função agendada, uma vez por etapa |
 | `job.duracao_ms` | duração | `job`, `etapa` | Idem |
 | `job.processados` | total | `job`, `etapa` | Idem |
 | `sla.limiar_cruzado` | total do tick | `limiar` (`75`, `100`) | Job de SLA |
@@ -84,9 +84,9 @@ Custo estimado com os volumes de [limites-e-custos.md](limites-e-custos.md) §4.
 | Criação de registro (2 pontos por registro e tarefa) | 1.080 | 4.320 | 10.800 |
 | Envios (lote por minuto: até 8 pontos por execução com envio) | cerca de 20.000 | cerca de 60.000 | cerca de 120.000 |
 | Webhooks (2 por entrega) | 2.000 | 10.000 | 30.000 |
-| Tique por minuto (43.200 execuções; até 6 etapas com 3 métricas cada, ou seja, até 18 pontos por execução; teto calculado com todas as etapas emitindo sempre) | até 777.600 | até 777.600 | até 777.600 |
-| **Total por mês (teto)** | **cerca de 0,80 milhão** | **cerca de 0,85 milhão** | **cerca de 0,94 milhão** |
-| **Custo dos eventos (US$ 1,20 por milhão)** | **cerca de US$ 0,96** | **cerca de US$ 1,02** | **cerca de US$ 1,13** |
+| Tique por minuto (43.200 execuções; até 9 etapas com 3 métricas cada, ou seja, até 27 pontos por execução; teto calculado com todas as etapas emitindo sempre) | até 1.166.400 | até 1.166.400 | até 1.166.400 |
+| **Total por mês (teto)** | **cerca de 1,19 milhão** | **cerca de 1,24 milhão** | **cerca de 1,33 milhão** |
+| **Custo dos eventos (US$ 1,20 por milhão)** | **cerca de US$ 1,43** | **cerca de US$ 1,49** | **cerca de US$ 1,59** |
 
 Para baixar o teto, a etapa sem trabalho e sem erro não emite métrica (a mesma regra que filas-jobs-e-sla.md SD-107 usa para gravar `execucoes_job`), e a prova de vida fica no batimento (SD-086). Com essa regra, o tique cai para a ordem de 100 mil a 200 mil pontos por mês, conforme o volume.
 
@@ -126,6 +126,7 @@ Dois níveis, para reconciliar RNF-089 (limiar do contrato) com limites-e-custos
 | Item mais antigo de `fila_envios` | 10 min | 15 min | Operador e administrador da instalação | Canal externo do operador; painel técnico | RB-05 |
 | Tique sem execução bem-sucedida | 3 min | 5 min | Operador | Batimento externo (SD-086) | RB-04 |
 | Job de SLA do `pg_cron` sem execução (`cron.job_run_details`) | Não se aplica | 3 min | Operador | Envio direto pelo tique (vigia mútuo, filas-jobs-e-sla.md SD-108) | RB-04 |
+| Etapa `contas` ou `retencao` do tique com falha (`detalhes->'etapas'`), ou pedido de conta `pendente` e liberado há mais tempo que o limiar, ou linha `falhou` em `convites_usuario` e `pendencias_contas` | 15 min ou 1 linha `falhou` | 60 min ou falha em todas as linhas da execução (chave ou Auth fora) | Operador e administrador da instalação | Canal externo do operador; painel técnico | RB-14 |
 | Webhook de saída desativado por falhas (RN-597) | Não se aplica | Ao desativar | Administrador da instalação | E-mail e notificação no app | RB-06 |
 | Taxa de 5xx | 1% em 5 min | 2% em 5 min | Operador | Alerta da Vercel, se o plano oferecer (a verificar em https://vercel.com/docs/observability), senão painel do operador | RB-01, RB-02 |
 | Dump diário (Free) | Atraso de 2 h | Falha ou arquivo vazio | Operador | Canal externo | RB-03 |

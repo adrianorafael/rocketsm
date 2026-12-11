@@ -1,5 +1,5 @@
 // Troca de e-mail, redefinição de MFA, repasse na desativação e importação
-// por CSV (spec 0012: RF-V07 a RF-V13; CT-V03 a CT-V07), pelo acesso a
+// por CSV (spec 0012: RF-V07 a RF-V14; CT-V03), pelo acesso a
 // dados, casos de uso e Server Actions com o cliente do Supabase simulado.
 // As regras do banco estão provadas em qa/banco/contas.sql (CNT01 a CNT14f).
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -75,7 +75,7 @@ const CABECALHO = 'nome;email;cargo;departamento;localidade;email_gestor;grupos;
 const csv = (...linhas: string[]) => [CABECALHO, ...linhas].join('\n');
 const IMPORTADO = { criadas: 1, atualizadas: 0, ignoradas: 0, erros: 1, erros_por_linha: [{ linha: 3, codigo: 'departamento' }], convites: [41], envio_liberado: false };
 
-describe('desativar com repasse (CT-V03, RF-V07)', () => {
+describe('desativar com repasse (RF-V07)', () => {
   test('o aviso junta os registros e o repasse; as pendentes que sobram são as sem substituto', async () => {
     const c = contexto({
       ler_usuario: ok(ficha({ registros_abertos: 1 })),
@@ -92,7 +92,7 @@ describe('desativar com repasse (CT-V03, RF-V07)', () => {
   });
 });
 
-describe('troca de e-mail (CT-V04, RF-V08)', () => {
+describe('troca de e-mail (RF-V08)', () => {
   test('pede a troca com os argumentos e devolve o aviso', async () => {
     const c = contexto({ trocar_email_usuario: ok({ id: 9, estado: 'pendente' }) });
     expect(await m.pessoas.trocarEmail(c, { usuarioId: OUTRA, email: `nova${A}exemplo.invalid` }))
@@ -112,7 +112,7 @@ describe('troca de e-mail (CT-V04, RF-V08)', () => {
   });
 });
 
-describe('redefinir MFA (CT-V05, RF-V09)', () => {
+describe('redefinir MFA (RF-V09)', () => {
   test('a própria conta é recusada; a de outra pessoa vai ao banco; sem aal2 o banco recusa', async () => {
     const c = contexto({ redefinir_mfa_usuario: ok({ id: OUTRA, encerradas_em: '2026-12-10T12:00:00Z' }) });
     expect(recusa(await m.pessoas.redefinirMfa(c, { usuarioId: USUARIO }))).toEqual(['sem_permissao', M.propriaMfa]);
@@ -124,7 +124,7 @@ describe('redefinir MFA (CT-V05, RF-V09)', () => {
   });
 });
 
-describe('importação (CT-V06, CT-V07, RF-V10 a RF-V13)', () => {
+describe('importação (RF-V10 a RF-V13)', () => {
   const linhaBoa = `Ana;ana${A}exemplo.invalid;;;;;Rede;agente`;
   test('prévia conta as válidas e diz o motivo de cada linha', async () => {
     const r = await m.importacao.previaDaImportacao(contexto(), { texto: csv(linhaBoa, `Bia;nao-e-email;;;;;;`) });
@@ -164,7 +164,7 @@ describe('importação (CT-V06, CT-V07, RF-V10 a RF-V13)', () => {
   });
 });
 
-describe('Server Actions da spec 0012', () => {
+describe('Server Actions da spec 0012 (RF-V14)', () => {
   const formulario = (campos: Record<string, string | Blob>) => {
     const f = new FormData();
     for (const [k, v] of Object.entries(campos)) f.set(k, v);

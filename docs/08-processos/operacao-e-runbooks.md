@@ -11,7 +11,7 @@ Fase: rotina e runbooks são **MVP**, salvo onde marcado.
 | Identificadores | `RB-nn` para runbooks. Prefixo local, sem faixa no README (ver relatório da Fase 1). |
 | Alvo | `SLUG` e `REF` copiados do inventário. Exemplo: `metalpar`, `SEU-PROJECT-REF-DA-METALPAR`. |
 | Registro do atendimento operacional | Todo runbook executado vira um INC na instalação interna do fornecedor (o FeedSM operando o próprio FeedSM), com o número do runbook no título. Ex.: INC0000318 "RB-05 metalpar: fila de notificações parada". |
-| Nomes de tabelas e jobs | Tabelas conforme `05-dados/esquema-sql-inicial.sql`: `relogios_sla`, `violacoes_sla`, `fila_envios`, `entregas_webhook`, `webhooks_saida`, `origens_integracao`, `entregas_recebidas`, `eventos_recebidos`, `execucoes_job`, `auditoria`. Jobs pelo nome gravado em `execucoes_job.nome` ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-132): `tique` (etapas `sla`, `entradas`, `despacho`, `envios`, `webhooks_saida`, `antivirus`), `sla` do `pg_cron`, `fechamento_automatico`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`, `limpeza_limites`, `limpeza_tecnica`. Não há rota HTTP de agendador: os jobs são Vercel Schedules com alvo `function` (`app/api/interno/tique`, `app/api/interno/lembretes`, `app/api/interno/diario`), privados e sem segredo de chamada, e jobs `pg_cron` (ADR 0020, `estrutura-do-repositorio.md` SD-060). |
+| Nomes de tabelas e jobs | Tabelas conforme `05-dados/esquema-sql-inicial.sql`: `relogios_sla`, `violacoes_sla`, `fila_envios`, `entregas_webhook`, `webhooks_saida`, `origens_integracao`, `entregas_recebidas`, `eventos_recebidos`, `execucoes_job`, `auditoria`. Jobs pelo nome gravado em `execucoes_job.nome` ([filas-jobs-e-sla.md](../10-system-design/filas-jobs-e-sla.md), SD-132): `tique` (etapas `sla`, `entradas`, `despacho`, `envios`, `entregas_presas`, `webhooks_saida`, `antivirus`, `retencao` e `contas`; as duas últimas nas specs 0008, 0011 e 0012, ver RB-14), `sla` do `pg_cron`, `fechamento_automatico`, `lembretes_aprovacao`, `expiracao_carrinho`, `retencao_lgpd`, `reset_demo`, `verificacao_cotas`, `limpeza_limites`, `limpeza_tecnica`. Não há rota HTTP de agendador: os jobs são Vercel Schedules com alvo `function` (`app/api/interno/tique`, `app/api/interno/lembretes`, `app/api/interno/diario`), privados e sem segredo de chamada, e jobs `pg_cron` (ADR 0020, `estrutura-do-repositorio.md` SD-060). |
 | SQL de diagnóstico | Somente leitura, rodado pelo operador no SQL Editor do projeto ou por `psql` com a URL lida de arquivo fora do Git. Nunca colar resultado com dado pessoal em chat ou ticket externo. |
 | Fontes | "Conferido": documentação oficial lida em 2026-12-05, com URL. "Segundo a skill": conferido pela skill. "A verificar": não conferido. |
 
@@ -397,6 +397,48 @@ Separar: laço de configuração (ex.: alerta que oscila sem deduplicação), to
 
 **Comunicação.** Responsável da origem (ex.: equipe de monitoramento); coordenador do N1 com a quantidade de registros fechados em lote; contato técnico do cliente se houve indício de token vazado.
 
+### RB-14: pedidos de conta ou pendências da LGPD parados
+
+**Sintoma.** A pessoa cadastrada não recebe o convite ou o link de definição de senha; a desativada continua entrando pelo Auth até o token vencer; a troca de e-mail não chega ao novo endereço; o MFA redefinido não some; a conta anonimizada continua com o e-mail antigo no Auth ou o anexo continua no Storage. A etapa `contas` (specs 0011 e 0012) e a etapa `retencao` (specs 0008 e 0012) do `tique` entregam essas filas ao Auth Admin e ao Storage, pelo adaptador `lib/supabase/admin.ts` com `SUPABASE_SECRET_KEY`.
+
+**Diagnóstico.**
+
+```sql
+-- O que as duas etapas gravaram nas últimas execuções do tique.
+select inicio_em, resultado, detalhes->'etapas'->'contas' as contas, detalhes->'etapas'->'retencao' as retencao
+from public.execucoes_job
+where nome = 'tique'
+order by inicio_em desc
+limit 10;
+
+-- Filas: pedidos de conta, pedidos de banimento, troca de e-mail e fatores, e pendências da LGPD.
+select 'convites' as fila, estado, envio_liberado, count(*) as qtd, min(criado_em) as mais_antiga, max(ultimo_erro) as erro
+from public.convites_usuario where estado in ('pendente', 'falhou') group by estado, envio_liberado
+union all
+select 'contas:' || tipo, estado, null, count(*), min(criado_em), max(ultimo_erro)
+from public.pendencias_contas where estado in ('pendente', 'falhou') group by tipo, estado
+union all
+select 'lgpd:' || tipo, case when tentativas >= 10 then 'esgotada' else 'pendente' end, null, count(*), min(criado_em), max(ultimo_erro)
+from public.pendencias_lgpd_externas where concluida_em is null group by tipo, tentativas >= 10;
+```
+
+| Resultado | Causa provável |
+| --- | --- |
+| `contas` com `situacao = 'sem_adaptador'` ou `resultado = 'desligada'` | Versão anterior à 0.11.0, ou deploy sem o adaptador: nada é reservado e os pedidos esperam na fila |
+| `contas` com `convites_falha` ou `pedidos_falha` e `ultimo_erro` igual para todos (por exemplo `invalid_credentials`, `not_admin`, `AuthRetryableFetchError`) | `SUPABASE_SECRET_KEY` errada ou revogada, ou o Auth fora do ar. O `ultimo_erro` é o `code` curto do Auth, nunca a mensagem |
+| Só `contas:trocar_email` com `sem_provedor_de_email` ou `email_<codigo>` | Sem `EMAIL_PROVEDOR_CHAVE_API` e `EMAIL_REMETENTE_PADRAO` (o link da troca sai pelo provedor da instalação, spec 0012) ou o provedor recusando (RB-05) |
+| `convites` `pendente` com `envio_liberado = false` | Importação por CSV confirmada sem "enviar convites": o pedido espera a liberação pelo administrador (`liberar_convites`), não é falha |
+| `over_email_send_rate_limit` | Limite de e-mail do Auth do projeto: o convite e o link de senha saem pelo Auth, não pelo provedor da instalação |
+| `estado = 'falhou'` | Cinco tentativas sem sucesso: a linha sai da fila até o administrador reenviar (convite) ou pedir de novo (banimento, troca, MFA) |
+| `retencao` com `pendencias_falha`, ou `lgpd:` com `esgotada` (dez tentativas, a pendência sai da fila) | Mesmas causas do Auth para `auth_anonimizar`; para `storage_remover`, bucket ou caminho inexistente |
+| `retencao` com `pendencias_sem_adaptador` | Pendência de Storage sem bucket (foto do perfil antes do bucket existir): continua na fila por desenho |
+
+**Ação.** Corrigir a causa (chave no painel da Vercel e redeploy, RB-12; provedor de e-mail, RB-05; limite do Auth no painel do Supabase). As linhas `pendente` voltam a sair no próximo tique sozinhas. Convite `falhou`: reenviar pela ação `reenviarConvite` (volta do zero, `envio_liberado = true`). Pedido de conta `falhou`: o administrador refaz a ação (desativar de novo pede o banimento de novo; a troca de e-mail e o MFA são pedidos de novo). Nunca chamar o Auth Admin à mão para "adiantar": a fila conclui a linha e o próximo tique repetiria a chamada.
+
+**Verificação.** `detalhes->'etapas'->'contas'` com `convites_ok` ou `pedidos_ok` e sem falha; a consulta das filas sem linha `pendente` mais antiga que 5 minutos (fora as retidas da importação); a pessoa recebe o link; no painel do Supabase (Authentication), a conta desativada aparece banida e a anonimizada com o endereço `anonimizado+<id>` do domínio `.invalid`.
+
+**Comunicação.** Administradores da instalação: quais pessoas não receberam convite ou link e quando a fila voltou. Se uma conta desativada continuou entrando no período, avisar o contato técnico (o corte de sessões no banco vale mesmo sem o banimento no Auth, spec 0011).
+
 ## 4. Matriz de runbooks
 
 | ID | Runbook | Gravidade típica | Quem executa | Fase |
@@ -414,12 +456,14 @@ Separar: laço de configuração (ex.: alerta que oscila sem deduplicação), to
 | RB-11 | Reset da demonstração | Baixa | Automático, operador na falha | MVP |
 | RB-12 | Rotação de segredos | Planejada ou crítica | Operador | MVP |
 | RB-13 | Integração abusiva | Alta | Administrador da instalação e operador | MVP (desativação manual), Fase 2 (automática) |
+| RB-14 | Pedidos de conta ou pendências da LGPD parados | Alta (desativada ainda entra no Auth) ou média | Operador e administrador da instalação | MVP |
 
 ## 5. Dependências deste documento
 
 | Assunto | Documento | O que conferir |
 | --- | --- | --- |
-| Mecanismo de agendamento e tabela de execuções | ADR 0020, `10-system-design/filas-jobs-e-sla.md` (SD-107, SD-132) | RB-04, RB-05, RB-11 |
+| Mecanismo de agendamento e tabela de execuções | ADR 0020, `10-system-design/filas-jobs-e-sla.md` (SD-107, SD-132) | RB-04, RB-05, RB-11, RB-14 |
+| Etapas `retencao` e `contas`, adaptador do Auth Admin | specs 0008, 0011 e 0012 (`lib/casos-de-uso/jobs/`, `lib/supabase/admin.ts`) | RB-14 |
 | Nomes de tabelas (`fila_envios`, `entregas_webhook`, `entregas_recebidas`, `execucoes_job`, `notas_privadas`) | `05-dados/modelo-de-dados.md` | Consultas SQL |
 | Desativação de usuário encerra sessões | `06-acessos-e-administracao/` | RB-09 |
 | Limites e desativação automática de origens e destinos | `07-integracoes/` (RN-550 a RN-599) | RB-06, RB-13 |

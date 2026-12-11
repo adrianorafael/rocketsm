@@ -38,7 +38,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 
 - Nomes de tabelas, colunas, funções, variáveis e arquivos em **português**.
 - Camadas da ADR 0025: `app/` (Route Handlers, páginas, Server Actions) chama `lib/casos-de-uso/`; o caso de uso recebe um `ContextoExecucao` (SD-006) com `dados` criado por `criarAcessoDados(cliente)`; `lib/dominio/` é puro (não importa Next, Supabase nem `lib/dados`); só `lib/dados/` fala com o banco. O lint recusa as importações erradas.
-- No lugar do `lib/db.ts` da skill: `lib/dados/` (consultas) e `lib/supabase/servidor.ts` (cliente com a chave publishable e cookies). Cliente admin e secret key só em jobs, scripts e `lib/supabase/admin.ts` (ainda não existe).
+- No lugar do `lib/db.ts` da skill: `lib/dados/` (consultas) e `lib/supabase/servidor.ts` (cliente com a chave publishable e cookies). Cliente admin e secret key só em jobs, scripts e `lib/supabase/admin.ts` (spec 0012), que só `lib/casos-de-uso/jobs/dependencias.ts` monta.
 - Nenhum `process.env` fora de `lib/env.ts` (CT-031). Variável nova entra no esquema, no `.env.example` e no painel no mesmo commit.
 - Servidor usa `getClaims()`, nunca `getSession()` (CTRL-024, CT-033).
 - Log só por `lib/observabilidade` (`log.info('modulo.acao', {...})`), com a lista fechada de campos da SD-080. `console` é recusado pelo lint fora dali.
@@ -88,7 +88,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - O corte de sessões (RF-349) mora em `privado.usuario_ativo()`: a sessão vale só se começou depois de `perfis.sessoes_encerradas_em`, pelo menor `timestamp` do claim `amr` ou por `auth.sessions` (claim `session_id`), e falha fechada sem início. Toda RPC que tira acesso chama `privado.cortar_sessoes`. No ensaio, `teste.como_sessao(uid, inicio, sessao)` monta o claim; o stub de `auth.sessions` está em `qa/banco/stubs.sql`. A Prova 13 espera exatamente ADM14a a ADM14d.
 - O método `password` no `amr` de uma fixture SQL e os e-mails em testes TypeScript são acusados pelo `scan-secrets.sh` do pre-commit (conteúdo staged): marque a linha com `scan-secrets:allow (motivo)`.
 - Tarefa de tipo com extensão (incidente) inserida numa fixture precisa da extensão na mesma transação (`begin ... commit`): a conferência `conferir_extensao_tarefa` é adiada para o fim dela.
-- O Auth Admin só é chamado pela etapa `contas` do tique (`lib/casos-de-uso/jobs/contas.ts`, `PortaContasExterna`); enquanto `lib/supabase/admin.ts` não existir, a etapa grava `sem_adaptador` sem reservar nada e os pedidos esperam em `convites_usuario` e `pendencias_contas`.
+- O Auth Admin só é chamado pelas etapas `contas` e `retencao` do tique, pelo adaptador `lib/supabase/admin.ts` (`PortaContasExterna`, `PortaLgpdExterna`; spec 0012). Requisição de pessoa nunca fala com o Auth: a RPC grava o pedido em `convites_usuario` ou `pendencias_contas` e o tique entrega. Tipo novo de pedido entra em `privado.reservar_pedidos_de_conta` e no `switch` exaustivo de `jobs/contas.ts`; `privado.reservar_pendencias_contas` fica só com `banir` e `desbanir` (o código da 0.10.0 não sabe os outros). O comportamento real do Auth (reenvio, `email_exists`, troca segura de e-mail, fatores `@experimental`) está a verificar num projeto (PEND-060). Runbook: RB-14.
+- `perfis.email` segue o Auth pelo gatilho `trg_auth_users_sincronizar_email` em `auth.users` (spec 0012): a troca pedida pelo administrador só aparece no perfil quando a pessoa confirma. O gatilho pula o endereço `anonimizado+...` e o e-mail de outro perfil. No projeto hospedado, o gatilho em `auth.users` depende do dono das migrações (a verificar).
+- `privado.executar_retencao` e `privado.anonimizar_titular` foram recriadas por cópia inteira do corpo (20261212100200 e 20261212100300): mudar uma exige partir da última cópia, não da migração da spec 0008. A anonimização limpa também departamento, localização, corte de sessões, convites (pelo id e pelo e-mail antigo) e trocas pendentes; a Prova 14 espera exatamente CNT14a a CNT14f.
+- `desativar_usuario` repassa as aprovações antes de contar as pendências: `aprovacoes_pendentes` da resposta são as que ficaram sem substituto. O substituto sempre substitui quando existe (o efeito do nível só roda numa decisão), e sem substituto a APR continua pendente com aviso aos administradores (spec 0012, divergências 1 a 3).
+- No `contas.sql`, o e-mail de fixture sai de `teste.em('nome')` (com `chr(64)`, no schema `teste` e executável por todos): `pg_temp` não é visível para `authenticated`, e o `@` literal num `.sql` staged é acusado pelo `scan-secrets.sh`. Linha de SQL com o padrão `anonimizado+%@feedsm.invalid` leva `scan-secrets:allow`.
 
 ## Comandos
 
@@ -98,8 +102,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1579 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # treze provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1639 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # catorze provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

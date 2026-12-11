@@ -1,5 +1,5 @@
-// Adaptador do Auth Admin e do Storage (spec 0012: RF-V01 a RF-V05; CT-V01
-// e CT-V02). Cliente simulado com a forma de `ClienteAuthAdmin`; o
+// Adaptador do Auth Admin e do Storage (spec 0012: RF-V01 a RF-V05;
+// CT-V04). Cliente simulado com a forma de `ClienteAuthAdmin`; o
 // comportamento do Auth de verdade fica a verificar num projeto (PEND-060).
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';
@@ -59,7 +59,7 @@ async function porta(cliente: ReturnType<typeof clienteFalso>['cliente'], email:
 
 const PEDIDO = { email: 'ana@exemplo.invalid', nome: 'Ana', usuarioId: null } as const; // scan-secrets:allow (fictício)
 
-describe('criarPortaContas: criarConta (CT-V01)', () => {
+describe('criarPortaContas: criarConta (CT-V04, RF-V02)', () => {
   test('convite usa inviteUserByEmail com o destino de redefinição de senha', async () => {
     const f = clienteFalso();
     expect(await (await porta(f.cliente)).criarConta({ ...PEDIDO, modo: 'convite' })).toBe('auth-1');
@@ -97,7 +97,7 @@ describe('criarPortaContas: criarConta (CT-V01)', () => {
   });
 });
 
-describe('criarPortaContas: banir, desbanir, trocar e-mail e fatores (CT-V02)', () => {
+describe('criarPortaContas: banir, desbanir, trocar e-mail e fatores (CT-V04, RF-V03, RF-V08, RF-V09)', () => {
   test('banir e desbanir pelo ban_duration', async () => {
     const { BANIMENTO } = await import('@/lib/supabase/admin');
     const f = clienteFalso();

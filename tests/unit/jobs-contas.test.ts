@@ -1,6 +1,6 @@
 // Etapa `contas` do tique e repositório da fila de contas (spec 0011:
-// RF-U12; CT-U13; spec 0012: RF-V02, troca de e-mail e fatores). Repositório em memória com a semântica das funções de
-// privado; as regras do SQL em si estão provadas em qa/banco/administracao.sql
+// RF-U12; CT-U13; spec 0012: RF-V04; CT-V05). Repositório em memória com
+// a semântica das funções de privado; as regras do SQL em si estão provadas em qa/banco/administracao.sql
 // (ADM06 e ADM07).
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';

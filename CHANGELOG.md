@@ -16,6 +16,31 @@ tag do Git.
 - Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): 54 dos 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. J-01, J-02 e J-04 navegáveis; J-03 falta.
 - Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-054).
 
+## [0.11.0] - 2026-12-11
+
+### Adicionado
+- Adaptador do Auth Admin e do Storage em `lib/supabase/admin.ts` (spec 0012), montado só pelo tique: a etapa `contas` passa a criar a conta (convite do Auth ou conta confirmada com link de definição de senha, conforme `instalacao.convites_ativos`), reenviar o link quando a conta já existe, banir e desbanir; a etapa `retencao` anonimiza a conta no Auth e remove o objeto do Storage. Os pedidos que esperavam desde a 0.10.0 saem no primeiro tique.
+- Troca de e-mail pelo administrador: o link de confirmação do Auth vai ao novo endereço pelo provedor de e-mail da instalação, e o perfil só muda quando a pessoa confirma.
+- Redefinição do MFA de outra pessoa (RN-504), com o segundo fator de quem pede: corta as sessões e remove os fatores no Auth.
+- Importação de pessoas por CSV (RF-323): prévia com o motivo por linha ("Linha 14: e-mail inválido"), até 2.000 linhas e 512 KB, modos "criar" e "criar e atualizar", papel amplo só com confirmação, convites retidos até a liberação. Server Actions `trocarEmailUsuario`, `redefinirMfaUsuario`, `previaDaImportacao`, `importarUsuarios` e `liberarConvites`.
+- Runbook RB-14 (pedidos de conta ou pendências da LGPD parados) e as etapas `retencao` e `contas` nos documentos de operação e observabilidade (PEND-065).
+
+### Mudado
+- Desativar uma pessoa repassa as aprovações pendentes dela (RN-417, RN-511): ao delegado vigente, senão ao gestor, ao aprovador substituto do item ou ao coordenador do grupo padrão (na mudança, aos gestores de mudança), com prazo novo. Sem substituto, a aprovação continua pendente e os administradores são avisados. O aviso da desativação diz quantas foram repassadas e quantas ficaram sem substituto.
+- O pedido de conta encerrado (cancelado, aceito, ou de pessoa desativada ou anonimizada) é apagado depois de 30 dias pela retenção, na categoria nova `convites_encerrados`.
+- A anonimização passa a limpar o departamento, a localização e o corte de sessões do perfil, apagar os convites e as trocas de e-mail pendentes da pessoa e tirá-la da gestão de departamentos.
+
+### Segurança
+- A secret key só é usada pelo adaptador, montado em `lib/casos-de-uso/jobs/dependencias.ts`; nenhuma requisição de pessoa chega ao Auth Admin. O erro do Auth vira o `code` curto na fila, nunca a mensagem, o e-mail ou o link.
+- Nem o link nem os endereços da troca de e-mail vão ao log ou à trilha; a chave de idempotência do e-mail é um hash.
+- A Prova 14 mostra que, sem a migração `20261212100300`, a anonimização deixa nome e e-mail no convite.
+
+### Migrações
+- `20261212100000_amplia_pedidos_de_conta.sql`: `pendencias_contas.novo_email` e os tipos `trocar_email` e `remover_fatores`; `convites_usuario.origem` e `envio_liberado` (padrão `true`, nada muda para as linhas existentes); `privado.reservar_pendencias_contas` passa a devolver só `banir` e `desbanir` (o código da 0.10.0 continua certo) e `privado.reservar_pedidos_de_conta` nova; gatilho `trg_auth_users_sincronizar_email` em `auth.users`; RPCs `trocar_email_usuario`, `redefinir_mfa_usuario`, `liberar_convites` e `importar_usuarios`. Os `delete from` estão nos corpos das funções (troca de e-mail anterior), não rodam na migração. Aditiva.
+- `20261212100100_repassa_aprovacoes_de_desativado.sql`: `privado.repassar_aprovacoes` e `public.desativar_usuario` com a mesma assinatura. Aditiva.
+- `20261212100200_retem_convites_encerrados.sql`: categoria `convites_encerrados` (30 dias) e `privado.executar_retencao` com a mesma assinatura. O `delete from` roda só na retenção. Aditiva.
+- `20261212100300_completa_anonimizacao.sql`: `privado.anonimizar_titular` com a mesma assinatura. Os `delete from` rodam só na anonimização. Aditiva.
+
 ## [0.10.0] - 2026-12-10
 
 ### Adicionado

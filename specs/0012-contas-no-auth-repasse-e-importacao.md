@@ -186,7 +186,7 @@ RF-V16 (PEND-064)
 | Caso | Cobre | Tipo | Onde |
 | --- | --- | --- | --- |
 | CT-V01 | RF-V12: leitor de CSV (aspas, BOM, CRLF, cabeçalho, limites, repetidos) e as frases da prévia e do relatório | Unitário | `tests/unit/administracao-importacao.test.ts` |
-| CT-V02 | RF-V08, RF-V09: decisões de troca de e-mail e de MFA com as mensagens | Unitário | `tests/unit/administracao-dominio.test.ts` |
+| CT-V02 | RF-V07 a RF-V09: o texto da troca de e-mail, o aviso do repasse e as entradas Zod | Unitário | `tests/unit/administracao-importacao.test.ts` |
 | CT-V03 | RF-V07 a RF-V11, RF-V14: dados, casos de uso e Server Actions com o cliente simulado | Unitário | `tests/unit/administracao-contas.test.ts` |
 | CT-V04 | RF-V01 a RF-V03, RF-V05: adaptador com o cliente do Auth simulado (convite, cadastro, conta existente, reenvio, banir, desbanir, troca de e-mail com e sem provedor, fatores, anonimização, Storage) | Unitário | `tests/unit/supabase-admin.test.ts` |
 | CT-V05 | RF-V04: etapa `contas` com os quatro tipos | Unitário | `tests/unit/jobs-contas.test.ts` |
@@ -227,6 +227,12 @@ Preenchidas no fim da implementação (seção "Desvios na implementação" e re
 ## Desvios na implementação
 
 1. **Sem variável nova.** O pedido previa uma variável nova para a secret key; `SUPABASE_SECRET_KEY` já existe em `lib/env.ts`, no `.env.example` e na SD-066 desde a spec 0001, obrigatória. O adaptador a lê de `env`; nada foi duplicado.
+2. **O caso CT-V02 mudou de arquivo.** As mensagens novas, o texto da troca de e-mail e as entradas Zod são provados em `tests/unit/administracao-importacao.test.ts`, junto do leitor, e não em `administracao-dominio.test.ts`: o arquivo da spec 0011 fica como estava.
+3. **"Igual ao atual" decidido no caso de uso.** O banco recusa o e-mail inválido e o igual ao atual com o mesmo 22023; para dar a mensagem certa, o caso de uso lê a ficha e recusa o igual antes de chamar a RPC, e o 22023 do banco vira "Informe um e-mail válido.".
+4. **Sem provedor de e-mail, a troca fica na fila.** Sem `EMAIL_PROVEDOR_CHAVE_API` e `EMAIL_REMETENTE_PADRAO`, o pedido `trocar_email` falha com `sem_provedor_de_email` e vai a `falhou` depois de cinco tentativas, como qualquer falha da fila (RB-14). O texto do e-mail é simples e fixo em `lib/dominio/administracao/contas.ts` até os modelos de mensagem (RF-340, spec 0013).
+5. **Reenviar o convite também o libera.** `public.reenviar_convite` passou a gravar `envio_liberado = true`: o administrador que reenvia um convite retido da importação quer que ele saia.
+6. **Treze categorias de retenção no ensaio da LGPD.** `qa/banco/lgpd.sql` contava doze categorias (LGP02a, LGP04k, LGP04l); com `convites_encerrados` são treze, e as três verificações foram atualizadas, sem mudar o que provam.
+7. **A ação lê o arquivo até o teto mais um byte.** `previaDaImportacao` e `importarUsuarios` recebem o `File` no campo `arquivo` e o leem com `slice(0, 512 KiB + 1)`: o arquivo maior é recusado pelo domínio com a mensagem de tamanho, sem ler o resto. O limite do corpo da Server Action (1 MB) continua o teto de fora.
 
 ## Rastreabilidade com os requisitos de produto
 

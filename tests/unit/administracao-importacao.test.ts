@@ -1,6 +1,6 @@
 // Domínio da spec 0012: leitor do CSV de pessoas, prévia, decisão e
-// relatório (RF-V10 a RF-V13; CT-V06), o texto da troca de e-mail (RF-V08)
-// e as mensagens novas da administração. Domínio puro, cobertura de 100%.
+// relatório (RF-V10 a RF-V13; CT-V01), o texto da troca de e-mail (RF-V08)
+// e as mensagens novas da administração (CT-V02). Domínio puro, cobertura de 100%.
 import { describe, expect, test } from 'vitest';
 import { mensagemDeTrocaDeEmail } from '@/lib/dominio/administracao/contas';
 import { EsquemaImportacao, EsquemaLiberarConvites, EsquemaTrocarEmail } from '@/lib/dominio/administracao/entradas';
@@ -34,7 +34,7 @@ describe('lerRegistros', () => {
   });
 });
 
-describe('lerCsvDePessoas (CT-V06)', () => {
+describe('lerCsvDePessoas (CT-V01)', () => {
   test('lê as oito colunas em qualquer ordem, com BOM, e normaliza', () => {
     const cab = 'PAPEIS;email;nome;cargo;departamento;localidade;email_gestor;grupos';
     const r = lerCsvDePessoas(`﻿${cab}\n"agente, coordenador";Ana${A}Exemplo.Invalid; Ana Lima ;Analista;TI;SP;Gestor${A}Exemplo.invalid;"Rede, Campo ,"`);
