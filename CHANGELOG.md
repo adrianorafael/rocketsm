@@ -20,6 +20,32 @@ tag do Git.
 - Protótipo HTML, ressalvas do G4 (`docs/11-design/revisao-fidelidade-g4.md`, PEND-080 a PEND-085): anel de foco nos campos de busca e no "Adicionar pessoa"; sem rolagem lateral de 360 a 1440 px (navegação recolhida de 1024 a 1279, gaveta abaixo de 1024, células que quebram linha); nota privada e bloco de segredo com tracejado de 2 px e `EditorNotaMovel` abaixo de 768 px; aba Atividade dos avisos, X do diálogo do token, faixa da TELA-038, erro único da TELA-123 e cartão da TELA-017; 360 do portal, da fila, do calendário e das entregas como o Figma; axe-core sem violação nos 63 quadros em 360, 1280, claro e escuro. Segue também as correções da Designer no Figma (P-120 a P-123).
 - `docs/11-design/fidelidade-fase-4.md` com a medida refeita depois das correções e os pontos que o parecer do G4 apontou (PEND-087); frase do `data-interacao` no `prototipo-html/README.md`.
 
+## [0.12.0] - 2026-12-11
+
+### Adicionado
+- Configuração da instalação e do processo no servidor, ainda sem tela (spec 0013): parâmetros gerais com faixa por chave (prazo de confirmação do INC de 1 a 10 dias úteis, anexo até 25 MB, lista de tipos MIME sem conteúdo ativo, itens por página de 10 a 100, carrinho de 1 a 90 dias, janela da nota de 1 a 60 minutos) e o fuso padrão; matriz de prioridade editável inteira, com trava pelo hash e histórico de versões (a de fábrica é a versão 1); rótulos dos estados e motivos de espera (ativação e pausa do SLA) sem mudar o código; códigos de resolução e motivos de cancelamento novos ou editados; categorias por tipo de registro até três níveis e serviços com grupo de suporte, dono e lista de sistemas; checklist de go-live com sete itens automáticos e seis confirmados com nome e data, e a conclusão só com tudo aprovado; canal do Teams por grupo com a URL cifrada. Casos de uso em `lib/casos-de-uso/administracao/configuracao.ts` e dezenove Server Actions em `app/_acoes/configuracao.ts`.
+- `lib/cifragem.ts`: AES-256-GCM na aplicação (ADR 0023), nonce aleatório de 12 bytes, AAD `<tabela>:<coluna>:<id>`, chave atual na gravação e atual ou anterior na leitura.
+
+### Mudado
+- Todas as listas editáveis do painel (estados, motivos de espera, códigos de resolução, motivos de cancelamento, categorias e serviços) ganham `atualizado_em`: a gravação com a versão antiga é recusada com "Outra pessoa alterou esta configuração. Recarregue para ver a versão atual." (RN-533).
+- Categoria nova ou movida respeita o tipo do pai, pai ativo, nenhum ciclo e três níveis contando a subárvore; não se desativa categoria com subcategoria ativa; categoria sensível exige grupo de atendimento ativo. Serviço exige grupo de suporte de atendimento ativo e dono ativo quando eles mudam.
+
+### Segurança
+- O valor de cada parâmetro é conferido por gatilho que vale também para o dono do banco (Prova 15). Chave nova só por migração, com a regra em `privado.parametro_invalido`.
+- A URL do Teams é conferida antes de cifrar (`https`, sem usuário e senha, sem porta fora da 443, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado, IPv6 e IPv4 mapeado incluídos) e só os quatro últimos caracteres ficam em claro. Nenhuma RPC devolve a URL ou o texto cifrado; a trilha grava a ação sem valor e a sessão não lê as colunas do canal.
+- A sessão não grava direto em nenhuma tabela de configuração: toda escrita é RPC `security definer` de administrador ativo com MFA satisfeito.
+- O checklist de go-live lê "permite demonstração" de `instalacao.permite_demo`, que a sessão não lê nem grava, e não do parâmetro de quem chama: um administrador pela Data API não aprova o item nem conclui o go-live numa instalação que permite demonstração (Prova 16).
+
+### Migrações
+- `20261213100000_amplia_configuracao_de_processo.sql`: regras com porta TypeScript em `privado`; `atualizado_em` com padrão `now()` em seis tabelas; `servicos.sistemas` (padrão vazio), `grupos.canal_teams_url_final` e `instalacao.go_live_concluido_em` (anuláveis, fora do grant de leitura); tabelas `versoes_matriz_prioridade` (com a matriz atual como versão 1) e `confirmacoes_go_live` com RLS e as restritivas de MFA e de demonstração; gatilhos de guarda de categoria e serviço e de trilha. Aditiva e idempotente.
+- `20261213100100_cria_rpcs_de_configuracao.sql`: as dezenove RPCs da spec 0013 e `privado.fatos_go_live`. O `delete from` está no corpo de `confirmar_item_go_live` (desfazer a confirmação), não roda na migração. Aditiva.
+- `20261213100200_protege_parametros.sql`: gatilho `trg_parametros_conferir`. Os valores de fábrica passam na regra; uma instalação que tenha gravado valor fora da faixa direto no banco continua lendo o valor, mas não grava outro fora da faixa. Aditiva.
+- `20261213100300_adiciona_permite_demo_da_instalacao.sql`: `instalacao.permite_demo boolean not null default true`, sem grant para `anon` nem `authenticated`. O padrão falha fechado: o go-live não conclui até o provisionamento gravar `false` (`update public.instalacao set permite_demo = false where id;`, em `docs/08-processos/provisionamento-por-empresa.md`). Aditiva.
+- `20261213100400_le_permite_demo_do_banco.sql`: `privado.fatos_go_live` lê a coluna; `p_permite_demo` das RPCs fica na assinatura sem efeito. Mesma assinatura.
+
+### Testes
+- 67 arquivos e 1141 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/configuracao` incluído. Ensaio do banco com 48 migrações e 1832 verificações (193 de `qa/banco/configuracao.sql`). Provas 15 e 16 novas.
+
 ## [0.11.0] - 2026-12-11
 
 ### Adicionado
