@@ -145,7 +145,7 @@ Nenhuma migração. Leituras novas sob a RLS da sessão, só para a TELA-018:
 
 Em 2026-12-11, no worktree da implementação, depois do merge da ponta da base:
 
-- `npm run lint`, `npm run typecheck`, `npm test` (81 arquivos, 1516 casos) e `npm run build`: limpos. Cobertura do domínio em 100% (linhas, ramos, funções, instruções).
+- `npm run lint`, `npm run typecheck`, `npm test` (82 arquivos, 1533 casos, já com a base 0.16.1) e `npm run build` (com o ambiente fictício da CI): limpos. Cobertura do domínio em 100% (linhas, ramos, funções, instruções).
 - `npm run test:e2e`: 1167 verificações, 0 falha, três rodadas seguidas sem a falha de `document-title` (PEND-169). Capturas das telas novas nas quatro variantes no relatório.
 - Prova de que o e2e falha sem cada correção de acessibilidade (uma compilação por grupo de sabotagens): sem `autoFocus` no E-mail, sem `aria-describedby` no código, sem foco no título do link enviado e sem foco no campo com erro da senha nova, 4 falhas de cada (uma por variante, 21 no total com um `document-title` que motivou a espera nova); sem a largura mínima do link de acesso, 8 falhas ("Sair" com 25 px); sem o aviso da PEND-167, 12 falhas; sem o empilhamento do cartão do item a 360, 2 falhas.
 - `npm run scan`, `npm audit --omit=dev --audit-level=critical` e a busca por travessão: limpos.
