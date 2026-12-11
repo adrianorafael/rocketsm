@@ -17,6 +17,15 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 | PEND-052, crachá do carrinho | feito | ligação de `carrinho-contagem` e `com-contagem` nas variantes `72:3607`, `72:3632` e `72:3657` do `CabecalhoPortal` (`10:833`); 0 instância divergente na página 05 |
 | Varredura | feita | 0 sobreposição entre quadros de topo nas páginas 05 e 06; protótipos com 2, 3 e 1 pontos de partida e 32, 75 e 21 interações nas páginas 05, 06 e 07; 0 travessão em `docs/11-design` |
 
+Decisões de design pendentes do G4, feitas em 2026-12-11:
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| PEND-098, caminho para o payload na TELA-245 a 360 | feito | botão `Ver payload` em cada cartão de `126:22630` (`216:24444`, `216:24448`, `216:24452`, `216:24456`, `216:24460`); quadro novo `216:24514`, payload em tela cheia; interações ligadas na página 07 (21 para 28, ponto de partida da J-04 sem mudança). O cartão inteiro como link fica só como solução provisória do HTML (`../telas-administracao-e-relatorios.md`, seção 7) |
+| PEND-089, alvo de remover pessoa da TELA-014 | feito | `SeletorPessoa` `72:2654`: alvo `remover` de 32 x 32 (`216:43047` a `216:43050`) e 12 px entre fichas, 44 px de área efetiva (`../telas-portal-acesso-e-sistema.md`, seção 6) |
+
+Premissas propostas nessas decisões: P-150, a 360 a ação de ver o payload é um botão `Ver payload` visível em cada cartão de entrega, e o payload abre em tela cheia; P-151, o botão de remover de uma ficha de pessoa tem alvo de 32 x 32 e 12 px de espaço até a próxima ficha, o que dá 44 px de área efetiva.
+
 Premissas propostas no G4 (para registro em `docs/00-controle/lacunas-e-premissas.md`, que só se edita com pedido explícito): P-120, o cargo exibido de Juliana Prado no atendimento é "Coordenadora de grupo" (forma curta "Coordenadora" aceita onde o espaço é menor); P-121, em 360 o calendário de mudanças não tem `Semana`, `Filtros` fica na linha de navegação e `Registrar mudança` ocupa a largura toda abaixo dela; P-122, diálogo em 360 abre em tela cheia (quadro de 360 x 760); P-123, o crachá do carrinho segue sempre as propriedades `carrinho-contagem` e `com-contagem` e some com o carrinho vazio. Fica aberto: a propriedade `portal` do `CabecalhoPortal` só está ligada em uma das nove variantes.
 
 **Situação anterior (2026-12-10): portão G3 aprovado com ressalvas (`../revisao-g3.md`) e etapa 3B-5 (correção das ressalvas) concluída** pela designer no Opus (P-053). O que foi feito por achado está em `../revisao-g3.md`, seção "Correções da Designer". Resumo:
