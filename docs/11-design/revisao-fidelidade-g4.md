@@ -378,3 +378,91 @@ Fechamentos propostos:
 - **PEND-051:** fechada pela seção 5.2.
 - **PEND-053:** fechada pela decisão da seção 5.2; a correção fica na PEND-086.
 - **PEND-056:** fechada pela seção 5.3, salvo o calendário de 360, que passa para a PEND-084 com o resto da execução.
+
+## 7. Reconferência
+
+- Data: 11/12/2026, sobre o `45625cb`. O autor corrigiu as ressalvas nos commits `a1b205f` a `94e72d8`; o resumo dele está em `docs/00-controle/pendencias.md` (PEND-080 a 085, 087 e 089).
+- Método: os meus próprios scripts e medidas, refeitos do zero, fora do repositório. Não usei os números do autor. O Figma foi capturado de novo, porque a Designer também mudou quadros (PEND-086). Nada instalado; HTML, Figma e `docs/00-controle` sem edição.
+
+### 7.1 Resultado por pendência
+
+| Pendência | Situação | Evidência |
+| --- | --- | --- |
+| PEND-080, foco (achado 1) | **Confirmada** | Nenhum `outline:none` inline nos 63 arquivos. Percorri todo controle por Tab desde o "Ir para o conteúdo", nos 63 arquivos, em quatro modos (1280 claro, 1024 claro, 768 escuro e 360 escuro): 1.420, 1.420, 948 e 893 paradas, e todas mudam o contorno, a sombra, a borda ou o fundo do controle ou do contêiner. A única "falha" do script é o próprio link de pulo, que serviu de ponto de partida e aparece ao receber o foco. Capturas da busca do portal (TELA-010) e da busca da barra superior (TELA-101) com o anel de 2 px |
+| PEND-081, rolagem lateral (achado 2) | **Confirmada, com ressalva** | `scrollWidth` do documento igual à janela nos 63 arquivos, nas 11 larguras (360, 767, 768, 900, 1023, 1024, 1279, 1280, 1300, 1366 e 1440), claro e escuro: 0 de 1.386. A TELA-226 a 1280 cabe no cartão e as células quebram linha como no Figma (3,18%). Mas uma medida nova, de conteúdo que passa da borda da própria caixa, acha três casos que a medida da janela não vê (achado 20) |
+| PEND-082, nota privada (achados 3 e 13) | **Confirmada a 360 e a 1280; falha de 768 a cerca de 815 px** | Tracejado de 2 px no editor, nas notas e no bloco do segredo (estilo computado). A 360 (`47:19809`), o editor segue o `EditorNotaMovel`: aviso completo com cadeado, botões de 44 px e Salvar na largura toda, dentro da borda. De 768 a 815 px, o aviso sai do editor (achado 20) |
+| PEND-083 (achados 4, 5, 16 e 17) | **Confirmada** | As 128 reações do Figma clicadas de novo: a 1280, 125 certas. As 3 que sobram são as já explicadas: o REQ0001024, refeito por clique, leva à TELA-018; e as duas abas atrás do modal do token. As abas Atividade de `114:61087` e `114:61694` levam a `47:17896`. O diálogo do token tem o X "Fechar" para as entregas. `122:14715`: faixa acima do título, como no Figma (3,42%). `114:62233`: uma frase de erro só, a do campo Grupo, como no Figma atual. TELA-017 (`44:3889`): etiqueta de estado à direita e Anterior desabilitado preenchido (2,38%) |
+| PEND-084, 360 (achados 6 e 7, seção 5.3) | **Confirmada, salvo um ponto** | TELA-014 a 360 (`39:4380`): Solicitar agora e Adicionar ao carrinho empilhados na largura toda, dentro do cartão. A faixa pior continua em y 1560 por deslocamento vertical, não por leiaute. TELA-101 a 360 (`41:2796`): Selecionar, "Ordenado por prazo de SLA", "Incidente grave", contador de tarefas, "Novo, sem responsável" e número em código, como no Figma. TELA-022 a 360 (`45:13966`, quadro refeito): 0,94%, com o ícone vermelho. Calendário de 360 (`55:16856`, desenhado agora): Filtros e Registrar mudança no lugar do Figma. Os seis fluxos passam de novo por clique, os 16 diálogos a 1280 e a 360 também (Esc e Tab), e o menu de 360 abre, fecha com Esc e devolve o foco. A exceção é a TELA-245 a 360 (achado 21) |
+| PEND-085, axe-core e alvos (achados 8 e 9) | **Confirmada** | axe-core 4.14.1 nos 63 arquivos em 1280 e 360, claro e escuro: 0 violação nas 252 execuções. Ficam 76 casos de contraste "incompleto" em 17 arquivos, só a 360, e o mesmo número nos dois temas. São abas que rolam para fora da janela e texto por trás de diálogo aberto; o axe não acha o fundo, não é falha. Alvos medidos pela área que responde ao toque (`elementFromPoint` a partir do centro), não pela caixa. Fechar aviso, remover anexo e remover filtro dão 44 x 44 px; o link de volta da trilha passa de 44 px; os botões de remover pessoa da TELA-014 dão 44 x 32 px, acima dos 24 px da WCAG 2.5.8 (a exceção da PEND-089). Os links de texto de 20 px de altura ("Abrir REQ0001024", números de registro) ficam no mínimo da WCAG pelo espaçamento; não eram ressalva |
+| PEND-087, relatório e README | **Confirmada em parte** | O `fidelidade-fase-4.md` retira o D-05, corrige rolagem, foco e contraste e traz os números novos. A frase do `data-interacao` no `README.md` do protótipo está certa. O relatório repete, porém, a medida que deixou passar o achado 20 (só `scrollWidth` do documento), e diz que a 360 da TELA-245 "o detalhe fica em Ver payload", o que não é verdade (achado 21) |
+| PEND-089, exceções | De acordo | Remover pessoa a 44 x 32 px de área efetiva e caixa desmarcada preenchida no escuro: baixas, decisão da Designer |
+
+### 7.2 Quadros olhados de novo contra o Figma atual
+
+| Quadro | Tela | Modo | Pixels (>48) | Leitura |
+| --- | --- | --- | --- | --- |
+| `39:4380` | 014 | 360 | 13,95% | Botões em pilha, como no Figma; o resto é deslocamento vertical (o nome do anexo quebra em duas linhas) |
+| `44:3889` | 017 | 1280 | 2,38% | Confere |
+| `45:13966` | 022 | 360 | 0,94% | Confere |
+| `122:14715` | 038 | 1280 | 3,42% | Confere |
+| `47:17896` | 106 | 1280 | 7,65% | Confere; 6 px mais alto pelas bordas de 2 px, como o autor anota |
+| `47:19809` | 106 | 360 | 21,09% | Editor e aviso conformes. A 360, os rótulos "Resposta ao solicitante" e "Nota privada" quebram em duas linhas; no Figma cabem numa (achado 22). Atribuir e Mais ações ficam, pela seção 5.3 |
+| `114:61087` | 119 | 1280 | 12,90% | Confere; aba Atividade com destino e aviso no canto (D-06) |
+| `114:62233` | 123 | 1280 | 17,26% | Confere; diferença da posição do diálogo (D-01) |
+| `83:11742` | 226 | 1280 | 3,18% | Confere; tabela dentro do cartão |
+| `41:2796` | 101 | 360 | 14,18% | Confere com o Figma; o HTML acrescenta a linha Filtros, Salvar visão e kanban (seção 5.3) e mostra mais cartões |
+| `55:16856` | 110 | 360 | 12,51% | Estrutura e botões do Figma (achado 22) |
+| `126:22630` | 245 | 360 | olho | Cartões como no Figma, mas sem caminho para o payload (achado 21) |
+
+### 7.3 Achados novos
+
+**20. (Média) Conteúdo que sai da própria caixa entre 768 e 1024 px.**
+
+- Evidência: medi, nos 63 arquivos, todo filho que passa da borda de uma caixa com borda e sem rolagem própria, a 360, 768, 1024 e 1280.
+  - De 768 a cerca de 815 px, o editor de nota do INC0004512 (TELA-106, 119, 120, 123 e 132) tem 376 px. O aviso "Só a equipe de atendimento vai ver..." fica espremido numa coluna à direita dos botões e sai 39 px do tracejado a 768. Ele passa por cima da borda do cartão do Resumo. Na resposta ao solicitante, o aviso de quem recebe sai 66 px. A 820 px, já cabe.
+  - A 1024 px, o botão "Restaurar o exemplo" da TELA-228 sai 20 px do cartão do payload.
+  - A 768 px, o rótulo "Congelamento: fechamento contábil" do calendário passa 13 px da etiqueta.
+- Por que média: é o aviso de privacidade da nota (achado 3) que fica fora do lugar, numa faixa estreita de largura. A 360 e a 1280, que o Figma desenha, está certo.
+- Correção:
+  - Abaixo de cerca de 900 px, o aviso vai para a linha de baixo dos botões, como no `EditorNotaMovel`.
+  - Na TELA-228, as duas ações quebram linha.
+  - A etiqueta de congelamento quebra o texto.
+  - Medir de novo por caixa, não só pelo `scrollWidth` do documento.
+
+**21. (Média) TELA-245 a 360 sem caminho para o payload (J-04, passo 4).**
+
+- Evidência: a 360, a coluna Ações da tabela de entregas fica escondida. Os seis "Ver payload" de `tela-245-entregas.html` e `tela-245-falhas-24h.html` têm 0 x 0 px, e o cartão da entrega não é link. O clique das reações `126:22258` e `126:22742` para `126:23044` falha a 360; antes da PEND-084, passava. O quadro de 360 do Figma (`126:22630`) também não mostra o Ver payload. Por isso a decisão da seção 5.3 ("o detalhe já existe no diálogo") não vale como está.
+- Correção: o cartão da entrega abre o payload (link no cartão inteiro, com área de 44 px), ou o "Ver payload" fica visível no cartão. A Designer decide no Figma de 360; até lá, o HTML mantém o botão.
+
+**22. (Baixa) Diferenças de 360 que sobram.**
+
+- Na TELA-106 (`47:19809`), os rótulos do controle segmentado e o "Nota privada" do cabeçalho da nota quebram em duas linhas. No Figma ficam numa.
+- No calendário (`55:16856`):
+  - os ícones da legenda são cinza no HTML e coloridos (azul, vermelho, âmbar) no Figma;
+  - o congelamento vira uma faixa à parte no HTML, onde o Figma o põe no título do dia ("Qui, 10/12. Congelamento: fechamento contábil");
+  - o número da mudança é link azul no HTML e código cinza no Figma, com o cartão inteiro clicável.
+- Correção: no próximo passe do protótipo, como o Figma.
+
+### 7.4 Veredito atualizado
+
+**Aprovado com ressalvas**, agora sem nenhum achado alto aberto. As três altas do parecer (foco, rolagem lateral e nota privada) se confirmam corrigidas a 360 e a 1280, e a condição do parecer para a revisão humana está cumprida. Ficam abertas:
+
+- duas médias novas (achados 20 e 21);
+- uma baixa nova (achado 22);
+- as baixas da PEND-089;
+- a correção do relatório de fidelidade sobre a TELA-245 a 360 e sobre a medida por caixa.
+
+Nenhuma bloqueia a revisão humana do G4. As duas médias devem ser corrigidas antes da spec das telas 106 e 245.
+
+Texto proposto para o controle (não editei `docs/00-controle`):
+
+- **Registro de aprovações, linha G4, coluna de observação:** acrescentar "Reconferência em 11/12/2026 (seção 7 do parecer): altas corrigidas e confirmadas; PEND-080 a 085 confirmadas; PEND-087 em parte; dois achados médios novos (PEND-090 e 091)".
+- **PEND-080, 081, 082, 083, 084 e 085:** fechadas pela reconferência, com a ressalva da 081 e da 082 passada à PEND-090 e a da 084 à PEND-091.
+- **PEND-087:** fica aberta só para o relatório de fidelidade: medida por caixa e a TELA-245 a 360.
+- **Novas:**
+
+| ID | Item | Origem | Impacto | Quando |
+| --- | --- | --- | --- | --- |
+| PEND-090 | Conteúdo fora da caixa de 768 a 1024 px: aviso da nota privada e da resposta no editor do INC0004512 (768 a 815 px), "Restaurar o exemplo" da TELA-228 (1024 px), etiqueta de congelamento do calendário (768 px) | G4, reconferência, achado 20 | Aviso de privacidade fora do editor em tablet | Antes da spec da TELA-106 |
+| PEND-091 | TELA-245 a 360: caminho para o payload (cartão clicável ou Ver payload visível), no Figma `126:22630` e no HTML | G4, reconferência, achado 21 | Passo 4 da J-04 inalcançável a 360 | Antes da spec da TELA-245 |
+| PEND-092 | 360 da TELA-106 e do calendário: rótulos numa linha, ícones da legenda coloridos, congelamento no título do dia, número da mudança como código | G4, reconferência, achado 22 | Fidelidade visual | Próximo passe do protótipo |
