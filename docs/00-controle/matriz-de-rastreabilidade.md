@@ -14,39 +14,39 @@ Total: 256 requisitos, 218 no MVP.
 
 | RF | Título | Fase | Regras | Épico | Processos | Spec | Tela | Teste |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| RF-001 | Vários portais por instalação | MVP | RN-050, RN-051, RN-052, RN-536 | EP-04 | PA-01 | Fase 5 | TELA-010 | Fase 5 |
+| RF-001 | Vários portais por instalação | MVP | RN-050, RN-051, RN-052, RN-536 | EP-04 | PA-01 | spec 0015 (parcial) | TELA-010 | CT da spec 0015 |
 | RF-002 | Identidade visual por portal | MVP | RN-050, RN-536 | EP-04 | não se aplica | Fase 5 | TELA-010 | Fase 5 |
 | RF-003 | Portal público para navegação | MVP | RN-053, RN-054 | EP-04 | não se aplica | spec 0007 (parcial) | TELA-011 | CT da spec 0007 |
 | RF-004 | Login exigido para submeter, com retorno ao item | MVP | RN-055 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-001, TELA-011, TELA-014 | CT da spec 0007 |
-| RF-005 | Catálogo por portal com categorias | MVP | RN-052, RN-060 | EP-04 | não se aplica | spec 0007 (parcial) | TELA-010, TELA-013 | CT da spec 0007 |
-| RF-006 | Quem vê e quem solicita cada item | MVP | RN-057, RN-058, RN-059, RN-530 | EP-04 | não se aplica | spec 0007 (parcial) | TELA-013, TELA-031 | CT da spec 0007 |
+| RF-005 | Catálogo por portal com categorias | MVP | RN-052, RN-060 | EP-04 | não se aplica | spec 0007 (parcial), spec 0015 (parcial) | TELA-010, TELA-013 | CT da spec 0007, CT da spec 0015 |
+| RF-006 | Quem vê e quem solicita cada item | MVP | RN-057, RN-058, RN-059, RN-530 | EP-04 | não se aplica | spec 0007 (parcial), spec 0015 (parcial) | TELA-013, TELA-031 | CT da spec 0007, CT da spec 0015 |
 | RF-007 | Item sensível com restrição extra | MVP | RN-030, RN-031, RN-032, RN-115, RN-525 | EP-04 | não se aplica | Fase 5 | TELA-031 | Fase 5 |
-| RF-008 | Página do item de catálogo | MVP | RN-056, RN-057, RN-096, RN-310 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-013, TELA-014 | CT da spec 0007 |
-| RF-009 | Formulário dinâmico de variáveis | MVP | RN-061 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-014 | CT da spec 0007 |
-| RF-010 | Variáveis condicionais | MVP | RN-062, RN-063, RN-065 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-014 | CT da spec 0007 |
-| RF-011 | Validação das respostas no servidor | MVP | RN-064, RN-065 | EP-04 | PA-01 | spec 0007 (parcial) | TELA-014 | CT da spec 0007 |
+| RF-008 | Página do item de catálogo | MVP | RN-056, RN-057, RN-096, RN-310 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-013, TELA-014 | CT da spec 0007, CT da spec 0015 |
+| RF-009 | Formulário dinâmico de variáveis | MVP | RN-061 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-014 | CT da spec 0007, CT da spec 0015 |
+| RF-010 | Variáveis condicionais | MVP | RN-062, RN-063, RN-065 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 | TELA-014 | CT da spec 0007, CT da spec 0015 |
+| RF-011 | Validação das respostas no servidor | MVP | RN-064, RN-065 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-014 | CT da spec 0007, CT da spec 0015 |
 | RF-012 | Versão do formulário preservada no pedido | MVP | RN-067, RN-537 | EP-04 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-013 | Busca no catálogo do portal | MVP | RN-057, RN-722, RN-760 | EP-04 | não se aplica | Fase 5 | TELA-010, TELA-012, TELA-030 | Fase 5 |
 | RF-014 | Relatar um problema pelo portal | MVP | RN-150, RN-151, RN-726, RN-727 | EP-04 | não se aplica | Fase 5 | TELA-019 | Fase 5 |
-| RF-015 | Minhas solicitações no portal | MVP | RN-033, RN-034, RN-035, RN-127, RN-351 | EP-04 | não se aplica | Fase 5 | TELA-017, TELA-030 | Fase 5 |
-| RF-016 | Página inicial do portal e avisos | MVP | RN-050, RN-053, RN-176 | EP-04 | PA-03 | Fase 5 | TELA-010 | Fase 5 |
+| RF-015 | Minhas solicitações no portal | MVP | RN-033, RN-034, RN-035, RN-127, RN-351 | EP-04 | não se aplica | spec 0015 (parcial) | TELA-017, TELA-030 | CT da spec 0015 |
+| RF-016 | Página inicial do portal e avisos | MVP | RN-050, RN-053, RN-176 | EP-04 | PA-03 | spec 0015 (parcial) | TELA-010 | CT da spec 0015 |
 | RF-017 | Artigos de conhecimento no portal | MVP | RN-053, RN-054, RN-722, RN-729 | EP-04 | não se aplica | spec 0010 (parcial) | TELA-010, TELA-020, TELA-021 | CT da spec 0010 |
 | RF-018 | Anexos no pedido | MVP | RN-013, RN-061 | EP-04 | não se aplica | Fase 5 | TELA-014, TELA-019 | Fase 5 |
 | RF-019 | Itens favoritos e mais pedidos | Fase 2 | RN-057 | EP-04 | não se aplica | Fase 5 | TELA-010 | Fase 5 |
 | RF-020 | Domínio próprio por portal | Fase 2 | RN-536 | EP-04 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-021 | Pedir de novo a partir de um pedido anterior | Fase 2 | RN-064, RN-067, RN-077 | EP-04 | não se aplica | Fase 5 | TELA-018 | Fase 5 |
-| RF-050 | Adicionar item ao carrinho | MVP | RN-068, RN-069, RN-070, RN-074 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-014, TELA-015 | CT da spec 0007 |
-| RF-051 | Carrinho com vários itens e beneficiários diferentes | MVP | RN-034, RN-059, RN-071 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-015 | CT da spec 0007 |
-| RF-052 | Mesmo item para várias pessoas numa única submissão | MVP | RN-070, RN-071, RN-081 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-014, TELA-015 | CT da spec 0007 |
-| RF-053 | Revisar, editar e remover itens do carrinho | MVP | RN-073, RN-075 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-015 | CT da spec 0007 |
+| RF-050 | Adicionar item ao carrinho | MVP | RN-068, RN-069, RN-070, RN-074 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 | TELA-014, TELA-015 | CT da spec 0007, CT da spec 0015 |
+| RF-051 | Carrinho com vários itens e beneficiários diferentes | MVP | RN-034, RN-059, RN-071 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-015 | CT da spec 0007, CT da spec 0015 |
+| RF-052 | Mesmo item para várias pessoas numa única submissão | MVP | RN-070, RN-071, RN-081 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-014, TELA-015 | CT da spec 0007, CT da spec 0015 |
+| RF-053 | Revisar, editar e remover itens do carrinho | MVP | RN-073, RN-075 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-015 | CT da spec 0007, CT da spec 0015 |
 | RF-054 | Solicitar agora, sem carrinho | MVP | RN-076, RN-080 | EP-05 | não se aplica | Fase 5 | TELA-014 | Fase 5 |
-| RF-055 | Submissão atômica do carrinho | MVP | RN-077, RN-079, RN-080 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-015, TELA-016 | CT da spec 0007 |
-| RF-056 | Estado derivado da REQ | MVP | RN-100, RN-101, RN-102 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-016, TELA-017, TELA-018 | CT da spec 0007 |
+| RF-055 | Submissão atômica do carrinho | MVP | RN-077, RN-079, RN-080 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 | TELA-015, TELA-016 | CT da spec 0007, CT da spec 0015 |
+| RF-056 | Estado derivado da REQ | MVP | RN-100, RN-101, RN-102 | EP-05 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-016, TELA-017, TELA-018 | CT da spec 0007, CT da spec 0015 |
 | RF-057 | Estados e transições do RITM | MVP | RN-103, RN-104, RN-105, RN-106, RN-109, RN-110, RN-111 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
 | RF-058 | Solicitante e beneficiário distintos | MVP | RN-034, RN-059, RN-071, RN-127, RN-351 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
 | RF-059 | Cancelar um item | MVP | RN-118, RN-120, RN-121 | EP-05 | não se aplica | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
 | RF-060 | Cancelamento da REQ em cascata | MVP | RN-118, RN-119, RN-120, RN-121 | EP-05 | não se aplica | spec 0007 (parcial) | TELA-038, TELA-130 | CT da spec 0007 |
-| RF-061 | Visão consolidada da REQ para o solicitante | MVP | RN-033, RN-035, RN-127 | EP-05 | não se aplica | Fase 5 | TELA-016, TELA-017, TELA-018 | Fase 5 |
+| RF-061 | Visão consolidada da REQ para o solicitante | MVP | RN-033, RN-035, RN-127 | EP-05 | não se aplica | spec 0015 (parcial) | TELA-016, TELA-017, TELA-018 | CT da spec 0015 |
 | RF-062 | Agente vê a SCTASK de um RITM sem ver os demais itens da REQ | MVP | RN-115, RN-367, RN-524 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-105, TELA-109 | CT da spec 0007 |
 | RF-063 | Variáveis do RITM para o agente | MVP | RN-125 | EP-05 | não se aplica | Fase 5 | TELA-105 | Fase 5 |
 | RF-064 | Pedido em nome de outra pessoa pelo agente | MVP | RN-059 | EP-05 | não se aplica | Fase 5 | TELA-118 | Fase 5 |
