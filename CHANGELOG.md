@@ -22,6 +22,23 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.17.1] - 2026-12-11
+
+Correções dos três achados baixos da reconferência da spec 0017 (`docs/09-seguranca/revisao-spec-0017.md`, seção 6.3, R0017-11 a R0017-13; PEND-188, PEND-189 e PEND-149).
+
+### Segurança
+- O reenvio decide se a mensagem é interna por todos os eventos que ela leva: o da linha e os agrupados pelo despacho em `detalhes.eventos`. Se qualquer um for interno e o destinatário não lê o interno hoje, a linha vira `suprimida` (`destinatario_inativo`) e a resposta é `{"reenviado": false}` (R0017-11, PEND-188, LIM13e, Prova 29).
+- O aviso de segurança da conta (`conta.seguranca`, "Papéis de administração alterados") continua fora do limite de 20 e-mails por hora, sem atraso, mas sem rajada: no máximo um e-mail por destinatário e pessoa afetada a cada 10 minutos. Os seguintes da janela ficam na fila como `suprimida` com `seguranca_na_janela` e a pessoa afetada em `detalhes`; o aviso no app sai sempre, um por mudança, e o e-mail avisa que as mudanças seguintes da janela aparecem só no app. As 30 trocas de papel da sondagem T18 mandam agora um e-mail a cada administrador, não 30 (R0017-12, PEND-189, LIM17, Prova 30; premissas propostas).
+
+### Testes
+- Provas próprias para o resumo complementar (Prova 27: sem `20261217101000`, falham exatamente LIM05h e LIM14c) e para a conferência do isolamento na trava do limite (Prova 28: a trava real sem as três linhas do isolamento, falha exatamente a LIM14d) (R0017-13, PEND-149).
+- A Prova 22 remove também `20261217101200` e a Prova 25 também `20261217101300`, que recriam a função que cada uma tira; as duas esperam ainda a verificação nova (LIM13e e as LIM17).
+- 82 arquivos e 1533 testes unitários (depois do merge da 0.17.0), sem mudança no TypeScript; cobertura a 100%. Ensaio do banco com 70 migrações e 2207 verificações (116 de `qa/banco/limites-e-regras.sql`, LIM13e e LIM17a a LIM17c novas). Provas 27 a 30 novas: trinta provas.
+
+### Migrações
+- `20261217101200_reconfere_eventos_agrupados_no_reenvio.sql`: `public.reenviar_envio` por cópia inteira de `20261217100900`, mesma assinatura e mesma resposta.
+- `20261217101300_agrupa_avisos_de_seguranca.sql`: `privado.avisar_seguranca_da_conta` nova (sem grant para a sessão) e `public.definir_papeis_usuario` por cópia inteira de `20261217100500`, mesma assinatura e mesma resposta. As duas aditivas; o código da 0.17.0 continua funcionando com elas (R10).
+
 ## [0.17.0] - 2026-12-11
 
 ### Adicionado

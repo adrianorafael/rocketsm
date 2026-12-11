@@ -102,20 +102,34 @@
 # banco grava condição de regra com chave desconhecida, lista vazia, valor
 # fora do domínio, id em texto e lista no lugar do objeto, e falham
 # exatamente as LIM08.
-# Provas 21 a 26, correções da revisão da spec 0017
+# Provas 21 a 30, correções da revisão da spec 0017
 # (docs/09-seguranca/revisao-spec-0017.md), pela função provar_sem:
 # - 21 (R0017-01): sem 20261217100400, a RPC aceita o sexto teste da hora
 #   e falham exatamente as LIM12;
-# - 22 (R0017-02): sem 20261217100900, o reenvio volta a pendente a linha
-#   de quem não pode mais receber e fura o limite, e falham as LIM13;
+# - 22 (R0017-02): sem 20261217100900 e sem 20261217101200 (que recria a
+#   mesma função), o reenvio volta a pendente a linha de quem não pode mais
+#   receber e fura o limite, e falham as LIM13 (a LIM13e inclusive);
 # - 23 (R0017-03): com a trava que espera no lugar de 20261217100600, as
 #   duas conexões em ordem inversa terminam em deadlock e falha só a LIM14b;
 # - 24 (R0017-06): sem trava nenhuma em 20261217100600, a corrida passa
 #   de 20 e nada é retido por trava ocupada: falham LIM14a e LIM14b;
-# - 25 (R0017-04): sem 20261217100500, o aviso de segurança da conta e a
-#   aprovação repassada saem como conta.aviso e contam: falham as LIM15;
+# - 25 (R0017-04): sem 20261217100500 e sem 20261217101300 (que recria
+#   definir_papeis_usuario), o aviso de segurança da conta e a aprovação
+#   repassada saem como conta.aviso e contam: falham as LIM15 e as LIM17
+#   (nenhum e-mail sai como conta.seguranca);
 # - 26 (R0017-08): sem 20261217101100, o número não canônico não casa e
-#   falha só a LIM16a.
+#   falha só a LIM16a;
+# - 27 (R0017-05, R0017-13): sem 20261217101000, a retida gravada depois do
+#   resumo da hora não vai a um resumo complementar e a retida por trava
+#   ocupada não é decidida de novo pelo tique: falham LIM05h e LIM14c;
+# - 28 (R0017-06, R0017-13): com a trava de 20261217100600 sem a conferência
+#   do isolamento, a linha em REPEATABLE READ conta com um instantâneo
+#   anterior à trava e sai pendente: falha só a LIM14d;
+# - 29 (R0017-11): sem 20261217101200, o reenvio decide o interno só pelo
+#   evento da linha e reenvia o corpo com o evento interno agrupado: falha
+#   só a LIM13e;
+# - 30 (R0017-12): sem 20261217101300, cada troca de papel manda um e-mail
+#   de conta.seguranca a cada administrador, sem janela: falham as LIM17.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -672,7 +686,7 @@ if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
 fi
 echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"
 
-# Provas 21 a 26 (correções da revisão da spec 0017). provar_sem N
+# Provas 21 a 30 (correções da revisão da spec 0017). provar_sem N
 # "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
 # pasta (remove ou troca um arquivo) e exige que falhem exatamente as
 # esperadas.
@@ -723,15 +737,30 @@ SQL
   return 0
 }
 prova21() { remover "$1" 20261217100400_limita_testes_por_hora.sql; }
-prova22() { remover "$1" 20261217100900_reconfere_reenvio.sql; }
+prova22() { remover "$1" 20261217100900_reconfere_reenvio.sql 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
 prova23() { trava_sabotada "$1" "perform pg_advisory_xact_lock(hashtextextended('fila_envios.email:' || lower(p_destino), 0));"; }
 prova24() { trava_sabotada "$1" "-- sem trava"; }
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql; }
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
+prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
+# A trava de verdade (cópia de 20261217100600) sem as três linhas que
+# conferem o isolamento; o resto, inclusive a espera curta, fica.
+prova28() {
+  local arquivo="$1/$TRAVA_EMAIL"
+  sed -i "/if current_setting('transaction_isolation')/,/end if;/d" "$arquivo"
+  ! grep -q 'transaction_isolation' "$arquivo" && grep -q 'pg_try_advisory_xact_lock' "$arquivo" \
+    && grep -q 'feedsm_limite.esperou' "$arquivo"
+}
+prova29() { remover "$1" 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
+prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql; }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
-provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d" prova22
+provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
+provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
+provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
+provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
+provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c" prova30
