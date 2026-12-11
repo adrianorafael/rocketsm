@@ -32,6 +32,16 @@ tag do Git.
 - Reenvio de um envio em `falhou` ou `dead_letter` e o canal "com problema" (RF-258, RN-470): a falha definitiva de e-mail marca o canal da pessoa; o envio seguinte que chega, ou o reenvio, desmarca. A leitura (nome, canal, código e desde, sem endereço) vale para administrador e auditor.
 - Oito Server Actions: `lerAlcanceDaRegra`, `definirAlcanceDaRegra`, `enviarTesteDoModelo`, `reenviarEnvio` e `lerCanaisComProblema` em `app/_acoes/notificacoes.ts`; `lerGruposDoWebhook`, `definirGruposDoWebhook` e `enviarEventoDeTesteDoWebhook` em `app/_acoes/integracoes-de-saida.ts`.
 
+### Corrigido
+- Portal do solicitante, ressalvas da revisão das telas da spec 0015 (`docs/11-design/revisao-telas-0015.md`):
+  - foco no `h1` depois que o conteúdo da rota nova substitui o esqueleto do `loading.tsx`, na categoria, no item, em Minhas solicitações e no início; a gaveta do menu fecha na troca de rota (PEND-160);
+  - textos dos estados que têm quadro no Figma: carrinho vazio com o título da página, Minhas solicitações vazia por aba, com erro e carregando no próprio segmento, categoria vazia e com erro; sai "Pedir para outra pessoa chega numa próxima versão do portal." (PEND-161);
+  - link "Política de privacidade" no rodapé, para a nova `/politica-de-privacidade`, sem sessão e com texto mínimo provisório (RNF-046, PEND-162);
+  - erro de envio do carrinho pede remover a linha e pedir de novo, com "Pedir de novo" na linha marcada (PEND-163);
+  - "Ir para o início" no 404 e no erro da raiz, para a nova `/`, que abre o portal padrão que a pessoa alcança (SD-027 reduzida, PEND-164);
+  - "Acompanhar o pedido" leva a Minhas solicitações até a TELA-018 (PEND-165);
+  - migalha do item com a categoria, faixa de erro do formulário acima dele com o X, concordância da linha indisponível e da confirmação, subtítulo do início (PEND-166).
+
 ### Segurança
 - O limite mora num gatilho da fila (`trg_fila_envios_vigiar_limite_de_email`), único ponto por onde todo e-mail passa, também para o dono do banco, com trava de transação por endereço (Prova 19).
 - As condições da regra são conferidas nas duas portas e num gatilho que vale também para o dono (Prova 20).

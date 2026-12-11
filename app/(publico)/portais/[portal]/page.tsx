@@ -20,7 +20,8 @@ export default async function InicioDoPortal({ params }: { params: Promise<{ por
     <>
       <section className="boas-vindas" aria-labelledby="ola">
         <h1 id="ola" className="t-titulo-1">{nome ? `Olá, ${nome}. Como podemos ajudar?` : 'Olá. Como podemos ajudar?'}</h1>
-        <p className="t-corpo-g secundario">Peça um serviço, relate um problema ou consulte um artigo.</p>
+        {/* Sem "Relatar um problema" nem Conhecimento na moldura (desvio 2), o subtítulo fala só do catálogo (achado 12). */}
+        <p className="t-corpo-g secundario">Peça um serviço do catálogo.</p>
       </section>
       <ul className="grid grid-cols-1 gap-4" aria-label="Ações rápidas">
         <li>

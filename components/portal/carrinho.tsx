@@ -15,7 +15,8 @@ import { enviarPedido, removerLinha } from '@/app/_acoes/catalogo';
 import type { LinhaParaTela } from '@/lib/casos-de-uso/portal/telas';
 import { LIMITE_DO_CARRINHO, MENSAGENS_DO_CARRINHO } from '@/lib/dominio/catalogo/carrinho';
 import {
-  contadorDeCaracteres, resumoDoPedido, rotuloDoEnvio, subtituloDoCarrinho, textoDeIndisponiveis, textoDeServicos, type LinhaParaResumo,
+  contadorDeCaracteres, fechoDaLinhaIndisponivel, resumoDoPedido, rotuloDoEnvio, subtituloDoCarrinho, textoDeIgnoradas, textoDeIndisponiveis,
+  type LinhaParaResumo,
 } from '@/lib/dominio/portal/apresentacao';
 import { Botao, BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
@@ -60,7 +61,7 @@ function Remover({ linhaId, nome, rotulo }: { linhaId: number; nome: string; rot
   );
 }
 
-function Linha({ l, nomePessoa, erro }: { l: LinhaParaTela; nomePessoa: string; erro: string | null }) {
+function Linha({ l, nomePessoa, erro, slug, disponiveis }: { l: LinhaParaTela; nomePessoa: string; erro: boolean; slug: string; disponiveis: number }) {
   if (!l.disponivel) {
     return (
       <li className="linha-indisponivel flex flex-col gap-3 p-4">
@@ -69,7 +70,7 @@ function Linha({ l, nomePessoa, erro }: { l: LinhaParaTela; nomePessoa: string; 
           <EtiquetaIndisponivel />
         </div>
         <Para nomePessoa={nomePessoa} />
-        <p className="flex items-start gap-2 t-corpo-m"><Icone nome="ban" tamanho={16} className="mt-0.5" />{`${l.aviso ?? ''} Os outros serviços seguem normalmente.`.trim()}</p>
+        <p className="flex items-start gap-2 t-corpo-m"><Icone nome="ban" tamanho={16} className="mt-0.5" />{[l.aviso, fechoDaLinhaIndisponivel(disponiveis)].filter(Boolean).join(' ')}</p>
         <div><Remover linhaId={l.id} nome={l.nome} rotulo="Remover do carrinho" /></div>
       </li>
     );
@@ -81,8 +82,17 @@ function Linha({ l, nomePessoa, erro }: { l: LinhaParaTela; nomePessoa: string; 
       {l.resumo ? <p className="t-corpo-m text-texto-secundario">{l.resumo}</p> : null}
       {l.prazo ? <Info icone="clock">{`Prazo previsto: ${l.prazo}`}</Info> : null}
       {l.itens > 1 ? <Info icone="users">{`Gera ${l.itens} itens, um por pessoa.`}</Info> : null}
-      {erro ? <p className="flex items-start gap-2 t-corpo-m text-estado-critico-texto"><Icone nome="circle-alert" tamanho={16} className="mt-0.5" />{erro}</p> : null}
-      <div className="flex flex-wrap gap-1"><Remover linhaId={l.id} nome={l.nome} rotulo="Remover" /></div>
+      {/* Sem "Editar respostas" (RF-053 parcial), a saída é remover e pedir de novo (PEND-163). */}
+      {erro ? <p className="flex items-start gap-2 t-corpo-m text-estado-critico-texto"><Icone nome="circle-alert" tamanho={16} className="mt-0.5" />As respostas desta linha não foram aceitas. Remova a linha e peça o serviço de novo.</p> : null}
+      <div className="flex flex-wrap gap-1">
+        <Remover linhaId={l.id} nome={l.nome} rotulo="Remover" />
+        {erro ? (
+          <BotaoLink tipo="terciario" href={rota('portal.item', { portal: slug, item: String(l.itemId) })}>
+            <span aria-hidden="true">Pedir de novo</span>
+            <span className="visualmente-oculto">{`Pedir de novo: ${l.nome}`}</span>
+          </BotaoLink>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -114,7 +124,7 @@ function Confirmacao({ pedido, inicioHref, slug }: { pedido: Pedido; inicioHref:
       </div>
       <p className="t-corpo-g text-texto-secundario" role="status">{`${n} ${n === 1 ? 'item criado' : 'itens criados'}.`}</p>
       {pedido.ignoradas.length > 0 ? (
-        <Faixa tom="alerta">{`${textoDeServicos(pedido.ignoradas.length)} ${pedido.ignoradas.length === 1 ? 'ficou' : 'ficaram'} no carrinho por estar indisponível.`}</Faixa>
+        <Faixa tom="alerta">{textoDeIgnoradas(pedido.ignoradas.length)}</Faixa>
       ) : null}
       <section className="cartao p-4" aria-labelledby="itens-criados">
         <h2 id="itens-criados" className="t-titulo-4">Itens do pedido</h2>
@@ -136,7 +146,8 @@ function Confirmacao({ pedido, inicioHref, slug }: { pedido: Pedido; inicioHref:
         <Info icone="rss">Você acompanha cada item em Minhas solicitações.</Info>
       </section>
       <div className="flex flex-wrap gap-3 pilha-estreita">
-        <BotaoLink tipo="primario" href={rota('portal.solicitacao', { portal: slug, numero: pedido.requisicao })}>Acompanhar o pedido</BotaoLink>
+        {/* Até a TELA-018 existir, o acompanhamento é a lista (PEND-165; spec 0015, desvio 14). */}
+        <BotaoLink tipo="primario" href={rota('portal.solicitacoes', { portal: slug })}>Acompanhar o pedido</BotaoLink>
         <BotaoLink tipo="secundario" href={inicioHref}>Voltar ao início</BotaoLink>
       </div>
     </div>
@@ -158,14 +169,17 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
   if (estado?.ok) return <Confirmacao pedido={estado.valor} inicioHref={inicioHref} slug={slug} />;
 
   if (carrinhoId === null || linhas.length === 0) {
+    // Quadro 39:5696: o título da página fica, e o vazio ocupa o lugar das linhas.
     return (
-      <EstadoVazio
-        nivel={1}
-        icone="shopping-cart"
-        titulo="Seu carrinho está vazio"
-        texto="Escolha um serviço no catálogo e adicione ao carrinho para pedir."
-        acao={<BotaoLink tipo="primario" href={catalogoHref}>Ir ao catálogo</BotaoLink>}
-      />
+      <>
+        <h1 className="t-titulo-1">Carrinho</h1>
+        <EstadoVazio
+          icone="inbox"
+          titulo="Seu carrinho está vazio"
+          texto="Escolha um serviço no catálogo. Você pode juntar vários serviços e várias pessoas em um único pedido."
+          acao={<BotaoLink tipo="secundario" href={catalogoHref}>Ver o catálogo</BotaoLink>}
+        />
+      </>
     );
   }
 
@@ -176,7 +190,6 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
   const itens = paraResumo.filter((l) => l.disponivel).reduce((s, l) => s + l.itens, 0);
   const cheio = linhas.length >= LIMITE_DO_CARRINHO.linhas || itens >= LIMITE_DO_CARRINHO.itens;
   const linhaComErro = estado && !estado.ok && 'linha' in estado ? estado.linha : null;
-  const erroDaLinha = estado && !estado.ok && linhaComErro !== null ? estado.mensagem : null;
 
   function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -193,7 +206,7 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
       </div>
       {estado && !estado.ok ? (
         <div ref={faixaRef} tabIndex={-1}>
-          <Faixa tom="critico">{linhaComErro !== null ? 'O pedido não foi enviado e nada foi criado. Corrija a linha marcada e envie de novo.' : estado.mensagem}</Faixa>
+          <Faixa tom="critico">{linhaComErro !== null ? 'O pedido não foi enviado e nada foi criado. Remova a linha marcada e peça o serviço de novo pelo catálogo.' : estado.mensagem}</Faixa>
         </div>
       ) : null}
       <div className="flex flex-col lg:flex-row items-start gap-8">
@@ -206,7 +219,7 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
             <Faixa tom="informacao">Itens com aprovação só começam depois de aprovados.</Faixa>
           )}
           <ul className="flex flex-col gap-4" aria-label="Linhas do carrinho">
-            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro ? erroDaLinha : null} />)}
+            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro} slug={slug} disponiveis={disponiveis} />)}
           </ul>
         </div>
         <aside className="cartao flex flex-col gap-4 p-4 w-full lg:w-(--layout-coluna-lateral) flex-none" aria-labelledby="resumo">

@@ -177,6 +177,22 @@ export function textoDeIndisponiveis(indisponiveis: number, disponiveis: number)
   return `${indisponiveis} ${um ? 'serviço do carrinho ficou indisponível e não será enviado' : 'serviços do carrinho ficaram indisponíveis e não serão enviados'}. Você pode enviar ${disponiveis === 1 ? 'o outro' : `os outros ${disponiveis}`}.`;
 }
 
+/**
+ * Fecho do aviso da linha indisponível (quadro 75:10941), na concordância do
+ * que sobra para enviar: nada quando não sobra serviço (revisão das telas, achado 9).
+ */
+export function fechoDaLinhaIndisponivel(disponiveis: number): string | null {
+  if (disponiveis <= 0) return null;
+  return disponiveis === 1 ? 'O outro serviço segue normalmente.' : 'Os outros serviços seguem normalmente.';
+}
+
+/** Confirmação: "1 serviço ficou no carrinho por estar indisponível", "2 serviços ficaram ... por estarem indisponíveis". */
+export function textoDeIgnoradas(n: number): string {
+  return n === 1
+    ? `${textoDeServicos(n)} ficou no carrinho por estar indisponível.`
+    : `${textoDeServicos(n)} ficaram no carrinho por estarem indisponíveis.`;
+}
+
 /** Contador de caracteres: "35 de 1.000 caracteres". */
 export function contadorDeCaracteres(usados: number, maximo: number): string {
   const f = (n: number) => n.toLocaleString('pt-BR');

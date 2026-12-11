@@ -6,7 +6,7 @@ import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { FalhaDeDependencia, sucesso } from '@/lib/dominio/erros';
 import * as portal from '@/lib/dados/portal';
 import {
-  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
+  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerPortalDeEntrada, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
 } from '@/lib/casos-de-uso/portal/telas';
 
 vi.mock('server-only', () => ({}));
@@ -28,6 +28,16 @@ const registro = (id: number, numero: string, tipo: string, estado: string, cria
 });
 
 describe('lib/dados/portal (CT-T03)', () => {
+  test('portal de entrada: ativo, o padrão primeiro, depois por nome; sem portal dá null', async () => {
+    const c = clientePor((op) => (op.tabela === 'portais' ? ok([{ slug: 'ti', padrao: true }]) : undefined));
+    expect(await portal.lerPortalDeEntrada(c)).toBe('ti');
+    const [op] = operacoes(c);
+    expect(op).toMatchObject({ filtros: { ativo: true }, limite: 1 });
+    expect(op!.colunas).toBe('slug, padrao');
+    expect(await portal.lerPortalDeEntrada(clientePor(() => ok([])))).toBeNull();
+    await expect(portal.lerPortalDeEntrada(clientePor(() => ok([{ slug: 1 }])))).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('categorias ativas do portal, na ordem, só as com item visível, e o teto da lista', async () => {
     const c = clientePor((op) => {
       if (op.tabela === 'categorias_catalogo') return ok([categoria(1, 'Acessos', 1), categoria(2, 'Vazia', 2), categoria(3, 'Hardware', 3)]);
@@ -54,6 +64,21 @@ describe('lib/dados/portal (CT-T03)', () => {
       itens: [{ id: 12, nome: 'Monitor', descricaoCurta: null }, { id: 11, nome: 'Teclado', descricaoCurta: null }],
     });
     expect(await portal.lerCategoria(c, 7, 4)).toBeNull();
+  });
+
+  test('categoria do item no portal: ativa dá id e nome; sem vínculo, sem categoria ou inativa dá null', async () => {
+    const c = clientePor((op) => {
+      if (op.tabela === 'itens_catalogo_portais') return ok(op.filtros.item_catalogo_id === 10 ? [{ itens_catalogo: { categoria_id: 3 } }] : op.filtros.item_catalogo_id === 11 ? [{ itens_catalogo: { categoria_id: null } }] : op.filtros.item_catalogo_id === 12 ? [{ itens_catalogo: { categoria_id: 4 } }] : []);
+      if (op.tabela === 'categorias_catalogo') return ok(op.filtros.id === 3 ? categoria(3, 'Hardware', 3) : null);
+      return undefined;
+    });
+    expect(await portal.lerCategoriaDoItem(c, 7, 10)).toEqual({ id: 3, nome: 'Hardware' });
+    expect(await portal.lerCategoriaDoItem(c, 7, 11)).toBeNull();
+    expect(await portal.lerCategoriaDoItem(c, 7, 12)).toBeNull();
+    expect(await portal.lerCategoriaDoItem(c, 7, 13)).toBeNull();
+    const [vinculo, cat] = operacoes(c);
+    expect(vinculo).toMatchObject({ filtros: { portal_id: 7, item_catalogo_id: 10 }, limite: 1 });
+    expect(cat).toMatchObject({ filtros: { id: 3, portal_id: 7, ativo: true } });
   });
 
   test('detalhes das linhas do carrinho, com item fora do alcance como nome nulo', async () => {
@@ -150,19 +175,29 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
     if (!r.ok) expect(r.erro.message).toBe(NAO_ENCONTRADO);
   });
 
+  test('portal de entrada de `/`', async () => {
+    expect(await lerPortalDeEntrada(contexto({ portal: { lerPortalDeEntrada: async () => 'ti' } }))).toBe('ti');
+    expect(await lerPortalDeEntrada(contexto({ portal: { lerPortalDeEntrada: async () => null } }))).toBeNull();
+  });
+
   test('início, categoria e item, com segmento inválido como não encontrado', async () => {
     const ctx = contexto({
-      portal: { lerCategorias: async () => [{ id: 1 }], lerCategoria: async (_p: number, id: number) => (id === 3 ? { categoria: { id: 3 }, itens: [] } : null) },
+      portal: {
+        lerCategorias: async () => [{ id: 1 }],
+        lerCategoria: async (_p: number, id: number) => (id === 3 ? { categoria: { id: 3 }, itens: [] } : null),
+        lerCategoriaDoItem: async () => ({ id: 3, nome: 'Hardware' }),
+      },
       catalogo: { lerFormulario: async (id: number) => (id === 10 ? FORMULARIO : null) },
     });
     expect(await lerInicio(ctx, 7)).toEqual([{ id: 1 }]);
     expect((await lerCategoria(ctx, 7, '3')).ok).toBe(true);
     expect((await lerCategoria(ctx, 7, '4')).ok).toBe(false);
     expect((await lerCategoria(ctx, 7, 'x')).ok).toBe(false);
-    const i = await lerItem(ctx, '10');
+    const i = await lerItem(ctx, 7, '10');
     expect(i.ok && i.valor.prazoTexto).toBeTruthy();
-    expect((await lerItem(ctx, '11')).ok).toBe(false);
-    expect((await lerItem(ctx, 'slug-antigo')).ok).toBe(false);
+    expect(i.ok && i.valor.categoria).toEqual({ id: 3, nome: 'Hardware' });
+    expect((await lerItem(ctx, 7, '11')).ok).toBe(false);
+    expect((await lerItem(ctx, 7, 'slug-antigo')).ok).toBe(false);
   });
 
   test('carrinho para a tela: nome, itens, resumo sem texto longo, indisponível e item fora do catálogo', async () => {

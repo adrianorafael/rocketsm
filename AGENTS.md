@@ -118,6 +118,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Formulário que chama Server Action e precisa manter o que a pessoa digitou quando o servidor recusa usa `onSubmit` com `preventDefault` e `startTransition(() => despachar(fd))`: com `<form action>`, o React 19 limpa os campos. Função não passa de Server para Client Component: passe o slug e chame `rota()` no cliente.
 - A sessão e a moldura do portal são lidas uma vez por requisição por `sessaoDoPortal` (`React.cache` em `app/(publico)/portais/[portal]/_sessao.ts`), no layout e na página.
 - O e2e (`npm run test:e2e`) faz `next build` com `NEXT_PUBLIC_SUPABASE_URL` do Supabase falso e sobrescreve `.next/`; o cookie de sessão é o do `@supabase/ssr` (`sb-127-auth-token`, `base64-` mais JSON em base64url) com um JWT ES256 assinado pela chave do JWKS falso. Formato novo numa RPC ou tabela lida pelas telas exige o formato no falso (`tests/e2e/supabase-falso.mjs`).
+- O foco no `h1` na troca de rota (`components/portal/foco-no-titulo.tsx`) espera o título fora de `[data-esqueleto]`: um `loading.tsx` que desenha título fixo põe o título dentro do `Esqueleto` (prop `cabecalho`), senão o foco vai para ele e se perde quando o conteúdo chega. `loading.tsx` e `error.tsx` só da lista de Minhas solicitações moram no grupo `minhas-solicitacoes/(lista)/`, para não valerem no pedido.
 
 ## Comandos
 

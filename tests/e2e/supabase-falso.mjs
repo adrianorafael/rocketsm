@@ -72,6 +72,9 @@ const ESTADO_INICIAL = () => ({
   proximaLinha: 500,
   pedidosEnviados: 0,
   falharProximoEnvio: false,
+  // Minhas solicitações: leitura que falha (quadro 44:4465) ou demora (44:4190).
+  falharSolicitacoes: false,
+  atrasarSolicitacoes: false,
   tarefas: [
     { id: 9001, numero: 'REQ0001200', tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro e notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: null },
     { id: 9002, numero: 'RITM0002401', tipo: 'item_requisicao', estado: 'aguardando_aprovacao', titulo: 'Acesso ao sistema financeiro', criado_em: '2026-12-08T13:00:00Z', pai_id: 9001 },
@@ -171,15 +174,24 @@ export async function subirSupabaseFalso(porta) {
   const tabelas = {
     GET: {
       perfis: () => [PERFIL],
+      // Portal de entrada de `/` (o padrão primeiro).
+      portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
       itens_carrinho: (f) => linhasDoCarrinho(f),
-      categorias_catalogo: (f) => CATEGORIAS
+      categorias_catalogo: (f) => {
+        // Categoria 5: a leitura falha, para o erro da TELA-013 (quadro 56:9322).
+        if (f.eq.id === '5') throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
+        return CATEGORIAS
         .filter((c) => String(c.portal_id) === f.eq.portal_id && (f.eq.id === undefined || String(c.id) === f.eq.id))
-        .map(({ id, nome, descricao, icone, ordem }) => ({ id, nome, descricao, icone, ordem })),
+        .map(({ id, nome, descricao, icone, ordem }) => ({ id, nome, descricao, icone, ordem }));
+      },
       itens_catalogo_portais: (f) => (f.eq.portal_id === '1' || f.eq.portal_id === '2'
-        ? ITENS.map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
+        ? ITENS
+          .filter((i) => f.eq.item_catalogo_id === undefined || String(i.id) === f.eq.item_catalogo_id)
+          .map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
         : []),
       tarefas: (f) => {
+        if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
         return estado.tarefas.filter((t) => (f.in.tipo ?? []).includes(t.tipo));
       },
@@ -229,6 +241,7 @@ export async function subirSupabaseFalso(porta) {
         if (!atender) return responder(404, { code: 'PGRST205', message: `${req.method} ${tabela} ausente no falso`, details: null, hint: null });
         // Portal "lento": segura a lista de categorias para a tela de carregamento aparecer.
         if (tabela === 'categorias_catalogo' && f.eq.portal_id === '2') await new Promise((r) => setTimeout(r, 4000));
+        if (tabela === 'tarefas' && estado.atrasarSolicitacoes) await new Promise((r) => setTimeout(r, 3000));
         let linhas = atender(f, corpo);
         if (f.limit !== null) linhas = linhas.slice(0, f.limit);
         const objeto = (req.headers.accept ?? '').includes('vnd.pgrst.object');
@@ -264,6 +277,14 @@ export async function subirSupabaseFalso(porta) {
     },
     falharProximoEnvio() {
       estado.falharProximoEnvio = true;
+    },
+    /** Minhas solicitações com a leitura falhando (`true`) ou de volta ao normal. */
+    falharSolicitacoes(falhar) {
+      estado.falharSolicitacoes = falhar;
+    },
+    /** Minhas solicitações com a leitura atrasada em 3 s, para o carregando. */
+    atrasarSolicitacoes(atrasar) {
+      estado.atrasarSolicitacoes = atrasar;
     },
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };

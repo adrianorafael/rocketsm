@@ -4,7 +4,7 @@ import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import {
   contadorDeCaracteres, estaAberto, estadoDe, filtroDe, iniciais, juntar, paginaDe, passaNoFiltro, primeiroNome,
   resumoDasRespostas, resumoDoPedido, resumoDosItens, rotuloDoEnvio, rotulosComErro, subtituloDoCarrinho,
-  textoDeFaltas, textoDeIndisponiveis, textoDeServicos,
+  fechoDaLinhaIndisponivel, textoDeFaltas, textoDeIgnoradas, textoDeIndisponiveis, textoDeServicos,
 } from '@/lib/dominio/portal/apresentacao';
 import {
   deslocamento, desenhavel, obrigatoriaAgora, respostasDoFormulario, tipoDaVariavel, variaveisVisiveis,
@@ -104,6 +104,14 @@ describe('textos do formulário e do carrinho (CT-T05)', () => {
     expect(textoDeIndisponiveis(1, 2)).toBe('1 serviço do carrinho ficou indisponível e não será enviado. Você pode enviar os outros 2.');
     expect(textoDeIndisponiveis(2, 1)).toBe('2 serviços do carrinho ficaram indisponíveis e não serão enviados. Você pode enviar o outro.');
     expect(contadorDeCaracteres(35, 1000)).toBe('35 de 1.000 caracteres');
+  });
+
+  test('linha indisponível e confirmação na concordância do número (achado 9)', () => {
+    expect(fechoDaLinhaIndisponivel(0)).toBeNull();
+    expect(fechoDaLinhaIndisponivel(1)).toBe('O outro serviço segue normalmente.');
+    expect(fechoDaLinhaIndisponivel(3)).toBe('Os outros serviços seguem normalmente.');
+    expect(textoDeIgnoradas(1)).toBe('1 serviço ficou no carrinho por estar indisponível.');
+    expect(textoDeIgnoradas(2)).toBe('2 serviços ficaram no carrinho por estarem indisponíveis.');
   });
 
   test('resumo das respostas sem dado sensível nem texto longo', () => {

@@ -30,7 +30,7 @@ export type ConsultaDoPortal = PromiseLike<Resposta> & {
  */
 export type ClientePortal = { from(tabela: string): unknown };
 
-type Tabela = 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis';
+type Tabela = 'portais' | 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis';
 
 function consulta(cliente: ClientePortal, nome: Tabela, colunas: string): ConsultaDoPortal {
   return (cliente.from(nome) as { select(c: string): ConsultaDoPortal }).select(colunas);
@@ -50,6 +50,29 @@ async function ler<S extends z.ZodType>(esquema: S, p: () => PromiseLike<Respost
   const v = esquema.safeParse(r.data);
   if (!v.success) throw new FalhaDeDependencia('banco', v.error);
   return v.data;
+}
+
+// ---------------------------------------------------------------------
+// Portal de entrada (`/`, SD-027 reduzida; spec 0015, desvio 16)
+// ---------------------------------------------------------------------
+
+const PortalDeEntrada = z.object({ slug: z.string(), padrao: z.boolean() });
+
+/**
+ * O portal ativo por onde a pessoa entra: o padrão, se ela o alcança; senão o
+ * primeiro por nome (RLS `portais_select`: só os que ela alcança).
+ *
+ * Duas chamadas de `order` somam critérios (`order=padrao.desc,nome.asc`):
+ * conferido em @supabase/postgrest-js, dist/index.mjs, `order()` concatena ao
+ * `order` existente, 2026-12-11.
+ *
+ * @returns O slug, ou null quando a pessoa não alcança nenhum portal ativo.
+ * @throws FalhaDeDependencia quando o banco falha ou o formato não confere.
+ */
+export async function lerPortalDeEntrada(cliente: ClientePortal): Promise<string | null> {
+  const linhas = await ler(z.array(PortalDeEntrada), () =>
+    consulta(cliente, 'portais', 'slug, padrao').eq('ativo', true).order('padrao', { ascending: false }).order('nome', { ascending: true }).limit(1));
+  return linhas[0]?.slug ?? null;
 }
 
 // ---------------------------------------------------------------------
@@ -112,6 +135,25 @@ export async function lerCategoria(cliente: ClientePortal, portalId: number, cat
     .map((i) => ({ id: i.itens_catalogo.id, nome: i.itens_catalogo.nome, descricaoCurta: i.itens_catalogo.descricao_curta }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return { categoria: { id: linha.id, nome: linha.nome, descricao: linha.descricao, icone: linha.icone, quantidade: daCategoria.length }, itens: daCategoria };
+}
+
+const ItemComCategoria = z.object({ itens_catalogo: z.object({ categoria_id: z.number().int().nullable() }) });
+
+/**
+ * A categoria ativa do item neste portal, para a migalha da TELA-014
+ * (revisão das telas, achado 7). Duas leituras simples sob a RLS: o item no
+ * portal e a categoria do portal.
+ *
+ * @returns Id e nome da categoria, ou null quando o item não tem categoria ativa no portal.
+ */
+export async function lerCategoriaDoItem(cliente: ClientePortal, portalId: number, itemId: number): Promise<{ id: number; nome: string } | null> {
+  const [vinculo] = await ler(z.array(ItemComCategoria), () =>
+    consulta(cliente, 'itens_catalogo_portais', 'itens_catalogo!inner(categoria_id)').eq('portal_id', portalId).eq('item_catalogo_id', itemId).limit(1));
+  const categoriaId = vinculo?.itens_catalogo.categoria_id ?? null;
+  if (categoriaId === null) return null;
+  const c = await ler(Categoria.nullable(), () =>
+    consulta(cliente, 'categorias_catalogo', 'id, nome, descricao, icone, ordem').eq('id', categoriaId).eq('portal_id', portalId).eq('ativo', true).maybeSingle());
+  return c ? { id: c.id, nome: c.nome } : null;
 }
 
 // ---------------------------------------------------------------------

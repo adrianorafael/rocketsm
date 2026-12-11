@@ -22,6 +22,8 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | A página de manutenção | `app/(publico)/manutencao/page.tsx`; liberações em `lib/seguranca/manutencao.ts` | CT-022 a CT-024 |
 | Uma rota | Pasta em `app/`, nome em `ROTAS` de `lib/rotas.ts`, 301 da antiga em `next.config.ts` | CT-030 |
 | Uma tela do portal | Página em `app/(publico)/portais/[portal]/`, leitura em `lib/casos-de-uso/portal/telas.ts` e `lib/dados/portal.ts`, texto e regra de apresentação em `lib/dominio/portal/`, componentes em `components/` | `tests/unit/portal-*.test.ts`, `npm run test:e2e` (CT-T08), spec 0015 |
+| A entrada `/`, a política de privacidade e o rodapé do portal | `app/page.tsx` (portal de entrada, `lerPortalDeEntrada`), `app/(publico)/politica-de-privacidade/page.tsx` (texto provisório até a tela de textos legais), `RodapePortal` em `components/portal/cabecalho-portal.tsx` | `tests/unit/portal-dados.test.ts`, `npm run test:e2e`, spec 0015 (desvios 16 e 17) |
+| O foco no título na troca de rota | `components/portal/foco-no-titulo.tsx`; o esqueleto marca `[data-esqueleto]` em `components/ui/esqueleto.tsx` | `npm run test:e2e` (foco depois de cada troca), spec 0015 (desvio 14) |
 | Uma cor, espaço, raio ou texto | Só pelo bloco `@theme` do handoff, copiado sem mudança na seção A de `app/globals.css`; componente novo na seção C, com `var(--...)` | `tests/unit/telas-tema.test.ts` (CT-T01, CT-T02) |
 | O seed | `scripts/seed.ts` (hoje esqueleto, ADR 0019) | CT-B12 |
 | Quem pode abrir uma página ou ação | `exigirSessao`, `exigirPapel` ou `exigirAdministracao` de `lib/sessao.ts` no início; a regra em `decidirAcesso` (`lib/dominio/autenticacao.ts`) | `tests/unit/autorizacao.test.ts`, spec 0003 |

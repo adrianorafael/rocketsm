@@ -267,8 +267,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0015: leituras das telas do portal, pela Data API com a RLS da sessão.
     portal: {
+      lerPortalDeEntrada: () => portal.lerPortalDeEntrada(cliente),
       lerCategorias: (portalId: number) => portal.lerCategorias(cliente, portalId),
       lerCategoria: (portalId: number, categoriaId: number) => portal.lerCategoria(cliente, portalId, categoriaId),
+      lerCategoriaDoItem: (portalId: number, itemId: number) => portal.lerCategoriaDoItem(cliente, portalId, itemId),
       lerDetalhesDasLinhas: (carrinhoId: number) => portal.lerDetalhesDasLinhas(cliente, carrinhoId),
       lerMinhasSolicitacoes: (usuarioId: string) => portal.lerMinhasSolicitacoes(cliente, usuarioId),
       lerEstadosDosItens: (requisicoes: readonly number[]) => portal.lerEstadosDosItens(cliente, requisicoes),

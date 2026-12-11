@@ -57,10 +57,17 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
   );
 }
 
+/**
+ * Rodapé (RF-T11; quadros do portal): o nome do portal e o link da política
+ * de privacidade (RNF-046, PEND-162). O quadro mostra também o nome da
+ * empresa ("Central de TI, Aurora Alimentos"), que nenhuma leitura de hoje
+ * traz (spec 0015, desvio 17).
+ */
 export function RodapePortal({ nomePortal }: { nomePortal: string }) {
   return (
     <footer className="rodape-portal">
       <p className="t-legenda text-texto-secundario">{nomePortal}</p>
+      <Link className="t-legenda link-rodape" href={rota('politica-de-privacidade')}>Política de privacidade</Link>
     </footer>
   );
 }
