@@ -540,8 +540,11 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
   /* Resumo do registro a 360: Impacto, Urgência, Canal e Aberto em ficam na aba Detalhes. */
   .some-estreito { display: none !important; }
   .tabela-fila td:nth-child(7) { justify-self: end; }
-  .tabela-admin td.celula-cartao { display: flex; flex-direction: column; gap: 4px; }
-  .tabela-admin td.celula-cartao a { color: inherit; }
+  .tabela-admin td.celula-cartao, .tabela-admin td.celula-cartao:first-child { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  .tabela-admin td.celula-cartao > .lin { width: 100%; }
+  .tabela-admin tr:has(> .celula-cartao) { background: var(--superficie-elevada); }
+  .tabela-admin td.celula-cartao > .lin + .lin { flex-wrap: nowrap; align-items: flex-start; }
+  .tabela-admin td.celula-cartao .botao { flex: none; min-height: 44px; }
   .conteudo-admin .lin > div[style*="width:220px"] { width: 100% !important; flex: 1 1 100%; }
   .conteudo-admin .lin:has(> div[style*="width:220px"]) { flex-wrap: wrap; }
   .tabela-admin tr:has(> .celula-cartao) > td:not(.celula-cartao) { display: none; }
@@ -584,6 +587,12 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
   #rejeitar .modal-rodape { flex-direction: row; padding: 16px 24px; }
   #rejeitar .modal-rodape > * { flex: 1 1 0; width: auto; min-width: 0; }
   .modal-corpo .lin > .campo { width: 100% !important; flex: none; }
+  /* Payload da entrega a 360 (216:24514, P-150): X à direita, respiro de 24 px e os três
+     botões empilhados na ordem da leitura, o principal embaixo. */
+  #payload .modal-cabecalho { padding: 16px 24px; }
+  #payload .modal-cabecalho > .botao-icone { order: 0; }
+  #payload .modal-corpo { padding: 24px; }
+  #payload .modal-rodape { flex-direction: column; padding: 16px 24px; }
   /* Conteúdo do aplicativo: linhas viram colunas; o Resumo do registro vem antes das abas. */
   .conteudo-app .lin-topo:not(.p-4), .conteudo-admin .lin-topo:not(.p-4) { flex-direction: column; align-items: stretch; }
   .conteudo-app .lin, .conteudo-admin .lin { flex-wrap: wrap; }
