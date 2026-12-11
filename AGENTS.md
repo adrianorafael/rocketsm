@@ -93,6 +93,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - `privado.executar_retencao` e `privado.anonimizar_titular` foram recriadas por cópia inteira do corpo (20261212100200 e 20261212100300): mudar uma exige partir da última cópia, não da migração da spec 0008. A anonimização limpa também departamento, localização, corte de sessões, convites (pelo id e pelo e-mail antigo) e trocas pendentes; a Prova 14 espera exatamente CNT14a a CNT14f.
 - `desativar_usuario` repassa as aprovações antes de contar as pendências: `aprovacoes_pendentes` da resposta são as que ficaram sem substituto. O substituto sempre substitui quando existe (o efeito do nível só roda numa decisão), e sem substituto a APR continua pendente com aviso aos administradores (spec 0012, divergências 1 a 3).
 - No `contas.sql`, o e-mail de fixture sai de `teste.em('nome')` (com `chr(64)`, no schema `teste` e executável por todos): `pg_temp` não é visível para `authenticated`, e o `@` literal num `.sql` staged é acusado pelo `scan-secrets.sh`. Linha de SQL com o padrão `anonimizado+%@feedsm.invalid` leva `scan-secrets:allow`.
+- As regras de configuração (spec 0013) têm duas portas: o valor do parâmetro, a matriz completa, a hierarquia de categoria e a avaliação do checklist de go-live em `lib/dominio/configuracao/` e em `privado.parametro_invalido`, `matriz_prioridade_valida`, `hierarquia_de_categoria_valida` e `avaliar_go_live`, provadas pelas mesmas fixtures (`tests/fixtures/configuracao-casos.json`, lidas por `tests/unit/configuracao-paridade.test.ts` e por `qa/banco/configuracao.sql` CFG01). Chave nova de `parametros` só por migração e com a regra nas duas portas: o gatilho `trg_parametros_conferir` recusa chave sem regra, também para o dono (Prova 15, CFG03a a CFG03f).
+- `instalacao` é legível por `anon` e por todo logado sem a restritiva do lote: coluna nova com uuid ou referência a `perfis` derruba o x014p. Quem concluiu o go-live fica só na trilha.
+- Migração nova não recria função que uma prova anterior sabota ou remove (`privado.registrar_auditoria` da Prova 10, `usuario_ativo` da 13, `anonimizar_titular` da 14): a prova voltaria a passar sem a correção. Por isso a trilha das tabelas com chave por código (`estados_por_tipo`, `motivos_espera`, `codigos_resolucao`, `confirmacoes_go_live`) grava `registro_id = '?'` (spec 0013, desvio).
+- Segredo recuperável (URL do Teams e os próximos) só por `lib/cifragem.ts` (ADR 0023): AAD `<tabela>:<coluna>:<id>`, bytes para a RPC como `\x<hex>` (a verificar num projeto), versão 1 até o job `recifrar_segredos`. A RPC grava cifrado, nonce, versão e os quatro últimos caracteres; nenhuma devolve o valor, e as colunas ficam fora do grant de leitura.
+- `qa/banco/configuracao.sql` roda por último: conclui o go-live, que muda a instalação para sempre. Arquivo novo do ensaio entra antes dele.
 
 ## Comandos
 
@@ -102,8 +107,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1639 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # catorze provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1827 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # quinze provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

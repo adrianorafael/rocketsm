@@ -16,6 +16,29 @@ tag do Git.
 - Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): os 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. Os seis pontos de partida dos fluxos J-01 a J-04 navegam de ponta a ponta, J-03 incluído (TELA-104, 108, 110, 111 e 117). Abaixo de 768 px: barra do aplicativo com menu, título, busca, novo e sino; cabeçalho do portal com menu, busca e marca reduzida; seletor de seção na administração; diálogos em tela cheia; fila e tabelas da administração em cartões; calendário em agenda.
 - Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro (e só no recorte do diálogo, nos 16 quadros com diálogo), revisão quadro a quadro das 63 linhas, comparação de 36 quadros de 360 px, 14 do tema escuro e 4 de 360 escuro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-055).
 
+## [0.12.0] - 2026-12-11
+
+### Adicionado
+- Configuração da instalação e do processo no servidor, ainda sem tela (spec 0013): parâmetros gerais com faixa por chave (prazo de confirmação do INC de 1 a 10 dias úteis, anexo até 25 MB, lista de tipos MIME sem conteúdo ativo, itens por página de 10 a 100, carrinho de 1 a 90 dias, janela da nota de 1 a 60 minutos) e o fuso padrão; matriz de prioridade editável inteira, com trava pelo hash e histórico de versões (a de fábrica é a versão 1); rótulos dos estados e motivos de espera (ativação e pausa do SLA) sem mudar o código; códigos de resolução e motivos de cancelamento novos ou editados; categorias por tipo de registro até três níveis e serviços com grupo de suporte, dono e lista de sistemas; checklist de go-live com sete itens automáticos e seis confirmados com nome e data, e a conclusão só com tudo aprovado; canal do Teams por grupo com a URL cifrada. Casos de uso em `lib/casos-de-uso/administracao/configuracao.ts` e dezenove Server Actions em `app/_acoes/configuracao.ts`.
+- `lib/cifragem.ts`: AES-256-GCM na aplicação (ADR 0023), nonce aleatório de 12 bytes, AAD `<tabela>:<coluna>:<id>`, chave atual na gravação e atual ou anterior na leitura.
+
+### Mudado
+- Todas as listas editáveis do painel (estados, motivos de espera, códigos de resolução, motivos de cancelamento, categorias e serviços) ganham `atualizado_em`: a gravação com a versão antiga é recusada com "Outra pessoa alterou esta configuração. Recarregue para ver a versão atual." (RN-533).
+- Categoria nova ou movida respeita o tipo do pai, pai ativo, nenhum ciclo e três níveis contando a subárvore; não se desativa categoria com subcategoria ativa; categoria sensível exige grupo de atendimento ativo. Serviço exige grupo de suporte de atendimento ativo e dono ativo quando eles mudam.
+
+### Segurança
+- O valor de cada parâmetro é conferido por gatilho que vale também para o dono do banco (Prova 15). Chave nova só por migração, com a regra em `privado.parametro_invalido`.
+- A URL do Teams é conferida antes de cifrar (`https`, sem usuário e senha, sem porta fora da 443, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado, IPv6 e IPv4 mapeado incluídos) e só os quatro últimos caracteres ficam em claro. Nenhuma RPC devolve a URL ou o texto cifrado; a trilha grava a ação sem valor e a sessão não lê as colunas do canal.
+- A sessão não grava direto em nenhuma tabela de configuração: toda escrita é RPC `security definer` de administrador ativo com MFA satisfeito.
+
+### Migrações
+- `20261213100000_amplia_configuracao_de_processo.sql`: regras com porta TypeScript em `privado`; `atualizado_em` com padrão `now()` em seis tabelas; `servicos.sistemas` (padrão vazio), `grupos.canal_teams_url_final` e `instalacao.go_live_concluido_em` (anuláveis, fora do grant de leitura); tabelas `versoes_matriz_prioridade` (com a matriz atual como versão 1) e `confirmacoes_go_live` com RLS e as restritivas de MFA e de demonstração; gatilhos de guarda de categoria e serviço e de trilha. Aditiva e idempotente.
+- `20261213100100_cria_rpcs_de_configuracao.sql`: as dezenove RPCs da spec 0013 e `privado.fatos_go_live`. O `delete from` está no corpo de `confirmar_item_go_live` (desfazer a confirmação), não roda na migração. Aditiva.
+- `20261213100200_protege_parametros.sql`: gatilho `trg_parametros_conferir`. Os valores de fábrica passam na regra; uma instalação que tenha gravado valor fora da faixa direto no banco continua lendo o valor, mas não grava outro fora da faixa. Aditiva.
+
+### Testes
+- 67 arquivos e 1141 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/configuracao` incluído. Ensaio do banco com 46 migrações e 1827 verificações (188 de `qa/banco/configuracao.sql`). Prova 15 nova.
+
 ## [0.11.0] - 2026-12-11
 
 ### Adicionado

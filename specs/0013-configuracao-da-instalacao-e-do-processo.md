@@ -124,7 +124,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 10. **Modo demonstração bloqueado.** `FEEDSM_PERMITE_DEMO` é variável de ambiente; o banco não a lê. Vale: o caso de uso passa o valor de `lib/env.ts` e o banco confere o resto (modo ligado na instalação, lote carregado ou carregando).
 11. **Tipos de anexo e faixas sem número no documento.** O painel diz "lista de tipos MIME"; o RF-344 não dá faixa para o carrinho nem para a janela da nota. Vale: de 1 a 50 tipos no formato MIME, sem repetição e sem os de conteúdo ativo (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/javascript`, `application/javascript`, `application/x-msdownload`); carrinho de 1 a 90 dias; janela da nota de 1 a 60 minutos.
 12. **Item manual depois de concluído.** O RF-353 não diz. Vale: a confirmação pode ser desfeita; a data de conclusão fica, e a leitura mostra o item reprovado.
-13. **Destino do Teams.** O documento de saída não traz lista de hosts do Workflows. Vale a conferência do cadastro do CTRL-016 que cabe sem rede: só `https`, sem usuário e senha, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado (IPv4, IPv6 e IPv4 mapeado), até 2.048 caracteres. A resolução do nome fica com o envio.
+13. **Destino do Teams.** O documento de saída não traz lista de hosts do Workflows. Vale a conferência do cadastro do CTRL-016 que cabe sem rede: só `https`, sem usuário e senha, sem porta fora da 443, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado (IPv4, IPv6 e IPv4 mapeado), até 2.048 caracteres. A resolução do nome fica com o envio.
 14. **Segredo exibido.** O RF-341 mostra os quatro últimos caracteres. Vale: coluna aditiva com esses quatro caracteres, gravada junto com a cifra; o resto nunca sai do servidor.
 15. **Categoria sensível.** A RN-030 pede grupo restrito; o esquema exige só um grupo. Vale: grupo de atendimento ativo, como o item sensível da spec 0011.
 16. **Desativar categoria com filhas.** Nenhum documento diz. Vale: recusado enquanto houver subcategoria ativa ("Desative as subcategorias antes").
@@ -207,7 +207,17 @@ RF-W10, RF-W16 (RF-341)
 
 ## 13. Evidências
 
-Preenchidas ao fim da implementação.
+Na worktree, versão 0.12.0, em 2026-12-11:
+
+| Conferência | Resultado |
+| --- | --- |
+| `npm run lint`, `npm run typecheck` | sem erro |
+| `npm test` (`npm run test:cobertura`) | 67 arquivos, 1141 testes; `lib/dominio/**` a 100% em linhas, ramos, funções e comandos, `lib/dominio/configuracao` incluído |
+| `npm run build` com as variáveis falsas da CI | concluído |
+| `npm run db:ensaio` | 46 migrações aplicadas duas vezes; 1827 verificações, nenhuma falha; 188 de `qa/banco/configuracao.sql` |
+| `npm run db:ensaio:regressao` | quinze provas; a Prova 15 derruba exatamente CFG03a a CFG03f |
+| `npm run scan`, `npm audit --omit=dev --audit-level=critical`, grep de travessão | limpos; 0 vulnerabilidades |
+| CT-W08 (`bytea` pela Data API num projeto) | a verificar |
 
 ## 14. Questões em aberto
 
@@ -230,7 +240,12 @@ Preenchidas ao fim da implementação.
 
 ## Desvios na implementação
 
-Preenchidos ao fim da implementação.
+1. **Quem concluiu o go-live.** O modelo previa `instalacao.go_live_concluido_por`. A bateria recusou (x014p): `instalacao` é legível por `anon` e por todo logado sem a restritiva do lote, e não pode ter coluna de pessoa. Ficou só `go_live_concluido_em`; quem concluiu está na trilha de `instalacao`.
+2. **Trilha das tabelas com chave por código.** `privado.registrar_auditoria` grava `registro_id = '?'` em `estados_por_tipo`, `motivos_espera`, `codigos_resolucao` e `confirmacoes_go_live` (não têm `id`). Recriar a função para ler a chave neutralizaria a Prova 10, que remove a migração dela; a linha da trilha tem tabela, ator, data e o conteúdo em `antes` e `depois`. Pendência proposta.
+3. **Porta da URL do Teams.** A conferência também recusa porta explícita fora da 443 (divergência 13 atualizada): o Workflows não usa outra.
+4. **Fato do ambiente no checklist.** `ler_checklist_go_live` e `concluir_go_live` recebem `permite_demo` de quem chama (o banco não lê o ambiente). O caso de uso passa `env.FEEDSM_PERMITE_DEMO`; um administrador que chame a RPC direto pela Data API pode passar `false`. O efeito se limita a marcar a data da conclusão, que é informativa; os outros fatos são do banco.
+5. **Hierarquia antes do banco.** O gatilho recusa ciclo, profundidade, pai de outro tipo, pai inativo, filha ativa e grupo da sensível com o mesmo 23514; o caso de uso lê a árvore e avalia antes (`avaliarCategoria`) para dar a mensagem certa. Corrida entre a leitura e a gravação cai na mensagem genérica.
+6. **Versão da chave.** Sem o job `recifrar_segredos`, toda gravação usa a versão 1 e a leitura tenta a chave atual e depois a anterior.
 
 ## Rastreabilidade com os requisitos de produto
 
