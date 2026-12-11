@@ -13,11 +13,16 @@
  * Sem provedor (variáveis ausentes) ou canal sem adaptador, nada vai à rede:
  * a linha volta a `pendente` sem gastar tentativa (`sem_provedor`). O mesmo
  * acontece com as linhas reservadas que o prazo da execução não alcançou.
+ *
+ * Spec 0016 (RF-Y07): a linha `teams` vai pelo canal do grupo
+ * (`canal-teams.ts`), com a mesma escada; a que não teve vez no limite por
+ * URL dentro do prazo volta sem gastar tentativa e conta em `devolvidos`.
  */
 import { createHash } from 'node:crypto';
 import { proximaTentativa } from '@/lib/dominio/filas/atraso';
 import type { EnvioReservado, RepositorioFilas } from '@/lib/dados/filas';
 import type { ProvedorEmail, ResultadoEnvioEmail } from '@/lib/integracoes/email/tipos';
+import type { CanalTeams } from './canal-teams';
 
 export type ContagemDeEnvio = {
   reservados: number; enviados: number; repetir: number; dead_letter: number; sem_provedor: number; devolvidos: number; perdidos: number;
@@ -31,6 +36,8 @@ export type DependenciasEnvio = {
   aleatorio?: () => number;
   /** Tempo máximo de uma chamada ao provedor. Padrão 10 s. */
   tempoLimiteMs?: number;
+  /** Spec 0016: o canal do Teams por grupo; ausente, a linha `teams` fica `sem_provedor`. */
+  teams?: CanalTeams | null;
 };
 
 /** Volta da linha sem provedor: daqui a 1 h, para não girar a cada tique. */
@@ -39,6 +46,17 @@ const ESPERA_SEM_PROVEDOR_MS = 3_600_000;
 /** Chave de idempotência da linha: estável entre tentativas e sem dado pessoal legível. */
 export function chaveDeIdempotencia(e: Pick<EnvioReservado, 'id_evento' | 'canal' | 'destino'>): string {
   return `feedsm-${createHash('sha256').update(`${e.id_evento}:${e.canal}:${e.destino}`).digest('hex')}`;
+}
+
+type ResultadoDaChamada = ResultadoEnvioEmail | { tipo: 'sem_vez' };
+
+async function chamarTeams(teams: CanalTeams, e: EnvioReservado, prazo?: Date): Promise<ResultadoDaChamada> {
+  try {
+    const r = await teams.enviar(e, prazo);
+    return r.tipo === 'enviado' ? { tipo: 'enviado', idExterno: '' } : r;
+  } catch {
+    return { tipo: 'falha', transitoria: true, codigo: 'teams:excecao' };
+  }
 }
 
 async function chamar(email: ProvedorEmail, e: EnvioReservado, tempoLimiteMs: number): Promise<ResultadoEnvioEmail> {
@@ -68,15 +86,20 @@ export async function enviarPendentes(
     if (opcoes.prazo && agora() >= opcoes.prazo) {
       concluiu = await dep.filas.concluirEnvio(e.id, 'sem_provedor', { erro: 'prazo_da_execucao', proxima: agora() });
       c.devolvidos++;
-    } else if (e.canal !== 'email' || !dep.email) {
+    } else if (!(e.canal === 'email' && dep.email) && !(e.canal === 'teams' && dep.teams)) {
       concluiu = await dep.filas.concluirEnvio(e.id, 'sem_provedor', {
         erro: 'sem_provedor', proxima: new Date(agora().getTime() + ESPERA_SEM_PROVEDOR_MS),
       });
       c.sem_provedor++;
     } else {
-      const r = await chamar(dep.email, e, dep.tempoLimiteMs ?? 10_000);
-      if (r.tipo === 'enviado') {
-        concluiu = await dep.filas.concluirEnvio(e.id, 'enviado', { idExterno: r.idExterno });
+      const r: ResultadoDaChamada = e.canal === 'teams'
+        ? await chamarTeams(dep.teams!, e, opcoes.prazo)
+        : await chamar(dep.email!, e, dep.tempoLimiteMs ?? 10_000);
+      if (r.tipo === 'sem_vez') {
+        concluiu = await dep.filas.concluirEnvio(e.id, 'sem_provedor', { erro: 'limite_do_canal', proxima: agora() });
+        c.devolvidos++;
+      } else if (r.tipo === 'enviado') {
+        concluiu = await dep.filas.concluirEnvio(e.id, 'enviado', r.idExterno ? { idExterno: r.idExterno } : {});
         c.enviados++;
       } else {
         const decisao = r.transitoria

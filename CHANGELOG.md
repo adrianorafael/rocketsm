@@ -30,6 +30,30 @@ tag do Git.
   - "Acompanhar o pedido" leva a Minhas solicitações até a TELA-018 (PEND-165);
   - migalha do item com a categoria, faixa de erro do formulário acima dele com o X, concordância da linha indisponível e da confirmação, subtítulo do início (PEND-166).
 
+## [0.15.0] - 2026-12-11
+
+### Adicionado
+- Canal do Teams por grupo pelo despacho, ainda sem tela (spec 0016, PEND-104): o administrador escolhe os eventos do canal do grupo (registro criado, atribuído sem responsável, alerta de SLA, SLA violado, incidente grave; nada sai até escolher). O banco decide os grupos de cada evento (`privado.destinos_de_canal`): o grupo atribuído, ativo, fora do lote de demonstração, com o canal ligado; nunca nota privada. A fila guarda `grupo:<id>`, nunca a URL. O envio lê a URL cifrada do grupo que ainda tem o canal, decifra, monta um cartão adaptável sem botões (Markdown básico neutralizado, corte em 24 KB), espera a vez no limite de 3 por segundo por URL (contador no Postgres com o SHA-256 da URL) e envia pelo envio conferido da spec 0014. Registro sensível sai sem título; SLA violado, incidente grave, P1 e aprovação saem na hora.
+- `lerEventosCanalGrupo` e `definirEventosCanalGrupo` em `app/_acoes/configuracao.ts`.
+- Etapa `dados_cifrados` do tique e `FEEDSM_VERSAO_CHAVE_DADOS` (opcional, padrão 1): a troca de `FEEDSM_CHAVE_DADOS` recifra as respostas sensíveis do catálogo em lotes, condicionada ao nonce (PEND-103). A rotação da chave de dados passa a ser possível (RB-12).
+- Avisos da administração por e-mail (PEND-061): todo aviso que já ia ao aplicativo (papéis de administração, grupos, aprovações repassadas, webhook desativado) vai também por e-mail pelo modelo `aviso_conta_email`, a quem está ativo e fora do lote de demonstração. A desativação de uma pessoa avisa os coordenadores de cada grupo em que ela tinha registros abertos (os administradores, se o grupo não tem coordenador); a pessoa desativada não recebe aviso.
+- Com provedor de e-mail configurado, o convite e o link de definição de senha saem pelo `generateLink` do Auth e pelos modelos `conta_convite_email` e `conta_definir_senha_email`, com o nome da pessoa (PEND-061). Sem provedor, o e-mail do próprio Auth, como antes.
+- Famílias de variáveis dos modelos: `conta_*` ganha `{{pessoa.nome}}`; `aviso_*` tem `{{aviso.titulo}}` e `{{aviso.texto}}`. A prévia usa os valores de exemplo da família. Renderização também no banco (`privado.renderizar_modelo`), provada pelas mesmas fixtures do TypeScript.
+
+### Segurança
+- O cadastro da URL do canal do Teams resolve o nome e recusa o que aponta para a rede interna (PEND-095); a cada envio, DNS de todos os endereços, IP fixado, sem redirecionamento.
+- Gatilho `trg_fila_envios_conferir_canal`: linha do Teams só com destino `grupo:<id>` de grupo ativo com o canal ligado, fora do lote de demonstração e sem nota privada, também para o dono do banco (Prova 18).
+- A URL do canal só existe em claro na memória do envio: nunca na fila, no limite, no log nem no erro gravado.
+
+### Migrações
+- `20261216100000_amplia_canal_de_grupo_e_modelos_de_conta.sql`: `grupos.canal_eventos` (padrão vazio, com check da lista); `privado.variaveis_da_familia` e `renderizar_modelo`; `privado.modelo_invalido`, `modelos_ativos` e `modelo_em_json` recriadas; modelos de fábrica `aviso_conta_email`, `conta_convite_email` e `conta_definir_senha_email`. Aditiva.
+- `20261216100100_cria_rpcs_do_canal_de_grupo.sql`: `public.ler_eventos_canal_grupo` e `definir_eventos_canal_grupo`, só `authenticated`. Aditiva.
+- `20261216100200_cria_saida_ao_canal_recifragem_e_avisos.sql`: funções dos jobs (destinos do canal, canal no envio, recifragem dos dados, aviso por e-mail, aviso de desativação) e três recriadas com a mesma assinatura (`privado.avisar_pessoas`, `privado.desativar_webhook_por_falhas`, `public.desativar_usuario`). Aditiva; o código da 0.14.0 continua funcionando com ela.
+- `20261216100300_protege_saida_ao_canal.sql`: gatilho `trg_fila_envios_conferir_canal`. Aditiva; o código anterior não grava linha do Teams.
+
+### Testes
+- 78 arquivos e 1448 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/notificacoes/canal-teams.ts` incluído. Ensaio do banco com 56 migrações e 2091 verificações (74 de `qa/banco/canais.sql`). Prova 18 nova.
+
 ## [0.14.0] - 2026-12-11
 
 ### Adicionado

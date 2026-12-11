@@ -48,6 +48,14 @@ export const MENSAGENS_DA_CONFIGURACAO = {
   /** RF-353. */
   checklistIncompleto: 'Conclua todos os itens do checklist antes de marcar o go-live.',
   urlDoTeams: 'Cole a URL https do fluxo do Teams, sem usuário, senha nem endereço interno.',
+  /** Spec 0016 (RF-Y05, PEND-095): o nome resolve para a rede interna. */
+  teamsInterno: 'Este endereço aponta para uma rede interna e não pode receber mensagens.',
+  /** Spec 0016 (RF-Y05): o nome não resolve. */
+  teamsSemResposta: 'Não foi possível encontrar este endereço. Confira o nome e tente de novo.',
+  /** Spec 0016 (RF-Y04). */
+  eventosDoCanal: 'Escolha só eventos da lista.',
+  /** Spec 0016 (RF-Y04): o banco recusa os eventos de grupo sem o canal do Teams. */
+  grupoSemCanal: 'Ligue o canal do Teams do grupo antes de escolher os eventos.',
   /** RF-341: "terminado em 9F2A". */
   terminadoEm: (final: string) => `terminado em ${final}`,
   cifragemIndisponivel: 'A chave de cifragem das integrações não está configurada.',

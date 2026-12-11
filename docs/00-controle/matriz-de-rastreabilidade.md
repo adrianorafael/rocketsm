@@ -157,10 +157,10 @@ Total: 256 requisitos, 218 no MVP.
 | RF-251 | Canal e-mail | MVP | RN-451, RN-457, RN-462, RN-464, RN-466, RN-584, RN-585, RN-586 | EP-13 | não se aplica | spec 0005 (parcial) | Fase 3 | CT da spec 0005 |
 | RF-252 | Notificações no app | MVP | RN-451, RN-457, RN-620 | EP-13 | não se aplica | spec 0005 (parcial) | TELA-114 | CT da spec 0005 |
 | RF-253 | Canal Slack | MVP | RN-467, RN-468, RN-580, RN-587, RN-588 | EP-13 | não se aplica | Fase 5 | TELA-230 | Fase 5 |
-| RF-254 | Canal Microsoft Teams | MVP | RN-467, RN-580, RN-594 | EP-13 | não se aplica | Fase 5 | TELA-230 | Fase 5 |
+| RF-254 | Canal Microsoft Teams | MVP | RN-467, RN-580, RN-594 | EP-13 | não se aplica | spec 0016 (parcial) | TELA-230 | CT da spec 0016 |
 | RF-255 | Regras de notificação configuráveis | MVP | RN-454, RN-471, RN-540 | EP-13 | não se aplica | spec 0005 (parcial), spec 0014 (parcial) | TELA-224 | CT da spec 0005, CT da spec 0014 |
 | RF-256 | Preferências pessoais de notificação | MVP | RN-452, RN-453 | EP-13 | não se aplica | Fase 5 | TELA-025 | Fase 5 |
-| RF-257 | Modelos de mensagem | MVP | RN-457, RN-465, RN-584 | EP-13 | não se aplica | spec 0014 (parcial) | TELA-225 | CT da spec 0014 |
+| RF-257 | Modelos de mensagem | MVP | RN-457, RN-465, RN-584 | EP-13 | não se aplica | spec 0014 (parcial), spec 0016 (parcial) | TELA-225 | CT da spec 0014, CT da spec 0016 |
 | RF-258 | Fila de envio, reenvio e registro de entrega | MVP | RN-470, RN-581, RN-582, RN-583 | EP-13 | não se aplica | spec 0005 (parcial), spec 0014 (parcial) | TELA-244 | CT da spec 0005, CT da spec 0014 |
 | RF-259 | Ações automáticas fixas dos workflows | MVP | RN-102, RN-108, RN-170, RN-315 | EP-13 | não se aplica | spec 0005 (parcial) | Fase 3 | CT da spec 0005 |
 | RF-260 | Automações "quando X, então Y" | Fase 2 | RN-480, RN-481, RN-482 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -191,14 +191,14 @@ Total: 256 requisitos, 218 no MVP.
 | RF-307 | Painel do agente | MVP | RN-324, RN-746 | EP-16 | não se aplica | Fase 5 | TELA-250, TELA-252 | Fase 5 |
 | RF-308 | Relatório agendado por e-mail | Fase 3 | RN-755 | EP-16 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-320 | Painel de administração | MVP | RN-532, RN-533, RN-543, RN-544 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-200, TELA-239, TELA-240 | CT da spec 0003 |
-| RF-321 | Cadastro de usuários | MVP | RN-042, RN-511, RN-534, RN-616 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial) | TELA-202, TELA-203 | CT da spec 0011, CT da spec 0012 |
-| RF-322 | Convite por e-mail | MVP | RN-505 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial) | TELA-204 | CT da spec 0011, CT da spec 0012 |
+| RF-321 | Cadastro de usuários | MVP | RN-042, RN-511, RN-534, RN-616 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial), spec 0016 (parcial) | TELA-202, TELA-203 | CT da spec 0011, CT da spec 0012, CT da spec 0016 |
+| RF-322 | Convite por e-mail | MVP | RN-505 | EP-17 | não se aplica | spec 0011 (parcial), spec 0012 (parcial), spec 0016 (parcial) | TELA-204 | CT da spec 0011, CT da spec 0012, CT da spec 0016 |
 | RF-323 | Importação de usuários por CSV | MVP | RN-513, RN-534 | EP-17 | não se aplica | spec 0012 (parcial) | TELA-205 | CT da spec 0012 |
 | RF-324 | Estrutura organizacional | MVP | RN-402, RN-534 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-241 | CT da spec 0011 |
-| RF-325 | Grupos de atendimento | MVP | RN-520, RN-521, RN-522 | EP-17 | não se aplica | spec 0011 (parcial), spec 0013 (parcial) | TELA-206, TELA-207 | CT da spec 0011, CT da spec 0013 |
+| RF-325 | Grupos de atendimento | MVP | RN-520, RN-521, RN-522 | EP-17 | não se aplica | spec 0011 (parcial), spec 0013 (parcial), spec 0016 (parcial) | TELA-206, TELA-207 | CT da spec 0011, CT da spec 0013, CT da spec 0016 |
 | RF-326 | Hierarquia de grupos | MVP | RN-523 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-206 | CT da spec 0011 |
 | RF-327 | Acesso do grupo por tipo de registro | MVP | RN-115, RN-523, RN-524, RN-525 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-207 | CT da spec 0011 |
-| RF-328 | Atribuição de papéis | MVP | RN-515, RN-516, RN-517 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-203, TELA-208 | CT da spec 0011 |
+| RF-328 | Atribuição de papéis | MVP | RN-515, RN-516, RN-517 | EP-17 | não se aplica | spec 0011 (parcial), spec 0016 (parcial) | TELA-203, TELA-208 | CT da spec 0011, CT da spec 0016 |
 | RF-329 | Matriz de permissões para consulta | MVP | RN-515, RN-524, RN-535 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-208 | CT da spec 0011 |
 | RF-330 | Grupos com acesso sensível | MVP | RN-030, RN-525, RN-531 | EP-17 | não se aplica | spec 0011 (parcial) | TELA-207 | CT da spec 0011 |
 | RF-331 | Configuração de itens e categorias do catálogo | MVP | RN-056, RN-057, RN-058, RN-081, RN-095, RN-096, RN-098, RN-099, RN-537 | EP-17 | não se aplica | Fase 5 | TELA-209, TELA-210 | Fase 5 |
@@ -210,7 +210,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-337 | Configuração de SLA e calendários | MVP | RN-305, RN-314, RN-318, RN-319, RN-323, RN-538 | EP-17 | não se aplica | Fase 5 | TELA-218, TELA-219, TELA-220 | Fase 5 |
 | RF-338 | Categorias e serviços (CMDB leve) | MVP | RN-028, RN-029, RN-539 | EP-17 | não se aplica | spec 0013 (parcial) | TELA-242, TELA-243 | CT da spec 0013 |
 | RF-339 | Rótulos de estado e motivos de espera | MVP | sem regra específica | EP-17 | não se aplica | spec 0013 (parcial) | TELA-222 | CT da spec 0013 |
-| RF-340 | Configuração de notificações | MVP | RN-465, RN-471, RN-540 | EP-17 | não se aplica | spec 0014 (parcial) | TELA-224, TELA-225 | CT da spec 0014 |
+| RF-340 | Configuração de notificações | MVP | RN-465, RN-471, RN-540 | EP-17 | não se aplica | spec 0014 (parcial), spec 0016 (parcial) | TELA-224, TELA-225 | CT da spec 0014, CT da spec 0016 |
 | RF-341 | Configuração de integrações | MVP | RN-541, RN-551, RN-588 | EP-17 | PA-08 | spec 0013 (parcial), spec 0014 (parcial) | TELA-226, TELA-227, TELA-228, TELA-229, TELA-230, TELA-231 | CT da spec 0013, CT da spec 0014 |
 | RF-342 | Chaves de API | MVP | RN-541, RN-553, RN-554, RN-555, RN-556, RN-557, RN-558 | EP-17 | não se aplica | spec 0006 (parcial) | TELA-232, TELA-233 | CT da spec 0006 |
 | RF-343 | Trilha de auditoria | MVP | RN-003, RN-004, RN-544, RN-618, RN-754 | EP-17 | não se aplica | spec 0003 (parcial) | TELA-235 | CT da spec 0003 |
@@ -240,7 +240,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-380 | Proteção contra laço e ruído de e-mail | MVP | RN-464, RN-579 | EP-15 | PA-02 | Fase 5 | Fase 3 | Fase 5 |
 | RF-381 | Webhooks de saída assinados | MVP | RN-357, RN-580, RN-582, RN-595, RN-596, RN-597, RN-598 | EP-15 | não se aplica | spec 0014 (parcial) | TELA-231 | CT da spec 0014 |
 | RF-382 | Slack: conexão e vínculo de contas | MVP | RN-468, RN-588, RN-589 | EP-15 | não se aplica | Fase 5 | TELA-039, TELA-040 | Fase 5 |
-| RF-383 | Teams: cadastro dos canais | MVP | RN-467, RN-594 | EP-15 | não se aplica | Fase 5 | TELA-230 | Fase 5 |
+| RF-383 | Teams: cadastro dos canais | MVP | RN-467, RN-594 | EP-15 | não se aplica | spec 0016 (parcial) | TELA-230 | CT da spec 0016 |
 | RF-384 | Ações bidirecionais pelo chat: assumir e aprovar | MVP | RN-426, RN-469, RN-590, RN-591, RN-592, RN-593 | EP-15 | PA-01 | Fase 5 | TELA-042, TELA-115 | Fase 5 |
 | RF-385 | Registro de chamadas de integração | MVP | RN-570 | EP-15 | PA-08 | spec 0014 (parcial) | TELA-245 | CT da spec 0014 |
 | RF-386 | Limite de taxa por origem e por chave | MVP | RN-568 | EP-15 | PA-08 | spec 0006 (parcial) | Fase 3 | CT da spec 0006 |

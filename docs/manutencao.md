@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.13.0` · **Última migração:** `20261214100300_protege_destino_de_webhook` · **Revisado em:** `2026-12-11`
+**Versão atual:** `0.15.0` · **Última migração:** `20261216100300_protege_saida_ao_canal` · **Revisado em:** `2026-12-11`
 
 ---
 
@@ -76,6 +76,13 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | O corpo, a assinatura ou a escada do webhook de saída | `lib/dominio/integracoes/webhooks-saida.ts`; a carga e o mapa de eventos em `privado.carga_webhook` e `privado.evento_de_webhook`; a etapa em `lib/casos-de-uso/jobs/webhooks-saida.ts` | `tests/unit/saida-dominio.test.ts`, `tests/unit/jobs-webhooks-saida.test.ts`, `qa/banco/saida.sql` (SAI07) |
 | As variáveis ou a validação de um modelo de mensagem | `lib/dominio/notificacoes/modelos.ts` e `privado.modelo_invalido` em nova migração (as duas iguais); modelo novo só por migração, com o texto de fábrica | `tests/fixtures/saida-casos.json`, `tests/unit/saida-paridade.test.ts`, `qa/banco/saida.sql` (SAI01, SAI04) |
 | A troca da chave de integrações | `FEEDSM_VERSAO_CHAVE_INTEGRACOES` e `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` no painel; a etapa `segredos` do tique recifra em lotes | `tests/unit/env.test.ts`, `tests/unit/jobs-webhooks-saida.test.ts`, `qa/banco/saida.sql` (SAI08) |
+| A troca da chave de dados | `FEEDSM_VERSAO_CHAVE_DADOS` e `FEEDSM_CHAVE_DADOS_ANTERIOR` no painel; a etapa `dados_cifrados` do tique recifra em lotes. Coluna nova cifrada com a chave de dados entra em `aadDoDadoCifrado` (`lib/casos-de-uso/jobs/dados-cifrados.ts`), `privado.dados_a_recifrar` e `privado.regravar_dado_cifrado`, juntos | `tests/unit/jobs-canal-e-dados.test.ts`, `qa/banco/canais.sql` (CAN05) |
+| Quem recebe um evento no canal do Teams | `privado.destinos_de_canal` (mapa da divergência 1 da spec 0016) e a lista de `grupos.canal_eventos` (check da coluna e `EVENTOS_DO_CANAL` em `lib/dominio/notificacoes/canal-teams.ts`, juntos) | `qa/banco/canais.sql` (CAN03), `tests/unit/jobs-canal-e-dados.test.ts` |
+| O cartão, o limite por URL ou os desfechos do envio ao Teams | `lib/dominio/notificacoes/canal-teams.ts` (cartão, Markdown, 24 KB, `LIMITE_DO_CANAL`) e `lib/casos-de-uso/jobs/canal-teams.ts` (ordem do envio, vez no limite, desfechos) | `tests/unit/canais-dominio.test.ts`, `tests/unit/jobs-canal-e-dados.test.ts` |
+| O que a fila do Teams aceita | `privado.conferir_saida_ao_canal` (gatilho `trg_fila_envios_conferir_canal`) em nova migração | `qa/banco/canais.sql` (CAN08), Prova 18 |
+| As famílias de variáveis ou a renderização no banco | `variaveisDaFamilia` e `renderizar` em `lib/dominio/notificacoes/modelos.ts` e `privado.variaveis_da_familia` e `renderizar_modelo` em nova migração (as duas iguais) | `tests/fixtures/canais-casos.json`, `tests/unit/canais-paridade.test.ts`, `qa/banco/canais.sql` (CAN01) |
+| Um aviso da administração por e-mail ou o aviso de desativação | `privado.avisar_pessoas`, `enfileirar_aviso_por_email` e `avisar_desativacao` em nova migração; o modelo `aviso_conta_email` | `qa/banco/canais.sql` (CAN06, CAN07) |
+| O convite ou o link de senha pelo modelo | `lib/supabase/admin.ts` (`criarConta`, `generateLink` com `invite` e `recovery`) e os modelos `conta_convite_email` e `conta_definir_senha_email` | `tests/unit/supabase-admin.test.ts`, RB-14 |
 | Uma ação de notificações ou de webhooks de saída | `app/_acoes/notificacoes.ts`, `app/_acoes/integracoes-de-saida.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/notificacoes.ts`, `lib/dados/saida.ts` | `tests/unit/saida-casos-de-uso.test.ts` |
 
 ## 2. Rotina

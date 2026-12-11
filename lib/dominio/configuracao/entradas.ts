@@ -6,6 +6,7 @@
  * (SD-005).
  */
 import { z } from 'zod';
+import { EVENTOS_DO_CANAL } from '@/lib/dominio/notificacoes/canal-teams';
 import { MENSAGENS_DA_CONFIGURACAO as M } from './mensagens';
 import {
   CHAVE_TIPOS_DE_ANEXO, CHAVES_DE_PARAMETRO, CRITICIDADES, FORMATO_DE_CODIGO, ITENS_MANUAIS, LIMITES_DA_CONFIGURACAO as L,
@@ -170,3 +171,19 @@ export const EsquemaDefinirCanalTeams = z.object({
 export type EntradaDefinirCanalTeams = z.infer<typeof EsquemaDefinirCanalTeams>;
 
 export const EsquemaRemoverCanalTeams = z.object({ grupoId: Id, atualizadoEm: Versao });
+
+/**
+ * Spec 0016 (RF-Y04, RF-Y14): os eventos do canal do grupo. Vem como lista
+ * "a, b", uma por linha ou array; vazio desliga tudo. Sem repetição (o
+ * banco também tira).
+ */
+export const EsquemaDefinirEventosCanal = z.object({
+  grupoId: Id,
+  atualizadoEm: Versao,
+  eventos: z.preprocess(
+    (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\n,]/).map((s) => s.trim()).filter((s) => s !== '') : v ?? []),
+    z.array(z.enum(EVENTOS_DO_CANAL, { error: M.eventosDoCanal }), { error: M.eventosDoCanal }).max(EVENTOS_DO_CANAL.length * 2, M.eventosDoCanal)
+      .transform((e) => [...new Set(e)].sort()),
+  ),
+});
+export type EntradaDefinirEventosCanal = z.infer<typeof EsquemaDefinirEventosCanal>;

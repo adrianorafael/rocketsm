@@ -72,4 +72,14 @@ describe('número da chave (spec 0014, RF-X10)', () => {
     expect(m.cifrar('x', AAD, 'dados').versao).toBe(1);
     expect(c.versaoAtual('integracoes')).toBe(1);
   });
+
+  test('dados grava o número de FEEDSM_VERSAO_CHAVE_DADOS (spec 0016, RF-Y01)', async () => {
+    vi.resetModules();
+    vi.unstubAllEnvs();
+    aplicarAmbiente(vi.stubEnv, { FEEDSM_VERSAO_CHAVE_DADOS: '4' });
+    const m = await import('@/lib/cifragem');
+    expect(m.versaoAtual('dados')).toBe(4);
+    expect(m.cifrar('x', AAD, 'dados').versao).toBe(4);
+    expect(m.versaoAtual('integracoes')).toBe(1);
+  });
 });

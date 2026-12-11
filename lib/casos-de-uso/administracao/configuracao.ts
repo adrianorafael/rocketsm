@@ -14,7 +14,7 @@
 import type { CanalGravado } from '@/lib/dados/configuracao';
 import { avaliarCategoria, type MotivoDaCategoria } from '@/lib/dominio/configuracao/categorias';
 import {
-  type EntradaConfirmarItem, type EntradaDefinirCanalTeams, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
+  type EntradaConfirmarItem, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
   type EntradaSalvarMotivoCancelamento, type EntradaSalvarMotivoEspera, type EntradaSalvarParametro, type EntradaSalvarRotuloEstado,
   type EntradaSalvarServico, interpretarValor,
 } from '@/lib/dominio/configuracao/entradas';
@@ -29,11 +29,16 @@ import type { ContextoAdministracao } from './pessoas';
 /** O texto cifrado pronto para gravar (lib/cifragem.ts). */
 export type SegredoCifrado = { cifrado: Uint8Array; nonce: Uint8Array; versao: number };
 
-/** O contexto da administração mais o ambiente e a cifragem das integrações. */
+/** O resultado da resolução do nome (lib/integracoes/http/saida.ts, `conferirDestino`). */
+export type ConferenciaDoDestino = { ok: true } | { ok: false; falha: 'dns' | 'destino_nao_publico' };
+
+/** O contexto da administração mais o ambiente, a cifragem das integrações e o DNS. */
 export type ContextoConfiguracao = ContextoAdministracao & {
   /** `FEEDSM_PERMITE_DEMO`; vai à RPC só por compatibilidade, o banco lê `instalacao.permite_demo`. */
   permiteDemo: boolean;
   cifrar: (texto: string, aad: string) => SegredoCifrado;
+  /** Spec 0016 (RF-Y05): resolve o nome e confere todos os endereços. */
+  conferirDestino: (host: string) => Promise<ConferenciaDoDestino>;
 };
 
 const recusa = (mensagem: string) => falha(new ErroDeDominio('entrada_invalida', mensagem));
@@ -173,13 +178,17 @@ export async function lerCanalTeamsGrupo(contexto: ContextoConfiguracao, e: { gr
 }
 
 /**
- * Confere a URL, cifra com AAD da linha e grava só o texto cifrado e os
- * quatro últimos caracteres (RF-W10). A URL não vai para log, trilha nem
+ * Confere a URL, resolve o nome (spec 0016, RF-Y05: recusa o que aponta
+ * para a rede interna), cifra com AAD da linha e grava só o texto cifrado e
+ * os quatro últimos caracteres (RF-W10). A URL não vai para log, trilha nem
  * retorno.
  */
 export async function definirCanalTeamsGrupo(contexto: ContextoConfiguracao, e: EntradaDefinirCanalTeams): Promise<Resultado<CanalGravado>> {
   const destino = conferirUrlDoTeams(e.url);
   if (!destino.ok) return destino;
+  const host = new URL(destino.valor.url).hostname;
+  const dns = await contexto.conferirDestino(host.startsWith('[') ? host.slice(1, -1) : host);
+  if (!dns.ok) return recusa(dns.falha === 'dns' ? M.teamsSemResposta : M.teamsInterno);
   const s = contexto.cifrar(destino.valor.url, `grupos:canal_teams_url_cifrada:${e.grupoId}`);
   return contexto.dados.configuracao.definirCanalTeamsGrupo(e.grupoId, e.atualizadoEm, {
     cifradoHex: hex(s.cifrado), nonceHex: hex(s.nonce), versaoChave: s.versao, final: destino.valor.final,
@@ -189,4 +198,14 @@ export async function definirCanalTeamsGrupo(contexto: ContextoConfiguracao, e: 
 /** Apaga a URL cifrada e volta o canal a `nenhum` (RF-W10). */
 export async function removerCanalTeamsGrupo(contexto: ContextoConfiguracao, e: { grupoId: number; atualizadoEm: string }) {
   return contexto.dados.configuracao.removerCanalTeamsGrupo(e.grupoId, e.atualizadoEm, contexto.idCorrelacao);
+}
+
+/** Spec 0016 (RF-Y04): canal, eventos ligados e a lista permitida. */
+export async function lerEventosCanalGrupo(contexto: ContextoConfiguracao, e: { grupoId: number }) {
+  return contexto.dados.configuracao.lerEventosCanalGrupo(e.grupoId);
+}
+
+/** Spec 0016 (RF-Y04): grava os eventos do canal; o banco recusa grupo sem o canal ligado. */
+export async function definirEventosCanalGrupo(contexto: ContextoConfiguracao, e: EntradaDefinirEventosCanal) {
+  return contexto.dados.configuracao.definirEventosCanalGrupo(e.grupoId, e.eventos, e.atualizadoEm, contexto.idCorrelacao);
 }

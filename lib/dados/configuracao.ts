@@ -314,6 +314,30 @@ export function definirCanalTeamsGrupo(
   }, CanalGravado, { ...GRUPO, '22023': t('entrada_invalida', M.urlDoTeams) });
 }
 
+// Spec 0016 (RF-Y04): os eventos do canal do grupo.
+const EventosDoCanal = z.object({
+  id: z.number().int().positive(), canal_chat: z.string(), definido: z.boolean(),
+  eventos: z.array(z.string()), permitidos: z.array(z.string()), atualizado_em: Data,
+});
+export type EventosDoCanal = z.infer<typeof EventosDoCanal>;
+
+/** Canal, eventos ligados e a lista permitida (`public.ler_eventos_canal_grupo`). */
+export function lerEventosCanalGrupo(cliente: ClienteConfiguracao, grupoId: number): Promise<Resultado<EventosDoCanal>> {
+  return chamar(cliente, 'ler_eventos_canal_grupo', { p_grupo: grupoId }, EventosDoCanal, GRUPO);
+}
+
+const EventosGravados = z.object({ id: z.number().int().positive(), eventos: z.array(z.string()), atualizado_em: Data });
+export type EventosGravados = z.infer<typeof EventosGravados>;
+
+/** Grava os eventos com a trava (`public.definir_eventos_canal_grupo`); 22023 é grupo sem canal. */
+export function definirEventosCanalGrupo(
+  cliente: ClienteConfiguracao, grupoId: number, eventos: readonly string[], atualizadoEm: string, idCorrelacao: string,
+): Promise<Resultado<EventosGravados>> {
+  return chamar(cliente, 'definir_eventos_canal_grupo', {
+    p_grupo: grupoId, p_eventos: eventos, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao,
+  }, EventosGravados, { ...GRUPO, '22023': t('regra_violada', M.grupoSemCanal), '23514': t('entrada_invalida', M.eventosDoCanal) });
+}
+
 /** Apaga a URL e volta o canal a `nenhum` (`public.remover_canal_teams_grupo`). */
 export function removerCanalTeamsGrupo(cliente: ClienteConfiguracao, grupoId: number, atualizadoEm: string, idCorrelacao: string) {
   return chamar(cliente, 'remover_canal_teams_grupo', {

@@ -26,7 +26,13 @@ function clienteFalso(o: {
         async updateUserById(id: string, a: object) { chamadas.push(['atualizar', id, a]); return usuario(o.atualizar, id); },
         async generateLink(p: object) {
           chamadas.push(['link', p]);
-          return { data: { properties: o.link || o.semLink ? null : { action_link: 'https://auth.exemplo.invalid/verify?t=1' } }, error: o.link ?? null };
+          return {
+            data: {
+              properties: o.link || o.semLink ? null : { action_link: 'https://auth.exemplo.invalid/verify?t=1' },
+              user: o.link || o.semUsuario ? null : { id: 'auth-1' },
+            },
+            error: o.link ?? null,
+          };
         },
         mfa: {
           async listFactors(p: { userId: string }) {
@@ -94,6 +100,50 @@ describe('criarPortaContas: criarConta (CT-V04, RF-V02)', () => {
     await expect((await porta(clienteFalso({ semUsuario: true }).cliente)).criarConta({ ...PEDIDO, modo: 'convite' })).rejects.toMatchObject({ code: 'sem_usuario' });
     await expect((await porta(clienteFalso({ reset: { name: 'x', code: 'over_email_send_rate_limit' } }).cliente)).criarConta({ ...PEDIDO, modo: 'cadastro' }))
       .rejects.toMatchObject({ code: 'over_email_send_rate_limit' });
+  });
+});
+
+describe('criarPortaContas com provedor: convite e senha pelos modelos (spec 0016, RF-Y13)', () => {
+  const LINK = 'https://auth.exemplo.invalid/verify?t=1';
+  test('convite gera o link do Auth e manda pelo provedor com o texto de fábrica e o nome', async () => {
+    const f = clienteFalso();
+    const e = emailFalso();
+    expect(await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'convite' })).toBe('auth-1');
+    expect(f.chamadas).toEqual([['link', { type: 'invite', email: PEDIDO.email, options: { data: { nome: 'Ana' }, redirectTo: `${SITE}/redefinir-senha` } }]]);
+    const [m, chave] = e.enviados[0]! as [{ para: string; assunto: string; texto: string }, string];
+    expect(m).toMatchObject({ para: PEDIDO.email, assunto: 'Seu acesso ao FeedSM' });
+    expect(m.texto).toContain('Olá, Ana.');
+    expect(m.texto).toContain(LINK);
+    expect(chave).toMatch(/^conta_convite_email-[0-9a-f]{32}$/);
+  });
+  test('o modelo ativo prevalece', async () => {
+    const { criarPortaContas } = await import('@/lib/supabase/admin');
+    const e = emailFalso();
+    const modelo = { codigo: 'conta_convite_email', canal: 'email', assunto: 'Bem-vinda, {{pessoa.nome}}', corpo: '{{link}}' };
+    const p = criarPortaContas(clienteFalso().cliente, { contaPorEmail: async () => null, email: e.provedor, site: SITE, modeloDeConta: async () => modelo });
+    await p.criarConta({ ...PEDIDO, modo: 'convite' });
+    expect(e.enviados[0]![0]).toMatchObject({ assunto: 'Bem-vinda, Ana', texto: LINK });
+  });
+  test('cadastro, reenvio e conta existente mandam o link de senha pelo modelo de definição de senha', async () => {
+    const f = clienteFalso();
+    const e = emailFalso();
+    await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'cadastro' });
+    await (await porta(f.cliente, e.provedor)).criarConta({ ...PEDIDO, modo: 'convite', usuarioId: 'auth-9' });
+    expect(f.chamadas.map((c) => c[0])).toEqual(['criar', 'link', 'link']);
+    expect(f.chamadas[1]).toEqual(['link', { type: 'recovery', email: PEDIDO.email, options: { redirectTo: `${SITE}/redefinir-senha` } }]);
+    expect(e.enviados.map((x) => (x[0] as { assunto: string }).assunto)).toEqual(['Defina a sua senha no FeedSM', 'Defina a sua senha no FeedSM']);
+    expect(e.enviados[0]![1]).toMatch(/^conta_definir_senha_email-[0-9a-f]{32}$/);
+    const g = clienteFalso({ link: { name: 'AuthApiError', code: 'email_exists' } });
+    await expect((await porta(g.cliente, emailFalso().provedor)).criarConta({ ...PEDIDO, modo: 'convite' })).rejects.toMatchObject({ code: 'email_exists' });
+    expect(g.chamadas.map((c) => (c[1] as { type: string }).type)).toEqual(['invite', 'recovery']);
+  });
+  test('sem link, sem usuário ou com falha do envio, o convite fica na fila', async () => {
+    await expect((await porta(clienteFalso({ semLink: true }).cliente, emailFalso().provedor)).criarConta({ ...PEDIDO, modo: 'convite' }))
+      .rejects.toMatchObject({ code: 'sem_link' });
+    await expect((await porta(clienteFalso({ semUsuario: true }).cliente, emailFalso().provedor)).criarConta({ ...PEDIDO, modo: 'convite' }))
+      .rejects.toMatchObject({ code: 'sem_usuario' });
+    const falha = emailFalso({ tipo: 'falha', transitoria: true, codigo: 'http_503' });
+    await expect((await porta(clienteFalso().cliente, falha.provedor)).criarConta({ ...PEDIDO, modo: 'convite' })).rejects.toMatchObject({ code: 'email_http_503' });
   });
 });
 

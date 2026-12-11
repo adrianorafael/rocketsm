@@ -91,6 +91,14 @@ const EsquemaServidor = z.object({
     .refine((n) => n <= 32_767, 'precisa ser um inteiro de 1 a 32767')
     .optional(),
   FEEDSM_CHAVE_DADOS: CHAVE_32_BYTES,
+  // Número da chave atual de dados (spec 0016, RF-Y01, PEND-103): sobe a cada
+  // rotação; a etapa `dados_cifrados` do tique recifra o que tem número menor.
+  FEEDSM_VERSAO_CHAVE_DADOS: z
+    .string()
+    .regex(/^[1-9][0-9]{0,4}$/, 'precisa ser um inteiro de 1 a 32767')
+    .transform(Number)
+    .refine((n) => n <= 32_767, 'precisa ser um inteiro de 1 a 32767')
+    .optional(),
   FEEDSM_CHAVE_DADOS_ANTERIOR: CHAVE_32_BYTES.optional(),
 
   // Serviços externos (nomes provisórios até L-001 e L-002).

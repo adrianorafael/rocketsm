@@ -260,6 +260,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         configuracao.definirCanalTeamsGrupo(cliente, grupoId, atualizadoEm, c, idCorrelacao),
       removerCanalTeamsGrupo: (grupoId: number, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.removerCanalTeamsGrupo(cliente, grupoId, atualizadoEm, idCorrelacao),
+      // Spec 0016: os eventos do canal do grupo.
+      lerEventosCanalGrupo: (grupoId: number) => configuracao.lerEventosCanalGrupo(cliente, grupoId),
+      definirEventosCanalGrupo: (grupoId: number, eventos: readonly string[], atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.definirEventosCanalGrupo(cliente, grupoId, eventos, atualizadoEm, idCorrelacao),
     },
     // Spec 0015: leituras das telas do portal, pela Data API com a RLS da sessão.
     portal: {

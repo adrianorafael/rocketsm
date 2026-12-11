@@ -7,7 +7,7 @@
  * texto (lib/dominio/notificacoes) e se decide, por canal, o que vira linha:
  * - `app` vira aviso em `notificacoes_app`;
  * - `email` vira linha com o e-mail do perfil (sem e-mail, conta `sem_destino`);
- * - `slack` e `teams` contam `sem_destino` até a spec das integrações de chat.
+ * - `slack` e `teams` de pessoa contam `sem_destino` (o canal de grupo, abaixo).
  * P1 e aprovação saem na hora; o resto espera 2 min para o agrupamento (RN-599).
  *
  * Spec 0014: o texto de cada canal sai do modelo `<evento>_<canal>` ativo,
@@ -15,7 +15,14 @@
  * nota privada ignora o modelo. Na mesma transação, o evento entra na fila
  * dos webhooks de saída (`privado.enfileirar_webhooks`, RF-X06), que decide
  * no banco quem assina e o que pode sair.
+ *
+ * Spec 0016 (RF-Y06): o banco decide os grupos cujo canal do Teams recebe o
+ * evento (`privado.destinos_de_canal`); cada um vira uma linha `teams` com
+ * destino `grupo:<id>`, sem destinatário, com o texto do modelo
+ * `<evento>_teams` (registro sensível sem título, RN-031). SLA violado e
+ * incidente grave saem na hora. O `teams` de pessoa continua `sem_destino`.
  */
+import { canalImediato, destinoDoGrupo, type DestinoDeCanal } from '@/lib/dominio/notificacoes/canal-teams';
 import { codigoDoModelo, mensagemDoEvento, type ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
 import type { AvisoDeApp, EventoReservado, LinhaDeDespacho, RepositorioFilas } from '@/lib/dados/filas';
 
@@ -36,7 +43,7 @@ export type ModelosPorCodigo = ReadonlyMap<string, ModeloAtivo>;
 
 /** Linhas e avisos de um evento, sem tocar no banco (exportada para os testes). */
 export function planejarDespacho(
-  r: EventoReservado, link?: string, modelos: ModelosPorCodigo = new Map(),
+  r: EventoReservado, link?: string, modelos: ModelosPorCodigo = new Map(), canais: readonly DestinoDeCanal[] = [],
 ): { linhas: LinhaDeDespacho[]; avisos: AvisoDeApp[]; semDestino: number } {
   const texto = (canal: string) => mensagemDoEvento(modelos.get(codigoDoModelo(r.evento.tipo_evento, canal)), r.evento, r.registro, link);
   const app = texto('app');
@@ -54,6 +61,15 @@ export function planejarDespacho(
       } else {
         semDestino++;
       }
+    }
+  }
+  if (canais.length > 0) {
+    const teams = texto('teams');
+    for (const g of canais) {
+      linhas.push({
+        canal: 'teams', destino: destinoDoGrupo(g.grupo_id), destinatario_id: null,
+        assunto: teams.assunto, corpo: teams.corpo, imediato: imediato || canalImediato(g.eventos),
+      });
     }
   }
   return { linhas, avisos, semDestino };
@@ -74,7 +90,8 @@ export async function despacharEventos(
     if (reservados.length === 0) return c;
     const modelos = new Map((await tx.modelosAtivos()).map((m) => [m.codigo, m]));
     for (const r of reservados) {
-      const plano = planejarDespacho(r, dep.linkDoRegistro?.(r.evento.tarefa_id), modelos);
+      const canais = await tx.destinosDeCanal(r.evento.id);
+      const plano = planejarDespacho(r, dep.linkDoRegistro?.(r.evento.tarefa_id), modelos, canais);
       const g = await tx.gravarDespacho(r.evento.id, plano.linhas, plano.avisos);
       // Idempotente (unique id_evento, webhook_id): reexecutar não duplica.
       c.webhooks += await tx.enfileirarWebhooks(r.evento.id);

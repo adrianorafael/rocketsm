@@ -36,8 +36,10 @@ export async function restaurarModelo(contexto: ContextoAdministracao, e: { id: 
 }
 
 /** Prévia com o registro de exemplo, sem gravar nem enviar (RF-X15). */
-export async function previsualizarModelo(_contexto: ContextoAdministracao, e: { assunto: string | null; corpo: string }) {
-  return sucesso(previa(e));
+export async function previsualizarModelo(
+  _contexto: ContextoAdministracao, e: { codigo?: string | null; assunto: string | null; corpo: string },
+) {
+  return sucesso(previa({ codigo: e.codigo ?? undefined, assunto: e.assunto, corpo: e.corpo }));
 }
 
 /** As regras com quem desativou (RF-X20). */

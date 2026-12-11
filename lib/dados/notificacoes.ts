@@ -37,6 +37,8 @@ const Id = z.number().int().positive();
 const Modelo = z.object({
   id: Id, codigo: z.string(), canal: z.string(), assunto: z.string().nullable(), corpo: z.string(), ativo: z.boolean(),
   de_fabrica: z.boolean(), restauravel: z.boolean(), atualizado_em: Data,
+  /** Spec 0016 (RF-Y09): as variáveis da família do código. */
+  variaveis: z.array(z.string()),
 }).strict();
 export type ModeloDeMensagem = z.infer<typeof Modelo>;
 

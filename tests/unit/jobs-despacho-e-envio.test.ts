@@ -100,7 +100,7 @@ describe('despacharEventos (CT-S32)', () => {
       e.despachado = false; // simula a corrida: a reserva já tinha devolvido o evento
       return fn({
         reservarEventos: async () => [r!], gravarDespacho: async () => ({ novas: 0, agrupadas: 0, app: 0, ja_despachado: true }),
-        modelosAtivos: async () => [], enfileirarWebhooks: async () => 0,
+        modelosAtivos: async () => [], enfileirarWebhooks: async () => 0, destinosDeCanal: async () => [],
       });
     });
     expect(await despacharEventos(dep)).toMatchObject({ eventos: 1, ja_despachados: 1, novas: 0 });

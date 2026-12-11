@@ -1,7 +1,9 @@
 /**
  * Modelos de mensagem (spec 0014, RF-X12, RF-X13, RF-X15; RF-257, RN-465,
  * RN-540, RN-584): a lista fechada de variáveis, a conferência do modelo
- * e a renderização de passada única.
+ * e a renderização de passada única. Spec 0016 (RF-Y09, RF-Y10): uma lista
+ * por família de código (evento, `conta_*`, `aviso_*`) e a renderização
+ * com porta no banco (`privado.renderizar_modelo`).
  *
  * Duas portas para a conferência, provadas pelas mesmas fixtures
  * (`tests/fixtures/saida-casos.json`, bloco `modelos`):
@@ -18,11 +20,26 @@
  */
 import { fraseDoEvento, montarMensagem, type EventoParaMensagem, type Mensagem, type RegistroParaMensagem } from './mensagem';
 
-/** Divergência 1: a lista fechada, limitada ao que o despacho lê hoje. */
+/** Divergência 1 da spec 0014: a lista fechada dos modelos de evento, limitada ao que o despacho lê hoje. */
 export const VARIAVEIS_DO_MODELO = [
   'registro.numero', 'registro.tipo', 'registro.titulo', 'registro.estado', 'registro.prioridade', 'evento.frase', 'link',
 ] as const;
-export type VariavelDoModelo = (typeof VARIAVEIS_DO_MODELO)[number];
+/** Spec 0016 (RF-Y09): modelos `conta_*`, com `{{link}}` obrigatório. */
+export const VARIAVEIS_DE_CONTA = ['link', 'pessoa.nome'] as const;
+/** Spec 0016 (RF-Y09): modelos `aviso_*`, os avisos da administração por e-mail. */
+export const VARIAVEIS_DE_AVISO = ['aviso.titulo', 'aviso.texto'] as const;
+export type VariavelDoModelo =
+  | (typeof VARIAVEIS_DO_MODELO)[number] | (typeof VARIAVEIS_DE_CONTA)[number] | (typeof VARIAVEIS_DE_AVISO)[number];
+
+/**
+ * A família de variáveis do código (spec 0016, divergência 10): a mesma
+ * regra de `privado.variaveis_da_familia`.
+ */
+export function variaveisDaFamilia(codigo: string): readonly VariavelDoModelo[] {
+  if (codigo.startsWith('conta_')) return VARIAVEIS_DE_CONTA;
+  if (codigo.startsWith('aviso_')) return VARIAVEIS_DE_AVISO;
+  return VARIAVEIS_DO_MODELO;
+}
 
 /** Canais da tabela `modelos_mensagem`. */
 export const CANAIS_DO_MODELO = ['email', 'slack', 'teams', 'app'] as const;
@@ -40,7 +57,7 @@ export type MotivoDoModelo =
 export type ModeloParaConferir = { codigo: string; canal: string; assunto: string | null; corpo: string };
 
 const CHAVE = /\{\{\s*([^{}]*?)\s*\}\}/g;
-const PERMITIDAS: ReadonlySet<string> = new Set(VARIAVEIS_DO_MODELO);
+const TODAS: ReadonlySet<string> = new Set<string>([...VARIAVEIS_DO_MODELO, ...VARIAVEIS_DE_CONTA, ...VARIAVEIS_DE_AVISO]);
 
 function variaveis(texto: string): string[] {
   return [...texto.matchAll(CHAVE)].map((m) => m[1] as string);
@@ -61,7 +78,8 @@ export function motivoDoModeloInvalido(m: ModeloParaConferir): MotivoDoModelo | 
   if (malformada(assunto) || malformada(m.corpo)) return 'chave_malformada';
   const nomes = [...variaveis(assunto), ...variaveis(m.corpo)];
   if (nomes.some((n) => /priv|intern/i.test(n))) return 'variavel_proibida';
-  if (nomes.some((n) => !PERMITIDAS.has(n))) return 'variavel_desconhecida';
+  const permitidas: ReadonlySet<string> = new Set(variaveisDaFamilia(m.codigo));
+  if (nomes.some((n) => !permitidas.has(n))) return 'variavel_desconhecida';
   if (m.codigo.startsWith('conta_') && !nomes.includes('link')) return 'link_obrigatorio';
   return null;
 }
@@ -71,10 +89,13 @@ export type ValoresDoModelo = Partial<Record<VariavelDoModelo, string>>;
 
 /**
  * Troca cada `{{ variavel }}` pelo valor, numa passada só: um valor que
- * contenha `{{...}}` sai como texto, nunca é expandido de novo.
+ * contenha `{{...}}` sai como texto, nunca é expandido de novo. Nome fora
+ * das famílias ou sem valor vira texto vazio. Duas portas (spec 0016,
+ * RF-Y10): `privado.renderizar_modelo`, pelas fixtures de
+ * `tests/fixtures/canais-casos.json`.
  */
 export function renderizar(texto: string, valores: ValoresDoModelo): string {
-  return texto.replace(CHAVE, (_, nome: string) => (PERMITIDAS.has(nome) ? valores[nome as VariavelDoModelo] ?? '' : ''));
+  return texto.replace(CHAVE, (_, nome: string) => (TODAS.has(nome) ? valores[nome as VariavelDoModelo] ?? '' : ''));
 }
 
 /** O modelo ativo que o despacho recebe do banco (`privado.modelos_ativos`). */
@@ -132,10 +153,38 @@ export const TROCA_DE_EMAIL_DE_FABRICA = {
   ].join('\n'),
 } as const;
 
-/** E-mail de conta pelo modelo ativo ou, sem ele, pelo texto de fábrica (PEND-073). */
-export function mensagemDeConta(modelo: ModeloAtivo | undefined, link: string): { assunto: string; texto: string } {
-  const m = modelo ?? TROCA_DE_EMAIL_DE_FABRICA;
-  return { assunto: renderizar(m.assunto ?? '', { link }).trim() || TROCA_DE_EMAIL_DE_FABRICA.assunto, texto: renderizar(m.corpo, { link }) };
+/** Texto de fábrica do convite (spec 0016, RF-Y13), a reserva do modelo `conta_convite_email`. */
+export const CONVITE_DE_FABRICA = {
+  assunto: 'Seu acesso ao FeedSM',
+  corpo: [
+    'Olá, {{pessoa.nome}}.', '', 'A administração do FeedSM criou um acesso para você.', '',
+    'Para definir a sua senha e entrar, abra o link: {{link}}', '',
+    'O link vale por tempo limitado e uma vez só. Se você não esperava esta mensagem, ignore-a.',
+  ].join('\n'),
+} as const;
+
+/** Texto de fábrica do link de senha (spec 0016, RF-Y13), a reserva do modelo `conta_definir_senha_email`. */
+export const DEFINIR_SENHA_DE_FABRICA = {
+  assunto: 'Defina a sua senha no FeedSM',
+  corpo: [
+    'Olá, {{pessoa.nome}}.', '', 'Para definir a sua senha no FeedSM, abra o link: {{link}}', '',
+    'O link vale por tempo limitado e uma vez só. Se você não pediu, ignore esta mensagem.',
+  ].join('\n'),
+} as const;
+
+/** Um texto de fábrica de conta. */
+export type TextoDeFabrica = { readonly assunto: string; readonly corpo: string };
+
+/**
+ * E-mail de conta pelo modelo ativo ou, sem ele, pelo texto de fábrica
+ * (PEND-073; spec 0016, RF-Y13). O padrão é o da troca de endereço.
+ */
+export function mensagemDeConta(
+  modelo: ModeloAtivo | undefined, link: string, fabrica: TextoDeFabrica = TROCA_DE_EMAIL_DE_FABRICA, nome = '',
+): { assunto: string; texto: string } {
+  const m = modelo ?? fabrica;
+  const v: ValoresDoModelo = { link, 'pessoa.nome': nome };
+  return { assunto: renderizar(m.assunto ?? '', v).trim() || fabrica.assunto, texto: renderizar(m.corpo, v) };
 }
 
 /** Registro de exemplo da prévia (RF-X15); nada é gravado nem enviado. */
@@ -145,8 +194,17 @@ export const EXEMPLO_DA_PREVIA = {
   link: 'https://servicos.exemplo.com.br/incidentes/INC0004512',
 } as const;
 
-/** Prévia do modelo com o registro de exemplo (RF-X15). */
-export function previsualizarModelo(m: { assunto: string | null; corpo: string }): Mensagem {
-  const v = valoresDoEvento(EXEMPLO_DA_PREVIA.evento, EXEMPLO_DA_PREVIA.registro, EXEMPLO_DA_PREVIA.link);
+/** Valores de exemplo das famílias de conta e de aviso (spec 0016). */
+export const EXEMPLO_DE_CONTA_E_AVISO: ValoresDoModelo = {
+  link: EXEMPLO_DA_PREVIA.link, 'pessoa.nome': 'Juliana Prado',
+  'aviso.titulo': 'Papéis de administração alterados', 'aviso.texto': 'Os papéis de Juliana Prado agora são: agente, administrador.',
+};
+
+/** Prévia do modelo com o registro de exemplo (RF-X15); conta e aviso, com os valores de exemplo deles. */
+export function previsualizarModelo(m: { codigo?: string; assunto: string | null; corpo: string }): Mensagem {
+  const familia = variaveisDaFamilia(m.codigo ?? '');
+  const v = familia === VARIAVEIS_DO_MODELO
+    ? valoresDoEvento(EXEMPLO_DA_PREVIA.evento, EXEMPLO_DA_PREVIA.registro, EXEMPLO_DA_PREVIA.link)
+    : EXEMPLO_DE_CONTA_E_AVISO;
   return { assunto: renderizar(m.assunto ?? '', v), corpo: renderizar(m.corpo, v) };
 }
