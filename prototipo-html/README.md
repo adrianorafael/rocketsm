@@ -48,6 +48,7 @@ As telas são geradas por `_fonte/` (Node, sem dependência):
 ```bash
 node prototipo-html/_fonte/gerar.mjs            # tema.css, telas/*.html e index.html
 node prototipo-html/_fonte/capturar.mjs <pasta> <1280|360> <claro|escuro> [filtro]
+node prototipo-html/_fonte/transbordo.mjs [larguras] [temas] [filtro]
 ```
 
 - `_fonte/tema.mjs` lê o bloco `@theme` de `docs/11-design/handoff.md` e escreve
@@ -60,6 +61,9 @@ node prototipo-html/_fonte/capturar.mjs <pasta> <1280|360> <claro|escuro> [filtr
   e no escuro, `figma-<nó de 1280>-360.png`, `-escuro.png` e `-360-escuro.png`). Em
   quadro com diálogo, mede também só o recorte do diálogo. Não grava nada dentro do
   repositório.
+- `_fonte/transbordo.mjs`, também pelo Playwright, mede em 12 larguras (360 a 1440),
+  claro e escuro, a rolagem lateral do documento e o conteúdo que sai da borda da
+  própria caixa (PEND-097); sai com código 1 se achar algum caso.
 
 ## Licenças de terceiros
 

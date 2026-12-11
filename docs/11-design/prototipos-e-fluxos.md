@@ -26,10 +26,10 @@ Interações lidas de volta no arquivo depois de montadas: todos os destinos sã
 | J-01 | J-01 etapas 6 e 7: o pedido REQ0001024 no atendimento | 06 Atendimento | `41:70` (TELA-101) | 16 |
 | J-02 | J-02 Rafael atende o INC0004512 com tarefa para Redes | 06 Atendimento | `43:3109` (TELA-100) | 35 |
 | J-03 | J-03 Juliana aprova e acompanha a CHG0000412 | 06 Atendimento | `55:16119` (TELA-110) | 24 |
-| J-04 | J-04 Marcos configura o conector do Alertmanager | 07 Administração | `83:11742` (TELA-226) | 21 |
-| Total | | | | 128 |
+| J-04 | J-04 Marcos configura o conector do Alertmanager | 07 Administração | `83:11742` (TELA-226) | 28 |
+| Total | | | | 135 |
 
-Por página: 32 interações na 05, 75 na 06 e 21 na 07. Regra da contagem por fluxo: cada quadro conta no fluxo de cujo diagrama ele faz parte, inclusive os desvios que só entram pelo link do nó; o link do INC0004512 que a fila da TELA-101 (`41:70`) carrega conta na J-01, que é dona desse quadro. Contagem conferida por leitura de volta, percorrendo os destinos a partir de cada ponto de partida. Uma interação é temporizada: o estado Enviando do carrinho (`39:6337`) avança sozinho para a confirmação (`39:6659`) em 1,5 s. As demais são cliques que navegam.
+Por página: 32 interações na 05, 75 na 06 e 28 na 07 (eram 21 antes das sete do caminho de 360 da TELA-245, PEND-098). Regra da contagem por fluxo: cada quadro conta no fluxo de cujo diagrama ele faz parte, inclusive os desvios que só entram pelo link do nó; o link do INC0004512 que a fila da TELA-101 (`41:70`) carrega conta na J-01, que é dona desse quadro. Contagem conferida por leitura de volta, percorrendo os destinos a partir de cada ponto de partida. Uma interação é temporizada: o estado Enviando do carrinho (`39:6337`) avança sozinho para a confirmação (`39:6659`) em 1,5 s. As demais são cliques que navegam.
 
 ## 4. Diagramas
 
@@ -119,6 +119,8 @@ Legenda: caminho feliz com borda contínua e seta contínua; desvio com fundo re
 | Principal | TELA-245 `126:22258` | Entregas | 4. Observar: Ver payload |
 | Desvio | TELA-245 `126:22742` | Falhas nas últimas 24 h | Entrada pelo link do nó |
 | Principal | TELA-245 `126:23044` | Payload de uma entrega | Fechar volta às entregas |
+| Principal | TELA-245 `126:22630` | Entregas, 360 px | 4. Observar: Ver payload em cada cartão (os cinco levam a `216:24514`; PEND-098, P-150) |
+| Principal | TELA-245 `216:24514` | Payload em tela cheia, 360 px | Fechar e o X voltam a `126:22630` |
 | Sem quadro | TELA-106 `48:10644` | Incidente com alertas agrupados | Fica na página 06 (aba Vínculos do INC); o protótipo não troca de página |
 
 Na J-04 a ordem das telas é criar, ver o token e testar, porque o token nasce na criação da origem; a jornada descreve testar antes de ativar. O conteúdo das etapas é o mesmo; a numeração do diagrama segue a jornada.

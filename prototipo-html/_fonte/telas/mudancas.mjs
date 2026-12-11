@@ -21,26 +21,27 @@ function itemAprovacao({ apr, est, quando, titulo, texto, acoes = '' }) {
 // ---------- TELA-110 Calendário de mudanças (55:16119), início do J-03 ----------
 function evento({ n, t, h, tom = 'informacao', aviso = '', icone = '', href = '' }) {
   const tracejado = tom !== 'informacao';
-  return `<li class="evento-calendario tom-${tom}${tracejado ? ' tracejado' : ''}">${aviso ? `<span class="lin g-1 t-rotulo-p c-${tom}">${ic(icone, 16)}${aviso}</span>` : ''}<a class="t-mono-p link-simples c-primario" ${href || 'href="#"'}>${n}</a><span class="t-legenda">${t}</span><span class="t-legenda c-secundario">${h}</span></li>`;
+  return `<li class="evento-calendario tom-${tom}${tracejado ? ' tracejado' : ''}">${aviso ? `<span class="lin g-1 t-rotulo-p c-${tom}">${ic(icone, 16)}${aviso}</span>` : ''}<a class="t-mono-p link-simples link-cartao" ${href || 'href="#"'}>${n}</a><span class="t-legenda">${t}</span><span class="t-legenda c-secundario">${h}</span></li>`;
 }
-const congelamento = `<li class="congelamento">${ic('lock', 16)}<span class="t-legenda">Congelamento: fechamento contábil</span></li>`;
+const congelamento = `<li class="congelamento some-estreito">${ic('lock', 16)}<span class="t-legenda">Congelamento: fechamento contábil</span></li>`;
 function tela110(q) {
   const dias = [
     ['Dom', '06/12', ''],
     ['Seg', '07/12', evento({ n: 'CHG0000405', t: 'Aplicar correções no servidor de arquivos', h: '20:00 às 22:00. Infraestrutura' })],
-    ['Ter', '08/12', `<li class="lin-topo g-1 t-legenda c-secundario">${ic('users', 16)}Comitê de mudanças às 14:00</li>${evento({ n: 'CHG0000407', t: 'Trocar o disco do storage SAN-02', h: '19:00 às 20:00. Infraestrutura' })}`],
+    ['Ter', '08/12', `<li class="lin-topo g-1 t-legenda c-secundario">${ic('users', 16, 'some-estreito')}Comitê de mudanças às 14:00</li>${evento({ n: 'CHG0000407', t: 'Trocar o disco do storage SAN-02', h: '19:00 às 20:00. Infraestrutura' })}`],
     ['Qua', '09/12', ''],
     ['Qui', '10/12', `${congelamento}${evento({ n: 'CHG0000410', t: 'Atualizar o ERP Financeiro para a versão 12.4', h: '22:00 às 02:00. Sistemas', tom: 'alerta', aviso: 'Em janela de congelamento', icone: 'lock' })}`],
     ['Sex', '11/12', `${congelamento}${evento({ n: 'CHG0000411', t: 'Renovar as licenças do antivírus', h: '12:00 às 12:30. Mudança padrão' })}`],
     ['Sáb', '12/12', `${evento({ n: 'CHG0000409', t: 'Trocar o nobreak do 3º andar', h: '21:00 às 23:00. Infraestrutura', tom: 'critico', aviso: 'Conflito com CHG0000412', icone: 'triangle-alert' })}${evento({ n: 'CHG0000412', t: 'Atualizar firmware dos switches do 3º andar', h: '22:00 às 00:00. Redes', tom: 'critico', aviso: 'Conflito com CHG0000409', icone: 'triangle-alert', href: ir('52:15204') })}`],
   ];
-  const semana = dias.map(([d, data, miolo]) => `<li class="dia-calendario"><h2 class="cabecalho-dia"><span class="t-rotulo-p c-secundario">${d}</span><span class="t-corpo-m-forte">${data}</span></h2><ul class="col g-2" style="padding:4px">${miolo}</ul></li>`).join('');
+  // A 360 (55:16856), o congelamento vai no título do dia, no lugar da etiqueta (PEND-099).
+  const semana = dias.map(([d, data, miolo]) => `<li class="dia-calendario"><h2 class="cabecalho-dia"><span class="t-rotulo-p c-secundario">${d}</span><span class="t-corpo-m-forte">${data}${miolo.includes('class="congelamento') ? '<span class="so-estreito">. Congelamento: fechamento contábil</span>' : ''}</span></h2><ul class="col g-2" style="padding:4px">${miolo}</ul></li>`).join('');
   const mudanca = (n, t, janela, grupo, href) => `<article class="col g-2 p-3" style="flex:1 1 0;border:1px solid var(--borda-padrao);border-radius:var(--radius-m)"><div class="lin g-2"><a class="link-simples t-mono-m" ${href || 'href="#"'}>${n}</a>${estado('agendada')}</div><h3 class="t-corpo-m-forte">${t}</h3>${camposEmLinha([['Janela', janela], ['Grupo e responsável', grupo]])}</article>`;
   const conteudo = `
 <div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3 oculto-estreito">Calendário de mudanças</h1><p class="t-corpo-m c-secundario">Semana de 6 a 12 de dezembro de 2026. 6 mudanças, 1 conflito.</p></div>
 <div class="lin g-2 controles-calendario">${botaoIcone('chevron-left', 'Semana anterior', { tam: 32 })}${c('Hoje', { tipo: 'secundario' })}${botaoIcone('chevron-right', 'Próxima semana', { tam: 32 })}${c('Semana', { tipo: 'secundario', icone: 'chevrons-up-down', attrs: 'data-cal="semana"' })}${c('Filtros', { tipo: 'secundario', icone: 'funnel', attrs: 'data-cal="filtros"' })}${c('Registrar mudança', { tipo: 'primario', icone: 'plus', href: ir('114:59079'), attrs: 'data-cal="registrar"' })}</div></div>
 ${faixa('critico', 'circle-alert', '1 conflito nesta semana: CHG0000412 e CHG0000409, no sábado, 12/12, no 3º andar.', { acao: '<a class="link t-corpo-m-forte" href="#conflito">Ver o conflito</a>', fechar: true })}
-<ul class="lin g-4 t-legenda c-secundario" aria-label="Legenda do calendário"><li class="lin g-1">${ic('circle', 16)}Mudança sem alerta: borda contínua</li><li class="lin g-1">${ic('triangle-alert', 16)}Conflito: ícone de alerta, texto e borda tracejada</li><li class="lin g-1">${ic('lock', 16)}Congelamento: cadeado, texto e borda tracejada</li></ul>
+<ul class="lin g-4 t-legenda c-secundario" aria-label="Legenda do calendário"><li class="lin g-1">${ic('circle', 16, 'c-informacao')}Mudança sem alerta: borda contínua</li><li class="lin g-1">${ic('triangle-alert', 16, 'c-critico')}Conflito: ícone de alerta, texto e borda tracejada</li><li class="lin g-1">${ic('lock', 16, 'c-alerta')}Congelamento: cadeado, texto e borda tracejada</li></ul>
 <ol class="semana-calendario" aria-label="Semana de 6 a 12 de dezembro de 2026">${semana}</ol>
 <section id="conflito" class="cartao-padrao col g-3 p-4" style="border-radius:var(--radius-g)" aria-labelledby="conflito-titulo"><div class="lin g-2"><h2 id="conflito-titulo" class="t-titulo-4">Conflito selecionado</h2><p class="t-legenda c-secundario">Sábado, 12/12/2026. As janelas se sobrepõem das 22:00 às 23:00, no mesmo local</p></div>
 <div class="lin-topo g-4">${mudanca('CHG0000412', 'Atualizar firmware dos switches do 3º andar', '22:00 às 00:00', 'Redes, Tiago Alves', ir('52:15204'))}${mudanca('CHG0000409', 'Trocar o nobreak do 3º andar', '21:00 às 23:00', 'Infraestrutura, Juliana Prado')}</div>
