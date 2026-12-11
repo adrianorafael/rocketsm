@@ -72,7 +72,7 @@ export function passaNoFiltro(estado: string, filtro: FiltroDeSolicitacoes): boo
 
 /** Primeiro nome para o "Olá, Carla." da TELA-010. */
 export function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? '';
+  return nome.trim().split(/\s+/, 1).join('');
 }
 
 /** Iniciais do avatar: primeira e última palavra, em maiúsculas. */

@@ -38,6 +38,9 @@ export type OperacaoDeTabela = {
   filtros: Record<string, unknown>;
   colunas?: string;
   uma?: 'single' | 'maybeSingle';
+  /** `order(coluna, { ascending })` e `limit(n)` (spec 0015). */
+  ordem?: { coluna: string; ascending: boolean };
+  limite?: number;
 };
 
 export const LINHA_PADRAO: LinhaDeAutorizacaoFalsa = {
@@ -85,6 +88,10 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
         const c = {
           select: (colunas: string) => construtor({ ...op, colunas }),
           eq: (coluna: string, valor: unknown) => construtor({ ...op, filtros: { ...op.filtros, [coluna]: valor } }),
+          // `in` fica nos filtros como `in:<coluna>`, para não colidir com um `eq` da mesma coluna.
+          in: (coluna: string, valores: readonly unknown[]) => construtor({ ...op, filtros: { ...op.filtros, [`in:${coluna}`]: [...valores] } }),
+          order: (coluna: string, o: { ascending: boolean }) => construtor({ ...op, ordem: { coluna, ascending: o.ascending } }),
+          limit: (n: number) => construtor({ ...op, limite: n }),
           single: () => construtor({ ...op, uma: 'single' }),
           maybeSingle: () => construtor({ ...op, uma: 'maybeSingle' }),
           then: <A, B>(ok?: ((v: { data: unknown; error: unknown }) => A) | null, erro?: ((e: unknown) => B) | null) => responder().then(ok, erro),
