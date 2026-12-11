@@ -155,7 +155,7 @@ function tela229(q) {
   ${cartao('Endereço e token', '', `${bloco('URL de entrada', URL_ENTRADA)}<dl>${leitura('Token', 'Termina em 9fK2. Criado em 04/12/2026 14:09.')}</dl><div class="lin">${c('Gerar novo token', { tipo: 'secundario', icone: 'refresh-cw' })}</div>`)}
   ${cartao('Destino', '', `<dl class="col g-4">${leitura('Grupo de destino', 'Monitoramento e NOC')}${leitura('Solicitante dos incidentes', 'Monitoramento (usuário de sistema)')}</dl>`)}
 </div>`;
-  const dlg = modal({ id: 'token', titulo: 'Guarde o token agora', largura: 'larga', classeTitulo: 't-titulo-3', voltar: QUADROS['126:22258'].arquivo,
+  const dlg = modal({ id: 'token', titulo: 'Guarde o token agora', largura: 'larga', classeTitulo: 't-titulo-3', voltar: QUADROS['126:22258'].arquivo, fecharAttrs: ir('126:22258'),
     corpo: `${bloco('Token', 'fsm_whk_7Qp2Xv9LmT4cRd8NzK1bYh6Wg3Ja5Ue0sF9fK2', { segredo: true })}${bloco('URL de entrada', URL_ENTRADA)}${bloco('Trecho para o alertmanager.yml', `receivers:\n  - name: feedsm\n    webhook_configs:\n      - url: ${URL_ENTRADA}\n        send_resolved: true\n        http_config:\n          authorization:\n            credentials: &lt;token&gt;`)}${caixa('Copiei e guardei o token', true)}`,
     rodape: `${c('Testar um payload', { tipo: 'secundario', href: ir('83:13367') })}${c('Concluir', { tipo: 'primario', href: ir('126:22258') })}` });
   return paginaAdmin(q, { atual: 'Integrações', conteudo, depois: dlg, inerte: true });

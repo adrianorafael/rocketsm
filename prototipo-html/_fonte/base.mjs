@@ -6,6 +6,9 @@ import { QUADROS } from './mapa.mjs';
 
 /** Ícone da Lucide embutido (decorativo por padrão). */
 export function ic(nome, tamanho = 20, extra = '') {
+  // `extra` é a lista de classes; aceita também a forma 'class="..."', que antes
+  // entrava crua no atributo e quebrava a marcação (cor e visibilidade perdidas).
+  extra = extra.replace(/^class="([^"]*)"$/, '$1');
   const corpo = ICONES[nome];
   if (!corpo) throw new Error(`Ícone desconhecido: ${nome}`);
   return `<svg class="ic ic-${tamanho}${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" width="${tamanho}" height="${tamanho}" aria-hidden="true" focusable="false">${corpo}</svg>`;
@@ -116,7 +119,9 @@ export function abas(rotulo, itens, idPainel = 'painel') {
     const sel = !!it.atual;
     const cont = it.n !== undefined ? `<span class="contador">${it.n}</span>` : '';
     const href = it.href || 'href="#"';
-    return `<a role="tab" class="aba" id="aba-${it.id}" aria-selected="${sel}" aria-controls="${idPainel}" tabindex="${sel ? 0 : -1}" ${sel ? '' : href}>${it.t}${cont}</a>`;
+    // A aba atual só ganha destino quando o quadro do Figma liga a própria aba a outro quadro
+    // (it.ligada: aviso sobre o detalhe, que volta ao detalhe pela aba Atividade).
+    return `<a role="tab" class="aba" id="aba-${it.id}" aria-selected="${sel}" aria-controls="${idPainel}" tabindex="${sel ? 0 : -1}" ${sel && !it.ligada ? '' : href}>${it.t}${cont}</a>`;
   });
   return `<div class="abas" role="tablist" aria-label="${rotulo}">${as.join('')}</div>`;
 }
@@ -142,6 +147,7 @@ ${corpo}
 `;
 }
 
+/** Cabeçalho do portal. `carrinho: 0` esconde o crachá, como a propriedade `com-contagem` desligada (P-123). */
 export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pessoa = ['CM', 'Carla Mendes'] } = {}) {
   const nav = [
     ['catalogo', 'Catálogo', links.catalogo],

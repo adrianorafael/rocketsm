@@ -249,14 +249,14 @@ function tela016(q) {
   </section>
   <div class="lin g-3">${botao('Acompanhar o pedido', { tipo: 'primario', href: ir('44:4808') })}${botao('Voltar ao início', { tipo: 'secundario', href: ir('38:813') })}</div>
 </div>`;
-  return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', links: NAV, conteudo });
+  return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', carrinho: 0, links: NAV, conteudo });
 }
 
 // TELA-017 Minhas solicitações (44:3889). Paginacao é um dos cinco componentes sem
 // variante de foco no Figma (PEND-043): o foco sai da regra geral do handoff.
 function registro017({ n, titulo, est, linhas, msg, href }) {
   return `<li class="cartao col g-2 p-4">
-    <div class="lin quebra g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}</div>
+    <div class="lin g-3 cabeca-registro"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4 cresce" style="min-width:0">${titulo}</h2>${estado(est)}</div>
     ${linhas.map(([i, t, crit]) => crit ? `<p class="lin g-2 t-corpo-m c-critico">${ic(i, 16)}${t}</p>` : infoLinha(i, t)).join('')}
     <p class="lin g-2 t-corpo-m divisor-t" style="padding-top:8px">${ic('message-square', 16, 'class="c-secundario"')}${msg}</p>
     <div class="lin" style="min-height:44px"><a class="link t-corpo-m-forte" ${href || 'href="#"'}>Abrir ${n}</a></div>
@@ -297,8 +297,8 @@ function itemFechado({ n, titulo, est, para: [ini, nome], linhas, acao, parcial 
 export function corpo018({ cancelar = ir('122:14439'), parcial = false } = {}) {
   return `
 ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Minhas solicitações', href: para('44:3889') }, { t: 'REQ0001024', mono: true }])}
-<div class="lin g-3"><h1 class="t-titulo-1">Pedido REQ0001024</h1>${estado('aberta')}</div>
 ${parcial ? faixa('alerta', 'triangle-alert', '3 itens cancelados. Os itens RITM0001311 e RITM0001314 já estão em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado neles.', { fechar: true }) : ''}
+<div class="lin g-3"><h1 class="t-titulo-1">Pedido REQ0001024</h1>${estado('aberta')}</div>
 <div class="lin-topo g-8">
   <ul class="col g-4 col-800" aria-label="Itens do pedido">
     <li class="cartao col g-4 p-4" style="border-color:var(--borda-forte)">
@@ -418,7 +418,7 @@ function tela042(variante) {
   ${comentario}
   <div class="lin g-2">${acoes}</div>
 </div>`;
-    return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', links: NAV, conteudo, pessoa: HL });
+    return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', carrinho: 0, links: NAV, conteudo, pessoa: HL });
   };
 }
 

@@ -6,7 +6,7 @@ import { ic, ir, para, botao, botaoIcone, faixa, migalhas, avatar, estado, prior
 const c = (rotulo, opcoes = {}) => botao(rotulo, { compacto: true, ...opcoes });
 const leitura = (r, v) => `<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">${r}</dt><dd class="t-corpo-m">${v}</dd></div>`;
 const atividade = (texto, quando) => `<li class="item-atividade">${ic('circle-dot', 16, 'class="c-secundario"')}<span class="t-corpo-m c-secundario">${texto}</span><span class="t-legenda c-secundario">${quando}</span></li>`;
-const JULIANA = ['JP', 'Juliana Prado', 'Coordenador de grupo'];
+const JULIANA = ['JP', 'Juliana Prado', 'Coordenadora de grupo'];
 // Título da barra do aplicativo abaixo de 768 px, lido dos quadros de 360 do Figma.
 const TITULO_MOVEL = {
   'TELA-100': 'Visão geral', 'TELA-101': 'Fila do grupo', 'TELA-106': 'INC0004512', 'TELA-108': 'CHG0000412',
@@ -28,7 +28,7 @@ function notaPrivada(ini, nome, quando, texto) {
 function editor(privada) {
   const seg = (rotulo, icone, sel, cls) => `<button type="button" class="segmento${sel ? ' ' + cls : ''}" aria-pressed="${sel}">${ic(icone, 16)}${rotulo}</button>`;
   return `<form class="editor-nota${privada ? ' editor-nota--privada' : ''}" onsubmit="return false">
-  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'} ajuda-editor" id="ed-ajuda">${privada ? `${ic('lock', 16, 'class="so-movel"')}<span>Só a equipe de atendimento vai ver.<span class="so-movel-texto"> Não vai por e-mail nem aparece no portal.</span></span>` : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
+  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'} ajuda-editor" id="ed-ajuda">${privada ? `${ic('lock', 16, 'so-movel-texto')}<span>Só a equipe de atendimento vai ver.<span class="so-movel-texto"> Não vai por e-mail nem aparece no portal.</span></span>` : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
   <label class="visualmente-oculto" for="texto-nota">${privada ? 'Nota privada' : 'Resposta ao solicitante'}</label>
   <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="${privada ? 'Escreva uma nota para a equipe.' : 'Escreva para a solicitante.'}"></textarea>
   <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce atalho-editor">Ctrl + Enter envia</span>${privada ? c('Salvar nota privada', { tipo: 'secundario', href: ir('48:10324') }) : c('Enviar resposta para Carla Mendes e 1 pessoa em cópia', { tipo: 'primario', href: ir('142:57853') })}</div>
@@ -36,11 +36,11 @@ function editor(privada) {
 }
 
 // TELA-106 Detalhe do incidente INC0004512. aba: atividade | tarefas | sla.
-function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false }) {
+function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false, ligarAtual = false }) {
   const abasItens = [
     { id: 'detalhes', t: 'Detalhes' }, { id: 'tarefas', t: 'Tarefas', n: 1 }, { id: 'atividade', t: 'Atividade', n: 7 }, { id: 'vinculos', t: 'Vínculos', n: 3 },
     { id: 'aprovacoes', t: 'Aprovações' }, { id: 'sla', t: 'SLA' }, { id: 'historico', t: 'Histórico' },
-  ].map((a) => ({ ...a, atual: a.id === aba, href: linksAbas[a.id] }));
+  ].map((a) => ({ ...a, atual: a.id === aba, href: linksAbas[a.id], ligada: ligarAtual && a.id === aba }));
   let painel;
   if (aba === 'atividade') {
     painel = `${editor(privada)}
@@ -111,7 +111,7 @@ const toast = (texto, acao = '') => `<div class="toast toast--fixo" role="status
 
 function tela119(variante) {
   return (q) => {
-    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', '<button type="button" class="toast-acao t-rotulo-m">Voltar à calculada</button>') });
+    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, ligarAtual: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', '<button type="button" class="toast-acao t-rotulo-m">Voltar à calculada</button>') });
     const erro = variante === 'erro';
     return dialogo(q, { id: 'prioridade', titulo: 'Ajustar prioridade', nav: { pessoa: JULIANA },
       corpo: `<p class="t-corpo-m c-secundario">Pela matriz, o INC0004512 é P2 (impacto alto, urgência média). Ao ajustar, o recálculo por impacto e urgência fica congelado até alguém voltar à prioridade calculada, e os prazos de SLA são recalculados.</p>
@@ -122,10 +122,10 @@ ${area('motivo', 'Motivo', erro ? 'Urgente' : 'Diretoria de Vendas parada às v�
 }
 function tela120(variante) {
   return (q) => {
-    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
+    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', ligarAtual: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
     return dialogo(q, { id: 'escalar', titulo: 'Escalar o INC0004512',
       corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1, true)}
-<dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora do Service Desk N1')}</dl>
+<dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora de grupo do Service Desk N1')}</dl>
 ${area('motivo', 'Motivo', 'Usuário cobra resposta da diretoria.', 'Obrigatório. O registro passa a mostrar "Escalado para coordenação".')}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: ir('47:17896') })}${c('Escalar', { tipo: 'primario', icone: 'arrow-up', href: ir('114:61694') })}` });
   };
@@ -137,7 +137,7 @@ function tela123(erro) {
     const dlg = modal({ id: 'tarefa', titulo: 'Nova tarefa no INC0004512', largura: 'media', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: ARQ('48:10324'), fecharAttrs: voltar,
       corpo: `<div class="campo"><label class="campo-rotulo" for="titulo-tarefa">Título</label><input id="titulo-tarefa" class="controle" value="Verificar regra de firewall"></div>
 ${area('descricao', 'Descrição', 'Conferir se a regra 4410 do firewall de borda bloqueia o pool de IPs da VPN.', '').replace('<p class="ajuda" id="descricao-ajuda"></p>', '').replace(' aria-describedby="descricao-ajuda"', '')}
-<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai fazer a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>${erro ? `<p class="erro-campo lin g-1">${ic('circle-alert', 16)}Escolha o grupo que vai executar a tarefa.</p>` : ''}
+<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai fazer a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>
 ${radios('posicao', 'Posição', ['Paralela à etapa atual (etapa 1)', 'Nova etapa ao fim (etapa 2)'], 0)}
 ${faixa('informacao', 'info', 'O grupo Redes passa a ver o contexto do INC0004512: título, descrição e notas públicas e privadas.', { fechar: true })}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: voltar })}${c('Criar tarefa', { tipo: 'primario', href: voltar })}` });

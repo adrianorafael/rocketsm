@@ -325,6 +325,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .paginacao { display: flex; gap: 16px; align-items: center; }
 .paginacao .pagina { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border-radius: var(--radius-m); font-weight: 600; }
 .paginacao .pagina[aria-current="page"] { background: var(--acao-primaria-fundo); color: var(--acao-primaria-texto); }
+/* Anterior e Próxima desabilitados nas pontas: preenchidos de cinza, como no componente Paginacao (44:3889). */
+.paginacao .botao[aria-disabled="true"] { background: var(--acao-desabilitada-fundo); }
+/* Cabeça do cartão da TELA-017: número, título e etiqueta de estado à direita; abaixo de 768 px, em pilha. */
+.cabeca-registro { align-items: baseline; }
+.cabeca-registro > h2 { flex: 1 1 auto; min-width: 0; }
 .rebaixado { background: var(--superficie-rebaixada); border-radius: var(--radius-m); }
 /* Selo (pílula de 22 px, ícone de 14 px) e SeloTipo (código do tipo de registro). */
 .selo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 9999px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; white-space: nowrap; }
@@ -431,7 +436,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .icone-esquerda { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--texto-secundario); }
 
 .barra-movel, .secao-movel, .so-movel, .marca-compacta { display: none; }
-.so-movel-texto { display: none; }
+.so-movel-texto, svg.ic.so-movel-texto { display: none; }
 .marca-completa { display: contents; }
 /* ---------- Abaixo de 1024 px (faixas base e md do handoff, seção 3) ----------
    Navegação em gaveta: barra do aplicativo com menu, cabeçalho do portal reduzido e
@@ -508,6 +513,13 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .modal-rodape { flex-direction: column-reverse; align-items: stretch; padding: 16px; gap: 8px; }
   .modal-rodape > .botao, .modal-rodape > a, .modal-rodape > button { width: 100%; min-height: 44px; justify-content: center; }
   .modal-corpo .lin:has(> .campo) { flex-direction: column; align-items: stretch; }
+  /* TELA-022 a 360 (45:13966, P-122): tela cheia com o X à direita, respiro de 24 px e os dois
+     botões dividindo a largura do rodapé. */
+  #rejeitar .modal-cabecalho { padding: 16px 24px; }
+  #rejeitar .modal-cabecalho > .botao-icone { order: 0; }
+  #rejeitar .modal-corpo { padding: 24px; }
+  #rejeitar .modal-rodape { flex-direction: row; padding: 16px 24px; }
+  #rejeitar .modal-rodape > * { flex: 1 1 0; width: auto; min-width: 0; }
   .modal-corpo .lin > .campo { width: 100% !important; flex: none; }
   /* Conteúdo do aplicativo: linhas viram colunas; o Resumo do registro vem antes das abas. */
   .conteudo-app .lin-topo:not(.p-4), .conteudo-admin .lin-topo:not(.p-4) { flex-direction: column; align-items: stretch; }
@@ -547,6 +559,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .tabela-admin td:first-child { display: block; }
   .tabela-admin td:first-child::before, .tabela-admin td[data-rotulo="Ações"]::before { content: none; }
   .tabela-admin td[data-rotulo="Ações"] { display: block; }
+  .cabeca-registro { flex-direction: column; align-items: flex-start; gap: 8px; }
   /* EditorNotaMovel (componentes.md): controle segmentado na largura do editor, com
      segmentos de 44 px; aviso completo com cadeado; botão na largura que sobra. */
   .editor-nota > .editor-topo { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -555,6 +568,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .editor-nota .ajuda-editor { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; }
   .editor-nota .ajuda-editor > svg { flex: none; margin-top: 2px; }
   .editor-nota .so-movel-texto { display: inline; }
+  .editor-nota svg.ic.so-movel-texto { display: block; }
   .editor-nota .atalho-editor { display: none; }
   .editor-nota > .editor-base { flex-wrap: nowrap; }
   .editor-nota > .editor-base > .botao { flex: 1 1 0; min-width: 0; max-width: 100%; height: auto; min-height: 44px; white-space: normal; justify-content: center; }
