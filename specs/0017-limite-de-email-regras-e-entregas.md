@@ -54,7 +54,7 @@ Princípio, o mesmo das specs 0007 a 0016: **o banco é a barreira, o servidor �
 
 | # | Requisito |
 | --- | --- |
-| RF-Z01 | Gatilho `trg_fila_envios_limitar_email` (antes da inserção em `fila_envios`, também para o dono): linha de e-mail que chega `pendente` e que conta no limite (RF-Z02) é gravada `retida` quando o mesmo endereço (sem diferença de maiúsculas) já tem 20 linhas que contam, criadas na mesma hora do relógio (UTC, divergência 1). As inserções do mesmo endereço se enfileiram por uma trava de transação, para duas inserções simultâneas não passarem juntas da conta. |
+| RF-Z01 | Gatilho `trg_fila_envios_vigiar_limite_de_email` (antes da inserção em `fila_envios`, também para o dono): linha de e-mail que chega `pendente` e que conta no limite (RF-Z02) é gravada `retida` quando o mesmo endereço (sem diferença de maiúsculas) já tem 20 linhas que contam, criadas na mesma hora do relógio (UTC, divergência 1). As inserções do mesmo endereço se enfileiram por uma trava de transação, para duas inserções simultâneas não passarem juntas da conta. |
 | RF-Z02 | Não contam no limite e nunca são retidas: aprovação (`*.aprovacao_solicitada`, `*.aprovacao_decidida` e `aprovacao.*`), linha de registro com `incidentes.incidente_grave` (lido no banco pelo `tarefa_id`), o próprio resumo (`notificacao.resumo`) e o teste para mim (`notificacao.teste`). Retida, suprimida, descartada, bloqueada e resumida também não contam. |
 | RF-Z03 | Resumo da hora (`privado.gerar_resumos_email(p_agora)`, etapa `resumos_email` do tique): para cada endereço com linhas `retida` de uma hora que já acabou, grava uma linha `notificacao.resumo` com `id_evento` determinístico (endereço e hora; o tique repetido não duplica), assunto "Você tem N atualizações em M registros" e o corpo com uma linha por linha retida (assunto e, quando houver, o número do registro), até 50 linhas. As retidas passam a `resumida` com o id do resumo em `detalhes`. Destinatário inativo, anonimizado ou de lote de demonstração não recebe: as retidas dele viram `suprimida` (`destinatario_inativo`). |
 
@@ -85,7 +85,7 @@ Princípio, o mesmo das specs 0007 a 0016: **o banco é a barreira, o servidor �
 | # | Requisito |
 | --- | --- |
 | RF-Z11 | `public.reenviar_envio(id)`: só linha em `falhou` ou `dead_letter`; volta a `pendente` com zero tentativas e próxima tentativa agora; desmarca o "com problema" do destinatário no canal; linha ACAO sem endereço nem corpo. |
-| RF-Z12 | Falha definitiva de e-mail (o provedor diz que não é transitória): a etapa `envios` chama `privado.marcar_canal_com_problema(envio)`, que grava em `privado.canais_com_problema` (pessoa, canal, código curto, desde) só se a linha está em `dead_letter`, é de e-mail e tem destinatário. O envio bem-sucedido seguinte ao mesmo destinatário e canal desmarca (gatilho). |
+| RF-Z12 | Falha definitiva de e-mail (o provedor diz que não é transitória): a etapa `envios` chama `privado.marcar_canal_com_problema(envio, codigo)`, que grava em `privado.canais_com_problema` (pessoa, canal, código curto, desde) só se a linha está em `dead_letter`, é de e-mail e tem destinatário. O envio bem-sucedido seguinte ao mesmo destinatário e canal desmarca (gatilho). |
 | RF-Z13 | `public.ler_canais_com_problema()`: administrador ou auditor; nome, canal, código e desde, sem endereço. |
 
 ### Server Actions
@@ -118,7 +118,7 @@ Quatro migrações aditivas e idempotentes (R10). Nenhuma coluna removida, nenhu
 
 `20261217100100_cria_resumo_alcance_teste_e_reenvio.sql`: `privado.email_conta_no_limite`, `privado.gerar_resumos_email`, `privado.reservar_eventos` e `privado.enfileirar_webhooks` (recriadas por cópia), `privado.marcar_canal_com_problema`, o gatilho `trg_fila_envios_desmarcar_problema` e as RPCs públicas da seção 4, só `authenticated`.
 
-`20261217100200_limita_emails_por_hora.sql`: o gatilho `trg_fila_envios_limitar_email`. Migração própria para a Prova 19.
+`20261217100200_limita_emails_por_hora.sql`: o gatilho `trg_fila_envios_vigiar_limite_de_email`. Migração própria para a Prova 19.
 
 `20261217100300_protege_condicoes_de_regra.sql`: o gatilho `trg_regras_notificacao_conferir_condicoes`. Migração própria para a Prova 20.
 
@@ -160,7 +160,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 
 ## 9b. Dados pessoais
 
-Nenhum campo novo de pessoa em `public`. `privado.canais_com_problema` guarda o id da pessoa, o canal e um código curto do provedor, sem endereço; sai na anonimização porque a pessoa some (chave estrangeira com `on delete cascade`) e não é lida pela sessão.
+Nenhum campo novo de pessoa em `public`. `privado.canais_com_problema` guarda o id da pessoa, o canal e um código curto do provedor, sem endereço; sai na anonimização pelo gatilho `trg_perfis_limpar_canais_com_problema` (a linha de `perfis` fica, só ganha `anonimizado_em`; a chave estrangeira com `on delete cascade` cobre a remoção física) e não é lida pela sessão.
 
 ## 10. Critérios de aceite
 
@@ -202,8 +202,8 @@ RF-Z11, RF-Z12 (RN-470)
 | --- | --- | --- | --- |
 | CT-Z01 | RF-Z04, RF-Z05: conferência das condições e entradas | Unitário | `tests/unit/regras-alcance.test.ts` |
 | CT-Z02 | Paridade da conferência das condições com o banco pelas fixtures | Unitário e banco | `tests/unit/regras-paridade.test.ts`, `qa/banco/limites-e-regras.sql` (LIM01) |
-| CT-Z03 | RF-Z03, RF-Z12: etapas `resumos_email` e marcação na etapa `envios` com repositórios falsos | Unitário | `tests/unit/jobs-resumos-e-problema.test.ts` |
-| CT-Z04 | RF-Z07 a RF-Z11, RF-Z13, RF-Z14: casos de uso, dados e ações | Unitário | `tests/unit/notificacoes-alcance-casos-de-uso.test.ts` |
+| CT-Z03 | RF-Z03, RF-Z12: etapas `resumos_email` e marcação na etapa `envios` com repositórios falsos | Unitário | `tests/unit/limites-e-regras-casos-de-uso.test.ts` |
+| CT-Z04 | RF-Z07 a RF-Z11, RF-Z13, RF-Z14: casos de uso, dados e ações | Unitário | `tests/unit/limites-e-regras-casos-de-uso.test.ts` |
 | CT-Z05 | Domínios a 100% | Cobertura | `npm run test:cobertura` |
 | CT-Z06 | Banco: limite e isenções, resumo, alcance no despacho, filtro por grupo, teste, reenvio, com problema, RPCs por papel | Ensaio de banco | `qa/banco/limites-e-regras.sql` |
 | CT-Z07 | Prova 19: sem `20261217100200`, a 21ª linha da hora sai `pendente` e falham exatamente as LIM04 | Regressão de banco | `qa/banco/provar-regressao.sh` |
@@ -241,7 +241,11 @@ Preenchidas no fim da implementação (seção "Desvios" e CHANGELOG).
 
 ## Desvios na implementação
 
-Nenhum até aqui.
+1. O gatilho do limite se chama `trg_fila_envios_vigiar_limite_de_email`, não `trg_fila_envios_limitar_email`: o Postgres dispara os gatilhos `before` da mesma tabela em ordem alfabética, e o limite precisa rodar depois de `trg_fila_envios_sem_nota_privada`, para não reter (e depois resumir) uma linha que o bloqueio da nota privada mudaria. Linha `bloqueada_nota_privada` não conta nem é retida.
+2. `privado.marcar_canal_com_problema` recebe também o código curto do provedor (até 60 caracteres), gravado em `canais_com_problema.codigo`; o envio corta antes.
+3. A marca do canal com problema sai na anonimização por gatilho (`trg_perfis_limpar_canais_com_problema`), não pela chave estrangeira: a anonimização não apaga a linha de `perfis` (seção 9b corrigida).
+4. Os casos CT-Z03 e CT-Z04 ficaram num só arquivo, `tests/unit/limites-e-regras-casos-de-uso.test.ts`.
+5. As isenções do limite (RF-Z02) moram numa função própria, `privado.email_conta_no_limite(tipo, tarefa)`, usada pelo gatilho e pela conta; a Prova 19 remove só o gatilho.
 
 ## Rastreabilidade com os requisitos de produto
 

@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.15.0` · **Última migração:** `20261216100300_protege_saida_ao_canal` · **Revisado em:** `2026-12-11`
+**Versão atual:** `0.16.0` · **Última migração:** `20261217100300_protege_condicoes_de_regra` · **Revisado em:** `2026-12-11`
 
 ---
 
@@ -83,7 +83,11 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | As famílias de variáveis ou a renderização no banco | `variaveisDaFamilia` e `renderizar` em `lib/dominio/notificacoes/modelos.ts` e `privado.variaveis_da_familia` e `renderizar_modelo` em nova migração (as duas iguais) | `tests/fixtures/canais-casos.json`, `tests/unit/canais-paridade.test.ts`, `qa/banco/canais.sql` (CAN01) |
 | Um aviso da administração por e-mail ou o aviso de desativação | `privado.avisar_pessoas`, `enfileirar_aviso_por_email` e `avisar_desativacao` em nova migração; o modelo `aviso_conta_email` | `qa/banco/canais.sql` (CAN06, CAN07) |
 | O convite ou o link de senha pelo modelo | `lib/supabase/admin.ts` (`criarConta`, `generateLink` com `invite` e `recovery`) e os modelos `conta_convite_email` e `conta_definir_senha_email` | `tests/unit/supabase-admin.test.ts`, RB-14 |
-| Uma ação de notificações ou de webhooks de saída | `app/_acoes/notificacoes.ts`, `app/_acoes/integracoes-de-saida.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/notificacoes.ts`, `lib/dados/saida.ts` | `tests/unit/saida-casos-de-uso.test.ts` |
+| Uma ação de notificações ou de webhooks de saída | `app/_acoes/notificacoes.ts`, `app/_acoes/integracoes-de-saida.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/notificacoes.ts`, `lib/dados/saida.ts` | `tests/unit/saida-casos-de-uso.test.ts`, `tests/unit/limites-e-regras-casos-de-uso.test.ts` |
+| O limite de e-mails por hora ou as isenções | `privado.vigiar_limite_de_email` (gatilho `trg_fila_envios_vigiar_limite_de_email`, nome escolhido para rodar depois de `trg_fila_envios_sem_nota_privada`) e `privado.email_conta_no_limite`, em nova migração; o limite de 20 está no gatilho (spec 0017) | `qa/banco/limites-e-regras.sql` (LIM03, LIM04), Prova 19 |
+| O resumo da hora | `privado.gerar_resumos_email` (id do resumo determinístico por endereço e hora) e a etapa `resumos_email` em `lib/casos-de-uso/jobs/tique.ts` | `qa/banco/limites-e-regras.sql` (LIM05), `tests/unit/limites-e-regras-casos-de-uso.test.ts` |
+| As condições de uma regra de notificação | `motivoDasCondicoes` em `lib/dominio/notificacoes/alcance.ts` e `privado.condicoes_de_regra_invalidas` em nova migração (as duas iguais); o casamento em `privado.regra_casa` e os extras em `privado.reservar_eventos` (recriada por cópia) | `tests/fixtures/regras-casos.json`, `tests/unit/regras-paridade.test.ts`, `qa/banco/limites-e-regras.sql` (LIM01, LIM07, LIM08), Prova 20 |
+| O canal com problema | `privado.marcar_canal_com_problema` (chamada pela etapa `envios` em `lib/casos-de-uso/jobs/enviar.ts`), o gatilho `trg_fila_envios_desmarcar_problema` e `public.reenviar_envio` | `qa/banco/limites-e-regras.sql` (LIM11) |
 
 ## 2. Rotina
 
