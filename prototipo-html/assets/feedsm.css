@@ -185,6 +185,11 @@ input.controle, select.controle, textarea.controle { appearance: none; }
 textarea.controle { padding: 12px var(--densidade-controle-padding-x); resize: vertical; align-items: flex-start; }
 .controle::placeholder { color: var(--texto-terciario); opacity: 1; }
 .controle:focus-visible { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
+/* Campo sem borda própria dentro de um contêiner (busca, Adicionar pessoa): o anel vai
+   no contêiner, que é o que a pessoa vê como campo (WCAG 2.4.7, PEND-080). */
+.campo-embutido { border: 0; background: none; padding: 0; min-width: 0; color: inherit; font: inherit; }
+.campo-embutido:focus, .campo-embutido:focus-visible { outline: none; }
+.controle:focus-within, .barra-superior .busca:focus-within { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
 .controle[aria-invalid="true"], .controle.erro { border-color: var(--estado-critico-solido); }
 select.controle { background-image: none; }
 .controle-com-icone { position: relative; }

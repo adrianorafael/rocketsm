@@ -157,7 +157,7 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pe
   </a>
   <nav id="nav-portal" aria-label="Principal"><ul>${nav}</ul></nav>
   <div class="busca-area" role="search"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
-    <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce" style="border:0;background:none;padding:0;outline:none" placeholder="Busque um serviço ou artigo"></div></div>
+    <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce campo-embutido" placeholder="Busque um serviço ou artigo"></div></div>
   <div class="acoes">
     <a class="botao-icone so-movel" href="#" aria-label="Buscar no portal">${ic('search', 20)}</a>
     <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
@@ -218,7 +218,7 @@ export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service De
 
 export function barraSuperior({ novo = true, sino = '3' } = {}) {
   return `<header class="barra-superior">
-  <div class="busca" role="search">${ic('search', 16)}<label class="visualmente-oculto" for="busca-global">Buscar registros, pessoas e artigos</label><input id="busca-global" class="cresce t-corpo-m" style="border:0;background:none;padding:0;outline:none;min-width:0" placeholder="Buscar registros, pessoas e artigos"><kbd class="tecla">Ctrl K</kbd></div>
+  <div class="busca" role="search">${ic('search', 16)}<label class="visualmente-oculto" for="busca-global">Buscar registros, pessoas e artigos</label><input id="busca-global" class="cresce t-corpo-m campo-embutido" placeholder="Buscar registros, pessoas e artigos"><kbd class="tecla">Ctrl K</kbd></div>
   <span class="cresce"></span>
   ${novo ? `${botao('Novo incidente', { tipo: 'primario', icone: 'plus', compacto: true })}<kbd class="tecla" aria-label="Atalho N">N</kbd>` : ''}
   <a class="botao-icone botao-icone--32" href="#" aria-label="Ajuda">${ic('circle-help', 20)}</a>
