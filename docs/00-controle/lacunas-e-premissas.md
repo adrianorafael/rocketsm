@@ -214,6 +214,10 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-249 | `redirectType` de `exchangeCodeForSession` é só indício; quem decide é o `amr` assinado. | Correção da revisão da spec 0018 (versão 0.17.2). |
 | P-250 | Acesso negado (403) tem página própria em português nas telas do app e nas de entrada (`app/forbidden.tsx` e `app/(acesso)/forbidden.tsx`). | Correção da revisão da spec 0018 (versão 0.17.2). |
 | P-251 | O limite da senha é de 72 bytes UTF-8, não de 72 caracteres; a mensagem avisa que letra acentuada conta como dois ou mais. | Correção da revisão da spec 0018 (versão 0.17.2). |
+| P-260 | O limite do login por IP conta só falhas: 30 em 15 minutos; o acerto não zera. | Spec 0019. |
+| P-261 | O limite de códigos do segundo fator é de 10 em 15 minutos por pessoa, na confirmação e no cadastro; zera no acerto e falha fechada sem o contador. | Spec 0019. |
+| P-262 | O aceite da política de privacidade fica na auditoria, gravado antes da senha; se ele falhar, a senha não muda. | Spec 0019. |
+| P-263 | O primeiro administrador vai a `/` depois de aceitar o convite, não a `/administracao` (emenda a P-240). | Spec 0019. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
