@@ -50,7 +50,7 @@ Spec 0019 (`specs/0019-convite-segundo-fator-e-limites-de-entrada.md`): o restan
 ### Testes
 - CT-G01 a CT-G08 em `tests/unit/autenticacao-acoes.test.ts` e `tests/unit/supabase-admin.test.ts`; cada barreira foi sabotada e um teste falhou sem ela (spec 0019, seção 13).
 - e2e: Letícia (convite), Ana (primeiro administrador até o segundo fator) e Rita (segundo fator exigido sem fator), convite inválido e malformado, link reusado, nos quatro temas e larguras e em 320 claro e escuro; os dois limites uma vez no fim.
-- 82 arquivos e 1573 testes unitários, cobertura a 100%.
+- 82 arquivos e 1573 testes unitários, cobertura a 100%. e2e com 1726 verificações.
 - `qa/banco/convite.sql` (CNV01a a CNV06a, 16 verificações). Ensaio do banco com 2229 verificações; trinta provas de regressão, sem prova nova (as RPCs novas não recriam função que uma prova remove).
 
 ## [0.17.2] - 2026-12-11
