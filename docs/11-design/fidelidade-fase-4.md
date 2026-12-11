@@ -4,7 +4,7 @@ Relatório de quem converteu as telas (desenvolvedor de front-end). A conferênc
 
 - Arquivo Figma: `8BWZwPyLpRqwpVbzWirW8K` (mapa em [mapa-de-telas.md](mapa-de-telas.md)), lido só para leitura.
 - Protótipo: [`prototipo-html/`](../../prototipo-html/README.md), HTML estático gerado por `prototipo-html/_fonte/gerar.mjs`, sem dependência de rede em tempo de execução.
-- Data da medição: 10/12/2026; refeita em 11/12/2026, depois das correções do G4 (PEND-080 a PEND-085, `revisao-fidelidade-g4.md`), com os quadros que a Designer corrigiu no Figma capturados de novo (`39:6659`, `39:6774`, `45:13966`, `55:16856`, `114:60706`, `114:60875`, `114:60913`, `114:61087`, `114:61450`, `114:61547`, `114:62233` e os seis da TELA-042). Todos os números deste documento são dessa segunda medida.
+- Data da medição: 10/12/2026; refeita em 11/12/2026, depois das correções do G4 (PEND-080 a PEND-085, `revisao-fidelidade-g4.md`), com os quadros que a Designer corrigiu no Figma capturados de novo (`39:6659`, `39:6774`, `45:13966`, `55:16856`, `114:60706`, `114:60875`, `114:60913`, `114:61087`, `114:61450`, `114:61547`, `114:62233`, os quatro da TELA-042 e, pelo crachá do carrinho, os cinco da TELA-015 em 1280 e 360, três no escuro e um em 360 escuro). Todos os números deste documento são dessa segunda medida.
 
 ## 1. Método
 
@@ -38,7 +38,7 @@ Os 63 quadros tocados pelos seis protótipos; os seis pontos de partida dos flux
 | TELA-015 | `39:5209` | `tela-015-carrinho.html` | 1145 / 1145 | 1,25% | Visual menor: só texto (antialiasing e deslocamento de 1 px); blocos, cores e bordas coincidem. |
 | TELA-015 | `39:5918` | `tela-015-carrinho-erro-de-envio.html` | 1255 / 1257 | 2,58% | Visual menor: texto 1 a 2 px abaixo da faixa de erro; blocos coincidem. |
 | TELA-015 | `75:10941` | `tela-015-carrinho-linha-indisponivel.html` | 1133 / 1167 | 2,33% | Estrutural leve: 34 px mais baixa (espaçamento da faixa e das linhas). |
-| TELA-015 | `75:11417` | `tela-015-carrinho-limite.html` | 1201 / 1201 | 1,34% | Visual menor: só texto (antialiasing e deslocamento de 1 px); blocos, cores e bordas coincidem. Crachá do carrinho (D-08). |
+| TELA-015 | `75:11417` | `tela-015-carrinho-limite.html` | 1201 / 1201 | 1,29% | Visual menor: só texto (antialiasing e deslocamento de 1 px); blocos, cores e bordas coincidem. Crachá do carrinho (D-08). |
 | TELA-015 | `39:6337` | `tela-015-carrinho-enviando.html` | 1145 / 1145 | 1,3% | Visual menor: só texto (antialiasing e deslocamento de 1 px); blocos, cores e bordas coincidem. |
 | TELA-016 | `39:6659` | `tela-016-confirmacao-de-envio.html` | 928 / 928 | 2,08% | Visual menor: ícones da lista "Depois disso" e texto deslocado 1 px. Sem crachá do carrinho, como no Figma corrigido (P-123). |
 | TELA-017 | `44:3889` | `tela-017-minhas-solicitacoes.html` | 1109 / 1107 | 2,38% | Visual menor: texto deslocado 1 px. Etiqueta de estado à direita do cartão e Anterior desabilitado preenchido de cinza, como no Figma (PEND-083). |
@@ -99,7 +99,7 @@ Classes: **visual menor** (não muda leitura nem comportamento), **estrutural le
 
 Todas as 63 linhas foram revistas quadro a quadro: para cada uma olhei o mapa dos pixels diferentes sobre a captura do HTML (pixel diferente em vermelho) e, onde o mapa apontava um bloco e não só texto, o recorte lado a lado do Figma e do HTML. "Só texto" quer dizer que o mapa marca apenas o desenho das letras, sem borda, fundo ou ícone fora do lugar. A revisão é de quem converteu; a conferência de fidelidade (R19) continua sendo de outra pessoa.
 
-As telas do INC0004512 (TELA-106, 119, 120, 123 e 132) ficaram 5 a 6 px mais altas que na primeira medida: são as bordas de 2 px da nota privada e do editor (PEND-082). Os números de diálogo da TELA-123 com erro usam a caixa nova do Figma (560 x 698, sem a segunda frase).
+As telas do INC0004512 (TELA-106, 119, 120, 123 e 132) ficaram 6 px mais altas que na primeira medida, e a diferença de pixels subiu um pouco (47:17896 de 5,86% para 7,65%). Com as bordas de 2 px (PEND-082), o editor passou a 202 px e cada nota privada a 156 px, as alturas do Figma (`114:62262` e `114:62266`), e o painel Atividade bate com o Figma posição por posição. O que sobra vem de cima: as abas têm 44 px no HTML e 33 no Figma, e o painel começa em y 239 contra 234. Antes, as notas 2 px mais baixas compensavam esse deslocamento. Os números de diálogo da TELA-123 com erro usam a caixa nova do Figma (560 x 698, sem a segunda frase).
 
 Os ícones dos botões foram conferidos pelo componente principal de cada instância (`Botao` e `BotaoIcone`), não pelo nome da camada.
 
@@ -171,7 +171,7 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 
 - Diálogos a 360: a janela da captura tem a altura do quadro do Figma, então a altura HTML da tabela é a do documento por trás e não conta; os números ficam de 0,94% (45:13800, quadro refeito) a 16,85%, salvo 83:14333 (observação da linha).
 - Telas de página: de 9% a 16%, salvo 47:17896 (21%: o HTML mantém Atribuir e Mais ações e o editor fica abaixo do Resumo), com o HTML em geral mais alto (o texto quebra em outro ponto e alguns blocos que o Figma esconde ficam). As maiores diferenças de altura: 41:70 (12 linhas da fila contra 6 no Figma) e 55:16119 (agenda e painel de conflito).
-- Observações que faltavam no relatório anterior (parecer do G4, seção 4, item 4) estão agora nas linhas de 38:1052, 39:4380, 39:4837 e 41:2796; as diferenças que elas descreviam (achados 6 e 7) foram corrigidas.
+- Observações que faltavam no relatório anterior (parecer do G4, seção 4, item 4) estão agora nas linhas de 38:1052 (quadro de 1280 `38:813`), 39:4380, 39:4837 e 41:2796, e na nota abaixo da tabela de 360 escuro para 38:1178; as diferenças que elas descreviam (achados 6 e 7) foram corrigidas.
 - A TELA-018 a 360 aparecia com dois números (3351 px e 10,7% numa tabela, 3355 px e 10,78% na outra), de duas rodadas de captura. Nesta medida as três tabelas saem da mesma rodada: 3363 / 3227 e 10,84% no claro.
 - O quadro de 360 de 114:61087 e 114:61694 (avisos) não existe no Figma; os de TELA-104, 105 e 109 também não (só desktop).
 
@@ -183,7 +183,7 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | TELA-014 | `39:4224` | `39:4381` | 1451 / 1475 | 4,72% | 4,94% |
 | TELA-015 | `39:5209` | `39:5407` | 1145 / 1145 | 1,22% | 1,25% |
 | TELA-015 | `75:10941` | `117:48099` | 1133 / 1167 | 2,34% | 2,33% |
-| TELA-015 | `75:11417` | `117:48195` | 1201 / 1201 | 1,29% | 1,34% |
+| TELA-015 | `75:11417` | `117:48195` | 1201 / 1201 | 1,25% | 1,29% |
 | TELA-018 | `44:4808` | `44:5116` | 2071 / 2039 | 3,52% | 3,56% |
 | TELA-100 | `43:3109` | `148:80840` | 1038 / 1020 | 5,38% | 5,23% |
 | TELA-101 | `41:70` | `41:1945` | 903 / 891 | 13,44% | 10,7% |
@@ -204,6 +204,8 @@ A diferença no escuro fica na mesma ordem da do claro em todos os quadros: as v
 | TELA-014 | `39:4224` | `39:4427` | 2165 / 2065 | 13,73% | 13,95% |
 | TELA-015 | `39:5209` | `39:5498` | 2091 / 2011 | 12,18% | 11,72% |
 | TELA-018 | `44:4808` | `44:5249` | 3363 / 3227 | 10,79% | 10,84% |
+
+- `38:1178`: a busca e o botão Buscar ficam em pilha na largura toda, como no Figma (G4, achado 6). O texto de exemplo continua cortado no HTML (campo de uma linha), onde o Figma o quebra em duas. O número subiu de 6,88% para 9,46% nesta medida; o título de boas-vindas segue maior no HTML que no Figma e desloca o que vem depois, mas não separei a contribuição de cada mudança.
 
 ### Rolagem lateral em 11 larguras
 
