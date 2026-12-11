@@ -198,7 +198,8 @@ function tela228(erro) {
 
 // TELA-245 Entregas (126:22258), filtro de falhas (126:22742) e o payload de uma
 // entrega que falhou (126:23044). A 360 (126:22630, PEND-098 e P-150), cada cartão tem o
-// botão Ver payload na segunda linha, e o payload abre em tela cheia (216:24514).
+// botão Ver payload na segunda linha, e o payload abre em tela cheia (216:24514); como
+// no protótipo do Figma, os cinco levam ao mesmo quadro (o das 10:41).
 function tela245(variante) {
   return (q) => {
     const linhas = [
@@ -213,7 +214,7 @@ function tela245(variante) {
 <p class="t-corpo-m c-secundario">Últimas 50 entregas desta origem, guardadas por 7 dias. O corpo fica truncado em 64 KB e sem cabeçalhos de autenticação.</p>
 <div class="lin g-3"><div style="width:220px">${sel('resultado', 'Resultado', variante === 'falhas' ? 'Falhas' : 'Todos')}</div><div style="width:220px">${sel('periodo', 'Período', variante === 'falhas' ? 'Últimas 24 horas' : 'Últimos 7 dias')}</div></div>
 <table class="tabela-admin"><thead><tr><th scope="col" style="width:110px">Recebida</th><th scope="col" style="width:120px">Resultado</th><th scope="col" style="width:80px">Código</th><th scope="col" style="width:120px">Registro</th><th scope="col">Erro resumido</th><th scope="col" style="width:130px"><span class="visualmente-oculto">Ações</span></th></tr></thead><tbody>
-${linhas.map(([d, s, cod, reg, e, alvo]) => `<tr><td class="celula-cartao"><div class="lin g-2"><p class="t-corpo-m-forte cresce">${d}, código ${cod}</p>${s}</div><div class="lin g-2"><p class="t-legenda c-secundario cresce">${reg === 'Nenhum' ? e : `${reg}. ${e}`}</p>${c('Ver payload', { tipo: 'terciario', href: alvo ? ir('126:23044') : '', attrs: `aria-label="Ver payload de ${d}, código ${cod}"` })}</div></td><td class="t-mono-p">${d}</td><td>${s}</td><td class="t-mono-p">${cod}</td><td class="t-mono-p">${reg}</td><td>${e}</td><td>${c('Ver payload', { tipo: 'terciario', href: alvo ? ir('126:23044') : '', attrs: `aria-label="Ver payload de ${d}, código ${cod}"` })}</td></tr>`).join('')}
+${linhas.map(([d, s, cod, reg, e, alvo]) => `<tr><td class="celula-cartao"><div class="lin g-2"><p class="t-corpo-m-forte cresce">${d}, código ${cod}</p>${s}</div><div class="lin g-2"><p class="t-legenda c-secundario cresce">${reg === 'Nenhum' ? e : `${reg}. ${e}`}</p>${c('Ver payload', { tipo: 'terciario', href: ir('126:23044'), attrs: `aria-label="Ver payload de ${d}, código ${cod}"` })}</div></td><td class="t-mono-p">${d}</td><td>${s}</td><td class="t-mono-p">${cod}</td><td class="t-mono-p">${reg}</td><td>${e}</td><td>${c('Ver payload', { tipo: 'terciario', href: alvo ? ir('126:23044') : '', attrs: `aria-label="Ver payload de ${d}, código ${cod}"` })}</td></tr>`).join('')}
 </tbody></table></div>`;
     const dlg = variante === 'payload' ? modal({ id: 'payload', titulo: 'Payload de 04/12 às 10:41', largura: 'payload', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: QUADROS['126:22258'].arquivo, fecharAttrs: ir('126:22258'),
       corpo: `${faixa('critico', 'circle-alert', 'Falhou com 422: mapeamento sem título. O campo commonAnnotations.summary veio vazio e a regra de título não tem valor padrão.')}${bloco('Corpo recebido (truncado em 64 KB)', '{"status":"firing","commonLabels":{"alertname":"DiscoCheio","instance":"db-02"},"commonAnnotations":{"summary":""}}')}<p class="t-legenda c-secundario">Cabeçalhos de autenticação não são guardados. Reprocessar usa o mapeamento atual da origem.</p>`,

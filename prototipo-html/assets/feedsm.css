@@ -437,9 +437,13 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
 .evento-calendario.tracejado { border-style: dashed; }
 .evento-calendario:focus-within { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
 .congelamento { display: flex; align-items: flex-start; gap: 4px; padding: 4px; border: 1px dashed var(--estado-alerta-borda); background: var(--estado-alerta-fundo); color: var(--estado-alerta-texto); border-radius: var(--radius-p); }
-/* Coluna do dia estreita (768 a 1279 px): o texto da etiqueta e dos avisos do evento
-   quebra dentro da caixa, com hífen onde o navegador souber (PEND-097). */
-.semana-calendario .congelamento > span, .evento-calendario > span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+/* Coluna do dia estreita (768 a 1023 px): o texto da etiqueta e dos avisos do evento
+   quebra dentro da caixa, com hífen onde o navegador souber (PEND-097). A partir de
+   1024 px a coluna cabe as palavras e a quebra fica como no Figma, por palavra. */
+.semana-calendario .congelamento > span, .evento-calendario > span { min-width: 0; }
+@media (max-width: 1023px) {
+  .semana-calendario .congelamento > span, .evento-calendario > span { overflow-wrap: anywhere; hyphens: auto; }
+}
 .evento-calendario > span.lin { align-items: flex-start; }
 .evento-calendario > span.lin > svg { flex: none; }
 .aviso-conflito { display: flex; gap: 8px; padding: 12px; border: 1px dashed var(--estado-critico-borda); background: var(--estado-critico-fundo); border-radius: var(--radius-m); }
