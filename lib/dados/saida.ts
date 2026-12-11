@@ -188,5 +188,9 @@ export function definirGruposWebhook(cliente: ClienteSaida, id: number, atualiza
 /** Evento de teste com carga sintética (`public.enviar_evento_teste_webhook`). */
 export function enviarEventoTesteWebhook(cliente: ClienteSaida, id: number, idCorrelacao: string) {
   return chamar(cliente, 'enviar_evento_teste_webhook', { p_id: id, p_id_correlacao: idCorrelacao },
-    z.object({ enfileirada: z.boolean() }).strict(), { '22023': { codigo: 'regra_violada', mensagem: M.webhookInativo } });
+    z.object({ enfileirada: z.boolean() }).strict(), {
+      '22023': { codigo: 'regra_violada', mensagem: M.webhookInativo },
+      // R0017-01: o limite de 5 testes por hora também mora na RPC.
+      '54000': { codigo: 'limite_de_taxa', mensagem: M.limiteDeTeste },
+    });
 }
