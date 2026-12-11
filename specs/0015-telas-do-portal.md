@@ -19,7 +19,7 @@ Primeira spec de telas. Leva ao código o portal do solicitante da jornada J-01 
 
 Princípio: **a tela é casca, a regra está no servidor**. Toda página com sessão começa por `exigirSessao`; toda gravação chama as Server Actions de `app/_acoes/catalogo.ts` (spec 0007), sem repetir regra; toda leitura passa por um caso de uso e pela camada `lib/dados`, com a RLS da pessoa.
 
-**Recorte.** A J-01 do portal tem dez telas (TELA-010, 013, 014, 015, 016, 017, 018, 022, 038 e 042). Juntas, com todos os estados, 1280 e 360, claro e escuro, não cabem com qualidade numa spec, e a primeira ainda precisa montar a fundação visual e o e2e. Critério do corte: entra o caminho de compra até o acompanhamento em lista, que o servidor já sustenta com leituras simples sob a RLS existente, sem migração. Entram **TELA-010, TELA-013, TELA-014, TELA-015, TELA-016 e TELA-017**. Ficam para a spec 0016 (seção 3) **TELA-018, TELA-038, TELA-022 e TELA-042**.
+**Recorte.** A J-01 do portal tem dez telas (TELA-010, 013, 014, 015, 016, 017, 018, 022, 038 e 042). Juntas, com todos os estados, 1280 e 360, claro e escuro, não cabem com qualidade numa spec, e a primeira ainda precisa montar a fundação visual e o e2e. Critério do corte: entra o caminho de compra até o acompanhamento em lista, que o servidor já sustenta com leituras simples sob a RLS existente, sem migração. Entram **TELA-010, TELA-013, TELA-014, TELA-015, TELA-016 e TELA-017**. Ficam para a próxima spec de telas do portal (seção 3) **TELA-018, TELA-038, TELA-022 e TELA-042**.
 
 ## 2. O que já existe e não se repete
 
@@ -32,12 +32,12 @@ Princípio: **a tela é casca, a regra está no servidor**. Toda página com ses
 
 ## 3. Fora de escopo
 
-- **Para a spec 0016:** TELA-018 (detalhe da requisição, com andamento, conversa e "Pedir cancelamento"), TELA-038 (cancelar pedido inteiro, parcial e erro), TELA-022 (aprovações, rejeitar com motivo) e TELA-042 (decidir aprovação pelo chat, só a página de decisão). O link "Abrir REQ..." da TELA-017 e o botão "Acompanhar o pedido" da TELA-016 levam à rota `portal.solicitacao`, que nesta spec responde com a página "em construção" do portal (divergência 9).
+- **Para a próxima spec de telas do portal (número a definir; a 0016 é o restante do servidor da administração, PEND-106):** TELA-018 (detalhe da requisição, com andamento, conversa e "Pedir cancelamento"), TELA-038 (cancelar pedido inteiro, parcial e erro), TELA-022 (aprovações, rejeitar com motivo) e TELA-042 (decidir aprovação pelo chat, só a página de decisão). O link "Abrir REQ..." da TELA-017 e o botão "Acompanhar o pedido" da TELA-016 levam à rota `portal.solicitacao`, que nesta spec responde com a página "em construção" do portal (divergência 9).
 - **Escolher outra pessoa como beneficiária** (`SeletorPessoa`, RF-051): `public.buscar_pessoas(termo)` é citada na migração 20261205120900 mas não existe (PEND-120). Nesta spec a linha vai só para a própria pessoa; item que exige outra pessoa mostra o aviso.
 - **"Solicitar agora"** (RF-054): o servidor não tem submissão de um item fora do carrinho (spec 0007, seção 2). O botão não aparece (PEND-121).
 - **Anexos no formulário**: a variável `anexo` é recusada com `nao_suportado` até o antivírus (spec 0007). A área de anexos não aparece.
 - **Avisos do portal, itens e artigos em destaque** (RF-016, RF-017, RF-019): não há tabela de avisos nem marca de destaque no item, e a lista de artigos do portal pertence às telas da base de conhecimento. A TELA-010 mostra boas-vindas, busca, ações rápidas e categorias (PEND-122).
-- **Prazo e última atualização pública na TELA-017** (RF-228, "Mensagem" do cartão): a leitura do relógio do pedido e das notas públicas para o solicitante entra com o detalhe da TELA-018 (spec 0016).
+- **Prazo e última atualização pública na TELA-017** (RF-228, "Mensagem" do cartão): a leitura do relógio do pedido e das notas públicas para o solicitante entra com o detalhe da TELA-018 (próxima spec de telas do portal).
 - **Visitante** (TELA-011) e portal público sem sessão; busca (TELA-012); "Relatar um problema" (TELA-019 em diante); conhecimento; feed. As rotas `entrar` e `feed` continuam sem tela.
 - **Identidade visual por portal** (RF-002, `cor_primaria`): exigiria estilo por portal sob a CSP com nonce (divergência 6).
 
@@ -98,7 +98,7 @@ Nenhuma migração. Leituras novas sobre tabelas existentes, sob a RLS da sessã
 | TELA-014 | `portal.item` `/portais/[portal]/itens/[item]` | `app/(publico)/portais/[portal]/itens/[item]/page.tsx` |
 | TELA-015 e TELA-016 | `portal.carrinho` `/portais/[portal]/carrinho` | `app/(publico)/portais/[portal]/(solicitante)/carrinho/page.tsx` |
 | TELA-017 | `portal.solicitacoes` `/portais/[portal]/minhas-solicitacoes` | `app/(publico)/portais/[portal]/(solicitante)/minhas-solicitacoes/page.tsx` |
-| (0016) | `portal.solicitacao` `/portais/[portal]/minhas-solicitacoes/[numero]` | página "em construção" do portal |
+| (próxima) | `portal.solicitacao` `/portais/[portal]/minhas-solicitacoes/[numero]` | página "em construção" do portal |
 | (TELA-012) | `portal.buscar` `/portais/[portal]/buscar` | em `ROTAS_SEM_TELA` |
 
 ## 8. Regras de negócio e divergências
@@ -111,7 +111,7 @@ Nenhuma migração. Leituras novas sobre tabelas existentes, sob a RLS da sessã
 6. **Sem cor por portal.** `cor_primaria` exigiria um `<style>` com nonce por portal e a conferência de contraste (RF-335, RF-336). A moldura usa a marca do FeedSM. Proposta P-185.
 7. **Prazo e aprovação nos cartões da TELA-013 e da TELA-010.** O prazo típico e a marca de aprovação vêm de `formulario_do_item`, uma chamada por item. Nos cartões da lista nesta spec ficam só nome e descrição curta; o prazo e a aprovação aparecem no item (TELA-014) e no carrinho. Uma RPC de lista com prazo entra com os editores do catálogo (PEND-124). Proposta P-186.
 8. **Confirmação como estado do carrinho.** SD-053: depois do envio, a mesma rota mostra a TELA-016 a partir do estado da ação (não há rota própria). Recarregar a página volta ao carrinho (vazio).
-9. **Destino "em construção".** O detalhe da REQ (TELA-018) é da spec 0016. A rota `portal.solicitacao` existe para os links não quebrarem e responde com o estado vazio "Esta página chega na próxima versão." no lugar do detalhe. Proposta P-187.
+9. **Destino "em construção".** O detalhe da REQ (TELA-018) é da próxima spec de telas do portal. A rota `portal.solicitacao` existe para os links não quebrarem e responde com o estado vazio "Esta página chega na próxima versão." no lugar do detalhe. Proposta P-187.
 10. **Chave de idempotência do envio.** Gerada no servidor (`crypto.randomUUID()`) a cada renderização do carrinho e enviada como campo oculto: dois cliques no mesmo carrinho exibido mandam a mesma chave e o banco devolve o mesmo pedido (RF-C14).
 11. **Tema.** Preferência `sistema` segue o sistema por CSS; `claro` e `escuro` vêm de um cookie lido no layout. A tela de preferências que grava o cookie é de outra spec; sem o cookie vale o sistema.
 
@@ -159,12 +159,12 @@ Sem teste unitário de componente: o projeto não tem `jsdom` nem `happy-dom`, e
 ## 13. Evidências
 
 - `npm run lint`, `npm run typecheck`, `npm test` (inclui CT-T01 a CT-T07), `npm run test:cobertura` (domínio do portal a 100%) e `npm run build` com as variáveis fictícias da CI.
-- `npm run test:e2e` (CT-T08): 338 verificações, nenhuma falha, nas quatro variantes (1280 e 360, claro e escuro). Capturas de cada tela e estado, inclusive carregando, erro e não encontrado, gravadas na pasta de `E2E_CAPTURAS`.
+- `npm run test:e2e` (CT-T08): 378 verificações, nenhuma falha, nas quatro variantes (1280 e 360, claro e escuro). Capturas de cada tela e estado, inclusive carregando, erro e não encontrado, gravadas na pasta de `E2E_CAPTURAS`.
 - `npm run scan`, `npm run db:ensaio`, `npm run db:ensaio:regressao` e `npm audit --omit=dev --audit-level=critical` sem mudança de resultado (esta spec não tem migração).
 
 ## 14. Questões em aberto
 
-1. O recorte (seis telas nesta spec, quatro na 0016) serve?
+1. O recorte (seis telas nesta spec, quatro na próxima) serve?
 2. Aceitar as divergências 1 a 11 (P-180 a P-187 propostas)?
 3. Aceitar a ADR 0040 proposta (CSP bloqueando com nonce em produção, sem estilo inline em componente, tema sem script)?
 4. Ler "não tocar nos arquivos da 0014" como "não mexer nos módulos de notificação e integração; arquivos novos em `lib/dados` e `lib/casos-de-uso` e um bloco em `lib/dados/index.ts` podem"?
@@ -183,7 +183,7 @@ Sem teste unitário de componente: o projeto não tem `jsdom` nem `happy-dom`, e
 ## Desvios na implementação
 
 1. **Fontes por `@font-face`, não `next/font/local`.** O `next/font` grava um `<style>` sem nonce e a CSP de estilo o recusa; os arquivos woff2 ficam em `public/fontes` com a licença OFL, e o `@font-face` em `app/globals.css` usa `font-display: swap`.
-2. **Moldura reduzida.** Busca, "Conhecimento", sino e menu do perfil não aparecem: as telas deles não existem (TELA-012, 030, 038). O avatar mostra as iniciais sem menu. A ação rápida "Relatar um problema" sai do início (TELA-022 fica na 0016); as rotas `portal.buscar`, `portal.relatar-problema` e `portal.artigos` não foram criadas (CT-030 exige pasta para toda rota).
+2. **Moldura reduzida.** Busca, "Conhecimento", sino e menu do perfil não aparecem: as telas deles não existem (TELA-012, 030, 038). O avatar mostra as iniciais sem menu. A ação rápida "Relatar um problema" sai do início (TELA-022 fica na próxima spec de telas do portal); as rotas `portal.buscar`, `portal.relatar-problema` e `portal.artigos` não foram criadas (CT-030 exige pasta para toda rota).
 3. **Erro mostra `error.digest`, não o id de correlação.** O componente de erro do Next só recebe o `digest`, que liga a página ao log do servidor.
 4. **Erro e 404 também na raiz.** O `error.tsx` de um segmento não pega o erro do layout do mesmo segmento, e o `notFound()` do layout do portal sobe para a raiz. Sem `app/error.tsx` e `app/not-found.tsx`, o Next mostra as páginas padrão, com estilo inline que a CSP recusa (o e2e acusou). As duas páginas da raiz não têm a moldura do portal.
 5. **404 de item com segmento inválido sai com status 200.** O `notFound()` da página roda depois do início do streaming (`loading.tsx`); o Next mantém 200 e acrescenta `noindex` (`dist/docs/app/api-reference/file-conventions/not-found.md`). Portal inexistente continua 404, porque falha no layout, antes do streaming.
@@ -193,6 +193,8 @@ Sem teste unitário de componente: o projeto não tem `jsdom` nem `happy-dom`, e
 9. **Lista de Minhas solicitações com teto de 500 linhas por fonte**, filtrada e paginada em memória (`TETO_DA_LISTA`); acima disso mostra as mais recentes (PEND-125).
 10. **Slug antigo redireciona para o início do portal novo**, não para a mesma subpágina: `portal_por_slug` devolve só o slug.
 11. **Tema pelo cookie `feedsm-tema` sem tela para gravá-lo**: sem cookie vale o sistema; a escolha fica com a tela de perfil.
+12. **Textos sem quadro no Figma.** Os quadros não desenham estes estados, e o texto foi escrito aqui no tom do protótipo, para a Designer revisar (PEND-126): "Seu carrinho está vazio" e "Escolha um serviço no catálogo e adicione ao carrinho para pedir."; "Nenhum serviço disponível neste portal"; "Nenhuma solicitação aberta", "Nenhuma solicitação concluída", "Nenhuma solicitação ainda" e os textos de apoio; "Não foi possível carregar esta página" e "Tente de novo em instantes..."; "Esta página não existe ou não está disponível para você."; "Para quem é o pedido", "Para você, <nome>" e "Pedir para outra pessoa chega numa próxima versão do portal." (o quadro usa o `SeletorPessoa`, PEND-120); "Este campo ainda não pode ser preenchido pelo portal..." (usuário, grupo e anexo); "Este pedido gera 1 item, para você."; "Item fora do catálogo"; "N serviço(s) ficou(aram) no carrinho por estar indisponível" na confirmação; e a página provisória do pedido ("O acompanhamento item por item chega na próxima versão do portal..." e "Ver minhas solicitações").
+13. **Casos de teste.** O e2e é o CT-T08; o CT-T07 é o CT-030 de `tests/unit/rotas.test.ts` com as rotas novas. A mensagem do commit do e2e cita "CT-T07 e CT-T08" por engano.
 
 ## Rastreabilidade com os requisitos de produto
 
@@ -207,12 +209,12 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-T07 | RF-009 | parcial | Tipos desenhados; usuário, grupo e anexo com aviso. |
 | RF-T07 | RF-010 | total | Condições de exibição no navegador pela porta do domínio e reavaliadas no servidor (spec 0007). |
 | RF-T07 | RF-011 | parcial | Erros por campo da ação; anexo e dado cifrado como na spec 0007. |
-| RF-T10 | RF-015 | parcial | Lista, filtros e estado; prazo e última atualização pública na spec 0016. |
-| RF-T05 | RF-016 | parcial | Boas-vindas, busca e categorias; avisos e destaques pendentes (PEND-122). |
+| RF-T10 | RF-015 | parcial | Lista, filtros e estado; prazo e última atualização pública na próxima spec de telas do portal. |
+| RF-T05 | RF-016 | parcial | Boas-vindas e categorias; busca na TELA-012; avisos e destaques pendentes (PEND-122). |
 | RF-T07, RF-T08 | RF-050 | total | Adicionar ao carrinho pela ação da spec 0007, contador no cabeçalho, carrinho por portal. A expiração em 30 dias segue com o job (spec 0007). |
 | RF-T08 | RF-051 | parcial | Beneficiário por linha só a própria pessoa (PEND-120). |
 | RF-T08 | RF-052 | parcial | Um RITM por beneficiário e limites com a faixa; vários beneficiários esperam a PEND-120. |
-| RF-T08 | RF-053 | parcial | Remover linha; editar respostas e duplicar na spec 0016. |
+| RF-T08 | RF-053 | parcial | Remover linha; editar respostas e duplicar na próxima spec de telas do portal. |
 | RF-T08, RF-T09 | RF-055 | total | Envio atômico com chave de idempotência, linha indisponível fora do envio, erro de envio com a linha marcada, confirmação. |
 | RF-T09 | RF-056 | parcial | Estado de cada RITM na confirmação; a derivação é da spec 0002. |
-| RF-T09, RF-T10 | RF-061 | parcial | Resumo dos itens da REQ na lista; a visão consolidada é a TELA-018 (spec 0016). |
+| RF-T09, RF-T10 | RF-061 | parcial | Resumo dos itens da REQ na lista; a visão consolidada é a TELA-018 (próxima spec de telas do portal). |

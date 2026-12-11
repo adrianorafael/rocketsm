@@ -1,4 +1,4 @@
-// e2e das telas do portal do solicitante (spec 0015, CT-T07 e CT-T08).
+// e2e das telas do portal do solicitante (spec 0015, CT-T08).
 //
 // Sobe o Supabase falso (tests/e2e/supabase-falso.mjs), faz `next build` com
 // NEXT_PUBLIC_SUPABASE_URL apontando para ele, sobe `next start` e percorre a
@@ -207,6 +207,13 @@ async function percorrer(navegador, supabase, variante) {
   await inspecionar(page, '016-confirmacao', variante);
   await page.getByRole('link', { name: 'Acompanhar o pedido' }).click();
   await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes/REQ0001301`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'REQ0001301' })), `${variante.nome}: destino do acompanhamento`);
+  await inspecionar(page, '018-em-construcao', variante);
+
+  // Remover: a linha indisponível que ficou no carrinho sai, e o carrinho fica vazio.
+  await abrir(page, '/portais/ti/carrinho');
+  await page.getByRole('button', { name: 'Remover do carrinho: Monitor adicional' }).click();
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Seu carrinho está vazio' })), `${variante.nome}: remover a última linha esvazia o carrinho`);
 
   // TELA-017 minhas solicitações.
   await abrir(page, '/portais/ti/minhas-solicitacoes');
@@ -246,6 +253,10 @@ async function percorrer(navegador, supabase, variante) {
   await abrir(page, '/portais/quebrado');
   conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar esta página' })), `${variante.nome}: página de erro`);
   await inspecionar(page, '000-erro', variante);
+
+  // Página de manutenção: fora do portal, sob a mesma CSP.
+  await abrir(page, '/manutencao');
+  await inspecionar(page, '000-manutencao', variante);
 
   await page.goto(`${APP}/portais/lento`, { waitUntil: 'commit' });
   await page.locator('[aria-busy="true"]').first().waitFor({ timeout: 3000 });

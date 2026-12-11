@@ -1,4 +1,4 @@
-// Supabase falso para o e2e das telas do portal (spec 0015, CT-T07 e CT-T08).
+// Supabase falso para o e2e das telas do portal (spec 0015, CT-T08).
 //
 // Atende, num servidor HTTP local, só o que as telas do portal pedem:
 //   - /auth/v1/.well-known/jwks.json com uma chave ES256 gerada a cada execução,

@@ -117,7 +117,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
 | Job `limpeza_limites` (SD-137) não existe | A spec 0005 trouxe o tique, mas só com SLA, despacho e envio | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de retenção e limpeza |
 | Slack e Teams só com interface e dublê | Destino e segredo cifrado vêm com a spec das integrações de chat | Baixo: esses canais contam `sem_destino` no tique | Spec das integrações de chat |
-| E-mail sem link para o registro | Ainda não há tela de registro | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
+| E-mail e webhook de saída sem link para o registro (PEND-100) | Não há tela de registro do agente; a rota do solicitante da spec 0015 (`portal.solicitacao`) pede o slug do portal, que o despacho e o webhook não têm, e ainda é provisória | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
 | Sem `/api/autenticacao/confirmar` | A troca do link de recuperação e do convite por sessão vem com a primeira tela de senha | Médio: o link do e-mail ainda não abre sessão | Spec das telas de autenticação |
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
 | Tela de integrações não existe | Espera o design (P-050); `criarOrigemIntegracao` e `testarMapeamento` estão prontos | Baixo: origem só pelo caso de uso | Spec da tela de Administração > Integrações |

@@ -1,6 +1,6 @@
 /**
  * Destino do "Abrir REQ..." e do "Acompanhar o pedido" até a TELA-018 chegar
- * (spec 0016). Spec 0015, divergência 9: a rota existe para os links não
+ * (próxima spec de telas do portal). Spec 0015, divergência 9: a rota existe para os links não
  * quebrarem, com sessão exigida como as outras.
  */
 import { rota } from '@/lib/rotas';

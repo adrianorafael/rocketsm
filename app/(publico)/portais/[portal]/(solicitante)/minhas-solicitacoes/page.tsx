@@ -1,7 +1,7 @@
 /**
  * TELA-017 Minhas solicitações (Figma 44:3889; spec 0015, RF-T10). REQ e
  * INC da pessoa e RITM de que é beneficiária (RF-015), por aba e página
- * pela URL. Prazo e última atualização pública ficam para a spec 0016.
+ * pela URL. Prazo e última atualização pública ficam para a próxima spec de telas do portal.
  */
 import { lerSolicitacoes } from '@/lib/casos-de-uso/portal/telas';
 import { filtroDe, paginaDe } from '@/lib/dominio/portal/apresentacao';
