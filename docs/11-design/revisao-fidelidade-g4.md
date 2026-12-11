@@ -23,7 +23,7 @@ Condição do parecer:
 - Os três achados altos são corrigidos no protótipo antes da revisão humana do G4.
 - Os médios entram como pendência antes da spec de cada tela.
 
-O relatório de quem escreveu precisa de correção em quatro afirmações (seção 4).
+O relatório de quem escreveu precisa de correção em sete pontos (seção 4).
 
 Defeitos do HTML e do Figma estão separados. Os do Figma são da Designer e não bloqueiam o protótipo.
 
@@ -32,14 +32,14 @@ Defeitos do HTML e do Figma estão separados. Os do Figma são da Designer e nã
 | Bloqueante | 0 | 0 | 0 |
 | Alta | 3 | 0 | 3 |
 | Média | 6 | 0 | 6 |
-| Baixa | 6 | 2 | 8 |
-| **Total** | **15** | **2** | **17** |
+| Baixa | 8 | 2 | 10 |
+| **Total** | **17** | **2** | **19** |
 
 Pendências que o controle marca "antes do G4" e continuam abertas:
 
 - **PEND-041:** marcar os quadros como prontos no Figma, à mão. Não bloqueia: é só sinalização, e a API recusa a escrita.
 - **PEND-053:** decidida aqui, na seção 5.2. A correção no Figma e no HTML entra no próximo passe.
-- **PEND-055:** o quadro de 360 continua quebrado no Figma. O HTML está certo (tela cheia), então não bloqueia. A pendência cita o nó errado: `45:13800` é o quadro de 1280; o de 360 é `45:13966` (achado 17).
+- **PEND-055:** o quadro de 360 continua quebrado no Figma. O HTML está certo (tela cheia), então não bloqueia. A pendência cita o nó errado: `45:13800` é o quadro de 1280; o de 360 é `45:13966` (achado 19).
 
 ## 2. Achados
 
@@ -89,10 +89,11 @@ Pendências que o controle marca "antes do G4" e continuam abertas:
 
 **4. Duas interações do Figma faltam no HTML.**
 
-- Evidência: li no Figma as 128 reações das páginas 05, 06 e 07 (32 + 75 + 21, confere com `prototipos-e-fluxos.md`) e cliquei cada uma no HTML. Resultado: 123 levam ao quadro certo, 1 é o avanço temporizado (conferido à parte) e 4 não acontecem. Dessas 4:
+- Evidência: li no Figma as 128 reações das páginas 05, 06 e 07 (32 + 75 + 21, confere com `prototipos-e-fluxos.md`) e cliquei cada uma no HTML. Resultado: 122 levam ao quadro certo no teste automático, 1 é o avanço temporizado (conferido à parte) e 5 não aconteceram no teste. Dessas 5:
   - Faltam de fato as duas abas "Atividade" de `114:61087` e `114:61694` (prioridade ajustada e escalado), que no Figma voltam a `47:17896`. No HTML a aba Atividade está selecionada e sem `href`, e esses quadros não têm caminho de volta ao incidente pelo Figma.
   - As abas Testar payload e Entregas de `83:14333` ficam atrás do diálogo do token. No HTML o fundo é `inert`, o que é o certo para um modal; o caminho segue pelos botões do diálogo.
-  - O REQ0001024 de `44:3889` existe como o link "Abrir REQ0001024" (`data-interacao="44:4808"`) e funciona; a falha era só do casamento de texto do meu teste.
+  - O REQ0001024 de `44:3889` existe como o link "Abrir REQ0001024" (`data-interacao="44:4808"`); refeito por clique, leva a `tela-018-detalhe-da-requisicao.html`. A falha era só do casamento de texto do meu teste.
+- Total: 123 certas por clique, 1 temporizada certa, 2 ausentes e 2 atrás de modal (128).
 - Correção: nos dois quadros de aviso, a aba Atividade leva a `tela-106-atividade-nota-privada.html`.
 
 **5. Diálogo do token sem o botão Fechar.**
@@ -156,9 +157,9 @@ Pendências que o controle marca "antes do G4" e continuam abertas:
 **12. Coluna ordenada sem destaque e caixa de seleção desmarcada no escuro (TELA-101).**
 
 - Evidência:
-  - No Figma o cabeçalho "Prazo de SLA" da coluna ordenada é mais forte que os demais; no HTML é igual aos outros.
+  - No Figma o cabeçalho "Prazo de SLA" da coluna ordenada é mais forte que os demais; no HTML é igual aos outros, nos dois temas (`41:70` e `41:1945`).
   - No escuro (`41:1945`), a caixa desmarcada do HTML é preenchida de cinza; no Figma é só o contorno.
-  - Com o deslocamento vertical de 12 px, essas duas diferenças explicam os 13,43% que o relatório não investigou.
+  - Hipótese, não medida: o deslocamento vertical de 12 px pesa mais nos 13,43% do escuro que essas duas diferenças, porque as caixas são pequenas e o cabeçalho também difere no claro, que dá 10,70%. Não separei a contribuição de cada uma.
 - Correção: peso forte e cor primária no cabeçalho ordenado (com `aria-sort`), e a caixa desmarcada só com contorno nos dois temas.
 
 **13. Bloco do segredo com borda de 1 px (TELA-229).**
@@ -179,14 +180,26 @@ Pendências que o controle marca "antes do G4" e continuam abertas:
   - Dos 93 a mais, a maior parte é navegação do cabeçalho e ação do cabeçalho do registro repetida nos quadros derivados (Resolver, Colocar em espera, P2 Alta), o que é razoável. Mas não são reações do Figma.
 - Correção: "Links e botões com `data-interacao` levam ao quadro convertido; as reações do Figma estão todas entre eles, menos as duas do achado 4."
 
+**16. Ordem e estilo que o Figma já decide (TELA-038 e TELA-123).**
+
+- Evidência:
+  - `122:14715`: no Figma a faixa de cancelamento parcial fica abaixo da trilha e acima do título do pedido; no HTML fica abaixo do título. O relatório a trata como suposição (PEND-051).
+  - `114:62233`: a segunda frase de erro é, no Figma, texto vermelho sem ícone; o HTML acrescenta o ícone de erro de campo. O relatório também a trata como suposição.
+- Correção: faixa na ordem do Figma. A segunda frase sai pela decisão da seção 5.2; enquanto ficar, sem ícone.
+
+**17. Etiqueta de estado e paginação da TELA-017 (`44:3889`).**
+
+- Evidência: no Figma a etiqueta de estado de cada cartão fica alinhada à direita do cartão; no HTML vem colada ao título. O botão Anterior desabilitado é preenchido de cinza no Figma e só contornado no HTML. É o que o relatório chama de "etiquetas de estado e chips (D-05)"; os cantos conferem (seção 5.1).
+- Correção: etiqueta à direita e Anterior desabilitado como no componente `Paginacao`.
+
 ### No Figma (para a Designer)
 
-**16. Juliana Prado com dois cargos.**
+**18. Juliana Prado com dois cargos.**
 
 - Evidência: "Coordenador de grupo" na navegação de `114:60706` e `114:61087`, e "Coordenadora" em `55:16975`. O HTML copia os dois.
 - Correção: "Coordenadora de grupo" nos quadros da TELA-119 e 120.
 
-**17. Nó errado na PEND-055 e quadro de 360 quebrado.**
+**19. Nó errado na PEND-055 e quadro de 360 quebrado.**
 
 - Evidência: confirmo o D-12. O diálogo de `45:13966` é mais largo que a tela e aparece cortado à esquerda. A PEND-055, em `pendencias.md`, cita `45:13800`, que é o quadro de 1280.
 - Correção: na pendência, trocar o nó por `45:13966`; no Figma, abrir o diálogo em tela cheia, como os outros quadros de 360.
@@ -197,9 +210,9 @@ Pendências que o controle marca "antes do G4" e continuam abertas:
 
 | Critério | Verificação | Resultado |
 | --- | --- | --- |
-| Interações | As 128 reações das páginas 05, 06 e 07 lidas no Figma, cada uma clicada no HTML a 1280 e a 360 | 123 certas, 1 temporizada certa, 2 ausentes (achado 4), 2 atrás de modal (correto). A 360, as que ficam na navegação lateral saem pelo menu |
+| Interações | As 128 reações das páginas 05, 06 e 07 lidas no Figma, cada uma clicada no HTML a 1280 e a 360 | 123 certas por clique (122 no teste automático e o REQ0001024 refeito à mão), 1 temporizada certa, 2 ausentes (achado 4), 2 atrás de modal (correto): 128. A 360, as que ficam na navegação lateral saem pelo menu |
 | Fluxos | Os seis pontos de partida (J-01 portal, J-01 Teams, J-01 atendimento, J-02, J-03 e J-04), caminho feliz de ponta a ponta sem recarregar | 41 passos certos por clique, 41 por teclado (foco e Enter) e 41 no escuro, com o tema mantido em todos os links |
-| Diálogos | Os 16 diálogos: Esc, destino do Esc contra o Voltar ou Cancelar do Figma, foco inicial e Tab | Esc leva ao destino do Figma nos 16. O foco não sai do diálogo para a página; o único passo para fora é a parada do próprio navegador, normal no `showModal` |
+| Diálogos | Os 16 diálogos, a 1280 e a 360: Esc, destino do Esc contra o Voltar ou Cancelar do Figma, foco inicial e Tab até dar a volta | Nos 16, nas duas larguras, Esc leva ao destino do Figma e o Tab não alcança nenhum elemento da página fora do diálogo; o único passo para fora é a barra do próprio navegador, normal no `showModal` |
 | Menu de 360 | Abrir, seguir um link, Esc, nas TELA-010, 108 e 101; seletor de seção da TELA-200 | `aria-expanded` troca, Esc fecha e devolve o foco ao botão Menu, o seletor leva à TELA-226 |
 | Rolagem lateral | 63 arquivos em 360, 767, 768, 900, 1023, 1024, 1279, 1280, 1300, 1366 e 1440 | Achado 2 |
 | Tokens | As variáveis de `assets/tema.css` contra o bloco da seção 1.1 de `handoff.md` | `:root` 152 de 152 iguais (primitivos e tema claro); escuro 59 de 59 iguais; densidade compacta 10 de 10 iguais; `@theme` 101 iguais. Diferenças aceitas: as 9 linhas `--*: initial` não existem sem Tailwind, e `--radius-total` vale `9999px` contra `calc(infinity * 1px)`, com o mesmo efeito. `feedsm.css` não tem cor fixa, e nenhuma variável usada fica sem definição |
@@ -217,22 +230,22 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 | --- | --- | --- | --- | --- | --- | --- |
 | `41:70` | 101 | 1280 claro | 10,70% | 23,12% | olho | Sim; falta o destaque da coluna ordenada (achado 12) |
 | `122:14439` | 038 | 1280 claro | 29,44% (diálogo 9,47%) | 32,77% | olho | Sim: posição do diálogo |
-| `122:14904` | 038 | 1280 claro | 27,75% (diálogo 9,86%) | 32,49% | pixel | Sim |
+| `122:14904` | 038 | 1280 claro | 27,75% (diálogo 9,86%) | 32,49% | pixel | Número confere; só pixel |
 | `45:13800` | 022 | 1280 claro | 4,23% (diálogo 10,27%) | 6,69% | olho | Sim; ícone (achado 11) |
-| `145:37438` | 130 | 1280 claro | 7,71% (diálogo 9,42%) | 11,69% | pixel | Sim |
-| `145:37592` | 130 | 1280 claro | 7,53% (diálogo 8,88%) | 11,42% | pixel | Sim |
+| `145:37438` | 130 | 1280 claro | 7,71% (diálogo 9,42%) | 11,69% | pixel | Número confere; só pixel |
+| `145:37592` | 130 | 1280 claro | 7,53% (diálogo 8,88%) | 11,42% | pixel | Número confere; só pixel |
 | `51:11986` | 105 | 1280 claro | 6,75% | 9,73% | olho | Sim: botões do cabeçalho e texto deslocado |
-| `48:11288` | 106 | 1280 claro | 7,38% | 9,99% | pixel | Não olhado |
-| `39:4661` | 014 | 1280 claro | 5,21% | 7,16% | pixel | Não olhado |
+| `48:11288` | 106 | 1280 claro | 7,38% | 9,99% | pixel | Número confere; só pixel |
+| `39:4661` | 014 | 1280 claro | 5,21% | 7,16% | pixel | Número confere; só pixel |
 | `114:61087` | 119 | 1280 claro | 11,12% | 13,71% | olho | Sim: posição do aviso; falta a aba Atividade (achado 4) |
-| `55:16975` | 111 | 1280 claro | 6,54% | 9,07% | pixel | Não olhado |
-| `83:12823` | 227 | 1280 claro | 4,98% | 8,51% | pixel | Não olhado |
+| `55:16975` | 111 | 1280 claro | 6,54% | 9,07% | pixel | Número confere; só pixel |
+| `83:12823` | 227 | 1280 claro | 4,98% | 8,51% | pixel | Número confere; só pixel |
 | `83:14333` | 229 | 1280 claro | 4,95% (diálogo 9,08%) | 6,86% | olho | Em parte: falta o X (achado 5) |
-| `126:23044` | 245 | 1280 claro | 23,67% (diálogo 8,84%) | 29,43% | pixel | Sim |
+| `126:23044` | 245 | 1280 claro | 23,67% (diálogo 8,84%) | 29,43% | olho (recorte) | Sim: o conteúdo do diálogo bate; só a posição (D-01) |
 | `47:17896` | 106 | 1280 claro | 5,86% | 8,08% | olho | Em parte: borda da nota (achado 3) |
 | `83:11742` | 226 | 1280 claro | 4,77% | 12,73% | olho | **Não**: a tabela passa do cartão e a página rola (achado 2) |
-| `114:62233` | 123 | 1280 claro | 15,66% | 21,21% | olho | Sim |
-| `122:14715` | 038 | 1280 claro | 3,64% | 9,38% | olho | Em parte: a faixa não é suposição (seção 5.2) |
+| `114:62233` | 123 | 1280 claro | 15,66% | 21,21% | olho | Em parte: ícone na segunda frase de erro (achado 16) |
+| `122:14715` | 038 | 1280 claro | 3,64% | 9,38% | olho | Em parte: a faixa não é suposição e está fora da ordem do Figma (achado 16) |
 | `123:23159` | 042 | 1280 claro | 1,93% | 3,02% | olho | Sim |
 | `114:60706` | 119 | 1280 claro | 22,62% | 26,75% | olho | Sim; o diálogo bate |
 | `45:13966` | 022 | 360 claro | 71,00% | 72,00% | olho | Sim (D-12) |
@@ -240,10 +253,10 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 | `83:14657` | 229 | 360 claro | 31,79% | 63,96% | olho | Em parte: falta o X (achado 5) |
 | `41:2796` | 101 | 360 claro | 14,60% | 26,02% | olho | Em parte: falta conteúdo dos cartões (achado 7) |
 | `39:4380` | 014 | 360 claro | 13,22% | 17,00% | olho | **Não**: o relatório não anota a fila de ações nem o botão que passa do cartão (achado 6) |
-| `41:1945` | 101 | 1280 escuro | 13,43% | 25,77% | olho | Causa explicada no achado 12 |
-| `148:80913` | 105 | 1280 escuro | 6,21% | 9,82% | pixel | Não olhado |
+| `41:1945` | 101 | 1280 escuro | 13,43% | 25,77% | olho | Em parte: deslocamento vertical, caixa e cabeçalho (achado 12); a parte de cada um não foi medida |
+| `148:80913` | 105 | 1280 escuro | 6,21% | 9,82% | olho | Sim: conteúdo e cores batem; texto deslocado poucos px |
 | `38:1178` | 010 | 360 escuro | 6,88% | 11,47% | olho | **Não**: busca e botão lado a lado (achado 6) |
-| `39:4427` | 014 | 360 escuro | 12,96% | 17,08% | pixel | Mesma faixa de 71% do achado 6 |
+| `39:4427` | 014 | 360 escuro | 12,96% | 17,08% | pixel, por faixa | Faixa pior em y 1560, 71%: os botões do achado 6 |
 
 - A amostra cobre os piores de cada tabela do relatório:
   - 1280 com diálogo: `122:14439`, 29,44%;
@@ -251,8 +264,9 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
   - 360: `45:13966`, 71%;
   - escuro: `41:1945`, 13,43%;
   - 360 escuro: `39:4427`, 12,96%.
-- Diálogos de um fluxo inteiro: os cinco da J-01 (`45:13800`, `122:14439`, `122:14904`, `145:37438` e `145:37592`) e os dois da J-04 (`83:14333` e `126:23044`).
-- Cinco quadros de 360 e quatro do escuro.
+- Diálogos de um fluxo inteiro: os cinco da J-01 (`45:13800`, `122:14439`, `122:14904`, `145:37438` e `145:37592`, os três do meio só por pixel) e os dois da J-04 (`83:14333` e `126:23044`, ambos olhados no recorte).
+- Cinco quadros de 360 e quatro do escuro; três do escuro olhados (`41:1945`, `148:80913` e `38:1178`).
+- Dos 29, 21 foram olhados e 8 ficaram só na diferença de pixels.
 - Recorte do diálogo: refiz os sete recortes de 1280 que tenho capturados pelas caixas do Figma do `capturar.mjs` e pelas caixas que medi no HTML. Os números batem com os do relatório até a casa centesimal.
 
 ### Texto
@@ -269,7 +283,7 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 
 ### Não verificado
 
-- Os quatro quadros de 1280 marcados "pixel" na tabela acima, sem leitura visual detalhada.
+- Os oito quadros marcados "pixel" na tabela acima, sem leitura visual detalhada.
 - A ordem de tabulação completa das 63 telas. Fiz em quatro, mais os 16 diálogos.
 - Leitor de tela real (NVDA, VoiceOver). O axe não substitui; a D-13 e a PEND-057 continuam.
 - Os quadros de 1536 px e as telas do MVP fora dos seis fluxos.
@@ -285,13 +299,14 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 4. **Tabelas de 360:**
    - Faltam observações em `38:1052` e `38:1178` (busca), `39:4380` (ações) e `41:2796` (conteúdo dos cartões); ver os achados 6 e 7.
    - A TELA-018 a 360 aparece com dois números: 3351 px e 10,7% na tabela de 360 claro, e 3355 px e 10,78% na coluna de 360 claro da tabela do escuro.
-5. **Suposições da seção 3:** três das cinco não são suposições, porque o Figma decide.
+5. **Suposições da seção 3:** nenhuma das cinco é suposição, porque o Figma decide todas.
    - P3 e P4: as cores conferem pixel a pixel em `41:70`: P3 com fundo `#FEF5DC` e texto `#7A4708`, P4 com fundo `#EEF0F3` e texto `#3D4450`.
    - A pessoa JP: está na navegação de `114:60706`.
    - O tom informativo da faixa "já decidida": `123:23159`.
-   - A faixa de `122:14715` também é decidida pelo Figma, e o HTML diverge dela (seção 5.2).
-6. **TELA-101 no escuro, "não investiguei a causa":** a causa está no achado 12.
-7. **`pendencias.md`, PEND-055:** o nó citado é o de 1280 (achado 17).
+   - A faixa de `122:14715`: o Figma a põe acima do título, e o HTML diverge (achado 16).
+   - O estilo da segunda frase de erro de `114:62233`: no Figma, texto vermelho sem ícone; o HTML acrescenta o ícone (achado 16).
+6. **`pendencias.md`, PEND-055:** o nó citado é o de 1280 (achado 19).
+7. **D-05, chips em pílula:** não encontrei o desvio descrito (seção 5.1); a diferença real da TELA-017 é a do achado 17.
 
 ## 5. Decisões e recomendações
 
@@ -303,14 +318,14 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 | D-02 abas como links | Aceito | Manter a P-082 |
 | D-03 fonte em subconjunto | Aceito | No produto, conferir o subconjunto com acentos e o `ç` (a verificar) |
 | D-04 largura de 1280 | Aceito para a medida | A conferência de que nada quebra precisa incluir 768 e 1024 (achado 2) |
-| D-05 chips em pílula | Não aceito | Seguir o Figma: canto de 4 px (`raio`) nos filtros das TELA-013, 017 e 022. É o componente, não decoração |
+| D-05 chips em pílula | Não se confirma | Nas TELA-013, 017 e 022 do HTML não há filtro em pílula: a única forma de pílula é o avatar e o contador das abas, que são pílula também no Figma (`44:3889`, `45:13800`, conferido ampliado); a `EtiquetaEstado` tem canto de 4 px nos dois. O que diverge na TELA-017 é a posição da etiqueta e a paginação (achado 17). O relatório deve retirar o D-05 ou dizer a que elemento se refere |
 | D-06 aviso fixo | Aceito | Manter a P-081 |
 | D-07 duas frases de erro | Decidido na 5.2 | |
 | D-08 crachá do carrinho | Aceito: o HTML segue a propriedade e está certo | O Figma corrige (PEND-052) |
 | D-09 diálogo do token | Aceito quanto às divisórias, que vêm do componente Modal | Acrescentar o X (achado 5) |
 | D-10 nomes acessíveis | Aceito; textos lidos | Corrigir o nome do avatar e da marca (achado 8) |
 | D-11 360 por CSS geral | Aceito como técnica do protótipo | Conteúdo de 360 decidido na 5.3 |
-| D-12 quadro de 360 quebrado | Aceito: o HTML está certo | O Figma corrige (achado 17) |
+| D-12 quadro de 360 quebrado | Aceito: o HTML está certo | O Figma corrige (achado 19) |
 | D-13 tabelas em cartão | Concordo | No produto, marcação de lista própria a 360 (PEND-057). Vale também para a TELA-245 |
 
 ### 5.2 Suposições da PEND-051 e PEND-053
@@ -318,9 +333,9 @@ A diferença de pixels usa o mesmo limiar do relatório (canal acima de 48 em 25
 | Suposição | Decisão |
 | --- | --- |
 | Tons de P3 e P4 | Confirmados: são os do Figma |
-| Faixa de cancelamento parcial (`122:14715`) | O Figma decide: a faixa fica abaixo da trilha e **acima** do título do pedido. O HTML a põe abaixo do título; mudar para a ordem do Figma. É a mensagem do que acabou de acontecer e vem antes do resto |
-| Pessoa JP na TELA-119 | Confirmada: Juliana Prado é a coordenadora que ajusta a prioridade (P-057, a ação some para quem não tem permissão). Cargo no achado 16 |
-| Segunda mensagem de erro da TELA-123 (PEND-053) | Duplicada. Fica só a do campo Grupo, "Escolha o grupo que vai fazer a tarefa.", ligada por `aria-describedby`. A segunda linha sai do Figma e do HTML. Até o Figma mudar, o HTML pode tirá-la |
+| Faixa de cancelamento parcial (`122:14715`) | O Figma decide: a faixa fica abaixo da trilha e **acima** do título do pedido. O HTML a põe abaixo do título; mudar para a ordem do Figma (achado 16). É a mensagem do que acabou de acontecer e vem antes do resto |
+| Pessoa JP na TELA-119 | Confirmada: Juliana Prado é a coordenadora que ajusta a prioridade (P-057, a ação some para quem não tem permissão). No HTML ela aparece na navegação de `114:61087` e no texto da atividade e do aviso (`_fonte/telas/atendimento.mjs`); não achei uma lista de histórico com as iniciais JP, como o relatório sugere. Cargo no achado 18 |
+| Segunda mensagem de erro da TELA-123 (PEND-053) | Duplicada. Fica só a do campo Grupo, "Escolha o grupo que vai fazer a tarefa.", ligada por `aria-describedby`. A segunda linha sai do Figma e do HTML. Até o Figma mudar, o HTML pode tirá-la; enquanto ficar, sem ícone, como no Figma (achado 16) |
 | Faixa "já decidida" informativa | Confirmada: é a do Figma |
 
 ### 5.3 PEND-056: o produto segue o 360 do Figma?
@@ -330,7 +345,7 @@ Regra usada: segue o Figma quando o que ele esconde continua alcançável a 360.
 | Ponto | Decisão | Por quê |
 | --- | --- | --- |
 | Título da página (`h1`) | Segue o Figma no visual: o `h1` fica, oculto visualmente (`visualmente-oculto`) abaixo de 768 px, e a barra do aplicativo mostra o título curto | O foco vai para o `h1` na troca de quadro (handoff, seção 4); ele não pode sair do documento |
-| Botões do calendário (Semana, Filtros, Registrar mudança) | Semana segue o Figma (some, a agenda substitui a grade). Filtros e Registrar mudança **ficam**, até a Designer mostrar onde estão a 360 | "Registrar mudança" é desvio da J-03; esconder sem outro caminho tira a função |
+| Botões do calendário (Semana, Filtros, Registrar mudança) | **Em aberto.** Semana pode seguir o Figma (some, a agenda substitui a grade). Filtros e Registrar mudança ficam no HTML até a Designer mostrar onde estão a 360. Não capturei o quadro de 360 do calendário para ver se há outro caminho | "Registrar mudança" é desvio da J-03; esconder sem outro caminho tira a função |
 | Trilha do registro | Segue o Figma: a 360 vira um link de volta ao nível de cima ("Incidentes"), com área de 44 px | A função (subir um nível) fica, e o alvo resolve o achado 9 |
 | "Selecionar" e "Ordenado por prazo de SLA" na fila | Segue o Figma: entram no HTML | Devolvem a ação em lote a 360 e dizem a ordem, que o cabeçalho escondido não diz mais |
 | Conteúdo do cartão da fila | Segue o Figma (achado 7) | O selo de incidente grave e o "sem responsável" são informação de triagem |
@@ -343,7 +358,7 @@ Não editei `docs/00-controle`. Proponho a quem mantém o controle:
 
 **Registro de aprovações, linha G4:**
 
-| G4 | Fase 4, protótipo HTML | Designer revisora (P-053, squad); revisor humano pendente | Aprovado com ressalvas pela squad; revisão humana pendente | 2026-12-11 | Parecer em [11-design/revisao-fidelidade-g4.md](../11-design/revisao-fidelidade-g4.md): 0 bloqueantes, 3 altas, 6 médias, 6 baixas no HTML e 2 baixas no Figma. 128 interações conferidas (2 ausentes), seis fluxos de ponta a ponta, texto e tokens conferidos. Altas (foco dos campos de busca, rolagem lateral de 768 a 1279 px, sinais da nota privada) a corrigir antes da revisão humana. PEND-051, 053 e 056 decididas no parecer; PEND-080 a PEND-087 |
+| G4 | Fase 4, protótipo HTML | Designer revisora (P-053, squad); revisor humano pendente | Aprovado com ressalvas pela squad; revisão humana pendente | 2026-12-11 | Parecer em [11-design/revisao-fidelidade-g4.md](../11-design/revisao-fidelidade-g4.md): 0 bloqueantes, 3 altas, 6 médias, 8 baixas no HTML e 2 baixas no Figma. 128 interações conferidas (2 ausentes), seis fluxos de ponta a ponta, texto e tokens conferidos. Altas (foco dos campos de busca, rolagem lateral de 768 a 1279 px, sinais da nota privada) a corrigir antes da revisão humana. PEND-051 e 053 decididas no parecer; PEND-056 decidida salvo o calendário de 360 (fica na PEND-084); PEND-080 a PEND-087 |
 
 **Pendências:**
 
@@ -352,14 +367,14 @@ Não editei `docs/00-controle`. Proponho a quem mantém o controle:
 | PEND-080 | Indicador de foco nos campos de busca e no "Adicionar pessoa" (`.controle:focus-within`, sem `outline:none`) | G4, achado 1 | Falha da WCAG 2.4.7 em todas as telas | Antes da revisão humana do G4 |
 | PEND-081 | Sem rolagem lateral de 768 a 1279 px e na TELA-226 a 1280; células de tabela quebram linha | G4, achado 2 | Layout quebrado em tablet e na largura de referência | Antes da revisão humana do G4 |
 | PEND-082 | Nota privada com tracejado de 2 px e `EditorNotaMovel` abaixo de 768 px (aviso completo, botões em pilha) | G4, achados 3 e 13 | Sinal de privacidade mais fraco que o do componente | Antes da revisão humana do G4 |
-| PEND-083 | Aba Atividade de `114:61087` e `114:61694` e X do diálogo do token | G4, achados 4 e 5 | Interação do Figma ausente | Próximo passe do protótipo |
-| PEND-084 | 360 do portal e da fila conforme o Figma e a seção 5.3 do parecer (ações em pilha, cartão da fila, Selecionar, link de volta, `h1` oculto) | G4, achados 6 e 7; fecha a PEND-056 | HTML e Figma divergem a 360 | Próximo passe do protótipo |
+| PEND-083 | Aba Atividade de `114:61087` e `114:61694`, X do diálogo do token, faixa de `122:14715` acima do título, segunda frase de erro de `114:62233` sem ícone, etiqueta de estado e paginação da TELA-017 | G4, achados 4, 5, 16 e 17 | Interação e leiaute do Figma ausentes | Próximo passe do protótipo |
+| PEND-084 | 360 do portal e da fila conforme o Figma e a seção 5.3 do parecer (ações em pilha, cartão da fila, Selecionar, link de volta, `h1` oculto); a Designer mostra onde ficam Filtros e Registrar mudança no calendário de 360 | G4, achados 6 e 7, seção 5.3; herda o resto da PEND-056 | HTML e Figma divergem a 360; função da J-03 a 360 indefinida | Próximo passe do protótipo; o calendário antes da spec da tela |
 | PEND-085 | Falhas do axe-core (nome do avatar e da marca, `dl` das TELA-042, 106 e 228, `li` das TELA-017 e 022, marco do seletor de seção, ordem de títulos) e alvos de 44 px a 360 (trilha, remover, fechar aviso) | G4, achados 8 e 9 | Acessibilidade | Próximo passe do protótipo |
-| PEND-086 | Figma: cargo de Juliana Prado nas TELA-119 e 120, segunda frase de erro da TELA-123, quadro `45:13966`, faixa de `122:14715` no HTML na ordem do Figma; corrigir o nó da PEND-055 para `45:13966` | G4, achados 16 e 17 e seção 5.2 | Conteúdo do Figma | Designer, próximo passe |
-| PEND-087 | Corrigir `fidelidade-fase-4.md` (seção 4 sobre rolagem lateral, seção 5 sobre foco e contraste, notas de `83:11742`, `39:4380`, `38:1178` e `41:2796`, número da TELA-018 a 360, suposições que o Figma decide) e a frase do `data-interacao` no `prototipo-html/README.md` | G4, seção 4 e achado 15 | Documento diz mais do que o protótipo faz (R13) | Com a PEND-080 |
+| PEND-086 | Figma: cargo de Juliana Prado nas TELA-119 e 120, tirar a segunda frase de erro da TELA-123, quadro `45:13966`; corrigir o nó da PEND-055 para `45:13966` | G4, achados 18 e 19 e seção 5.2 | Conteúdo do Figma | Designer, próximo passe |
+| PEND-087 | Corrigir `fidelidade-fase-4.md` (seção 4 sobre rolagem lateral, seção 5 sobre foco e contraste, notas de `83:11742`, `39:4380`, `38:1178` e `41:2796`, número da TELA-018 a 360, suposições que o Figma decide, D-05 e a causa dos 13,43% do escuro) e a frase do `data-interacao` no `prototipo-html/README.md` | G4, seção 4 e achado 15 | Documento diz mais do que o protótipo faz (R13) | Com a PEND-080 |
 
 Fechamentos propostos:
 
 - **PEND-051:** fechada pela seção 5.2.
 - **PEND-053:** fechada pela decisão da seção 5.2; a correção fica na PEND-086.
-- **PEND-056:** fechada pela seção 5.3; a execução fica na PEND-084.
+- **PEND-056:** fechada pela seção 5.3, salvo o calendário de 360, que passa para a PEND-084 com o resto da execução.
