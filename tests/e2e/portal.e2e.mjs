@@ -322,9 +322,14 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await visivel(page.getByText('2 itens: 1 aguardando aprovação, 1 em atendimento.')), `${variante.nome}: resumo dos itens do pedido`);
   conferir(await visivel(page.getByText('08/12/2026 às 10:00')), `${variante.nome}: enviado em, no horário de Brasília`);
   const sobrepostos = await page.evaluate(() => [...document.querySelectorAll('main li')].filter((li) => {
-    const a = li.querySelector('h3')?.getBoundingClientRect();
-    const b = li.querySelector('.etiqueta')?.getBoundingClientRect();
-    return a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const h3 = li.querySelector('h3');
+    const etiqueta = li.querySelector('.etiqueta');
+    if (!h3 || !etiqueta) return false;
+    // O texto pode transbordar a caixa do h3: mede cada linha do texto.
+    const faixa = document.createRange();
+    faixa.selectNodeContents(h3);
+    const b = etiqueta.getBoundingClientRect();
+    return [...faixa.getClientRects()].some((a) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
   }).length);
   conferir(sobrepostos === 0, `${variante.nome}: título do item não passa por baixo da etiqueta (${sobrepostos})`);
   await inspecionar(page, '018-detalhe-do-pedido', variante);
