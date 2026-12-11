@@ -28,7 +28,7 @@ function tela010(q) {
 <section class="boas-vindas" aria-labelledby="ola">
   <h1 id="ola" class="t-titulo-1 c-sobre-marca">Olá, Carla. Como podemos ajudar?</h1>
   <p class="t-corpo-g c-sobre-marca-2">Peça um serviço, relate um problema ou consulte um artigo.</p>
-  <form class="lin-base g-3 pilha-estreita" role="search" style="width:720px;max-width:100%" onsubmit="return false">
+  <form class="lin-base g-3 pilha-estreita" role="search" aria-label="Buscar um serviço ou artigo" style="width:720px;max-width:100%" onsubmit="return false">
     <div class="campo cresce"><label class="visualmente-oculto" for="busca-ola">Buscar</label><span class="campo-rotulo" aria-hidden="true" style="height:20px"></span>
       <input id="busca-ola" class="controle" placeholder="Busque um serviço ou artigo, por exemplo: VPN"></div>
     ${botao('Buscar', { tipo: 'secundario', attrs: 'type="submit"' }).replace('type="button" ', '')}
@@ -77,7 +77,8 @@ function tela013(q) {
   const conteudo = `
 ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Catálogo' }, { t: 'Acessos e identidade' }])}
 <div class="col g-2"><h1 class="t-titulo-1">Acessos e identidade</h1><p class="t-corpo-g c-secundario">Pedidos de acesso a sistemas, pastas e à rede. 6 serviços.</p></div>
-<ul class="lin-topo quebra g-4">
+<h2 id="servicos-categoria" class="visualmente-oculto">Serviços da categoria</h2>
+<ul class="lin-topo quebra g-4" aria-labelledby="servicos-categoria">
   ${cartaoItem('Acesso ao ERP Financeiro', 'Libera ou altera o perfil de acesso de uma ou mais pessoas no ERP.', 'Prazo previsto: 5 dias úteis', true, ir('39:4224'))}
   ${cartaoItem('Acesso à VPN', 'Permite conectar à rede da empresa de fora do escritório.', 'Prazo previsto: 1 dia útil', false)}
   ${cartaoItem('Notebook padrão', 'Notebook de 14 polegadas para trabalho de escritório, com os programas da empresa.', 'Prazo previsto: 5 dias úteis', true)}
@@ -89,7 +90,7 @@ ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Catálogo' }, { 
 }
 
 function pessoaEscolhida(ini, nome) {
-  return `<span class="lin g-1-5 t-rotulo-p tom-neutro" style="border:1px solid;border-radius:9999px;padding:2px 6px 2px 2px"><span class="avatar avatar--p">${ini}</span>${nome}<button type="button" class="lin" style="border:0;background:none;padding:0;color:inherit" aria-label="Remover ${nome}">${ic('x', 16)}</button></span>`;
+  return `<span class="lin g-1-5 t-rotulo-p tom-neutro" style="border:1px solid;border-radius:9999px;padding:2px 6px 2px 2px"><span class="avatar avatar--p">${ini}</span>${nome}<button type="button" class="lin alvo-ampliado" style="border:0;background:none;padding:0;color:inherit" aria-label="Remover ${nome}">${ic('x', 16)}</button></span>`;
 }
 
 function erroCampo(id, texto) {
@@ -124,7 +125,7 @@ function formularioItem(comErro) {
         ${ic('upload', 24)}<p class="t-corpo-m-forte">Arraste arquivos para cá ou escolha no computador</p>
         <button type="button" class="botao botao--secundario">Escolher arquivos</button>
         <p class="t-legenda c-secundario">PDF, PNG, JPG, DOCX ou XLSX. Até 25 MB por arquivo, 10 arquivos por envio.</p></div>
-      <div class="lin g-3 p-3" style="border:1px solid var(--borda-padrao);border-radius:var(--radius-m);background:var(--superficie-elevada)" aria-live="polite">${ic('loader-circle', 20)}<div class="col g-0-5 cresce"><p class="t-corpo-m-forte">termo-de-responsabilidade.pdf</p><p class="t-legenda c-secundario">1,2 MB. Verificando vírus. O arquivo fica disponível quando terminar.</p></div><button type="button" class="lin" style="border:0;background:none;padding:0" aria-label="Remover termo-de-responsabilidade.pdf">${ic('x', 20)}</button></div></div>
+      <div class="lin g-3 p-3" style="border:1px solid var(--borda-padrao);border-radius:var(--radius-m);background:var(--superficie-elevada)" aria-live="polite">${ic('loader-circle', 20)}<div class="col g-0-5 cresce"><p class="t-corpo-m-forte">termo-de-responsabilidade.pdf</p><p class="t-legenda c-secundario">1,2 MB. Verificando vírus. O arquivo fica disponível quando terminar.</p></div><button type="button" class="lin alvo-ampliado" style="border:0;background:none;padding:0" aria-label="Remover termo-de-responsabilidade.pdf">${ic('x', 20)}</button></div></div>
     <div class="lin g-3 pilha-estreita">${solicitar}${adicionar}</div>
   </form>
   <aside class="cartao col g-4 p-4 cresce" aria-labelledby="sobre">
@@ -266,11 +267,11 @@ function tela017(q) {
   const conteudo = `
 <div class="col g-2"><h1 class="t-titulo-1">Minhas solicitações</h1><p class="t-corpo-g c-secundario">Pedidos de serviço e problemas relatados por você ou feitos para você.</p></div>
 ${abas('Filtrar solicitações', [{ id: 'abertas', t: 'Abertas', n: 3, atual: true }, { id: 'concluidas', t: 'Concluídas', n: 14 }, { id: 'todas', t: 'Todas', n: 17 }])}
-<ul class="col g-4" id="painel" role="tabpanel" aria-labelledby="aba-abertas">
+<div id="painel" role="tabpanel" aria-labelledby="aba-abertas"><ul class="col g-4">
 ${registro017({ n: 'REQ0001024', titulo: 'Pedido com 5 itens: Acesso ao ERP Financeiro, Acesso à VPN e Notebook padrão', est: 'aberta', linhas: [['ticket', '3 itens aguardando aprovação, 2 em atendimento.'], ['triangle-alert', 'Atrasado: Acesso à VPN, previsto para 01/12/2026.', true]], msg: 'Rafael Souza, hoje às 11:40: Já criei o seu perfil na VPN. Você consegue testar a conexão hoje à tarde?', href: ir('44:4808') })}
 ${registro017({ n: 'INC0004512', titulo: 'VPN não conecta no notebook', est: 'em_atendimento', linhas: [['wrench', 'Com a equipe Service Desk N1.'], ['clock', 'No prazo. Previsão de solução: hoje até 14:54.']], msg: 'Rafael Souza, hoje às 09:14: Estamos verificando o servidor de VPN. Volto a escrever até 14:00.' })}
 ${registro017({ n: 'REQ0001019', titulo: 'Pedido com 1 item: Troca de teclado', est: 'aberta', linhas: [['user-check', 'Aguardando aprovação de Henrique Lopes.'], ['clock', 'Sem prazo correndo: os 3 dias úteis começam depois da aprovação.']], msg: 'Sistema, 03/12/2026 às 16:02: Pedido de aprovação enviado para Henrique Lopes.' })}
-</ul>
+</ul></div>
 <nav class="paginacao" aria-label="Paginação">
   <p class="t-corpo-m c-secundario cresce">Mostrando 1 a 3 de 3 registros</p>
   ${botao('Anterior', { tipo: 'secundario', icone: 'chevron-left', desabilitado: true })}
@@ -374,13 +375,13 @@ function tela022(rejeitar) {
     const conteudo = `
 <div class="col g-2"><h1 class="t-titulo-1">Aprovações</h1><p class="t-corpo-g c-secundario">Pedidos que dependem da sua decisão.</p></div>
 ${abas('Filtrar aprovações', [{ id: 'pendentes', t: 'Pendentes', n: 3, atual: true }, { id: 'decididas', t: 'Decididas', n: 12 }])}
-<ul class="col g-4" id="painel" role="tabpanel" aria-labelledby="aba-pendentes">
+<div id="painel" role="tabpanel" aria-labelledby="aba-pendentes"><ul class="col g-4">
 ${itens.map(([n, prazo, tit, desc], i) => `<li class="cartao-padrao col g-2 p-4" style="max-width:800px;border-radius:var(--radius-m)">
   <div class="lin g-2"><span class="t-mono-p c-secundario">${n}</span>${estado('aguardando_aprovacao')}<span class="t-legenda c-secundario">${prazo}</span></div>
   <h2 class="t-corpo-m-forte">${tit}</h2><p class="t-corpo-m c-secundario">${desc}</p>
   <div class="lin g-2">${botao('Aprovar', { tipo: 'primario', icone: 'thumbs-up' })}${botao('Rejeitar', { tipo: 'secundario', icone: 'thumbs-down', href: i === 0 && !rejeitar ? ir('45:13800') : '' })}${botao('Ver o pedido', { tipo: 'terciario' })}</div>
 </li>`).join('')}
-</ul>
+</ul></div>
 <p class="t-corpo-m c-secundario">Aprovar ou rejeitar vale só para o item mostrado. Ao rejeitar, você informa o motivo e quem pediu é avisado.</p>`;
     const dlg = rejeitar ? modal({ id: 'rejeitar', titulo: 'Rejeitar o acesso de Diego Farias?', voltar: QUADROS['45:13527'].arquivo, fecharAttrs: 'href="' + QUADROS['45:13527'].arquivo + '"',
       corpo: `<p class="lin-topo g-3 t-corpo-m">${ic('triangle-alert', 20, 'class="c-critico"')}O RITM0001313 será cancelado e Carla Mendes receberá o motivo. Os outros itens do pedido continuam.</p>
@@ -411,9 +412,9 @@ function tela042(variante) {
   <section class="cartao col g-3 p-4" aria-labelledby="item-apr">
     <div class="lin g-2"><span class="selo-tipo">APR</span><span class="t-mono-m c-secundario">APR0003310</span>${decidida ? estado('aprovada') : estado('pendente')}</div>
     <h2 id="item-apr" class="t-titulo-4">RITM0001311 Acesso ao ERP Financeiro</h2>
-    <dl class="col g-3"><div class="lin g-4">${leitura('Para', 'Bruno Tavares', 191)}${leitura('Pedido por', 'Carla Mendes', 191)}${leitura('Pedido em', '30/11/2026 às 10:12', 191)}</div>
+    <div class="col g-3"><dl class="lin g-4 dl-linha">${leitura('Para', 'Bruno Tavares', 191)}${leitura('Pedido por', 'Carla Mendes', 191)}${leitura('Pedido em', '30/11/2026 às 10:12', 191)}</dl><dl class="col g-3">
     ${leitura('Justificativa', 'Bruno, Letícia e Diego vão acompanhar o fechamento de pedidos do time de Vendas a partir de dezembro.')}
-    ${variante === 'aprovada' ? leitura('Decisão', 'Aprovada por você agora, pelo Teams') : variante === 'ja' ? leitura('Decisão', 'Aprovada por Henrique Lopes em 30/11 às 11:17, pelo Teams') : ''}</dl>
+    ${variante === 'aprovada' ? leitura('Decisão', 'Aprovada por você agora, pelo Teams') : variante === 'ja' ? leitura('Decisão', 'Aprovada por Henrique Lopes em 30/11 às 11:17, pelo Teams') : ''}</dl></div>
   </section>
   ${comentario}
   <div class="lin g-2 pilha-estreita">${acoes}</div>

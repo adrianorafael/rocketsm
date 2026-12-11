@@ -18,7 +18,7 @@ function subNav(atual) {
   const grupos = GRUPOS.map(([g, itens], i) => `<div class="col g-0-5"><h3 class="t-rotulo-p c-secundario" id="sub-${i}">${g}</h3><ul aria-labelledby="sub-${i}">${itens.map((t) => `<li><a class="item-sub-nav" ${LINKS_SUB[t] || 'href="#"'}${t === atual ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul></div>`).join('');
   // Abaixo de 768 px a SubNav vira o seletor "Seção da administração" (quadros de 360).
   const opcoes = GRUPOS.map(([g, itens]) => `<optgroup label="${g}">${itens.map((t) => `<option${t === atual ? ' selected' : ''}${LINKS_SUB[t] ? ` data-href="${LINKS_SUB[t].match(/href="([^"]+)"/)[1]}"` : ''}>${t}</option>`).join('')}</optgroup>`).join('');
-  return `<div class="secao-movel campo"><label class="t-rotulo-m" for="secao-admin">Seção da administração</label><select id="secao-admin" class="controle" data-navegar>${opcoes}</select></div>
+  return `<nav class="secao-movel campo" aria-label="Seções da administração"><label class="t-rotulo-m" for="secao-admin">Seção da administração</label><select id="secao-admin" class="controle" data-navegar>${opcoes}</select></nav>
 <nav class="sub-nav" aria-labelledby="titulo-admin"><h2 id="titulo-admin" class="t-titulo-4">Administração</h2>${grupos}</nav>`;
 }
 
@@ -186,9 +186,9 @@ function tela228(erro) {
     const direita = erro
       ? cartao('Incidente que seria criado', '', `<div class="estado-vazio"><span class="icone-vazio" style="background:var(--estado-critico-fundo);color:var(--estado-critico-texto)">${ic('circle-alert', 24)}</span><div class="col g-2"><p class="t-titulo-4">Não deu para ler o payload</p><p class="t-corpo-m c-secundario">Corrija o JSON ao lado e teste de novo. Nada foi criado.</p></div></div>`)
       : cartao('Incidente que seria criado', 'Resultado do teste das 14:11. Nada foi gravado.', `${faixa('sucesso', 'circle-check', 'Payload aceito. Com a origem ativa, este alerta abre um incidente P1.', { fechar: true })}
-<dl class="col g-4">${leitura('Título', '[critical] PostgresReplicationLag em srv-db-02:9187')}${leitura('Descrição', 'Réplica 45 s atrás do primário')}
-<div class="lin-topo g-4">${leitura('Impacto', 'Alto')}${leitura('Urgência', 'Alta')}<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">Prioridade</dt><dd>${prioridade('p1')}</dd></div></div>
-${leitura('Grupo de atribuição', 'Banco de Dados (rótulo team: banco-de-dados)')}${leitura('Solicitante', 'Monitoramento (usuário de sistema)')}${leitura('SLA', 'Incidente P1: resposta em 15 min, resolução em 4 h corridas')}${leitura('Chave de repetição', 'am:b7c1e2a94f3d0a11')}</dl>
+<div class="col g-4"><dl class="col g-4">${leitura('Título', '[critical] PostgresReplicationLag em srv-db-02:9187')}${leitura('Descrição', 'Réplica 45 s atrás do primário')}</dl>
+<dl class="lin-topo g-4">${leitura('Impacto', 'Alto')}${leitura('Urgência', 'Alta')}<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">Prioridade</dt><dd>${prioridade('p1')}</dd></div></dl>
+<dl class="col g-4">${leitura('Grupo de atribuição', 'Banco de Dados (rótulo team: banco-de-dados)')}${leitura('Solicitante', 'Monitoramento (usuário de sistema)')}${leitura('SLA', 'Incidente P1: resposta em 15 min, resolução em 4 h corridas')}${leitura('Chave de repetição', 'am:b7c1e2a94f3d0a11')}</dl></div>
 <p class="t-legenda c-secundario">Um segundo alerta com a mesma chave atualiza este incidente. O alerta com status resolved resolve o incidente.</p>`);
     const conteudo = `${topoOrigem('testar')}
 <div class="lin-topo g-4" id="painel" role="tabpanel" aria-labelledby="aba-testar"><div style="flex:1 1 0;min-width:0">${esquerda}</div><div style="flex:1 1 0;min-width:0">${direita}</div></div>`;
