@@ -147,15 +147,36 @@ function subirPostgresDoLimite() {
 async function inspecionar(page, nome, variante) {
   await page.waitForLoadState('networkidle');
   const rotulo = `${nome} (${variante.nome})`;
-  // PEND-169: na troca de rota pelo cliente, o <title> pode chegar depois do conteúdo; o axe espera por ele.
-  const comTitulo = await page.waitForFunction(() => document.title.trim().length > 0, null, { timeout: 5000 }).then(() => true, () => false);
+  // PEND-169: na troca de rota pelo cliente, o Next troca o <title> depois do
+  // conteúdo (metadados em streaming), e por um instante a página fica sem
+  // nenhum. O axe só roda com o título presente e parado por 600 ms.
+  const comTitulo = await page
+    .waitForFunction(() => {
+      const t = document.title.trim();
+      const w = /** @type {any} */ (window);
+      const agora = performance.now();
+      if (!t || w.__tituloVisto !== t) {
+        w.__tituloVisto = t;
+        w.__tituloDesde = agora;
+        return false;
+      }
+      return agora - w.__tituloDesde >= 600;
+    }, null, { timeout: 8000, polling: 100 })
+    .then(() => true, () => false);
   conferir(comTitulo, `${rotulo}: a página tem título`);
 
   await page.evaluate(AXE);
-  const axe = await page.evaluate(async () => {
+  const rodarAxe = () => page.evaluate(async () => {
     const r = await window.axe.run(document, { resultTypes: ['violations'] });
     return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   });
+  let axe = await rodarAxe();
+  if (axe.length === 1 && axe[0].startsWith('document-title:')) {
+    // Só a corrida do título: confere de novo uma vez e registra. Uma página sem título falha nas duas.
+    escrever(`  aviso: ${rotulo}: document-title na primeira passada do axe; conferindo de novo`);
+    await page.waitForTimeout(1000);
+    axe = await rodarAxe();
+  }
   conferir(axe.length === 0, `${rotulo}: axe sem violação (${axe.join(' | ')})`);
 
   const pequenos = await page.evaluate(() => {
