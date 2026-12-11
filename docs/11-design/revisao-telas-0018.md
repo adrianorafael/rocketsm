@@ -187,3 +187,100 @@ node --experimental-strip-types -e "import('./lib/rotas.ts').then(m => console.l
 # Achado 1, contra o build do e2e (Supabase falso na porta 54399, next start na 3999, cookie da Carla):
 #   GET /trocar-senha?voltar=%2F.%2F%2Fevil.example  ->  307 Location: //evil.example
 ```
+
+## 5. Reconferência (0.17.2)
+
+- Papel: o mesmo revisor, que não escreveu as correções (R19). Não alterei código, spec nem `docs/00-controle`.
+- Data: 11/12/2026.
+- Objeto: commit `2be9842` (correções) e `c84b922` (emenda da ADR 0043, P-245 a P-251, PEND-197 a PEND-206), ponta `c84b922`, versão 0.17.2.
+- Método:
+  - `npm ci`; `npm test`; `NODE_PATH=/opt/node-tools/node_modules npm run test:e2e` com o Postgres 16 do sistema; `npm run db:ensaio`. Não rodei `npm run db:ensaio:regressao`.
+  - `destinoDeVolta` chamado direto com 77 entradas (`node --experimental-strip-types`), conferindo origem, `//` no início e ponto fixo.
+  - Sonda própria fora do repositório (scratchpad), sobre o build do e2e, com uma cópia do Supabase falso que emite sessão com método e horário do `amr` à escolha: 48 ataques de volta por GET em cada página, 5 formas cruas da busca (`voltar` repetido, `voltar[]`), o campo oculto adulterado na ação de entrar, CSRF das duas Server Actions, a janela da recuperação com o relógio, IDOR na TELA-018, e axe-core 4 (WCAG 2.2 AA e boas práticas), CSP, rolagem lateral, alvos e foco inicial em 320, 360 e 1280 px, claro e escuro.
+  - Leitura de `node_modules/@supabase/auth-js` 2.120.0, `@supabase/ssr` 0.12.7 e `next` 16.5.0 (R4).
+
+### 5.1 Parecer
+
+**Aprovado com ressalvas.** O achado alto está corrigido: nenhuma das variações de ataque produziu um `Location` fora do domínio, e o ponto fixo é provado no unitário e no e2e. Os médios 2 e 3 estão corrigidos; o 4 está corrigido no que cabe ao app, com o resíduo registrado em pendência. As ressalvas são três achados novos baixos (seção 5.4) e o que fica a verificar num projeto hospedado (PEND-200 a PEND-204). Nada impede a publicação na prévia; os achados 6 e 7 (PEND-197 e PEND-198) continuam condição do portão de go-live, como já registrado.
+
+| Situação | Achados |
+| --- | --- |
+| Corrigido | 1, 2, 3, 8, 9, 10, 11, 12, 13 |
+| Em parte | 4, 5, 14 |
+| Não corrigido, com pendência | 6 (PEND-197), 7 (PEND-198) |
+| Novos | 3 baixos (N1 a N3) |
+
+Testes: `npm test` 82 arquivos e 1542 casos, todos passam; e2e 1333 verificações, 0 falha; ensaio `TOTAL=2211 PASSOU=2211 FALHOU=0` (CAT17a a CAT17d dentro); busca de travessão sem resultado fora de `node_modules`, `.git` e `.next`.
+
+### 5.2 Situação de cada achado
+
+**1 (alta), corrigido.** `lib/rotas.ts:94` a `:110` confere a entrada e `lib/rotas.ts:131` a `:136` exige que a saída passe pela mesma conferência e saia igual; `app/(acesso)/trocar-senha/page.tsx:21` e `app/(acesso)/confirmar-segundo-fator/page.tsx:21` redirecionam por `destinoOuInicio`, e `app/_acoes/autenticacao.ts:47` também. Todos os usos de `voltar` e de `x-feedsm-caminho` (`grep -rn "voltar\|CABECALHO_DO_CAMINHO" app components lib proxy.ts`) passam por `destinoDeVolta` ou `destinoOuInicio`. Evidência:
+
+- Função direta, 77 entradas, nenhuma com saída de outra origem, começando com `//` ou sem ponto fixo. Recusadas: os cinco casos da tabela do achado 1, `/%2F/`, `/%2f%2f`, `/%5C/`, `/\evil`, `/\t/`, `/\r\n/`, `/\u0000/`, `/x;/..//evil.example`, `/.%2E/%2E%2E//evil.example`, `/a/%2e%2e/%2e%2e//evil`, `/?//...`, `/#//...`, `//evil。example`, `https://...`, `javascript:...`. Aceitas, todas como caminho interno do próprio site: `/%252F/evil.example` (fica `%252F`), `/%09/evil.example`, `/%00/evil`, `/%20//evil`, `/;//evil.example`, `/。/evil.example` (vira `/%E3%80%82/...`, o `URL` não aplica IDNA no caminho), `/／evil.example` e as barras Unicode (`∕`, `⁄`, `⧸`, codificadas), `/xn--80ak6aa92e.com`, `/http://evil.example`, `/javascript:alert(1)` e o caminho com arroba (literal e `%40`).
+- Sonda HTTP com a sessão da Carla: 48 ataques e 5 buscas cruas em `/trocar-senha` e `/confirmar-segundo-fator`, 106 respostas, nenhum `Location` fora do domínio. Os normalizados voltam `307 Location: /`; os aceitos voltam como caminho interno (`307 /%252F/evil.example`, que o Next responde com 404).
+- Ação de entrar com o campo oculto `voltar` adulterado no navegador (`/.//evil.example`, `/%2e%2e//evil.example`, `/\evil.example`, `//evil.example`, `https://evil.example`): o login termina em `/portais/ti`, e nenhuma requisição sai do domínio.
+
+**13 (baixa), corrigido.** `/entrar/`, `/entrar//`, `/entrar/.` e `/confirmar-acesso/` são recusados (`lib/rotas.ts:107`). `/ENTRAR`, `/entrar;x` e `/%65ntrar` passam e, depois do login, caem no 404 do Next (sonda: `404 Página não encontrada`): sem laço nem furo, só cosmético.
+
+**2 (média), corrigido.** `app/(acesso)/forbidden.tsx` e `app/forbidden.tsx` existem, em português e sem estilo inline. Sonda: `/redefinir-senha` com sessão de senha responde 403 com o `h1` "Você não pode abrir esta página" e "Pedir um novo link", sem `style=` no HTML cru, sem violação de CSP e com o axe limpo nas seis variantes; o e2e confere o mesmo nas quatro dele. `app/forbidden.tsx` não é exercitado por nenhuma página hoje (ver N2).
+
+**3 (média), corrigido.** `lib/casos-de-uso/autenticacao/confirmar-acesso.ts:51` a `:73`: o ramo `code` só aceita `redirectType === 'recovery'` e, nos dois ramos, decide o `recovery` recente no `amr` assinado; fora disso, `signOut` local e "link inválido". Conferi que o `signOut({ scope: 'local' })` do auth-js 2.120.0 apaga a sessão guardada antes de chamar o Auth (`GoTrueClient.js:3473` a `:3479`), então uma falha do `/logout` não deixa o cookie da sessão de outro fluxo. O `redirectType` está no retorno em tempo de execução (`GoTrueClient.js:1651`) e não no tipo (`AuthTokenResponse`, `lib/types.d.ts:235`), como a PEND-200 diz. O e2e não exercita o `?code=` (PEND-204).
+
+**4 (média), em parte.** O GET não gasta o link: `app/(acesso)/confirmar-acesso/page.tsx` só desenha "Continuar", e o e2e prova pelo contador do `/verify` do falso. CSRF da Server Action, por HTTP com o `$ACTION_ID_` tirado do HTML:
+
+```
+POST confirmarAcesso Origin=http://evil.example -> 500, verify=0, sessão=false
+POST confirmarAcesso Origin=null -> 500, verify=0, sessão=false
+POST confirmarAcesso Origin=http://<host do app>:3999.evil.example -> 500, verify=0, sessão=false
+controle, mesma origem -> 303 /redefinir-senha, verify=1
+POST entrar (requisição real do React, repetida) Origin=http://evil.example -> 500, sessão=false
+POST entrar Origin=null -> 500, sessão=false
+controle, mesma origem -> 200, sessão=true
+```
+
+A página também não pode ser emoldurada (`frame-ancestors 'none'` e `X-Frame-Options: DENY`, `next.config.ts:31` e `:32`). Sobra, e está registrado: o CSRF de login pelo `token_hash` continua a um clique, porque o "Continuar" está no próprio domínio e o `token_hash` não é preso ao navegador (o `?code=` é, pelo verificador PKCE no cookie). Quem manda o próprio link a outra pessoa e a convence a clicar a deixa conectada na conta dele, em "Criar nova senha", agora com o aviso do achado 12 quando havia sessão. PEND-206 (mostrar o e-mail da conta na TELA-004) é a mitigação certa. E com o modelo de e-mail padrão o link passa pelo `/verify` do Auth, que o varredor gasta de qualquer forma (PEND-203).
+
+**5 (baixa), em parte.** A janela está certa e o relógio é o do servidor (`lib/dominio/autenticacao.ts:128` a `:132`, `lib/sessao.ts:153`). Sonda em `/redefinir-senha`:
+
+```
+recovery há 0 s -> 200          recovery há 880 s -> 200
+recovery há 905 s -> 403        recovery há 20 min -> 403
+recovery +50 s (Auth adiantado) -> 200    recovery +70 s -> 403
+password, otp, magiclink agora -> 403
+```
+
+E a janela que vence entre abrir e salvar: página aberta com o `recovery` de 893 s, 10 s de espera, "Salvar nova senha" responde 403 com o `h1` do 403 e a senha não muda. Com MFA exigido (Marcos, aal1 com `recovery`), `/redefinir-senha` manda a `307 /confirmar-segundo-fator?voltar=%2Fredefinir-senha`. Em parte porque a sessão do link continua valendo como login inteiro, também depois dos 15 minutos (sonda: `/portais/ti` e Minhas solicitações respondem 200 com a sessão de recuperação). É decisão registrada (P-247, spec 0018 linha 111), não furo; dentro dos 15 minutos, a mesma sessão pode redefinir a senha mais de uma vez sem a atual. O falso troca o `amr` por `totp` no segundo fator, então "recuperação com MFA até salvar" não está provada de ponta a ponta (PEND-202).
+
+**6 e 7 (baixa), não corrigidos.** Viraram PEND-197 (limite do login por IP e do segundo fator, prazo go-live) e PEND-198 (enumeração pelo tempo, prévia). Aceito como pendência; continuam condição do go-live.
+
+**8 (baixa), corrigido, com a ressalva N1.** `lib/dados/portal.ts` filtra a REQ pelo `portal_id` na lista e no detalhe, e `lib/casos-de-uso/portal/telas.ts` exige solicitante ou beneficiário no detalhe. A coluna existe no banco real e está no grant por coluna de `authenticated` (`supabase/migrations/20261205120200_cria_registros_e_relogios_de_sla.sql:98`; `20261205120900_cria_politicas_rls.sql:31` a `:36`), então o filtro novo não quebra no Postgres. Sonda IDOR com a sessão da Carla: `REQ0001060` (de outra pessoa), `REQ0001050` (de outro portal), `REQ0001200` pelo portal `lento`, `req0001060`, `REQ0001060%00`, `REQ0001060%20`, `RITM0002402` e `REQ0001060?portal=2`: nenhuma resposta traz o título do pedido alheio, e o e2e confere o "não encontrado". No banco, CAT17a, CAT17c e CAT17d passam e não passam no vazio. A leitura da REQ inteira por quem é beneficiário de um só item (permitida agora pelo caso de uso) continua sem verificação no ensaio, como a seção 6 da spec já diz.
+
+**9 a 12 (baixa), corrigidos.** Pelo e2e, nas quatro variantes: o E-mail tem `aria-describedby="aviso-link"` (9); "Mínimo de 12 caracteres." visível e `aria-describedby="erro-senha regra-senha"` com erro, e os placeholders do quadro (10); o campo aceita 73 caracteres e o servidor responde a mensagem de bytes (11, `lib/dominio/autenticacao.ts:206` a `:224`); o aviso "Este navegador já está conectado a uma conta..." só aparece com sessão (12, `tests/e2e/portal.e2e.mjs:360` e `:611`).
+
+**14 (baixa), em parte.** Corrigidos: o TSDoc de `recuperar-acesso.ts:19`, a mensagem em `docs/06-acessos-e-administracao/autenticacao-e-papeis.md:21`, o `README.md:27` (Postgres 16 e Playwright) e as contagens do ensaio (2211) no `AGENTS.md` e no `README.md`. Fica o N3.
+
+### 5.3 Acessibilidade e CSP (sonda própria)
+
+Telas: `/entrar`, `/recuperar-acesso?link=invalido`, `/confirmar-acesso` com e sem sessão aberta, `/redefinir-senha` com a sessão do link, o 403 de `/redefinir-senha` com sessão de senha, a TELA-018 (`REQ0001200`) e o "não encontrado" (`REQ0001060`). Em 320, 360 e 1280 px, claro e escuro (48 páginas): axe sem violação, rolagem lateral 0, nenhuma violação de CSP, nenhum alvo abaixo de 24 px e nenhum `style=` no HTML cru. Foco inicial: no E-mail em `/entrar` e no aviso do link, na Nova senha em `/redefinir-senha`; em `/confirmar-acesso` fica no documento (a tela não tem campo, e o primeiro Tab vai ao "Continuar"), sem efeito.
+
+### 5.4 Achados novos
+
+**N1 (baixa): a segunda metade do CAT17b passa no vazio.** `qa/banco/catalogo.sql:625` a `:628` conta `itens_requisicao` com `ir.id in (select t.id from public.tarefas t where t.pai_id = ...)`, e a subconsulta em `tarefas` roda sob a RLS da Helena, que a primeira metade do mesmo `teste.ok` já prova vazia. A contagem dá 0 com qualquer política de `itens_requisicao`: a verificação não testa o que o nome diz ("nem os beneficiários"). Correção sugerida: guardar os ids dos RITM da `req1` com `set_config` antes de `teste.como` e contar `itens_requisicao` por eles; incluir uma verificação do beneficiário de um só item lendo a REQ e os irmãos.
+
+**N2 (baixa): o texto do 403 da raiz é o da recuperação.** `app/forbidden.tsx` usa `TEXTO_DO_403` ("Se você chegou aqui pelo link de criar a senha, ele não vale mais: peça um novo.") e a ação primária "Pedir um novo link", mas atende todo `forbidden()` fora de `(acesso)`, que hoje é `lib/sessao.ts:169` (papel insuficiente em `exigirPapel`, chamado pelas ações de `app/_acoes/registros.ts` e `app/_acoes/problemas.ts`). Quando o espaço de trabalho tiver tela, quem não tem o papel vai ler uma instrução de senha. Nenhuma página atual chega a ele, então o e2e e a minha sonda não o exercitam. Correção sugerida: texto neutro na raiz ("Você não tem permissão para abrir esta página.") e o da recuperação só em `app/(acesso)/forbidden.tsx`; quadro na PEND-205.
+
+**N3 (baixa): a spec contradiz o registro de controle (R13).** `specs/0018-telas-de-entrada-e-segunda-leva-do-portal.md:146` diz que as correções "propõem P-245 a P-259, PEND-197 a PEND-209 e a emenda da ADR 0043 só no relatório, sem editar `docs/00-controle`", mas o commit `c84b922` registrou P-245 a P-251, PEND-197 a PEND-206 e a emenda. É a mesma divergência do último item do achado 14, de novo. Correção: a spec diz os números registrados e quem pediu.
+
+**Observação (R4, a verificar com a PEND-200):** `exchangeCodeForSession(codigo)` sem `flowId` só acha o verificador pela chave antiga `-code-verifier`, que o auth-js 2.120.0 ainda grava numa "janela de depreciação" (`dist/module/lib/helpers.js:301` a `:304` e `:313` a `:320`). Quando o pacote tirar essa gravação, o ramo `?code=` falha fechado (link inválido). A PEND-200 deve conferir isso junto com o `redirectType`. Conferi também: `AMRMethods` (`dist/module/lib/types.js:2` a `:16`) não lista `recovery`, como a spec diz (PEND-201); `forbidden()` em Server Action está na doc do Next (`node_modules/next/dist/docs/app/api-reference/functions/forbidden.md`, "Mutations with Server Actions"); a conferência de Origin das Server Actions trata `Origin: null` como origem diferente (`next/dist/server/app-render/action-handler.js:422` a `:424`).
+
+### 5.5 Comandos para repetir
+
+```bash
+npm ci && npm test
+NODE_PATH=/opt/node-tools/node_modules npm run test:e2e
+npm run db:ensaio
+# Achado 1, direto na função (deve imprimir null):
+node --experimental-strip-types -e "import('./lib/rotas.ts').then(m => console.log(m.destinoDeVolta('/.//evil.example')))"
+# Achado 4, CSRF (com o build do e2e no ar): tire o $ACTION_ID_ de GET /confirmar-acesso?token_hash=x&type=recovery
+# e faça POST multipart com Origin: http://evil.example  ->  500, sem chamar o /verify
+```
