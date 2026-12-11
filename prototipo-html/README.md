@@ -21,10 +21,17 @@ e nada precisa ser instalado.
 
 ## Interações
 
-- Links e botões com `data-interacao` seguem as reações do protótipo do Figma. Além
-  deles, a navegação do cabeçalho, a navegação lateral e as migalhas levam ao quadro
-  convertido correspondente, quando existe; o resto não navega (`href="#"` ou botão
-  sem ação).
+- Links e botões com `data-interacao` levam ao quadro convertido. As reações do Figma
+  estão todas entre eles: a conferência do G4 achou todas menos duas (as abas Atividade
+  de `114:61087` e `114:61694`), que entraram depois (PEND-083). Nem toda marcação é
+  reação do Figma: há também navegação do cabeçalho e ações do cabeçalho do registro
+  repetidas nos quadros derivados. Além deles, a navegação lateral e as migalhas levam
+  ao quadro convertido correspondente, quando existe; o resto não navega (`href="#"`
+  ou botão sem ação).
+- Abaixo de 768 px, o que só existe no 360 do Figma tem a classe `so-estreito`; o que o
+  360 esconde mas o leitor de tela precisa (o `h1` da fila, do calendário e da central
+  de aprovações), `oculto-estreito`; o que o 360 tira da tela, `some-estreito`; ações
+  em pilha, `pilha-estreita`. As migalhas viram um link de volta ao nível de cima.
 - Diálogos usam `<dialog>` nativo aberto com `showModal()`: o foco fica preso no diálogo e
   Esc leva ao mesmo destino do botão Voltar ou Cancelar do quadro.
 - Abas: setas, Home e End movem o foco entre as abas; Enter segue o link da aba.

@@ -162,19 +162,20 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pe
   ].map(([k, t, h]) => `<li><a ${h || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${t}</a></li>`).join('');
   return `<header class="cabecalho-portal">
   <button type="button" class="botao-icone so-movel" data-menu aria-expanded="false" aria-controls="nav-portal" aria-label="Menu">${ic('menu', 24)}</button>
-  <a class="marca" href="#" aria-label="FeedSM, Central de TI: início">
-    <span class="marca-completa"><img src="../assets/marca/logotipo-horizontal.svg" width="101" height="24" alt="" class="logo-claro"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="" class="logo-escuro"></span>
+  <!-- Nome da marca por extenso só para o leitor; o logotipo e as iniciais "SM" são decorativos (WCAG 2.5.3). -->
+  <a class="marca" href="#"><span class="visualmente-oculto">FeedSM, Central de TI: início</span>
+    <span class="marca-completa" aria-hidden="true"><img src="../assets/marca/logotipo-horizontal.svg" width="101" height="24" alt="" class="logo-claro"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="" class="logo-escuro"></span>
     <span class="marca-compacta" aria-hidden="true"><img src="../assets/marca/simbolo.svg" width="24" height="24" alt="" class="logo-claro"><img src="../assets/marca/simbolo-negativo.svg" width="24" height="24" alt="" class="logo-escuro"><span class="t-rotulo-m">SM</span></span>
-    <span class="separador" aria-hidden="true"></span><span class="t-rotulo-m c-secundario nome-portal">Central de TI</span>
+    <span class="separador" aria-hidden="true"></span><span class="t-rotulo-m c-secundario nome-portal" aria-hidden="true">Central de TI</span>
   </a>
   <nav id="nav-portal" aria-label="Principal"><ul>${nav}</ul></nav>
-  <div class="busca-area" role="search"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
+  <div class="busca-area" role="search" aria-label="Buscar no portal"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
     <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce campo-embutido" placeholder="Busque um serviço ou artigo"></div></div>
   <div class="acoes">
     <a class="botao-icone so-movel" href="#" aria-label="Buscar no portal">${ic('search', 20)}</a>
     <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
     <a class="botao-icone" href="#" aria-label="Feed pessoal, há novidade">${ic('bell', 20)}<span class="ponto-novidade" aria-hidden="true"></span></a>
-    <button type="button" class="botao-icone" aria-label="Perfil de ${pessoa[1]}" style="width:32px;height:32px;border-radius:9999px">${avatar(pessoa[0], 'm')}</button>
+    <button type="button" class="botao-icone" style="width:32px;height:32px;border-radius:9999px"><span class="visualmente-oculto">Perfil de ${pessoa[1]}</span>${avatar(pessoa[0], 'm')}</button>
   </div>
 </header>`;
 }

@@ -16,6 +16,10 @@ tag do Git.
 - Protótipo HTML estático da Fase 4 em `prototipo-html/` (abre por `file://`, sem rede em tempo de execução): os 63 quadros do Figma tocados pelos seis protótipos, gerados por `prototipo-html/_fonte/gerar.mjs` a partir das variáveis do `@theme` do handoff, com tema claro e escuro, ícones Lucide embutidos e fontes IBM Plex locais. Os seis pontos de partida dos fluxos J-01 a J-04 navegam de ponta a ponta, J-03 incluído (TELA-104, 108, 110, 111 e 117). Abaixo de 768 px: barra do aplicativo com menu, título, busca, novo e sino; cabeçalho do portal com menu, busca e marca reduzida; seletor de seção na administração; diálogos em tela cheia; fila e tabelas da administração em cartões; calendário em agenda.
 - Relatório de fidelidade em `docs/11-design/fidelidade-fase-4.md`: captura do Figma contra captura Playwright a 1280 px, fração de pixels diferentes por quadro (e só no recorte do diálogo, nos 16 quadros com diálogo), revisão quadro a quadro das 63 linhas, comparação de 36 quadros de 360 px, 14 do tema escuro e 4 de 360 escuro, desvios, o que falta e premissas e pendências propostas (P-080 a P-082, PEND-050 a PEND-055).
 
+### Corrigido
+- Protótipo HTML, ressalvas do G4 (`docs/11-design/revisao-fidelidade-g4.md`, PEND-080 a PEND-085): anel de foco nos campos de busca e no "Adicionar pessoa"; sem rolagem lateral de 360 a 1440 px (navegação recolhida de 1024 a 1279, gaveta abaixo de 1024, células que quebram linha); nota privada e bloco de segredo com tracejado de 2 px e `EditorNotaMovel` abaixo de 768 px; aba Atividade dos avisos, X do diálogo do token, faixa da TELA-038, erro único da TELA-123 e cartão da TELA-017; 360 do portal, da fila, do calendário e das entregas como o Figma; axe-core sem violação nos 63 quadros em 360, 1280, claro e escuro. Segue também as correções da Designer no Figma (P-120 a P-123).
+- `docs/11-design/fidelidade-fase-4.md` com a medida refeita depois das correções e os pontos que o parecer do G4 apontou (PEND-087); frase do `data-interacao` no `prototipo-html/README.md`.
+
 ## [0.12.0] - 2026-12-11
 
 ### Adicionado

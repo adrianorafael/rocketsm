@@ -402,6 +402,8 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .tabela-fila tr.selecionada td { background: var(--superficie-selecionada); }
 .tabela-fila input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--acao-primaria-fundo); vertical-align: middle; }
 .cabecalho-coluna { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); cursor: pointer; }
+/* Coluna ordenada mais forte que as outras (41:70; G4, achado 12). */
+th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primario); }
 .toast--fixo { position: fixed; right: 24px; bottom: 24px; width: 400px; max-width: calc(100vw - 48px); z-index: 10; }
 .toast-icone { color: var(--estado-sucesso-solido); flex: none; }
 .toast-acao, .toast-fechar { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-p); background: none; color: inherit; cursor: pointer; white-space: nowrap; }
@@ -510,6 +512,11 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   span.so-estreito { display: inline-flex !important; }
   .oculto-estreito { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .alvo-44 { min-height: 44px; }
+  /* Alvo de toque de 44 px sem mudar o desenho (handoff, seção 4; G4, achado 9). */
+  .chip-fechar, .fechar, .toast-fechar, .alvo-ampliado { position: relative; }
+  .chip-fechar::after, .fechar::after, .toast-fechar::after, .alvo-ampliado::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  .dl-linha { flex-direction: column; align-items: flex-start; }
+  .dl-linha > .campo-leitura { width: auto !important; }
   /* Ações principais do formulário e da busca do portal em pilha, na largura toda (39:4380, 38:1178, 123:22858). */
   .pilha-estreita { flex-direction: column; align-items: stretch; }
   .pilha-estreita > .botao, .pilha-estreita > a.botao { width: 100%; justify-content: center; }
