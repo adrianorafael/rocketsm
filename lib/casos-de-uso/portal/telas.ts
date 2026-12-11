@@ -1,0 +1,167 @@
+/**
+ * Leituras das telas do portal do solicitante (spec 0015, RF-T05 a RF-T10,
+ * RF-T13). Cada função recebe o contexto da sessão já aceita por
+ * `exigirSessao` e devolve o que a página desenha; nenhuma regra de negócio
+ * nova: o "pode ver" é a RLS, o "pode pedir" é `formulario_do_item`, e a
+ * disponibilidade é `resumirCarrinho` (spec 0007).
+ */
+import { prazoEmTexto } from '@/lib/dominio/catalogo/carrinho';
+import type { Definicao } from '@/lib/dominio/catalogo/formulario';
+import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
+import {
+  estadoDe, type FiltroDeSolicitacoes, passaNoFiltro, resumoDasRespostas, resumoDosItens,
+} from '@/lib/dominio/portal/apresentacao';
+import type { CategoriaDoPortal, ItemDaLista } from '@/lib/dados/portal';
+import type { FormularioDoItem } from '@/lib/dados/catalogo';
+import { resumirCarrinho } from '@/lib/casos-de-uso/catalogo/carrinho';
+import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
+
+/** Mensagem única para portal, categoria e item fora do alcance (inexistente e invisível são iguais). */
+export const NAO_ENCONTRADO = 'Esta página não existe ou não está disponível para você.';
+
+/** Id numérico de um segmento de rota; o resto é "não encontrado" (divergência 1 da spec). */
+export function idDoSegmento(segmento: string): number | null {
+  return /^[1-9]\d{0,17}$/.test(segmento) ? Number(segmento) : null;
+}
+
+export type Moldura = { portalId: number; slug: string; nomePortal: string; nomePessoa: string; linhasNoCarrinho: number };
+
+/**
+ * O portal pelo slug, o nome da pessoa e as linhas do carrinho, para a
+ * moldura (cabeçalho) de toda página do portal.
+ *
+ * @returns A moldura, `{ redirecionar }` para o slug atual (301 de slug antigo), ou o erro "não encontrado".
+ */
+export async function lerMoldura(contexto: ContextoCatalogo, slug: string): Promise<Resultado<Moldura | { redirecionar: string }>> {
+  const p = await contexto.dados.catalogo.lerPortal(slug);
+  if (!p) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+  if (p.tipo === 'redirecionar') return sucesso({ redirecionar: p.slug });
+  const [nome, carrinho] = await Promise.all([
+    contexto.dados.portal.lerNomeDaPessoa(contexto.usuarioId),
+    contexto.dados.catalogo.lerCarrinho(contexto.usuarioId, p.id),
+  ]);
+  return sucesso({ portalId: p.id, slug: p.slug, nomePortal: p.nome, nomePessoa: nome ?? '', linhasNoCarrinho: carrinho?.linhas.length ?? 0 });
+}
+
+/** TELA-010: categorias com contagem. */
+export async function lerInicio(contexto: ContextoCatalogo, portalId: number): Promise<CategoriaDoPortal[]> {
+  return contexto.dados.portal.lerCategorias(portalId);
+}
+
+/** TELA-013: a categoria e os itens. */
+export async function lerCategoria(contexto: ContextoCatalogo, portalId: number, segmento: string): Promise<Resultado<{ categoria: CategoriaDoPortal; itens: ItemDaLista[] }>> {
+  const id = idDoSegmento(segmento);
+  const r = id === null ? null : await contexto.dados.portal.lerCategoria(portalId, id);
+  return r ? sucesso(r) : falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+}
+
+export type ItemParaTela = FormularioDoItem & { prazoTexto: string | null };
+
+/** TELA-014: o formulário vigente e o prazo típico em texto. */
+export async function lerItem(contexto: ContextoCatalogo, segmento: string): Promise<Resultado<ItemParaTela>> {
+  const id = idDoSegmento(segmento);
+  const f = id === null ? null : await contexto.dados.catalogo.lerFormulario(id);
+  return f ? sucesso({ ...f, prazoTexto: prazoEmTexto(f.prazo) }) : falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+}
+
+export type LinhaParaTela = {
+  id: number;
+  itemId: number;
+  nome: string;
+  itens: number;
+  /** Quem recebe: nesta spec, só a própria pessoa (PEND-120). */
+  paraVoce: boolean;
+  resumo: string | null;
+  prazo: string | null;
+  disponivel: boolean;
+  aviso: string | null;
+};
+export type CarrinhoParaTela = { carrinhoId: number | null; linhas: LinhaParaTela[] };
+
+/**
+ * TELA-015: linhas com nome, resumo das respostas, prazo e disponibilidade.
+ * A definição vem de `formulario_do_item` (uma leitura por item distinto),
+ * só para o resumo; o item que a pessoa não vê mais sai sem resumo.
+ */
+export async function lerCarrinhoParaTela(contexto: ContextoCatalogo, portalId: number): Promise<Resultado<CarrinhoParaTela>> {
+  const resumo = await resumirCarrinho(contexto, portalId);
+  if (!resumo.ok) return resumo;
+  const { carrinhoId, linhas } = resumo.valor;
+  if (carrinhoId === null || linhas.length === 0) return sucesso({ carrinhoId, linhas: [] });
+  const [carrinho, detalhes] = await Promise.all([
+    contexto.dados.catalogo.lerCarrinho(contexto.usuarioId, portalId),
+    contexto.dados.portal.lerDetalhesDasLinhas(carrinhoId),
+  ]);
+  const definicoes = new Map<number, Definicao | null>();
+  for (const itemId of new Set(detalhes.map((d) => d.itemId))) {
+    definicoes.set(itemId, (await contexto.dados.catalogo.lerFormulario(itemId))?.definicao ?? null);
+  }
+  const forma = new Map((carrinho?.linhas ?? []).map((l) => [l.id, l]));
+  const detalhe = new Map(detalhes.map((d) => [d.id, d]));
+  return sucesso({
+    carrinhoId,
+    linhas: linhas.map((l) => {
+      const d = detalhe.get(l.linha);
+      const f = forma.get(l.linha);
+      const itens = f ? (f.porPessoa ? f.beneficiarios.length : f.quantidade) : 1;
+      return {
+        id: l.linha,
+        itemId: l.item,
+        nome: d?.nome ?? 'Item fora do catálogo',
+        itens,
+        paraVoce: f ? f.beneficiarios.every((b) => b === contexto.usuarioId) : true,
+        resumo: d ? resumoDasRespostas(definicoes.get(l.item) ?? null, d.respostas) : null,
+        prazo: l.prazo,
+        disponivel: l.disponivel,
+        aviso: l.aviso,
+      };
+    }),
+  });
+}
+
+export const TAMANHO_DA_PAGINA = 20;
+
+export type CartaoDeSolicitacao = { numero: string; titulo: string; estado: string; rotuloDoEstado: string; resumo: string | null };
+export type SolicitacoesParaTela = {
+  contagem: Record<FiltroDeSolicitacoes, number>;
+  cartoes: CartaoDeSolicitacao[];
+  pagina: number;
+  paginas: number;
+  total: number;
+  primeiro: number;
+  ultimo: number;
+};
+
+/**
+ * TELA-017: filtro, contagem por aba, página de 20 e o resumo dos itens de
+ * cada REQ. Página além da última volta para a última.
+ */
+export async function lerSolicitacoes(contexto: ContextoCatalogo, filtro: FiltroDeSolicitacoes, pagina: number): Promise<SolicitacoesParaTela> {
+  const todos = await contexto.dados.portal.lerMinhasSolicitacoes(contexto.usuarioId);
+  const contagem = {
+    abertas: todos.filter((r) => passaNoFiltro(r.estado, 'abertas')).length,
+    concluidas: todos.filter((r) => passaNoFiltro(r.estado, 'concluidas')).length,
+    todas: todos.length,
+  };
+  const filtrados = todos.filter((r) => passaNoFiltro(r.estado, filtro));
+  const paginas = Math.max(1, Math.ceil(filtrados.length / TAMANHO_DA_PAGINA));
+  const atual = Math.min(pagina, paginas);
+  const daPagina = filtrados.slice((atual - 1) * TAMANHO_DA_PAGINA, atual * TAMANHO_DA_PAGINA);
+  const estados = await contexto.dados.portal.lerEstadosDosItens(daPagina.filter((r) => r.tipo === 'requisicao').map((r) => r.id));
+  const primeiro = daPagina.length === 0 ? 0 : (atual - 1) * TAMANHO_DA_PAGINA + 1;
+  return {
+    contagem,
+    cartoes: daPagina.map((r) => ({
+      numero: r.numero,
+      titulo: r.titulo,
+      estado: r.estado,
+      rotuloDoEstado: estadoDe(r.estado).rotulo,
+      resumo: r.tipo === 'requisicao' ? resumoDosItens(estados.get(r.id) ?? []) : null,
+    })),
+    pagina: atual,
+    paginas,
+    total: filtrados.length,
+    primeiro,
+    ultimo: primeiro === 0 ? 0 : primeiro + daPagina.length - 1,
+  };
+}

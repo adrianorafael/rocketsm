@@ -15,6 +15,7 @@ import * as problemas from './problemas';
 import * as mudancas from './mudancas';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
+import * as portal from './portal';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
@@ -27,7 +28,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
-  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao;
+  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & portal.ClientePortal;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -256,6 +257,15 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         configuracao.definirCanalTeamsGrupo(cliente, grupoId, atualizadoEm, c, idCorrelacao),
       removerCanalTeamsGrupo: (grupoId: number, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.removerCanalTeamsGrupo(cliente, grupoId, atualizadoEm, idCorrelacao),
+    },
+    // Spec 0015: leituras das telas do portal, pela Data API com a RLS da sessão.
+    portal: {
+      lerCategorias: (portalId: number) => portal.lerCategorias(cliente, portalId),
+      lerCategoria: (portalId: number, categoriaId: number) => portal.lerCategoria(cliente, portalId, categoriaId),
+      lerDetalhesDasLinhas: (carrinhoId: number) => portal.lerDetalhesDasLinhas(cliente, carrinhoId),
+      lerMinhasSolicitacoes: (usuarioId: string) => portal.lerMinhasSolicitacoes(cliente, usuarioId),
+      lerEstadosDosItens: (requisicoes: readonly number[]) => portal.lerEstadosDosItens(cliente, requisicoes),
+      lerNomeDaPessoa: (usuarioId: string) => portal.lerNomeDaPessoa(cliente, usuarioId),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {
