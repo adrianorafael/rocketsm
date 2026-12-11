@@ -18,12 +18,16 @@
  * (`canal-teams.ts`), com a mesma escada; a que não teve vez no limite por
  * URL dentro do prazo volta sem gastar tentativa e conta em `devolvidos`.
  *
- * Spec 0017 (RF-Z12): o e-mail que vai para `dead_letter` marca o canal do
+ * Spec 0017 (RF-Z12): o e-mail que vai para `dead_letter` por falha do
+ * endereço (`falhaDoEndereco`, correção R0017-09) marca o canal do
  * destinatário como "com problema" (`problemas`); falha na marca só conta em
- * `marcas_falhas`, nunca derruba o envio. A marca sai quando um e-mail chega.
+ * `marcas_falhas`, nunca derruba o envio. A falha do provedor ou da
+ * configuração (401, 403, cota, rede, 5xx esgotado) não marca a pessoa e
+ * conta em `falhas_do_provedor`. A marca sai quando um e-mail chega.
  */
 import { createHash } from 'node:crypto';
 import { proximaTentativa } from '@/lib/dominio/filas/atraso';
+import { falhaDoEndereco } from '@/lib/dominio/notificacoes/canal-com-problema';
 import type { EnvioReservado, RepositorioFilas, RepositorioResumos } from '@/lib/dados/filas';
 import type { ProvedorEmail, ResultadoEnvioEmail } from '@/lib/integracoes/email/tipos';
 import type { CanalTeams } from './canal-teams';
@@ -32,6 +36,8 @@ export type ContagemDeEnvio = {
   reservados: number; enviados: number; repetir: number; dead_letter: number; sem_provedor: number; devolvidos: number; perdidos: number;
   /** Spec 0017: canais marcados "com problema" e marcas que falharam (omitidos quando zero). */
   marcados?: number; marcas_falhas?: number;
+  /** R0017-09: e-mails em `dead_letter` por falha do provedor ou da configuração, sem marca (omitido quando zero). */
+  falhas_do_provedor?: number;
 };
 
 export type DependenciasEnvio = {
@@ -127,7 +133,10 @@ export async function enviarPendentes(
         } else {
           concluiu = await dep.filas.concluirEnvio(e.id, 'dead_letter', { erro: r.codigo });
           c.dead_letter++;
-          if (concluiu && e.canal === 'email' && dep.problemas) await marcar(dep.problemas, e.id, r.codigo, c);
+          if (concluiu && e.canal === 'email') {
+            if (!falhaDoEndereco(r.codigo)) c.falhas_do_provedor = (c.falhas_do_provedor ?? 0) + 1;
+            else if (dep.problemas) await marcar(dep.problemas, e.id, r.codigo, c);
+          }
         }
       }
     }

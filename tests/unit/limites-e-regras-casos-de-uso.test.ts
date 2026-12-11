@@ -191,8 +191,16 @@ describe('testes, reenvio e canal com problema (RF-Z09 a RF-Z13)', () => {
     expect(recusa(await m.saida.enviarEventoDeTesteDoWebhook(contexto({ enviar_evento_teste_webhook: erroDb('22023') }), { id: 7 })))
       .toEqual(['regra_violada', M.webhookInativo]);
   });
+  test('o limite de testes recusado pelo banco vira limite_de_taxa (R0017-01)', async () => {
+    expect(recusa(await m.notificacoes.enviarTesteDoModelo(contexto({ enviar_teste_modelo: erroDb('54000') }), { id: 3 })))
+      .toEqual(['limite_de_taxa', N.limiteDeTeste]);
+    expect(recusa(await m.saida.enviarEventoDeTesteDoWebhook(contexto({ enviar_evento_teste_webhook: erroDb('54000') }), { id: 7 })))
+      .toEqual(['limite_de_taxa', M.limiteDeTeste]);
+  });
   test('reenvio e leitura do canal com problema', async () => {
     expect(await m.notificacoes.reenviarEnvio(contexto(), { id: 11 })).toEqual({ ok: true, valor: { reenviado: true } });
+    expect(await m.notificacoes.reenviarEnvio(contexto({ reenviar_envio: { data: { reenviado: false }, error: null } }), { id: 11 }))
+      .toEqual({ ok: true, valor: { reenviado: false } });
     expect(ultimaRpc('reenviar_envio')).toEqual({ p_id: 11, p_id_correlacao: CORRELACAO });
     expect(recusa(await m.notificacoes.reenviarEnvio(contexto({ reenviar_envio: erroDb('P0002') }), { id: 11 })))
       .toEqual(['nao_encontrado', N.envioNaoEncontrado]);
@@ -279,14 +287,14 @@ describe('tique e envio (RF-Z03, RF-Z12)', () => {
     const { banco, email, dep, marcas } = cenario();
     banco.eventos.push(eventoDeExemplo({ prioridade: 'P1' }));
     await m.despachar.despacharEventos(dep);
-    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:422:validation_error' });
+    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:400:validation_error' });
     dep.problemas = { marcarCanalComProblema: async (id, codigo) => (marcas.push([id, codigo]), true) };
     expect(await m.enviar.enviarPendentes(dep)).toMatchObject({ dead_letter: 1, marcados: 1 });
-    expect(marcas).toEqual([[banco.fila[0]!.id, 'resend:422:validation_error']]);
+    expect(marcas).toEqual([[banco.fila[0]!.id, 'resend:400:validation_error']]);
 
     banco.eventos.push(eventoDeExemplo({ prioridade: 'P1' }));
     await m.despachar.despacharEventos(dep);
-    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:422' });
+    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:400:validation_error' });
     dep.problemas = { marcarCanalComProblema: async () => { throw new Error('caiu'); } };
     const c = await m.enviar.enviarPendentes(dep);
     expect(c).toMatchObject({ dead_letter: 1, marcas_falhas: 1 });
@@ -294,11 +302,25 @@ describe('tique e envio (RF-Z03, RF-Z12)', () => {
 
     banco.eventos.push(eventoDeExemplo({ prioridade: 'P1' }));
     await m.despachar.despacharEventos(dep);
-    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:422' });
+    email.programar({ tipo: 'falha', transitoria: false, codigo: 'resend:400:validation_error' });
     dep.problemas = { marcarCanalComProblema: async () => false };
     const d = await m.enviar.enviarPendentes(dep);
     expect(d).toMatchObject({ dead_letter: 1 });
     expect(d.marcados).toBeUndefined();
+  });
+
+  test('falha do provedor ou da configuração não marca a pessoa (R0017-09)', async () => {
+    const { banco, email, dep, marcas } = cenario();
+    dep.problemas = { marcarCanalComProblema: async (id, codigo) => (marcas.push([id, codigo]), true) };
+    for (const codigo of ['resend:401:validation_error', 'resend:403:validation_error', 'resend:200:sem_id', 'resend:422:missing_required_field']) {
+      banco.eventos.push(eventoDeExemplo({ prioridade: 'P1' }));
+      await m.despachar.despacharEventos(dep);
+      email.programar({ tipo: 'falha', transitoria: false, codigo });
+      const c = await m.enviar.enviarPendentes(dep);
+      expect(c).toMatchObject({ dead_letter: 1, falhas_do_provedor: 1 });
+      expect(c.marcados).toBeUndefined();
+    }
+    expect(marcas).toEqual([]);
   });
 
   test('o repositório chama as funções de privado e converte', async () => {

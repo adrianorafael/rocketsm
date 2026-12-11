@@ -12,7 +12,9 @@
  * chaves. Mudar uma exige mudar a outra.
  *
  * O casamento com o registro é só do banco (`privado.regra_casa`): o
- * despacho não decide em TypeScript quem recebe. Domínio puro (SD-005).
+ * despacho não decide em TypeScript quem recebe. Os ids são comparados
+ * como número (correção R0017-08): `2.0`, que as duas portas aceitam e o
+ * `JSON.parse` lê como `2`, casa com o grupo 2. Domínio puro (SD-005).
  */
 
 /** As chaves aceitas em `regras_notificacao.condicoes`. */

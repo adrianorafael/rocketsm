@@ -79,7 +79,7 @@ export async function definirAlcance(contexto: ContextoAdministracao, e: Entrada
     { condicoes, pessoas: e.pessoas, grupos: e.gruposDestino, donoServico: e.donoServico }, contexto.idCorrelacao);
 }
 
-/** Teste do modelo para o próprio e-mail (RF-Z09), 5 por hora por pessoa. */
+/** Teste do modelo para o próprio e-mail (RF-Z09), 5 por hora por pessoa; o banco confere de novo (R0017-01). */
 export async function enviarTesteDoModelo(contexto: ContextoAdministracao, e: { id: number }) {
   if (!(await contexto.dados.limite.permitir(LIMITE_DE_TESTE, contexto.usuarioId))) {
     return falha(new ErroDeDominio('limite_de_taxa', M.limiteDeTeste));
@@ -87,7 +87,12 @@ export async function enviarTesteDoModelo(contexto: ContextoAdministracao, e: { 
   return contexto.dados.notificacoes.enviarTeste(e.id, contexto.idCorrelacao);
 }
 
-/** Tentar agora um envio em `falhou` ou `dead_letter` (RF-Z11). */
+/**
+ * Tentar agora um envio em `falhou` ou `dead_letter` (RF-Z11). O banco
+ * confere o destinatário de novo e suprime a linha de quem não pode mais
+ * receber (`{ reenviado: false }`), e o e-mail passa pelo limite por hora
+ * como um envio novo (R0017-02).
+ */
 export async function reenviarEnvio(contexto: ContextoAdministracao, e: { id: number }) {
   return contexto.dados.notificacoes.reenviarEnvio(e.id, contexto.idCorrelacao);
 }

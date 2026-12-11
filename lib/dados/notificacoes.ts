@@ -138,10 +138,16 @@ export function enviarTesteModelo(cliente: ClienteNotificacoes, id: number, idCo
   return chamar(cliente, 'enviar_teste_modelo', { p_id: id, p_id_correlacao: idCorrelacao },
     z.object({ enfileirado: z.boolean() }).strict(), {
       '22023': { codigo: 'regra_violada', mensagem: M.testeSemEmail },
+      // R0017-01: o limite de 5 testes por hora também mora na RPC.
+      '54000': { codigo: 'limite_de_taxa', mensagem: M.limiteDeTeste },
     });
 }
 
-/** Tentar agora um envio que falhou (`public.reenviar_envio`). */
+/**
+ * Tentar agora um envio que falhou (`public.reenviar_envio`). R0017-02:
+ * `{ reenviado: false }` quando o destinatário não pode mais receber (o
+ * banco suprimiu a linha); o e-mail reenviado passa pelo limite por hora.
+ */
 export function reenviarEnvio(cliente: ClienteNotificacoes, id: number, idCorrelacao: string) {
   return chamar(cliente, 'reenviar_envio', { p_id: id, p_id_correlacao: idCorrelacao }, z.object({ reenviado: z.boolean() }).strict(), {
     P0002: { codigo: 'nao_encontrado', mensagem: M.envioNaoEncontrado },

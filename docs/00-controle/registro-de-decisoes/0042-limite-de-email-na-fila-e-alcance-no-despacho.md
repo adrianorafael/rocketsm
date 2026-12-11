@@ -31,3 +31,10 @@ A RN-463 limita a 20 e-mails por hora por pessoa e a RN-471 pede condições nas
 
 - **Melhora:** nenhuma origem de e-mail escapa do limite; o resumo garante que nada se perde.
 - **Custa:** na virada da hora podem sair até 40 e-mails ao mesmo endereço (P-220); a trava serializa inserções do mesmo endereço; gatilho novo em `fila_envios` precisa respeitar a ordem alfabética; o texto do resumo é fixo (PEND-172).
+
+## Emenda (versão 0.16.1, revisão R0017)
+
+- A trava por endereço é tentada por até 1 s, uma vez por transação, sem esperar além disso (sem deadlock, R0017-03). Sem ela, ou fora de READ COMMITTED, a linha fica retida como `limite_trava_ocupada` e o tique decide de novo (P-231).
+- O reenvio de e-mail confere de novo o destinatário, move `criado_em` para agora e conta como envio novo (P-232).
+- O limite de 5 testes por hora é conferido dentro das RPCs (P-233). O aviso de segurança da conta e a "Nova aprovação" do repasse ficam fora do limite (P-230).
+- O canal só fica "com problema" por falha atribuível ao endereço (P-234).

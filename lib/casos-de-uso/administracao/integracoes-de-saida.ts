@@ -142,7 +142,7 @@ export async function definirGruposDoWebhook(contexto: ContextoSaida, e: Entrada
   return contexto.dados.saida.definirGrupos(e.id, e.atualizadoEm, e.grupos, contexto.idCorrelacao);
 }
 
-/** Evento de teste com carga sintética (RF-Z10), 5 por hora por pessoa (junto do teste do modelo). */
+/** Evento de teste com carga sintética (RF-Z10), 5 por hora por pessoa (junto do teste do modelo); o banco confere de novo (R0017-01). */
 export async function enviarEventoDeTesteDoWebhook(contexto: ContextoSaida, e: { id: number }) {
   if (!(await contexto.dados.limite.permitir(LIMITE_DE_TESTE, contexto.usuarioId))) {
     return falha(new ErroDeDominio('limite_de_taxa', M.limiteDeTeste));
