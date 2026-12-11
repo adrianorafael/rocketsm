@@ -4,7 +4,7 @@ Relatório de quem converteu as telas (desenvolvedor de front-end). A conferênc
 
 - Arquivo Figma: `8BWZwPyLpRqwpVbzWirW8K` (mapa em [mapa-de-telas.md](mapa-de-telas.md)), lido só para leitura.
 - Protótipo: [`prototipo-html/`](../../prototipo-html/README.md), HTML estático gerado por `prototipo-html/_fonte/gerar.mjs`, sem dependência de rede em tempo de execução.
-- Data da medição: 10/12/2026; refeita em 11/12/2026, depois das correções do G4 (PEND-080 a PEND-085, `revisao-fidelidade-g4.md`), com os quadros que a Designer corrigiu no Figma capturados de novo (`39:6659`, `39:6774`, `45:13966`, `55:16856`, `114:60706`, `114:60875`, `114:60913`, `114:61087`, `114:61450`, `114:61547`, `114:62233`, os quatro da TELA-042 e, pelo crachá do carrinho, os cinco da TELA-015 em 1280 e 360, três no escuro e um em 360 escuro). Todos os números deste documento são dessa segunda medida.
+- Data da medição: 10/12/2026; refeita em 11/12/2026, depois das correções do G4 (PEND-080 a PEND-085, `revisao-fidelidade-g4.md`), com os quadros que a Designer corrigiu no Figma capturados de novo (`39:6659`, `39:6774`, `45:13966`, `55:16856`, `114:60706`, `114:60875`, `114:60913`, `114:61087`, `114:61450`, `114:61547`, `114:62233`, os quatro da TELA-042 e, pelo crachá do carrinho, os cinco da TELA-015 em 1280 e 360, três no escuro e um em 360 escuro). Terceira medida em 11/12/2026, depois da reconferência do G4 (PEND-097 a 099, mais a PEND-089 e a PEND-098 com as decisões P-150 e P-151 da Designer), com os quadros que mudaram no Figma capturados de novo: `39:4224`, `39:4661`, `39:4380`, `39:4837`, `39:4381`, `39:4427` (fichas do `SeletorPessoa`), `126:22630` (Ver payload em cada cartão) e o quadro novo `216:24514` (payload em tela cheia a 360). Todos os números deste documento são dessa terceira medida; a TELA-018 a 360 e o editor de 360 mudaram 8 px porque o rodapé do editor segue o `EditorNotaMovel` (8 px de respiro).
 
 ## 1. Método
 
@@ -33,8 +33,8 @@ Os 63 quadros tocados pelos seis protótipos; os seis pontos de partida dos flux
 | --- | --- | --- | --- | --- | --- |
 | TELA-010 | `38:813` | `tela-010-inicio-do-portal.html` | 1408 / 1405 | 1,13% | Visual menor: antialiasing de texto e subconjunto Latin1 da fonte. |
 | TELA-013 | `38:2397` | `tela-013-catalogo-por-categoria.html` | 800 / 800 | 4,22% | Visual menor: texto e cartões de serviço deslocados 1 a 2 px. Não há filtro em pílula nesta tela (o D-05 saiu, seção 3). |
-| TELA-014 | `39:4224` | `tela-014-item-do-catalogo.html` | 1451 / 1475 | 4,94% | Estrutural leve: espaçamento vertical do formulário 24 px menor. |
-| TELA-014 | `39:4661` | `tela-014-item-erro-de-validacao.html` | 1529 / 1553 | 5,21% | Estrutural leve: espaçamento do formulário, como em 39:4224. |
+| TELA-014 | `39:4224` | `tela-014-item-do-catalogo.html` | 1459 / 1483 | 4,95% | Estrutural leve: espaçamento vertical do formulário 24 px menor. |
+| TELA-014 | `39:4661` | `tela-014-item-erro-de-validacao.html` | 1537 / 1561 | 5,21% | Estrutural leve: espaçamento do formulário, como em 39:4224. As fichas de pessoa seguem o `SeletorPessoa` refeito (P-151): 38 px de altura, 12 px entre elas e o X num alvo de 32 x 32. |
 | TELA-015 | `39:5209` | `tela-015-carrinho.html` | 1145 / 1145 | 1,25% | Visual menor: só texto (antialiasing e deslocamento de 1 px); blocos, cores e bordas coincidem. |
 | TELA-015 | `39:5918` | `tela-015-carrinho-erro-de-envio.html` | 1255 / 1257 | 2,58% | Visual menor: texto 1 a 2 px abaixo da faixa de erro; blocos coincidem. |
 | TELA-015 | `75:10941` | `tela-015-carrinho-linha-indisponivel.html` | 1133 / 1167 | 2,33% | Estrutural leve: 34 px mais baixa (espaçamento da faixa e das linhas). |
@@ -68,7 +68,7 @@ Os 63 quadros tocados pelos seis protótipos; os seis pontos de partida dos flux
 | TELA-108 | `52:16899` | `tela-108-aba-sla.html` | 861 / 858 | 4,72% | Visual menor: botões do cabeçalho do registro 4 a 8 px mais estreitos (a fila de ações começa em outro x) e texto deslocado 1 a 2 px; blocos no lugar. |
 | TELA-109 | `51:13534` | `tela-109-detalhe-da-tarefa.html` | 1115 / 1094 | 6,42% | Estrutural leve: 21 px mais alta (seções do painel). |
 | TELA-109 | `51:14348` | `tela-109-aba-atividade.html` | 849 / 844 | 6,94% | Visual menor: botões do cabeçalho do registro 4 a 8 px mais estreitos (a fila de ações começa em outro x) e texto deslocado 1 a 2 px; blocos no lugar. |
-| TELA-110 | `55:16119` | `tela-110-calendario-de-mudancas.html` | 871 / 873 | 4,62% | Visual menor: eventos do calendário quebram linha em outro ponto nas colunas estreitas; blocos no lugar. |
+| TELA-110 | `55:16119` | `tela-110-calendario-de-mudancas.html` | 871 / 873 | 4,73% | Visual menor: eventos do calendário quebram linha em outro ponto nas colunas estreitas; blocos no lugar. Ícones da legenda coloridos e número da mudança como código na cor do texto, com o cartão inteiro clicável, como no Figma (PEND-099). |
 | TELA-111 | `55:16975` | `tela-111-central-de-aprovacoes.html` | 800 / 800 | 6,54% | Visual menor: botões dos cartões e texto da delegação deslocados 2 a 4 px. |
 | TELA-117 | `114:59079` | `tela-117-registrar-mudanca.html` | 1649 / 1613 | 3,35% | Estrutural leve: 36 px mais alta (áreas de texto de 112 px); o formulário desce a partir de Descrição. |
 | TELA-117 | `114:60310` | `tela-117-erro-de-validacao.html` | 1901 / 1841 | 3,82% | Estrutural leve: 60 px mais alta, pela causa de 114:59079 e pela caixa do motivo da emergência. |
@@ -126,7 +126,7 @@ Suposições: o relatório anterior listava cinco (tons de P3 e P4, lugar da fai
 
 Todos os quadros de 360 e escuro que têm par entre os 63 convertidos foram comparados pelo mesmo método (largura 360 pela janela do Playwright, tema escuro pelo parâmetro `?tema=escuro`). Quadros de 360 e escuro sem par entre os 63 (por exemplo 114:60107, a variante emergencial a 360, e 144:37012) ficaram fora.
 
-### 360 px claro (36 quadros)
+### 360 px claro (37 quadros)
 
 A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca, novo e sino; o título vem do quadro de 360) no atendimento e na administração, e o cabeçalho do Figma no portal (menu, marca reduzida, busca, carrinho, sino e avatar). O menu mostra a navegação e Esc fecha. Na administração a SubNav vira o seletor "Seção da administração".
 
@@ -134,8 +134,8 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | --- | --- | --- | --- | --- | --- |
 | TELA-010 | `38:813` | `38:1052` | 2654 / 2576 | 9,93% | Busca e Buscar em pilha, na largura toda, como no Figma (G4, achado 6). |
 | TELA-013 | `38:2397` | `38:2506` | 1381 / 1329 | 10,65% |  |
-| TELA-014 | `39:4224` | `39:4380` | 2165 / 2065 | 13,95% | Solicitar agora e Adicionar ao carrinho em pilha, na largura toda, dentro do cartão (G4, achado 6). Trilha como link de volta. |
-| TELA-014 | `39:4661` | `39:4837` | 2311 / 2211 | 13,83% | Como em 39:4380. |
+| TELA-014 | `39:4224` | `39:4380` | 2201 / 2097 | 13,83% | Solicitar agora e Adicionar ao carrinho em pilha, na largura toda, dentro do cartão (G4, achado 6). Trilha como link de volta. |
+| TELA-014 | `39:4661` | `39:4837` | 2347 / 2243 | 13,64% | Como em 39:4380. |
 | TELA-015 | `39:5209` | `39:5406` | 2091 / 2011 | 11,72% |  |
 | TELA-015 | `39:5918` | `39:6131` | 2273 / 2195 | 12,52% |  |
 | TELA-015 | `75:10941` | `75:11183` | 2135 / 2089 | 10,99% |  |
@@ -143,36 +143,37 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | TELA-015 | `39:6337` | `39:6534` | 2091 / 2011 | 11,71% |  |
 | TELA-016 | `39:6659` | `39:6774` | 1498 / 1372 | 15,6% | Título maior no HTML (quebra em três linhas). Sem crachá do carrinho, como no Figma corrigido (P-123). |
 | TELA-017 | `44:3889` | `44:4023` | 1620 / 1499 | 9,76% | Número, título e etiqueta de estado em pilha no cartão, como no Figma. |
-| TELA-018 | `44:4808` | `44:5115` | 3363 / 3227 | 10,84% |  |
+| TELA-018 | `44:4808` | `44:5115` | 3355 / 3227 | 10,75% |  |
 | TELA-022 | `45:13527` | `45:13659` | 1321 / 1296 | 9,64% |  |
 | TELA-022 | `45:13800` | `45:13966` | 1321 / 760 | 0,94% | Quadro do Figma corrigido (P-122): diálogo em tela cheia, 360 x 760. O HTML segue: X à direita e os dois botões dividindo o rodapé. |
-| TELA-038 | `122:14439` | `122:14646` | 3363 / 978 | 10,04% |  |
+| TELA-038 | `122:14439` | `122:14646` | 3355 / 978 | 10,04% |  |
 | TELA-042 | `123:22751` | `123:22858` | 1071 / 960 | 13,31% | Para, Pedido por e Pedido em empilhados e Aprovar e Rejeitar na largura toda, como no Figma. |
 | TELA-042 | `123:23159` | `123:23251` | 837 / 760 | 11,51% |  |
 | TELA-100 | `43:3109` | `43:4178` | 2179 / 2079 | 13,02% |  |
 | TELA-101 | `41:70` | `41:2796` | 2418 / 1396 | 14,18% | `h1` e descrição ocultos só visualmente (parecer do G4, seção 5.3). Cartão como no Figma: número como código, selo de incidente grave, estado em texto com "sem responsável", contador de tarefas, "Selecionar" e "Ordenado por prazo de SLA". O HTML mantém Filtros, Salvar visão e Ver como kanban, que o Figma de 360 esconde. A altura vem das 12 linhas contra 6 no Figma. |
-| TELA-106 | `47:17896` | `47:19809` | 2472 / 2396 | 21,09% | Trilha como link de volta "Incidentes" com área de 44 px; Resumo sem Impacto, Urgência, Canal e Aberto em (ficam na aba Detalhes); editor no leiaute do `EditorNotaMovel`. O HTML mantém Atribuir e Mais ações, que o Figma de 360 não mostra. |
+| TELA-106 | `47:17896` | `47:19809` | 2496 / 2396 | 21,98% | Trilha como link de volta "Incidentes" com área de 44 px; Resumo sem Impacto, Urgência, Canal e Aberto em (ficam na aba Detalhes); editor no leiaute do `EditorNotaMovel` (`47:21957`): rótulos do controle segmentado em 12 px numa linha, aviso em 14 px em duas linhas, respiro de 8 px, e "Nota privada" numa linha no cabeçalho da nota (PEND-099). O editor ficou 24 px mais alto, como no Figma, e o que vem abaixo desce junto; daí o número maior. O HTML mantém Atribuir e Mais ações, que o Figma de 360 não mostra. |
 | TELA-108 | `52:15204` | `52:15937` | 2489 / 2211 | 11,64% |  |
-| TELA-110 | `55:16119` | `55:16856` | 1874 / 1191 | 12,51% | Quadro do Figma desenhado no G4 (P-121): sem Semana, Filtros na linha de navegação e Registrar mudança na largura toda. O HTML segue; `h1` oculto só visualmente. A altura vem da agenda e do painel de conflito. |
+| TELA-110 | `55:16119` | `55:16856` | 1786 / 1191 | 10,28% | Quadro do Figma desenhado no G4 (P-121): sem Semana, Filtros na linha de navegação e Registrar mudança na largura toda. O HTML segue; `h1` oculto só visualmente. Como no Figma (PEND-099): ícones da legenda coloridos, congelamento no título do dia ("Qui, 10/12. Congelamento: fechamento contábil") no lugar da etiqueta, título do dia em 14 px, número da mudança como código com o cartão inteiro clicável e o Comitê sem ícone. A altura vem do painel de conflito, que o Figma de 360 não mostra. |
 | TELA-111 | `55:16975` | `55:17528` | 1240 / 1258 | 15,83% | `h1` e descrição ocultos só visualmente, como no Figma. |
 | TELA-117 | `114:59079` | `114:59363` | 2303 / 2475 | 9,67% |  |
-| TELA-119 | `114:60706` | `114:60875` | 2472 / 760 | 16,85% |  |
-| TELA-120 | `114:61450` | `114:61547` | 2472 / 760 | 15,55% |  |
-| TELA-123 | `114:62023` | `114:62155` | 2472 / 872 | 7,71% |  |
+| TELA-119 | `114:60706` | `114:60875` | 2496 / 760 | 16,85% |  |
+| TELA-120 | `114:61450` | `114:61547` | 2496 / 760 | 15,55% |  |
+| TELA-123 | `114:62023` | `114:62155` | 2496 / 872 | 7,71% |  |
 | TELA-130 | `145:37438` | `145:37748` | 2387 / 918 | 15,41% |  |
-| TELA-132 | `142:57853` | `142:58761` | 2472 / 884 | 10,95% |  |
-| TELA-132 | `143:36260` | `143:36707` | 2472 / 760 | 13,93% |  |
+| TELA-132 | `142:57853` | `142:58761` | 2496 / 884 | 10,95% |  |
+| TELA-132 | `143:36260` | `143:36707` | 2496 / 760 | 13,93% |  |
 | TELA-200 | `72:14356` | `72:14971` | 2323 / 2328 | 9,93% |  |
 | TELA-226 | `83:11742` | `83:12411` | 2240 / 2189 | 10,11% |  |
 | TELA-227 | `83:12823` | `83:13164` | 2756 / 2801 | 11,2% |  |
 | TELA-228 | `83:13367` | `83:13935` | 1761 / 1744 | 11,04% |  |
 | TELA-229 | `83:14333` | `83:14657` | 900 / 936 | 31,95% | No Figma o diálogo do token fica sobre a página, com véu; o HTML o abre em tela cheia, como os outros diálogos de 360. |
-| TELA-245 | `126:22258` | `126:22630` | 1088 / 920 | 11,9% | Entregas em duas linhas por cartão (data e código com o resultado; registro e erro), como no Figma; o detalhe fica em Ver payload. O HTML mantém a trilha como link de volta e a situação da origem. |
+| TELA-245 | `126:22258` | `126:22630` | 1232 / 1060 | 11,48% | Quadro refeito pela Designer (PEND-098, P-150). Cartão em duas linhas, como no Figma: data e código com o resultado; registro ou erro com o botão terciário Ver payload de 44 px à direita, em cada cartão, com o nome "Ver payload de 04/12 10:41, código 422". Só o da entrega que falhou às 10:41 leva ao payload, como a tabela de 1280, porque o protótipo só tem esse payload; no Figma os cinco levam ao mesmo quadro. O HTML mantém a trilha como link de volta e a situação da origem, por isso é mais alto. |
+| TELA-245 | `126:23044` | `216:24514` | 1232 / 760 | 7,70% | Quadro novo (P-150): payload em tela cheia, X à direita, respiro de 24 px e Fechar, Ajustar mapeamento e Reprocessar empilhados na largura toda, o principal embaixo. Fechar e o X voltam às entregas. |
 
 - Diálogos a 360: a janela da captura tem a altura do quadro do Figma, então a altura HTML da tabela é a do documento por trás e não conta; os números ficam de 0,94% (45:13800, quadro refeito) a 16,85%, salvo 83:14333 (observação da linha).
-- Telas de página: de 9% a 16%, salvo 47:17896 (21%: o HTML mantém Atribuir e Mais ações e o editor fica abaixo do Resumo), com o HTML em geral mais alto (o texto quebra em outro ponto e alguns blocos que o Figma esconde ficam). As maiores diferenças de altura: 41:70 (12 linhas da fila contra 6 no Figma) e 55:16119 (agenda e painel de conflito).
+- Telas de página: de 9% a 16%, salvo 47:17896 (22%: o HTML mantém Atribuir e Mais ações e o editor fica abaixo do Resumo), com o HTML em geral mais alto (o texto quebra em outro ponto e alguns blocos que o Figma esconde ficam). As maiores diferenças de altura: 41:70 (12 linhas da fila contra 6 no Figma) e 55:16119 (agenda e painel de conflito).
 - Observações que faltavam no relatório anterior (parecer do G4, seção 4, item 4) estão agora nas linhas de 38:1052 (quadro de 1280 `38:813`), 39:4380, 39:4837 e 41:2796, e na nota abaixo da tabela de 360 escuro para 38:1178; as diferenças que elas descreviam (achados 6 e 7) foram corrigidas.
-- A TELA-018 a 360 aparecia com dois números (3351 px e 10,7% numa tabela, 3355 px e 10,78% na outra), de duas rodadas de captura. Nesta medida as três tabelas saem da mesma rodada: 3363 / 3227 e 10,84% no claro.
+- A TELA-018 a 360 aparecia com dois números (3351 px e 10,7% numa tabela, 3355 px e 10,78% na outra), de duas rodadas de captura. Nesta medida as três tabelas saem da mesma rodada: 3355 / 3227 e 10,75% no claro.
 - O quadro de 360 de 114:61087 e 114:61694 (avisos) não existe no Figma; os de TELA-104, 105 e 109 também não (só desktop).
 
 ### Tema escuro, 1280 px (14 quadros)
@@ -180,7 +181,7 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | Tela | Quadro 1280 claro | Quadro escuro | Altura HTML / Figma | Pixels diferentes (escuro) | Pixels diferentes (claro) |
 | --- | --- | --- | --- | --- | --- |
 | TELA-010 | `38:813` | `38:1054` | 1408 / 1405 | 1,1% | 1,13% |
-| TELA-014 | `39:4224` | `39:4381` | 1451 / 1475 | 4,72% | 4,94% |
+| TELA-014 | `39:4224` | `39:4381` | 1459 / 1483 | 4,73% | 4,95% |
 | TELA-015 | `39:5209` | `39:5407` | 1145 / 1145 | 1,22% | 1,25% |
 | TELA-015 | `75:10941` | `117:48099` | 1133 / 1167 | 2,34% | 2,33% |
 | TELA-015 | `75:11417` | `117:48195` | 1201 / 1201 | 1,25% | 1,29% |
@@ -201,24 +202,37 @@ A diferença no escuro fica na mesma ordem da do claro em todos os quadros: as v
 | Tela | Quadro 1280 claro | Quadro 360 escuro | Altura HTML / Figma | Pixels diferentes (360 escuro) | Pixels diferentes (360 claro) |
 | --- | --- | --- | --- | --- | --- |
 | TELA-010 | `38:813` | `38:1178` | 2654 / 2576 | 9,46% | 9,93% |
-| TELA-014 | `39:4224` | `39:4427` | 2165 / 2065 | 13,73% | 13,95% |
+| TELA-014 | `39:4224` | `39:4427` | 2201 / 2097 | 13,59% | 13,83% |
 | TELA-015 | `39:5209` | `39:5498` | 2091 / 2011 | 12,18% | 11,72% |
-| TELA-018 | `44:4808` | `44:5249` | 3363 / 3227 | 10,79% | 10,84% |
+| TELA-018 | `44:4808` | `44:5249` | 3355 / 3227 | 10,69% | 10,75% |
 
 - `38:1178`: a busca e o botão Buscar ficam em pilha na largura toda, como no Figma (G4, achado 6). O texto de exemplo continua cortado no HTML (campo de uma linha), onde o Figma o quebra em duas. O número subiu de 6,88% para 9,46% nesta medida; o título de boas-vindas segue maior no HTML que no Figma e desloca o que vem depois, mas não separei a contribuição de cada mudança.
 
-### Rolagem lateral em 11 larguras
+### Rolagem lateral e conteúdo fora da caixa
 
 O relatório anterior dizia "1440 e 360 px sem rolagem lateral", o que era verdade só nessas duas: de 768 a 1279 px quase todas as telas rolavam, e a TELA-226 rolava já a 1280 (parecer do G4, achado 2). Depois da PEND-081 (navegação recolhida em 64 px de 1024 a 1279, gaveta de 360 abaixo de 1024, células que quebram linha), a medida de `scrollWidth` do documento pelo Playwright, nos 63 arquivos, dá 0 arquivo com rolagem lateral em cada uma das 11 larguras: 360, 767, 768, 900, 1023, 1024, 1279, 1280, 1300, 1366 e 1440 (antes: 1 a 1280, 7 a 1024, 28 a 900 e 61 a 768). Não há quadro de 1440 no Figma para comparar (P-080).
+
+Essa medida só vê o que passa da janela. A reconferência do G4 (achado 20, PEND-097) mediu também o que sai da borda da própria caixa e achou três casos que ela não via: de 768 a cerca de 815 px, o aviso do editor de nota das telas do INC0004512 saía 39 px do tracejado (o da resposta, 66 px); a 1024, "Restaurar o exemplo" da TELA-228 saía 20 px do cartão; a 768, a etiqueta de congelamento do calendário passava 13 px. Por isso o relatório anterior estava errado ao dar a rolagem lateral como a medida de leiaute.
+
+A medida nova está no repositório, em `prototipo-html/_fonte/transbordo.mjs`, e roda as duas: o `scrollWidth` do documento e, para cada caixa com borda visível e sem rolagem nem corte próprios, todo descendente visível, e o texto de cada um, que passe mais de 1 px de algum lado da caixa.
+
+```bash
+node prototipo-html/_fonte/transbordo.mjs            # 12 larguras, claro e escuro
+node prototipo-html/_fonte/transbordo.mjs 768,1024 claro tela-106
+```
+
+Antes das correções, só a 768 e a 1024 no claro, ela acusava 83 casos: os três do parecer e outros do mesmo tipo (o botão "Enviar resposta para Carla Mendes e 1 pessoa em cópia" saía 67 px do editor a 768; o grupo "Acessos e Identidade" da linha de tarefa saía até 60 px a 768; os avisos "Em janela de congelamento" e "Conflito com CHG0000412" passavam da caixa do evento; o selo "Mudança normal" da TELA-108 a 768 e 900; "Mudança emergencial" da TELA-117 a 768; e o link de configurações solto ao lado da navegação recolhida em todas as telas do atendimento a 1024, porque um `style` em linha vencia a regra que o esconde). Correções: de 768 a 899 px o aviso do editor desce para baixo do controle segmentado, como no `EditorNotaMovel`, e o botão de enviar quebra o texto; as ações da TELA-228 quebram linha; a linha de baixo da tarefa quebra; o texto do calendário e das opções de rádio quebra com hífen (`hyphens: auto`, `lang="pt-BR"`); o selo de tipo não encolhe; o link de configurações segue a regra da navegação recolhida. Depois: 0 caso nos 63 arquivos, em 12 larguras (360, 767, 768, 815, 900, 1023, 1024, 1279, 1280, 1300, 1366 e 1440), claro e escuro, e 0 arquivo com rolagem lateral nessas mesmas larguras.
+
+Limites da medida: ela não olha caixa sem borda (um texto que passe de um bloco sem borda não aparece) nem conteúdo dentro de contêiner que rola ou corta (as abas de 360 que rolam de propósito, e texto cortado por `overflow: hidden`, ficam de fora).
 
 ## 5. Acessibilidade
 
 - HTML semântico: `header`, `nav`, `main`, `aside`, títulos em ordem, tabelas com `th` e `scope`, formulários com `label`, `fieldset` e `legend`, mensagens de erro ligadas por `aria-describedby`, região viva (`aria-live`) no aviso do formulário da TELA-014.
 - Teclado: link "Ir para o conteúdo", ordem de tabulação na ordem visual, diálogo com foco preso (`showModal`), Esc volta ao quadro anterior, conteúdo de fundo `inert`.
-- Foco visível: anel de 2 px na cor de foco com afastamento de 2 px em todo controle (handoff 4.1). O relatório anterior dizia isso, mas os campos de busca e o "Adicionar pessoa" não tinham anel (`outline:none` no próprio campo; parecer do G4, achado 1). Agora o campo embutido (`.campo-embutido`) passa o anel ao contêiner por `:focus-within`; conferido por Tab nos 63 arquivos, a 1280, claro e escuro: 222 campos focados, 0 sem anel. Para os cinco componentes sem variante de foco no Figma (PEND-043: Migalhas, Paginacao, ItemNotificacao, LinhaTarefa, EventoCalendario) vale a mesma regra geral; LinhaTarefa usa `:focus-within`. ItemNotificacao e EventoCalendario não aparecem nas telas convertidas.
+- Foco visível: anel de 2 px na cor de foco com afastamento de 2 px em todo controle (handoff 4.1). O relatório anterior dizia isso, mas os campos de busca e o "Adicionar pessoa" não tinham anel (`outline:none` no próprio campo; parecer do G4, achado 1). Agora o campo embutido (`.campo-embutido`) passa o anel ao contêiner por `:focus-within`; conferido por Tab nos 63 arquivos, a 1280, claro e escuro: 222 campos focados, 0 sem anel. Para os cinco componentes sem variante de foco no Figma (PEND-043: Migalhas, Paginacao, ItemNotificacao, LinhaTarefa, EventoCalendario) vale a mesma regra geral; LinhaTarefa e EventoCalendario (TELA-110) usam `:focus-within`, e no EventoCalendario o anel aparece no cartão inteiro, que é a área clicável. ItemNotificacao não aparece nas telas convertidas.
 - Contraste: o parecer do G4 mediu com axe-core 4.14.1 nos 63 arquivos, em 360 e 1280, claro e escuro, e nada falhou (no escuro, o menor par é `#9AA1AE` sobre `#272C36`, 5,38:1). Refiz a mesma rodada depois das correções.
 - axe-core 4.14.1 (de `node_modules`, injetado pelo Playwright) nos 63 arquivos em 360 e 1280, claro e escuro: 0 violação em 252 execuções. As oito regras que o parecer apontou (achado 8) foram corrigidas na PEND-085: nome do avatar e da marca pelo texto oculto ao leitor, com as iniciais decorativas; `dl` de um nível nas TELA-042, 106 e 228; painel das TELA-017 e 022 com a lista dentro; seletor de seção em `nav`; títulos em ordem nas TELA-013 e 110; as duas buscas da TELA-010 com nomes distintos.
-- Alvos de toque a 360 (achado 9): links da trilha com 44 px de altura (agora só o link de volta aparece); botões de remover filtro, remover anexo e fechar aviso com área de 44 px por pseudo-elemento, sem mudar o desenho. Exceção medida: os botões de remover pessoa da TELA-014 ficam a 38 px um do outro na vertical, e a área de 44 px de um encosta na do vizinho; passam o mínimo de 24 px da WCAG 2.5.8, não os 44 px do projeto.
+- Alvos de toque a 360 (achado 9): links da trilha com 44 px de altura (agora só o link de volta aparece); botões de remover filtro, remover anexo e fechar aviso com área de 44 px por pseudo-elemento, sem mudar o desenho. Os botões de remover pessoa da TELA-014, que eram a exceção (44 x 32 px de área efetiva), seguem agora o `SeletorPessoa` refeito (PEND-089, P-151): X num alvo de 32 x 32, ficha de 38 px e 12 px entre fichas nas duas direções. Medidos por `elementFromPoint` a partir do centro, dão 44 x 44 px; nos 58 alvos medidos a 360, nenhum abaixo de 44 px. O Ver payload de cada cartão da TELA-245 a 360 tem 44 px de altura.
 - Ícones: Lucide em SVG embutido com `aria-hidden`, nome acessível no botão.
 - 360 px: o botão Menu tem `aria-expanded` e `aria-controls`, Esc fecha a navegação e devolve o foco ao botão; o seletor de seção tem rótulo visível. As tabelas em cartão perdem parte da semântica de tabela (D-13).
 
@@ -232,7 +246,7 @@ O relatório anterior dizia "1440 e 360 px sem rolagem lateral", o que era verda
 
 ## 7. Premissas e pendências propostas
 
-Não editei `docs/00-controle`; estas entradas são propostas para quem mantém o controle. A situação de cada uma depois do G4 está em `docs/00-controle/pendencias.md` (PEND-051 a 055 fechadas; correções do protótipo em PEND-080 a 087).
+Não editei `docs/00-controle`; estas entradas são propostas para quem mantém o controle. A situação de cada uma depois do G4 está em `docs/00-controle/pendencias.md` (PEND-051 a 055 fechadas; correções do protótipo em PEND-080 a 087; reconferência em PEND-097 a 099, mais a PEND-089 e a PEND-098 com as decisões P-150 e P-151).
 
 - **P-080:** a medida de fidelidade da Fase 4 é feita a 1280 px, a largura dos quadros do Figma; 1440 px vale como verificação de que o layout não quebra (feita: nenhuma rolagem lateral nos 63 arquivos), não como comparação.
 - **P-081:** diálogo modal usa o `<dialog>` nativo, centralizado na janela, e o Toast fica fixo no canto inferior direito; a posição desenhada no Figma é ilustração, não requisito.
