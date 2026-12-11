@@ -124,6 +124,8 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-121 | **Calendário de mudanças em 360.** Sem `Semana` (a agenda substitui a grade); `Filtros` na linha de navegação e `Registrar mudança` na largura toda logo abaixo. | Correções do G4 no Figma (`55:16856`). |
 | P-122 | **Diálogo em 360 abre em tela cheia** (quadro de 360 x 760). | Correções do G4 no Figma (`45:13966`). |
 | P-123 | **Crachá do carrinho** segue sempre `carrinho-contagem` e `com-contagem` e some com o carrinho vazio. | Correções do G4 no Figma (`CabecalhoPortal`). |
+| P-150 | **Payload da entrega a 360.** Cada cartão da TELA-245 tem um botão "Ver payload" visível (terciário, 44 px) que abre o payload em tela cheia (`216:24514`); o cartão inteiro como link fica só como solução provisória do HTML. | Decisão de design da PEND-098 (Figma). |
+| P-151 | **Remover pessoa numa ficha.** O X tem alvo de 32 x 32 e as fichas ficam a 12 px umas das outras, o que dá 44 px de área efetiva (`SeletorPessoa`, variante `selecionado-varios`). | Decisão de design da PEND-089 (Figma). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
