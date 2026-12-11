@@ -17,6 +17,8 @@ export function criarFilasFalsas(relogio: { agora: number }) {
   const entregas: Array<{ estado: string; presa?: boolean; erro?: string }> = [];
   const modelos: ModeloAtivo[] = [];
   const webhooksEnfileirados: number[] = [];
+  /** Spec 0016: grupos do canal por id de evento (o banco decide; aqui, a fixture). */
+  const canais = new Map<number, Array<{ grupo_id: number; eventos: string[] }>>();
   let proximoId = 1;
 
   const tx: TransacaoDeDespacho = {
@@ -44,6 +46,9 @@ export function criarFilasFalsas(relogio: { agora: number }) {
     async enfileirarWebhooks(eventoId) {
       webhooksEnfileirados.push(eventoId);
       return 1;
+    },
+    async destinosDeCanal(eventoId) {
+      return canais.get(eventoId) ?? [];
     },
   };
 
@@ -99,7 +104,7 @@ export function criarFilasFalsas(relogio: { agora: number }) {
       Object.assign(execucoes[id - 1]!, { resultado, itens, detalhes, erro });
     },
   };
-  return { filas, eventos, fila, avisos, execucoes, falhas, entregas, modelos, webhooksEnfileirados };
+  return { filas, eventos, fila, avisos, execucoes, falhas, entregas, modelos, webhooksEnfileirados, canais };
 }
 
 let seq = 0;

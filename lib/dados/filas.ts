@@ -22,6 +22,7 @@
 import 'server-only';
 import postgres from 'postgres';
 import type { ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
+import type { DestinoDeCanal } from '@/lib/dominio/notificacoes/canal-teams';
 import { env } from '@/lib/env';
 import type { ExecutorSql } from './limite';
 
@@ -38,7 +39,10 @@ export type EventoReservado = {
 
 /** Uma linha nova de `fila_envios` (o banco agrupa quando couber, RN-599). */
 export type LinhaDeDespacho = {
-  canal: 'email' | 'slack' | 'teams'; destino: string; destinatario_id: string; assunto: string; corpo: string; imediato: boolean;
+  canal: 'email' | 'slack' | 'teams'; destino: string;
+  /** `null` na linha do canal de grupo (spec 0016, destino `grupo:<id>`). */
+  destinatario_id: string | null;
+  assunto: string; corpo: string; imediato: boolean;
 };
 /** Um aviso em `notificacoes_app`. */
 export type AvisoDeApp = { destinatario_id: string; titulo: string; texto: string };
@@ -61,6 +65,8 @@ export type TransacaoDeDespacho = {
   modelosAtivos(): Promise<ModeloAtivo[]>;
   /** Spec 0014: `privado.enfileirar_webhooks`, uma entrega por assinatura que assina o evento (RF-X06). */
   enfileirarWebhooks(eventoId: number): Promise<number>;
+  /** Spec 0016 (RF-Y06): `privado.destinos_de_canal`, os grupos cujo canal do Teams recebe o evento. */
+  destinosDeCanal(eventoId: number): Promise<DestinoDeCanal[]>;
 };
 
 /** A porta que os jobs usam; os testes passam uma implementação em memória. */
@@ -106,6 +112,12 @@ function transacao(sql: ExecutorSql): TransacaoDeDespacho {
     async enfileirarWebhooks(eventoId) {
       const [l] = await sql<Linha<{ r: number }>>`select privado.enfileirar_webhooks(${eventoId}) as r`;
       return Number(l?.r ?? 0);
+    },
+    async destinosDeCanal(eventoId) {
+      const [l] = await sql<Linha<{ r: Array<{ grupo_id: unknown; eventos: unknown }> }>>`
+        select privado.destinos_de_canal(${eventoId}) as r`;
+      // `bigint` dentro do jsonb volta como número; `Number` por garantia.
+      return (l?.r ?? []).map((d) => ({ grupo_id: Number(d.grupo_id), eventos: Array.isArray(d.eventos) ? d.eventos.map(String) : [] }));
     },
   };
 }
@@ -195,6 +207,8 @@ export type RepositorioSaida = {
   dadosARecifrar(versao: number, lote: number): Promise<SegredoARecifrar[]>;
   /** Spec 0016 (RF-Y03): `privado.regravar_dado_cifrado`, só se o nonce antigo ainda é o da linha. */
   regravarDadoCifrado(s: SegredoARecifrar, novo: BytesCifrados & { versao: number }): Promise<boolean>;
+  /** Spec 0016 (RF-Y07): `privado.canal_teams_para_envio`, a URL cifrada do grupo que ainda tem o canal ligado. */
+  canalTeamsParaEnvio(grupoId: number): Promise<BytesCifrados | null>;
 };
 
 /** `bytea` vai como texto `\x<hex>`, como o canal do Teams (spec 0013). */
@@ -255,6 +269,11 @@ export function criarRepositorioSaida(sql: ExecutorSql): RepositorioSaida {
         select privado.regravar_segredo(${s.tabela}, ${s.coluna}, ${s.chave}, ${emBytea(s.nonce)}::bytea,
                                         ${emBytea(novo.cifrado)}::bytea, ${emBytea(novo.nonce)}::bytea, ${novo.versao}) as r`;
       return l?.r === true;
+    },
+    async canalTeamsParaEnvio(grupoId) {
+      const [l] = await sql<Linha<{ r: { cifrado: string; nonce: string } | null }>>`
+        select privado.canal_teams_para_envio(${grupoId}) as r`;
+      return l?.r ? { cifrado: Buffer.from(l.r.cifrado, 'hex'), nonce: Buffer.from(l.r.nonce, 'hex') } : null;
     },
     async modeloDeConta(codigo) {
       const [l] = await sql<Linha<{ r: ModeloAtivo | null }>>`select privado.modelo_de_conta(${codigo}) as r`;

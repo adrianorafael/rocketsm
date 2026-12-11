@@ -6,13 +6,15 @@
  * Spec 0014: o envio conferido (lib/integracoes/http/saida.ts), a cifragem
  * de integrações e a assinatura dos webhooks de saída, para as etapas
  * `webhooks_saida` e `segredos`, e o modelo do e-mail de troca de endereço.
- * Spec 0016: a cifragem de dados para a etapa `dados_cifrados`.
+ * Spec 0016: a cifragem de dados para a etapa `dados_cifrados` e o canal do
+ * Teams por grupo (envio conferido, limite por URL no Postgres).
  */
 import 'server-only';
 import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
 import { env } from '@/lib/env';
 import { repositorioContas } from '@/lib/dados/contas';
 import { repositorioFilas, repositorioSaida } from '@/lib/dados/filas';
+import { limitador } from '@/lib/dados/limite';
 import { postarConferido } from '@/lib/integracoes/http/saida';
 import { assinarWebhook } from '@/lib/seguranca/assinatura-webhook';
 import { repositorioRetencao } from '@/lib/dados/retencao';
@@ -20,6 +22,7 @@ import { criarClienteAdmin, criarPortaContas, criarPortaLgpd, type ClienteAuthAd
 import { criarProvedorResend } from '@/lib/integracoes/email/resend';
 import type { ProvedorEmail } from '@/lib/integracoes/email/tipos';
 import { log } from '@/lib/observabilidade';
+import { criarCanalTeams } from './canal-teams';
 import type { DependenciasTique } from './tique';
 
 let email: ProvedorEmail | null | undefined;
@@ -38,11 +41,13 @@ export function dependenciasDosJobs(): DependenciasTique {
   const contas = repositorioContas();
   const saida = repositorioSaida();
   const decifrarIntegracao = (cifrado: Buffer, nonce: Buffer, aad: string) => decifrar(cifrado, nonce, aad, 'integracoes');
+  const postar = (url: string, corpo: string, cabecalhos: Record<string, string>) => postarConferido(url, corpo, cabecalhos);
   return {
     filas: repositorioFilas(), email, plano: env.FEEDSM_PLANO_VERCEL, log,
+    teams: criarCanalTeams({ saida, decifrar: decifrarIntegracao, postar, limite: limitador() }),
     webhooksSaida: {
       saida, decifrar: decifrarIntegracao, assinar: assinarWebhook,
-      postar: (url, corpo, cabecalhos) => postarConferido(url, corpo, cabecalhos),
+      postar,
       instalacao: new URL(env.NEXT_PUBLIC_SITE_URL).host,
     },
     segredos: {
