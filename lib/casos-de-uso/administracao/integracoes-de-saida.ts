@@ -21,6 +21,7 @@ import type {
   EntradaCriarWebhook, EntradaSalvarWebhook,
 } from '@/lib/dominio/integracoes/entradas-de-saida';
 import { MENSAGENS_DE_SAIDA as M } from '@/lib/dominio/integracoes/mensagens-de-saida';
+import { type EntradaDefinirGruposWebhook, LIMITE_DE_TESTE } from '@/lib/dominio/notificacoes/entradas-de-alcance';
 import { conferirUrlDeSaida } from '@/lib/dominio/integracoes/saida';
 import { aadDoSegredoDoWebhook, finalDoSegredo } from '@/lib/dominio/integracoes/webhooks-saida';
 import type { SegredoCifrado } from './configuracao';
@@ -125,4 +126,26 @@ export async function lerRegistroDeEntregas(contexto: ContextoSaida, e: { canal:
 /** Chamadas recebidas de uma origem (RF-X19). */
 export async function lerChamadasDeOrigem(contexto: ContextoSaida, e: { origemId: number; soFalhas: boolean }) {
   return contexto.dados.saida.lerChamadasDeOrigem(e.origemId, e.soFalhas);
+}
+
+// ---------------------------------------------------------------------
+// Spec 0017 (RF-Z08, RF-Z10)
+// ---------------------------------------------------------------------
+
+/** Os grupos que filtram a assinatura (RF-Z08). */
+export async function lerGruposDoWebhook(contexto: ContextoSaida, e: { id: number }) {
+  return contexto.dados.saida.lerGrupos(e.id);
+}
+
+/** Grava os grupos com a trava (RF-Z08); vazia vale todos. */
+export async function definirGruposDoWebhook(contexto: ContextoSaida, e: EntradaDefinirGruposWebhook) {
+  return contexto.dados.saida.definirGrupos(e.id, e.atualizadoEm, e.grupos, contexto.idCorrelacao);
+}
+
+/** Evento de teste com carga sintética (RF-Z10), 5 por hora por pessoa (junto do teste do modelo). */
+export async function enviarEventoDeTesteDoWebhook(contexto: ContextoSaida, e: { id: number }) {
+  if (!(await contexto.dados.limite.permitir(LIMITE_DE_TESTE, contexto.usuarioId))) {
+    return falha(new ErroDeDominio('limite_de_taxa', M.limiteDeTeste));
+  }
+  return contexto.dados.saida.enviarEventoTeste(e.id, contexto.idCorrelacao);
 }

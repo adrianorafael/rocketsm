@@ -15,6 +15,10 @@ export const MENSAGENS_DE_SAIDA = {
   entregaNaoReenviavel: 'Esta entrega está em andamento. Aguarde o resultado antes de reenviar.',
   intervalo: 'Informe um intervalo válido de até 30 dias.',
   origemNaoEncontrada: 'Esta origem não existe mais.',
+  /** Spec 0017 (RF-Z08, RF-Z10). */
+  gruposInvalidos: 'Escolha até 50 grupos que existam.',
+  webhookInativo: 'Ative o webhook antes de enviar um evento de teste.',
+  limiteDeTeste: 'Você já enviou 5 testes na última hora. Tente de novo mais tarde.',
   conflito: 'Outra pessoa alterou esta configuração. Recarregue para ver a versão atual.',
   semPermissao: 'Você não pode fazer esta mudança.',
   entradaInvalida: 'Confira os campos destacados.',

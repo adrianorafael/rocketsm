@@ -282,6 +282,33 @@ export function criarRepositorioSaida(sql: ExecutorSql): RepositorioSaida {
   };
 }
 
+/** O que a etapa `resumos_email` fez (`privado.gerar_resumos_email`, spec 0017). */
+export type ContagemDeResumos = { resumos: number; resumidas: number; suprimidas: number };
+
+/** As operações da spec 0017 no tique: o resumo por hora e o canal com problema. */
+export type RepositorioResumos = {
+  /** RF-Z03: junta as linhas `retida` das horas já fechadas num resumo por endereço e hora. */
+  gerarResumosEmail(agora: Date): Promise<ContagemDeResumos>;
+  /** RF-Z12: marca o e-mail do destinatário da linha em `dead_letter`; `false` se a linha não cabe. */
+  marcarCanalComProblema(envioId: number, codigo: string): Promise<boolean>;
+};
+
+/** Liga o repositório da spec 0017 a uma conexão. */
+export function criarRepositorioResumos(sql: ExecutorSql): RepositorioResumos {
+  return {
+    async gerarResumosEmail(agora) {
+      const [l] = await sql<Linha<{ r: Record<string, unknown> | null }>>`
+        select privado.gerar_resumos_email(${agora.toISOString()}::timestamptz) as r`;
+      const n = (k: string) => Number(l?.r?.[k] ?? 0);
+      return { resumos: n('resumos'), resumidas: n('resumidas'), suprimidas: n('suprimidas') };
+    },
+    async marcarCanalComProblema(envioId, codigo) {
+      const [l] = await sql<Linha<{ r: boolean }>>`select privado.marcar_canal_com_problema(${envioId}, ${codigo.slice(0, 60)}) as r`;
+      return l?.r === true;
+    },
+  };
+}
+
 let conexao: ConexaoSql | undefined;
 function conexaoDosJobs(): ConexaoSql {
   conexao ??= postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ConexaoSql;
@@ -305,4 +332,12 @@ let saida: RepositorioSaida | undefined;
 export function repositorioSaida(): RepositorioSaida {
   saida ??= criarRepositorioSaida(conexaoDosJobs());
   return saida;
+}
+
+let resumos: RepositorioResumos | undefined;
+
+/** O repositório da spec 0017, sobre a mesma conexão dos jobs. */
+export function repositorioResumos(): RepositorioResumos {
+  resumos ??= criarRepositorioResumos(conexaoDosJobs());
+  return resumos;
 }
