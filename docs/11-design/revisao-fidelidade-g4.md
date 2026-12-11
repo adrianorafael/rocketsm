@@ -466,3 +466,46 @@ Texto proposto para o controle (não editei `docs/00-controle`):
 | PEND-090 | Conteúdo fora da caixa de 768 a 1024 px: aviso da nota privada e da resposta no editor do INC0004512 (768 a 815 px), "Restaurar o exemplo" da TELA-228 (1024 px), etiqueta de congelamento do calendário (768 px) | G4, reconferência, achado 20 | Aviso de privacidade fora do editor em tablet | Antes da spec da TELA-106 |
 | PEND-091 | TELA-245 a 360: caminho para o payload (cartão clicável ou Ver payload visível), no Figma `126:22630` e no HTML | G4, reconferência, achado 21 | Passo 4 da J-04 inalcançável a 360 | Antes da spec da TELA-245 |
 | PEND-092 | 360 da TELA-106 e do calendário: rótulos numa linha, ícones da legenda coloridos, congelamento no título do dia, número da mudança como código | G4, reconferência, achado 22 | Fidelidade visual | Próximo passe do protótipo |
+
+## 8. Segunda reconferência
+
+- Data: 11/12/2026, sobre o `118f703`. O autor corrigiu nos commits `d2cfd5d` a `acfb084`. A Designer decidiu a PEND-089 e a PEND-098 no Figma em `13d7570` (P-150 e P-151).
+- Método: scripts meus, fora do repositório. Rodei o `_fonte/transbordo.mjs` do autor só para comparar com os meus resultados. Recapturei do Figma os quadros `126:22630`, `216:24514`, `55:16856`, `47:19809` e `39:4380`. Nada instalado; HTML, Figma e `docs/00-controle` sem edição.
+
+### 8.1 Resultado por pendência
+
+| Pendência | Situação | Evidência |
+| --- | --- | --- |
+| PEND-097, conteúdo fora da caixa (achado 20) | **Confirmada** | Rodei o meu script de caixa com borda nos 63 arquivos, claro e escuro, em 13 larguras (360, 767, 768, 800, 820, 900, 1023, 1024, 1100, 1279, 1280, 1366 e 1440): 0 caso. O `scrollWidth` do documento dá 0 nas 11 larguras e nos dois temas. Para cobrir o limite que o autor declara (caixa sem borda), medi também sobreposição de texto com texto em 7 larguras. Os únicos casos são texto cortado com reticências (`.truncar` na fila e na visão geral) e rótulos ocultos ao leitor, que não aparecem na tela. O `transbordo.mjs` do autor também dá 0 nas 12 larguras e nos dois temas |
+| PEND-098, payload a 360 (achado 21) | **Confirmada** | Os cartões seguem `126:22630` (11,48%) e o payload segue `216:24514` (7,70%), em tela cheia. Os dois números são iguais aos do relatório. Cliquei a 360 os 7 "Ver payload" (5 na TELA-245 de entregas, 2 na de falhas), nos dois temas. Cada um tem 102 x 44 px e abre `tela-245-payload.html` em diálogo, com o tema mantido. Por teclado, Enter abre e Esc volta às entregas. A J-04 inteira passa a 360 por clique (6 de 6 passos), e os seis fluxos a 1280 também. A 360, a J-03 para no item "Aprovações" da navegação lateral, que fica no menu: é limite do meu script, não do protótipo |
+| PEND-089, alvos da TELA-014 | **Confirmada** | No `SeletorPessoa`, as fichas têm 38 px e 12 px entre si (passo de 50 px), e o X fica num alvo de 32 x 32 encostado na borda direita da ficha, como em `216:43047` a `216:43050`. A área efetiva a 360, medida por `elementFromPoint` a partir do centro, dá 44 x 44 px nos três botões |
+| PEND-099, calendário e TELA-106 a 360 (achado 22) | **Confirmada** | Calendário (`55:16856`, 10,28%, antes 12,51%): congelamento no título do dia, número da mudança como código, legenda com ícones na cor do tom e o cartão inteiro clicável. Testei pelo centro e pelos cantos dos 6 cartões. TELA-106 (`47:19809`): "Resposta ao solicitante" e "Nota privada" numa linha só, no editor e no cabeçalho das notas |
+| PEND-087, relatório de fidelidade | **Confirmada** | O `fidelidade-fase-4.md` agora só afirma o que conferi. Saiu a frase falsa sobre o Ver payload. Os números de `126:22630` e `216:24514` batem com os meus. A medida por caixa está descrita com os seus limites. Os alvos do `SeletorPessoa` e os 44 px do Ver payload estão certos. Uma ressalva de leitura: os 44 x 44 px das fichas valem a 360; a 1280, a área é a da caixa, 32 x 32, que é o que o handoff pede fora do toque |
+| Regressão | Nenhuma | axe-core 4.14.1 nos 63 arquivos, em 1280 e 360, claro e escuro: 0 violação. Tab nos 63 arquivos em 1280 claro, 1024 claro, 768 escuro e 360 escuro (1.420, 1.398, 948 e 898 paradas): todo controle muda ao receber o foco. A única "falha" do script é o link de pulo, que serviu de ponto de partida, como na seção 7 |
+
+### 8.2 Foco por Tab no cartão do calendário
+
+- A 360 nos dois temas e a 1280, o Tab passa pelos seis cartões, um por vez: o número da mudança é o único focável de cada cartão e o link cobre o cartão todo.
+- **Achado 23 (baixa): dois anéis no mesmo cartão.** O link do número tem o seu anel de 2 px e o cartão ganha outro, por `.evento-calendario:focus-within`. Aparecem os dois ao mesmo tempo, a 360 e a 1280 (captura do CHG0000405 no escuro).
+  - Correção: um anel só, o do cartão, porque o link cobre o cartão inteiro. Tirar o anel do link dentro de `.evento-calendario`.
+
+### 8.3 Diferenças baixas que sobram (para o próximo passe, sem nova pendência obrigatória)
+
+- **Achado 24 (baixa):**
+  - `216:24514`: a faixa de erro do payload tem o X de fechar no Figma; no HTML não tem.
+  - `39:4380` e TELA-014: no Figma, a ficha de pessoa é preenchida e sem contorno, e "Adicionar pessoa" fica na mesma linha da última ficha. No HTML, a ficha tem contorno escuro e o campo vai para uma linha nova.
+  - `55:16856`: os ícones da legenda têm a cor certa, mas traço mais fino e tom mais claro que no Figma.
+
+### 8.4 Veredito
+
+**Aprovado com ressalvas, só baixas abertas.** As pendências PEND-087, 089, 097, 098 e 099 estão confirmadas. Não há achado alto nem médio aberto no HTML. Nenhum achado bloqueia a revisão humana do G4. Os achados 23 e 24 são baixos e cabem no próximo passe do protótipo.
+
+Texto proposto para o controle (não editei `docs/00-controle`):
+
+- **Fechar** PEND-087, 089, 097, 098 e 099: "confirmada pela revisora do G4 na segunda reconferência (seção 8 do parecer)".
+- **Linha G4, coluna de observação:** acrescentar "Segunda reconferência em 11/12/2026 (seção 8): PEND-087, 089, 097, 098 e 099 confirmadas; só baixas abertas (achados 23 e 24)".
+- **Nova pendência**, com o próximo número livre:
+
+| ID | Item | Origem | Impacto | Quando |
+| --- | --- | --- | --- | --- |
+| PEND-1xx | Um anel de foco só no cartão do calendário; X na faixa de erro do payload de 360; ficha de pessoa sem contorno e "Adicionar pessoa" na linha da última ficha; traço dos ícones da legenda do calendário | G4, segunda reconferência, achados 23 e 24 | Visual | Próximo passe do protótipo |
