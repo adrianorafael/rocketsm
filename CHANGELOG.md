@@ -21,6 +21,14 @@ tag do Git.
 - `docs/11-design/fidelidade-fase-4.md` com a medida refeita depois das correções e os pontos que o parecer do G4 apontou (PEND-087); frase do `data-interacao` no `prototipo-html/README.md`.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
+- Portal do solicitante, ressalvas da revisão das telas da spec 0015 (`docs/11-design/revisao-telas-0015.md`):
+  - foco no `h1` depois que o conteúdo da rota nova substitui o esqueleto do `loading.tsx`, na categoria, no item, em Minhas solicitações e no início; a gaveta do menu fecha na troca de rota (PEND-160);
+  - textos dos estados que têm quadro no Figma: carrinho vazio com o título da página, Minhas solicitações vazia por aba, com erro e carregando no próprio segmento, categoria vazia e com erro; sai "Pedir para outra pessoa chega numa próxima versão do portal." (PEND-161);
+  - link "Política de privacidade" no rodapé, para a nova `/politica-de-privacidade`, sem sessão e com texto mínimo provisório (RNF-046, PEND-162);
+  - erro de envio do carrinho pede remover a linha e pedir de novo, com "Pedir de novo" na linha marcada (PEND-163);
+  - "Ir para o início" no 404 e no erro da raiz, para a nova `/`, que abre o portal padrão que a pessoa alcança (SD-027 reduzida, PEND-164);
+  - "Acompanhar o pedido" leva a Minhas solicitações até a TELA-018 (PEND-165);
+  - migalha do item com a categoria, faixa de erro do formulário acima dele com o X, concordância da linha indisponível e da confirmação, subtítulo do início (PEND-166).
 
 ## [0.14.0] - 2026-12-11
 
