@@ -61,3 +61,15 @@ describe('cifragem (ADR 0023)', () => {
     expect(c.decifrarCom([Buffer.alloc(32, 7)], Buffer.alloc(10), s.nonce, AAD)).toBeNull();
   });
 });
+
+describe('número da chave (spec 0014, RF-X10)', () => {
+  test('integrações grava o número do ambiente; dados fica na 1', async () => {
+    vi.resetModules();
+    aplicarAmbiente(vi.stubEnv, { FEEDSM_VERSAO_CHAVE_INTEGRACOES: '3' });
+    const m = await import('@/lib/cifragem');
+    expect(m.versaoAtual('integracoes')).toBe(3);
+    expect(m.cifrar('x', AAD, 'integracoes').versao).toBe(3);
+    expect(m.cifrar('x', AAD, 'dados').versao).toBe(1);
+    expect(c.versaoAtual('integracoes')).toBe(1);
+  });
+});

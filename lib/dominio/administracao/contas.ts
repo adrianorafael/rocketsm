@@ -3,18 +3,13 @@
  * confirmação da troca de endereço, mandado pelo provedor da instalação ao
  * novo endereço. O link vem do Auth; o domínio só monta o texto. Domínio
  * puro (SD-005).
+ *
+ * Spec 0014 (PEND-073): o texto é o do modelo `conta_troca_email`, editável
+ * pelo administrador; este é o de fábrica, usado sem modelo ativo.
  */
+import { mensagemDeConta } from '@/lib/dominio/notificacoes/modelos';
 
-/** Assunto e corpo do e-mail de confirmação da troca (texto simples, sem HTML). */
+/** Assunto e corpo do e-mail de confirmação da troca pelo texto de fábrica (texto simples, sem HTML). */
 export function mensagemDeTrocaDeEmail(link: string): { assunto: string; texto: string } {
-  return {
-    assunto: 'Confirme o seu novo e-mail no FeedSM',
-    texto: [
-      'A administração do FeedSM pediu a troca do e-mail da sua conta para este endereço.',
-      '',
-      `Para confirmar, abra o link: ${link}`,
-      '',
-      'Até a confirmação, o e-mail antigo continua valendo. Se você não esperava esta mensagem, ignore-a.',
-    ].join('\n'),
-  };
+  return mensagemDeConta(undefined, link);
 }

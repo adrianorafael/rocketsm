@@ -6,9 +6,11 @@
  * linha não decifra). Duas finalidades, duas chaves: `integracoes`
  * (FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES) e `dados` (FEEDSM_CHAVE_DADOS).
  *
- * Rotação (CTRL-019): a chave `..._ANTERIOR` só lê. Enquanto o job
- * `recifrar_segredos` não existe, toda gravação usa a versão 1 e a leitura
- * tenta a chave atual e depois a anterior.
+ * Rotação (CTRL-019): a chave `..._ANTERIOR` só lê. Toda gravação de
+ * integrações leva o número da chave atual (`FEEDSM_VERSAO_CHAVE_INTEGRACOES`,
+ * padrão 1; spec 0014, RF-X10), a leitura tenta a chave atual e depois a
+ * anterior, e a etapa `segredos` do tique recifra o que tem número menor
+ * (lib/casos-de-uso/jobs/segredos.ts).
  *
  * Só no servidor: a chave nunca chega ao navegador nem ao banco. API de
  * `node:crypto` conferida em @types/node (crypto.d.ts):
@@ -22,8 +24,13 @@ import { env } from '@/lib/env';
 const ALGORITMO = 'aes-256-gcm';
 export const TAMANHO_DO_NONCE = 12;
 export const TAMANHO_DA_ETIQUETA = 16;
-/** A versão gravada com o texto cifrado até o job de rotação numerar as trocas. */
+/** A versão de quem não numera a chave (a finalidade `dados` e o padrão de `integracoes`). */
 export const VERSAO_ATUAL = 1;
+
+/** O número da chave atual da finalidade. */
+export function versaoAtual(finalidade: Finalidade): number {
+  return finalidade === 'integracoes' ? env.FEEDSM_VERSAO_CHAVE_INTEGRACOES ?? VERSAO_ATUAL : VERSAO_ATUAL;
+}
 
 export type Finalidade = 'integracoes' | 'dados';
 
@@ -73,7 +80,7 @@ function chavesDe(finalidade: Finalidade): { atual: Buffer; anterior: Buffer | n
 
 /** Cifra com a chave atual da finalidade. */
 export function cifrar(texto: string, aad: string, finalidade: Finalidade): Cifrado {
-  return { ...cifrarCom(chavesDe(finalidade).atual, texto, aad), versao: VERSAO_ATUAL };
+  return { ...cifrarCom(chavesDe(finalidade).atual, texto, aad), versao: versaoAtual(finalidade) };
 }
 
 /**

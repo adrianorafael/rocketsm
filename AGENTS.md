@@ -99,6 +99,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Segredo recuperável (URL do Teams e os próximos) só por `lib/cifragem.ts` (ADR 0023): AAD `<tabela>:<coluna>:<id>`, bytes para a RPC como `\x<hex>` (a verificar num projeto), versão 1 até o job `recifrar_segredos`. A RPC grava cifrado, nonce, versão e os quatro últimos caracteres; nenhuma devolve o valor, e as colunas ficam fora do grant de leitura.
 - Fato que decide segurança no banco nunca vem de parâmetro de quem chama, nem de administrador: a Data API aceita qualquer valor. O "permite demonstração" do checklist de go-live é `instalacao.permite_demo` (sem grant para a sessão, gravado no provisionamento como `demo_dedicada`); `p_permite_demo` das RPCs ficou só por R10, sem efeito (CFG12, Prova 16).
 - `qa/banco/configuracao.sql` roda por último: conclui o go-live, que muda a instalação para sempre. Arquivo novo do ensaio entra antes dele.
+- As regras de saída (spec 0014) têm duas portas: o destino do webhook e o IP reservado em `lib/dominio/integracoes/saida.ts` e `lib/dominio/enderecos.ts` e em `privado.url_de_saida_invalida` e `ip_reservado`; o modelo de mensagem em `lib/dominio/notificacoes/modelos.ts` e em `privado.modelo_invalido`. Provadas pelas mesmas fixtures (`tests/fixtures/saida-casos.json`, lidas por `tests/unit/saida-paridade.test.ts` e por `qa/banco/saida.sql` SAI01). O TypeScript confere a URL já normalizada pelo `URL` do WHATWG; o SQL, a forma normalizada. Os gatilhos `trg_webhooks_saida_conferir` (Prova 17) e `trg_modelos_mensagem_conferir` valem também para o dono.
+- O AAD do segredo do webhook de saída é `webhooks_saida:segredo_cifrado:<identificador>`, um UUID gerado pela Server Action antes do insert (o id só existe depois), e o segredo anterior da rotação usa o mesmo AAD. Coluna cifrada nova entra no `switch` exaustivo de `aadDoSegredo` (`lib/casos-de-uso/jobs/segredos.ts`) e em `privado.segredos_a_recifrar` e `regravar_segredo`, juntos.
+- O destino do webhook passa pelo DNS só no servidor: `conferirDestino` na Server Action e `postarConferido` (`lib/integracoes/http/saida.ts`) a cada entrega, com a conexão fixada no endereço conferido pela opção `lookup` de `https.request`. Nunca use `fetch` para destino que veio do administrador.
+- Entrega reservada que o prazo do tique não alcançou volta com `concluir_entrega_webhook(..., 'devolvida', ...)`: sem gastar a tentativa e sem contar falha seguida. As funções dos jobs usam a mesma conexão (`conexaoDosJobs()` em `lib/dados/filas.ts`).
+- Fixture JSON com IP de faixa reservada (o `scan-secrets.sh` acusa IPv4 privado no conteúdo staged) leva o campo `"nota": "scan-secrets:allow (motivo)"` na mesma linha do objeto: um objeto por linha em `tests/fixtures/saida-casos.json`.
 
 ## Comandos
 
@@ -108,8 +113,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1832 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # dezesseis provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 2017 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # dezessete provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

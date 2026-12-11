@@ -22,6 +22,30 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.13.0] - 2026-12-11
+
+### Adicionado
+- Webhooks de saída no servidor, ainda sem tela (spec 0014): criar, editar, ativar e desativar a assinatura com eventos da lista fechada e filtro por tipo de registro; segredo gerado no servidor, cifrado com `lib/cifragem.ts` e mostrado uma única vez, com "segredo terminado em"; "Gerar novo segredo" com o anterior assinando junto por 24 horas (`X-FeedSM-Assinatura: v1=<nova>,v1=<antiga>`); últimas entregas sem a carga, reenvio de uma entrega e das `dead_letter` de um intervalo de até 30 dias, com a carga refeita no banco e o mesmo `id_evento`.
+- Etapa `webhooks_saida` do tique: o despacho enfileira uma entrega por assinatura ativa com a projeção pública do registro (número, tipo, título, estado, prioridade, grupo, código de resolução, data); a etapa assina com HMAC-SHA256 sobre `v1:<timestamp>:<corpo>`, repete 408, 429, 5xx, tempo e rede pela escada de 1 min a 24 h com variação e `Retry-After`, e trata 3xx, 4xx e destino não público como falha definitiva. Vinte falhas seguidas, ou 72 horas sem sucesso, desativam a assinatura e avisam os administradores no app e por e-mail.
+- Modelos de mensagem por evento e canal, com texto de fábrica e "Restaurar", variáveis da lista fechada (`registro.numero`, `registro.tipo`, `registro.titulo`, `registro.estado`, `registro.prioridade`, `evento.frase`, `link`) e prévia com registro de exemplo. O despacho usa o modelo ativo; registro sensível continua sem título e a nota privada com o texto fixo. O e-mail de troca de endereço usa o modelo `conta_troca_email` (PEND-073).
+- Regras de notificação editáveis (nome, tipo, evento, destinatários, canais), com quem desativou e quando.
+- Registro de entregas (sem assunto, corpo nem endereço) e chamadas recebidas por origem (sem corpo nem IP).
+- Etapa `segredos` do tique e `FEEDSM_VERSAO_CHAVE_INTEGRACOES` (opcional, padrão 1): a troca da chave de integrações recifra o canal do Teams e os segredos dos webhooks em lotes, sem corrida com a troca de segredo (PEND-093).
+- Casos de uso em `lib/casos-de-uso/administracao/integracoes-de-saida.ts` e `notificacoes.ts`; dezesseis Server Actions em `app/_acoes/integracoes-de-saida.ts` e `app/_acoes/notificacoes.ts`.
+
+### Segurança
+- Destino de webhook conferido contra SSRF (PEND-095): `https`, porta 443, sem credencial na URL, sem `localhost` nem IP literal reservado (IPv4, IPv6, IPv4 mapeado e NAT64), nas duas portas e num gatilho que vale também para o dono do banco (Prova 17). No cadastro e a cada entrega, todos os endereços do DNS são conferidos e a conexão é feita no endereço conferido (`lib/integracoes/http/saida.ts`), sem redirecionamento, com 10 s e 64 KB de limite.
+- Nenhuma RPC recebe ou devolve o segredo em claro; a trilha de `webhooks_saida` omite o vigente e o anterior. Nota privada, registro sensível e lote de demonstração nunca geram entrega; o modelo recusa variável que lembre nota privada ou interna, também para o dono do banco.
+
+### Migrações
+- `20261214100000_amplia_notificacoes_e_webhooks_de_saida.sql`: `webhooks_saida.identificador` (UUID com padrão, para o AAD), `segredo_final`, segredo anterior, `atualizado_em` e `ativado_em`; `regras_notificacao.atualizado_em`, `desativada_em` e `desativada_por`; `modelos_mensagem.assunto_fabrica` e `corpo_fabrica`; `privado.ip_reservado`, `url_de_saida_invalida` e `modelo_invalido`; gatilho `trg_modelos_mensagem_conferir`; dezessete modelos de fábrica. Aditiva; as linhas existentes ganham os padrões.
+- `20261214100100_cria_rpcs_de_notificacoes_e_saida.sql`: as quinze RPCs públicas da spec 0014, só `authenticated`. Aditiva.
+- `20261214100200_cria_entrega_de_webhooks_e_recifragem.sql`: funções dos jobs (enfileirar, reservar, concluir, desativar por falhas, modelos, recifragem), sem execução para `anon` nem `authenticated`. Aditiva; nenhuma função existente recriada.
+- `20261214100300_protege_destino_de_webhook.sql`: gatilho `trg_webhooks_saida_conferir`. Um destino antigo fora da regra continua lendo, mas não é regravado fora dela. Aditiva.
+
+### Testes
+- 72 arquivos e 1346 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/enderecos.ts` incluído. Ensaio do banco com 52 migrações e 2017 verificações (185 de `qa/banco/saida.sql`). Prova 17 nova.
+
 ## [0.12.0] - 2026-12-11
 
 ### Adicionado

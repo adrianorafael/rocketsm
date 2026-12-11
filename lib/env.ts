@@ -82,6 +82,14 @@ const EsquemaServidor = z.object({
   // Cifragem (ADR 0023).
   FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES: CHAVE_32_BYTES,
   FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR: CHAVE_32_BYTES.optional(),
+  // Número da chave atual de integrações (spec 0014, RF-X10): sobe a cada
+  // rotação; a etapa `segredos` do tique recifra o que tem número menor.
+  FEEDSM_VERSAO_CHAVE_INTEGRACOES: z
+    .string()
+    .regex(/^[1-9][0-9]{0,4}$/, 'precisa ser um inteiro de 1 a 32767')
+    .transform(Number)
+    .refine((n) => n <= 32_767, 'precisa ser um inteiro de 1 a 32767')
+    .optional(),
   FEEDSM_CHAVE_DADOS: CHAVE_32_BYTES,
   FEEDSM_CHAVE_DADOS_ANTERIOR: CHAVE_32_BYTES.optional(),
 

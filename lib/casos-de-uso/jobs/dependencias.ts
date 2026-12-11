@@ -1,13 +1,19 @@
 /**
- * Dependências reais dos jobs (specs 0005, 0008, 0011 e 0012): repositórios sobre `POSTGRES_URL`,
+ * Dependências reais dos jobs (specs 0005, 0008, 0011, 0012 e 0014): repositórios sobre `POSTGRES_URL`,
  * provedor de e-mail só quando a chave e o remetente existem (sem eles, nada
  * vai à rede), o adaptador do Auth Admin e do Storage (`lib/supabase/admin.ts`,
  * com a secret key) e o log da aplicação. Só as portas de entrada importam daqui.
+ * Spec 0014: o envio conferido (lib/integracoes/http/saida.ts), a cifragem
+ * de integrações e a assinatura dos webhooks de saída, para as etapas
+ * `webhooks_saida` e `segredos`, e o modelo do e-mail de troca de endereço.
  */
 import 'server-only';
+import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
 import { env } from '@/lib/env';
 import { repositorioContas } from '@/lib/dados/contas';
-import { repositorioFilas } from '@/lib/dados/filas';
+import { repositorioFilas, repositorioSaida } from '@/lib/dados/filas';
+import { postarConferido } from '@/lib/integracoes/http/saida';
+import { assinarWebhook } from '@/lib/seguranca/assinatura-webhook';
 import { repositorioRetencao } from '@/lib/dados/retencao';
 import { criarClienteAdmin, criarPortaContas, criarPortaLgpd, type ClienteAuthAdmin } from '@/lib/supabase/admin';
 import { criarProvedorResend } from '@/lib/integracoes/email/resend';
@@ -29,13 +35,25 @@ export function dependenciasDosJobs(): DependenciasTique {
   // tique, e só as etapas `retencao` e `contas` o recebem.
   admin ??= criarClienteAdmin();
   const contas = repositorioContas();
+  const saida = repositorioSaida();
+  const decifrarIntegracao = (cifrado: Buffer, nonce: Buffer, aad: string) => decifrar(cifrado, nonce, aad, 'integracoes');
   return {
     filas: repositorioFilas(), email, plano: env.FEEDSM_PLANO_VERCEL, log,
+    webhooksSaida: {
+      saida, decifrar: decifrarIntegracao, assinar: assinarWebhook,
+      postar: (url, corpo, cabecalhos) => postarConferido(url, corpo, cabecalhos),
+      instalacao: new URL(env.NEXT_PUBLIC_SITE_URL).host,
+    },
+    segredos: {
+      saida, versaoAtual: versaoAtual('integracoes'), decifrar: decifrarIntegracao,
+      cifrar: (texto, aad) => cifrar(texto, aad, 'integracoes'),
+    },
     retencao: { retencao: repositorioRetencao(), porta: criarPortaLgpd(admin) },
     contas: {
       contas,
       porta: criarPortaContas(admin, {
         contaPorEmail: (e) => contas.contaPorEmail(e), email, site: env.NEXT_PUBLIC_SITE_URL,
+        modeloDeConta: (codigo) => saida.modeloDeConta(codigo),
       }),
     },
   };

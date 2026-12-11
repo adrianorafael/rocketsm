@@ -1,0 +1,265 @@
+{
+  "_comentario": "Spec 0014: fixtures compartilhadas por tests/unit/saida-paridade.test.ts e qa/banco/saida.sql (SAI01). As URLs já estão na forma normalizada do URL do WHATWG (href), que é a que vai ao banco. Texto longo vai como { repetir, vezes }.",
+  "urls": [
+    {"nome":"pública com caminho","url":"https://hooks.exemplo.com.br/entrada?x=1","motivo":null},
+    {"nome":"pública só host","url":"https://hooks.exemplo.com.br/","motivo":null},
+    {"nome":"IPv4 público","url":"https://8.8.8.8/hook","motivo":null},
+    {"nome":"IPv6 público","url":"https://[2606:4700::1111]/hook","motivo":null},
+    {"nome":"IPv6 mapeado público","url":"https://[::ffff:808:808]/","motivo":null},
+    {"nome":"vazia","url":"","motivo":"vazia"},
+    {"nome":"só espaços","url":"   ","motivo":"vazia"},
+    {"nome":"longa","url":"https://hooks.exemplo.com.br/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","motivo":"longa"},
+    {"nome":"espaço no meio","url":"https://hooks.exemplo .com.br/","motivo":"malformada"},
+    {"nome":"sem esquema","url":"hooks.exemplo.com.br/entrada","motivo":"malformada"},
+    {"nome":"http","url":"http://hooks.exemplo.com.br/","motivo":"protocolo"},
+    {"nome":"ftp","url":"ftp://hooks.exemplo.com.br/","motivo":"protocolo"},
+    {"nome":"com usuário","url":"https://fulano\u0040hooks.exemplo.com.br/","motivo":"credencial"},
+    {"nome":"com usuário e senha","url":"https://a:b\u0040hooks.exemplo.com.br/","motivo":"credencial"},
+    {"nome":"porta 8443","url":"https://hooks.exemplo.com.br:8443/","motivo":"porta"},
+    {"nome":"porta 80","url":"https://hooks.exemplo.com.br:80/","motivo":"porta"},
+    {"nome":"localhost","url":"https://localhost/","motivo":"host"},
+    {"nome":"subdomínio de localhost","url":"https://api.localhost/","motivo":"host"},
+    {"nome":"rótulo único","url":"https://intranet/","motivo":"host"},
+    {"nome":"sublinhado no host","url":"https://hooks_saida.exemplo.com.br/","motivo":"host"},
+    {"nome":"loopback IPv4","url":"https://127.0.0.1/","motivo":"ip_reservado"},
+    {"nome":"faixa 10/8","url":"https://10.1.2.3/","motivo":"ip_reservado","nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"nome":"faixa 172.16/12","url":"https://172.20.0.1/","motivo":"ip_reservado","nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"nome":"faixa 192.168/16","url":"https://192.168.1.1/","motivo":"ip_reservado","nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"nome":"enlace local IPv4 (metadados de nuvem)","url":"https://169.254.169.254/latest","motivo":"ip_reservado"},
+    {"nome":"CGNAT","url":"https://100.64.0.1/","motivo":"ip_reservado"},
+    {"nome":"documentação 203.0.113","url":"https://203.0.113.7/","motivo":"ip_reservado"},
+    {"nome":"multicast","url":"https://224.0.0.1/","motivo":"ip_reservado"},
+    {"nome":"zero","url":"https://0.0.0.0/","motivo":"ip_reservado"},
+    {"nome":"loopback IPv6","url":"https://[::1]/","motivo":"ip_reservado"},
+    {"nome":"não especificado IPv6","url":"https://[::]/","motivo":"ip_reservado"},
+    {"nome":"único local IPv6","url":"https://[fd00::1]/","motivo":"ip_reservado"},
+    {"nome":"enlace local IPv6","url":"https://[fe80::1]/","motivo":"ip_reservado"},
+    {"nome":"multicast IPv6","url":"https://[ff02::1]/","motivo":"ip_reservado"},
+    {"nome":"documentação IPv6","url":"https://[2001:db8::1]/","motivo":"ip_reservado"},
+    {"nome":"IPv4 mapeado loopback","url":"https://[::ffff:7f00:1]/","motivo":"ip_reservado"},
+    {"nome":"NAT64 com privado","url":"https://[64:ff9b::a00:1]/","motivo":"ip_reservado"}
+  ],
+  "ips": [
+    {"ip":"8.8.8.8","reservado":false},
+    {"ip":"1.1.1.1","reservado":false},
+    {"ip":"200.160.2.3","reservado":false},
+    {"ip":"172.32.0.1","reservado":false},
+    {"ip":"100.128.0.1","reservado":false},
+    {"ip":"198.20.0.1","reservado":false},
+    {"ip":"192.0.1.1","reservado":false},
+    {"ip":"2606:4700::1111","reservado":false},
+    {"ip":"::ffff:8.8.8.8","reservado":false},
+    {"ip":"64:ff9b::808:808","reservado":false},
+    {"ip":"0.1.2.3","reservado":true},
+    {"ip":"10.0.0.1","reservado":true,"nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"ip":"100.64.0.1","reservado":true},
+    {"ip":"100.127.255.255","reservado":true},
+    {"ip":"127.0.0.1","reservado":true},
+    {"ip":"169.254.169.254","reservado":true},
+    {"ip":"172.16.0.1","reservado":true,"nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"ip":"172.31.255.255","reservado":true,"nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"ip":"192.0.0.8","reservado":true},
+    {"ip":"192.0.2.1","reservado":true},
+    {"ip":"192.168.0.1","reservado":true,"nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"ip":"198.18.0.1","reservado":true},
+    {"ip":"198.19.255.255","reservado":true},
+    {"ip":"198.51.100.1","reservado":true},
+    {"ip":"203.0.113.1","reservado":true},
+    {"ip":"224.0.0.1","reservado":true},
+    {"ip":"239.255.255.255","reservado":true},
+    {"ip":"240.0.0.1","reservado":true},
+    {"ip":"255.255.255.255","reservado":true},
+    {"ip":"::","reservado":true},
+    {"ip":"::1","reservado":true},
+    {"ip":"::ffff:127.0.0.1","reservado":true},
+    {"ip":"::ffff:10.0.0.1","reservado":true,"nota":"scan-secrets:allow (faixa reservada, caso de teste)"},
+    {"ip":"64:ff9b::7f00:1","reservado":true},
+    {"ip":"fc00::1","reservado":true},
+    {"ip":"fdff::1","reservado":true},
+    {"ip":"fe80::1","reservado":true},
+    {"ip":"febf::1","reservado":true},
+    {"ip":"fec0::1","reservado":true},
+    {"ip":"ff02::1","reservado":true},
+    {"ip":"2001:db8::1","reservado":true},
+    {"ip":"2001:db8:ffff::1","reservado":true}
+  ],
+  "modelos": [
+    {
+      "nome": "e-mail de fábrica",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": "[{{registro.numero}}] {{evento.frase}}",
+      "corpo": "Registro: {{ registro.numero }} {{registro.titulo}}\nAbrir: {{link}}",
+      "motivo": null
+    },
+    {
+      "nome": "app sem assunto",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{evento.frase}}",
+      "motivo": null
+    },
+    {
+      "nome": "todas as variáveis",
+      "codigo": "atribuido_email",
+      "canal": "email",
+      "assunto": "x",
+      "corpo": "{{registro.numero}}{{registro.tipo}}{{registro.titulo}}{{registro.estado}}{{registro.prioridade}}{{evento.frase}}{{link}}",
+      "motivo": null
+    },
+    {
+      "nome": "conta com link",
+      "codigo": "conta_troca_email",
+      "canal": "email",
+      "assunto": "Confirme",
+      "corpo": "Abra {{link}}",
+      "motivo": null
+    },
+    {
+      "nome": "corpo vazio",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": "x",
+      "corpo": "  \n ",
+      "motivo": "corpo_vazio"
+    },
+    {
+      "nome": "corpo longo",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": {
+        "repetir": "a",
+        "vezes": 20001
+      },
+      "motivo": "corpo_longo"
+    },
+    {
+      "nome": "corpo no teto",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": {
+        "repetir": "a",
+        "vezes": 20000
+      },
+      "motivo": null
+    },
+    {
+      "nome": "assunto longo",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": {
+        "repetir": "a",
+        "vezes": 201
+      },
+      "corpo": "x",
+      "motivo": "assunto_longo"
+    },
+    {
+      "nome": "e-mail sem assunto",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": null,
+      "corpo": "x",
+      "motivo": "assunto_obrigatorio"
+    },
+    {
+      "nome": "e-mail com assunto em branco",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": "  ",
+      "corpo": "x",
+      "motivo": "assunto_obrigatorio"
+    },
+    {
+      "nome": "chave sem fechar",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "Olá {{registro.numero",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "fechamento solto",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "Olá registro.numero}}",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "chave aninhada",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{ {{link}} }}",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "chave sem par no assunto",
+      "codigo": "nota_publica_email",
+      "canal": "email",
+      "assunto": "{{link",
+      "corpo": "x",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "variável privada",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{nota_privada}}",
+      "motivo": "variavel_proibida"
+    },
+    {
+      "nome": "variável interna",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{ Registro.Interno }}",
+      "motivo": "variavel_proibida"
+    },
+    {
+      "nome": "variável desconhecida",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{registro.solicitante}}",
+      "motivo": "variavel_desconhecida"
+    },
+    {
+      "nome": "chave vazia",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "a {{ }} b",
+      "motivo": "variavel_desconhecida"
+    },
+    {
+      "nome": "maiúscula conta como outra",
+      "codigo": "nota_publica_app",
+      "canal": "app",
+      "assunto": null,
+      "corpo": "{{LINK}}",
+      "motivo": "variavel_desconhecida"
+    },
+    {
+      "nome": "conta sem link",
+      "codigo": "conta_troca_email",
+      "canal": "email",
+      "assunto": "Confirme",
+      "corpo": "Sem link",
+      "motivo": "link_obrigatorio"
+    },
+    {
+      "nome": "conta com link só no assunto",
+      "codigo": "conta_troca_email",
+      "canal": "email",
+      "assunto": "Abra {{link}}",
+      "corpo": "Sem link",
+      "motivo": null
+    }
+  ]
+}

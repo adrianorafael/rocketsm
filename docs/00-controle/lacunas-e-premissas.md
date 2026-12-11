@@ -144,6 +144,19 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-141 | **Calendário do serviço.** Fora da spec 0013 (PEND-092). | Spec 0013, divergência 18. |
 | P-150 | **Payload da entrega a 360.** Cada cartão da TELA-245 tem um botão "Ver payload" visível (terciário, 44 px) que abre o payload em tela cheia (`216:24514`); o cartão inteiro como link fica só como solução provisória do HTML. | Decisão de design da PEND-098 (Figma). |
 | P-151 | **Remover pessoa numa ficha.** O X tem alvo de 32 x 32 e as fichas ficam a 12 px umas das outras, o que dá 44 px de área efetiva (`SeletorPessoa`, variante `selecionado-varios`). | Decisão de design da PEND-089 (Figma). |
+| P-160 | Variáveis dos modelos na forma com ponto, limitadas a `registro.numero`, `registro.tipo`, `registro.titulo`, `registro.estado`, `registro.prioridade`, `evento.frase` e `link`; as demais ficam para a spec 0016. | Spec 0014, divergência 1. |
+| P-161 | Mensagens de variável: "Variável não permitida para este destinatário." para nome com `priv` ou `intern`; "Variável inexistente. Use uma das variáveis da lista." para o resto. | Spec 0014, divergência 2. |
+| P-162 | O webhook de saída usa a escada da RN-596 (sete degraus até 24 h); o e-mail segue a SD-120. | Spec 0014, divergência 3. |
+| P-163 | O AAD do segredo do webhook usa o `identificador` UUID gerado antes do insert; o segredo anterior mantém o AAD com que nasceu. | Spec 0014, divergência 4. |
+| P-164 | Falha definitiva de entrega: 3xx, 4xx (fora 408 e 429), destino não público e segredo que não decifra. | Spec 0014, divergência 5. |
+| P-165 | O mapa do outbox para o catálogo de eventos é o da divergência 6 da spec 0014. | Spec 0014, divergência 6. |
+| P-166 | Registro sensível e de lote de demonstração não geram webhook. | Spec 0014, divergência 7. |
+| P-167 | Nem o modelo nem a carga do webhook levam texto de nota. | Spec 0014, divergência 8. |
+| P-168 | Nenhuma regra de notificação de fábrica vem ligada; a decisão fica no portão (PEND-102). | Spec 0014, divergência 9. |
+| P-169 | O modelo é o do evento e do canal; `regras_notificacao.modelo_id` fica sem efeito até a spec 0016. | Spec 0014, divergência 10. |
+| P-170 | `desativada_em` e `desativada_por` ficam na regra e são limpas ao reativar. | Spec 0014, divergência 11. |
+| P-171 | O reenvio é uma tentativa a mais, sem nova escada. | Spec 0014, divergência 12. |
+| P-172 | O destino de saída aceita só a porta 443. | Spec 0014, divergência 13. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

@@ -124,6 +124,19 @@ describe('criarPortaContas: banir, desbanir, trocar e-mail e fatores (CT-V04, RF
     expect(chave).not.toContain('x.invalid');
     expect(e.enviados[1]![1]).toBe(chave);
   });
+  test('troca de e-mail usa o modelo conta_troca_email; sem ele ou com erro, o texto de fábrica (spec 0014, PEND-073)', async () => {
+    const { criarPortaContas } = await import('@/lib/supabase/admin');
+    const e = emailFalso();
+    const modelo = { codigo: 'conta_troca_email', canal: 'email', assunto: 'Confirme agora', corpo: 'Clique: {{link}}' };
+    const comModelo = criarPortaContas(clienteFalso().cliente, { contaPorEmail: async () => null, email: e.provedor, site: SITE, modeloDeConta: async () => modelo });
+    await comModelo.trocarEmail('u1', 'a', 'b');
+    expect(e.enviados[0]![0]).toMatchObject({ assunto: 'Confirme agora', texto: 'Clique: https://auth.exemplo.invalid/verify?t=1' });
+    const comErro = criarPortaContas(clienteFalso().cliente, {
+      contaPorEmail: async () => null, email: e.provedor, site: SITE, modeloDeConta: async () => { throw new Error('banco'); },
+    });
+    await comErro.trocarEmail('u1', 'a', 'b');
+    expect(e.enviados[1]![0]).toMatchObject({ assunto: 'Confirme o seu novo e-mail no FeedSM' });
+  });
   test('troca sem provedor, sem link ou com falha do envio fica na fila', async () => {
     await expect((await porta(clienteFalso().cliente)).trocarEmail('u1', 'a', 'b')).rejects.toMatchObject({ code: 'sem_provedor_de_email' });
     await expect((await porta(clienteFalso({ semLink: true }).cliente, emailFalso().provedor)).trocarEmail('u1', 'a', 'b')).rejects.toMatchObject({ code: 'sem_link' });

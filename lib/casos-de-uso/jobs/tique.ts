@@ -16,8 +16,12 @@
  * A etapa `contas` (spec 0011) entrega ao Auth os pedidos de conta e os
  * pedidos `banir` e `desbanir` (lib/casos-de-uso/jobs/contas.ts); sem o
  * repositório, fica `desligada`.
- * As etapas de outras specs (entrada de e-mail, webhooks de saída e
- * antivírus) ficam registradas como `pendente_de_spec`.
+ * A etapa `webhooks_saida` (spec 0014) entrega os webhooks de saída
+ * (lib/casos-de-uso/jobs/webhooks-saida.ts) e a etapa `segredos` recifra o
+ * que tem número de chave antigo (lib/casos-de-uso/jobs/segredos.ts); sem
+ * as dependências, ficam `desligada`.
+ * As etapas de outras specs (entrada de e-mail e antivírus) ficam
+ * registradas como `pendente_de_spec`.
  */
 import type { RepositorioFilas, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
@@ -25,6 +29,8 @@ import { processarContas, type DependenciasContas } from './contas';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
 import { enviarPendentes, type DependenciasEnvio } from './enviar';
 import { executarRetencaoDoDia, type DependenciasRetencao } from './retencao';
+import { recifrarSegredos, type DependenciasSegredos } from './segredos';
+import { entregarWebhooks, type DependenciasWebhooksSaida } from './webhooks-saida';
 
 /** O pedaço do log que os jobs usam (lib/observabilidade satisfaz). */
 export type LogDeJob = {
@@ -41,6 +47,10 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   retencao?: Pick<DependenciasRetencao, 'retencao' | 'porta'>;
   /** Spec 0011: fila de contas e porta do Auth; ausente nos testes antigos. */
   contas?: DependenciasContas;
+  /** Spec 0014: entrega dos webhooks de saída; ausente nos testes antigos. */
+  webhooksSaida?: DependenciasWebhooksSaida;
+  /** Spec 0014: recifragem dos segredos; ausente nos testes antigos. */
+  segredos?: DependenciasSegredos;
 };
 
 export type ResultadoDoTique =
@@ -50,7 +60,7 @@ export type ResultadoDoTique =
 /** Cadência do agendador por plano: 1 min no Pro, 15 min no Hobby (P-032, D-012). */
 export const CADENCIA_SEGUNDOS = { pro: 60, hobby: 900 } as const;
 /** Etapas de outras specs, registradas para o painel saber que ainda não rodam. */
-export const ETAPAS_PENDENTES = ['entradas', 'webhooks_saida', 'antivirus'] as const;
+export const ETAPAS_PENDENTES = ['entradas', 'antivirus'] as const;
 const LOTES_DE_DESPACHO = 5;
 /**
  * Idade a partir da qual uma execução do tique ainda `em_execucao` é dada como
@@ -148,6 +158,25 @@ export async function executarTique(
     await etapa('contas', () => processarContas(contas));
   } else {
     etapas.contas = { resultado: 'desligada' };
+  }
+  // Por último entre as que falam com a rede: cada entrega pode levar até 10 s.
+  const webhooksSaida = dep.webhooksSaida;
+  if (webhooksSaida) {
+    await etapa('webhooks_saida', async () => {
+      const c = await entregarWebhooks({ agora, aleatorio: dep.aleatorio, ...webhooksSaida }, { lote: 25, prazo });
+      return { itens: c.reservadas, contagem: c };
+    });
+  } else {
+    etapas.webhooks_saida = { resultado: 'desligada' };
+  }
+  const segredos = dep.segredos;
+  if (segredos) {
+    await etapa('segredos', async () => {
+      const c = await recifrarSegredos(segredos);
+      return { itens: c.recifrados, contagem: c };
+    });
+  } else {
+    etapas.segredos = { resultado: 'desligada' };
   }
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 
