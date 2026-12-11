@@ -104,6 +104,11 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - O destino do webhook passa pelo DNS só no servidor: `conferirDestino` na Server Action e `postarConferido` (`lib/integracoes/http/saida.ts`) a cada entrega, com a conexão fixada no endereço conferido pela opção `lookup` de `https.request`. Nunca use `fetch` para destino que veio do administrador.
 - Entrega reservada que o prazo do tique não alcançou volta com `concluir_entrega_webhook(..., 'devolvida', ...)`: sem gastar a tentativa e sem contar falha seguida. As funções dos jobs usam a mesma conexão (`conexaoDosJobs()` em `lib/dados/filas.ts`).
 - Fixture JSON com IP de faixa reservada (o `scan-secrets.sh` acusa IPv4 privado no conteúdo staged) leva o campo `"nota": "scan-secrets:allow (motivo)"` na mesma linha do objeto: um objeto por linha em `tests/fixtures/saida-casos.json`.
+- Função `stable` (ou a consulta de fora) no mesmo comando de um `insert`/`update` volátil não enxerga o efeito dele: no ensaio, guarde o resultado da chamada com `set_config` num comando e confira no seguinte (CAN03, CAN05).
+- O canal do Teams do grupo (spec 0016) sai pela fila com `destino = 'grupo:<id>'` e `destinatario_id` nulo. Quem recebe vem de `privado.destinos_de_canal` (eventos do grupo em `grupos.canal_eventos`, nunca nota privada, grupo inativo ou de demonstração); a URL cifrada só sai por `privado.canal_teams_para_envio` no envio. O gatilho `trg_fila_envios_conferir_canal` recusa a linha fora disso também para o dono (Prova 18). As famílias de variáveis e a renderização têm duas portas (`lib/dominio/notificacoes/modelos.ts` e `privado.variaveis_da_familia`, `renderizar_modelo`), provadas por `tests/fixtures/canais-casos.json` (`tests/unit/canais-paridade.test.ts` e `qa/banco/canais.sql` CAN01).
+- O limite do canal (3 por segundo por URL, RN-594) passa por `lib/dados/limite.ts` com a chave `sha256` da URL; sem vez, a linha volta como `sem_provedor` sem gastar tentativa.
+- Coluna cifrada com a chave de dados entra no `switch` de `aadDoDadoCifrado` (`lib/casos-de-uso/jobs/dados-cifrados.ts`) e em `privado.dados_a_recifrar` e `regravar_dado_cifrado`, juntos (etapa `dados_cifrados`, `FEEDSM_VERSAO_CHAVE_DADOS`).
+- `privado.avisar_pessoas` também enfileira e-mail (`privado.enfileirar_aviso_por_email`, modelo `aviso_conta_email`); `public.desativar_usuario` e `privado.desativar_webhook_por_falhas` foram recriadas por cópia inteira em 20261216100200: mudar uma exige partir dessa cópia. Grupo inativo recusa tarefa nova: fixture desativa o grupo depois de inserir.
 - Telas (spec 0015): a CSP bloqueia fora do `next dev` e `style-src` só aceita nonce. Nada de atributo `style` (nem `style={{...}}`), `next/image` (grava `style="color:transparent"`; use `<img>` com o `eslint-disable` explicado), `next/font` (grava `<style>` sem nonce; as fontes são `@font-face` em `app/globals.css`) nem script inline (o tema vem do cookie `feedsm-tema` lido no layout). `tests/unit/telas-tema.test.ts` recusa; o e2e conta as violações.
 - Valor visual só pelo bloco `@theme` do handoff, copiado sem mudança na seção A de `app/globals.css` (CT-T01 compara com `docs/11-design/handoff.md`); a seção B repete as variáveis do escuro sob `prefers-color-scheme`. Utilitário do Tailwind (camada `utilities`) vence a classe de `@layer components`: não ponha `contents`, `hidden` ou `flex` numa tag cujo `display` a seção C troca por media query.
 - O `error.tsx` de um segmento não pega o erro do layout do mesmo segmento, e o `notFound()` do layout sobe para a raiz: `app/error.tsx` e `app/not-found.tsx` existem para o Next não mostrar a página padrão (estilo inline, recusado pela CSP). `notFound()` numa página sob `loading.tsx` sai com status 200 e `noindex`.
@@ -120,8 +125,8 @@ npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
 NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal contra um Supabase falso (spec 0015)
-npm run db:ensaio                # migrações + 2017 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # dezessete provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 2091 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # dezoito provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

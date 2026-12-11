@@ -218,7 +218,11 @@ RF-Y11, RF-Y12 (PEND-061)
 
 ## 13. Evidências
 
-Preenchidas ao fim da implementação.
+- `npm test`: 78 arquivos e 1448 testes; `npm run test:cobertura` com `lib/dominio/**` a 100% (CT-Y01 a CT-Y05).
+- `npm run db:ensaio`: 56 migrações e 2091 verificações, 74 delas de `qa/banco/canais.sql` (CT-Y02, CT-Y06).
+- `npm run db:ensaio:regressao`: dezoito provas; a Prova 18 derruba exatamente CAN08a a CAN08g (CT-Y07).
+- Lint, typecheck, build com as variáveis falsas da CI, os quatro scanners, `npm audit --omit=dev --audit-level=critical` e a busca por travessão sem achados.
+- CT-Y08 (fluxo real do Workflows e `generateLink` num projeto) fica a verificar no preview.
 
 ## 14. Questões em aberto
 
@@ -239,7 +243,11 @@ Preenchidas ao fim da implementação.
 
 ## Desvios na implementação
 
-Nenhum até aqui.
+1. A linha do Teams que não teve vez no limite da URL volta pela mesma saída do envio sem provedor (`concluir_envio(..., 'sem_provedor', ...)` com `erro = 'limite_do_canal'` e próxima tentativa imediata) e entra na contagem `devolvidos` da etapa `envios`, sem gastar tentativa. A spec não dizia por qual saída voltava.
+2. A espera pela vez no limite (passos de 350 ms, até o prazo da etapa; sem prazo, até 5 s) ocupa o tempo do tique; o que não coube volta pelo desvio 1. Medir no preview se o volume real pede outra estratégia.
+3. As verificações do ensaio que leem o efeito de uma função volátil guardam o resultado com `set_config` num comando e conferem no seguinte (o instantâneo do Postgres não mostra o efeito no mesmo comando): CAN03 e CAN05. Armadilha registrada no `AGENTS.md`.
+4. O grupo inativo recusa tarefa nova, então a fixture do grupo inativo (CAN03f, CAN08c) desativa o grupo depois de inserir o registro.
+5. A neutralização de Markdown escapa também colchetes, então `[INC-1]` sai como `\[INC-1\]` no cartão. Se o Teams mostra a barra invertida, é a verificar no preview (CT-Y08).
 
 ## Rastreabilidade com os requisitos de produto
 
