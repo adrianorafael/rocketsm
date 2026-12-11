@@ -34,6 +34,14 @@ export const ROTAS = {
   // Página inicial padrão depois do login (RN-508, D-011) e área de administração (SD-057).
   feed: '/feed',
   administracao: '/administracao',
+  // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
+  // numérico até a coluna de slug existir (spec 0015, divergência 1).
+  portal: '/portais/[portal]',
+  'portal.categoria': '/portais/[portal]/catalogo/[categoria]',
+  'portal.item': '/portais/[portal]/itens/[item]',
+  'portal.carrinho': '/portais/[portal]/carrinho',
+  'portal.solicitacoes': '/portais/[portal]/minhas-solicitacoes',
+  'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
 } as const;
 
 /**

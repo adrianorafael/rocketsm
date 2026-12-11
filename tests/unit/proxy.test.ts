@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { aplicarAmbiente } from './apoio/ambiente';
 import { deveServirManutencao } from '@/lib/seguranca/manutencao';
-import { CABECALHO_CSP, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
+import { CABECALHO_CSP, CABECALHO_CSP_OBSERVACAO, cabecalhoCspPara, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
 import { cabecalhosDeSeguranca } from '@/next.config';
 
 vi.mock('server-only', () => ({}));
@@ -20,9 +20,9 @@ vi.mock('@/lib/supabase/proxy', () => ({
   },
 }));
 
-async function carregarProxy(manutencao: 'true' | 'false') {
+async function carregarProxy(manutencao: 'true' | 'false', extras: Record<string, string> = {}) {
   vi.resetModules();
-  aplicarAmbiente(vi.stubEnv, { FEEDSM_MANUTENCAO: manutencao });
+  aplicarAmbiente(vi.stubEnv, { FEEDSM_MANUTENCAO: manutencao, ...extras });
   return (await import('@/proxy')).proxy;
 }
 
@@ -64,6 +64,22 @@ describe('correlação e CSP no proxy (RF-F05, RF-F07)', () => {
     // O Next repassa os cabeçalhos da requisição alterada como x-middleware-request-*.
     expect(r.headers.get(`x-middleware-request-${CABECALHO_CSP}`)).toBe(csp);
     expect(r.headers.get('x-middleware-request-x-feedsm-correlacao')).toBe(id);
+  });
+
+  test('CSP bloqueia fora do next dev e só relata em desenvolvimento (spec 0015, CT-T06)', async () => {
+    expect(CABECALHO_CSP).toBe('content-security-policy');
+    expect(cabecalhoCspPara('production')).toBe(CABECALHO_CSP);
+    expect(cabecalhoCspPara('test')).toBe(CABECALHO_CSP);
+    expect(cabecalhoCspPara(undefined)).toBe(CABECALHO_CSP);
+    expect(cabecalhoCspPara('development')).toBe(CABECALHO_CSP_OBSERVACAO);
+
+    const producao = await (await carregarProxy('false', { NODE_ENV: 'production' }))(new NextRequest('https://seu-dominio.com.br/'));
+    expect(producao.headers.get('content-security-policy')).toMatch(/'nonce-/);
+    expect(producao.headers.get('content-security-policy-report-only')).toBeNull();
+
+    const dev = await (await carregarProxy('false', { NODE_ENV: 'development' }))(new NextRequest('https://seu-dominio.com.br/'));
+    expect(dev.headers.get('content-security-policy-report-only')).toMatch(/'nonce-/);
+    expect(dev.headers.get('content-security-policy')).toBeNull();
   });
 
   test('nonce diferente a cada chamada e política sem unsafe-inline nem unsafe-eval (CT-026)', () => {

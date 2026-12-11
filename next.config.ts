@@ -7,8 +7,9 @@
  * experimental.authInterrupts, 2026-12-05.
  * Nada de ignoreBuildErrors (R16).
  *
- * A CSP completa, com nonce, é escrita pelo proxy.ts em Report-Only
- * (lib/seguranca/csp.ts). Aqui fica só o frame-ancestors que já bloqueia.
+ * A CSP completa, com nonce, é escrita pelo proxy.ts (lib/seguranca/csp.ts),
+ * que bloqueia fora do `next dev` (spec 0015, RF-T14). Aqui fica só o
+ * frame-ancestors, que vale também nas respostas fora do matcher do proxy.
  *
  * Confira o resultado no preview e em produção:
  *   curl -sI https://seu-dominio.com.br | grep -iE 'content-security|strict-transport|x-content|referrer|permissions|x-powered-by'

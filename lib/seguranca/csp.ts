@@ -1,11 +1,12 @@
 /**
  * Content-Security-Policy com nonce por requisição (CTRL-022, SD-017 passo 3).
  *
- * Publicada primeiro como Content-Security-Policy-Report-Only, como manda a
- * skill (next.config.ts.template: "CSP quebra as coisas antes de proteger").
- * A troca para a chave que bloqueia fica para depois da primeira tela
- * navegada no preview (spec 0001, seção 13). O frame-ancestors que bloqueia já
- * vale hoje, pelo next.config.ts.
+ * Publicada primeiro como Content-Security-Policy-Report-Only (spec 0001,
+ * seção 13). Com as primeiras telas (spec 0015, RF-T14, ADR 0040 proposta) a
+ * política passa a BLOQUEAR fora do `next dev`: as telas não usam atributo
+ * `style`, script inline nem next/image (que injeta `style`), e o e2e
+ * (tests/e2e/portal.e2e.mjs) confere zero violações. No `next dev` continua
+ * Report-Only, porque o Next em desenvolvimento precisa de 'unsafe-eval'.
  *
  * Padrão conferido em node_modules/next/dist/docs/app/guides/content-security-policy.md
  * (next@16.5.0): o nonce exige renderização dinâmica, e o Next lê o nonce do
@@ -15,8 +16,22 @@
  * 'unsafe-eval' em script-src (mesma página da documentação).
  */
 
-/** Cabeçalho usado enquanto a política está em observação. */
-export const CABECALHO_CSP = 'content-security-policy-report-only';
+/** Cabeçalho que bloqueia: produção, preview e `next start` local. */
+export const CABECALHO_CSP = 'content-security-policy';
+
+/** Cabeçalho que só relata: `next dev`. */
+export const CABECALHO_CSP_OBSERVACAO = 'content-security-policy-report-only';
+
+/**
+ * Escolhe a chave da política pelo ambiente.
+ *
+ * @param nodeEnv - `env.NODE_ENV`, definido pelo próprio Next.
+ * @returns A chave Report-Only só em desenvolvimento; a que bloqueia no resto,
+ *   inclusive quando o valor falta (falha fechada).
+ */
+export function cabecalhoCspPara(nodeEnv: string | undefined): string {
+  return nodeEnv === 'development' ? CABECALHO_CSP_OBSERVACAO : CABECALHO_CSP;
+}
 
 /**
  * Gera um nonce imprevisível, um por requisição.

@@ -157,6 +157,17 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-170 | `desativada_em` e `desativada_por` ficam na regra e são limpas ao reativar. | Spec 0014, divergência 11. |
 | P-171 | O reenvio é uma tentativa a mais, sem nova escada. | Spec 0014, divergência 12. |
 | P-172 | O destino de saída aceita só a porta 443. | Spec 0014, divergência 13. |
+| P-180 | Itens e categorias do portal são endereçados por id numérico; slugs ficam para depois (PEND-123). | Spec 0015. |
+| P-181 | As páginas do portal exigem sessão; a visão de visitante (TELA-011) fica para depois. | Spec 0015. |
+| P-182 | Nesta versão o solicitante pede só para si (PEND-120). | Spec 0015. |
+| P-183 | Sem "Solicitar agora" e sem anexos no pedido (PEND-121). | Spec 0015. |
+| P-184 | A CSP com nonce bloqueia em produção, preview e `next start`; só é Report-Only em `next dev` (ADR 0040). | Spec 0015. |
+| P-185 | A `cor_primaria` do portal não é aplicada nesta versão. | Spec 0015. |
+| P-186 | Os cartões da lista não mostram prazo nem marca de aprovação (PEND-124). | Spec 0015. |
+| P-187 | `portal.solicitacao` abre uma página "em construção" até a TELA-018 existir. | Spec 0015. |
+| P-188 | A confirmação (TELA-016) é um estado da rota do carrinho. | Spec 0015. |
+| P-189 | A chave de idempotência do envio do carrinho é gerada no servidor a cada renderização do carrinho. | Spec 0015. |
+| P-190 | O tema vem do cookie `feedsm-tema` ou, sem cookie, do sistema, sem script. | Spec 0015. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

@@ -22,6 +22,21 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.14.0] - 2026-12-11
+
+### Adicionado
+- Primeiras telas do portal do solicitante (spec 0015, primeiro recorte da J-01): TELA-010 início, TELA-013 categoria, TELA-014 item com o formulário gerado da definição vigente e os erros por campo, TELA-015 carrinho com linha indisponível, limite, resumo e erro de envio com a linha marcada, TELA-016 confirmação como estado do carrinho, e TELA-017 minhas solicitações com abas, contagem e paginação. Rotas `portal`, `portal.categoria`, `portal.item`, `portal.carrinho`, `portal.solicitacoes` e `portal.solicitacao` (esta ainda sem a TELA-018, que vai para a próxima spec de telas do portal). Toda página começa por `exigirSessao`; as ações são as de `app/_acoes/catalogo.ts`.
+- Bloco `@theme` do handoff em `app/globals.css`, tema escuro pelo sistema e pelo cookie `feedsm-tema`, fontes IBM Plex e marca servidas pelo app, componentes em `components/ui` e `components/portal`.
+- Leituras do portal pela Data API com a RLS da sessão em `lib/dados/portal.ts`, casos de uso por tela em `lib/casos-de-uso/portal/telas.ts` e regras de apresentação em `lib/dominio/portal/` (100% de cobertura). Nenhuma migração.
+- `app/error.tsx` e `app/not-found.tsx` no lugar das páginas padrão do Next.
+- e2e `npm run test:e2e` (`tests/e2e/portal.e2e.mjs`) com um Supabase falso (JWKS ES256 e PostgREST mínimo): a J-01 em 1280 e 360 px, claro e escuro, com axe-core, alvos de 44 px, rolagem lateral e violações de CSP.
+
+### Mudado
+- A CSP com nonce passa a bloquear (`Content-Security-Policy`) fora do `next dev`; Report-Only só com `NODE_ENV=development` (PEND-022). `NODE_ENV` entra no esquema de `lib/env.ts` e no `.env.example`, definida pelo próprio Next.
+
+### Dependências
+- `lucide-react` 1.89.0 (ISC): ícones das telas, mesma versão do `lucide-static` do protótipo.
+
 ## [0.13.0] - 2026-12-11
 
 ### Adicionado

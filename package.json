@@ -1,6 +1,6 @@
 {
   "name": "feedsm",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
@@ -17,6 +17,7 @@
     "test:cobertura": "vitest run tests/unit --coverage",
     "test:integration": "vitest run tests/integration",
     "test:rls": "vitest run tests/rls",
+    "test:e2e": "node tests/e2e/portal.e2e.mjs",
     "check:env": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
     "prebuild": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
     "db:migrate": "supabase db push --remote",
@@ -33,6 +34,7 @@
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "lucide-react": "1.89.0",
     "next": "16.5.0",
     "postgres": "3.4.10",
     "react": "19.3.1",
