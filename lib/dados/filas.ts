@@ -191,6 +191,10 @@ export type RepositorioSaida = {
   regravarSegredo(s: SegredoARecifrar, novo: BytesCifrados & { versao: number }): Promise<boolean>;
   /** `privado.modelo_de_conta`: o modelo ativo de e-mail de conta, se houver (PEND-073). */
   modeloDeConta(codigo: string): Promise<ModeloAtivo | undefined>;
+  /** Spec 0016 (RF-Y03): `privado.dados_a_recifrar`, o que foi cifrado com a chave de dados antiga. */
+  dadosARecifrar(versao: number, lote: number): Promise<SegredoARecifrar[]>;
+  /** Spec 0016 (RF-Y03): `privado.regravar_dado_cifrado`, só se o nonce antigo ainda é o da linha. */
+  regravarDadoCifrado(s: SegredoARecifrar, novo: BytesCifrados & { versao: number }): Promise<boolean>;
 };
 
 /** `bytea` vai como texto `\x<hex>`, como o canal do Teams (spec 0013). */
@@ -201,6 +205,14 @@ function emBytea(b: Buffer): string {
 /** `bytea` volta como `Buffer` no postgres.js; texto `\x<hex>` também é aceito. */
 function deBytea(v: unknown): Buffer {
   return Buffer.isBuffer(v) ? v : Buffer.from(String(v).replace(/^\\x/, ''), 'hex');
+}
+
+/** Uma linha de `segredos_a_recifrar` ou `dados_a_recifrar` (bytes em hex). */
+function aRecifrar(s: Record<string, unknown>): SegredoARecifrar {
+  return {
+    tabela: String(s.tabela), coluna: String(s.coluna), chave: String(s.chave),
+    cifrado: Buffer.from(String(s.cifrado), 'hex'), nonce: Buffer.from(String(s.nonce), 'hex'), versao: Number(s.versao),
+  };
 }
 
 /** Liga o repositório da spec 0014 a uma conexão. */
@@ -226,10 +238,17 @@ export function criarRepositorioSaida(sql: ExecutorSql): RepositorioSaida {
     },
     async segredosARecifrar(versao, lote) {
       const linhas = await sql<Linha<{ s: Record<string, unknown> }>>`select s from privado.segredos_a_recifrar(${versao}, ${lote}) as s`;
-      return linhas.map(({ s }) => ({
-        tabela: String(s.tabela), coluna: String(s.coluna), chave: String(s.chave),
-        cifrado: Buffer.from(String(s.cifrado), 'hex'), nonce: Buffer.from(String(s.nonce), 'hex'), versao: Number(s.versao),
-      }));
+      return linhas.map(({ s }) => aRecifrar(s));
+    },
+    async dadosARecifrar(versao, lote) {
+      const linhas = await sql<Linha<{ s: Record<string, unknown> }>>`select s from privado.dados_a_recifrar(${versao}, ${lote}) as s`;
+      return linhas.map(({ s }) => aRecifrar(s));
+    },
+    async regravarDadoCifrado(s, novo) {
+      const [l] = await sql<Linha<{ r: boolean }>>`
+        select privado.regravar_dado_cifrado(${s.tabela}, ${s.coluna}, ${s.chave}, ${emBytea(s.nonce)}::bytea,
+                                             ${emBytea(novo.cifrado)}::bytea, ${emBytea(novo.nonce)}::bytea, ${novo.versao}) as r`;
+      return l?.r === true;
     },
     async regravarSegredo(s, novo) {
       const [l] = await sql<Linha<{ r: boolean }>>`

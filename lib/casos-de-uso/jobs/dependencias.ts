@@ -6,6 +6,7 @@
  * Spec 0014: o envio conferido (lib/integracoes/http/saida.ts), a cifragem
  * de integrações e a assinatura dos webhooks de saída, para as etapas
  * `webhooks_saida` e `segredos`, e o modelo do e-mail de troca de endereço.
+ * Spec 0016: a cifragem de dados para a etapa `dados_cifrados`.
  */
 import 'server-only';
 import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
@@ -47,6 +48,11 @@ export function dependenciasDosJobs(): DependenciasTique {
     segredos: {
       saida, versaoAtual: versaoAtual('integracoes'), decifrar: decifrarIntegracao,
       cifrar: (texto, aad) => cifrar(texto, aad, 'integracoes'),
+    },
+    dadosCifrados: {
+      saida, versaoAtual: versaoAtual('dados'),
+      decifrar: (cifrado, nonce, aad) => decifrar(cifrado, nonce, aad, 'dados'),
+      cifrar: (texto, aad) => cifrar(texto, aad, 'dados'),
     },
     retencao: { retencao: repositorioRetencao(), porta: criarPortaLgpd(admin) },
     contas: {

@@ -20,6 +20,9 @@
  * (lib/casos-de-uso/jobs/webhooks-saida.ts) e a etapa `segredos` recifra o
  * que tem número de chave antigo (lib/casos-de-uso/jobs/segredos.ts); sem
  * as dependências, ficam `desligada`.
+ * A etapa `dados_cifrados` (spec 0016) recifra as respostas sensíveis com
+ * a chave de dados antiga (lib/casos-de-uso/jobs/dados-cifrados.ts); sem as
+ * dependências, fica `desligada`.
  * As etapas de outras specs (entrada de e-mail e antivírus) ficam
  * registradas como `pendente_de_spec`.
  */
@@ -29,6 +32,7 @@ import { processarContas, type DependenciasContas } from './contas';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
 import { enviarPendentes, type DependenciasEnvio } from './enviar';
 import { executarRetencaoDoDia, type DependenciasRetencao } from './retencao';
+import { recifrarDadosCifrados, type DependenciasDadosCifrados } from './dados-cifrados';
 import { recifrarSegredos, type DependenciasSegredos } from './segredos';
 import { entregarWebhooks, type DependenciasWebhooksSaida } from './webhooks-saida';
 
@@ -51,6 +55,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   webhooksSaida?: DependenciasWebhooksSaida;
   /** Spec 0014: recifragem dos segredos; ausente nos testes antigos. */
   segredos?: DependenciasSegredos;
+  /** Spec 0016: recifragem da chave de dados (PEND-103); ausente nos testes antigos. */
+  dadosCifrados?: DependenciasDadosCifrados;
 };
 
 export type ResultadoDoTique =
@@ -177,6 +183,15 @@ export async function executarTique(
     });
   } else {
     etapas.segredos = { resultado: 'desligada' };
+  }
+  const dadosCifrados = dep.dadosCifrados;
+  if (dadosCifrados) {
+    await etapa('dados_cifrados', async () => {
+      const c = await recifrarDadosCifrados(dadosCifrados);
+      return { itens: c.recifrados, contagem: c };
+    });
+  } else {
+    etapas.dados_cifrados = { resultado: 'desligada' };
   }
   for (const nome of ETAPAS_PENDENTES) etapas[nome] = { resultado: 'pendente_de_spec' };
 

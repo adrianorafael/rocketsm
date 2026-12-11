@@ -47,27 +47,47 @@ export function aadDoSegredo(s: Pick<SegredoARecifrar, 'tabela' | 'coluna' | 'ch
   }
 }
 
-/** Recifra um lote (até 50 por tique). */
-export async function recifrarSegredos(dep: DependenciasSegredos, opcoes: { lote?: number } = {}): Promise<ContagemDeSegredos> {
-  const c: ContagemDeSegredos = { lidos: 0, recifrados: 0, trocados_no_caminho: 0, sem_chave: 0, desconhecidos: 0 };
-  const lista = await dep.saida.segredosARecifrar(dep.versaoAtual, opcoes.lote ?? 50);
-  c.lidos = lista.length;
+/** O que a recifragem de um lote precisa: ler o AAD, decifrar, cifrar e regravar. */
+export type PassosDaRecifragem<S extends SegredoARecifrar> = {
+  versaoAtual: number;
+  aad: (s: S) => string | null;
+  decifrar: (cifrado: Buffer, nonce: Buffer, aad: string) => string;
+  cifrar: (texto: string, aad: string) => BytesCifrados;
+  regravar: (s: S, novo: BytesCifrados & { versao: number }) => Promise<boolean>;
+};
+
+/**
+ * O laço comum das etapas `segredos` e `dados_cifrados` (spec 0016,
+ * RF-Y03): decifra com a chave atual ou a anterior, cifra com a atual e o
+ * mesmo AAD e regrava condicionado ao nonce antigo.
+ */
+export async function recifrarLista<S extends SegredoARecifrar>(lista: readonly S[], p: PassosDaRecifragem<S>): Promise<ContagemDeSegredos> {
+  const c: ContagemDeSegredos = { lidos: lista.length, recifrados: 0, trocados_no_caminho: 0, sem_chave: 0, desconhecidos: 0 };
   for (const s of lista) {
-    const aad = aadDoSegredo(s);
+    const aad = p.aad(s);
     if (aad === null) {
       c.desconhecidos++;
       continue;
     }
     let texto: string;
     try {
-      texto = dep.decifrar(s.cifrado, s.nonce, aad);
+      texto = p.decifrar(s.cifrado, s.nonce, aad);
     } catch {
       c.sem_chave++;
       continue;
     }
-    const novo = dep.cifrar(texto, aad);
-    if (await dep.saida.regravarSegredo(s, { ...novo, versao: dep.versaoAtual })) c.recifrados++;
+    const novo = p.cifrar(texto, aad);
+    if (await p.regravar(s, { ...novo, versao: p.versaoAtual })) c.recifrados++;
     else c.trocados_no_caminho++;
   }
   return c;
+}
+
+/** Recifra um lote (até 50 por tique). */
+export async function recifrarSegredos(dep: DependenciasSegredos, opcoes: { lote?: number } = {}): Promise<ContagemDeSegredos> {
+  const lista = await dep.saida.segredosARecifrar(dep.versaoAtual, opcoes.lote ?? 50);
+  return recifrarLista(lista, {
+    versaoAtual: dep.versaoAtual, aad: aadDoSegredo, decifrar: dep.decifrar, cifrar: dep.cifrar,
+    regravar: (s, novo) => dep.saida.regravarSegredo(s, novo),
+  });
 }
