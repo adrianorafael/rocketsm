@@ -120,6 +120,10 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-101 | **Troca de e-mail e MFA.** O link `email_change_new` do Auth vai ao endereço novo pelo provedor da instalação e o perfil segue o Auth por gatilho. Redefinir o MFA da própria conta é recusado; o banco exige aal2 e a reautenticação recente é da tela. | Spec 0012, divergências 4 a 6. |
 | P-102 | **Importação por CSV.** Colunas do painel 3.1 em qualquer ordem, até 2.000 linhas e 512 KiB, só UTF-8. O modo da conta segue `convites_ativos` (RF-322); "criar e atualizar" muda nome, cargo, departamento, localização e gestor; papel amplo só com confirmação; arquivo com erro só entra com "só válidas"; os convites ficam retidos até a liberação. | Spec 0012, divergências 7 a 11. |
 | P-103 | **Categoria de retenção `convites_encerrados`, de 30 dias.** | Spec 0012, divergência 12. |
+| P-120 | **Cargo de Juliana Prado.** No atendimento ela aparece como "Coordenadora de grupo"; a forma curta "Coordenadora" vale onde há menos espaço. | Correções do G4 no Figma. |
+| P-121 | **Calendário de mudanças em 360.** Sem `Semana` (a agenda substitui a grade); `Filtros` na linha de navegação e `Registrar mudança` na largura toda logo abaixo. | Correções do G4 no Figma (`55:16856`). |
+| P-122 | **Diálogo em 360 abre em tela cheia** (quadro de 360 x 760). | Correções do G4 no Figma (`45:13966`). |
+| P-123 | **Crachá do carrinho** segue sempre `carrinho-contagem` e `com-contagem` e some com o carrinho vazio. | Correções do G4 no Figma (`CabecalhoPortal`). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
