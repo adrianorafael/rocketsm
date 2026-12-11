@@ -203,7 +203,7 @@ RF-W10, RF-W16 (RF-341)
 
 - Versão 0.12.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
 - `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md`: contagens, Prova 15 e armadilhas.
-- `docs/00-controle` (premissas a partir de P-110, divergências da seção 8, ADR 0038 proposta, pendências a partir de PEND-090, matriz): texto proposto no relatório, sem edição.
+- `docs/00-controle` (premissas a partir de P-124, porque P-120 a P-123 já foram registradas, divergências da seção 8, ADR 0038 proposta, pendências a partir de PEND-090, matriz): texto proposto no relatório, sem edição.
 
 ## 13. Evidências
 
@@ -221,7 +221,7 @@ Na worktree, versão 0.12.0, em 2026-12-11:
 
 ## 14. Questões em aberto
 
-1. Aceitar as dezoito decisões da seção 8 (P-110 em diante propostas)?
+1. Aceitar as dezoito decisões da seção 8 (P-124 a P-141 propostas)?
 2. Aceitar a ADR 0038 proposta (configuração gravada só por função, trava por `atualizado_em` aditivo e hash na matriz, segredo de integração cifrado na Server Action antes da RPC com os quatro últimos caracteres em claro)?
 3. O recorte e a lista da spec 0014 servem?
 4. A faixa do carrinho (1 a 90 dias) e da janela da nota (1 a 60 minutos) servem ao negócio?
