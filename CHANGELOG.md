@@ -22,6 +22,29 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.16.1] - 2026-12-11
+
+Correções da revisão independente da spec 0017 (`docs/09-seguranca/revisao-spec-0017.md`, R0017-01 a R0017-10).
+
+### Corrigido
+- O resumo da hora não perde mais a retida que chega depois dele (R0017-05): ela vai a um resumo complementar, e só vira `resumida` a linha que está num resumo gravado.
+- Regra de notificação com id em número não canônico (`2.0`) volta a casar com o grupo, o serviço ou o item (R0017-08): o casamento compara o número.
+- O canal "com problema" só é marcado pela falha atribuível ao endereço (R0017-09); chave inválida, domínio não verificado, cota, rede e erro do provedor contam em `falhas_do_provedor` na etapa `envios`, sem marcar a pessoa. O bounce assíncrono fica a verificar.
+- O aviso de segurança da conta "Papéis de administração alterados" (RN-517) e a "Nova aprovação" do repasse não contam mais no limite de 20 e-mails por hora (R0017-04, premissa proposta): saem como `conta.seguranca` e `aprovacao.repassada`.
+- Documentação (R0017-10): oito RPCs públicas novas na 0.16.0, não nove; a etapa `resumos_email` na lista de `observabilidade-e-operacao.md`; os estados `retida` e `resumida` em `saida-chat-email-whatsapp-sms.md`.
+
+### Segurança
+- O limite de 5 testes por hora (modelo e webhook juntos) passa a ser conferido também nas RPCs `enviar_teste_modelo` e `enviar_evento_teste_webhook`, pela trilha do ator, e recusa com `54000` (R0017-01, Prova 21).
+- O reenvio confere de novo o destinatário (ativo, não anonimizado, mesmo lote, mesmo endereço, permissão de leitura de hoje) e suprime a linha de quem não pode mais receber; o e-mail reenviado passa pelo limite por hora como um envio novo (R0017-02, Prova 22).
+- A trava por endereço do limite nunca espera: é tentada por até 1 s e, sem ela, a linha fica `retida` com `limite_trava_ocupada`, decidida de novo pela etapa `resumos_email`. Duas transações que gravam os mesmos endereços em ordem inversa não terminam mais em deadlock (R0017-03, Prova 23). Fora de READ COMMITTED a linha também fica retida por trava ocupada (R0017-06); a corrida de duas conexões está no ensaio (Prova 24).
+- O gatilho do limite confere também a linha que nasce `falhou`; o que ele não cobre (o dono com `criado_em` retroativo) está escrito na migração, na Prova 19 e no `AGENTS.md` (R0017-07).
+
+### Migrações
+- `20261217100400_limita_testes_por_hora.sql` a `20261217101100_compara_condicoes_como_numero.sql`, oito, aditivas: funções novas em `privado` (`conferir_limite_de_testes`, `avisar_pessoas_com_tipo`, `travar_endereco_de_email`, `motivo_de_retencao_de_email`) e funções recriadas por cópia inteira com a mesma assinatura e as mesmas chaves de resposta (`enviar_teste_modelo`, `enviar_evento_teste_webhook`, `reenviar_envio`, `definir_papeis_usuario`, `privado.email_conta_no_limite`, `avisar_pessoas`, `repassar_aprovacoes`, `vigiar_limite_de_email`, `gerar_resumos_email`, `regra_casa`). O código da 0.16.0 continua funcionando com elas.
+
+### Testes
+- 82 arquivos e 1514 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/notificacoes/canal-com-problema.ts` incluído. Ensaio do banco com 68 migrações e 2203 verificações (112 de `qa/banco/limites-e-regras.sql`, LIM12 a LIM16 novas, a corrida e o deadlock com duas conexões pelo `dblink`). Provas 21 a 26 novas e a Prova 19 ampliada: vinte e seis provas.
+
 ## [0.16.0] - 2026-12-11
 
 ### Adicionado
@@ -49,7 +72,7 @@ tag do Git.
 
 ### Migrações
 - `20261217100000_amplia_fila_regras_e_webhooks.sql`: estados `retida` e `resumida` na fila e dois índices; `regras_notificacao.condicoes`, `pessoas`, `grupos_destino` e `dono_servico` com restrições; `webhooks_saida.grupos`; evento `feedsm.teste` nas entregas; `privado.canais_com_problema`; `privado.condicoes_de_regra_invalidas` e `regra_casa`. Aditiva; as linhas existentes ganham os padrões, que não filtram.
-- `20261217100100_cria_resumo_alcance_teste_e_reenvio.sql`: resumo, isenções, marca do canal com problema; `privado.reservar_eventos` e `enfileirar_webhooks` recriadas por cópia com a mesma assinatura; nove RPCs públicas novas, só `authenticated`. Leituras novas, sem mudar `regra_em_json` nem a leitura do webhook (o código da 0.15.0 continua funcionando).
+- `20261217100100_cria_resumo_alcance_teste_e_reenvio.sql`: resumo, isenções, marca do canal com problema; `privado.reservar_eventos` e `enfileirar_webhooks` recriadas por cópia com a mesma assinatura; oito RPCs públicas novas, só `authenticated` (a contagem de nove, corrigida na 0.16.1). Leituras novas, sem mudar `regra_em_json` nem a leitura do webhook (o código da 0.15.0 continua funcionando).
 - `20261217100200_limita_emails_por_hora.sql` e `20261217100300_protege_condicoes_de_regra.sql`: os dois gatilhos, em migrações próprias para as Provas 19 e 20.
 
 ### Testes

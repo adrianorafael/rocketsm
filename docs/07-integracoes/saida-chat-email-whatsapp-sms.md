@@ -46,7 +46,7 @@ Tabelas: o DDL está em [esquema-sql-inicial.sql](../05-dados/esquema-sql-inicia
 
 | Tabela | Uma linha por | Colunas principais |
 | --- | --- | --- |
-| `fila_envios` | evento, canal (`email`, `slack`, `teams`) e destino | `id_evento`, `tipo_evento`, `canal`, `destino`, `destinatario_id`, `tarefa_id`, `nota_publica_id`, `assunto`, `corpo`, `estado` (`pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada`), `motivo_supressao`, `motivo_bloqueio`, `tentativas`, `proxima_tentativa_em`, `ultimo_erro`; única em `(id_evento, canal, destino)` |
+| `fila_envios` | evento, canal (`email`, `slack`, `teams`) e destino | `id_evento`, `tipo_evento`, `canal`, `destino`, `destinatario_id`, `tarefa_id`, `nota_publica_id`, `assunto`, `corpo`, `estado` (`pendente`, `enviando`, `enviado`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada`, `retida`, `resumida`; os dois últimos do limite de 20 e-mails por hora da spec 0017: `retida` com `motivo_supressao` `limite_por_hora` ou `limite_trava_ocupada`, `resumida` depois de entrar no resumo da hora), `motivo_supressao`, `motivo_bloqueio`, `tentativas`, `proxima_tentativa_em`, `ultimo_erro`; única em `(id_evento, canal, destino)` |
 | `entregas_webhook` | evento e webhook assinante | `id_evento`, `webhook_id`, `evento` (allowlist da seção 5.1), `tarefa_id`, `carga`, `estado` (`pendente`, `enviando`, `entregue`, `falhou`, `dead_letter`, `suprimida`, `descartado`, `bloqueada_nota_privada`), `motivo_bloqueio`, `tentativas`, `status_http`, `ultimo_erro`, `proxima_tentativa_em`; única em `(id_evento, webhook_id)` |
 | `notificacoes_app` | pessoa e evento | `destinatario_id`, `tarefa_id`, `titulo`, `texto`, `lida_em` |
 
