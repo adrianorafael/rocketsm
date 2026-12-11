@@ -169,7 +169,7 @@ Nada foi testado contra um projeto Supabase real (PostgREST, isolamento das tran
 
 ## 6. Reconferência (0.16.1)
 
-Revisor: o mesmo agente de segurança e código da seção 1, sem participação nas correções (R19). Data: 2026-12-11. Base: branch `claude/vigilant-faraday-fp30fl`, ponta `e890e65`, versão 0.16.1. Correções reconferidas: `0825e35` (migrações `20261217100400` a `20261217101100`, LIM04e, LIM05h, LIM12 a LIM16, Provas 21 a 26), `7efb5c4` (R0017-09 e mapeamento do `54000`), `09d92d0` (R0017-10), `95f4f13` (uma espera da trava por transação) e a emenda da ADR 0042 em `e890e65`.
+Revisor: agente de segurança e código do squad, sem participação nas correções (R19). Data: 2026-12-11. Base: branch `claude/vigilant-faraday-fp30fl`, ponta `e890e65`, versão 0.16.1. Correções reconferidas: `0825e35` (migrações `20261217100400` a `20261217101100`, LIM04e, LIM05h, LIM12 a LIM16, Provas 21 a 26), `7efb5c4` (R0017-09 e mapeamento do `54000`), `09d92d0` (R0017-10), `95f4f13` (uma espera da trava por transação) e a emenda da ADR 0042 em `e890e65`.
 
 **Veredito: aprovado com ressalvas.** Os dez achados foram tratados: oito corrigidos e dois em parte (R0017-07 e R0017-09, este como o próprio autor declara). As correções trouxeram três achados novos, todos baixos (seção 6.3). Nenhum é crítico, alto ou médio.
 
@@ -190,7 +190,7 @@ Revisor: o mesmo agente de segurança e código da seção 1, sem participação
 
 ### 6.2 O que foi procurado nas correções
 
-- **Segurar a trava para reter e-mail de outra pessoa (T15).** Só segura a trava do endereço X quem insere em `fila_envios`, para X, um e-mail que conta: o despacho e os jobs (conexão do servidor) e as RPCs da administração que avisam pessoas. A sessão comum não tem grant em `fila_envios` nem em `eventos_atividade` (`has_table_privilege` falso), e `travar_endereco_de_email`, `motivo_de_retencao_de_email` e `avisar_pessoas_com_tipo` não são executáveis por `anon` nem `authenticated`. Mesmo segurando, nada se perde: com a sessão A segurando X por 6 s, 30 `conta.aviso` da sessão B esperaram 1,01 s no total (uma espera por transação) e ficaram `limite_trava_ocupada`, os isentos (`conta.seguranca`, `aprovacao.repassada`) saíram `pendente` na hora, o tique durante A não mexeu nelas e, depois do commit de A, o tique deixou 20 contando na hora (a de A mais 19) e 11 em `limite_por_hora`. O custo é atraso de até um tique, já registrado na PEND-186.
+- **Segurar a trava para reter e-mail de outra pessoa (T15).** Só segura a trava do endereço X quem insere em `fila_envios`, para X, um e-mail que conta: o despacho e os jobs (conexão do servidor), as RPCs da administração que avisam pessoas (`definir_papeis_usuario`, `desativar_usuario` e o repasse) e `incluir_membro_grupo`, que o coordenador do grupo também chama e que avisa os coordenadores de grupo restrito (RN-531); cada uma segura a trava só durante a própria requisição. A sessão comum não tem grant em `fila_envios` nem em `eventos_atividade` (`has_table_privilege` falso), e `travar_endereco_de_email`, `motivo_de_retencao_de_email` e `avisar_pessoas_com_tipo` não são executáveis por `anon` nem `authenticated`. Mesmo segurando, nada se perde: com a sessão A segurando X por 6 s, 30 `conta.aviso` da sessão B esperaram 1,01 s no total (uma espera por transação) e ficaram `limite_trava_ocupada`, os isentos (`conta.seguranca`, `aprovacao.repassada`) saíram `pendente` na hora, o tique durante A não mexeu nelas e, depois do commit de A, o tique deixou 20 contando na hora (a de A mais 19) e 11 em `limite_por_hora`. O custo é atraso de até um tique, já registrado na PEND-186.
 - **Isenções forjadas.** `tipo_evento` do despacho é `<tipo da tarefa>.<tipo do evento>`, e o evento só nasce por gatilho: inserir em `eventos_atividade` como solicitante dá `permission denied` (T16). Os dois tipos novos (`conta.seguranca`, `aprovacao.repassada`) só saem de literais em funções `security definer` sem grant para a sessão. Nenhum caminho deixa quem chama escolher o tipo.
 - **Cópias por diff.** `definir_papeis_usuario`, `repassar_aprovacoes`, `avisar_pessoas`, `email_conta_no_limite`, `enviar_teste_modelo`, `enviar_evento_teste_webhook` e `regra_casa` comparadas com a última versão: só as linhas marcadas mudam. `search_path = ''` nas catorze funções tocadas; as RPCs públicas seguem `anon = f`, `authenticated = t`; as de `privado`, `f` e `f` (T17).
 - **Resumo complementar.** Sem colisão possível do id complementar em uso normal (as linhas resumidas ganham `detalhes.resumo` na mesma transação do insert). A retida que já tem `detalhes.resumo` volta a `resumida` sem reenvio, como antes.
@@ -200,7 +200,7 @@ Revisor: o mesmo agente de segurança e código da seção 1, sem participação
 
 | ID | Sev. | Arquivo e linha | Descrição | Prova | Correção sugerida |
 | --- | --- | --- | --- | --- | --- |
-| R0017-11 | baixa | `supabase/migrations/20261217100900_reconfere_reenvio.sql:53-57` | O reenvio decide "interno" só pelo `id_evento` da linha. Uma linha agrupada (`detalhes.eventos`, `gravar_despacho` de 20261206120000) pode ter um primeiro evento público e outro interno no corpo; quem perdeu o acesso interno desde o despacho, mas ainda vê o registro, recebe de novo o corpo com o texto interno. Exige o administrador reenviar e uma pessoa que perdeu o acesso interno depois do despacho. | T13: linha `dead_letter` para o solicitante (`destinatario_pode(sol, t, true) = f`, `(sol, t, false) = t`) com `detalhes.eventos = [público, interno]`: `{"reenviado": true}`, linha volta à fila (`retida` só porque o endereço já tinha 20 na hora) | Interno quando qualquer evento de `detalhes.eventos` (ou o `id_evento`) for `interna`; verificação no LIM13. |
+| R0017-11 | baixa | `supabase/migrations/20261217100900_reconfere_reenvio.sql:53-57` | O reenvio decide "interno" só pelo `id_evento` da linha. Uma linha agrupada (`detalhes.eventos`, `gravar_despacho` de 20261206120000) pode ter um primeiro evento público e outro interno no corpo; quem perdeu o acesso interno desde o despacho, mas ainda vê o registro, recebe de novo o corpo com o texto interno. Exige o administrador reenviar e uma pessoa que perdeu o acesso interno depois do despacho. Há eventos internos que saem por e-mail (`sla_violado` e `atribuido` por violação, em 20261205120200); a sondagem usou `nota_privada` como o evento interno, mas a decisão do reenvio só lê `visibilidade`, não o tipo. | T13 (linha forjada pelo dono): linha `dead_letter` para o solicitante (`destinatario_pode(sol, t, true) = f`, `(sol, t, false) = t`) com `detalhes.eventos = [público, interno]`: `{"reenviado": true}`, linha volta à fila (`retida` só porque o endereço já tinha 20 na hora) | Interno quando qualquer evento de `detalhes.eventos` (ou o `id_evento`) for `interna`; verificação no LIM13. |
 | R0017-12 | baixa | `20261217100500_isenta_avisos_de_seguranca_e_repasse.sql:33` e `:98-104` | Efeito da correção do R0017-04: `conta.seguranca` não tem teto nenhum. Um administrador com `aal2` chama `definir_papeis_usuario` em laço pela Data API (trocar `auditor` não corta sessões) e cada chamada manda um e-mail a cada outro administrador. Antes da 0.16.1 esses avisos paravam em 20 por hora e iam ao resumo. Mesma classe do R0017-01 (administrador sem a Server Action); cada chamada muda papéis de verdade e fica na trilha. | T18: 30 chamadas numa transação: 377 linhas `conta.seguranca` `pendente` para 13 endereços (cerca de 29 por endereço, acima de 20) | Teto próprio no banco para `conta.seguranca` (por exemplo, agrupar avisos do mesmo destinatário na hora, ou limitar `definir_papeis_usuario` por ator como o `conferir_limite_de_testes`), a decidir junto da PEND-184. |
 | R0017-13 | baixa | `qa/banco/provar-regressao.sh:725-737` | Lacuna de prova: o R0017-05 (resumo complementar) e a conferência do isolamento do R0017-06 não têm prova própria; as Provas 23 e 24 mantêm o teste do isolamento. O ensaio pega as duas (T14), mas nada garante que continue pegando. | T14 | Provas 27 (sem `20261217101000`: falham LIM05h e LIM14c) e 28 (trava sem o teste do isolamento: falha LIM14d). |
 
@@ -215,14 +215,14 @@ Comandos rodados no worktree desta reconferência (`e890e65`), com `npm ci` ante
       Tests  1514 passed (1514)
 ```
 
-**T2. Ensaio.** `npm run db:ensaio` (`bash qa/banco/rodar.sh --manter`):
+**T2. Ensaio.** `bash qa/banco/rodar.sh --manter` (o `npm run db:ensaio` é `bash qa/banco/rodar.sh`, mais o `--manter`):
 
 ```
   limites_e_regras: 112 de 112
 TOTAL=2203 PASSOU=2203 FALHOU=0
 ```
 
-**T3. Provas.** `npm run db:ensaio:regressao` (`bash qa/banco/provar-regressao.sh`), as Provas 19 a 26 da spec 0017:
+**T3. Provas.** `bash qa/banco/provar-regressao.sh` (o mesmo comando de `npm run db:ensaio:regressao`), as Provas 19 a 26 da spec 0017:
 
 ```
 sem o limite de e-mails por hora, falharam: LIM04a LIM04b LIM04c LIM04d LIM04e LIM14a LIM14b LIM14d
@@ -236,7 +236,7 @@ Prova 26, sem o casamento por número, falharam: LIM16a
 EXIT=0          -- 26 provas, todas com exatamente as falhas esperadas
 ```
 
-**T13. Reenvio de linha agrupada (R0017-11).** Como dono: dois eventos no registro do solicitante (`nota_publica` pública, `nota_privada` interna), linha `dead_letter` com `id_evento` do público e `detalhes.eventos` com os dois; como o administrador `aal2`, `public.reenviar_envio`:
+**T13. Reenvio de linha agrupada (R0017-11).** Como dono, com a linha forjada (o despacho não agrupa nota privada; qualquer evento `interna` serve, porque o reenvio só lê a visibilidade): dois eventos no registro do solicitante (`nota_publica` pública, `nota_privada` interna), linha `dead_letter` com `id_evento` do público e `detalhes.eventos` com os dois; como o administrador `aal2`, `public.reenviar_envio`:
 
 ```
 sol_le_interno | sol_ve_tarefa
