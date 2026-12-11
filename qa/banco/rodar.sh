@@ -231,7 +231,7 @@ if [ "$MODO" = migracoes ]; then
   # tests/fixtures/regras-casos.json, o mesmo do Vitest (CT-Z02). Antes da
   # configuração: fixtures próprias (c7000000). Depende da parte 2, que
   # nenhuma prova remove (as Provas 19 e 20 tiram as partes 3 e 4; as
-  # Provas 21 a 26 tiram ou trocam as correções da 0.16.1). Abre duas
+  # Provas 21 a 30 tiram ou trocam as correções da 0.16.1 e da 0.16.2). Abre duas
   # conexões pelo dblink (LIM14).
   if [ -f "$MIGRACOES/20261217100100_cria_resumo_alcance_teste_e_reenvio.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \

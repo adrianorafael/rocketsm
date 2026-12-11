@@ -55,7 +55,7 @@ Princípio, o mesmo das specs 0007 a 0016: **o banco é a barreira, o servidor �
 | # | Requisito |
 | --- | --- |
 | RF-Z01 | Gatilho `trg_fila_envios_vigiar_limite_de_email` (antes da inserção em `fila_envios`, também para o dono): linha de e-mail que chega `pendente` e que conta no limite (RF-Z02) é gravada `retida` quando o mesmo endereço (sem diferença de maiúsculas) já tem 20 linhas que contam, criadas na mesma hora do relógio (UTC, divergência 1). As inserções do mesmo endereço se enfileiram por uma trava de transação, para duas inserções simultâneas não passarem juntas da conta. Desde a 0.16.1 (R0017-03, R0017-06, R0017-07): a trava é tentada sem esperar (até 1 s) e, sem ela ou fora de READ COMMITTED, a linha fica `retida` com `limite_trava_ocupada`, decidida de novo pelo tique; a linha que nasce `falhou` também passa pela conta. |
-| RF-Z02 | Não contam no limite e nunca são retidas: aprovação (`*.aprovacao_solicitada`, `*.aprovacao_decidida` e `aprovacao.*`), linha de registro com `incidentes.incidente_grave` (lido no banco pelo `tarefa_id`), o próprio resumo (`notificacao.resumo`) e o teste para mim (`notificacao.teste`). Desde a 0.16.1 (R0017-04, premissa proposta): o aviso de segurança da conta "Papéis de administração alterados" (RN-517, `conta.seguranca`) e a "Nova aprovação" do repasse (`aprovacao.repassada`). Retida, suprimida, descartada, bloqueada e resumida também não contam. |
+| RF-Z02 | Não contam no limite e nunca são retidas: aprovação (`*.aprovacao_solicitada`, `*.aprovacao_decidida` e `aprovacao.*`), linha de registro com `incidentes.incidente_grave` (lido no banco pelo `tarefa_id`), o próprio resumo (`notificacao.resumo`) e o teste para mim (`notificacao.teste`). Desde a 0.16.1 (R0017-04, premissa proposta): o aviso de segurança da conta "Papéis de administração alterados" (RN-517, `conta.seguranca`) e a "Nova aprovação" do repasse (`aprovacao.repassada`). Desde a 0.16.2 (R0017-12, premissa proposta), o `conta.seguranca` tem teto próprio: no máximo um e-mail por destinatário e pessoa afetada a cada 10 minutos (janela móvel, contando só os e-mails que foram para envio); o seguinte da janela nasce `suprimida` com `seguranca_na_janela` e a pessoa afetada em `detalhes.pessoa_afetada`, e o aviso no app sai sempre. Retida, suprimida, descartada, bloqueada e resumida também não contam. |
 | RF-Z03 | Resumo da hora (`privado.gerar_resumos_email(p_agora)`, etapa `resumos_email` do tique): para cada endereço com linhas `retida` de uma hora que já acabou, grava uma linha `notificacao.resumo` com `id_evento` determinístico (endereço e hora; o tique repetido não duplica), assunto "Você tem N atualizações em M registros" e o corpo com uma linha por linha retida (assunto e, quando houver, o número do registro), até 50 linhas. As retidas passam a `resumida` com o id do resumo em `detalhes`. Destinatário inativo, anonimizado ou de lote de demonstração não recebe: as retidas dele viram `suprimida` (`destinatario_inativo`). Desde a 0.16.1 (R0017-05): a retida que chega depois do resumo da hora dela vai a um resumo complementar (id por endereço, hora e menor id), e só vira `resumida` a que está num resumo gravado; antes de resumir, as retidas por trava ocupada são decididas de novo (R0017-03). |
 
 ### Alcance das regras (RN-471, RF-255)
@@ -84,7 +84,7 @@ Princípio, o mesmo das specs 0007 a 0016: **o banco é a barreira, o servidor �
 
 | # | Requisito |
 | --- | --- |
-| RF-Z11 | `public.reenviar_envio(id)`: só linha em `falhou` ou `dead_letter`; volta a `pendente` com zero tentativas e próxima tentativa agora; desmarca o "com problema" do destinatário no canal; linha ACAO sem endereço nem corpo. Desde a 0.16.1 (R0017-02): com destinatário, confere de novo perfil ativo, não anonimizado, no mesmo lote, com o mesmo endereço e com a permissão de leitura de hoje; sem isso, a linha vira `suprimida` e a resposta é `{"reenviado": false}`. O e-mail reenviado ganha `criado_em` de agora e passa pela conta do limite como um envio novo. |
+| RF-Z11 | `public.reenviar_envio(id)`: só linha em `falhou` ou `dead_letter`; volta a `pendente` com zero tentativas e próxima tentativa agora; desmarca o "com problema" do destinatário no canal; linha ACAO sem endereço nem corpo. Desde a 0.16.1 (R0017-02): com destinatário, confere de novo perfil ativo, não anonimizado, no mesmo lote, com o mesmo endereço e com a permissão de leitura de hoje; sem isso, a linha vira `suprimida` e a resposta é `{"reenviado": false}`. O e-mail reenviado ganha `criado_em` de agora e passa pela conta do limite como um envio novo. Desde a 0.16.2 (R0017-11), a mensagem é interna quando o evento da linha ou qualquer evento agrupado em `detalhes.eventos` é interno. |
 | RF-Z12 | Falha definitiva de e-mail (o provedor diz que não é transitória): a etapa `envios` chama `privado.marcar_canal_com_problema(envio, codigo)`, que grava em `privado.canais_com_problema` (pessoa, canal, código curto, desde) só se a linha está em `dead_letter`, é de e-mail e tem destinatário. Desde a 0.16.1 (R0017-09), a etapa só chama a marca pela falha atribuível ao endereço (`falhaDoEndereco`, hoje o 400 `validation_error` do Resend); 401, 403, cota, rede e 5xx contam em `falhas_do_provedor`, sem marca. O envio bem-sucedido seguinte ao mesmo destinatário e canal desmarca (gatilho). |
 | RF-Z13 | `public.ler_canais_com_problema()`: administrador ou auditor; nome, canal, código e desde, sem endereço. |
 
@@ -137,6 +137,13 @@ Correções da revisão independente (0.16.1, `docs/09-seguranca/revisao-spec-00
 | `20261217101000_completa_resumo_da_hora.sql` | R0017-05, R0017-03: `privado.gerar_resumos_email` |
 | `20261217101100_compara_condicoes_como_numero.sql` | R0017-08: `privado.regra_casa` (Prova 26) |
 
+Correções da reconferência (0.16.2, seção 6.3 da revisão), no mesmo molde:
+
+| Migração | Correção |
+| --- | --- |
+| `20261217101200_reconfere_eventos_agrupados_no_reenvio.sql` | R0017-11: `public.reenviar_envio`, o interno por todos os eventos de `detalhes.eventos` (Prova 29; a Prova 22 remove esta com a 100900) |
+| `20261217101300_agrupa_avisos_de_seguranca.sql` | R0017-12: `privado.avisar_seguranca_da_conta` e `public.definir_papeis_usuario`, a janela de 10 minutos do `conta.seguranca` (Prova 30; a Prova 25 remove esta com a 100500) |
+
 ## 7. Telas e rotas
 
 Nenhuma tela nem rota nova. Arquitetura (ADR 0025): as Server Actions chamam `lib/casos-de-uso/administracao/notificacoes.ts` e `integracoes-de-saida.ts`, que decidem em `lib/dominio/notificacoes/*` (puro) e gravam por `lib/dados/notificacoes.ts` e `lib/dados/saida.ts` (só `rpc`). O tique fala com o banco por `lib/dados/filas.ts`.
@@ -164,10 +171,10 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 | --- | --- |
 | **Superfície** | Oito Server Actions; oito RPCs públicas novas, só `authenticated` (a 0.16.0 dizia nove; corrigido na 0.16.1, R0017-10); nenhuma tabela nova em `public`; uma etapa nova do tique (`resumos_email`) e uma chamada nova na etapa `envios` |
 | **Autorização** | `exigirAdministracao` nas ações (404 e trilha); o banco exige de novo o administrador ativo com MFA (auditor só na leitura do "com problema") |
-| **Inundação (RN-463)** | O limite está no banco, no único ponto de entrada da fila, também para o dono; a conta usa o endereço, não o perfil, e a trava de transação impede a corrida |
+| **Inundação (RN-463)** | O limite está no banco, no único ponto de entrada da fila, também para o dono; a conta usa o endereço, não o perfil, e a trava de transação impede a corrida. O aviso de segurança da conta, isento, tem a janela de 10 minutos por destinatário e pessoa afetada (R0017-12, Prova 30); duas chamadas simultâneas para a mesma pessoa ficam em série pela trava da linha do perfil |
 | **Fatos do banco** | Incidente grave, grupo atribuído, serviço, item de catálogo, dono do serviço, e-mail do teste e permissão de leitura saem do banco; quem chama só escolhe ids, conferidos |
 | **Teste** | Só para o próprio e-mail do administrador; carga do webhook sintética, sem dado de registro; limite de 5 por hora na Server Action e na RPC (R0017-01, Prova 21) |
-| **Reenvio** | Só `falhou` e `dead_letter`; nunca `bloqueada_nota_privada`, `suprimida`, `retida` nem `enviado`; destinatário conferido de novo e limite por hora como envio novo (R0017-02, Prova 22) |
+| **Reenvio** | Só `falhou` e `dead_letter`; nunca `bloqueada_nota_privada`, `suprimida`, `retida` nem `enviado`; destinatário conferido de novo e limite por hora como envio novo (R0017-02, Prova 22); interno por todos os eventos agrupados na linha (R0017-11, Prova 29) |
 | **Riscos residuais** | (1) A hora cheia permite até 40 e-mails em dois minutos na virada (divergência 1). (2) O resumo lista os assuntos dos retidos, que já tinham passado pela permissão do destinatário no despacho. (3) A trava por endereço serializa as inserções do mesmo endereço; desde a 0.16.1 ela nunca espera mais de 1 s e não forma deadlock (Prova 23): sob disputa, a linha fica retida por trava ocupada até o tique seguinte, um atraso, nunca uma perda. (4) O dono que grava `criado_em` retroativo põe a linha numa hora passada; nenhuma função faz isso (R0017-07). (5) O endereço inexistente costuma voltar como bounce assíncrono, que só o webhook do provedor traria: a verificar (CT-Z09) |
 | **Revisor humano (N3)** | pendente; o agente não preenche |
 
@@ -224,6 +231,8 @@ RF-Z11, RF-Z12 (RN-470)
 | CT-Z09 | E-mail real recusado pelo provedor como definitivo (qual código o Resend devolve para o endereço inválido, e o bounce assíncrono) e o resumo num provedor real | Integração (QA) | preview, a verificar |
 | CT-Z10 | Correções da revisão (0.16.1): limite de testes na RPC (LIM12), reenvio reconferido (LIM13), trava sem espera e corrida com duas conexões (LIM14), avisos isentos (LIM15), casamento por número (LIM16), linha que nasce falhou (LIM04e), resumo complementar (LIM05h) | Ensaio de banco | `qa/banco/limites-e-regras.sql` |
 | CT-Z11 | Provas 21 a 26: cada correção de segurança da revisão derruba exatamente as suas verificações quando sai | Regressão de banco | `qa/banco/provar-regressao.sh` |
+| CT-Z13 | Correções da reconferência (0.16.2): o reenvio com evento interno agrupado (LIM13e) e o aviso de segurança sem rajada, as 30 chamadas da sondagem T18 (LIM17) | Ensaio de banco | `qa/banco/limites-e-regras.sql` |
+| CT-Z14 | Provas 27 a 30: o resumo complementar, a conferência do isolamento, os eventos agrupados no reenvio e a janela do aviso de segurança derrubam exatamente as suas verificações quando saem | Regressão de banco | `qa/banco/provar-regressao.sh` |
 | CT-Z12 | Falha do provedor ou da configuração não marca a pessoa; o limite de testes recusado pelo banco vira `limite_de_taxa` | Unitário | `tests/unit/canal-com-problema.test.ts`, `tests/unit/limites-e-regras-casos-de-uso.test.ts` |
 
 ## 12. Impacto na documentação e no release
@@ -247,7 +256,7 @@ Em 2026-12-11, no worktree já juntado com a base (a7c1990):
 ## 14. Questões em aberto
 
 1. Aceitar as dez decisões da seção 8 (P-220 em diante propostas)?
-2. Os avisos de segurança da conta (papel de administração concedido, RN-517) devem ficar fora do limite como as aprovações? A 0.16.1 os isenta pela recomendação da revisão (R0017-04), como premissa proposta; o PO confirma ou desfaz.
+2. Os avisos de segurança da conta (papel de administração concedido, RN-517) devem ficar fora do limite como as aprovações? A 0.16.1 os isenta pela recomendação da revisão (R0017-04), como premissa proposta; a 0.16.2 limita a rajada a um e-mail por destinatário e pessoa afetada a cada 10 minutos (R0017-12, decisão do orquestrador, premissas P-236 e P-237 propostas). O PO confirma ou desfaz.
 3. Aceitar a ADR 0042 proposta (limite no gatilho da fila por endereço e hora cheia, retido e resumido como estados da fila, resumo montado no banco)?
 4. O recorte e a lista das pendências servem?
 

@@ -1,8 +1,10 @@
 -- =====================================================================
 -- Spec 0017: limite de e-mails por hora, alcance das regras, filtro por
 -- grupo no webhook, teste, reenvio e canal com problema (LIM01 em
--- diante). Migrações 20261217100000 a 20261217101100 (as oito últimas, da
--- 0.16.1, são as correções da revisão: LIM04e, LIM05h, LIM12 a LIM16). Recebe
+-- diante). Migrações 20261217100000 a 20261217101300 (de 20261217100400 a
+-- 20261217101100, da 0.16.1, as correções da revisão: LIM04e, LIM05h, LIM12
+-- a LIM16; 20261217101200 e 20261217101300, da 0.16.2, as da reconferência:
+-- LIM13e e LIM17). Recebe
 -- tests/fixtures/regras-casos.json (regras_casos), o mesmo arquivo do
 -- Vitest (CT-Z02). Fixtures próprias, com o prefixo c7000000 nos UUIDs.
 -- Roda antes de configuracao.sql.
@@ -11,8 +13,9 @@
 -- 20261217100200 e 20261217100800 (o gatilho do limite), falhem daqui só
 -- as LIM04, LIM14a, LIM14b e LIM14d. Prova 20 (CT-Z08) espera que, sem
 -- 20261217100300 (a guarda das condições), falhem só as LIM08. Provas 21
--- a 26: LIM12, LIM13, LIM14b, LIM14a e LIM14b, LIM15 e LIM16a. As verificações do resumo inserem as linhas já retidas, para não
--- dependerem do gatilho. As horas do limite são fixas (2026-01-05) ou
+-- a 30: LIM12, LIM13 (com a LIM13e), LIM14b, LIM14a e LIM14b, LIM15 e
+-- LIM17, LIM16a, LIM05h e LIM14c, LIM14d, LIM13e e LIM17. As verificações
+-- do resumo inserem as linhas já retidas, para não dependerem do gatilho. As horas do limite são fixas (2026-01-05) ou
 -- ficam numa transação só (now() é o início dela), para a virada da hora
 -- durante o ensaio não mudar o resultado.
 -- =====================================================================
@@ -544,6 +547,42 @@ commit;
 select teste.ok('LIM13d o reenvio de e-mail conta como envio novo: acima de 20 na hora atual fica retido',
   current_setting('lim.e13d') = 'retida:limite_por_hora:true'
   and current_setting('lim.re13d')::jsonb = '{"reenviado": true}'::jsonb);
+-- LIM13e (R0017-11; Prova 29): a linha agrupada pelo despacho leva um
+-- evento interno em detalhes.eventos, além do público da linha. A
+-- solicitante vê o registro, mas não o interno: o reenvio suprime. A linha
+-- só com eventos públicos (e um elemento que não é id) continua reenviada.
+insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, resumo, despachado_em)
+values (current_setting('lim.t_p1erp')::bigint, 'nota_publica', 'publica', 'Evento LIM13e público 1', now()),
+       (current_setting('lim.t_p1erp')::bigint, 'nota_publica', 'publica', 'Evento LIM13e público 2', now()),
+       (current_setting('lim.t_p1erp')::bigint, 'sla_violado', 'interna', 'Evento LIM13e interno', now());
+select set_config('lim.ev13e_' || x.k, (select id_evento::text from public.eventos_atividade where resumo = x.n), false)
+  from (values ('p1', 'Evento LIM13e público 1'), ('p2', 'Evento LIM13e público 2'),
+               ('int', 'Evento LIM13e interno')) x (k, n);
+insert into public.fila_envios (id_evento, tipo_evento, canal, destino, destinatario_id, tarefa_id, assunto, corpo,
+                                estado, tentativas, ultimo_erro, criado_em, detalhes)
+values (current_setting('lim.ev13e_p1')::uuid, 'incidente.nota_publica', 'email', 'lim09@exemplo.invalid', :'sol', -- scan-secrets:allow (fixture fictícia)
+        current_setting('lim.t_p1erp')::bigint, 'Reenvio agrupado interno LIM13e', 'Corpo', 'dead_letter', 1, 'x',
+        now() - interval '1 day',
+        jsonb_build_object('eventos', jsonb_build_array(current_setting('lim.ev13e_p1'), current_setting('lim.ev13e_int')))),
+       (current_setting('lim.ev13e_p2')::uuid, 'incidente.nota_publica', 'email', 'lim09@exemplo.invalid', :'sol', -- scan-secrets:allow (fixture fictícia)
+        current_setting('lim.t_p1erp')::bigint, 'Reenvio agrupado público LIM13e', 'Corpo', 'dead_letter', 1, 'x',
+        now() - interval '1 day',
+        jsonb_build_object('eventos', jsonb_build_array(current_setting('lim.ev13e_p2'), 'lixo')));
+select set_config('lim.f13e_' || x.k, (select id::text from public.fila_envios where assunto = x.n), false)
+  from (values ('interno', 'Reenvio agrupado interno LIM13e'), ('publico', 'Reenvio agrupado público LIM13e')) x (k, n);
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('lim.re13e', jsonb_build_object(
+  'interno', public.reenviar_envio(current_setting('lim.f13e_interno')::bigint),
+  'publico', public.reenviar_envio(current_setting('lim.f13e_publico')::bigint))::text,
+  false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('LIM13e evento interno agrupado na linha: quem não lê o interno hoje não recebe de novo',
+  (select estado || ':' || motivo_supressao from public.fila_envios where assunto = 'Reenvio agrupado interno LIM13e') = 'suprimida:destinatario_inativo'
+  and current_setting('lim.re13e')::jsonb -> 'interno' = '{"reenviado": false}'::jsonb
+  and current_setting('lim.re13e')::jsonb -> 'publico' = '{"reenviado": true}'::jsonb,
+  current_setting('lim.re13e'));
 
 -- ---------------------------------------------------------------------
 -- LIM14: a trava por endereço nunca espera (R0017-03) e vale na corrida
@@ -643,6 +682,62 @@ select teste.ok('LIM15c depois de 20 e-mails na hora, o aviso de segurança e a 
   pg_temp.email('lim-seg@exemplo.invalid', 'conta.seguranca', '2026-01-05 15:30:00+00') = 'pendente' -- scan-secrets:allow (fixture fictícia)
   and pg_temp.email('lim-seg@exemplo.invalid', 'aprovacao.repassada', '2026-01-05 15:31:00+00') = 'pendente' -- scan-secrets:allow (fixture fictícia)
   and not privado.email_conta_no_limite('conta.seguranca', null));
+
+-- ---------------------------------------------------------------------
+-- LIM17: o aviso de segurança da conta sem rajada (R0017-12; Prova 30).
+-- Por destinatário e pessoa afetada, um e-mail a cada 10 minutos; os
+-- seguintes da janela ficam na fila como suprimidos e o aviso no app sai
+-- sempre. As 30 chamadas da sondagem T18, numa transação.
+-- ---------------------------------------------------------------------
+\set alvo  'c7000000-0000-0000-0000-000000000010'
+\set alvo2 'c7000000-0000-0000-0000-000000000011'
+insert into auth.users (id, email)
+select u::uuid, 'lim' || right(u, 2) || '@exemplo.invalid' from unnest(array[:'alvo', :'alvo2']) u; -- scan-secrets:allow (fixture fictícia)
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa LIM ' || right(u, 2), 'lim' || right(u, 2) || '@exemplo.invalid' from unnest(array[:'alvo', :'alvo2']) u; -- scan-secrets:allow (fixture fictícia)
+create function pg_temp.seguranca(p_afetado uuid) returns table (destinatario_id uuid, pendentes bigint, suprimidas bigint, app bigint)
+language sql as $$
+  select f.destinatario_id,
+         count(*) filter (where f.estado = 'pendente'),
+         count(*) filter (where f.estado = 'suprimida' and f.motivo_supressao = 'seguranca_na_janela'),
+         (select count(*) from public.notificacoes_app n
+           where n.destinatario_id = f.destinatario_id and n.titulo = 'Papéis de administração alterados'
+             and n.texto like 'Os papéis de ' || (select nome from public.perfis where id = p_afetado) || ' agora são:%')
+    from public.fila_envios f
+   where f.canal = 'email' and f.tipo_evento = 'conta.seguranca' and f.detalhes ->> 'pessoa_afetada' = p_afetado::text
+   group by f.destinatario_id;
+$$;
+begin;
+set local role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('lim.n17', count(public.definir_papeis_usuario(:'alvo',
+  case when i % 2 = 1 then array['auditor'] else '{}'::text[] end, true))::text, false)
+  from generate_series(1, 30) i;
+reset role;
+select set_config('request.jwt.claims', '', false);
+commit;
+select teste.ok('LIM17a 30 trocas de papel em seguida: cada administrador recebe um e-mail, 29 ficam suprimidos na janela e o app recebe os 30 avisos',
+  current_setting('lim.n17') = '30'
+  and (select count(*) from pg_temp.seguranca(:'alvo')) > 0
+  and not exists (select 1 from pg_temp.seguranca(:'alvo') s where s.pendentes <> 1 or s.suprimidas <> 29 or s.app <> 30),
+  (select string_agg(pendentes || '/' || suprimidas || '/' || app, ' ') from pg_temp.seguranca(:'alvo')));
+-- A janela passa (a hora de criação recua 11 minutos) e outra troca chega;
+-- logo depois, a troca de outra pessoa afetada.
+update public.fila_envios set criado_em = criado_em - interval '11 minutes'
+ where tipo_evento = 'conta.seguranca' and detalhes ->> 'pessoa_afetada' = :'alvo';
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select public.definir_papeis_usuario(:'alvo', array['auditor'], true) is not null;
+select public.definir_papeis_usuario(:'alvo2', array['auditor'], true) is not null;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('LIM17b passados 10 minutos, a troca seguinte manda outro e-mail',
+  (select count(*) from pg_temp.seguranca(:'alvo')) > 0
+  and not exists (select 1 from pg_temp.seguranca(:'alvo') s where s.pendentes <> 2 or s.suprimidas <> 29 or s.app <> 31));
+select teste.ok('LIM17c a janela é por pessoa afetada: a troca de outra pessoa na mesma janela manda o próprio e-mail',
+  (select count(*) from pg_temp.seguranca(:'alvo2')) > 0
+  and (select count(*) from pg_temp.seguranca(:'alvo2')) = (select count(*) from pg_temp.seguranca(:'alvo'))
+  and not exists (select 1 from pg_temp.seguranca(:'alvo2') s where s.pendentes <> 1 or s.suprimidas <> 0 or s.app <> 1));
 
 -- ---------------------------------------------------------------------
 -- LIM16: o casamento compara os ids como número (R0017-08)
