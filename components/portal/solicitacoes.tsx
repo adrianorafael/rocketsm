@@ -9,6 +9,16 @@ import type { FiltroDeSolicitacoes } from '@/lib/dominio/portal/apresentacao';
 import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
 import { Icone } from '@/components/ui/icone';
 
+/** Título e subtítulo fixos da TELA-017: na lista, no carregando (44:4190) e no erro (44:4465). */
+export function TituloDeSolicitacoes() {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="t-titulo-1">Minhas solicitações</h1>
+      <p className="t-corpo-g text-texto-secundario">Pedidos de serviço e problemas relatados por você ou feitos para você.</p>
+    </div>
+  );
+}
+
 const ABAS: { filtro: FiltroDeSolicitacoes; rotulo: string }[] = [
   { filtro: 'abertas', rotulo: 'Abertas' },
   { filtro: 'concluidas', rotulo: 'Concluídas' },

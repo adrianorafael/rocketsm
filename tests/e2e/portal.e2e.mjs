@@ -170,7 +170,10 @@ async function percorrer(navegador, supabase, variante) {
   const csp = resposta.headers()['content-security-policy'] ?? '';
   conferir(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(csp), `${variante.nome}: CSP que bloqueia com nonce na resposta`);
   conferir(!resposta.headers()['content-security-policy-report-only'], `${variante.nome}: sem CSP Report-Only fora do next dev`);
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Seu carrinho está vazio' })), `${variante.nome}: carrinho vazio`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Carrinho' })), `${variante.nome}: carrinho vazio mantém o título`);
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Seu carrinho está vazio' })), `${variante.nome}: carrinho vazio`);
+  conferir(await visivel(page.getByText('Escolha um serviço no catálogo. Você pode juntar vários serviços e várias pessoas em um único pedido.')), `${variante.nome}: texto do carrinho vazio (39:5696)`);
+  conferir(await visivel(page.getByRole('link', { name: 'Ver o catálogo' })), `${variante.nome}: carrinho vazio leva ao catálogo`);
   await inspecionar(page, '015-carrinho-vazio', variante);
 
   // TELA-010 início.
@@ -188,6 +191,7 @@ async function percorrer(navegador, supabase, variante) {
   // TELA-014 item, envio vazio: erro por campo e faixa.
   await page.getByRole('link', { name: /Acesso ao sistema financeiro/ }).click();
   conferir(await focoNoTitulo(page, 'Acesso ao sistema financeiro'), `${variante.nome}: foco no h1 da categoria para o item`);
+  conferir(await page.getByText('Pedir para outra pessoa').count() === 0, `${variante.nome}: item sem promessa de versão futura`);
   await inspecionar(page, '014-item', variante);
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   const faixa = page.getByText('Faltam 3 informações para enviar o pedido: perfil de acesso, centro de custo e justificativa. Os campos estão marcados abaixo.');
@@ -247,7 +251,7 @@ async function percorrer(navegador, supabase, variante) {
   // Remover: a linha indisponível que ficou no carrinho sai, e o carrinho fica vazio.
   await abrir(page, '/portais/ti/carrinho');
   await page.getByRole('button', { name: 'Remover do carrinho: Monitor adicional' }).click();
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Seu carrinho está vazio' })), `${variante.nome}: remover a última linha esvazia o carrinho`);
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Seu carrinho está vazio' })), `${variante.nome}: remover a última linha esvazia o carrinho`);
 
   // TELA-017 minhas solicitações.
   await abrir(page, '/portais/ti/minhas-solicitacoes');
@@ -256,10 +260,50 @@ async function percorrer(navegador, supabase, variante) {
   await inspecionar(page, '017-solicitacoes', variante);
   await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=concluidas');
   conferir(await visivel(page.getByRole('link', { name: /Abrir REQ0001100/ })), `${variante.nome}: aba Concluídas`);
+
+  // Carregando (44:4190): título fixo e o texto visível; o foco espera o conteúdo.
+  supabase.atrasarSolicitacoes(true);
+  await abrir(page, '/portais/ti');
+  await peloMenu(page, variante, 'Minhas solicitações');
+  await page.getByText('Carregando as suas solicitações.').waitFor({ timeout: 3000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(CAPTURAS, `017-solicitacoes-carregando-${variante.nome}.png`), fullPage: true });
+  await page.getByRole('link', { name: /Abrir REQ0001301/ }).waitFor({ timeout: 10000 });
+  conferir(await focoNoTitulo(page, 'Minhas solicitações'), `${variante.nome}: foco no h1 do conteúdo depois do carregando de Minhas solicitações`);
+  supabase.atrasarSolicitacoes(false);
+
+  // Erro (44:4465): o título fica e o erro ocupa o lugar da lista.
+  supabase.falharSolicitacoes(true);
+  await abrir(page, '/portais/ti/minhas-solicitacoes');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Não foi possível carregar as suas solicitações' })), `${variante.nome}: erro de Minhas solicitações`);
+  conferir(await visivel(page.getByText('O servidor não respondeu a tempo. Os seus pedidos continuam salvos. Tente de novo em instantes.')), `${variante.nome}: texto do erro de Minhas solicitações`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Minhas solicitações' })), `${variante.nome}: erro de Minhas solicitações mantém o título`);
+  await inspecionar(page, '017-solicitacoes-erro', variante);
+  supabase.falharSolicitacoes(false);
+
+  // Vazio por aba (44:4326 e o padrão dele).
   supabase.esvaziarRegistros();
-  await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=todas');
-  conferir(await visivel(page.getByText('Nenhuma solicitação ainda')), `${variante.nome}: Minhas solicitações vazia`);
+  await abrir(page, '/portais/ti/minhas-solicitacoes');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Você não tem solicitações abertas' })), `${variante.nome}: Abertas vazia`);
+  conferir(await visivel(page.getByText('Quando você pedir um serviço ou relatar um problema, o andamento aparece aqui.')), `${variante.nome}: texto de Abertas vazia`);
+  conferir(await visivel(page.getByRole('link', { name: 'Ver o catálogo' })), `${variante.nome}: Abertas vazia leva ao catálogo`);
   await inspecionar(page, '017-solicitacoes-vazio', variante);
+  await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=concluidas');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Você não tem solicitações concluídas' })), `${variante.nome}: Concluídas vazia`);
+  await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=todas');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Você ainda não tem solicitações' })), `${variante.nome}: Todas vazia`);
+
+  // TELA-013 vazia (56:9174) e com erro (56:9322).
+  await abrir(page, '/portais/ti/catalogo/4');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Nenhum serviço desta categoria está disponível para você' })), `${variante.nome}: categoria vazia`);
+  conferir(await visivel(page.getByText('Os serviços de Sem itens dependem da sua área. Veja as outras categorias ou relate o que você precisa.')), `${variante.nome}: texto da categoria vazia`);
+  conferir(await visivel(page.getByRole('link', { name: 'Ver todas as categorias' })), `${variante.nome}: categoria vazia leva às categorias`);
+  await inspecionar(page, '013-categoria-vazia', variante);
+  await abrir(page, '/portais/ti/catalogo/5');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Não foi possível carregar os serviços' })), `${variante.nome}: erro da categoria`);
+  conferir(await visivel(page.getByText('A conexão falhou. Nada foi perdido. Tente de novo em instantes.')), `${variante.nome}: texto do erro da categoria`);
+  conferir(await visivel(page.getByRole('button', { name: 'Tentar de novo' })), `${variante.nome}: erro da categoria com Tentar de novo`);
+  await inspecionar(page, '013-categoria-erro', variante);
 
   // Estados: portal sem itens, não encontrado, slug antigo, erro, carregando, item sem permissão.
   await abrir(page, '/portais/vazio');

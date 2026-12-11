@@ -1,7 +1,8 @@
 /**
  * TELA-013 Catálogo por categoria (Figma 38:2397; spec 0015, RF-T06). O
  * segmento é o id da categoria (divergência 1). Carregando e erro vêm do
- * segmento do portal (loading.tsx, error.tsx); vazio aqui.
+ * segmento do portal (loading.tsx); erro no error.tsx deste segmento
+ * (quadro 56:9322); vazio aqui (quadro 56:9174).
  */
 import { notFound } from 'next/navigation';
 import { lerCategoria } from '@/lib/casos-de-uso/portal/telas';
@@ -30,10 +31,10 @@ export default async function CatalogoPorCategoria({ params }: { params: Promise
       <h2 id="servicos-categoria" className="visualmente-oculto">Serviços da categoria</h2>
       {itens.length === 0 ? (
         <EstadoVazio
-          icone="folder-open"
-          titulo="Nenhum serviço nesta categoria"
-          texto="Os serviços desta categoria não estão disponíveis para você agora."
-          acao={<BotaoLink tipo="secundario" href={inicio}>Voltar ao início</BotaoLink>}
+          icone="inbox"
+          titulo="Nenhum serviço desta categoria está disponível para você"
+          texto={`Os serviços de ${c.nome} dependem da sua área. Veja as outras categorias ou relate o que você precisa.`}
+          acao={<BotaoLink tipo="secundario" href={`${inicio}#categorias`}>Ver todas as categorias</BotaoLink>}
         />
       ) : (
         <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-labelledby="servicos-categoria">

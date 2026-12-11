@@ -176,7 +176,6 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
       <div className="campo">
         <span className="campo-rotulo">Para quem é o pedido</span>
         <p className="t-corpo-m">{`Para você, ${nomePessoa}`}</p>
-        <p className="ajuda">Pedir para outra pessoa chega numa próxima versão do portal.</p>
       </div>
       {definicao.filter((v) => visiveis.has(v.nome_tecnico)).map((v) => (
         <Campo key={v.nome_tecnico} v={v} respostas={respostas} erro={campos[v.nome_tecnico]} />

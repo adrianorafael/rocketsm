@@ -159,14 +159,17 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
   if (estado?.ok) return <Confirmacao pedido={estado.valor} inicioHref={inicioHref} slug={slug} />;
 
   if (carrinhoId === null || linhas.length === 0) {
+    // Quadro 39:5696: o título da página fica, e o vazio ocupa o lugar das linhas.
     return (
-      <EstadoVazio
-        nivel={1}
-        icone="shopping-cart"
-        titulo="Seu carrinho está vazio"
-        texto="Escolha um serviço no catálogo e adicione ao carrinho para pedir."
-        acao={<BotaoLink tipo="primario" href={catalogoHref}>Ir ao catálogo</BotaoLink>}
-      />
+      <>
+        <h1 className="t-titulo-1">Carrinho</h1>
+        <EstadoVazio
+          icone="inbox"
+          titulo="Seu carrinho está vazio"
+          texto="Escolha um serviço no catálogo. Você pode juntar vários serviços e várias pessoas em um único pedido."
+          acao={<BotaoLink tipo="secundario" href={catalogoHref}>Ver o catálogo</BotaoLink>}
+        />
+      </>
     );
   }
 
