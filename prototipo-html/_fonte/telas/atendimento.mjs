@@ -1,17 +1,18 @@
 // Página 06 do Figma: atendimento. Fluxo J-02 (Rafael atende o INC0004512 com tarefa
 // para Redes): TELA-100, TELA-106 e os diálogos TELA-119, TELA-120, TELA-123 e TELA-132.
 import { QUADROS } from '../mapa.mjs';
-import { ic, ir, para, botao, botaoIcone, faixa, migalhas, avatar, estado, prioridade, sla, slaDetalhado, abas, modal, paginaApp } from '../base.mjs';
+import { ic, ir, para, botao, botaoIcone, faixa, migalhas, avatar, estado, nomeEstado, prioridade, sla, slaDetalhado, abas, modal, paginaApp } from '../base.mjs';
 
 const c = (rotulo, opcoes = {}) => botao(rotulo, { compacto: true, ...opcoes });
 const leitura = (r, v) => `<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">${r}</dt><dd class="t-corpo-m">${v}</dd></div>`;
 const atividade = (texto, quando) => `<li class="item-atividade">${ic('circle-dot', 16, 'class="c-secundario"')}<span class="t-corpo-m c-secundario">${texto}</span><span class="t-legenda c-secundario">${quando}</span></li>`;
-const JULIANA = ['JP', 'Juliana Prado', 'Coordenador de grupo'];
+const JULIANA = ['JP', 'Juliana Prado', 'Coordenadora de grupo'];
 // Título da barra do aplicativo abaixo de 768 px, lido dos quadros de 360 do Figma.
 const TITULO_MOVEL = {
   'TELA-100': 'Visão geral', 'TELA-101': 'Fila do grupo', 'TELA-106': 'INC0004512', 'TELA-108': 'CHG0000412',
   'TELA-110': 'Calendário de mudanças', 'TELA-111': 'Aprovações', 'TELA-117': 'Registrar mudança',
   'TELA-119': 'INC0004512', 'TELA-120': 'INC0004512', 'TELA-123': 'INC0004512', 'TELA-132': 'INC0004512',
+  'TELA-105': 'RITM0001311', 'TELA-109': 'SCTASK0002055',
 };
 function pagina(q, { nav = {}, conteudo, depois = '' }) {
   const html = paginaApp({ no: q.no, tela: q.tela, titulo: q.nome, tituloMovel: TITULO_MOVEL[q.tela], nav: { atual: 'filas', ...nav }, conteudo, depois });
@@ -28,19 +29,19 @@ function notaPrivada(ini, nome, quando, texto) {
 function editor(privada) {
   const seg = (rotulo, icone, sel, cls) => `<button type="button" class="segmento${sel ? ' ' + cls : ''}" aria-pressed="${sel}">${ic(icone, 16)}${rotulo}</button>`;
   return `<form class="editor-nota${privada ? ' editor-nota--privada' : ''}" onsubmit="return false">
-  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'}" id="ed-ajuda">${privada ? 'Só a equipe de atendimento vai ver.' : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
+  <div class="editor-topo" style="padding:8px"><div class="segmentado" role="group" aria-label="Visibilidade">${seg('Resposta ao solicitante', 'message-square', !privada, 'sel-publica')}${seg('Nota privada', 'lock', privada, 'sel-privada')}</div><p class="t-legenda ${privada ? 'c-privado' : 'c-secundario'} ajuda-editor" id="ed-ajuda">${privada ? `${ic('lock', 16, 'so-movel-texto')}<span>Só a equipe de atendimento vai ver.<span class="so-movel-texto"> Não vai por e-mail nem aparece no portal.</span></span>` : 'Carla Mendes e Bruno Tavares vão receber por e-mail.'}</p></div>
   <label class="visualmente-oculto" for="texto-nota">${privada ? 'Nota privada' : 'Resposta ao solicitante'}</label>
   <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="${privada ? 'Escreva uma nota para a equipe.' : 'Escreva para a solicitante.'}"></textarea>
-  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce">Ctrl + Enter envia</span>${privada ? c('Salvar nota privada', { tipo: 'secundario', href: ir('48:10324') }) : c('Enviar resposta para Carla Mendes e 1 pessoa em cópia', { tipo: 'primario', href: ir('142:57853') })}</div>
+  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce atalho-editor">Ctrl + Enter envia</span>${privada ? c('Salvar nota privada', { tipo: 'secundario', href: ir('48:10324') }) : c('Enviar resposta para Carla Mendes e 1 pessoa em cópia', { tipo: 'primario', href: ir('142:57853') })}</div>
 </form>`;
 }
 
 // TELA-106 Detalhe do incidente INC0004512. aba: atividade | tarefas | sla.
-function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false }) {
+function corpo106({ aba, privada = true, resolver = ir('143:35810'), linksAbas = {}, ajustada = false, ligarAtual = false }) {
   const abasItens = [
     { id: 'detalhes', t: 'Detalhes' }, { id: 'tarefas', t: 'Tarefas', n: 1 }, { id: 'atividade', t: 'Atividade', n: 7 }, { id: 'vinculos', t: 'Vínculos', n: 3 },
     { id: 'aprovacoes', t: 'Aprovações' }, { id: 'sla', t: 'SLA' }, { id: 'historico', t: 'Histórico' },
-  ].map((a) => ({ ...a, atual: a.id === aba, href: linksAbas[a.id] }));
+  ].map((a) => ({ ...a, atual: a.id === aba, href: linksAbas[a.id], ligada: ligarAtual && a.id === aba }));
   let painel;
   if (aba === 'atividade') {
     painel = `${editor(privada)}
@@ -69,7 +70,7 @@ ${secao('Alertas e escalonamento', '', `<ol>${atividade('75% do prazo de resolu�
   <h2 id="resumo-inc" class="t-titulo-4">Resumo</h2>
   ${slaDetalhado('no-prazo', 'Resposta: Cumprido', 'Meta: 30 min', 10, 'Respondido em 4 min, em 03/12/2026 às 16:58.')}
   ${slaDetalhado('em-risco', 'Resolução: Em risco', 'Meta: 8 h úteis', 90, 'Vence em 42 min. Vence hoje às 14:54.')}
-  <dl class="col g-3">${[['Solicitante', 'Carla Mendes, Vendas'], ['Em cópia', 'Bruno Tavares'], ['Serviço afetado', 'VPN corporativa'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Rafael Souza'], ['Impacto', 'Médio: um time parado'], ['Urgência', 'Alta'], ['Canal', 'E-mail'], ['Aberto em', '03/12/2026 às 16:54']].map(([r, v]) => leitura(r, v)).join('')}</dl>
+  <dl class="col g-3">${[['Solicitante', 'Carla Mendes, Vendas'], ['Em cópia', 'Bruno Tavares'], ['Serviço afetado', 'VPN corporativa'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Rafael Souza'], ['Impacto', 'Médio: um time parado'], ['Urgência', 'Alta'], ['Canal', 'E-mail'], ['Aberto em', '03/12/2026 às 16:54']].map(([r, v]) => leitura(r, v).replace('class="campo-leitura"', ['Impacto', 'Urgência', 'Canal', 'Aberto em'].includes(r) ? 'class="campo-leitura some-estreito"' : 'class="campo-leitura"')).join('')}</dl>
 </aside>`;
   return `
 ${migalhas([{ t: 'Atendimento', href: para('43:3109') }, { t: 'Incidentes', href: para('41:70') }, { t: 'INC0004512', mono: true }])}
@@ -111,7 +112,7 @@ const toast = (texto, acao = '') => `<div class="toast toast--fixo" role="status
 
 function tela119(variante) {
   return (q) => {
-    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', '<button type="button" class="toast-acao t-rotulo-m">Voltar à calculada</button>') });
+    if (variante === 'ajustada') return pagina(q, { nav: { pessoa: JULIANA }, conteudo: corpo106({ aba: 'atividade', ajustada: true, ligarAtual: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Prioridade ajustada para P1 por Juliana Prado. Os prazos de SLA foram recalculados.', '<button type="button" class="toast-acao t-rotulo-m">Voltar à calculada</button>') });
     const erro = variante === 'erro';
     return dialogo(q, { id: 'prioridade', titulo: 'Ajustar prioridade', nav: { pessoa: JULIANA },
       corpo: `<p class="t-corpo-m c-secundario">Pela matriz, o INC0004512 é P2 (impacto alto, urgência média). Ao ajustar, o recálculo por impacto e urgência fica congelado até alguém voltar à prioridade calculada, e os prazos de SLA são recalculados.</p>
@@ -122,10 +123,10 @@ ${area('motivo', 'Motivo', erro ? 'Urgente' : 'Diretoria de Vendas parada às v�
 }
 function tela120(variante) {
   return (q) => {
-    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
+    if (variante === 'escalado') return pagina(q, { conteudo: corpo106({ aba: 'atividade', ligarAtual: true, linksAbas: { atividade: ir('47:17896') } }) + toast('Escalado para coordenação. Juliana Prado foi avisada com o motivo.') });
     return dialogo(q, { id: 'escalar', titulo: 'Escalar o INC0004512',
       corpo: `${radios('tipo-escalonamento', 'Tipo de escalonamento', ['Funcional: passar para outro grupo', 'Hierárquico: avisar a coordenação do grupo'], 1, true)}
-<dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora do Service Desk N1')}</dl>
+<dl>${leitura('Quem será avisado', 'Juliana Prado, coordenadora de grupo do Service Desk N1')}</dl>
 ${area('motivo', 'Motivo', 'Usuário cobra resposta da diretoria.', 'Obrigatório. O registro passa a mostrar "Escalado para coordenação".')}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: ir('47:17896') })}${c('Escalar', { tipo: 'primario', icone: 'arrow-up', href: ir('114:61694') })}` });
   };
@@ -137,7 +138,7 @@ function tela123(erro) {
     const dlg = modal({ id: 'tarefa', titulo: 'Nova tarefa no INC0004512', largura: 'media', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: ARQ('48:10324'), fecharAttrs: voltar,
       corpo: `<div class="campo"><label class="campo-rotulo" for="titulo-tarefa">Título</label><input id="titulo-tarefa" class="controle" value="Verificar regra de firewall"></div>
 ${area('descricao', 'Descrição', 'Conferir se a regra 4410 do firewall de borda bloqueia o pool de IPs da VPN.', '').replace('<p class="ajuda" id="descricao-ajuda"></p>', '').replace(' aria-describedby="descricao-ajuda"', '')}
-<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai fazer a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>${erro ? `<p class="erro-campo lin g-1">${ic('circle-alert', 16)}Escolha o grupo que vai executar a tarefa.</p>` : ''}
+<div class="lin-topo g-4">${combo('grupo-tarefa', 'Grupo', erro ? '' : 'Redes', 'Busque pelo nome do grupo', erro ? 'Escolha o grupo que vai fazer a tarefa.' : '')}${combo('responsavel-tarefa', 'Responsável', '', 'Busque pelo nome')}</div>
 ${radios('posicao', 'Posição', ['Paralela à etapa atual (etapa 1)', 'Nova etapa ao fim (etapa 2)'], 0)}
 ${faixa('informacao', 'info', 'O grupo Redes passa a ver o contexto do INC0004512: título, descrição e notas públicas e privadas.', { fechar: true })}`,
       rodape: `${c('Cancelar', { tipo: 'secundario', href: voltar })}${c('Criar tarefa', { tipo: 'primario', href: voltar })}` });
@@ -227,12 +228,17 @@ const FILA101 = [
 function tela101(q) {
   const col = (t, ord = 'nenhuma') => `<th scope="col"${ord === 'crescente' ? ' aria-sort="ascending"' : ''}><button type="button" class="cabecalho-coluna">${t}${ic(ord === 'crescente' ? 'arrow-up' : 'chevrons-up-down', 16)}</button></th>`;
   const chip = (t) => `<span class="chip-filtro t-rotulo-p">${t}<button type="button" class="chip-fechar" aria-label="Remover filtro ${t}">${ic('x', 16)}</button></span>`;
-  const linhas = FILA101.map(([n, t, est, p, se, st, ini, resp, marcado, destino]) => `<tr${marcado ? ' class="selecionada"' : ''}><td><input type="checkbox" aria-label="Selecionar ${n}"${marcado ? ' checked' : ''}></td><td><a class="link-simples t-mono-m" ${destino && QUADROS[destino] ? ir(destino) : 'href="#"'}>${n}</a></td><td><span class="truncar" style="max-width:174px">${t}</span></td><td>${estado(est)}</td><td>${prioridade(p)}</td><td>${sla(se, st)}</td><td><span class="lin g-2">${ini ? avatar(ini, 'p') : `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`}<span class="truncar">${resp}</span></span></td></tr>`).join('\n');
+    // Abaixo de 768 px a linha vira o cartão da fila de 360 (41:2796): número como código, selo de
+  // incidente grave, estado em texto com "sem responsável" e contador de tarefas (classe so-estreito).
+  const GRAVE = { INC0004498: true };
+  const TAREFAS = { INC0004512: 1 };
+  const linhas = FILA101.map(([n, t, est, p, se, st, ini, resp, marcado, destino]) => `<tr${marcado ? ' class="selecionada"' : ''}><td><input type="checkbox" aria-label="Selecionar ${n}"${marcado ? ' checked' : ''}></td><td><a class="link-simples t-mono-m" ${destino && QUADROS[destino] ? ir(destino) : 'href="#"'}>${n}</a></td><td><span class="truncar" style="max-width:174px">${t}</span>${GRAVE[n] ? `<span class="so-estreito"><span class="etiqueta tom-critico">${ic('triangle-alert', 16)}Incidente grave</span></span>` : ''}</td><td>${estado(est)}<span class="so-estreito t-legenda c-secundario">${nomeEstado(est)}${ini ? '' : ', sem responsável'}</span></td><td>${prioridade(p)}</td><td>${sla(se, st)}</td><td><span class="lin g-2">${TAREFAS[n] ? `<span class="so-estreito lin g-1 t-legenda c-secundario">${ic('list', 16)}${TAREFAS[n]}<span class="visualmente-oculto"> tarefa aberta</span></span>` : ''}${ini ? avatar(ini, 'p') : `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`}<span class="truncar">${resp}</span></span></td></tr>`).join('\n');
   const conteudo = `
-<div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3">Fila do grupo Service Desk N1</h1><p class="t-corpo-m c-secundario">132 registros. O que vence primeiro fica no topo.</p></div>${c('Filtros', { tipo: 'secundario', icone: 'funnel' })}${c('Salvar visão', { tipo: 'terciario' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
+<div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3 oculto-estreito">Fila do grupo Service Desk N1</h1><p class="t-corpo-m c-secundario oculto-estreito">132 registros. O que vence primeiro fica no topo.</p></div>${c('Filtros', { tipo: 'secundario', icone: 'funnel' })}${c('Salvar visão', { tipo: 'terciario' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
 ${abas('Filas prontas', [{ id: 'grupo', t: 'Do meu grupo', n: 132, atual: true }, { id: 'sem', t: 'Sem responsável', n: 18 }, { id: 'meus', t: 'Atribuídos a mim', n: 12 }, { id: 'tarefas', t: 'Minhas tarefas', n: 5 }], 'tabela-fila')}
 <div class="lin g-2 quebra">${chip('Estado: não encerrados')}${chip('Tipo: incidentes, itens e tarefas')}<a class="link t-rotulo-m" href="#">Limpar filtros</a></div>
 <div class="barra-lote lin g-2" role="toolbar" aria-label="Ações em lote"><p class="t-corpo-m-forte">3 selecionados</p>${c('Atribuir a mim', { tipo: 'secundario', icone: 'user-check' })}${['Atribuir a alguém', 'Mudar grupo', 'Mudar prioridade', 'Adicionar nota'].map((r) => c(r, { tipo: 'secundario' })).join('')}<span class="cresce"></span>${c('Limpar seleção', { tipo: 'terciario' })}</div>
+<div class="so-estreito lin g-2"><p class="t-legenda c-secundario cresce">Ordenado por prazo de SLA</p><button type="button" class="link t-rotulo-m alvo-44">Selecionar</button></div>
 <div class="tabela-fila-caixa" id="tabela-fila" role="tabpanel" aria-labelledby="aba-grupo">
 <table class="tabela-fila"><caption class="visualmente-oculto">Fila do grupo Service Desk N1, ordenada por prazo de SLA</caption>
 <colgroup><col style="width:44px"><col style="width:128px"><col style="width:198px"><col style="width:180px"><col style="width:108px"><col style="width:176px"><col></colgroup>
@@ -319,7 +325,7 @@ ${secaoRegistro('Tarefas do mesmo item', 'Das tarefas de outros grupos você vê
   <div class="editor-topo" style="padding:8px"><span class="segmentado"><span class="segmento sel-privada">${ic('lock', 16)}Nota privada</span></span><p class="t-legenda c-privado" id="ed-ajuda">Só a equipe de atendimento vai ver.</p></div>
   <label class="visualmente-oculto" for="texto-nota">Nota privada</label>
   <textarea id="texto-nota" aria-describedby="ed-ajuda" placeholder="Escreva uma nota para a equipe."></textarea>
-  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce">Ctrl + Enter envia</span>${c('Salvar nota privada', { tipo: 'secundario' })}</div>
+  <div class="editor-base">${ic('paperclip', 20, 'class="c-secundario"')}<span class="t-legenda c-terciario cresce atalho-editor">Ctrl + Enter envia</span>${c('Salvar nota privada', { tipo: 'secundario' })}</div>
 </form>
 <div class="lin g-2">${ic('info', 20, 'class="c-secundario"')}<p class="t-corpo-m c-secundario cresce">Tarefas só aceitam nota privada. A conversa com a solicitante acontece no item pai.</p>${c('Responder ao solicitante no RITM0001311', { tipo: 'secundario', icone: 'external-link', href: ir('51:11986') })}</div>
 <div class="lin g-2"><h2 class="t-titulo-4">Linha do tempo</h2><p class="t-legenda c-secundario">Notas desta tarefa. Também aparecem no RITM0001311 para a equipe.</p></div>

@@ -28,7 +28,7 @@ function tela010(q) {
 <section class="boas-vindas" aria-labelledby="ola">
   <h1 id="ola" class="t-titulo-1 c-sobre-marca">Olá, Carla. Como podemos ajudar?</h1>
   <p class="t-corpo-g c-sobre-marca-2">Peça um serviço, relate um problema ou consulte um artigo.</p>
-  <form class="lin-base g-3" role="search" style="width:720px;max-width:100%" onsubmit="return false">
+  <form class="lin-base g-3 pilha-estreita" role="search" style="width:720px;max-width:100%" onsubmit="return false">
     <div class="campo cresce"><label class="visualmente-oculto" for="busca-ola">Buscar</label><span class="campo-rotulo" aria-hidden="true" style="height:20px"></span>
       <input id="busca-ola" class="controle" placeholder="Busque um serviço ou artigo, por exemplo: VPN"></div>
     ${botao('Buscar', { tipo: 'secundario', attrs: 'type="submit"' }).replace('type="button" ', '')}
@@ -105,7 +105,7 @@ function formularioItem(comErro) {
   <form class="cartao col g-6 p-6 col-800" aria-labelledby="form-titulo" novalidate onsubmit="return false">
     <div class="col g-2"><h2 id="form-titulo" class="t-titulo-3">Preencha o pedido</h2><p class="t-corpo-m c-secundario">Todos os campos são obrigatórios, exceto os marcados como opcional.</p></div>
     <div class="campo"><span class="campo-rotulo" id="rot-pessoas">Para quem é o acesso</span>
-      <div class="controle quebra" style="padding:6px 16px" role="group" aria-labelledby="rot-pessoas">${pessoaEscolhida('BT', 'Bruno Tavares')}${pessoaEscolhida('LN', 'Letícia Nogueira')}${pessoaEscolhida('DF', 'Diego Farias')}<input class="cresce t-corpo-m" aria-labelledby="rot-pessoas" aria-describedby="ajuda-pessoas" placeholder="Adicionar pessoa" style="border:0;background:none;padding:0;outline:none;min-width:120px"></div>
+      <div class="controle quebra" style="padding:6px 16px" role="group" aria-labelledby="rot-pessoas">${pessoaEscolhida('BT', 'Bruno Tavares')}${pessoaEscolhida('LN', 'Letícia Nogueira')}${pessoaEscolhida('DF', 'Diego Farias')}<input class="cresce t-corpo-m campo-embutido" aria-labelledby="rot-pessoas" aria-describedby="ajuda-pessoas" placeholder="Adicionar pessoa" style="min-width:120px"></div>
       <p class="ajuda" id="ajuda-pessoas">Até 25 pessoas. Cada pessoa gera um item próprio no pedido.</p></div>
     <div class="campo"><label class="campo-rotulo" for="perfil">Perfil de acesso</label>
       <div class="controle-com-icone"><select id="perfil" class="controle"><option>Consulta</option></select>${ic('chevron-down', 20)}</div></div>
@@ -125,7 +125,7 @@ function formularioItem(comErro) {
         <button type="button" class="botao botao--secundario">Escolher arquivos</button>
         <p class="t-legenda c-secundario">PDF, PNG, JPG, DOCX ou XLSX. Até 25 MB por arquivo, 10 arquivos por envio.</p></div>
       <div class="lin g-3 p-3" style="border:1px solid var(--borda-padrao);border-radius:var(--radius-m);background:var(--superficie-elevada)" aria-live="polite">${ic('loader-circle', 20)}<div class="col g-0-5 cresce"><p class="t-corpo-m-forte">termo-de-responsabilidade.pdf</p><p class="t-legenda c-secundario">1,2 MB. Verificando vírus. O arquivo fica disponível quando terminar.</p></div><button type="button" class="lin" style="border:0;background:none;padding:0" aria-label="Remover termo-de-responsabilidade.pdf">${ic('x', 20)}</button></div></div>
-    <div class="lin g-3">${solicitar}${adicionar}</div>
+    <div class="lin g-3 pilha-estreita">${solicitar}${adicionar}</div>
   </form>
   <aside class="cartao col g-4 p-4 cresce" aria-labelledby="sobre">
     <h2 id="sobre" class="t-titulo-4">Sobre este serviço</h2>
@@ -249,14 +249,14 @@ function tela016(q) {
   </section>
   <div class="lin g-3">${botao('Acompanhar o pedido', { tipo: 'primario', href: ir('44:4808') })}${botao('Voltar ao início', { tipo: 'secundario', href: ir('38:813') })}</div>
 </div>`;
-  return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', links: NAV, conteudo });
+  return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', carrinho: 0, links: NAV, conteudo });
 }
 
 // TELA-017 Minhas solicitações (44:3889). Paginacao é um dos cinco componentes sem
 // variante de foco no Figma (PEND-043): o foco sai da regra geral do handoff.
 function registro017({ n, titulo, est, linhas, msg, href }) {
   return `<li class="cartao col g-2 p-4">
-    <div class="lin quebra g-3"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4">${titulo}</h2>${estado(est)}</div>
+    <div class="lin g-3 cabeca-registro"><span class="t-mono-m">${n}</span><h2 class="t-titulo-4 cresce" style="min-width:0">${titulo}</h2>${estado(est)}</div>
     ${linhas.map(([i, t, crit]) => crit ? `<p class="lin g-2 t-corpo-m c-critico">${ic(i, 16)}${t}</p>` : infoLinha(i, t)).join('')}
     <p class="lin g-2 t-corpo-m divisor-t" style="padding-top:8px">${ic('message-square', 16, 'class="c-secundario"')}${msg}</p>
     <div class="lin" style="min-height:44px"><a class="link t-corpo-m-forte" ${href || 'href="#"'}>Abrir ${n}</a></div>
@@ -297,8 +297,8 @@ function itemFechado({ n, titulo, est, para: [ini, nome], linhas, acao, parcial 
 export function corpo018({ cancelar = ir('122:14439'), parcial = false } = {}) {
   return `
 ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Minhas solicitações', href: para('44:3889') }, { t: 'REQ0001024', mono: true }])}
-<div class="lin g-3"><h1 class="t-titulo-1">Pedido REQ0001024</h1>${estado('aberta')}</div>
 ${parcial ? faixa('alerta', 'triangle-alert', '3 itens cancelados. Os itens RITM0001311 e RITM0001314 já estão em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado neles.', { fechar: true }) : ''}
+<div class="lin g-3"><h1 class="t-titulo-1">Pedido REQ0001024</h1>${estado('aberta')}</div>
 <div class="lin-topo g-8">
   <ul class="col g-4 col-800" aria-label="Itens do pedido">
     <li class="cartao col g-4 p-4" style="border-color:var(--borda-forte)">
@@ -416,9 +416,9 @@ function tela042(variante) {
     ${variante === 'aprovada' ? leitura('Decisão', 'Aprovada por você agora, pelo Teams') : variante === 'ja' ? leitura('Decisão', 'Aprovada por Henrique Lopes em 30/11 às 11:17, pelo Teams') : ''}</dl>
   </section>
   ${comentario}
-  <div class="lin g-2">${acoes}</div>
+  <div class="lin g-2 pilha-estreita">${acoes}</div>
 </div>`;
-    return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', links: NAV, conteudo, pessoa: HL });
+    return paginaPortal({ ...q, titulo: q.nome, atual: 'nenhum', carrinho: 0, links: NAV, conteudo, pessoa: HL });
   };
 }
 

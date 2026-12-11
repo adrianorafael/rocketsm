@@ -6,7 +6,20 @@ Como retomar: a designer lê, nesta ordem, [brief-comum.md](brief-comum.md), [br
 
 ## Estado na parada
 
-**Situação atual (2026-12-10): portão G3 aprovado com ressalvas (`../revisao-g3.md`) e etapa 3B-5 (correção das ressalvas) concluída** pela designer no Opus (P-053). O que foi feito por achado está em `../revisao-g3.md`, seção "Correções da Designer". Resumo:
+**Situação atual (2026-12-11): portão G4 aprovado com ressalvas (`../revisao-fidelidade-g4.md`) e correções da Designer no Figma concluídas** (P-053). O parecer do G4 não foi editado; o registro está aqui e nos arquivos de telas (`../telas-atendimento.md`, seção 7, item 9; `../telas-portal-acesso-e-sistema.md`, seção 6, último item). Resumo:
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| PEND-086, cargo de Juliana Prado | feito | `Coordenadora de grupo` na `NavLateral` das TELA-116 (`114:58191`, `114:58557`, `114:58825`) e 119 (`114:60706`, `114:60913`, `114:61087`); "coordenadora de grupo do Service Desk N1" na TELA-120 (`114:61450`, `114:61547`) |
+| PEND-086, segunda frase de erro da TELA-123 | feito | texto `114:62336` removido de `114:62233`; fica o erro do campo `Grupo` |
+| PEND-055, diálogo de 360 mais largo que a tela | feito | `45:13966` passou a diálogo em tela cheia, 360 x 760 |
+| PEND-084, parte de design | feito | `55:16856`: `Filtros` (`215:56372`) na linha de navegação e `Registrar mudança` (`215:56381`) em largura toda; `Semana` some em 360. A decisão sobre o desvio da J-03 continua aberta |
+| PEND-052, crachá do carrinho | feito | ligação de `carrinho-contagem` e `com-contagem` nas variantes `72:3607`, `72:3632` e `72:3657` do `CabecalhoPortal` (`10:833`); 0 instância divergente na página 05 |
+| Varredura | feita | 0 sobreposição entre quadros de topo nas páginas 05 e 06; protótipos com 2, 3 e 1 pontos de partida e 32, 75 e 21 interações nas páginas 05, 06 e 07; 0 travessão em `docs/11-design` |
+
+Premissas propostas no G4 (para registro em `docs/00-controle/lacunas-e-premissas.md`, que só se edita com pedido explícito): P-120, o cargo exibido de Juliana Prado no atendimento é "Coordenadora de grupo" (forma curta "Coordenadora" aceita onde o espaço é menor); P-121, em 360 o calendário de mudanças não tem `Semana`, `Filtros` fica na linha de navegação e `Registrar mudança` ocupa a largura toda abaixo dela; P-122, diálogo em 360 abre em tela cheia (quadro de 360 x 760); P-123, o crachá do carrinho segue sempre as propriedades `carrinho-contagem` e `com-contagem` e some com o carrinho vazio. Fica aberto: a propriedade `portal` do `CabecalhoPortal` só está ligada em uma das nove variantes.
+
+**Situação anterior (2026-12-10): portão G3 aprovado com ressalvas (`../revisao-g3.md`) e etapa 3B-5 (correção das ressalvas) concluída** pela designer no Opus (P-053). O que foi feito por achado está em `../revisao-g3.md`, seção "Correções da Designer". Resumo:
 
 | Item | Situação | Evidência |
 | --- | --- | --- |

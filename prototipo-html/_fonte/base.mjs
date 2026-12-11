@@ -6,6 +6,9 @@ import { QUADROS } from './mapa.mjs';
 
 /** Ícone da Lucide embutido (decorativo por padrão). */
 export function ic(nome, tamanho = 20, extra = '') {
+  // `extra` é a lista de classes; aceita também a forma 'class="..."', que antes
+  // entrava crua no atributo e quebrava a marcação (cor e visibilidade perdidas).
+  extra = extra.replace(/^class="([^"]*)"$/, '$1');
   const corpo = ICONES[nome];
   if (!corpo) throw new Error(`Ícone desconhecido: ${nome}`);
   return `<svg class="ic ic-${tamanho}${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" width="${tamanho}" height="${tamanho}" aria-hidden="true" focusable="false">${corpo}</svg>`;
@@ -61,6 +64,12 @@ const ESTADOS = {
   fechado: ['lock', 'neutro', 'Fechado'], fechada: ['lock', 'neutro', 'Fechada'],
   cancelado: ['ban', 'neutro', 'Cancelado'], cancelada: ['ban', 'neutro', 'Cancelada'], arquivado: ['archive', 'neutro', 'Arquivado'],
 };
+/** Nome do estado em texto, sem etiqueta (cartão da fila a 360, 41:2796). */
+export function nomeEstado(chave) {
+  const e = ESTADOS[chave];
+  if (!e) throw new Error(`Estado desconhecido: ${chave}`);
+  return e[2];
+}
 export function estado(chave, rotulo) {
   const e = ESTADOS[chave];
   if (!e) throw new Error(`Estado desconhecido: ${chave}`);
@@ -105,7 +114,7 @@ export function migalhas(itens) {
   const lis = itens.map((it, i) => {
     const ultimo = i === itens.length - 1;
     if (ultimo) return `<li><span aria-current="page" class="${it.mono ? 't-mono-m' : 't-corpo-m'} c-primario">${it.t}</span></li>`;
-    return `<li><a ${it.href || 'href="#"'} class="t-corpo-m">${it.t}</a>${ic('chevron-right', 16)}</li>`;
+    return `<li><a ${it.href || 'href="#"'} class="t-corpo-m">${ic('chevron-left', 16, 'volta')}${it.t}</a>${ic('chevron-right', 16)}</li>`;
   });
   return `<nav class="migalhas" aria-label="Você está em"><ol>${lis.join('')}</ol></nav>`;
 }
@@ -116,7 +125,9 @@ export function abas(rotulo, itens, idPainel = 'painel') {
     const sel = !!it.atual;
     const cont = it.n !== undefined ? `<span class="contador">${it.n}</span>` : '';
     const href = it.href || 'href="#"';
-    return `<a role="tab" class="aba" id="aba-${it.id}" aria-selected="${sel}" aria-controls="${idPainel}" tabindex="${sel ? 0 : -1}" ${sel ? '' : href}>${it.t}${cont}</a>`;
+    // A aba atual só ganha destino quando o quadro do Figma liga a própria aba a outro quadro
+    // (it.ligada: aviso sobre o detalhe, que volta ao detalhe pela aba Atividade).
+    return `<a role="tab" class="aba" id="aba-${it.id}" aria-selected="${sel}" aria-controls="${idPainel}" tabindex="${sel ? 0 : -1}" ${sel && !it.ligada ? '' : href}>${it.t}${cont}</a>`;
   });
   return `<div class="abas" role="tablist" aria-label="${rotulo}">${as.join('')}</div>`;
 }
@@ -142,6 +153,7 @@ ${corpo}
 `;
 }
 
+/** Cabeçalho do portal. `carrinho: 0` esconde o crachá, como a propriedade `com-contagem` desligada (P-123). */
 export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pessoa = ['CM', 'Carla Mendes'] } = {}) {
   const nav = [
     ['catalogo', 'Catálogo', links.catalogo],
@@ -157,7 +169,7 @@ export function cabecalhoPortal({ atual = 'nenhum', carrinho = 2, links = {}, pe
   </a>
   <nav id="nav-portal" aria-label="Principal"><ul>${nav}</ul></nav>
   <div class="busca-area" role="search"><label class="visualmente-oculto" for="busca-portal">Buscar no portal</label>
-    <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce" style="border:0;background:none;padding:0;outline:none" placeholder="Busque um serviço ou artigo"></div></div>
+    <div class="controle busca">${ic('search', 20, 'c-secundario')}<input id="busca-portal" class="cresce campo-embutido" placeholder="Busque um serviço ou artigo"></div></div>
   <div class="acoes">
     <a class="botao-icone so-movel" href="#" aria-label="Buscar no portal">${ic('search', 20)}</a>
     <a class="botao-icone" href="#" style="width:auto;gap:4px;padding:0 8px" aria-label="${carrinho ? `Carrinho, ${carrinho} ${carrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio'}">${ic('shopping-cart', 20)}${carrinho ? `<span class="contagem" aria-hidden="true">${carrinho}</span>` : ''}</a>
@@ -205,12 +217,21 @@ function navRecolhida({ atual, grupo = 'N1', pessoa = ['MO', 'Marcos Oliveira'],
   <div class="pe">${avatar(pessoa[0], 'm')}<span class="visualmente-oculto">${pessoa[1]}</span></div>
 </nav>`;
 }
+// Sigla do grupo na NavLateral recolhida de 1024 a 1279 px: a última palavra, se tiver
+// número ("Service Desk N1" vira "N1"); senão, as iniciais ("Acessos e Identidade" vira "AI").
+function sigla(grupo) {
+  const palavras = grupo.split(' ');
+  const ultima = palavras[palavras.length - 1];
+  if (/\d/.test(ultima)) return ultima;
+  const iniciais = palavras.filter((p) => p.length > 2).map((p) => p[0].toUpperCase()).join('');
+  return iniciais.length > 1 ? iniciais.slice(0, 3) : grupo.slice(0, 3).toUpperCase();
+}
 export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service Desk N1', pessoa = ['RS', 'Rafael Souza', 'Agente'], links = {}, recolhida = false }) {
   if (recolhida) return navRecolhida({ atual, links, ...(pessoa[0] === 'RS' ? {} : { pessoa }) });
   const lis = itens.map(([k, t, icone, n]) => `<li><a class="item-nav" ${links[k] || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}<span>${t}</span>${n ? `<span class="contador-nav">${n}</span>` : ''}</a></li>`).join('');
   return `<nav id="nav-principal" class="nav-lateral" aria-label="Navegação do atendimento">
   <div class="lin" style="padding:4px 8px;height:40px"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM"></div>
-  ${grupo ? `<button type="button" class="grupo t-rotulo-m" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
+  ${grupo ? `<button type="button" class="grupo t-rotulo-m" data-sigla="${sigla(grupo)}" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
   <ul>${lis}</ul>
   <div class="pe">${avatar(pessoa[0], 'm')}<div class="col cresce"><span class="t-rotulo-m c-sobre-marca">${pessoa[1]}</span><span class="t-legenda c-sobre-marca-2">${pessoa[2]}</span></div><a href="#" class="c-sobre-marca-2" aria-label="Configurações" style="display:inline-flex">${ic('settings', 20)}</a></div>
 </nav>`;
@@ -218,7 +239,7 @@ export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service De
 
 export function barraSuperior({ novo = true, sino = '3' } = {}) {
   return `<header class="barra-superior">
-  <div class="busca" role="search">${ic('search', 16)}<label class="visualmente-oculto" for="busca-global">Buscar registros, pessoas e artigos</label><input id="busca-global" class="cresce t-corpo-m" style="border:0;background:none;padding:0;outline:none;min-width:0" placeholder="Buscar registros, pessoas e artigos"><kbd class="tecla">Ctrl K</kbd></div>
+  <div class="busca" role="search">${ic('search', 16)}<label class="visualmente-oculto" for="busca-global">Buscar registros, pessoas e artigos</label><input id="busca-global" class="cresce t-corpo-m campo-embutido" placeholder="Buscar registros, pessoas e artigos"><kbd class="tecla">Ctrl K</kbd></div>
   <span class="cresce"></span>
   ${novo ? `${botao('Novo incidente', { tipo: 'primario', icone: 'plus', compacto: true })}<kbd class="tecla" aria-label="Atalho N">N</kbd>` : ''}
   <a class="botao-icone botao-icone--32" href="#" aria-label="Ajuda">${ic('circle-help', 20)}</a>

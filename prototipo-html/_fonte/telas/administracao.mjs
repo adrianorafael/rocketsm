@@ -29,7 +29,7 @@ function rotularTabelas(html) {
     const rotulos = [...tabela.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
     return tabela.replace(/<tr>([\s\S]*?)<\/tr>/g, (linha, miolo) => {
       let i = 0;
-      return `<tr>${miolo.replace(/<td(?=[\s>])/g, () => `<td data-rotulo="${rotulos[i++] || ''}"`)}</tr>`;
+      return `<tr>${miolo.replace(/<td(?=[\s>])(?! class="celula-cartao")/g, () => `<td data-rotulo="${rotulos[i++] || ''}"`)}</tr>`;
     });
   });
 }
@@ -155,7 +155,7 @@ function tela229(q) {
   ${cartao('Endereço e token', '', `${bloco('URL de entrada', URL_ENTRADA)}<dl>${leitura('Token', 'Termina em 9fK2. Criado em 04/12/2026 14:09.')}</dl><div class="lin">${c('Gerar novo token', { tipo: 'secundario', icone: 'refresh-cw' })}</div>`)}
   ${cartao('Destino', '', `<dl class="col g-4">${leitura('Grupo de destino', 'Monitoramento e NOC')}${leitura('Solicitante dos incidentes', 'Monitoramento (usuário de sistema)')}</dl>`)}
 </div>`;
-  const dlg = modal({ id: 'token', titulo: 'Guarde o token agora', largura: 'larga', classeTitulo: 't-titulo-3', voltar: QUADROS['126:22258'].arquivo,
+  const dlg = modal({ id: 'token', titulo: 'Guarde o token agora', largura: 'larga', classeTitulo: 't-titulo-3', voltar: QUADROS['126:22258'].arquivo, fecharAttrs: ir('126:22258'),
     corpo: `${bloco('Token', 'fsm_whk_7Qp2Xv9LmT4cRd8NzK1bYh6Wg3Ja5Ue0sF9fK2', { segredo: true })}${bloco('URL de entrada', URL_ENTRADA)}${bloco('Trecho para o alertmanager.yml', `receivers:\n  - name: feedsm\n    webhook_configs:\n      - url: ${URL_ENTRADA}\n        send_resolved: true\n        http_config:\n          authorization:\n            credentials: &lt;token&gt;`)}${caixa('Copiei e guardei o token', true)}`,
     rodape: `${c('Testar um payload', { tipo: 'secundario', href: ir('83:13367') })}${c('Concluir', { tipo: 'primario', href: ir('126:22258') })}` });
   return paginaAdmin(q, { atual: 'Integrações', conteudo, depois: dlg, inerte: true });
@@ -212,7 +212,7 @@ function tela245(variante) {
 <p class="t-corpo-m c-secundario">Últimas 50 entregas desta origem, guardadas por 7 dias. O corpo fica truncado em 64 KB e sem cabeçalhos de autenticação.</p>
 <div class="lin g-3"><div style="width:220px">${sel('resultado', 'Resultado', variante === 'falhas' ? 'Falhas' : 'Todos')}</div><div style="width:220px">${sel('periodo', 'Período', variante === 'falhas' ? 'Últimas 24 horas' : 'Últimos 7 dias')}</div></div>
 <table class="tabela-admin"><thead><tr><th scope="col" style="width:110px">Recebida</th><th scope="col" style="width:120px">Resultado</th><th scope="col" style="width:80px">Código</th><th scope="col" style="width:120px">Registro</th><th scope="col">Erro resumido</th><th scope="col" style="width:130px"><span class="visualmente-oculto">Ações</span></th></tr></thead><tbody>
-${linhas.map(([d, s, cod, reg, e, alvo]) => `<tr><td class="t-mono-p">${d}</td><td>${s}</td><td class="t-mono-p">${cod}</td><td class="t-mono-p">${reg}</td><td>${e}</td><td>${c('Ver payload', { tipo: 'terciario', href: alvo ? ir('126:23044') : '' })}</td></tr>`).join('')}
+${linhas.map(([d, s, cod, reg, e, alvo]) => `<tr><td class="celula-cartao"><div class="lin g-2"><${alvo ? `a class="link-simples t-corpo-m-forte cresce" ${ir('126:23044')}` : 'p class="t-corpo-m-forte cresce"'}>${d}, código ${cod}</${alvo ? 'a' : 'p'}>${s}</div><p class="t-legenda c-secundario">${reg === 'Nenhum' ? e : `${reg}. ${e}`}</p></td><td class="t-mono-p">${d}</td><td>${s}</td><td class="t-mono-p">${cod}</td><td class="t-mono-p">${reg}</td><td>${e}</td><td>${c('Ver payload', { tipo: 'terciario', href: alvo ? ir('126:23044') : '' })}</td></tr>`).join('')}
 </tbody></table></div>`;
     const dlg = variante === 'payload' ? modal({ id: 'payload', titulo: 'Payload de 04/12 às 10:41', largura: 'payload', classeTitulo: 't-titulo-3', rodapeRebaixado: true, voltar: QUADROS['126:22258'].arquivo, fecharAttrs: ir('126:22258'),
       corpo: `${faixa('critico', 'circle-alert', 'Falhou com 422: mapeamento sem título. O campo commonAnnotations.summary veio vazio e a regra de título não tem valor padrão.')}${bloco('Corpo recebido (truncado em 64 KB)', '{"status":"firing","commonLabels":{"alertname":"DiscoCheio","instance":"db-02"},"commonAnnotations":{"summary":""}}')}<p class="t-legenda c-secundario">Cabeçalhos de autenticação não são guardados. Reprocessar usa o mapeamento atual da origem.</p>`,

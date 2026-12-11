@@ -82,6 +82,11 @@ svg.ic { flex: none; display: block; fill: none; stroke: currentColor; stroke-li
 a.link { color: var(--texto-link); text-decoration: underline; }
 a.link-simples { color: var(--texto-link); text-decoration: none; }
 a.link-simples:hover { text-decoration: underline; }
+/* Cartão de entrega da TELA-245 a 360 (126:22258): duas linhas; acima de 767 px, a tabela. */
+.tabela-admin td.celula-cartao { display: none; }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--texto-link); text-decoration: underline; cursor: pointer; }
+/* Só abaixo de 768 px (o 360 do Figma): ver o bloco max-width 767px. */
+.so-estreito, svg.ic.volta { display: none !important; }
 
 /* ---------- Utilitários de composição (auto layout do Figma) ---------- */
 .lin { display: flex; flex-direction: row; align-items: center; }
@@ -185,6 +190,11 @@ input.controle, select.controle, textarea.controle { appearance: none; }
 textarea.controle { padding: 12px var(--densidade-controle-padding-x); resize: vertical; align-items: flex-start; }
 .controle::placeholder { color: var(--texto-terciario); opacity: 1; }
 .controle:focus-visible { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
+/* Campo sem borda própria dentro de um contêiner (busca, Adicionar pessoa): o anel vai
+   no contêiner, que é o que a pessoa vê como campo (WCAG 2.4.7, PEND-080). */
+.campo-embutido { border: 0; background: none; padding: 0; min-width: 0; color: inherit; font: inherit; }
+.campo-embutido:focus, .campo-embutido:focus-visible { outline: none; }
+.controle:focus-within, .barra-superior .busca:focus-within { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
 .controle[aria-invalid="true"], .controle.erro { border-color: var(--estado-critico-solido); }
 select.controle { background-image: none; }
 .controle-com-icone { position: relative; }
@@ -286,12 +296,9 @@ dialog.modal::backdrop { background: var(--superficie-veu); }
    regra do handoff (seção 3): uma coluna, navegação recolhida. */
 .quadro { width: 100%; min-width: 0; }
 @media (max-width: 767px) {
-  .cabecalho-portal { gap: 12px; padding: 0 16px; }
-  .cabecalho-portal nav, .cabecalho-portal .busca-area, .cabecalho-portal .marca .separador, .cabecalho-portal .marca .nome-portal { display: none; }
   .conteudo-portal { padding: 24px 16px; gap: 24px; }
   .boas-vindas { padding: 24px; }
   .grade-2, .grade-3, .grade-4, .colunas { grid-template-columns: 1fr !important; flex-direction: column; }
-  .nav-lateral { display: none; }
   .barra-superior .busca { width: auto; flex: 1 1 0; }
   .rodape-portal { flex-direction: column; gap: 8px; align-items: flex-start; padding: 24px 16px; }
 }
@@ -323,6 +330,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .paginacao { display: flex; gap: 16px; align-items: center; }
 .paginacao .pagina { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border-radius: var(--radius-m); font-weight: 600; }
 .paginacao .pagina[aria-current="page"] { background: var(--acao-primaria-fundo); color: var(--acao-primaria-texto); }
+/* Anterior e Próxima desabilitados nas pontas: preenchidos de cinza, como no componente Paginacao (44:3889). */
+.paginacao .botao[aria-disabled="true"] { background: var(--acao-desabilitada-fundo); }
+/* Cabeça do cartão da TELA-017: número, título e etiqueta de estado à direita; abaixo de 768 px, em pilha. */
+.cabeca-registro { align-items: baseline; }
+.cabeca-registro > h2 { flex: 1 1 auto; min-width: 0; }
 .rebaixado { background: var(--superficie-rebaixada); border-radius: var(--radius-m); }
 /* Selo (pílula de 22 px, ícone de 14 px) e SeloTipo (código do tipo de registro). */
 .selo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 9999px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; white-space: nowrap; }
@@ -343,10 +355,10 @@ h1[tabindex="-1"]:focus { outline: none; }
 .conteudo-admin { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding: 24px 24px 40px; }
 .bloco-codigo { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--superficie-rebaixada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); }
 .bloco-codigo pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--texto-primario); }
-.bloco-codigo--segredo { border-color: var(--estado-alerta-borda); border-style: dashed; }
+.bloco-codigo--segredo { border-color: var(--estado-alerta-borda); border-style: dashed; border-width: 2px; }
 .tabela-admin { width: 100%; border: 1px solid var(--borda-sutil); border-radius: var(--radius-m); border-collapse: separate; border-spacing: 0; overflow: hidden; }
 .tabela-admin th { text-align: left; padding: 8px 12px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); }
-.tabela-admin td { padding: 4px 12px; white-space: nowrap; height: 48px; border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.tabela-admin td { padding: 4px 12px; white-space: normal; height: 48px; border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 .tabela-admin tr:last-child td { border-bottom: 0; }
 .opcao-radio { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); background: var(--superficie-elevada); }
 .opcao-radio:has(input:checked) { background: var(--superficie-selecionada); border-color: var(--borda-foco); }
@@ -354,9 +366,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 .estado-vazio .icone-vazio { width: 56px; height: 56px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
 dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 /* NotaPrivada (faixa sólida no topo), EditorNota com seletor de visibilidade e LinhaTarefa. */
-.nota-privada { background: var(--estado-privado-fundo); border: 1px dashed var(--estado-privado-solido); border-radius: var(--radius-m); overflow: hidden; }
+.nota-privada { background: var(--estado-privado-fundo); border: 2px dashed var(--estado-privado-solido); border-radius: var(--radius-m); overflow: hidden; }
 .nota-privada .faixa-privada { display: flex; align-items: center; gap: 8px; padding: 6px 16px; background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
-.editor-nota--privada { background: var(--estado-privado-fundo); border-color: var(--estado-privado-solido); border-style: dashed; }
+.editor-nota--privada { background: var(--estado-privado-fundo); border-color: var(--estado-privado-solido); border-style: dashed; border-width: 2px; }
 .editor-nota .editor-topo { flex-wrap: nowrap; }
 .segmentado { display: inline-flex; gap: 2px; padding: 2px; background: var(--superficie-rebaixada); border-radius: var(--radius-m); flex: none; }
 .segmento { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-p); background: transparent; color: var(--texto-secundario); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; cursor: pointer; }
@@ -428,13 +440,16 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .cartao-form { padding: 12px; background: var(--superficie-elevada); border: 1px solid var(--borda-sutil); border-radius: var(--radius-g); }
 .icone-esquerda { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--texto-secundario); }
 
-/* ---------- 360 px (PEND-050) ----------
-   Quadros de 360 do Figma: barra do aplicativo com menu, título, busca, novo e sino;
-   NavLateral só pelo menu; SubNav da administração vira seletor; diálogo em tela
-   cheia com o fechar à esquerda e os botões empilhados, o principal em cima. */
 .barra-movel, .secao-movel, .so-movel, .marca-compacta { display: none; }
+.so-movel-texto, svg.ic.so-movel-texto { display: none; }
 .marca-completa { display: contents; }
-@media (max-width: 767px) {
+/* ---------- Abaixo de 1024 px (faixas base e md do handoff, seção 3) ----------
+   Navegação em gaveta: barra do aplicativo com menu, cabeçalho do portal reduzido e
+   seletor de seção na administração. O conteúdo só vira uma coluna abaixo de 768 px. */
+@media (max-width: 1023px) {
+  .nav-lateral { display: none; }
+  .cabecalho-portal { gap: 4px; padding: 0 8px; position: relative; }
+  .cabecalho-portal nav, .cabecalho-portal .busca-area, .cabecalho-portal .marca .separador, .cabecalho-portal .marca .nome-portal { display: none; }
   .so-movel { display: inline-flex; }
   .barra-movel { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 4px 0 8px; background: var(--superficie-elevada); border-bottom: 1px solid var(--borda-sutil); }
   .barra-movel p { margin-left: 4px; }
@@ -442,21 +457,93 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .barra-superior { display: none; }
   .menu-aberto .nav-lateral { display: flex; position: fixed; inset: 52px auto 0 0; z-index: 40; width: 280px; overflow-y: auto; }
   .menu-aberto .nav-lateral--recolhida { width: 64px; }
-  .cabecalho-portal { gap: 4px; padding: 0 8px; }
   .cabecalho-portal .marca { margin-right: auto; }
   .cabecalho-portal .marca-completa { display: none; }
   .cabecalho-portal .marca-compacta { display: inline-flex; align-items: center; gap: 2px; color: var(--texto-primario); }
-  .conteudo-portal li.lin:has(> .t-mono-m), .conteudo-portal li > div.lin, .modal-corpo li.lin { flex-wrap: wrap; }
-  .conteudo-portal li.lin:has(> .t-mono-m) > .cresce, .modal-corpo li.lin:has(> .t-mono-p) > .cresce { flex: 1 1 100%; }
-  .quadro:not(.app) ~ dialog .modal-rodape { flex-direction: column; }
   .menu-aberto .cabecalho-portal nav { display: block; position: absolute; top: 64px; left: 0; right: 0; z-index: 40; background: var(--superficie-elevada); border-bottom: 1px solid var(--borda-padrao); }
   .menu-aberto .cabecalho-portal nav ul { flex-direction: column; gap: 0; padding: 8px 16px; }
   .menu-aberto .cabecalho-portal nav a { height: 48px; border-bottom: 0; }
-  .cabecalho-portal { position: relative; }
-  .conteudo-app { padding: 16px; }
   .corpo-admin { flex-direction: column; }
   .sub-nav { display: none; }
   .secao-movel { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 0; }
+}
+
+/* ---------- De 1024 a 1279 px (faixa lg) ----------
+   NavLateral recolhida a 64 px (ícones; a marca mostra só o símbolo). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .nav-lateral:not(.nav-lateral--recolhida) { width: 64px; padding: 16px 8px; align-items: stretch; }
+  .nav-lateral:not(.nav-lateral--recolhida) > .lin { padding: 4px 10px !important; overflow: hidden; }
+  .nav-lateral:not(.nav-lateral--recolhida) > .lin img { width: 28px; height: 24px; object-fit: cover; object-position: left center; }
+  .nav-lateral:not(.nav-lateral--recolhida) .item-nav { justify-content: center; position: relative; }
+  .nav-lateral:not(.nav-lateral--recolhida) .item-nav > span:not(.contador-nav) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nav-lateral:not(.nav-lateral--recolhida) .contador-nav { display: none; }
+  .nav-lateral:not(.nav-lateral--recolhida) .grupo > .cresce, .nav-lateral:not(.nav-lateral--recolhida) .grupo > svg { display: none; }
+  .nav-lateral:not(.nav-lateral--recolhida) .grupo::before { content: attr(data-sigla); }
+  .nav-lateral:not(.nav-lateral--recolhida) .pe > .col, .nav-lateral:not(.nav-lateral--recolhida) .pe > a { display: none; }
+}
+
+/* ---------- Abaixo de 1280 px: nada passa da janela ---------- */
+@media (max-width: 1279px) {
+  .conteudo-admin > [style*="width:840px"] { width: auto !important; max-width: 840px; }
+  .tabela-fila { table-layout: auto; }
+  .tabela-fila col { width: auto !important; }
+  .tabela-fila td { white-space: normal; }
+  .tabela-fila td .truncar { max-width: none !important; white-space: normal; }
+  .barra-lote { flex-wrap: wrap; }
+  .quadro-kanban { overflow-x: auto; }
+  .linha-fila > span[style*="width"] { flex-shrink: 1; min-width: 0; }
+  .conteudo-app .lin-topo > *, .conteudo-admin .lin-topo > * { min-width: 0; }
+  .tabela-admin th[style*="width"] { width: auto !important; }
+  .tabela-admin th, .tabela-admin td, .tabela-admin td * { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .col-800 { width: auto; flex: 1 1 0; min-width: 0; }
+}
+
+/* ---------- 360 px (PEND-050) ----------
+   Quadros de 360 do Figma: barra do aplicativo com menu, título, busca, novo e sino;
+   NavLateral só pelo menu; SubNav da administração vira seletor; diálogo em tela
+   cheia com o fechar à esquerda e os botões empilhados, o principal em cima. */
+@media (max-width: 767px) {
+  /* PEND-084, seção 5.3 do parecer do G4. */
+  .so-estreito { display: flex !important; }
+  span.so-estreito { display: inline-flex !important; }
+  .oculto-estreito { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .alvo-44 { min-height: 44px; }
+  /* Ações principais do formulário e da busca do portal em pilha, na largura toda (39:4380, 38:1178, 123:22858). */
+  .pilha-estreita { flex-direction: column; align-items: stretch; }
+  .pilha-estreita > .botao, .pilha-estreita > a.botao { width: 100%; justify-content: center; }
+  .pilha-estreita > .campo .campo-rotulo[aria-hidden="true"] { display: none; }
+  /* Resumo do registro a 360: Impacto, Urgência, Canal e Aberto em ficam na aba Detalhes. */
+  .some-estreito { display: none !important; }
+  .tabela-fila td:nth-child(7) { justify-self: end; }
+  .tabela-admin td.celula-cartao { display: flex; flex-direction: column; gap: 4px; }
+  .tabela-admin td.celula-cartao a { color: inherit; }
+  .conteudo-admin .lin > div[style*="width:220px"] { width: 100% !important; flex: 1 1 100%; }
+  .conteudo-admin .lin:has(> div[style*="width:220px"]) { flex-wrap: wrap; }
+  .tabela-admin tr:has(> .celula-cartao) > td:not(.celula-cartao) { display: none; }
+  /* Calendário de mudanças a 360 (55:16856, P-121): sem Semana, Filtros na linha de navegação,
+     Registrar mudança na largura toda logo abaixo. */
+  .controles-calendario { flex-wrap: wrap; width: 100%; }
+  .controles-calendario > [data-cal="semana"] { display: none; }
+  .controles-calendario > [data-cal="filtros"] { margin-left: auto; }
+  .controles-calendario > .botao, .controles-calendario > .botao-icone { min-height: 44px; }
+  .controles-calendario > [data-cal="registrar"] { flex: 1 1 100%; justify-content: center; }
+  /* Trilha vira link de volta ao nível de cima, com área de 44 px. */
+  .migalhas li { display: none; }
+  .migalhas li:nth-last-child(2) { display: flex; }
+  .migalhas li:nth-last-child(2) > svg { display: none; }
+  .migalhas a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; text-decoration: underline; }
+  .migalhas svg.ic.volta { display: block !important; color: var(--texto-link); }
+  /* Cartão da fila (41:2796): número como código, estado em texto, selo de incidente grave. */
+  .tabela-fila td:nth-child(2) a { color: var(--texto-secundario); background: var(--superficie-rebaixada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-p, 4px); padding: 0 4px; }
+  .tabela-fila td:nth-child(2) a:hover { text-decoration: none; }
+  .tabela-fila td:nth-child(4) > .etiqueta { display: none; }
+  .tabela-fila td:nth-child(3) > .so-estreito { display: flex !important; margin-top: 8px; font-weight: 400; font-size: var(--text-sm); }
+  .conteudo-portal li.lin:has(> .t-mono-m), .conteudo-portal li > div.lin, .modal-corpo li.lin { flex-wrap: wrap; }
+  .conteudo-portal li.lin:has(> .t-mono-m) > .cresce, .modal-corpo li.lin:has(> .t-mono-p) > .cresce { flex: 1 1 100%; }
+  .quadro:not(.app) ~ dialog .modal-rodape { flex-direction: column; }
+  .conteudo-app { padding: 16px; }
   .conteudo-admin { padding: 16px; }
   dialog.modal, dialog.modal--media, dialog.modal--larga, dialog.modal--payload { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
   dialog.modal:not([open]) { display: none; }
@@ -466,6 +553,13 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .modal-rodape { flex-direction: column-reverse; align-items: stretch; padding: 16px; gap: 8px; }
   .modal-rodape > .botao, .modal-rodape > a, .modal-rodape > button { width: 100%; min-height: 44px; justify-content: center; }
   .modal-corpo .lin:has(> .campo) { flex-direction: column; align-items: stretch; }
+  /* TELA-022 a 360 (45:13966, P-122): tela cheia com o X à direita, respiro de 24 px e os dois
+     botões dividindo a largura do rodapé. */
+  #rejeitar .modal-cabecalho { padding: 16px 24px; }
+  #rejeitar .modal-cabecalho > .botao-icone { order: 0; }
+  #rejeitar .modal-corpo { padding: 24px; }
+  #rejeitar .modal-rodape { flex-direction: row; padding: 16px 24px; }
+  #rejeitar .modal-rodape > * { flex: 1 1 0; width: auto; min-width: 0; }
   .modal-corpo .lin > .campo { width: 100% !important; flex: none; }
   /* Conteúdo do aplicativo: linhas viram colunas; o Resumo do registro vem antes das abas. */
   .conteudo-app .lin-topo:not(.p-4), .conteudo-admin .lin-topo:not(.p-4) { flex-direction: column; align-items: stretch; }
@@ -505,9 +599,19 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .tabela-admin td:first-child { display: block; }
   .tabela-admin td:first-child::before, .tabela-admin td[data-rotulo="Ações"]::before { content: none; }
   .tabela-admin td[data-rotulo="Ações"] { display: block; }
-  .editor-nota > .editor-topo, .editor-nota > .editor-base { flex-wrap: wrap !important; }
-  .editor-nota > .editor-topo > p, .editor-nota > .editor-base > p { flex: 1 1 100%; min-width: 0; }
-  .editor-nota > .editor-base > .botao { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
+  .cabeca-registro { flex-direction: column; align-items: flex-start; gap: 8px; }
+  /* EditorNotaMovel (componentes.md): controle segmentado na largura do editor, com
+     segmentos de 44 px; aviso completo com cadeado; botão na largura que sobra. */
+  .editor-nota > .editor-topo { flex-direction: column; align-items: stretch; gap: 8px; }
+  .editor-nota .segmentado { display: flex; width: 100%; }
+  .editor-nota .segmento { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; justify-content: center; white-space: normal; text-align: center; }
+  .editor-nota .ajuda-editor { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; }
+  .editor-nota .ajuda-editor > svg { flex: none; margin-top: 2px; }
+  .editor-nota .so-movel-texto { display: inline; }
+  .editor-nota svg.ic.so-movel-texto { display: block; }
+  .editor-nota .atalho-editor { display: none; }
+  .editor-nota > .editor-base { flex-wrap: nowrap; }
+  .editor-nota > .editor-base > .botao { flex: 1 1 0; min-width: 0; max-width: 100%; height: auto; min-height: 44px; white-space: normal; justify-content: center; }
   .tabela-admin td > * { justify-self: start; }
   .conteudo-admin [style*="width"], .conteudo-app .campo[style*="width"] { max-width: 100%; }
   .conteudo-admin .controle, .conteudo-app .controle { max-width: 100%; }
