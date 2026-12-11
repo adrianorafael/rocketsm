@@ -338,7 +338,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .rebaixado { background: var(--superficie-rebaixada); border-radius: var(--radius-m); }
 /* Selo (pílula de 22 px, ícone de 14 px) e SeloTipo (código do tipo de registro). */
 .selo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 9999px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; white-space: nowrap; }
-.selo-tipo { display: inline-flex; align-items: center; padding: 0 4px; height: 18px; border: 1px solid var(--estado-neutro-borda); border-radius: 2px; background: var(--estado-neutro-fundo); color: var(--estado-neutro-texto); font-family: var(--font-mono); font-size: 12px; }
+.selo-tipo { display: inline-flex; flex: none; white-space: nowrap; align-items: center; padding: 0 4px; height: 18px; border: 1px solid var(--estado-neutro-borda); border-radius: 2px; background: var(--estado-neutro-fundo); color: var(--estado-neutro-texto); font-family: var(--font-mono); font-size: 12px; }
 .item-atividade > :last-child { margin-left: auto; }
 /* NavLateral recolhida (64 px) e ItemSubNav da administração. */
 .nav-lateral--recolhida { width: 64px; padding: 16px 10px; align-items: center; }
@@ -360,7 +360,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .tabela-admin th { text-align: left; padding: 8px 12px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 500; color: var(--texto-secundario); }
 .tabela-admin td { padding: 4px 12px; white-space: normal; height: 48px; border-bottom: 1px solid var(--borda-sutil); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 .tabela-admin tr:last-child td { border-bottom: 0; }
-.opcao-radio { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); background: var(--superficie-elevada); }
+.opcao-radio { display: flex; flex-direction: column; gap: 4px; padding: 12px; overflow-wrap: anywhere; hyphens: auto; border: 1px solid var(--borda-padrao); border-radius: var(--radius-m); background: var(--superficie-elevada); }
 .opcao-radio:has(input:checked) { background: var(--superficie-selecionada); border-color: var(--borda-foco); }
 .estado-vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 16px; }
 .estado-vazio .icone-vazio { width: 56px; height: 56px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
@@ -375,6 +375,8 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .segmento.sel-publica { background: var(--acao-primaria-fundo); color: var(--acao-primaria-texto); }
 .segmento.sel-privada { background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
 .linha-tarefa { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; }
+/* A linha de baixo (estado, SLA e grupo) quebra quando a coluna estreita (PEND-097). */
+.linha-tarefa .col > .lin + .lin { flex-wrap: wrap; row-gap: 4px; }
 .linha-tarefa:focus-within { outline: 2px solid var(--borda-foco); outline-offset: -2px; }
 .controle:disabled { background: var(--acao-desabilitada-fundo); color: var(--texto-desabilitado); border-color: var(--borda-padrao); }
 .truncar { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -430,6 +432,11 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
 .evento-calendario.tracejado { border-style: dashed; }
 .evento-calendario:focus-within { outline: 2px solid var(--borda-foco); outline-offset: 2px; }
 .congelamento { display: flex; align-items: flex-start; gap: 4px; padding: 4px; border: 1px dashed var(--estado-alerta-borda); background: var(--estado-alerta-fundo); color: var(--estado-alerta-texto); border-radius: var(--radius-p); }
+/* Coluna do dia estreita (768 a 1279 px): o texto da etiqueta e dos avisos do evento
+   quebra dentro da caixa, com hífen onde o navegador souber (PEND-097). */
+.semana-calendario .congelamento > span, .evento-calendario > span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.evento-calendario > span.lin { align-items: flex-start; }
+.evento-calendario > span.lin > svg { flex: none; }
 .aviso-conflito { display: flex; gap: 8px; padding: 12px; border: 1px dashed var(--estado-critico-borda); background: var(--estado-critico-fundo); border-radius: var(--radius-m); }
 .aviso-conflito > svg { color: var(--estado-critico-texto); flex: none; }
 .quadro-kanban { background: var(--superficie-elevada); border: 1px solid var(--borda-padrao); border-radius: var(--radius-g); overflow-x: auto; }
@@ -500,6 +507,15 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
 }
 @media (min-width: 768px) and (max-width: 1279px) {
   .col-800 { width: auto; flex: 1 1 0; min-width: 0; }
+}
+
+/* ---------- De 768 a 899 px (PEND-097) ----------
+   O editor de nota fica estreito ao lado do Resumo: o aviso desce para baixo do
+   controle segmentado, como no EditorNotaMovel, e o botão de enviar quebra o texto. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .editor-nota > .editor-topo { flex-direction: column; align-items: flex-start; }
+  .editor-nota > .editor-base > .botao { flex: 0 1 auto; min-width: 0; height: auto; min-height: 40px; white-space: normal; }
+  .editor-nota .atalho-editor { flex: none; white-space: nowrap; }
 }
 
 /* ---------- 360 px (PEND-050) ----------

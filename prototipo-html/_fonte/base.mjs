@@ -234,7 +234,7 @@ export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service De
   <div class="lin" style="padding:4px 8px;height:40px"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM"></div>
   ${grupo ? `<button type="button" class="grupo t-rotulo-m" data-sigla="${sigla(grupo)}" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
   <ul>${lis}</ul>
-  <div class="pe">${avatar(pessoa[0], 'm')}<div class="col cresce"><span class="t-rotulo-m c-sobre-marca">${pessoa[1]}</span><span class="t-legenda c-sobre-marca-2">${pessoa[2]}</span></div><a href="#" class="c-sobre-marca-2" aria-label="Configurações" style="display:inline-flex">${ic('settings', 20)}</a></div>
+  <div class="pe">${avatar(pessoa[0], 'm')}<div class="col cresce"><span class="t-rotulo-m c-sobre-marca">${pessoa[1]}</span><span class="t-legenda c-sobre-marca-2">${pessoa[2]}</span></div><a href="#" class="c-sobre-marca-2 lin" aria-label="Configurações">${ic('settings', 20)}</a></div>
 </nav>`;
 }
 

@@ -179,7 +179,7 @@ const PAYLOAD = (virgula) => `{
 }`;
 function tela228(erro) {
   return (q) => {
-    const acoes = `<div class="lin g-2">${c('Testar payload', { tipo: 'primario', icone: 'circle-play' })}${c('Restaurar o exemplo', { tipo: 'terciario', icone: 'rotate-ccw', href: erro ? ir('83:13367') : '' })}</div>`;
+    const acoes = `<div class="lin g-2 quebra">${c('Testar payload', { tipo: 'primario', icone: 'circle-play' })}${c('Restaurar o exemplo', { tipo: 'terciario', icone: 'rotate-ccw', href: erro ? ir('83:13367') : '' })}</div>`;
     const esquerda = erro
       ? cartao('Payload de exemplo', 'Cole um alerta real ou use o exemplo da predefinição. O teste não cria nada.', `<div class="campo"><label class="campo-rotulo" for="json">JSON do alerta</label><textarea id="json" class="controle t-mono-p" style="height:328px" aria-invalid="true" aria-describedby="json-erro">${PAYLOAD(false)}</textarea><p class="erro-campo lin g-1" id="json-erro">${ic('circle-alert', 16)}JSON inválido na linha 6: falta uma vírgula depois de "critical".</p></div>${acoes}`)
       : cartao('Payload de exemplo', 'Cole um alerta real ou use o exemplo da predefinição. O teste não cria nada.', `${bloco('JSON do alerta', PAYLOAD(true))}${acoes}`);
