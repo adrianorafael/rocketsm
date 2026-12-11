@@ -23,11 +23,11 @@ node prototipo-html/_fonte/capturar.mjs <pasta> 360 escuro
 
 A pasta precisa dos PNG do Figma com o nome `figma-<nó de 1280 com hífen>.png`, e `-360`, `-escuro` ou `-360-escuro` antes do `.png` para os quadros de 360 e escuro.
 
-Leitura dos números: até cerca de 3% é antialiasing, fonte e diferenças de 1 a 2 px; de 3% a 8% há espaçamento ou componente com forma diferente; acima de 10% a causa é a posição do diálogo ou do aviso (seção 3, D-01 e D-06) ou um deslocamento vertical que arrasta a tela inteira. No recorte do diálogo, de 8% a 10,5% é o mesmo antialiasing de texto, concentrado numa área pequena e cheia de texto.
+Leitura dos números: até cerca de 3% é antialiasing, fonte e diferenças de 1 a 2 px; de 3% a 8% há espaçamento ou componente com forma diferente; acima de 10% a causa é a posição do diálogo ou do aviso (seção 3, D-01 e D-06) ou um deslocamento vertical que arrasta a tela inteira. No recorte do diálogo, de 6% a 10,5% é o mesmo antialiasing de texto, concentrado numa área pequena e cheia de texto.
 
 ## 2. Telas convertidas e medidas
 
-Os 63 quadros tocados pelos seis protótipos; os seis fluxos (J-01 a J-06) navegam de ponta a ponta. Altura em px (HTML / Figma). Em quadro com diálogo, o número entre parênteses é só o recorte do diálogo (seção 1, passo 5).
+Os 63 quadros tocados pelos seis protótipos; os seis pontos de partida dos fluxos J-01 a J-04 navegam de ponta a ponta. Altura em px (HTML / Figma). Em quadro com diálogo, o número entre parênteses é só o recorte do diálogo (seção 1, passo 5).
 
 | Tela | Nó | Arquivo | Altura | Pixels diferentes | Diferenças e classificação |
 | --- | --- | --- | --- | --- | --- |
@@ -114,8 +114,9 @@ Os ícones dos botões foram conferidos pelo componente principal de cada instâ
 - **D-09, diálogo do token.** O Figma não tem divisória no cabeçalho e no rodapé desse diálogo; o HTML segue o componente Modal com divisórias.
 - **D-10, nomes acessíveis sem texto no Figma.** Todo controle sem texto visível ganhou nome acessível (`aria-label` nos botões só de ícone, como "Mais ações", "Ver como kanban", "Fechar", "Selecionar todos"), as tabelas ganharam `<caption>` oculta, os grupos de abas e de ações em lote ganharam rótulo, e campos sem rótulo visível ganharam `<label class="visualmente-oculto">` (por exemplo "Mensagem" e a legenda do grupo de rádios de escalonamento na TELA-120). Esses textos não estão no Figma; para listá-los: `grep -rhoE 'aria-label="[^"]*"|<caption[^>]*>[^<]*|visualmente-oculto[^>]*>[^<]*' prototipo-html/telas`.
 
-- **D-11, 360 px.** O layout de 360 do HTML vem de regras gerais de CSS abaixo de 768 px sobre o mesmo HTML de 1280 (barra do aplicativo, menu, seletor de seção, diálogo em tela cheia, fila e tabelas em cartões, calendário em agenda, Resumo do registro antes das abas). Onde o Figma de 360 esconde algo que o 1280 mostra (título da página, barra de lote, botões do calendário, migalhas), o HTML mantém: a seção 4 lista cada caso. No portal os botões dos diálogos ficam na ordem do Figma de 360 (Voltar em cima); no atendimento, o principal em cima, também como no Figma.
+- **D-11, 360 px.** O layout de 360 do HTML vem de regras gerais de CSS abaixo de 768 px sobre o mesmo HTML de 1280 (barra do aplicativo, menu, seletor de seção, diálogo em tela cheia, fila e tabelas em cartões, calendário em agenda, Resumo do registro antes das abas). Onde o Figma de 360 esconde algo que o 1280 mostra (título da página, botões do calendário, migalhas), o HTML mantém: a seção 4 lista cada caso. Na fila, a seleção em lote some a 360 nos dois (barra de lote e caixas de seleção), mas o HTML não tem o link "Selecionar" nem a linha "Ordenado por prazo de SLA" do Figma. No portal os botões dos diálogos ficam na ordem do Figma de 360 (Voltar em cima); no atendimento, o principal em cima, também como no Figma.
 - **D-12, quadro de 360 do diálogo de rejeição (45:13966).** O diálogo no Figma é mais largo que a tela e aparece cortado à esquerda; o HTML o abre em tela cheia. Os 71% dessa linha vêm daí. Proposta PEND-055.
+- **D-13, tabelas a 360.** A fila (TELA-101) e as tabelas da administração viram cartões por CSS (`display` em `tr` e `td`, cabeçalho escondido). Isso tira a semântica de tabela para leitor de tela em alguns navegadores, e na administração o rótulo de cada valor vem de `::before`, que nem todo leitor de tela lê. No produto, a versão de 360 deve ser marcação de lista ou cartão própria, não a tabela reestilizada.
 
 Suposições (o Figma não decidia): tons de prioridade P3 e P4; lugar da faixa em 122:14715; pessoa "JP, Juliana Prado" no histórico da TELA-119; estilo da segunda mensagem de erro em 114:62233; tom informativo da faixa "já decidida" da TELA-042.
 
@@ -140,25 +141,25 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | TELA-015 | `39:6337` | `39:6534` | 2091 / 2011 | 11,71% |  |
 | TELA-016 | `39:6659` | `39:6774` | 1498 / 1372 | 15,64% | Título maior no HTML (quebra em três linhas). |
 | TELA-017 | `44:3889` | `44:4023` | 1644 / 1499 | 12,45% | Cartões 145 px mais altos no total (quebra das linhas de evento). |
-| TELA-018 | `44:4808` | `44:5115` | 3355 / 3227 | 10,78% |  |
+| TELA-018 | `44:4808` | `44:5115` | 3351 / 3227 | 10,7% |  |
 | TELA-022 | `45:13527` | `45:13659` | 1321 / 1296 | 9,64% |  |
 | TELA-022 | `45:13800` | `45:13966` | 1321 / 1296 | 71% | O quadro do Figma tem o diálogo mais largo que a tela, cortado à esquerda; o HTML o abre em tela cheia. |
-| TELA-038 | `122:14439` | `122:14646` | 3355 / 978 | 10,04% |  |
+| TELA-038 | `122:14439` | `122:14646` | 3351 / 978 | 10,04% |  |
 | TELA-042 | `123:22751` | `123:22858` | 931 / 960 | 16,72% | No Figma os campos Para, Pedido por e Pedido em ficam empilhados e os botões ocupam a largura toda; no HTML ficam lado a lado. |
 | TELA-042 | `123:23159` | `123:23251` | 800 / 760 | 11,7% |  |
 | TELA-100 | `43:3109` | `43:4178` | 2179 / 2079 | 12,61% |  |
-| TELA-101 | `41:70` | `41:2796` | 2426 / 1396 | 14,6% | O Figma esconde o título e a barra de lote; no HTML o título fica e os cartões trazem o estado como etiqueta. |
-| TELA-106 | `47:17896` | `47:19809` | 2606 / 2396 | 21,09% | O Figma troca as migalhas por um link "Incidentes" e põe o Resumo antes do cabeçalho de ações; o HTML mantém migalhas e ações. |
+| TELA-101 | `41:70` | `41:2796` | 2426 / 1396 | 14,6% | O Figma esconde o título; o HTML o mantém. Seleção em lote some nos dois; o HTML não tem "Selecionar" nem "Ordenado por prazo de SLA"; o estado vai como etiqueta. |
+| TELA-106 | `47:17896` | `47:19809` | 2602 / 2396 | 21,05% | O Figma troca as migalhas por um link "Incidentes" e tem uma linha de ações a menos (sem Atribuir e Mais ações); o HTML mantém migalhas e as quatro ações. O Resumo vem depois das ações nos dois. |
 | TELA-108 | `52:15204` | `52:15937` | 2465 / 2211 | 12,52% |  |
 | TELA-110 | `55:16119` | `55:16856` | 1880 / 1135 | 14,41% | O Figma esconde o título e os botões Semana, Filtros e Registrar mudança; o HTML os mantém acima da agenda. |
 | TELA-111 | `55:16975` | `55:17528` | 1310 / 1258 | 17,05% | O HTML mantém o título da página acima das abas. |
 | TELA-117 | `114:59079` | `114:59363` | 2303 / 2475 | 9,67% |  |
-| TELA-119 | `114:60706` | `114:60875` | 2606 / 760 | 16,85% |  |
-| TELA-120 | `114:61450` | `114:61547` | 2606 / 760 | 15,43% |  |
-| TELA-123 | `114:62023` | `114:62155` | 2606 / 872 | 7,71% |  |
+| TELA-119 | `114:60706` | `114:60875` | 2602 / 760 | 16,85% |  |
+| TELA-120 | `114:61450` | `114:61547` | 2602 / 760 | 15,43% |  |
+| TELA-123 | `114:62023` | `114:62155` | 2602 / 872 | 7,71% |  |
 | TELA-130 | `145:37438` | `145:37748` | 2363 / 918 | 15,41% |  |
-| TELA-132 | `142:57853` | `142:58761` | 2606 / 884 | 10,95% |  |
-| TELA-132 | `143:36260` | `143:36707` | 2606 / 760 | 13,93% |  |
+| TELA-132 | `142:57853` | `142:58761` | 2602 / 884 | 10,95% |  |
+| TELA-132 | `143:36260` | `143:36707` | 2602 / 760 | 13,93% |  |
 | TELA-200 | `72:14356` | `72:14971` | 2323 / 2328 | 9,93% |  |
 | TELA-226 | `83:11742` | `83:12411` | 2224 / 2189 | 10,05% |  |
 | TELA-227 | `83:12823` | `83:13164` | 2732 / 2801 | 11,06% |  |
@@ -167,7 +168,7 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | TELA-245 | `126:22258` | `126:22630` | 1772 / 920 | 11,11% | O Figma mostra as entregas em cartões resumidos; o HTML usa cartões com rótulo e valor por coluna. |
 
 - Diálogos a 360: a janela da captura tem a altura do quadro do Figma, então a altura HTML da tabela é a do documento por trás e não conta; os números ficam de 7,71% a 16,85%, salvo 45:13800 e 83:14333 (D-12 e a observação da linha).
-- Telas de página: de 8% a 17%, com o HTML em geral mais alto (o texto quebra em outro ponto e alguns blocos que o Figma esconde ficam). As maiores diferenças de altura: 41:70 (o HTML mostra 132 linhas da fila em cartões contra 6 no Figma, e mantém título e abas), 55:16119 e 55:16975 (título e botões mantidos) e 126:22258 (cartões de entrega mais altos).
+- Telas de página: de 8% a 17%, salvo 47:17896 (21%, migalhas e linha de ações), com o HTML em geral mais alto (o texto quebra em outro ponto e alguns blocos que o Figma esconde ficam). As maiores diferenças de altura: 41:70 (o HTML mostra as 12 linhas da fila em cartões contra 6 no Figma, e mantém o título), 55:16119 e 55:16975 (título e botões mantidos) e 126:22258 (cartões de entrega mais altos).
 - O quadro de 360 de 114:61087 e 114:61694 (avisos) não existe no Figma; os de TELA-104, 105 e 109 também não (só desktop).
 
 ### Tema escuro, 1280 px (14 quadros)
@@ -189,7 +190,7 @@ A 360 o HTML usa a barra do aplicativo do Figma (menu, título da página, busca
 | TELA-226 | `83:11742` | `83:12078` | 1005 / 1005 | 5% | 4,77% |
 | TELA-228 | `83:13367` | `83:13657` | 1005 / 1005 | 4,62% | 4,72% |
 
-A diferença no escuro fica na mesma ordem da do claro em todos os quadros: as variáveis do tema escuro batem. TELA-101 sobe de 10,7% para 13,43% porque as linhas alternadas da tabela têm mais contraste no escuro e o deslocamento de 12 px aparece mais.
+A diferença no escuro fica na mesma ordem da do claro em todos os quadros: as variáveis do tema escuro batem. TELA-101 sobe de 10,7% para 13,43%; não investiguei a causa.
 
 ### Tema escuro, 360 px (4 quadros)
 
@@ -200,9 +201,9 @@ A diferença no escuro fica na mesma ordem da do claro em todos os quadros: as v
 | TELA-015 | `39:5209` | `39:5498` | 2091 / 2011 | 12,18% | 11,72% |
 | TELA-018 | `44:4808` | `44:5249` | 3355 / 3227 | 10,73% | 10,78% |
 
-### 1440 px
+### 1440 e 360 px sem rolagem lateral
 
-Os 63 arquivos abrem a 1440 px sem rolagem lateral (Playwright, `scrollWidth` do documento). Não há quadro de 1440 no Figma para comparar (P-080).
+Os 63 arquivos abrem a 1440 px e a 360 px sem rolagem lateral (Playwright, `scrollWidth` do documento). Não há quadro de 1440 no Figma para comparar (P-080).
 
 ## 5. Acessibilidade
 
@@ -211,11 +212,12 @@ Os 63 arquivos abrem a 1440 px sem rolagem lateral (Playwright, `scrollWidth` do
 - Foco visível: anel de 2 px na cor de foco com afastamento de 2 px em todo controle (handoff 4.1). Para os cinco componentes sem variante de foco no Figma (PEND-043: Migalhas, Paginacao, ItemNotificacao, LinhaTarefa, EventoCalendario) vale a mesma regra geral; LinhaTarefa usa `:focus-within`. ItemNotificacao e EventoCalendario não aparecem nas telas convertidas.
 - Contraste: as cores vêm das variáveis do `@theme` do handoff, que já passaram pela verificação AA da Fase 3; não refiz a medida cor a cor.
 - Ícones: Lucide em SVG embutido com `aria-hidden`, nome acessível no botão.
+- 360 px: o botão Menu tem `aria-expanded` e `aria-controls`, Esc fecha a navegação e devolve o foco ao botão; o seletor de seção tem rótulo visível. As tabelas em cartão perdem parte da semântica de tabela (D-13).
 
 ## 6. O que falta, por prioridade
 
 1. **Conferência de fidelidade por outra pessoa (alta, R19):** este relatório mede e lista; quem aprova é outra pessoa antes do G4.
-2. **360 px, blocos que o Figma esconde (média):** título da página, barra de lote da fila, botões do calendário e migalhas do detalhe ficam visíveis no HTML (seção 4). Tirar exige marcar no gerador o que é só de 1280; vale decidir antes se o produto segue o Figma de 360 nesses pontos.
+2. **360 px, blocos que o Figma esconde (média):** título da página, botões do calendário e migalhas do detalhe ficam visíveis no HTML, e a fila não tem "Selecionar" nem "Ordenado por prazo de SLA" (seção 4). Tirar exige marcar no gerador o que é só de 1280; vale decidir antes se o produto segue o Figma de 360 nesses pontos.
 3. **360 px, entregas em cartão resumido (baixa):** TELA-245 usa no HTML cartões com rótulo e valor; o Figma resume cada entrega em duas linhas.
 4. **Quadros de 360 e escuro sem par entre os 63 (baixa):** 114:60107 (emergencial a 360), 144:37012 (rejeição) e os quadros de 1536 px.
 5. **Telas do MVP fora dos seis fluxos (baixa nesta fase):** as demais linhas MVP do mapa de telas.

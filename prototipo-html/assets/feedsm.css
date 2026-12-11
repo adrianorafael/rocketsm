@@ -505,6 +505,9 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
   .tabela-admin td:first-child { display: block; }
   .tabela-admin td:first-child::before, .tabela-admin td[data-rotulo="Ações"]::before { content: none; }
   .tabela-admin td[data-rotulo="Ações"] { display: block; }
+  .editor-nota > .editor-topo, .editor-nota > .editor-base { flex-wrap: wrap !important; }
+  .editor-nota > .editor-topo > p, .editor-nota > .editor-base > p { flex: 1 1 100%; min-width: 0; }
+  .editor-nota > .editor-base > .botao { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
   .tabela-admin td > * { justify-self: start; }
   .conteudo-admin [style*="width"], .conteudo-app .campo[style*="width"] { max-width: 100%; }
   .conteudo-admin .controle, .conteudo-app .controle { max-width: 100%; }
