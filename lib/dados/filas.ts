@@ -192,7 +192,7 @@ export type SegredoARecifrar = {
   tabela: string; coluna: string; chave: string; cifrado: Buffer; nonce: Buffer; versao: number;
 };
 
-/** As operações das etapas `webhooks_saida` e `segredos` e do e-mail de conta. */
+/** As operações das etapas `webhooks_saida` e `segredos`, do e-mail de conta e do canal do Teams no envio (spec 0016). */
 export type RepositorioSaida = {
   reservarEntregasWebhook(lote: number, reservaSeg: number): Promise<EntregaWebhookReservada[]>;
   concluirEntregaWebhook(
