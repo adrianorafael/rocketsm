@@ -249,7 +249,7 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 
 | Requisito local | RF de produto | Cobertura | Observação |
 | --- | --- | --- | --- |
-| RF-Z01 a RF-Z03 | RF-250 | parcial | Limite de 20 e-mails por hora com resumo (RN-463). |
+| RF-Z01 a RF-Z03 | RF-251 | parcial | Limite de 20 e-mails por hora com resumo (RN-463, que nenhum RF cita; o canal e-mail é o mais próximo). |
 | RF-Z04 a RF-Z07 | RF-255 | parcial (servidor; tela pendente) | Condições e destinatários extras; modelo por regra e canal de grupo recortados. |
 | RF-Z09 | RF-257 | parcial (servidor; tela pendente) | Enviar teste para mim. |
 | RF-Z11 a RF-Z13 | RF-258 | parcial (servidor; tela pendente) | Reenvio e canal com problema. |

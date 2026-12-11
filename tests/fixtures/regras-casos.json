@@ -1,0 +1,30 @@
+{
+  "_comentario": "Spec 0017 (CT-Z02): as mesmas fixtures provam as duas portas da conferência das condições da regra de notificação (RF-Z04): motivoDasCondicoes (lib/dominio/notificacoes/alcance.ts) e privado.condicoes_de_regra_invalidas. Lidas por tests/unit/regras-paridade.test.ts e por qa/banco/limites-e-regras.sql (LIM01).",
+  "condicoes": [
+    { "nome": "vazia casa com tudo", "condicoes": {}, "motivo": null },
+    { "nome": "as quatro chaves", "condicoes": { "prioridades": ["P1", "P2"], "grupos": [1, 2], "servicos": [3], "itens_catalogo": [9007199254740991] }, "motivo": null },
+    { "nome": "só prioridade", "condicoes": { "prioridades": ["P4"] }, "motivo": null },
+    { "nome": "lista no lugar do objeto", "condicoes": [], "motivo": "formato" },
+    { "nome": "texto no lugar do objeto", "condicoes": "P1", "motivo": "formato" },
+    { "nome": "nulo", "condicoes": null, "motivo": "formato" },
+    { "nome": "chave desconhecida", "condicoes": { "tipo": ["incidente"] }, "motivo": "chave_desconhecida" },
+    { "nome": "chave desconhecida vence lista vazia", "condicoes": { "grupos": [], "solicitante": [1] }, "motivo": "chave_desconhecida" },
+    { "nome": "valor que não é lista", "condicoes": { "prioridades": "P1" }, "motivo": "formato" },
+    { "nome": "objeto no lugar da lista", "condicoes": { "grupos": { "id": 1 } }, "motivo": "formato" },
+    { "nome": "formato vence lista vazia", "condicoes": { "grupos": [], "servicos": 3 }, "motivo": "formato" },
+    { "nome": "lista vazia", "condicoes": { "servicos": [] }, "motivo": "lista_vazia" },
+    { "nome": "lista vazia vence valor inválido", "condicoes": { "prioridades": ["P9"], "grupos": [] }, "motivo": "lista_vazia" },
+    { "nome": "lista com 51", "condicoes": { "grupos": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51] }, "motivo": "lista_longa" },
+    { "nome": "lista com 50", "condicoes": { "grupos": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50] }, "motivo": null },
+    { "nome": "prioridade fora da matriz", "condicoes": { "prioridades": ["P5"] }, "motivo": "valor_invalido" },
+    { "nome": "prioridade em minúscula", "condicoes": { "prioridades": ["p1"] }, "motivo": "valor_invalido" },
+    { "nome": "prioridade como número", "condicoes": { "prioridades": [1] }, "motivo": "valor_invalido" },
+    { "nome": "grupo como texto", "condicoes": { "grupos": ["1"] }, "motivo": "valor_invalido" },
+    { "nome": "grupo zero", "condicoes": { "grupos": [0] }, "motivo": "valor_invalido" },
+    { "nome": "serviço negativo", "condicoes": { "servicos": [-3] }, "motivo": "valor_invalido" },
+    { "nome": "item fracionário", "condicoes": { "itens_catalogo": [1.5] }, "motivo": "valor_invalido" },
+    { "nome": "item acima do inteiro seguro", "condicoes": { "itens_catalogo": [9007199254740992] }, "motivo": "valor_invalido" },
+    { "nome": "nulo dentro da lista", "condicoes": { "grupos": [null] }, "motivo": "valor_invalido" },
+    { "nome": "booleano dentro da lista", "condicoes": { "servicos": [true] }, "motivo": "valor_invalido" }
+  ]
+}
