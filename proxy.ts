@@ -7,7 +7,9 @@
  *      `next dev` (spec 0015, RF-T14);
  *   3. manutenção: com FEEDSM_MANUTENCAO=true, reescreve para /manutencao com
  *      503, sem tocar no Supabase (o banco pode estar em restauração);
- *   4. fora da manutenção, renova a sessão do Supabase com getClaims()
+ *   4. o caminho pedido em `x-feedsm-caminho`, para `exigirSessao` montar a
+ *      volta depois de entrar (spec 0018, RF-E06);
+ *   5. fora da manutenção, renova a sessão do Supabase com getClaims()
  *      (lib/supabase/proxy.ts) ANTES de montar os cabeçalhos da requisição, e
  *      copia para a resposta os cookies renovados e os cabeçalhos anti-cache.
  * O proxy não redireciona para /entrar nem lê papel: quem decide é
@@ -28,7 +30,7 @@ import { env } from '@/lib/env';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe } from '@/lib/observabilidade/correlacao';
 import { cabecalhoCspPara, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
 import { deveServirManutencao, ESPERA_SUGERIDA_S } from '@/lib/seguranca/manutencao';
-import { rota } from '@/lib/rotas';
+import { CABECALHO_DO_CAMINHO, rota } from '@/lib/rotas';
 import { renovarSessaoNoProxy, type SessaoRenovada } from '@/lib/supabase/proxy';
 
 const SEM_RENOVACAO: SessaoRenovada = { logado: false, cookies: [], cabecalhos: {} };
@@ -49,6 +51,8 @@ export async function proxy(request: NextRequest) {
   const cabecalhos = new Headers(request.headers);
   cabecalhos.set(CABECALHO_CORRELACAO, idCorrelacao);
   cabecalhos.set('x-nonce', nonce);
+  // Caminho pedido, para a volta depois de entrar (spec 0018, RF-E06).
+  cabecalhos.set(CABECALHO_DO_CAMINHO, `${request.nextUrl.pathname}${request.nextUrl.search}`);
   cabecalhos.set(cabecalhoCsp, csp);
 
   const resposta = emManutencao

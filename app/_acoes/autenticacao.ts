@@ -1,8 +1,11 @@
 'use server';
 /**
- * Server Actions de autenticação, sem tela (spec 0003, RF-A05 a RF-A12). As
- * telas que as chamam esperam o design (P-050); a assinatura
- * `(estadoAnterior, formulario)` serve a `useActionState` quando vierem.
+ * Server Actions de autenticação (spec 0003, RF-A05 a RF-A12), chamadas pelas
+ * telas de entrada da spec 0018 com `useActionState`.
+ *
+ * Destino depois do sucesso (spec 0018, RF-E06 e RF-E07): o endereço de
+ * volta do campo `voltar`, conferido por `destinoDeVolta` (só caminho
+ * interno), ou `/`, que leva ao portal. O feed ainda não tem tela.
  *
  * Cada ação é um adaptador fino (ADR 0025): valida com Zod (R6, CTRL-010),
  * confere a sessão quando a ação exige (lib/sessao.ts), chama o caso de uso e
@@ -29,7 +32,7 @@ import {
   type EstadoDoFormulario,
 } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
-import { rota, urlAbsoluta } from '@/lib/rotas';
+import { destinoDeVolta, rota, urlAbsoluta } from '@/lib/rotas';
 import { contextoDaRequisicao, contextoDaSessao, exigirSessao } from '@/lib/sessao';
 
 /** Valor de um campo do formulário como texto; arquivo ou ausente vira undefined (o Zod recusa). */
@@ -38,9 +41,15 @@ function campo(formulario: FormData, nome: string): string | undefined {
   return typeof valor === 'string' ? valor : undefined;
 }
 
+/** Destino depois do sucesso: a volta conferida, ou o início (RF-004). */
+function destino(formulario: FormData): string {
+  return destinoDeVolta(campo(formulario, 'voltar')) ?? rota('inicio');
+}
+
 /**
- * Entrar com e-mail e senha (RF-345, RN-500). Sucesso: redireciona para o
- * feed, onde exigirSessao leva à senha pendente ou ao segundo fator.
+ * Entrar com e-mail e senha (RF-345, RN-500). Sucesso: redireciona para a
+ * volta ou para o início, onde exigirSessao leva à senha pendente ou ao
+ * segundo fator, ainda com a volta.
  */
 export async function entrar(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   const r = EsquemaEntrar.safeParse({ email: campo(formulario, 'email'), senha: campo(formulario, 'senha') });
@@ -48,7 +57,7 @@ export async function entrar(_anterior: EstadoDoFormulario | null, formulario: F
   if (!r.success) return { ok: false, mensagem: MENSAGENS.credenciaisInvalidas };
   const resultado = await casoEntrar(await contextoDaRequisicao(), r.data);
   if (!resultado.ok) return resultado;
-  redirect(rota('feed'));
+  redirect(destino(formulario));
 }
 
 /** Sair desta sessão (SD-054: Server Action, nunca GET). Sempre termina em /entrar. */
@@ -67,8 +76,8 @@ export async function sairDosOutrosDispositivos(): Promise<EstadoDoFormulario> {
 export async function recuperarAcesso(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   const r = EsquemaRecuperar.safeParse({ email: campo(formulario, 'email') });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
-  const destino = urlAbsoluta(env.NEXT_PUBLIC_SITE_URL, rota('redefinir-senha'));
-  return casoRecuperar(await contextoDaRequisicao(), r.data, destino);
+  // O link volta por /confirmar-acesso, que troca o código por sessão no servidor (spec 0018, RF-E08).
+  return casoRecuperar(await contextoDaRequisicao(), r.data, urlAbsoluta(env.NEXT_PUBLIC_SITE_URL, rota('confirmar-acesso')));
 }
 
 /**
@@ -83,7 +92,7 @@ export async function redefinirSenha(_anterior: EstadoDoFormulario | null, formu
   if (!r.success) return estadoDeErroDeValidacao(r.error);
   const resultado = await definirSenha(contextoDaSessao(sessao), r.data, 'recuperacao');
   if (!resultado.ok) return resultado;
-  redirect(rota('feed'));
+  redirect(rota('inicio'));
 }
 
 /**
@@ -99,7 +108,7 @@ export async function aceitarConvite(_anterior: EstadoDoFormulario | null, formu
   const resultado = await definirSenha(contextoDaSessao(sessao), r.data, 'convite');
   if (!resultado.ok) return resultado;
   // RN-548: o primeiro administrador segue para a administração (o checklist de go-live vem com a tela).
-  redirect(rota(resultado.bootstrapConcluido ? 'administracao' : 'feed'));
+  redirect(resultado.bootstrapConcluido ? rota('administracao') : destino(formulario));
 }
 
 /**
@@ -113,7 +122,7 @@ export async function trocarSenhaNoPrimeiroAcesso(_anterior: EstadoDoFormulario 
   if (!r.success) return estadoDeErroDeValidacao(r.error);
   const resultado = await definirSenha(contextoDaSessao(sessao), r.data, 'primeiro_acesso');
   if (!resultado.ok) return resultado;
-  redirect(rota('feed'));
+  redirect(destino(formulario));
 }
 
 /** Verificar o código TOTP e chegar a aal2 (RN-504, RF-347). */
@@ -123,5 +132,5 @@ export async function verificarSegundoFator(_anterior: EstadoDoFormulario | null
   if (!r.success) return estadoDeErroDeValidacao(r.error);
   const resultado = await casoVerificar(contextoDaSessao(sessao), r.data);
   if (!resultado.ok) return resultado;
-  redirect(rota('feed'));
+  redirect(destino(formulario));
 }

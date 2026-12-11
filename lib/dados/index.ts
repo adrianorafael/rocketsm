@@ -53,6 +53,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       pedirLinkDeRedefinicao: (email: string, destino: string) => autenticacao.pedirLinkDeRedefinicao(cliente, email, destino),
       gravarSenha: (senha: string) => autenticacao.gravarSenha(cliente, senha),
       renovarSessao: () => autenticacao.renovarSessao(cliente),
+      trocarCodigoPorSessao: (codigo: string) => autenticacao.trocarCodigoPorSessao(cliente, codigo),
+      verificarLinkDeRecuperacao: (tokenHash: string) => autenticacao.verificarLinkDeRecuperacao(cliente, tokenHash),
       verificarCodigoTotp: (codigo: string) => autenticacao.verificarCodigoTotp(cliente, codigo),
       registrarEventoDeAcesso: (acao: autenticacao.AcaoDeAcesso, meta: autenticacao.MetadadosDeAuditoria) =>
         autenticacao.registrarEventoDeAcesso(cliente, acao, meta),

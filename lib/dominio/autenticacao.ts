@@ -137,7 +137,8 @@ export const LIMITES = {
 // ---------------------------------------------------------------------
 
 export const MENSAGENS = {
-  credenciaisInvalidas: 'E-mail ou senha inválidos.',
+  // Texto do quadro 33:274 (spec 0018, divergência 3); continua sem dizer qual campo está errado.
+  credenciaisInvalidas: 'E-mail ou senha não conferem. Confira os dois campos ou redefina a senha.',
   // RF-345. A seção 5 de controles-e-lgpd.md diz "Aguarde 15 minutos."; o
   // requisito prevalece (divergência anotada na spec 0003).
   muitasTentativas: 'Muitas tentativas. Tente de novo em 15 minutos.',
@@ -152,7 +153,8 @@ export const MENSAGENS = {
   // weak_password do Auth: com a proteção contra senhas vazadas ligada (plano Pro), RN-500.
   senhaRecusada: 'Escolha outra senha: esta não é aceita pela política de segurança.',
   senhaNaoSalva: 'Não foi possível salvar a senha. Tente de novo.',
-  codigoInvalido: 'Código inválido. Confira o aplicativo autenticador e tente de novo.',
+  // Texto do quadro 33:431 (spec 0018, divergência 3).
+  codigoInvalido: 'Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.',
   codigoFormato: 'Informe os 6 números do aplicativo autenticador.',
   semFatorCadastrado: 'Nenhum aplicativo autenticador cadastrado nesta conta.',
   sessoesNaoEncerradas: 'Não foi possível encerrar as outras sessões. Tente de novo.',
@@ -192,6 +194,19 @@ export const EsquemaSenhaNova = z
 export const EsquemaCodigoTotp = z.object({
   codigo: z.string({ error: MENSAGENS.codigoFormato }).trim().regex(/^\d{6}$/, MENSAGENS.codigoFormato),
 });
+
+/** Valor opaco de um link do Auth: letras, números, `-`, `_` e `.`, até 512 caracteres. */
+const ValorDoLink = z.string().regex(/^[A-Za-z0-9._-]{1,512}$/);
+
+/**
+ * Parâmetros do link de recuperação (spec 0018, RF-E08): o `token_hash` com
+ * `type=recovery`, ou só o `code` do fluxo PKCE. Qualquer outra combinação
+ * é recusada; o `tipo` sem `token_hash` não muda nada.
+ */
+export const EsquemaLinkDeAcesso = z.union([
+  z.object({ tokenHash: ValorDoLink, tipo: z.literal('recovery') }).transform((v) => ({ tokenHash: v.tokenHash })),
+  z.object({ tokenHash: z.null(), codigo: ValorDoLink }).transform((v) => ({ codigo: v.codigo })),
+]);
 
 /** Estado devolvido pelas Server Actions de autenticação a quem desenhar o formulário. */
 export type EstadoDoFormulario =

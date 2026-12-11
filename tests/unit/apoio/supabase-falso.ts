@@ -21,7 +21,7 @@ export type ConfiguracaoFalsa = {
   /** Fatores TOTP verificados. */
   fatores?: { id: string }[];
   /** Código de erro de cada operação do Auth (ausente = sucesso). */
-  erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify', string>>;
+  erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify' | 'exchangeCodeForSession' | 'verifyOtp', string>>;
   /** Resposta das RPCs de auditoria e de senha. */
   rpcs?: Partial<Record<string, { data: unknown; error: unknown }>>;
   /** Resposta calculada pelos argumentos (spec 0004); quando devolve undefined, vale `rpcs`. */
@@ -74,6 +74,8 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
       resetPasswordForEmail: (e: string, o: { redirectTo: string }) => (registrar('resetPasswordForEmail', e, o), resposta('resetPasswordForEmail')),
       updateUser: (a: { password: string }) => (registrar('updateUser', a), resposta('updateUser')),
       refreshSession: () => (registrar('refreshSession'), resposta('refreshSession')),
+      exchangeCodeForSession: (codigo: string) => (registrar('exchangeCodeForSession', codigo), resposta('exchangeCodeForSession')),
+      verifyOtp: (p: { token_hash: string; type: 'recovery' }) => (registrar('verifyOtp', p), resposta('verifyOtp')),
       mfa: {
         listFactors: async () => (registrar('listFactors'), { data: { totp: config.fatores ?? [] }, error: null }),
         challengeAndVerify: (p: { factorId: string; code: string }) => (registrar('challengeAndVerify', p), resposta('challengeAndVerify')),

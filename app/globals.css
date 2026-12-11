@@ -641,6 +641,15 @@
   .linha-indisponivel { background: var(--color-superficie-rebaixada); border: 1px dashed var(--color-borda-sutil); border-radius: var(--radius-g); }
   .linha-com-erro { border-color: var(--color-estado-critico-borda); }
 
+  /* Telas de entrada (spec 0018, quadros 33:120 e 33:164): painel da marca à esquerda em 1280, faixa no topo em 360. */
+  .acesso { display: grid; grid-template-columns: var(--layout-coluna-estreita) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "marca conteudo" "rodape conteudo"; min-height: 100vh; background: var(--color-superficie-base); }
+  .acesso-marca { grid-area: marca; display: flex; align-items: flex-start; padding: --spacing(12) --spacing(16); background: var(--color-superficie-marca); color: var(--color-texto-sobre-marca); }
+  .acesso-rodape { grid-area: rodape; display: flex; padding: 0 --spacing(16) --spacing(10); background: var(--color-superficie-marca); }
+  .acesso-rodape .link-rodape { color: var(--color-texto-sobre-marca-secundario); }
+  .acesso-conteudo { grid-area: conteudo; display: flex; align-items: center; justify-content: center; padding: --spacing(10) --spacing(8); }
+  .acesso-formulario { display: flex; flex-direction: column; gap: --spacing(6); width: 100%; max-width: var(--layout-coluna-lateral); }
+  .link-acesso { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--layout-alvo-toque-minimo); padding: 0; border: 0; background: none; color: var(--color-texto-link); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); text-decoration: underline; cursor: pointer; }
+
   /* 360 px (quadros estreitos do Figma; handoff, seção 3). */
   @media (max-width: 767px) {
     .conteudo-portal { padding: --spacing(6) --spacing(4); gap: --spacing(6); }
@@ -661,6 +670,11 @@
     .migalhas li:not(:nth-last-child(2)) { display: none; }
     .migalhas li:nth-last-child(2) > svg { display: none; }
     .migalhas .volta { display: block; }
+    .acesso { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "marca" "conteudo" "rodape"; }
+    .acesso-marca { padding: --spacing(4); }
+    .acesso-rodape { justify-content: center; padding: --spacing(4); background: none; }
+    .acesso-rodape .link-rodape { color: var(--color-texto-link); }
+    .acesso-conteudo { align-items: flex-start; padding: --spacing(6) --spacing(4); }
   }
   .gaveta { display: none; }
 }

@@ -20,7 +20,9 @@
  * password }); refreshSession(); mfa.listFactors() com `totp` só dos fatores
  * verificados; mfa.challengeAndVerify({ factorId, code }); códigos
  * 'invalid_credentials', 'same_password', 'weak_password' em lib/error-codes.d.ts. scan-secrets:allow (códigos de erro do pacote)
- * 2026-12-05.
+ * 2026-12-05. Spec 0018: exchangeCodeForSession(authCode) e verifyOtp({
+ * token_hash, type }) com EmailOtpType 'recovery' (GoTrueClient.d.ts e
+ * lib/types.d.ts, VerifyTokenHashParams), 2026-12-11.
  */
 import 'server-only';
 import { z } from 'zod';
@@ -41,6 +43,8 @@ export type ClienteAuth = {
     resetPasswordForEmail(email: string, opcoes: { redirectTo: string }): Promise<{ error: unknown }>;
     updateUser(atributos: { password: string }): Promise<RespostaAuth>;
     refreshSession(): Promise<{ error: unknown }>;
+    exchangeCodeForSession(codigo: string): Promise<{ error: unknown }>;
+    verifyOtp(parametros: { token_hash: string; type: 'recovery' }): Promise<{ error: unknown }>;
     mfa: {
       listFactors(): Promise<{ data: { totp: { id: string }[] } | null; error: unknown }>;
       challengeAndVerify(parametros: { factorId: string; code: string }): Promise<RespostaAuth>;
@@ -174,6 +178,20 @@ export function encerrarSessoes(cliente: ClienteAuth, escopo: 'local' | 'others'
 /** Pede o link de redefinição (RN-509). O resultado não chega à pessoa (CTRL-026). */
 export function pedirLinkDeRedefinicao(cliente: ClienteAuth, email: string, destino: string): Promise<ResultadoAuth> {
   return chamar(() => cliente.auth.resetPasswordForEmail(email, { redirectTo: destino }));
+}
+
+/**
+ * Troca o código do link de recuperação por sessão (fluxo PKCE do
+ * @supabase/ssr: o verificador está no cookie gravado quando o link foi
+ * pedido, então só funciona no mesmo navegador). Spec 0018, RF-E08.
+ */
+export function trocarCodigoPorSessao(cliente: ClienteAuth, codigo: string): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.exchangeCodeForSession(codigo));
+}
+
+/** Verifica o `token_hash` do link de recuperação e grava a sessão (spec 0018, RF-E08). */
+export function verificarLinkDeRecuperacao(cliente: ClienteAuth, tokenHash: string): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }));
 }
 
 /** Grava a senha nova da sessão atual (RN-547, RN-508, RN-509). */

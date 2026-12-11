@@ -50,3 +50,34 @@ describe('rota()', () => {
     }
   });
 });
+
+describe('endereço de volta depois de entrar (RF-004; spec 0018, RF-E06, CT-E01)', () => {
+  test('aceita caminho interno com a busca, resolvido pelo URL', async () => {
+    const { destinoDeVolta } = await import('@/lib/rotas');
+    expect(destinoDeVolta('/portais/ti/carrinho')).toBe('/portais/ti/carrinho');
+    expect(destinoDeVolta('/portais/ti/minhas-solicitacoes?filtro=todas')).toBe('/portais/ti/minhas-solicitacoes?filtro=todas');
+    expect(destinoDeVolta('/portais/ti/./x/../carrinho#ancora')).toBe('/portais/ti/carrinho');
+    expect(destinoDeVolta('/redefinir-senha')).toBe('/redefinir-senha');
+    expect(destinoDeVolta('/'.padEnd(2000, 'a'))).toHaveLength(2000);
+  });
+
+  test('recusa o que levaria para fora, a tela de entrada, o início e o que não é texto', async () => {
+    const { destinoDeVolta } = await import('@/lib/rotas');
+    for (const ataque of [
+      '//outro.exemplo', '/\\outro.exemplo', 'https://outro.exemplo/', 'javascript:alert(1)', 'portais/ti', '',
+      '/portais\nti', '/portais\tti', '/x\u007f', '/'.padEnd(2001, 'a'),
+      '/entrar', '/entrar?voltar=%2Fx', '/a/../entrar', '/%2e%2e/entrar', '/recuperar-acesso', '/confirmar-segundo-fator',
+      '/configurar-segundo-fator', '/confirmar-acesso?code=x', '/', '/?a=1',
+    ]) {
+      expect(destinoDeVolta(ataque), ataque).toBeNull();
+    }
+    expect(destinoDeVolta(undefined)).toBeNull();
+    expect(destinoDeVolta(['/portais/ti'])).toBeNull();
+  });
+
+  test('comVoltar acrescenta a volta codificada só quando há volta', async () => {
+    const { comVoltar } = await import('@/lib/rotas');
+    expect(comVoltar('/entrar', '/portais/ti?a=1&b=2')).toBe('/entrar?voltar=%2Fportais%2Fti%3Fa%3D1%26b%3D2');
+    expect(comVoltar('/entrar', null)).toBe('/entrar');
+  });
+});
