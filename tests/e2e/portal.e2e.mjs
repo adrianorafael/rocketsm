@@ -58,6 +58,11 @@ function conferir(condicao, descricao) {
   }
 }
 
+/** Espera o elemento aparecer (a página pode ainda estar trocando o esqueleto pelo conteúdo). */
+function visivel(localizador) {
+  return localizador.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+}
+
 function rodar(comando, argumentos, opcoes = {}) {
   return new Promise((resolver, rejeitar) => {
     const p = spawn(comando, argumentos, { stdio: 'inherit', env: { ...process.env, ...AMBIENTE }, ...opcoes });
@@ -140,13 +145,13 @@ async function percorrer(navegador, supabase, variante) {
   const csp = resposta.headers()['content-security-policy'] ?? '';
   conferir(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(csp), `${variante.nome}: CSP que bloqueia com nonce na resposta`);
   conferir(!resposta.headers()['content-security-policy-report-only'], `${variante.nome}: sem CSP Report-Only fora do next dev`);
-  conferir(await page.getByRole('heading', { level: 1, name: 'Seu carrinho está vazio' }).isVisible(), `${variante.nome}: carrinho vazio`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Seu carrinho está vazio' })), `${variante.nome}: carrinho vazio`);
   await inspecionar(page, '015-carrinho-vazio', variante);
 
   // TELA-010 início.
   await abrir(page, '/portais/ti');
-  conferir(await page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' }).isVisible(), `${variante.nome}: boas-vindas com o primeiro nome`);
-  conferir(await page.getByRole('link', { name: /Acessos e permissões/ }).isVisible(), `${variante.nome}: categoria no início`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: boas-vindas com o primeiro nome`);
+  conferir(await visivel(page.getByRole('link', { name: /Acessos e permissões/ })), `${variante.nome}: categoria no início`);
   conferir(!(await page.getByText('Sem itens').count()), `${variante.nome}: categoria sem item visível fica de fora`);
   await inspecionar(page, '010-inicio', variante);
 
@@ -176,7 +181,7 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   await page.waitForURL(`${APP}/portais/ti/carrinho`);
   await page.getByRole('heading', { level: 1, name: 'Carrinho' }).waitFor();
-  conferir(await page.getByText('Perfil de acesso: Consulta. Centro de custo: 3120. É urgente: Não.').isVisible(), `${variante.nome}: resumo das respostas na linha`);
+  conferir(await visivel(page.getByText('Perfil de acesso: Consulta. Centro de custo: 3120. É urgente: Não.')), `${variante.nome}: resumo das respostas na linha`);
   await inspecionar(page, '015-carrinho', variante);
 
   // Linha indisponível (item 12 despublicado no falso).
@@ -184,7 +189,7 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   await page.waitForURL(`${APP}/portais/ti/carrinho`);
   await page.getByText('Indisponível', { exact: true }).waitFor();
-  conferir(await page.getByRole('button', { name: 'Enviar 1 serviço' }).isVisible(), `${variante.nome}: rótulo do envio com indisponível`);
+  conferir(await visivel(page.getByRole('button', { name: 'Enviar 1 serviço' })), `${variante.nome}: rótulo do envio com indisponível`);
   await inspecionar(page, '015-carrinho-indisponivel', variante);
 
   // Erro de envio com a linha marcada.
@@ -205,19 +210,19 @@ async function percorrer(navegador, supabase, variante) {
 
   // TELA-017 minhas solicitações.
   await abrir(page, '/portais/ti/minhas-solicitacoes');
-  conferir(await page.getByRole('link', { name: /Abrir REQ0001301/ }).isVisible(), `${variante.nome}: pedido novo em Minhas solicitações`);
-  conferir(await page.getByText('1 item aguardando aprovação, 1 em atendimento.').isVisible(), `${variante.nome}: resumo dos itens da REQ antiga`);
+  conferir(await visivel(page.getByRole('link', { name: /Abrir REQ0001301/ })), `${variante.nome}: pedido novo em Minhas solicitações`);
+  conferir(await visivel(page.getByText('1 item aguardando aprovação, 1 em atendimento.')), `${variante.nome}: resumo dos itens da REQ antiga`);
   await inspecionar(page, '017-solicitacoes', variante);
   await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=concluidas');
-  conferir(await page.getByRole('link', { name: /Abrir REQ0001100/ }).isVisible(), `${variante.nome}: aba Concluídas`);
+  conferir(await visivel(page.getByRole('link', { name: /Abrir REQ0001100/ })), `${variante.nome}: aba Concluídas`);
   supabase.esvaziarRegistros();
   await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=todas');
-  conferir(await page.getByText('Nenhuma solicitação ainda').isVisible(), `${variante.nome}: Minhas solicitações vazia`);
+  conferir(await visivel(page.getByText('Nenhuma solicitação ainda')), `${variante.nome}: Minhas solicitações vazia`);
   await inspecionar(page, '017-solicitacoes-vazio', variante);
 
   // Estados: portal sem itens, não encontrado, slug antigo, erro, carregando, item sem permissão.
   await abrir(page, '/portais/vazio');
-  conferir(await page.getByText('Nenhum serviço disponível neste portal').isVisible(), `${variante.nome}: início sem categorias`);
+  conferir(await visivel(page.getByText('Nenhum serviço disponível neste portal')), `${variante.nome}: início sem categorias`);
   await inspecionar(page, '010-inicio-vazio', variante);
 
   const naoExiste = await abrir(page, '/portais/nada');
@@ -227,19 +232,19 @@ async function percorrer(navegador, supabase, variante) {
   // notFound() da página roda depois do início do streaming (loading.tsx): o
   // Next mantém 200 e acrescenta noindex (dist/docs/app/api-reference/file-conventions/not-found.md).
   await abrir(page, '/portais/ti/itens/acesso-financeiro');
-  conferir(await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).isVisible(), `${variante.nome}: item por texto dá a página não encontrada`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })), `${variante.nome}: item por texto dá a página não encontrada`);
   conferir(await page.locator('meta[name="robots"][content*="noindex"]').count() > 0, `${variante.nome}: página não encontrada com noindex`);
 
   await abrir(page, '/portais/antigo/minhas-solicitacoes');
   conferir(page.url() === `${APP}/portais/ti`, `${variante.nome}: slug antigo leva ao portal atual (${page.url()})`);
 
   await abrir(page, '/portais/ti/itens/13');
-  conferir(await page.getByRole('heading', { level: 1, name: 'Licença de programa de desenho' }).isVisible(), `${variante.nome}: item que a pessoa não pode pedir abre`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Licença de programa de desenho' })), `${variante.nome}: item que a pessoa não pode pedir abre`);
   conferir(await page.getByRole('button', { name: 'Adicionar ao carrinho' }).count() === 0, `${variante.nome}: sem botão para quem não pode pedir`);
   await inspecionar(page, '014-item-sem-permissao', variante);
 
   await abrir(page, '/portais/quebrado');
-  conferir(await page.getByRole('heading', { name: 'Não foi possível carregar esta página' }).isVisible(), `${variante.nome}: página de erro`);
+  conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar esta página' })), `${variante.nome}: página de erro`);
   await inspecionar(page, '000-erro', variante);
 
   await page.goto(`${APP}/portais/lento`, { waitUntil: 'commit' });
