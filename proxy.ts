@@ -3,7 +3,8 @@
  * (RF-A01). Na ordem:
  *   1. id de correlação: aceita `x-feedsm-correlacao` só se for UUID, senão
  *      gera; vai na requisição e na resposta (SD-081);
- *   2. CSP com nonce por requisição, em Report-Only (CTRL-022);
+ *   2. CSP com nonce por requisição (CTRL-022), que bloqueia fora do
+ *      `next dev` (spec 0015, RF-T14);
  *   3. manutenção: com FEEDSM_MANUTENCAO=true, reescreve para /manutencao com
  *      503, sem tocar no Supabase (o banco pode estar em restauração);
  *   4. fora da manutenção, renova a sessão do Supabase com getClaims()
@@ -25,7 +26,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/lib/env';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe } from '@/lib/observabilidade/correlacao';
-import { CABECALHO_CSP, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
+import { cabecalhoCspPara, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
 import { deveServirManutencao, ESPERA_SUGERIDA_S } from '@/lib/seguranca/manutencao';
 import { rota } from '@/lib/rotas';
 import { renovarSessaoNoProxy, type SessaoRenovada } from '@/lib/supabase/proxy';
@@ -36,6 +37,7 @@ export async function proxy(request: NextRequest) {
   const idCorrelacao = idCorrelacaoDe(request.headers.get(CABECALHO_CORRELACAO));
   const nonce = gerarNonce();
   const csp = montarCsp(nonce, env.NEXT_PUBLIC_SUPABASE_URL);
+  const cabecalhoCsp = cabecalhoCspPara(env.NODE_ENV);
   const emManutencao = deveServirManutencao(request.nextUrl.pathname, env.FEEDSM_MANUTENCAO);
 
   // Renova primeiro: request.cookies.set reescreve o cabeçalho `cookie`, e a
@@ -47,7 +49,7 @@ export async function proxy(request: NextRequest) {
   const cabecalhos = new Headers(request.headers);
   cabecalhos.set(CABECALHO_CORRELACAO, idCorrelacao);
   cabecalhos.set('x-nonce', nonce);
-  cabecalhos.set(CABECALHO_CSP, csp);
+  cabecalhos.set(cabecalhoCsp, csp);
 
   const resposta = emManutencao
     ? NextResponse.rewrite(new URL(rota('manutencao'), request.url), { status: 503, request: { headers: cabecalhos } })
@@ -58,7 +60,7 @@ export async function proxy(request: NextRequest) {
   for (const { name, value, options } of sessao.cookies) resposta.cookies.set(name, value, options);
   for (const [chave, valor] of Object.entries(sessao.cabecalhos)) resposta.headers.set(chave, valor);
   resposta.headers.set(CABECALHO_CORRELACAO, idCorrelacao);
-  resposta.headers.set(CABECALHO_CSP, csp);
+  resposta.headers.set(cabecalhoCsp, csp);
   if (emManutencao) {
     resposta.headers.set('retry-after', String(ESPERA_SUGERIDA_S));
     resposta.headers.set('cache-control', 'no-store');

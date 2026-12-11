@@ -105,6 +105,10 @@ const EsquemaServidor = z.object({
   ADMIN_EMAIL: z.email('precisa ser um e-mail válido').optional(),
   ADMIN_NOME: z.string().trim().min(1).max(120).optional(),
 
+  // Definida pelo próprio Next (`next dev` usa development; build e start,
+  // production): não cadastre. Só escolhe a chave da CSP (spec 0015, RF-T14).
+  NODE_ENV: z.enum(['development', 'production', 'test']).optional(),
+
   // Definidas pela própria Vercel (não cadastre).
   VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
   VERCEL_GIT_COMMIT_SHA: z.string().regex(/^[0-9a-f]{7,40}$/, 'precisa ser um SHA hexadecimal').optional(),
