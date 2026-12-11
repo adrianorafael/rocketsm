@@ -65,6 +65,11 @@
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
 # cuja linha do Auth sumiu continuam lendo).
+#
+# Prova 14, spec 0012 (CT-V08, PEND-064): sem a migração 20261212100300, a
+# anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
+# estrutura, a troca de e-mail pendente e a gestão do departamento, e
+# falham exatamente as CNT14.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -429,3 +434,30 @@ if [ "$CODIGO13" -eq 0 ] || [ "$FALHAS13" != "$ESPERADAS13" ]; then
   exit 1
 fi
 echo "✅ a sessão anterior ao corte deixa de valer no banco, e o ensaio prova"
+
+# Prova 14 (spec 0012, anonimização completa).
+ANON="20261212100300_completa_anonimizacao.sql"
+ESPERADAS14="CNT14a CNT14b CNT14c CNT14d CNT14e CNT14f"
+PASTA14="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao14.XXXXXX")"
+chmod 755 "$PASTA14"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA14/"
+rm -f "$PASTA14/$ANON"
+[ ! -f "$PASTA14/$ANON" ] || { echo "❌ a remoção da Prova 14 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA14"/*.sql
+
+set +e
+SAIDA14="$(MIGRACOES="$PASTA14" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO14=$?
+set -e
+rm -rf "$PASTA14"
+
+FALHAS14="$(printf '%s\n' "$SAIDA14" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA14" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a anonimização completa, falharam: ${FALHAS14:-nenhuma}"
+
+if [ "$CODIGO14" -eq 0 ] || [ "$FALHAS14" != "$ESPERADAS14" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS14" >&2
+  printf '%s\n' "$SAIDA14" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a anonimização não deixa nome nem e-mail no convite, e o ensaio prova"

@@ -42,8 +42,8 @@ select teste.ok('LGP01.' || n || ' corte: ' || (c ->> 'nome'),
 -- ---------------------------------------------------------------------
 -- Política de retenção e finalidades (CT-L16, RF-L01 a RF-L03)
 -- ---------------------------------------------------------------------
-select teste.ok('LGP02a doze categorias, cada uma com finalidade e prazo dentro dos limites',
-  (select count(*) = 12 and bool_and(p.prazo between p.minimo and p.maximo)
+select teste.ok('LGP02a treze categorias (a décima terceira, convites_encerrados, da spec 0012), cada uma com finalidade e prazo dentro dos limites',
+  (select count(*) = 13 and bool_and(p.prazo between p.minimo and p.maximo)
           and bool_and(exists (select 1 from public.finalidades_tratamento f where f.codigo = p.finalidade))
      from public.politicas_retencao p));
 select teste.ok('LGP02b prazos iniciais vindos da instalação (registros e auditoria em anos)',
@@ -174,10 +174,10 @@ select teste.erro('LGP04i a sessão não chama a anonimização interna',
 select teste.erro('LGP04j a sessão não chama a retenção interna', $q$select privado.executar_retencao(now())$q$);
 reset role;
 select teste.como(:'aud'); set role authenticated;
-select teste.ok('LGP04k auditor lê a política de retenção', (select count(*) from public.politicas_retencao) = 12);
+select teste.ok('LGP04k auditor lê a política de retenção', (select count(*) from public.politicas_retencao) = 13);
 reset role;
 select teste.como(:'adm', 'aal2'); set role authenticated;
-select teste.ok('LGP04l administrador lê a política de retenção', (select count(*) from public.politicas_retencao) = 12);
+select teste.ok('LGP04l administrador lê a política de retenção', (select count(*) from public.politicas_retencao) = 13);
 select teste.erro('LGP04m nem o administrador altera a política por update direto',
   $q$update public.politicas_retencao set prazo = 7 where categoria = 'notificacoes'$q$);
 select teste.erro('LGP04n nem o administrador lê as pendências externas',
