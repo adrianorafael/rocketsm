@@ -1,7 +1,7 @@
 // Página 06 do Figma: atendimento. Fluxo J-02 (Rafael atende o INC0004512 com tarefa
 // para Redes): TELA-100, TELA-106 e os diálogos TELA-119, TELA-120, TELA-123 e TELA-132.
 import { QUADROS } from '../mapa.mjs';
-import { ic, ir, para, botao, botaoIcone, faixa, migalhas, avatar, estado, prioridade, sla, slaDetalhado, abas, modal, paginaApp } from '../base.mjs';
+import { ic, ir, para, botao, botaoIcone, faixa, migalhas, avatar, estado, nomeEstado, prioridade, sla, slaDetalhado, abas, modal, paginaApp } from '../base.mjs';
 
 const c = (rotulo, opcoes = {}) => botao(rotulo, { compacto: true, ...opcoes });
 const leitura = (r, v) => `<div class="campo-leitura"><dt class="t-rotulo-p c-secundario">${r}</dt><dd class="t-corpo-m">${v}</dd></div>`;
@@ -12,6 +12,7 @@ const TITULO_MOVEL = {
   'TELA-100': 'Visão geral', 'TELA-101': 'Fila do grupo', 'TELA-106': 'INC0004512', 'TELA-108': 'CHG0000412',
   'TELA-110': 'Calendário de mudanças', 'TELA-111': 'Aprovações', 'TELA-117': 'Registrar mudança',
   'TELA-119': 'INC0004512', 'TELA-120': 'INC0004512', 'TELA-123': 'INC0004512', 'TELA-132': 'INC0004512',
+  'TELA-105': 'RITM0001311', 'TELA-109': 'SCTASK0002055',
 };
 function pagina(q, { nav = {}, conteudo, depois = '' }) {
   const html = paginaApp({ no: q.no, tela: q.tela, titulo: q.nome, tituloMovel: TITULO_MOVEL[q.tela], nav: { atual: 'filas', ...nav }, conteudo, depois });
@@ -69,7 +70,7 @@ ${secao('Alertas e escalonamento', '', `<ol>${atividade('75% do prazo de resolu�
   <h2 id="resumo-inc" class="t-titulo-4">Resumo</h2>
   ${slaDetalhado('no-prazo', 'Resposta: Cumprido', 'Meta: 30 min', 10, 'Respondido em 4 min, em 03/12/2026 às 16:58.')}
   ${slaDetalhado('em-risco', 'Resolução: Em risco', 'Meta: 8 h úteis', 90, 'Vence em 42 min. Vence hoje às 14:54.')}
-  <dl class="col g-3">${[['Solicitante', 'Carla Mendes, Vendas'], ['Em cópia', 'Bruno Tavares'], ['Serviço afetado', 'VPN corporativa'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Rafael Souza'], ['Impacto', 'Médio: um time parado'], ['Urgência', 'Alta'], ['Canal', 'E-mail'], ['Aberto em', '03/12/2026 às 16:54']].map(([r, v]) => leitura(r, v)).join('')}</dl>
+  <dl class="col g-3">${[['Solicitante', 'Carla Mendes, Vendas'], ['Em cópia', 'Bruno Tavares'], ['Serviço afetado', 'VPN corporativa'], ['Grupo', 'Service Desk N1'], ['Responsável', 'Rafael Souza'], ['Impacto', 'Médio: um time parado'], ['Urgência', 'Alta'], ['Canal', 'E-mail'], ['Aberto em', '03/12/2026 às 16:54']].map(([r, v]) => leitura(r, v).replace('class="campo-leitura"', ['Impacto', 'Urgência', 'Canal', 'Aberto em'].includes(r) ? 'class="campo-leitura some-estreito"' : 'class="campo-leitura"')).join('')}</dl>
 </aside>`;
   return `
 ${migalhas([{ t: 'Atendimento', href: para('43:3109') }, { t: 'Incidentes', href: para('41:70') }, { t: 'INC0004512', mono: true }])}
@@ -227,12 +228,17 @@ const FILA101 = [
 function tela101(q) {
   const col = (t, ord = 'nenhuma') => `<th scope="col"${ord === 'crescente' ? ' aria-sort="ascending"' : ''}><button type="button" class="cabecalho-coluna">${t}${ic(ord === 'crescente' ? 'arrow-up' : 'chevrons-up-down', 16)}</button></th>`;
   const chip = (t) => `<span class="chip-filtro t-rotulo-p">${t}<button type="button" class="chip-fechar" aria-label="Remover filtro ${t}">${ic('x', 16)}</button></span>`;
-  const linhas = FILA101.map(([n, t, est, p, se, st, ini, resp, marcado, destino]) => `<tr${marcado ? ' class="selecionada"' : ''}><td><input type="checkbox" aria-label="Selecionar ${n}"${marcado ? ' checked' : ''}></td><td><a class="link-simples t-mono-m" ${destino && QUADROS[destino] ? ir(destino) : 'href="#"'}>${n}</a></td><td><span class="truncar" style="max-width:174px">${t}</span></td><td>${estado(est)}</td><td>${prioridade(p)}</td><td>${sla(se, st)}</td><td><span class="lin g-2">${ini ? avatar(ini, 'p') : `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`}<span class="truncar">${resp}</span></span></td></tr>`).join('\n');
+    // Abaixo de 768 px a linha vira o cartão da fila de 360 (41:2796): número como código, selo de
+  // incidente grave, estado em texto com "sem responsável" e contador de tarefas (classe so-estreito).
+  const GRAVE = { INC0004498: true };
+  const TAREFAS = { INC0004512: 1 };
+  const linhas = FILA101.map(([n, t, est, p, se, st, ini, resp, marcado, destino]) => `<tr${marcado ? ' class="selecionada"' : ''}><td><input type="checkbox" aria-label="Selecionar ${n}"${marcado ? ' checked' : ''}></td><td><a class="link-simples t-mono-m" ${destino && QUADROS[destino] ? ir(destino) : 'href="#"'}>${n}</a></td><td><span class="truncar" style="max-width:174px">${t}</span>${GRAVE[n] ? `<span class="so-estreito"><span class="etiqueta tom-critico">${ic('triangle-alert', 16)}Incidente grave</span></span>` : ''}</td><td>${estado(est)}<span class="so-estreito t-legenda c-secundario">${nomeEstado(est)}${ini ? '' : ', sem responsável'}</span></td><td>${prioridade(p)}</td><td>${sla(se, st)}</td><td><span class="lin g-2">${TAREFAS[n] ? `<span class="so-estreito lin g-1 t-legenda c-secundario">${ic('list', 16)}${TAREFAS[n]}<span class="visualmente-oculto"> tarefa aberta</span></span>` : ''}${ini ? avatar(ini, 'p') : `<span class="avatar avatar--p" aria-hidden="true">${ic('user', 16)}</span>`}<span class="truncar">${resp}</span></span></td></tr>`).join('\n');
   const conteudo = `
-<div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3">Fila do grupo Service Desk N1</h1><p class="t-corpo-m c-secundario">132 registros. O que vence primeiro fica no topo.</p></div>${c('Filtros', { tipo: 'secundario', icone: 'funnel' })}${c('Salvar visão', { tipo: 'terciario' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
+<div class="lin g-3"><div class="col g-0-5 cresce"><h1 class="t-titulo-3 oculto-estreito">Fila do grupo Service Desk N1</h1><p class="t-corpo-m c-secundario oculto-estreito">132 registros. O que vence primeiro fica no topo.</p></div>${c('Filtros', { tipo: 'secundario', icone: 'funnel' })}${c('Salvar visão', { tipo: 'terciario' })}${botaoIcone('square-kanban', 'Ver como kanban', { tam: 32 })}</div>
 ${abas('Filas prontas', [{ id: 'grupo', t: 'Do meu grupo', n: 132, atual: true }, { id: 'sem', t: 'Sem responsável', n: 18 }, { id: 'meus', t: 'Atribuídos a mim', n: 12 }, { id: 'tarefas', t: 'Minhas tarefas', n: 5 }], 'tabela-fila')}
 <div class="lin g-2 quebra">${chip('Estado: não encerrados')}${chip('Tipo: incidentes, itens e tarefas')}<a class="link t-rotulo-m" href="#">Limpar filtros</a></div>
 <div class="barra-lote lin g-2" role="toolbar" aria-label="Ações em lote"><p class="t-corpo-m-forte">3 selecionados</p>${c('Atribuir a mim', { tipo: 'secundario', icone: 'user-check' })}${['Atribuir a alguém', 'Mudar grupo', 'Mudar prioridade', 'Adicionar nota'].map((r) => c(r, { tipo: 'secundario' })).join('')}<span class="cresce"></span>${c('Limpar seleção', { tipo: 'terciario' })}</div>
+<div class="so-estreito lin g-2"><p class="t-legenda c-secundario cresce">Ordenado por prazo de SLA</p><button type="button" class="link t-rotulo-m alvo-44">Selecionar</button></div>
 <div class="tabela-fila-caixa" id="tabela-fila" role="tabpanel" aria-labelledby="aba-grupo">
 <table class="tabela-fila"><caption class="visualmente-oculto">Fila do grupo Service Desk N1, ordenada por prazo de SLA</caption>
 <colgroup><col style="width:44px"><col style="width:128px"><col style="width:198px"><col style="width:180px"><col style="width:108px"><col style="width:176px"><col></colgroup>

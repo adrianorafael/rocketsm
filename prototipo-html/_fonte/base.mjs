@@ -64,6 +64,12 @@ const ESTADOS = {
   fechado: ['lock', 'neutro', 'Fechado'], fechada: ['lock', 'neutro', 'Fechada'],
   cancelado: ['ban', 'neutro', 'Cancelado'], cancelada: ['ban', 'neutro', 'Cancelada'], arquivado: ['archive', 'neutro', 'Arquivado'],
 };
+/** Nome do estado em texto, sem etiqueta (cartão da fila a 360, 41:2796). */
+export function nomeEstado(chave) {
+  const e = ESTADOS[chave];
+  if (!e) throw new Error(`Estado desconhecido: ${chave}`);
+  return e[2];
+}
 export function estado(chave, rotulo) {
   const e = ESTADOS[chave];
   if (!e) throw new Error(`Estado desconhecido: ${chave}`);
@@ -108,7 +114,7 @@ export function migalhas(itens) {
   const lis = itens.map((it, i) => {
     const ultimo = i === itens.length - 1;
     if (ultimo) return `<li><span aria-current="page" class="${it.mono ? 't-mono-m' : 't-corpo-m'} c-primario">${it.t}</span></li>`;
-    return `<li><a ${it.href || 'href="#"'} class="t-corpo-m">${it.t}</a>${ic('chevron-right', 16)}</li>`;
+    return `<li><a ${it.href || 'href="#"'} class="t-corpo-m">${ic('chevron-left', 16, 'volta')}${it.t}</a>${ic('chevron-right', 16)}</li>`;
   });
   return `<nav class="migalhas" aria-label="Você está em"><ol>${lis.join('')}</ol></nav>`;
 }
