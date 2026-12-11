@@ -89,8 +89,11 @@ ${migalhas([{ t: 'Central de TI', href: para('38:813') }, { t: 'Catálogo' }, { 
   return paginaPortal({ ...q, titulo: q.nome, atual: 'catalogo', links: NAV, conteudo });
 }
 
+// Ficha do SeletorPessoa, variante selecionado-varios (72:2654, PEND-089 e P-151): o X fica
+// num alvo de 32 x 32, sem margem à direita, e as fichas têm 12 px entre si; com o alvo
+// ampliado, a área de toque chega a 44 px sem invadir a ficha vizinha.
 function pessoaEscolhida(ini, nome) {
-  return `<span class="lin g-1-5 t-rotulo-p tom-neutro" style="border:1px solid;border-radius:9999px;padding:2px 6px 2px 2px"><span class="avatar avatar--p">${ini}</span>${nome}<button type="button" class="lin alvo-ampliado" style="border:0;background:none;padding:0;color:inherit" aria-label="Remover ${nome}">${ic('x', 16)}</button></span>`;
+  return `<span class="lin g-1-5 t-rotulo-p tom-neutro" style="border:1px solid;border-radius:9999px;padding:2px 0 2px 2px"><span class="avatar avatar--p">${ini}</span>${nome}<button type="button" class="lin alvo-ampliado" style="border:0;background:none;padding:0;color:inherit;width:32px;height:32px;justify-content:center;border-radius:16px" aria-label="Remover ${nome}">${ic('x', 16)}</button></span>`;
 }
 
 function erroCampo(id, texto) {
@@ -106,7 +109,7 @@ function formularioItem(comErro) {
   <form class="cartao col g-6 p-6 col-800" aria-labelledby="form-titulo" novalidate onsubmit="return false">
     <div class="col g-2"><h2 id="form-titulo" class="t-titulo-3">Preencha o pedido</h2><p class="t-corpo-m c-secundario">Todos os campos são obrigatórios, exceto os marcados como opcional.</p></div>
     <div class="campo"><span class="campo-rotulo" id="rot-pessoas">Para quem é o acesso</span>
-      <div class="controle quebra" style="padding:6px 16px" role="group" aria-labelledby="rot-pessoas">${pessoaEscolhida('BT', 'Bruno Tavares')}${pessoaEscolhida('LN', 'Letícia Nogueira')}${pessoaEscolhida('DF', 'Diego Farias')}<input class="cresce t-corpo-m campo-embutido" aria-labelledby="rot-pessoas" aria-describedby="ajuda-pessoas" placeholder="Adicionar pessoa" style="min-width:120px"></div>
+      <div class="controle quebra" style="padding:6px 16px;gap:12px;height:auto" role="group" aria-labelledby="rot-pessoas">${pessoaEscolhida('BT', 'Bruno Tavares')}${pessoaEscolhida('LN', 'Letícia Nogueira')}${pessoaEscolhida('DF', 'Diego Farias')}<input class="cresce t-corpo-m campo-embutido" aria-labelledby="rot-pessoas" aria-describedby="ajuda-pessoas" placeholder="Adicionar pessoa" style="min-width:120px"></div>
       <p class="ajuda" id="ajuda-pessoas">Até 25 pessoas. Cada pessoa gera um item próprio no pedido.</p></div>
     <div class="campo"><label class="campo-rotulo" for="perfil">Perfil de acesso</label>
       <div class="controle-com-icone"><select id="perfil" class="controle"><option>Consulta</option></select>${ic('chevron-down', 20)}</div></div>
