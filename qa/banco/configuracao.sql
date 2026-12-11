@@ -2,7 +2,7 @@
 -- Spec 0013: configuração da instalação e do processo no servidor (CFG01
 -- em diante). Parâmetros e fuso, matriz de prioridade com versões,
 -- rótulos, motivos e códigos, categorias e serviços, checklist de go-live
--- e o canal do Teams por grupo. Migrações 20261213100000 a 20261213100200.
+-- e o canal do Teams por grupo. Migrações 20261213100000 a 20261213100400.
 -- Roda por último, só no modo de migrações e só se as migrações existem:
 -- a conclusão do go-live muda a instalação para sempre. Recebe
 -- tests/fixtures/configuracao-casos.json (configuracao_casos), o mesmo
@@ -11,6 +11,9 @@
 -- Prova 15 (provar-regressao.sh, CT-W07) espera que, sem a migração
 -- 20261213100200 (o valor do parâmetro sem guarda), falhem daqui só as
 -- CFG03. Cada ataque da CFG03 desfaz o próprio efeito se passar (MUD13).
+-- Prova 16 espera que, sem a migração 20261213100400 (o checklist volta a
+-- confiar no parâmetro de quem chama), falhem daqui só CFG12a, CFG12b e
+-- CFG12e.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 \pset format unaligned
@@ -409,15 +412,49 @@ update public.lotes_demo set estado = 'removido', removido_em = now() where esta
 update public.finalidades_tratamento set base_legal = base_legal_proposta, confirmada_em = now() where confirmada_em is null;
 update public.origens_integracao set validade_ate = criado_em + interval '365 days'
  where modo_autenticacao = 'chave_api' and estado = 'ativa' and validade_ate is null;
+-- CFG12: a demonstração vem de public.instalacao.permite_demo, não de quem
+-- chama (desvio 4 resolvido; Prova 16). O provisionamento ainda não gravou
+-- false: o administrador pela Data API diz que não permite e não passa.
 set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('cfg.ck', public.ler_checklist_go_live(false)::text, false);
+select teste.ok('CFG12a o parâmetro false não aprova a demonstração que a instalação permite',
+  (current_setting('cfg.ck')::jsonb -> 'itens' -> 4 ->> 'ok') = 'false'
+  and not (current_setting('cfg.ck')::jsonb ->> 'concluivel')::boolean);
+-- Se o ataque passar, o bloco desfaz a conclusão (MUD13).
+select teste.erro('CFG12b concluir pela Data API com o parâmetro false recusado',
+  $q$do $x$ begin perform public.concluir_go_live(false); raise exception 'concluiu' using errcode = 'P0001'; end $x$$q$, '23514');
+select teste.erro('CFG12c a sessão não grava a coluna',
+  $q$update public.instalacao set permite_demo = false where id$q$, '42501');
+reset role;
+select teste.ok('CFG12d a coluna não é legível nem gravável por authenticated e anon',
+  not has_column_privilege('authenticated', 'public.instalacao', 'permite_demo', 'select')
+  and not has_column_privilege('authenticated', 'public.instalacao', 'permite_demo', 'update')
+  and not has_column_privilege('anon', 'public.instalacao', 'permite_demo', 'select')
+  and not has_column_privilege('anon', 'public.instalacao', 'permite_demo', 'update'));
+-- O provisionamento grava o espelho de FEEDSM_PERMITE_DEMO=false.
+update public.instalacao set permite_demo = false where id;
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('cfg.ck', public.ler_checklist_go_live(true)::text, false);
+select teste.ok('CFG12e com a instalação sem demonstração, o parâmetro true não tem efeito',
+  (current_setting('cfg.ck')::jsonb ->> 'concluivel')::boolean);
 select set_config('cfg.ck', public.ler_checklist_go_live(false)::text, false);
 select teste.ok('CFG10f tudo aprovado com o ambiente sem demonstração',
   (current_setting('cfg.ck')::jsonb ->> 'concluivel')::boolean
   and jsonb_array_length(current_setting('cfg.ck')::jsonb -> 'confirmacoes') = 6
   and (current_setting('cfg.ck')::jsonb -> 'confirmacoes' -> 0 ->> 'confirmado_por') = 'Pessoa CFG 01');
+reset role;
+update public.instalacao set permite_demo = true where id;
+set role authenticated;
+select teste.como(:'adm', 'aal2');
 select set_config('cfg.ck', public.ler_checklist_go_live(true)::text, false);
-select teste.ok('CFG10g o mesmo banco com o ambiente permitindo demonstração não conclui',
+select teste.ok('CFG10g o mesmo banco com a instalação permitindo demonstração não conclui',
   not (current_setting('cfg.ck')::jsonb ->> 'concluivel')::boolean);
+reset role;
+update public.instalacao set permite_demo = false where id;
+set role authenticated;
+select teste.como(:'adm', 'aal2');
 select set_config('cfg.fim', public.concluir_go_live(false) ->> 'concluido_em', false);
 select teste.ok('CFG10h go-live concluído', current_setting('cfg.fim') <> '');
 select teste.ok('CFG10i concluir de novo mantém a primeira data',

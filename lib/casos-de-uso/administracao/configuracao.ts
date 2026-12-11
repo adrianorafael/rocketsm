@@ -7,7 +7,9 @@
  * O domínio decide antes do banco para dar a mensagem certa (o banco
  * recusa do mesmo jeito, com o mesmo código, e não diz o motivo). O que
  * vem do ambiente (`FEEDSM_PERMITE_DEMO`) e a cifragem chegam pelo
- * contexto: a Server Action os liga a lib/env.ts e a lib/cifragem.ts.
+ * contexto: a Server Action os liga a lib/env.ts e a lib/cifragem.ts. O
+ * banco não confia no `permiteDemo` que recebe: o checklist lê
+ * `instalacao.permite_demo` (spec 0013, desvio 4).
  */
 import type { CanalGravado } from '@/lib/dados/configuracao';
 import { avaliarCategoria, type MotivoDaCategoria } from '@/lib/dominio/configuracao/categorias';
@@ -29,6 +31,7 @@ export type SegredoCifrado = { cifrado: Uint8Array; nonce: Uint8Array; versao: n
 
 /** O contexto da administração mais o ambiente e a cifragem das integrações. */
 export type ContextoConfiguracao = ContextoAdministracao & {
+  /** `FEEDSM_PERMITE_DEMO`; vai à RPC só por compatibilidade, o banco lê `instalacao.permite_demo`. */
   permiteDemo: boolean;
   cifrar: (texto: string, aad: string) => SegredoCifrado;
 };
@@ -145,7 +148,7 @@ export async function salvarServico(contexto: ContextoConfiguracao, e: EntradaSa
 // Checklist de go-live
 // ---------------------------------------------------------------------
 
-/** Os itens com a situação; o fato do ambiente vem do contexto (divergência 10). */
+/** Os itens com a situação; todos os fatos vêm do banco (divergência 10, desvio 4). */
 export async function lerChecklistGoLive(contexto: ContextoConfiguracao) {
   return contexto.dados.configuracao.lerChecklistGoLive(contexto.permiteDemo);
 }

@@ -255,7 +255,10 @@ const Checklist = z.object({
 });
 export type ChecklistLido = z.infer<typeof Checklist>;
 
-/** Cada item com tipo e situação (`public.ler_checklist_go_live`); `permiteDemo` vem de lib/env.ts. */
+/**
+ * Cada item com tipo e situação (`public.ler_checklist_go_live`). `permiteDemo`
+ * segue na chamada por compatibilidade (R10), sem efeito: o banco lê `instalacao.permite_demo`.
+ */
 export function lerChecklistGoLive(cliente: ClienteConfiguracao, permiteDemo: boolean): Promise<Resultado<ChecklistLido>> {
   return chamar(cliente, 'ler_checklist_go_live', { p_permite_demo: permiteDemo }, Checklist);
 }
@@ -273,7 +276,7 @@ export function confirmarItemGoLive(
 
 const Conclusao = z.object({ concluido_em: Data });
 
-/** Marca o go-live só com todos os itens aprovados (`public.concluir_go_live`). */
+/** Marca o go-live só com todos os itens aprovados (`public.concluir_go_live`); `permiteDemo` sem efeito no banco. */
 export function concluirGoLive(cliente: ClienteConfiguracao, permiteDemo: boolean, idCorrelacao: string) {
   return chamar(cliente, 'concluir_go_live', { p_permite_demo: permiteDemo, p_id_correlacao: idCorrelacao }, Conclusao, {
     '23514': t('regra_violada', M.checklistIncompleto),

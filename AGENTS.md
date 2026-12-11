@@ -97,6 +97,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - `instalacao` é legível por `anon` e por todo logado sem a restritiva do lote: coluna nova com uuid ou referência a `perfis` derruba o x014p. Quem concluiu o go-live fica só na trilha.
 - Migração nova não recria função que uma prova anterior sabota ou remove (`privado.registrar_auditoria` da Prova 10, `usuario_ativo` da 13, `anonimizar_titular` da 14): a prova voltaria a passar sem a correção. Por isso a trilha das tabelas com chave por código (`estados_por_tipo`, `motivos_espera`, `codigos_resolucao`, `confirmacoes_go_live`) grava `registro_id = '?'` (spec 0013, desvio).
 - Segredo recuperável (URL do Teams e os próximos) só por `lib/cifragem.ts` (ADR 0023): AAD `<tabela>:<coluna>:<id>`, bytes para a RPC como `\x<hex>` (a verificar num projeto), versão 1 até o job `recifrar_segredos`. A RPC grava cifrado, nonce, versão e os quatro últimos caracteres; nenhuma devolve o valor, e as colunas ficam fora do grant de leitura.
+- Fato que decide segurança no banco nunca vem de parâmetro de quem chama, nem de administrador: a Data API aceita qualquer valor. O "permite demonstração" do checklist de go-live é `instalacao.permite_demo` (sem grant para a sessão, gravado no provisionamento como `demo_dedicada`); `p_permite_demo` das RPCs ficou só por R10, sem efeito (CFG12, Prova 16).
 - `qa/banco/configuracao.sql` roda por último: conclui o go-live, que muda a instalação para sempre. Arquivo novo do ensaio entra antes dele.
 
 ## Comandos
@@ -107,8 +108,8 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-npm run db:ensaio                # migrações + 1827 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # quinze provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 1832 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # dezesseis provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical
 
 # Com o Supabase CLI (exige Docker ou projeto vinculado)

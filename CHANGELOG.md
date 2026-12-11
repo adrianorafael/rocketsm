@@ -34,14 +34,17 @@ tag do Git.
 - O valor de cada parâmetro é conferido por gatilho que vale também para o dono do banco (Prova 15). Chave nova só por migração, com a regra em `privado.parametro_invalido`.
 - A URL do Teams é conferida antes de cifrar (`https`, sem usuário e senha, sem porta fora da 443, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado, IPv6 e IPv4 mapeado incluídos) e só os quatro últimos caracteres ficam em claro. Nenhuma RPC devolve a URL ou o texto cifrado; a trilha grava a ação sem valor e a sessão não lê as colunas do canal.
 - A sessão não grava direto em nenhuma tabela de configuração: toda escrita é RPC `security definer` de administrador ativo com MFA satisfeito.
+- O checklist de go-live lê "permite demonstração" de `instalacao.permite_demo`, que a sessão não lê nem grava, e não do parâmetro de quem chama: um administrador pela Data API não aprova o item nem conclui o go-live numa instalação que permite demonstração (Prova 16).
 
 ### Migrações
 - `20261213100000_amplia_configuracao_de_processo.sql`: regras com porta TypeScript em `privado`; `atualizado_em` com padrão `now()` em seis tabelas; `servicos.sistemas` (padrão vazio), `grupos.canal_teams_url_final` e `instalacao.go_live_concluido_em` (anuláveis, fora do grant de leitura); tabelas `versoes_matriz_prioridade` (com a matriz atual como versão 1) e `confirmacoes_go_live` com RLS e as restritivas de MFA e de demonstração; gatilhos de guarda de categoria e serviço e de trilha. Aditiva e idempotente.
 - `20261213100100_cria_rpcs_de_configuracao.sql`: as dezenove RPCs da spec 0013 e `privado.fatos_go_live`. O `delete from` está no corpo de `confirmar_item_go_live` (desfazer a confirmação), não roda na migração. Aditiva.
 - `20261213100200_protege_parametros.sql`: gatilho `trg_parametros_conferir`. Os valores de fábrica passam na regra; uma instalação que tenha gravado valor fora da faixa direto no banco continua lendo o valor, mas não grava outro fora da faixa. Aditiva.
+- `20261213100300_adiciona_permite_demo_da_instalacao.sql`: `instalacao.permite_demo boolean not null default true`, sem grant para `anon` nem `authenticated`. O padrão falha fechado: o go-live não conclui até o provisionamento gravar `false` (`update public.instalacao set permite_demo = false where id;`, em `docs/08-processos/provisionamento-por-empresa.md`). Aditiva.
+- `20261213100400_le_permite_demo_do_banco.sql`: `privado.fatos_go_live` lê a coluna; `p_permite_demo` das RPCs fica na assinatura sem efeito. Mesma assinatura.
 
 ### Testes
-- 67 arquivos e 1141 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/configuracao` incluído. Ensaio do banco com 46 migrações e 1827 verificações (188 de `qa/banco/configuracao.sql`). Prova 15 nova.
+- 67 arquivos e 1141 testes unitários; `lib/dominio/**` a 100%, `lib/dominio/configuracao` incluído. Ensaio do banco com 48 migrações e 1832 verificações (193 de `qa/banco/configuracao.sql`). Provas 15 e 16 novas.
 
 ## [0.11.0] - 2026-12-11
 

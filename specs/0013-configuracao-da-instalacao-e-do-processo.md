@@ -51,7 +51,7 @@ Princípio, o mesmo das specs 0007 a 0012: **o banco é a barreira, o servidor �
 | RF-W06 | Motivos de cancelamento (RF-339, RN-118): `public.salvar_motivo_cancelamento(id, atualizado_em, tipo, rotulo, uso, exige_texto, ativo, ordem)` cria ou edita; rótulo único por tipo sem diferenciar maiúsculas; o tipo não muda. |
 | RF-W07 | Categorias (RF-338, RN-155, RN-030): `public.salvar_categoria(id, atualizado_em, tipo, nome, pai, sensivel, grupo_restrito, ativo)` cria ou edita a árvore por tipo de registro, até três níveis (divergência 2). O gatilho `trg_categorias_registro_conferir` recusa pai de outro tipo, pai inativo, ciclo, profundidade acima de três contando a subárvore, grupo restrito que não seja de atendimento ativo e desativar com subcategoria ativa. Duas portas: `privado.hierarquia_de_categoria_valida` e `hierarquiaDeCategoriaValida`. O tipo não muda; nada é apagado. |
 | RF-W08 | Serviços (RF-338, RN-028, RN-029): `public.salvar_servico(id, atualizado_em, nome, descricao, criticidade, grupo_suporte, dono, janela_manutencao, sistemas, ativo)` com nome único sem diferenciar maiúsculas, grupo de suporte de atendimento ativo, dono ativo e não anonimizado (gatilho `trg_servicos_conferir`, que confere só o que mudou), e a lista simples de sistemas (até 50, cada um de 1 a 120, sem repetição). |
-| RF-W09 | Checklist de go-live (RF-353, RN-544, RN-548): `public.confirmar_item_go_live(item, confirmado, observacao)` grava ou desfaz a confirmação de um item manual com nome e data; `public.concluir_go_live(permite_demo)` grava `instalacao.go_live_concluido_em` só quando todos os itens estão aprovados (23514 senão). |
+| RF-W09 | Checklist de go-live (RF-353, RN-544, RN-548): `public.confirmar_item_go_live(item, confirmado, observacao)` grava ou desfaz a confirmação de um item manual com nome e data; `public.concluir_go_live(permite_demo)` (parâmetro sem efeito, desvio 4) grava `instalacao.go_live_concluido_em` só quando todos os itens estão aprovados (23514 senão). |
 | RF-W10 | Canal do Teams por grupo (RF-325, RF-341, ADR 0023, CTRL-018): a Server Action recebe a URL do fluxo do Workflows, o domínio a confere (`https`, sem usuário nem senha, sem `localhost` nem IP literal fora de faixa pública, até 2.048 caracteres; divergência 13), `lib/cifragem.ts` cifra com AES-256-GCM e AAD `grupos:canal_teams_url_cifrada:<id>`, e `public.definir_canal_teams_grupo(grupo, atualizado_em, cifrada, nonce, versao, final)` grava o texto cifrado, o nonce, a versão da chave, os quatro últimos caracteres em claro e liga `canal_chat = 'teams'`. `public.remover_canal_teams_grupo(grupo, atualizado_em)` apaga os quatro campos e volta a `nenhum`. Nenhuma RPC devolve a URL nem o texto cifrado; a trilha grava a ação sem valor. |
 
 ### Leitura (administrador ativo com MFA)
@@ -62,7 +62,7 @@ Princípio, o mesmo das specs 0007 a 0012: **o banco é a barreira, o servidor �
 | RF-W12 | `public.ler_matriz_prioridade()`: as nove células, o hash e as últimas 20 versões com autor e data (TELA-221). |
 | RF-W13 | `public.ler_estados_e_motivos()`: estados por tipo, motivos de espera, códigos de resolução e motivos de cancelamento, cada linha com `atualizado_em` (TELA-222). |
 | RF-W14 | `public.ler_categorias_e_servicos()`: a árvore com o nível e o uso de cada categoria, e os serviços com grupo, dono e sistemas (TELA-242, TELA-243). |
-| RF-W15 | `public.ler_checklist_go_live(permite_demo)`: cada item com tipo (automático ou manual), situação e, no manual, quem confirmou e quando; se pode concluir e quando foi concluído (TELA-201). O `FEEDSM_PERMITE_DEMO` vem de `lib/env.ts` pelo caso de uso (o banco não lê o ambiente, divergência 10). |
+| RF-W15 | `public.ler_checklist_go_live(permite_demo)`: cada item com tipo (automático ou manual), situação e, no manual, quem confirmou e quando; se pode concluir e quando foi concluído (TELA-201). O fato "permite demonstração" vem de `instalacao.permite_demo`, espelho de `FEEDSM_PERMITE_DEMO` gravado no provisionamento; o parâmetro fica na assinatura sem efeito (divergência 10, desvio 4). |
 | RF-W16 | `public.ler_canal_teams_grupo(grupo)`: canal, se há URL, os quatro últimos caracteres ("terminado em 9F2A") e a versão da chave, nunca o valor (RF-341). |
 | RF-W17 | Server Actions sem tela em `app/_acoes/configuracao.ts`, uma por caso de uso, com `exigirAdministracao(['administrador'])` (404 com a tentativa na trilha), Zod, caso de uso e as mensagens do domínio. |
 
@@ -81,7 +81,7 @@ Princípio, o mesmo das specs 0007 a 0012: **o banco é a barreira, o servidor �
 
 ## 6. Modelo de dados
 
-Três migrações aditivas e idempotentes (R10). Nenhuma coluna removida, nenhuma assinatura existente muda.
+Cinco migrações aditivas e idempotentes (R10; as duas últimas vieram do desvio 4). Nenhuma coluna removida, nenhuma assinatura existente muda.
 
 `20261213100000_amplia_configuracao_de_processo.sql`:
 
@@ -102,6 +102,10 @@ As duas tabelas novas com RLS, as restritivas `_mfa` e `_demo_isolado` e a leitu
 
 `20261213100200_protege_parametros.sql`: o gatilho `trg_parametros_conferir`. Migração própria para a Prova 15.
 
+`20261213100300_adiciona_permite_demo_da_instalacao.sql`: `instalacao.permite_demo boolean not null default true`, sem grant para `anon` nem `authenticated`, gravada só no provisionamento pelo papel de serviço ou pelo dono (como `demo_dedicada`, REV-014). O padrão `true` falha fechado: o go-live não conclui até o provisionamento gravar `false`.
+
+`20261213100400_le_permite_demo_do_banco.sql`: `privado.fatos_go_live` lê a coluna e ignora o parâmetro. Migração própria para a Prova 16.
+
 ## 7. Telas e rotas
 
 Nenhuma tela nem rota nova. Arquitetura (ADR 0025): `app/_acoes/configuracao.ts` chama `lib/sessao.ts` e `lib/casos-de-uso/administracao/configuracao.ts`, que decide em `lib/dominio/configuracao/*` (puro), cifra por `lib/cifragem.ts` (só servidor) e grava por `lib/dados/configuracao.ts` (só `rpc`).
@@ -121,7 +125,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 7. **Retenção no checklist.** O painel lista "retenção definida" como automático, mas toda categoria nasce com o prazo de fábrica. Vale: item manual, "Prazos de retenção revisados com o encarregado de dados".
 8. **Política de privacidade publicada.** O painel não diz o fato. Vale: encarregado com nome e e-mail e todas as bases legais confirmadas (RN-607).
 9. **Segundo administrador.** O RF-353 não o lista; a RN-548 o põe no topo do checklist. Vale a RN-548: item automático, ao menos dois administradores ativos.
-10. **Modo demonstração bloqueado.** `FEEDSM_PERMITE_DEMO` é variável de ambiente; o banco não a lê. Vale: o caso de uso passa o valor de `lib/env.ts` e o banco confere o resto (modo ligado na instalação, lote carregado ou carregando).
+10. **Modo demonstração bloqueado.** `FEEDSM_PERMITE_DEMO` é variável de ambiente; o banco não a lê. Vale: o banco guarda o espelho em `instalacao.permite_demo`, que só o provisionamento grava, e confere o resto (modo ligado na instalação, lote carregado ou carregando). O valor de quem chama não conta (desvio 4).
 11. **Tipos de anexo e faixas sem número no documento.** O painel diz "lista de tipos MIME"; o RF-344 não dá faixa para o carrinho nem para a janela da nota. Vale: de 1 a 50 tipos no formato MIME, sem repetição e sem os de conteúdo ativo (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/javascript`, `application/javascript`, `application/x-msdownload`); carrinho de 1 a 90 dias; janela da nota de 1 a 60 minutos.
 12. **Item manual depois de concluído.** O RF-353 não diz. Vale: a confirmação pode ser desfeita; a data de conclusão fica, e a leitura mostra o item reprovado.
 13. **Destino do Teams.** O documento de saída não traz lista de hosts do Workflows. Vale a conferência do cadastro do CTRL-016 que cabe sem rede: só `https`, sem usuário e senha, sem porta fora da 443, sem `localhost` nem IP literal privado, de loopback, de enlace local ou reservado (IPv4, IPv6 e IPv4 mapeado), até 2.048 caracteres. A resolução do nome fica com o envio.
@@ -139,7 +143,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 | **Autorização** | `exigirAdministracao` em toda ação (404 e trilha); o banco exige de novo o administrador ativo com MFA satisfeito |
 | **Escrita** | A sessão não tem insert nem update em nenhuma tabela desta spec; só funções definer com a regra |
 | **Segredo do Teams** | Cifrado na aplicação antes da RPC (ADR 0023), AAD com o id do grupo; a coluna cifrada fica fora do grant e da trilha; o banco nunca vê a URL em claro |
-| **Checklist** | O fato `FEEDSM_PERMITE_DEMO` vem do servidor; um administrador que chame a RPC direto pode mentir sobre ele, mas não sobre o modo da instalação nem sobre os lotes (risco aceito: a conclusão é um marco informativo) |
+| **Checklist** | Todos os fatos vêm do banco. "Permite demonstração" vem de `instalacao.permite_demo`, que a sessão não lê nem grava; um administrador que chame a RPC direto pela Data API com `p_permite_demo = false` não muda nada (CFG12, Prova 16). Espelho diferente do ambiente é erro de provisionamento, não de quem chama (a verificar no provisionamento) |
 | **Riscos residuais** | (1) a passagem de `bytea` como `\x<hex>` pelo PostgREST até a RPC fica a verificar num projeto (a mesma da spec 0006); (2) a rotação da chave (`recifrar_segredos`) não existe ainda; (3) o destino do Teams que resolve para IP privado só é barrado no envio |
 | **Revisor humano (N3)** | pendente; o agente não preenche |
 
@@ -197,12 +201,13 @@ RF-W10, RF-W16 (RF-341)
 | CT-W05 | `lib/dominio/configuracao` a 100% | Cobertura | `npm run test:cobertura` |
 | CT-W06 | Banco: CFG02 em diante, cada regra como administrador, auditor, agente e pela Data API (grants), com MFA em aal1, trava, trilha e a coluna cifrada sem o claro | Ensaio de banco | `qa/banco/configuracao.sql` |
 | CT-W07 | Prova 15: sem `20261213100200`, o parâmetro fora da faixa é gravado pela RPC e pelo dono e falham exatamente as verificações do valor (CFG03) | Regressão de banco | `qa/banco/provar-regressao.sh` |
+| CT-W09 | Desvio 4: o parâmetro de quem chama não aprova a demonstração; a sessão não lê nem grava `instalacao.permite_demo`; Prova 16 sem `20261213100400` derruba exatamente CFG12a, CFG12b e CFG12e | Ensaio e regressão de banco | `qa/banco/configuracao.sql` (CFG12), `qa/banco/provar-regressao.sh` |
 | CT-W08 | `bytea` pela Data API e decifrar o que o projeto devolve | Integração (QA) | projeto Supabase, a verificar |
 
 ## 12. Impacto na documentação e no release
 
 - Versão 0.12.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
-- `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md`: contagens, Prova 15 e armadilhas.
+- `AGENTS.md`, `README.md`, `qa/banco/README.md`, `docs/manutencao.md`: contagens, Provas 15 e 16 e armadilhas.
 - `docs/00-controle` (premissas a partir de P-124, porque P-120 a P-123 já foram registradas, divergências da seção 8, ADR 0038 proposta, pendências a partir de PEND-090, matriz): texto proposto no relatório, sem edição.
 
 ## 13. Evidências
@@ -214,8 +219,8 @@ Na worktree, versão 0.12.0, em 2026-12-11:
 | `npm run lint`, `npm run typecheck` | sem erro |
 | `npm test` (`npm run test:cobertura`) | 67 arquivos, 1141 testes; `lib/dominio/**` a 100% em linhas, ramos, funções e comandos, `lib/dominio/configuracao` incluído |
 | `npm run build` com as variáveis falsas da CI | concluído |
-| `npm run db:ensaio` | 46 migrações aplicadas duas vezes; 1827 verificações, nenhuma falha; 188 de `qa/banco/configuracao.sql` |
-| `npm run db:ensaio:regressao` | quinze provas; a Prova 15 derruba exatamente CFG03a a CFG03f |
+| `npm run db:ensaio` | 48 migrações aplicadas duas vezes; 1832 verificações, nenhuma falha; 193 de `qa/banco/configuracao.sql` |
+| `npm run db:ensaio:regressao` | dezesseis provas; a Prova 15 derruba exatamente CFG03a a CFG03f; a Prova 16, CFG12a, CFG12b e CFG12e |
 | `npm run scan`, `npm audit --omit=dev --audit-level=critical`, grep de travessão | limpos; 0 vulnerabilidades |
 | CT-W08 (`bytea` pela Data API num projeto) | a verificar |
 
@@ -243,7 +248,7 @@ Na worktree, versão 0.12.0, em 2026-12-11:
 1. **Quem concluiu o go-live.** O modelo previa `instalacao.go_live_concluido_por`. A bateria recusou (x014p): `instalacao` é legível por `anon` e por todo logado sem a restritiva do lote, e não pode ter coluna de pessoa. Ficou só `go_live_concluido_em`; quem concluiu está na trilha de `instalacao`.
 2. **Trilha das tabelas com chave por código.** `privado.registrar_auditoria` grava `registro_id = '?'` em `estados_por_tipo`, `motivos_espera`, `codigos_resolucao` e `confirmacoes_go_live` (não têm `id`). Recriar a função para ler a chave neutralizaria a Prova 10, que remove a migração dela; a linha da trilha tem tabela, ator, data e o conteúdo em `antes` e `depois`. Pendência proposta.
 3. **Porta da URL do Teams.** A conferência também recusa porta explícita fora da 443 (divergência 13 atualizada): o Workflows não usa outra.
-4. **Fato do ambiente no checklist.** `ler_checklist_go_live` e `concluir_go_live` recebem `permite_demo` de quem chama (o banco não lê o ambiente). O caso de uso passa `env.FEEDSM_PERMITE_DEMO`; um administrador que chame a RPC direto pela Data API pode passar `false`. O efeito se limita a marcar a data da conclusão, que é informativa; os outros fatos são do banco.
+4. **Fato do ambiente no checklist (resolvido).** A primeira versão recebia `permite_demo` de quem chama, e um administrador pela Data API passava `false` e concluía o go-live numa instalação que permite demonstração (nível N3, não aceito na revisão). Agora o banco lê `instalacao.permite_demo` (20261213100300), espelho de `FEEDSM_PERMITE_DEMO` gravado só no provisionamento, e `privado.fatos_go_live` ignora o parâmetro (20261213100400). O parâmetro fica na assinatura das duas RPCs (R10) e o caso de uso ainda manda `env.FEEDSM_PERMITE_DEMO`, sem efeito. Provado por CFG12 e pela Prova 16. Fica a verificar no provisionamento que o espelho acompanha o ambiente; o padrão `true` falha fechado.
 5. **Hierarquia antes do banco.** O gatilho recusa ciclo, profundidade, pai de outro tipo, pai inativo, filha ativa e grupo da sensível com o mesmo 23514; o caso de uso lê a árvore e avalia antes (`avaliarCategoria`) para dar a mensagem certa. Corrida entre a leitura e a gravação cai na mensagem genérica.
 6. **Versão da chave.** Sem o job `recifrar_segredos`, toda gravação usa a versão 1 e a leitura tenta a chave atual e depois a anterior.
 

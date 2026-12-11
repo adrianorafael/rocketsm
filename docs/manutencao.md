@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.12.0` · **Última migração:** `20261213100200_protege_parametros` · **Revisado em:** `2026-12-11`
+**Versão atual:** `0.12.0` · **Última migração:** `20261213100400_le_permite_demo_do_banco` · **Revisado em:** `2026-12-11`
 
 ---
 
@@ -68,6 +68,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Uma ação de pessoas, grupos ou papéis | `app/_acoes/administracao.ts`, `lib/casos-de-uso/administracao/`, `lib/dados/administracao.ts` | `tests/unit/administracao-casos-de-uso.test.ts` |
 | A faixa de um parâmetro, a matriz, a hierarquia de categoria ou um item do checklist de go-live | `lib/dominio/configuracao/` e `privado.parametro_invalido`, `matriz_prioridade_valida`, `hierarquia_de_categoria_valida`, `avaliar_go_live` (e `fatos_go_live`) em nova migração, com as fixtures de `tests/fixtures/configuracao-casos.json` | `tests/unit/configuracao-paridade.test.ts`, `qa/banco/configuracao.sql` (CFG01, CFG03), Prova 15 |
 | Um segredo cifrado na aplicação (canal do Teams) | `lib/cifragem.ts` (ADR 0023) e as RPCs `definir_canal_teams_grupo` e `remover_canal_teams_grupo` | `tests/unit/cifragem.test.ts`, `qa/banco/configuracao.sql` (CFG11) |
+| O fato "permite demonstração" do checklist de go-live | `instalacao.permite_demo` (só o provisionamento grava, espelho de `FEEDSM_PERMITE_DEMO`) e `privado.fatos_go_live` (20261213100400); o parâmetro das RPCs não tem efeito | `qa/banco/configuracao.sql` (CFG12), Prova 16 |
 | Uma ação da configuração | `app/_acoes/configuracao.ts`, `lib/casos-de-uso/administracao/configuracao.ts`, `lib/dados/configuracao.ts` | `tests/unit/configuracao-casos-de-uso.test.ts` |
 
 ## 2. Rotina

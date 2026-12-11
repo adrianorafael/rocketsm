@@ -6,7 +6,7 @@
  */
 import { ITENS_AUTOMATICOS, ITENS_MANUAIS, type ItemDoChecklist } from './tipos';
 
-/** Os fatos do banco (`privado.fatos_go_live`) e o do ambiente (`permite_demo`). */
+/** Os fatos do banco (`privado.fatos_go_live`); `permite_demo` é `instalacao.permite_demo`, espelho do ambiente. */
 export type FatosDoGoLive = {
   nome_configurado: boolean;
   bootstrap_concluido: boolean;

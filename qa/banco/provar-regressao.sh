@@ -75,6 +75,12 @@
 # parâmetro não tem guarda: a RPC e o dono do banco gravam prazo fora da
 # RN-170, tipo de conteúdo ativo, texto no lugar do número e chave sem
 # regra, e falham exatamente as CFG03.
+#
+# Prova 16, spec 0013 (desvio 4 resolvido): sem a migração 20261213100400,
+# o checklist de go-live volta a confiar em p_permite_demo de quem chama:
+# o administrador pela Data API diz false, aprova a demonstração que a
+# instalação permite e conclui o go-live. Falham exatamente CFG12a, CFG12b
+# e CFG12e.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -493,3 +499,30 @@ if [ "$CODIGO15" -eq 0 ] || [ "$FALHAS15" != "$ESPERADAS15" ]; then
   exit 1
 fi
 echo "✅ o valor do parâmetro é guardado pelo banco, também para o dono, e o ensaio prova"
+
+# Prova 16 (spec 0013, a demonstração vem da instalação, não de quem chama).
+LEITURA="20261213100400_le_permite_demo_do_banco.sql"
+ESPERADAS16="CFG12a CFG12b CFG12e"
+PASTA16="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao16.XXXXXX")"
+chmod 755 "$PASTA16"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA16/"
+rm -f "$PASTA16/$LEITURA"
+[ ! -f "$PASTA16/$LEITURA" ] || { echo "❌ a remoção da Prova 16 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA16"/*.sql
+
+set +e
+SAIDA16="$(MIGRACOES="$PASTA16" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO16=$?
+set -e
+rm -rf "$PASTA16"
+
+FALHAS16="$(printf '%s\n' "$SAIDA16" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA16" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a leitura da instalação, falharam: ${FALHAS16:-nenhuma}"
+
+if [ "$CODIGO16" -eq 0 ] || [ "$FALHAS16" != "$ESPERADAS16" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS16" >&2
+  printf '%s\n' "$SAIDA16" | tail -20 >&2
+  exit 1
+fi
+echo "✅ a demonstração do checklist vem da instalação, não do parâmetro de quem chama, e o ensaio prova"
