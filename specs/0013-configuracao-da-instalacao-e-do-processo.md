@@ -90,7 +90,7 @@ Três migrações aditivas e idempotentes (R10). Nenhuma coluna removida, nenhum
 | `atualizado_em` (com o gatilho `definir_atualizado_em`) em `estados_por_tipo`, `motivos_espera`, `codigos_resolucao`, `motivos_cancelamento`, `categorias_registro` e `servicos` | trava otimista (RN-533 b, divergência 3) |
 | `servicos.sistemas text[]` | RF-W08 |
 | `grupos.canal_teams_url_final` (quatro caracteres) | RF-W10, RF-W16 |
-| `instalacao.go_live_concluido_em`, `go_live_concluido_por` | RF-W09 |
+| `instalacao.go_live_concluido_em` (quem concluiu fica na trilha) | RF-W09 |
 | `public.versoes_matriz_prioridade` (matriz inteira por versão, autor, data; a de fábrica como versão 1) | RF-W03 |
 | `public.confirmacoes_go_live` (item da lista fechada, quem, quando, observação) | RF-W09 |
 | `privado.parametro_invalido`, `privado.matriz_prioridade_valida`, `privado.hash_matriz_prioridade`, `privado.hierarquia_de_categoria_valida`, `privado.avaliar_go_live` | regras com porta TypeScript |
@@ -145,7 +145,7 @@ Divergências entre os documentos, decididas pela regra mais específica (texto 
 
 ## 9b. Dados pessoais
 
-Nenhum campo novo de pessoa além de autoria: `versoes_matriz_prioridade.criado_por`, `confirmacoes_go_live.confirmado_por` e `instalacao.go_live_concluido_por` (finalidade: auditoria da configuração). O dono do serviço já existia.
+Nenhum campo novo de pessoa além de autoria: `versoes_matriz_prioridade.criado_por` e `confirmacoes_go_live.confirmado_por` (finalidade: auditoria da configuração). O dono do serviço já existia.
 
 ## 10. Critérios de aceite
 
