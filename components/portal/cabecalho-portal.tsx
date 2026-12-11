@@ -25,7 +25,7 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
       </details>
       <Link className="marca" href={rota('portal', { portal: slug })}>
         <span className="visualmente-oculto">{`FeedSM, ${nomePortal}: início`}</span>
-        <span className="marca-completa contents" aria-hidden="true">
+        <span className="marca-completa" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element -- next/image grava style inline, recusado pela CSP */}
           <img src="/marca/logotipo-horizontal.svg" width={101} height={24} alt="" className="logo-claro" />
           {/* eslint-disable-next-line @next/next/no-img-element -- idem */}

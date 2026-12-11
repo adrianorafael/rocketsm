@@ -41,8 +41,8 @@ export function CartaoSolicitacao({ c, href }: { c: CartaoDeSolicitacao; href: s
         <EtiquetaEstado codigo={c.estado} />
       </div>
       {c.resumo ? <p className="flex items-center gap-2 t-corpo-m text-texto-secundario"><Icone nome="ticket" tamanho={16} />{c.resumo}</p> : null}
-      <div className="flex items-center min-h-(--layout-alvo-toque-minimo)">
-        <Link className="t-corpo-m-forte underline" href={href}>{`Abrir ${c.numero}`}</Link>
+      <div>
+        <Link className="inline-flex items-center min-h-(--layout-alvo-toque-minimo) t-corpo-m-forte underline" href={href}>{`Abrir ${c.numero}`}</Link>
       </div>
     </li>
   );

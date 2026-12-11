@@ -76,3 +76,4 @@ Thumbs.db
 
 # Worktrees temporárias de agentes locais
 .claude/worktrees/
+.e2e-capturas/

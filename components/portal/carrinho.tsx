@@ -120,13 +120,13 @@ function Confirmacao({ pedido, inicioHref, slug }: { pedido: Pedido; inicioHref:
         <h2 id="itens-criados" className="t-titulo-4">Itens do pedido</h2>
         <ul>
           {pedido.detalhes.map((d) => (
-            <li key={d.numero} className="flex flex-wrap items-center gap-3 py-3 border-b border-borda-sutil last:border-b-0">
-              <span className="t-mono-m">{d.numero}</span>
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className="t-corpo-m">{`${d.item}, para ${d.beneficiario}`}</span>
-                {d.proximo ? <span className="t-legenda text-texto-secundario">{`Próximo passo: ${d.proximo}`}</span> : null}
+            <li key={d.numero} className="flex flex-col gap-1 py-3 border-b border-borda-sutil last:border-b-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="t-mono-m">{d.numero}</span>
+                <EtiquetaEstado codigo={d.estado} />
               </div>
-              <EtiquetaEstado codigo={d.estado} />
+              <span className="t-corpo-m">{`${d.item}, para ${d.beneficiario}`}</span>
+              {d.proximo ? <span className="t-legenda text-texto-secundario">{`Próximo passo: ${d.proximo}`}</span> : null}
             </li>
           ))}
         </ul>
