@@ -124,6 +124,24 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-121 | **Calendário de mudanças em 360.** Sem `Semana` (a agenda substitui a grade); `Filtros` na linha de navegação e `Registrar mudança` na largura toda logo abaixo. | Correções do G4 no Figma (`55:16856`). |
 | P-122 | **Diálogo em 360 abre em tela cheia** (quadro de 360 x 760). | Correções do G4 no Figma (`45:13966`). |
 | P-123 | **Crachá do carrinho** segue sempre `carrinho-contagem` e `com-contagem` e some com o carrinho vazio. | Correções do G4 no Figma (`CabecalhoPortal`). |
+| P-124 | **Fechamento automático do INC.** `incidente_dias_confirmacao` de 1 a 10 dias úteis (RN-170), não 1 a 30 do painel. | Spec 0013, divergência 1. |
+| P-125 | **Níveis de categoria.** Até três níveis (painel 3.6); o INC segue com categoria e subcategoria na tela. | Spec 0013, divergência 2. |
+| P-126 | **Trava das listas.** `atualizado_em` aditivo nas seis tabelas editadas linha a linha; hash só para a matriz de prioridade. | Spec 0013, divergência 3. |
+| P-127 | **Histórico da matriz.** Uma linha por gravação com a matriz inteira, autor e data; a de fábrica é a versão 1 (RF-350). | Spec 0013, divergência 4. |
+| P-128 | **Códigos fixos e novos.** Estados e motivos de espera só mudam rótulo, ativação e pausa; códigos de resolução e motivos de cancelamento ganham linhas novas; código existente nunca muda. | Spec 0013, divergência 5. |
+| P-129 | **Nada se apaga pelo painel.** Toda configuração se desativa; a linha fica para o histórico e a trilha. | Spec 0013, divergência 6. |
+| P-130 | **Retenção no checklist do go-live.** Item manual "Prazos de retenção revisados com o encarregado de dados". | Spec 0013, divergência 7. |
+| P-131 | **Política de privacidade publicada.** Encarregado com nome e e-mail e todas as bases legais confirmadas (RN-607). | Spec 0013, divergência 8. |
+| P-132 | **Segundo administrador.** Item automático do checklist: ao menos dois administradores ativos (RN-548). | Spec 0013, divergência 9. |
+| P-133 | **Modo demonstração no go-live.** O banco lê `instalacao.permite_demo`, gravada só pelo provisionamento; o valor de quem chama não conta. | Spec 0013, divergência 10. |
+| P-134 | **Tipos de anexo e faixas.** 1 a 50 tipos MIME, sem repetição e sem tipos de conteúdo ativo; carrinho de 1 a 90 dias; janela da nota de 1 a 60 minutos (a confirmar pelo Product Owner). | Spec 0013, divergência 11. |
+| P-135 | **Item manual depois do go-live.** A confirmação pode ser desfeita; a data de conclusão fica e a leitura mostra o item reprovado. | Spec 0013, divergência 12. |
+| P-136 | **Destino do Teams.** Só `https`, sem credenciais, porta 443, sem `localhost` nem IP privado, de loopback, de enlace local ou reservado, até 2.048 caracteres; a resolução do nome fica com o envio. | Spec 0013, divergência 13. |
+| P-137 | **Segredo exibido.** Só os quatro últimos caracteres, em coluna aditiva; o resto nunca sai do servidor. | Spec 0013, divergência 14. |
+| P-138 | **Categoria sensível.** Exige grupo de atendimento ativo, como o item sensível da spec 0011. | Spec 0013, divergência 15. |
+| P-139 | **Desativar categoria com filhas.** Recusado enquanto houver subcategoria ativa. | Spec 0013, divergência 16. |
+| P-140 | **Grupo do serviço na abertura.** A tela sugere; a atribuição automática fica para a spec do atendimento (PEND-091). | Spec 0013, divergência 17. |
+| P-141 | **Calendário do serviço.** Fora da spec 0013 (PEND-092). | Spec 0013, divergência 18. |
 | P-150 | **Payload da entrega a 360.** Cada cartão da TELA-245 tem um botão "Ver payload" visível (terciário, 44 px) que abre o payload em tela cheia (`216:24514`); o cartão inteiro como link fica só como solução provisória do HTML. | Decisão de design da PEND-098 (Figma). |
 | P-151 | **Remover pessoa numa ficha.** O X tem alvo de 32 x 32 e as fichas ficam a 12 px umas das outras, o que dá 44 px de área efetiva (`SeletorPessoa`, variante `selecionado-varios`). | Decisão de design da PEND-089 (Figma). |
 
