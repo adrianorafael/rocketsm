@@ -1,6 +1,6 @@
 // Casos de uso e Server Actions de autenticação (spec 0003: RF-A05 a RF-A12;
 // CT-A13 a CT-A24; spec 0018: CT-E02 a CT-E04, RF-E06 a RF-E08; spec 0019:
-// CT-G01 a CT-G05, RF-G01 a RF-G14; RN-500, RN-504, RN-508, RN-509, RN-510, RN-547, P-043, CTRL-009, CTRL-026).
+// CT-G01 a CT-G04, RF-G01 a RF-G14; RN-500, RN-504, RN-508, RN-509, RN-510, RN-547, P-043, CTRL-009, CTRL-026).
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';
 import { CADASTRO_FALSO, chamadasDe, criarClienteFalso, USUARIO, type ConfiguracaoFalsa } from './apoio/supabase-falso';

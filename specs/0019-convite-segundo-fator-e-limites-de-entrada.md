@@ -141,7 +141,7 @@ Nenhuma tabela nova; nenhuma função recriada (nenhuma prova do ensaio é afeta
 ## 12. Impacto na documentação e no release
 
 - Versão 0.18.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
-- `README.md` (telas), `AGENTS.md` (armadilhas novas e número do ensaio), `docs/manutencao.md` (modelo do e-mail do convite e Redirect URLs), `docs/09-seguranca/controles-e-lgpd.md` (CTRL-009, seção 5: as duas chaves novas), `docs/10-system-design/estrutura-do-repositorio.md`.
+- `README.md` (telas), `AGENTS.md` (armadilhas novas e número do ensaio), `docs/manutencao.md` (o link do convite montado pelo FeedSM e o que fica a verificar num projeto), `qa/banco/README.md` (`convite.sql` e o CAT17), a seção 12 da spec 0018 (RF-G16), `docs/09-seguranca/controles-e-lgpd.md` (CTRL-009, seção 5: as duas chaves novas), `docs/10-system-design/estrutura-do-repositorio.md`.
 - `docs/00-controle` e `docs/11-design` não são editados: P-260 a P-263, a ADR 0044 e PEND-210 a PEND-214 vão propostos no relatório.
 
 ## 13. Evidências
@@ -166,7 +166,7 @@ Cada barreira foi sabotada no código e restaurada, um arquivo por vez; o númer
 | MFA exigido sem fator vai ao cadastro | `/confirmar-segundo-fator` | 1 |
 | Link montado com o `hashed_token` para `/confirmar-acesso` | `lib/supabase/admin.ts` | 3 |
 
-No banco, o `convite.sql` (CNV01a a CNV06a) cobre as duas RPCs novas; elas não recriam função que uma prova remove, e as trinta provas de regressão continuam passando. O CAT17b0 faz o CAT17b falhar se o RITM da outra pessoa não existir.
+No banco, a mesma sabotagem, feita à mão uma vez na migração `20261218100000` e desfeita: sem a troca pendente e a origem em `public.ler_meu_convite`, falham exatamente CNV02a e CNV02b; sem as duas em `public.registrar_aceite_da_politica`, falham exatamente CNV05a, CNV05b e CNV05e. Não há prova permanente no `provar-regressao.sh` (proposta no relatório). As RPCs novas não recriam função que uma prova remove, e as trinta provas continuam passando. O CAT17b0 faz o CAT17b falhar se o RITM da outra pessoa não existir.
 
 ## 14. Questões em aberto
 
@@ -192,7 +192,7 @@ No banco, o `convite.sql` (CNV01a a CNV06a) cobre as duas RPCs novas; elas não 
 2. **Códigos de recuperação do segundo fator fora** (PEND-211 proposta): o quadro da TELA-007 não os pede, e no auth-js 2.120.0 a API `mfa.recoveryCodes` é `@experimental` e só funciona com `auth.experimental.recoveryCodes: true` (a verificar num projeto).
 3. **Link da política fora do rótulo da caixa**: "Ler a política de privacidade" abre em outra aba ao lado da caixa, para que o clique no link não marque a caixa e o rótulo continue curto para o leitor de tela.
 4. **QR como `<img>` com URL `data:`** (o `qr_code` do `mfa.enroll` já vem como SVG em `data:image/svg+xml`): a CSP permite `data:` em `img-src`, e nenhum SVG entra no DOM. O SVG vem do Auth; o `<img>` não executa script de SVG.
-5. **Falha ao contar a senha errada no limite por IP não bloqueia**: o login já foi recusado; o erro só vai ao log (`autenticacao.falha_nao_contada`). A leitura do limite antes do Auth falha fechada. Sem cabeçalho de IP, todos os clientes dividem a chave `desconhecido` (na Vercel o cabeçalho sempre existe).
+5. **Falha ao contar a senha errada no limite por IP não bloqueia**: o login já foi recusado; o erro só vai ao log (`autenticacao.falha_nao_contada`). A leitura do limite antes do Auth falha fechada. Sem cabeçalho de IP, todos os clientes dividem a chave `desconhecido`; que a Vercel sempre grave o cabeçalho está a verificar (mesma ressalva da seção 5 de `docs/09-seguranca/controles-e-lgpd.md`).
 6. **Falha ao remover fator não verificado antigo não impede o cadastro novo**: só vai ao log (`autenticacao.fator_nao_removido`); o fator usado na conclusão é sempre o mais novo não verificado, escolhido no servidor.
 7. **Aceite registrado antes da senha** (RF-G07): se a senha falhar depois, o aceite fica na auditoria sem a senha; o aceite seguinte não grava outra linha (idempotente). O contrário deixaria a conta sem a troca pendente e sem aceite.
 8. **Quadros**: a página de convite inválido e a de cadastro indisponível usam o `EstadoVazio` das telas de entrada, sem quadro próprio no Figma (como o 403 da 0018, PEND-205).
