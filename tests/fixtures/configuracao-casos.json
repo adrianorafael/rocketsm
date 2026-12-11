@@ -1,0 +1,1567 @@
+{
+ "parametros": [
+  {
+   "nome": "prazo padrão",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 3,
+   "motivo": null
+  },
+  {
+   "nome": "prazo mínimo",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 1,
+   "motivo": null
+  },
+  {
+   "nome": "prazo máximo da RN-170",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 10,
+   "motivo": null
+  },
+  {
+   "nome": "prazo zero",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 0,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "prazo acima da RN-170",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 11,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "prazo de 30 do painel",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 30,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "prazo fracionado",
+   "chave": "incidente_dias_confirmacao",
+   "valor": 2.5,
+   "motivo": "inteiro"
+  },
+  {
+   "nome": "prazo como texto",
+   "chave": "incidente_dias_confirmacao",
+   "valor": "3",
+   "motivo": "inteiro"
+  },
+  {
+   "nome": "prazo nulo",
+   "chave": "incidente_dias_confirmacao",
+   "valor": null,
+   "motivo": "inteiro"
+  },
+  {
+   "nome": "prazo booleano",
+   "chave": "incidente_dias_confirmacao",
+   "valor": true,
+   "motivo": "inteiro"
+  },
+  {
+   "nome": "prazo em lista",
+   "chave": "incidente_dias_confirmacao",
+   "valor": [
+    3
+   ],
+   "motivo": "inteiro"
+  },
+  {
+   "nome": "anexo no teto",
+   "chave": "anexo_tamanho_maximo_mb",
+   "valor": 25,
+   "motivo": null
+  },
+  {
+   "nome": "anexo acima do teto",
+   "chave": "anexo_tamanho_maximo_mb",
+   "valor": 26,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "anexo zero",
+   "chave": "anexo_tamanho_maximo_mb",
+   "valor": 0,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "página abaixo",
+   "chave": "itens_por_pagina",
+   "valor": 9,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "página mínima",
+   "chave": "itens_por_pagina",
+   "valor": 10,
+   "motivo": null
+  },
+  {
+   "nome": "página máxima",
+   "chave": "itens_por_pagina",
+   "valor": 100,
+   "motivo": null
+  },
+  {
+   "nome": "página acima",
+   "chave": "itens_por_pagina",
+   "valor": 101,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "carrinho máximo",
+   "chave": "carrinho_validade_dias",
+   "valor": 90,
+   "motivo": null
+  },
+  {
+   "nome": "carrinho acima",
+   "chave": "carrinho_validade_dias",
+   "valor": 91,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "nota máxima",
+   "chave": "nota_janela_edicao_minutos",
+   "valor": 60,
+   "motivo": null
+  },
+  {
+   "nome": "nota acima",
+   "chave": "nota_janela_edicao_minutos",
+   "valor": 61,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "nota negativa",
+   "chave": "nota_janela_edicao_minutos",
+   "valor": -1,
+   "motivo": "faixa"
+  },
+  {
+   "nome": "chave desconhecida",
+   "chave": "chave_que_nao_existe",
+   "valor": 3,
+   "motivo": "chave"
+  },
+  {
+   "nome": "chave vazia",
+   "chave": "",
+   "valor": 3,
+   "motivo": "chave"
+  },
+  {
+   "nome": "tipos de fábrica",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "application/pdf",
+    "image/png",
+    "image/jpeg"
+   ],
+   "motivo": null
+  },
+  {
+   "nome": "tipo do Office",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+   ],
+   "motivo": null
+  },
+  {
+   "nome": "lista vazia",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [],
+   "motivo": "lista"
+  },
+  {
+   "nome": "lista como texto",
+   "chave": "anexo_tipos_permitidos",
+   "valor": "application/pdf",
+   "motivo": "lista"
+  },
+  {
+   "nome": "tipo repetido",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "application/pdf",
+    "application/pdf"
+   ],
+   "motivo": "lista"
+  },
+  {
+   "nome": "tipo em maiúsculas",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "Application/PDF"
+   ],
+   "motivo": "lista"
+  },
+  {
+   "nome": "tipo sem barra",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "pdf"
+   ],
+   "motivo": "lista"
+  },
+  {
+   "nome": "número na lista",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "application/pdf",
+    3
+   ],
+   "motivo": "lista"
+  },
+  {
+   "nome": "HTML é conteúdo ativo",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "text/html"
+   ],
+   "motivo": "ativo"
+  },
+  {
+   "nome": "SVG no meio da lista",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "image/png",
+    "image/svg+xml"
+   ],
+   "motivo": "ativo"
+  },
+  {
+   "nome": "executável",
+   "chave": "anexo_tipos_permitidos",
+   "valor": [
+    "application/x-msdownload"
+   ],
+   "motivo": "ativo"
+  },
+  {
+   "nome": "lista nula",
+   "chave": "anexo_tipos_permitidos",
+   "valor": null,
+   "motivo": "lista"
+  }
+ ],
+ "matriz": [
+  {
+   "nome": "matriz de fábrica",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": true
+  },
+  {
+   "nome": "tudo P1",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P1"
+    }
+   ],
+   "valida": true
+  },
+  {
+   "nome": "célula com chave a mais",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1",
+     "nota": "x"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": true
+  },
+  {
+   "nome": "oito células",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "dez células",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "combinação repetida",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "prioridade P5",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": "P5"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "impacto em maiúscula",
+   "celulas": [
+    {
+     "impacto": "Alto",
+     "urgencia": "alta",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "prioridade nula",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "urgencia": "alta",
+     "prioridade": null
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "célula sem urgência",
+   "celulas": [
+    {
+     "impacto": "alto",
+     "prioridade": "P1"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "célula como texto",
+   "celulas": [
+    "alto:alta:P1",
+    {
+     "impacto": "alto",
+     "urgencia": "media",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "alto",
+     "urgencia": "baixa",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "alta",
+     "prioridade": "P2"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "media",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "medio",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "alta",
+     "prioridade": "P3"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "media",
+     "prioridade": "P4"
+    },
+    {
+     "impacto": "baixo",
+     "urgencia": "baixa",
+     "prioridade": "P4"
+    }
+   ],
+   "valida": false
+  },
+  {
+   "nome": "objeto em vez de lista",
+   "celulas": {
+    "alto": {
+     "alta": "P1"
+    }
+   },
+   "valida": false
+  },
+  {
+   "nome": "lista vazia",
+   "celulas": [],
+   "valida": false
+  },
+  {
+   "nome": "nulo",
+   "celulas": null,
+   "valida": false
+  }
+ ],
+ "hierarquia": [
+  {
+   "nome": "raiz folha",
+   "nivelDoPai": 0,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "filha da raiz",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "terceiro nível",
+   "nivelDoPai": 2,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "quarto nível",
+   "nivelDoPai": 3,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": "profundidade"
+  },
+  {
+   "nome": "raiz com netas",
+   "nivelDoPai": 0,
+   "alturaAbaixo": 2,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "raiz com bisnetas",
+   "nivelDoPai": 0,
+   "alturaAbaixo": 3,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": "profundidade"
+  },
+  {
+   "nome": "filha com filhas",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 1,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "filha com netas",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 2,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": "profundidade"
+  },
+  {
+   "nome": "neta com filhas",
+   "nivelDoPai": 2,
+   "alturaAbaixo": 1,
+   "paiMesmoTipo": true,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": "profundidade"
+  },
+  {
+   "nome": "pai de outro tipo",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": false,
+   "paiAtivo": true,
+   "criaCiclo": false,
+   "motivo": "tipo"
+  },
+  {
+   "nome": "pai inativo",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": false,
+   "criaCiclo": false,
+   "motivo": "pai_inativo"
+  },
+  {
+   "nome": "tipo antes de inativo",
+   "nivelDoPai": 1,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": false,
+   "paiAtivo": false,
+   "criaCiclo": false,
+   "motivo": "tipo"
+  },
+  {
+   "nome": "ciclo antes de tudo",
+   "nivelDoPai": 3,
+   "alturaAbaixo": 3,
+   "paiMesmoTipo": false,
+   "paiAtivo": false,
+   "criaCiclo": true,
+   "motivo": "ciclo"
+  },
+  {
+   "nome": "sem pai ignora tipo e ativo",
+   "nivelDoPai": 0,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": false,
+   "paiAtivo": false,
+   "criaCiclo": false,
+   "motivo": null
+  },
+  {
+   "nome": "profundidade depois do pai",
+   "nivelDoPai": 3,
+   "alturaAbaixo": 0,
+   "paiMesmoTipo": true,
+   "paiAtivo": false,
+   "criaCiclo": false,
+   "motivo": "pai_inativo"
+  }
+ ],
+ "checklist": [
+  {
+   "nome": "tudo pronto",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": true
+  },
+  {
+   "nome": "fatos ausentes reprovam",
+   "fatos": {},
+   "ok": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "nome de fábrica",
+   "fatos": {
+    "nome_configurado": false,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "bootstrap pendente",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": false,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "um administrador só",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 1,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "três administradores",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 3,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": true
+  },
+  {
+   "nome": "MFA não exigido do administrador",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": false,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "demonstração permitida no ambiente",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": true,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "modo demonstração ligado",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": true,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "lote de demonstração carregado",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 1,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "sem encarregado",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": false,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "base legal pendente",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": false,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "chave de API sem validade",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 2,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "falta o login revisado",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "item estranho não conta",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "permite_demo": false,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "outro"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "concluivel": false
+  },
+  {
+   "nome": "ambiente ausente reprova a demonstração",
+   "fatos": {
+    "nome_configurado": true,
+    "bootstrap_concluido": true,
+    "administradores_ativos": 2,
+    "mfa_administradores": true,
+    "modo_demo_ativo": false,
+    "lotes_demo_ativos": 0,
+    "encarregado": true,
+    "bases_legais_confirmadas": true,
+    "chaves_sem_validade": 0,
+    "confirmados": [
+     "backup_agendado",
+     "restauracao_ensaiada",
+     "dominio_de_email",
+     "gancho_de_token",
+     "retencao_revisada",
+     "login_revisado"
+    ]
+   },
+   "ok": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "concluivel": false
+  }
+ ]
+}
