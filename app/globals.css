@@ -648,7 +648,7 @@
   .acesso-rodape .link-rodape { color: var(--color-texto-sobre-marca-secundario); }
   .acesso-conteudo { grid-area: conteudo; display: flex; align-items: center; justify-content: center; padding: --spacing(10) --spacing(8); }
   .acesso-formulario { display: flex; flex-direction: column; gap: --spacing(6); width: 100%; max-width: var(--layout-coluna-lateral); }
-  .link-acesso { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--layout-alvo-toque-minimo); padding: 0; border: 0; background: none; color: var(--color-texto-link); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); text-decoration: underline; cursor: pointer; }
+  .link-acesso { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); padding: 0; border: 0; background: none; color: var(--color-texto-link); font: inherit; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); text-decoration: underline; cursor: pointer; }
 
   /* 360 px (quadros estreitos do Figma; handoff, seção 3). */
   @media (max-width: 767px) {

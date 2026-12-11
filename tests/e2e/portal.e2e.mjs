@@ -8,23 +8,31 @@
 //   solicitações, e os estados vazio, erro, carregando e não encontrado.
 // Em cada tela: axe-core sem violação, alvo interativo de 44 px, nenhuma
 // rolagem horizontal, CSP que bloqueia com nonce e nenhuma violação de CSP.
+// Telas de entrada (spec 0018, CT-E08): o laço sem sessão, entrar com erro e
+// com volta ao endereço de origem, o segundo fator, recuperar acesso, o link
+// de recuperação válido e inválido, criar a senha pelo link e a troca do
+// primeiro acesso. O limite de taxa do login é contado num Postgres local
+// temporário só com `public.eventos_limite` (o initdb do sistema, como o
+// ensaio do banco); o resto do Auth é o Supabase falso.
 //
 // Uso (o Playwright não é dependência do projeto; aponte NODE_PATH para ele):
 //   NODE_PATH=<pasta com playwright> node tests/e2e/portal.e2e.mjs
 //   E2E_SEM_BUILD=1 reaproveita o build anterior (só se foi feito por este script).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
-import { spawn } from 'node:child_process';
-import { mkdirSync, openSync, readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { subirSupabaseFalso } from './supabase-falso.mjs';
+import { CODIGO_TOTP_E2E, EMAILS, LINK_DE_RECUPERACAO_E2E, SENHA_E2E, subirSupabaseFalso } from './supabase-falso.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 const PORTA_SUPABASE = 54399;
+const PORTA_POSTGRES = 54398;
 const PORTA_APP = 3999;
 const APP = `http://127.0.0.1:${PORTA_APP}`;
 const CAPTURAS = process.env.E2E_CAPTURAS ?? '.e2e-capturas';
@@ -35,7 +43,8 @@ const AMBIENTE = {
   NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTA_SUPABASE}`,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_SUA-CHAVE-PUBLICA',
   SUPABASE_SECRET_KEY: 'sb_secret_SUA-CHAVE-SECRETA',
-  POSTGRES_URL: 'postgresql://SEU-USUARIO:SUA-SENHA@SEU-HOST:6543/postgres',
+  // Postgres local do limite de taxa (subirPostgresDoLimite), sem senha, só neste processo.
+  POSTGRES_URL: `postgresql://postgres@127.0.0.1:${PORTA_POSTGRES}/postgres`,
   FEEDSM_INTEGRACAO_POSTGRES_URL: 'postgresql://feedsm_integracao:SUA-SENHA@SEU-HOST:6543/postgres',
   NEXT_PUBLIC_SITE_URL: APP,
   FEEDSM_INSTALACAO_SLUG: 'seu-slug',
@@ -108,10 +117,39 @@ async function esperarApp() {
   throw new Error('next start não respondeu em 60 s');
 }
 
+/**
+ * Sobe um Postgres temporário só com a tabela do limite de taxa
+ * (migração 20261205120400). O initdb não roda como root: aí o cluster é do
+ * usuário postgres, como em qa/banco/rodar.sh.
+ */
+function subirPostgresDoLimite() {
+  const bin = ['/usr/lib/postgresql'].filter(existsSync).flatMap((d) => readdirSync(d).map((v) => join(d, v, 'bin'))).sort().pop();
+  if (!bin) throw new Error('initdb não encontrado (Postgres 16 do sistema)');
+  const pasta = mkdtempSync(join(tmpdir(), 'feedsm-e2e-pg-'));
+  chmodSync(pasta, 0o755);
+  const como = process.getuid?.() === 0 ? ['runuser', '-u', 'postgres', '--'] : [];
+  if (como.length) execFileSync('chown', ['postgres', pasta]);
+  const rodarPg = (programa, args) => execFileSync(como[0] ?? join(bin, programa), como.length ? [...como.slice(1), join(bin, programa), ...args] : args, { stdio: 'ignore' });
+  rodarPg('initdb', ['-D', join(pasta, 'dados'), '-A', 'trust', '-U', 'postgres', '-E', 'UTF8', '--locale=C']);
+  rodarPg('pg_ctl', ['-D', join(pasta, 'dados'), '-l', join(pasta, 'postgres.log'), '-w', '-o', `-p ${PORTA_POSTGRES} -k ${pasta} -c listen_addresses=127.0.0.1`, 'start']);
+  execFileSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', String(PORTA_POSTGRES), '-U', 'postgres', '-d', 'postgres', '-c',
+    'create table public.eventos_limite (id bigint generated always as identity primary key, chave text not null check (char_length(chave) <= 200), criado_em timestamptz not null default now())']);
+  return () => {
+    try {
+      rodarPg('pg_ctl', ['-D', join(pasta, 'dados'), '-m', 'immediate', '-w', 'stop']);
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  };
+}
+
 /** Confere a tela aberta: axe, alvos de 44 px, rolagem, CSP; grava a captura. */
 async function inspecionar(page, nome, variante) {
   await page.waitForLoadState('networkidle');
   const rotulo = `${nome} (${variante.nome})`;
+  // PEND-169: na troca de rota pelo cliente, o <title> pode chegar depois do conteúdo; o axe espera por ele.
+  const comTitulo = await page.waitForFunction(() => document.title.trim().length > 0, null, { timeout: 5000 }).then(() => true, () => false);
+  conferir(comTitulo, `${rotulo}: a página tem título`);
 
   await page.evaluate(AXE);
   const axe = await page.evaluate(async () => {
@@ -370,6 +408,170 @@ async function percorrer(navegador, supabase, variante) {
   await contexto.close();
 }
 
+/** Foco no elemento de id dado (foco inicial das telas de entrada, quadros 33:120 e 33:362). */
+function focoEm(page, id) {
+  return page.waitForFunction((i) => document.activeElement?.id === i, id, { timeout: 3000 }).then(() => true, () => false);
+}
+
+/** Contexto sem sessão, com o registro de violações de CSP. */
+async function contextoSemSessao(navegador, variante) {
+  const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  await contexto.addInitScript(() => {
+    window.__violacoesCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  return contexto;
+}
+
+/** Telas de entrada (spec 0018, CT-E08), numa variante. */
+async function percorrerEntrada(navegador, supabase, variante) {
+  supabase.reiniciar();
+  escrever(`\n== entrada ${variante.nome} ==`);
+  const erros = [];
+
+  // Laço da PEND-147: 404 sem sessão, "Ir para o início", `/`, `/entrar` com o formulário.
+  let contexto = await contextoSemSessao(navegador, variante);
+  let page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  const resposta404 = await abrir(page, '/pagina-que-nao-existe');
+  conferir(resposta404.status() === 404, `${variante.nome}: endereço inexistente sem sessão responde 404`);
+  await page.getByRole('link', { name: 'Ir para o início' }).click();
+  await page.waitForURL(`${APP}/entrar`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Entrar' })), `${variante.nome}: sem sessão, o 404 leva ao login, não ao 404 (PEND-147)`);
+  const entrarDireto = await abrir(page, '/entrar');
+  conferir(entrarDireto.status() === 200, `${variante.nome}: /entrar responde 200 (${entrarDireto.status()})`);
+
+  // TELA-001 com a volta: o carrinho sem sessão manda para /entrar?voltar=...
+  await abrir(page, '/portais/ti/carrinho');
+  conferir(page.url() === `${APP}/entrar?voltar=%2Fportais%2Fti%2Fcarrinho`, `${variante.nome}: o portal sem sessão leva ao login com a volta (${page.url()})`);
+  conferir(await focoEm(page, 'email'), `${variante.nome}: foco inicial no e-mail`);
+  conferir(await page.getByRole('button', { name: /Google|Microsoft/ }).count() === 0, `${variante.nome}: sem botões de SSO desligado`);
+  await inspecionar(page, '001-entrar', variante);
+  await page.getByLabel('E-mail').fill(EMAILS.carla);
+  await page.getByLabel('Senha').fill('senha errada de propósito');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  const erroLogin = page.getByText('E-mail ou senha não conferem. Confira os dois campos ou redefina a senha.');
+  conferir(await visivel(erroLogin), `${variante.nome}: erro de credenciais na faixa`);
+  conferir(await page.getByRole('alert').filter({ hasText: 'E-mail ou senha não conferem' }).count() === 1, `${variante.nome}: a faixa é um alerta`);
+  conferir(await page.getByLabel('E-mail').inputValue() === EMAILS.carla, `${variante.nome}: o e-mail fica depois do erro`);
+  conferir(await page.getByLabel('Senha').inputValue() === '', `${variante.nome}: a senha é apagada depois do erro`);
+  conferir(await page.getByPlaceholder('Digite a senha de novo').count() === 1, `${variante.nome}: placeholder pede a senha de novo`);
+  await inspecionar(page, '001-entrar-erro', variante);
+  await page.getByRole('button', { name: 'Fechar o aviso' }).click();
+  conferir(await erroLogin.count() === 0 && await focoEm(page, 'senha'), `${variante.nome}: a faixa fecha e o foco vai para a senha`);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/portais/ti/carrinho`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Carrinho' })), `${variante.nome}: depois de entrar, volta ao endereço de origem (RF-004)`);
+  await contexto.close();
+
+  // TELA-003 e o link: recuperar, link inválido, link válido e TELA-004.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/entrar');
+  await page.getByRole('link', { name: 'Esqueci minha senha' }).click();
+  await page.waitForURL(`${APP}/recuperar-acesso`);
+  conferir(await focoEm(page, 'email'), `${variante.nome}: foco inicial no e-mail da recuperação`);
+  await inspecionar(page, '003-recuperar-acesso', variante);
+  await page.getByLabel('E-mail').fill('x');
+  await page.getByRole('button', { name: 'Enviar link' }).click();
+  conferir(await visivel(page.getByText('Informe um e-mail válido.')), `${variante.nome}: e-mail inválido no campo`);
+  conferir(await page.getByLabel('E-mail').getAttribute('aria-describedby') === 'erro-email', `${variante.nome}: erro ligado ao campo`);
+  await page.getByLabel('E-mail').fill('ninguem\u0040e2e.invalid');
+  await page.getByRole('button', { name: 'Enviar link' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Confira o seu e-mail' }).waitFor();
+  conferir(await page.getByRole('heading', { level: 1 }).evaluate((el) => el === document.activeElement), `${variante.nome}: foco no título do link enviado`);
+  conferir(await visivel(page.getByText('Se ninguem\u0040e2e.invalid estiver cadastrado, o link para criar uma nova senha chega em alguns minutos.')), `${variante.nome}: resposta neutra com o e-mail`);
+  await inspecionar(page, '003-link-enviado', variante);
+
+  await abrir(page, '/confirmar-acesso?token_hash=vencido&type=recovery');
+  conferir(page.url() === `${APP}/recuperar-acesso?link=invalido`, `${variante.nome}: link vencido volta à recuperação (${page.url()})`);
+  conferir(await visivel(page.getByText('O link para criar a senha não vale mais. Peça um novo abaixo.')), `${variante.nome}: aviso do link vencido`);
+  await inspecionar(page, '003-link-invalido', variante);
+
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_RECUPERACAO_E2E}&type=recovery`);
+  conferir(page.url() === `${APP}/redefinir-senha`, `${variante.nome}: link válido leva a criar a senha (${page.url()})`);
+  conferir(await focoEm(page, 'senha'), `${variante.nome}: foco inicial na nova senha`);
+  await inspecionar(page, '004-redefinir-senha', variante);
+  await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('curta');
+  await page.getByLabel('Repetir a nova senha').fill('curta');
+  await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+  conferir(await visivel(page.getByText('A senha precisa ter pelo menos 12 caracteres.')), `${variante.nome}: senha curta no campo`);
+  conferir(await focoEm(page, 'senha'), `${variante.nome}: foco no campo com erro`);
+  await inspecionar(page, '004-redefinir-senha-erro', variante);
+  await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a nova senha').fill('uma frase longa de teste');
+  await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: senha criada pelo link abre o portal`);
+  await contexto.close();
+
+  // TELA-002: Marcos tem segundo fator exigido.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/portais/ti/minhas-solicitacoes');
+  await page.getByLabel('E-mail').fill(EMAILS.marcos);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/confirmar-segundo-fator?voltar=%2Fportais%2Fti%2Fminhas-solicitacoes`);
+  conferir(await focoEm(page, 'codigo'), `${variante.nome}: foco inicial no código`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('inputmode') === 'numeric', `${variante.nome}: teclado numérico no código`);
+  await inspecionar(page, '002-segundo-fator', variante);
+  await page.getByLabel('Código de verificação').fill('000000');
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.')), `${variante.nome}: código errado no campo`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'erro-codigo' && await focoEm(page, 'codigo'), `${variante.nome}: erro do código ligado ao campo, com o foco`);
+  await inspecionar(page, '002-segundo-fator-erro', variante);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await page.waitForURL(`${APP}/portais/ti/minhas-solicitacoes`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Minhas solicitações' })), `${variante.nome}: código certo volta ao endereço de origem`);
+  await contexto.close();
+
+  // "Voltar para o login" do segundo fator encerra a sessão.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/entrar');
+  await page.getByLabel('E-mail').fill(EMAILS.marcos);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/confirmar-segundo-fator`);
+  await page.getByRole('button', { name: 'Voltar para o login' }).click();
+  await page.waitForURL(`${APP}/entrar`);
+  await abrir(page, '/portais/ti');
+  conferir(new URL(page.url()).pathname === '/entrar', `${variante.nome}: voltar para o login encerra a sessão (${page.url()})`);
+  await contexto.close();
+
+  // TELA-008: Pedro entra com a senha provisória.
+  contexto = await contextoSemSessao(navegador, variante);
+  page = await contexto.newPage();
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await abrir(page, '/entrar');
+  await page.getByLabel('E-mail').fill(EMAILS.pedro);
+  await page.getByLabel('Senha').fill(SENHA_E2E);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(`${APP}/trocar-senha`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Crie a sua senha' })), `${variante.nome}: senha provisória leva à troca`);
+  await inspecionar(page, '008-trocar-senha', variante);
+  await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a nova senha').fill('outra frase longa de teste');
+  await page.getByRole('button', { name: 'Salvar e continuar' }).click();
+  conferir(await visivel(page.getByText('As duas senhas precisam ser iguais.')), `${variante.nome}: confirmação diferente no campo`);
+  conferir(await focoEm(page, 'confirmacao'), `${variante.nome}: foco na confirmação com erro`);
+  await inspecionar(page, '008-trocar-senha-erro', variante);
+  await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('uma frase longa de teste');
+  await page.getByLabel('Repetir a nova senha').fill('uma frase longa de teste');
+  await page.getByRole('button', { name: 'Salvar e continuar' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Pedro. Como podemos ajudar?' })), `${variante.nome}: senha trocada abre o portal`);
+  await contexto.close();
+
+  conferir(erros.length === 0, `${variante.nome}: nenhum erro de JavaScript nas telas de entrada (${erros.join(' | ')})`);
+}
+
 async function semSessao(navegador) {
   const contexto = await navegador.newContext();
   const page = await contexto.newPage();
@@ -391,6 +593,7 @@ async function temaPorCookie(navegador, supabase) {
 
 async function principal() {
   mkdirSync(CAPTURAS, { recursive: true });
+  const pararPostgres = subirPostgresDoLimite();
   const supabase = await subirSupabaseFalso(PORTA_SUPABASE);
   let app;
   try {
@@ -409,6 +612,7 @@ async function principal() {
         { nome: '360-claro', largura: 360, tema: 'light' },
         { nome: '360-escuro', largura: 360, tema: 'dark' },
       ]) {
+        await percorrerEntrada(navegador, supabase, variante);
         await percorrer(navegador, supabase, variante);
       }
     } finally {
@@ -417,6 +621,7 @@ async function principal() {
   } finally {
     if (app) process.kill(-app.pid, 'SIGTERM');
     await supabase.fechar();
+    pararPostgres();
   }
   escrever(`\n${verificacoes} verificações, ${falhas.length} falha(s). Capturas em ${CAPTURAS}.`);
   if (falhas.length > 0) process.exit(1);
