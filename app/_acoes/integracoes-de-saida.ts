@@ -31,6 +31,7 @@ import {
   EsquemaSalvarWebhook, EsquemaSituacaoWebhook, EsquemaTrocarSegredoWebhook,
 } from '@/lib/dominio/integracoes/entradas-de-saida';
 import { EsquemaLerRegistroDeEntregas } from '@/lib/dominio/notificacoes/entradas';
+import { EsquemaDefinirGruposWebhook, EsquemaId } from '@/lib/dominio/notificacoes/entradas-de-alcance';
 import { ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { conferirDestino } from '@/lib/integracoes/http/saida';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
@@ -108,4 +109,15 @@ export async function lerRegistroDeEntregas(_anterior: unknown, formulario: Form
 }
 export async function lerChamadasDeOrigem(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaLerChamadasDeOrigem, formulario, caso.lerChamadasDeOrigem);
+}
+
+// Spec 0017: grupos e evento de teste do webhook (RF-Z08, RF-Z10, RF-Z14)
+export async function lerGruposDoWebhook(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaId, formulario, caso.lerGruposDoWebhook);
+}
+export async function definirGruposDoWebhook(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaDefinirGruposWebhook, formulario, caso.definirGruposDoWebhook);
+}
+export async function enviarEventoDeTesteDoWebhook(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaId, formulario, caso.enviarEventoDeTesteDoWebhook);
 }

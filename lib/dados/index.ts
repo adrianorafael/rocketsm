@@ -293,6 +293,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         saida.reenviarDeadLetterWebhook(cliente, webhookId, desde, ate, idCorrelacao),
       lerRegistroDeEntregas: (canal: string | null, estado: string | null) => saida.lerRegistroDeEntregas(cliente, canal, estado),
       lerChamadasDeOrigem: (origemId: number, soFalhas: boolean) => saida.lerChamadasDeOrigem(cliente, origemId, soFalhas),
+      lerGrupos: (id: number) => saida.lerGruposWebhook(cliente, id),
+      definirGrupos: (id: number, atualizadoEm: string, grupos: readonly number[], idCorrelacao: string) =>
+        saida.definirGruposWebhook(cliente, id, atualizadoEm, grupos, idCorrelacao),
+      enviarEventoTeste: (id: number, idCorrelacao: string) => saida.enviarEventoTesteWebhook(cliente, id, idCorrelacao),
     },
     notificacoes: {
       lerModelos: () => notificacoes.lerModelosMensagem(cliente),
@@ -302,6 +306,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         notificacoes.restaurarModeloMensagem(cliente, id, atualizadoEm, idCorrelacao),
       lerRegras: () => notificacoes.lerRegrasNotificacao(cliente),
       salvarRegra: (r: notificacoes.RegraAGravar, idCorrelacao: string) => notificacoes.salvarRegraNotificacao(cliente, r, idCorrelacao),
+      lerAlcance: (id: number) => notificacoes.lerAlcanceRegra(cliente, id),
+      definirAlcance: (id: number, atualizadoEm: string, a: notificacoes.AlcanceAGravar, idCorrelacao: string) =>
+        notificacoes.definirAlcanceRegra(cliente, id, atualizadoEm, a, idCorrelacao),
+      enviarTeste: (id: number, idCorrelacao: string) => notificacoes.enviarTesteModelo(cliente, id, idCorrelacao),
+      reenviarEnvio: (id: number, idCorrelacao: string) => notificacoes.reenviarEnvio(cliente, id, idCorrelacao),
+      lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

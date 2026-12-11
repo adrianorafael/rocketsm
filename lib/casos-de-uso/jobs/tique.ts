@@ -23,10 +23,13 @@
  * A etapa `dados_cifrados` (spec 0016) recifra as respostas sensíveis com
  * a chave de dados antiga (lib/casos-de-uso/jobs/dados-cifrados.ts); sem as
  * dependências, fica `desligada`.
+ * A etapa `resumos_email` (spec 0017, RF-Z03) junta num resumo por endereço
+ * e hora os e-mails retidos pelo limite de 20 por hora; sem o repositório,
+ * fica `desligada`. Roda antes de `envios`, para o resumo sair no mesmo tique.
  * As etapas de outras specs (entrada de e-mail e antivírus) ficam
  * registradas como `pendente_de_spec`.
  */
-import type { RepositorioFilas, ResultadoDeExecucao } from '@/lib/dados/filas';
+import type { RepositorioFilas, RepositorioResumos, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
 import { processarContas, type DependenciasContas } from './contas';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
@@ -57,6 +60,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   segredos?: DependenciasSegredos;
   /** Spec 0016: recifragem da chave de dados (PEND-103); ausente nos testes antigos. */
   dadosCifrados?: DependenciasDadosCifrados;
+  /** Spec 0017: resumo dos e-mails retidos (RF-Z03); ausente nos testes antigos. */
+  resumosEmail?: Pick<RepositorioResumos, 'gerarResumosEmail'>;
 };
 
 export type ResultadoDoTique =
@@ -143,6 +148,15 @@ export async function executarTique(
     }
     return { itens: total.eventos ?? 0, contagem: total };
   });
+  const resumosEmail = dep.resumosEmail;
+  if (resumosEmail) {
+    await etapa('resumos_email', async () => {
+      const c = await resumosEmail.gerarResumosEmail(agora());
+      return { itens: c.resumos, contagem: c };
+    });
+  } else {
+    etapas.resumos_email = { resultado: 'desligada' };
+  }
   // Reserva o suficiente para o prazo restante; o resto é devolvido sem gastar tentativa.
   const prazo = opcoes.prazoMs === undefined ? undefined : new Date(inicio + opcoes.prazoMs);
   await etapa('envios', async () => {

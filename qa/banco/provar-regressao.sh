@@ -91,6 +91,14 @@
 # canal do Teams não tem guarda: o dono do banco grava linha com a URL no
 # destino, para grupo sem canal ou inativo, do lote de demonstração e de
 # nota privada, e falham exatamente as CAN08.
+# Prova 19, spec 0017 (CT-Z07): sem a migração 20261217100200, a fila não
+# tem o limite de 20 e-mails por hora (RN-463): a 21ª linha da hora, em
+# maiúsculas, pelo despacho e pelo aviso da administração sai pendente, e
+# falham exatamente as LIM04.
+# Prova 20, spec 0017 (CT-Z08): sem a migração 20261217100300, o dono do
+# banco grava condição de regra com chave desconhecida, lista vazia, valor
+# fora do domínio, id em texto e lista no lugar do objeto, e falham
+# exatamente as LIM08.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -590,3 +598,57 @@ if [ "$CODIGO18" -eq 0 ] || [ "$FALHAS18" != "$ESPERADAS18" ]; then
   exit 1
 fi
 echo "✅ a fila do canal do Teams é guardada pelo banco, também para o dono, e o ensaio prova"
+
+# Prova 19 (spec 0017, o limite de e-mails por hora guardado pelo banco).
+LIMITE_EMAIL="20261217100200_limita_emails_por_hora.sql"
+ESPERADAS19="LIM04a LIM04b LIM04c LIM04d"
+PASTA19="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao19.XXXXXX")"
+chmod 755 "$PASTA19"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA19/"
+rm -f "$PASTA19/$LIMITE_EMAIL"
+[ ! -f "$PASTA19/$LIMITE_EMAIL" ] || { echo "❌ a remoção da Prova 19 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA19"/*.sql
+
+set +e
+SAIDA19="$(MIGRACOES="$PASTA19" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO19=$?
+set -e
+rm -rf "$PASTA19"
+
+FALHAS19="$(printf '%s\n' "$SAIDA19" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA19" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem o limite de e-mails por hora, falharam: ${FALHAS19:-nenhuma}"
+
+if [ "$CODIGO19" -eq 0 ] || [ "$FALHAS19" != "$ESPERADAS19" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS19" >&2
+  printf '%s\n' "$SAIDA19" | tail -20 >&2
+  exit 1
+fi
+echo "✅ o limite de 20 e-mails por hora é do banco, também para o dono, e o ensaio prova"
+
+# Prova 20 (spec 0017, as condições da regra guardadas pelo banco).
+GUARDA_CONDICOES="20261217100300_protege_condicoes_de_regra.sql"
+ESPERADAS20="LIM08a LIM08b LIM08c LIM08d LIM08e"
+PASTA20="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao20.XXXXXX")"
+chmod 755 "$PASTA20"
+cp "$RAIZ"/supabase/migrations/*.sql "$PASTA20/"
+rm -f "$PASTA20/$GUARDA_CONDICOES"
+[ ! -f "$PASTA20/$GUARDA_CONDICOES" ] || { echo "❌ a remoção da Prova 20 não pegou" >&2; exit 1; }
+chmod 644 "$PASTA20"/*.sql
+
+set +e
+SAIDA20="$(MIGRACOES="$PASTA20" bash "$AQUI/rodar.sh" 2>&1)"
+CODIGO20=$?
+set -e
+rm -rf "$PASTA20"
+
+FALHAS20="$(printf '%s\n' "$SAIDA20" | sed -n 's/^FALHOU: \([A-Za-z]*[0-9]*[a-z0-9]*\) .*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+echo "$SAIDA20" | grep -E '^TOTAL=' | tail -1 || true
+echo "sem a guarda das condições da regra, falharam: ${FALHAS20:-nenhuma}"
+
+if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
+  echo "❌ esperado: falharem exatamente $ESPERADAS20" >&2
+  printf '%s\n' "$SAIDA20" | tail -20 >&2
+  exit 1
+fi
+echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"

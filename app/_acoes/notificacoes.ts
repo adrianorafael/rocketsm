@@ -21,9 +21,12 @@ import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import { EsquemaPreviaModelo, EsquemaRestaurarModelo, EsquemaSalvarModelo, EsquemaSalvarRegra } from '@/lib/dominio/notificacoes/entradas';
 import { ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
+import { EsquemaDefinirAlcance, EsquemaId } from '@/lib/dominio/notificacoes/entradas-de-alcance';
 import { exigirAdministracao } from '@/lib/sessao';
 
 const ADMINISTRADOR: readonly Papel[] = ['administrador'];
+/** Spec 0017 (RF-Z13): o auditor também lê o canal com problema. */
+const CONSULTA: readonly Papel[] = ['administrador', 'auditor'];
 const Nada = z.object({});
 
 function camposDe(formulario: FormData): Record<string, string | string[] | undefined> {
@@ -37,8 +40,9 @@ function camposDe(formulario: FormData): Record<string, string | string[] | unde
 
 async function executar<S extends z.ZodType, T>(
   esquema: S, formulario: FormData, executarCaso: (contexto: ContextoAdministracao, entrada: z.infer<S>) => Promise<Resultado<T>>,
+  papeis: readonly Papel[] = ADMINISTRADOR,
 ): Promise<EstadoDaAcaoDeRegistro<T>> {
-  const sessao = await exigirAdministracao(ADMINISTRADOR);
+  const sessao = await exigirAdministracao(papeis);
   const r = esquema.safeParse(camposDe(formulario));
   if (!r.success) return estadoDaValidacao(r.error);
   const contexto: ContextoAdministracao = {
@@ -74,4 +78,21 @@ export async function lerRegrasNotificacao(_anterior: unknown, formulario: FormD
 }
 export async function salvarRegraNotificacao(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaSalvarRegra, formulario, caso.salvarRegra);
+}
+
+// Spec 0017: alcance da regra, teste, reenvio e canal com problema (RF-Z14)
+export async function lerAlcanceDaRegra(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaId, formulario, caso.lerAlcance);
+}
+export async function definirAlcanceDaRegra(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaDefinirAlcance, formulario, caso.definirAlcance);
+}
+export async function enviarTesteDoModelo(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaId, formulario, caso.enviarTesteDoModelo);
+}
+export async function reenviarEnvio(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaId, formulario, caso.reenviarEnvio);
+}
+export async function lerCanaisComProblema(_anterior: unknown, formulario: FormData) {
+  return executar(Nada, formulario, (contexto) => caso.lerCanaisComProblema(contexto), CONSULTA);
 }

@@ -162,3 +162,31 @@ export function lerChamadasDeOrigem(cliente: ClienteSaida, origemId: number, soF
     P0002: { codigo: 'nao_encontrado', mensagem: M.origemNaoEncontrada },
   });
 }
+
+// ---------------------------------------------------------------------
+// Spec 0017: grupos e evento de teste do webhook (RF-Z08, RF-Z10), pelas
+// RPCs de 20261217100100. Leitura própria: `Webhook` acima continua
+// estrito e sem `grupos` (R10).
+// ---------------------------------------------------------------------
+const GruposDoWebhook = z.object({
+  id: Id, grupos: z.array(z.object({ id: Id, nome: z.string() }).strict()), atualizado_em: Data,
+}).strict();
+export type GruposDoWebhook = z.infer<typeof GruposDoWebhook>;
+
+/** Os grupos que filtram a assinatura (`public.ler_grupos_webhook_saida`). */
+export function lerGruposWebhook(cliente: ClienteSaida, id: number): Promise<Resultado<GruposDoWebhook>> {
+  return chamar(cliente, 'ler_grupos_webhook_saida', { p_id: id }, GruposDoWebhook);
+}
+
+/** Grava os grupos com a trava (`public.definir_grupos_webhook_saida`); vazia vale todos. */
+export function definirGruposWebhook(cliente: ClienteSaida, id: number, atualizadoEm: string, grupos: readonly number[], idCorrelacao: string) {
+  return chamar(cliente, 'definir_grupos_webhook_saida', {
+    p_id: id, p_grupos: grupos, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao,
+  }, GruposDoWebhook, { '22023': { codigo: 'entrada_invalida', mensagem: M.gruposInvalidos } });
+}
+
+/** Evento de teste com carga sintética (`public.enviar_evento_teste_webhook`). */
+export function enviarEventoTesteWebhook(cliente: ClienteSaida, id: number, idCorrelacao: string) {
+  return chamar(cliente, 'enviar_evento_teste_webhook', { p_id: id, p_id_correlacao: idCorrelacao },
+    z.object({ enfileirada: z.boolean() }).strict(), { '22023': { codigo: 'regra_violada', mensagem: M.webhookInativo } });
+}

@@ -8,12 +8,13 @@
  * `webhooks_saida` e `segredos`, e o modelo do e-mail de troca de endereço.
  * Spec 0016: a cifragem de dados para a etapa `dados_cifrados` e o canal do
  * Teams por grupo (envio conferido, limite por URL no Postgres).
+ * Spec 0017: o resumo dos e-mails retidos e a marca do canal com problema.
  */
 import 'server-only';
 import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
 import { env } from '@/lib/env';
 import { repositorioContas } from '@/lib/dados/contas';
-import { repositorioFilas, repositorioSaida } from '@/lib/dados/filas';
+import { repositorioFilas, repositorioResumos, repositorioSaida } from '@/lib/dados/filas';
 import { limitador } from '@/lib/dados/limite';
 import { postarConferido } from '@/lib/integracoes/http/saida';
 import { assinarWebhook } from '@/lib/seguranca/assinatura-webhook';
@@ -40,10 +41,12 @@ export function dependenciasDosJobs(): DependenciasTique {
   admin ??= criarClienteAdmin();
   const contas = repositorioContas();
   const saida = repositorioSaida();
+  const resumos = repositorioResumos();
   const decifrarIntegracao = (cifrado: Buffer, nonce: Buffer, aad: string) => decifrar(cifrado, nonce, aad, 'integracoes');
   const postar = (url: string, corpo: string, cabecalhos: Record<string, string>) => postarConferido(url, corpo, cabecalhos);
   return {
     filas: repositorioFilas(), email, plano: env.FEEDSM_PLANO_VERCEL, log,
+    resumosEmail: resumos, problemas: resumos,
     teams: criarCanalTeams({ saida, decifrar: decifrarIntegracao, postar, limite: limitador() }),
     webhooksSaida: {
       saida, decifrar: decifrarIntegracao, assinar: assinarWebhook,

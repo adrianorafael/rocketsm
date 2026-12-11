@@ -21,6 +21,18 @@ tag do Git.
 - `docs/11-design/fidelidade-fase-4.md` com a medida refeita depois das correções e os pontos que o parecer do G4 apontou (PEND-087); frase do `data-interacao` no `prototipo-html/README.md`.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
+
+## [0.16.0] - 2026-12-11
+
+### Adicionado
+- Limite de 20 e-mails por hora por endereço com resumo (spec 0017, RN-463, PEND-142): o 21º e-mail da mesma hora (UTC, hora cheia) para o mesmo endereço fica `retida`; a etapa `resumos_email` do tique junta as retidas de cada hora já fechada num único e-mail "Você tem N atualizações em M registros", com até 50 linhas, e as retidas passam a `resumida`. Aprovação, incidente grave, o próprio resumo e o teste não contam nem são retidos. Destinatário inativo, anonimizado ou do lote de demonstração não recebe o resumo: as retidas dele viram `suprimida`.
+- Alcance das regras de notificação, ainda sem tela (RN-471, RF-255): condições por prioridade, grupo, serviço e item de catálogo (E entre as chaves, OU dentro da lista) e destinatários extras (pessoas, membros de grupos e o dono do serviço), que passam pelos mesmos filtros dos outros destinatários. Regra de nota privada não aceita destinatário extra.
+- Filtro por grupo no webhook de saída (RF-381): lista vazia vale todos.
+- Enviar teste (RF-257, RF-381): o modelo de e-mail para o próprio e-mail do administrador, com valores de exemplo; o webhook ativo recebe um evento `feedsm.teste` com carga sintética. 5 testes por hora por pessoa.
+- Reenvio de um envio em `falhou` ou `dead_letter` e o canal "com problema" (RF-258, RN-470): a falha definitiva de e-mail marca o canal da pessoa; o envio seguinte que chega, ou o reenvio, desmarca. A leitura (nome, canal, código e desde, sem endereço) vale para administrador e auditor.
+- Oito Server Actions: `lerAlcanceDaRegra`, `definirAlcanceDaRegra`, `enviarTesteDoModelo`, `reenviarEnvio` e `lerCanaisComProblema` em `app/_acoes/notificacoes.ts`; `lerGruposDoWebhook`, `definirGruposDoWebhook` e `enviarEventoDeTesteDoWebhook` em `app/_acoes/integracoes-de-saida.ts`.
+
+### Corrigido
 - Portal do solicitante, ressalvas da revisão das telas da spec 0015 (`docs/11-design/revisao-telas-0015.md`):
   - foco no `h1` depois que o conteúdo da rota nova substitui o esqueleto do `loading.tsx`, na categoria, no item, em Minhas solicitações e no início; a gaveta do menu fecha na troca de rota (PEND-160);
   - textos dos estados que têm quadro no Figma: carrinho vazio com o título da página, Minhas solicitações vazia por aba, com erro e carregando no próprio segmento, categoria vazia e com erro; sai "Pedir para outra pessoa chega numa próxima versão do portal." (PEND-161);
@@ -29,6 +41,19 @@ tag do Git.
   - "Ir para o início" no 404 e no erro da raiz, para a nova `/`, que abre o portal padrão que a pessoa alcança (SD-027 reduzida, PEND-164);
   - "Acompanhar o pedido" leva a Minhas solicitações até a TELA-018 (PEND-165);
   - migalha do item com a categoria, faixa de erro do formulário acima dele com o X, concordância da linha indisponível e da confirmação, subtítulo do início (PEND-166).
+
+### Segurança
+- O limite mora num gatilho da fila (`trg_fila_envios_vigiar_limite_de_email`), único ponto por onde todo e-mail passa, também para o dono do banco, com trava de transação por endereço (Prova 19).
+- As condições da regra são conferidas nas duas portas e num gatilho que vale também para o dono (Prova 20).
+- O e-mail do teste sai de `perfis`, nunca de quem chama; a marca do canal com problema fica em `privado`, sem endereço e sem grant.
+
+### Migrações
+- `20261217100000_amplia_fila_regras_e_webhooks.sql`: estados `retida` e `resumida` na fila e dois índices; `regras_notificacao.condicoes`, `pessoas`, `grupos_destino` e `dono_servico` com restrições; `webhooks_saida.grupos`; evento `feedsm.teste` nas entregas; `privado.canais_com_problema`; `privado.condicoes_de_regra_invalidas` e `regra_casa`. Aditiva; as linhas existentes ganham os padrões, que não filtram.
+- `20261217100100_cria_resumo_alcance_teste_e_reenvio.sql`: resumo, isenções, marca do canal com problema; `privado.reservar_eventos` e `enfileirar_webhooks` recriadas por cópia com a mesma assinatura; nove RPCs públicas novas, só `authenticated`. Leituras novas, sem mudar `regra_em_json` nem a leitura do webhook (o código da 0.15.0 continua funcionando).
+- `20261217100200_limita_emails_por_hora.sql` e `20261217100300_protege_condicoes_de_regra.sql`: os dois gatilhos, em migrações próprias para as Provas 19 e 20.
+
+### Testes
+- 81 arquivos e 1497 testes unitários; `lib/dominio/**` a 100%. Ensaio do banco com 60 migrações e 2184 verificações (93 de `qa/banco/limites-e-regras.sql`). Provas 19 e 20 novas.
 
 ## [0.15.0] - 2026-12-11
 

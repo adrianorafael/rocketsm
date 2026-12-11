@@ -17,15 +17,21 @@
  * Spec 0016 (RF-Y07): a linha `teams` vai pelo canal do grupo
  * (`canal-teams.ts`), com a mesma escada; a que não teve vez no limite por
  * URL dentro do prazo volta sem gastar tentativa e conta em `devolvidos`.
+ *
+ * Spec 0017 (RF-Z12): o e-mail que vai para `dead_letter` marca o canal do
+ * destinatário como "com problema" (`problemas`); falha na marca só conta em
+ * `marcas_falhas`, nunca derruba o envio. A marca sai quando um e-mail chega.
  */
 import { createHash } from 'node:crypto';
 import { proximaTentativa } from '@/lib/dominio/filas/atraso';
-import type { EnvioReservado, RepositorioFilas } from '@/lib/dados/filas';
+import type { EnvioReservado, RepositorioFilas, RepositorioResumos } from '@/lib/dados/filas';
 import type { ProvedorEmail, ResultadoEnvioEmail } from '@/lib/integracoes/email/tipos';
 import type { CanalTeams } from './canal-teams';
 
 export type ContagemDeEnvio = {
   reservados: number; enviados: number; repetir: number; dead_letter: number; sem_provedor: number; devolvidos: number; perdidos: number;
+  /** Spec 0017: canais marcados "com problema" e marcas que falharam (omitidos quando zero). */
+  marcados?: number; marcas_falhas?: number;
 };
 
 export type DependenciasEnvio = {
@@ -38,6 +44,8 @@ export type DependenciasEnvio = {
   tempoLimiteMs?: number;
   /** Spec 0016: o canal do Teams por grupo; ausente, a linha `teams` fica `sem_provedor`. */
   teams?: CanalTeams | null;
+  /** Spec 0017 (RF-Z12): marca do canal com problema; ausente nos testes antigos. */
+  problemas?: Pick<RepositorioResumos, 'marcarCanalComProblema'>;
 };
 
 /** Volta da linha sem provedor: daqui a 1 h, para não girar a cada tique. */
@@ -64,6 +72,14 @@ async function chamar(email: ProvedorEmail, e: EnvioReservado, tempoLimiteMs: nu
     return await email.enviar({ para: e.destino, assunto: e.assunto, texto: e.corpo }, chaveDeIdempotencia(e), AbortSignal.timeout(tempoLimiteMs));
   } catch {
     return { tipo: 'falha', transitoria: true, codigo: `${email.nome}:excecao` };
+  }
+}
+
+async function marcar(problemas: NonNullable<DependenciasEnvio['problemas']>, id: number, codigo: string, c: ContagemDeEnvio) {
+  try {
+    if (await problemas.marcarCanalComProblema(id, codigo)) c.marcados = (c.marcados ?? 0) + 1;
+  } catch {
+    c.marcas_falhas = (c.marcas_falhas ?? 0) + 1;
   }
 }
 
@@ -111,6 +127,7 @@ export async function enviarPendentes(
         } else {
           concluiu = await dep.filas.concluirEnvio(e.id, 'dead_letter', { erro: r.codigo });
           c.dead_letter++;
+          if (concluiu && e.canal === 'email' && dep.problemas) await marcar(dep.problemas, e.id, r.codigo, c);
         }
       }
     }
