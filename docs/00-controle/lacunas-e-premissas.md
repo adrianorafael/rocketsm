@@ -168,6 +168,20 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-188 | A confirmação (TELA-016) é um estado da rota do carrinho. | Spec 0015. |
 | P-189 | A chave de idempotência do envio do carrinho é gerada no servidor a cada renderização do carrinho. | Spec 0015. |
 | P-190 | O tema vem do cookie `feedsm-tema` ou, sem cookie, do sistema, sem script. | Spec 0015. |
+| P-200 | Mapa de eventos do canal: `criado` vira `registro_criado`; `atribuido` sem responsável vira `atribuido_sem_responsavel`; `sla_alerta` e `sla_violado` seguem; `criado`, `estado_alterado`, `atribuido` ou `prioridade_alterada` num INC marcado `incidente_grave` viram `incidente_grave`; uma linha por grupo. | Spec 0016, divergência 1. |
+| P-201 | O canal é o do grupo atribuído ao registro na hora do despacho. | Spec 0016, divergência 2. |
+| P-202 | Registro sensível vai ao canal sem título, descrição nem variáveis (RN-031). | Spec 0016, divergência 3. |
+| P-203 | Nada do lote de demonstração sai da instalação pelo canal. | Spec 0016, divergência 4. |
+| P-204 | O canal usa a escada de novas tentativas da fila (SD-120), não a da RN-470. | Spec 0016, divergência 5. |
+| P-205 | Limite de 3 por segundo por URL do Teams com chave no SHA-256 da URL; linha sem vez volta sem gastar tentativa. | Spec 0016, divergência 6. |
+| P-206 | Cartão do Teams sem botões até a PEND-100. | Spec 0016, divergência 7. |
+| P-207 | Teams pessoal continua `sem_destino` (P-022). | Spec 0016, divergência 8. |
+| P-208 | Aviso de desativação vai aos coordenadores do grupo, ou aos administradores quando não há coordenador ativo; a pessoa desativada não é avisada. | Spec 0016, divergência 9. |
+| P-209 | Famílias de variáveis `aviso_` (`aviso.titulo`, `aviso.texto`) e `conta_` com `pessoa.nome`. | Spec 0016, divergência 10. |
+| P-210 | O aviso é montado no banco, com duas portas provadas pelas mesmas fixtures. | Spec 0016, divergência 11. |
+| P-211 | Com provedor de e-mail, convite e link de senha saem por `generateLink` e pelo modelo, no lugar de `inviteUserByEmail`. | Spec 0016, divergência 12. |
+| P-212 | AAD de chave composta: `respostas_sensiveis:valor_cifrado:<item_requisicao_id>:<nome_tecnico>`. | Spec 0016, divergência 13. |
+| P-213 | A recifragem dos dados tem etapa e funções próprias (`dados_cifrados`). | Spec 0016, divergência 14. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

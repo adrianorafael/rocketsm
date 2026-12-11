@@ -44,3 +44,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0038](0038-configuracao-por-funcao-e-segredo-cifrado-na-aplicacao.md) | Configuração gravada só por função, trava otimista e segredo cifrado na aplicação | Aceita |
 | [0039](0039-saida-conferida-e-fixada-e-segredo-de-webhook-cifrado.md) | Saída para destino externo conferida e fixada; segredo de webhook cifrado na aplicação | Aceita |
 | [0040](0040-csp-obrigatoria-e-telas-sem-estilo-em-linha.md) | CSP obrigatória e telas sem estilo em linha | Aceita |
+| [0041](0041-canal-do-grupo-pela-fila-com-destino-indireto.md) | Canal do grupo pela fila de saída com destino indireto | Aceita |
