@@ -182,6 +182,16 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-211 | Com provedor de e-mail, convite e link de senha saem por `generateLink` e pelo modelo, no lugar de `inviteUserByEmail`. | Spec 0016, divergência 12. |
 | P-212 | AAD de chave composta: `respostas_sensiveis:valor_cifrado:<item_requisicao_id>:<nome_tecnico>`. | Spec 0016, divergência 13. |
 | P-213 | A recifragem dos dados tem etapa e funções próprias (`dados_cifrados`). | Spec 0016, divergência 14. |
+| P-220 | O limite de 20 e-mails conta por hora cheia UTC, pela criação da linha; o resumo sai no primeiro tique depois da virada. Na virada podem sair até 40 e-mails em poucos minutos (risco aceito). | Spec 0017, seção 8. |
+| P-221 | Conta no limite toda linha de e-mail da fila (eventos, avisos da administração e de SLA). Convite e link de senha pelo Auth ficam fora. | Spec 0017, seção 8. |
+| P-222 | Isentos do limite: aprovação pedida, decidida e lembrete; incidente grave na inserção; o resumo; o teste. Avisos de segurança da conta contam (pergunta ao PO). | Spec 0017, seção 8. |
+| P-223 | O retido de destinatário inativo, anonimizado ou de demonstração vira `suprimida` (`destinatario_inativo`), sem resumo. | Spec 0017, seção 8. |
+| P-224 | Condições da regra: E entre as chaves, OU dentro da lista; registro sem o campo não casa; até 50 valores por condição. | Spec 0017, seção 8. |
+| P-225 | Destinatários extras: até 50 pessoas, até 20 grupos (membros) e o dono do serviço, com a mesma permissão de leitura; regra de nota privada não aceita extras. | Spec 0017, seção 8. |
+| P-226 | No despacho de SLA, só os canais das regras que casam; sem regra, `app` e `email`. Os extras das regras de SLA que casam também recebem. | Spec 0017, seção 8. |
+| P-227 | "Com problema" é uma marca em `privado.canais_com_problema`, lida pela administração; nada deixa de ser enviado por causa dela. | Spec 0017, seção 8. |
+| P-228 | O teste de webhook usa o evento `feedsm.teste` (não assinável, carga sintética); o teste do modelo vai só ao e-mail de quem chama. Limite de 5 por hora por pessoa. | Spec 0017, seção 8. |
+| P-229 | O SSO (RF-346) foi só desenhado: provedor SAML do Supabase Auth com o gancho "Before User Created" exigindo convite, a verificar. | Spec 0017, seção 8. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
