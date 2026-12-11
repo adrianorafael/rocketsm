@@ -1,21 +1,20 @@
 /**
- * Etapa `contas` do tique (spec 0011, RF-U12; ADR 0025, item 3): entrega ao
- * Auth os pedidos de conta e os pedidos `banir` e `desbanir` que as RPCs da
+ * Etapa `contas` do tique (spec 0011, RF-U12; spec 0012, RF-V04; ADR 0025,
+ * item 3): entrega ao Auth os pedidos de conta e os pedidos `banir`,
+ * `desbanir`, `trocar_email` e `remover_fatores` que as RPCs da
  * administração gravaram. Nenhuma Server Action fala com o Auth Admin; só
  * esta etapa, pela porta.
  *
- * Sem a porta (o adaptador com a secret key ainda não existe), nada é
- * reservado e os pedidos esperam na fila, como as pendências da LGPD
- * (spec 0008). A falha numa linha conta tentativa e não impede as outras.
+ * Sem a porta, nada é reservado e os pedidos esperam na fila, como as
+ * pendências da LGPD (spec 0008). A falha numa linha conta tentativa e não
+ * impede as outras.
  */
-import type { ConviteReservado, RepositorioContas } from '@/lib/dados/contas';
+import type { ConviteReservado, PedidoDeConta, RepositorioContas } from '@/lib/dados/contas';
 
 /**
- * Porta para o Auth. A implementação real (`lib/supabase/admin.ts`, com a
- * secret key) ainda não existe: `inviteUserByEmail`, `createUser` com
- * `generateLink` e `updateUserById` com `ban_duration` existem em
- * @supabase/auth-js 2.120.0 (GoTrueAdminApi.d.ts), mas o comportamento num
- * projeto fica a verificar (spec 0011, CT-U17).
+ * Porta para o Auth. A implementação real é `criarPortaContas` em
+ * `lib/supabase/admin.ts` (spec 0012), montada em `dependencias.ts`; o
+ * comportamento num projeto fica a verificar (PEND-060).
  */
 export type PortaContasExterna = {
   /**
@@ -27,7 +26,32 @@ export type PortaContasExterna = {
   criarConta(pedido: Pick<ConviteReservado, 'email' | 'nome' | 'modo' | 'usuarioId'>): Promise<string>;
   banir(usuarioId: string): Promise<void>;
   desbanir(usuarioId: string): Promise<void>;
+  /** Manda ao novo endereço o link de confirmação do Auth; o e-mail só muda na confirmação. */
+  trocarEmail(usuarioId: string, emailAtual: string, novoEmail: string): Promise<void>;
+  /** Remove todos os fatores de MFA da conta (RN-504). */
+  removerFatores(usuarioId: string): Promise<void>;
 };
+
+/** Pedido sem o dado de que o tipo precisa (perfil apagado, troca sem endereço). */
+export class PedidoIncompleto extends Error {
+  override readonly name = 'PedidoIncompleto';
+}
+
+/** Despacho exaustivo pelo tipo: tipo novo sem caso não compila. */
+async function entregarPedido(porta: PortaContasExterna, p: PedidoDeConta): Promise<void> {
+  switch (p.tipo) {
+    case 'banir': return porta.banir(p.usuarioId);
+    case 'desbanir': return porta.desbanir(p.usuarioId);
+    case 'remover_fatores': return porta.removerFatores(p.usuarioId);
+    case 'trocar_email':
+      if (!p.emailAtual || !p.novoEmail) throw new PedidoIncompleto();
+      return porta.trocarEmail(p.usuarioId, p.emailAtual, p.novoEmail);
+    default: {
+      const nunca: never = p.tipo;
+      throw new PedidoIncompleto(String(nunca));
+    }
+  }
+}
 
 export type DependenciasContas = {
   contas: RepositorioContas;
@@ -64,7 +88,7 @@ export async function processarContas(dep: DependenciasContas): Promise<{ itens:
   }
   for (const pedido of await dep.contas.reservarPedidos(LIMITES_DAS_CONTAS.lote, LIMITES_DAS_CONTAS.reservaSeg)) {
     try {
-      await (pedido.tipo === 'banir' ? porta.banir(pedido.usuarioId) : porta.desbanir(pedido.usuarioId));
+      await entregarPedido(porta, pedido);
       await dep.contas.concluirPedido(pedido.id, true);
       c.pedidos_ok++;
     } catch (erro) {

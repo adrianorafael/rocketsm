@@ -1,7 +1,7 @@
 'use server';
 /**
  * Server Actions da administração de pessoas e grupos, sem tela (spec 0011,
- * RF-U19). As telas (TELA-202 a TELA-208 e TELA-241) esperam o design
+ * RF-U19; spec 0012, troca de e-mail, MFA e importação por CSV). As telas (TELA-202 a TELA-208 e TELA-241) esperam o design
  * aprovado; a assinatura `(estadoAnterior, formulario)` serve a
  * `useActionState` quando vierem.
  *
@@ -25,16 +25,21 @@ import {
   retirarMembro as casoRetirar, salvarGrupo as casoGrupo,
 } from '@/lib/casos-de-uso/administracao/grupos';
 import {
+  importarUsuarios as casoImportar, liberarConvites as casoLiberar, previaDaImportacao as casoPrevia,
+} from '@/lib/casos-de-uso/administracao/importacao';
+import {
   cancelarConvite as casoCancelar, type ContextoAdministracao, convidarUsuario as casoConvidar, definirPapeis as casoPapeis,
   desativarUsuario as casoDesativar, encerrarSessoes as casoEncerrar, reativarUsuario as casoReativar,
-  reenviarConvite as casoReenviar, salvarDepartamento as casoDepartamento, salvarLocalizacao as casoLocalizacao,
-  salvarUsuario as casoSalvarUsuario,
+  redefinirMfa as casoRedefinirMfa, reenviarConvite as casoReenviar, salvarDepartamento as casoDepartamento,
+  salvarLocalizacao as casoLocalizacao, salvarUsuario as casoSalvarUsuario, trocarEmail as casoTrocarEmail,
 } from '@/lib/casos-de-uso/administracao/pessoas';
 import {
   EsquemaConvidarUsuario, EsquemaConvite, EsquemaDefinirAcessos, EsquemaDefinirPapeis, EsquemaExplicarAcesso, EsquemaGrupo,
-  EsquemaGruposSensiveis, EsquemaListarUsuarios, EsquemaMembro, EsquemaNada, EsquemaRetirarMembro, EsquemaSalvarDepartamento,
-  EsquemaSalvarGrupo, EsquemaSalvarLocalizacao, EsquemaSalvarUsuario, EsquemaUsuario,
+  EsquemaGruposSensiveis, EsquemaImportacao, EsquemaLiberarConvites, EsquemaListarUsuarios, EsquemaMembro, EsquemaNada,
+  EsquemaRetirarMembro, EsquemaSalvarDepartamento, EsquemaSalvarGrupo, EsquemaSalvarLocalizacao, EsquemaSalvarUsuario,
+  EsquemaTrocarEmail, EsquemaUsuario,
 } from '@/lib/dominio/administracao/entradas';
+import { LIMITES_DA_IMPORTACAO } from '@/lib/dominio/administracao/importacao';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import { ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
@@ -51,12 +56,24 @@ function camposDe(formulario: FormData): Record<string, string | undefined> {
   return campos;
 }
 
+/**
+ * O arquivo da importação vira o campo `texto`, lido só até o teto mais um
+ * byte (o domínio recusa o que passa). Roda depois da sessão conferida.
+ */
+async function camposComArquivo(formulario: FormData): Promise<Record<string, string | undefined>> {
+  const campos = camposDe(formulario);
+  const arquivo = formulario.get('arquivo');
+  if (arquivo instanceof Blob) campos.texto = await arquivo.slice(0, LIMITES_DA_IMPORTACAO.bytes + 1).text();
+  return campos;
+}
+
 async function executar<S extends z.ZodType, T>(
   entrar: () => Promise<Sessao>, esquema: S, formulario: FormData,
   caso: (contexto: ContextoAdministracao, entrada: z.infer<S>) => Promise<Resultado<T>>,
+  ler: (formulario: FormData) => Promise<Record<string, string | undefined>> = async (f) => camposDe(f),
 ): Promise<EstadoDaAcaoDeRegistro<T>> {
   const sessao = await entrar();
-  const r = esquema.safeParse(camposDe(formulario));
+  const r = esquema.safeParse(await ler(formulario));
   if (!r.success) return estadoDaValidacao(r.error);
   const contexto: ContextoAdministracao = {
     dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId,
@@ -99,6 +116,23 @@ export async function encerrarSessoesUsuario(_anterior: unknown, formulario: For
 }
 export async function definirPapeisUsuario(_anterior: unknown, formulario: FormData) {
   return executar(admin, EsquemaDefinirPapeis, formulario, casoPapeis);
+}
+
+// Spec 0012: e-mail, MFA (RN-504) e importação (RF-323)
+export async function trocarEmailUsuario(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaTrocarEmail, formulario, casoTrocarEmail);
+}
+export async function redefinirMfaUsuario(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaUsuario, formulario, casoRedefinirMfa);
+}
+export async function previaDaImportacao(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaImportacao, formulario, casoPrevia, camposComArquivo);
+}
+export async function importarUsuarios(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaImportacao, formulario, casoImportar, camposComArquivo);
+}
+export async function liberarConvites(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaLiberarConvites, formulario, casoLiberar);
 }
 
 // Estrutura (RF-U06)

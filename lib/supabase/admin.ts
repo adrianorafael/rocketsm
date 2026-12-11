@@ -1,0 +1,178 @@
+/**
+ * Adaptador do Auth Admin e do Storage com a secret key (spec 0012, RF-V01 a
+ * RF-V05; ADR 0025, item 3; ADR 0036). Importado só por
+ * lib/casos-de-uso/jobs/dependencias.ts: as etapas `contas` e `retencao` do
+ * tique são as únicas que falam com o Auth Admin (o lint e
+ * tests/unit/arquitetura.test.ts recusam outro importador).
+ *
+ * Chamadas conferidas em @supabase/auth-js 2.120.0 (GoTrueAdminApi.d.ts,
+ * GoTrueClient.d.ts, lib/types.d.ts, lib/error-codes.d.ts) e
+ * @supabase/storage-js (dist/index.d.mts), dentro de supabase-js 2.120.0:
+ * `admin.inviteUserByEmail(email, { data, redirectTo })`,
+ * `admin.createUser({ email, email_confirm, user_metadata })`,
+ * `admin.updateUserById(id, { ban_duration, email, email_confirm, user_metadata })`,
+ * `admin.generateLink({ type: 'email_change_new', email, newEmail, options })`,
+ * `admin.mfa.listFactors({ userId })` e `admin.mfa.deleteFactor({ id, userId })`
+ * (marcadas `@experimental`), `resetPasswordForEmail(email, { redirectTo })`
+ * e `storage.from(bucket).remove([caminho])`. Todas devolvem
+ * `{ data, error }`; o erro vira `ErroDoAuth` com o `code` curto, nunca a
+ * mensagem, o e-mail ou o link (SD-080).
+ *
+ * A verificar num projeto (PEND-060, CT-V09): o reenvio de convite pela
+ * recuperação de senha, o código `email_exists` na conta criada antes, se o
+ * "secure email change" exige também o link do endereço atual, e os fatores.
+ */
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import type { PortaContasExterna } from '@/lib/casos-de-uso/jobs/contas';
+import type { PortaLgpdExterna } from '@/lib/casos-de-uso/jobs/retencao';
+import { mensagemDeTrocaDeEmail } from '@/lib/dominio/administracao/contas';
+import { env } from '@/lib/env';
+import type { ProvedorEmail } from '@/lib/integracoes/email/tipos';
+import { rota, urlAbsoluta } from '@/lib/rotas';
+
+/** O erro do Auth ou do Storage como chega: só o que se lê aqui. */
+type ErroBruto = { name: string; code?: string | undefined };
+type RespostaDeUsuario = { data: { user: { id: string } | null }; error: ErroBruto | null };
+
+/** O pedaço do cliente do Supabase que o adaptador usa (o cliente real cabe nele). */
+export type ClienteAuthAdmin = {
+  auth: {
+    resetPasswordForEmail(email: string, opcoes?: { redirectTo?: string }): Promise<{ error: ErroBruto | null }>;
+    admin: {
+      inviteUserByEmail(email: string, opcoes?: { data?: object; redirectTo?: string }): Promise<RespostaDeUsuario>;
+      createUser(atributos: { email: string; email_confirm: boolean; user_metadata: object }): Promise<RespostaDeUsuario>;
+      updateUserById(id: string, atributos: {
+        ban_duration?: string; email?: string; email_confirm?: boolean; user_metadata?: object;
+      }): Promise<RespostaDeUsuario>;
+      generateLink(p: { type: 'email_change_new'; email: string; newEmail: string; options?: { redirectTo?: string } }): Promise<{
+        data: { properties: { action_link: string } | null }; error: ErroBruto | null;
+      }>;
+      mfa: {
+        listFactors(p: { userId: string }): Promise<{ data: { factors: { id: string }[] } | null; error: ErroBruto | null }>;
+        deleteFactor(p: { id: string; userId: string }): Promise<{ error: ErroBruto | null }>;
+      };
+    };
+  };
+  storage: { from(bucket: string): { remove(caminhos: string[]): Promise<{ error: ErroBruto | null }> } };
+};
+
+/** Falha do Auth ou do Storage; `code` é curto e sem dado pessoal (vai para `ultimo_erro`). */
+export class ErroDoAuth extends Error {
+  override readonly name = 'ErroDoAuth';
+  readonly code: string;
+  constructor(codigo: string) {
+    super(codigo);
+    this.code = codigo.slice(0, 40);
+  }
+}
+
+function lancar(erro: ErroBruto | null): void {
+  if (erro) throw new ErroDoAuth(erro.code || erro.name || 'desconhecido');
+}
+
+/** "Cem anos": `ban_duration` aceita só unidades até `h` (lib/types.d.ts). */
+export const BANIMENTO = '876000h';
+/** Códigos do Auth para conta que já existe (lib/error-codes.d.ts). */
+const CONTA_EXISTE: ReadonlySet<string> = new Set(['email_exists', 'user_already_exists']);
+
+/** Cliente com a secret key, sem sessão guardada nem renovada. */
+export function criarClienteAdmin(): ClienteAuthAdmin {
+  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+export type OpcoesDaPortaDeContas = {
+  /** `privado.conta_auth_por_email` pela conexão dos jobs (lib/dados/contas.ts). */
+  contaPorEmail(email: string): Promise<string | null>;
+  /** Provedor da instalação; sem ele, a troca de e-mail falha e fica na fila. */
+  email: ProvedorEmail | null;
+  /** Base dos links (NEXT_PUBLIC_SITE_URL). */
+  site: string;
+};
+
+/**
+ * Porta da etapa `contas` (RF-V02, RF-V03, RF-V08, RF-V09).
+ *
+ * @param cliente - Cliente com a secret key (`criarClienteAdmin`) ou um dublê.
+ */
+export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeContas): PortaContasExterna {
+  const admin = cliente.auth.admin;
+  const destinoDaSenha = urlAbsoluta(o.site, rota('redefinir-senha'));
+
+  async function enviarLinkDeSenha(email: string): Promise<void> {
+    lancar((await cliente.auth.resetPasswordForEmail(email, { redirectTo: destinoDaSenha })).error);
+  }
+
+  async function removerFatores(usuarioId: string): Promise<void> {
+    const r = await admin.mfa.listFactors({ userId: usuarioId });
+    lancar(r.error);
+    for (const f of r.data?.factors ?? []) lancar((await admin.mfa.deleteFactor({ id: f.id, userId: usuarioId })).error);
+  }
+
+  return {
+    async criarConta(p) {
+      // Reenvio com a conta já criada: só o link de novo.
+      if (p.usuarioId) {
+        await enviarLinkDeSenha(p.email);
+        return p.usuarioId;
+      }
+      const r = p.modo === 'convite'
+        ? await admin.inviteUserByEmail(p.email, { data: { nome: p.nome }, redirectTo: destinoDaSenha })
+        : await admin.createUser({ email: p.email, email_confirm: true, user_metadata: { nome: p.nome } });
+      if (r.error) {
+        // Conta criada numa tentativa anterior que falhou depois.
+        const existente = CONTA_EXISTE.has(r.error.code ?? '') ? await o.contaPorEmail(p.email) : null;
+        if (!existente) throw new ErroDoAuth(r.error.code || r.error.name);
+        await enviarLinkDeSenha(p.email);
+        return existente;
+      }
+      const id = r.data.user?.id;
+      if (!id) throw new ErroDoAuth('sem_usuario');
+      if (p.modo === 'cadastro') await enviarLinkDeSenha(p.email);
+      return id;
+    },
+    async banir(usuarioId) {
+      lancar((await admin.updateUserById(usuarioId, { ban_duration: BANIMENTO })).error);
+    },
+    async desbanir(usuarioId) {
+      lancar((await admin.updateUserById(usuarioId, { ban_duration: 'none' })).error);
+    },
+    async trocarEmail(usuarioId, emailAtual, novoEmail) {
+      if (!o.email) throw new ErroDoAuth('sem_provedor_de_email');
+      const r = await admin.generateLink({ type: 'email_change_new', email: emailAtual, newEmail: novoEmail, options: { redirectTo: o.site } });
+      lancar(r.error);
+      const link = r.data.properties?.action_link;
+      if (!link) throw new ErroDoAuth('sem_link');
+      // Mesma chave em toda tentativa do mesmo pedido: o provedor não manda duas vezes.
+      const chave = 'troca-email-' + createHash('sha256').update(`${usuarioId}:${novoEmail}`).digest('hex').slice(0, 32);
+      const envio = await o.email.enviar({ para: novoEmail, ...mensagemDeTrocaDeEmail(link) }, chave);
+      if (envio.tipo === 'falha') throw new ErroDoAuth(`email_${envio.codigo}`);
+    },
+    removerFatores,
+  };
+}
+
+/**
+ * Porta da etapa `retencao` (RF-V05, spec 0008 RF-L07): anonimiza a conta no
+ * Auth (e-mail inválido confirmado, metadados apagados, banida e sem
+ * fatores) e remove objeto do Storage.
+ */
+export function criarPortaLgpd(cliente: ClienteAuthAdmin): PortaLgpdExterna {
+  const admin = cliente.auth.admin;
+  return {
+    async anonimizarConta(usuarioId) {
+      lancar((await admin.updateUserById(usuarioId, {
+        email: `anonimizado+${usuarioId}@feedsm.invalid`, email_confirm: true, user_metadata: {}, ban_duration: BANIMENTO,
+      })).error);
+      const r = await admin.mfa.listFactors({ userId: usuarioId });
+      lancar(r.error);
+      for (const f of r.data?.factors ?? []) lancar((await admin.mfa.deleteFactor({ id: f.id, userId: usuarioId })).error);
+    },
+    removerObjeto(bucket, caminho) {
+      return cliente.storage.from(bucket).remove([caminho]).then((r) => lancar(r.error));
+    },
+  };
+}

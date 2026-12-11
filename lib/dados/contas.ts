@@ -1,8 +1,9 @@
 /**
- * Fila de contas no banco (spec 0011, RF-U12): pedidos de conta
- * (`convites_usuario`) e os pedidos `banir` e `desbanir`
- * (`pendencias_contas`). Só chama as funções de `privado` da migração
- * 20261211100100; nenhuma regra de negócio aqui.
+ * Fila de contas no banco (spec 0011, RF-U12; spec 0012, RF-V04): pedidos
+ * de conta (`convites_usuario`) e os pedidos `banir`, `desbanir`,
+ * `trocar_email` e `remover_fatores` (`pendencias_contas`). Só chama as
+ * funções de `privado` das migrações 20261211100100 e 20261212100000;
+ * nenhuma regra de negócio aqui.
  *
  * Mesma conexão de servidor dos jobs (`POSTGRES_URL`, pooler em modo
  * transação, sem prepared statements), como lib/dados/retencao.ts: as
@@ -27,7 +28,20 @@ export type ConviteReservado = {
   tentativas: number;
 };
 
-export type PedidoDeConta = { id: number; tipo: 'banir' | 'desbanir'; usuarioId: string; tentativas: number };
+/** Tipos de pedido (spec 0012 acrescentou a troca de e-mail e a remoção dos fatores). */
+export const TIPOS_DE_PEDIDO = ['banir', 'desbanir', 'trocar_email', 'remover_fatores'] as const;
+export type TipoDePedido = (typeof TIPOS_DE_PEDIDO)[number];
+
+export type PedidoDeConta = {
+  id: number;
+  tipo: TipoDePedido;
+  usuarioId: string;
+  /** E-mail do perfil (a troca gera o link a partir dele); nulo se o perfil sumiu. */
+  emailAtual: string | null;
+  /** Só na troca de e-mail. */
+  novoEmail: string | null;
+  tentativas: number;
+};
 
 export type RepositorioContas = {
   /** Reserva por tempo, sem gastar tentativa (`privado.reservar_convites`). */
@@ -36,7 +50,10 @@ export type RepositorioContas = {
   concluirConvite(id: number, usuarioId: string): Promise<void>;
   /** Conta a falha; na quinta, `falhou` (`privado.falhar_convite`). */
   falharConvite(id: number, erro: string): Promise<void>;
+  /** Os quatro tipos (`privado.reservar_pedidos_de_conta`, spec 0012). */
   reservarPedidos(lote: number, reservaSeg: number): Promise<PedidoDeConta[]>;
+  /** Conta do Auth com o e-mail, criada numa tentativa anterior (`privado.conta_auth_por_email`). */
+  contaPorEmail(email: string): Promise<string | null>;
   /** Conclui ou conta a falha; falso quando a linha já não estava pendente. */
   concluirPedido(id: number, ok: boolean, erro?: string): Promise<boolean>;
 };
@@ -62,9 +79,15 @@ export function criarRepositorioContas(sql: ExecutorSql): RepositorioContas {
       await sql`select privado.falhar_convite(${id}, ${erro})`;
     },
     async reservarPedidos(lote, reservaSeg) {
-      const linhas = await sql<Linha<{ id: string | number; tipo: PedidoDeConta['tipo']; usuario_id: string; tentativas: number }>>`
-        select id, tipo, usuario_id, tentativas from privado.reservar_pendencias_contas(${lote}, ${reservaSeg})`;
-      return linhas.map((p) => ({ id: Number(p.id), tipo: p.tipo, usuarioId: p.usuario_id, tentativas: Number(p.tentativas) }));
+      const linhas = await sql<Linha<{ id: string | number; tipo: TipoDePedido; usuario_id: string; email_atual: string | null; novo_email: string | null; tentativas: number }>>`
+        select id, tipo, usuario_id, email_atual, novo_email, tentativas from privado.reservar_pedidos_de_conta(${lote}, ${reservaSeg})`;
+      return linhas.map((p) => ({
+        id: Number(p.id), tipo: p.tipo, usuarioId: p.usuario_id, emailAtual: p.email_atual, novoEmail: p.novo_email, tentativas: Number(p.tentativas),
+      }));
+    },
+    async contaPorEmail(email) {
+      const [l] = await sql<Linha<{ id: string | null }>>`select privado.conta_auth_por_email(${email}) as id`;
+      return l?.id ?? null;
     },
     async concluirPedido(id, ok, erro) {
       const [l] = await sql<Linha<{ r: boolean | null }>>`select privado.concluir_pendencia_conta(${id}, ${ok}, ${erro ?? null}) as r`;

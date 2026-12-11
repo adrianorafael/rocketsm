@@ -1,7 +1,8 @@
 /**
  * Acesso a dados da administração de pessoas e grupos (spec 0011, RF-U01 a
- * RF-U18). Tudo pelo cliente da pessoa (publishable key e cookies), só por
- * RPC das migrações 20261211100000 a 20261211100200; nenhuma chamada usa a
+ * RF-U18; spec 0012, RF-V06 a RF-V13). Tudo pelo cliente da pessoa
+ * (publishable key e cookies), só por RPC das migrações 20261211100000 a
+ * 20261211100200 e 20261212100000 a 20261212100100; nenhuma chamada usa a
  * secret key e nenhuma fala com o Auth Admin (a conta no Auth é da etapa
  * `contas` do tique, lib/dados/contas.ts). As RPCs são `security definer` e
  * conferem sessão, MFA e papel; as guardas são gatilhos.
@@ -106,6 +107,9 @@ export function cancelarConvite(cliente: ClienteAdministracao, conviteId: number
 
 const Desativado = z.object({
   id: z.string(), ativo: z.literal(false), registros_abertos: z.number().int().min(0), aprovacoes_pendentes: z.number().int().min(0),
+  // Spec 0012 (RF-V07): o repasse das aprovações; opcionais para a RPC da 0011.
+  aprovacoes_repassadas: z.number().int().min(0).default(0),
+  aprovacoes_sem_substituto: z.number().int().min(0).default(0),
 });
 export type Desativado = z.infer<typeof Desativado>;
 const ULTIMO_ADMINISTRADOR: Traducoes = { '23514': t('regra_violada', M.ultimoAdministrador) };
@@ -125,6 +129,48 @@ export function reativarUsuario(cliente: ClienteAdministracao, usuarioId: string
 export function encerrarSessoesUsuario(cliente: ClienteAdministracao, usuarioId: string, idCorrelacao: string) {
   return chamar(cliente, 'encerrar_sessoes_usuario', { p_usuario: usuarioId, p_id_correlacao: idCorrelacao },
     z.object({ id: z.string(), encerradas_em: z.string() }));
+}
+
+/** Pede a troca do e-mail (`public.trocar_email_usuario`, RF-V08); o Auth manda o link na etapa `contas`. */
+export function trocarEmailUsuario(cliente: ClienteAdministracao, usuarioId: string, novoEmail: string, idCorrelacao: string) {
+  return chamar(cliente, 'trocar_email_usuario', { p_usuario: usuarioId, p_novo_email: novoEmail, p_id_correlacao: idCorrelacao },
+    z.object({ id: z.number().int().positive(), estado: z.string() }),
+    { '22023': t('entrada_invalida', M.email), '23505': t('regra_violada', M.emailRepetido) });
+}
+
+/** Redefine o MFA de outra pessoa (`public.redefinir_mfa_usuario`, RF-V09): o banco exige aal2. */
+export function redefinirMfaUsuario(cliente: ClienteAdministracao, usuarioId: string, idCorrelacao: string) {
+  return chamar(cliente, 'redefinir_mfa_usuario', { p_usuario: usuarioId, p_id_correlacao: idCorrelacao },
+    z.object({ id: z.string(), encerradas_em: z.string() }), { '42501': t('regra_violada', M.mfaPedeSegundoFator) });
+}
+
+/** Uma linha já validada pelo domínio, na forma que `public.importar_usuarios` lê. */
+export type LinhaParaImportar = {
+  linha: number; nome: string; email: string; cargo: string | null; departamento: string | null; localidade: string | null;
+  email_gestor: string | null; grupos: readonly string[]; papeis: readonly PapelGravavel[];
+};
+const Importacao = z.object({
+  criadas: z.number().int().min(0), atualizadas: z.number().int().min(0), ignoradas: z.number().int().min(0), erros: z.number().int().min(0),
+  erros_por_linha: z.array(z.object({ linha: z.number().int(), codigo: z.string() })),
+  convites: z.array(z.number().int().positive()),
+  envio_liberado: z.boolean(),
+});
+export type Importacao = z.infer<typeof Importacao>;
+
+/** Importa as linhas numa transação (`public.importar_usuarios`, RF-V12); a linha recusada volta com o código. */
+export function importarUsuarios(
+  cliente: ClienteAdministracao, linhas: readonly LinhaParaImportar[], modo: 'criar' | 'criar_e_atualizar', enviar: boolean,
+  confirmacao: boolean, idCorrelacao: string,
+): Promise<Resultado<Importacao>> {
+  return chamar(cliente, 'importar_usuarios', {
+    p_linhas: linhas, p_modo: modo, p_enviar: enviar, p_confirmacao: confirmacao, p_id_correlacao: idCorrelacao,
+  }, Importacao, { '22023': t('entrada_invalida', M.entradaInvalida) });
+}
+
+/** Libera o envio dos convites guardados da importação (`public.liberar_convites`, RF-V13). */
+export function liberarConvites(cliente: ClienteAdministracao, convites: readonly number[], idCorrelacao: string) {
+  return chamar(cliente, 'liberar_convites', { p_convites: convites, p_id_correlacao: idCorrelacao },
+    z.object({ liberados: z.number().int().min(0) }), { '22023': t('entrada_invalida', M.conviteNaoLiberado) });
 }
 
 const PapeisDefinidos = z.object({ id: z.string(), papeis: z.array(z.string()), sessoes_encerradas: z.boolean() });

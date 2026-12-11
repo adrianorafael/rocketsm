@@ -1,7 +1,8 @@
 /**
- * Pessoas e estrutura (spec 0011, RF-U01 a RF-U07): editar, pedir a conta,
- * reenviar e cancelar o pedido, desativar, reativar, encerrar sessões,
- * trocar papéis, departamentos e localizações. A porta de entrada exige o
+ * Pessoas e estrutura (spec 0011, RF-U01 a RF-U07; spec 0012, RF-V07 a
+ * RF-V09): editar, pedir a conta, reenviar e cancelar o pedido, desativar
+ * (com o repasse das aprovações), reativar, encerrar sessões, trocar o
+ * e-mail, redefinir o MFA, trocar papéis, departamentos e localizações. A porta de entrada exige o
  * administrador (`exigirAdministracao`); o banco exige de novo o
  * administrador ativo com MFA em cada RPC e guarda as regras por gatilho.
  * Aqui só a decisão que dá a mensagem certa antes do banco.
@@ -10,6 +11,7 @@ import type { ContextoExecucao } from '@/lib/casos-de-uso/contexto';
 import type { Desativado, Gravado, PapeisDefinidos, PedidoGravado } from '@/lib/dados/administracao';
 import type {
   EntradaConvidarUsuario, EntradaDefinirPapeis, EntradaSalvarDepartamento, EntradaSalvarLocalizacao, EntradaSalvarUsuario,
+  EntradaTrocarEmail,
 } from '@/lib/dominio/administracao/entradas';
 import { MENSAGENS_DE_ADMINISTRACAO as M } from '@/lib/dominio/administracao/mensagens';
 import { decidirPapeis } from '@/lib/dominio/administracao/papeis';
@@ -58,8 +60,9 @@ export async function cancelarConvite(contexto: ContextoAdministracao, e: { conv
 export type DesativacaoFeita = Desativado & { aviso: string | null };
 
 /**
- * Desativa (RF-U03): a própria conta é recusada; a resposta traz o aviso dos
- * registros e aprovações que continuam com a pessoa (RN-042).
+ * Desativa (RF-U03): a própria conta é recusada; o banco repassa as
+ * aprovações pendentes ao substituto (spec 0012, RF-V07) e a resposta traz
+ * o aviso dos registros que continuam com a pessoa (RN-042) e do repasse.
  */
 export async function desativarUsuario(contexto: ContextoAdministracao, e: { usuarioId: string }): Promise<Resultado<DesativacaoFeita>> {
   const propria = recusarPropriaConta(e.usuarioId, contexto.usuarioId, M.propriaConta);
@@ -69,7 +72,37 @@ export async function desativarUsuario(contexto: ContextoAdministracao, e: { usu
   if (ficha.valor.ultimo_administrador) return falha(new ErroDeDominio('regra_violada', M.ultimoAdministrador));
   const r = await contexto.dados.administracao.desativarUsuario(e.usuarioId, contexto.idCorrelacao);
   if (!r.ok) return r;
-  return sucesso({ ...r.valor, aviso: M.avisoDeDesativacao(ficha.valor.nome, r.valor.registros_abertos, r.valor.aprovacoes_pendentes) });
+  // As pendentes que sobram são as sem substituto: o aviso do repasse as conta.
+  const avisos = [
+    M.avisoDeDesativacao(ficha.valor.nome, r.valor.registros_abertos, 0),
+    M.avisoDeRepasse(r.valor.aprovacoes_repassadas, r.valor.aprovacoes_sem_substituto),
+  ].filter((a): a is string => a !== null);
+  return sucesso({ ...r.valor, aviso: avisos.length === 0 ? null : avisos.join(' ') });
+}
+
+/**
+ * Pede a troca do e-mail (spec 0012, RF-V08): o igual ao atual é recusado
+ * antes do banco; o link vai ao novo endereço na etapa `contas`, e o perfil
+ * acompanha o Auth só quando a pessoa confirma.
+ */
+export async function trocarEmail(contexto: ContextoAdministracao, e: EntradaTrocarEmail) {
+  const ficha = await contexto.dados.administracao.lerUsuario(e.usuarioId);
+  if (!ficha.ok) return ficha;
+  if (ficha.valor.email?.toLowerCase() === e.email) return falha(new ErroDeDominio('entrada_invalida', M.emailIgual));
+  const r = await contexto.dados.administracao.trocarEmailUsuario(e.usuarioId, e.email, contexto.idCorrelacao);
+  return r.ok ? sucesso({ ...r.valor, aviso: M.trocaDeEmailPedida }) : r;
+}
+
+/**
+ * Redefine o MFA de outra pessoa (spec 0012, RF-V09; RN-504): a própria
+ * conta é recusada (divergência 5); o banco exige o segundo fator de quem
+ * pede (aal2, divergência 6), corta as sessões e pede a remoção dos fatores.
+ */
+export async function redefinirMfa(contexto: ContextoAdministracao, e: { usuarioId: string }) {
+  const propria = recusarPropriaConta(e.usuarioId, contexto.usuarioId, M.propriaMfa);
+  if (!propria.ok) return propria;
+  const r = await contexto.dados.administracao.redefinirMfaUsuario(e.usuarioId, contexto.idCorrelacao);
+  return r.ok ? sucesso({ ...r.valor, aviso: M.mfaRedefinido }) : r;
 }
 
 /** Reativa com os mesmos papéis e pede o desbanimento; o perfil anonimizado não volta (404). */

@@ -129,7 +129,10 @@ describe('pessoas (CT-U09, RF-U01 a RF-U05)', () => {
     const c = contexto({ desativar_usuario: ok({ id: OUTRA, ativo: false, registros_abertos: 2, aprovacoes_pendentes: 0 }) });
     expect(recusa(await m.pessoas.desativarUsuario(c, { usuarioId: USUARIO }))).toEqual(['sem_permissao', M.propriaConta]);
     expect(await m.pessoas.desativarUsuario(c, { usuarioId: OUTRA })).toEqual({
-      ok: true, valor: { id: OUTRA, ativo: false, registros_abertos: 2, aprovacoes_pendentes: 0, aviso: '2 registros continuam atribuídos a Letícia. Reatribuir agora?' },
+      ok: true, valor: {
+        id: OUTRA, ativo: false, registros_abertos: 2, aprovacoes_pendentes: 0, aprovacoes_repassadas: 0, aprovacoes_sem_substituto: 0,
+        aviso: '2 registros continuam atribuídos a Letícia. Reatribuir agora?',
+      },
     });
     const d = contexto({ ler_usuario: ok(ficha({ ultimo_administrador: true })) });
     expect(recusa(await m.pessoas.desativarUsuario(d, { usuarioId: OUTRA }))).toEqual(['regra_violada', M.ultimoAdministrador]);

@@ -1,11 +1,12 @@
 /**
  * Entradas das Server Actions da administração de pessoas e grupos (spec
- * 0011, RF-U19; R6, CTRL-010): allowlist com Zod e mensagens em pt-BR. O Zod
+ * 0011, RF-U19; spec 0012, RF-V08 a RF-V13; R6, CTRL-010): allowlist com Zod e mensagens em pt-BR. O Zod
  * confere forma e teto; as regras (combinação de papéis, confirmações,
  * canal) ficam em papeis.ts e grupos.ts, e o banco confere de novo.
  * Domínio puro (SD-005).
  */
 import { z } from 'zod';
+import { LIMITES_DA_IMPORTACAO, MENSAGENS_DA_IMPORTACAO, MODOS_DE_IMPORTACAO } from './importacao';
 import { MENSAGENS_DE_ADMINISTRACAO as M } from './mensagens';
 import {
   CANAIS_DE_GRUPO, ESTADOS_DE_PESSOA, FINALIDADES_DE_GRUPO, LIMITES_DA_ADMINISTRACAO as L, NIVEIS_DE_ACESSO, ORIGENS_DE_PESSOA,
@@ -24,6 +25,7 @@ export const MENSAGENS_DE_ENTRADA_DA_ADMINISTRACAO = {
   pagina: 'Página inválida.',
   numero: 'Informe o número do registro, como INC0001234.',
   grupos: `Escolha até ${L.gruposPorPedido} grupos.`,
+  modo: 'Escolha criar ou criar e atualizar.',
 } as const;
 const E = MENSAGENS_DE_ENTRADA_DA_ADMINISTRACAO;
 
@@ -141,3 +143,25 @@ export const EsquemaExplicarAcesso = z.object({
   numero: z.string({ error: E.numero }).trim().regex(/^[a-z]{2,8}\d{4,12}$/i, E.numero).transform((s) => s.toUpperCase()),
 });
 export type EntradaExplicarAcesso = z.infer<typeof EsquemaExplicarAcesso>;
+
+// ---------------------------------------------------------------------
+// Spec 0012: troca de e-mail, MFA e importação (RF-V08 a RF-V13)
+// ---------------------------------------------------------------------
+
+export const EsquemaTrocarEmail = z.object({ usuarioId: Pessoa, email: Email });
+export type EntradaTrocarEmail = z.infer<typeof EsquemaTrocarEmail>;
+
+/**
+ * O arquivo chega como texto (a ação lê o `File` até o teto mais um byte);
+ * o teto em bytes e o resto da leitura são de `lerCsvDePessoas`.
+ */
+export const EsquemaImportacao = z.object({
+  texto: z.string({ error: MENSAGENS_DA_IMPORTACAO.vazio }).max(LIMITES_DA_IMPORTACAO.bytes + 1, MENSAGENS_DA_IMPORTACAO.grande),
+  modo: z.preprocess((v) => vazioNulo(v) ?? 'criar', z.enum(MODOS_DE_IMPORTACAO, { error: E.modo })),
+  enviar: Booleano,
+  confirmacao: Booleano,
+  soValidas: Booleano,
+});
+export type EntradaImportacao = z.infer<typeof EsquemaImportacao>;
+
+export const EsquemaLiberarConvites = z.object({ convites: ListaDeIds(LIMITES_DA_IMPORTACAO.linhas, M.conviteNaoLiberado) });

@@ -1,5 +1,5 @@
 /**
- * Textos da administração de pessoas e grupos (spec 0011), em pt-BR, um por
+ * Textos da administração de pessoas e grupos (specs 0011 e 0012), em pt-BR, um por
  * situação (R17). As frases citadas pela documentação de produto seguem o
  * texto dela. Nenhuma mensagem do banco chega à pessoa (CTRL-045).
  */
@@ -77,4 +77,19 @@ export const MENSAGENS_DE_ADMINISTRACAO = {
   gruposSensiveis: `Escolha até ${L.gruposSensiveis} grupos de atendimento ativos.`,
   niveis: 'Escolha um nível para cada tipo de registro.',
   filtros: 'Filtros inválidos.',
+  /** Spec 0012, RF-V08. */
+  emailIgual: 'O novo e-mail é igual ao atual.',
+  trocaDeEmailPedida: 'O link de confirmação vai para o novo e-mail. A troca vale quando a pessoa confirmar.',
+  /** Spec 0012, RF-V09 (RN-504, divergências 5 e 6). */
+  propriaMfa: 'Para trocar ou remover o seu segundo fator, use Segurança da conta.',
+  mfaPedeSegundoFator: 'Confirme o seu segundo fator antes de redefinir o de outra pessoa.',
+  mfaRedefinido: 'Os fatores da pessoa serão removidos e as sessões dela foram encerradas. No próximo acesso ela cadastra de novo.',
+  /** Spec 0012, RF-V07 (RN-417, RN-511). */
+  avisoDeRepasse: (repassadas: number, semSubstituto: number) => {
+    const partes: string[] = [];
+    if (repassadas > 0) partes.push(`${plural(repassadas, 'aprovação pendente foi repassada', 'aprovações pendentes foram repassadas')} ao substituto`);
+    if (semSubstituto > 0) partes.push(`${plural(semSubstituto, 'aprovação ficou', 'aprovações ficaram')} sem substituto: escolha quem decide`);
+    return partes.length === 0 ? null : `${partes.join('; ')}.`;
+  },
+  conviteNaoLiberado: 'Escolha convites da importação para liberar.',
 } as const;

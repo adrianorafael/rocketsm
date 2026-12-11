@@ -1,5 +1,5 @@
 // Etapa `contas` do tique e repositório da fila de contas (spec 0011:
-// RF-U12; CT-U13). Repositório em memória com a semântica das funções de
+// RF-U12; CT-U13; spec 0012: RF-V02, troca de e-mail e fatores). Repositório em memória com a semântica das funções de
 // privado; as regras do SQL em si estão provadas em qa/banco/administracao.sql
 // (ADM06 e ADM07).
 import { beforeAll, describe, expect, test, vi } from 'vitest';
@@ -18,8 +18,8 @@ function contasFalsas() {
     { id: 2, email: 'bia@exemplo.invalid', nome: 'Bia', modo: 'convite', usuarioId: null, tentativas: 0, estado: 'pendente' }, // scan-secrets:allow (fictício)
   ];
   const pedidos: (PedidoDeConta & { estado: string; erro?: string })[] = [
-    { id: 10, tipo: 'banir', usuarioId: 'u-1', tentativas: 0, estado: 'pendente' },
-    { id: 11, tipo: 'desbanir', usuarioId: 'u-2', tentativas: 0, estado: 'pendente' },
+    { id: 10, tipo: 'banir', usuarioId: 'u-1', emailAtual: null, novoEmail: null, tentativas: 0, estado: 'pendente' },
+    { id: 11, tipo: 'desbanir', usuarioId: 'u-2', emailAtual: null, novoEmail: null, tentativas: 0, estado: 'pendente' },
   ];
   const reservas: [string, number, number][] = [];
   const repo: RepositorioContas = {
@@ -37,8 +37,11 @@ function contasFalsas() {
     },
     async reservarPedidos(lote, reserva) {
       reservas.push(['pedidos', lote, reserva]);
-      return pedidos.filter((p) => p.estado === 'pendente').map((p) => ({ id: p.id, tipo: p.tipo, usuarioId: p.usuarioId, tentativas: p.tentativas }));
+      return pedidos.filter((p) => p.estado === 'pendente').map((p) => ({
+        id: p.id, tipo: p.tipo, usuarioId: p.usuarioId, emailAtual: p.emailAtual, novoEmail: p.novoEmail, tentativas: p.tentativas,
+      }));
     },
+    async contaPorEmail() { return null; },
     async concluirPedido(id, ok, erro) {
       const p = pedidos.find((x) => x.id === id)!;
       if (ok) p.estado = 'concluida';
@@ -62,6 +65,8 @@ function portaFalsa(falhas: { criar?: unknown; banir?: unknown } = {}) {
       if (falhas.banir) throw falhas.banir;
     },
     async desbanir(id) { chamadas.push(`desbanir:${id}`); },
+    async trocarEmail(id, atual, novo) { chamadas.push(`trocar:${id}:${atual}:${novo}`); },
+    async removerFatores(id) { chamadas.push(`fatores:${id}`); },
   };
   return { porta, chamadas };
 }
@@ -90,6 +95,20 @@ describe('processarContas (CT-U13)', () => {
     expect(r).toEqual({ itens: 2, contagem: { convites_ok: 1, convites_falha: 1, pedidos_ok: 1, pedidos_falha: 1 } });
     expect(c.convites[1]).toMatchObject({ estado: 'pendente', tentativas: 1, erro: 'email_exists' });
     expect(c.pedidos[0]).toMatchObject({ estado: 'pendente', tentativas: 1, erro: 'TypeError' });
+  });
+  test('troca de e-mail e remoção de fatores (spec 0012); troca sem endereço falha como PedidoIncompleto', async () => {
+    const c = contasFalsas();
+    c.pedidos.push(
+      { id: 12, tipo: 'trocar_email', usuarioId: 'u-3', emailAtual: 'a@x.invalid', novoEmail: 'b@x.invalid', tentativas: 0, estado: 'pendente' }, // scan-secrets:allow (fictício)
+      { id: 13, tipo: 'remover_fatores', usuarioId: 'u-4', emailAtual: null, novoEmail: null, tentativas: 0, estado: 'pendente' },
+      { id: 14, tipo: 'trocar_email', usuarioId: 'u-5', emailAtual: null, novoEmail: 'c@x.invalid', tentativas: 0, estado: 'pendente' }, // scan-secrets:allow (fictício)
+    );
+    const p = portaFalsa();
+    const r = await processarContas({ contas: c.repo, porta: p.porta });
+    expect(r.contagem).toMatchObject({ pedidos_ok: 4, pedidos_falha: 1 });
+    expect(p.chamadas).toContain('trocar:u-3:a@x.invalid:b@x.invalid'); // scan-secrets:allow (fictício)
+    expect(p.chamadas).toContain('fatores:u-4');
+    expect(c.pedidos[4]).toMatchObject({ estado: 'pendente', tentativas: 1, erro: 'PedidoIncompleto' });
   });
   test('erro sem código nem classe vira desconhecido', async () => {
     const c = contasFalsas();
@@ -136,7 +155,8 @@ describe('repositório da fila de contas', () => {
     const { criarRepositorioContas } = await import('@/lib/dados/contas');
     const { sql, consultas } = sqlFalso((t) => {
       if (t.includes('reservar_convites')) return [{ id: '3', email: 'a@b.co', nome: 'A', modo: 'convite', usuario_id: null, tentativas: 1 }]; // scan-secrets:allow (fictício)
-      if (t.includes('reservar_pendencias_contas')) return [{ id: '9', tipo: 'banir', usuario_id: 'u', tentativas: 0 }];
+      if (t.includes('reservar_pedidos_de_conta')) return [{ id: '9', tipo: 'banir', usuario_id: 'u', email_atual: null, novo_email: null, tentativas: 0 }];
+      if (t.includes('conta_auth_por_email')) return [{ id: 'u-7' }];
       if (t.includes('concluir_pendencia_conta')) return [{ r: true }];
       return [{}];
     });
@@ -144,14 +164,16 @@ describe('repositório da fila de contas', () => {
     expect(await repo.reservarConvites(20, 120)).toEqual([{ id: 3, email: 'a@b.co', nome: 'A', modo: 'convite', usuarioId: null, tentativas: 1 }]); // scan-secrets:allow (fictício)
     await repo.concluirConvite(3, 'u-3');
     await repo.falharConvite(3, 'rede');
-    expect(await repo.reservarPedidos(20, 120)).toEqual([{ id: 9, tipo: 'banir', usuarioId: 'u', tentativas: 0 }]);
+    expect(await repo.reservarPedidos(20, 120)).toEqual([{ id: 9, tipo: 'banir', usuarioId: 'u', emailAtual: null, novoEmail: null, tentativas: 0 }]);
+    expect(await repo.contaPorEmail('z@x.invalid')).toBe('u-7'); // scan-secrets:allow (fictício)
     expect(await repo.concluirPedido(9, false, 'rede')).toBe(true);
     expect(await repo.concluirPedido(9, true)).toBe(true);
-    expect(consultas.map((c) => c.valores)).toEqual([[20, 120], [3, 'u-3'], [3, 'rede'], [20, 120], [9, false, 'rede'], [9, true, null]]);
+    expect(consultas.map((c) => c.valores)).toEqual([[20, 120], [3, 'u-3'], [3, 'rede'], [20, 120], ['z@x.invalid'], [9, false, 'rede'], [9, true, null]]); // scan-secrets:allow (fictício)
   });
   test('linha já concluída devolve falso', async () => {
     const { criarRepositorioContas } = await import('@/lib/dados/contas');
     const repo = criarRepositorioContas(sqlFalso(() => []).sql);
     expect(await repo.concluirPedido(1, true)).toBe(false);
+    expect(await repo.contaPorEmail('z@x.invalid')).toBeNull(); // scan-secrets:allow (fictício)
   });
 });

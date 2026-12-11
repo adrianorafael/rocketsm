@@ -192,6 +192,15 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       desativarUsuario: (id: string, idCorrelacao: string) => administracao.desativarUsuario(cliente, id, idCorrelacao),
       reativarUsuario: (id: string, idCorrelacao: string) => administracao.reativarUsuario(cliente, id, idCorrelacao),
       encerrarSessoesUsuario: (id: string, idCorrelacao: string) => administracao.encerrarSessoesUsuario(cliente, id, idCorrelacao),
+      // Spec 0012: troca de e-mail, MFA e importação.
+      trocarEmailUsuario: (id: string, novoEmail: string, idCorrelacao: string) =>
+        administracao.trocarEmailUsuario(cliente, id, novoEmail, idCorrelacao),
+      redefinirMfaUsuario: (id: string, idCorrelacao: string) => administracao.redefinirMfaUsuario(cliente, id, idCorrelacao),
+      importarUsuarios: (
+        linhas: readonly administracao.LinhaParaImportar[], modo: 'criar' | 'criar_e_atualizar', enviar: boolean, confirmacao: boolean,
+        idCorrelacao: string,
+      ) => administracao.importarUsuarios(cliente, linhas, modo, enviar, confirmacao, idCorrelacao),
+      liberarConvites: (convites: readonly number[], idCorrelacao: string) => administracao.liberarConvites(cliente, convites, idCorrelacao),
       definirPapeisUsuario: (id: string, papeis: readonly PapelGravavel[], confirmacao: boolean, idCorrelacao: string) =>
         administracao.definirPapeisUsuario(cliente, id, papeis, confirmacao, idCorrelacao),
       salvarDepartamento: (d: administracao.Departamento, idCorrelacao: string) => administracao.salvarDepartamento(cliente, d, idCorrelacao),
