@@ -13,8 +13,8 @@ export const MENSAGENS_DE_NOTIFICACOES = {
     assunto_longo: 'O assunto passou do limite de 200 caracteres.',
     assunto_obrigatorio: 'O e-mail precisa de assunto.',
     chave_malformada: 'Há uma variável sem abrir ou fechar as chaves {{ }}.',
-    variavel_proibida: 'Esta variável não pode ser usada: o conteúdo interno nunca sai do FeedSM.',
-    variavel_desconhecida: 'Há uma variável fora da lista. Use só as variáveis mostradas ao lado.',
+    variavel_proibida: 'Variável não permitida para este destinatário.',
+    variavel_desconhecida: 'Variável inexistente. Use uma das variáveis da lista.',
     link_obrigatorio: 'Este e-mail precisa da variável {{link}}.',
   } satisfies Record<MotivoDoModelo, string>,
   regra: {
