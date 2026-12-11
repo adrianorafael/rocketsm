@@ -1,0 +1,49 @@
+/**
+ * Botao (Figma 4:103): primário, secundário ou terciário; como link quando
+ * tem `href`. Carregando: `aria-busy` e `aria-disabled`, sem sair da ordem
+ * de tabulação (handoff, seção 2). Quem usa num formulário confere o
+ * `pending` da ação antes de enviar de novo (o envio do carrinho é idempotente).
+ */
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Icone, type NomeDoIcone } from './icone';
+
+type Comum = {
+  tipo?: 'primario' | 'secundario' | 'terciario';
+  icone?: NomeDoIcone;
+  /** Ocupa a largura do contêiner. */
+  largo?: boolean;
+  children: ReactNode;
+  className?: string;
+};
+
+function classes(tipo: Comum['tipo'], largo: boolean | undefined, className: string | undefined): string {
+  return ['botao', `botao--${tipo ?? 'secundario'}`, largo ? 'w-full' : '', className ?? ''].filter(Boolean).join(' ');
+}
+
+export function Botao({
+  tipo, icone, largo, children, className, carregando, desabilitado, type = 'button', ...resto
+}: Comum & { carregando?: boolean; desabilitado?: boolean; type?: 'button' | 'submit'; name?: string; value?: string; formAction?: string; onClick?: () => void }) {
+  const inerte = carregando || desabilitado;
+  return (
+    <button
+      type={type}
+      className={classes(tipo, largo, className)}
+      aria-busy={carregando || undefined}
+      aria-disabled={inerte || undefined}
+      {...resto}
+    >
+      {carregando ? <Icone nome="loader-circle" className="gira" /> : icone ? <Icone nome={icone} /> : null}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+export function BotaoLink({ tipo, icone, largo, children, className, href }: Comum & { href: string }) {
+  return (
+    <Link href={href} className={classes(tipo, largo, className)}>
+      {icone ? <Icone nome={icone} /> : null}
+      <span>{children}</span>
+    </Link>
+  );
+}
