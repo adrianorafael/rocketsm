@@ -1,0 +1,270 @@
+// Supabase falso para o e2e das telas do portal (spec 0015, CT-T07 e CT-T08).
+//
+// Atende, num servidor HTTP local, só o que as telas do portal pedem:
+//   - /auth/v1/.well-known/jwks.json com uma chave ES256 gerada a cada execução,
+//     para o getClaims() conferir a assinatura do token como num projeto real;
+//   - /rest/v1/rpc/<nome> para minha_autorizacao, portal_por_slug,
+//     formulario_do_item, disponibilidade_carrinho e submeter_carrinho;
+//   - /rest/v1/<tabela> para as leituras e escritas da Data API.
+// Os formatos seguem os esquemas Zod de lib/dados (catalogo.ts, portal.ts,
+// autenticacao.ts): um formato errado aqui derruba a página, como faria no banco.
+// Não é o banco: RLS, gatilhos e RPCs reais ficam com o ensaio (qa/banco) e,
+// no projeto hospedado, com o CT-T09 (a verificar).
+import { createServer } from 'node:http';
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+
+export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
+const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
+
+const PORTAIS = {
+  ti: { id: 1, slug: 'ti', nome: 'Portal de TI', descricao: null, publico: false, texto_boas_vindas: null, cor_primaria: null, cor_secundaria: null },
+  lento: { id: 2, slug: 'lento', nome: 'Portal de TI', descricao: null, publico: false, texto_boas_vindas: null, cor_primaria: null, cor_secundaria: null },
+  vazio: { id: 3, slug: 'vazio', nome: 'Portal de RH', descricao: null, publico: false, texto_boas_vindas: null, cor_primaria: null, cor_secundaria: null },
+};
+
+const CATEGORIAS = [
+  { id: 1, portal_id: 1, nome: 'Acessos e permissões', descricao: 'Sistemas, pastas e perfis.', icone: 'key-round', ordem: 1, ativo: true },
+  { id: 2, portal_id: 1, nome: 'Equipamentos', descricao: 'Notebook, monitor e periféricos.', icone: 'laptop', ordem: 2, ativo: true },
+  { id: 3, portal_id: 1, nome: 'Programas', descricao: null, icone: 'package', ordem: 3, ativo: true },
+  { id: 4, portal_id: 1, nome: 'Sem itens', descricao: null, icone: null, ordem: 4, ativo: true },
+];
+const ITENS = [
+  { id: 10, nome: 'Acesso ao sistema financeiro', descricao_curta: 'Perfil de consulta ou de lançamento.', categoria_id: 1 },
+  { id: 11, nome: 'Notebook', descricao_curta: 'Para quem chega ou troca de equipamento.', categoria_id: 2 },
+  { id: 12, nome: 'Monitor adicional', descricao_curta: null, categoria_id: 2 },
+  { id: 13, nome: 'Licença de programa de desenho', descricao_curta: null, categoria_id: 3 },
+];
+const PRAZO = { minutos: 1440, minutos_por_dia: 480, vinte_quatro_sete: false };
+
+const DEFINICAO_ACESSO = [
+  {
+    nome_tecnico: 'perfil', rotulo: 'Perfil de acesso', tipo: 'escolha_unica', obrigatoria: true,
+    opcoes: [{ valor: 'consulta', rotulo: 'Consulta' }, { valor: 'lancamento', rotulo: 'Lançamento' }],
+  },
+  { nome_tecnico: 'centro_de_custo', rotulo: 'Centro de custo', tipo: 'numero', obrigatoria: true },
+  { nome_tecnico: 'justificativa', rotulo: 'Justificativa', tipo: 'texto_longo', obrigatoria: true, validacao: { max_caracteres: 500 } },
+  { nome_tecnico: 'urgente', rotulo: 'É urgente', tipo: 'sim_nao' },
+  {
+    nome_tecnico: 'motivo_da_urgencia', rotulo: 'Motivo da urgência', tipo: 'texto',
+    condicao_visibilidade: [{ variavel: 'urgente', operador: 'igual', valor: true }],
+    obrigatoria_quando: [{ variavel: 'urgente', operador: 'igual', valor: true }],
+  },
+];
+
+function formulario(id) {
+  const item = ITENS.find((i) => i.id === id);
+  if (!item) return null;
+  return {
+    id, nome: item.nome, descricao_curta: item.descricao_curta,
+    descricao: id === 10 ? 'Libera o acesso ao sistema financeiro no perfil escolhido. O gestor do centro de custo aprova.' : null,
+    por_pessoa: false, aceita_outra_pessoa: false, quantidade_maxima: 1,
+    versao_formulario_id: id * 100, versao: 1,
+    definicao: id === 10 ? DEFINICAO_ACESSO : [],
+    pode_solicitar: id !== 13,
+    prazo: id === 13 ? null : PRAZO,
+    hoje: '2026-12-11',
+  };
+}
+
+const ESTADO_INICIAL = () => ({
+  carrinho: null,
+  linhas: [],
+  proximaLinha: 500,
+  pedidosEnviados: 0,
+  falharProximoEnvio: false,
+  tarefas: [
+    { id: 9001, numero: 'REQ0001200', tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro e notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: null },
+    { id: 9002, numero: 'RITM0002401', tipo: 'item_requisicao', estado: 'aguardando_aprovacao', titulo: 'Acesso ao sistema financeiro', criado_em: '2026-12-08T13:00:00Z', pai_id: 9001 },
+    { id: 9003, numero: 'RITM0002402', tipo: 'item_requisicao', estado: 'em_atendimento', titulo: 'Notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: 9001 },
+    { id: 9004, numero: 'INC0000456', tipo: 'incidente', estado: 'em_atendimento', titulo: 'Impressora do 3º andar não imprime', criado_em: '2026-12-09T09:30:00Z', pai_id: null },
+    { id: 9005, numero: 'REQ0001100', tipo: 'requisicao', estado: 'concluida', titulo: 'Monitor adicional', criado_em: '2026-11-20T10:00:00Z', pai_id: null },
+  ],
+});
+
+/** Interpreta os filtros do PostgREST que as telas usam: eq, in, order e limit. */
+function filtros(url) {
+  const f = { eq: {}, in: {}, limit: null, select: url.searchParams.get('select') ?? '*' };
+  for (const [chave, valor] of url.searchParams) {
+    if (['select', 'order', 'limit'].includes(chave)) continue;
+    if (valor.startsWith('eq.')) f.eq[chave] = valor.slice(3);
+    else if (valor.startsWith('in.(')) f.in[chave] = valor.slice(4, -1).split(',');
+  }
+  if (url.searchParams.get('limit')) f.limit = Number(url.searchParams.get('limit'));
+  return f;
+}
+
+const base64url = (b) => Buffer.from(b).toString('base64url');
+
+/**
+ * Sobe o Supabase falso.
+ *
+ * @param {number} porta
+ * @returns {Promise<{ url: string, cookieDeSessao(): { name: string, value: string }, reiniciar(): void, falharProximoEnvio(): void, fechar(): Promise<void> }>}
+ */
+export async function subirSupabaseFalso(porta) {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const kid = randomUUID();
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
+  let estado = ESTADO_INICIAL();
+
+  function token() {
+    const agora = Math.floor(Date.now() / 1000);
+    const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
+    const corpo = base64url(JSON.stringify({
+      sub: USUARIO, role: 'authenticated', aud: 'authenticated', aal: 'aal1',
+      iat: agora, exp: agora + 6 * 3600, session_id: randomUUID(),
+    }));
+    const assinatura = sign('sha256', Buffer.from(`${cabecalho}.${corpo}`), { key: privateKey, dsaEncoding: 'ieee-p1363' });
+    return `${cabecalho}.${corpo}.${base64url(assinatura)}`;
+  }
+
+  function linhasDoCarrinho(f) {
+    return estado.linhas
+      .filter((l) => f.eq.carrinho_id === undefined || String(l.carrinho_id) === f.eq.carrinho_id)
+      .filter((l) => f.eq.id === undefined || String(l.id) === f.eq.id)
+      .map((l) => {
+        const nome = ITENS.find((i) => i.id === l.item_catalogo_id)?.nome ?? null;
+        const r = { id: l.id, carrinho_id: l.carrinho_id, item_catalogo_id: l.item_catalogo_id, beneficiario_id: l.beneficiario_id, beneficiarios: l.beneficiarios, quantidade: l.quantidade, respostas: l.respostas };
+        if (f.select.includes('itens_catalogo(por_pessoa)')) r.itens_catalogo = { por_pessoa: false };
+        if (f.select.includes('itens_catalogo(nome)')) r.itens_catalogo = nome === null ? null : { nome };
+        return r;
+      });
+  }
+
+  const rpcs = {
+    minha_autorizacao: () => [{ ativo: true, papeis: ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: false, troca_de_senha_pendente: false, origem: 'manual' }],
+    portal_por_slug: ({ p_slug }) => {
+      if (p_slug === 'antigo') return { redirecionar: 'ti' };
+      if (p_slug === 'quebrado') throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
+      return PORTAIS[p_slug] ?? null;
+    },
+    formulario_do_item: ({ p_item_id }) => formulario(p_item_id),
+    disponibilidade_carrinho: () => estado.linhas.map((l) => ({
+      linha: l.id, item: l.item_catalogo_id, motivo: l.item_catalogo_id === 12 ? 'despublicado' : null, prazo: l.item_catalogo_id === 12 ? null : PRAZO,
+    })),
+    submeter_carrinho: ({ p_chave }) => {
+      const disponiveis = estado.linhas.filter((l) => l.item_catalogo_id !== 12);
+      if (estado.falharProximoEnvio && disponiveis[0]) {
+        estado.falharProximoEnvio = false;
+        throw { status: 400, corpo: { code: '22023', message: 'formulario', details: JSON.stringify({ linha: disponiveis[0].id, campo: 'perfil', codigo: 'obrigatoria' }), hint: null } };
+      }
+      if (disponiveis.length === 0) throw { status: 403, corpo: { code: '42501', message: 'nenhuma', details: null, hint: null } };
+      estado.pedidosEnviados += 1;
+      const req = { id: 9100 + estado.pedidosEnviados, numero: `REQ000130${estado.pedidosEnviados}`, tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro', criado_em: new Date().toISOString(), pai_id: null };
+      const itens = disponiveis.map((l, i) => ({
+        id: req.id * 10 + i, numero: `RITM000250${i + 1}`, tipo: 'item_requisicao', estado: 'aguardando_aprovacao',
+        titulo: ITENS.find((x) => x.id === l.item_catalogo_id).nome, criado_em: req.criado_em, pai_id: req.id,
+      }));
+      estado.tarefas.unshift(req, ...itens);
+      const ignoradas = estado.linhas.filter((l) => l.item_catalogo_id === 12).map((l) => l.id);
+      estado.linhas = estado.linhas.filter((l) => l.item_catalogo_id === 12);
+      return {
+        requisicao: req.numero,
+        itens: itens.map((i) => i.numero),
+        detalhes: itens.map((i) => ({ numero: i.numero, item: i.titulo, beneficiario: PERFIL.nome, estado: i.estado, prazo: null, proximo: 'Aprovação do gestor do centro de custo.' })),
+        ignoradas,
+        repetido: p_chave === undefined,
+      };
+    },
+  };
+
+  const tabelas = {
+    GET: {
+      perfis: () => [PERFIL],
+      carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
+      itens_carrinho: (f) => linhasDoCarrinho(f),
+      categorias_catalogo: (f) => CATEGORIAS
+        .filter((c) => String(c.portal_id) === f.eq.portal_id && (f.eq.id === undefined || String(c.id) === f.eq.id))
+        .map(({ id, nome, descricao, icone, ordem }) => ({ id, nome, descricao, icone, ordem })),
+      itens_catalogo_portais: (f) => (f.eq.portal_id === '1' || f.eq.portal_id === '2'
+        ? ITENS.map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
+        : []),
+      tarefas: (f) => {
+        if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
+        return estado.tarefas.filter((t) => (f.in.tipo ?? []).includes(t.tipo));
+      },
+      itens_requisicao: () => [],
+    },
+    POST: {
+      carrinhos: () => {
+        estado.carrinho = 77;
+        return [{ id: 77 }];
+      },
+      itens_carrinho: (_f, corpo) => {
+        const linha = { ...corpo, id: estado.proximaLinha++ };
+        estado.linhas.push(linha);
+        return [{ id: linha.id }];
+      },
+    },
+    DELETE: {
+      itens_carrinho: (f) => {
+        const antes = estado.linhas.length;
+        estado.linhas = estado.linhas.filter((l) => String(l.id) !== f.eq.id);
+        return antes === estado.linhas.length ? [] : [{ id: Number(f.eq.id) }];
+      },
+    },
+  };
+
+  const servidor = createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    let bruto = '';
+    for await (const parte of req) bruto += parte;
+    const corpo = bruto ? JSON.parse(bruto) : {};
+    const responder = (status, dados) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(dados));
+    };
+    try {
+      if (url.pathname === '/auth/v1/.well-known/jwks.json') return responder(200, { keys: [jwk] });
+      if (url.pathname.startsWith('/rest/v1/rpc/')) {
+        const nome = url.pathname.slice('/rest/v1/rpc/'.length);
+        const rpc = rpcs[nome];
+        if (!rpc) return responder(404, { code: 'PGRST202', message: `rpc ${nome} ausente no falso`, details: null, hint: null });
+        return responder(200, rpc(corpo));
+      }
+      if (url.pathname.startsWith('/rest/v1/')) {
+        const tabela = url.pathname.slice('/rest/v1/'.length);
+        const f = filtros(url);
+        const atender = tabelas[req.method]?.[tabela];
+        if (!atender) return responder(404, { code: 'PGRST205', message: `${req.method} ${tabela} ausente no falso`, details: null, hint: null });
+        // Portal "lento": segura a lista de categorias para a tela de carregamento aparecer.
+        if (tabela === 'categorias_catalogo' && f.eq.portal_id === '2') await new Promise((r) => setTimeout(r, 4000));
+        let linhas = atender(f, corpo);
+        if (f.limit !== null) linhas = linhas.slice(0, f.limit);
+        const objeto = (req.headers.accept ?? '').includes('vnd.pgrst.object');
+        if (objeto) return linhas.length === 1 ? responder(200, linhas[0]) : responder(406, { code: 'PGRST116', message: 'linhas', details: null, hint: null });
+        return responder(200, linhas);
+      }
+      return responder(404, { message: `rota ${url.pathname} ausente no falso` });
+    } catch (e) {
+      if (e && typeof e === 'object' && 'corpo' in e) return responder(e.status, e.corpo);
+      return responder(500, { code: 'XX000', message: String(e), details: null, hint: null });
+    }
+  });
+  await new Promise((r) => servidor.listen(porta, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${porta}`;
+
+  return {
+    url,
+    /** Cookie de sessão do @supabase/ssr: `sb-<primeiro rótulo do host>-auth-token`, em base64url. */
+    cookieDeSessao() {
+      const agora = Math.floor(Date.now() / 1000);
+      const sessao = {
+        access_token: token(), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: 'e2e-renovacao',
+        user: { id: USUARIO, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z' },
+      };
+      return { name: `sb-${new URL(url).hostname.split('.')[0]}-auth-token`, value: `base64-${base64url(JSON.stringify(sessao))}` };
+    },
+    reiniciar() {
+      estado = ESTADO_INICIAL();
+    },
+    /** Minhas solicitações sem nenhum registro, para o estado vazio. */
+    esvaziarRegistros() {
+      estado.tarefas = [];
+    },
+    falharProximoEnvio() {
+      estado.falharProximoEnvio = true;
+    },
+    fechar: () => new Promise((r) => servidor.close(() => r())),
+  };
+}
