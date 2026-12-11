@@ -21,6 +21,8 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Um cabeçalho de segurança | `next.config.ts` (fixos) ou `lib/seguranca/csp.ts` (CSP com nonce) | CT-026, CT-027 |
 | A página de manutenção | `app/(publico)/manutencao/page.tsx`; liberações em `lib/seguranca/manutencao.ts` | CT-022 a CT-024 |
 | Uma rota | Pasta em `app/`, nome em `ROTAS` de `lib/rotas.ts`, 301 da antiga em `next.config.ts` | CT-030 |
+| Uma tela do portal | Página em `app/(publico)/portais/[portal]/`, leitura em `lib/casos-de-uso/portal/telas.ts` e `lib/dados/portal.ts`, texto e regra de apresentação em `lib/dominio/portal/`, componentes em `components/` | `tests/unit/portal-*.test.ts`, `npm run test:e2e` (CT-T08), spec 0015 |
+| Uma cor, espaço, raio ou texto | Só pelo bloco `@theme` do handoff, copiado sem mudança na seção A de `app/globals.css`; componente novo na seção C, com `var(--...)` | `tests/unit/telas-tema.test.ts` (CT-T01, CT-T02) |
 | O seed | `scripts/seed.ts` (hoje esqueleto, ADR 0019) | CT-B12 |
 | Quem pode abrir uma página ou ação | `exigirSessao`, `exigirPapel` ou `exigirAdministracao` de `lib/sessao.ts` no início; a regra em `decidirAcesso` (`lib/dominio/autenticacao.ts`) | `tests/unit/autorizacao.test.ts`, spec 0003 |
 | A prova de que a senha foi trocada | `privado.senhas_conhecidas` e `public.concluir_definicao_de_senha()` (migração `20261205140000`); nunca guardar o hash, só o resumo | AUT31 a AUT42, `npm run db:ensaio:regressao` |
@@ -81,6 +83,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Tarefa | Frequência | Como | Responsável |
 | --- | --- | --- | --- |
 | Atualizar dependências | Quando o Dependabot abrir | Ler o CHANGELOG do pacote, `npm ci`, a CI inteira, preview | a definir |
+| e2e das telas | Toda mudança de tela, componente, CSP ou proxy | `NODE_PATH=<pasta com o playwright> npm run test:e2e` (sobrescreve `.next/`: rode `npm run build` antes de publicar) | desenvolvedor |
 | Ensaio do banco | Toda mudança de migração | `npm run db:ensaio` (também na CI) | desenvolvedor |
 | Ligar a manutenção | Antes de migração com risco | `FEEDSM_MANUTENCAO=true` no painel e novo deploy; `/api/saude` continua no ar | operador |
 | Backup e restauração | Ver docs/10-system-design/observabilidade-e-operacao.md | a definir quando houver projeto | operador |
@@ -91,7 +94,7 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | --- | --- | --- |
 | Build para no `prebuild` | Mensagem de `lib/env.ts` com o nome da variável | Variável ausente num ambiente, ou `POSTGRES_URL` na porta 5432 em Preview ou Production |
 | `/api/saude` em 503 | Log `saude.falhou` pelo `id_correlacao` do cabeçalho `x-feedsm-correlacao` | Banco fora, lento além de 250 ms, ou `public.saude()` sem grant |
-| Script bloqueado no navegador | Relatório da CSP (Report-Only nesta versão) | Página estática sem o nonce: o layout usa `connection()` para forçar renderização dinâmica |
+| Script ou estilo bloqueado no navegador | Console do navegador (a CSP bloqueia fora do `next dev`, spec 0015) | Página estática sem o nonce (o layout usa `connection()`), atributo `style` em componente, `next/image` ou `next/font` (gravam estilo sem nonce), ou página padrão do Next sem `error.tsx` e `not-found.tsx` |
 | Pessoa presa em `/entrar` com sessão válida | `minha_autorizacao()` sem linha (sem perfil) ou `ativo = false` | Perfil não criado, ou conta desativada |
 | Login sempre "Não foi possível entrar agora." | Log `autenticacao.limite_indisponivel` | `POSTGRES_URL` errada ou pooler fora: o limitador falha fechado |
 | `/api/saude` em 429 | Log `saude.limitada` | Monitor com intervalo curto demais, ou vários monitores atrás do mesmo IP |
@@ -111,7 +114,6 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 
 | Item | Por que existe | Risco de deixar | Plano |
 | --- | --- | --- | --- |
-| CSP em Report-Only | Não há telas para provar a política aplicada | Baixo enquanto não houver tela | Spec da primeira tela |
 | Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
 | Job `limpeza_limites` (SD-137) não existe | A spec 0005 trouxe o tique, mas só com SLA, despacho e envio | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de retenção e limpeza |
 | Slack e Teams só com interface e dublê | Destino e segredo cifrado vêm com a spec das integrações de chat | Baixo: esses canais contam `sem_destino` no tique | Spec das integrações de chat |

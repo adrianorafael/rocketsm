@@ -104,6 +104,12 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - O destino do webhook passa pelo DNS só no servidor: `conferirDestino` na Server Action e `postarConferido` (`lib/integracoes/http/saida.ts`) a cada entrega, com a conexão fixada no endereço conferido pela opção `lookup` de `https.request`. Nunca use `fetch` para destino que veio do administrador.
 - Entrega reservada que o prazo do tique não alcançou volta com `concluir_entrega_webhook(..., 'devolvida', ...)`: sem gastar a tentativa e sem contar falha seguida. As funções dos jobs usam a mesma conexão (`conexaoDosJobs()` em `lib/dados/filas.ts`).
 - Fixture JSON com IP de faixa reservada (o `scan-secrets.sh` acusa IPv4 privado no conteúdo staged) leva o campo `"nota": "scan-secrets:allow (motivo)"` na mesma linha do objeto: um objeto por linha em `tests/fixtures/saida-casos.json`.
+- Telas (spec 0015): a CSP bloqueia fora do `next dev` e `style-src` só aceita nonce. Nada de atributo `style` (nem `style={{...}}`), `next/image` (grava `style="color:transparent"`; use `<img>` com o `eslint-disable` explicado), `next/font` (grava `<style>` sem nonce; as fontes são `@font-face` em `app/globals.css`) nem script inline (o tema vem do cookie `feedsm-tema` lido no layout). `tests/unit/telas-tema.test.ts` recusa; o e2e conta as violações.
+- Valor visual só pelo bloco `@theme` do handoff, copiado sem mudança na seção A de `app/globals.css` (CT-T01 compara com `docs/11-design/handoff.md`); a seção B repete as variáveis do escuro sob `prefers-color-scheme`. Utilitário do Tailwind (camada `utilities`) vence a classe de `@layer components`: não ponha `contents`, `hidden` ou `flex` numa tag cujo `display` a seção C troca por media query.
+- O `error.tsx` de um segmento não pega o erro do layout do mesmo segmento, e o `notFound()` do layout sobe para a raiz: `app/error.tsx` e `app/not-found.tsx` existem para o Next não mostrar a página padrão (estilo inline, recusado pela CSP). `notFound()` numa página sob `loading.tsx` sai com status 200 e `noindex`.
+- Formulário que chama Server Action e precisa manter o que a pessoa digitou quando o servidor recusa usa `onSubmit` com `preventDefault` e `startTransition(() => despachar(fd))`: com `<form action>`, o React 19 limpa os campos. Função não passa de Server para Client Component: passe o slug e chame `rota()` no cliente.
+- A sessão e a moldura do portal são lidas uma vez por requisição por `sessaoDoPortal` (`React.cache` em `app/(publico)/portais/[portal]/_sessao.ts`), no layout e na página.
+- O e2e (`npm run test:e2e`) faz `next build` com `NEXT_PUBLIC_SUPABASE_URL` do Supabase falso e sobrescreve `.next/`; o cookie de sessão é o do `@supabase/ssr` (`sb-127-auth-token`, `base64-` mais JSON em base64url) com um JWT ES256 assinado pela chave do JWKS falso. Formato novo numa RPC ou tabela lida pelas telas exige o formato no falso (`tests/e2e/supabase-falso.mjs`).
 
 ## Comandos
 
@@ -113,6 +119,7 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
+NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal contra um Supabase falso (spec 0015)
 npm run db:ensaio                # migrações + 2017 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # dezessete provas: cada ataque falha sem a correção que testa
 npm audit --omit=dev --audit-level=critical

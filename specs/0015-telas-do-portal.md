@@ -46,20 +46,20 @@ Princípio: **a tela é casca, a regra está no servidor**. Toda página com ses
 ### Fundação
 
 - **RF-T01** Tokens: `app/globals.css` traz o bloco `@theme` do handoff (seção 1.1) sem mudança de valor, mais o tema escuro por `prefers-color-scheme` quando a pessoa não escolheu (preferência `sistema`), e por `data-tema` no `<html>` quando escolheu (cookie `feedsm-tema`, sem dado pessoal). Nenhum valor solto de cor, espaço, raio, texto ou sombra fora do bloco.
-- **RF-T02** Fontes IBM Plex Sans e Mono (subconjunto Latin1, OFL) servidas pelo próprio app por `next/font/local`; marca e favicon dos SVG de `docs/11-design/marca` copiados para `app/`.
+- **RF-T02** Fontes IBM Plex Sans e Mono (subconjunto Latin1, OFL) servidas pelo próprio app (`public/fontes`, `@font-face` em `app/globals.css`); marca em `public/marca` e favicon em `app/icon.svg` e `app/apple-icon.png`, copiados de `docs/11-design/marca` (desvio 1).
 - **RF-T03** Componentes em `components/ui` (Botao, Campo, Faixa, Etiqueta de estado, Migalhas, Abas por link, Paginacao, EstadoVazio, Esqueleto, Icone) e `components/portal` (cabeçalho e rodapé do portal, cartões de categoria e de item, formulário do item, linha e resumo do carrinho, cartão de solicitação), sem `style` inline.
 - **RF-T04** Acessibilidade: "Ir para o conteúdo", foco no `h1` ao trocar de rota, anel de foco em `:focus-visible`, alvos de 44 px, estado em texto e ícone (nunca só cor), erros ligados ao campo por `aria-describedby` e anunciados.
 
 ### Telas
 
-- **RF-T05** TELA-010 Início do portal (`portal`, `/portais/[portal]`): boas-vindas com o primeiro nome da pessoa, busca (leva à rota de busca, que espera a TELA-012), ações rápidas "Pedir um serviço" e "Relatar um problema", e as categorias do portal com a contagem de serviços visíveis.
+- **RF-T05** TELA-010 Início do portal (`portal`, `/portais/[portal]`): boas-vindas com o primeiro nome da pessoa, a ação rápida "Pedir um serviço" e as categorias do portal com a contagem de serviços visíveis.
 - **RF-T06** TELA-013 Catálogo por categoria (`portal.categoria`, `/portais/[portal]/catalogo/[categoria]`): migalhas, título, descrição, contagem e os cartões dos itens visíveis com prazo previsto e marca de aprovação; estados carregando, vazio e erro.
 - **RF-T07** TELA-014 Item do catálogo (`portal.item`, `/portais/[portal]/itens/[item]`): descrição, formulário gerado da definição vigente (texto, texto longo, número, data, data e hora, escolha única, escolha múltipla, sim ou não, e-mail; usuário, grupo e anexo ficam com aviso), condições de exibição avaliadas no navegador pela mesma porta do domínio, "Sobre este serviço" (prazo e quem recebe) e "Adicionar ao carrinho" pela ação `acrescentarLinha`. Estado de erro de validação com a faixa "Faltam n informações..." e o erro em cada campo, como devolvido pelo servidor. Item fora do alcance ou inexistente: 404.
 - **RF-T08** TELA-015 Carrinho (`portal.carrinho`, `/portais/[portal]/carrinho`): linhas com o serviço, para quem, o resumo das respostas, prazo e marca de aprovação; "Remover" pela ação `removerLinha`; linha indisponível (`disponibilidade_carrinho`) com o aviso e fora do envio; faixa do limite (20 linhas ou 50 itens, P-044); resumo do pedido; comentário opcional (até 1.000 caracteres); "Enviar pedido" pela ação `enviarPedido` com chave de idempotência gerada no servidor por carrinho exibido; estados vazio, enviando (`aria-busy`), erro de envio (faixa crítica e a linha marcada).
 - **RF-T09** TELA-016 Confirmação de envio: estado do carrinho depois do envio, com o número da REQ, os RITM criados e o próximo passo de cada um, e os botões "Acompanhar o pedido" e "Voltar ao início" (SD-053).
 - **RF-T10** TELA-017 Minhas solicitações (`portal.solicitacoes`, `/portais/[portal]/minhas-solicitacoes`): REQ e INC em que a pessoa é solicitante e RITM de que é beneficiária (RF-015), abas Abertas, Concluídas e Todas com contagem, estado em etiqueta, resumo dos itens da REQ por estado, paginação de 20 e estados carregando, vazio e erro. Nunca SCTASK, nota privada, grupo interno nem SLA de tarefa.
-- **RF-T11** Moldura do portal em `app/(publico)/portais/[portal]/layout.tsx`: cabeçalho com marca, navegação (Catálogo, Minhas solicitações; Conhecimento aparece sem link até a tela existir), busca, carrinho com a contagem de linhas, perfil com as iniciais, e rodapé. Abaixo de 768 px, menu em gaveta pelo elemento `<details>` (sem script próprio).
-- **RF-T12** Erros e vazios das rotas: `loading.tsx` (esqueleto), `error.tsx` (mensagem com o id de correlação curto e "Tentar de novo") e `not-found.tsx` no segmento do portal.
+- **RF-T11** Moldura do portal em `app/(publico)/portais/[portal]/layout.tsx`: cabeçalho com marca, navegação (Catálogo, Minhas solicitações), carrinho com a contagem de linhas, as iniciais da pessoa, e rodapé (busca, Conhecimento, sino e menu do perfil: desvio 2). Abaixo de 768 px, menu em gaveta pelo elemento `<details>` (sem script próprio).
+- **RF-T12** Erros e vazios das rotas: `loading.tsx` (esqueleto), `error.tsx` (mensagem com o `digest` do Next e "Tentar de novo") e `not-found.tsx` no segmento do portal e na raiz (desvios 3 e 4).
 
 ### Leitura (sem migração)
 
@@ -138,10 +138,10 @@ Nenhuma migração. Leituras novas sobre tabelas existentes, sob a RLS da sessã
 
 | Caso | Cobre | Tipo | Onde |
 | --- | --- | --- | --- |
-| CT-T01 | Bloco de tema igual ao do handoff; tema escuro por sistema igual ao de `data-tema` | Unitário | `tests/unit/tema-paridade.test.ts` |
-| CT-T02 | Nenhum `style=` nem cor hexadecimal solta em `app/` e `components/` | Unitário | `tests/unit/telas-sem-estilo-solto.test.ts` |
+| CT-T01 | Bloco de tema igual ao do handoff; tema escuro por sistema igual ao de `data-tema` | Unitário | `tests/unit/telas-tema.test.ts` |
+| CT-T02 | Nenhum `style=` nem cor hexadecimal solta em `app/` e `components/` | Unitário | `tests/unit/telas-tema.test.ts` |
 | CT-T03 | Leituras do portal: formato, filtros, contagem, tradução de erro | Unitário | `tests/unit/portal-dados.test.ts` |
-| CT-T04 | Casos de uso do portal com o cliente simulado (sem sessão não lê; entradas inválidas) | Unitário | `tests/unit/portal-casos-de-uso.test.ts` |
+| CT-T04 | Casos de uso do portal com o cliente simulado (sem sessão não lê; entradas inválidas) | Unitário | `tests/unit/portal-dados.test.ts` |
 | CT-T05 | Apresentação pura: estados em texto, resumo do carrinho, resumo dos itens da REQ, faixa de faltas, primeiro nome | Unitário | `tests/unit/portal-apresentacao.test.ts` |
 | CT-T06 | CSP: cabeçalho que bloqueia em produção, Report-Only em desenvolvimento | Unitário | `tests/unit/proxy.test.ts` |
 | CT-T07 | Rotas novas com pasta e `ROTAS_SEM_TELA` coerente | Unitário | `tests/unit/rotas.test.ts` (CT-030) |
@@ -158,7 +158,9 @@ Sem teste unitário de componente: o projeto não tem `jsdom` nem `happy-dom`, e
 
 ## 13. Evidências
 
-Preenchidas ao fim da implementação, na seção "Desvios na implementação".
+- `npm run lint`, `npm run typecheck`, `npm test` (inclui CT-T01 a CT-T07), `npm run test:cobertura` (domínio do portal a 100%) e `npm run build` com as variáveis fictícias da CI.
+- `npm run test:e2e` (CT-T08): 338 verificações, nenhuma falha, nas quatro variantes (1280 e 360, claro e escuro). Capturas de cada tela e estado, inclusive carregando, erro e não encontrado, gravadas na pasta de `E2E_CAPTURAS`.
+- `npm run scan`, `npm run db:ensaio`, `npm run db:ensaio:regressao` e `npm audit --omit=dev --audit-level=critical` sem mudança de resultado (esta spec não tem migração).
 
 ## 14. Questões em aberto
 
@@ -180,7 +182,17 @@ Preenchidas ao fim da implementação, na seção "Desvios na implementação".
 
 ## Desvios na implementação
 
-A preencher.
+1. **Fontes por `@font-face`, não `next/font/local`.** O `next/font` grava um `<style>` sem nonce e a CSP de estilo o recusa; os arquivos woff2 ficam em `public/fontes` com a licença OFL, e o `@font-face` em `app/globals.css` usa `font-display: swap`.
+2. **Moldura reduzida.** Busca, "Conhecimento", sino e menu do perfil não aparecem: as telas deles não existem (TELA-012, 030, 038). O avatar mostra as iniciais sem menu. A ação rápida "Relatar um problema" sai do início (TELA-022 fica na 0016); as rotas `portal.buscar`, `portal.relatar-problema` e `portal.artigos` não foram criadas (CT-030 exige pasta para toda rota).
+3. **Erro mostra `error.digest`, não o id de correlação.** O componente de erro do Next só recebe o `digest`, que liga a página ao log do servidor.
+4. **Erro e 404 também na raiz.** O `error.tsx` de um segmento não pega o erro do layout do mesmo segmento, e o `notFound()` do layout do portal sobe para a raiz. Sem `app/error.tsx` e `app/not-found.tsx`, o Next mostra as páginas padrão, com estilo inline que a CSP recusa (o e2e acusou). As duas páginas da raiz não têm a moldura do portal.
+5. **404 de item com segmento inválido sai com status 200.** O `notFound()` da página roda depois do início do streaming (`loading.tsx`); o Next mantém 200 e acrescenta `noindex` (`dist/docs/app/api-reference/file-conventions/not-found.md`). Portal inexistente continua 404, porque falha no layout, antes do streaming.
+6. **Comentário com 1.000 caracteres na tela**, como o quadro; o servidor aceita 2.000 (spec 0007).
+7. **Sem a marca "Exige aprovação" nos cartões e na linha do carrinho** e sem a linha "N itens passam por aprovação" no resumo: nenhuma leitura de hoje diz se o item exige aprovação (PEND-124).
+8. **Sem "Esvaziar carrinho"**: a ação não existe na spec 0007; a pessoa remove linha por linha.
+9. **Lista de Minhas solicitações com teto de 500 linhas por fonte**, filtrada e paginada em memória (`TETO_DA_LISTA`); acima disso mostra as mais recentes (PEND-125).
+10. **Slug antigo redireciona para o início do portal novo**, não para a mesma subpágina: `portal_por_slug` devolve só o slug.
+11. **Tema pelo cookie `feedsm-tema` sem tela para gravá-lo**: sem cookie vale o sistema; a escolha fica com a tela de perfil.
 
 ## Rastreabilidade com os requisitos de produto
 
