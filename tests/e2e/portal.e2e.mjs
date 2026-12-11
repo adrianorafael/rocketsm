@@ -181,6 +181,7 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: boas-vindas com o primeiro nome`);
   conferir(await visivel(page.getByRole('link', { name: /Acessos e permissões/ })), `${variante.nome}: categoria no início`);
   conferir(!(await page.getByText('Sem itens').count()), `${variante.nome}: categoria sem item visível fica de fora`);
+  conferir(await visivel(page.getByRole('contentinfo').getByRole('link', { name: 'Política de privacidade' })), `${variante.nome}: rodapé com a política de privacidade`);
   await inspecionar(page, '010-inicio', variante);
 
   // TELA-013 categoria.
@@ -225,7 +226,9 @@ async function percorrer(navegador, supabase, variante) {
   supabase.falharProximoEnvio();
   await page.getByLabel('Comentário para a equipe (opcional)').fill('Preciso até sexta.');
   await page.getByRole('button', { name: 'Enviar 1 serviço' }).click();
-  await page.getByText('O pedido não foi enviado e nada foi criado. Corrija a linha marcada e envie de novo.').waitFor();
+  await page.getByText('O pedido não foi enviado e nada foi criado. Remova a linha marcada e peça o serviço de novo pelo catálogo.').waitFor();
+  conferir(await visivel(page.getByText('As respostas desta linha não foram aceitas. Remova a linha e peça o serviço de novo.')), `${variante.nome}: linha marcada diz o que fazer`);
+  conferir(await page.getByRole('link', { name: 'Pedir de novo: Acesso ao sistema financeiro' }).getAttribute('href') === '/portais/ti/itens/10', `${variante.nome}: linha marcada leva ao item`);
   conferir(await page.getByLabel('Comentário para a equipe (opcional)').inputValue() === 'Preciso até sexta.', `${variante.nome}: comentário mantido depois do erro`);
   await inspecionar(page, '015-carrinho-erro-envio', variante);
 
@@ -313,6 +316,9 @@ async function percorrer(navegador, supabase, variante) {
   const naoExiste = await abrir(page, '/portais/nada');
   conferir(naoExiste.status() === 404, `${variante.nome}: portal inexistente dá 404 (${naoExiste.status()})`);
   await inspecionar(page, '000-nao-encontrado', variante);
+  await page.getByRole('link', { name: 'Ir para o início' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: não encontrado tem saída para o início`);
 
   // notFound() da página roda depois do início do streaming (loading.tsx): o
   // Next mantém 200 e acrescenta noindex (dist/docs/app/api-reference/file-conventions/not-found.md).
@@ -331,6 +337,15 @@ async function percorrer(navegador, supabase, variante) {
   await abrir(page, '/portais/quebrado');
   conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar esta página' })), `${variante.nome}: página de erro`);
   await inspecionar(page, '000-erro', variante);
+  await page.getByRole('link', { name: 'Ir para o início' }).click();
+  await page.waitForURL(`${APP}/portais/ti`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: erro da raiz tem saída para o início`);
+
+  // Política de privacidade pelo rodapé (RNF-046, PEND-162).
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Política de privacidade' }).click();
+  await page.waitForURL(`${APP}/politica-de-privacidade`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Política de privacidade' })), `${variante.nome}: página da política de privacidade`);
+  await inspecionar(page, '000-politica-de-privacidade', variante);
 
   // Página de manutenção: fora do portal, sob a mesma CSP.
   await abrir(page, '/manutencao');
@@ -352,6 +367,8 @@ async function semSessao(navegador) {
   const page = await contexto.newPage();
   await page.goto(`${APP}/portais/ti`);
   conferir(new URL(page.url()).pathname === '/entrar', `sem sessão vai para /entrar (${page.url()})`);
+  const politica = await page.goto(`${APP}/politica-de-privacidade`);
+  conferir(politica.status() === 200 && await visivel(page.getByRole('heading', { level: 1, name: 'Política de privacidade' })), `sem sessão abre a política de privacidade (${politica.status()})`);
   await contexto.close();
 }
 

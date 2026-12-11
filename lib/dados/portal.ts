@@ -30,7 +30,7 @@ export type ConsultaDoPortal = PromiseLike<Resposta> & {
  */
 export type ClientePortal = { from(tabela: string): unknown };
 
-type Tabela = 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis';
+type Tabela = 'portais' | 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis';
 
 function consulta(cliente: ClientePortal, nome: Tabela, colunas: string): ConsultaDoPortal {
   return (cliente.from(nome) as { select(c: string): ConsultaDoPortal }).select(colunas);
@@ -50,6 +50,25 @@ async function ler<S extends z.ZodType>(esquema: S, p: () => PromiseLike<Respost
   const v = esquema.safeParse(r.data);
   if (!v.success) throw new FalhaDeDependencia('banco', v.error);
   return v.data;
+}
+
+// ---------------------------------------------------------------------
+// Portal de entrada (`/`, SD-027 reduzida; spec 0015, desvio 16)
+// ---------------------------------------------------------------------
+
+const PortalDeEntrada = z.object({ slug: z.string(), padrao: z.boolean() });
+
+/**
+ * O portal ativo por onde a pessoa entra: o padrão, se ela o alcança; senão o
+ * primeiro por nome (RLS `portais_select`: só os que ela alcança).
+ *
+ * @returns O slug, ou null quando a pessoa não alcança nenhum portal ativo.
+ * @throws FalhaDeDependencia quando o banco falha ou o formato não confere.
+ */
+export async function lerPortalDeEntrada(cliente: ClientePortal): Promise<string | null> {
+  const linhas = await ler(z.array(PortalDeEntrada), () =>
+    consulta(cliente, 'portais', 'slug, padrao').eq('ativo', true).order('padrao', { ascending: false }).order('nome', { ascending: true }).limit(1));
+  return linhas[0]?.slug ?? null;
 }
 
 // ---------------------------------------------------------------------

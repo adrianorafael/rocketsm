@@ -43,6 +43,16 @@ export async function lerMoldura(contexto: ContextoCatalogo, slug: string): Prom
   return sucesso({ portalId: p.id, slug: p.slug, nomePortal: p.nome, nomePessoa: nome ?? '', linhasNoCarrinho: carrinho?.linhas.length ?? 0 });
 }
 
+/**
+ * `/` (SD-027 reduzida, spec 0015, desvio 16): o portal por onde a pessoa
+ * entra, destino das saídas do 404 e do erro da raiz (PEND-164).
+ *
+ * @returns O slug do portal, ou null quando a pessoa não alcança nenhum.
+ */
+export async function lerPortalDeEntrada(contexto: ContextoCatalogo): Promise<string | null> {
+  return contexto.dados.portal.lerPortalDeEntrada();
+}
+
 /** TELA-010: categorias com contagem. */
 export async function lerInicio(contexto: ContextoCatalogo, portalId: number): Promise<CategoriaDoPortal[]> {
   return contexto.dados.portal.lerCategorias(portalId);

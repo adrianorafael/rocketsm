@@ -12,6 +12,9 @@ export type NomeDeRota = keyof typeof ROTAS;
 
 /** Modelos de caminho, no formato das pastas do App Router. */
 export const ROTAS = {
+  // Entrada (SD-027 reduzida, spec 0015, desvio 16) e política de privacidade sem sessão (RNF-046).
+  inicio: '/',
+  'politica-de-privacidade': '/politica-de-privacidade',
   manutencao: '/manutencao',
   'api.saude': '/api/saude',
   'api.interno.tique': '/api/interno/tique',

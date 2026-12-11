@@ -174,6 +174,8 @@ export async function subirSupabaseFalso(porta) {
   const tabelas = {
     GET: {
       perfis: () => [PERFIL],
+      // Portal de entrada de `/` (o padrão primeiro).
+      portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
       itens_carrinho: (f) => linhasDoCarrinho(f),
       categorias_catalogo: (f) => {

@@ -6,7 +6,7 @@ import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { FalhaDeDependencia, sucesso } from '@/lib/dominio/erros';
 import * as portal from '@/lib/dados/portal';
 import {
-  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
+  idDoSegmento, lerCarrinhoParaTela, lerCategoria, lerInicio, lerItem, lerMoldura, lerPortalDeEntrada, lerSolicitacoes, NAO_ENCONTRADO, TAMANHO_DA_PAGINA,
 } from '@/lib/casos-de-uso/portal/telas';
 
 vi.mock('server-only', () => ({}));
@@ -28,6 +28,16 @@ const registro = (id: number, numero: string, tipo: string, estado: string, cria
 });
 
 describe('lib/dados/portal (CT-T03)', () => {
+  test('portal de entrada: ativo, o padrão primeiro, depois por nome; sem portal dá null', async () => {
+    const c = clientePor((op) => (op.tabela === 'portais' ? ok([{ slug: 'ti', padrao: true }]) : undefined));
+    expect(await portal.lerPortalDeEntrada(c)).toBe('ti');
+    const [op] = operacoes(c);
+    expect(op).toMatchObject({ filtros: { ativo: true }, limite: 1 });
+    expect(op!.colunas).toBe('slug, padrao');
+    expect(await portal.lerPortalDeEntrada(clientePor(() => ok([])))).toBeNull();
+    await expect(portal.lerPortalDeEntrada(clientePor(() => ok([{ slug: 1 }])))).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('categorias ativas do portal, na ordem, só as com item visível, e o teto da lista', async () => {
     const c = clientePor((op) => {
       if (op.tabela === 'categorias_catalogo') return ok([categoria(1, 'Acessos', 1), categoria(2, 'Vazia', 2), categoria(3, 'Hardware', 3)]);
@@ -148,6 +158,11 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
     const r = await lerMoldura(ctx(null, null), 'nada');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro.message).toBe(NAO_ENCONTRADO);
+  });
+
+  test('portal de entrada de `/`', async () => {
+    expect(await lerPortalDeEntrada(contexto({ portal: { lerPortalDeEntrada: async () => 'ti' } }))).toBe('ti');
+    expect(await lerPortalDeEntrada(contexto({ portal: { lerPortalDeEntrada: async () => null } }))).toBeNull();
   });
 
   test('início, categoria e item, com segmento inválido como não encontrado', async () => {
