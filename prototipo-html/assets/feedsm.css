@@ -427,6 +427,11 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
 .dia-calendario:last-child { border-right: 0; }
 .cabecalho-dia { display: flex; flex-direction: column; padding: 8px; background: var(--superficie-rebaixada); border-bottom: 1px solid var(--borda-sutil); font-weight: inherit; }
 .evento-calendario { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--estado-informacao-borda); background: var(--estado-informacao-fundo); border-radius: var(--radius-p); color: var(--texto-primario); }
+/* Número da mudança como código, na cor do texto, e o cartão inteiro clicável pelo link
+   esticado (55:16119 e 55:16856, PEND-099). */
+.evento-calendario { position: relative; }
+.evento-calendario a.link-cartao { color: var(--texto-primario); }
+.evento-calendario a.link-cartao::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .evento-calendario.tom-alerta { background: var(--estado-alerta-fundo); border-color: var(--estado-alerta-borda); color: var(--texto-primario); }
 .evento-calendario.tom-critico { background: var(--estado-critico-fundo); border-color: var(--estado-critico-borda); color: var(--texto-primario); }
 .evento-calendario.tracejado { border-style: dashed; }
@@ -636,13 +641,17 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
      segmentos de 44 px; aviso completo com cadeado; botão na largura que sobra. */
   .editor-nota > .editor-topo { flex-direction: column; align-items: stretch; gap: 8px; }
   .editor-nota .segmentado { display: flex; width: 100%; }
-  .editor-nota .segmento { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; justify-content: center; white-space: normal; text-align: center; }
-  .editor-nota .ajuda-editor { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; }
+  .editor-nota > .editor-topo { padding: 8px; }
+  .editor-nota .segmento { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; justify-content: center; text-align: center; padding: 0 4px; gap: 4px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); white-space: nowrap; }
+  .editor-nota .ajuda-editor { display: flex; align-items: flex-start; gap: 8px; padding: 0; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  /* Cabeçalho da nota privada na linha do tempo: o rótulo numa linha, o aviso quebra ao lado (PEND-099). */
+  .nota-privada .faixa-privada > .t-rotulo-m { flex: none; white-space: nowrap; }
   .editor-nota .ajuda-editor > svg { flex: none; margin-top: 2px; }
   .editor-nota .so-movel-texto { display: inline; }
   .editor-nota svg.ic.so-movel-texto { display: block; }
   .editor-nota .atalho-editor { display: none; }
   .editor-nota > .editor-base { flex-wrap: nowrap; }
+  .editor-nota > .editor-base { padding: 8px; gap: 8px; }
   .editor-nota > .editor-base > .botao { flex: 1 1 0; min-width: 0; max-width: 100%; height: auto; min-height: 44px; white-space: normal; justify-content: center; }
   .tabela-admin td > * { justify-self: start; }
   .conteudo-admin [style*="width"], .conteudo-app .campo[style*="width"] { max-width: 100%; }
@@ -651,8 +660,9 @@ th[aria-sort] > .cabecalho-coluna { font-weight: 600; color: var(--texto-primari
   .semana-calendario { display: flex; flex-direction: column; gap: 16px; background: none; border: 0; overflow: visible; min-width: 0; }
   .dia-calendario { border: 0; }
   .dia-calendario:not(:has(.evento-calendario)) { display: none; }
-  .cabecalho-dia { flex-direction: row; gap: 4px; padding: 0 0 8px; background: none; border: 0; }
+  .cabecalho-dia { flex-direction: row; align-items: baseline; gap: 4px; padding: 0 0 8px; background: none; border: 0; }
   .cabecalho-dia > :first-child::after { content: ","; }
-  .cabecalho-dia > span { font-size: var(--text-base); font-weight: 600; color: var(--texto-primario); }
+  .cabecalho-dia > span { font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 600; color: var(--texto-primario); }
   .dia-calendario > ul { padding: 0 !important; }
+  .cabecalho-dia span.so-estreito { display: inline !important; }
 }
