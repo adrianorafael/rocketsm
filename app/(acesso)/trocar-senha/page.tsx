@@ -8,7 +8,7 @@
  */
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { destinoDeVolta, rota } from '@/lib/rotas';
+import { destinoDeVolta, destinoOuInicio } from '@/lib/rotas';
 import { exigirSessao } from '@/lib/sessao';
 import { BotaoSair, CabecalhoDeAcesso } from '@/components/acesso/comum';
 import { FormularioSenhaNova } from '@/components/acesso/formulario-senha-nova';
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Crie a sua senha | FeedSM' };
 export default async function TrocarSenha({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const voltar = destinoDeVolta((await searchParams).voltar);
   const sessao = await exigirSessao({ aceitaTrocaPendente: true, aceitaAal1: true });
-  if (!sessao.autorizacao.trocaDeSenhaPendente) redirect(voltar ?? rota('inicio'));
+  if (!sessao.autorizacao.trocaDeSenhaPendente) redirect(destinoOuInicio(voltar));
   return (
     <>
       <CabecalhoDeAcesso titulo="Crie a sua senha">

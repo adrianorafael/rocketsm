@@ -2,9 +2,13 @@
 /**
  * Formulário de senha nova da TELA-004 (redefinir pelo link, quadros 33:625
  * e 33:702) e da TELA-008 (primeiro acesso, quadros 73:10480 e 73:10585).
- * Spec 0018, RF-E05. A regra aparece antes de digitar; os erros vêm da ação
- * por campo (`senha`, `confirmacao`) e ficam no campo, ligados por
- * `aria-describedby`. Os campos de senha não guardam o valor depois do erro.
+ * Spec 0018, RF-E05. A regra aparece antes de digitar e continua embaixo do
+ * erro (revisão da spec 0018, achado 10: ajuda e placeholders dos quadros
+ * 33:625 e 73:10480); os erros vêm da ação por campo (`senha`,
+ * `confirmacao`) e ficam no campo, ligados por `aria-describedby` junto com
+ * a regra. Os campos de senha não guardam o valor depois do erro. Sem
+ * `maxLength` (achado 11): o navegador cortaria a frase colada sem aviso; o
+ * servidor conta os bytes e responde `senhaLonga` no campo.
  */
 import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
 import { redefinirSenha, trocarSenhaNoPrimeiroAcesso } from '@/app/_acoes/autenticacao';
@@ -12,7 +16,12 @@ import { Botao } from '@/components/ui/botao';
 import { ErroDeCampo } from './comum';
 
 const ACOES = { redefinir: redefinirSenha, primeiro_acesso: trocarSenhaNoPrimeiroAcesso } as const;
-const REGRA = 'Mínimo de 12 caracteres. Uma frase fácil de lembrar é uma boa senha.';
+const REGRA = 'Mínimo de 12 caracteres.';
+/** Placeholders dos quadros: 33:625 (redefinir) e 73:10480 (primeiro acesso). */
+const PLACEHOLDERS = {
+  redefinir: { senha: 'Digite a nova senha', confirmacao: 'Digite a senha de novo' }, // scan-secrets:allow (texto de placeholder)
+  primeiro_acesso: { senha: 'Digite a nova senha', confirmacao: 'Digite de novo' }, // scan-secrets:allow (texto de placeholder)
+} as const;
 
 export function FormularioSenhaNova({ motivo, voltar, botao }: { motivo: keyof typeof ACOES; voltar: string | null; botao: string }) {
   const [estado, despachar, pendente] = useActionState(ACOES[motivo], null);
@@ -46,13 +55,14 @@ export function FormularioSenhaNova({ motivo, voltar, botao }: { motivo: keyof t
           type="password"
           className="controle"
           autoComplete="new-password"
-          maxLength={72}
+          placeholder={PLACEHOLDERS[motivo].senha}
           required
           autoFocus
           aria-invalid={erroSenha ? true : undefined}
-          aria-describedby={erroSenha ? 'erro-senha' : 'regra-senha'} // scan-secrets:allow (ids de elemento, não credencial)
+          aria-describedby={erroSenha ? 'erro-senha regra-senha' : 'regra-senha'} // scan-secrets:allow (ids de elemento, não credencial)
         />
-        {erroSenha ? <ErroDeCampo id="erro-senha" texto={erroSenha} /> : <p className="ajuda" id="regra-senha">{REGRA}</p>}
+        {erroSenha ? <ErroDeCampo id="erro-senha" texto={erroSenha} /> : null}
+        <p className="ajuda" id="regra-senha">{REGRA}</p>
       </div>
       <div className="campo">
         <label className="campo-rotulo" htmlFor="confirmacao">Repetir a nova senha</label>
@@ -62,7 +72,7 @@ export function FormularioSenhaNova({ motivo, voltar, botao }: { motivo: keyof t
           type="password"
           className="controle"
           autoComplete="new-password"
-          maxLength={72}
+          placeholder={PLACEHOLDERS[motivo].confirmacao}
           required
           aria-invalid={erroConfirmacao ? true : undefined}
           aria-describedby={erroConfirmacao ? 'erro-confirmacao' : undefined}

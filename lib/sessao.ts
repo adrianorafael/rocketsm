@@ -37,6 +37,7 @@ import {
   type Exigencia,
   type NivelDeGarantia,
   type Papel,
+  recuperacaoRecente,
 } from '@/lib/dominio/autenticacao';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe, log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { CABECALHO_DO_CAMINHO, comVoltar, destinoDeVolta, rota } from '@/lib/rotas';
@@ -52,6 +53,8 @@ export type Sessao = Requisicao & {
   aal: NivelDeGarantia;
   /** Métodos do claim `amr` validado (por exemplo, 'recovery' na sessão do link de redefinição). */
   metodos: readonly string[];
+  /** Horário do método `recovery` no `amr`, em segundos desde 1970, ou null (revisão da spec 0018, achado 5). */
+  recuperacaoEm: number | null;
   autorizacao: Autorizacao;
   dados: AcessoDados;
 };
@@ -94,6 +97,7 @@ export async function exigirSessao(exigencia: Exigencia = {}): Promise<Sessao> {
     usuarioId: identidade.usuarioId,
     aal: identidade.aal,
     metodos: identidade.metodos,
+    recuperacaoEm: identidade.recuperacaoEm,
     autorizacao: autorizacao!,
     dados,
   };
@@ -139,6 +143,15 @@ export async function exigirNivelMfa(sessao: Sessao): Promise<void> {
 export async function contextoDaRequisicao(): Promise<ContextoAutenticacao> {
   const requisicao = await lerRequisicao();
   return { dados: criarAcessoDados(await criarClienteServidor()), ...requisicao };
+}
+
+/**
+ * Diz se a sessão veio de um link de recuperação aberto há pouco (revisão da
+ * spec 0018, achado 5; `recuperacaoRecente`, prazo P-247). A tela e a ação de
+ * redefinir a senha exigem isto; o relógio é o do servidor.
+ */
+export function sessaoDeRecuperacaoRecente(sessao: Pick<Sessao, 'recuperacaoEm'>): boolean {
+  return recuperacaoRecente(sessao.recuperacaoEm, Math.floor(Date.now() / 1000));
 }
 
 /** Contexto dos casos de uso a partir de uma sessão já aceita. */

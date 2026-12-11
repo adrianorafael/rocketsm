@@ -3,11 +3,13 @@
  * 33:702 e 33:743). A pessoa chega pelo link do e-mail, que
  * `/confirmar-acesso` já trocou por sessão. Exige o que a ação `redefinirSenha`
  * exige: sessão com a troca pendente aceita e o método `recovery` no `amr`
- * validado; outra sessão recebe 403 (a troca comum é do perfil, RF-A09).
+ * validado, usado há menos de 15 minutos (revisão da spec 0018, achado 5;
+ * P-247); outra sessão recebe 403, desenhado por `app/forbidden.tsx` com a
+ * saída para pedir outro link (a troca comum é do perfil, RF-A09).
  */
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
-import { exigirSessao } from '@/lib/sessao';
+import { exigirSessao, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
 import { CabecalhoDeAcesso } from '@/components/acesso/comum';
 import { FormularioSenhaNova } from '@/components/acesso/formulario-senha-nova';
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: 'Criar nova senha | FeedSM' };
 
 export default async function RedefinirSenha() {
   const sessao = await exigirSessao({ aceitaTrocaPendente: true });
-  if (!sessao.metodos.includes('recovery')) forbidden();
+  if (!sessaoDeRecuperacaoRecente(sessao)) forbidden();
   return (
     <>
       <CabecalhoDeAcesso titulo="Criar nova senha">Use pelo menos 12 caracteres. Uma frase fácil de lembrar é uma boa escolha.</CabecalhoDeAcesso>

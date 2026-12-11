@@ -75,6 +75,44 @@ describe('endereço de volta depois de entrar (RF-004; spec 0018, RF-E06, CT-E01
     expect(destinoDeVolta(['/portais/ti'])).toBeNull();
   });
 
+  test('recusa o que só vira outro site depois de normalizado (revisão da 0018, achados 1 e 13)', async () => {
+    const { destinoDeVolta } = await import('@/lib/rotas');
+    for (const ataque of [
+      '/.//evil.example', '/a/..//evil.example', '/%2e%2e//evil.example', '/a/.%2e//evil.example', '/..///evil.example',
+      '/./\\evil.example', '/%2F%2Fevil.example', '/%2f%2fevil.example', '%2F%2Fevil.example', '/%5Cevil.example', '/x/%5c%5cevil',
+      '/.//evil.example/x?voltar=1', '/..//', '/.', '/%2e/', '/\u0085evil', '/x\u009b',
+      '/entrar/', '/entrar//', '/recuperar-acesso/', '/confirmar-acesso/?code=x',
+    ]) {
+      expect(destinoDeVolta(ataque), ataque).toBeNull();
+    }
+  });
+
+  test('unicode não vira barra: o caminho sai codificado e interno', async () => {
+    const { destinoDeVolta } = await import('@/lib/rotas');
+    expect(destinoDeVolta('/\uFF0F\uFF0Fevil.example')).toBe('/%EF%BC%8F%EF%BC%8Fevil.example');
+    expect(destinoDeVolta('/\u3000/evil.example')).toBe('/%E3%80%80/evil.example');
+    expect(destinoDeVolta('/portais/ti/sa\u00fade')).toBe('/portais/ti/sa%C3%BAde');
+  });
+
+  test('é idempotente: aplicar de novo não muda o resultado', async () => {
+    const { destinoDeVolta } = await import('@/lib/rotas');
+    for (const valor of [
+      '/portais/ti/carrinho', '/portais/ti/./x/../carrinho#ancora', '/portais/ti?a=1&b=%2F', '/.//evil.example',
+      '/a/..//evil.example', '/\uFF0Fx', '/redefinir-senha', '/trocar-senha?voltar=%2F.%2F%2Fevil.example', // scan-secrets:allow (caminhos de tela, não credencial)
+    ]) {
+      const uma = destinoDeVolta(valor);
+      expect(destinoDeVolta(uma ?? undefined), valor).toBe(uma);
+      if (uma !== null) expect(uma.startsWith('//'), valor).toBe(false);
+    }
+  });
+
+  test('destinoOuInicio cai no início com qualquer volta recusada', async () => {
+    const { destinoOuInicio } = await import('@/lib/rotas');
+    expect(destinoOuInicio('/portais/ti')).toBe('/portais/ti');
+    expect(destinoOuInicio('/.//evil.example')).toBe('/');
+    expect(destinoOuInicio(null)).toBe('/');
+  });
+
   test('comVoltar acrescenta a volta codificada só quando há volta', async () => {
     const { comVoltar } = await import('@/lib/rotas');
     expect(comVoltar('/entrar', '/portais/ti?a=1&b=2')).toBe('/entrar?voltar=%2Fportais%2Fti%3Fa%3D1%26b%3D2');

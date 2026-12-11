@@ -22,6 +22,30 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.17.2] - 2026-12-11
+
+Correções da revisão das telas da spec 0018 (`docs/11-design/revisao-telas-0018.md`, achados 1 a 5 e 8 a 14). Sem migração.
+
+### Segurança
+- A volta depois de entrar não abre mais outro site: `destinoDeVolta` confere o caminho já normalizado e só aceita ponto fixo, recusa barra codificada, barra invertida e caracteres de controle, e `/trocar-senha` e `/confirmar-segundo-fator` passam pela mesma conferência antes de redirecionar. `/.//evil.example`, `/a/..//evil.example` e `/%2e%2e//evil.example` caem no início (achados 1 e 13).
+- O link do e-mail não se gasta ao ser aberto: `/confirmar-acesso` mostra "Continuar" e a troca por sessão acontece numa Server Action (POST), o que protege o link de leitores de e-mail que abrem endereços sozinhos (achado 4).
+- `/confirmar-acesso` aceita só o link de recuperação: código de convite, link mágico ou OAuth encerra a sessão aberta e volta ao aviso de link inválido (achado 3).
+- Redefinir a senha pede uma sessão aberta pelo link de recuperação nos últimos 15 minutos (`recovery` no `amr` assinado); outra sessão recebe a página "Você não pode abrir esta página" (achado 5).
+- O detalhe do pedido (TELA-018) e Minhas solicitações mostram só pedidos do portal aberto e de que a pessoa é solicitante ou beneficiária (achado 8).
+
+### Adicionado
+- Página 403 em português, com "Pedir um novo link" e "Ir para o início", nas telas de entrada e fora delas, sem estilo inline (achado 2).
+- Aviso na página "Continuar" quando o navegador já tem uma sessão aberta, que o link troca (achado 12).
+
+### Alterado
+- Regra "Mínimo de 12 caracteres." sempre visível abaixo do campo de senha, e os placeholders do quadro (achado 10).
+- O teto da senha é de 72 bytes, o do Auth: "A senha pode ter no máximo 72 caracteres. Letras com acento e símbolos contam como dois ou mais." (achado 11).
+- O aviso de link inválido é lido pelo leitor de tela junto com o campo de E-mail (achado 9).
+
+### Testes
+- CT-E01 com os ataques normalizados, codificados e unicode; CT-E04 e CT-A22 refeitos; sonda do `307 Location` no e2e; o Auth falso conta as verificações do link e conhece um link de recuperação antigo (20 minutos).
+- 82 arquivos e 1542 testes unitários, cobertura a 100%. e2e com 1333 verificações. Ensaio do banco com 2211 verificações (CAT17a a CAT17d: a solicitante não lê a REQ, o RITM nem os itens de outra pessoa); trinta provas de regressão.
+
 ## [0.17.1] - 2026-12-11
 
 Correções dos três achados baixos da reconferência da spec 0017 (`docs/09-seguranca/revisao-spec-0017.md`, seção 6.3, R0017-11 a R0017-13; PEND-188, PEND-189 e PEND-149).

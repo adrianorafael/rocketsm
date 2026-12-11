@@ -23,6 +23,11 @@ const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
 export const SENHA_E2E = 'senha de teste do e2e'; // scan-secrets:allow (fictícia, só no Supabase falso)
 export const CODIGO_TOTP_E2E = '123456';
 export const LINK_DE_RECUPERACAO_E2E = 'e2e-recuperacao';
+/**
+ * Link válido cuja sessão traz o `recovery` no `amr` com 20 minutos de idade
+ * (revisão da spec 0018, achado 5): a troca dá sessão, mas não de recuperação recente.
+ */
+export const LINK_DE_RECUPERACAO_ANTIGO_E2E = 'e2e-recuperacao-antiga';
 const PESSOAS = {
   [USUARIO]: { email: 'carla\u0040e2e.invalid', perfil: PERFIL, mfa: false, origem: 'manual' },
   'e2e00000-0000-4000-8000-000000000002': { email: 'marcos\u0040e2e.invalid', perfil: { nome: 'Marcos Oliveira', nome_exibicao: null }, mfa: true, origem: 'manual' },
@@ -108,11 +113,15 @@ const ESTADO_INICIAL = () => ({
   falharSolicitacoes: false,
   atrasarSolicitacoes: false,
   tarefas: [
-    { id: 9001, numero: 'REQ0001200', tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro e notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: null },
+    { id: 9001, numero: 'REQ0001200', tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro e notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: null, portal_id: 1 },
     { id: 9002, numero: 'RITM0002401', tipo: 'item_requisicao', estado: 'aguardando_aprovacao', titulo: 'Acesso ao sistema financeiro', criado_em: '2026-12-08T13:00:00Z', pai_id: 9001 },
     { id: 9003, numero: 'RITM0002402', tipo: 'item_requisicao', estado: 'em_atendimento', titulo: 'Notebook', criado_em: '2026-12-08T13:00:00Z', pai_id: 9001 },
-    { id: 9004, numero: 'INC0000456', tipo: 'incidente', estado: 'em_atendimento', titulo: 'Impressora do 3º andar não imprime', criado_em: '2026-12-09T09:30:00Z', pai_id: null },
-    { id: 9005, numero: 'REQ0001100', tipo: 'requisicao', estado: 'concluida', titulo: 'Monitor adicional', criado_em: '2026-11-20T10:00:00Z', pai_id: null },
+    { id: 9004, numero: 'INC0000456', tipo: 'incidente', estado: 'em_atendimento', titulo: 'Impressora do 3º andar não imprime', criado_em: '2026-12-09T09:30:00Z', pai_id: null, portal_id: 1 },
+    { id: 9005, numero: 'REQ0001100', tipo: 'requisicao', estado: 'concluida', titulo: 'Monitor adicional', criado_em: '2026-11-20T10:00:00Z', pai_id: null, portal_id: 1 },
+    // Revisão da spec 0018, achado 8: REQ da Carla pedida em outro portal (não aparece nem abre em `ti`)
+    // e REQ de outra pessoa que a RLS mostraria a um atendente (não abre em Minhas solicitações).
+    { id: 9006, numero: 'REQ0001050', tipo: 'requisicao', estado: 'aberta', titulo: 'Pedido de outro portal', criado_em: '2026-11-10T10:00:00Z', pai_id: null, portal_id: 2 },
+    { id: 9007, numero: 'REQ0001060', tipo: 'requisicao', estado: 'aberta', titulo: 'Pedido de outra pessoa', criado_em: '2026-11-11T10:00:00Z', pai_id: null, portal_id: 1, solicitante_id: 'e2e00000-0000-4000-8000-000000000002' },
   ],
 });
 
@@ -142,19 +151,22 @@ export async function subirSupabaseFalso(porta) {
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
   let estado = ESTADO_INICIAL();
 
-  function token(sub = USUARIO, aal = 'aal1', metodo = 'password') {
+  // Chamadas ao /verify (o link do e-mail), para o e2e provar que o GET de /confirmar-acesso não gasta o link.
+  let verificacoesDoLink = 0;
+
+  function token(sub = USUARIO, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
     const agora = Math.floor(Date.now() / 1000);
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
       sub, role: 'authenticated', aud: 'authenticated', aal,
-      amr: [{ method: metodo, timestamp: agora }],
+      amr: [{ method: metodo, timestamp: desde }],
       iat: agora, exp: agora + 6 * 3600, session_id: randomUUID(),
     }));
     const assinatura = sign('sha256', Buffer.from(`${cabecalho}.${corpo}`), { key: privateKey, dsaEncoding: 'ieee-p1363' });
     return `${cabecalho}.${corpo}.${base64url(assinatura)}`;
   }
 
-  // Renovação: o refresh token devolve a mesma identidade (sub, aal, método).
+  // Renovação: o refresh token devolve a mesma identidade (sub, aal, método e o horário do método, como o Auth).
   const renovacoes = new Map();
 
   function usuarioDoAuth(sub) {
@@ -162,11 +174,11 @@ export async function subirSupabaseFalso(porta) {
       factors: PESSOAS[sub].mfa ? [{ id: 'f1', factor_type: 'totp', status: 'verified', friendly_name: 'Autenticador', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }] : [] };
   }
 
-  function sessaoPara(sub, aal = 'aal1', metodo = 'password') {
+  function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
     const agora = Math.floor(Date.now() / 1000);
     const renovacao = randomUUID();
-    renovacoes.set(renovacao, { sub, aal, metodo });
-    return { access_token: token(sub, aal, metodo), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
+    renovacoes.set(renovacao, { sub, aal, metodo, desde });
+    return { access_token: token(sub, aal, metodo, desde), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
   }
 
   /** O `sub` do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
@@ -194,7 +206,7 @@ export async function subirSupabaseFalso(porta) {
     if (req.method === 'POST' && caminho === '/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       const r = renovacoes.get(corpo.refresh_token);
       if (!r) throw ERRO_AUTH(400, 'refresh_token_not_found');
-      return [200, sessaoPara(r.sub, r.aal, r.metodo)];
+      return [200, sessaoPara(r.sub, r.aal, r.metodo, r.desde)];
     }
     if (caminho === '/user' && sub && PESSOAS[sub]) return [200, usuarioDoAuth(sub)];
     if (req.method === 'POST' && caminho === '/factors/f1/challenge' && sub) return [200, { id: 'desafio-e2e', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }];
@@ -204,6 +216,10 @@ export async function subirSupabaseFalso(porta) {
     }
     if (req.method === 'POST' && caminho === '/recover') return [200, {}];
     if (req.method === 'POST' && caminho === '/verify') {
+      verificacoesDoLink += 1;
+      if (corpo.type === 'recovery' && corpo.token_hash === LINK_DE_RECUPERACAO_ANTIGO_E2E) {
+        return [200, sessaoPara(USUARIO, 'aal1', 'recovery', Math.floor(Date.now() / 1000) - 20 * 60)];
+      }
       if (corpo.type !== 'recovery' || corpo.token_hash !== LINK_DE_RECUPERACAO_E2E) throw ERRO_AUTH(403, 'otp_expired');
       return [200, sessaoPara(USUARIO, 'aal1', 'recovery')];
     }
@@ -251,7 +267,7 @@ export async function subirSupabaseFalso(porta) {
       }
       if (disponiveis.length === 0) throw { status: 403, corpo: { code: '42501', message: 'nenhuma', details: null, hint: null } };
       estado.pedidosEnviados += 1;
-      const req = { id: 9100 + estado.pedidosEnviados, numero: `REQ000130${estado.pedidosEnviados}`, tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro', criado_em: new Date().toISOString(), pai_id: null };
+      const req = { id: 9100 + estado.pedidosEnviados, numero: `REQ000130${estado.pedidosEnviados}`, tipo: 'requisicao', estado: 'aberta', titulo: 'Acesso ao sistema financeiro', criado_em: new Date().toISOString(), pai_id: null, portal_id: 1 };
       const itens = disponiveis.map((l, i) => ({
         id: req.id * 10 + i, numero: `RITM000250${i + 1}`, tipo: 'item_requisicao', estado: 'aguardando_aprovacao',
         titulo: ITENS.find((x) => x.id === l.item_catalogo_id).nome, criado_em: req.criado_em, pai_id: req.id,
@@ -291,10 +307,17 @@ export async function subirSupabaseFalso(porta) {
       tarefas: (f, _corpo, sub) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
-        // TELA-018: a REQ pelo número (só a da Carla, como a RLS) e os itens dela.
-        if (f.eq.numero) return estado.tarefas.filter((t) => t.numero === f.eq.numero && t.tipo === f.eq.tipo && sub === USUARIO).map((t) => ({ ...t, solicitante_id: USUARIO }));
+        // TELA-018: a REQ pelo número e pelo portal (a RLS do falso deixa a Carla ler também a
+        // REQ0001060, como a de um atendente) e os itens dela.
+        if (f.eq.numero) {
+          return estado.tarefas
+            .filter((t) => t.numero === f.eq.numero && t.tipo === f.eq.tipo && sub === USUARIO && (f.eq.portal_id === undefined || String(t.portal_id) === f.eq.portal_id))
+            .map((t) => ({ id: t.id, numero: t.numero, tipo: t.tipo, estado: t.estado, titulo: t.titulo, criado_em: t.criado_em, pai_id: t.pai_id, solicitante_id: t.solicitante_id ?? USUARIO }));
+        }
         if (f.eq.pai_id) return estado.tarefas.filter((t) => String(t.pai_id) === f.eq.pai_id && t.tipo === f.eq.tipo).sort((a, b) => a.numero.localeCompare(b.numero)).map(({ id, numero, estado: e, titulo }) => ({ id, numero, estado: e, titulo }));
-        return estado.tarefas.filter((t) => (f.in.tipo ?? []).includes(t.tipo));
+        return estado.tarefas
+          .filter((t) => (f.in.tipo ?? []).includes(t.tipo) && (f.eq.solicitante_id === undefined || (t.solicitante_id ?? USUARIO) === f.eq.solicitante_id))
+          .map((t) => ({ id: t.id, numero: t.numero, tipo: t.tipo, estado: t.estado, titulo: t.titulo, criado_em: t.criado_em, pai_id: t.pai_id, portal_id: t.portal_id ?? null }));
       },
       // Beneficiário dos itens (TELA-018): o RITM0002402 é de outra pessoa.
       itens_requisicao: (f) => (f.in.id ?? []).map((id) => {
@@ -385,6 +408,8 @@ export async function subirSupabaseFalso(porta) {
     reiniciar() {
       estado = ESTADO_INICIAL();
     },
+    /** Quantas vezes o link do e-mail foi verificado no Auth (`POST /verify`). */
+    verificacoesDoLink: () => verificacoesDoLink,
     /** Minhas solicitações sem nenhum registro, para o estado vazio. */
     esvaziarRegistros() {
       estado.tarefas = [];

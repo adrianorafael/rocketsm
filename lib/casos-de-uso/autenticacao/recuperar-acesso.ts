@@ -16,7 +16,8 @@ const NEUTRA: EstadoDoFormulario = { ok: true, mensagem: MENSAGENS.recuperacaoNe
 /**
  * @param contexto - Dados, correlação e IP.
  * @param entrada - E-mail validado.
- * @param destino - URL absoluta de /redefinir-senha (precisa estar nas Redirect URLs do Auth).
+ * @param destino - URL absoluta de /confirmar-acesso, que troca o link por sessão e segue para
+ *   /redefinir-senha (spec 0018, RF-E08; precisa estar nas Redirect URLs do Auth).
  * @returns A resposta neutra, sempre.
  */
 export async function recuperarAcesso(

@@ -19,6 +19,10 @@ import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 /** Mensagem única para portal, categoria e item fora do alcance (inexistente e invisível são iguais). */
 export const NAO_ENCONTRADO = 'Esta página não existe ou não está disponível para você.';
 
+/** Título e texto do 403 (`app/forbidden.tsx` e `app/(acesso)/forbidden.tsx`; revisão da spec 0018, achado 2). */
+export const TITULO_DO_403 = 'Você não pode abrir esta página';
+export const TEXTO_DO_403 = 'Se você chegou aqui pelo link de criar a senha, ele não vale mais: peça um novo. Se não, volte ao início.';
+
 /** Id numérico de um segmento de rota; o resto é "não encontrado" (divergência 1 da spec). */
 export function idDoSegmento(segmento: string): number | null {
   return /^[1-9]\d{0,17}$/.test(segmento) ? Number(segmento) : null;
@@ -150,8 +154,8 @@ export type SolicitacoesParaTela = {
  * TELA-017: filtro, contagem por aba, página de 20 e o resumo dos itens de
  * cada REQ. Página além da última volta para a última.
  */
-export async function lerSolicitacoes(contexto: ContextoCatalogo, filtro: FiltroDeSolicitacoes, pagina: number): Promise<SolicitacoesParaTela> {
-  const todos = await contexto.dados.portal.lerMinhasSolicitacoes(contexto.usuarioId);
+export async function lerSolicitacoes(contexto: ContextoCatalogo, filtro: FiltroDeSolicitacoes, pagina: number, portalId: number): Promise<SolicitacoesParaTela> {
+  const todos = await contexto.dados.portal.lerMinhasSolicitacoes(contexto.usuarioId, portalId);
   const contagem = {
     abertas: todos.filter((r) => passaNoFiltro(r.estado, 'abertas')).length,
     concluidas: todos.filter((r) => passaNoFiltro(r.estado, 'concluidas')).length,
@@ -195,16 +199,24 @@ export type PedidoParaTela = {
 
 /**
  * TELA-018 só de leitura (spec 0018, RF-E12): a REQ, os itens com estado e
- * para quem, e o resumo. Número que não é de REQ, ou REQ que a RLS esconde,
- * dá a mesma resposta de não encontrado (RN-006).
+ * para quem, e o resumo. "Minhas solicitações" mostra só o que é da pessoa
+ * (revisão da spec 0018, achado 8): a REQ precisa ser deste portal e a
+ * pessoa, a solicitante ou a beneficiária de algum item, como a lista. A REQ
+ * que a RLS mostra a atendente, gestor, administrador ou auditor fica para o
+ * espaço de trabalho deles. Número que não é de REQ, REQ que a RLS esconde,
+ * de outro portal ou de outra pessoa dão a mesma resposta de não encontrado
+ * (RN-006).
  *
  * @param nomePessoa - Nome da moldura, para "Carla Mendes (você)".
+ * @param portalId - O portal da moldura.
  */
-export async function lerPedidoParaTela(contexto: ContextoCatalogo, numero: string, nomePessoa: string): Promise<Resultado<PedidoParaTela>> {
+export async function lerPedidoParaTela(contexto: ContextoCatalogo, numero: string, nomePessoa: string, portalId: number): Promise<Resultado<PedidoParaTela>> {
   if (!NUMERO_DE_PEDIDO.test(numero)) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
-  const lido = await contexto.dados.portal.lerPedido(numero);
+  const lido = await contexto.dados.portal.lerPedido(numero, portalId);
   if (!lido) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
   const { pedido, itens } = lido;
+  const daPessoa = pedido.solicitanteId === contexto.usuarioId || itens.some((i) => i.beneficiarioId === contexto.usuarioId);
+  if (!daPessoa) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
   return sucesso({
     numero: pedido.numero,
     estado: pedido.estado,

@@ -43,7 +43,7 @@ export default async function DetalheDaSolicitacao({ params }: Parametros) {
     );
   }
 
-  const r = await lerPedidoParaTela(contexto, numero, moldura.nomePessoa);
+  const r = await lerPedidoParaTela(contexto, numero, moldura.nomePessoa, moldura.portalId);
   if (!r.ok) notFound();
   const p = r.valor;
   return (

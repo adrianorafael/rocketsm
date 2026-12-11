@@ -17,6 +17,7 @@
  * linha de base §4), mantida sem `allowedOrigins`.
  */
 import { forbidden, redirect } from 'next/navigation';
+import { confirmarAcesso as casoConfirmar } from '@/lib/casos-de-uso/autenticacao/confirmar-acesso';
 import { definirSenha } from '@/lib/casos-de-uso/autenticacao/definir-senha';
 import { sair as casoSair, sairDosOutrosDispositivos as casoSairDosOutros } from '@/lib/casos-de-uso/autenticacao/encerrar-sessoes';
 import { entrar as casoEntrar } from '@/lib/casos-de-uso/autenticacao/entrar';
@@ -32,8 +33,8 @@ import {
   type EstadoDoFormulario,
 } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
-import { destinoDeVolta, rota, urlAbsoluta } from '@/lib/rotas';
-import { contextoDaRequisicao, contextoDaSessao, exigirSessao } from '@/lib/sessao';
+import { destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
+import { contextoDaRequisicao, contextoDaSessao, exigirSessao, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
 
 /** Valor de um campo do formulário como texto; arquivo ou ausente vira undefined (o Zod recusa). */
 function campo(formulario: FormData, nome: string): string | undefined {
@@ -43,7 +44,7 @@ function campo(formulario: FormData, nome: string): string | undefined {
 
 /** Destino depois do sucesso: a volta conferida, ou o início (RF-004). */
 function destino(formulario: FormData): string {
-  return destinoDeVolta(campo(formulario, 'voltar')) ?? rota('inicio');
+  return destinoOuInicio(campo(formulario, 'voltar'));
 }
 
 /**
@@ -81,13 +82,26 @@ export async function recuperarAcesso(_anterior: EstadoDoFormulario | null, form
 }
 
 /**
+ * Trocar o link de recuperação por sessão (spec 0018, RF-E08), no POST do
+ * botão "Continuar" de `/confirmar-acesso`: o GET do link não gasta nada
+ * (revisão da spec 0018, achado 4), e a Server Action tem a conferência de
+ * Origin do Next. Os destinos são fixos do mapa.
+ */
+export async function confirmarAcesso(formulario: FormData): Promise<void> {
+  const link = { codigo: campo(formulario, 'code') ?? null, tokenHash: campo(formulario, 'token_hash') ?? null, tipo: campo(formulario, 'type') ?? null };
+  const confirmado = await casoConfirmar(await contextoDaRequisicao(), link, Math.floor(Date.now() / 1000));
+  redirect(confirmado ? rota('redefinir-senha') : `${rota('recuperar-acesso')}?link=invalido`);
+}
+
+/**
  * Redefinir a senha pela sessão do link de recuperação (RN-509). Só aceita
- * sessão com o método 'recovery' no claim `amr` validado; outra sessão
+ * sessão com o método 'recovery' no claim `amr` validado e usado há menos
+ * de 15 minutos (revisão da spec 0018, achado 5; P-247); outra sessão
  * recebe 403 (troca comum fica em /meu-perfil/seguranca, com a senha atual).
  */
 export async function redefinirSenha(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   const sessao = await exigirSessao({ aceitaTrocaPendente: true });
-  if (!sessao.metodos.includes('recovery')) forbidden();
+  if (!sessaoDeRecuperacaoRecente(sessao)) forbidden();
   const r = EsquemaSenhaNova.safeParse({ senha: campo(formulario, 'senha'), confirmacao: campo(formulario, 'confirmacao') });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
   const resultado = await definirSenha(contextoDaSessao(sessao), r.data, 'recuperacao');

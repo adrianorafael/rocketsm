@@ -610,5 +610,32 @@ select teste.ok('CAT16c resumo das irmas traz numero, grupo e estado, sem nota',
      where pai_id = current_setting('cat.ritm_b')::bigint and titulo = 'Liberar rede'))) = 4);
 reset role;
 
+-- ---------------------------------------------------------------------
+-- Pedido de outra pessoa pelo número (revisão da spec 0018, achado 8):
+-- a TELA-018 lê a REQ pelo número sob a RLS da sessão. Solicitante comum
+-- (sem papel de atendimento e sem hierarquia entre Ana e Helena) não lê a
+-- REQ de outra pessoa, nem os RITM nem os beneficiários dela. Os gêmeos
+-- provam que cada uma lê a própria (a verificação não passa no vazio).
+-- ---------------------------------------------------------------------
+select set_config('cat.num_req1', (select numero from public.tarefas where id = current_setting('cat.req1')::bigint), false);
+select set_config('cat.num_req_hel', (select numero from public.tarefas where id = current_setting('cat.req_hel')::bigint), false);
+select teste.como(:'helena'); set role authenticated;
+select teste.ok('CAT17a solicitante nao le a REQ de outra pessoa pelo numero',
+  (select count(*) from public.tarefas where numero = current_setting('cat.num_req1') and tipo = 'requisicao') = 0);
+select teste.ok('CAT17b nem os RITM dela, nem os beneficiarios',
+  (select count(*) from public.tarefas where pai_id = current_setting('cat.req1')::bigint) = 0
+  and (select count(*) from public.itens_requisicao ir
+        where ir.id in (select t.id from public.tarefas t where t.pai_id = current_setting('cat.req1')::bigint)) = 0);
+select teste.ok('CAT17c gemeo: a solicitante le a propria REQ pelo numero, com os RITM',
+  (select count(*) from public.tarefas where numero = current_setting('cat.num_req_hel') and tipo = 'requisicao') = 1
+  and (select count(*) from public.tarefas where pai_id = current_setting('cat.req_hel')::bigint and tipo = 'item_requisicao') > 0);
+reset role;
+select teste.como(:'ana'); set role authenticated;
+select teste.ok('CAT17d e o contrario: Ana nao le a REQ da Helena pelo numero',
+  (select count(*) from public.tarefas where numero = current_setting('cat.num_req_hel')) = 0
+  and (select count(*) from public.tarefas where numero = current_setting('cat.num_req1')) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+
 select 'RESULTADO', count(*), count(*) filter (where ok), count(*) filter (where not ok) from teste.r where nome like 'CAT%';
 select 'FALHOU', nome, obs from teste.r where nome like 'CAT%' and not ok order by n;

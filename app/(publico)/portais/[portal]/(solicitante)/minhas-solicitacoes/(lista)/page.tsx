@@ -27,7 +27,7 @@ export default async function MinhasSolicitacoes({ params, searchParams }: {
   const [{ portal }, busca] = await Promise.all([params, searchParams]);
   const { contexto, moldura } = await sessaoDoPortal(portal);
   const filtro = filtroDe(busca.filtro);
-  const s = await lerSolicitacoes(contexto, filtro, paginaDe(busca.pagina));
+  const s = await lerSolicitacoes(contexto, filtro, paginaDe(busca.pagina), moldura.portalId);
   const base = rota('portal.solicitacoes', { portal: moldura.slug });
   return (
     <>

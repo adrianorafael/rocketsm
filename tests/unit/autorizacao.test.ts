@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';
 import { chamadasDe, criarClienteFalso, USUARIO, type ConfiguracaoFalsa } from './apoio/supabase-falso';
-import { decidirAcesso, nivelDoClaim, type Autorizacao } from '@/lib/dominio/autenticacao';
+import { decidirAcesso, nivelDoClaim, PRAZO_DA_RECUPERACAO_SEGUNDOS, recuperacaoRecente, type Autorizacao } from '@/lib/dominio/autenticacao';
 
 vi.mock('server-only', () => ({}));
 
@@ -204,5 +204,28 @@ describe('redirecionamento, 403 e o 404 de /administracao (P-035, P-051, RN-532)
   test('a senha pendente vem antes do segundo fator (RN-508, RN-547)', () => {
     const d = decidirAcesso({ ...AUTORIZACAO, trocaDeSenhaPendente: true, origem: 'seed', mfaExigido: true }, 'aal1', false);
     expect(d).toEqual({ tipo: 'redirecionar', destino: 'aceitar-convite' });
+  });
+});
+
+describe('sessão do link de recuperação recente (revisão da spec 0018, achado 5; P-247)', () => {
+  const AGORA = 2_000_000_000;
+
+  test('vale só com o horário do recovery dentro de 15 minutos, com folga de 60 s para o relógio adiantado', () => {
+    expect(PRAZO_DA_RECUPERACAO_SEGUNDOS).toBe(900);
+    expect(recuperacaoRecente(AGORA, AGORA)).toBe(true);
+    expect(recuperacaoRecente(AGORA - 900, AGORA)).toBe(true);
+    expect(recuperacaoRecente(AGORA - 901, AGORA)).toBe(false);
+    expect(recuperacaoRecente(AGORA + 60, AGORA)).toBe(true);
+    expect(recuperacaoRecente(AGORA + 61, AGORA)).toBe(false);
+    expect(recuperacaoRecente(null, AGORA)).toBe(false);
+  });
+
+  test('o horário vem do amr com horário; o formato só com nomes e entradas estranhas não valem', async () => {
+    const { recuperacaoDoClaim } = await import('@/lib/dados/autenticacao');
+    expect(recuperacaoDoClaim([{ method: 'password', timestamp: 5 }, { method: 'recovery', timestamp: 7 }, { method: 'recovery', timestamp: 9 }])).toBe(9);
+    expect(recuperacaoDoClaim(['recovery'])).toBeNull();
+    expect(recuperacaoDoClaim([{ method: 'recovery', timestamp: '9' }, { method: 'recovery', timestamp: Number.NaN }, null, 3])).toBeNull();
+    expect(recuperacaoDoClaim('recovery')).toBeNull();
+    expect(recuperacaoDoClaim([{ method: 'recovery', timestamp: 4 }, { method: 'recovery', timestamp: 2 }])).toBe(4);
   });
 });

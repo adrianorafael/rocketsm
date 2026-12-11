@@ -102,6 +102,36 @@ export function nivelDoClaim(aal: unknown): NivelDeGarantia {
 }
 
 // ---------------------------------------------------------------------
+// Sessão do link de recuperação (revisão da spec 0018, achado 5)
+// ---------------------------------------------------------------------
+
+/**
+ * Prazo para criar a senha nova depois de abrir o link de recuperação, em
+ * segundos (proposta P-247). Cobre o segundo fator de quem tem MFA exigido e
+ * uma pausa curta; depois dele, a sessão continua valendo como login, mas não
+ * troca a senha sem a atual: a pessoa pede outro link.
+ */
+export const PRAZO_DA_RECUPERACAO_SEGUNDOS = 15 * 60;
+
+/** Folga para o relógio do Auth adiantado em relação ao do servidor, em segundos. */
+export const TOLERANCIA_DO_RELOGIO_SEGUNDOS = 60;
+
+/**
+ * Diz se a sessão veio de um link de recuperação usado há pouco: o método
+ * `recovery` do claim `amr` com horário dentro do prazo. Sem horário (claim
+ * sem o método ou no formato só com nomes), ou com horário no futuro além da
+ * folga, não vale (falha fechada).
+ *
+ * @param recuperacaoEm - Horário do método `recovery`, em segundos desde 1970, ou null.
+ * @param agoraSegundos - Relógio do servidor, em segundos desde 1970 (injetado).
+ */
+export function recuperacaoRecente(recuperacaoEm: number | null, agoraSegundos: number): boolean {
+  if (recuperacaoEm === null) return false;
+  if (recuperacaoEm > agoraSegundos + TOLERANCIA_DO_RELOGIO_SEGUNDOS) return false;
+  return agoraSegundos - recuperacaoEm <= PRAZO_DA_RECUPERACAO_SEGUNDOS;
+}
+
+// ---------------------------------------------------------------------
 // Limites de taxa (CTRL-009, seção 5; RN-500, RN-509; SD-087)
 // ---------------------------------------------------------------------
 
@@ -147,7 +177,8 @@ export const MENSAGENS = {
   emailInvalido: 'Informe um e-mail válido.',
   senhaObrigatoria: 'Informe a senha.',
   senhaCurta: 'A senha precisa ter pelo menos 12 caracteres.',
-  senhaLonga: 'A senha pode ter no máximo 72 caracteres.',
+  // Revisão da spec 0018, achado 11: o limite do bcrypt conta bytes, não letras.
+  senhaLonga: 'A senha pode ter no máximo 72 caracteres. Letras com acento e símbolos contam como dois ou mais.',
   senhasDiferentes: 'As duas senhas precisam ser iguais.',
   senhaIgualAnterior: 'Escolha uma senha diferente da anterior.',
   // weak_password do Auth: com a proteção contra senhas vazadas ligada (plano Pro), RN-500.
@@ -172,12 +203,25 @@ const Email = z
   .max(254, MENSAGENS.emailInvalido)
   .pipe(z.email({ error: MENSAGENS.emailInvalido }));
 
+/** Teto da senha nova em bytes UTF-8: o limite do bcrypt (P-251 proposta). */
+export const TETO_DA_SENHA_EM_BYTES = 72;
+
+/** Tamanho de um texto em bytes UTF-8. */
+export function bytesUtf8(texto: string): number {
+  return new TextEncoder().encode(texto).length;
+}
+
 /**
- * Senha nova: 12 a 72 caracteres, sem regra de composição (RN-500). O teto de
- * 72 é o limite do bcrypt citado pela skill; o limite exato do Auth fica a
- * verificar na spec 0003.
+ * Senha nova: pelo menos 12 caracteres e até 72 bytes UTF-8, sem regra de
+ * composição (RN-500). O teto é o limite do bcrypt citado pela skill, que
+ * conta bytes: 72 letras acentuadas passam dele (revisão da spec 0018,
+ * achado 11). O campo da tela não corta o que foi colado: quem passa recebe
+ * `senhaLonga` no campo. O limite exato do Auth fica a verificar (spec 0003).
  */
-const SenhaNova = z.string({ error: MENSAGENS.senhaCurta }).min(12, MENSAGENS.senhaCurta).max(72, MENSAGENS.senhaLonga);
+const SenhaNova = z
+  .string({ error: MENSAGENS.senhaCurta })
+  .min(12, MENSAGENS.senhaCurta)
+  .refine((senha) => bytesUtf8(senha) <= TETO_DA_SENHA_EM_BYTES, MENSAGENS.senhaLonga);
 
 export const EsquemaEntrar = z.object({
   email: Email,

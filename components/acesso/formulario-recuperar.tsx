@@ -4,6 +4,9 @@
  * Um campo e um botão; depois do envio, sempre o estado "link enviado", com
  * qualquer e-mail de formato válido (a ação responde igual, exista ou não a
  * conta: RN-509, CTRL-026). O foco vai para o título da confirmação.
+ * Com o link inválido, a faixa fica ligada ao campo E-mail por
+ * `aria-describedby` (revisão da spec 0018, achado 9): a região viva que já
+ * está na página ao carregar não é anunciada, e o foco vai direto ao campo.
  */
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -60,7 +63,7 @@ export function FormularioRecuperar({ entrarHref, linkInvalido }: { entrarHref: 
   return (
     <>
       <CabecalhoDeAcesso titulo="Recuperar acesso">Informe o seu e-mail. Se ele estiver cadastrado, enviaremos um link para criar uma nova senha.</CabecalhoDeAcesso>
-      {linkInvalido ? <Faixa tom="alerta">O link para criar a senha não vale mais. Peça um novo abaixo.</Faixa> : null}
+      {linkInvalido ? <Faixa tom="alerta" id="aviso-link">O link para criar a senha não vale mais. Peça um novo abaixo.</Faixa> : null}
       <form className="flex flex-col gap-5" noValidate onSubmit={aoEnviar} aria-label="Recuperar acesso">
         <div className="campo">
           <label className="campo-rotulo" htmlFor="email">E-mail</label>
@@ -76,7 +79,7 @@ export function FormularioRecuperar({ entrarHref, linkInvalido }: { entrarHref: 
             required
             autoFocus
             aria-invalid={erro ? true : undefined}
-            aria-describedby={erro ? 'erro-email' : undefined}
+            aria-describedby={[erro ? 'erro-email' : null, linkInvalido ? 'aviso-link' : null].filter(Boolean).join(' ') || undefined}
           />
           {erro ? <ErroDeCampo id="erro-email" texto={erro} /> : null}
         </div>

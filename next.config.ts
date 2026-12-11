@@ -51,6 +51,8 @@ const nextConfig: NextConfig = {
   },
 
   // SD-064: nomes antigos com 301 para os canônicos (rotas-e-urls.md §3).
+  // /confirmar-acesso trocou o Route Handler por página com Server Action na
+  // 0.17.2 (spec 0018, item 4 da revisão), na mesma URL: não pede 301.
   async redirects() {
     return [
       { source: '/portal/:slug*', destination: '/portais/:slug*', statusCode: 301 },

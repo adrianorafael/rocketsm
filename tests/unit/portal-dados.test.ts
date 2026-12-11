@@ -93,17 +93,26 @@ describe('lib/dados/portal (CT-T03)', () => {
     expect(operacoes(c)[0]!.filtros).toEqual({ carrinho_id: 5 });
   });
 
-  test('minhas solicitações: REQ e INC próprios, RITM só de pedido de outra pessoa, mais recentes primeiro', async () => {
+  test('minhas solicitações: REQ do portal e INC próprios, RITM só de pedido de outra pessoa, mais recentes primeiro (achado 8)', async () => {
     const c = clientePor((op) => {
-      if (op.tabela === 'tarefas') return ok([registro(1, 'REQ0000001', 'requisicao', 'aberta', '2026-12-01T10:00:00Z'), registro(2, 'INC0000002', 'incidente', 'novo', '2026-12-03T10:00:00Z')]);
+      if (op.tabela === 'tarefas') {
+        return ok([
+          { ...registro(1, 'REQ0000001', 'requisicao', 'aberta', '2026-12-01T10:00:00Z'), portal_id: 7 },
+          { ...registro(2, 'INC0000002', 'incidente', 'novo', '2026-12-03T10:00:00Z'), portal_id: 8 },
+          { ...registro(7, 'REQ0000007', 'requisicao', 'aberta', '2026-12-05T10:00:00Z'), portal_id: 8 },
+          { ...registro(8, 'REQ0000008', 'requisicao', 'aberta', '2026-12-05T10:00:00Z'), portal_id: null },
+        ]);
+      }
       return ok([
         { id: 1, tarefas: { ...registro(3, 'RITM0000003', 'item_requisicao', 'novo', '2026-12-02T10:00:00Z', 1), solicitante_id: USUARIO } },
         { id: 2, tarefas: { ...registro(4, 'RITM0000004', 'item_requisicao', 'novo', '2026-12-04T10:00:00Z', 99), solicitante_id: 'outra' } },
         { id: 3, tarefas: { ...registro(5, 'RITM0000005', 'item_requisicao', 'novo', '2026-12-01T10:00:00Z', null), solicitante_id: 'outra' } },
         { id: 4, tarefas: { ...registro(6, 'RITM0000006', 'item_requisicao', 'novo', '2026-12-01T10:00:00Z', 98), solicitante_id: 'outra' } },
+        // RITM de REQ própria de outro portal: nem a REQ nem ele entram aqui.
+        { id: 5, tarefas: { ...registro(9, 'RITM0000009', 'item_requisicao', 'novo', '2026-12-05T10:00:00Z', 7), solicitante_id: USUARIO } },
       ]);
     });
-    const r = await portal.lerMinhasSolicitacoes(c, USUARIO);
+    const r = await portal.lerMinhasSolicitacoes(c, USUARIO, 7);
     expect(r.map((x) => x.numero)).toEqual(['RITM0000004', 'INC0000002', 'REQ0000001', 'RITM0000005', 'RITM0000006']);
     const [tarefas, itens] = operacoes(c);
     expect(tarefas).toMatchObject({ filtros: { solicitante_id: USUARIO, 'in:tipo': ['requisicao', 'incidente'] }, ordem: { coluna: 'criado_em', ascending: false }, limite: portal.TETO_DA_LISTA });
@@ -256,49 +265,49 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
     const lerEstadosDosItens = vi.fn(async (ids: number[]) => new Map(ids.map((id) => [id, ['aguardando_aprovacao']])));
     const ctx = contexto({ portal: { lerMinhasSolicitacoes: async () => regs, lerEstadosDosItens } });
 
-    const p1 = await lerSolicitacoes(ctx, 'abertas', 1);
+    const p1 = await lerSolicitacoes(ctx, 'abertas', 1, 7);
     expect(p1.contagem).toEqual({ abertas: 22, concluidas: 3, todas: 25 });
     expect(p1).toMatchObject({ pagina: 1, paginas: 2, total: 22, primeiro: 1, ultimo: TAMANHO_DA_PAGINA });
     expect(p1.cartoes[0]).toMatchObject({ numero: 'REQ0000001', rotuloDoEstado: 'Aberta', resumo: null });
     expect(p1.cartoes[1]!.resumo).toBe('1 item aguardando aprovação.');
     expect(lerEstadosDosItens.mock.calls[0]![0]).not.toContain(1);
 
-    const alem = await lerSolicitacoes(ctx, 'abertas', 9);
+    const alem = await lerSolicitacoes(ctx, 'abertas', 9, 7);
     expect(alem).toMatchObject({ pagina: 2, primeiro: 21, ultimo: 22 });
 
-    const nenhuma = await lerSolicitacoes(contexto({ portal: { lerMinhasSolicitacoes: async () => [], lerEstadosDosItens } }), 'todas', 1);
+    const nenhuma = await lerSolicitacoes(contexto({ portal: { lerMinhasSolicitacoes: async () => [], lerEstadosDosItens } }), 'todas', 1, 7);
     expect(nenhuma).toMatchObject({ cartoes: [], pagina: 1, paginas: 1, total: 0, primeiro: 0, ultimo: 0 });
   });
 });
 
 describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
-  test('lê a REQ pelo número, os itens em ordem e o beneficiário de cada um', async () => {
+  test('lê a REQ pelo número e pelo portal, os itens em ordem e o beneficiário de cada um', async () => {
     const c = clientePor((op) => {
       if (op.tabela === 'tarefas' && op.filtros.numero) return ok({ ...registro(9, 'REQ0000009', 'requisicao', 'aberta', '2026-11-30T13:12:00Z'), solicitante_id: USUARIO });
       if (op.tabela === 'tarefas') return ok([{ id: 91, numero: 'RITM0000091', estado: 'novo', titulo: 'Notebook' }, { id: 92, numero: 'RITM0000092', estado: 'em_atendimento', titulo: 'Monitor' }]);
       return ok([{ id: 91, beneficiario_id: USUARIO }]);
     });
-    const lido = await portal.lerPedido(c, 'REQ0000009');
+    const lido = await portal.lerPedido(c, 'REQ0000009', 7);
     expect(lido!.pedido).toMatchObject({ id: 9, numero: 'REQ0000009', solicitanteId: USUARIO });
     expect(lido!.itens).toEqual([
       { numero: 'RITM0000091', titulo: 'Notebook', estado: 'novo', beneficiarioId: USUARIO },
       { numero: 'RITM0000092', titulo: 'Monitor', estado: 'em_atendimento', beneficiarioId: null },
     ]);
     const [req, filhos, benef] = operacoes(c);
-    expect(req!.filtros).toEqual({ numero: 'REQ0000009', tipo: 'requisicao' });
+    expect(req!.filtros).toEqual({ numero: 'REQ0000009', tipo: 'requisicao', portal_id: 7 });
     expect(filhos!.filtros).toEqual({ pai_id: 9, tipo: 'item_requisicao' });
     expect(benef!.filtros).toEqual({ 'in:id': [91, 92] });
   });
 
   test('REQ que a RLS esconde dá null; REQ sem itens não lê beneficiários', async () => {
-    expect(await portal.lerPedido(clientePor(() => ok(null)), 'REQ0000001')).toBeNull();
+    expect(await portal.lerPedido(clientePor(() => ok(null)), 'REQ0000001', 7)).toBeNull();
     const c = clientePor((op) => (op.filtros.numero ? ok({ ...registro(9, 'REQ0000009', 'requisicao', 'aberta', 'x'), solicitante_id: 'outra' }) : ok([])));
-    expect((await portal.lerPedido(c, 'REQ0000009'))!.itens).toEqual([]);
+    expect((await portal.lerPedido(c, 'REQ0000009', 7))!.itens).toEqual([]);
     expect(operacoes(c)).toHaveLength(2);
   });
 
-  test('caso de uso: número fora do formato e REQ invisível são não encontrado; itens, para quem e resumo', async () => {
-    const lerPedido = vi.fn(async (n: string) => (n === 'REQ0000009'
+  test('caso de uso: número fora do formato, REQ invisível e REQ de outra pessoa são não encontrado; itens, para quem e resumo (achado 8)', async () => {
+    const lerPedido = vi.fn(async (n: string, portalId: number) => (portalId !== 7 ? null : (n === 'REQ0000009'
       ? {
         pedido: { id: 9, numero: 'REQ0000009', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: '2026-11-30T13:12:00Z', paiId: null, solicitanteId: USUARIO },
         itens: [
@@ -308,13 +317,19 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
         ],
       }
       : n === 'REQ0000010'
-        ? { pedido: { id: 10, numero: 'REQ0000010', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: 'x', paiId: null, solicitanteId: 'outra' }, itens: [] }
-        : null));
+        ? { pedido: { id: 10, numero: 'REQ0000010', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: 'x', paiId: null, solicitanteId: 'outra' }, itens: [{ numero: 'RITM4', titulo: 'Monitor', estado: 'novo', beneficiarioId: USUARIO }] }
+        : n === 'REQ0000011'
+          // O que a RLS mostra a atendente, gestor ou auditor: nem solicitante nem beneficiária.
+          ? { pedido: { id: 11, numero: 'REQ0000011', tipo: 'requisicao', estado: 'aberta', titulo: 't', criadoEm: 'x', paiId: null, solicitanteId: 'outra' }, itens: [{ numero: 'RITM5', titulo: 'Monitor', estado: 'novo', beneficiarioId: 'outra' }, { numero: 'RITM6', titulo: 'Monitor', estado: 'novo', beneficiarioId: null }] }
+          : null)));
     const ctx = contexto({ portal: { lerPedido } });
-    for (const n of ['INC0000456', 'REQ1', 'req0000009', "REQ0000009'"]) expect((await lerPedidoParaTela(ctx, n, 'Carla')).ok).toBe(false);
+    for (const n of ['INC0000456', 'REQ1', 'req0000009', "REQ0000009'"]) expect((await lerPedidoParaTela(ctx, n, 'Carla', 7)).ok).toBe(false);
     expect(lerPedido).not.toHaveBeenCalled();
-    expect((await lerPedidoParaTela(ctx, 'REQ0000001', 'Carla')).ok).toBe(false);
-    const r = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes');
+    expect((await lerPedidoParaTela(ctx, 'REQ0000001', 'Carla', 7)).ok).toBe(false);
+    expect((await lerPedidoParaTela(ctx, 'REQ0000011', 'Carla', 7)).ok).toBe(false);
+    expect((await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla', 8)).ok).toBe(false);
+    expect(lerPedido).toHaveBeenCalledWith('REQ0000011', 7);
+    const r = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes', 7);
     expect(r.ok && r.valor).toEqual({
       numero: 'REQ0000009', estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
       itens: [
@@ -324,7 +339,8 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
       ],
       resumoDosItens: '3 itens: 2 aguardando aprovação, 1 em atendimento.',
     });
-    const outro = await lerPedidoParaTela(ctx, 'REQ0000010', '');
-    expect(outro.ok && outro.valor).toMatchObject({ pedidoPor: 'Outra pessoa', enviadoEm: null, itens: [], resumoDosItens: 'Nenhum item.' });
+    // Beneficiária de um item do pedido de outra pessoa: vê o pedido.
+    const outro = await lerPedidoParaTela(ctx, 'REQ0000010', 'Carla', 7);
+    expect(outro.ok && outro.valor).toMatchObject({ pedidoPor: 'Outra pessoa', enviadoEm: null, resumoDosItens: '1 item: 1 novo.' });
   });
 });

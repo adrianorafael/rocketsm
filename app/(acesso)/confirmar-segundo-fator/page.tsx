@@ -8,7 +8,7 @@
  */
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { destinoDeVolta, rota } from '@/lib/rotas';
+import { destinoDeVolta, destinoOuInicio } from '@/lib/rotas';
 import { exigirSessao } from '@/lib/sessao';
 import { BotaoSair, CabecalhoDeAcesso } from '@/components/acesso/comum';
 import { FormularioSegundoFator } from '@/components/acesso/formulario-segundo-fator';
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Confirme que é você | FeedSM' };
 export default async function ConfirmarSegundoFator({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const voltar = destinoDeVolta((await searchParams).voltar);
   const sessao = await exigirSessao({ aceitaAal1: true });
-  if (!sessao.autorizacao.mfaExigido || sessao.aal === 'aal2') redirect(voltar ?? rota('inicio'));
+  if (!sessao.autorizacao.mfaExigido || sessao.aal === 'aal2') redirect(destinoOuInicio(voltar));
   return (
     <>
       <CabecalhoDeAcesso titulo="Confirme que é você">Digite o código de 6 dígitos que aparece no seu aplicativo autenticador.</CabecalhoDeAcesso>

@@ -204,14 +204,44 @@ describe('exigirSessao leva o caminho atual em ?voltar= (RF-004, RF-E06, CT-E03)
   });
 });
 
-describe('confirmar o link de recuperação (RF-E08, CT-E04)', () => {
+describe('confirmar o link de recuperação (RF-E08, CT-E04; revisão da 0018, achados 3 a 5)', () => {
   const link = (l: Partial<{ codigo: string | null; tokenHash: string | null; tipo: string | null }>) => ({ codigo: null, tokenHash: null, tipo: null, ...l });
+  const AGORA = 2_000_000_000;
+  /** Claims da sessão que a troca grava: `recovery` no `amr`, com o horário dado. */
+  const deRecuperacao = (quando: number | null = AGORA - 5) => ({
+    sub: USUARIO, aal: 'aal1', amr: quando === null ? ['recovery'] : [{ method: 'recovery', timestamp: quando }],
+  });
 
-  test('token_hash de recuperação: verifyOtp; código: exchangeCodeForSession', async () => {
-    expect(await m.confirmar.confirmarAcesso(contexto(), link({ tokenHash: 'abc123', tipo: 'recovery' }))).toBe(true);
+  test('token_hash de recuperação: verifyOtp; código do fluxo de recuperação: exchangeCodeForSession', async () => {
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(true);
     expect(chamadasDe(cliente, 'verifyOtp')).toEqual([[{ token_hash: 'abc123', type: 'recovery' }]]);
-    expect(await m.confirmar.confirmarAcesso(contexto(), link({ codigo: 'c0d1g0-x_y.z' }))).toBe(true);
+    expect(chamadasDe(cliente, 'signOut')).toHaveLength(0);
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao() }), link({ codigo: 'c0d1g0-x_y.z' }), AGORA)).toBe(true);
     expect(chamadasDe(cliente, 'exchangeCodeForSession')).toEqual([['c0d1g0-x_y.z']]);
+    expect(chamadasDe(cliente, 'signOut')).toHaveLength(0);
+  });
+
+  test('código de outro fluxo PKCE (convite, link mágico, OAuth): sessão encerrada e false (achado 3)', async () => {
+    for (const tipoDoFluxo of [null, 'signup', 'magiclink', 'invite', 'RECOVERY']) {
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims: deRecuperacao(), tipoDoFluxo }), link({ codigo: 'c' }), AGORA), String(tipoDoFluxo)).toBe(false);
+      expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+    }
+    expect(saidaDeLog.join('\n')).toContain('outro_fluxo');
+  });
+
+  test('sessão sem recovery recente no amr assinado: encerrada e false (achado 5)', async () => {
+    for (const claims of [
+      { sub: USUARIO, aal: 'aal1', amr: [{ method: 'password', timestamp: AGORA }] },
+      deRecuperacao(null),
+      deRecuperacao(AGORA - 15 * 60 - 1),
+      deRecuperacao(AGORA + 61),
+      null,
+    ]) {
+      expect(await m.confirmar.confirmarAcesso(contexto({ claims }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(false);
+      expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+    }
+    expect(await m.confirmar.confirmarAcesso(contexto({ claims: null, erros: { signOut: 'x' } }), link({ codigo: 'c' }), AGORA)).toBe(false);
+    expect(saidaDeLog.join('\n')).toContain('sessao_nao_encerrada');
   });
 
   test('tipo diferente, valor fora do formato, nada no link ou recusa do Auth: false, sem mensagem do Auth', async () => {
@@ -223,20 +253,46 @@ describe('confirmar o link de recuperação (RF-E08, CT-E04)', () => {
       link({ tokenHash: 'abc123', codigo: 'c', tipo: null }),
       link({}),
     ]) {
-      expect(await m.confirmar.confirmarAcesso(contexto(), l)).toBe(false);
+      expect(m.confirmar.linkTemFormato(l)).toBe(false);
+      expect(await m.confirmar.confirmarAcesso(contexto(), l, AGORA)).toBe(false);
       expect(chamadasDe(cliente, 'verifyOtp')).toHaveLength(0);
       expect(chamadasDe(cliente, 'exchangeCodeForSession')).toHaveLength(0);
     }
-    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { verifyOtp: 'otp_expired' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }))).toBe(false);
-    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { exchangeCodeForSession: 'flow_state_not_found' } }), link({ codigo: 'c' }))).toBe(false);
+    expect(m.confirmar.linkTemFormato(link({ codigo: 'c' }))).toBe(true);
+    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { verifyOtp: 'otp_expired' } }), link({ tokenHash: 'abc123', tipo: 'recovery' }), AGORA)).toBe(false);
+    expect(await m.confirmar.confirmarAcesso(contexto({ erros: { exchangeCodeForSession: 'flow_state_not_found' } }), link({ codigo: 'c' }), AGORA)).toBe(false);
     expect(saidaDeLog.join('\n')).toContain('flow_state_not_found');
+    expect(saidaDeLog.join('\n')).not.toContain('mensagem interna do Auth');
   });
 
-  test('a rota manda para criar a senha, ou para a recuperação com o aviso', async () => {
-    const { GET } = await import('@/app/(acesso)/confirmar-acesso/route');
-    const pedir = (busca: string) => interrupcaoDe(GET({ nextUrl: new URL(`http://app.exemplo/confirmar-acesso${busca}`) } as never));
-    expect(await pedir('?token_hash=abc123&type=recovery')).toMatchObject({ tipo: 'redirect', destino: '/redefinir-senha' });
-    expect(await pedir('?type=recovery')).toMatchObject({ tipo: 'redirect', destino: '/recuperar-acesso?link=invalido' });
+  test('a ação do botão Continuar manda para criar a senha, ou para a recuperação com o aviso (achado 4)', async () => {
+    cliente = criarClienteFalso({ claims: deRecuperacao(Math.floor(Date.now() / 1000)) });
+    expect(await interrupcaoDe(m.acoes.confirmarAcesso(formulario({ token_hash: 'abc123', type: 'recovery' })))).toMatchObject({ tipo: 'redirect', destino: '/redefinir-senha' });
+    cliente = criarClienteFalso({ claims: deRecuperacao(Math.floor(Date.now() / 1000)) });
+    expect(await interrupcaoDe(m.acoes.confirmarAcesso(formulario({ type: 'recovery' })))).toMatchObject({ tipo: 'redirect', destino: '/recuperar-acesso?link=invalido' });
+    expect(chamadasDe(cliente, 'verifyOtp')).toHaveLength(0);
+  });
+
+  test('o GET da página não chama o Auth: link malformado vai ao aviso, o bom desenha o botão (achado 4)', async () => {
+    const { default: Pagina } = await import('@/app/(acesso)/confirmar-acesso/page');
+    const abrir = (busca: Record<string, string | string[]>) => Pagina({ searchParams: Promise.resolve(busca) });
+    /** Textos da árvore de elementos (sem renderizar os componentes). */
+    const textos = (no: unknown): string => {
+      if (typeof no === 'string') return no;
+      if (Array.isArray(no)) return no.map(textos).join(' ');
+      const props = (no as { props?: { children?: unknown } } | null)?.props;
+      return props ? textos(props.children) : '';
+    };
+    cliente = criarClienteFalso({ claims: null });
+    expect(await interrupcaoDe(abrir({ type: 'recovery' }))).toMatchObject({ tipo: 'redirect', destino: '/recuperar-acesso?link=invalido' });
+    expect(await interrupcaoDe(abrir({ code: ['a', 'b'] }))).toMatchObject({ destino: '/recuperar-acesso?link=invalido' });
+    const semSessao = textos(await abrir({ token_hash: 'abc123', type: 'recovery' }));
+    expect(semSessao).toContain('Continuar');
+    expect(semSessao).not.toContain('já está conectado');
+    cliente = criarClienteFalso();
+    expect(textos(await abrir({ code: 'c0d1g0' }))).toContain('Este navegador já está conectado a uma conta');
+    expect(chamadasDe(cliente, 'verifyOtp')).toHaveLength(0);
+    expect(chamadasDe(cliente, 'exchangeCodeForSession')).toHaveLength(0);
   });
 });
 
@@ -308,7 +364,13 @@ describe('definir senha (RN-547, RN-508, RN-509, P-043)', () => {
     });
     expect(await m.acoes.trocarSenhaNoPrimeiroAcesso(null, formulario({ senha: 'a'.repeat(73), confirmacao: 'a'.repeat(73) }))).toMatchObject({
       mensagem: MENSAGENS.senhaLonga,
+      campos: { senha: MENSAGENS.senhaLonga },
     });
+    // Achado 11: o teto é de 72 bytes UTF-8, não de 72 letras.
+    expect(await m.acoes.trocarSenhaNoPrimeiroAcesso(null, formulario({ senha: 'ã'.repeat(37), confirmacao: 'ã'.repeat(37) }))).toMatchObject({
+      mensagem: MENSAGENS.senhaLonga,
+    });
+    expect(await interrupcaoDe(m.acoes.trocarSenhaNoPrimeiroAcesso(null, formulario({ senha: 'ã'.repeat(36), confirmacao: 'ã'.repeat(36) })))).toMatchObject({ tipo: 'redirect' });
     expect(await m.acoes.trocarSenhaNoPrimeiroAcesso(null, formulario({ senha: SENHA, confirmacao: `${SENHA}!` }))).toMatchObject({
       mensagem: MENSAGENS.senhasDiferentes,
     });
@@ -337,12 +399,20 @@ describe('definir senha (RN-547, RN-508, RN-509, P-043)', () => {
     expect(await interrupcaoDe(m.acoes.aceitarConvite(null, formulario({ senha: SENHA, confirmacao: SENHA })))).toMatchObject({ destino: '/' });
   });
 
-  test('redefinir senha: só a sessão do link de recuperação (amr recovery); outra recebe 403 (CT-A22)', async () => {
-    usarSessao({}, { amr: [{ method: 'password', timestamp: 1 }] });
-    expect((await interrupcaoDe(m.acoes.redefinirSenha(null, formulario({ senha: SENHA, confirmacao: SENHA })))).tipo).toBe('forbidden');
-    expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
+  test('redefinir senha: só a sessão do link de recuperação recente (amr recovery há até 15 min); outra recebe 403 (CT-A22, achado 5)', async () => {
+    const agora = Math.floor(Date.now() / 1000);
+    for (const amr of [
+      [{ method: 'password', timestamp: agora }],
+      [{ method: 'recovery', timestamp: 1 }],
+      [{ method: 'recovery', timestamp: agora - 15 * 60 - 5 }],
+      ['recovery'],
+    ]) {
+      usarSessao({}, { amr });
+      expect((await interrupcaoDe(m.acoes.redefinirSenha(null, formulario({ senha: SENHA, confirmacao: SENHA })))).tipo, JSON.stringify(amr)).toBe('forbidden');
+      expect(chamadasDe(cliente, 'updateUser')).toHaveLength(0);
+    }
 
-    usarSessao({}, { amr: [{ method: 'recovery', timestamp: 1 }] });
+    usarSessao({}, { amr: [{ method: 'password', timestamp: 1 }, { method: 'recovery', timestamp: agora - 60 }] });
     expect(await interrupcaoDe(m.acoes.redefinirSenha(null, formulario({ senha: SENHA, confirmacao: SENHA })))).toMatchObject({ destino: '/' });
     expect(chamadasDe(cliente, 'rpc:concluir_definicao_de_senha')[0]).toEqual([expect.objectContaining({ p_motivo: 'recuperacao' })]);
   });

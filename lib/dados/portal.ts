@@ -199,15 +199,21 @@ function registro(r: z.infer<typeof Registro>): RegistroDoSolicitante {
   return { id: r.id, numero: r.numero, tipo: r.tipo, estado: r.estado, titulo: r.titulo, criadoEm: r.criado_em, paiId: r.pai_id };
 }
 
+const Proprio = Registro.extend({ portal_id: z.number().int().nullable() });
+
 /**
  * REQ e INC de que a pessoa é solicitante e RITM de que é beneficiária, os
  * mais recentes primeiro (até `TETO_DA_LISTA` de cada fonte). Nunca SCTASK:
- * o tipo é filtrado aqui e a RLS esconde o resto.
+ * o tipo é filtrado aqui e a RLS esconde o resto. A REQ só entra no portal
+ * em que foi pedida (`portal_id`, revisão da spec 0018, achado 8; P-246): o
+ * detalhe (TELA-018) só abre a REQ do próprio portal, e o cartão não pode
+ * levar a um "não encontrado". INC e RITM de outra pessoa aparecem em todo
+ * portal, como antes (o detalhe deles ainda não lê nada).
  */
-export async function lerMinhasSolicitacoes(cliente: ClientePortal, usuarioId: string): Promise<RegistroDoSolicitante[]> {
+export async function lerMinhasSolicitacoes(cliente: ClientePortal, usuarioId: string, portalId: number): Promise<RegistroDoSolicitante[]> {
   const [proprios, beneficiario] = await Promise.all([
-    ler(z.array(Registro), () =>
-      consulta(cliente, 'tarefas', COLUNAS_DO_REGISTRO)
+    ler(z.array(Proprio), () =>
+      consulta(cliente, 'tarefas', `${COLUNAS_DO_REGISTRO}, portal_id`)
         .eq('solicitante_id', usuarioId)
         .in('tipo', ['requisicao', 'incidente'])
         .order('criado_em', { ascending: false })
@@ -217,10 +223,11 @@ export async function lerMinhasSolicitacoes(cliente: ClientePortal, usuarioId: s
         .eq('beneficiario_id', usuarioId)
         .limit(TETO_DA_LISTA)),
   ]);
-  // O RITM de um pedido próprio já aparece dentro da REQ; só entra o de pedido de outra pessoa.
+  // O RITM de um pedido próprio já aparece dentro da REQ (de qualquer portal); só entra o de pedido de outra pessoa.
   const meus = new Set(proprios.map((r) => r.id));
+  const doPortal = proprios.filter((r) => r.tipo !== 'requisicao' || r.portal_id === portalId);
   const deOutros = beneficiario.map((i) => i.tarefas).filter((t) => t.tipo === 'item_requisicao' && (t.pai_id === null || !meus.has(t.pai_id)));
-  return [...proprios, ...deOutros].map(registro).sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : 0));
+  return [...doPortal, ...deOutros].map(registro).sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : 0));
 }
 
 /** Estados dos RITM das REQ indicadas, agrupados pela REQ. */
@@ -245,14 +252,16 @@ export type ItemDoPedidoLido = { numero: string; titulo: string; estado: string;
 export type PedidoLido = { pedido: RegistroDoSolicitante & { solicitanteId: string }; itens: ItemDoPedidoLido[] };
 
 /**
- * A REQ pelo número e os RITM dela, em ordem de número. A RLS decide o que a
- * pessoa vê: REQ de outra pessoa volta `null` como a inexistente (RN-006).
- * O beneficiário vem de `itens_requisicao`; item que a RLS não mostra fica
+ * A REQ pelo número, do portal indicado, e os RITM dela, em ordem de número.
+ * A RLS decide o que a pessoa vê, e o portal filtra mais (revisão da spec
+ * 0018, achado 8): REQ de outro portal volta `null` como a inexistente
+ * (RN-006). Quem é solicitante ou beneficiário confere o caso de uso. O
+ * beneficiário vem de `itens_requisicao`; item que a RLS não mostra fica
  * sem beneficiário.
  */
-export async function lerPedido(cliente: ClientePortal, numero: string): Promise<PedidoLido | null> {
+export async function lerPedido(cliente: ClientePortal, numero: string, portalId: number): Promise<PedidoLido | null> {
   const r = await ler(Pedido.nullable(), () =>
-    consulta(cliente, 'tarefas', `${COLUNAS_DO_REGISTRO}, solicitante_id`).eq('numero', numero).eq('tipo', 'requisicao').maybeSingle());
+    consulta(cliente, 'tarefas', `${COLUNAS_DO_REGISTRO}, solicitante_id`).eq('numero', numero).eq('tipo', 'requisicao').eq('portal_id', portalId).maybeSingle());
   if (!r) return null;
   const filhos = await ler(z.array(ItemDoPedido), () =>
     consulta(cliente, 'tarefas', 'id, numero, estado, titulo').eq('pai_id', r.id).eq('tipo', 'item_requisicao').order('numero', { ascending: true }).limit(TETO_DA_LISTA));

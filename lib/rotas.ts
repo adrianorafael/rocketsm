@@ -86,30 +86,62 @@ export const TAMANHO_MAXIMO_DA_VOLTA = 2000;
 const ORIGEM_DE_CONFERENCIA = 'http://feedsm.invalid';
 
 /**
+ * Uma passada da conferência: o valor como veio, resolvido pelo `URL`.
+ * Sozinha não basta: a saída resolvida pode começar com `//` mesmo quando a
+ * entrada não começa (`/.//x`, `/a/..//x`, `/%2e%2e//x`; revisão da spec
+ * 0018, achado 1). `destinoDeVolta` exige que a saída seja ponto fixo.
+ */
+function conferirUmaVez(valor: string): string | null {
+  if (valor.length === 0 || valor.length > TAMANHO_MAXIMO_DA_VOLTA) return null;
+  if (!valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return null;
+  for (const caractere of valor) {
+    const codigo = caractere.codePointAt(0) ?? 0;
+    if (codigo < 0x20 || (codigo >= 0x7f && codigo <= 0x9f)) return null;
+  }
+  const url = new URL(valor, ORIGEM_DE_CONFERENCIA);
+  if (url.origin !== ORIGEM_DE_CONFERENCIA) return null;
+  // Barra codificada no caminho (`%2F`, `%5C`) não tem uso legítimo aqui e
+  // vira barra em quem decodifica antes de resolver: recusada por defesa.
+  if (/%(2f|5c)/i.test(url.pathname)) return null;
+  // `/entrar/` conta como `/entrar` (achado 13): o Next tira a barra final.
+  const semBarraFinal = url.pathname.replace(/\/+$/, '') || ROTAS.inicio;
+  if (semBarraFinal === ROTAS.inicio || TELAS_DE_ENTRADA.some((nome) => semBarraFinal === ROTAS[nome])) return null;
+  return `${url.pathname}${url.search}`;
+}
+
+/**
  * Confere o endereço de volta depois de entrar (RF-004; spec 0018, RF-E06).
  * O valor vem da URL (`?voltar=`) ou de um campo do formulário, então é dado
  * de fora: só passa caminho interno, que começa com uma barra só, sem barra
  * invertida nem caractere de controle, até 2.000 caracteres, e que não seja
- * uma tela de entrada nem o próprio início. O caminho é o que o `URL` do
- * WHATWG resolve (`/a/../entrar` conta como `/entrar`).
+ * uma tela de entrada (com ou sem a barra final) nem o próprio início. O
+ * caminho é o que o `URL` do WHATWG resolve (`/a/../entrar` conta como
+ * `/entrar`), e a SAÍDA passa pela mesma conferência e precisa sair igual
+ * (ponto fixo): o que normaliza para `//host`, `/\host` ou outro esquema é
+ * recusado, assim como a barra codificada (`%2F`, `%5C`) no caminho e os
+ * controles C0 e C1. Aplicar de novo não muda o resultado.
  *
  * @param valor - O que veio da requisição, de qualquer tipo.
  * @returns O caminho com a busca, ou null quando não serve (quem chama usa `/`).
  * @example
  *   destinoDeVolta('/portais/ti/carrinho') // '/portais/ti/carrinho'
  *   destinoDeVolta('//outro.exemplo')      // null
+ *   destinoDeVolta('/.//outro.exemplo')    // null (a saída seria //outro.exemplo)
  */
 export function destinoDeVolta(valor: unknown): string | null {
-  if (typeof valor !== 'string' || valor.length === 0 || valor.length > TAMANHO_MAXIMO_DA_VOLTA) return null;
-  if (!valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return null;
-  for (const caractere of valor) {
-    const codigo = caractere.codePointAt(0) ?? 0;
-    if (codigo < 0x20 || codigo === 0x7f) return null;
-  }
-  const url = new URL(valor, ORIGEM_DE_CONFERENCIA);
-  if (url.origin !== ORIGEM_DE_CONFERENCIA) return null;
-  if (url.pathname === ROTAS.inicio || TELAS_DE_ENTRADA.some((nome) => url.pathname === ROTAS[nome])) return null;
-  return `${url.pathname}${url.search}`;
+  if (typeof valor !== 'string') return null;
+  const saida = conferirUmaVez(valor);
+  if (saida === null || conferirUmaVez(saida) !== saida) return null;
+  return saida;
+}
+
+/**
+ * Para onde redirecionar depois do sucesso: a volta conferida ou o início.
+ * Toda página e ação que redireciona para a volta passa por aqui, mesmo com
+ * um valor já conferido (revisão da spec 0018, achado 1).
+ */
+export function destinoOuInicio(valor: unknown): string {
+  return destinoDeVolta(valor) ?? ROTAS.inicio;
 }
 
 /**

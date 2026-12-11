@@ -43,7 +43,8 @@ export type ClienteAuth = {
     resetPasswordForEmail(email: string, opcoes: { redirectTo: string }): Promise<{ error: unknown }>;
     updateUser(atributos: { password: string }): Promise<RespostaAuth>;
     refreshSession(): Promise<{ error: unknown }>;
-    exchangeCodeForSession(codigo: string): Promise<{ error: unknown }>;
+    // `data` como unknown: `redirectType` vem no retorno em tempo de execução, mas não no tipo público (ver trocarCodigoPorSessao).
+    exchangeCodeForSession(codigo: string): Promise<{ data: unknown; error: unknown }>;
     verifyOtp(parametros: { token_hash: string; type: 'recovery' }): Promise<{ error: unknown }>;
     mfa: {
       listFactors(): Promise<{ data: { totp: { id: string }[] } | null; error: unknown }>;
@@ -54,10 +55,12 @@ export type ClienteAuth = {
 };
 
 /**
- * Quem está na sessão, segundo o claim validado: o id, o nível e os métodos de
- * autenticação (`amr`), que dizem se a sessão veio de um link de recuperação.
+ * Quem está na sessão, segundo o claim validado: o id, o nível, os métodos de
+ * autenticação (`amr`) e quando o método `recovery` foi usado (segundos desde
+ * 1970), que diz se a sessão veio de um link de recuperação e há quanto tempo
+ * (revisão da spec 0018, achado 5). Sem o horário no claim, `null`.
  */
-export type Identidade = { usuarioId: string; aal: NivelDeGarantia; metodos: readonly string[] };
+export type Identidade = { usuarioId: string; aal: NivelDeGarantia; metodos: readonly string[]; recuperacaoEm: number | null };
 
 /**
  * Métodos do claim `amr`, que o tipo do pacote aceita em dois formatos:
@@ -72,6 +75,25 @@ export function metodosDoClaim(amr: unknown): string[] {
 }
 
 /**
+ * Horário do método `recovery` no claim `amr`, no formato com horário
+ * (`AMREntry { method, timestamp }`, auth-js@2.120.0, lib/types.d.ts). O
+ * formato só com nomes (RFC 8176) não traz horário: `null`, e a sessão não
+ * conta como recuperação recente (falha fechada). Com mais de uma entrada,
+ * vale a mais recente.
+ */
+export function recuperacaoDoClaim(amr: unknown): number | null {
+  if (!Array.isArray(amr)) return null;
+  let maior: number | null = null;
+  for (const item of amr as unknown[]) {
+    const entrada = item as { method?: unknown; timestamp?: unknown } | null;
+    if (typeof entrada !== 'object' || entrada === null || entrada.method !== 'recovery') continue;
+    if (typeof entrada.timestamp !== 'number' || !Number.isFinite(entrada.timestamp)) continue;
+    if (maior === null || entrada.timestamp > maior) maior = entrada.timestamp;
+  }
+  return maior;
+}
+
+/**
  * Lê a identidade validada da sessão.
  *
  * @returns O id (`sub`) e o nível (`aal`), ou null sem sessão válida.
@@ -80,7 +102,12 @@ export async function lerIdentidade(cliente: ClienteAuth): Promise<Identidade | 
   try {
     const { data, error } = await cliente.auth.getClaims();
     if (error || !data?.claims?.sub) return null;
-    return { usuarioId: data.claims.sub, aal: nivelDoClaim(data.claims.aal), metodos: metodosDoClaim(data.claims.amr) };
+    return {
+      usuarioId: data.claims.sub,
+      aal: nivelDoClaim(data.claims.aal),
+      metodos: metodosDoClaim(data.claims.amr),
+      recuperacaoEm: recuperacaoDoClaim(data.claims.amr),
+    };
   } catch {
     // Token ilegível, JWKS fora do ar: sem sessão, nunca com uma sessão suposta.
     return null;
@@ -180,13 +207,33 @@ export function pedirLinkDeRedefinicao(cliente: ClienteAuth, email: string, dest
   return chamar(() => cliente.auth.resetPasswordForEmail(email, { redirectTo: destino }));
 }
 
+/** Resultado da troca do código: com sucesso, o tipo do fluxo que o pacote devolve. */
+export type ResultadoDaTroca = { ok: true; tipoDoFluxo: string | null } | { ok: false; codigo: string };
+
 /**
  * Troca o código do link de recuperação por sessão (fluxo PKCE do
  * @supabase/ssr: o verificador está no cookie gravado quando o link foi
  * pedido, então só funciona no mesmo navegador). Spec 0018, RF-E08.
+ *
+ * `tipoDoFluxo` é o `redirectType` que o auth-js@2.120.0 põe no retorno:
+ * `'recovery'` quando o verificador foi gravado por `resetPasswordForEmail`
+ * (dist/module/lib/helpers.js, `getCodeChallengeAndMethod`, sufixo
+ * `/recovery`; dist/module/GoTrueClient.js, `_exchangeCodeForSession`,
+ * `data.redirectType`). Não está no tipo público (`AuthTokenResponse`, só
+ * no exemplo do TSDoc): a verificar a cada versão do pacote. Ele vem do
+ * cookie do verificador, não do Auth, então é só um indício; quem decide é o
+ * `amr` assinado (confirmar-acesso.ts).
  */
-export function trocarCodigoPorSessao(cliente: ClienteAuth, codigo: string): Promise<ResultadoAuth> {
-  return chamar(() => cliente.auth.exchangeCodeForSession(codigo));
+export async function trocarCodigoPorSessao(cliente: ClienteAuth, codigo: string): Promise<ResultadoDaTroca> {
+  try {
+    const resposta = await cliente.auth.exchangeCodeForSession(codigo);
+    const resultado = resultadoDe(resposta);
+    if (!resultado.ok) return resultado;
+    const tipo = (resposta.data as { redirectType?: unknown } | null)?.redirectType;
+    return { ok: true, tipoDoFluxo: typeof tipo === 'string' ? tipo : null };
+  } catch {
+    return { ok: false, codigo: 'sem_resposta' };
+  }
 }
 
 /** Verifica o `token_hash` do link de recuperação e grava a sessão (spec 0018, RF-E08). */

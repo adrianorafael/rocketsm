@@ -25,7 +25,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, r
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CODIGO_TOTP_E2E, EMAILS, LINK_DE_RECUPERACAO_E2E, SENHA_E2E, subirSupabaseFalso } from './supabase-falso.mjs';
+import { CODIGO_TOTP_E2E, EMAILS, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, SENHA_E2E, subirSupabaseFalso } from './supabase-falso.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -340,6 +340,26 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })), `${variante.nome}: pedido fora do alcance dá a página de não encontrado`);
   conferir(await page.locator('meta[name="robots"][content*="noindex"]').count() > 0, `${variante.nome}: não encontrado do pedido com noindex`);
 
+  // Achado 8: "Minhas solicitações" só abre a REQ deste portal e da própria pessoa.
+  for (const [numero, motivo] of [['REQ0001050', 'de outro portal'], ['REQ0001060', 'de outra pessoa, que a RLS mostraria a um atendente']]) {
+    await abrir(page, `/portais/ti/minhas-solicitacoes/${numero}`);
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })), `${variante.nome}: pedido ${motivo} dá não encontrado`);
+  }
+
+  // Achado 2: sessão comum em /redefinir-senha recebe o 403 em português, com saída e sem estilo inline.
+  const proibido = await abrir(page, '/redefinir-senha');
+  conferir(proibido.status() === 403, `${variante.nome}: sessão sem o link recente recebe 403 em /redefinir-senha (${proibido.status()})`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Você não pode abrir esta página' })), `${variante.nome}: 403 em português`);
+  conferir(await visivel(page.getByRole('link', { name: 'Pedir um novo link' })), `${variante.nome}: 403 com saída para pedir outro link`);
+  const html403 = await (await page.request.get(`${APP}/redefinir-senha`)).text();
+  conferir(!/\sstyle=/.test(html403) && !html403.includes('could not be accessed'), `${variante.nome}: 403 sem estilo inline nem o texto padrão do Next`);
+  await inspecionar(page, '000-acesso-nao-permitido', variante);
+
+  // Achado 12: o link aberto com uma sessão já aberta avisa a troca.
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_RECUPERACAO_E2E}&type=recovery`);
+  conferir(await visivel(page.getByText('Este navegador já está conectado a uma conta. Ao continuar, essa sessão é trocada pela do link.')), `${variante.nome}: aviso de troca da sessão aberta`);
+  await inspecionar(page, '004-confirmar-acesso-com-sessao', variante);
+
   // INC ainda sem tela: o aviso provisório continua.
   await abrir(page, '/portais/ti/minhas-solicitacoes/INC0000456');
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'INC0000456' })), `${variante.nome}: incidente abre o aviso provisório`);
@@ -363,6 +383,9 @@ async function percorrer(navegador, supabase, variante) {
   await inspecionar(page, '017-solicitacoes', variante);
   await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=concluidas');
   conferir(await visivel(page.getByRole('link', { name: /Abrir REQ0001100/ })), `${variante.nome}: aba Concluídas`);
+  await abrir(page, '/portais/ti/minhas-solicitacoes?filtro=todas');
+  // Espera a lista chegar (o loading.tsx desenha o esqueleto antes) e só então conta.
+  conferir(await visivel(page.getByRole('link', { name: /Abrir REQ0001200/ })) && await page.getByRole('link', { name: /Abrir REQ0001200/ }).count() === 1 && await page.getByRole('link', { name: /Abrir REQ0001050|Abrir REQ0001060/ }).count() === 0, `${variante.nome}: a lista só tem as REQ deste portal e da pessoa (achado 8)`);
 
   // Carregando (44:4190): título fixo e o texto visível; o foco espera o conteúdo.
   supabase.atrasarSolicitacoes(true);
@@ -559,20 +582,56 @@ async function percorrerEntrada(navegador, supabase, variante) {
   conferir(await visivel(page.getByText('Se ninguem\u0040e2e.invalid estiver cadastrado, o link para criar uma nova senha chega em alguns minutos.')), `${variante.nome}: resposta neutra com o e-mail`);
   await inspecionar(page, '003-link-enviado', variante);
 
+  // Link malformado: direto ao aviso, sem botão e sem chamar o Auth.
+  const verificacoesAntes = supabase.verificacoesDoLink();
+  await abrir(page, '/confirmar-acesso?type=recovery');
+  conferir(page.url() === `${APP}/recuperar-acesso?link=invalido`, `${variante.nome}: link malformado vai ao aviso (${page.url()})`);
+
+  // Achado 4: o GET do link só desenha "Continuar"; o link é gasto no POST.
   await abrir(page, '/confirmar-acesso?token_hash=vencido&type=recovery');
-  conferir(page.url() === `${APP}/recuperar-acesso?link=invalido`, `${variante.nome}: link vencido volta à recuperação (${page.url()})`);
+  conferir(await visivel(page.getByRole('button', { name: 'Continuar' })), `${variante.nome}: o link do e-mail abre a página com Continuar`);
+  conferir(supabase.verificacoesDoLink() === verificacoesAntes, `${variante.nome}: o GET do link não chama o Auth (${supabase.verificacoesDoLink() - verificacoesAntes} chamadas)`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/recuperar-acesso?link=invalido`);
+  conferir(supabase.verificacoesDoLink() === verificacoesAntes + 1, `${variante.nome}: o link é verificado só no Continuar`);
   conferir(await visivel(page.getByText('O link para criar a senha não vale mais. Peça um novo abaixo.')), `${variante.nome}: aviso do link vencido`);
+  // Achado 9: a faixa presente no carregamento não é anunciada; ela descreve o campo que recebe o foco.
+  conferir((await page.getByLabel('E-mail').getAttribute('aria-describedby')) === 'aviso-link' && await focoEm(page, 'email'), `${variante.nome}: o aviso do link inválido descreve o campo E-mail`);
   await inspecionar(page, '003-link-invalido', variante);
 
+  // Achado 5: link válido, mas a sessão dele traz o recovery de 20 minutos atrás.
+  await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_RECUPERACAO_ANTIGO_E2E}&type=recovery`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/recuperar-acesso?link=invalido`);
+  await abrir(page, '/portais/ti');
+  conferir(new URL(page.url()).pathname === '/entrar', `${variante.nome}: a sessão de recuperação antiga é encerrada na hora (${page.url()})`);
+
+  const verificacoesDoBom = supabase.verificacoesDoLink();
   await abrir(page, `/confirmar-acesso?token_hash=${LINK_DE_RECUPERACAO_E2E}&type=recovery`);
-  conferir(page.url() === `${APP}/redefinir-senha`, `${variante.nome}: link válido leva a criar a senha (${page.url()})`);
+  conferir(await page.getByText('Este navegador já está conectado').count() === 0, `${variante.nome}: sem sessão, sem o aviso de troca de sessão`);
+  await inspecionar(page, '004-confirmar-acesso', variante);
+  conferir(supabase.verificacoesDoLink() === verificacoesDoBom, `${variante.nome}: abrir o link válido não o gasta`);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.waitForURL(`${APP}/redefinir-senha`);
+  conferir(page.url() === `${APP}/redefinir-senha`, `${variante.nome}: Continuar no link válido leva a criar a senha (${page.url()})`);
   conferir(await focoEm(page, 'senha'), `${variante.nome}: foco inicial na nova senha`);
+  conferir(await page.getByPlaceholder('Digite a nova senha').count() === 1 && await page.getByPlaceholder('Digite a senha de novo').count() === 1, `${variante.nome}: placeholders do quadro 33:625`);
+  conferir(await visivel(page.getByText('Mínimo de 12 caracteres.', { exact: true })), `${variante.nome}: ajuda da senha igual ao quadro`);
   await inspecionar(page, '004-redefinir-senha', variante);
+  // Achado 11: sem maxLength, a frase colada além de 72 bytes recebe o aviso do servidor.
+  const longa = 'uma frase longa '.repeat(5).slice(0, 72);
+  await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill(`${longa}x`);
+  await page.getByLabel('Repetir a nova senha').fill(`${longa}x`);
+  conferir((await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).inputValue()).length === 73, `${variante.nome}: o campo não corta a senha colada`);
+  await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+  conferir(await visivel(page.getByText('A senha pode ter no máximo 72 caracteres. Letras com acento e símbolos contam como dois ou mais.')), `${variante.nome}: senha acima de 72 bytes avisa no campo`);
   await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('curta');
   await page.getByLabel('Repetir a nova senha').fill('curta');
   await page.getByRole('button', { name: 'Salvar nova senha' }).click();
   conferir(await visivel(page.getByText('A senha precisa ter pelo menos 12 caracteres.')), `${variante.nome}: senha curta no campo`);
   conferir(await focoEm(page, 'senha'), `${variante.nome}: foco no campo com erro`);
+  // Achado 10: a regra continua visível e ligada ao campo junto com o erro.
+  conferir((await page.locator('#senha').getAttribute('aria-describedby')) === 'erro-senha regra-senha' && await visivel(page.getByText('Mínimo de 12 caracteres.', { exact: true })), `${variante.nome}: a regra fica embaixo do erro`);
   await inspecionar(page, '004-redefinir-senha-erro', variante);
   await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('uma frase longa de teste');
   await page.getByLabel('Repetir a nova senha').fill('uma frase longa de teste');
@@ -629,6 +688,7 @@ async function percorrerEntrada(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL(`${APP}/trocar-senha`);
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Crie a sua senha' })), `${variante.nome}: senha provisória leva à troca`);
+  conferir(await page.getByPlaceholder('Digite a nova senha').count() === 1 && await page.getByPlaceholder('Digite de novo').count() === 1, `${variante.nome}: placeholders do quadro 73:10480`);
   await inspecionar(page, '008-trocar-senha', variante);
   await page.getByLabel('Nova senha', { exact: true }).and(page.locator('input')).fill('uma frase longa de teste');
   await page.getByLabel('Repetir a nova senha').fill('outra frase longa de teste');
@@ -656,6 +716,28 @@ async function semSessao(navegador) {
   await contexto.close();
 }
 
+/**
+ * Achado 1 (revisão da spec 0018): sonda HTTP, sem seguir o redirecionamento,
+ * das páginas que mandam para a volta. Com a sessão da Carla (sem troca
+ * pendente e sem segundo fator), `/trocar-senha` e `/confirmar-segundo-fator`
+ * redirecionam na hora: a volta normalizada para `//host` precisa virar `/`.
+ */
+async function sondaDaVolta(navegador, supabase) {
+  const contexto = await navegador.newContext();
+  await contexto.addCookies([{ ...supabase.cookieDeSessao(), url: APP }]);
+  const ataques = ['/.//evil.example/x', '/a/..//evil.example', '/%2e%2e//evil.example', '/a/.%2e//evil.example', '/..///evil.example', '/%2F%2Fevil.example', '/\\evil.example', '/entrar/'];
+  for (const pagina of ['/trocar-senha', '/confirmar-segundo-fator']) { // scan-secrets:allow (caminhos de tela)
+    for (const ataque of ataques) {
+      const r = await contexto.request.get(`${APP}${pagina}?voltar=${encodeURIComponent(ataque)}`, { maxRedirects: 0 });
+      const destino = r.headers().location ?? '';
+      conferir(r.status() === 307 && destino === '/', `${pagina} com a volta ${ataque} vai ao início (${r.status()} ${destino})`);
+    }
+    const bom = await contexto.request.get(`${APP}${pagina}?voltar=${encodeURIComponent('/portais/ti/carrinho')}`, { maxRedirects: 0 });
+    conferir(bom.status() === 307 && bom.headers().location === '/portais/ti/carrinho', `${pagina} com a volta interna vai a ela (${bom.headers().location})`);
+  }
+  await contexto.close();
+}
+
 async function temaPorCookie(navegador, supabase) {
   const contexto = await navegador.newContext({ colorScheme: 'light' });
   await contexto.addCookies([{ ...supabase.cookieDeSessao(), url: APP }, { name: 'feedsm-tema', value: 'escuro', url: APP }]);
@@ -679,6 +761,7 @@ async function principal() {
     const navegador = await chromium.launch();
     try {
       await semSessao(navegador);
+      await sondaDaVolta(navegador, supabase);
       await temaPorCookie(navegador, supabase);
       for (const variante of [
         { nome: '1280-claro', largura: 1280, tema: 'light' },

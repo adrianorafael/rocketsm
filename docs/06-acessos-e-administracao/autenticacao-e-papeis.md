@@ -18,7 +18,7 @@ Este documento define como as pessoas entram no FeedSM (e-mail e senha de fábri
 
 - Ligado em toda instalação nova (`instalacao.login_senha_ativo = true`, D-004).
 - Senha mínima de 12 caracteres, sem regra de composição, configurada no Auth (a skill recomenda 12; a documentação desaconselha menos de 8). Proteção contra senhas vazadas (Pwned Passwords) disponível no plano Pro ou acima, ligada quando a instalação estiver no Pro ([supabase.com/docs/guides/auth/password-security](https://supabase.com/docs/guides/auth/password-security), citado pela skill).
-- Mensagem única para qualquer falha: "E-mail ou senha inválidos." Nunca "usuário não encontrado".
+- Mensagem única para qualquer falha: "E-mail ou senha não conferem. Confira os dois campos ou redefina a senha." (texto do quadro 33:274, spec 0018, divergência 3, P-242 proposta; antes, "E-mail ou senha inválidos."). Nunca "usuário não encontrado".
 - Bloqueio progressivo: 5 tentativas em 15 minutos por e-mail (`eventos_limite`, chave `login:<email>`), além dos limites por IP do próprio Auth.
 - Pode ser desligado pelo administrador quando houver SSO ativo, desde que ao menos um administrador mantenha um método alternativo (RN-517).
 

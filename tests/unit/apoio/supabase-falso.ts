@@ -22,6 +22,11 @@ export type ConfiguracaoFalsa = {
   fatores?: { id: string }[];
   /** Código de erro de cada operação do Auth (ausente = sucesso). */
   erros?: Partial<Record<'signInWithPassword' | 'signOut' | 'resetPasswordForEmail' | 'updateUser' | 'refreshSession' | 'challengeAndVerify' | 'exchangeCodeForSession' | 'verifyOtp', string>>;
+  /**
+   * `redirectType` que `exchangeCodeForSession` devolve no `data` (auth-js@2.120.0,
+   * fora do tipo público); ausente = `'recovery'` (revisão da spec 0018, achado 3).
+   */
+  tipoDoFluxo?: string | null;
   /** Resposta das RPCs de auditoria e de senha. */
   rpcs?: Partial<Record<string, { data: unknown; error: unknown }>>;
   /** Resposta calculada pelos argumentos (spec 0004); quando devolve undefined, vale `rpcs`. */
@@ -74,7 +79,12 @@ export function criarClienteFalso(config: ConfiguracaoFalsa = {}) {
       resetPasswordForEmail: (e: string, o: { redirectTo: string }) => (registrar('resetPasswordForEmail', e, o), resposta('resetPasswordForEmail')),
       updateUser: (a: { password: string }) => (registrar('updateUser', a), resposta('updateUser')),
       refreshSession: () => (registrar('refreshSession'), resposta('refreshSession')),
-      exchangeCodeForSession: (codigo: string) => (registrar('exchangeCodeForSession', codigo), resposta('exchangeCodeForSession')),
+      exchangeCodeForSession: async (codigo: string) => {
+        registrar('exchangeCodeForSession', codigo);
+        const { error } = await resposta('exchangeCodeForSession');
+        const redirectType = config.tipoDoFluxo === undefined ? 'recovery' : config.tipoDoFluxo;
+        return { data: error ? { user: null, session: null, redirectType: null } : { redirectType }, error };
+      },
       verifyOtp: (p: { token_hash: string; type: 'recovery' }) => (registrar('verifyOtp', p), resposta('verifyOtp')),
       mfa: {
         listFactors: async () => (registrar('listFactors'), { data: { totp: config.fatores ?? [] }, error: null }),

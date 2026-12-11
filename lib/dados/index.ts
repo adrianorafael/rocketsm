@@ -274,9 +274,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerCategoria: (portalId: number, categoriaId: number) => portal.lerCategoria(cliente, portalId, categoriaId),
       lerCategoriaDoItem: (portalId: number, itemId: number) => portal.lerCategoriaDoItem(cliente, portalId, itemId),
       lerDetalhesDasLinhas: (carrinhoId: number) => portal.lerDetalhesDasLinhas(cliente, carrinhoId),
-      lerMinhasSolicitacoes: (usuarioId: string) => portal.lerMinhasSolicitacoes(cliente, usuarioId),
+      lerMinhasSolicitacoes: (usuarioId: string, portalId: number) => portal.lerMinhasSolicitacoes(cliente, usuarioId, portalId),
       lerEstadosDosItens: (requisicoes: readonly number[]) => portal.lerEstadosDosItens(cliente, requisicoes),
-      lerPedido: (numero: string) => portal.lerPedido(cliente, numero),
+      lerPedido: (numero: string, portalId: number) => portal.lerPedido(cliente, numero, portalId),
       lerNomeDaPessoa: (usuarioId: string) => portal.lerNomeDaPessoa(cliente, usuarioId),
     },
     // Spec 0014: só RPCs de administrador; nenhuma devolve segredo.
