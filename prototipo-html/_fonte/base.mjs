@@ -205,12 +205,21 @@ function navRecolhida({ atual, grupo = 'N1', pessoa = ['MO', 'Marcos Oliveira'],
   <div class="pe">${avatar(pessoa[0], 'm')}<span class="visualmente-oculto">${pessoa[1]}</span></div>
 </nav>`;
 }
+// Sigla do grupo na NavLateral recolhida de 1024 a 1279 px: a última palavra, se tiver
+// número ("Service Desk N1" vira "N1"); senão, as iniciais ("Acessos e Identidade" vira "AI").
+function sigla(grupo) {
+  const palavras = grupo.split(' ');
+  const ultima = palavras[palavras.length - 1];
+  if (/\d/.test(ultima)) return ultima;
+  const iniciais = palavras.filter((p) => p.length > 2).map((p) => p[0].toUpperCase()).join('');
+  return iniciais.length > 1 ? iniciais.slice(0, 3) : grupo.slice(0, 3).toUpperCase();
+}
 export function navLateral({ atual, itens = NAV_ATENDIMENTO, grupo = 'Service Desk N1', pessoa = ['RS', 'Rafael Souza', 'Agente'], links = {}, recolhida = false }) {
   if (recolhida) return navRecolhida({ atual, links, ...(pessoa[0] === 'RS' ? {} : { pessoa }) });
   const lis = itens.map(([k, t, icone, n]) => `<li><a class="item-nav" ${links[k] || 'href="#"'}${atual === k ? ' aria-current="page"' : ''}>${ic(icone, 20)}<span>${t}</span>${n ? `<span class="contador-nav">${n}</span>` : ''}</a></li>`).join('');
   return `<nav id="nav-principal" class="nav-lateral" aria-label="Navegação do atendimento">
   <div class="lin" style="padding:4px 8px;height:40px"><img src="../assets/marca/logotipo-horizontal-negativo.svg" width="101" height="24" alt="FeedSM"></div>
-  ${grupo ? `<button type="button" class="grupo t-rotulo-m" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
+  ${grupo ? `<button type="button" class="grupo t-rotulo-m" data-sigla="${sigla(grupo)}" aria-label="Grupo atual: ${grupo}. Trocar de grupo"><span class="cresce" style="text-align:left">${grupo}</span>${ic('chevrons-up-down', 16)}</button>` : ''}
   <ul>${lis}</ul>
   <div class="pe">${avatar(pessoa[0], 'm')}<div class="col cresce"><span class="t-rotulo-m c-sobre-marca">${pessoa[1]}</span><span class="t-legenda c-sobre-marca-2">${pessoa[2]}</span></div><a href="#" class="c-sobre-marca-2" aria-label="Configurações" style="display:inline-flex">${ic('settings', 20)}</a></div>
 </nav>`;
