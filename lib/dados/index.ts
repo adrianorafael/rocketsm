@@ -14,6 +14,7 @@ import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
 import * as administracao from './administracao';
+import * as configuracao from './configuracao';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
@@ -21,11 +22,12 @@ import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/tit
 import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
 import type { Visibilidade } from '@/lib/dominio/conhecimento/tipos';
 import type { NivelDeAcesso, PapelGravavel, TipoDeAcesso } from '@/lib/dominio/administracao/tipos';
+import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
-  & administracao.ClienteAdministracao;
+  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -223,6 +225,37 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       matrizDeAcessos: () => administracao.matrizDeAcessos(cliente),
       contagemPorPapel: () => administracao.contagemPorPapel(cliente),
       explicarAcesso: (pessoaId: string, numero: string) => administracao.explicarAcesso(cliente, pessoaId, numero),
+    },
+    // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
+    configuracao: {
+      lerParametros: () => configuracao.lerParametros(cliente),
+      salvarParametro: (chave: string, valor: unknown, atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.salvarParametro(cliente, chave, valor, atualizadoEm, idCorrelacao),
+      salvarFusoPadrao: (fuso: string, atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.salvarFusoPadrao(cliente, fuso, atualizadoEm, idCorrelacao),
+      lerMatrizPrioridade: () => configuracao.lerMatrizPrioridade(cliente),
+      definirMatrizPrioridade: (celulas: readonly CelulaDaMatriz[], hash: string, idCorrelacao: string) =>
+        configuracao.definirMatrizPrioridade(cliente, celulas, hash, idCorrelacao),
+      lerEstadosEMotivos: () => configuracao.lerEstadosEMotivos(cliente),
+      salvarRotuloEstado: (tipo: string, estado: string, rotulo: string, atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.salvarRotuloEstado(cliente, tipo, estado, rotulo, atualizadoEm, idCorrelacao),
+      salvarMotivoEspera: (m: configuracao.MotivoDeEspera, idCorrelacao: string) => configuracao.salvarMotivoEspera(cliente, m, idCorrelacao),
+      salvarCodigoResolucao: (c: configuracao.CodigoDeResolucao, idCorrelacao: string) =>
+        configuracao.salvarCodigoResolucao(cliente, c, idCorrelacao),
+      salvarMotivoCancelamento: (m: configuracao.MotivoDeCancelamento, idCorrelacao: string) =>
+        configuracao.salvarMotivoCancelamento(cliente, m, idCorrelacao),
+      lerCategoriasEServicos: () => configuracao.lerCategoriasEServicos(cliente),
+      salvarCategoria: (c: configuracao.CategoriaAGravar, idCorrelacao: string) => configuracao.salvarCategoria(cliente, c, idCorrelacao),
+      salvarServico: (s: configuracao.ServicoAGravar, idCorrelacao: string) => configuracao.salvarServico(cliente, s, idCorrelacao),
+      lerChecklistGoLive: (permiteDemo: boolean) => configuracao.lerChecklistGoLive(cliente, permiteDemo),
+      confirmarItemGoLive: (item: string, confirmado: boolean, observacao: string | null, idCorrelacao: string) =>
+        configuracao.confirmarItemGoLive(cliente, item, confirmado, observacao, idCorrelacao),
+      concluirGoLive: (permiteDemo: boolean, idCorrelacao: string) => configuracao.concluirGoLive(cliente, permiteDemo, idCorrelacao),
+      lerCanalTeamsGrupo: (grupoId: number) => configuracao.lerCanalTeamsGrupo(cliente, grupoId),
+      definirCanalTeamsGrupo: (grupoId: number, atualizadoEm: string, c: configuracao.CanalCifrado, idCorrelacao: string) =>
+        configuracao.definirCanalTeamsGrupo(cliente, grupoId, atualizadoEm, c, idCorrelacao),
+      removerCanalTeamsGrupo: (grupoId: number, atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.removerCanalTeamsGrupo(cliente, grupoId, atualizadoEm, idCorrelacao),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {
