@@ -65,13 +65,17 @@ export async function lerCategoria(contexto: ContextoCatalogo, portalId: number,
   return r ? sucesso(r) : falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
 }
 
-export type ItemParaTela = FormularioDoItem & { prazoTexto: string | null };
+export type ItemParaTela = FormularioDoItem & { prazoTexto: string | null; categoria: { id: number; nome: string } | null };
 
-/** TELA-014: o formulário vigente e o prazo típico em texto. */
-export async function lerItem(contexto: ContextoCatalogo, segmento: string): Promise<Resultado<ItemParaTela>> {
+/** TELA-014: o formulário vigente, o prazo típico em texto e a categoria do item no portal (migalha). */
+export async function lerItem(contexto: ContextoCatalogo, portalId: number, segmento: string): Promise<Resultado<ItemParaTela>> {
   const id = idDoSegmento(segmento);
-  const f = id === null ? null : await contexto.dados.catalogo.lerFormulario(id);
-  return f ? sucesso({ ...f, prazoTexto: prazoEmTexto(f.prazo) }) : falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+  if (id === null) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
+  const [f, categoria] = await Promise.all([
+    contexto.dados.catalogo.lerFormulario(id),
+    contexto.dados.portal.lerCategoriaDoItem(portalId, id),
+  ]);
+  return f ? sucesso({ ...f, prazoTexto: prazoEmTexto(f.prazo), categoria }) : falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
 }
 
 export type LinhaParaTela = {

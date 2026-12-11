@@ -13,7 +13,7 @@
  * em node_modules/next/dist/docs/app/guides/forms.md).
  */
 import { useRouter } from 'next/navigation';
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { acrescentarLinha } from '@/app/_acoes/catalogo';
 import { LIMITES_DO_FORMULARIO, type Definicao, type Respostas, type Variavel } from '@/lib/dominio/catalogo/formulario';
 import { contadorDeCaracteres, rotulosComErro, textoDeFaltas } from '@/lib/dominio/portal/apresentacao';
@@ -31,6 +31,8 @@ type Props = {
   nomePessoa: string;
   definicao: Definicao;
   carrinhoHref: string;
+  /** "Sobre este serviço", ao lado do formulário; a faixa de erro fica acima dos dois (quadro 39:4661). */
+  lateral: ReactNode;
 };
 
 function valoresDe(form: HTMLFormElement, definicao: Definicao): ValoresDoFormulario {
@@ -125,12 +127,14 @@ function Campo({ v, respostas, erro }: { v: Variavel; respostas: Respostas; erro
   );
 }
 
-export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, definicao, carrinhoHref }: Props) {
+export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, definicao, carrinhoHref, lateral }: Props) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const faixaRef = useRef<HTMLDivElement>(null);
   const [estado, despachar, pendente] = useActionState(acrescentarLinha, null);
   const [respostas, setRespostas] = useState<Respostas>({});
+  // A faixa fechada vale para aquele erro; um envio novo com erro a mostra de novo.
+  const [fechadaPara, setFechadaPara] = useState<unknown>(null);
   const visiveis = variaveisVisiveis(definicao, respostas);
 
   useEffect(() => {
@@ -166,23 +170,44 @@ export function FormularioDoItem({ portalId, itemId, usuarioId, nomePessoa, defi
   const rotulos = rotulosComErro(definicao, campos);
   const mensagem = estado && !estado.ok ? (rotulos.length > 0 ? textoDeFaltas(rotulos) : estado.mensagem) : null;
 
+  function fecharFaixa() {
+    setFechadaPara(estado);
+    // O botão some com a faixa: o foco volta ao primeiro campo marcado, ou ao formulário.
+    const primeiro = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (primeiro ?? formRef.current)?.focus();
+  }
+
   return (
-    <form ref={formRef} className="cartao flex flex-col gap-6 p-6 flex-1 min-w-0" aria-labelledby="form-titulo" noValidate onSubmit={aoEnviar} onChange={aoMudar}>
-      <div className="flex flex-col gap-2">
-        <h2 id="form-titulo" className="t-titulo-3">Preencha o pedido</h2>
-        <p className="t-corpo-m text-texto-secundario">Todos os campos são obrigatórios, exceto os marcados como opcional.</p>
+    <>
+      {mensagem && fechadaPara !== estado ? (
+        <div ref={faixaRef} tabIndex={-1}>
+          <Faixa
+            tom="critico"
+            acao={<button type="button" className="botao-icone" onClick={fecharFaixa}><Icone nome="x" /><span className="visualmente-oculto">Fechar o aviso</span></button>}
+          >
+            {mensagem}
+          </Faixa>
+        </div>
+      ) : null}
+      <div className="flex flex-col lg:flex-row items-start gap-8">
+        <form ref={formRef} tabIndex={-1} className="cartao flex flex-col gap-6 p-6 flex-1 min-w-0 w-full" aria-labelledby="form-titulo" noValidate onSubmit={aoEnviar} onChange={aoMudar}>
+          <div className="flex flex-col gap-2">
+            <h2 id="form-titulo" className="t-titulo-3">Preencha o pedido</h2>
+            <p className="t-corpo-m text-texto-secundario">Todos os campos são obrigatórios, exceto os marcados como opcional.</p>
+          </div>
+          <div className="campo">
+            <span className="campo-rotulo">Para quem é o pedido</span>
+            <p className="t-corpo-m">{`Para você, ${nomePessoa}`}</p>
+          </div>
+          {definicao.filter((v) => visiveis.has(v.nome_tecnico)).map((v) => (
+            <Campo key={v.nome_tecnico} v={v} respostas={respostas} erro={campos[v.nome_tecnico]} />
+          ))}
+          <div className="flex flex-wrap gap-3 pilha-estreita">
+            <Botao tipo="primario" type="submit" carregando={pendente}>{pendente ? 'Adicionando ao carrinho' : 'Adicionar ao carrinho'}</Botao>
+          </div>
+        </form>
+        {lateral}
       </div>
-      {mensagem ? <div ref={faixaRef} tabIndex={-1}><Faixa tom="critico">{mensagem}</Faixa></div> : null}
-      <div className="campo">
-        <span className="campo-rotulo">Para quem é o pedido</span>
-        <p className="t-corpo-m">{`Para você, ${nomePessoa}`}</p>
-      </div>
-      {definicao.filter((v) => visiveis.has(v.nome_tecnico)).map((v) => (
-        <Campo key={v.nome_tecnico} v={v} respostas={respostas} erro={campos[v.nome_tecnico]} />
-      ))}
-      <div className="flex flex-wrap gap-3 pilha-estreita">
-        <Botao tipo="primario" type="submit" carregando={pendente}>{pendente ? 'Adicionando ao carrinho' : 'Adicionar ao carrinho'}</Botao>
-      </div>
-    </form>
+    </>
   );
 }

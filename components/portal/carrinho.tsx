@@ -15,7 +15,8 @@ import { enviarPedido, removerLinha } from '@/app/_acoes/catalogo';
 import type { LinhaParaTela } from '@/lib/casos-de-uso/portal/telas';
 import { LIMITE_DO_CARRINHO, MENSAGENS_DO_CARRINHO } from '@/lib/dominio/catalogo/carrinho';
 import {
-  contadorDeCaracteres, resumoDoPedido, rotuloDoEnvio, subtituloDoCarrinho, textoDeIndisponiveis, textoDeServicos, type LinhaParaResumo,
+  contadorDeCaracteres, fechoDaLinhaIndisponivel, resumoDoPedido, rotuloDoEnvio, subtituloDoCarrinho, textoDeIgnoradas, textoDeIndisponiveis,
+  type LinhaParaResumo,
 } from '@/lib/dominio/portal/apresentacao';
 import { Botao, BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
@@ -60,7 +61,7 @@ function Remover({ linhaId, nome, rotulo }: { linhaId: number; nome: string; rot
   );
 }
 
-function Linha({ l, nomePessoa, erro, slug }: { l: LinhaParaTela; nomePessoa: string; erro: boolean; slug: string }) {
+function Linha({ l, nomePessoa, erro, slug, disponiveis }: { l: LinhaParaTela; nomePessoa: string; erro: boolean; slug: string; disponiveis: number }) {
   if (!l.disponivel) {
     return (
       <li className="linha-indisponivel flex flex-col gap-3 p-4">
@@ -69,7 +70,7 @@ function Linha({ l, nomePessoa, erro, slug }: { l: LinhaParaTela; nomePessoa: st
           <EtiquetaIndisponivel />
         </div>
         <Para nomePessoa={nomePessoa} />
-        <p className="flex items-start gap-2 t-corpo-m"><Icone nome="ban" tamanho={16} className="mt-0.5" />{`${l.aviso ?? ''} Os outros serviços seguem normalmente.`.trim()}</p>
+        <p className="flex items-start gap-2 t-corpo-m"><Icone nome="ban" tamanho={16} className="mt-0.5" />{[l.aviso, fechoDaLinhaIndisponivel(disponiveis)].filter(Boolean).join(' ')}</p>
         <div><Remover linhaId={l.id} nome={l.nome} rotulo="Remover do carrinho" /></div>
       </li>
     );
@@ -123,7 +124,7 @@ function Confirmacao({ pedido, inicioHref, slug }: { pedido: Pedido; inicioHref:
       </div>
       <p className="t-corpo-g text-texto-secundario" role="status">{`${n} ${n === 1 ? 'item criado' : 'itens criados'}.`}</p>
       {pedido.ignoradas.length > 0 ? (
-        <Faixa tom="alerta">{`${textoDeServicos(pedido.ignoradas.length)} ${pedido.ignoradas.length === 1 ? 'ficou' : 'ficaram'} no carrinho por estar indisponível.`}</Faixa>
+        <Faixa tom="alerta">{textoDeIgnoradas(pedido.ignoradas.length)}</Faixa>
       ) : null}
       <section className="cartao p-4" aria-labelledby="itens-criados">
         <h2 id="itens-criados" className="t-titulo-4">Itens do pedido</h2>
@@ -218,7 +219,7 @@ export function Carrinho({ carrinhoId, linhas, chave, nomePessoa, catalogoHref, 
             <Faixa tom="informacao">Itens com aprovação só começam depois de aprovados.</Faixa>
           )}
           <ul className="flex flex-col gap-4" aria-label="Linhas do carrinho">
-            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro} slug={slug} />)}
+            {linhas.map((l) => <Linha key={l.id} l={l} nomePessoa={nomePessoa} erro={l.id === linhaComErro} slug={slug} disponiveis={disponiveis} />)}
           </ul>
         </div>
         <aside className="cartao flex flex-col gap-4 p-4 w-full lg:w-(--layout-coluna-lateral) flex-none" aria-labelledby="resumo">

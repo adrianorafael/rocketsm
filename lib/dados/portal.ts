@@ -133,6 +133,25 @@ export async function lerCategoria(cliente: ClientePortal, portalId: number, cat
   return { categoria: { id: linha.id, nome: linha.nome, descricao: linha.descricao, icone: linha.icone, quantidade: daCategoria.length }, itens: daCategoria };
 }
 
+const ItemComCategoria = z.object({ itens_catalogo: z.object({ categoria_id: z.number().int().nullable() }) });
+
+/**
+ * A categoria ativa do item neste portal, para a migalha da TELA-014
+ * (revisão das telas, achado 7). Duas leituras simples sob a RLS: o item no
+ * portal e a categoria do portal.
+ *
+ * @returns Id e nome da categoria, ou null quando o item não tem categoria ativa no portal.
+ */
+export async function lerCategoriaDoItem(cliente: ClientePortal, portalId: number, itemId: number): Promise<{ id: number; nome: string } | null> {
+  const [vinculo] = await ler(z.array(ItemComCategoria), () =>
+    consulta(cliente, 'itens_catalogo_portais', 'itens_catalogo!inner(categoria_id)').eq('portal_id', portalId).eq('item_catalogo_id', itemId).limit(1));
+  const categoriaId = vinculo?.itens_catalogo.categoria_id ?? null;
+  if (categoriaId === null) return null;
+  const c = await ler(Categoria.nullable(), () =>
+    consulta(cliente, 'categorias_catalogo', 'id, nome, descricao, icone, ordem').eq('id', categoriaId).eq('portal_id', portalId).eq('ativo', true).maybeSingle());
+  return c ? { id: c.id, nome: c.nome } : null;
+}
+
 // ---------------------------------------------------------------------
 // Carrinho (TELA-015): nome do item e respostas de cada linha
 // ---------------------------------------------------------------------

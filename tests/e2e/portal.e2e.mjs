@@ -179,6 +179,7 @@ async function percorrer(navegador, supabase, variante) {
   // TELA-010 início.
   await abrir(page, '/portais/ti');
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: boas-vindas com o primeiro nome`);
+  conferir(await visivel(page.getByText('Peça um serviço do catálogo.')), `${variante.nome}: subtítulo do início sem o que a moldura não tem`);
   conferir(await visivel(page.getByRole('link', { name: /Acessos e permissões/ })), `${variante.nome}: categoria no início`);
   conferir(!(await page.getByText('Sem itens').count()), `${variante.nome}: categoria sem item visível fica de fora`);
   conferir(await visivel(page.getByRole('contentinfo').getByRole('link', { name: 'Política de privacidade' })), `${variante.nome}: rodapé com a política de privacidade`);
@@ -193,12 +194,17 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('link', { name: /Acesso ao sistema financeiro/ }).click();
   conferir(await focoNoTitulo(page, 'Acesso ao sistema financeiro'), `${variante.nome}: foco no h1 da categoria para o item`);
   conferir(await page.getByText('Pedir para outra pessoa').count() === 0, `${variante.nome}: item sem promessa de versão futura`);
+  conferir(await page.getByRole('navigation', { name: 'Você está em' }).getByRole('link', { name: 'Acessos e permissões' }).getAttribute('href') === '/portais/ti/catalogo/1', `${variante.nome}: migalha do item com a categoria`);
   await inspecionar(page, '014-item', variante);
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   const faixa = page.getByText('Faltam 3 informações para enviar o pedido: perfil de acesso, centro de custo e justificativa. Os campos estão marcados abaixo.');
   await faixa.waitFor();
   conferir(await page.locator('#campo-perfil').evaluate((el) => el === document.activeElement), `${variante.nome}: foco no primeiro campo com erro`);
   await inspecionar(page, '014-item-erro', variante);
+  // A faixa fica acima do formulário e fecha pelo X; o foco volta ao primeiro campo marcado (39:4661).
+  await page.getByRole('button', { name: 'Fechar o aviso' }).click();
+  conferir(await faixa.count() === 0, `${variante.nome}: faixa de erro do formulário fecha`);
+  conferir(await page.locator('#campo-perfil').evaluate((el) => el === document.activeElement), `${variante.nome}: foco no primeiro campo marcado depois de fechar a faixa`);
 
   // Condição: "É urgente" mostra o motivo.
   await page.getByLabel('Sim').check();
@@ -219,6 +225,7 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
   await page.waitForURL(`${APP}/portais/ti/carrinho`);
   await page.getByText('Indisponível', { exact: true }).waitFor();
+  conferir(await visivel(page.getByText('Este item não está mais disponível. Remova do carrinho. O outro serviço segue normalmente.')), `${variante.nome}: linha indisponível na concordância do que sobra`);
   conferir(await visivel(page.getByRole('button', { name: 'Enviar 1 serviço' })), `${variante.nome}: rótulo do envio com indisponível`);
   await inspecionar(page, '015-carrinho-indisponivel', variante);
 
@@ -236,6 +243,7 @@ async function percorrer(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Enviar 1 serviço' }).click();
   await page.getByRole('heading', { level: 1, name: 'Pedido REQ0001301 enviado' }).waitFor();
   conferir(await page.getByRole('heading', { level: 1 }).evaluate((el) => el === document.activeElement), `${variante.nome}: foco no título da confirmação`);
+  conferir(await visivel(page.getByText('1 serviço ficou no carrinho por estar indisponível.')), `${variante.nome}: confirmação com o serviço que ficou`);
   await inspecionar(page, '016-confirmacao', variante);
   // Até a TELA-018 existir, "Acompanhar o pedido" leva a Minhas solicitações (PEND-165).
   await page.getByRole('link', { name: 'Acompanhar o pedido' }).click();

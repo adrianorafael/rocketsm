@@ -186,7 +186,9 @@ export async function subirSupabaseFalso(porta) {
         .map(({ id, nome, descricao, icone, ordem }) => ({ id, nome, descricao, icone, ordem }));
       },
       itens_catalogo_portais: (f) => (f.eq.portal_id === '1' || f.eq.portal_id === '2'
-        ? ITENS.map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
+        ? ITENS
+          .filter((i) => f.eq.item_catalogo_id === undefined || String(i.id) === f.eq.item_catalogo_id)
+          .map((i) => ({ item_catalogo_id: i.id, itens_catalogo: { id: i.id, nome: i.nome, descricao_curta: i.descricao_curta, categoria_id: i.categoria_id } }))
         : []),
       tarefas: (f) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
