@@ -27,6 +27,11 @@ vi.mock('next/headers', () => ({
 let cliente = criarClienteFalso();
 vi.mock('@/lib/supabase/servidor', () => ({ criarClienteServidor: async () => cliente }));
 vi.mock('@/lib/dados/limite', () => ({ limitador: () => ({ permitir: async () => true, zerar: async () => undefined }) }));
+// Spec 0016: nenhum teste resolve nome de verdade; o DNS do canal é este dublê.
+const dns = vi.hoisted(() => ({
+  resposta: { ok: true } as { ok: true } | { ok: false; falha: 'dns' | 'destino_nao_publico' }, hosts: [] as string[],
+}));
+vi.mock('@/lib/integracoes/http/saida', () => ({ conferirDestino: async (host: string) => { dns.hosts.push(host); return dns.resposta; } }));
 
 type Modulos = {
   dados: typeof import('@/lib/dados');
@@ -50,6 +55,8 @@ beforeAll(async () => {
 beforeEach(() => {
   cliente = criarClienteFalso();
   saidaDeLog.length = 0;
+  dns.resposta = { ok: true };
+  dns.hosts.length = 0;
 });
 
 const CORRELACAO = '0b9e6c1e-1f2a-4c3d-8e4f-000000000003';
@@ -90,6 +97,10 @@ const LEITURAS: Record<string, unknown> = {
     concluivel: false, confirmacoes: [], concluido_em: null,
   },
   ler_canal_teams_grupo: { id: 4, canal_chat: 'teams', definido: true, final: '9F2A', versao_chave: 1, atualizado_em: V },
+  ler_eventos_canal_grupo: {
+    id: 4, canal_chat: 'teams', definido: true, eventos: ['sla_violado'],
+    permitidos: ['registro_criado', 'atribuido_sem_responsavel', 'sla_alerta', 'sla_violado', 'incidente_grave'], atualizado_em: V,
+  },
 };
 const GRAVACOES: Record<string, unknown> = {
   salvar_parametro: { chave: 'itens_por_pagina', valor: 30, atualizado_em: V },
@@ -105,6 +116,7 @@ const GRAVACOES: Record<string, unknown> = {
   concluir_go_live: { concluido_em: V },
   definir_canal_teams_grupo: { id: 4, atualizado_em: V, final: '9F2A' },
   remover_canal_teams_grupo: { id: 4, atualizado_em: V, final: null },
+  definir_eventos_canal_grupo: { id: 4, eventos: ['registro_criado', 'sla_violado'], atualizado_em: V },
 };
 const PADRAO = (nome: string) => (nome in LEITURAS ? ok(LEITURAS[nome]) : nome in GRAVACOES ? ok(GRAVACOES[nome]) : undefined);
 
@@ -115,6 +127,7 @@ function contexto(respostas: Record<string, { data: unknown; error: unknown }> =
     dados: m.dados.criarAcessoDados(cliente), idCorrelacao: CORRELACAO, agora: () => new Date('2026-12-11T12:00:00Z'),
     usuarioId: USUARIO, papeis: ['administrador'], permiteDemo,
     cifrar: (texto, aad) => m.cifragem.cifrar(texto, aad, 'integracoes'),
+    conferirDestino: async (host) => { dns.hosts.push(host); return dns.resposta; },
   };
 }
 const ultimaRpc = (nome: string) => chamadasDe(cliente, `rpc:${nome}`).at(-1)?.[0] as Record<string, unknown> | undefined;
@@ -274,6 +287,29 @@ describe('canal do Teams (RF-W10, RF-W16)', () => {
     expect(recusa(await m.caso.definirCanalTeamsGrupo(contexto({ definir_canal_teams_grupo: erroDb('40001') }), e))).toEqual(['conflito_de_versao', M.conflitoDeVersao]);
     expect(recusa(await m.caso.definirCanalTeamsGrupo(contexto({ definir_canal_teams_grupo: erroDb('22023') }), e))).toEqual(['entrada_invalida', M.urlDoTeams]);
   });
+  test('RF-Y05: o nome que resolve para a rede interna ou não resolve é recusado antes de cifrar', async () => {
+    const e = { grupoId: 4, atualizadoEm: V, url: URL_DO_TEAMS };
+    dns.resposta = { ok: false, falha: 'destino_nao_publico' };
+    expect(recusa(await m.caso.definirCanalTeamsGrupo(contexto(), e))).toEqual(['entrada_invalida', M.teamsInterno]);
+    expect(dns.hosts).toEqual(['prod-00.westus.logic.azure.com']);
+    dns.resposta = { ok: false, falha: 'dns' };
+    expect(recusa(await m.caso.definirCanalTeamsGrupo(contexto(), e))).toEqual(['entrada_invalida', M.teamsSemResposta]);
+    expect(ultimaRpc('definir_canal_teams_grupo')).toBeUndefined();
+    dns.resposta = { ok: true };
+    expect((await m.caso.definirCanalTeamsGrupo(contexto(), { ...e, url: 'https://[2606:4700::1111]/x' })).ok).toBe(true);
+    expect(dns.hosts.at(-1)).toBe('2606:4700::1111');
+  });
+  test('RF-Y04: eventos do canal lidos e gravados; grupo sem canal e evento fora da lista', async () => {
+    expect(await m.caso.lerEventosCanalGrupo(contexto(), { grupoId: 4 })).toMatchObject({ ok: true, valor: { eventos: ['sla_violado'] } });
+    const e = { grupoId: 4, atualizadoEm: V, eventos: ['sla_violado', 'registro_criado'] as Array<'sla_violado' | 'registro_criado'> };
+    expect(await m.caso.definirEventosCanalGrupo(contexto(), e)).toMatchObject({ ok: true, valor: { eventos: ['registro_criado', 'sla_violado'] } });
+    expect(ultimaRpc('definir_eventos_canal_grupo')).toEqual({
+      p_grupo: 4, p_eventos: ['sla_violado', 'registro_criado'], p_atualizado_em: V, p_id_correlacao: CORRELACAO,
+    });
+    expect(recusa(await m.caso.definirEventosCanalGrupo(contexto({ definir_eventos_canal_grupo: erroDb('22023') }), e))).toEqual(['regra_violada', M.grupoSemCanal]);
+    expect(recusa(await m.caso.definirEventosCanalGrupo(contexto({ definir_eventos_canal_grupo: erroDb('23514') }), e))).toEqual(['entrada_invalida', M.eventosDoCanal]);
+    expect(recusa(await m.caso.definirEventosCanalGrupo(contexto({ definir_eventos_canal_grupo: erroDb('40001') }), e))).toEqual(['conflito_de_versao', M.conflitoDeVersao]);
+  });
   test('leitura e remoção', async () => {
     const c = contexto();
     expect(await m.caso.lerCanalTeamsGrupo(c, { grupoId: 4 })).toMatchObject({ ok: true, valor: { final: '9F2A', definido: true } });
@@ -331,6 +367,15 @@ describe('Server Actions (CT-W04, RF-W17)', () => {
     expect((await a.lerCanalTeamsGrupo(null, formulario({ grupoId: '4' }))).ok).toBe(true);
     expect((await a.definirCanalTeamsGrupo(null, formulario({ grupoId: '4', atualizadoEm: V, url: URL_DO_TEAMS }))).ok).toBe(true);
     expect((await a.removerCanalTeamsGrupo(null, formulario({ grupoId: '4', atualizadoEm: V }))).ok).toBe(true);
+    expect((await a.lerEventosCanalGrupo(null, formulario({ grupoId: '4' }))).ok).toBe(true);
+    expect((await a.definirEventosCanalGrupo(null, formulario({ grupoId: '4', atualizadoEm: V, eventos: 'sla_violado, registro_criado, sla_violado' }))).ok).toBe(true);
+    expect(ultimaRpc('definir_eventos_canal_grupo')).toMatchObject({ p_eventos: ['registro_criado', 'sla_violado'] });
+    expect(await a.definirEventosCanalGrupo(null, formulario({ grupoId: '4', atualizadoEm: V, eventos: 'nota_privada' })))
+      .toMatchObject({ ok: false, codigo: 'entrada_invalida' });
+    dns.resposta = { ok: false, falha: 'destino_nao_publico' };
+    expect(await a.definirCanalTeamsGrupo(null, formulario({ grupoId: '4', atualizadoEm: V, url: URL_DO_TEAMS })))
+      .toMatchObject({ ok: false, mensagem: M.teamsInterno });
+    dns.resposta = { ok: true };
     expect(saidaDeLog.join('\n')).not.toContain('logic.azure.com');
   });
   test('banco fora do ar: mensagem genérica e evento no log, sem a mensagem do banco', async () => {

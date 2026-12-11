@@ -22,8 +22,9 @@ import type { z } from 'zod';
 import * as caso from '@/lib/casos-de-uso/administracao/configuracao';
 import type { ContextoConfiguracao } from '@/lib/casos-de-uso/administracao/configuracao';
 import { cifrar } from '@/lib/cifragem';
+import { conferirDestino } from '@/lib/integracoes/http/saida';
 import {
-  EsquemaConfirmarItem, EsquemaDefinirCanalTeams, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
+  EsquemaConfirmarItem, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
   EsquemaSalvarCategoria, EsquemaSalvarCodigoResolucao, EsquemaSalvarFuso, EsquemaSalvarMotivoCancelamento, EsquemaSalvarMotivoEspera,
   EsquemaSalvarParametro, EsquemaSalvarRotuloEstado, EsquemaSalvarServico,
 } from '@/lib/dominio/configuracao/entradas';
@@ -52,6 +53,10 @@ async function executar<S extends z.ZodType, T>(
     dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId,
     papeis: sessao.autorizacao.papeis, permiteDemo: env.FEEDSM_PERMITE_DEMO,
     cifrar: (texto, aad) => cifrar(texto, aad, 'integracoes'),
+    conferirDestino: async (host) => {
+      const d = await conferirDestino(host);
+      return d.ok ? { ok: true } : { ok: false, falha: d.falha };
+    },
   };
   try {
     return estadoDoResultado(await executarCaso(contexto, r.data));
@@ -129,4 +134,12 @@ export async function definirCanalTeamsGrupo(_anterior: unknown, formulario: For
 }
 export async function removerCanalTeamsGrupo(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaRemoverCanalTeams, formulario, caso.removerCanalTeamsGrupo);
+}
+
+// Eventos do canal do Teams por grupo (spec 0016, RF-Y04, RF-Y14)
+export async function lerEventosCanalGrupo(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaGrupo, formulario, caso.lerEventosCanalGrupo);
+}
+export async function definirEventosCanalGrupo(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaDefinirEventosCanal, formulario, caso.definirEventosCanalGrupo);
 }

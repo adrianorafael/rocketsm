@@ -2,6 +2,7 @@
 // canal, cartão do Teams, famílias de variáveis e mensagens de conta.
 import { describe, expect, test } from 'vitest';
 import { aadDaRespostaSensivel, chaveDaRespostaSensivel } from '@/lib/dominio/catalogo/respostas-sensiveis';
+import { EsquemaDefinirEventosCanal } from '@/lib/dominio/configuracao/entradas';
 import {
   aadDoCanalTeams, canalImediato, cartaoDoTeams, destinoDoGrupo, EVENTOS_DO_CANAL, grupoDoDestino, LIMITE_DO_CANAL,
   neutralizarMarkdown, TETO_DO_CARTAO_BYTES,
@@ -100,5 +101,20 @@ describe('mensagens de conta (RF-Y13)', () => {
     const m = { codigo: 'conta_convite_email', canal: 'email', assunto: '  ', corpo: '{{pessoa.nome}}: {{link}}' };
     expect(mensagemDeConta(m, LINK, CONVITE_DE_FABRICA, 'Ana')).toEqual({ assunto: 'Seu acesso ao FeedSM', texto: `Ana: ${LINK}` });
     expect(mensagemDeConta({ ...m, assunto: null }, LINK).assunto).toBe(TROCA_DE_EMAIL_DE_FABRICA.assunto);
+  });
+});
+
+describe('entrada dos eventos do canal (RF-Y14)', () => {
+  const base = { grupoId: '4', atualizadoEm: '2026-12-11T10:00:00Z' };
+  test('lista em texto ou array, sem repetição e ordenada; ausente desliga tudo', () => {
+    expect(EsquemaDefinirEventosCanal.parse({ ...base, eventos: 'sla_violado\nregistro_criado, sla_violado' }).eventos)
+      .toEqual(['registro_criado', 'sla_violado']);
+    expect(EsquemaDefinirEventosCanal.parse({ ...base, eventos: ['incidente_grave'] }).eventos).toEqual(['incidente_grave']);
+    expect(EsquemaDefinirEventosCanal.parse(base).eventos).toEqual([]);
+    expect(EsquemaDefinirEventosCanal.parse({ ...base, eventos: '' }).eventos).toEqual([]);
+  });
+  test('evento fora da lista e tipo errado são recusados', () => {
+    expect(EsquemaDefinirEventosCanal.safeParse({ ...base, eventos: 'nota_privada' }).success).toBe(false);
+    expect(EsquemaDefinirEventosCanal.safeParse({ ...base, eventos: 7 }).success).toBe(false);
   });
 });
