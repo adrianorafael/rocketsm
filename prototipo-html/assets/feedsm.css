@@ -376,7 +376,7 @@ dialog.modal--payload { width: 42.5rem; } /* 680 px no Figma (126:23044) */
 .segmento.sel-privada { background: var(--estado-privado-solido); color: var(--estado-sobre-solido); }
 .linha-tarefa { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; }
 /* A linha de baixo (estado, SLA e grupo) quebra quando a coluna estreita (PEND-097). */
-.linha-tarefa .col > .lin + .lin { flex-wrap: wrap; row-gap: 4px; }
+.linha-tarefa .col > .lin + .lin { flex-wrap: wrap; }
 .linha-tarefa:focus-within { outline: 2px solid var(--borda-foco); outline-offset: -2px; }
 .controle:disabled { background: var(--acao-desabilitada-fundo); color: var(--texto-desabilitado); border-color: var(--borda-padrao); }
 .truncar { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
