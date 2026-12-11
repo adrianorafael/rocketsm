@@ -62,6 +62,10 @@ const PortalDeEntrada = z.object({ slug: z.string(), padrao: z.boolean() });
  * O portal ativo por onde a pessoa entra: o padrão, se ela o alcança; senão o
  * primeiro por nome (RLS `portais_select`: só os que ela alcança).
  *
+ * Duas chamadas de `order` somam critérios (`order=padrao.desc,nome.asc`):
+ * conferido em @supabase/postgrest-js, dist/index.mjs, `order()` concatena ao
+ * `order` existente, 2026-12-11.
+ *
  * @returns O slug, ou null quando a pessoa não alcança nenhum portal ativo.
  * @throws FalhaDeDependencia quando o banco falha ou o formato não confere.
  */
