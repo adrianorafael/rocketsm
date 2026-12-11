@@ -28,7 +28,7 @@ import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import type { PortaContasExterna } from '@/lib/casos-de-uso/jobs/contas';
 import type { PortaLgpdExterna } from '@/lib/casos-de-uso/jobs/retencao';
-import { mensagemDeTrocaDeEmail } from '@/lib/dominio/administracao/contas';
+import { mensagemDeConta, type ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
 import { env } from '@/lib/env';
 import type { ProvedorEmail } from '@/lib/integracoes/email/tipos';
 import { rota, urlAbsoluta } from '@/lib/rotas';
@@ -92,6 +92,8 @@ export type OpcoesDaPortaDeContas = {
   email: ProvedorEmail | null;
   /** Base dos links (NEXT_PUBLIC_SITE_URL). */
   site: string;
+  /** Spec 0014 (PEND-073): `privado.modelo_de_conta`; sem ele ou com erro, o texto de fábrica. */
+  modeloDeConta?: (codigo: string) => Promise<ModeloAtivo | undefined>;
 };
 
 /**
@@ -150,7 +152,8 @@ export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeCo
       // Um e-mail por link gerado: a chave é o hash do link (nunca o endereço).
       // Se um segundo generateLink invalida o primeiro, a verificar (PEND-060).
       const chave = 'troca-email-' + createHash('sha256').update(link).digest('hex').slice(0, 32);
-      const envio = await o.email.enviar({ para: novoEmail, ...mensagemDeTrocaDeEmail(link) }, chave);
+      const modelo = await o.modeloDeConta?.('conta_troca_email').catch(() => undefined);
+      const envio = await o.email.enviar({ para: novoEmail, ...mensagemDeConta(modelo, link) }, chave);
       if (envio.tipo === 'falha') throw new ErroDoAuth(`email_${envio.codigo}`);
     },
     removerFatores,

@@ -49,12 +49,42 @@ describe('planejarDespacho (CT-S31)', () => {
   });
 });
 
+describe('modelos no despacho (spec 0014, CT-X05; RF-X13)', () => {
+  test('cada canal usa o modelo <evento>_<canal>; sem modelo, o texto fixo', () => {
+    const modelos = new Map([
+      ['nota_publica_email', { codigo: 'nota_publica_email', canal: 'email', assunto: 'E {{registro.numero}}', corpo: 'Corpo {{link}}' }],
+    ]);
+    const p = planejarDespacho(eventoDeExemplo(), 'https://exemplo.test/r/10', modelos);
+    expect(p.linhas[0]).toMatchObject({ assunto: 'E INC-000010', corpo: 'Corpo https://exemplo.test/r/10' });
+    expect(p.avisos[0]!.titulo).toBe(planejarDespacho(eventoDeExemplo()).avisos[0]!.titulo);
+  });
+  test('nota privada ignora o modelo e sensível não leva título pelo modelo', () => {
+    const modelos = new Map([
+      ['nota_privada_app', { codigo: 'nota_privada_app', canal: 'app', assunto: 'MODELO', corpo: 'MODELO' }],
+      ['nota_publica_app', { codigo: 'nota_publica_app', canal: 'app', assunto: '{{registro.titulo}}!', corpo: '{{registro.titulo}}' }],
+    ]);
+    const privada = planejarDespacho(eventoDeExemplo({ tipo: 'nota_privada', destinatarios: [{ perfil_id: 'a', nome: 'A', email: null, canais: ['app'] }] }), undefined, modelos);
+    expect(JSON.stringify(privada)).not.toContain('MODELO');
+    const sensivel = planejarDespacho(eventoDeExemplo({ sensivel: true }), undefined, modelos);
+    expect(JSON.stringify(sensivel)).not.toContain('Título confidencial');
+  });
+  test('o despacho lê os modelos uma vez por lote e só quando há evento', async () => {
+    const { banco, dep } = cenario();
+    banco.modelos.push({ codigo: 'nota_publica_app', canal: 'app', assunto: 'Do modelo', corpo: 'x' });
+    expect(await despacharEventos(dep)).toMatchObject({ eventos: 0, webhooks: 0 });
+    banco.eventos.push(eventoDeExemplo());
+    await despacharEventos(dep);
+    expect(banco.avisos.at(-1)!.titulo).toBe('Do modelo');
+  });
+});
+
 describe('despacharEventos (CT-S32)', () => {
   test('conta o lote, grava fila e avisos e não despacha duas vezes', async () => {
     const { banco, dep } = cenario();
     banco.eventos.push(eventoDeExemplo({ suprimidos: 2 }), eventoDeExemplo({ tarefa: 11 }));
     const c = await despacharEventos(dep);
-    expect(c).toEqual({ eventos: 2, novas: 2, agrupadas: 0, app: 2, suprimidos: 2, sem_destino: 0, ja_despachados: 0 });
+    expect(c).toEqual({ eventos: 2, novas: 2, agrupadas: 0, app: 2, suprimidos: 2, sem_destino: 0, ja_despachados: 0, webhooks: 2 });
+    expect(banco.webhooksEnfileirados).toHaveLength(2);
     expect(await despacharEventos(dep)).toMatchObject({ eventos: 0 });
     expect(banco.fila.map((l) => l.estado)).toEqual(['pendente', 'pendente']);
   });
@@ -68,7 +98,10 @@ describe('despacharEventos (CT-S32)', () => {
       const [r] = await tx.reservarEventos(1);
       await tx.gravarDespacho(r!.evento.id, [], []);
       e.despachado = false; // simula a corrida: a reserva já tinha devolvido o evento
-      return fn({ reservarEventos: async () => [r!], gravarDespacho: async () => ({ novas: 0, agrupadas: 0, app: 0, ja_despachado: true }) });
+      return fn({
+        reservarEventos: async () => [r!], gravarDespacho: async () => ({ novas: 0, agrupadas: 0, app: 0, ja_despachado: true }),
+        modelosAtivos: async () => [], enfileirarWebhooks: async () => 0,
+      });
     });
     expect(await despacharEventos(dep)).toMatchObject({ eventos: 1, ja_despachados: 1, novas: 0 });
   });
@@ -208,7 +241,7 @@ describe('executarTique (CT-S43 e CT-S44)', () => {
       etapas: {
         sla: { resultado: 'ok', alertas: 2 }, despacho: { resultado: 'ok', eventos: 1 }, envios: { resultado: 'ok', enviados: 1 },
         entregas_presas: { resultado: 'ok', fechadas: 0 },
-        entradas: { resultado: 'pendente_de_spec' }, webhooks_saida: { resultado: 'pendente_de_spec' }, antivirus: { resultado: 'pendente_de_spec' },
+        entradas: { resultado: 'pendente_de_spec' }, webhooks_saida: { resultado: 'desligada' }, segredos: { resultado: 'desligada' }, antivirus: { resultado: 'pendente_de_spec' },
       },
     });
     expect(await executarTique(dep, { chaveExecucao: 'ce-1' })).toEqual({ status: 'repetido' });

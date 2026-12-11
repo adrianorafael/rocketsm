@@ -21,6 +21,7 @@
  */
 import 'server-only';
 import postgres from 'postgres';
+import type { ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
 import { env } from '@/lib/env';
 import type { ExecutorSql } from './limite';
 
@@ -56,6 +57,10 @@ export type GatilhoDeExecucao = 'schedule' | 'pos_commit' | 'manual';
 export type TransacaoDeDespacho = {
   reservarEventos(lote: number, tarefaId?: number): Promise<EventoReservado[]>;
   gravarDespacho(eventoId: number, linhas: LinhaDeDespacho[], avisos: AvisoDeApp[]): Promise<ResultadoDeDespacho>;
+  /** Spec 0014: `privado.modelos_ativos`, os modelos de evento ativos (sem os de conta). */
+  modelosAtivos(): Promise<ModeloAtivo[]>;
+  /** Spec 0014: `privado.enfileirar_webhooks`, uma entrega por assinatura que assina o evento (RF-X06). */
+  enfileirarWebhooks(eventoId: number): Promise<number>;
 };
 
 /** A porta que os jobs usam; os testes passam uma implementação em memória. */
@@ -93,6 +98,14 @@ function transacao(sql: ExecutorSql): TransacaoDeDespacho {
       const [l] = await sql<Linha<{ r: ResultadoDeDespacho }>>`
         select privado.gravar_despacho(${eventoId}, ${JSON.stringify(linhas)}::text::jsonb, ${JSON.stringify(avisos)}::text::jsonb) as r`;
       return l?.r ?? { novas: 0, agrupadas: 0, app: 0, ja_despachado: true };
+    },
+    async modelosAtivos() {
+      const [l] = await sql<Linha<{ r: ModeloAtivo[] }>>`select privado.modelos_ativos() as r`;
+      return l?.r ?? [];
+    },
+    async enfileirarWebhooks(eventoId) {
+      const [l] = await sql<Linha<{ r: number }>>`select privado.enfileirar_webhooks(${eventoId}) as r`;
+      return Number(l?.r ?? 0);
     },
   };
 }
@@ -143,6 +156,100 @@ export function criarRepositorioFilas(sql: ConexaoSql): RepositorioFilas {
   };
 }
 
+// ---------------------------------------------------------------------
+// Spec 0014: webhooks de saída, recifragem e modelo de conta. Repositório
+// à parte do de filas, sobre a mesma conexão, para os testes antigos dos
+// jobs continuarem valendo sem conhecer as etapas novas.
+// ---------------------------------------------------------------------
+
+/** Texto cifrado e nonce como o banco guarda (`bytea`). */
+export type BytesCifrados = { cifrado: Buffer; nonce: Buffer };
+
+/** Entrega reservada (`privado.reservar_entregas_webhook`); `tentativas` já conta esta. */
+export type EntregaWebhookReservada = {
+  id: number; idEvento: string; evento: string; carga: Record<string, unknown>; tentativas: number; ocorridoEm: string;
+  webhookId: number; url: string; identificador: string; segredo: BytesCifrados;
+  /** O segredo anterior, só enquanto vale (24 h depois da troca, CTRL-019). */
+  anterior: BytesCifrados | null;
+};
+
+export type ResultadoDeEntregaWebhook = 'entregue' | 'falhou' | 'dead_letter' | 'devolvida';
+
+/** Um segredo com número de chave abaixo do atual (`privado.segredos_a_recifrar`). */
+export type SegredoARecifrar = {
+  tabela: string; coluna: string; chave: string; cifrado: Buffer; nonce: Buffer; versao: number;
+};
+
+/** As operações das etapas `webhooks_saida` e `segredos` e do e-mail de conta. */
+export type RepositorioSaida = {
+  reservarEntregasWebhook(lote: number, reservaSeg: number): Promise<EntregaWebhookReservada[]>;
+  concluirEntregaWebhook(
+    id: number, resultado: ResultadoDeEntregaWebhook, extra?: { statusHttp?: number; erro?: string; proxima?: Date },
+  ): Promise<{ concluiu: boolean; desativou: boolean }>;
+  segredosARecifrar(versao: number, lote: number): Promise<SegredoARecifrar[]>;
+  /** Grava só se o nonce antigo ainda é o da linha (troca sem corrida). */
+  regravarSegredo(s: SegredoARecifrar, novo: BytesCifrados & { versao: number }): Promise<boolean>;
+  /** `privado.modelo_de_conta`: o modelo ativo de e-mail de conta, se houver (PEND-073). */
+  modeloDeConta(codigo: string): Promise<ModeloAtivo | undefined>;
+};
+
+/** `bytea` vai como texto `\x<hex>`, como o canal do Teams (spec 0013). */
+function emBytea(b: Buffer): string {
+  return '\\x' + b.toString('hex');
+}
+
+/** `bytea` volta como `Buffer` no postgres.js; texto `\x<hex>` também é aceito. */
+function deBytea(v: unknown): Buffer {
+  return Buffer.isBuffer(v) ? v : Buffer.from(String(v).replace(/^\\x/, ''), 'hex');
+}
+
+/** Liga o repositório da spec 0014 a uma conexão. */
+export function criarRepositorioSaida(sql: ExecutorSql): RepositorioSaida {
+  return {
+    async reservarEntregasWebhook(lote, reservaSeg) {
+      const linhas = await sql<Linha<Record<string, unknown>>>`
+        select * from privado.reservar_entregas_webhook(${lote}, ${reservaSeg})`;
+      return linhas.map((l) => ({
+        id: Number(l.id), idEvento: String(l.id_evento), evento: String(l.evento), carga: (l.carga ?? {}) as Record<string, unknown>,
+        tentativas: Number(l.tentativas), ocorridoEm: new Date(l.ocorrido_em as string | Date).toISOString(),
+        webhookId: Number(l.webhook_id), url: String(l.url), identificador: String(l.identificador),
+        segredo: { cifrado: deBytea(l.segredo_cifrado), nonce: deBytea(l.segredo_nonce) },
+        anterior: l.anterior_cifrado == null || l.anterior_nonce == null
+          ? null : { cifrado: deBytea(l.anterior_cifrado), nonce: deBytea(l.anterior_nonce) },
+      }));
+    },
+    async concluirEntregaWebhook(id, resultado, extra = {}) {
+      const [l] = await sql<Linha<{ r: { concluiu: boolean; desativou: boolean } }>>`
+        select privado.concluir_entrega_webhook(${id}, ${resultado}, ${extra.statusHttp ?? null}, ${extra.erro ?? null},
+                                                ${extra.proxima?.toISOString() ?? null}::timestamptz) as r`;
+      return { concluiu: l?.r.concluiu === true, desativou: l?.r.desativou === true };
+    },
+    async segredosARecifrar(versao, lote) {
+      const linhas = await sql<Linha<{ s: Record<string, unknown> }>>`select s from privado.segredos_a_recifrar(${versao}, ${lote}) as s`;
+      return linhas.map(({ s }) => ({
+        tabela: String(s.tabela), coluna: String(s.coluna), chave: String(s.chave),
+        cifrado: Buffer.from(String(s.cifrado), 'hex'), nonce: Buffer.from(String(s.nonce), 'hex'), versao: Number(s.versao),
+      }));
+    },
+    async regravarSegredo(s, novo) {
+      const [l] = await sql<Linha<{ r: boolean }>>`
+        select privado.regravar_segredo(${s.tabela}, ${s.coluna}, ${s.chave}, ${emBytea(s.nonce)}::bytea,
+                                        ${emBytea(novo.cifrado)}::bytea, ${emBytea(novo.nonce)}::bytea, ${novo.versao}) as r`;
+      return l?.r === true;
+    },
+    async modeloDeConta(codigo) {
+      const [l] = await sql<Linha<{ r: ModeloAtivo | null }>>`select privado.modelo_de_conta(${codigo}) as r`;
+      return l?.r ?? undefined;
+    },
+  };
+}
+
+let conexao: ConexaoSql | undefined;
+function conexaoDosJobs(): ConexaoSql {
+  conexao ??= postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ConexaoSql;
+  return conexao;
+}
+
 let instancia: RepositorioFilas | undefined;
 
 /**
@@ -150,8 +257,14 @@ let instancia: RepositorioFilas | undefined;
  * criada na primeira chamada.
  */
 export function repositorioFilas(): RepositorioFilas {
-  instancia ??= criarRepositorioFilas(
-    postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ConexaoSql,
-  );
+  instancia ??= criarRepositorioFilas(conexaoDosJobs());
   return instancia;
+}
+
+let saida: RepositorioSaida | undefined;
+
+/** O repositório da spec 0014, sobre a mesma conexão dos jobs. */
+export function repositorioSaida(): RepositorioSaida {
+  saida ??= criarRepositorioSaida(conexaoDosJobs());
+  return saida;
 }

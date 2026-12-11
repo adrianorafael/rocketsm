@@ -4,6 +4,7 @@
 import type {
   EnvioReservado, EventoReservado, RepositorioFilas, ResultadoDeEnvio, TransacaoDeDespacho,
 } from '@/lib/dados/filas';
+import type { ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
 
 export type LinhaFalsa = EnvioReservado & { estado: string; proxima: number; id_externo?: string; erro?: string };
 
@@ -14,6 +15,8 @@ export function criarFilasFalsas(relogio: { agora: number }) {
   const execucoes: Array<{ id: number; chave?: string; resultado: string; itens?: number; detalhes?: Record<string, unknown>; erro?: string; presa?: boolean }> = [];
   const falhas: Partial<Record<'sla' | 'despacho' | 'envios' | 'concluir' | 'fechar' | 'entregas', Error>> = {};
   const entregas: Array<{ estado: string; presa?: boolean; erro?: string }> = [];
+  const modelos: ModeloAtivo[] = [];
+  const webhooksEnfileirados: number[] = [];
   let proximoId = 1;
 
   const tx: TransacaoDeDespacho = {
@@ -34,6 +37,13 @@ export function criarFilasFalsas(relogio: { agora: number }) {
         });
       }
       return { novas: linhas.length, agrupadas: 0, app: novos.length, ja_despachado: false };
+    },
+    async modelosAtivos() {
+      return modelos.map((m) => ({ ...m }));
+    },
+    async enfileirarWebhooks(eventoId) {
+      webhooksEnfileirados.push(eventoId);
+      return 1;
     },
   };
 
@@ -89,7 +99,7 @@ export function criarFilasFalsas(relogio: { agora: number }) {
       Object.assign(execucoes[id - 1]!, { resultado, itens, detalhes, erro });
     },
   };
-  return { filas, eventos, fila, avisos, execucoes, falhas, entregas };
+  return { filas, eventos, fila, avisos, execucoes, falhas, entregas, modelos, webhooksEnfileirados };
 }
 
 let seq = 0;
