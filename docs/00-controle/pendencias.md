@@ -218,7 +218,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
 | PEND-273 | Moldura completa da administração e caminho do portal até ela | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
-| PEND-274 | Reautenticação conferida também no banco (hoje a RPC direta passa sem ela) | Spec 0021 recortou | Ver P-300 a P-313 | Release |
+| PEND-274 | Reautenticação conferida também no banco (hoje a RPC direta passa sem ela) | Spec 0021 recortou; R0021-01 da revisão pede nesta versão | Ver P-300 a P-313; decidido: entra na 0.20.0 | Spec 0021 |
 | PEND-275 | Num projeto: `auth.sessions`, `last_sign_in_at` e o `totp` renovado em aal2 | Spec 0021 recortou | Ver P-300 a P-313 | Release |
 | PEND-276 | Próxima leva de pessoas: TELA-205 a 208 e TELA-241 | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
 | PEND-277 | Telas do auditor (inclui TELA-236) | Spec 0021 recortou | Ver P-300 a P-313 | Leva do auditor |
