@@ -22,6 +22,30 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.18.1] - 2026-12-12
+
+Correções da revisão das telas da spec 0019 (`docs/11-design/revisao-telas-0019.md`, achados 1 a 10). Quatro migrações novas, compatíveis com a 0.18.0.
+
+### Segurança
+- A conta de convite ou do primeiro administrador com a troca de senha pendente só define a senha pelo aceite do convite: `/trocar-senha`, `/redefinir-senha` e as duas ações mandam a `/aceitar-convite`, e o banco recusa a senha dessa conta sem o aceite da política gravado, sem o motivo do convite e sem o link do convite (ou de senha) dos últimos 16 minutos no token assinado (migração `20261218100100`). O primeiro administrador não conclui mais a instalação por outra porta (achado 1).
+- Limites de entrada atômicos: a contagem e a gravação são um comando só, em série com as outras conexões pela trava da chave (`privado.reservar_tentativa_de_limite`, migração `20261218100300`). O login reserva a vaga do IP antes de chamar o Auth; a senha certa devolve a reserva. Uma rajada paralela não passa do limite (achado 2).
+- Limite de falhas de login por IP: 100 em 15 minutos (antes 30), IPv6 contado pelo /64; sem cabeçalho de IP, o limite do IP não se aplica (fica o por e-mail) e o caso vai ao log, em vez de um balde comum que qualquer um enchia (achado 3).
+- O cadastro do segundo fator só começa por POST ("Começar"); abrir a página não cadastra nem remove fator (achado 4).
+- Cadastrar o segundo fator grava a trilha (`segundo_fator_cadastrado`) e avisa a dona da conta pelo aviso de segurança, com o teto do aviso (`public.registrar_segundo_fator_cadastrado`, migração `20261218100400`; achado 5).
+- Teto de 50 códigos do segundo fator por pessoa em 24 horas, além dos 10 em 15 minutos (achado 6).
+- O IP informado por quem chama `registrar_aceite_da_politica` é ignorado e o aceite grava IP nulo; o parâmetro continua, por compatibilidade (migração `20261218100200`; achado 8).
+- "Primeiro administrador" só para a conta de origem `seed`; outro administrador convidado antes da instalação concluída vê a TELA-005 (achado 9).
+
+### Alterado
+- TELA-007: chave em grupos de quatro ("Copiar chave" copia sem espaços), exemplo "000 000" e a ajuda "O código muda a cada 30 segundos." no campo, nota como legenda, sem caixa (achado 7).
+- Spec 0019: correções da revisão, divergências 9 a 11 (a caixa da política na TELA-006, o QR claro no escuro, o "Começar"), a ADR 0044 como registrada, o desvio 8 com os quadros 33:862 e 33:886 e a tabela das barreiras com a TELA-008 (achado 10).
+
+### Testes
+- Unitários: a conta de convite e seed nas quatro portas da senha (falha sem a correção), a reserva antes do Auth e a rajada paralela, 100 por IP, IPv6 por /64, IP desconhecido, o teto do dia, o cadastro só por POST, a trilha do cadastro, o IP nulo no aceite, a chave em grupos.
+- Ensaio do banco: `qa/banco/entrada.sql` (ENT01 a ENT03, com duas conexões de verdade pelo `dblink`), CNV03c e CNV07a a CNV07g. Provas 31 (as guardas do convite e do aceite, PEND-214), 32 (a senha do convite sem o aceite e o link) e 33 (a reserva sem a trava).
+- e2e: a sonda da Letícia (sessão do convite recente, de 20 minutos e de 30 dias em `/trocar-senha` e `/redefinir-senha`), o "Começar" do cadastro, a chave em grupos, 100 falhas por IP e a rajada de 12 com 5 vagas.
+- 82 arquivos e 1588 testes unitários, cobertura a 100%. e2e com 1805 verificações. Ensaio do banco com 75 migrações e 2248 verificações (`entrada.sql` com 11, `convite.sql` com 24); trinta e três provas de regressão.
+
 ## [0.18.0] - 2026-12-11
 
 Spec 0019 (`specs/0019-convite-segundo-fator-e-limites-de-entrada.md`): o restante das telas de entrada que bloqueiam o go-live (PEND-190, PEND-191), os limites de entrada (PEND-197) e as correções da reconferência da 0018 (PEND-207 a PEND-209). Uma migração nova, compatível com a 0.17.2.

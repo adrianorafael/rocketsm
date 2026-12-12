@@ -62,6 +62,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       verificarCodigoDoFator: (fatorId: string, codigo: string) => autenticacao.verificarCodigoDoFator(cliente, fatorId, codigo),
       lerMeuConvite: () => autenticacao.lerMeuConvite(cliente),
       registrarAceiteDaPolitica: (meta: autenticacao.MetadadosDeAuditoria) => autenticacao.registrarAceiteDaPolitica(cliente, meta),
+      registrarSegundoFatorCadastrado: (idCorrelacao: string) => autenticacao.registrarSegundoFatorCadastrado(cliente, idCorrelacao),
       registrarEventoDeAcesso: (acao: autenticacao.AcaoDeAcesso, meta: autenticacao.MetadadosDeAuditoria) =>
         autenticacao.registrarEventoDeAcesso(cliente, acao, meta),
       concluirDefinicaoDeSenha: (motivo: autenticacao.MotivoDeSenha, meta: autenticacao.MetadadosDeAuditoria) =>
@@ -326,8 +327,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     limite: {
       permitir: (regra: RegraDeLimite, valor: string) => limitador().permitir(regra, valor),
       zerar: (regra: RegraDeLimite, valor: string) => limitador().zerar(regra, valor),
-      // Spec 0019, RF-G12: consulta sem registrar (o login por IP conta só a falha).
-      bloqueado: (regra: RegraDeLimite, valor: string) => limitador().bloqueado(regra, valor),
+      // Revisão da spec 0019, achado 2: o login reserva a falha por IP antes do Auth e devolve no acerto.
+      reservar: (regra: RegraDeLimite, valor: string) => limitador().reservar(regra, valor),
+      devolver: (regra: RegraDeLimite, valor: string, reserva: string) => limitador().devolver(regra, valor, reserva),
     },
   };
 }

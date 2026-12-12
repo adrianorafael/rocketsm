@@ -5,10 +5,11 @@
  * limite, responda ou não o Auth: "Se o e-mail estiver cadastrado, enviamos
  * um link." Limites: 3 por hora por e-mail e 20 por hora por IP, contados em
  * série; estourado ou fora do ar, o link não é pedido e a resposta não muda.
+ * O IPv6 conta pelo /64 (revisão da spec 0019, achado 3, `chaveDoIp`).
  */
 import { LIMITES, MENSAGENS, type EstadoDoFormulario } from '@/lib/dominio/autenticacao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
-import { IP_DESCONHECIDO } from '@/lib/seguranca/ip';
+import { chaveDoIp, IP_DESCONHECIDO } from '@/lib/seguranca/ip';
 import type { ContextoAutenticacao } from './contexto';
 
 const NEUTRA: EstadoDoFormulario = { ok: true, mensagem: MENSAGENS.recuperacaoNeutra };
@@ -28,7 +29,7 @@ export async function recuperarAcesso(
   const { dados, idCorrelacao } = contexto;
   try {
     const porEmail = await dados.limite.permitir(LIMITES.recuperar, entrada.email);
-    const porIp = await dados.limite.permitir(LIMITES.recuperarIp, contexto.ip ?? IP_DESCONHECIDO);
+    const porIp = await dados.limite.permitir(LIMITES.recuperarIp, contexto.ip === null ? IP_DESCONHECIDO : chaveDoIp(contexto.ip));
     if (!porEmail || !porIp) {
       log.aviso('autenticacao.recuperacao_limitada', { id_correlacao: idCorrelacao, codigo_erro: porEmail ? 'limite_ip' : 'limite_email' });
       return NEUTRA;

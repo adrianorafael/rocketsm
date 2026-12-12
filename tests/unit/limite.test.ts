@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';
 import { LIMITES } from '@/lib/dominio/autenticacao';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
-import { ipDoCliente } from '@/lib/seguranca/ip';
+import { chaveDoIp, ipDoCliente } from '@/lib/seguranca/ip';
 
 vi.mock('server-only', () => ({}));
 
@@ -19,22 +19,39 @@ beforeAll(async () => {
   limite = await import('@/lib/dados/limite');
 });
 
-/** Executor falso: guarda o texto e os valores e simula a tabela por chave. */
-function criarSqlFalso(opcoes: { falhar?: boolean } = {}) {
-  const tabela = new Map<string, number>();
+/**
+ * Executor falso: guarda o texto e os valores e simula a tabela por chave
+ * (ids por chave). A reserva imita `privado.reservar_tentativa_de_limite`:
+ * conta a janela mais esta; grava se cabe ou se conta o excedente.
+ */
+function criarSqlFalso(opcoes: { falhar?: boolean; resposta?: unknown[] } = {}) {
+  const tabela = new Map<string, string[]>();
   const consultas: { texto: string; valores: unknown[] }[] = [];
+  let proximo = 0;
   const sql = (partes: TemplateStringsArray, ...valores: unknown[]) => {
     const texto = partes.join('$');
     consultas.push({ texto, valores });
     if (opcoes.falhar) return Promise.reject(new Error('connect ECONNREFUSED segredo@host'));
-    const chave = String(valores[0]);
-    if (texto.includes('insert into public.eventos_limite')) {
-      const total = (tabela.get(chave) ?? 0) + 1;
-      tabela.set(chave, total);
-      return Promise.resolve([{ total }]);
+    if (opcoes.resposta) return Promise.resolve(opcoes.resposta);
+    if (texto.includes('privado.reservar_tentativa_de_limite')) {
+      const [chave, , maximo, contaExcedente] = valores as [string, number, number, boolean];
+      const ids = tabela.get(chave) ?? [];
+      const total = ids.length + 1;
+      const cabe = total <= maximo;
+      let reserva: string | null = null;
+      if (cabe || contaExcedente) {
+        reserva = String(++proximo);
+        tabela.set(chave, [...ids, reserva]);
+      }
+      return Promise.resolve([{ reserva, total, cabe }]);
     }
-    if (texto.includes('delete from public.eventos_limite')) tabela.delete(chave);
-    if (texto.includes('select count(*)::int as total')) return Promise.resolve([{ total: tabela.get(chave) ?? 0 }]);
+    if (texto.includes('delete from public.eventos_limite where id')) {
+      const [reserva, chave] = valores as [string, string];
+      tabela.set(chave, (tabela.get(chave) ?? []).filter((id) => id !== reserva));
+      return Promise.resolve([]);
+    }
+    if (texto.includes('delete from public.eventos_limite')) tabela.delete(String(valores[0]));
+    if (texto.includes('select count(*)::int as total')) return Promise.resolve([{ total: tabela.get(String(valores[0]))?.length ?? 0 }]);
     return Promise.resolve([]);
   };
   return { sql: sql as unknown as import('@/lib/dados/limite').ExecutorSql, tabela, consultas };
@@ -89,7 +106,41 @@ describe('limitador', () => {
     await limite.criarLimitador(sql).permitir(LIMITES.recuperar, malicioso);
     const [consulta] = consultas;
     expect(consulta!.texto).not.toContain('drop table');
-    expect(consulta!.valores).toEqual([`recuperar:${malicioso}`, `recuperar:${malicioso}`, 3600]);
+    expect(consulta!.texto).toContain('privado.reservar_tentativa_de_limite');
+    expect(consulta!.valores).toEqual([`recuperar:${malicioso}`, 3600, 3, true]);
+  });
+
+  test('reservar: só a que cabe grava; devolver apaga só a própria reserva (revisão da 0019, achado 2)', async () => {
+    const { sql, tabela, consultas } = criarSqlFalso();
+    const l = limite.criarLimitador(sql);
+    const regra = { prefixo: 'r', maximo: 2, janelaSegundos: 60 };
+    const a = await l.reservar(regra, 'x');
+    const b = await l.reservar(regra, 'x');
+    expect([a, b]).toEqual([{ cabe: true, reserva: '1' }, { cabe: true, reserva: '2' }]);
+    expect(await l.reservar(regra, 'x')).toEqual({ cabe: false, reserva: null });
+    expect(consultas.at(-1)!.valores).toEqual(['r:x', 60, 2, false]);
+    expect(tabela.get('r:x')).toEqual(['1', '2']);
+    await l.devolver(regra, 'X', '1');
+    expect(consultas.at(-1)!.valores).toEqual(['1', 'r:x']);
+    expect(tabela.get('r:x')).toEqual(['2']);
+    expect(await l.reservar(regra, 'x')).toEqual({ cabe: true, reserva: '3' });
+  });
+
+  test('resposta fora do formato ou banco fora: FalhaDeDependencia; o total acima do máximo nunca cabe', async () => {
+    const regra = { prefixo: 'r', maximo: 2, janelaSegundos: 60 };
+    for (const resposta of [[], [{ reserva: null, total: 'x', cabe: true }], [{ reserva: null, total: 1, cabe: 'sim' }]]) {
+      await expect(limite.criarLimitador(criarSqlFalso({ resposta }).sql).reservar(regra, 'x')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    }
+    expect(await limite.criarLimitador(criarSqlFalso({ resposta: [{ reserva: 7, total: 3, cabe: true }] }).sql).reservar(regra, 'x')).toEqual({ cabe: false, reserva: null });
+    expect(await limite.criarLimitador(criarSqlFalso({ resposta: [{ reserva: 7, total: 1, cabe: true }] }).sql).reservar(regra, 'x')).toEqual({ cabe: true, reserva: '7' });
+    await expect(limite.criarLimitador(criarSqlFalso({ falhar: true }).sql).devolver(regra, 'x', '1')).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
+  test('a contagem e a gravação são um comando só, na função com a trava (nenhum count antes do insert)', () => {
+    const fonte = readFileSync('lib/dados/limite.ts', 'utf8');
+    expect(fonte).not.toMatch(/insert into public\.eventos_limite/);
+    const migracao = readFileSync('supabase/migrations/20261218100300_cria_reserva_atomica_do_limite.sql', 'utf8');
+    expect(migracao).toContain('pg_advisory_xact_lock');
   });
 
   test('banco fora do ar: FalhaDeDependencia, sem a mensagem do driver (CT-A27)', async () => {
@@ -103,8 +154,10 @@ describe('limitador', () => {
     expect(LIMITES).toEqual({
       login: { prefixo: 'login', maximo: 5, janelaSegundos: 900 },
       // Spec 0019, RF-G12 e RF-G13 (PEND-197).
-      loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 30, janelaSegundos: 900 },
+      // Revisão da spec 0019, achados 3 e 6 (P-264 e P-266 propostas).
+      loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 100, janelaSegundos: 900 },
       segundoFator: { prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 900 },
+      segundoFatorDia: { prefixo: 'segundo_fator_dia', maximo: 50, janelaSegundos: 86400 },
       recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 3600 },
       recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
       saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },
@@ -135,5 +188,18 @@ describe('IP do cliente', () => {
     expect(ipDoCliente(h({ 'x-vercel-forwarded-for': "1.2.3.4'; drop", 'x-real-ip': '198.51.100.3' }))).toBe('198.51.100.3');
     expect(ipDoCliente(h({ 'x-forwarded-for': 'desconhecido' }))).toBeNull();
     expect(ipDoCliente(h({}))).toBeNull();
+  });
+});
+
+describe('chave do IP no limite (revisão da 0019, achado 3)', () => {
+  test('IPv4 como está; IPv6 pelo /64; IPv4 mapeado vira o IPv4; zona some; texto que não é IP volta em minúsculas', () => {
+    expect(chaveDoIp('203.0.113.7')).toBe('203.0.113.7');
+    expect(chaveDoIp('2001:db8:0:1::a')).toBe('2001:db8:0:1::/64');
+    expect(chaveDoIp('2001:DB8:0:1:ffff:1:2:3')).toBe('2001:db8:0:1::/64');
+    expect(chaveDoIp('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(chaveDoIp('::1')).toBe('0:0:0:0::/64');
+    expect(chaveDoIp('::ffff:198.51.100.2')).toBe('198.51.100.2');
+    expect(chaveDoIp('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    expect(chaveDoIp('Desconhecido')).toBe('desconhecido');
   });
 });

@@ -425,12 +425,26 @@ export async function lerMeuConvite(cliente: ClienteAuth): Promise<Convite | nul
 
 /**
  * Registra o aceite da política de privacidade na auditoria (spec 0019,
- * RF-G07). O ator é o da sessão, decidido no banco.
+ * RF-G07). O ator é o da sessão, decidido no banco. O IP não vai: o banco
+ * ignora o `p_ip` de quem chama e grava nulo desde a migração 20261218100200
+ * (revisão da spec 0019, achado 8); o parâmetro fica por R10.
  *
  * @throws FalhaDeDependencia quando o banco falha.
  */
 export async function registrarAceiteDaPolitica(cliente: ClienteAuth, meta: MetadadosDeAuditoria): Promise<boolean> {
-  return rpcBooleana(cliente, 'registrar_aceite_da_politica', { p_ip: meta.ip, p_id_correlacao: meta.idCorrelacao });
+  return rpcBooleana(cliente, 'registrar_aceite_da_politica', { p_ip: null, p_id_correlacao: meta.idCorrelacao });
+}
+
+/**
+ * Trilha e aviso do cadastro do segundo fator (revisão da spec 0019, achado
+ * 5; migração 20261218100400). O banco confere a sessão em aal2 com o código
+ * recente no `amr` e grava uma vez por sessão; nenhum IP vai (achado 8).
+ *
+ * @returns true quando gravou; false quando o banco não reconheceu o cadastro.
+ * @throws FalhaDeDependencia quando o banco falha.
+ */
+export async function registrarSegundoFatorCadastrado(cliente: ClienteAuth, idCorrelacao: string): Promise<boolean> {
+  return rpcBooleana(cliente, 'registrar_segundo_fator_cadastrado', { p_id_correlacao: idCorrelacao });
 }
 
 /** Ações aceitas por public.registrar_evento_de_acesso (lista fechada na migração). */

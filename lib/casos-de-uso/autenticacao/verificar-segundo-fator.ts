@@ -5,7 +5,10 @@
  * Limite próprio (spec 0019, RF-G13, PEND-197; P-261 proposta): toda
  * tentativa conta na chave `segundo_fator:<usuario>` ANTES de falar com o
  * Auth, inclusive a que estourou; o código certo zera a chave. Limite fora
- * do ar: falha fechada (o código não é conferido). O Auth também limita
+ * do ar: falha fechada (o código não é conferido). Revisão da spec 0019,
+ * achado 6 (P-266 proposta): também o teto de 50 códigos por dia por pessoa
+ * (`segundo_fator_dia`), que o código certo não zera. As duas chaves contam
+ * em série entre conexões (achado 2). O Auth também limita
  * desafio e verificação por IP (linha de base §7; valores a conferir no
  * painel do projeto).
  */
@@ -20,16 +23,19 @@ import type { ContextoAutenticacao } from './contexto';
  */
 export async function contarTentativaDeCodigo(contexto: ContextoAutenticacao, usuarioId: string): Promise<EstadoDoFormulario | null> {
   try {
-    if (await contexto.dados.limite.permitir(LIMITES.segundoFator, usuarioId)) return null;
-    log.aviso('autenticacao.segundo_fator_limitado', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'limite_de_taxa' });
-    return { ok: false, mensagem: MENSAGENS.muitosCodigos, campos: { codigo: MENSAGENS.muitosCodigos } };
+    const naJanela = await contexto.dados.limite.permitir(LIMITES.segundoFator, usuarioId);
+    const noDia = await contexto.dados.limite.permitir(LIMITES.segundoFatorDia, usuarioId);
+    if (naJanela && noDia) return null;
+    log.aviso('autenticacao.segundo_fator_limitado', { id_correlacao: contexto.idCorrelacao, codigo_erro: noDia ? 'limite_de_taxa' : 'limite_do_dia' });
+    const mensagem = noDia ? MENSAGENS.muitosCodigos : MENSAGENS.muitosCodigosNoDia;
+    return { ok: false, mensagem, campos: { codigo: mensagem } };
   } catch (erro) {
     log.erro('autenticacao.limite_indisponivel', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'segundo_fator', pilha: pilhaSemMensagem(erro) });
     return { ok: false, mensagem: MENSAGENS.segundoFatorIndisponivel, campos: { codigo: MENSAGENS.segundoFatorIndisponivel } };
   }
 }
 
-/** Depois do código certo: a chave da pessoa é apagada (falha aqui não muda a resposta). */
+/** Depois do código certo: a chave da janela curta é apagada (a do dia fica; falha aqui não muda a resposta). */
 export async function zerarTentativasDeCodigo(contexto: ContextoAutenticacao, usuarioId: string): Promise<void> {
   try {
     await contexto.dados.limite.zerar(LIMITES.segundoFator, usuarioId);

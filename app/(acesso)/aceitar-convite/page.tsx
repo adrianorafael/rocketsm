@@ -1,6 +1,6 @@
 /**
  * TELA-005 e TELA-006 `/aceitar-convite` (spec 0019, RF-G04 a RF-G07;
- * quadros 33:788, 33:828 e 33:934). A sessão vem do link do convite (ou do
+ * quadros 33:788, 33:827, 33:949 e 33:1000). A sessão vem do link do convite (ou do
  * link de senha pedido pelo convidado), trocada em `/confirmar-acesso`.
  *
  * Exige o que a ação `aceitarConvite` exige: sessão com a troca pendente,
@@ -29,7 +29,7 @@ export const metadata: Metadata = { title: 'Aceitar o convite | FeedSM', robots:
 
 type Busca = Record<string, string | string[] | undefined>;
 
-/** Estado do quadro 33:828. */
+/** Estado dos quadros 33:862 (1280) e 33:886 (360). */
 function ConviteInvalido() {
   return (
     <EstadoVazio

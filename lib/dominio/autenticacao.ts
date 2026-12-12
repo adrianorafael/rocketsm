@@ -151,6 +151,18 @@ export function contaDeConvite(autorizacao: Pick<Autorizacao, 'origem'>): boolea
   return ORIGENS_DE_CONVITE.has(autorizacao.origem);
 }
 
+/**
+ * Diz se a primeira senha desta conta só pode sair do aceite do convite
+ * (revisão da spec 0019, achado 1): a troca pendente numa conta de convite
+ * ou do provisionamento. `/trocar-senha` e `/redefinir-senha` (páginas e
+ * ações) mandam essa conta a `/aceitar-convite`, que exige o link recente e
+ * a política; o banco recusa a conclusão sem os dois
+ * (`public.concluir_definicao_de_senha`, migração 20261218100100).
+ */
+export function senhaSoPeloConvite(autorizacao: Pick<Autorizacao, 'origem' | 'trocaDeSenhaPendente'>): boolean {
+  return autorizacao.trocaDeSenhaPendente && contaDeConvite(autorizacao);
+}
+
 /** Tipos de link aceitos por `/confirmar-acesso` (spec 0018, RF-E08; spec 0019, RF-G02). */
 export type TipoDeLink = 'recovery' | 'invite';
 
@@ -181,18 +193,28 @@ export const LIMITES = {
   /** RN-500, RNF-031: 5 tentativas em 15 minutos por e-mail. */
   login: { prefixo: 'login', maximo: 5, janelaSegundos: 15 * 60 },
   /**
-   * Spec 0019, RF-G12 (PEND-197, P-260 proposta): 30 credenciais recusadas
-   * em 15 minutos por IP. Conta só a falha (`permitir` depois da recusa) e
-   * consulta antes do Auth (`bloqueado`): um escritório atrás de um IP só
-   * não é barrado pelos logins certos. Nunca zerado pelo login certo.
+   * Spec 0019, RF-G12 (PEND-197, P-260 proposta), com a revisão (achados 2
+   * e 3; P-264 proposta): 100 credenciais recusadas em 15 minutos por IP
+   * (IPv6 por /64, `chaveDoIp`). Cada tentativa reserva uma vaga ANTES do
+   * Auth (`reservar`, em série entre conexões); o login certo devolve a
+   * reserva, e a tentativa barrada não grava. Só as falhas ficam: um
+   * escritório atrás de um IP só não é barrado pelos logins certos. Sem IP
+   * conhecido, não se aplica (fica o limite por e-mail).
    */
-  loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 30, janelaSegundos: 15 * 60 },
+  loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 100, janelaSegundos: 15 * 60 },
   /**
    * Spec 0019, RF-G13 (PEND-197, P-261 proposta): 10 códigos do segundo
    * fator em 15 minutos por pessoa, na confirmação (TELA-002) e no cadastro
    * (TELA-007). Conta toda tentativa antes do Auth; o código certo zera.
    */
   segundoFator: { prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 15 * 60 },
+  /**
+   * Revisão da spec 0019, achado 6 (P-266 proposta): teto de 50 códigos por
+   * dia por pessoa, além dos 10 em 15 minutos. Conta toda tentativa antes do
+   * Auth e o código certo NÃO zera: sem isso, a janela curta deixava cerca
+   * de 960 tentativas por dia.
+   */
+  segundoFatorDia: { prefixo: 'segundo_fator_dia', maximo: 50, janelaSegundos: 24 * 60 * 60 },
   /** RN-509: 3 pedidos por hora por e-mail. */
   recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 60 * 60 },
   /** CTRL-009: 20 pedidos por hora por IP. */
@@ -242,8 +264,12 @@ export const MENSAGENS = {
   semFatorCadastrado: 'Nenhum aplicativo autenticador cadastrado nesta conta.',
   // Spec 0019, RF-G13.
   muitosCodigos: 'Muitas tentativas. Espere 15 minutos e digite o código que aparece agora no aplicativo.',
+  // Revisão da spec 0019, achado 6: o teto do dia.
+  muitosCodigosNoDia: 'Muitas tentativas hoje. Tente de novo amanhã ou fale com quem administra o FeedSM na sua empresa.',
   // Spec 0019, RF-G10: o fator não verificado sumiu (outra aba, prazo do Auth).
   cadastroDoFatorExpirou: 'O cadastro expirou. Recarregue a página para gerar um novo código.',
+  // Revisão da spec 0019, achado 4: o "Começar" que não conseguiu cadastrar.
+  cadastroIndisponivel: 'Não foi possível preparar o cadastro. Tente de novo em alguns minutos. Se continuar, fale com quem administra o FeedSM na sua empresa.',
   segundoFatorIndisponivel: 'Não foi possível confirmar o código agora. Tente de novo em alguns minutos.',
   // Spec 0019, RF-G07.
   politicaObrigatoria: 'Para criar a conta, aceite a política de privacidade.',
@@ -308,9 +334,18 @@ export const EsquemaAceiteDoConvite = z
   })
   .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
 
+/**
+ * Código de 6 dígitos. Os espaços saem antes da conferência: o campo da
+ * TELA-007 mostra o exemplo "000 000" (revisão da spec 0019, achado 7), e
+ * quem copia o código do aplicativo às vezes traz o espaço do meio.
+ */
 export const EsquemaCodigoTotp = z.object({
-  codigo: z.string({ error: MENSAGENS.codigoFormato }).trim().regex(/^\d{6}$/, MENSAGENS.codigoFormato),
+  codigo: z.string({ error: MENSAGENS.codigoFormato }).transform((v) => v.replace(/\s+/g, '')).pipe(z.string().regex(/^\d{6}$/, MENSAGENS.codigoFormato)),
 });
+
+
+/** O que o "Começar" da TELA-007 devolve à tela (revisão da spec 0019, achado 4). */
+export type EstadoDoInicioDoCadastro = { tipo: 'cadastro'; qr: string; chave: string } | { tipo: 'erro'; mensagem: string };
 
 /** Valor opaco de um link do Auth: letras, números, `-`, `_` e `.`, até 512 caracteres. */
 const ValorDoLink = z.string().regex(/^[A-Za-z0-9._-]{1,512}$/);

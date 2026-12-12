@@ -130,6 +130,20 @@
 #   só a LIM13e;
 # - 30 (R0017-12): sem 20261217101300, cada troca de papel manda um e-mail
 #   de conta.seguranca a cada administrador, sem janela: falham as LIM17.
+# Provas 31 a 33, correções da revisão da spec 0019
+# (docs/11-design/revisao-telas-0019.md):
+# - 31 (PEND-214 proposta): com as guardas da troca pendente e da origem
+#   tiradas da cópia vigente de ler_meu_convite e de
+#   registrar_aceite_da_politica (20261218100200), a conta que já aceitou e
+#   a de origem manual leem o convite e gravam o aceite: falham exatamente
+#   CNV02a, CNV02b, CNV05a, CNV05b e CNV05e;
+# - 32 (achado 1): sem 20261218100100, a senha da conta de convite conclui
+#   sem o aceite, sem o link recente e pela troca do primeiro acesso, e o
+#   administrador de origem manual conclui com o motivo do convite: falham
+#   CNV07a a CNV07e e CNV07g;
+# - 33 (achado 2): com a reserva de 20261218100300 sem a trava da chave,
+#   a segunda conexão conta sem ver a primeira e não espera: falham
+#   exatamente ENT02a e ENT02b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -686,7 +700,7 @@ if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
 fi
 echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"
 
-# Provas 21 a 30 (correções da revisão da spec 0017). provar_sem N
+# Provas 21 a 33 (correções das revisões das specs 0017 e 0019). provar_sem N
 # "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
 # pasta (remove ou troca um arquivo) e exige que falhem exatamente as
 # esperadas.
@@ -754,6 +768,24 @@ prova28() {
 prova29() { remover "$1" 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
 prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql; }
 
+CONVITE_AJUSTADO="20261218100200_ajusta_leitura_do_convite_e_aceite.sql"
+# Tira as guardas da troca pendente e da origem da cópia vigente das duas
+# funções do convite; a sessão ativa e a conta ativa ficam.
+prova31() {
+  local arquivo="$1/$CONVITE_AJUSTADO"
+  sed -i -e '/^     and p.troca_de_senha_pendente$/d' \
+         -e "s/^     and p.origem in ('convite', 'seed');$/  ;/" \
+         -e "s/ and p.troca_de_senha_pendente and p.origem in ('convite', 'seed')$//" "$arquivo"
+  ! grep -q 'troca_de_senha_pendente' "$arquivo" && grep -q 'privado.usuario_ativo()' "$arquivo"
+}
+prova32() { remover "$1" 20261218100100_exige_aceite_na_senha_do_convite.sql; }
+RESERVA_LIMITE="20261218100300_cria_reserva_atomica_do_limite.sql"
+prova33() {
+  local arquivo="$1/$RESERVA_LIMITE"
+  sed -i '/pg_advisory_xact_lock/d' "$arquivo"
+  ! grep -q 'pg_advisory_xact_lock' "$arquivo" && grep -q 'transaction_isolation' "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -764,3 +796,6 @@ provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
 provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
 provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c" prova30
+provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
+provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g" prova32
+provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33

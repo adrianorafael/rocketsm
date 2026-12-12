@@ -1,6 +1,9 @@
 -- =====================================================================
 -- Spec 0019: leitura do convite e aceite da política (CNV01 em diante).
--- Migração 20261218100000. Roda depois de contas.sql e antes de saida.sql,
+-- Migração 20261218100000 e as correções da revisão (20261218100100: a
+-- senha do convite só com o aceite e o link, CNV07; 20261218100200: o
+-- primeiro administrador só do provisionamento e o IP do aceite nulo,
+-- CNV03c e CNV04b). Roda depois de contas.sql e antes de saida.sql,
 -- só no modo de migrações e só se a migração existe. Fixtures próprias, com
 -- o prefixo c1900000 nos UUIDs; os e-mails são montados com chr(64) (sem
 -- arroba literal no arquivo). O estado do bootstrap da instalação é guardado
@@ -15,6 +18,12 @@
 \set feita  'c1900000-0000-0000-0000-000000000004'
 \set manual 'c1900000-0000-0000-0000-000000000005'
 \set inat   'c1900000-0000-0000-0000-000000000006'
+\set adm2   'c1900000-0000-0000-0000-000000000007'
+\set sen1   'c1900000-0000-0000-0000-000000000008'
+\set sen2   'c1900000-0000-0000-0000-000000000009'
+\set sen3   'c1900000-0000-0000-0000-00000000000a'
+\set sen4   'c1900000-0000-0000-0000-00000000000b'
+\set madm   'c1900000-0000-0000-0000-00000000000c'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -25,7 +34,7 @@ select set_config('cnv.bootstrap', coalesce((select bootstrap_concluido_em::text
 -- ---------------------------------------------------------------------
 insert into auth.users (id, email)
 select u::uuid, 'cnv' || right(u, 2) || chr(64) || 'exemplo.invalid'
-  from unnest(array[:'quem', :'leti', :'adm', :'feita', :'manual', :'inat']) u;
+  from unnest(array[:'quem', :'leti', :'adm', :'feita', :'manual', :'inat', :'adm2', :'sen1', :'sen2', :'sen3', :'sen4', :'madm']) u;
 insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente, ativo)
 select x.id::uuid, x.nome, 'cnv' || right(x.id, 2) || chr(64) || 'exemplo.invalid', x.origem, x.pendente, x.ativo
   from (values (:'quem', 'Marcos Oliveira', 'manual', false, true),
@@ -33,8 +42,15 @@ select x.id::uuid, x.nome, 'cnv' || right(x.id, 2) || chr(64) || 'exemplo.invali
                (:'adm', 'Ana Primeira', 'seed', true, true),
                (:'feita', 'Pessoa Que Já Aceitou', 'convite', false, true),
                (:'manual', 'Pessoa Manual', 'manual', true, true),
-               (:'inat', 'Pessoa Inativa', 'convite', true, false)) x (id, nome, origem, pendente, ativo);
-insert into public.papeis_usuario (usuario_id, papel) values (:'quem', 'administrador'), (:'adm', 'administrador');
+               (:'inat', 'Pessoa Inativa', 'convite', true, false),
+               (:'adm2', 'Bruno Segundo', 'convite', true, true),
+               (:'sen1', 'Pessoa Sem Aceite', 'convite', true, true),
+               (:'sen2', 'Pessoa Sem Link', 'convite', true, true),
+               (:'sen3', 'Pessoa Link Vencido', 'convite', true, true),
+               (:'sen4', 'Pessoa Pela Troca', 'seed', true, true),
+               (:'madm', 'Pessoa Manual Adm', 'manual', true, true)) x (id, nome, origem, pendente, ativo);
+insert into public.papeis_usuario (usuario_id, papel) values (:'quem', 'administrador'), (:'adm', 'administrador'),
+  (:'adm2', 'administrador'), (:'sen4', 'administrador'), (:'madm', 'administrador');
 insert into public.convites_usuario (email, nome, modo, estado, usuario_id, criado_por, criado_em)
 values ('cnv02' || chr(64) || 'exemplo.invalid', 'Letícia Souza Lima', 'convite', 'cancelado', :'leti', :'feita', now() - interval '2 days'),
        ('cnv02' || chr(64) || 'exemplo.invalid', 'Letícia Souza Lima', 'convite', 'enviado', :'leti', :'quem', now() - interval '1 day');
@@ -75,6 +91,11 @@ set role authenticated;
 select teste.como(:'adm', 'aal1');
 select teste.ok('CNV03a administrador do provisionamento antes do bootstrap: primeiro',
   (select primeiro_administrador and convidado_por is null from public.ler_meu_convite()));
+-- Achado 9 da revisão (migração 20261218100200): o administrador convidado
+-- antes do bootstrap não é o primeiro; só a conta do provisionamento.
+select teste.como(:'adm2', 'aal1');
+select teste.ok('CNV03c administrador convidado antes do bootstrap: não é o primeiro',
+  (select count(*) = 1 and bool_and(not primeiro_administrador) from public.ler_meu_convite()));
 reset role;
 update public.instalacao set bootstrap_concluido_em = now();
 set role authenticated;
@@ -93,8 +114,9 @@ select set_config('cnv.aceite2', public.registrar_aceite_da_politica(null, null)
 reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('CNV04a as duas chamadas devolvem true', current_setting('cnv.aceite1') = 'true' and current_setting('cnv.aceite2') = 'true');
-select teste.ok('CNV04b uma linha só, com ator, IP e correlação da primeira',
-  (select count(*) = 1 and bool_and(a.ator_id = :'leti'::uuid and a.ator_tipo = 'usuario' and a.ip = '203.0.113.7'::inet
+-- Achado 8 da revisão (migração 20261218100200): o IP de quem chama não vai à trilha.
+select teste.ok('CNV04b uma linha só, com o ator e a correlação da primeira e sem o IP declarado',
+  (select count(*) = 1 and bool_and(a.ator_id = :'leti'::uuid and a.ator_tipo = 'usuario' and a.ip is null
                                      and a.id_correlacao = 'c1900000-0000-0000-0000-0000000000aa'::uuid and a.canal = 'app')
      from public.auditoria a
     where a.acao = 'politica_aceita' and a.registro_id = :'leti'));
@@ -125,6 +147,66 @@ select teste.ok('CNV06a security definer e search_path vazio',
   (select count(*) = 2 and bool_and(p.prosecdef and p.proconfig @> array['search_path=""'])
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname in ('ler_meu_convite', 'registrar_aceite_da_politica')));
+
+-- ---------------------------------------------------------------------
+-- CNV07: a primeira senha da conta de convite só sai do aceite (achado 1
+-- da revisão, migração 20261218100100). Uma conta por ataque, para um
+-- ataque que passe não mudar as outras verificações. A Prova 32
+-- (provar-regressao.sh) remove a migração e exige que falhem exatamente
+-- CNV07a a CNV07e e CNV07g.
+-- ---------------------------------------------------------------------
+-- Claims de quem chegou por um link (`invite` ou `recovery`) há p_idade segundos.
+create function pg_temp.pelo_link(p_uid text, p_metodo text, p_idade integer) returns void language sql as $f$
+  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1',
+    'amr', json_build_array(json_build_object('method', p_metodo,
+      'timestamp', extract(epoch from now())::bigint - p_idade)))::text, false);
+$f$;
+update public.instalacao set bootstrap_concluido_em = null;
+-- A senha nova já gravada no Auth: o banco só compara o resumo do hash.
+update auth.users set encrypted_password = 'hash-cnv07-' || right(id::text, 2) -- scan-secrets:allow (fixture fictícia)
+ where id in (:'leti', :'sen1', :'sen2', :'sen3', :'sen4', :'madm');
+-- O aceite das contas que não testam a falta dele, gravado pelo dono.
+insert into public.auditoria (ator_id, ator_tipo, tabela, registro_id, operacao, acao, depois, canal)
+select u::uuid, 'usuario', 'public.perfis', u, 'ACAO', 'politica_aceita', '{"documento": "politica_de_privacidade"}', 'app'
+  from unnest(array[:'sen2', :'sen3', :'sen4']) u;
+
+select pg_temp.pelo_link(:'sen1', 'invite', 10);
+set role authenticated;
+select teste.erro('CNV07a convite sem o aceite da política: a senha não conclui',
+  $q$select public.concluir_definicao_de_senha('convite')$q$, '42501');
+reset role;
+select teste.como(:'sen2', 'aal1');
+set role authenticated;
+select teste.erro('CNV07b convite com aceite, sem o link no amr: a senha não conclui',
+  $q$select public.concluir_definicao_de_senha('convite')$q$, '42501');
+reset role;
+select pg_temp.pelo_link(:'sen3', 'invite', 20 * 60);
+set role authenticated;
+select teste.erro('CNV07c convite com aceite e link de 20 minutos: a senha não conclui',
+  $q$select public.concluir_definicao_de_senha('convite')$q$, '42501');
+reset role;
+select pg_temp.pelo_link(:'sen4', 'invite', 10);
+set role authenticated;
+select teste.erro('CNV07d conta do provisionamento pela troca do primeiro acesso (TELA-008): recusada',
+  $q$select public.concluir_definicao_de_senha('primeiro_acesso')$q$, '42501');
+reset role;
+select pg_temp.pelo_link(:'madm', 'invite', 10);
+set role authenticated;
+select teste.erro('CNV07e administrador de origem manual com o motivo do convite: recusado',
+  $q$select public.concluir_definicao_de_senha('convite')$q$, '42501');
+reset role;
+-- Com o aceite (CNV04) e o link de senha recente, o convite conclui.
+select pg_temp.pelo_link(:'leti', 'recovery', 30);
+set role authenticated;
+select set_config('cnv.conclui', public.concluir_definicao_de_senha('convite')::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('CNV07f convite com o aceite e o link recente: conclui e zera a troca pendente',
+  current_setting('cnv.conclui') = 'false' and (select not troca_de_senha_pendente from public.perfis where id = :'leti'));
+select teste.ok('CNV07g as recusadas continuam pendentes e o bootstrap não foi concluído',
+  (select count(*) = 5 and bool_and(troca_de_senha_pendente) from public.perfis
+    where id in (:'sen1', :'sen2', :'sen3', :'sen4', :'madm'))
+  and (select bootstrap_concluido_em is null from public.instalacao limit 1));
 
 -- Devolve o bootstrap como estava.
 update public.instalacao set bootstrap_concluido_em = nullif(current_setting('cnv.bootstrap'), '')::timestamptz;

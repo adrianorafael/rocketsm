@@ -23,7 +23,7 @@ import { sair as casoSair, sairDosOutrosDispositivos as casoSairDosOutros } from
 import { entrar as casoEntrar } from '@/lib/casos-de-uso/autenticacao/entrar';
 import { recuperarAcesso as casoRecuperar } from '@/lib/casos-de-uso/autenticacao/recuperar-acesso';
 import { registrarAceiteDaPolitica } from '@/lib/casos-de-uso/autenticacao/registrar-aceite';
-import { concluirCadastro } from '@/lib/casos-de-uso/autenticacao/cadastrar-segundo-fator';
+import { concluirCadastro, iniciarCadastro } from '@/lib/casos-de-uso/autenticacao/cadastrar-segundo-fator';
 import { verificarSegundoFator as casoVerificar } from '@/lib/casos-de-uso/autenticacao/verificar-segundo-fator';
 import {
   contaDeConvite,
@@ -34,7 +34,9 @@ import {
   EsquemaSenhaNova,
   estadoDeErroDeValidacao,
   MENSAGENS,
+  senhaSoPeloConvite,
   type EstadoDoFormulario,
+  type EstadoDoInicioDoCadastro,
 } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
 import { comVoltar, destinoDeVolta, destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
@@ -108,6 +110,8 @@ export async function confirmarAcesso(formulario: FormData): Promise<void> {
  */
 export async function redefinirSenha(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   const sessao = await exigirSessao({ aceitaTrocaPendente: true });
+  // Revisão da spec 0019, achado 1: a conta de convite pendente só define a senha pelo aceite.
+  if (senhaSoPeloConvite(sessao.autorizacao)) redirect(rota('aceitar-convite'));
   if (!sessaoDeRecuperacaoRecente(sessao)) forbidden();
   const r = EsquemaSenhaNova.safeParse({ senha: campo(formulario, 'senha'), confirmacao: campo(formulario, 'confirmacao') });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
@@ -149,10 +153,14 @@ export async function aceitarConvite(_anterior: EstadoDoFormulario | null, formu
 
 /**
  * Troca obrigatória no primeiro acesso, sem a senha atual (RN-508, P-043).
- * Só para quem tem a troca pendente; qualquer outra sessão recebe 403.
+ * Só para quem tem a troca pendente; qualquer outra sessão recebe 403. A
+ * conta de convite ou do provisionamento vai ao aceite (revisão da spec 0019,
+ * achado 1): lá a senha exige o link recente e a política, e o banco recusa
+ * a conclusão sem os dois.
  */
 export async function trocarSenhaNoPrimeiroAcesso(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
   const sessao = await exigirSessao({ aceitaTrocaPendente: true, aceitaAal1: true });
+  if (senhaSoPeloConvite(sessao.autorizacao)) redirect(rota('aceitar-convite'));
   if (!sessao.autorizacao.trocaDeSenhaPendente) forbidden();
   const r = EsquemaSenhaNova.safeParse({ senha: campo(formulario, 'senha'), confirmacao: campo(formulario, 'confirmacao') });
   if (!r.success) return estadoDeErroDeValidacao(r.error);
@@ -169,6 +177,24 @@ export async function verificarSegundoFator(_anterior: EstadoDoFormulario | null
   const resultado = await casoVerificar(contextoDaSessao(sessao), sessao.usuarioId, r.data);
   if (!resultado.ok) return resultado;
   redirect(destino(formulario));
+}
+
+/**
+ * Começar o cadastro do aplicativo autenticador (TELA-007; revisão da spec
+ * 0019, achado 4): só por POST, com a conferência de Origin da Server
+ * Action. Remove os fatores não verificados e cadastra um novo; o QR e a
+ * chave voltam no estado, para a tela desenhar. Com fator verificado, sai
+ * como a página: à TELA-002 em aal1 com MFA exigido, senão à volta.
+ */
+export async function comecarCadastroDoSegundoFator(_anterior: EstadoDoInicioDoCadastro | null, formulario: FormData): Promise<EstadoDoInicioDoCadastro> {
+  const sessao = await exigirSessao({ aceitaAal1: true });
+  const inicio = await iniciarCadastro(contextoDaSessao(sessao), new Date());
+  if (inicio.tipo === 'ja_tem_fator') {
+    const voltar = destinoDeVolta(campo(formulario, 'voltar'));
+    redirect(sessao.autorizacao.mfaExigido && sessao.aal !== 'aal2' ? comVoltar(rota('confirmar-segundo-fator'), voltar) : destinoOuInicio(voltar));
+  }
+  if (inicio.tipo === 'indisponivel') return { tipo: 'erro', mensagem: MENSAGENS.cadastroIndisponivel };
+  return inicio;
 }
 
 /**

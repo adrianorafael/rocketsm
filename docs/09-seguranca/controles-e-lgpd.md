@@ -138,8 +138,8 @@ Contador na tabela `eventos_limite` (RLS ligada, sem política, alcançada só p
 | Rota ou ação | Chave | Limite padrão | Ao estourar |
 | --- | --- | --- | --- |
 | Login (`/entrar`) | `login:<email>` | 5 em 15 min | Mensagem "Muitas tentativas. Aguarde 15 minutos." |
-| Login por IP (spec 0019) | `login_falha_ip:<ip>` | 30 senhas erradas em 15 min; só a falha conta, o acerto não zera | Mensagem "Muitas tentativas. Tente de novo em 15 minutos.", antes de chamar o Auth |
-| Código do segundo fator, na confirmação e no cadastro (spec 0019) | `segundo_fator:<usuario>` | 10 em 15 min; zera no acerto | Mensagem no campo do código; sem contador, falha fechada |
+| Login por IP (spec 0019, revisão na 0.18.1) | `login_falha_ip:<ip>` (IPv6 pelo /64) | 100 senhas erradas em 15 min; a vaga é reservada antes do Auth e devolvida no acerto (só a falha fica); sem cabeçalho de IP, não se aplica (fica o por e-mail) e vai ao log | Mensagem "Muitas tentativas. Tente de novo em 15 minutos.", antes de chamar o Auth |
+| Código do segundo fator, na confirmação e no cadastro (spec 0019) | `segundo_fator:<usuario>` e `segundo_fator_dia:<usuario>` | 10 em 15 min, zera no acerto; 50 por dia, não zera | Mensagem no campo do código; sem contador, falha fechada |
 | Recuperação de senha | `recuperar:<email>` e `recuperar_ip:<ip>` | 3 por hora por e-mail; 20 por hora por IP | Mesma mensagem neutra de sucesso |
 | Convite e cadastro (se ligado) | `cadastro_ip:<ip>` | 10 por hora | 429 |
 | Portal anônimo (navegar, buscar artigos) | `portal_anon:<ip>` | 300 por 5 min | 429 com página amigável |
@@ -155,7 +155,9 @@ Contador na tabela `eventos_limite` (RLS ligada, sem política, alcançada só p
 | Interações do Slack | `slack:<workspace>:<usuario>` | 30 por minuto | Mensagem efêmera |
 | Vínculo de conta de chat | `vinculo:<usuario>` | 5 por hora | Mensagem na tela |
 
-O IP de origem vem do cabeçalho que a Vercel define para o IP do cliente (nome exato e confiabilidade a verificar em https://vercel.com/docs/headers/request-headers); nunca de `X-Forwarded-For` enviado pelo próprio cliente sem tratamento.
+O IP de origem vem do cabeçalho que a Vercel define para o IP do cliente (nome exato e confiabilidade a verificar em https://vercel.com/docs/headers/request-headers); nunca de `X-Forwarded-For` enviado pelo próprio cliente sem tratamento. Fora da Vercel (ou atrás de outro proxy que não reescreve os cabeçalhos), qualquer cliente forja `x-vercel-forwarded-for`, `x-real-ip` e `x-forwarded-for`, e o limite por IP vale tão pouco quanto o proxy da frente; os limites por e-mail e por pessoa não dependem do IP (`lib/seguranca/ip.ts`).
+
+Desde a 0.18.1 (revisão da spec 0019, achado 2), a contagem e a gravação são um comando só, `privado.reservar_tentativa_de_limite`, em série com as outras conexões pela trava da chave (espera de até 2 s, só em READ COMMITTED): uma rajada paralela não passa do limite.
 
 ---
 

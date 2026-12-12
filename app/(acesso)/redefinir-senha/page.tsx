@@ -5,10 +5,14 @@
  * exige: sessão com a troca pendente aceita e o método `recovery` no `amr`
  * validado, usado há menos de 15 minutos (revisão da spec 0018, achado 5;
  * P-247); outra sessão recebe 403, desenhado por `app/forbidden.tsx` com a
- * saída para pedir outro link (a troca comum é do perfil, RF-A09).
+ * saída para pedir outro link (a troca comum é do perfil, RF-A09). A conta
+ * de convite com a troca pendente vai a `/aceitar-convite` (revisão da spec
+ * 0019, achado 1): a primeira senha dela só sai com o aceite da política.
  */
 import type { Metadata } from 'next';
-import { forbidden } from 'next/navigation';
+import { forbidden, redirect } from 'next/navigation';
+import { senhaSoPeloConvite } from '@/lib/dominio/autenticacao';
+import { rota } from '@/lib/rotas';
 import { exigirSessao, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
 import { CabecalhoDeAcesso } from '@/components/acesso/comum';
 import { FormularioSenhaNova } from '@/components/acesso/formulario-senha-nova';
@@ -17,6 +21,7 @@ export const metadata: Metadata = { title: 'Criar nova senha | FeedSM' };
 
 export default async function RedefinirSenha() {
   const sessao = await exigirSessao({ aceitaTrocaPendente: true });
+  if (senhaSoPeloConvite(sessao.autorizacao)) redirect(rota('aceitar-convite'));
   if (!sessaoDeRecuperacaoRecente(sessao)) forbidden();
   return (
     <>

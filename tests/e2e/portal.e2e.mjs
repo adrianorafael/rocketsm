@@ -14,9 +14,13 @@
 // primeiro acesso. Spec 0019 (CT-G07): o link do convite (válido, malformado
 // e vencido), a TELA-005, a TELA-006 com o cadastro do fator (TELA-007),
 // quem tem o segundo fator exigido e nenhum fator, e os limites por IP e
-// de código, também em 320 px. O limite de taxa do login é contado num Postgres local
-// temporário só com `public.eventos_limite` (o initdb do sistema, como o
-// ensaio do banco); o resto do Auth é o Supabase falso.
+// de código, também em 320 px. Revisão da spec 0019: a sonda da Letícia
+// (a conta de convite não define senha por /trocar-senha nem
+// /redefinir-senha), o "Começar" do cadastro (o GET não cadastra), a chave em
+// grupos e o limite de 100 falhas por IP. O limite de taxa do login é contado
+// num Postgres local temporário só com `public.eventos_limite` e a função
+// `privado.reservar_tentativa_de_limite` (o initdb do sistema, como o ensaio
+// do banco); o resto do Auth é o Supabase falso.
 //
 // Uso (o Playwright não é dependência do projeto; aponte NODE_PATH para ele):
 //   NODE_PATH=<pasta com playwright> node tests/e2e/portal.e2e.mjs
@@ -29,7 +33,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  CHAVE_TOTP_E2E, CODIGO_TOTP_E2E, EMAILS, LINK_DE_CONVITE_E2E, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, LINK_DO_PRIMEIRO_ADMIN_E2E, SENHA_E2E,
+  CHAVE_TOTP_E2E, CODIGO_TOTP_E2E, EMAILS, LETICIA, LINK_DE_CONVITE_E2E, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, LINK_DO_PRIMEIRO_ADMIN_E2E, SENHA_E2E,
   subirSupabaseFalso,
 } from './supabase-falso.mjs';
 
@@ -125,8 +129,9 @@ async function esperarApp() {
 
 /**
  * Sobe um Postgres temporário só com a tabela do limite de taxa
- * (migração 20261205120400). O initdb não roda como root: aí o cluster é do
- * usuário postgres, como em qa/banco/rodar.sh.
+ * (migração 20261205120400) e a reserva atômica (a própria migração
+ * 20261218100300, que não depende de outra função do FeedSM). O initdb não
+ * roda como root: aí o cluster é do usuário postgres, como em qa/banco/rodar.sh.
  */
 function subirPostgresDoLimite() {
   const bin = ['/usr/lib/postgresql'].filter(existsSync).flatMap((d) => readdirSync(d).map((v) => join(d, v, 'bin'))).sort().pop();
@@ -139,7 +144,10 @@ function subirPostgresDoLimite() {
   rodarPg('initdb', ['-D', join(pasta, 'dados'), '-A', 'trust', '-U', 'postgres', '-E', 'UTF8', '--locale=C']);
   rodarPg('pg_ctl', ['-D', join(pasta, 'dados'), '-l', join(pasta, 'postgres.log'), '-w', '-o', `-p ${PORTA_POSTGRES} -k ${pasta} -c listen_addresses=127.0.0.1`, 'start']);
   execFileSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', String(PORTA_POSTGRES), '-U', 'postgres', '-d', 'postgres', '-c',
-    'create table public.eventos_limite (id bigint generated always as identity primary key, chave text not null check (char_length(chave) <= 200), criado_em timestamptz not null default now())']);
+    ['create role anon nologin; create role authenticated nologin; create schema privado;',
+      'create table public.eventos_limite (id bigint generated always as identity primary key, chave text not null check (char_length(chave) <= 200), criado_em timestamptz not null default now())'].join(' ')]);
+  execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', String(PORTA_POSTGRES), '-U', 'postgres', '-d', 'postgres', '-f',
+    'supabase/migrations/20261218100300_cria_reserva_atomica_do_limite.sql'], { stdio: 'ignore' });
   return () => {
     try {
       rodarPg('pg_ctl', ['-D', join(pasta, 'dados'), '-m', 'immediate', '-w', 'stop']);
@@ -148,6 +156,14 @@ function subirPostgresDoLimite() {
     }
   };
 }
+
+/** Comando SQL no Postgres do limite (semente das falhas do IP). */
+function psqlDoLimite(sql) {
+  execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', String(PORTA_POSTGRES), '-U', 'postgres', '-d', 'postgres', '-c', sql], { stdio: 'ignore' });
+}
+
+/** A chave TOTP como a TELA-007 mostra: grupos de quatro (lib/dominio/chave-do-fator.ts, chaveEmGrupos). */
+const CHAVE_EM_GRUPOS = CHAVE_TOTP_E2E.match(/.{1,4}/g).join(' ');
 
 /** Confere a tela aberta: axe, alvos de 44 px, rolagem, CSP; grava a captura. */
 async function inspecionar(page, nome, variante) {
@@ -719,7 +735,7 @@ async function percorrerConvite(navegador, supabase, variante) {
   escrever(`\n== convite ${variante.nome} ==`);
   const erros = [];
 
-  // Link de convite malformado e vencido: o aviso do convite (quadro 33:828), não o da senha.
+  // Link de convite malformado e vencido: o aviso do convite (quadro 33:862), não o da senha.
   let contexto = await contextoSemSessao(navegador, variante);
   let page = await contexto.newPage();
   page.on('pageerror', (e) => erros.push(String(e)));
@@ -732,7 +748,7 @@ async function percorrerConvite(navegador, supabase, variante) {
   await inspecionar(page, '005-confirmar-convite', variante);
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.waitForURL(`${APP}/aceitar-convite?convite=invalido`);
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Este convite não vale mais' })), `${variante.nome}: convite vencido mostra o aviso do quadro 33:828`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Este convite não vale mais' })), `${variante.nome}: convite vencido mostra o aviso do quadro 33:862`);
   await inspecionar(page, '005-convite-invalido', variante);
   await page.getByRole('button', { name: 'Voltar para o login' }).click();
   await page.waitForURL(`${APP}/entrar`);
@@ -781,7 +797,7 @@ async function percorrerConvite(navegador, supabase, variante) {
   await page.waitForURL(`${APP}/aceitar-convite`);
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Configure o acesso de administrador' })), `${variante.nome}: TELA-006 para a primeira administradora`);
   conferir(await page.getByLabel('Ativar a verificação em duas etapas agora').isChecked(), `${variante.nome}: segundo fator marcado por padrão`);
-  conferir(await visivel(page.getByText('Recomendado: ative a verificação em duas etapas.', { exact: false })), `${variante.nome}: o aviso do quadro 33:934`);
+  conferir(await visivel(page.getByText('Recomendado: ative a verificação em duas etapas.', { exact: false })), `${variante.nome}: o aviso do quadro 33:949`);
   await inspecionar(page, '006-primeiro-admin', variante);
   await page.getByRole('button', { name: 'Fechar o aviso' }).click();
   conferir(await page.getByText('Recomendado: ative a verificação em duas etapas.', { exact: false }).count() === 0, `${variante.nome}: o aviso fecha`);
@@ -791,22 +807,54 @@ async function percorrerConvite(navegador, supabase, variante) {
   await page.getByRole('button', { name: 'Criar senha e continuar' }).click();
   await page.waitForURL(`${APP}/configurar-segundo-fator`);
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Configure a verificação em duas etapas' })), `${variante.nome}: a caixa marcada leva ao cadastro do fator`);
-  conferir(await visivel(page.getByRole('img', { name: 'QR code para o aplicativo autenticador' })), `${variante.nome}: QR code visível`);
-  conferir(await visivel(page.getByText(CHAVE_TOTP_E2E, { exact: true })), `${variante.nome}: a chave para digitar`);
-  conferir(await focoEm(page, 'codigo'), `${variante.nome}: foco inicial no código do cadastro`);
+  // Revisão da 0019, achado 4: o GET só mostra o "Começar"; nenhum fator nasce sem o POST.
+  conferir(await page.getByRole('img', { name: 'QR code para o aplicativo autenticador' }).count() === 0, `${variante.nome}: o GET do cadastro não mostra QR`);
+  const recarregada = await contexto.request.get(`${APP}/configurar-segundo-fator`, { maxRedirects: 0 });
+  conferir(recarregada.status() === 200 && !(await recarregada.text()).includes(CHAVE_TOTP_E2E), `${variante.nome}: o GET do cadastro não traz a chave (${recarregada.status()})`);
+  await inspecionar(page, '007-configurar-segundo-fator-comecar', variante);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  conferir(await visivel(page.getByRole('img', { name: 'QR code para o aplicativo autenticador' })), `${variante.nome}: QR code visível depois do "Começar"`);
+  conferir(await visivel(page.getByText(CHAVE_EM_GRUPOS, { exact: true })), `${variante.nome}: a chave para digitar, em grupos de quatro`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('placeholder') === '000 000', `${variante.nome}: o código com o exemplo "000 000"`);
+  conferir(await visivel(page.getByText('O código muda a cada 30 segundos.', { exact: true })), `${variante.nome}: a ajuda do código`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'ajuda-codigo', `${variante.nome}: a ajuda ligada ao campo`);
+  conferir(await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'codigo', null, { timeout: 3000 }).then(() => true, () => false), `${variante.nome}: foco no código depois do "Começar"`);
   await inspecionar(page, '007-configurar-segundo-fator', variante);
   await page.getByRole('button', { name: 'Copiar chave' }).click();
   conferir(await visivel(page.getByText('Chave copiada.')), `${variante.nome}: a chave vai para a área de transferência`);
   await page.getByLabel('Código de verificação').fill('000000');
   await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
   conferir(await visivel(page.getByText('Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.')), `${variante.nome}: código errado no cadastro`);
-  conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'erro-codigo' && await focoEm(page, 'codigo'), `${variante.nome}: erro do cadastro ligado ao campo, com o foco`);
+  conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'erro-codigo ajuda-codigo' && await focoEm(page, 'codigo'), `${variante.nome}: erro do cadastro ligado ao campo, com o foco`);
   await inspecionar(page, '007-configurar-segundo-fator-erro', variante);
   await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
   await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
   await page.waitForURL(`${APP}/portais/ti`);
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Ana. Como podemos ajudar?' })), `${variante.nome}: fator cadastrado abre o portal em aal2`);
+  conferir(supabase.fatoresRegistrados() === 1, `${variante.nome}: o cadastro do fator foi para a trilha, com o aviso (achado 5)`);
   await contexto.close();
+
+  // Revisão da 0019, achado 1 (a sonda da Letícia): com a sessão do link do convite,
+  // recente, de 20 minutos ou de 30 dias, /trocar-senha e /redefinir-senha mandam ao
+  // aceite; nenhuma senha é gravada sem a política.
+  if (variante.largura === 1280 && variante.tema === 'light') {
+    const agoraS = Math.floor(Date.now() / 1000);
+    for (const [nome, desde] of [['recente', agoraS], ['de 20 minutos', agoraS - 20 * 60], ['de 30 dias', agoraS - 30 * 86_400]]) {
+      supabase.reiniciar();
+      const c = await navegador.newContext();
+      await c.addCookies([{ ...supabase.cookiePara(LETICIA, 'aal1', 'invite', desde), url: APP }]);
+      for (const pagina of ['/trocar-senha', '/redefinir-senha']) { // scan-secrets:allow (caminhos de tela)
+        const r = await c.request.get(`${APP}${pagina}`, { maxRedirects: 0 });
+        conferir(r.status() === 307 && r.headers().location === '/aceitar-convite', `${variante.nome}: convite ${nome} em ${pagina} vai ao aceite (${r.status()} ${r.headers().location})`);
+      }
+      const p = await c.newPage();
+      await p.goto(`${APP}/trocar-senha`);
+      conferir(new URL(p.url()).pathname === '/aceitar-convite' && await p.getByLabel('Nova senha').count() === 0, `${variante.nome}: convite ${nome} não vê o formulário da troca (${p.url()})`);
+      conferir(supabase.trocaPendente(LETICIA) === true && supabase.aceites() === 0, `${variante.nome}: convite ${nome}: nada gravado`);
+      await c.close();
+    }
+    supabase.reiniciar();
+  }
 
   // RF-G11: Rita tem o segundo fator exigido e nenhum fator; não fica presa.
   contexto = await contextoSemSessao(navegador, variante);
@@ -828,8 +876,9 @@ async function percorrerConvite(navegador, supabase, variante) {
 }
 
 /**
- * Limites da spec 0019 (RF-G12 e RF-G13), uma vez, no fim: 30 falhas pelo
- * mesmo IP bloqueiam até a senha certa; 10 códigos errados bloqueiam o
+ * Limites da spec 0019 (RF-G12 e RF-G13), uma vez, no fim: 100 falhas pelo
+ * mesmo IP bloqueiam até a senha certa (revisão da 0019, achado 3); a rajada
+ * paralela não passa das vagas (achado 2); 10 códigos errados bloqueiam o
  * 11º, mesmo certo. O IP vem do cabeçalho que a Vercel grava (o falso não
  * é a Vercel: fora dela o cabeçalho é do cliente, ver lib/seguranca/ip.ts).
  */
@@ -844,10 +893,12 @@ async function limitesDeEntrada(navegador) {
     });
     return c;
   };
+  // 98 falhas já registradas para o IP (semente direta no banco); a 99ª e a 100ª pela tela.
+  psqlDoLimite("insert into public.eventos_limite (chave) select 'login_falha_ip:198.51.100.77' from generate_series(1, 98)");
   let contexto = await comIp('198.51.100.77');
   let page = await contexto.newPage();
   await abrir(page, '/entrar');
-  for (let i = 0; i < 30; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
     await page.getByLabel('E-mail').fill(`limite${i}\u0040e2e.invalid`);
     await page.getByLabel('Senha').fill('senha errada de propósito');
     await page.getByRole('button', { name: 'Entrar' }).click();
@@ -857,7 +908,25 @@ async function limitesDeEntrada(navegador) {
   await page.getByLabel('E-mail').fill(EMAILS.carla);
   await page.getByLabel('Senha').fill(SENHA_E2E);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  conferir(await visivel(page.getByText('Muitas tentativas. Tente de novo em 15 minutos.')), 'limites: 30 falhas pelo mesmo IP bloqueiam até a senha certa');
+  conferir(await visivel(page.getByText('Muitas tentativas. Tente de novo em 15 minutos.')), 'limites: 100 falhas pelo mesmo IP bloqueiam até a senha certa');
+  await contexto.close();
+
+  // Achado 2: rajada paralela pelo mesmo IP, com 5 vagas, não passa do limite (a reserva é feita antes do Auth).
+  psqlDoLimite("insert into public.eventos_limite (chave) select 'login_falha_ip:198.51.100.79' from generate_series(1, 95)");
+  contexto = await comIp('198.51.100.79');
+  const paginas = await Promise.all(Array.from({ length: 12 }, () => contexto.newPage()));
+  await Promise.all(paginas.map((p) => abrir(p, '/entrar')));
+  await Promise.all(paginas.map(async (p, i) => {
+    await p.getByLabel('E-mail').fill(`rajada${i}\u0040e2e.invalid`);
+    await p.getByLabel('Senha').fill('senha errada de propósito');
+  }));
+  await Promise.all(paginas.map((p) => p.getByRole('button', { name: 'Entrar' }).click()));
+  let barradas = 0;
+  for (const p of paginas) {
+    await p.getByText(/E-mail ou senha não conferem|Muitas tentativas/).first().waitFor();
+    if (await p.getByText('Muitas tentativas. Tente de novo em 15 minutos.').count()) barradas += 1;
+  }
+  conferir(barradas === 7, `limites: na rajada de 12 com 5 vagas, 7 barradas (${barradas})`);
   await contexto.close();
   contexto = await comIp('198.51.100.78');
   page = await contexto.newPage();

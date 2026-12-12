@@ -136,6 +136,13 @@ select teste.erro('AUT20 a pessoa nao zera a marca por update direto',
   $q$update public.perfis set troca_de_senha_pendente = false where id = auth.uid()$q$, '42501');
 reset role;
 update auth.users set encrypted_password = 'hash-definido-1' where id = :'conv'; -- scan-secrets:allow (fixture fictícia)
+-- Desde 20261218100100 (revisão da spec 0019, achado 1), a senha do convite
+-- pede o aceite da política na trilha e o link recente no amr; gravados
+-- aqui pelo dono, para a verificação valer também sem essa migração (Prova 1).
+insert into public.auditoria (ator_id, ator_tipo, tabela, registro_id, operacao, acao, depois, canal)
+values (:'conv', 'usuario', 'public.perfis', :'conv', 'ACAO', 'politica_aceita', '{"documento": "politica_de_privacidade"}', 'app');
+select set_config('request.jwt.claims', json_build_object('sub', :'conv', 'role', 'authenticated', 'aal', 'aal1',
+  'amr', json_build_array(json_build_object('method', 'invite', 'timestamp', extract(epoch from now())::bigint)))::text, false);
 set role authenticated;
 select teste.ok('AUT21 convite do primeiro administrador conclui o bootstrap', public.concluir_definicao_de_senha('convite'));
 select teste.ok('AUT22 marca zerada depois da definicao', (select not troca_de_senha_pendente from public.minha_autorizacao()));

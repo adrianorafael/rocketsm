@@ -14,6 +14,16 @@
  * entre duas consultas no pooler em modo transação), e chave longa trocada por
  * hash, porque a coluna tem check de 200 caracteres.
  *
+ * Desde a 0.18.1 (revisão da spec 0019, achado 2), o comando é a chamada de
+ * `privado.reservar_tentativa_de_limite` (migração 20261218100300), que pega
+ * a trava consultiva da chave antes de contar: duas conexões (duas instâncias
+ * da Vercel) com a mesma chave ficam em série, e a segunda conta a primeira.
+ * Antes, cada comando contava sem ver o insert ainda não confirmado do outro.
+ * A espera tem teto de 2 s (erro 55P03, que vira FalhaDeDependencia e falha
+ * fechado). `reservar` grava só a tentativa que cabe e devolve o id, que
+ * `devolver` apaga: o login reserva a falha por IP ANTES do Auth e devolve a
+ * reserva quando a senha confere (lib/casos-de-uso/autenticacao/entrar.ts).
+ *
  * Conferido em postgres@3.4.10 (node_modules/postgres/types/index.d.ts:
  * `postgres(url, options)`, opção `prepare`, tag de template parametrizada)
  * em 2026-12-05. `prepare: false` porque o pooler em modo transação não aceita
@@ -65,6 +75,21 @@ export type Limitador = {
    */
   permitir: (regra: RegraDeLimite, valor: string) => Promise<boolean>;
   /**
+   * Reserva uma tentativa só se ela cabe (a barrada não grava nada) e diz se
+   * coube, com o id da linha gravada. Conta e grava em série com as outras
+   * conexões, como `permitir`.
+   *
+   * @returns `cabe` e, quando coube, `reserva` (o id para `devolver`).
+   * @throws FalhaDeDependencia quando o banco não responde ou a espera passa de 2 s.
+   */
+  reservar: (regra: RegraDeLimite, valor: string) => Promise<{ cabe: boolean; reserva: string | null }>;
+  /**
+   * Apaga uma reserva da chave (a tentativa não contou: o login deu certo).
+   *
+   * @throws FalhaDeDependencia quando o banco não responde.
+   */
+  devolver: (regra: RegraDeLimite, valor: string, reserva: string) => Promise<void>;
+  /**
    * Apaga as tentativas de uma chave. Chamado depois do login que deu certo.
    *
    * @throws FalhaDeDependencia quando o banco não responde.
@@ -85,25 +110,39 @@ export type Limitador = {
  * de servidor usa `limitador()`.
  *
  * @param sql - Tag de template do driver `postgres` (ou falsa, no teste).
- * @returns `permitir` e `zerar`.
+ * @returns `permitir`, `reservar`, `devolver`, `bloqueado` e `zerar`.
  */
 export function criarLimitador(sql: ExecutorSql): Limitador {
+  /** Um comando: a função conta e grava em série pela trava da chave. */
+  async function reservarNoBanco(regra: RegraDeLimite, valor: string, contaExcedente: boolean) {
+    const chave = chaveDeLimite(regra.prefixo, valor);
+    try {
+      const linhas = await sql<{ reserva: string | number | null; total: number; cabe: boolean }[]>`
+        select reserva, total, cabe
+          from privado.reservar_tentativa_de_limite(${chave}, ${regra.janelaSegundos}, ${regra.maximo}, ${contaExcedente})
+      `;
+      const linha = linhas[0];
+      const total = Number(linha?.total);
+      if (!linha || !Number.isFinite(total) || typeof linha.cabe !== 'boolean') throw new Error('contagem sem resultado');
+      // bigint volta como texto no postgres.js; o valor só volta para o banco.
+      return { cabe: linha.cabe && total <= regra.maximo, reserva: linha.reserva === null ? null : String(linha.reserva) };
+    } catch (causa) {
+      throw new FalhaDeDependencia('banco', causa);
+    }
+  }
+
   return {
     async permitir(regra, valor) {
+      return (await reservarNoBanco(regra, valor, true)).cabe;
+    },
+    async reservar(regra, valor) {
+      const r = await reservarNoBanco(regra, valor, false);
+      return { cabe: r.cabe, reserva: r.cabe ? r.reserva : null };
+    },
+    async devolver(regra, valor, reserva) {
       const chave = chaveDeLimite(regra.prefixo, valor);
       try {
-        // Um comando: a CTE insere e o select conta as anteriores na janela
-        // mais a recém-inserida (que a CTE ainda não deixa ver na tabela).
-        const linhas = await sql<{ total: number }[]>`
-          with nova as (insert into public.eventos_limite (chave) values (${chave}) returning 1)
-          select (select count(*)::int from public.eventos_limite
-                   where chave = ${chave}
-                     and criado_em > now() - make_interval(secs => ${regra.janelaSegundos}))
-               + (select count(*)::int from nova) as total
-        `;
-        const total = Number(linhas[0]?.total);
-        if (!Number.isFinite(total)) throw new Error('contagem sem resultado');
-        return total <= regra.maximo;
+        await sql`delete from public.eventos_limite where id = ${reserva} and chave = ${chave}`;
       } catch (causa) {
         throw new FalhaDeDependencia('banco', causa);
       }

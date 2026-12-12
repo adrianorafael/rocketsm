@@ -1,7 +1,7 @@
 'use client';
 /**
  * Formulário da TELA-005 (aceitar convite, quadro 33:788) e da TELA-006
- * (primeiro administrador, quadro 33:934). Spec 0019, RF-G04 a RF-G07.
+ * (primeiro administrador, quadros 33:949 e 33:1000). Spec 0019, RF-G04 a RF-G07.
  *
  * O link da política abre em outra aba, para não perder o que foi digitado.
  * O e-mail vem do convite e aparece desabilitado, fora do envio (o servidor

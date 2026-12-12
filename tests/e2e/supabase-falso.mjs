@@ -11,7 +11,8 @@
 //     /factors/<id>, desafio e verificação de qualquer fator da pessoa;
 //   - /rest/v1/rpc/<nome> para minha_autorizacao, portal_por_slug,
 //     formulario_do_item, disponibilidade_carrinho, submeter_carrinho,
-//     ler_meu_convite e registrar_aceite_da_politica;
+//     ler_meu_convite, registrar_aceite_da_politica e (revisão da 0019)
+//     registrar_segundo_fator_cadastrado;
 //   - /rest/v1/<tabela> para as leituras e escritas da Data API.
 // Os formatos seguem os esquemas Zod de lib/dados (catalogo.ts, portal.ts,
 // autenticacao.ts): um formato errado aqui derruba a página, como faria no banco.
@@ -37,7 +38,7 @@ export const LINK_DE_CONVITE_E2E = 'e2e-convite';
 export const LINK_DO_PRIMEIRO_ADMIN_E2E = 'e2e-primeiro-admin';
 /** Chave TOTP que o cadastro devolve (base32, fictícia). */
 export const CHAVE_TOTP_E2E = 'JBSWY3DPEHPK3PXPJBSWY3DP';
-const LETICIA = 'e2e00000-0000-4000-8000-000000000004';
+export const LETICIA = 'e2e00000-0000-4000-8000-000000000004';
 const ANA = 'e2e00000-0000-4000-8000-000000000005';
 // `mfa`: segundo fator exigido; `fator`: já tem um TOTP verificado (spec 0019: Ana e Rita, exigido e sem fator).
 const PESSOAS = {
@@ -123,6 +124,10 @@ const ESTADO_INICIAL = () => ({
   fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: '2026-12-01T00:00:00Z' }] : []])),
   proximoFator: 1,
   aceites: 0,
+  // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
+  aceitou: {},
+  // Cadastros do fator registrados na trilha (revisão da 0019, achado 5).
+  fatoresRegistrados: 0,
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -296,11 +301,21 @@ export async function subirSupabaseFalso(porta) {
     registrar_aceite_da_politica: (_corpo, sub) => {
       if (!estado.trocaPendente[sub]) throw { status: 403, corpo: { code: '42501', message: 'aceite fora do convite', details: null, hint: null } };
       estado.aceites += 1;
+      estado.aceitou[sub] = true;
       return true;
     },
-    concluir_definicao_de_senha: (_corpo, sub) => {
+    // Como o banco desde 20261218100100: conta de convite ou seed pendente só conclui pelo convite, com o aceite gravado.
+    concluir_definicao_de_senha: ({ p_motivo }, sub) => {
+      const doConvite = ['convite', 'seed'].includes(PESSOAS[sub]?.origem);
+      if (estado.trocaPendente[sub] && doConvite && (p_motivo !== 'convite' || !estado.aceitou[sub])) {
+        throw { status: 403, corpo: { code: '42501', message: 'senha do convite sem o aceite', details: null, hint: null } };
+      }
       estado.trocaPendente[sub] = false;
       return false;
+    },
+    registrar_segundo_fator_cadastrado: () => {
+      estado.fatoresRegistrados += 1;
+      return true;
     },
     portal_por_slug: ({ p_slug }) => {
       if (p_slug === 'antigo') return { redirecionar: 'ti' };
@@ -457,6 +472,19 @@ export async function subirSupabaseFalso(porta) {
       };
       return { name: `sb-${new URL(url).hostname.split('.')[0]}-auth-token`, value: `base64-${base64url(JSON.stringify(sessao))}` };
     },
+    /**
+     * Cookie de sessão de outra pessoa, com o método e a idade do `amr` dados
+     * (a sonda da Letícia da revisão da 0019: o link do convite recente, de
+     * 20 minutos ou antigo).
+     */
+    cookiePara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
+      const sessao = sessaoPara(sub, aal, metodo, desde);
+      return { name: `sb-${new URL(url).hostname.split('.')[0]}-auth-token`, value: `base64-${base64url(JSON.stringify(sessao))}` };
+    },
+    /** Se a troca de senha da pessoa continua pendente. */
+    trocaPendente: (sub) => estado.trocaPendente[sub],
+    /** Quantos cadastros do fator foram para a trilha. */
+    fatoresRegistrados: () => estado.fatoresRegistrados,
     reiniciar() {
       estado = ESTADO_INICIAL();
     },
