@@ -292,13 +292,13 @@ Só propostas; o registro em `docs/00-controle` fica com o controle do projeto.
 
 ## Rastreabilidade com os requisitos de produto
 
-| Requisito de produto | Nesta spec |
-| --- | --- |
-| RF-320 (quem entra, 404 e trilha) | RF-D01, RF-D02, RF-D03 |
-| RF-321 (cadastro, desativar, reativar) | RF-D05 a RF-D14 |
-| RF-322 (convite e cadastro) | RF-D07, RF-D17 a RF-D19 |
-| RF-328 (papéis, confirmação e novo desafio) | RF-D11, RF-D12, RF-D20, RF-D21 |
-| RF-347 e RN-504 (segundo fator, redefinir) | RF-D14, RF-D20 |
-| RF-349 (encerrar sessões) | RF-D14, RF-D15 |
-| RN-532, RN-533, RN-534 | RF-D02, RF-D12, RF-D05 |
-| PEND-071, PEND-231 | RF-D05 a RF-D14 (a importação fica na PEND-276; o desbloqueio, com a PEND-270) |
+| RF de produto | Cobertura | Nesta spec |
+| --- | --- | --- |
+| RF-320 | parcial | RF-D01, RF-D02, RF-D03 (quem entra, 404 e trilha; a TELA-200 fica na PEND-272) |
+| RF-321 | parcial | RF-D05 a RF-D14 (cadastro, desativar, reativar; a importação fica na PEND-276) |
+| RF-322 | total | RF-D07, RF-D17 a RF-D19 (convite e cadastro) |
+| RF-328 | parcial | RF-D11, RF-D12, RF-D20, RF-D21 (papéis, confirmação e novo desafio; grupos e estrutura ficam na PEND-276) |
+| RF-347 | parcial | RF-D14, RF-D20 (segundo fator, redefinir e desbloquear) |
+| RF-349 | total | RF-D14, RF-D15 (encerrar sessões) |
+
+Regras de negócio: RN-504 (RF-D14, RF-D20), RN-532 (RF-D02), RN-533 (RF-D12) e RN-534 (RF-D05). Pendências: PEND-071 e PEND-231 em RF-D05 a RF-D14 (a importação fica na PEND-276; o desbloqueio, com a PEND-270).
