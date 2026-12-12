@@ -1,11 +1,13 @@
-// Seed do primeiro administrador (spec 0002: CT-B12; spec 0020: CT-H01 a CT-H05).
+// Seed do primeiro administrador (spec 0002: CT-B12; spec 0020: CT-H01 a CT-H05;
+// correções da 0.19.1, seção 15: R0020-01, R0020-03, R0020-04, R0020-05,
+// R0020-07, R0020-08 e R0020-09).
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import {
-  codigoDoErro, conferirCaminhoDoLink, conferirEntrada, executarSeed,
+  codigoDoErro, conferirCaminhoDoLink, conferirEntrada, executarSeed, mensagemDaFalha,
   type EntradaDoSeed, type EstadoDoProvisionamento, type PedidoDeLink, type PortasDoSeed,
 } from '@/scripts/seed';
 
@@ -18,7 +20,7 @@ const AMBIENTE = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://projeto.supabase.invalid',
   SUPABASE_SECRET_KEY: 'sb_secret_FICTICIA', // scan-secrets:allow (valor fictício de teste)
   NEXT_PUBLIC_SITE_URL: 'https://feedsm.exemplo.invalid',
-  POSTGRES_URL: 'postgresql://u:s@h:6543/postgres', // scan-secrets:allow (URL fictícia)
+  POSTGRES_URL_NON_POOLING: 'postgresql://u:s@h:5432/postgres', // scan-secrets:allow (URL fictícia)
   FEEDSM_PERMITE_DEMO: 'false',
 };
 const SITE = AMBIENTE.NEXT_PUBLIC_SITE_URL;
@@ -39,22 +41,42 @@ const CONTA = '11111111-1111-4111-8111-111111111111';
 const PERFIL_SEED = { origem: 'seed', ativo: true, pendente: true, administrador: true };
 
 /** Portas falsas que registram cada chamada. */
-function portas(estado: unknown, o: { hash?: string | null; provisionar?: () => Promise<string>; abrir?: () => Promise<never> } = {}) {
-  const chamadas = { links: [] as PedidoDeLink[], provisionados: [] as [string, string][], demo: [] as boolean[], gravado: null as string | null, descartado: false, abertos: 0 };
+function portas(estado: unknown, o: {
+  hash?: string | null; provisionar?: () => Promise<string>; abrir?: () => Promise<never>;
+  marcar?: () => Promise<void>; conta?: string | null; gravar?: () => Promise<void>;
+} = {}) {
+  const chamadas = {
+    links: [] as PedidoDeLink[], provisionados: [] as [string, string][], demo: [] as boolean[], gravado: null as string | null,
+    descartado: false, abertos: 0, marcadas: [] as string[], ordem: [] as string[], mostradas: [] as string[],
+  };
   const p: PortasDoSeed = {
-    estado: async () => estado,
+    mostrar: (linhas) => { chamadas.ordem.push('mostrar'); chamadas.mostradas.push(...linhas); },
+    estado: async () => { chamadas.ordem.push('estado'); return estado; },
     sincronizarDemo: async (v) => { chamadas.demo.push(v); return true; },
-    provisionar: async (id, nome) => { chamadas.provisionados.push([id, nome]); return o.provisionar ? o.provisionar() : 'criado'; },
+    provisionar: async (id, nome) => {
+      chamadas.ordem.push('provisionar');
+      chamadas.provisionados.push([id, nome]);
+      return o.provisionar ? o.provisionar() : 'criado';
+    },
     gerarLink: async (pedido) => {
+      chamadas.ordem.push('gerarLink');
       chamadas.links.push(pedido);
       // O Auth devolve também o action_link: o seed nunca o vê nem o usa.
       void ACTION_LINK;
-      return { usuarioId: pedido.tipo === 'invite' ? CONTA : null, hash: o.hash === undefined ? HASH : o.hash };
+      return { usuarioId: o.conta === undefined ? CONTA : o.conta, hash: o.hash === undefined ? HASH : o.hash };
+    },
+    marcarConta: async (id) => {
+      chamadas.ordem.push('marcarConta');
+      chamadas.marcadas.push(id);
+      if (o.marcar) await o.marcar();
     },
     abrirArquivo: async () => {
       if (o.abrir) return o.abrir();
       chamadas.abertos++;
-      return { gravar: async (t) => { chamadas.gravado = t; }, descartar: async () => { chamadas.descartado = true; } };
+      return {
+        gravar: async (t) => { if (o.gravar) await o.gravar(); chamadas.gravado = t; },
+        descartar: async () => { chamadas.descartado = true; },
+      };
     },
   };
   return { p, chamadas };
@@ -74,13 +96,36 @@ describe('conferirEntrada', () => {
     expect(r.problemas.join(' ')).not.toContain('nao-e-email');
   });
 
-  test('sem POSTGRES_URL nem POSTGRES_URL_NON_POOLING: recusa; a sem pooler tem preferência', () => {
-    const { POSTGRES_URL: _, ...sem } = AMBIENTE;
+  test('só a POSTGRES_URL_NON_POOLING, sem recuo para a POSTGRES_URL (P-286, R0020-04)', () => {
+    const { POSTGRES_URL_NON_POOLING: _, ...sem } = AMBIENTE;
     void _;
-    const r = conferirEntrada([], sem);
-    expect(r.ok ? [] : r.problemas).toContain('POSTGRES_URL_NON_POOLING: não definida (ou POSTGRES_URL)');
-    const d = conferirEntrada([], { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://u:s@h:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    const r = conferirEntrada([], { ...sem, POSTGRES_URL: 'postgresql://u:s@h:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(r.ok ? [] : r.problemas).toContain('POSTGRES_URL_NON_POOLING: não definida');
+    const d = conferirEntrada([], AMBIENTE);
     expect(d.ok && d.entrada.postgresUrl.endsWith(':5432/postgres')).toBe(true);
+  });
+
+  test('Auth e Postgres de projetos diferentes: recusa antes de tudo; formato desconhecido: a verificar (R0020-04)', () => {
+    const supabase = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
+    const outro = conferirEntrada([], { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refb.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(outro.ok ? [] : outro.problemas).toEqual(['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL_NON_POOLING são de projetos diferentes do Supabase (ref diferente)']);
+    const mesmo = conferirEntrada([], { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(mesmo.ok && mesmo.entrada.projeto).toBe('mesmo');
+    const local = conferirEntrada([], AMBIENTE);
+    expect(local.ok && local.entrada.projeto).toBe('a_verificar');
+  });
+
+  test('variável exportada no shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
+    const arquivo = `ADMIN_EMAIL=${AMBIENTE.ADMIN_EMAIL}\nPOSTGRES_URL_NON_POOLING=postgresql://u:s@arquivo:5432/postgres\n`; // scan-secrets:allow (URL fictícia)
+    const r = conferirEntrada([], AMBIENTE, ['--env-file=seed.env'], () => arquivo);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas[0]).toMatch(/^POSTGRES_URL_NON_POOLING: o valor exportado no shell é diferente do arquivo/);
+    expect(r.problemas[0]).not.toContain('arquivo:5432');
+    // Igual ao arquivo, ou arquivo que não existe (--env-file-if-exists): segue.
+    expect(conferirEntrada([], AMBIENTE, ['--env-file', 'seed.env'], () => `ADMIN_EMAIL=${AMBIENTE.ADMIN_EMAIL}\n`).ok).toBe(true);
+    expect(conferirEntrada([], AMBIENTE, ['--env-file-if-exists=.env.local'], () => null).ok).toBe(true);
   });
 
   test('--link-em, --reenviar-convite e o e-mail normalizado; nome padrão', () => {
@@ -128,6 +173,68 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
     expect(terminal).toContain('Projeto: projeto.supabase.invalid');
   });
 
+  test('as linhas do projeto vão ao terminal antes de qualquer leitura ou escrita (R0020-04)', async () => {
+    const { p, chamadas } = portas(LIVRE);
+    await executarSeed(entrada(), p);
+    expect(chamadas.ordem[0]).toBe('mostrar');
+    expect(chamadas.mostradas[0]).toBe('Projeto: projeto.supabase.invalid · ambiente: não informado');
+    expect(chamadas.mostradas[1]).toContain('a verificar se é o mesmo projeto');
+  });
+
+  test('convite: a marca do servidor logo depois da conta e antes do perfil (R0020-01)', async () => {
+    const { p, chamadas } = portas(LIVRE);
+    expect((await executarSeed(entrada(), p)).codigo).toBe(0);
+    expect(chamadas.marcadas).toEqual([CONTA]);
+    expect(chamadas.ordem.filter((o) => o !== 'mostrar' && o !== 'estado')).toEqual(['gerarLink', 'marcarConta', 'provisionar']);
+  });
+
+  test('a marca falha: nenhum perfil, arquivo descartado, conta órfã no terminal (R0020-01, R0020-08)', async () => {
+    const { p, chamadas } = portas(LIVRE, { marcar: async () => { throw Object.assign(new Error('x'), { code: 'unexpected_failure' }); } });
+    const r = await executarSeed(entrada(), p);
+    expect(r.codigo).toBe(1);
+    expect(chamadas.provisionados).toEqual([]);
+    expect(chamadas.descartado).toBe(true);
+    expect(r.linhas.at(-1)).toContain('(unexpected_failure)');
+    expect(r.linhas.at(-1)).toContain('ficou órfã');
+  });
+
+  test('retomada e reenvio não marcam a conta: só a que já tem a marca é retomada', async () => {
+    const a = portas({ ...LIVRE, conta_id: CONTA, conta_do_seed: true });
+    expect((await executarSeed(entrada(), a.p)).codigo).toBe(0);
+    const b = portas({ ...LIVRE, conta_id: CONTA, perfil: PERFIL_SEED });
+    expect((await executarSeed(entrada({ reenviar: true }), b.p)).codigo).toBe(0);
+    expect([...a.chamadas.marcadas, ...b.chamadas.marcadas]).toEqual([]);
+  });
+
+  test('retomada e reenvio: a conta do generateLink precisa ser a do estado (R0020-09)', async () => {
+    const outra = '22222222-2222-4222-8222-222222222222';
+    for (const estado of [{ ...LIVRE, conta_id: CONTA, conta_do_seed: true }, { ...LIVRE, conta_id: CONTA, perfil: PERFIL_SEED }]) {
+      for (const conta of [outra, null]) {
+        const { p, chamadas } = portas(estado, { conta });
+        const r = await executarSeed(entrada({ reenviar: true }), p);
+        expect(r.codigo).toBe(1);
+        expect(r.linhas.at(-1)).toContain('conta_diferente');
+        expect(chamadas.provisionados).toEqual([]);
+        expect(chamadas.gravado).toBeNull();
+        expect(chamadas.descartado).toBe(true);
+      }
+    }
+  });
+
+  test('o reenvio avisa que o link anterior pode continuar valendo (R0020-05)', async () => {
+    const { p } = portas({ ...LIVRE, conta_id: CONTA, perfil: PERFIL_SEED });
+    const r = await executarSeed(entrada({ reenviar: true }), p);
+    expect(r.linhas.join('\n')).toContain('O link anterior pode continuar valendo');
+  });
+
+  test('o arquivo falha depois do perfil: manda usar --reenviar-convite (R0020-08)', async () => {
+    const { p, chamadas } = portas(LIVRE, { gravar: async () => { throw Object.assign(new Error('x'), { code: 'ENOSPC' }); } });
+    const r = await executarSeed(entrada(), p);
+    expect(r.codigo).toBe(1);
+    expect(chamadas.provisionados).toHaveLength(1);
+    expect(r.linhas.at(-1)).toContain('--reenviar-convite');
+  });
+
   test('sem --link-em, fora do repositório ou arquivo existente: nada no Auth nem no banco', async () => {
     for (const [e, abrir] of [
       [entrada({ linkEm: null }), undefined],
@@ -139,6 +246,9 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
       expect(r.codigo).toBe(1);
       expect(chamadas.links).toEqual([]);
       expect(chamadas.provisionados).toEqual([]);
+      // R0020-07: o espelho é alinhado mesmo assim, e o texto diz isso.
+      expect(chamadas.demo).toEqual([false]);
+      expect((await executarSeed(e, portas(LIVRE, abrir ? { abrir } : {}).p)).linhas.at(-1)).not.toContain('Nada alterado no Auth.');
     }
   });
 
@@ -159,7 +269,10 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
     const { p, chamadas } = portas(LIVRE, { provisionar: async () => { throw erro; } });
     const r = await executarSeed(entrada(), p);
     expect(r.codigo).toBe(1);
-    expect(r.linhas.at(-1)).toBe('Falhou (42501). Rode de novo: o seed retoma de onde parou.');
+    // R0020-08: o banco recusou depois do convite; a conta nova ficou órfã, e rodar de novo não retoma.
+    expect(r.linhas.at(-1)).toContain('Falhou (42501)');
+    expect(r.linhas.at(-1)).toContain('ficou órfã');
+    expect(r.linhas.at(-1)).not.toContain('retoma de onde parou');
     expect(chamadas.descartado).toBe(true);
     expect(chamadas.gravado).toBeNull();
   });
@@ -246,6 +359,13 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
     expect(r.linhas.join('\n')).toContain('20261205120700');
   });
 
+  test('mensagemDaFalha pela etapa (R0020-08)', () => {
+    expect(mensagemDaFalha('auth', 'over_email_send_rate_limit', true)).toContain('Nada foi gravado no perfil');
+    expect(mensagemDaFalha('banco', '08006', true)).toContain('retomada');
+    expect(mensagemDaFalha('banco', '42501', false)).not.toContain('órfã');
+    expect(mensagemDaFalha('arquivo', 'ENOSPC', false)).toContain('--reenviar-convite');
+  });
+
   test('codigoDoErro só devolve código curto', () => {
     expect(codigoDoErro(Object.assign(new Error('x'), { code: '23505' }))).toBe('23505');
     expect(codigoDoErro(new Error('sem_link'))).toBe('sem_link');
@@ -268,13 +388,40 @@ describe('fonte do seed (CT-H04)', () => {
   test('o arquivo do link é criado novo (O_EXCL) e com modo 0600', () => {
     expect(codigo).toMatch(/O_CREAT \| constants\.O_EXCL, 0o600/);
   });
+
+  test('a marca do seed vai em app_metadata pelo updateUserById, nunca decidida pelo metadado de usuário (R0020-01)', () => {
+    expect(codigo).toMatch(/updateUserById\(usuarioId, \{ app_metadata: \{ feedsm_origem: 'seed' \} \}\)/);
+    expect(codigo).not.toMatch(/user_metadata/);
+  });
+
+  test('a guarda de execução direta é import.meta.main (R0020-03)', () => {
+    expect(codigo).toContain('if (import.meta.main)');
+    expect(codigo).not.toContain('process.argv[1]');
+  });
 });
 
 describe('execução direta no Node (CT-H05)', () => {
+  const rodar = (script: string) =>
+    spawnSync(process.execPath, [script], { env: {} as unknown as NodeJS.ProcessEnv, encoding: 'utf8', cwd: tmpdir() });
+
   test('node scripts/seed.ts sem ambiente: sai com 1 e lista o que falta, sem pilha de erro', () => {
-    const r = spawnSync(process.execPath, [join(RAIZ, 'scripts', 'seed.ts')], { env: {} as unknown as NodeJS.ProcessEnv, encoding: 'utf8', cwd: tmpdir() });
+    const r = rodar(join(RAIZ, 'scripts', 'seed.ts'));
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Seed recusado:');
     expect(r.stderr).toContain('ADMIN_EMAIL: não definida');
+  });
+
+  // R0020-03: pela comparação antiga com process.argv[1], estes caminhos saíam com 0 sem fazer nada.
+  test('pelo symlink com espaço e pela pasta com acento: sai com 1, nunca 0 em silêncio', () => {
+    const comEspaco = join(PASTA, 'repo com espaço');
+    symlinkSync(RAIZ, comEspaco);
+    const acento = join(PASTA, 'Área de Trabalho');
+    mkdirSync(acento);
+    symlinkSync(RAIZ, join(acento, 'repo'));
+    for (const base of [comEspaco, join(acento, 'repo')]) {
+      const r = rodar(join(base, 'scripts', 'seed.ts'));
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('Seed recusado:');
+    }
   });
 });

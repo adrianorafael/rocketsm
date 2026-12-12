@@ -1,9 +1,10 @@
-// Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09).
+// Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09;
+// correções da 0.19.1, seção 15: R0020-02, R0020-03, R0020-04 e R0020-10).
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 import { FORMATO_DO_HASH, linkDeAcesso } from '@/lib/dominio/link-de-acesso';
 import {
   EXTENSOES_DESEJADAS, EXTENSOES_EXIGIDAS, FUNCOES_DA_CONEXAO_DIRETA, avaliar, conferirAmbiente, itensManuais, lerFatos,
@@ -65,6 +66,7 @@ function executorFalso(respostas: (texto: string) => Record<string, unknown>[]) 
 
 function respostasBoas(texto: string): Record<string, unknown>[] {
   if (texto.includes('current_user::text')) return [{ nome: 'postgres' }];
+  if (texto.includes('has_schema_privilege')) return [{ privado: true, publico: true }];
   if (texto.includes('unnest(')) return FUNCOES_DA_CONEXAO_DIRETA.map((nome) => ({ nome, pode: nome !== 'reservar_tentativa_de_limite' }));
   if (texto.includes('eventos_limite')) return [{ sel: true, ins: true, del: false }];
   if (texto.includes('pg_extension')) return [{ nome: 'pgcrypto' }, { nome: 'unaccent' }];
@@ -91,6 +93,7 @@ describe('lerFatos (CT-H08)', () => {
     }
     expect(f).toEqual({
       papel: 'postgres',
+      schemas: { privado: true, public: true },
       funcoesSemExecucao: ['reservar_tentativa_de_limite'],
       eventosLimite: { select: true, insert: true, delete: false },
       extensoes: ['pgcrypto', 'unaccent'],
@@ -98,6 +101,7 @@ describe('lerFatos (CT-H08)', () => {
       gancho: { existe: true, executavelPeloAuth: true },
       ultimaMigracaoAplicada: '20261219100000',
       instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false },
+      leituraDoPerfil: true,
       administradoresDoSeed: 1,
     });
   });
@@ -114,14 +118,20 @@ describe('lerFatos (CT-H08)', () => {
     expect(f.ultimaMigracaoAplicada).toBeNull();
     expect(f.gancho.executavelPeloAuth).toBeNull();
     expect(f.instalacao).toBeNull();
+    expect(f.leituraDoPerfil).toBe(false);
+  });
+
+  test('lê o USAGE do papel nos schemas privado e public (R0020-02)', async () => {
+    const { sql } = executorFalso((t) => (t.includes('has_schema_privilege') ? [{ privado: false, publico: true }] : respostasBoas(t)));
+    expect((await lerFatos(sql)).schemas).toEqual({ privado: false, public: true });
   });
 });
 
 const BOM: FatosDoBanco = {
-  papel: 'postgres', funcoesSemExecucao: [], eventosLimite: { select: true, insert: true, delete: true },
+  papel: 'postgres', schemas: { privado: true, public: true }, funcoesSemExecucao: [], eventosLimite: { select: true, insert: true, delete: true },
   extensoes: ['pgcrypto', 'unaccent', 'pg_cron'], integracao: { existe: true, login: true, bypassrls: false },
   gancho: { existe: true, executavelPeloAuth: true }, ultimaMigracaoAplicada: '20261219100000',
-  instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false }, administradoresDoSeed: 1,
+  instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false }, leituraDoPerfil: true, administradoresDoSeed: 1,
 };
 const ESPERADO = { permiteDemo: false, ultimaMigracao: '20261219100000' };
 
@@ -135,6 +145,9 @@ describe('avaliar (CT-H09)', () => {
   test('cada pré-requisito faltando reprova o seu item', () => {
     const casos: [Partial<FatosDoBanco>, string][] = [
       [{ funcoesSemExecucao: ['reservar_tentativa_de_limite'] }, 'Funções de privado'],
+      // R0020-02: EXECUTE em todas, sem USAGE no schema, a chamada real falha.
+      [{ schemas: { privado: false, public: true } }, 'Funções de privado'],
+      [{ schemas: { privado: true, public: false } }, 'eventos_limite'],
       [{ eventosLimite: { select: true, insert: false, delete: true } }, 'eventos_limite'],
       [{ extensoes: ['unaccent', 'pg_cron'] }, 'Extensões'],
       [{ integracao: { existe: false, login: false, bypassrls: false } }, 'feedsm_integracao'],
@@ -163,6 +176,19 @@ describe('avaliar (CT-H09)', () => {
     const concluido = avaliar({ ...BOM, administradoresDoSeed: 0, instalacao: { ...BOM.instalacao!, bootstrapConcluido: true } }, ESPERADO);
     expect(concluido.at(-1)).toMatchObject({ ok: true, detalhe: 'primeiro acesso concluído' });
   });
+
+  test('sem USAGE no schema privado, o detalhe diz o motivo (R0020-02)', () => {
+    const item = avaliar({ ...BOM, schemas: { privado: false, public: true } }, ESPERADO)[0]!;
+    expect(item).toMatchObject({ ok: false });
+    expect(item.detalhe).toContain('sem USAGE no schema privado');
+  });
+
+  test('sem leitura de perfis pelo papel: a verificar, nunca "ainda não criado" (R0020-10)', () => {
+    const item = avaliar({ ...BOM, leituraDoPerfil: false, instalacao: null, administradoresDoSeed: 0 }, ESPERADO).at(-1)!;
+    expect(item).toMatchObject({ ok: null });
+    expect(item.detalhe).toContain('sem leitura');
+    expect(item.detalhe).not.toContain('ainda não criado');
+  });
 });
 
 describe('itens manuais e ambiente', () => {
@@ -178,12 +204,55 @@ describe('itens manuais e ambiente', () => {
     const r = conferirAmbiente({ POSTGRES_URL: 'mysql://x', FEEDSM_PERMITE_DEMO: '' });
     expect(r).toEqual({ ok: false, problemas: ['POSTGRES_URL: precisa ser uma URL postgres:// ou postgresql://', 'NEXT_PUBLIC_SITE_URL: não definida', 'FEEDSM_PERMITE_DEMO: não definida'] });
     expect(conferirAmbiente({ POSTGRES_URL: 'postgresql://h/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'true' }))
-      .toEqual({ ok: true, postgresUrl: 'postgresql://h/db', site: SITE, permiteDemo: true });
+      .toEqual({ ok: true, postgresUrl: 'postgresql://h/db', site: SITE, permiteDemo: true, projeto: 'a_verificar' });
   });
 
+  test('POSTGRES_URL de outro projeto que a NEXT_PUBLIC_SUPABASE_URL: recusa sem ecoar valor (R0020-04)', () => {
+    const base = { NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
+    const r = conferirAmbiente({ ...base, POSTGRES_URL: 'postgresql://postgres.refb:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problemas).toEqual(['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL são de projetos diferentes do Supabase (ref diferente)']);
+    const ok = conferirAmbiente({ ...base, POSTGRES_URL: 'postgresql://postgres.refa:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(ok.ok && ok.projeto).toBe('mesmo');
+  });
+
+  test('variável do shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
+    const ambiente = { POSTGRES_URL: 'postgresql://shell/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
+    const r = conferirAmbiente(ambiente, ['--env-file=conferir.env'], () => 'POSTGRES_URL=postgresql://arquivo/db\n');
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas[0]).toMatch(/^POSTGRES_URL: o valor exportado no shell é diferente do arquivo/);
+    expect(r.problemas.join(' ')).not.toMatch(/shell\/db|arquivo\/db/);
+  });
+});
+
+describe('execução direta no Node (CT-H05)', () => {
+  const PASTA = mkdtempSync(join(tmpdir(), 'feedsm-conferir-'));
+  afterAll(() => rmSync(PASTA, { recursive: true, force: true }));
+
+  function rodar(script: string) {
+    return spawnSync(process.execPath, [script], { env: {} as unknown as NodeJS.ProcessEnv, encoding: 'utf8', cwd: tmpdir() });
+  }
+
   test('node scripts/provisionar/conferir-instalacao.ts sem ambiente: sai com 1', () => {
-    const r = spawnSync(process.execPath, [join(RAIZ, 'scripts', 'provisionar', 'conferir-instalacao.ts')], { env: {} as unknown as NodeJS.ProcessEnv, encoding: 'utf8', cwd: tmpdir() });
+    const r = rodar(join(RAIZ, 'scripts', 'provisionar', 'conferir-instalacao.ts'));
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Conferência recusada:');
+  });
+
+  // R0020-03: pela comparação antiga com process.argv[1], estes caminhos saíam com 0 sem conferir nada.
+  test('pelo symlink com espaço e pela pasta com acento: sai com 1, nunca 0 em silêncio', () => {
+    const comEspaco = join(PASTA, 'repo com espaço');
+    symlinkSync(RAIZ, comEspaco);
+    const acento = join(PASTA, 'Área');
+    mkdirSync(acento);
+    symlinkSync(RAIZ, join(acento, 'repo'));
+    for (const base of [comEspaco, join(acento, 'repo')]) {
+      const r = rodar(join(base, 'scripts', 'provisionar', 'conferir-instalacao.ts'));
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('Conferência recusada:');
+    }
   });
 });

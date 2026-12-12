@@ -5,7 +5,9 @@
  * Confere, SÓ LENDO, os pré-requisitos do provisionamento que o banco
  * mostra, pela mesma `POSTGRES_URL` que o app usa (o papel que precisa dos
  * grants):
- *   - o papel executa toda função de `privado` que a conexão direta chama
+ *   - o papel tem USAGE nos schemas `privado` e `public` (sem ele, o
+ *     EXECUTE da função não basta: "permission denied for schema"; 0.19.1,
+ *     R0020-02), executa toda função de `privado` que a conexão direta chama
  *     (`FUNCOES_DA_CONEXAO_DIRETA`, a lista de lib/dados/{filas,limite,
  *     contas,retencao}.ts, conferida por tests/unit/provisionamento.test.ts)
  *     e lê, grava e apaga `public.eventos_limite` (PEND-216);
@@ -25,6 +27,11 @@
  * como lista manual, "a verificar no painel" (PEND-238 proposta), com os
  * valores esperados montados a partir de NEXT_PUBLIC_SITE_URL.
  *
+ * Antes de conectar (0.19.1, R0020-04): recusa variável exportada no shell
+ * com valor diferente do arquivo de `--env-file` e, com a
+ * NEXT_PUBLIC_SUPABASE_URL no ambiente, a POSTGRES_URL de outro projeto
+ * (`scripts/provisionar/ambiente.ts`).
+ *
  * Nunca imprime valor de variável, URL de conexão nem segredo. Sai com 0
  * quando todo item automático passa, 1 quando algum falha.
  *
@@ -35,6 +42,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
+import { divergenciasDoAmbiente, linhaDoPostgres, projetoDoPostgres, type ProjetoDoPostgres } from './ambiente.ts';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -63,6 +71,8 @@ export const EXTENSOES_DESEJADAS = ['unaccent', 'pg_cron'] as const;
 /** O que a leitura do banco devolve. */
 export type FatosDoBanco = {
   papel: string;
+  /** USAGE do papel nos schemas (R0020-02). */
+  schemas: { privado: boolean; public: boolean };
   funcoesSemExecucao: string[];
   eventosLimite: { select: boolean; insert: boolean; delete: boolean };
   extensoes: string[];
@@ -70,6 +80,8 @@ export type FatosDoBanco = {
   gancho: { existe: boolean; executavelPeloAuth: boolean | null };
   ultimaMigracaoAplicada: string | null;
   instalacao: { permiteDemo: boolean; bootstrapConcluido: boolean; goLiveConcluido: boolean } | null;
+  /** O papel lê instalacao, perfis e papeis_usuario (sem isso, o primeiro administrador fica a verificar). */
+  leituraDoPerfil: boolean;
   administradoresDoSeed: number;
 };
 
@@ -87,6 +99,9 @@ export type ConsultaSql = (partes: TemplateStringsArray, ...valores: unknown[]) 
 export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
   return sql.begin('read only', async (tx) => {
     const [papel] = await tx`select current_user::text as nome`;
+    const [schemas] = await tx`
+      select has_schema_privilege(current_user, 'privado', 'usage') as privado,
+             has_schema_privilege(current_user, 'public', 'usage') as publico`;
     const funcoes = await tx`
       select f.nome,
              coalesce((select bool_or(has_function_privilege(current_user, p.oid, 'execute'))
@@ -133,6 +148,7 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
        where p.origem = 'seed' and p.ativo and p.anonimizado_em is null` : [];
     return {
       papel: String(papel?.nome ?? ''),
+      schemas: { privado: Boolean(schemas?.privado), public: Boolean(schemas?.publico) },
       funcoesSemExecucao: funcoes.filter((f) => !f.pode).map((f) => String(f.nome)).sort(),
       eventosLimite: { select: Boolean(limite?.sel), insert: Boolean(limite?.ins), delete: Boolean(limite?.del) },
       extensoes: extensoes.map((x) => String(x.nome)),
@@ -140,6 +156,7 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
       gancho: { existe: Boolean(gancho?.existe), executavelPeloAuth: gancho?.auth === null || gancho?.auth === undefined ? null : Boolean(gancho.auth) },
       ultimaMigracaoAplicada: ultima,
       instalacao: inst ? { permiteDemo: Boolean(inst.permite_demo), bootstrapConcluido: Boolean(inst.bootstrap), goLiveConcluido: Boolean(inst.go_live) } : null,
+      leituraDoPerfil: Boolean(leitura?.pode),
       administradoresDoSeed: Number(seed?.total ?? 0),
     };
   });
@@ -157,16 +174,18 @@ export type ItemDaConferencia = { item: string; ok: boolean | null; detalhe: str
 export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultimaMigracao: string | null }): ItemDaConferencia[] {
   const itens: ItemDaConferencia[] = [];
   const faltam = f.funcoesSemExecucao;
+  const semUsage = f.schemas.privado ? '' : 'sem USAGE no schema privado (o EXECUTE não basta: permission denied for schema)';
   itens.push({
     item: `Funções de privado executáveis pelo papel da POSTGRES_URL (${f.papel})`,
-    ok: faltam.length === 0,
-    detalhe: faltam.length === 0 ? `${FUNCOES_DA_CONEXAO_DIRETA.length} de ${FUNCOES_DA_CONEXAO_DIRETA.length}` : `sem execução ou ausentes: ${faltam.join(', ')}`,
+    ok: faltam.length === 0 && f.schemas.privado,
+    detalhe: [semUsage, faltam.length === 0 ? `${FUNCOES_DA_CONEXAO_DIRETA.length} de ${FUNCOES_DA_CONEXAO_DIRETA.length} com EXECUTE` : `sem execução ou ausentes: ${faltam.join(', ')}`]
+      .filter(Boolean).join('; '),
   });
   const l = f.eventosLimite;
   itens.push({
     item: 'public.eventos_limite: select, insert e delete (limite de taxa)',
-    ok: l.select && l.insert && l.delete,
-    detalhe: `select ${l.select}, insert ${l.insert}, delete ${l.delete}`,
+    ok: l.select && l.insert && l.delete && f.schemas.public,
+    detalhe: `${f.schemas.public ? '' : 'sem USAGE no schema public; '}select ${l.select}, insert ${l.insert}, delete ${l.delete}`,
   });
   const semExtensao = EXTENSOES_EXIGIDAS.filter((x) => !f.extensoes.includes(x));
   const semDesejada = EXTENSOES_DESEJADAS.filter((x) => !f.extensoes.includes(x));
@@ -199,9 +218,10 @@ export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultim
   });
   itens.push({
     item: 'Primeiro administrador do seed',
-    ok: f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
-    detalhe: f.instalacao?.bootstrapConcluido ? 'primeiro acesso concluído'
-      : f.administradoresDoSeed > 0 ? 'criado, primeiro acesso pendente' : 'ainda não criado: rode npm run db:seed',
+    ok: !f.leituraDoPerfil ? null : f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
+    detalhe: !f.leituraDoPerfil ? 'sem leitura de instalacao, perfis ou papeis_usuario pelo papel: a verificar'
+      : f.instalacao?.bootstrapConcluido ? 'primeiro acesso concluído'
+        : f.administradoresDoSeed > 0 ? 'criado, primeiro acesso pendente' : 'ainda não criado: rode o seed (docs/provisionamento.md, passo 8)',
   });
   return itens;
 }
@@ -234,6 +254,8 @@ export function ultimaMigracaoDoRepositorio(pasta: string = resolve(RAIZ, 'supab
 
 const EsquemaDaConferencia = z.object({
   POSTGRES_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'precisa ser uma URL postgres:// ou postgresql://' }),
+  // Opcional: com ela, a conferência recusa a POSTGRES_URL de outro projeto (R0020-04).
+  NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }).optional(),
   NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }),
   FEEDSM_PERMITE_DEMO: z.enum(['true', 'false'], { error: 'precisa ser true ou false' }),
 });
@@ -241,27 +263,37 @@ const EsquemaDaConferencia = z.object({
 /**
  * Confere o ambiente da conferência.
  *
+ * @param fonte - process.env.
+ * @param execArgv - process.execArgv (os arquivos de --env-file).
+ * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
  * @returns As variáveis, ou os problemas (sem valores).
  */
-export function conferirAmbiente(fonte: Record<string, string | undefined>):
-  { ok: true; postgresUrl: string; site: string; permiteDemo: boolean } | { ok: false; problemas: string[] } {
+export function conferirAmbiente(
+  fonte: Record<string, string | undefined>, execArgv: readonly string[] = [], lerArquivo?: (caminho: string) => string | null,
+): { ok: true; postgresUrl: string; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres } | { ok: false; problemas: string[] } {
+  const divergentes = divergenciasDoAmbiente(Object.keys(EsquemaDaConferencia.shape), execArgv, fonte, lerArquivo);
   const limpa = Object.fromEntries(Object.entries(fonte).filter(([, v]) => v !== undefined && v !== ''));
   const r = EsquemaDaConferencia.safeParse(limpa);
   if (!r.success) {
-    return { ok: false, problemas: [...new Set(r.error.issues.map((p) => {
+    return { ok: false, problemas: [...divergentes, ...new Set(r.error.issues.map((p) => {
       const nome = String(p.path[0]);
       return limpa[nome] !== undefined ? `${nome}: ${p.message}` : `${nome}: não definida`;
     }))] };
   }
-  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true' };
+  const projeto = r.data.NEXT_PUBLIC_SUPABASE_URL ? projetoDoPostgres(r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL) : 'a_verificar';
+  const problemas = [...divergentes,
+    ...(projeto === 'diferente' ? ['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL são de projetos diferentes do Supabase (ref diferente)'] : [])];
+  if (problemas.length > 0) return { ok: false, problemas };
+  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto };
 }
 
 async function principal(): Promise<number> {
-  const amb = conferirAmbiente(process.env);
+  const amb = conferirAmbiente(process.env, process.execArgv);
   if (!amb.ok) {
     console.error('Conferência recusada:\n' + amb.problemas.map((p) => `  - ${p}`).join('\n'));
     return 1;
   }
+  console.log(linhaDoPostgres(amb.projeto, 'POSTGRES_URL'));
   const { default: postgres } = await import('postgres');
   const sql = postgres(amb.postgresUrl, { prepare: false, max: 1, connect_timeout: 10, onnotice: () => undefined });
   try {
@@ -281,4 +313,7 @@ async function principal(): Promise<number> {
 }
 
 // Só executa quando chamado como script, não quando importado por um teste.
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await principal();
+// `import.meta.main` em vez da comparação com process.argv[1], que falhava
+// com espaço, acento ou symlink no caminho e saía com 0 sem conferir nada
+// (R0020-03; Node 22.18, experimental no Node 22).
+if (import.meta.main) process.exitCode = await principal();
