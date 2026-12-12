@@ -401,7 +401,7 @@ O ADR 0020 ([filas-jobs-e-sla.md](filas-jobs-e-sla.md) SD-101 a SD-105) decidiu 
 | `privado.avaliar_slas`, fechamento automático, expurgos SQL | `pg_cron` | Não se aplica |
 | `retencao_lgpd`, `expiracao_carrinho`, `reset_demo`, `verificacao_cotas`; `lembretes_aprovacao` a cada 15 min | Vercel Schedules diário, `America/Sao_Paulo` | `/api/agendador/demo-reset` (RB-11) |
 
-Plano de saída (SD-105 de lá): se o Schedules mudar, o mesmo handler vira Cron Job com rota `POST /api/agendador/<job>` protegida por `CRON_SECRET`; só então essas rotas e a variável passam a existir. RB-04, RB-05 e RB-11 já usam os nomes de job acima (alinhados na consolidação).
+Plano de saída (SD-105 de lá): se o Schedules mudar, o mesmo handler vira Cron Job com rota `POST /api/agendador/<job>` protegida por `CRON_SECRET`; só então essas rotas passam a existir. A variável `CRON_SECRET` já existe desde a spec 0005, para o `POST /api/interno/tique`. RB-04, RB-05 e RB-11 já usam os nomes de job acima (alinhados na consolidação).
 
 Rotas técnicas fora de `/api/v1` (parte do mapa de rotas):
 

@@ -19,8 +19,9 @@ Fechar o que bloqueia o go-live do lado do provisionamento:
 
 1. **PEND-210.** O seed do primeiro administrador. Desde a 0.18.2 (PEND-224), só a conta de origem `seed` conclui o bootstrap: sem o seed, a TELA-006 não é alcançada numa instalação nova e o go-live não fecha.
 2. **PEND-096.** `instalacao.permite_demo` espelha `FEEDSM_PERMITE_DEMO`, gravado pelo provisionamento, sem grant à sessão.
-3. **PEND-216 e PEND-203.** Um script de conferência dos pré-requisitos, só leitura (grants do papel de `POSTGRES_URL`, extensões, papel de integração, gancho de token, migrações, espelho), com a lista do que o banco não mostra (Site URL, Redirect URLs, modelos de e-mail com `token_hash`, SMTP, gancho ligado).
-4. O runbook de provisionamento completo, passo a passo da primeira empresa (`docs/provisionamento.md`).
+3. **PEND-150** (acréscimo do orquestrador, base 270ec42). O RB-15 não tinha caminho para o único administrador bloqueado no segundo fator, que é a primeira administradora `seed` com MFA exigido.
+4. **PEND-216 e PEND-203.** Um script de conferência dos pré-requisitos, só leitura (grants do papel de `POSTGRES_URL`, extensões, papel de integração, gancho de token, migrações, espelho), com a lista do que o banco não mostra (Site URL, Redirect URLs, modelos de e-mail com `token_hash`, SMTP, gancho ligado).
+5. O runbook de provisionamento completo, passo a passo da primeira empresa (`docs/provisionamento.md`).
 
 Princípio: **a barreira mora no banco**. O script é conveniência; quem tem a conexão do dono e chama a função sem ele é recusado do mesmo jeito.
 
@@ -59,6 +60,10 @@ Princípio: **a barreira mora no banco**. O script é conveniência; quem tem a 
 - **RF-H10** O que o banco não mostra sai como lista manual, com os valores esperados de `NEXT_PUBLIC_SITE_URL`: Site URL; Redirect URL `<site>/confirmar-acesso`; modelos "Invite user" e "Reset password" com `{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=invite|recovery` (PEND-203; variáveis conferidas em supabase.com/docs/guides/auth/auth-email-templates em 2026-12-12); gancho ligado; SMTP próprio; cadastro aberto desligado.
 - **RF-H11** Saída 0 quando nenhum item automático falha, 1 quando algum falha; ambiente inválido: 1 com o nome da variável, sem valor.
 
+### Único administrador bloqueado no segundo fator (PEND-150)
+
+- **RF-H13** `privado.desbloquear_segundo_fator_pelo_operador(usuario, referencia)`, chamada só pelo operador com a conexão do dono (como o seed): apaga as duas chaves do segundo fator da pessoa e grava `segundo_fator_desbloqueado_pelo_operador` na trilha, como sistema, com a referência do chamado (3 a 120 caracteres) e quantas tentativas saíram. Recusa (42501) quando a pessoa não é administradora ativa e quando existe outro administrador ativo (vale o RB-15 com o administrador em aal2); recusa (22023) a referência fora do formato. Não mexe no fator, na senha, no aal nem nos papéis; sem execução para `anon`, `authenticated` e `service_role`. O RB-15 e o runbook mandam primeiro esperar a janela de 24 horas, tratar como RB-09 quando as tentativas não eram da pessoa, e confirmar a identidade pelo contato técnico antes do desbloqueio.
+
 ### Runbook
 
 - **RF-H12** `docs/provisionamento.md`: o passo a passo da primeira empresa, do projeto Supabase ao go-live, com cada item que depende do projeto real marcado "a verificar" e a pendência citada. `docs/08-processos/provisionamento-por-empresa.md` (seções 6 a 9 e o GL-09) e `docs/06-acessos-e-administracao/bootstrap-do-primeiro-admin.md` passam a apontar para ele e deixam de dizer `inviteUserByEmail`, `redirectTo` em `/aceitar-convite` e que `CRON_SECRET` não é variável.
@@ -80,8 +85,9 @@ Migração `20261219100000_cria_provisionamento_do_primeiro_administrador.sql`, 
 | `privado.estado_do_provisionamento(text)` | O estado do RF-H02, em jsonb |
 | `privado.provisionar_primeiro_administrador(uuid, text)` | RF-H04 |
 | `privado.sincronizar_permite_demo(boolean)` | RF-H07 |
+| `privado.desbloquear_segundo_fator_pelo_operador(uuid, text)` | RF-H13, na migração `20261219100100_cria_desbloqueio_do_segundo_fator_pelo_operador.sql` |
 
-Todas `security definer`, `search_path = ''`, sem execução para `public`, `anon`, `authenticated` e `service_role`. Nenhuma tabela nova. Ensaio: `qa/banco/provisionamento.sql` (PRV01 a PRV08), antes de `saida.sql` e de `configuracao.sql`, com o bootstrap, o espelho e os administradores guardados e devolvidos.
+Todas `security definer`, `search_path = ''`, sem execução para `public`, `anon`, `authenticated` e `service_role`. Nenhuma tabela nova. Ensaio: `qa/banco/provisionamento.sql` (PRV01 a PRV09), antes de `saida.sql` e de `configuracao.sql`, com o bootstrap, o espelho e os administradores guardados e devolvidos.
 
 ## 7. Telas e rotas
 
@@ -126,7 +132,7 @@ Nenhuma tela nova nem rota nova: o link do seed chega a `/confirmar-acesso` e de
 | CT-H07 | A lista de funções da conferência é a de `lib/dados`; as extensões e a última migração | Unitário | `tests/unit/provisionamento.test.ts` |
 | CT-H08 | `lerFatos` em transação `read only`, sem comando nem função do FeedSM; fatos ausentes sem o grant | Unitário | `tests/unit/provisionamento.test.ts` |
 | CT-H09 | `avaliar`: cada pré-requisito faltando reprova o seu item; o que o banco não prova fica a verificar | Unitário | `tests/unit/provisionamento.test.ts` |
-| CT-H10 | Banco: estado (PRV01), recusas (PRV02, PRV04, PRV08), criação e reexecução com trilha (PRV03), grants (PRV05), espelho (PRV06), caminho inteiro até o bootstrap (PRV07); Provas 39 a 42 | Ensaio do banco | `qa/banco/provisionamento.sql`, `qa/banco/provar-regressao.sh` |
+| CT-H10 | Banco: estado (PRV01), recusas (PRV02, PRV04, PRV08), criação e reexecução com trilha (PRV03), grants (PRV05), espelho (PRV06), caminho inteiro até o bootstrap (PRV07); desbloqueio do único administrador pelo operador (PRV09); Provas 39 a 43 | Ensaio do banco | `qa/banco/provisionamento.sql`, `qa/banco/provar-regressao.sh` |
 | CT-H11 | O mesmo contra um projeto real: `generateLink` de `invite` sem e-mail do Auth, metadado em `raw_user_meta_data`, senha vazia da convidada, `recovery` de conta não confirmada, `schema_migrations`, grants do papel da `POSTGRES_URL` | Integração (QA) | a verificar (PEND-235) |
 
 ## 12. Impacto na documentação e no release
@@ -159,7 +165,7 @@ Cada barreira foi sabotada no código e restaurada, uma por vez; o número é de
 | Lista de funções completa | `FUNCOES_DA_CONEXAO_DIRETA` | 2 |
 | Hash no formato | `linkDeAcesso` | 3 |
 
-No banco, as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada: sem a conta do seed, falham exatamente PRV02a e PRV02b; sem a recusa com outro administrador, PRV04a; sem a do bootstrap concluído, PRV08a; sem a do perfil existente, PRV02d. Os ataques do ensaio rodam num bloco que desfaz (MUD13): com a guarda sabotada, só a verificação do ataque falha.
+No banco, as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada: sem a conta do seed, falham exatamente PRV02a e PRV02b; sem a recusa com outro administrador, PRV04a; sem a do bootstrap concluído, PRV08a; sem a do perfil existente, PRV02d. A Prova 43 tira a recusa com outro administrador de `privado.desbloquear_segundo_fator_pelo_operador`: falha só PRV09b. Os ataques do ensaio rodam num bloco que desfaz (MUD13): com a guarda sabotada, só a verificação do ataque falha.
 
 Além dos testes, o seed foi exercitado com o postgres.js de verdade contra um Postgres 16 local com as migrações (só o `generateLink` simulado): criou o perfil e o papel, gravou o link `type=invite` num arquivo 0600, disse "Nada alterado" na segunda vez e gerou o `type=recovery` com `--reenviar-convite`. A conferência rodou contra o mesmo banco como dono (todos os itens automáticos aprovados, `pg_cron` e as migrações a verificar) e como um papel sem grants (as funções, `eventos_limite` e o espelho reprovados, saída 1).
 
@@ -168,6 +174,7 @@ Além dos testes, o seed foi exercitado com o postgres.js de verdade contra um P
 1. O link entregue pelo operador num arquivo (divergência 1, ADR 0045 proposta) serve, ou o Product Owner quer o e-mail pelo provedor da instalação quando ele existir?
 2. Aceitar as divergências 2 a 7 (P-281 a P-287)?
 3. `--recuperar-acesso` (PEND-236) entra antes do go-live da primeira empresa?
+4. O desbloqueio do único administrador pelo operador (RF-H13) fecha a PEND-150, ou o Product Owner prefere só a espera da janela de 24 horas?
 
 Propostas para `docs/00-controle` (não editado por esta spec):
 
@@ -181,6 +188,8 @@ Propostas para `docs/00-controle` (não editado por esta spec):
 | P-285 | O espelho `permite_demo` é gravado a cada execução do seed; o tique não grava |
 | P-286 | A conferência usa a `POSTGRES_URL`; o seed, a `POSTGRES_URL_NON_POOLING` |
 | P-287 | O seed não imprime `ADMIN_EMAIL`; mostra o host do projeto e o `VERCEL_ENV` |
+| P-288 | O único administrador bloqueado no segundo fator espera a janela de 24 horas ou é desbloqueado pelo operador, com a conexão do dono, identidade confirmada pelo contato técnico, chamado e trilha; com outro administrador ativo, só o RB-15 |
+| PEND-150 | Fechamento proposto pela 0.19.0: RF-H13, RB-15 ("Quando a pessoa bloqueada é o único administrador ativo") e `docs/provisionamento.md`, passo 9; PRV09 e Prova 43 |
 | ADR 0045 | Provisionamento do primeiro administrador: barreiras no banco, link num arquivo do operador, conferência só leitura |
 | PEND-235 | Conferir num projeto (CT-H11): `generateLink` de `invite` sem e-mail, metadado em `raw_user_meta_data`, senha vazia, `recovery` de conta não confirmada, `supabase_migrations.schema_migrations` |
 | PEND-236 | `--recuperar-acesso` do seed (RN-549) |

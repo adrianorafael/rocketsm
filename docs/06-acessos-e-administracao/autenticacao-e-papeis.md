@@ -78,7 +78,7 @@ Regra para quem codar: no servidor, `exigirPapel('administrador')` consulta `pri
 
 ### RN-507 Hook ligado no provisionamento (MVP)
 
-Ligar o hook no painel do Supabase é passo manual fora dos três comandos da R9 (`vercel env pull`, `npm run db:migrate`, `npm run db:seed`). Entra no procedimento de provisionamento de cada instalação (`08-processos`) e no checklist de go-live; o seed avisa no terminal "Hook de token não detectado" quando o JWT do administrador recém-criado não traz `app_metadata.papeis` (Fase 4). Para o ambiente local, a configuração do hook vai em `supabase/config.toml`, conforme a seção "local development" da documentação de hooks (a verificar o formato na Fase 4).
+Ligar o hook no painel do Supabase é passo manual fora dos três comandos da R9 (`vercel env pull`, `npm run db:migrate`, `npm run db:seed`). Entra no procedimento de provisionamento de cada instalação (`08-processos`) e no checklist de go-live; o seed lembra o passo no terminal e `npm run instalacao:conferir` o lista entre os itens manuais, porque o banco não mostra se o hook está ligado (spec 0020). Para o ambiente local, a configuração do hook vai em `supabase/config.toml`, conforme a seção "local development" da documentação de hooks (a verificar o formato na Fase 4).
 
 ### RN-508 Primeiro acesso (MVP)
 

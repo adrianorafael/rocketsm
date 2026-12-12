@@ -202,6 +202,57 @@ select teste.erro('PRV08a bootstrap concluído e nenhum administrador: recusado'
   $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000004', 'Recuperar'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
 
 -- ---------------------------------------------------------------------
+-- PRV09: o desbloqueio do segundo fator pelo operador quando a pessoa é o
+-- único administrador ativo (PEND-150, migração 20261219100100). A Prova
+-- 43 tira a recusa com outro administrador e exige PRV09b. Só roda quando
+-- a função existe.
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+select exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'privado' and p.proname = 'desbloquear_segundo_fator_pelo_operador') as prv_tem_operador \gset
+\if :prv_tem_operador
+set session_replication_role = replica;
+insert into public.papeis_usuario (usuario_id, papel) values (:'seed', 'administrador') on conflict do nothing;
+set session_replication_role = origin;
+insert into public.eventos_limite (chave)
+select 'segundo_fator_dia:' || :'seed' from generate_series(1, 3)
+union all select 'segundo_fator:' || :'seed';
+
+select teste.erro('PRV09a referência vazia: recusada',
+  $q$select privado.desbloquear_segundo_fator_pelo_operador('c2000000-0000-0000-0000-000000000001', '  ')$q$, '22023');
+
+-- Outro administrador ativo: o caminho é o RB-15, nunca o operador.
+set session_replication_role = replica;
+insert into public.papeis_usuario (usuario_id, papel) values (:'manual', 'administrador') on conflict do nothing;
+set session_replication_role = origin;
+select teste.erro('PRV09b com outro administrador ativo: recusado',
+  $q$do $x$ begin perform privado.desbloquear_segundo_fator_pelo_operador('c2000000-0000-0000-0000-000000000001', 'CH-0001'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+set session_replication_role = replica;
+delete from public.papeis_usuario where usuario_id = :'manual';
+set session_replication_role = origin;
+
+select teste.erro('PRV09c pessoa que não é administradora: recusada (RB-15)',
+  $q$do $x$ begin perform privado.desbloquear_segundo_fator_pelo_operador('c2000000-0000-0000-0000-000000000005', 'CH-0001'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+select teste.ok('PRV09d as recusas não apagaram nenhuma tentativa',
+  (select count(*) from public.eventos_limite where chave in ('segundo_fator:' || :'seed', 'segundo_fator_dia:' || :'seed')) = 4);
+
+select set_config('prv.desbloqueio',
+  privado.desbloquear_segundo_fator_pelo_operador(:'seed', ' CH-0001 ')::text, false);
+select teste.ok('PRV09e único administrador: as duas chaves zeradas e a trilha como sistema com a referência',
+  (current_setting('prv.desbloqueio')::jsonb ->> 'tentativas_removidas')::integer = 4
+  and not exists (select 1 from public.eventos_limite where chave in ('segundo_fator:' || :'seed', 'segundo_fator_dia:' || :'seed'))
+  and exists (select 1 from public.auditoria a
+               where a.acao = 'segundo_fator_desbloqueado_pelo_operador' and a.registro_id = :'seed'
+                 and a.ator_tipo = 'sistema' and a.ator_id is null
+                 and a.depois ->> 'referencia' = 'CH-0001'));
+select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_role',
+  not has_function_privilege('anon', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
+  and not has_function_privilege('authenticated', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
+  and not has_function_privilege('service_role', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute'));
+\endif
+
+-- ---------------------------------------------------------------------
 -- Devolve a instalação como estava.
 -- ---------------------------------------------------------------------
 set session_replication_role = replica;

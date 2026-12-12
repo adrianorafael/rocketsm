@@ -136,7 +136,8 @@ A barreira mora no banco: `privado.provisionar_primeiro_administrador` recusa co
 2. Entregar o link à pessoa de `ADMIN_EMAIL` por canal seguro, combinado com ela (mensagem cifrada ou o gerenciador de senhas da empresa); nunca por e-mail sem cifra, chat aberto ou ticket.
 3. Apagar o arquivo (`rm`) e o `seed.env` assim que a entrega for confirmada.
 4. A pessoa abre o link, clica em "Continuar" (`/confirmar-acesso`), aceita a política, cria a senha na TELA-006 (`/aceitar-convite`) e cadastra o segundo fator. A conclusão grava `instalacao.bootstrap_concluido_em` (só a conta `seed` conclui, 0.18.2).
-5. No mesmo dia, conferir: `npm run instalacao:conferir` mostra "primeiro acesso concluído", e o checklist de go-live não mostra mais o bootstrap aberto. Se o link venceu ou foi perdido, volte ao passo 8 com `--reenviar-convite`.
+5. Até existir o segundo administrador, só a primeira administradora libera o segundo fator dos outros, e ninguém na instalação libera o dela: se ela ficar bloqueada no segundo fator (teto do dia), siga o RB-15, "Quando a pessoa bloqueada é o único administrador ativo" (esperar a janela de 24 horas, ou o desbloqueio pelo operador com `privado.desbloquear_segundo_fator_pelo_operador` e trilha, PEND-150). Por isso o segundo administrador vem logo depois do primeiro acesso (RN-548).
+6. No mesmo dia, conferir: `npm run instalacao:conferir` mostra "primeiro acesso concluído", e o checklist de go-live não mostra mais o bootstrap aberto. Se o link venceu ou foi perdido, volte ao passo 8 com `--reenviar-convite`.
 
 ## 10. Go-live
 
@@ -154,4 +155,5 @@ A barreira mora no banco: `privado.provisionar_primeiro_administrador` recusa co
 | PEND-236 (proposta) | Recuperação de emergência (`--recuperar-acesso`, RN-549) |
 | PEND-238 (proposta) | Conferir a configuração do Auth sem passo manual |
 | PEND-239 (proposta) | Validade do link do primeiro acesso |
+| PEND-150 | Fechamento proposto: o caminho do único administrador bloqueado no segundo fator (RB-15, migração 20261219100100) |
 | PEND-240 (proposta) | Item do checklist de go-live para a conferência do provisionamento |

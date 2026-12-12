@@ -473,6 +473,21 @@ group by chave;
 
 **Verificação.** A consulta das chaves sem linha; a linha do desbloqueio na trilha com o administrador como ator; a pessoa confirma o código.
 
+**Quando a pessoa bloqueada é o único administrador ativo** (a primeira administradora `seed` com MFA exigido, antes do segundo administrador; PEND-150). Ninguém tem aal2 para chamar a ação acima, e a própria conta não se desbloqueia. Caminhos, nesta ordem:
+
+1. **Esperar.** O teto é de 50 códigos em 24 horas corridas: o bloqueio cai sozinho quando as tentativas mais antigas saem da janela (a consulta acima mostra a primeira). Se a pessoa reconhece as tentativas e pode esperar, nada mais é feito.
+2. **As tentativas não eram dela.** Trate antes como conta comprometida (RB-09): a pessoa troca a senha por "Esqueci minha senha" (TELA-003 e TELA-004), o que encerra as outras sessões; se a troca pede o segundo fator nesse estado, está a verificar num projeto (PEND-235 proposta), e o operador bane a conta pelo Auth Admin enquanto confirma a identidade (RB-09, passo 1). Só depois siga o passo 3.
+3. **Desbloqueio pelo operador, com trilha.** Com a identidade confirmada pelo contato técnico do cliente (nunca só pelo pedido da própria conta) e um chamado aberto, o operador abre `psql` com a conexão do dono das migrações (`POSTGRES_URL_NON_POOLING`, lida de arquivo fora do Git, como no seed) e roda:
+
+```sql
+select privado.desbloquear_segundo_fator_pelo_operador('<uuid da pessoa>', '<número do chamado>');
+```
+
+   A função (migração `20261219100100`, spec 0020) apaga só as duas chaves do segundo fator e grava `segundo_fator_desbloqueado_pelo_operador` na trilha, como sistema, com a referência e quantas tentativas saíram. Ela recusa (42501) quando a pessoa não é administradora ativa e quando existe outro administrador ativo: aí vale o caminho do administrador acima, com a trilha de quem desbloqueou. Não mexe no fator, na senha, no aal nem nos papéis, e não é executável pela sessão nem pela Data API. Continua proibido apagar `public.eventos_limite` à mão.
+4. Logo depois do desbloqueio, a pessoa convida o segundo administrador (RN-548): com dois administradores, o próximo bloqueio volta ao caminho comum.
+
+**Verificação do caminho do operador.** A consulta das chaves sem linha; na trilha, `segundo_fator_desbloqueado_pelo_operador` com `ator_tipo = 'sistema'` e a referência do chamado; a pessoa confirma o código; o chamado registra quem confirmou a identidade.
+
 **Comunicação.** A pessoa, com o que foi encontrado; o contato técnico do cliente se as tentativas não eram dela.
 
 ## 4. Matriz de runbooks

@@ -147,6 +147,7 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 - Primeiro administrador (spec 0020): o seed nunca grava perfil nem papel direto; passa por `privado.provisionar_primeiro_administrador`, que recusa conta que o seed não criou (`privado.conta_criada_pelo_seed`: `feedsm_origem = 'seed'` em `raw_user_meta_data` e senha vazia), perfil existente, outro administrador ativo e bootstrap concluído, também para o dono (Provas 39 a 42 tiram cada guarda com `sed`: as linhas `if not privado.conta_criada_pelo_seed(p_usuario) then`, `if privado.outros_administradores(p_usuario) > 0 then`, `if v_bootstrap is not null then` e `raise exception 'conta existente não é a do provisionamento'` precisam continuar com essa forma). O estado sai de `privado.estado_do_provisionamento`, lido por esquema Zod estrito no seed: chave nova na função exige a chave no esquema no mesmo commit. Nenhuma das funções é executável por `anon`, `authenticated` ou `service_role`.
 - O link do seed sai só num arquivo novo (`--link-em`, `O_CREAT | O_EXCL`, 0600, fora do repositório, aberto antes do Auth e apagado na falha), montado por `linkDeAcesso` (`lib/dominio/link-de-acesso.ts`, o mesmo de `linkDe` em `lib/supabase/admin.ts`) com o `hashed_token`; nunca no terminal, no log ou na mensagem de erro (só o código curto). `ADMIN_EMAIL` também não aparece. O reenvio é `recovery` da conta `seed` pendente (`--reenviar-convite`).
 - `instalacao.permite_demo` é gravado só por `privado.sincronizar_permite_demo`, chamado pelo seed a cada execução (PEND-096); o tique não grava. Toda função de `privado` que a conexão direta chama (`lib/dados/{filas,limite,contas,retencao}.ts`) entra em `FUNCOES_DA_CONEXAO_DIRETA` de `scripts/provisionar/conferir-instalacao.ts`: o CT-H07 compara com as chamadas. A conferência só lê, em transação `read only`, pela `POSTGRES_URL`; o seed usa a `POSTGRES_URL_NON_POOLING`. Runbook: `docs/provisionamento.md`.
+- Único administrador bloqueado no segundo fator (PEND-150): só `privado.desbloquear_segundo_fator_pelo_operador` (20261219100100), pela conexão do dono, com referência do chamado e trilha como sistema; recusa com outro administrador ativo (Prova 43 tira a linha `if privado.outros_administradores(p_usuario) > 0 then` dessa migração: mantenha a forma). Nunca apague `public.eventos_limite` à mão. Passo a passo no RB-15.
 - No `qa/banco/provisionamento.sql`, conta do Auth "criada pelo seed" na fixture tem `raw_user_meta_data` com `feedsm_origem` e `encrypted_password` vazio; o arquivo guarda e devolve o bootstrap, o espelho e os papéis de administrador (outros arquivos do ensaio criam administradores ativos). Prefixo `c2000000`.
 
 ## Comandos
@@ -158,8 +159,8 @@ npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
 NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal contra um Supabase falso (spec 0015)
-npm run db:ensaio                # migrações + 2295 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # quarenta e duas provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 2301 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # quarenta e três provas: cada ataque falha sem a correção que testa
 npm run instalacao:conferir      # só leitura: pré-requisitos do provisionamento (spec 0020)
 npm run db:seed -- --link-em <arquivo fora do repositório>   # primeiro administrador (docs/provisionamento.md)
 npm audit --omit=dev --audit-level=critical

@@ -24,12 +24,13 @@ tag do Git.
 
 ## [0.19.0] - 2026-12-12
 
-Provisionamento de uma instalação e primeiro administrador (spec 0020; PEND-210, PEND-096, PEND-216 e PEND-203). Uma migração nova, só com funções novas, compatível com a 0.18.2. Nenhuma tela nova e nenhuma dependência nova.
+Provisionamento de uma instalação e primeiro administrador (spec 0020; PEND-210, PEND-096, PEND-216 e PEND-203). Também fecha (proposto) a PEND-150. Duas migrações novas e aditivas, só com funções novas (o `delete` de `public.eventos_limite` fica dentro da função do desbloqueio, como na 0.18.2), compatíveis com a 0.18.2 e de aplicação instantânea. Nenhuma tela nova e nenhuma dependência nova.
 
 ### Adicionado
 - `npm run db:seed` cria o primeiro administrador de uma instalação: a conta pelo `generateLink` do Auth Admin (sem e-mail), o perfil `seed` com a troca de senha pendente e o papel `administrador` por `privado.provisionar_primeiro_administrador`, e o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório (`--link-em`), que leva à TELA-006. Idempotente: a segunda execução diz "Nada alterado"; `--reenviar-convite` gera um link de `recovery` para a conta ainda pendente; a conta criada numa tentativa que falhou no meio é retomada. Nada de chave, e-mail ou link no terminal: a falha mostra só o código curto.
 - O seed alinha `instalacao.permite_demo` com `FEEDSM_PERMITE_DEMO` a cada execução (`privado.sincronizar_permite_demo`, PEND-096), sem grant para a sessão.
 - `npm run instalacao:conferir` (`scripts/provisionar/conferir-instalacao.ts`): conferência só leitura dos pré-requisitos pela `POSTGRES_URL`, numa transação `read only` (as funções de `privado` que a conexão direta chama, os grants de `public.eventos_limite`, as extensões, o papel `feedsm_integracao`, o gancho de token, a última migração, o espelho do demo e o primeiro administrador), com a lista do que só o painel mostra (Site URL, Redirect URLs, modelos de e-mail com `token_hash`, gancho ligado, SMTP, cadastro aberto). Saída 1 quando algum item automático falha.
+- Caminho do RB-15 para o único administrador bloqueado no segundo fator (PEND-150): esperar a janela de 24 horas ou, com a identidade confirmada e um chamado, o desbloqueio pelo operador com a conexão do dono (`privado.desbloquear_segundo_fator_pelo_operador`, migração `20261219100100`), que zera só o contador e grava a trilha como sistema com a referência; recusa com outro administrador ativo.
 - Runbook `docs/provisionamento.md`: o passo a passo da primeira empresa, do projeto Supabase ao go-live, com o que depende do projeto real marcado a verificar.
 - `lib/dominio/link-de-acesso.ts`: a montagem do link de acesso com o `hashed_token`, usada pelo tique (`lib/supabase/admin.ts`) e pelo seed.
 
@@ -41,8 +42,8 @@ Provisionamento de uma instalação e primeiro administrador (spec 0020; PEND-21
 
 ### Evidências
 - Testes unitários: 84 arquivos, 1627 testes, cobertura de 100% em linhas, ramos, funções e instruções.
-- Ensaio do banco: 2295 verificações (28 novas em `qa/banco/provisionamento.sql`, PRV01 a PRV08), 0 falhas.
-- Provas de regressão: 42, todas pegam o furo; as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada.
+- Ensaio do banco: 2301 verificações (34 novas em `qa/banco/provisionamento.sql`, PRV01 a PRV09), 0 falhas.
+- Provas de regressão: 43, todas pegam o furo; as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada, e a 43 a recusa com outro administrador do desbloqueio pelo operador.
 - Fora do escopo, com pendência proposta: `--recuperar-acesso` (PEND-236), `--com-exemplos` (PEND-237), a conferência da configuração do Auth pela Management API (PEND-238) e a conferência contra um projeto real (PEND-235).
 
 ## [0.18.2] - 2026-12-12

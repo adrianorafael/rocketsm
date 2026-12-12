@@ -171,6 +171,9 @@
 #   os administradores ganha outro pelo seed: falha só a PRV08a;
 # - 42: sem a recusa do perfil existente, a conta com perfil de convite e o
 #   metadado do seed chega ao insert: falha só a PRV02d.
+# Prova 43 (PEND-150): sem a recusa com outro administrador ativo em
+# privado.desbloquear_segundo_fator_pelo_operador (20261219100100), o
+# operador desbloqueia quem o RB-15 cobre: falha só a PRV09b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -857,6 +860,15 @@ prova42() {
   ! grep -q 'conta existente não é a do provisionamento' "$arquivo" && grep -q "return 'ja_existia'" "$arquivo"
 }
 
+DESBLOQUEIO_OPERADOR="20261219100100_cria_desbloqueio_do_segundo_fator_pelo_operador.sql"
+# PEND-150: o desbloqueio pelo operador sem a recusa com outro
+# administrador ativo; o resto da função fica.
+prova43() {
+  local arquivo="$1/$DESBLOQUEIO_OPERADOR"
+  sed -i '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' "$arquivo"
+  ! grep -q 'outros_administradores(p_usuario) > 0' "$arquivo" && grep -q 'char_length(v_referencia)' "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -879,3 +891,4 @@ provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b" pro
 provar_sem 40 "sem a recusa com outro administrador" "PRV04a" prova40
 provar_sem 41 "sem a recusa do bootstrap concluído" "PRV08a" prova41
 provar_sem 42 "sem a recusa do perfil existente" "PRV02d" prova42
+provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" prova43
