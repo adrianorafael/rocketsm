@@ -139,7 +139,7 @@ Contador na tabela `eventos_limite` (RLS ligada, sem política, alcançada só p
 | --- | --- | --- | --- |
 | Login (`/entrar`) | `login:<email>` | 5 em 15 min | Mensagem "Muitas tentativas. Aguarde 15 minutos." |
 | Login por IP (spec 0019, revisão na 0.18.1) | `login_falha_ip:<ip>` (IPv6 pelo /64) | 100 senhas erradas em 15 min; a vaga é reservada antes do Auth e devolvida no acerto (só a falha fica); sem cabeçalho de IP, não se aplica (fica o por e-mail) e vai ao log | Mensagem "Muitas tentativas. Tente de novo em 15 minutos.", antes de chamar o Auth |
-| Código do segundo fator, na confirmação e no cadastro (spec 0019) | `segundo_fator:<usuario>` e `segundo_fator_dia:<usuario>` | 10 em 15 min, zera no acerto; 50 por dia, não zera | Mensagem no campo do código; sem contador, falha fechada |
+| Código do segundo fator, na confirmação e no cadastro (spec 0019) | `segundo_fator:<usuario>` e `segundo_fator_dia:<usuario>` | 10 em 15 min, zera no acerto; 50 por dia, não zera, e só conta a tentativa que chega a conferir o código (0.18.2) | Mensagem no campo do código; sem contador, falha fechada; o estouro do dia vai à trilha (`segundo_fator_bloqueado`) com aviso à pessoa, e o administrador em aal2 desbloqueia (RB-15) |
 | Recuperação de senha | `recuperar:<email>` e `recuperar_ip:<ip>` | 3 por hora por e-mail; 20 por hora por IP | Mesma mensagem neutra de sucesso |
 | Convite e cadastro (se ligado) | `cadastro_ip:<ip>` | 10 por hora | 429 |
 | Portal anônimo (navegar, buscar artigos) | `portal_anon:<ip>` | 300 por 5 min | 429 com página amigável |

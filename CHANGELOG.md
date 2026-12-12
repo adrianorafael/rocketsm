@@ -22,6 +22,28 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.18.2] - 2026-12-12
+
+Correções da reconferência das telas da spec 0019 (seção 5 de `docs/11-design/revisao-telas-0019.md`; PEND-218 e PEND-224 a PEND-228). Quatro migrações novas, compatíveis com a 0.18.1. A PEND-229 (o limite por IP no escritório) segue com o Product Owner.
+
+### Segurança
+- O aceite da política de privacidade só é gravado com o link do convite (ou de senha) dos últimos 16 minutos no token assinado, a mesma janela da senha do convite: uma sessão de convite abandonada não grava mais o consentimento no lugar da pessoa (`registrar_aceite_da_politica`, migração `20261218100600`; PEND-225).
+- Só a conta do provisionamento (origem `seed`) conclui a instalação; o administrador convidado antes dela define a senha sem ser registrado como quem concluiu (`concluir_definicao_de_senha`, migração `20261218100500`; PEND-224).
+- A trilha "segundo fator cadastrado" só é gravada com um fator TOTP verificado da própria pessoa criado na última hora, uma vez por fator: o login comum de quem já tinha fator não grava mais um cadastro que não aconteceu (`registrar_segundo_fator_cadastrado`, migração `20261218100700`; PEND-218).
+- Teto do dia do segundo fator: a tentativa barrada não conta mais (só a que chega a conferir o código), então insistir depois do teto não prolonga o bloqueio. O estouro vai à trilha (`segundo_fator_bloqueado`) e avisa a pessoa pelo aviso de segurança, uma vez por bloqueio, com o banco conferindo a chave cheia (`registrar_teto_do_segundo_fator`). O administrador com o segundo fator confirmado desbloqueia (`desbloquear_segundo_fator_usuario`, ação `desbloquearSegundoFatorUsuario`, com trilha); passo a passo no RB-15 (migração `20261218100800`; PEND-226).
+
+### Alterado
+- TELA-007: "Copiar chave" ao lado da chave a partir de 768 px, como nos quadros (a variante `sm:` não existe no tema e agora é recusada pelo teste de tema); o código digitado fica no campo depois do erro, com o foco nele (PEND-227).
+- TELA-005 e TELA-006: o e-mail travado com a aparência de travado do quadro (fundo rebaixado, borda padrão, texto e rótulo apagados), pelo estado desabilitado de `.controle` (PEND-227).
+- Spec 0019 e `AGENTS.md`: a ADR 0044 e a emenda dela como registradas, o portão `invite` ou `recovery` e as correções da reconferência, com P-275 a P-279 e PEND-230 a PEND-234 propostas (PEND-228).
+- RB-15 (pessoa bloqueada no segundo fator) em `docs/08-processos/operacao-e-runbooks.md`.
+
+### Testes
+- Unitários: a tentativa barrada fora do teto do dia, a trilha do estouro (e a falha que só vai ao log), o desbloqueio (própria conta, aal2, ação só para administrador), a paridade do prefixo, do 50 e das 24 horas entre `LIMITES` e a migração (`tests/unit/segundo-fator-teto.test.ts`) e nenhuma variante `sm:`.
+- Ensaio do banco: CNV08 (bootstrap só `seed`), CNV09 (aceite sem o link recente), ENT03e a ENT03g (fator novo), ENT04 (teto) e ENT05 (desbloqueio); CNV04 e CNV05 com o link recente, para só a guarda sob teste recusar; AUT21 com a conta do provisionamento. Stub de `auth.mfa_factors`. Provas 34 a 38; a 31 tira as guardas também da cópia nova do aceite e a 32 remove também a cópia nova da senha.
+- e2e: "Copiar chave" ao lado da chave a 1280 e abaixo a 360 e 320, o código mantido depois do erro e o fundo do e-mail travado; o falso confere o link recente no aceite e o fator novo na trilha.
+- 83 arquivos e 1594 testes unitários, cobertura a 100%. e2e com 1823 verificações. Ensaio do banco com 79 migrações e 2267 verificações (`convite.sql` com 29, `entrada.sql` com 25, `autenticacao.sql` com 42); trinta e oito provas de regressão.
+
 ## [0.18.1] - 2026-12-12
 
 Correções da revisão das telas da spec 0019 (`docs/11-design/revisao-telas-0019.md`, achados 1 a 10). Quatro migrações novas, compatíveis com a 0.18.0.

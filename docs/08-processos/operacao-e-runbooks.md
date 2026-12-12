@@ -442,6 +442,39 @@ from public.pendencias_lgpd_externas where concluida_em is null group by tipo, t
 
 **Comunicação.** Administradores da instalação: quais pessoas não receberam convite ou link e quando a fila voltou. Se uma conta desativada continuou entrando no período, avisar o contato técnico (o corte de sessões no banco vale mesmo sem o banimento no Auth, spec 0011).
 
+### RB-15: pessoa bloqueada no segundo fator
+
+**Sintoma.** A pessoa digita o código do aplicativo autenticador e vê "Muitas tentativas hoje. Tente de novo amanhã ou fale com quem administra o FeedSM na sua empresa."; ela recebeu o aviso "Verificação em duas etapas bloqueada hoje" no app e por e-mail. O teto é de 50 códigos conferidos em 24 horas por pessoa (`segundo_fator_dia:<usuario>`, P-266), contados na confirmação (TELA-002) e no cadastro (TELA-007); a tentativa barrada não conta (0.18.2, PEND-226). Quem tem a senha da pessoa pode encher o teto de propósito.
+
+**Diagnóstico.**
+
+```sql
+-- Bloqueios e desbloqueios da pessoa (troque o uuid).
+select criado_em, acao, ator_id, depois
+from public.auditoria
+where registro_id = '<uuid da pessoa>'
+  and acao in ('segundo_fator_bloqueado', 'segundo_fator_desbloqueado_pelo_administrador', 'segundo_fator_cadastrado')
+order by criado_em desc
+limit 20;
+
+-- Tentativas nas duas chaves de limite.
+select chave, count(*) as tentativas, min(criado_em) as primeira, max(criado_em) as ultima
+from public.eventos_limite
+where chave in ('segundo_fator:<uuid da pessoa>', 'segundo_fator_dia:<uuid da pessoa>')
+group by chave;
+```
+
+| Resultado | Causa provável |
+| --- | --- |
+| A pessoa não reconhece as tentativas | Alguém tem a senha dela: trate como conta comprometida (troca de senha, encerrar sessões, RB-09 se for administradora) antes de desbloquear |
+| A pessoa reconhece (relógio do celular errado, aplicativo de outra conta) | Erro de uso: acertar o relógio do celular ou cadastrar o fator de novo ("Redefinir MFA") |
+
+**Ação.** Um administrador com o próprio segundo fator confirmado (aal2) chama a ação `desbloquearSegundoFatorUsuario` (`public.desbloquear_segundo_fator_usuario`), que apaga as duas chaves da pessoa e grava `segundo_fator_desbloqueado_pelo_administrador` na trilha. A própria conta não se desbloqueia. Enquanto a tela da administração de pessoas não existe (PEND-231 proposta), a ação é chamada pelo administrador numa sessão do app; nunca apagar `public.eventos_limite` à mão no SQL Editor, que não deixa trilha. Se as tentativas não eram da pessoa, encerre as sessões dela e peça a troca da senha antes de desbloquear.
+
+**Verificação.** A consulta das chaves sem linha; a linha do desbloqueio na trilha com o administrador como ator; a pessoa confirma o código.
+
+**Comunicação.** A pessoa, com o que foi encontrado; o contato técnico do cliente se as tentativas não eram dela.
+
 ## 4. Matriz de runbooks
 
 | ID | Runbook | Gravidade típica | Quem executa | Fase |
@@ -460,6 +493,7 @@ from public.pendencias_lgpd_externas where concluida_em is null group by tipo, t
 | RB-12 | Rotação de segredos | Planejada ou crítica | Operador | MVP |
 | RB-13 | Integração abusiva | Alta | Administrador da instalação e operador | MVP (desativação manual), Fase 2 (automática) |
 | RB-14 | Pedidos de conta ou pendências da LGPD parados | Alta (desativada ainda entra no Auth) ou média | Operador e administrador da instalação | MVP |
+| RB-15 | Pessoa bloqueada no segundo fator | Média (alta se as tentativas não eram dela) | Administrador da instalação | MVP |
 
 ## 5. Dependências deste documento
 
