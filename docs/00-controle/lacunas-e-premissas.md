@@ -249,6 +249,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-292 | Link do primeiro acesso perdido é tratado como vazado; o reenvio não é revogação. | Correções da 0.19.1 (revisão R19 da spec 0020). |
 | P-293 | O desbloqueio do segundo fator pelo operador avisa a pessoa (`conta.seguranca`). | Correções da 0.19.1 (revisão R19 da spec 0020). |
 | P-294 | O seed exige a `POSTGRES_URL_NON_POOLING`, sem recuo (reforça a P-286). | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-295 | O `--projeto` do seed vem do inventário da instalação, nunca do próprio `seed.env`. | Correções da 0.19.2. |
+| P-296 | O desbloqueio do segundo fator tem janela própria de e-mail, de 10 minutos por pessoa afetada; o aviso no app sai sempre. | Correções da 0.19.2. |
+| P-297 | O item GL-31 (`npm run instalacao:conferir`) fica só no checklist do operador até uma spec com design para o checklist do banco. | Correções da 0.19.2. |
+| P-298 | Com `--env-file`, variável exigida que vem só do shell é erro. | Correções da 0.19.2. |
+| P-299 | `engine-strict=true` no repositório, com Node mínimo 22.18.0. | Correções da 0.19.2. |
 | P-300 | Primeira leva da administração (spec 0021): moldura reduzida, TELA-202 Usuários, TELA-203 Usuário e TELA-204 Convidar usuário; o resto fica para levas seguintes. | Spec 0021. |
 | P-301 | A moldura e a subnavegação da administração só mostram o que existe. | Spec 0021. |
 | P-302 | Só o administrador entra na administração; o auditor recebe 404. | Spec 0021. |
