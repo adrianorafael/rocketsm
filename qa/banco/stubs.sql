@@ -5,6 +5,11 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 -- Sessões do Auth (spec 0011): o corte de sessões apaga as linhas da pessoa e
 -- lê created_at pelo claim session_id quando o JWT não traz amr.
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, created_at timestamptz default now());
+-- Fatores do segundo fator (reconferência da 0019, PEND-218): só as colunas
+-- que public.registrar_segundo_fator_cadastrado lê, com os nomes do tipo
+-- `Factor` do auth-js; no Auth real `factor_type` e `status` são enums e a
+-- tabela tem mais colunas (a verificar num projeto, PEND-230 proposta).
+create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, friendly_name text, factor_type text not null, status text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub','')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
 grant usage on schema auth to anon, authenticated, service_role;

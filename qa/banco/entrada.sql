@@ -8,7 +8,12 @@
 --     exige que falhem exatamente ENT02a e ENT02b.
 --   ENT03: public.registrar_segundo_fator_cadastrado (migração
 --     20261218100400, achado 5). Só roda com privado.avisar_seguranca_da_conta
---     presente (as Provas 25 e 30 removem a migração dela).
+--     presente (as Provas 25 e 30 removem a migração dela). Desde a 0.18.2
+--     (20261218100700, PEND-218) só com fator TOTP verificado criado na
+--     última hora, uma linha por fator: ENT03e a ENT03g (Prova 36).
+--   ENT04 e ENT05: o teto do dia do segundo fator na trilha e o desbloqueio
+--     pelo administrador (20261218100800, PEND-226; Provas 37 e 38). Também
+--     só com o aviso presente.
 -- Roda depois de convite.sql e antes de saida.sql, só no modo de migrações
 -- e só se a migração 20261218100300 existe. Fixtures próprias, com o
 -- prefixo e1900000 nos UUIDs e as chaves de limite com o prefixo `ent:`.
@@ -17,6 +22,11 @@
 \pset format unaligned
 \pset tuples_only on
 \set dona 'e1900000-0000-0000-0000-000000000001'
+\set quase 'e1900000-0000-0000-0000-000000000002'
+\set presa 'e1900000-0000-0000-0000-000000000003'
+\set admx  'e1900000-0000-0000-0000-000000000004'
+\set velha 'e1900000-0000-0000-0000-000000000005'
+\set nova  'e1900000-0000-0000-0000-000000000006'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -104,8 +114,19 @@ commit;
 select (to_regprocedure('privado.avisar_seguranca_da_conta(uuid, uuid[], text, text)') is not null
         and to_regprocedure('public.registrar_segundo_fator_cadastrado(uuid)') is not null) as ent_tem_aviso \gset
 \if :ent_tem_aviso
-insert into auth.users (id, email) values (:'dona', 'ent01' || chr(64) || 'exemplo.invalid');
-insert into public.perfis (id, nome, email) values (:'dona', 'Pessoa ENT', 'ent01' || chr(64) || 'exemplo.invalid');
+insert into auth.users (id, email)
+select u::uuid, 'ent' || right(u, 2) || chr(64) || 'exemplo.invalid'
+  from unnest(array[:'dona', :'quase', :'presa', :'admx', :'velha', :'nova']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa ENT ' || right(u, 2), 'ent' || right(u, 2) || chr(64) || 'exemplo.invalid'
+  from unnest(array[:'dona', :'quase', :'presa', :'admx', :'velha', :'nova']) u;
+insert into public.papeis_usuario (usuario_id, papel) values (:'admx', 'administrador');
+-- Fatores (stub de auth.mfa_factors): o da dona acabou de ser verificado; o
+-- da velha tem 30 dias; o da nova é recente, mas não foi verificado.
+insert into auth.mfa_factors (user_id, factor_type, status, created_at) values
+  (:'dona', 'totp', 'verified', now() - interval '2 minutes'),
+  (:'velha', 'totp', 'verified', now() - interval '30 days'),
+  (:'nova', 'totp', 'unverified', now() - interval '2 minutes');
 -- Claims de quem acabou de confirmar um código (`totp` no amr há p_idade segundos).
 create function pg_temp.com_codigo(p_uid text, p_aal text, p_idade integer, p_sessao text) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal,
@@ -141,5 +162,115 @@ select teste.ok('ENT03c a dona recebe o aviso no app e o e-mail de conta.seguran
          and estado = 'pendente' and detalhes ->> 'pessoa_afetada' = :'dona') = 1);
 set role anon;
 select teste.erro('ENT03d anon não executa', 'select public.registrar_segundo_fator_cadastrado()', '42501');
+reset role;
+-- PEND-218: sem fator novo, nada grava, nem com aal2 e o código recente.
+select pg_temp.com_codigo(:'velha', 'aal2', 5, 'e1900000-5e55-0000-0000-000000000005');
+set role authenticated;
+select set_config('ent.f5', public.registrar_segundo_fator_cadastrado(null)::text, false);
+reset role;
+select pg_temp.com_codigo(:'dona', 'aal2', 5, 'e1900000-5e55-0000-0000-000000000004');
+set role authenticated;
+select set_config('ent.f6', public.registrar_segundo_fator_cadastrado(null)::text, false);
+reset role;
+select pg_temp.com_codigo(:'nova', 'aal2', 5, 'e1900000-5e55-0000-0000-000000000006');
+set role authenticated;
+select set_config('ent.f7', public.registrar_segundo_fator_cadastrado(null)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT03e login comum de quem tem fator de 30 dias: não grava',
+  current_setting('ent.f5') = 'false'
+  and not exists (select 1 from public.auditoria a where a.acao = 'segundo_fator_cadastrado' and a.registro_id = :'velha'),
+  current_setting('ent.f5'));
+select teste.ok('ENT03f outra sessão com o mesmo fator: não grava outra linha',
+  current_setting('ent.f6') = 'false'
+  and (select count(*) from public.auditoria a where a.acao = 'segundo_fator_cadastrado' and a.registro_id = :'dona') = 1,
+  current_setting('ent.f6'));
+select teste.ok('ENT03g fator recente ainda não verificado: não grava',
+  current_setting('ent.f7') = 'false'
+  and not exists (select 1 from public.auditoria a where a.acao = 'segundo_fator_cadastrado' and a.registro_id = :'nova'),
+  current_setting('ent.f7'));
+
+-- ---------------------------------------------------------------------
+-- ENT04: o teto do dia na trilha, conferido pelo banco (PEND-226). A Prova
+-- 37 tira a conferência da chave cheia e exige que falhe exatamente ENT04a.
+-- ---------------------------------------------------------------------
+insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'quase' from generate_series(1, 49);
+insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'presa' from generate_series(1, 50);
+insert into public.eventos_limite (chave) values ('segundo_fator:' || :'presa');
+select teste.como(:'quase', 'aal1');
+set role authenticated;
+select set_config('ent.t1', public.registrar_teto_do_segundo_fator(null)::text, false);
+reset role;
+select teste.como(:'presa', 'aal1');
+set role authenticated;
+select set_config('ent.t2', public.registrar_teto_do_segundo_fator('e1900000-0000-0000-0000-0000000000bb')::text, false);
+reset role;
+select teste.como(:'presa', 'aal1');
+set role authenticated;
+select set_config('ent.t3', public.registrar_teto_do_segundo_fator(null)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT04a com 49 tentativas no dia: não grava nem avisa',
+  current_setting('ent.t1') = 'false'
+  and not exists (select 1 from public.auditoria a where a.acao = 'segundo_fator_bloqueado' and a.registro_id = :'quase')
+  and not exists (select 1 from public.notificacoes_app n where n.destinatario_id = :'quase'),
+  current_setting('ent.t1'));
+select teste.ok('ENT04b com a chave do dia cheia: grava a trilha uma vez por bloqueio',
+  current_setting('ent.t2') = 'true' and current_setting('ent.t3') = 'false'
+  and (select count(*) = 1 and bool_and(a.ator_id = :'presa'::uuid and a.ip is null and (a.depois ->> 'tentativas')::int = 50
+                                         and a.id_correlacao = 'e1900000-0000-0000-0000-0000000000bb'::uuid)
+         from public.auditoria a where a.acao = 'segundo_fator_bloqueado' and a.registro_id = :'presa'),
+  current_setting('ent.t2') || current_setting('ent.t3'));
+select teste.ok('ENT04c a pessoa recebe o aviso de segurança no app e por e-mail',
+  (select count(*) from public.notificacoes_app where destinatario_id = :'presa' and titulo = 'Verificação em duas etapas bloqueada hoje') = 1
+  and (select count(*) from public.fila_envios where destinatario_id = :'presa' and tipo_evento = 'conta.seguranca') = 1);
+set role anon;
+select teste.erro('ENT04d anon não executa', 'select public.registrar_teto_do_segundo_fator()', '42501');
+reset role;
+
+-- ---------------------------------------------------------------------
+-- ENT05: o desbloqueio só pelo administrador em aal2 (PEND-226). A Prova 38
+-- tira a guarda e exige que falhem exatamente ENT05a a ENT05c.
+-- ---------------------------------------------------------------------
+select teste.como(:'quase', 'aal2');
+set role authenticated;
+select teste.erro('ENT05a quem não é administrador não desbloqueia',
+  format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
+reset role;
+select teste.como(:'admx', 'aal1');
+set role authenticated;
+select teste.erro('ENT05b administrador sem o segundo fator não desbloqueia',
+  format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT05c as tentativas da pessoa continuam depois das recusas',
+  (select count(*) from public.eventos_limite where chave in ('segundo_fator:' || :'presa', 'segundo_fator_dia:' || :'presa')) = 51);
+select teste.como(:'admx', 'aal2');
+set role authenticated;
+select teste.erro('ENT05d a própria conta não se desbloqueia',
+  format('select public.desbloquear_segundo_fator_usuario(%L)', :'admx'), '42501');
+select set_config('ent.d1', public.desbloquear_segundo_fator_usuario(:'presa', 'e1900000-0000-0000-0000-0000000000cc') ->> 'id', false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT05e o administrador em aal2 apaga as duas chaves e grava a trilha',
+  current_setting('ent.d1') = :'presa'
+  and not exists (select 1 from public.eventos_limite where chave in ('segundo_fator:' || :'presa', 'segundo_fator_dia:' || :'presa'))
+  and exists (select 1 from public.auditoria a where a.acao = 'segundo_fator_desbloqueado_pelo_administrador'
+                and a.registro_id = :'presa' and a.ator_id = :'admx'::uuid
+                and a.id_correlacao = 'e1900000-0000-0000-0000-0000000000cc'::uuid),
+  current_setting('ent.d1'));
+-- Depois do desbloqueio, um bloqueio novo volta à trilha.
+insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'presa' from generate_series(1, 50);
+select teste.como(:'presa', 'aal1');
+set role authenticated;
+select set_config('ent.t4', public.registrar_teto_do_segundo_fator(null)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT05f depois do desbloqueio, o bloqueio seguinte grava de novo',
+  current_setting('ent.t4') = 'true'
+  and (select count(*) from public.auditoria a where a.acao = 'segundo_fator_bloqueado' and a.registro_id = :'presa') = 2,
+  current_setting('ent.t4'));
+set role anon;
+select teste.erro('ENT05g anon não executa', format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
 reset role;
 \endif

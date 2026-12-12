@@ -3,7 +3,9 @@
 -- Migração 20261218100000 e as correções da revisão (20261218100100: a
 -- senha do convite só com o aceite e o link, CNV07; 20261218100200: o
 -- primeiro administrador só do provisionamento e o IP do aceite nulo,
--- CNV03c e CNV04b). Roda depois de contas.sql e antes de saida.sql,
+-- CNV03c e CNV04b) e da reconferência (20261218100500: o bootstrap só pela
+-- origem `seed`, CNV08; 20261218100600: o aceite só com o link recente,
+-- CNV09). Roda depois de contas.sql e antes de saida.sql,
 -- só no modo de migrações e só se a migração existe. Fixtures próprias, com
 -- o prefixo c1900000 nos UUIDs; os e-mails são montados com chr(64) (sem
 -- arroba literal no arquivo). O estado do bootstrap da instalação é guardado
@@ -24,6 +26,7 @@
 \set sen3   'c1900000-0000-0000-0000-00000000000a'
 \set sen4   'c1900000-0000-0000-0000-00000000000b'
 \set madm   'c1900000-0000-0000-0000-00000000000c'
+\set sen5   'c1900000-0000-0000-0000-00000000000d'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -34,7 +37,7 @@ select set_config('cnv.bootstrap', coalesce((select bootstrap_concluido_em::text
 -- ---------------------------------------------------------------------
 insert into auth.users (id, email)
 select u::uuid, 'cnv' || right(u, 2) || chr(64) || 'exemplo.invalid'
-  from unnest(array[:'quem', :'leti', :'adm', :'feita', :'manual', :'inat', :'adm2', :'sen1', :'sen2', :'sen3', :'sen4', :'madm']) u;
+  from unnest(array[:'quem', :'leti', :'adm', :'feita', :'manual', :'inat', :'adm2', :'sen1', :'sen2', :'sen3', :'sen4', :'madm', :'sen5']) u;
 insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente, ativo)
 select x.id::uuid, x.nome, 'cnv' || right(x.id, 2) || chr(64) || 'exemplo.invalid', x.origem, x.pendente, x.ativo
   from (values (:'quem', 'Marcos Oliveira', 'manual', false, true),
@@ -48,13 +51,21 @@ select x.id::uuid, x.nome, 'cnv' || right(x.id, 2) || chr(64) || 'exemplo.invali
                (:'sen2', 'Pessoa Sem Link', 'convite', true, true),
                (:'sen3', 'Pessoa Link Vencido', 'convite', true, true),
                (:'sen4', 'Pessoa Pela Troca', 'seed', true, true),
-               (:'madm', 'Pessoa Manual Adm', 'manual', true, true)) x (id, nome, origem, pendente, ativo);
+               (:'madm', 'Pessoa Manual Adm', 'manual', true, true),
+               (:'sen5', 'Pessoa Sessão Antiga', 'convite', true, true)) x (id, nome, origem, pendente, ativo);
 insert into public.papeis_usuario (usuario_id, papel) values (:'quem', 'administrador'), (:'adm', 'administrador'),
   (:'adm2', 'administrador'), (:'sen4', 'administrador'), (:'madm', 'administrador');
 insert into public.convites_usuario (email, nome, modo, estado, usuario_id, criado_por, criado_em)
 values ('cnv02' || chr(64) || 'exemplo.invalid', 'Letícia Souza Lima', 'convite', 'cancelado', :'leti', :'feita', now() - interval '2 days'),
        ('cnv02' || chr(64) || 'exemplo.invalid', 'Letícia Souza Lima', 'convite', 'enviado', :'leti', :'quem', now() - interval '1 day');
 update public.instalacao set bootstrap_concluido_em = null;
+
+-- Claims de quem chegou por um link (`invite` ou `recovery`) há p_idade segundos.
+create function pg_temp.pelo_link(p_uid text, p_metodo text, p_idade integer) returns void language sql as $f$
+  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1',
+    'amr', json_build_array(json_build_object('method', p_metodo,
+      'timestamp', extract(epoch from now())::bigint - p_idade)))::text, false);
+$f$;
 
 -- ---------------------------------------------------------------------
 -- CNV01: o convidado lê o próprio convite (RF-G04); quem convidou é o do
@@ -107,8 +118,9 @@ reset role;
 -- ---------------------------------------------------------------------
 -- CNV04: o aceite da política vai para a trilha, uma vez (RF-G07, P-262)
 -- ---------------------------------------------------------------------
+-- Desde 20261218100600 (PEND-225) o aceite também exige o link recente.
+select pg_temp.pelo_link(:'leti', 'invite', 10);
 set role authenticated;
-select teste.como(:'leti', 'aal1');
 select set_config('cnv.aceite1', public.registrar_aceite_da_politica('203.0.113.7'::inet, 'c1900000-0000-0000-0000-0000000000aa'::uuid)::text, false);
 select set_config('cnv.aceite2', public.registrar_aceite_da_politica(null, null)::text, false);
 reset role;
@@ -124,12 +136,17 @@ select teste.ok('CNV04b uma linha só, com o ator e a correlação da primeira e
 -- ---------------------------------------------------------------------
 -- CNV05: fora do convite pendente, o aceite é recusado
 -- ---------------------------------------------------------------------
+-- Com o link recente, para só a guarda da conta recusar (a Prova 31 tira a guarda).
+select pg_temp.pelo_link(:'feita', 'invite', 10);
 set role authenticated;
-select teste.como(:'feita', 'aal1');
 select teste.erro('CNV05a convite já aceito', 'select public.registrar_aceite_da_politica()', '42501');
-select teste.como(:'manual', 'aal1');
+reset role;
+select pg_temp.pelo_link(:'manual', 'invite', 10);
+set role authenticated;
 select teste.erro('CNV05b pendente de origem manual', 'select public.registrar_aceite_da_politica()', '42501');
-select teste.como(:'inat', 'aal1');
+reset role;
+select pg_temp.pelo_link(:'inat', 'invite', 10);
+set role authenticated;
 select teste.erro('CNV05c conta inativa', 'select public.registrar_aceite_da_politica()', '42501');
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -155,12 +172,6 @@ select teste.ok('CNV06a security definer e search_path vazio',
 -- (provar-regressao.sh) remove a migração e exige que falhem exatamente
 -- CNV07a a CNV07e e CNV07g.
 -- ---------------------------------------------------------------------
--- Claims de quem chegou por um link (`invite` ou `recovery`) há p_idade segundos.
-create function pg_temp.pelo_link(p_uid text, p_metodo text, p_idade integer) returns void language sql as $f$
-  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1',
-    'amr', json_build_array(json_build_object('method', p_metodo,
-      'timestamp', extract(epoch from now())::bigint - p_idade)))::text, false);
-$f$;
 update public.instalacao set bootstrap_concluido_em = null;
 -- A senha nova já gravada no Auth: o banco só compara o resumo do hash.
 update auth.users set encrypted_password = 'hash-cnv07-' || right(id::text, 2) -- scan-secrets:allow (fixture fictícia)
@@ -207,6 +218,57 @@ select teste.ok('CNV07g as recusadas continuam pendentes e o bootstrap não foi 
   (select count(*) = 5 and bool_and(troca_de_senha_pendente) from public.perfis
     where id in (:'sen1', :'sen2', :'sen3', :'sen4', :'madm'))
   and (select bootstrap_concluido_em is null from public.instalacao limit 1));
+
+-- ---------------------------------------------------------------------
+-- CNV08: o bootstrap só conclui pela conta do provisionamento (PEND-224,
+-- migração 20261218100500). A Prova 34 remove a migração e exige que
+-- falhe exatamente CNV08a.
+-- ---------------------------------------------------------------------
+update auth.users set encrypted_password = 'hash-cnv08-' || right(id::text, 2) -- scan-secrets:allow (fixture fictícia)
+ where id in (:'adm2', :'adm');
+insert into public.auditoria (ator_id, ator_tipo, tabela, registro_id, operacao, acao, depois, canal)
+select u::uuid, 'usuario', 'public.perfis', u, 'ACAO', 'politica_aceita', '{"documento": "politica_de_privacidade"}', 'app'
+  from unnest(array[:'adm2', :'adm']) u;
+update public.instalacao set bootstrap_concluido_em = null;
+select pg_temp.pelo_link(:'adm2', 'invite', 10);
+set role authenticated;
+select set_config('cnv.adm2', public.concluir_definicao_de_senha('convite')::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('CNV08a administrador de origem convite: a senha conclui, mas o bootstrap não',
+  current_setting('cnv.adm2') = 'false'
+  and (select not troca_de_senha_pendente from public.perfis where id = :'adm2')
+  and (select bootstrap_concluido_em is null from public.instalacao limit 1),
+  current_setting('cnv.adm2'));
+-- Bootstrap aberto de novo, para a CNV08b não depender da CNV08a (Prova 34).
+update public.instalacao set bootstrap_concluido_em = null;
+select pg_temp.pelo_link(:'adm', 'invite', 10);
+set role authenticated;
+select set_config('cnv.adm', public.concluir_definicao_de_senha('convite')::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('CNV08b a conta do provisionamento conclui o bootstrap',
+  current_setting('cnv.adm') = 'true' and (select bootstrap_concluido_em is not null from public.instalacao limit 1),
+  current_setting('cnv.adm'));
+
+-- ---------------------------------------------------------------------
+-- CNV09: o aceite da política só com o link recente (PEND-225, migração
+-- 20261218100600). A Prova 35 remove a migração e exige que falhem
+-- exatamente CNV09a e CNV09b.
+-- ---------------------------------------------------------------------
+select pg_temp.pelo_link(:'sen5', 'invite', 30 * 24 * 60 * 60);
+set role authenticated;
+select teste.erro('CNV09a sessão do convite de 30 dias: o aceite é recusado',
+  'select public.registrar_aceite_da_politica()', '42501');
+reset role;
+select teste.como(:'sen5', 'aal1');
+set role authenticated;
+select teste.erro('CNV09b sessão sem link no amr: o aceite é recusado',
+  'select public.registrar_aceite_da_politica()', '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('CNV09c nenhuma linha de aceite da sessão sem o link recente',
+  (select count(*) = 0 from public.auditoria a where a.acao = 'politica_aceita' and a.registro_id = :'sen5'));
 
 -- Devolve o bootstrap como estava.
 update public.instalacao set bootstrap_concluido_em = nullif(current_setting('cnv.bootstrap'), '')::timestamptz;

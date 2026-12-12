@@ -134,16 +134,32 @@
 # (docs/11-design/revisao-telas-0019.md):
 # - 31 (PEND-214 proposta): com as guardas da troca pendente e da origem
 #   tiradas da cópia vigente de ler_meu_convite e de
-#   registrar_aceite_da_politica (20261218100200), a conta que já aceitou e
+#   registrar_aceite_da_politica (20261218100200 e, desde a 0.18.2, também
+#   a cópia vigente do aceite em 20261218100600), a conta que já aceitou e
 #   a de origem manual leem o convite e gravam o aceite: falham exatamente
 #   CNV02a, CNV02b, CNV05a, CNV05b e CNV05e;
-# - 32 (achado 1): sem 20261218100100, a senha da conta de convite conclui
-#   sem o aceite, sem o link recente e pela troca do primeiro acesso, e o
-#   administrador de origem manual conclui com o motivo do convite: falham
-#   CNV07a a CNV07e e CNV07g;
+# - 32 (achado 1): sem 20261218100100 e sem 20261218100500 (que recria a
+#   mesma função), a senha da conta de convite conclui sem o aceite, sem o
+#   link recente e pela troca do primeiro acesso, e o administrador de
+#   origem manual conclui com o motivo do convite: falham CNV07a a CNV07e,
+#   CNV07g e CNV08a;
 # - 33 (achado 2): com a reserva de 20261218100300 sem a trava da chave,
 #   a segunda conexão conta sem ver a primeira e não espera: falham
 #   exatamente ENT02a e ENT02b.
+# Provas 34 a 38, correções da reconferência da spec 0019 (seção 5):
+# - 34 (PEND-224): sem 20261218100500, o administrador de origem convite
+#   conclui o bootstrap da instalação: falha só a CNV08a;
+# - 35 (PEND-225): sem 20261218100600, a sessão do convite de 30 dias (e a
+#   sem link) grava o aceite da política: falham CNV09a a CNV09c;
+# - 36 (PEND-218): sem 20261218100700, o login comum de quem já tinha fator,
+#   outra sessão com o mesmo fator e o fator não verificado gravam
+#   "segundo fator cadastrado": falham ENT03e a ENT03g;
+# - 37 (PEND-226): com a conferência da chave cheia tirada de
+#   20261218100800, quem tem 49 tentativas grava o bloqueio e o aviso:
+#   falha só a ENT04a;
+# - 38 (PEND-226): com a guarda do administrador em aal2 tirada de
+#   20261218100800, quem não é administrador e o administrador em aal1
+#   apagam as tentativas de outra pessoa: falham ENT05a a ENT05c.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -769,21 +785,41 @@ prova29() { remover "$1" 20261217101200_reconfere_eventos_agrupados_no_reenvio.s
 prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql; }
 
 CONVITE_AJUSTADO="20261218100200_ajusta_leitura_do_convite_e_aceite.sql"
+ACEITE_COM_LINK="20261218100600_exige_link_recente_no_aceite.sql"
 # Tira as guardas da troca pendente e da origem da cópia vigente das duas
-# funções do convite; a sessão ativa e a conta ativa ficam.
+# funções do convite (o aceite vigente é o de 20261218100600 desde a
+# 0.18.2); a sessão ativa, a conta ativa e o link recente ficam.
 prova31() {
-  local arquivo="$1/$CONVITE_AJUSTADO"
-  sed -i -e '/^     and p.troca_de_senha_pendente$/d' \
-         -e "s/^     and p.origem in ('convite', 'seed');$/  ;/" \
-         -e "s/ and p.troca_de_senha_pendente and p.origem in ('convite', 'seed')$//" "$arquivo"
-  ! grep -q 'troca_de_senha_pendente' "$arquivo" && grep -q 'privado.usuario_ativo()' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$CONVITE_AJUSTADO" "$1/$ACEITE_COM_LINK"; do
+    sed -i -e '/^     and p.troca_de_senha_pendente$/d' \
+           -e "s/^     and p.origem in ('convite', 'seed');$/  ;/" \
+           -e "s/ and p.troca_de_senha_pendente and p.origem in ('convite', 'seed')$//" "$arquivo"
+    ! grep -q 'troca_de_senha_pendente' "$arquivo" && grep -q 'privado.usuario_ativo()' "$arquivo" || return 1
+  done
+  grep -q "'invite', 'recovery'" "$1/$ACEITE_COM_LINK"
 }
-prova32() { remover "$1" 20261218100100_exige_aceite_na_senha_do_convite.sql; }
+prova32() { remover "$1" 20261218100100_exige_aceite_na_senha_do_convite.sql 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql; }
 RESERVA_LIMITE="20261218100300_cria_reserva_atomica_do_limite.sql"
 prova33() {
   local arquivo="$1/$RESERVA_LIMITE"
   sed -i '/pg_advisory_xact_lock/d' "$arquivo"
   ! grep -q 'pg_advisory_xact_lock' "$arquivo" && grep -q 'transaction_isolation' "$arquivo"
+}
+
+prova34() { remover "$1" 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql; }
+prova35() { remover "$1" "$ACEITE_COM_LINK"; }
+prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql; }
+TETO_FATOR="20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql"
+prova37() {
+  local arquivo="$1/$TETO_FATOR"
+  sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
+  ! grep -q 'v_total < 50' "$arquivo" && grep -q 'privado.exigir_administrador_aal2()' "$arquivo"
+}
+prova38() {
+  local arquivo="$1/$TETO_FATOR"
+  sed -i 's/^  v_uid uuid := privado.exigir_administrador_aal2();$/  v_uid uuid := (select auth.uid());/' "$arquivo"
+  ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" && grep -q 'v_total < 50' "$arquivo"
 }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
@@ -797,5 +833,10 @@ provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
 provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
 provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c" prova30
 provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
-provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g" prova32
+provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a" prova32
 provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
+provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a" prova34
+provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
+provar_sem 36 "sem o fator novo no registro do cadastro" "ENT03e ENT03f ENT03g" prova36
+provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
+provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38

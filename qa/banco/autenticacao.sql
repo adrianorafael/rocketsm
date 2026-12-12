@@ -34,7 +34,7 @@ insert into public.perfis (id, nome, email) values
 insert into public.perfis (id, nome, email, lote_demo_id) values
  (:'demo', 'Demo AUT', 'demo.aut@demo.feedsm.invalid', :'lote'); -- scan-secrets:allow (fixture fictícia)
 insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente) values
- (:'conv', 'Conv AUT', 'conv.aut@exemplo.invalid', 'convite', true), -- scan-secrets:allow (fixture fictícia)
+ (:'conv', 'Conv AUT', 'conv.aut@exemplo.invalid', 'seed', true), -- scan-secrets:allow (fixture fictícia)
  (:'conv2', 'Conv2 AUT', 'conv2.aut@exemplo.invalid', 'convite', true), -- scan-secrets:allow (fixture fictícia)
  (:'prov', 'Prov AUT', 'prov.aut@exemplo.invalid', 'manual', true); -- scan-secrets:allow (fixture fictícia)
 update public.perfis set ativo = false, desativado_em = now() where id = :'inat';
@@ -130,8 +130,10 @@ select teste.ok('AUT18 linhas ACAO com o ator da sessao, nunca de parametro',
 
 -- RN-508 e RN-547: marca de troca pendente e bootstrap.
 select teste.como(:'conv'); set role authenticated;
+-- O primeiro administrador é a conta do provisionamento (origem `seed`):
+-- desde 20261218100500 (PEND-224) só ela conclui o bootstrap.
 select teste.ok('AUT19 convite pendente aparece na autorizacao',
-  (select troca_de_senha_pendente and origem = 'convite' from public.minha_autorizacao()));
+  (select troca_de_senha_pendente and origem = 'seed' from public.minha_autorizacao()));
 select teste.erro('AUT20 a pessoa nao zera a marca por update direto',
   $q$update public.perfis set troca_de_senha_pendente = false where id = auth.uid()$q$, '42501');
 reset role;
