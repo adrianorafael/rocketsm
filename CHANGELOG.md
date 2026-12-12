@@ -41,8 +41,8 @@ Correções da reconferência das telas da spec 0019 (seção 5 de `docs/11-desi
 ### Testes
 - Unitários: a tentativa barrada fora do teto do dia, a trilha do estouro (e a falha que só vai ao log), o desbloqueio (própria conta, aal2, ação só para administrador), a paridade do prefixo, do 50 e das 24 horas entre `LIMITES` e a migração (`tests/unit/segundo-fator-teto.test.ts`) e nenhuma variante `sm:`.
 - Ensaio do banco: CNV08 (bootstrap só `seed`), CNV09 (aceite sem o link recente), ENT03e a ENT03g (fator novo), ENT04 (teto) e ENT05 (desbloqueio); CNV04 e CNV05 com o link recente, para só a guarda sob teste recusar; AUT21 com a conta do provisionamento. Stub de `auth.mfa_factors`. Provas 34 a 38; a 31 tira as guardas também da cópia nova do aceite e a 32 remove também a cópia nova da senha.
-- e2e: "Copiar chave" ao lado da chave a 1280 e abaixo a 360 e 320, o código mantido depois do erro e o fundo do e-mail travado; o falso confere o link recente no aceite e o fator novo na trilha.
-- 83 arquivos e 1594 testes unitários, cobertura a 100%. e2e com 1823 verificações. Ensaio do banco com 79 migrações e 2267 verificações (`convite.sql` com 29, `entrada.sql` com 25, `autenticacao.sql` com 42); trinta e oito provas de regressão.
+- e2e: "Copiar chave" ao lado da chave a 1280 e abaixo a 360 e 320, o código mantido depois do erro, a TELA-007 sem rolagem lateral a 768 e 1024 px e o fundo do e-mail travado; o falso confere o link recente no aceite e o fator novo na trilha.
+- 83 arquivos e 1594 testes unitários, cobertura a 100%. e2e com 1825 verificações. Ensaio do banco com 79 migrações e 2267 verificações (`convite.sql` com 29, `entrada.sql` com 25, `autenticacao.sql` com 42); trinta e oito provas de regressão.
 
 ## [0.18.1] - 2026-12-12
 

@@ -829,6 +829,15 @@ async function percorrerConvite(navegador, supabase, variante) {
   const copiarAoLado = Boolean(caixaDaChave && caixaDoCopiar) && caixaDoCopiar.x > caixaDaChave.x + caixaDaChave.width - 1
     && Math.abs((caixaDaChave.y + caixaDaChave.height / 2) - (caixaDoCopiar.y + caixaDoCopiar.height / 2)) < 8;
   conferir(copiarAoLado === (variante.largura >= 768), `${variante.nome}: "Copiar chave" ${variante.largura >= 768 ? 'ao lado da' : 'abaixo da'} chave`);
+  // Entre 768 e 1279 px a chave e o botão dividem a linha: a chave quebra (overflow-wrap) e nada rola de lado.
+  if (variante.largura === 1280 && variante.tema === 'light') {
+    for (const largura of [768, 1024]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const semRolagem = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      conferir(semRolagem, `${variante.nome}: TELA-007 com a chave sem rolagem lateral a ${largura} px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   await page.getByRole('button', { name: 'Copiar chave' }).click();
   conferir(await visivel(page.getByText('Chave copiada.')), `${variante.nome}: a chave vai para a área de transferência`);
   await page.getByLabel('Código de verificação').fill('000000');
