@@ -174,6 +174,23 @@
 # Prova 43 (PEND-150): sem a recusa com outro administrador ativo em
 # privado.desbloquear_segundo_fator_pelo_operador (20261219100100), o
 # operador desbloqueia quem o RB-15 cobre: falha só a PRV09b.
+# Desde a 0.19.1, as Provas 39 a 42 tiram a guarda também da cópia vigente
+# de 20261219100300, e a 43 também da de 20261219100400 (as conferências
+# novas da conta do seed fazem a 39 exigir também PRV02h a PRV02k).
+# Provas 44 a 47, correções da revisão da spec 0020
+# (docs/09-seguranca/revisao-spec-0020.md):
+# - 44 (R0020-01): sem 20261219100200, a conta do seed volta a ser
+#   reconhecida pelo metadado de usuário e pela senha vazia, e a conta
+#   forjada pelo cadastro aberto, a sem convite, a que já entrou e a sem a
+#   marca do servidor viram administradoras: falham PRV01e e PRV02h a
+#   PRV02k;
+# - 45 (R0020-06): sem 20261219100300, a função cria o administrador em
+#   REPEATABLE READ e SERIALIZABLE: falham PRV10a e PRV10b;
+# - 46 (R0020-12): sem a recusa de quem não é administrador ativo nas duas
+#   cópias do desbloqueio pelo operador, sem nenhum outro administrador, o
+#   operador desbloqueia qualquer pessoa: falha só a PRV09c;
+# - 47 (R0020-12): sem 20261219100400, a pessoa desbloqueada pelo operador
+#   não recebe aviso: falha só a PRV09g.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -837,37 +854,54 @@ prova38() {
 }
 
 PROVISIONAMENTO="20261219100000_cria_provisionamento_do_primeiro_administrador.sql"
+# 0.19.1 (R0020-06): a cópia vigente da função, com a guarda do isolamento.
+PROVISIONAMENTO_RC="20261219100300_exige_read_committed_no_provisionamento.sql"
 # Spec 0020: cada guarda de privado.provisionar_primeiro_administrador
-# tirada da migração; o resto da função fica.
+# tirada das duas cópias (a de 20261219100000 e a vigente, de
+# 20261219100300); o resto da função fica. sem_guarda ARQUIVOS... -- SED
+# CONFERE_SUMIU CONFERE_FICOU.
+sem_guarda() {
+  local pasta="$1" expressao="$2" sumiu="$3" ficou="$4" arquivo
+  shift 4
+  for arquivo in "$@"; do
+    sed -i "$expressao" "$pasta/$arquivo"
+    ! grep -q "$sumiu" "$pasta/$arquivo" && grep -q "$ficou" "$pasta/$arquivo" || return 1
+  done
+}
 prova39() {
-  local arquivo="$1/$PROVISIONAMENTO"
-  sed -i '/^  if not privado.conta_criada_pelo_seed(p_usuario) then$/,/^  end if;$/d' "$arquivo"
-  ! grep -q 'if not privado.conta_criada_pelo_seed' "$arquivo" && grep -q 'outros_administradores(p_usuario) > 0' "$arquivo"
+  sem_guarda "$1" '/^  if not privado.conta_criada_pelo_seed(p_usuario) then$/,/^  end if;$/d' \
+    'if not privado.conta_criada_pelo_seed' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
 }
 prova40() {
-  local arquivo="$1/$PROVISIONAMENTO"
-  sed -i '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' "$arquivo"
-  ! grep -q 'outros_administradores(p_usuario) > 0' "$arquivo" && grep -q 'if not privado.conta_criada_pelo_seed' "$arquivo"
+  sem_guarda "$1" '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' \
+    'outros_administradores(p_usuario) > 0' 'if not privado.conta_criada_pelo_seed' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
 }
 prova41() {
-  local arquivo="$1/$PROVISIONAMENTO"
-  sed -i '/^  if v_bootstrap is not null then$/,/^  end if;$/d' "$arquivo"
-  ! grep -q 'if v_bootstrap is not null' "$arquivo" && grep -q 'outros_administradores(p_usuario) > 0' "$arquivo"
+  sem_guarda "$1" '/^  if v_bootstrap is not null then$/,/^  end if;$/d' \
+    'if v_bootstrap is not null' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
 }
 prova42() {
-  local arquivo="$1/$PROVISIONAMENTO"
-  sed -i "/^    raise exception 'conta existente não é a do provisionamento'/d" "$arquivo"
-  ! grep -q 'conta existente não é a do provisionamento' "$arquivo" && grep -q "return 'ja_existia'" "$arquivo"
+  sem_guarda "$1" "/^    raise exception 'conta existente não é a do provisionamento'/d" \
+    'conta existente não é a do provisionamento' "return 'ja_existia'" "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
 }
 
 DESBLOQUEIO_OPERADOR="20261219100100_cria_desbloqueio_do_segundo_fator_pelo_operador.sql"
+# 0.19.1 (R0020-12): a cópia vigente, que avisa a pessoa.
+DESBLOQUEIO_AVISO="20261219100400_avisa_desbloqueio_pelo_operador.sql"
 # PEND-150: o desbloqueio pelo operador sem a recusa com outro
-# administrador ativo; o resto da função fica.
+# administrador ativo, nas duas cópias; o resto da função fica.
 prova43() {
-  local arquivo="$1/$DESBLOQUEIO_OPERADOR"
-  sed -i '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' "$arquivo"
-  ! grep -q 'outros_administradores(p_usuario) > 0' "$arquivo" && grep -q 'char_length(v_referencia)' "$arquivo"
+  sem_guarda "$1" '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' \
+    'outros_administradores(p_usuario) > 0' 'char_length(v_referencia)' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO"
 }
+# 0.19.1 (R0020-01, R0020-06, R0020-12).
+prova44() { remover "$1" 20261219100200_marca_conta_do_seed_pelo_servidor.sql; }
+prova45() { remover "$1" "$PROVISIONAMENTO_RC"; }
+prova46() {
+  sem_guarda "$1" '/^  if not exists (select 1$/,/^  end if;$/d' \
+    'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO"
+}
+prova47() { remover "$1" "$DESBLOQUEIO_AVISO"; }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
@@ -887,8 +921,12 @@ provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
 provar_sem 36 "sem o fator novo no registro do cadastro" "ENT03e ENT03f ENT03g" prova36
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
 provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38
-provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b" prova39
+provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b PRV02h PRV02i PRV02j PRV02k" prova39
 provar_sem 40 "sem a recusa com outro administrador" "PRV04a" prova40
 provar_sem 41 "sem a recusa do bootstrap concluído" "PRV08a" prova41
 provar_sem 42 "sem a recusa do perfil existente" "PRV02d" prova42
 provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" prova43
+provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01e PRV02h PRV02i PRV02j PRV02k" prova44
+provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
+provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
+provar_sem 47 "sem o aviso do desbloqueio pelo operador" "PRV09g" prova47

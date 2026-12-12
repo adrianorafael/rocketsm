@@ -25,6 +25,10 @@
 \set seed2   'c2000000-0000-0000-0000-000000000004'
 \set manual  'c2000000-0000-0000-0000-000000000005'
 \set comseed 'c2000000-0000-0000-0000-000000000006'
+\set forjada 'c2000000-0000-0000-0000-000000000007'
+\set semconvite 'c2000000-0000-0000-0000-000000000008'
+\set entrou  'c2000000-0000-0000-0000-000000000009'
+\set semmarca 'c2000000-0000-0000-0000-00000000000a'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -45,17 +49,26 @@ create function pg_temp.pelo_link(p_uid text, p_metodo text, p_idade integer) re
 $f$;
 
 -- ---------------------------------------------------------------------
--- Fixtures: a conta que o seed criou (metadado e sem senha), uma conta
--- comum, uma com metadado e senha, uma segunda do seed, uma com perfil
--- manual e uma com perfil de convite e metadado do seed.
+-- Fixtures: a conta que o seed criou (a marca do servidor em
+-- raw_app_meta_data, o metadado de usuário, convidada, sem senha e sem
+-- entrada; 0.19.1, R0020-01), uma conta comum, uma do seed com senha, uma
+-- segunda do seed, uma com perfil manual e uma do seed com perfil de
+-- convite. Mais quatro que diferem da conta do seed num fato só: a forjada
+-- pelo cadastro aberto (só o metadado de usuário e sem senha, o que o
+-- signInWithOtp grava), a sem convite, a que já entrou e a sem a marca do
+-- servidor.
 -- ---------------------------------------------------------------------
-insert into auth.users (id, email, encrypted_password, raw_user_meta_data)
-values (:'seed', upper(teste.em('prv01')), '', '{"nome": "Ana", "feedsm_origem": "seed"}'),
-       (:'comum', teste.em('prv02'), null, '{"nome": "Comum"}'),
-       (:'senha', teste.em('prv03'), 'hash-prv03', '{"feedsm_origem": "seed"}'), -- scan-secrets:allow (fixture fictícia)
-       (:'seed2', teste.em('prv04'), null, '{"feedsm_origem": "seed"}'),
-       (:'manual', teste.em('prv05'), '', '{}'),
-       (:'comseed', teste.em('prv06'), '', '{"feedsm_origem": "seed"}');
+insert into auth.users (id, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, invited_at, last_sign_in_at)
+values (:'seed', upper(teste.em('prv01')), '', '{"provider": "email", "feedsm_origem": "seed"}', '{"nome": "Ana", "feedsm_origem": "seed"}', now(), null),
+       (:'comum', teste.em('prv02'), null, '{"provider": "email"}', '{"nome": "Comum"}', null, null),
+       (:'senha', teste.em('prv03'), 'hash-prv03', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), null), -- scan-secrets:allow (fixture fictícia)
+       (:'seed2', teste.em('prv04'), null, '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), null),
+       (:'manual', teste.em('prv05'), '', '{}', '{}', null, null),
+       (:'comseed', teste.em('prv06'), '', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), null),
+       (:'forjada', teste.em('prv07'), null, '{"provider": "email"}', '{"feedsm_origem": "seed"}', null, null),
+       (:'semconvite', teste.em('prv08'), '', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', null, null),
+       (:'entrou', teste.em('prv09'), '', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), now()),
+       (:'semmarca', teste.em('prv10'), '', '{"provider": "email"}', '{"feedsm_origem": "seed"}', now(), null);
 insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente)
 values (:'manual', 'Pessoa Manual PRV', teste.em('prv05'), 'manual', false),
        (:'comseed', 'Pessoa Convite PRV', teste.em('prv06'), 'convite', true);
@@ -74,6 +87,9 @@ select teste.ok('PRV01b conta do seed: reconhecida, sem perfil (e-mail sem difer
 select teste.ok('PRV01c conta comum e conta com senha: não são do seed',
   (select not (e ->> 'conta_do_seed')::boolean from privado.estado_do_provisionamento(teste.em('prv02')) e)
   and (select not (e ->> 'conta_do_seed')::boolean from privado.estado_do_provisionamento(teste.em('prv03')) e));
+select teste.ok('PRV01e conta forjada pelo cadastro aberto (metadado de usuário, sem senha): não é do seed',
+  (select e ->> 'conta_id' = :'forjada' and not (e ->> 'conta_do_seed')::boolean
+     from privado.estado_do_provisionamento(teste.em('prv07')) e));
 select teste.ok('PRV01d perfil existente aparece com a origem',
   (select e -> 'perfil' ->> 'origem' = 'manual' and not (e -> 'perfil' ->> 'administrador')::boolean
      from privado.estado_do_provisionamento(teste.em('prv05')) e));
@@ -81,13 +97,23 @@ select teste.ok('PRV01d perfil existente aparece com a origem',
 -- ---------------------------------------------------------------------
 -- PRV02: o seed nunca promove conta que não criou (RN-549). A Prova 39
 -- tira a conferência da conta do seed e exige que falhem exatamente
--- PRV02a e PRV02b; a Prova 42 tira a recusa do perfil existente e exige
--- PRV02d (sem ela, a conta com perfil e metadado do seed chega ao insert).
+-- PRV02a, PRV02b e PRV02h a PRV02k; a Prova 42 tira a recusa do perfil
+-- existente e exige PRV02d (sem ela, a conta do seed com perfil de convite
+-- chega ao insert). A Prova 44 volta à regra da 0.19.0 (só o metadado de
+-- usuário e a senha vazia) e exige PRV01e e PRV02h a PRV02k.
 -- ---------------------------------------------------------------------
 select teste.erro('PRV02a conta comum sem perfil: recusada',
   $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000002', 'Comum'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
 select teste.erro('PRV02b conta com senha, mesmo com o metadado: recusada',
   $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000003', 'Senha'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+select teste.erro('PRV02h conta forjada pelo cadastro aberto (metadado de usuário, sem senha): recusada',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000007', 'Forjada'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+select teste.erro('PRV02i conta com a marca do seed sem convite: recusada',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000008', 'Sem convite'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+select teste.erro('PRV02j conta do seed que já entrou: recusada',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000009', 'Entrou'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+select teste.erro('PRV02k convidada com o metadado de usuário e sem a marca do servidor: recusada',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000a', 'Sem marca'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
 select teste.erro('PRV02c conta com perfil manual: recusada',
   $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000005', 'Manual'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
 select teste.erro('PRV02d perfil de convite com o metadado do seed: recusado',
@@ -97,8 +123,25 @@ select teste.erro('PRV02e conta inexistente: recusada',
 select teste.erro('PRV02f nome vazio: recusado',
   $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000001', '  ')$q$, '22023');
 select teste.ok('PRV02g nenhuma recusa deixou perfil nem papel',
-  (select count(*) = 0 from public.perfis where id in (:'comum', :'senha', :'seed'))
-  and (select count(*) = 0 from public.papeis_usuario where usuario_id in (:'comum', :'senha', :'seed', :'manual', :'comseed')));
+  (select count(*) = 0 from public.perfis where id in (:'comum', :'senha', :'seed', :'forjada', :'semconvite', :'entrou', :'semmarca'))
+  and (select count(*) = 0 from public.papeis_usuario where usuario_id in (:'comum', :'senha', :'seed', :'manual', :'comseed',
+                                                                         :'forjada', :'semconvite', :'entrou', :'semmarca')));
+
+-- ---------------------------------------------------------------------
+-- PRV10: fora de READ COMMITTED, a trava da instalação não põe dois seeds
+-- em série (R0020-06): a função recusa antes dela. Aqui a conta é válida e
+-- a instalação está livre, então, sem a guarda, a chamada criaria o
+-- administrador. A Prova 45 remove 20261219100300 e exige PRV10a e PRV10b.
+-- O resultado só fica em teste.r com commit.
+-- ---------------------------------------------------------------------
+begin transaction isolation level repeatable read;
+select teste.erro('PRV10a REPEATABLE READ: recusado antes de criar',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000004', 'RR'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '25000');
+commit;
+begin transaction isolation level serializable;
+select teste.erro('PRV10b SERIALIZABLE: recusado antes de criar',
+  $q$do $x$ begin perform privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-000000000004', 'SR'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '25000');
+commit;
 
 -- ---------------------------------------------------------------------
 -- PRV03: a conta do seed vira o primeiro administrador (RF-H04)
@@ -203,14 +246,19 @@ select teste.erro('PRV08a bootstrap concluído e nenhum administrador: recusado'
 
 -- ---------------------------------------------------------------------
 -- PRV09: o desbloqueio do segundo fator pelo operador quando a pessoa é o
--- único administrador ativo (PEND-150, migração 20261219100100). A Prova
--- 43 tira a recusa com outro administrador e exige PRV09b. Só roda quando
--- a função existe.
+-- único administrador ativo (PEND-150, migração 20261219100100; aviso da
+-- 0.19.1 em 20261219100400). A Prova 43 tira a recusa com outro
+-- administrador e exige PRV09b; a Prova 46 tira a recusa de quem não é
+-- administrador ativo e exige PRV09c; a Prova 47 remove o aviso e exige
+-- PRV09g. Só roda quando a função existe e quando
+-- privado.avisar_seguranca_da_conta existe (as Provas 25 e 30 removem a
+-- migração dela, e a função do operador a chama).
 -- ---------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
 select exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                where n.nspname = 'privado' and p.proname = 'desbloquear_segundo_fator_pelo_operador') as prv_tem_operador \gset
+                where n.nspname = 'privado' and p.proname = 'desbloquear_segundo_fator_pelo_operador')
+   and to_regprocedure('privado.avisar_seguranca_da_conta(uuid, uuid[], text, text)') is not null as prv_tem_operador \gset
 \if :prv_tem_operador
 set session_replication_role = replica;
 insert into public.papeis_usuario (usuario_id, papel) values (:'seed', 'administrador') on conflict do nothing;
@@ -232,8 +280,17 @@ set session_replication_role = replica;
 delete from public.papeis_usuario where usuario_id = :'manual';
 set session_replication_role = origin;
 
-select teste.erro('PRV09c pessoa que não é administradora: recusada (RB-15)',
+-- Sem nenhum administrador ativo, só a guarda de administrador ativo
+-- recusa quem não é (antes da 0.19.1, a recusa com outro administrador
+-- recusava junto e a verificação passava sem ela, R0020-12).
+set session_replication_role = replica;
+delete from public.papeis_usuario where usuario_id = :'seed' and papel = 'administrador';
+set session_replication_role = origin;
+select teste.erro('PRV09c pessoa que não é administradora, sem nenhum administrador ativo: recusada (RB-15)',
   $q$do $x$ begin perform privado.desbloquear_segundo_fator_pelo_operador('c2000000-0000-0000-0000-000000000005', 'CH-0001'); raise exception 'passou' using errcode = 'P0001'; end $x$$q$, '42501');
+set session_replication_role = replica;
+insert into public.papeis_usuario (usuario_id, papel) values (:'seed', 'administrador') on conflict do nothing;
+set session_replication_role = origin;
 select teste.ok('PRV09d as recusas não apagaram nenhuma tentativa',
   (select count(*) from public.eventos_limite where chave in ('segundo_fator:' || :'seed', 'segundo_fator_dia:' || :'seed')) = 4);
 
@@ -246,6 +303,12 @@ select teste.ok('PRV09e único administrador: as duas chaves zeradas e a trilha 
                where a.acao = 'segundo_fator_desbloqueado_pelo_operador' and a.registro_id = :'seed'
                  and a.ator_tipo = 'sistema' and a.ator_id is null
                  and a.depois ->> 'referencia' = 'CH-0001'));
+select teste.ok('PRV09g a pessoa desbloqueada recebe o aviso de segurança no app e por e-mail',
+  exists (select 1 from public.notificacoes_app n
+           where n.destinatario_id = :'seed' and n.titulo = 'Verificação em duas etapas desbloqueada')
+  and exists (select 1 from public.fila_envios f
+               where f.tipo_evento = 'conta.seguranca' and f.canal = 'email' and f.destinatario_id = :'seed'
+                 and f.detalhes ->> 'pessoa_afetada' = :'seed'));
 select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_role',
   not has_function_privilege('anon', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
@@ -256,7 +319,8 @@ select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_
 -- Devolve a instalação como estava.
 -- ---------------------------------------------------------------------
 set session_replication_role = replica;
-delete from public.papeis_usuario where usuario_id in (:'seed', :'seed2', :'comum', :'senha', :'manual', :'comseed');
+delete from public.papeis_usuario where usuario_id in (:'seed', :'seed2', :'comum', :'senha', :'manual', :'comseed',
+                                                     :'forjada', :'semconvite', :'entrou', :'semmarca');
 update public.perfis set ativo = false where id in (:'seed', :'manual', :'comseed');
 insert into public.papeis_usuario (usuario_id, papel, concedido_por, concedido_em)
 select usuario_id, 'administrador', concedido_por, concedido_em from prv_administradores

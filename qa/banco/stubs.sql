@@ -1,7 +1,7 @@
 do $$ begin create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; exception when duplicate_object then null; end $$;
 grant anon, authenticated, service_role to postgres;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, encrypted_password varchar(255), raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, encrypted_password varchar(255), raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}', invited_at timestamptz, last_sign_in_at timestamptz, created_at timestamptz default now());
 -- Sessões do Auth (spec 0011): o corte de sessões apaga as linhas da pessoa e
 -- lê created_at pelo claim session_id quando o JWT não traz amr.
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, created_at timestamptz default now());
