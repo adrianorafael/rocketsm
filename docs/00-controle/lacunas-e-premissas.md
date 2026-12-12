@@ -249,6 +249,20 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-292 | Link do primeiro acesso perdido é tratado como vazado; o reenvio não é revogação. | Correções da 0.19.1 (revisão R19 da spec 0020). |
 | P-293 | O desbloqueio do segundo fator pelo operador avisa a pessoa (`conta.seguranca`). | Correções da 0.19.1 (revisão R19 da spec 0020). |
 | P-294 | O seed exige a `POSTGRES_URL_NON_POOLING`, sem recuo (reforça a P-286). | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-300 | Primeira leva da administração (spec 0021): moldura reduzida, TELA-202 Usuários, TELA-203 Usuário e TELA-204 Convidar usuário; o resto fica para levas seguintes. | Spec 0021. |
+| P-301 | A moldura e a subnavegação da administração só mostram o que existe. | Spec 0021. |
+| P-302 | Só o administrador entra na administração; o auditor recebe 404. | Spec 0021. |
+| P-303 | Conceder ou retirar administrador e redefinir ou desbloquear o segundo fator exigem `totp` no `amr` há até 600 s, conferido nas Server Actions; quem não tem fator não concede administrador. | Spec 0021. |
+| P-304 | "Salvar alterações" da TELA-203 é único e não atômico: dados, papéis e e-mail nessa ordem, parando na primeira falha. | Spec 0021. |
+| P-305 | Listas da administração com 20 por página (o quadro mostra 25). | Spec 0021. |
+| P-306 | Desbloquear o segundo fator é um quarto botão no cartão "Acesso e sessões", visível só com a pessoa bloqueada, sujeito ao aceite da Designer. | Spec 0021. |
+| P-307 | Desativar e cancelar convite pedem confirmação em diálogo. | Spec 0021. |
+| P-308 | O menu da linha da TELA-202 muda conforme a situação da pessoa. | Spec 0021. |
+| P-309 | O convite não atribui coordenação nem auditor; com convites desligados, a TELA-204 cadastra. | Spec 0021. |
+| P-310 | A ficha mostra só o número de sessões ativas, sem o dispositivo. | Spec 0021. |
+| P-311 | Textos da administração sem marca de gênero. | Spec 0021. |
+| P-312 | O 404 da administração é o da raiz; sem sessão, vai para o login. | Spec 0021. |
+| P-313 | Filtros por GET com botão "Filtrar" visível, sem navegação por setas entre linhas. | Spec 0021. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
