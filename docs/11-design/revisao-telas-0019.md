@@ -185,3 +185,217 @@ npm run db:ensaio && npm run db:ensaio:regressao
 #   select (select count(*) ...) + (select count(*) from nova) from espera
 #   -> as 40 respondem 1
 ```
+
+## 5. Reconferência (0.18.1)
+
+- Papel: o mesmo revisor das seções 1 a 4. Não escrevi as correções; conferi e não corrigi código, spec nem `docs/00-controle`.
+- Data: 12/12/2026.
+- Objeto: ponta `836b36e` (versão 0.18.1), commits `89230f5` e `2af9a0a` (migrações `20261218100100` a `20261218100400`, `senhaSoPeloConvite`, `privado.reservar_tentativa_de_limite`, `chaveDoIp`, `iniciarCadastro`, `public.registrar_segundo_fator_cadastrado`, Provas 31 a 33, ENT01 a ENT03, CNV03c, CNV07) e a emenda da ADR 0044 em `836b36e`.
+- Método:
+  - `npm ci`; `npm test`; `NODE_PATH=/opt/node-tools/node_modules npm run test:e2e`; `npm run db:ensaio`; `npm run db:ensaio:regressao` (sozinho, sem build nem rajada em paralelo, por causa das verificações com `dblink` e prazo); a busca de travessão do AGENTS.md.
+  - Banco próprio da sonda: Postgres 16 com `qa/banco/stubs.sql`, as 75 migrações e `qa/banco/helpers.sql`, para chamar as RPCs como `authenticated` com os claims à escolha (a "RPC direto") e para servir de `POSTGRES_URL` às duas instâncias da sonda (o limitador precisa de `privado.reservar_tentativa_de_limite`).
+  - Sonda HTTP refeita sobre o build do e2e: cópia do Supabase falso ATUAL (`tests/e2e/supabase-falso.mjs` da `836b36e`, com a recusa de `concluir_definicao_de_senha` e a RPC da trilha do fator), mais 300 ms no `/token` por senha e um contador de chamadas; duas instâncias `next start` (portas 3999 e 3998) no mesmo banco; Chromium do Playwright; axe-core 4 (WCAG 2.2 AA e boas práticas) e o evento `securitypolicyviolation`.
+  - Figma `8BWZwPyLpRqwpVbzWirW8K`, só leitura: os sete quadros que a seção 1 não comparou (33:827, 33:886, 33:1000, 73:10098, 117:47950, 73:10182 e 73:10274).
+
+### 5.1 Parecer
+
+**Aprovado com ressalvas.** O achado alto está fechado nas quatro portas do app e no banco, e a rajada paralela não passa do limite, nem numa instância nem em duas. Nenhum achado novo é alto ou médio. Restam ressalvas baixas: três achados antigos corrigidos só em parte (3, 6 e 9), a fidelidade da TELA-007 com uma classe morta, e cinco achados novos baixos.
+
+| Achado | Situação |
+| --- | --- |
+| 1 (alta) senha do convite por `/trocar-senha` | Corrigido |
+| 2 (média) limite com corrida | Corrigido |
+| 3 (média) escritório e chave do IP | Em parte (a decisão do número é da P-264) |
+| 4 (baixa) GET cadastra fator | Corrigido |
+| 5 (baixa) cadastro sem trilha | Corrigido, com a ressalva da PEND-218 |
+| 6 (baixa) códigos sem escalonamento | Em parte |
+| 7 (baixa) fidelidade da TELA-007 e da TELA-006 | Em parte |
+| 8 (baixa) IP do aceite | Corrigido (a versão da política segue na PEND-213) |
+| 9 (baixa) `primeiro_administrador` | Em parte |
+| 10 (baixa) documentação | Em parte |
+
+### 5.2 Testes
+
+- `npm test`: 82 arquivos, 1588 testes, todos passam.
+- e2e: `1805 verificações, 0 falha(s)`.
+- `npm run db:ensaio`: `TOTAL=2248 PASSOU=2248 FALHOU=0` (`convite: 24 de 24`, `entrada: 11 de 11`).
+- `npm run db:ensaio:regressao`: as 33 provas passam; as novas pegam exatamente o que dizem:
+  - `Prova 31 ... falharam: CNV02a CNV02b CNV05a CNV05b CNV05e`
+  - `Prova 32 ... falharam: CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g`
+  - `Prova 33 ... falharam: ENT02a ENT02b`
+- R17: a busca de travessão do AGENTS.md não acha nada.
+- Os números conferem com `AGENTS.md`, `README.md` e `CHANGELOG.md` (1588, 1805, 2248, trinta e três provas).
+
+### 5.3 Achado por achado
+
+**1. Corrigido.** As quatro portas mandam a conta de convite ou seed pendente a `/aceitar-convite` antes de gravar qualquer coisa: as páginas (`app/(acesso)/trocar-senha/page.tsx:25`, `app/(acesso)/redefinir-senha/page.tsx:24`) e as ações (`app/_acoes/autenticacao.ts:114` e `:163`), antes de `definirSenha` (`:118` e `:167`). `git grep definirSenha` não acha outra porta (a terceira chamada é `aceitarConvite`, `:148`). No banco, `public.concluir_definicao_de_senha` (`supabase/migrations/20261218100100_exige_aceite_na_senha_do_convite.sql:61` a `:84`) exige o motivo `convite`, a linha `politica_aceita` e `invite` ou `recovery` recente no `amr`.
+
+Sonda da Letícia (convite) e da Ana (seed) por GET, com `invite` recente, de 20 minutos, de 30 dias, `recovery` recente e sessão de senha:
+
+```
+Letícia [invite 30 dias]  /aceitar-convite "Este convite não vale mais" | /trocar-senha -> /aceitar-convite "Este convite não vale mais" | /redefinir-senha -> /aceitar-convite "Este convite não vale mais"
+Letícia [invite recente]  /trocar-senha -> /aceitar-convite "Boas-vindas, Letícia" | /redefinir-senha -> /aceitar-convite "Boas-vindas, Letícia"
+Ana [invite 30 dias]      /trocar-senha -> /aceitar-convite "Este convite não vale mais" | /redefinir-senha -> idem
+Ana [senha]               as três -> /aceitar-convite "Este convite não vale mais"
+```
+
+Ações direto (o formulário desenhado para o Pedro em `/trocar-senha` e para a Carla em `/redefinir-senha`, o cookie trocado pelo da Letícia ou da Ana antes do envio):
+
+```
+ação de /trocar-senha    com Letícia 30 dias: POST=200 url=/aceitar-convite trocaPendente=true aceites=0
+ação de /redefinir-senha com Letícia 30 dias: POST=200 url=/aceitar-convite trocaPendente=true aceites=0
+ação de /trocar-senha    com Letícia recente: POST=200 url=/aceitar-convite trocaPendente=true aceites=0
+ação de /trocar-senha    com Ana 30 dias:     POST=200 url=/aceitar-convite trocaPendente=true aceites=0
+ação de /redefinir-senha com Ana 30 dias:     POST=200 url=/aceitar-convite trocaPendente=true aceites=0
+```
+
+RPC direto, no banco das migrações, como `authenticated`, conta de convite pendente com `invite` de 30 dias no `amr`:
+
+```
+concluir_definicao_de_senha('convite')         -> 42501 senha do convite sem o link recente
+concluir_definicao_de_senha('primeiro_acesso') -> 42501 senha do convite fora do aceite
+concluir_definicao_de_senha('recuperacao')     -> 42501 senha do convite fora do aceite
+troca_de_senha_pendente continua true
+```
+
+A senha gravada direto no Auth pelo `updateUser` continua possível e prende a conta ao aceite (PEND-223, risco aceito). Ver o achado novo N1 sobre o aceite.
+
+**2. Corrigido.** `privado.reservar_tentativa_de_limite` (`20261218100300_...sql:40` a `:70`) trava a chave e conta num comando; `permitir` e `reservar` passam por ela (`lib/dados/limite.ts:117` a `:146`); o login reserva o IP antes do Auth (`lib/casos-de-uso/autenticacao/entrar.ts:42`).
+
+SQL, 40 conexões ao mesmo tempo na mesma chave, máximo 10 (antes: 40 aceitas):
+
+```
+segundo_fator:sondaZ        conta_excedente=true:  cabe=10 nao_cabe=30 erros=0 totais=[1..40]
+login_falha_ip:198.51.100.9 conta_excedente=false: cabe=10 nao_cabe=30 erros=0 (10 linhas gravadas)
+```
+
+App, duas instâncias no mesmo banco, 95 falhas semeadas no IP, 40 logins errados em paralelo (20 por instância, e-mails distintos, Auth falso com 300 ms):
+
+```
+IPv4 203.0.113.50:                 Auth=5 credenciais=5 barrados=35 indisponivel=0 contador=100
+IPv6, 40 endereços do mesmo /64:   Auth=5 credenciais=5 barrados=35 indisponivel=0 contador=100
+```
+
+Devolução da reserva: só o login certo, o barrado pelo e-mail e a falha do limitador devolvem, cada um a própria reserva, pelo id e pela chave (`entrar.ts:46`, `:52`, `:64` e `:79` a `:86`); nenhum id vem do cliente, e a tentativa que chega ao Auth e falha fica. Sonda:
+
+```
+99 falhas, Carla com a senha certa: entra; contador=99 (a reserva voltou, nada a menos)
+uma falha:                          contador=100
+Carla com a senha certa:            "Muitas tentativas"; contador=100
+```
+
+Não achei como um atacante devolva reserva alheia nem baixe o contador. A espera de 2 s: a trava dura um comando (contar e gravar), e ninguém de fora a segura entre comandos. Com 200 conexões numa chave inchada a 200 mil linhas (contagem de 15 ms), as 200 terminaram em 3 s sem `55P03`; e o `55P03`, se vier, cai na própria chave inundada, que já estaria bloqueada. Numa instância, o login da Carla levou 372 ms sozinho e 355 ms durante 60 logins na chave `login:alvo` da mesma instância: a fila da conexão única não se notou. Escala real da Vercel segue a verificar.
+
+**3. Em parte.** Corrigido: o IPv6 conta pelo /64 (`lib/seguranca/ip.ts:50` a `:62`; `2001:db8:0:1::5` e `2001:DB8:0:1:ffff:ffff:ffff:ffff` dão `2001:db8:0:1::/64`, `::ffff:203.0.113.7` dá o IPv4) e o login sem IP não cria o balde comum (`entrar.ts:38` e `:39`, log `autenticacao.ip_desconhecido`). Fica o efeito no escritório, só com o número maior (P-264, 100 em 15 minutos): pelo app, 100 senhas erradas de 20 pessoas diferentes num IP, depois a Carla com a senha certa:
+
+```
+Auth=100 contador=100 carla=muitas /entrar
+```
+
+Uma pessoa de dentro mantém o escritório fora com cerca de 7 senhas erradas por minuto. A sugestão de contar e-mails distintos ou pedir desafio não foi adotada; a P-264 registra a escolha, e a decisão é do PO e do cliente. Também fica: quem tem um /56 ou um /48 (comuns em provedores e em túneis gratuitos) troca de /64 a cada tentativa; `recuperar_ip`, `tique_ip` e `saude_ip` ainda usam `desconhecido` (PEND-220); a API e o webhook ainda leem e depois contam (PEND-222).
+
+**4. Corrigido.** O GET só lê (`prepararCadastro`, `lib/casos-de-uso/autenticacao/cadastrar-segundo-fator.ts:51` a `:55`); cadastrar e remover só pelo POST "Começar" (`iniciarCadastro`, `:63` a `:78`; ação `comecarCadastroDoSegundoFator`, `app/_acoes/autenticacao.ts:189`). Sonda com a Rita (MFA exigido, sem fator):
+
+```
+dois GET e um clique vindo de outro site: 200, cache "private, no-cache, no-store, max-age=0, must-revalidate", fatores=0
+"Começar" pelo botão:                     POST 200, cache "no-cache, no-store, max-age=0, must-revalidate", fatores=["unverified"]
+"Começar" reenviado com Origin de fora:   500, sem o segredo na resposta, fatores 1 -> 1
+código certo "123 456":                   /portais/ti, fatores=["verified"], trilha=1
+```
+
+O log das instâncias não tem o segredo nem `otpauth`. Com o `unenroll` recusado pelo Auth real (PEND-212), o "Começar" que falha mostra "Não foi possível preparar o cadastro..." com orientação; o acúmulo até `too_many_enrolled_mfa_factors` continua a verificar num projeto.
+
+**5. Corrigido, com ressalva.** `public.registrar_segundo_fator_cadastrado` (`20261218100400_...sql:36` a `:75`) grava a trilha e avisa por `privado.avisar_seguranca_da_conta`. RPC direto:
+
+```
+aal1 com totp no amr:                  false
+aal2 só com password no amr:           false
+aal2 com totp de 301 s:                false
+aal2 com totp, sem session_id:         false
+aal2 com totp recente (login comum de quem JÁ tinha fator): true
+repetir na mesma sessão:               false
+outra sessão:                          true
+2 linhas na trilha, 2 avisos no app, e-mails conta.seguranca: pendente, suprimida
+```
+
+Quem não tem aal2 não forja a linha. Quem tem fator e entra com ele grava, pela Data API, um "segundo fator cadastrado" falso por sessão, com aviso a si mesmo (o e-mail tem a janela de 10 minutos). Está declarado no cabeçalho da migração e na PEND-218; baixo, porque o aviso só vai à própria pessoa, mas a trilha de N3 passa a ter linha que não aconteceu.
+
+**6. Em parte.** O teto de 50 códigos por dia existe (`LIMITES.segundoFatorDia`, `lib/casos-de-uso/autenticacao/verificar-segundo-fator.ts:26` e `:27`), e o acerto não o zera. Não há bloqueio crescente, aviso à pessoa ou à administração nem linha na trilha do estouro (só o log `autenticacao.segundo_fator_limitado`). Ver N2.
+
+**7. Em parte.** Corrigidos: a chave em grupos de quatro (só na tela; o botão copia sem espaços), o exemplo `000 000`, a ajuda "O código muda a cada 30 segundos.", a nota como legenda com ícone, os títulos dos passos em `t-corpo-g-forte`, e as divergências 9 a 11 (caixa da política na TELA-006, QR claro no escuro, "Começar"). Ver N3 e N5.
+
+**8. Corrigido.** `registrar_aceite_da_politica` grava IP nulo (`20261218100200_...sql:79` e `:80`); a sonda chamou com `p_ip` `198.51.100.1` e a trilha ficou com `ip=null`. A versão da política segue na PEND-213; `concluir_definicao_de_senha` e `registrar_evento_de_acesso` ainda gravam o `p_ip` de quem chama (PEND-219).
+
+**9. Em parte.** A leitura está certa: `ler_meu_convite` só diz `primeiro_administrador` para a origem `seed` (`20261218100200_...sql:38` a `:41`; sonda: administrador de origem `convite` lê `false`; CNV03c). A escrita não acompanhou: `concluir_definicao_de_senha` conclui o bootstrap para qualquer administrador com o motivo `convite` (`20261218100100_...sql:101` a `:104`). RPC direto, administrador de origem `convite`, com o aceite e o link recente, `bootstrap_concluido_em` nulo:
+
+```
+ler_meu_convite.primeiro_administrador: false
+concluir_definicao_de_senha('convite'): true   (bootstrap concluído)
+```
+
+A tela diz que ela não é a primeira, e o banco a registra como quem concluiu o bootstrap. Baixo: só acontece com um administrador convidado antes do aceite do `seed`.
+
+**10. Em parte.** Corrigidos: o TSDoc das páginas (`app/(acesso)/aceitar-convite/page.tsx:3`, `app/(acesso)/configurar-segundo-fator/page.tsx:2` e `:3`), o desvio 8, a tabela de barreiras da seção 13 (com a TELA-008, a TELA-004 e as Provas 31 a 33) e a emenda da ADR 0044 (`invite` ou `recovery`), registrada em `836b36e`. Restam:
+
+- A spec ainda chama a ADR de proposta e a emenda de "proposta no relatório", embora as duas estejam registradas: `specs/0019-convite-segundo-fator-e-limites-de-entrada.md:113` ("a emenda vai proposta no relatório da 0.18.1"), `:165` e a questão 2 (`:198`, "a ADR 0044 proposta").
+- `AGENTS.md:135` ainda diz que o portão de `/aceitar-convite` é "`invite` recente no `amr`"; o código e a emenda aceitam `invite` ou `recovery` (a armadilha seguinte, sobre `senhaSoPeloConvite`, já diz os dois).
+
+### 5.4 Achados novos
+
+| N | Severidade | Achado |
+| --- | --- | --- |
+| N1 | Baixa | O aceite da política é gravável com a sessão de convite vencida |
+| N2 | Baixa | O teto do dia prende a dona por 24 horas depois do ataque, sem desbloqueio |
+| N3 | Baixa | `sm:flex-row` é classe morta: "Copiar chave" nunca fica ao lado da chave |
+| N4 | Baixa | O campo do código é limpo depois do erro; os quadros mantêm o valor |
+| N5 | Baixa | O e-mail travado da TELA-005 e da TELA-006 não tem a aparência de travado dos quadros |
+
+**N1 (baixa): o aceite da política é gravável com a sessão de convite vencida.** `public.registrar_aceite_da_politica` (`20261218100200_...sql:52` a `:83`) confere a sessão, a troca pendente e a origem, mas não o link recente, e devolve `true` sem gravar quando a linha já existe. RPC direto com o `invite` de 30 dias: `registrar_aceite_da_politica -> true`, trilha `politica_aceita/ip=null`. Quem acha a sessão abandonada grava o consentimento no lugar da pessoa; quando ela aceitar de verdade, nada é gravado, e a única prova do consentimento da LGPD é a linha da sessão abandonada. A senha continua barrada (achado 1). Correção sugerida: a mesma janela do `amr` de `concluir_definicao_de_senha` também no aceite, com verificação no CNV e prova.
+
+**N2 (baixa): o teto do dia prende a dona por 24 horas depois do ataque.** As duas chaves do código usam `permitir`, que conta também a tentativa barrada (`verificar-segundo-fator.ts:26` e `:27`). Sonda: 50 tentativas semeadas, o Marcos com o código certo recebe "Muitas tentativas hoje..." e o contador vai a 51. Quem tem a senha mantém a dona fora do segundo fator enquanto insistir, e ela fica fora por até 24 horas depois da última tentativa (antes da 0.18.1, 15 minutos). Não há desbloqueio pela administração nem passo no `docs/manutencao.md` (`git grep segundo_fator_dia` só acha o caso de uso). Correção sugerida: a chave do dia com a reserva que não conta o excedente (como `login_falha_ip`), aviso à pessoa e à administração no estouro, e um desbloqueio administrativo com trilha.
+
+**N3 (baixa): classe morta na TELA-007.** `components/acesso/formulario-cadastro-fator.tsx:90` usa `sm:flex-row sm:items-center sm:gap-4`, mas `app/globals.css:373` zera a quebra `sm` (`--breakpoint-sm: initial`); a captura de 1280 mostra "Copiar chave" abaixo da chave, e o quadro 73:10009 (e 73:10098, 73:10182) a põe ao lado. O teste de tema não pega classe responsiva sem quebra. Correção sugerida: `md:` e uma verificação de que nenhum `sm:` sobra no código.
+
+**N4 (baixa): o código digitado some depois do erro.** `formulario-cadastro-fator.tsx:58` a `:62` esvazia o campo e devolve o foco; os quadros de erro 73:10182 e 73:10274 mantêm `418 207` no campo com a mensagem abaixo. Esvaziar ajuda quem digita o código novo, mas é divergência não declarada: declarar na seção 8 ou seguir o quadro.
+
+**N5 (baixa): e-mail travado sem a aparência de travado.** O campo é `disabled readOnly` (`components/acesso/formulario-aceitar-convite.tsx:51`), mas a 360 aparece com fundo branco e rótulo escuro, igual aos campos editáveis; os quadros 33:827 e 33:1000 o desenham com fundo cinza e rótulo e texto apagados. A ajuda ("O e-mail vem do convite e não pode ser trocado aqui.") avisa, e o axe não acusa. Correção sugerida: o estado `:disabled` do `.controle` com os tokens do handoff.
+
+Informativo: depois do "Começar", o foco vai ao campo do código (passo 3); quem usa leitor de tela começa depois do QR e da chave. É o mesmo comportamento da 0.18.0 e não há quadro de foco; fica a anotação para a revisão humana.
+
+### 5.5 Fidelidade: os sete quadros que faltavam
+
+| Quadro | Tela | Conferência |
+| --- | --- | --- |
+| 33:827 | TELA-005, 360 | Título, apoio, ajuda do e-mail, placeholders, regra, caixa, botão e link no rodapé iguais. Divergem: o link "Ler a política de privacidade" fora do rótulo (desvio 3) e o e-mail sem o visual de travado (N5) |
+| 33:886 | Convite inválido, 360 | Ícone, título, texto, "Voltar para o login" e o link da política no rodapé iguais |
+| 33:1000 | TELA-006, 360 | Título, apoio, ajuda do e-mail, faixa "Recomendado..." com o fechar, caixa "Ativar a verificação em duas etapas agora" marcada e o botão "Criar senha e continuar" iguais. Divergem: a caixa e o link da política (divergência 9, P-268) e o e-mail (N5) |
+| 73:10098 | TELA-007, 1280 escuro | Passos, chave em grupos, exemplo, ajuda, botão, legenda e "Sair e voltar para o login" iguais. Divergem: o QR claro (divergência 10, P-269), o "Começar" antes (divergência 11, P-270), "Copiar chave" abaixo (N3) e o apoio sem o nome da instalação (divergência 7) |
+| 117:47950 | TELA-007, 360 claro | Igual, salvo o "Começar" e o apoio; a 360 "Copiar chave" fica abaixo da chave também no quadro |
+| 73:10182 | TELA-007 com erro, 1280 | Mensagem "Código incorreto ou vencido..." com ícone, borda de erro e posição iguais; o campo vazio diverge (N4); "Copiar chave" abaixo (N3) |
+| 73:10274 | TELA-007 com erro, 360 | Como o 73:10182, salvo "Copiar chave", que fica abaixo também no quadro |
+
+### 5.6 Acessibilidade e CSP
+
+Sonda própria em 320, 360 e 1280 px, claro e escuro (42 páginas): convite, primeiro administrador, convite inválido, cadastro do fator no início, com o QR depois do "Começar" e com o erro do código, e `/confirmar-acesso` com `type=invite`. Em todas: axe sem violação, rolagem lateral 0, nenhuma violação de CSP. Foco inicial na senha (convite e primeiro administrador) e no "Começar" (cadastro); depois do "Começar" e do erro, no código. As caixas de seleção medem 20 por 20, dentro do rótulo `label.opcao` (o alvo), como na 0.18.0.
+
+### 5.7 Condições
+
+- Nada impede a prévia.
+- Antes do portão de release: N1 e N2 corrigidos ou como pendência com dono; a escolha do limite por IP (achado 3) confirmada pelo PO e pelo cliente; a conclusão do bootstrap só pela origem `seed` (achado 9) ou registrada como decisão.
+- Baixas de tela (N3 a N5) e a documentação do achado 10 na próxima correção.
+
+### 5.8 Comandos para repetir
+
+```bash
+npm ci && npm test
+NODE_PATH=/opt/node-tools/node_modules npm run test:e2e
+npm run db:ensaio && npm run db:ensaio:regressao
+# RPC direto: banco com qa/banco/stubs.sql, as migrações e qa/banco/helpers.sql; claims com
+#   select set_config('request.jwt.claims', json_build_object('sub', <uuid>, 'role', 'authenticated', 'aal', 'aal1',
+#     'amr', json_build_array(json_build_object('method', 'invite', 'timestamp', extract(epoch from now())::bigint - 2592000)))::text, false);
+#   set role authenticated; select public.registrar_aceite_da_politica(); select public.concluir_definicao_de_senha('convite');
+# Reserva em paralelo: 40 psql ao mesmo tempo com
+#   select * from privado.reservar_tentativa_de_limite('segundo_fator:sonda', 900, 10, true)  -> exatamente 10 com cabe
+# Rajada pelo app: duas instâncias next start no mesmo banco, 95 linhas login_falha_ip:<ip> semeadas,
+#   40 logins errados em paralelo com x-vercel-forwarded-for -> 5 chegam ao Auth, contador 100
+```
