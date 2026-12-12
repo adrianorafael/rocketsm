@@ -6,6 +6,8 @@ Quem executa: o operador, no terminal dele, com acesso ao painel do Supabase e d
 
 Tudo o que depende do projeto real e não foi conferido num projeto está marcado **a verificar**, com a pendência.
 
+**Ambiente limpo (0.19.1, R0020-04).** O `node --env-file` não sobrescreve variável já exportada no shell: um `POSTGRES_URL_NON_POOLING` de outra instalação no terminal do operador venceria o arquivo. Por isso todo comando deste runbook roda com `env -i PATH="$PATH" HOME="$HOME"`, que começa de um ambiente vazio. Os dois scripts também releem os arquivos de `--env-file` e recusam (saída 1, só com o nome) variável do processo com valor diferente do arquivo, e recusam Auth e Postgres de projetos diferentes (o ref do projeto em `NEXT_PUBLIC_SUPABASE_URL` contra o host `db.<ref>.supabase.co` ou o usuário `<papel>.<ref>` do pooler; as duas formas estão **a verificar** num projeto, PEND-235; fora delas, a linha "Postgres: a verificar" sai no terminal e nada é recusado).
+
 ## 0. Antes de começar
 
 | Item | Onde |
@@ -80,64 +82,111 @@ Implantar a versão pela Vercel (RB-01 se o build quebrar). A primeira implanta�
 
 Só leitura: conecta pela `POSTGRES_URL` (o papel que o app usa), numa transação `read only`, sem executar função do FeedSM, e não imprime valor nenhum.
 
-1. Criar, na pasta do passo 0, um arquivo `conferir.env` com `POSTGRES_URL`, `NEXT_PUBLIC_SITE_URL` e `FEEDSM_PERMITE_DEMO` da instalação, copiados do painel do Supabase e da Vercel direto para o arquivo (sem chat, sem terminal com eco); `chmod 600`.
+1. Criar, na pasta do passo 0, um arquivo `conferir.env` com `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SITE_URL` e `FEEDSM_PERMITE_DEMO` da instalação, copiados do painel do Supabase e da Vercel direto para o arquivo (sem chat, sem terminal com eco); `chmod 600`. Ele fica até o fim do passo 9 (a conferência roda de novo no passo 9.6).
 2. Rodar da raiz do repositório:
 
 ```bash
-node --env-file=$HOME/feedsm-provisionamento/<slug>/conferir.env scripts/provisionar/conferir-instalacao.ts
+env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/conferir.env \
+  scripts/provisionar/conferir-instalacao.ts
 ```
+
+A primeira linha diz se a `POSTGRES_URL` é do mesmo projeto da `NEXT_PUBLIC_SUPABASE_URL` (ref conferido) ou "a verificar"; de projetos diferentes, a conferência recusa antes de conectar.
+
+Neste passo, antes do seed, o item `instalacao.permite_demo` sempre falha numa instalação de cliente (o banco nasce com `true`, a variável é `false`): é esperado, e a saída é 1 só por ele. O seed do passo 8 alinha o espelho, e a conferência do passo 9.6 precisa sair com 0.
 
 | Item automático | Falha quando |
 | --- | --- |
-| Funções que a conexão direta chama (`FUNCOES_DA_CONEXAO_DIRETA`, PEND-216) | O papel da `POSTGRES_URL` não executa alguma delas (sai o nome) |
-| `public.eventos_limite`: select, insert e delete | Falta um dos três grants (o login falharia fechado) |
+| Funções que a conexão direta chama (`FUNCOES_DA_CONEXAO_DIRETA`, PEND-216) | O papel da `POSTGRES_URL` não executa alguma delas (sai o nome) ou não tem USAGE no schema `privado` (o EXECUTE sozinho não basta: "permission denied for schema"; 0.19.1, R0020-02) |
+| `public.eventos_limite`: select, insert e delete | Falta um dos três grants ou o USAGE no schema `public` (o login falharia fechado) |
 | Extensões | Falta `pgcrypto`; sem `unaccent` ou `pg_cron`, a verificar |
 | Papel `feedsm_integracao` | Ausente, sem login ou com BYPASSRLS (passo 3) |
 | Gancho executável por `supabase_auth_admin` | Sem o grant; ligar o gancho continua manual (passo 4) |
 | Última migração | A aplicada é diferente da do repositório; sem leitura de `supabase_migrations.schema_migrations`, a verificar (confira com `npm run db:status`) |
 | `instalacao.permite_demo` | Diferente de `FEEDSM_PERMITE_DEMO`: rode o seed (passo 8) |
-| Primeiro administrador do seed | Informativo: "ainda não criado", "criado, primeiro acesso pendente" ou "primeiro acesso concluído" |
+| Primeiro administrador do seed | Informativo: "ainda não criado", "criado, primeiro acesso pendente", "primeiro acesso concluído" ou, sem leitura de `instalacao`, `perfis` ou `papeis_usuario` pelo papel, "a verificar" |
 
-Saída 0: nenhum item automático falhou. Saída 1: algum falhou, ou faltou variável (sai o nome, nunca o valor). Os itens manuais do passo 4 saem no fim, com os valores esperados da instalação. A leitura de `schema_migrations` e os grants do papel da `POSTGRES_URL` num projeto (Marketplace) estão **a verificar** (PEND-235 proposta). Depois, apagar `conferir.env`.
+Saída 0: nenhum item automático falhou. Saída 1: algum falhou, ou faltou variável (sai o nome, nunca o valor). Os itens manuais do passo 4 saem no fim, com os valores esperados da instalação. A leitura de `schema_migrations` e os grants do papel da `POSTGRES_URL` num projeto (Marketplace) estão **a verificar** (PEND-235 proposta). O `conferir.env` só é apagado no fim do passo 9.
 
 ## 8. Primeiro administrador (`npm run db:seed`, PV-08)
 
 O seed cria a conta no Auth sem mandar e-mail, grava o perfil `seed` com a troca de senha pendente e o papel `administrador`, e escreve o link do primeiro acesso num arquivo novo. Não existe senha inicial (P-026, ADR 0019).
 
-1. Na pasta do passo 0, criar `seed.env` (`chmod 600`) com: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `POSTGRES_URL_NON_POOLING` (a conexão do dono, porta 5432), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL`, `ADMIN_NOME` e `VERCEL_ENV=production`. As variáveis Sensitive da Vercel não voltam pelo `vercel env pull` (a verificar, provisionamento-por-empresa.md, seção 8): copiar do painel do Supabase direto para o arquivo.
+1. Na pasta do passo 0, criar `seed.env` (`chmod 600`) com: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `POSTGRES_URL_NON_POOLING` (a conexão do dono, porta 5432; obrigatória desde a 0.19.1, sem recuo para a `POSTGRES_URL`, P-286), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL`, `ADMIN_NOME` e `VERCEL_ENV=production`. As variáveis Sensitive da Vercel não voltam pelo `vercel env pull` (a verificar, provisionamento-por-empresa.md, seção 8): copiar do painel do Supabase direto para o arquivo.
 2. Rodar da raiz do repositório:
 
 ```bash
-node --env-file=$HOME/feedsm-provisionamento/<slug>/seed.env scripts/seed.ts \
+env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/seed.env scripts/seed.ts \
   --link-em $HOME/feedsm-provisionamento/<slug>/link-primeiro-acesso.txt
 ```
 
-3. Ler a saída. O terminal mostra o host do projeto e o `VERCEL_ENV`, nunca chave, e-mail ou link. Falha mostra só um código curto (do Postgres ou do Auth).
+3. Ler a saída. As duas primeiras linhas saem antes de qualquer escrita: o host do projeto do Auth com o `VERCEL_ENV`, e se o Postgres é do mesmo projeto (ref conferido) ou "a verificar". Se o projeto não é o do inventário, interrompa (Ctrl+C) antes de qualquer outra linha. O terminal nunca mostra chave, e-mail, host do Postgres ou link. Falha mostra só um código curto (do Postgres ou do Auth).
 
 | Saída | Significado | O que fazer |
 | --- | --- | --- |
 | "Primeiro administrador criado" (0) | Conta, perfil e papel gravados; link no arquivo | Passo 9 |
-| "Nada alterado: o primeiro administrador já foi criado e ainda não definiu a senha" (0) | Segunda execução | Link perdido ou vencido: rode de novo com `--reenviar-convite` e um arquivo novo |
-| "Link novo gerado" (0) | Com `--reenviar-convite`: link de `recovery`, que também leva à TELA-006 | Passo 9 com o arquivo novo; o anterior não serve mais (a verificar, PEND-235) |
+| "Nada alterado: o primeiro administrador já foi criado e ainda não definiu a senha" (0) | Segunda execução | Link vencido: rode de novo com `--reenviar-convite` e um arquivo novo. Link perdido: "Link perdido ou vazado", abaixo |
+| "Link novo gerado" (0) | Com `--reenviar-convite`: link de `recovery`, que também leva à TELA-006 | Passo 9 com o arquivo novo. O link anterior pode continuar valendo até o novo ser usado (a verificar, PEND-235): entregue e faça usar na hora |
 | "Conta criada numa tentativa anterior retomada" (0) | O Auth criou a conta e o banco falhou antes; só a conta criada pelo seed é retomada | Passo 9 |
 | "Nada alterado: a conta de ADMIN_EMAIL já existe" (0) | O e-mail é de uma conta de outra origem; o seed nunca promove | Use outro e-mail, ou promova pelo painel depois do primeiro administrador |
 | "Nada alterado: a instalação já concluiu o primeiro acesso" (0) | Bootstrap concluído | Nada; novos administradores pelo painel |
 | "Instalação já tem administrador" (1) | Bootstrap concluído ou outro administrador ativo | Novos administradores pelo painel. Todos sem acesso: recuperação de emergência (PEND-236 proposta, ainda sem comando) |
-| "Recusado: ADMIN_EMAIL tem conta no Auth sem perfil que não foi criada pelo seed" (1) | Conta criada à mão ou por outro caminho | Apague a conta no painel do Auth se ela não for usada, ou use outro e-mail |
-| "Falta --link-em" ou caminho recusado (1) | Arquivo ausente, já existente, dentro do repositório ou numa pasta que não existe | Corrija o caminho; nada mudou no Auth nem no banco |
+| "Recusado: ADMIN_EMAIL tem conta no Auth sem perfil que não foi criada pelo seed" (1) | Conta criada à mão, pelo cadastro aberto ou por outro caminho, ou conta do seed que ficou sem a marca numa tentativa que falhou | "Conta órfã no Auth", abaixo, ou use outro e-mail |
+| "Falta --link-em" ou caminho recusado (1) | Arquivo ausente, já existente, dentro do repositório ou numa pasta que não existe | Corrija o caminho; nada mudou no Auth nem no perfil (o espelho `permite_demo` foi alinhado, como em toda execução) |
+| "Seed recusado: ... o valor exportado no shell é diferente do arquivo" (1) | Uma variável do terminal venceria o `seed.env` | Rode com `env -i`, como no comando acima |
+| "Seed recusado: ... projetos diferentes do Supabase" (1) | `NEXT_PUBLIC_SUPABASE_URL` e `POSTGRES_URL_NON_POOLING` de instalações diferentes | Corrija o `seed.env` pelo inventário; nada foi lido nem gravado |
+| "Falhou ao marcar a conta como do seed" ou "Falhou (42501) ... ficou órfã" (1) | O Auth criou a conta e a marca ou o perfil não foi gravado (no 42501, outro seed ou outro administrador chegou antes) | "Conta órfã no Auth", abaixo |
+| "Falhou ao gravar o arquivo do link ... depois de gravar o perfil" (1) | O perfil existe, o link não foi entregue (disco cheio, por exemplo) | Rode de novo com `--reenviar-convite` e um arquivo novo |
+| "Falhou no Auth (conta_diferente)" (1) | Na retomada ou no reenvio, o Auth devolveu outra conta com o mesmo e-mail (0.19.1, R0020-09) | Nada gravado; confira no painel do Auth as contas com o e-mail de `ADMIN_EMAIL` e apague a que não for a do seed |
 | "Estado do banco num formato inesperado" ou "sem a linha da instalação" (1) | Migrações faltando | Passo 2 |
-| Código curto (1) | Falha do Auth ou do banco; o arquivo do link foi apagado | RB-14 para o Auth; rode de novo depois de corrigir (a retomada cobre a conta já criada) |
+| Código curto (1) | Falha do Auth ou do banco; o arquivo do link foi apagado | RB-14 para o Auth; rode de novo depois de corrigir (a retomada cobre a conta já criada e marcada) |
 
-A barreira mora no banco: `privado.provisionar_primeiro_administrador` recusa conta que o seed não criou, perfil existente, outro administrador ativo e bootstrap concluído também para quem chama a função à mão com a conexão do dono. O `generateLink` não mandar e-mail está conferido só na referência da API e está **a verificar** num projeto, junto com o metadado `feedsm_origem` em `raw_user_meta_data` e a senha vazia da convidada (PEND-235 proposta).
+A barreira mora no banco: `privado.provisionar_primeiro_administrador` recusa conta que o seed não criou, perfil existente, outro administrador ativo, bootstrap concluído e transação fora de READ COMMITTED (0.19.1) também para quem chama a função à mão com a conexão do dono. A conta "criada pelo seed" é a que tem a marca que só o servidor grava (`app_metadata.feedsm_origem = 'seed'`, pelo `updateUserById` logo depois do `generateLink`), foi convidada (`invited_at`), nunca entrou e não tem senha; o metadado de usuário não decide nada, porque a pessoa o grava pelo cadastro aberto (0.19.1, R0020-01). O `generateLink` não mandar e-mail está conferido só na referência da API e está **a verificar** num projeto, junto com o `invited_at` preenchido pelo convite, a marca em `raw_app_meta_data` (se o Auth junta a chave às de `provider`) e a senha vazia da convidada (PEND-235 proposta).
+
+### Conta órfã no Auth
+
+Uma conta do Auth com o e-mail de `ADMIN_EMAIL` e sem perfil, que o seed não retoma: criada à mão ou pelo cadastro aberto, ou criada pelo seed numa tentativa que falhou entre o `generateLink` e a marca, ou que perdeu a corrida para outro seed. Ela não tem perfil, então o `on delete restrict` de `perfis` não a segura.
+
+1. No painel do Supabase da instalação (Authentication, Users), procurar o e-mail de `ADMIN_EMAIL` e conferir que a conta não tem perfil: com `psql` na conexão do dono, `select count(*) from public.perfis where id = '<uuid da conta>';` devolve 0.
+2. Se a conta nunca entrou ("Last signed in" vazio), apagá-la no painel. Se entrou, trate como incidente (alguém usou o cadastro aberto com o e-mail da administradora): RB-09 antes de seguir, e confira que o cadastro aberto está desligado (passo 4).
+3. Rodar o seed de novo (passo 8.2), com um arquivo novo.
+
+### Link perdido ou vazado
+
+Link perdido é tratado como vazado até prova em contrário (0.19.1, R0020-05). O link é a chave da conta de administrador até a pessoa definir a senha, e o reenvio não o revoga de forma conferível: o token do convite e o da recuperação são guardados separados no Auth, e o de convite pode continuar valendo até a pessoa usar o novo (**a verificar**, PEND-235). Quem usar primeiro fica com a conta.
+
+1. Conferir se o primeiro acesso já foi usado, com `psql` na conexão do dono:
+
+```sql
+select p.troca_de_senha_pendente, p.ativo
+from public.perfis p
+join public.papeis_usuario pu on pu.usuario_id = p.id and pu.papel = 'administrador'
+where p.origem = 'seed';
+
+select criado_em, acao from public.auditoria
+where acao = 'politica_aceita' order by criado_em desc limit 5;
+```
+
+2. Ainda pendente (`troca_de_senha_pendente = true`, nenhum `politica_aceita`): combinar com a pessoa um horário, rodar o passo 8 com `--reenviar-convite` e um arquivo novo, entregar e pedir que ela use o link na hora, até criar a senha e cadastrar o segundo fator.
+3. Logo depois, confirmar com a pessoa, pelo contato combinado, que ela entra com a senha que criou e com o código do aplicativo dela, e que a trilha tem um único `politica_aceita`, no horário em que ela usou o link.
+4. Já usado por outra pessoa (a troca não está mais pendente e a administradora não criou a senha, ou há um `politica_aceita` que ela não reconhece): administrador comprometido, RB-09, antes de qualquer outro passo.
+5. **A verificar** num projeto (PEND-235): se o link de `recovery` usado invalida o de `invite` da mesma conta; se banir a conta pelo Auth Admin (`ban_duration`) impede a troca do link no `/confirmar-acesso`. Enquanto não for conferido, o caminho é o dos itens 2 e 3, com o menor intervalo possível.
 
 ## 9. Entrega do link e primeiro acesso
 
 1. O arquivo `link-primeiro-acesso.txt` tem modo 0600 e o link de uso único `<site>/confirmar-acesso?token_hash=...&type=invite` (ou `recovery`). Ele é a chave da conta de administrador até a pessoa definir a senha.
 2. Entregar o link à pessoa de `ADMIN_EMAIL` por canal seguro, combinado com ela (mensagem cifrada ou o gerenciador de senhas da empresa); nunca por e-mail sem cifra, chat aberto ou ticket.
-3. Apagar o arquivo (`rm`) e o `seed.env` assim que a entrega for confirmada.
+3. Apagar o arquivo do link (`rm`) assim que a entrega for confirmada. O `seed.env` e o `conferir.env` ficam até o item 6 (um reenvio volta ao passo 8).
 4. A pessoa abre o link, clica em "Continuar" (`/confirmar-acesso`), aceita a política, cria a senha na TELA-006 (`/aceitar-convite`) e cadastra o segundo fator. A conclusão grava `instalacao.bootstrap_concluido_em` (só a conta `seed` conclui, 0.18.2).
 5. Até existir o segundo administrador, só a primeira administradora libera o segundo fator dos outros, e ninguém na instalação libera o dela: se ela ficar bloqueada no segundo fator (teto do dia), siga o RB-15, "Quando a pessoa bloqueada é o único administrador ativo" (esperar a janela de 24 horas, ou o desbloqueio pelo operador com `privado.desbloquear_segundo_fator_pelo_operador` e trilha, PEND-150). Por isso o segundo administrador vem logo depois do primeiro acesso (RN-548).
-6. No mesmo dia, conferir: `npm run instalacao:conferir` mostra "primeiro acesso concluído", e o checklist de go-live não mostra mais o bootstrap aberto. Se o link venceu ou foi perdido, volte ao passo 8 com `--reenviar-convite`.
+6. No mesmo dia, conferir com o `conferir.env` desta instalação (nunca `npm run instalacao:conferir`, que lê o `.env.local` do repositório):
+
+```bash
+env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/conferir.env \
+  scripts/provisionar/conferir-instalacao.ts
+```
+
+   A saída precisa ser 0, com "primeiro acesso concluído", e o checklist de go-live não pode mostrar mais o bootstrap aberto. Se o link venceu, volte ao passo 8 com `--reenviar-convite`; se foi perdido, "Link perdido ou vazado" no passo 8.
+7. Só então apagar o `seed.env` e o `conferir.env` (`rm`).
 
 ## 10. Go-live
 
@@ -151,7 +200,7 @@ A barreira mora no banco: `privado.provisionar_primeiro_administrador` recusa co
 | --- | --- |
 | PEND-060 | Comportamento real do Auth (reenvio, `email_exists`, gatilho em `auth.users`) |
 | PEND-203 | Modelos de e-mail com `token_hash` conferidos num projeto |
-| PEND-235 (proposta) | `generateLink` sem e-mail, metadado do seed, senha vazia, `recovery` de conta não confirmada, `schema_migrations` e grants num projeto |
+| PEND-235 (proposta) | `generateLink` sem e-mail, `invited_at` do convite, marca do seed em `raw_app_meta_data`, senha vazia, `recovery` de conta não confirmada (e se ele invalida o `invite`), formas do host e do usuário do Postgres com o ref, `schema_migrations` e grants num projeto |
 | PEND-236 (proposta) | Recuperação de emergência (`--recuperar-acesso`, RN-549) |
 | PEND-238 (proposta) | Conferir a configuração do Auth sem passo manual |
 | PEND-239 (proposta) | Validade do link do primeiro acesso |

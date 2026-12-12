@@ -22,6 +22,29 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.19.1] - 2026-12-12
+
+Correções da revisão de segurança e operação da spec 0020 (`docs/09-seguranca/revisao-spec-0020.md`, R0020-01 a R0020-12; PEND-241 a PEND-250; spec 0020, seção 15). Três migrações novas, só com cópias inteiras de funções de `privado` sem grant para a sessão, de aplicação instantânea e compatíveis com o código 0.19.0, exceto que o seed 0.19.0 (sem a marca em `app_metadata`) passa a ser recusado no banco, falhando fechado (nenhuma instalação foi provisionada com ele). Nenhuma tela nova e nenhuma dependência nova.
+
+### Segurança
+- A conta "criada pelo seed" deixa de ser reconhecida pelo metadado de usuário, que a própria pessoa grava pelo cadastro aberto (R0020-01): o seed grava `app_metadata.feedsm_origem = 'seed'` por `auth.admin.updateUserById` logo depois do `generateLink`, e `privado.conta_criada_pelo_seed` (migração `20261219100200`) exige essa marca, `invited_at` preenchido, nenhuma entrada (`last_sign_in_at` vazio) e senha vazia. A conta que ficou sem a marca não é retomada.
+- `privado.provisionar_primeiro_administrador` recusa (25000) fora de READ COMMITTED, onde a trava da instalação não põe dois seeds em série (R0020-06; migração `20261219100300`).
+- O desbloqueio do segundo fator pelo operador avisa a pessoa no app e por e-mail (`conta.seguranca`, R0020-12; migração `20261219100400`).
+- O seed e a conferência recusam variável exportada no shell com valor diferente do arquivo de `--env-file` e Auth e Postgres de projetos diferentes pelo ref (R0020-04, `scripts/provisionar/ambiente.ts`); o seed mostra o projeto antes de qualquer escrita e exige a `POSTGRES_URL_NON_POOLING` (sem recuo para a `POSTGRES_URL`, P-286).
+- Na retomada e no reenvio, a conta devolvida pelo `generateLink` precisa ser a do estado (R0020-09).
+
+### Corrigido
+- O seed e a conferência saíam com 0 sem fazer nada quando o caminho do repositório tinha espaço, acento ou symlink: a guarda de execução direta é `import.meta.main` (R0020-03).
+- A conferência aprovava as funções de `privado` sem o USAGE no schema (R0020-02) e dizia "ainda não criado" quando o papel não lia `perfis` (R0020-10).
+- Mensagens do seed: o espelho é alinhado mesmo com o arquivo do link recusado (R0020-07); a falha diz se a conta ficou órfã no Auth, se o perfil já foi gravado (use `--reenviar-convite`) ou se a retomada resolve (R0020-08); o reenvio avisa que o link anterior pode continuar valendo (R0020-05).
+- Runbook `docs/provisionamento.md`: comandos com `env -i`; a conferência do passo 7 com a `NEXT_PUBLIC_SUPABASE_URL` e o aviso de que o item do espelho falha até o seed; `seed.env` e `conferir.env` apagados só no fim do passo 9; o passo 9.6 com o arquivo certo; procedimentos "Conta órfã no Auth" e "Link perdido ou vazado" (R0020-04, R0020-05, R0020-10). RB-15: a consulta de diagnóstico lista o desbloqueio pelo operador e a verificação inclui o aviso (R0020-11, R0020-12). Divergências 2 e 3 da spec 0020 corrigidas.
+
+### Evidências
+- Testes unitários: 84 arquivos, 1646 testes, cobertura de 100% em linhas, ramos, funções e instruções.
+- Ensaio do banco: 2309 verificações (8 novas em `qa/banco/provisionamento.sql`: PRV01e, PRV02h a PRV02k, PRV10a, PRV10b e PRV09g; PRV09c passa a rodar sem nenhum outro administrador ativo), 0 falhas.
+- Provas de regressão: 47, todas pegam o furo. As Provas 39 a 43 tiram a guarda também das cópias novas; a 44 remove `20261219100200` (falham PRV01e e PRV02h a PRV02k), a 45 remove `20261219100300` (PRV10a e PRV10b), a 46 tira a recusa de quem não é administrador do desbloqueio pelo operador (PRV09c) e a 47 remove `20261219100400` (PRV09g).
+- A verificar num projeto (PEND-235, acréscimo): `invited_at` pelo convite, a marca em `raw_app_meta_data` junto das chaves de `provider`, o OTP e o cadastro aberto sem `invited_at`, se o `recovery` usado invalida o `invite`, as formas do host e do usuário do Postgres com o ref.
+
 ## [0.19.0] - 2026-12-12
 
 Provisionamento de uma instalação e primeiro administrador (spec 0020; PEND-210, PEND-096, PEND-216 e PEND-203). Também fecha (proposto) a PEND-150. Duas migrações novas e aditivas, só com funções novas (o `delete` de `public.eventos_limite` fica dentro da função do desbloqueio, como na 0.18.2), compatíveis com a 0.18.2 e de aplicação instantânea. Nenhuma tela nova e nenhuma dependência nova.

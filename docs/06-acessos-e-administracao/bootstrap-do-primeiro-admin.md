@@ -18,12 +18,13 @@ sequenceDiagram
   participant Adm as Primeiro administrador
   participant App as FeedSM
   Op->>BD: supabase db push --remote=<ref> (tabelas e a linha única de instalacao)
-  Op->>Seed: node --env-file=<seed.env fora do repositório> scripts/seed.ts --link-em <arquivo>
+  Op->>Seed: env -i ... node --env-file=<seed.env fora do repositório> scripts/seed.ts --link-em <arquivo>
   Seed->>BD: privado.estado_do_provisionamento(ADMIN_EMAIL)
   Seed->>BD: privado.sincronizar_permite_demo(FEEDSM_PERMITE_DEMO)
   alt instalação livre
     Seed->>Seed: abre o arquivo novo (O_EXCL, 0600)
     Seed->>Auth: auth.admin.generateLink(invite, data.feedsm_origem = 'seed'), sem e-mail
+    Seed->>Auth: auth.admin.updateUserById(conta, app_metadata.feedsm_origem = 'seed')
     Seed->>BD: privado.provisionar_primeiro_administrador(conta, nome)
     Seed->>Op: arquivo com <site>/confirmar-acesso?token_hash=...&type=invite
   else conta ou administrador já existe
@@ -43,14 +44,14 @@ sequenceDiagram
 
 | Passo | Detalhe |
 | --- | --- |
-| 1. Validar variáveis | Esquema Zod próprio do seed: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL` (para montar o link), `POSTGRES_URL_NON_POOLING` (ou `POSTGRES_URL`), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL` (e-mail válido), `ADMIN_NOME` (1 a 120, padrão "Administrador"), `VERCEL_ENV` (opcional) e a flag `--link-em <arquivo>`. Faltou ou é inválida: lista o que falta, sem imprimir valores, e sai com código 1. Não existe senha de administrador em variável. |
+| 1. Validar variáveis | Esquema Zod próprio do seed: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL` (para montar o link), `POSTGRES_URL_NON_POOLING` (só ela desde a 0.19.1), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL` (e-mail válido), `ADMIN_NOME` (1 a 120, padrão "Administrador"), `VERCEL_ENV` (opcional) e a flag `--link-em <arquivo>`. Faltou ou é inválida, variável do shell diferente do arquivo de `--env-file`, ou Auth e Postgres de projetos diferentes pelo ref (0.19.1): lista o problema, sem imprimir valores, e sai com código 1. Não existe senha de administrador em variável. |
 | 2. Ler o estado e alinhar o espelho | `privado.estado_do_provisionamento(ADMIN_EMAIL)` antes do Auth (instalação, bootstrap, conta, perfil, outros administradores) e `privado.sincronizar_permite_demo(FEEDSM_PERMITE_DEMO)` (spec 0020, PEND-096). O seed não manda e-mail, então não depende do SMTP; o primeiro acesso depois do link sim (modelos e SMTP, `docs/provisionamento.md`, passo 4). |
 | 3. Decidir | Conta, perfil ou administrador existente: "Nada alterado" (0) ou recusa (1), conforme RN-549; nada é chamado no Auth. |
-| 4. Gerar o link | Abre o arquivo de `--link-em` (novo, 0600, fora do repositório) e chama `auth.admin.generateLink({ type: 'invite', email, options: { data: { nome, feedsm_origem: 'seed' }, redirectTo: <site>/confirmar-acesso } })`, que cria a conta sem senha e não manda e-mail (a verificar, PEND-235 proposta). O link escrito no arquivo é `<site>/confirmar-acesso?token_hash=<hashed_token>&type=invite`, montado por `linkDeAcesso`; nunca o `action_link`. Validade: **a verificar** (PEND-239 proposta). |
+| 4. Gerar o link | Abre o arquivo de `--link-em` (novo, 0600, fora do repositório) e chama `auth.admin.generateLink({ type: 'invite', email, options: { data: { nome, feedsm_origem: 'seed' }, redirectTo: <site>/confirmar-acesso } })`, que cria a conta sem senha e não manda e-mail (a verificar, PEND-235 proposta), e logo depois `auth.admin.updateUserById(conta, { app_metadata: { feedsm_origem: 'seed' } })`, a marca que só o servidor grava e que o banco exige para reconhecer a conta do seed (com `invited_at` preenchido, nenhuma entrada e senha vazia; 0.19.1, R0020-01). O `feedsm_origem` de `data` (metadado de usuário) é informativo: a pessoa o grava pelo cadastro aberto. O link escrito no arquivo é `<site>/confirmar-acesso?token_hash=<hashed_token>&type=invite`, montado por `linkDeAcesso`; nunca o `action_link`. Validade: **a verificar** (PEND-239 proposta). |
 | 5. Perfil e papel | `privado.provisionar_primeiro_administrador(conta, nome)`: perfil com `origem = 'seed'` e `troca_de_senha_pendente`, e `papeis_usuario (usuario_id, 'administrador')`, com as recusas no banco (spec 0020, RF-H04). A auditoria registra as duas linhas com `ator_tipo = 'sistema'`, porque a chamada vem sem `auth.uid()`. Só depois o link vai ao arquivo; numa falha, o arquivo é apagado. |
 | 6. Lembrar o painel | Imprime o lembrete do hook de token (RN-507), da Site URL, da Redirect URL `<site>/confirmar-acesso`, do SMTP e dos modelos com `token_hash`, e o de entregar o arquivo por canal seguro e apagá-lo. `npm run instalacao:conferir` lista os mesmos itens como manuais. |
 
-Desvio da skill, de propósito: o template grava `app_metadata: { papel: 'admin' }`. No FeedSM o papel mora em `papeis_usuario` e chega ao token pelo hook, como claim `app_metadata.papeis` (RN-506); a RLS lê a tabela. O seed não grava papel em `app_metadata`. Papel nunca vai em `user_metadata` nem em `data` do convite, que o próprio usuário altera.
+Desvio da skill, de propósito: o template grava `app_metadata: { papel: 'admin' }`. No FeedSM o papel mora em `papeis_usuario` e chega ao token pelo hook, como claim `app_metadata.papeis` (RN-506); a RLS lê a tabela. O seed não grava papel em `app_metadata`; grava só a marca `feedsm_origem = 'seed'` (0.19.1), que o banco confere antes de criar o primeiro administrador. Papel e marca de confiança nunca vão em `user_metadata` nem em `data` do convite, que o próprio usuário altera.
 
 As variáveis também constam de `lib/env.ts` (com `ADMIN_EMAIL` obrigatória e `ADMIN_NOME` opcional) e do `.env.example`, para o teste de paridade de chaves. O seed não importa `lib/env.ts` (que tem `server-only`); valida só o que usa, conforme a skill. `ADMIN_EMAIL` não é segredo e pode ser variável comum; Preview e Development têm valores próprios.
 
@@ -65,7 +66,7 @@ As variáveis também constam de `lib/env.ts` (com `ADMIN_EMAIL` obrigatória e 
 | `ADMIN_EMAIL` ausente ou inválido | Recusa, saída 1, nenhum usuário criado. |
 | `ADMIN_EMAIL` já existe | "Nada alterado", saída 0. Não promove a administrador uma conta comum já existente. |
 | `instalacao.bootstrap_concluido_em` preenchido e `ADMIN_EMAIL` não existe | Recusa com "Instalação já tem administrador; convide novos administradores pelo painel." O seed não serve de porta para criar administradores depois do go-live. |
-| Link não usado dentro da validade ou perdido | `npm run db:seed -- --reenviar-convite --link-em <arquivo novo>`: só com o bootstrap aberto e o perfil `seed` ainda pendente; gera um link de `recovery`, que a regra do destino leva à TELA-006 (spec 0020, P-281 proposta). A trilha não registra o reenvio (só o Auth). |
+| Link não usado dentro da validade ou perdido | `npm run db:seed -- --reenviar-convite --link-em <arquivo novo>`: só com o bootstrap aberto e o perfil `seed` ainda pendente; gera um link de `recovery`, que a regra do destino leva à TELA-006 (spec 0020, P-281 proposta). A trilha não registra o reenvio (só o Auth). O reenvio não revoga o link anterior de forma conferível (a verificar, PEND-235): link perdido é tratado como vazado (`docs/provisionamento.md`, "Link perdido ou vazado"). |
 | `--com-exemplos` com `VERCEL_ENV=production` | Recusa (regra da skill). |
 | `FEEDSM_PERMITE_DEMO=true` em produção | O seed não carrega lote de demonstração; isso é feito só pelo painel (RN-650 a RN-699). |
 | Todos os administradores sem acesso | `npm run db:seed -- --recuperar-acesso`: pede que o operador digite o nome da empresa gravado em `instalacao`, convida (conta nova) ou envia link de recuperação (conta existente, método da Auth Admin API **a verificar**) para `ADMIN_EMAIL`, concede `administrador` e grava um evento `recuperacao_de_acesso` na auditoria. Com o primeiro login, os coordenadores e o encarregado (DPO) recebem e-mail informando a recuperação. |

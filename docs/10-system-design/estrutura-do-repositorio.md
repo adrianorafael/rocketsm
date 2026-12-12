@@ -178,6 +178,7 @@ feedsm/
 │   │   ├── scan-linguagem.sh
 │   │   └── scan-doc-sync.sh
 │   └── provisionar/                       # PV-15: conferência no MVP (spec 0020), provisionamento na Fase 2
+│       ├── ambiente.ts                    # 0.19.1: shell contra --env-file e ref do projeto (seed e conferência)
 │       └── conferir-instalacao.ts         # npm run instalacao:conferir, só leitura
 ├── specs/                                 # specs/0001-fundacao.md em diante (skill R3)
 ├── docs/                                  # esta documentação (00-controle a 10-system-design)

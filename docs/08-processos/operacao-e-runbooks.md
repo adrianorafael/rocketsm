@@ -453,7 +453,8 @@ from public.pendencias_lgpd_externas where concluida_em is null group by tipo, t
 select criado_em, acao, ator_id, depois
 from public.auditoria
 where registro_id = '<uuid da pessoa>'
-  and acao in ('segundo_fator_bloqueado', 'segundo_fator_desbloqueado_pelo_administrador', 'segundo_fator_cadastrado')
+  and acao in ('segundo_fator_bloqueado', 'segundo_fator_desbloqueado_pelo_administrador',
+               'segundo_fator_desbloqueado_pelo_operador', 'segundo_fator_cadastrado')
 order by criado_em desc
 limit 20;
 
@@ -483,10 +484,10 @@ group by chave;
 select privado.desbloquear_segundo_fator_pelo_operador('<uuid da pessoa>', '<número do chamado>');
 ```
 
-   A função (migração `20261219100100`, spec 0020) apaga só as duas chaves do segundo fator e grava `segundo_fator_desbloqueado_pelo_operador` na trilha, como sistema, com a referência e quantas tentativas saíram. Ela recusa (42501) quando a pessoa não é administradora ativa e quando existe outro administrador ativo: aí vale o caminho do administrador acima, com a trilha de quem desbloqueou. Não mexe no fator, na senha, no aal nem nos papéis, e não é executável pela sessão nem pela Data API. Continua proibido apagar `public.eventos_limite` à mão.
+   A função (migração `20261219100100`, spec 0020; cópia vigente em `20261219100400`, 0.19.1) apaga só as duas chaves do segundo fator, grava `segundo_fator_desbloqueado_pelo_operador` na trilha, como sistema, com a referência e quantas tentativas saíram, e avisa a pessoa no app e por e-mail ("Verificação em duas etapas desbloqueada", `conta.seguranca`): se o pedido não veio dela, ela fica sabendo (R0020-12). O desbloqueio pelo administrador ainda não avisa (pendência proposta na 0.19.1). Ela recusa (42501) quando a pessoa não é administradora ativa e quando existe outro administrador ativo: aí vale o caminho do administrador acima, com a trilha de quem desbloqueou. Não mexe no fator, na senha, no aal nem nos papéis, e não é executável pela sessão nem pela Data API. Continua proibido apagar `public.eventos_limite` à mão.
 4. Logo depois do desbloqueio, a pessoa convida o segundo administrador (RN-548): com dois administradores, o próximo bloqueio volta ao caminho comum.
 
-**Verificação do caminho do operador.** A consulta das chaves sem linha; na trilha, `segundo_fator_desbloqueado_pelo_operador` com `ator_tipo = 'sistema'` e a referência do chamado; a pessoa confirma o código; o chamado registra quem confirmou a identidade.
+**Verificação do caminho do operador.** A consulta das chaves sem linha; na trilha, `segundo_fator_desbloqueado_pelo_operador` com `ator_tipo = 'sistema'` e a referência do chamado (a consulta de diagnóstico acima já lista essa ação, e mostra também os desbloqueios anteriores feitos pelo operador); o aviso na fila (`fila_envios` com `tipo_evento = 'conta.seguranca'` para a pessoa); a pessoa confirma o código; o chamado registra quem confirmou a identidade.
 
 **Comunicação.** A pessoa, com o que foi encontrado; o contato técnico do cliente se as tentativas não eram dela.
 
