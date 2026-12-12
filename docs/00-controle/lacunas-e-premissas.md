@@ -218,6 +218,17 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-261 | O limite de códigos do segundo fator é de 10 em 15 minutos por pessoa, na confirmação e no cadastro; zera no acerto e falha fechada sem o contador. | Spec 0019. |
 | P-262 | O aceite da política de privacidade fica na auditoria, gravado antes da senha; se ele falhar, a senha não muda. | Spec 0019. |
 | P-263 | O primeiro administrador vai a `/` depois de aceitar o convite, não a `/administracao` (emenda a P-240). | Spec 0019. |
+| P-264 | O limite do login por IP é de 100 falhas em 15 minutos; IPv6 chaveado por /64; sem cabeçalho de IP, o limite por IP não se aplica e o fato vai ao log. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-265 | O limite reserva a tentativa e conta no mesmo passo (`privado.reservar_tentativa_de_limite`); o login reserva antes do Auth e devolve no acerto ou quando o limite por e-mail barra. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-266 | Teto de 50 códigos do segundo fator em 24 horas por pessoa, que o acerto não zera. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-267 | No banco, a janela do `amr` do convite é de 960 s mais 60 s adiante, aceitando `invite` ou `recovery`. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-268 | A TELA-006 tem a caixa da política, que o quadro 33:949 não tem (divergência 9 da spec 0019). | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-269 | O QR do segundo fator é claro também no tema escuro (divergência 10). | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-270 | O cadastro do segundo fator começa por um botão "Começar" (POST), não na carga da página (divergência 11). | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-271 | O aceite da política grava IP nulo: o `p_ip` de quem chama não é confiável. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-272 | `primeiro_administrador` vale só para conta de origem `seed`. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-273 | Cadastrar o segundo fator exige aal2 com `totp` recente, grava uma linha de trilha por sessão e avisa por `conta.seguranca`. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-274 | A reserva do limite espera a trava no máximo 2 s e só roda em READ COMMITTED. | Correção da revisão da spec 0019 (versão 0.18.1). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

@@ -28,3 +28,8 @@ O convite e o link de senha saíam pelo `/verify` do próprio Auth, que gasta o 
 
 - **Melhora:** todo link de e-mail passa pela mesma página "Continuar" e pela troca por POST.
 - **Custa:** o método `invite` no `amr` não consta no `AMRMethods` do auth-js 2.120.0: se o Auth real gravar outro, ninguém aceita convite até a correção (PEND-212).
+
+## Emenda (versão 0.18.1, revisão da spec 0019)
+
+- A decisão 3 passa a aceitar, no `amr` assinado, `invite` **ou `recovery`** usado nos últimos 15 minutos (60 s de tolerância no app; 960 s mais 60 s adiante no banco). Quem pediu "Esqueci minha senha" ou recebeu o link de senha num reenvio aceita com a sessão de recuperação. O app (`sessaoDeLinkRecente`) e `public.concluir_definicao_de_senha` (20261218100100) conferem a mesma regra. Nunca afrouxar para `otp` sem conferir o método do Auth real (PEND-212, PEND-215).
+- O banco recusa concluir a definição de senha de conta de convite ou seed sem o aceite da política registrado (Prova 32); `/trocar-senha` e `/redefinir-senha` mandam essas contas a `/aceitar-convite`. A senha ainda pode ser gravada direto no Auth, mas a conta fica presa ao aceite no app (PEND-223).
