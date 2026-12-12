@@ -229,6 +229,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-272 | `primeiro_administrador` vale só para conta de origem `seed`. | Correção da revisão da spec 0019 (versão 0.18.1). |
 | P-273 | Cadastrar o segundo fator exige aal2 com `totp` recente, grava uma linha de trilha por sessão e avisa por `conta.seguranca`. | Correção da revisão da spec 0019 (versão 0.18.1). |
 | P-274 | A reserva do limite espera a trava no máximo 2 s e só roda em READ COMMITTED. | Correção da revisão da spec 0019 (versão 0.18.1). |
+| P-275 | O registro do cadastro do segundo fator exige fator TOTP verificado da própria pessoa criado na última hora; uma linha de trilha por fator. | Correção da reconferência da spec 0019 (versão 0.18.2). |
+| P-276 | A tentativa barrada pela janela curta não conta no teto diário de códigos. | Correção da reconferência da spec 0019 (versão 0.18.2). |
+| P-277 | Ao estourar o teto diário, trilha e aviso só à pessoa, uma vez por bloqueio (24 horas ou até o desbloqueio). | Correção da reconferência da spec 0019 (versão 0.18.2). |
+| P-278 | O desbloqueio do segundo fator é do administrador em aal2, nunca da própria conta, e apaga as duas chaves do limite. | Correção da reconferência da spec 0019 (versão 0.18.2). |
+| P-279 | O aceite da política exige o mesmo link recente da definição de senha, e o bootstrap só conclui pela origem `seed`. | Correção da reconferência da spec 0019 (versão 0.18.2). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
