@@ -1,9 +1,10 @@
 // Limite de taxa no Postgres e IP do cliente (spec 0003: RF-A13 e RF-A14;
 // CT-A25 a CT-A28; CTRL-009, PEND-021, SD-137). Aqui, a chave, a fronteira
-// e a parametrização, com executor falso. A contagem real da CTE só foi
-// conferida à mão (CT-A32, psql num Postgres 16 temporário); o
+// e a parametrização, com executor falso. Desde a 0.18.1 a contagem é a
+// função privado.reservar_tentativa_de_limite, provada no banco por
+// qa/banco/entrada.sql (ENT01 e ENT02, a corrida em duas conexões); o
 // qa/banco/autenticacao.sql prova a tabela fechada e o check de 200
-// caracteres, não a consulta do limitador.
+// caracteres.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { aplicarAmbiente } from './apoio/ambiente';

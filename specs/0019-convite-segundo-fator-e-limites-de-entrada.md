@@ -162,7 +162,7 @@ Ensaio novo: `qa/banco/entrada.sql` (ENT01 a ENT03, com a corrida de duas conex�
 
 - Versão 0.18.0 no `package.json`, no `package-lock.json` e no CHANGELOG; as correções da revisão, 0.18.1.
 - `README.md` (telas), `AGENTS.md` (armadilhas novas e número do ensaio), `docs/manutencao.md` (o link do convite montado pelo FeedSM e o que fica a verificar num projeto), `qa/banco/README.md` (`convite.sql` e o CAT17), a seção 12 da spec 0018 (RF-G16), `docs/09-seguranca/controles-e-lgpd.md` (CTRL-009, seção 5: as duas chaves novas), `docs/10-system-design/estrutura-do-repositorio.md`.
-- `docs/00-controle` e `docs/11-design` não são editados por esta spec: P-260 a P-263 e PEND-210 a PEND-214 foram propostos no relatório da 0.18.0; a ADR 0044 foi registrada pelo controle (divergência 1). Na 0.18.1, P-264 a P-279 e PEND-215 a PEND-229 e a emenda da ADR 0044 vão propostos no relatório.
+- `docs/00-controle` e `docs/11-design` não são editados por esta spec: P-260 a P-263 e PEND-210 a PEND-214 foram propostos no relatório da 0.18.0; a ADR 0044 foi registrada pelo controle (divergência 1). Na 0.18.1, P-264 a P-274 e PEND-215 a PEND-223 (lista no fim) e a emenda da ADR 0044 vão propostos no relatório.
 
 ## 13. Evidências
 
@@ -237,3 +237,30 @@ Revisão: `docs/11-design/revisao-telas-0019.md`. Uma linha por achado; o detalh
 | 8 (baixa) `p_ip` de quem chama gravado no aceite | ignorado; IP nulo (20261218100200); a versão da política continua na PEND-213 |
 | 9 (baixa) `primeiro_administrador` para todo administrador convidado | só a origem `seed` (20261218100200, CNV03c) |
 | 10 (baixa) ADR 0044, desvio 8, barreiras | divergência 1, desvio 8 e a tabela da seção 13 corrigidos; emenda da ADR proposta |
+
+### Premissas e pendências propostas (0.18.1)
+
+Só propostas; o registro em `docs/00-controle` fica com o controle do projeto.
+
+| Número | Proposta |
+| --- | --- |
+| P-264 | 100 falhas de login por IP em 15 minutos; o IPv6 conta pelo /64; sem IP conhecido, o limite do IP não se aplica (fica o por e-mail) e o caso vai ao log |
+| P-265 | A vaga do IP é reservada antes do Auth e devolvida na senha certa e quando o limite do e-mail barra; a barrada pelo IP não grava; a devolução que falha deixa a tentativa contada |
+| P-266 | Teto de 50 códigos do segundo fator por pessoa em 24 horas, que o acerto não zera |
+| P-267 | No banco, a senha da conta de convite ou seed exige `invite` ou `recovery` no `amr` há até 960 s (os 15 minutos do app mais 60 s de relógio) e até 60 s à frente |
+| P-268 | TELA-006 com a caixa e o link da política (divergência 9) |
+| P-269 | QR claro também no tema escuro (divergência 10) |
+| P-270 | Cadastro do fator com "Começar" (divergência 11) |
+| P-271 | O aceite da política grava IP nulo; o `p_ip` de quem chama fica só por R10 |
+| P-272 | `primeiro_administrador` só para a origem `seed` |
+| P-273 | A trilha do cadastro do fator: uma por `session_id`, só em aal2 com `totp` (ou `mfa/totp`) no `amr` há até 300 s; a falha do registro não desfaz o cadastro |
+| P-274 | A reserva espera a trava da chave por até 2 s e só roda em READ COMMITTED; fora disso, falha fechada |
+| PEND-215 | Conferir num projeto que o Auth mantém o `amr` (método e horário) depois da renovação do token: o banco o lê para concluir a senha do convite e para a trilha do fator |
+| PEND-216 | Conferir num projeto que o papel da `POSTGRES_URL` executa `privado.reservar_tentativa_de_limite` (dono das migrações); sem isso, o login falha fechado |
+| PEND-217 | O e-mail do aviso `conta.seguranca` (modelo `aviso_conta_email`) fala de papéis; o cadastro do fator precisa de texto próprio |
+| PEND-218 | Ler `auth.mfa_factors` para conferir que o `totp` recente é de um fator novo, não de uma confirmação comum |
+| PEND-219 | `concluir_definicao_de_senha` e `registrar_evento_de_acesso` ainda gravam o `p_ip` de quem chama |
+| PEND-220 | `recuperar_ip`, `tique_ip` e `saude_ip` ainda usam o balde comum `desconhecido` sem IP |
+| PEND-221 | Conferir na Vercel que `x-vercel-forwarded-for` nunca vem do cliente; fora da Vercel os três cabeçalhos são forjáveis (documentado em `lib/seguranca/ip.ts`) |
+| PEND-222 | O limite de falhas por IP da API e do webhook (`integracao_falha_ip`) ainda lê e depois conta, sem /64 |
+| PEND-223 | A senha da conta de convite ainda pode ser gravada no Auth direto (`updateUser` com o token da sessão do link); o banco só recusa concluir, e a conta continua presa ao aceite no app |

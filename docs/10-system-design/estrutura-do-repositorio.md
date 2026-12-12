@@ -116,7 +116,7 @@ feedsm/
 │   │   ├── envios.ts
 │   │   ├── auditoria.ts
 │   │   ├── filas.ts                       # reserva de lotes com skip locked pela POSTGRES_URL, só em jobs
-│   │   └── limite.ts                      # eventos_limite pela POSTGRES_URL
+│   │   └── limite.ts                      # eventos_limite pela POSTGRES_URL (privado.reservar_tentativa_de_limite)
 │   ├── dominio/                           # regras puras, sem next/* nem @supabase/*
 │   │   ├── catalogo/
 │   │   ├── requisicoes/                   # estado derivado da REQ, modelo de tarefas

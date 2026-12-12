@@ -22,7 +22,7 @@
 -- O `amr` vem de auth.jwt(), o claim que a Data API conferiu. A sessão
 -- passa por refreshSession() entre o aceite e esta chamada: que o Auth
 -- real mantenha o método e o horário do link no token renovado está a
--- verificar num projeto (PEND-212 proposta; o falso do e2e mantém).
+-- verificar num projeto (PEND-212 e PEND-215 propostas; o falso do e2e mantém).
 --
 -- R10: mesma assinatura e mesmo retorno; o código 0.18.0 já chama com o
 -- motivo `convite` pelo aceite (que grava a política antes) e com

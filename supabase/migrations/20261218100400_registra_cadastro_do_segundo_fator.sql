@@ -9,7 +9,9 @@
 -- public.registrar_segundo_fator_cadastrado(p_id_correlacao), chamada pela
 -- ação da TELA-007 depois do `verify` que deu certo:
 --   1. só a sessão ativa (privado.usuario_ativo()) em aal2 e com o método
---      `totp` no claim `amr` assinado usado há no máximo 300 s, o mesmo
+--      `totp` (ou `mfa/totp`, os dois nomes do `AMRMethods` do auth-js
+--      2.120.0; o que o Auth grava fica a verificar, PEND-212 proposta) no
+--      claim `amr` assinado usado há no máximo 300 s, o mesmo
 --      critério do login verossímil de registrar_evento_de_acesso (o
 --      `verify` do cadastro acabou de pôr o método no token); senão false,
 --      sem gravar;
@@ -47,7 +49,7 @@ begin
     select 1 from jsonb_array_elements(case when jsonb_typeof(v_claims -> 'amr') = 'array'
                                             then v_claims -> 'amr' else '[]'::jsonb end) e
      where jsonb_typeof(e) = 'object'
-       and e ->> 'method' = 'totp'
+       and e ->> 'method' in ('totp', 'mfa/totp')
        and (e ->> 'timestamp') ~ '^[0-9]{1,12}$'
        and to_timestamp((e ->> 'timestamp')::bigint) > now() - interval '300 seconds'
        and to_timestamp((e ->> 'timestamp')::bigint) <= now() + interval '60 seconds'

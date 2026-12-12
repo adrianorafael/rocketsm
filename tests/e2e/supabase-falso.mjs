@@ -205,15 +205,20 @@ export async function subirSupabaseFalso(porta) {
     return { access_token: token(sub, aal, metodo, desde), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
   }
 
-  /** O `sub` do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
-  function subDe(req) {
+  /** Os claims do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
+  function claimsDe(req) {
     const t = (req.headers.authorization ?? '').replace(/^Bearer /, '').split('.')[1];
     if (!t) return null;
     try {
-      return JSON.parse(Buffer.from(t, 'base64url').toString()).sub ?? null;
+      return JSON.parse(Buffer.from(t, 'base64url').toString());
     } catch {
       return null;
     }
+  }
+
+  /** O `sub` do token da requisição. */
+  function subDe(req) {
+    return claimsDe(req)?.sub ?? null;
   }
 
   const ERRO_AUTH = (status, codigo) => ({ status, corpo: { code: status, error_code: codigo, msg: codigo } });
@@ -255,7 +260,8 @@ export async function subirSupabaseFalso(porta) {
       if (req.method === 'POST' && acao === 'verify') {
         if (corpo.code !== CODIGO_TOTP_E2E) throw ERRO_AUTH(422, 'mfa_verification_failed');
         alvo.status = 'verified';
-        return [200, sessaoPara(sub, 'aal2')];
+        // Como o Auth: a sessão sobe a aal2 com `totp` no `amr` (a RPC do cadastro confere os dois).
+        return [200, sessaoPara(sub, 'aal2', 'totp')];
       }
     }
     if (req.method === 'POST' && caminho === '/recover') return [200, {}];
@@ -313,7 +319,9 @@ export async function subirSupabaseFalso(porta) {
       estado.trocaPendente[sub] = false;
       return false;
     },
-    registrar_segundo_fator_cadastrado: () => {
+    // Como o banco (20261218100400): só o token em aal2 com `totp` no `amr`; senão false, sem gravar.
+    registrar_segundo_fator_cadastrado: (_corpo, _sub, claims) => {
+      if (claims?.aal !== 'aal2' || !claims.amr?.some((m) => m.method === 'totp')) return false;
       estado.fatoresRegistrados += 1;
       return true;
     },
@@ -436,7 +444,7 @@ export async function subirSupabaseFalso(porta) {
         const nome = url.pathname.slice('/rest/v1/rpc/'.length);
         const rpc = rpcs[nome];
         if (!rpc) return responder(404, { code: 'PGRST202', message: `rpc ${nome} ausente no falso`, details: null, hint: null });
-        return responder(200, rpc(corpo, subDe(req)));
+        return responder(200, rpc(corpo, subDe(req), claimsDe(req)));
       }
       if (url.pathname.startsWith('/rest/v1/')) {
         const tabela = url.pathname.slice('/rest/v1/'.length);
