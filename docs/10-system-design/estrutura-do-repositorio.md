@@ -171,15 +171,14 @@ feedsm/
 │       ├── referencia/                    # SLA padrão, calendário, feriados, catálogo inicial
 │       └── demonstracao/                  # lote fictício (ADR 0010)
 ├── scripts/
-│   ├── seed.ts                            # npm run db:seed (convite do primeiro administrador, ADR 0019)
+│   ├── seed.ts                            # npm run db:seed (primeiro administrador e espelho do demo, ADR 0019, spec 0020)
 │   ├── scan/                              # os quatro scanners da skill (RNF-108)
 │   │   ├── scan-secrets.sh
 │   │   ├── scan-sql-injection.sh
 │   │   ├── scan-linguagem.sh
 │   │   └── scan-doc-sync.sh
-│   └── provisionar/                       # PV-15: conferência no MVP, provisionamento na Fase 2
-│       ├── conferir-instalacao.ts
-│       └── provisionar.ts
+│   └── provisionar/                       # PV-15: conferência no MVP (spec 0020), provisionamento na Fase 2
+│       └── conferir-instalacao.ts         # npm run instalacao:conferir, só leitura
 ├── specs/                                 # specs/0001-fundacao.md em diante (skill R3)
 ├── docs/                                  # esta documentação (00-controle a 10-system-design)
 ├── qa/
@@ -467,12 +466,12 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Não | P, Pv, D | Não | Integração Supabase | Não lidas; declaradas para o `.env.example` bater | Conferida |
 | `SUPABASE_JWT_SECRET` | Não | P, Pv, D | Sim | Integração Supabase | Não lida pelo app (SD-022 descarta emitir JWT) | Conferida |
 | `POSTGRES_URL` | Sim | P, Pv, D | Sim | Integração Supabase | `lib/dados/limite.ts` e `lib/dados/filas.ts` (pooler 6543); Zod exige a porta 6543 em Production e Preview (LC-15) | Conferida |
-| `POSTGRES_URL_NON_POOLING` | Não | P, Pv, D | Sim | Integração Supabase | Só o dump agendado e scripts do operador, fora das funções | Conferida |
+| `POSTGRES_URL_NON_POOLING` | Não | P, Pv, D | Sim | Integração Supabase | Só o dump agendado e scripts do operador, fora das funções (o seed da spec 0020) | Conferida |
 | `POSTGRES_PRISMA_URL`, `POSTGRES_USER`, `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` | Não | P, Pv, D | Sim (exceto usuário, host e banco) | Integração Supabase | Não lidas | Conferida |
 | `FEEDSM_INTEGRACAO_POSTGRES_URL` | Sim | P, Pv, D | Sim | Operador (senha do papel `feedsm_integracao` criada no provisionamento, PV-16) | `lib/supabase/integracao.ts`, porta 6543 | Provisionamento §6 e §7.1 |
 | `NEXT_PUBLIC_SITE_URL` | Sim | P, Pv, D | Não | Operador | URL canônica, links em e-mail e chat | Conferida |
 | `FEEDSM_INSTALACAO_SLUG` | Sim | P, Pv, D | Não | Operador | Campo `instalacao` dos logs e métricas, inventário | Provisionamento |
-| `FEEDSM_PERMITE_DEMO` | Sim (`true` ou `false`) | P, Pv, D | Não | Operador | Libera o lote de demonstração (P-008) | Provisionamento |
+| `FEEDSM_PERMITE_DEMO` | Sim (`true` ou `false`) | P, Pv, D | Não | Operador | Libera o lote de demonstração (P-008); o seed grava o espelho em `instalacao.permite_demo` (spec 0020) | Provisionamento |
 | `FEEDSM_PLANO_VERCEL` | Sim (`pro` ou `hobby`) | P, Pv, D | Não | Operador | Cadência do tique no `vercel.ts` e limiar do vigia mútuo (filas-jobs-e-sla.md SD-108, SD-132) | Nova (alinhada a SD-132) |
 | `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | Sim | P, Pv, D | Sim | Operador (gerada, 32 bytes base64) | Segredos recuperáveis de integração (SD-030, CTRL-018) | ADR 0023 (fecha L-007); provisionamento §6 |
 | `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` | Não | P, Pv | Sim | Operador | Leitura durante a rotação da chave (controles §4) | ADR 0023 |
@@ -485,9 +484,10 @@ Escopo: **P** Production, **Pv** Preview (projetos do fornecedor e homologação
 | `ANTIVIRUS_CHAVE_API` | Sim em P com dado real | P, Pv | Sim | Fornecedor | Verificação de anexos | Nome provisório até L-002 |
 | `FEEDSM_ALERTA_OPERADOR_URL` | Sim em P | P, Pv | Sim | Operador | Canal externo de alerta técnico (SD-086) | Nova, nome provisório |
 | `FEEDSM_PULSO_URL` | Não | P | Sim | Operador | Batimento do tique para monitor externo (SD-086) | Nova, nome provisório |
+| `CRON_SECRET` | Sim em P | P | Sim | Operador | `Authorization: Bearer` do agendador ao `POST /api/interno/tique` (`vercel.json`, spec 0005) | Voltou com a spec 0005 |
 | `FEEDSM_LOG_NIVEL` | Não (padrão `info`) | P, Pv, D | Não | Operador | Nível mínimo do log (SD-080) | Nova |
 | `FEEDSM_MODO_TESTE` | Não | Só build de teste (CI, D) | Não | CI | Liga a rota interna de disparo de job para o E2E; recusada com `VERCEL_ENV=production` (estrategia-de-testes.md) | Nova (alinhada na consolidação) |
-| `ADMIN_EMAIL` | Sim para o seed | P, Pv, D | Não | Cliente | Convite do primeiro administrador (ADR 0019) | Skill e provisionamento |
+| `ADMIN_EMAIL` | Sim para o seed | P, Pv, D | Não | Cliente | Primeiro administrador, criado pelo seed com o link num arquivo (ADR 0019, spec 0020) | Skill e provisionamento |
 | `ADMIN_NOME` | Não | P, Pv, D | Não | Cliente | Nome do primeiro administrador | Skill |
 | `VERCEL_ENV` | Definida pela Vercel | P, Pv | Não | Vercel | Regras por ambiente; diagnóstico só fora de produção | Segundo a skill |
 | `VERCEL_GIT_COMMIT_SHA` | Definida pela Vercel | P, Pv | Não | Vercel | Campo `versao` dos logs (a verificar em https://vercel.com/docs/environment-variables/system-environment-variables) | A verificar |
@@ -498,7 +498,6 @@ Fora de `lib/env.ts`, de propósito:
 | Variável | Motivo |
 | --- | --- |
 | `QA_SENHA_DE_TESTE` | Só `scripts/seed.ts --com-exemplos` lê, só em Pv e D; o seed recusa com `VERCEL_ENV=production` (skill) |
-| `CRON_SECRET` | Não existe no MVP: o Schedules com alvo `function` não usa (SD-060). Volta só no plano de saída do beta. Provisionamento §6 e RB-04 alinhados na consolidação |
 | `ADMIN_SENHA_INICIAL` | Não usada: o primeiro administrador nasce por convite (ADR 0019). Provisionamento §6 alinhado na consolidação |
 | `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | No banco, cifrados, configurados pelo painel (SD-030). Provisionamento §6 alinhado na consolidação |
 | `TEAMS_APP_ID`, `TEAMS_APP_SENHA` | O MVP usa a URL do Workflows guardada cifrada no banco (ADR 0017); credencial de bot só na Fase 2 |
@@ -515,7 +514,7 @@ Acréscimo da fundação (ADR 0027): `FEEDSM_MANUTENCAO` (opcional, `true` liga 
 
 ### SD-068: scripts do `package.json` (MVP)
 
-Acréscimo da fundação (ADR 0027): `typecheck`. `test:e2e` e `instalacao:conferir` entram com a primeira tela e com o provisionamento.
+Acréscimo da fundação (ADR 0027): `typecheck`. `test:e2e` entrou com a primeira tela (spec 0015) e `instalacao:conferir` com o provisionamento (spec 0020).
 
 
 Os da skill (`dev`, `build`, `lint`, `test`, `test:integration`, `check:env`, `prebuild`, `db:migrate`, `db:migrate:conferir`, `db:status`, `db:reset:local`, `db:seed`, `db:seed:exemplos`) mais:
@@ -525,8 +524,8 @@ Os da skill (`dev`, `build`, `lint`, `test`, `test:integration`, `check:env`, `p
 | `test:e2e` | `playwright test tests/e2e` |
 | `test:rls` | `vitest run tests/rls` (Supabase local) |
 | `db:tipos` | `supabase gen types typescript > types/banco.ts`, sem `--local` nem `--linked`, que estão depreciadas no CLI 3.x, cujo padrão já é o banco local (skill `bootstrap-do-ambiente.md`); opções a verificar com `--help` |
-| `db:seed -- --referencia` | Dados de referência idempotentes (P-025) |
-| `instalacao:conferir` | `node scripts/provisionar/conferir-instalacao.ts` (PV-15, MVP mínimo) |
+| `db:seed -- --link-em <arquivo>` | Primeiro administrador e espelho `permite_demo` (spec 0020); `--referencia` só avisa (os dados de referência vêm na migração) |
+| `instalacao:conferir` | `node scripts/provisionar/conferir-instalacao.ts` (PV-15, MVP mínimo, spec 0020): só leitura, pela `POSTGRES_URL` |
 
 Nenhum script leva `--yes`; nenhum alcança produção (skill R10).
 

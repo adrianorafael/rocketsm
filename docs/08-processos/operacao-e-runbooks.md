@@ -494,6 +494,7 @@ group by chave;
 | RB-13 | Integração abusiva | Alta | Administrador da instalação e operador | MVP (desativação manual), Fase 2 (automática) |
 | RB-14 | Pedidos de conta ou pendências da LGPD parados | Alta (desativada ainda entra no Auth) ou média | Operador e administrador da instalação | MVP |
 | RB-15 | Pessoa bloqueada no segundo fator | Média (alta se as tentativas não eram dela) | Administrador da instalação | MVP |
+| Provisionamento | Instalação nova e primeiro administrador (passo a passo em [../provisionamento.md](../provisionamento.md), spec 0020) | Planejada | Operador | MVP |
 
 ## 5. Dependências deste documento
 

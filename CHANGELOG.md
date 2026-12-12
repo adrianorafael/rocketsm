@@ -22,6 +22,29 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.19.0] - 2026-12-12
+
+Provisionamento de uma instalação e primeiro administrador (spec 0020; PEND-210, PEND-096, PEND-216 e PEND-203). Uma migração nova, só com funções novas, compatível com a 0.18.2. Nenhuma tela nova e nenhuma dependência nova.
+
+### Adicionado
+- `npm run db:seed` cria o primeiro administrador de uma instalação: a conta pelo `generateLink` do Auth Admin (sem e-mail), o perfil `seed` com a troca de senha pendente e o papel `administrador` por `privado.provisionar_primeiro_administrador`, e o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório (`--link-em`), que leva à TELA-006. Idempotente: a segunda execução diz "Nada alterado"; `--reenviar-convite` gera um link de `recovery` para a conta ainda pendente; a conta criada numa tentativa que falhou no meio é retomada. Nada de chave, e-mail ou link no terminal: a falha mostra só o código curto.
+- O seed alinha `instalacao.permite_demo` com `FEEDSM_PERMITE_DEMO` a cada execução (`privado.sincronizar_permite_demo`, PEND-096), sem grant para a sessão.
+- `npm run instalacao:conferir` (`scripts/provisionar/conferir-instalacao.ts`): conferência só leitura dos pré-requisitos pela `POSTGRES_URL`, numa transação `read only` (as funções de `privado` que a conexão direta chama, os grants de `public.eventos_limite`, as extensões, o papel `feedsm_integracao`, o gancho de token, a última migração, o espelho do demo e o primeiro administrador), com a lista do que só o painel mostra (Site URL, Redirect URLs, modelos de e-mail com `token_hash`, gancho ligado, SMTP, cadastro aberto). Saída 1 quando algum item automático falha.
+- Runbook `docs/provisionamento.md`: o passo a passo da primeira empresa, do projeto Supabase ao go-live, com o que depende do projeto real marcado a verificar.
+- `lib/dominio/link-de-acesso.ts`: a montagem do link de acesso com o `hashed_token`, usada pelo tique (`lib/supabase/admin.ts`) e pelo seed.
+
+### Segurança
+- As barreiras do primeiro administrador moram no banco, também para quem chama a função com a conexão do dono: conta do Auth que o seed não criou (metadado `feedsm_origem` e senha vazia), perfil existente (nunca promovido), outro administrador ativo e bootstrap concluído são recusados (migração `20261219100000`). Nenhuma das cinco funções novas é executável por `anon`, `authenticated` ou `service_role`.
+
+### Alterado
+- `docs/08-processos/provisionamento-por-empresa.md` e `docs/06-acessos-e-administracao/bootstrap-do-primeiro-admin.md` apontam para o runbook e deixam de dizer `inviteUserByEmail`, `redirectTo` em `/aceitar-convite` e que `CRON_SECRET` não é variável; `docs/10-system-design/estrutura-do-repositorio.md` lista `CRON_SECRET`, obrigatória em Production desde a spec 0005.
+
+### Evidências
+- Testes unitários: 84 arquivos, 1627 testes, cobertura de 100% em linhas, ramos, funções e instruções.
+- Ensaio do banco: 2295 verificações (28 novas em `qa/banco/provisionamento.sql`, PRV01 a PRV08), 0 falhas.
+- Provas de regressão: 42, todas pegam o furo; as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada.
+- Fora do escopo, com pendência proposta: `--recuperar-acesso` (PEND-236), `--com-exemplos` (PEND-237), a conferência da configuração do Auth pela Management API (PEND-238) e a conferência contra um projeto real (PEND-235).
+
 ## [0.18.2] - 2026-12-12
 
 Correções da reconferência das telas da spec 0019 (seção 5 de `docs/11-design/revisao-telas-0019.md`; PEND-218 e PEND-224 a PEND-228). Quatro migrações novas, compatíveis com a 0.18.1. A PEND-229 (o limite por IP no escritório) segue com o Product Owner.

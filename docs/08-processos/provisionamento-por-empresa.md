@@ -1,6 +1,6 @@
 # Provisionamento de uma nova instalação por empresa
 
-Este documento é o procedimento repetível para colocar o FeedSM no ar para uma nova empresa. O FeedSM é single-tenant (D-022): cada empresa tem projeto Vercel, projeto Supabase, domínio, segredos e dados próprios, sem `tenant_id`. O procedimento cobre os pré-requisitos, os dois modelos de conta (do cliente ou do fornecedor, enquanto L-006 está aberta), o projeto Supabase, a criação do projeto a partir do repositório-template, as variáveis de ambiente, as migrações, o seed de referência, o primeiro administrador, domínio e DNS, e-mail de saída e de entrada, Slack e Teams, backup, MFA das contas de operação, o checklist de go-live e uma proposta de script de provisionamento. Ele segue a skill `development-pattern-for-web-apps` (D-025): segredo nunca no repositório nem na conversa (R1), ambiente validado por `lib/env.ts` (R9), migração aplicada por uma pessoa, fora do build, com `--remote=<ref>` e antes da promoção (R10, R14).
+Este documento é o procedimento repetível para colocar o FeedSM no ar para uma nova empresa. O FeedSM é single-tenant (D-022): cada empresa tem projeto Vercel, projeto Supabase, domínio, segredos e dados próprios, sem `tenant_id`. O passo a passo executável, na ordem, está em [../provisionamento.md](../provisionamento.md) (spec 0020); este documento guarda o desenho e as escolhas. O procedimento cobre os pré-requisitos, os dois modelos de conta (do cliente ou do fornecedor, enquanto L-006 está aberta), o projeto Supabase, a criação do projeto a partir do repositório-template, as variáveis de ambiente, as migrações, o seed de referência, o primeiro administrador, domínio e DNS, e-mail de saída e de entrada, Slack e Teams, backup, MFA das contas de operação, o checklist de go-live e uma proposta de script de provisionamento. Ele segue a skill `development-pattern-for-web-apps` (D-025): segredo nunca no repositório nem na conversa (R1), ambiente validado por `lib/env.ts` (R9), migração aplicada por uma pessoa, fora do build, com `--remote=<ref>` e antes da promoção (R10, R14).
 
 Fase: o procedimento manual é **MVP**. O script `scripts/provisionar.ts` é **Fase 2** (seção 16), com uma versão mínima de conferência no MVP.
 
@@ -97,12 +97,12 @@ A lista canônica, com a regra de obrigatoriedade por ambiente, é a de `lib/env
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | P, Pv, D | Não (pública, segura só com RLS em toda tabela) | Integração Supabase | Cliente do usuário (ADR 0025) |
 | `SUPABASE_SECRET_KEY` | P, Pv, D | Sim | Integração Supabase | Só `lib/supabase/admin.ts` (`criarClienteAdmin`): jobs, seed e Auth Admin API. **Nunca** em rota de integração (ADR 0008, ADR 0025, CTRL-041) |
 | `POSTGRES_URL` | P, Pv, D | Sim | Integração Supabase | Pooler na porta 6543, só para o contador de limite de taxa (`lib/dados/limite.ts`) e a reserva de lotes dentro de funções agendadas (`lib/dados/filas.ts`). Nunca para rotas de integração (ADR 0025) |
-| `POSTGRES_URL_NON_POOLING` | P, Pv, D | Sim | Integração Supabase | Dump agendado e scripts do operador, fora das funções |
+| `POSTGRES_URL_NON_POOLING` | P, Pv, D | Sim | Integração Supabase | Dump agendado e scripts do operador, fora das funções (o `npm run db:seed` grava o perfil e o espelho por ela, spec 0020) |
 | Demais `POSTGRES_*`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWT_SECRET` | P, Pv, D | Sim (exceto URL e publishable) | Integração Supabase | Cadastradas pela integração; o app não lê |
 | `FEEDSM_INTEGRACAO_POSTGRES_URL` | P, Pv, D | Sim | Operador, depois do PV-16 | Conexão do papel `feedsm_integracao` (sem `BYPASSRLS`) no pooler, porta 6543, usada só por `lib/supabase/integracao.ts` nas rotas `/api/v1/*`, webhooks e e-mail de entrada (ADR 0008) |
 | `NEXT_PUBLIC_SITE_URL` | P, Pv, D | Não | Operador | URL canônica da instalação, links em e-mail e chat |
 | `FEEDSM_INSTALACAO_SLUG` | P, Pv, D | Não | Operador | Identifica a instalação em logs, métricas, inventário e e-mails (ex.: `metalpar`) |
-| `FEEDSM_PERMITE_DEMO` | P, Pv, D | Não | Operador | `false` em toda instalação de cliente (P-008, R-005); `true` só na instalação `demo` e em Preview do fornecedor. O banco guarda o espelho em `instalacao.permite_demo` (padrão `true`, spec 0013), lido pelo checklist de go-live e gravado só pelo dono: `update public.instalacao set permite_demo = false where id;` |
+| `FEEDSM_PERMITE_DEMO` | P, Pv, D | Não | Operador | `false` em toda instalação de cliente (P-008, R-005); `true` só na instalação `demo` e em Preview do fornecedor. O banco guarda o espelho em `instalacao.permite_demo` (padrão `true`, spec 0013), lido pelo checklist de go-live e gravado só pelo dono, pelo `npm run db:seed` a cada execução (`privado.sincronizar_permite_demo`, spec 0020, PEND-096); `npm run instalacao:conferir` mostra a divergência |
 | `FEEDSM_PLANO_VERCEL` | P, Pv, D | Não | Operador | `pro` ou `hobby`: cadência do tique e limiar do vigia (filas-jobs-e-sla.md SD-108, SD-132). `pro` em toda instalação de cliente (P-032) |
 | `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` | P, Pv, D | Sim | Operador (gerada, 32 bytes em base64) | Cifra na aplicação, com AES-256-GCM, os segredos de integração guardados no banco: segredo HMAC de webhook, bot token e Signing Secret do Slack, URL do Workflows do Teams (ADR 0023, CTRL-018). Valor distinto por instalação e por ambiente |
 | `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES_ANTERIOR` | P, Pv | Sim | Operador | Só durante a rotação (RB-12, CTRL-019); removida depois do job `recifrar_segredos` |
@@ -116,7 +116,8 @@ A lista canônica, com a regra de obrigatoriedade por ambiente, é a de `lib/env
 | `FEEDSM_ALERTA_OPERADOR_URL` | P, Pv | Sim | Operador | Canal externo de alerta técnico (observabilidade-e-operacao.md SD-086) |
 | `FEEDSM_PULSO_URL` | P | Sim | Operador | Batimento do tique para o monitor externo (SD-086) |
 | `FEEDSM_LOG_NIVEL` | P, Pv, D | Não | Operador | Nível mínimo do log, padrão `info` (SD-080) |
-| `ADMIN_EMAIL` | P, Pv, D | Não | Cliente | E-mail do primeiro `administrador`, que recebe o convite (ADR 0019) |
+| `CRON_SECRET` | P | Sim | Operador (gerado, `openssl rand -hex 32`) | O agendador manda `Authorization: Bearer <CRON_SECRET>` ao `POST /api/interno/tique` (`vercel.json`, spec 0005). Obrigatória em Production (`lib/env.ts`) |
+| `ADMIN_EMAIL` | P, Pv, D | Não | Cliente | E-mail do primeiro `administrador`, dono do link do primeiro acesso que o seed grava num arquivo (ADR 0019, spec 0020) |
 | `ADMIN_NOME` | P, Pv, D | Não | Cliente | Nome do primeiro administrador |
 | `QA_SENHA_DE_TESTE` | Pv, D | Sim | Fornecedor | Usuários de teste do seed de exemplos; **nunca** em Production; fora de `lib/env.ts` (skill) |
 
@@ -124,7 +125,6 @@ Não são variáveis de ambiente, de propósito (SD-066):
 
 | Nome antigo | Por quê |
 | --- | --- |
-| `CRON_SECRET` | O tique e as rotinas diárias são Vercel Schedules com alvo `function`, privados, sem rota pública nem segredo de chamada (ADR 0020, SD-060). Só volta no plano de saída do beta |
 | `ADMIN_SENHA_INICIAL` | O primeiro administrador nasce só por convite por e-mail (P-026, ADR 0019) |
 | `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | Guardados no banco, cifrados com `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES`, configurados pelo painel (ADR 0023) |
 | `TEAMS_APP_ID`, `TEAMS_APP_SENHA` | O MVP usa a URL do Workflows guardada cifrada no banco (ADR 0017); credencial de bot só na Fase 2 |
@@ -166,11 +166,11 @@ alter role feedsm_integracao with login;
 
 ### 7.2 Hook de token do Supabase Auth (PV-17)
 
-Passo manual (RN-507, R-010): no painel do Supabase, Authentication, Hooks, ligar o Custom Access Token Hook apontando para a função `public.gancho_token_acesso`, criada pela migração e executável só por `supabase_auth_admin` (caminho do painel conferido em https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook, segundo `06-acessos-e-administracao/autenticacao-e-papeis.md`). Sem o hook, a interface não recebe `app_metadata.papeis` e o menu do administrador não aparece; a autorização continua correta porque a RLS lê `papeis_usuario` (ADR 0007). O seed avisa "Hook de token não detectado" quando o JWT do administrador recém-criado não traz o claim, e `npm run instalacao:conferir` reprova a instalação com o hook desligado (observabilidade-e-operacao.md).
+Passo manual (RN-507, R-010): no painel do Supabase, Authentication, Hooks, ligar o Custom Access Token Hook apontando para a função `public.gancho_token_acesso`, criada pela migração e executável só por `supabase_auth_admin` (caminho do painel conferido em https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook, segundo `06-acessos-e-administracao/autenticacao-e-papeis.md`). Sem o hook, a interface não recebe `app_metadata.papeis` e o menu do administrador não aparece; a autorização continua correta porque a RLS lê `papeis_usuario` (ADR 0007). O banco não mostra se o hook está ligado: `npm run instalacao:conferir` reprova a instalação quando `supabase_auth_admin` não executa a função e lista o hook ligado entre os itens manuais (spec 0020, PEND-238 proposta); o seed lembra o passo.
 
 > **Dado** a instalação `metalpar` com migrações aplicadas e o hook ainda desligado,
-> **Quando** o operador roda `npm run db:seed -- --referencia`,
-> **Então** o seed termina com o aviso "Hook de token não detectado: ligar em Authentication, Hooks (PV-17)", e o GL-29 continua desmarcado.
+> **Quando** o operador roda `npm run instalacao:conferir`,
+> **Então** a lista manual pede "Custom Access Token Hook ligado em public.gancho_token_acesso (PV-17)", e o GL-29 continua desmarcado até o operador conferir no painel.
 
 ## 8. Seed de referência (PV-07)
 
@@ -179,20 +179,14 @@ Passo manual (RN-507, R-010): no painel do Supabase, Authentication, Hooks, liga
 | Dado | Onde entra | Por quê |
 | --- | --- | --- |
 | Papéis de fábrica (P-013), estados canônicos, motivos de espera, tipos de vínculo, matriz impacto x urgência padrão | **Migração** (dado estrutural, `insert ... on conflict do nothing`) | O código depende desses valores; precisam existir em todo banco, na mesma versão do schema |
-| SLA padrão ITIL (D-007, RN-303), calendário "Expediente padrão" (RN-318; horas corridas não usam calendário, RN-304), feriados nacionais (RN-319), catálogo inicial (portal "Portal do Colaborador", categorias e itens exemplo: "Acesso ao ERP", "Novo notebook", "Redefinir senha de rede"), grupos sugeridos ("Service Desk N1", "Infraestrutura", "Acessos e Identidade") | **`npm run db:seed`** estendido com `--referencia` (nome provisório), idempotente, permitido em produção | É configuração inicial que o administrador edita depois; o seed só cria o que falta (chave natural), nunca sobrescreve o que o administrador mudou |
+| SLA padrão ITIL (D-007, RN-303), calendário "Expediente padrão" (RN-318; horas corridas não usam calendário, RN-304), feriados nacionais (RN-319), catálogo inicial (portal "Portal do Colaborador", categorias e itens exemplo: "Acesso ao ERP", "Novo notebook", "Redefinir senha de rede"), grupos sugeridos ("Service Desk N1", "Infraestrutura", "Acessos e Identidade") | Proposta original: **`npm run db:seed`** estendido com `--referencia`. Na 0.19.0 o `--referencia` só avisa: a migração 20261205120700 traz os dados de referência, e o resto fica com o administrador (spec 0020, seção 3) | É configuração inicial que o administrador edita depois; o seed só cria o que falta (chave natural), nunca sobrescreve o que o administrador mudou |
 | Primeiro administrador | `npm run db:seed` (seção 9) | Skill, R9 |
 
 Rodar o seed contra a instalação exige no processo `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` de produção. Ponto em aberto: as credenciais de produção são cadastradas como Sensitive (seção 6), e a documentação da Vercel diz que o valor Secret fica só de escrita depois de salvo (vercel.com/docs/environment-variables/manage-across-environments, conferido). Por isso `vercel env pull --environment=production` provavelmente **não** devolve esses valores; está a verificar. Caminho proposto, que não depende disso:
 
-1. Criar o arquivo `.env.metalpar.local` (ignorado pela linha `.env*` do `.gitignore`) com só as variáveis que o seed precisa, copiando a URL e a secret key **direto do painel do Supabase** (Settings, API Keys) para o arquivo, sem passar por chat nem por terminal com eco.
-2. Rodar carregando o arquivo só no subshell, sem exibir valores:
-
-```bash
-( set -a; . ./.env.metalpar.local; npm run db:seed -- --referencia )
-rm .env.metalpar.local       # não deixar segredo de produção em disco
-```
-
-3. O primeiro administrador nasce por **convite por e-mail** (seção 9, P-026, ADR 0019): nenhuma senha passa por variável de ambiente.
+1. Criar um arquivo `seed.env` numa pasta FORA do repositório, só do operador, com as variáveis que o seed precisa, copiando a URL, a secret key e a conexão do dono **direto do painel do Supabase** para o arquivo, sem passar por chat nem por terminal com eco.
+2. Rodar com `node --env-file=<seed.env> scripts/seed.ts --link-em <arquivo fora do repositório>` e apagar os dois arquivos depois ([../provisionamento.md](../provisionamento.md), passos 8 e 9).
+3. O primeiro administrador nasce sem senha inicial (seção 9, P-026, ADR 0019): nenhuma senha passa por variável de ambiente.
 
 ### 8.1 Feriados nacionais de 2027 (proposta de carga, conferir com o calendário oficial)
 
@@ -217,9 +211,9 @@ O seed carrega o ano corrente e o seguinte. Feriados estaduais e municipais fica
 
 O procedimento completo está em [bootstrap-do-primeiro-admin.md](../06-acessos-e-administracao/bootstrap-do-primeiro-admin.md). Resumo do que o provisionamento garante:
 
-1. `ADMIN_EMAIL` e `ADMIN_NOME` cadastrados. O único caminho é o convite por e-mail (P-026, ADR 0019), que depende do SMTP próprio da seção 11 (P-033): não existe senha inicial nem rota de cadastro aberto.
-2. `npm run db:seed` envia o convite pela Auth Admin API e grava o perfil e o papel `administrador` em `papeis_usuario` (ADR 0007). Rodar duas vezes não cria duplicata; depois de `bootstrap_concluido_em`, o seed recusa criar outro administrador.
-3. O administrador abre o link de uso único, define a senha em `/aceitar-convite` e é levado ao checklist de go-live com MFA recomendado no topo (P-006, R-002).
+1. `ADMIN_EMAIL` e `ADMIN_NOME` no arquivo do seed. Não existe senha inicial nem rota de cadastro aberto (P-026, ADR 0019).
+2. `npm run db:seed -- --link-em <arquivo>` cria a conta pelo `generateLink` do Auth Admin (sem e-mail), grava o perfil `seed` com a troca de senha pendente e o papel `administrador` por `privado.provisionar_primeiro_administrador` e escreve o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório (spec 0020). Rodar duas vezes diz "Nada alterado"; `--reenviar-convite` gera um link de `recovery`; depois de `bootstrap_concluido_em`, o seed recusa criar outro administrador.
+3. O operador entrega o link por canal seguro e apaga o arquivo; a pessoa define a senha em `/aceitar-convite` (TELA-006) e é levada ao checklist de go-live com MFA recomendado no topo (P-006, R-002).
 4. O hook de token (PV-17) precisa estar ligado antes do primeiro login, senão o menu de administração não aparece.
 
 ## 10. Domínio e DNS (PV-09)
@@ -303,16 +297,16 @@ Toda caixa marcada por quem executou, com data. Item marcado com (bloqueia) impe
 - [ ] GL-08 Região das funções na mesma geografia do banco
 
 **Configuração**
-- [ ] GL-09 (bloqueia) Todas as variáveis da seção 6 em Production; `vercel env list --environment production` conferido; `FEEDSM_PERMITE_DEMO=false`; `FEEDSM_PLANO_VERCEL=pro`; nenhuma `CRON_SECRET`, `ADMIN_SENHA_INICIAL`, `SLACK_*` ou `TEAMS_APP_*` no projeto
+- [ ] GL-09 (bloqueia) Todas as variáveis da seção 6 em Production; `vercel env list --environment production` conferido; `FEEDSM_PERMITE_DEMO=false`; `FEEDSM_PLANO_VERCEL=pro`; `CRON_SECRET` cadastrada; nenhuma `ADMIN_SENHA_INICIAL`, `SLACK_*` ou `TEAMS_APP_*` no projeto
 - [ ] GL-10 (bloqueia) Migrações aplicadas com `--remote=<ref>`; `migration list` com Local igual a Remote
-- [ ] GL-29 (bloqueia) Hook de token `public.gancho_token_acesso` ligado em Authentication, Hooks (PV-17, RN-507, R-010); o seed não mostra o aviso "Hook de token não detectado"
+- [ ] GL-29 (bloqueia) Hook de token `public.gancho_token_acesso` ligado em Authentication, Hooks (PV-17, RN-507, R-010), conferido no painel; `npm run instalacao:conferir` aprova o item do gancho
 - [ ] GL-30 (bloqueia) Papel `feedsm_integracao` com `login`, senha própria e sem `BYPASSRLS` (PV-16); `FEEDSM_INTEGRACAO_POSTGRES_URL` na porta 6543 testada por uma chamada de webhook; nenhuma rota de integração usa `SUPABASE_SECRET_KEY` nem `POSTGRES_URL`
 - [ ] GL-11 Seed de referência aplicado: SLA padrão, calendários, feriados do ano e do seguinte, catálogo inicial
 - [ ] GL-12 (bloqueia) RLS ligada em toda tabela (Security Advisor do Supabase sem alerta crítico)
 - [ ] GL-13 Storage de anexos privado, URL assinada de curta duração, antivírus configurado (P-015, ADR 0022); `FEEDSM_ANTIVIRUS` ausente
 
 **Pessoas**
-- [ ] GL-14 (bloqueia) Primeiro `administrador` criado por convite (ADR 0019), senha definida pelo link, `bootstrap_concluido_em` gravado
+- [ ] GL-14 (bloqueia) Primeiro `administrador` criado pelo seed (ADR 0019, spec 0020), senha definida pelo link na TELA-006, `bootstrap_concluido_em` gravado, arquivo do link apagado; `npm run instalacao:conferir` sai com 0 e mostra "primeiro acesso concluído"
 - [ ] GL-15 MFA ligado para administradores e recomendado para agentes (P-006; registrar se o cliente recusou, R-002)
 - [ ] GL-16 Grupos, portais e catálogo revisados pelo cliente
 
@@ -364,9 +358,9 @@ Nome: `scripts/provisionar.ts`, chamado por `npm run provisionar -- --slug metal
 | 1 | Validar entrada e ferramentas (`vercel --version`, `supabase --version`, Node) | Automático | Esquema Zod da entrada |
 | 2 | Conferir que o repositório existe e é privado | Automático (leitura via `gh`) | Falha se público |
 | 3 | Conferir projeto Vercel e vínculo com o repositório | Automático (leitura) | Criação do projeto fica manual no MVP do script |
-| 4 | Listar variáveis faltando em Production comparando `.env.example` com `vercel env list --environment production`, e as que não deveriam existir (`CRON_SECRET`, `ADMIN_SENHA_INICIAL`, `SLACK_*`, `TEAMS_APP_*`) | Automático (só nomes, nunca valores) | Imprime os comandos `vercel env add NOME --environment production --sensitive` para a pessoa rodar |
+| 4 | Listar variáveis faltando em Production comparando `.env.example` com `vercel env list --environment production`, e as que não deveriam existir (`ADMIN_SENHA_INICIAL`, `SLACK_*`, `TEAMS_APP_*`) | Automático (só nomes, nunca valores) | Imprime os comandos `vercel env add NOME --environment production --sensitive` para a pessoa rodar |
 | 5 | Pausar até a pessoa cadastrar os segredos | **Manual** | Segredo não passa pelo script nem pela conversa |
-| 6 | Migrações, senha do papel `feedsm_integracao` (PV-16) e hook de token (PV-17) | **Manual**: o script imprime o bloco da seção 7 com o `REF` preenchido e para. A pessoa roda no terminal dela, responde à confirmação, define a senha com `\password` e liga o hook no painel | Ao retomar, `supabase migration list --remote=<ref>` mostra Local igual a Remote e `pg_roles` mostra `feedsm_integracao` com `rolcanlogin`; o hook é conferido pelo seed |
+| 6 | Migrações, senha do papel `feedsm_integracao` (PV-16) e hook de token (PV-17) | **Manual**: o script imprime o bloco da seção 7 com o `REF` preenchido e para. A pessoa roda no terminal dela, responde à confirmação, define a senha com `\password` e liga o hook no painel | Ao retomar, `supabase migration list --remote=<ref>` mostra Local igual a Remote e `npm run instalacao:conferir` aprova o papel e o gancho; o hook ligado continua manual |
 | 7 | Seed de referência e primeiro administrador | Automático, a partir do arquivo local que a pessoa criou com as credenciais copiadas do painel do Supabase (seção 8); o script carrega o arquivo só no processo do seed e nunca exibe os valores | Seed idempotente: segunda execução diz "Nada alterado" |
 | 8 | Domínio | Automático para `vercel domains add`; **manual** para os registros no DNS do cliente | `vercel domains verify` até ficar válido |
 | 9 | E-mail (SPF, DKIM, DMARC, MX) | **Manual** (DNS do cliente, painel do provedor) | Consulta DNS pública e verificação do provedor |
@@ -407,7 +401,7 @@ Critérios de aceite do script:
 | Primeiro administrador | `06-acessos-e-administracao/bootstrap-do-primeiro-admin.md` | Seção 9 |
 | Provedor de e-mail e entrada | ADR 0021 (L-001, PEND-006), `07-integracoes/` | Seções 6 e 11 |
 | Onde ficam os segredos de Slack, Teams e webhooks | ADR 0023, `07-integracoes/` | Seção 6: banco cifrado com `FEEDSM_CHAVE_CIFRAGEM_INTEGRACOES` |
-| Mecanismo de agendamento | ADR 0020, `10-system-design/filas-jobs-e-sla.md` | GL-24 (sem `CRON_SECRET`) |
+| Mecanismo de agendamento | ADR 0020, `10-system-design/filas-jobs-e-sla.md` | GL-24, GL-09 (`CRON_SECRET` do tique, spec 0005) |
 | Lista canônica de variáveis | `10-system-design/estrutura-do-repositorio.md` SD-066 | Seção 6 |
 | Papel de integração e hook de token | ADR 0008, ADR 0007, `05-dados/politicas-rls.md` seção 8, RN-507 | PV-16, PV-17, GL-29, GL-30 |
 | Retenção de backup | L-003 | Seção 13.1 |

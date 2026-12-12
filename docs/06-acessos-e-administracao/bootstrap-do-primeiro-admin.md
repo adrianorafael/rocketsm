@@ -2,6 +2,8 @@
 
 Este documento define como nasce o primeiro administrador de uma instalação do FeedSM sem nenhuma rota aberta de cadastro: o script de seed com convite por e-mail (P-026), as variáveis de ambiente, a definição de senha pelo link do convite, a recomendação de MFA, o que o seed recusa, a recuperação quando todos os administradores perdem o acesso, os riscos e os testes. Regras na faixa RN-545 a RN-549. Atende o RF-348 de [../02-requisitos/requisitos-funcionais.md](../02-requisitos/requisitos-funcionais.md), com a diferença registrada no fim da seção 2, e segue a regra R9 e a seção 3 de `references/bootstrap-do-ambiente.md` da skill de padrão de desenvolvimento, com um desvio explicado em RN-546 (onde o papel é gravado). Login e papéis em [autenticacao-e-papeis.md](autenticacao-e-papeis.md).
 
+**Atualização da spec 0020 (0.19.0).** O seed foi implementado com três mudanças sobre o texto original, registradas como divergências na spec e propostas em P-280 a P-287 e na ADR 0045: (1) o seed não manda e-mail: cria a conta pelo `generateLink` do Auth Admin e grava o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório, que o operador entrega por canal seguro; nunca `inviteUserByEmail`, nunca o `action_link`, nunca `redirectTo` em `/aceitar-convite` (a página `/confirmar-acesso` decide o destino pelo estado da conta, spec 0019); (2) o perfil e o papel são gravados por `privado.provisionar_primeiro_administrador`, que recusa no banco conta que o seed não criou, perfil existente, outro administrador ativo e bootstrap concluído; (3) `--reenviar-convite` gera um link de `recovery` para a conta `seed` pendente, e `--recuperar-acesso` ficou para depois (PEND-236 proposta). O seed também alinha `instalacao.permite_demo` com `FEEDSM_PERMITE_DEMO` (PEND-096). O passo a passo está em [../provisionamento.md](../provisionamento.md), passos 8 e 9. Onde as seções abaixo divergem disso, vale a spec 0020.
+
 Por que convite e não senha inicial (P-026): a variável de produção marcada como Sensitive na Vercel não volta no `vercel env pull`, então uma senha inicial guardada ali não chega ao seed rodado pelo operador; e uma senha que passa por variável de ambiente fica sujeita a vazar por print, histórico de shell ou chat. Com o convite, nenhuma senha passa pelo operador.
 
 ## 1. Visão geral
@@ -15,19 +17,21 @@ sequenceDiagram
   participant BD as Postgres
   participant Adm as Primeiro administrador
   participant App as FeedSM
-  Op->>Op: vercel env pull .env.local (ADMIN_EMAIL, ADMIN_NOME)
-  Op->>BD: npm run db:migrate (cria tabelas e a linha única de instalacao)
-  Op->>Seed: npm run db:seed
-  Seed->>Auth: procura ADMIN_EMAIL
-  alt e-mail não existe
-    Seed->>Auth: auth.admin.inviteUserByEmail(email, redirectTo = /aceitar-convite)
-    Seed->>BD: upsert perfis (origem = 'seed') e papeis_usuario ('administrador')
-  else e-mail já existe
-    Seed-->>Op: "Nada alterado"
+  Op->>BD: supabase db push --remote=<ref> (tabelas e a linha única de instalacao)
+  Op->>Seed: node --env-file=<seed.env fora do repositório> scripts/seed.ts --link-em <arquivo>
+  Seed->>BD: privado.estado_do_provisionamento(ADMIN_EMAIL)
+  Seed->>BD: privado.sincronizar_permite_demo(FEEDSM_PERMITE_DEMO)
+  alt instalação livre
+    Seed->>Seed: abre o arquivo novo (O_EXCL, 0600)
+    Seed->>Auth: auth.admin.generateLink(invite, data.feedsm_origem = 'seed'), sem e-mail
+    Seed->>BD: privado.provisionar_primeiro_administrador(conta, nome)
+    Seed->>Op: arquivo com <site>/confirmar-acesso?token_hash=...&type=invite
+  else conta ou administrador já existe
+    Seed-->>Op: "Nada alterado" (0) ou recusa (1)
   end
-  Auth-->>Adm: e-mail com link de uso único
-  Adm->>App: abre o link, define a senha em /aceitar-convite
-  App->>BD: instalacao.bootstrap_concluido_em = now()
+  Op-->>Adm: entrega o link por canal seguro e apaga o arquivo
+  Adm->>App: /confirmar-acesso, "Continuar", aceite e senha em /aceitar-convite (TELA-006)
+  App->>BD: instalacao.bootstrap_concluido_em = now() (só a origem seed, 0.18.2)
   App-->>Adm: /administracao/checklist-de-go-live com MFA recomendado no topo
 ```
 
@@ -77,9 +81,10 @@ Diferença com o RF-348: o requisito fala em senha temporária com troca obrigat
 | E-mail do convite interceptado ou encaminhado | Alguém define a senha antes do administrador | Link de uso único e com validade; caixa do administrador sob a política de e-mail da empresa; `bootstrap_concluido_em` mostra quem e quando concluiu, e o checklist pede MFA logo em seguida |
 | SMTP não configurado no dia da instalação | Convite não chega | Passo 2 do seed lembra o pré-requisito; o procedimento de provisionamento configura e testa o SMTP antes; `--reenviar-convite` depois de corrigir |
 | Seed rodado contra o projeto errado | Administrador convidado em produção com dados de preview ou o contrário | Projetos e `ADMIN_*` distintos por ambiente; o seed imprime a URL do projeto (sem chave) e o `VERCEL_ENV` antes de agir |
-| Hook de token não configurado | Interface não mostra o menu de administração, embora a RLS funcione | Lembrete do seed (RN-546, passo 6); faixa no painel e item no checklist de go-live |
+| Hook de token não configurado | Interface não mostra o menu de administração, embora a RLS funcione | Lembrete do seed; item manual de `npm run instalacao:conferir` (spec 0020); faixa no painel e item no checklist de go-live |
 | Único administrador perde o celular do MFA | Instalação sem administração | Segundo administrador recomendado (RN-548); recuperação de RN-549 |
-| Seed usado para promover conta existente | Escalada de privilégio silenciosa | O seed nunca altera conta existente; recuperação é explícita, confirmada e auditada |
+| Seed usado para promover conta existente | Escalada de privilégio silenciosa | O seed nunca altera conta existente, e `privado.provisionar_primeiro_administrador` recusa no banco conta que o seed não criou e perfil existente (Provas 39 e 42); recuperação é explícita, confirmada e auditada |
+| Arquivo do link vazado | Alguém define a senha antes do administrador | Arquivo 0600, fora do repositório, nunca no terminal; entrega por canal seguro e `rm` em seguida; conferência no mesmo dia (spec 0020, RF-H05) |
 | Convite esquecido sem uso | Link válido por mais tempo que o necessário | Checklist de go-live mostra `bootstrap_concluido_em` vazio em vermelho; o operador confere no mesmo dia do provisionamento |
 
 ## 4. Testes
@@ -88,8 +93,8 @@ Os casos CT-BOOT-001 a CT-BOOT-012 da skill valem, trocando a senha inicial pelo
 
 | Caso | Aprovado quando |
 | --- | --- |
-| Seed num banco recém-migrado | Um usuário convidado no Auth, sem senha; um perfil com `origem = 'seed'`; uma linha em `papeis_usuario` com `administrador`; duas linhas de auditoria com `ator_tipo = 'sistema'`; um e-mail de convite no provedor de teste |
-| Seed com `ADMIN_EMAIL` de uma conta comum existente | "Nada alterado"; a conta continua sem `administrador`; nenhum e-mail enviado |
+| Seed num banco recém-migrado | Um usuário convidado no Auth, sem senha; um perfil com `origem = 'seed'`; uma linha em `papeis_usuario` com `administrador`; duas linhas de auditoria com `ator_tipo = 'sistema'`; o link no arquivo de `--link-em` e nenhum e-mail (spec 0020, CT-H02 e PRV03) |
+| Seed com `ADMIN_EMAIL` de uma conta comum existente | "Nada alterado"; a conta continua sem `administrador`; nenhum link gerado (CT-H02, PRV02d) |
 | Seed depois do go-live, com e-mail novo | Recusa com a mensagem de RN-549; nenhum usuário criado |
 | Link do convite usado duas vezes | A segunda tentativa é recusada |
 | Sessão de convite antes de definir a senha | Qualquer rota, inclusive `/administracao`, redireciona para `/aceitar-convite`; chamada direta a Server Action de administração recusada |
@@ -105,11 +110,11 @@ Os casos CT-BOOT-001 a CT-BOOT-012 da skill valem, trocando a senha inicial pelo
 
 **Dado** um projeto recém-migrado, com SMTP configurado e `ADMIN_EMAIL=rafael.nunes@metalurgicaexemplo.com.br`,
 **Quando** o operador roda `npm run db:seed` duas vezes,
-**Então** existe um único usuário com esse e-mail, com o papel `administrador`, um único convite foi enviado e a segunda execução imprime "Nada alterado".
+**Então** existe um único usuário com esse e-mail, com o papel `administrador`, um único link foi gravado no arquivo de `--link-em` e a segunda execução imprime "Nada alterado" (spec 0020).
 
 **Dado** o seed rodado sem `ADMIN_EMAIL`,
 **Quando** ele termina,
-**Então** a saída é 1, a mensagem diz "Falta ADMIN_EMAIL: nenhum administrador é criado." e nenhum usuário foi criado.
+**Então** a saída é 1, a mensagem diz "ADMIN_EMAIL: não definida" (sem nenhum valor, spec 0020) e nenhum usuário foi criado.
 
 **Dado** Rafael abrindo o link do convite,
 **Quando** tenta abrir `/administracao/usuarios` antes de definir a senha,

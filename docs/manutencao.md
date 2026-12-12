@@ -2,7 +2,7 @@
 
 É o documento de quem vai **mexer** no sistema: o README diz o que o app é e como subir; este diz onde mudar cada coisa e como não quebrar (R13).
 
-**Versão atual:** `0.17.2` · **Última migração:** `20261217101300_agrupa_avisos_de_seguranca` · **Revisado em:** `2026-12-11`
+**Versão atual:** `0.19.0` · **Última migração:** `20261219100000_cria_provisionamento_do_primeiro_administrador` · **Revisado em:** `2026-12-12`
 
 ---
 
@@ -26,7 +26,8 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | Uma tela de entrada (login, segundo fator e o cadastro dele, recuperação, senha nova, aceite do convite) | Página em `app/(acesso)/` com o layout do painel da marca, formulário em `components/acesso/`, ação em `app/_acoes/autenticacao.ts`; o link do e-mail em `app/(acesso)/confirmar-acesso/page.tsx` (GET só com "Continuar") e na ação `confirmarAcesso`; o 403 em `app/forbidden.tsx`; a volta ao endereço de origem em `destinoDeVolta` e `TELAS_DE_ENTRADA` (`lib/rotas.ts`) | `tests/unit/autenticacao-acoes.test.ts`, `tests/unit/rotas.test.ts`, `npm run test:e2e` (Auth falso e Postgres local), specs 0018 e 0019 |
 | O foco no título na troca de rota | `components/portal/foco-no-titulo.tsx`; o esqueleto marca `[data-esqueleto]` em `components/ui/esqueleto.tsx` | `npm run test:e2e` (foco depois de cada troca), spec 0015 (desvio 14) |
 | Uma cor, espaço, raio ou texto | Só pelo bloco `@theme` do handoff, copiado sem mudança na seção A de `app/globals.css`; componente novo na seção C, com `var(--...)` | `tests/unit/telas-tema.test.ts` (CT-T01, CT-T02) |
-| O seed | `scripts/seed.ts` (hoje esqueleto, ADR 0019) | CT-B12 |
+| O seed do primeiro administrador | `scripts/seed.ts` (o fluxo em `executarSeed`, com as portas; o link por `linkDeAcesso` de `lib/dominio/link-de-acesso.ts`, o mesmo de `lib/supabase/admin.ts`); as barreiras em `privado.provisionar_primeiro_administrador`, `estado_do_provisionamento` e `sincronizar_permite_demo`, sempre em nova migração. Chave nova no estado exige a chave no esquema estrito do seed no mesmo commit | `tests/unit/seed.test.ts` (CT-H01 a CT-H05), `qa/banco/provisionamento.sql` (PRV01 a PRV08), Provas 39 a 42, spec 0020, `docs/provisionamento.md` |
+| A conferência do provisionamento | `scripts/provisionar/conferir-instalacao.ts` (só leitura). Função nova de `privado` chamada pela conexão direta (`lib/dados/{filas,limite,contas,retencao}.ts`) entra em `FUNCOES_DA_CONEXAO_DIRETA` | `tests/unit/provisionamento.test.ts` (CT-H07 recusa a lista desatualizada), spec 0020 |
 | Quem pode abrir uma página ou ação | `exigirSessao`, `exigirPapel` ou `exigirAdministracao` de `lib/sessao.ts` no início; a regra em `decidirAcesso` (`lib/dominio/autenticacao.ts`) | `tests/unit/autorizacao.test.ts`, spec 0003 |
 | A prova de que a senha foi trocada | `privado.senhas_conhecidas` e `public.concluir_definicao_de_senha()` (migração `20261205140000`); nunca guardar o hash, só o resumo | AUT31 a AUT42, `npm run db:ensaio:regressao` |
 | Papel, lote ou exigência de MFA da sessão | `public.minha_autorizacao()` (nova migração) e `lib/dados/autenticacao.ts`; nunca o claim do JWT | `qa/banco/autenticacao.sql`, CT-A01 a CT-A05 |
@@ -133,7 +134,8 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 
 | Item | Por que existe | Risco de deixar | Plano |
 | --- | --- | --- | --- |
-| Seed é esqueleto | Convite do administrador e marca `troca_de_senha_pendente` ficaram fora da spec 0003 | Baixo: sai com código 2 | Spec do seed e do convite |
+| Seed sem `--recuperar-acesso` e sem `--com-exemplos` (PEND-236 e PEND-237 propostas) | A spec 0020 recortou a recuperação de emergência (RN-549) e o seed de exemplos | Médio: com todos os administradores sem acesso, a recuperação é manual no banco | Spec da recuperação de emergência |
+| Provisionamento a verificar num projeto (PEND-235 proposta) | O `generateLink` sem e-mail, o metadado `feedsm_origem` em `raw_user_meta_data`, a senha vazia da convidada, o `recovery` de conta não confirmada, a leitura de `supabase_migrations.schema_migrations` e os grants do papel da `POSTGRES_URL` só foram provados com o Auth simulado e um Postgres local | Alto: se o Auth mandar e-mail no `generateLink` ou gravar o metadado em outro lugar, o seed recusa a retomada ou o link chega à pessoa por dois caminhos | Na primeira instalação, rodar o seed e a conferência contra um projeto de homologação antes da produção |
 | Job `limpeza_limites` (SD-137) não existe | A spec 0005 trouxe o tique, mas só com SLA, despacho e envio | Baixo: `eventos_limite` cresce sem limpeza; o índice por chave e data mantém a contagem rápida | Spec de retenção e limpeza |
 | Slack e Teams só com interface e dublê | Destino e segredo cifrado vêm com a spec das integrações de chat | Baixo: esses canais contam `sem_destino` no tique | Spec das integrações de chat |
 | E-mail e webhook de saída sem link para o registro (PEND-100) | Não há tela de registro do agente; a rota do solicitante da spec 0015 (`portal.solicitacao`) pede o slug do portal, que o despacho e o webhook não têm; a TELA-018 (spec 0018) só abre REQ, e INC e RITM ainda têm o aviso provisório | Baixo: o e-mail traz o número | Spec da primeira tela de registro (`linkDoRegistro` em `despacharEventos`) |
