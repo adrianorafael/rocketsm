@@ -30,7 +30,7 @@ npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2309 verifica
 
 # Provisionamento de uma instalação (docs/provisionamento.md), com as variáveis da instalação num arquivo fora do repositório
 env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts   # npm run instalacao:conferir: só leitura
-env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
+env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --projeto <ref do inventário> --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
 ```
 
 Banco: as migrações em `supabase/migrations/` são a fonte canônica. Os comandos `db:migrate`, `db:status`, `db:tipos` e `db:reset:local` usam o Supabase CLI e exigem um projeto vinculado ou o stack local (Docker). Ver [qa/banco/README.md](qa/banco/README.md) e a [spec 0002](specs/0002-banco-e-rls.md). Autenticação e autorização no servidor: [spec 0003](specs/0003-autenticacao-e-autorizacao.md).

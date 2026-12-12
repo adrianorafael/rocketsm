@@ -525,7 +525,7 @@ Os da skill (`dev`, `build`, `lint`, `test`, `test:integration`, `check:env`, `p
 | `test:e2e` | `playwright test tests/e2e` |
 | `test:rls` | `vitest run tests/rls` (Supabase local) |
 | `db:tipos` | `supabase gen types typescript > types/banco.ts`, sem `--local` nem `--linked`, que estão depreciadas no CLI 3.x, cujo padrão já é o banco local (skill `bootstrap-do-ambiente.md`); opções a verificar com `--help` |
-| `db:seed -- --link-em <arquivo>` | Primeiro administrador e espelho `permite_demo` (spec 0020); `--referencia` só avisa (os dados de referência vêm na migração) |
+| `db:seed -- --projeto <ref> --link-em <arquivo>` | Primeiro administrador e espelho `permite_demo` (spec 0020); `--referencia` só avisa (os dados de referência vêm na migração) |
 | `instalacao:conferir` | `node scripts/provisionar/conferir-instalacao.ts` (PV-15, MVP mínimo, spec 0020): só leitura, pela `POSTGRES_URL` |
 
 Nenhum script leva `--yes`; nenhum alcança produção (skill R10).

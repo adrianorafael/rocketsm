@@ -22,7 +22,8 @@
  *
  * Tudo numa transação `read only` (o Postgres recusa qualquer escrita
  * dentro dela); nenhuma função do FeedSM é executada, só os catálogos e
- * `has_*_privilege`. O que o banco não mostra (Site URL, Redirect URLs,
+ * `has_*_privilege` por OID (sem resolver nome num schema sem USAGE, que
+ * pararia a conferência com 42501; 0.19.2, R0020-16). O que o banco não mostra (Site URL, Redirect URLs,
  * modelos de e-mail, SMTP, gancho ligado, cadastro aberto desligado) sai
  * como lista manual, "a verificar no painel" (PEND-238 proposta), com os
  * valores esperados montados a partir de NEXT_PUBLIC_SITE_URL.
@@ -42,7 +43,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
-import { divergenciasDoAmbiente, linhaDoPostgres, projetoDoPostgres, type ProjetoDoPostgres } from './ambiente.ts';
+import {
+  divergenciasDoAmbiente, execucaoDireta, linhaDoPostgres, NODE_SEM_SUPORTE, projetoDoPostgres, type ProjetoDoPostgres,
+} from './ambiente.ts';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -97,11 +100,19 @@ export type ConsultaSql = (partes: TemplateStringsArray, ...valores: unknown[]) 
  * @param sql - Conexão do postgres.js (ou dublê).
  */
 export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
+  // Sem USAGE num schema, resolver nome nele (to_regclass, has_table_privilege
+  // pelo nome) levanta 42501 e aborta a transação inteira (R0020-16): tudo o
+  // que pode faltar sai dos catálogos e de has_*_privilege por OID, que não
+  // exigem USAGE, e só se lê tabela de um schema com o USAGE dele.
   return sql.begin('read only', async (tx) => {
     const [papel] = await tx`select current_user::text as nome`;
     const [schemas] = await tx`
-      select has_schema_privilege(current_user, 'privado', 'usage') as privado,
-             has_schema_privilege(current_user, 'public', 'usage') as publico`;
+      select coalesce(bool_or(n.nspname = 'privado' and has_schema_privilege(current_user, n.oid, 'usage')), false) as privado,
+             coalesce(bool_or(n.nspname = 'public' and has_schema_privilege(current_user, n.oid, 'usage')), false) as publico,
+             coalesce(bool_or(n.nspname = 'supabase_migrations' and has_schema_privilege(current_user, n.oid, 'usage')), false) as migracoes
+        from pg_catalog.pg_namespace n
+       where n.nspname in ('privado', 'public', 'supabase_migrations')`;
+    const publico = Boolean(schemas?.publico);
     const funcoes = await tx`
       select f.nome,
              coalesce((select bool_or(has_function_privilege(current_user, p.oid, 'execute'))
@@ -110,45 +121,51 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
                         where n.nspname = 'privado' and p.proname = f.nome), false) as pode
         from unnest(${[...FUNCOES_DA_CONEXAO_DIRETA]}::text[]) f(nome)`;
     const [limite] = await tx`
-      select to_regclass('public.eventos_limite') is not null as existe,
-             case when to_regclass('public.eventos_limite') is null then false
-                  else has_table_privilege(current_user, 'public.eventos_limite', 'select') end as sel,
-             case when to_regclass('public.eventos_limite') is null then false
-                  else has_table_privilege(current_user, 'public.eventos_limite', 'insert') end as ins,
-             case when to_regclass('public.eventos_limite') is null then false
-                  else has_table_privilege(current_user, 'public.eventos_limite', 'delete') end as del`;
+      select coalesce(bool_or(has_table_privilege(current_user, c.oid, 'select')), false) as sel,
+             coalesce(bool_or(has_table_privilege(current_user, c.oid, 'insert')), false) as ins,
+             coalesce(bool_or(has_table_privilege(current_user, c.oid, 'delete')), false) as del
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname = 'eventos_limite'`;
     const extensoes = await tx`select extname::text as nome from pg_catalog.pg_extension`;
     const [integracao] = await tx`
       select count(*) > 0 as existe, coalesce(bool_or(rolcanlogin), false) as login, coalesce(bool_or(rolbypassrls), false) as bypass
         from pg_catalog.pg_roles where rolname = 'feedsm_integracao'`;
     const [gancho] = await tx`
-      select to_regprocedure('public.gancho_token_acesso(jsonb)') is not null as existe,
-             case when to_regprocedure('public.gancho_token_acesso(jsonb)') is null
-                    or not exists (select 1 from pg_catalog.pg_roles where rolname = 'supabase_auth_admin') then null
-                  else has_function_privilege('supabase_auth_admin', 'public.gancho_token_acesso(jsonb)', 'execute') end as auth`;
+      select count(*) > 0 as existe,
+             case when count(*) = 0 or not exists (select 1 from pg_catalog.pg_roles where rolname = 'supabase_auth_admin') then null
+                  else bool_or(has_function_privilege('supabase_auth_admin', p.oid, 'execute')) end as auth
+        from pg_catalog.pg_proc p
+        join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname = 'gancho_token_acesso'
+         and p.pronargs = 1 and p.proargtypes[0] = 'pg_catalog.jsonb'::pg_catalog.regtype`;
     // Só lê o que o papel pode ler: sem o grant, o fato fica ausente em vez de derrubar a conferência.
     const [migracoes] = await tx`
-      select to_regclass('supabase_migrations.schema_migrations') is not null
-             and has_table_privilege(current_user, 'supabase_migrations.schema_migrations', 'select') as existe`;
+      select coalesce(bool_or(has_table_privilege(current_user, c.oid, 'select')), false) as pode
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'supabase_migrations' and c.relname = 'schema_migrations'`;
     let ultima: string | null = null;
-    if (migracoes?.existe) {
+    if (schemas?.migracoes && migracoes?.pode) {
       const [m] = await tx`select max(version)::text as versao from supabase_migrations.schema_migrations`;
       ultima = (m?.versao as string | null) ?? null;
     }
     const [leitura] = await tx`
-      select has_table_privilege(current_user, 'public.instalacao', 'select')
-             and has_table_privilege(current_user, 'public.perfis', 'select')
-             and has_table_privilege(current_user, 'public.papeis_usuario', 'select') as pode`;
-    const [inst] = leitura?.pode ? await tx`
+      select count(*) = 3 and coalesce(bool_and(has_table_privilege(current_user, c.oid, 'select')), false) as pode
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname in ('instalacao', 'perfis', 'papeis_usuario')`;
+    const podeLer = publico && Boolean(leitura?.pode);
+    const [inst] = podeLer ? await tx`
       select permite_demo, bootstrap_concluido_em is not null as bootstrap, go_live_concluido_em is not null as go_live
         from public.instalacao where id` : [];
-    const [seed] = leitura?.pode ? await tx`
+    const [seed] = podeLer ? await tx`
       select count(*)::int as total from public.perfis p
         join public.papeis_usuario pu on pu.usuario_id = p.id and pu.papel = 'administrador'
        where p.origem = 'seed' and p.ativo and p.anonimizado_em is null` : [];
     return {
       papel: String(papel?.nome ?? ''),
-      schemas: { privado: Boolean(schemas?.privado), public: Boolean(schemas?.publico) },
+      schemas: { privado: Boolean(schemas?.privado), public: publico },
       funcoesSemExecucao: funcoes.filter((f) => !f.pode).map((f) => String(f.nome)).sort(),
       eventosLimite: { select: Boolean(limite?.sel), insert: Boolean(limite?.ins), delete: Boolean(limite?.del) },
       extensoes: extensoes.map((x) => String(x.nome)),
@@ -156,7 +173,7 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
       gancho: { existe: Boolean(gancho?.existe), executavelPeloAuth: gancho?.auth === null || gancho?.auth === undefined ? null : Boolean(gancho.auth) },
       ultimaMigracaoAplicada: ultima,
       instalacao: inst ? { permiteDemo: Boolean(inst.permite_demo), bootstrapConcluido: Boolean(inst.bootstrap), goLiveConcluido: Boolean(inst.go_live) } : null,
-      leituraDoPerfil: Boolean(leitura?.pode),
+      leituraDoPerfil: podeLer,
       administradoresDoSeed: Number(seed?.total ?? 0),
     };
   });
@@ -315,5 +332,12 @@ async function principal(): Promise<number> {
 // Só executa quando chamado como script, não quando importado por um teste.
 // `import.meta.main` em vez da comparação com process.argv[1], que falhava
 // com espaço, acento ou symlink no caminho e saía com 0 sem conferir nada
-// (R0020-03; Node 22.18, experimental no Node 22).
-if (import.meta.main) process.exitCode = await principal();
+// (R0020-03; Node 22.18, experimental no Node 22). Sem ele (Node anterior),
+// recusa com 1 (0.19.2, PEND-255).
+const execucao = execucaoDireta(import.meta.main);
+if (execucao === 'sem_suporte') {
+  console.error(NODE_SEM_SUPORTE);
+  process.exitCode = 1;
+} else if (execucao === 'sim') {
+  process.exitCode = await principal();
+}

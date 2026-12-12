@@ -1,5 +1,6 @@
 // Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09;
-// correções da 0.19.1, seção 15: R0020-02, R0020-03, R0020-04 e R0020-10).
+// correções da 0.19.1, seção 15: R0020-02, R0020-03, R0020-04 e R0020-10; da
+// 0.19.2, seção 16: R0020-14 e R0020-16).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -66,13 +67,13 @@ function executorFalso(respostas: (texto: string) => Record<string, unknown>[]) 
 
 function respostasBoas(texto: string): Record<string, unknown>[] {
   if (texto.includes('current_user::text')) return [{ nome: 'postgres' }];
-  if (texto.includes('has_schema_privilege')) return [{ privado: true, publico: true }];
+  if (texto.includes('has_schema_privilege')) return [{ privado: true, publico: true, migracoes: true }];
   if (texto.includes('unnest(')) return FUNCOES_DA_CONEXAO_DIRETA.map((nome) => ({ nome, pode: nome !== 'reservar_tentativa_de_limite' }));
   if (texto.includes('eventos_limite')) return [{ sel: true, ins: true, del: false }];
   if (texto.includes('pg_extension')) return [{ nome: 'pgcrypto' }, { nome: 'unaccent' }];
   if (texto.includes('gancho_token_acesso')) return [{ existe: true, auth: true }];
   if (texto.includes('pg_roles where rolname')) return [{ existe: true, login: true, bypass: false }];
-  if (texto.includes('to_regclass(\'supabase_migrations')) return [{ existe: true }];
+  if (texto.includes('relname = \'schema_migrations\'')) return [{ pode: true }];
   if (texto.includes('max(version)')) return [{ versao: '20261219100000' }];
   if (texto.includes('as pode')) return [{ pode: true }];
   if (texto.includes('from public.instalacao')) return [{ permite_demo: false, bootstrap: false, go_live: false }];
@@ -108,7 +109,7 @@ describe('lerFatos (CT-H08)', () => {
 
   test('sem a tabela de migrações, sem papel do Auth e sem leitura da instalação: fatos ausentes, sem consulta', async () => {
     const { sql } = executorFalso((t) => {
-      if (t.includes('to_regclass(\'supabase_migrations')) return [{ existe: false }];
+      if (t.includes('relname = \'schema_migrations\'')) return [{ pode: false }];
       if (t.includes('gancho_token_acesso')) return [{ existe: true, auth: null }];
       if (t.includes('as pode')) return [{ pode: false }];
       return respostasBoas(t);
@@ -122,8 +123,39 @@ describe('lerFatos (CT-H08)', () => {
   });
 
   test('lê o USAGE do papel nos schemas privado e public (R0020-02)', async () => {
-    const { sql } = executorFalso((t) => (t.includes('has_schema_privilege') ? [{ privado: false, publico: true }] : respostasBoas(t)));
+    const { sql } = executorFalso((t) => (t.includes('has_schema_privilege') ? [{ privado: false, publico: true, migracoes: true }] : respostasBoas(t)));
     expect((await lerFatos(sql)).schemas).toEqual({ privado: false, public: true });
+  });
+
+  // R0020-16: num banco de verdade, resolver nome num schema sem USAGE levanta
+  // 42501 e aborta a transação; o dublê faz o mesmo com qualquer nome
+  // qualificado de public ou supabase_migrations.
+  test('sem USAGE em public e em supabase_migrations: nenhuma consulta resolve nome neles, e o item reprova em vez de parar (R0020-16)', async () => {
+    const { sql, registro } = executorFalso((t) => {
+      const semLiterais = t.replace(/'[^']*'/g, "''");
+      if (/\b(public|supabase_migrations)\.[a-z_]/.test(semLiterais)) throw Object.assign(new Error('permission denied for schema'), { code: '42501' });
+      if (t.includes('has_schema_privilege')) return [{ privado: true, publico: false, migracoes: false }];
+      return respostasBoas(t);
+    });
+    const f = await lerFatos(sql);
+    expect(registro.consultas.some((c) => c.includes('from public.'))).toBe(false);
+    expect(f.schemas).toEqual({ privado: true, public: false });
+    expect(f.ultimaMigracaoAplicada).toBeNull();
+    expect(f.instalacao).toBeNull();
+    expect(f.leituraDoPerfil).toBe(false);
+    const item = avaliar(f, ESPERADO).find((i) => i.item.startsWith('public.eventos_limite'))!;
+    expect(item.ok).toBe(false);
+    expect(item.detalhe).toContain('sem USAGE no schema public');
+  });
+
+  test('os grants, o gancho e as tabelas saem dos catálogos por OID, nunca por nome qualificado (R0020-16)', async () => {
+    const { sql, registro } = executorFalso(respostasBoas);
+    await lerFatos(sql);
+    const porNome = registro.consultas.filter((c) => /to_regclass|to_regprocedure|privilege\(current_user, '/.test(c));
+    expect(porNome).toEqual([]);
+    // As únicas consultas com nome qualificado leem tabela, depois de conferido o USAGE.
+    const qualificadas = registro.consultas.filter((c) => /\b(public|supabase_migrations)\.[a-z_]/.test(c.replace(/'[^']*'/g, "''")));
+    expect(qualificadas.every((c) => /^\s*select .* from (public|supabase_migrations)\./s.test(c))).toBe(true);
   });
 });
 
@@ -219,7 +251,8 @@ describe('itens manuais e ambiente', () => {
 
   test('variável do shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
     const ambiente = { POSTGRES_URL: 'postgresql://shell/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
-    const r = conferirAmbiente(ambiente, ['--env-file=conferir.env'], () => 'POSTGRES_URL=postgresql://arquivo/db\n');
+    const arquivo = `POSTGRES_URL=postgresql://arquivo/db\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`;
+    const r = conferirAmbiente(ambiente, ['--env-file=conferir.env'], () => arquivo);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problemas).toHaveLength(1);
