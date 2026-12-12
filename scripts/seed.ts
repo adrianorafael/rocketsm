@@ -3,7 +3,12 @@
  * RF-H01 a RF-H07; PEND-210 e PEND-096).
  *
  * O que faz, nesta ordem, contra o projeto das variáveis carregadas:
- *   1. valida a entrada (esquema próprio, sem imprimir valores);
+ *   1. valida a entrada (esquema próprio, sem imprimir valores), inclusive
+ *      `--projeto <ref>`, que o operador tira do inventário e precisa ser o
+ *      projeto da NEXT_PUBLIC_SUPABASE_URL (0.19.2, R0020-15);
+ *   1a. confere que a conexão do dono está em READ COMMITTED (0.19.2,
+ *      R0020-13): fora dele, o banco recusaria o perfil só depois de o Auth
+ *      criar a conta;
  *   2. lê o estado pela conexão do operador (`privado.estado_do_provisionamento`),
  *      ANTES de falar com o Auth;
  *   3. grava o espelho de FEEDSM_PERMITE_DEMO em `instalacao.permite_demo`
@@ -23,7 +28,9 @@
  *      `action_link`). O link leva à TELA-006 (`/aceitar-convite`).
  *
  * Antes de tudo (0.19.1, R0020-04): recusa variável exportada no shell com
- * valor diferente do arquivo de `--env-file` e Auth e Postgres de projetos
+ * valor diferente do arquivo de `--env-file` (e, desde a 0.19.2, variável
+ * que só o shell tem quando há arquivo, e `NODE_OPTIONS` com `--env-file`)
+ * e Auth e Postgres de projetos
  * diferentes (`scripts/provisionar/ambiente.ts`), e mostra as linhas do
  * projeto antes de qualquer escrita. Só a `POSTGRES_URL_NON_POOLING` (o
  * dono das migrações, P-286), sem recuo para a `POSTGRES_URL`.
@@ -48,7 +55,9 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { linkDeAcesso, type TipoDoLinkDeAcesso } from '../lib/dominio/link-de-acesso.ts';
 import { rota, urlAbsoluta } from '../lib/rotas.ts';
-import { divergenciasDoAmbiente, linhaDoPostgres, projetoDoPostgres, type ProjetoDoPostgres } from './provisionar/ambiente.ts';
+import {
+  divergenciasDoAmbiente, execucaoDireta, linhaDoPostgres, NODE_SEM_SUPORTE, projetoDaUrl, projetoDoPostgres, type ProjetoDoPostgres,
+} from './provisionar/ambiente.ts';
 
 const FLAGS_SIMPLES = new Set(['--referencia', '--com-exemplos', '--reenviar-convite']);
 /** Raiz do repositório: o arquivo do link nunca fica dentro dela. */
@@ -102,12 +111,18 @@ export function conferirEntrada(
 ): { ok: true; entrada: EntradaDoSeed } | { ok: false; problemas: string[] } {
   const problemas: string[] = divergenciasDoAmbiente(Object.keys(EsquemaDoSeed.shape), execArgv, fonte, lerArquivo);
   let linkEm: string | null = null;
+  let projetoConfirmado: string | null = null;
   for (let i = 0; i < argumentos.length; i++) {
     const a = argumentos[i]!;
     if (a === '--link-em') {
       const valor = argumentos[i + 1];
       if (!valor || valor.startsWith('--')) problemas.push('--link-em precisa do caminho do arquivo');
       else linkEm = valor;
+      i++;
+    } else if (a === '--projeto') {
+      const valor = argumentos[i + 1];
+      if (!valor || valor.startsWith('--')) problemas.push('--projeto precisa do ref do projeto');
+      else projetoConfirmado = valor.trim().toLowerCase();
       i++;
     } else if (!FLAGS_SIMPLES.has(a)) {
       problemas.push(`argumento desconhecido: ${a}`);
@@ -128,6 +143,14 @@ export function conferirEntrada(
   const projeto = r.success ? projetoDoPostgres(r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING) : 'a_verificar';
   if (projeto === 'diferente') {
     problemas.push('NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL_NON_POOLING são de projetos diferentes do Supabase (ref diferente)');
+  }
+  // R0020-15: o portão do projeto, antes de qualquer conexão e em todo caminho
+  // (o espelho é gravado até no "Nada alterado"). A recusa não mostra o
+  // esperado: copiar da mensagem desfaria o portão.
+  if (projetoConfirmado === null) {
+    problemas.push('--projeto <ref> é obrigatório: o ref do projeto do Supabase tirado do inventário da instalação (fora do Supabase hospedado, o host da NEXT_PUBLIC_SUPABASE_URL); docs/provisionamento.md, passo 8');
+  } else if (r.success && projetoConfirmado !== projetoDaUrl(r.data.NEXT_PUBLIC_SUPABASE_URL)) {
+    problemas.push('--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o seed.env contra o inventário da instalação');
   }
   if (problemas.length > 0 || !r.success) return { ok: false, problemas };
   return {
@@ -201,6 +224,8 @@ export type ArquivoDoLink = { gravar(texto: string): Promise<void>; descartar():
 
 /** As portas do seed: banco, Auth, arquivo e terminal (dublês nos testes). */
 export type PortasDoSeed = {
+  /** `current_setting('transaction_isolation')` da conexão do dono (R0020-13). */
+  isolamento(): Promise<string>;
   estado(email: string): Promise<unknown>;
   sincronizarDemo(valor: boolean): Promise<boolean>;
   provisionar(usuarioId: string, nome: string): Promise<string>;
@@ -238,6 +263,9 @@ export function mensagemDaFalha(etapa: Etapa, codigo: string, convite: boolean):
   if (etapa === 'auth') return `Falhou no Auth (${codigo}). Nada foi gravado no perfil; rode de novo depois de corrigir (RB-14).`;
   if (etapa === 'marca') return `Falhou ao marcar a conta como do seed (${codigo}). ${ORFA}`;
   if (etapa === 'arquivo') return `Falhou ao gravar o arquivo do link (${codigo}) depois de gravar o perfil: o link não foi entregue. Rode de novo com --reenviar-convite e um arquivo novo.`;
+  if (codigo === '25000') {
+    return `Falhou (25000): a transação do banco não está em READ COMMITTED. Confira o default_transaction_isolation do papel e do banco (docs/provisionamento.md, passo 8) e rode de novo${convite || etapa === 'banco' ? ': a conta marcada como do seed é retomada.' : '.'}`;
+  }
   if (codigo === '42501') {
     return `Falhou (42501): o banco recusou o primeiro administrador (outro seed ou outro administrador chegou antes, ou a conta não é a do seed).${convite ? ` ${ORFA}` : ' Veja docs/provisionamento.md.'}`;
   }
@@ -272,6 +300,15 @@ export async function executarSeed(e: EntradaDoSeed, p: PortasDoSeed): Promise<R
 
   if (e.comExemplos) return sair(2, 'Seed de exemplos ainda não implementado (PEND-237). Nada alterado.');
   if (e.referencia) linhas.push('Dados de referência: já vêm na migração 20261205120700. Nada a fazer.');
+
+  // R0020-13: antes do estado, do espelho e do Auth. Fora de READ COMMITTED
+  // a função do banco recusa (25000) só no fim, com a conta já criada no Auth.
+  const nivel = await p.isolamento();
+  if (nivel !== 'read committed') {
+    const mostravel = /^[a-z ]{1,20}$/.test(nivel) ? nivel : 'desconhecido';
+    return sair(1, `A conexão do dono (POSTGRES_URL_NON_POOLING) está em ${mostravel}, não em READ COMMITTED: o banco recusaria o primeiro administrador depois de o Auth criar a conta. ` +
+      'Confira o default_transaction_isolation do papel e do banco (docs/provisionamento.md, passo 8) e rode de novo. Nada alterado.');
+  }
 
   const lido = EsquemaDoEstado.safeParse(await p.estado(e.email));
   if (!lido.success) return sair(1, 'Estado do banco num formato inesperado: confira se as migrações estão em dia (migration list).');
@@ -384,6 +421,11 @@ async function principal(): Promise<number> {
   }).auth.admin;
   let mostradas = 0;
   const portas: PortasDoSeed = {
+    async isolamento() {
+      // Comando avulso: roda com o default_transaction_isolation do papel e do banco, como o provisionar.
+      const [linha] = await sql`select current_setting('transaction_isolation') as nivel`;
+      return String(linha?.nivel ?? '');
+    },
     async estado(email) {
       const [linha] = await sql`select privado.estado_do_provisionamento(${email}) as e`;
       return linha?.e;
@@ -437,5 +479,12 @@ async function principal(): Promise<number> {
 // Só executa quando chamado como script, não quando importado por um teste.
 // `import.meta.main` (Node 22.18, o piso do engines; experimental no Node 22):
 // a comparação antiga com process.argv[1] falhava com espaço, acento ou
-// symlink no caminho e saía com 0 sem fazer nada (R0020-03).
-if (import.meta.main) process.exitCode = await principal();
+// symlink no caminho e saía com 0 sem fazer nada (R0020-03). Sem ele (Node
+// anterior), recusa com 1 em vez de sair com 0 (0.19.2, PEND-255).
+const execucao = execucaoDireta(import.meta.main);
+if (execucao === 'sem_suporte') {
+  console.error(NODE_SEM_SUPORTE);
+  process.exitCode = 1;
+} else if (execucao === 'sim') {
+  process.exitCode = await principal();
+}

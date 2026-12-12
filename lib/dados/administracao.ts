@@ -147,7 +147,9 @@ export function redefinirMfaUsuario(cliente: ClienteAdministracao, usuarioId: st
 /**
  * Desbloqueia o segundo fator de outra pessoa (`public.desbloquear_segundo_fator_usuario`,
  * reconferência da spec 0019, PEND-226): apaga as tentativas de código das
- * duas chaves de limite e grava a trilha. O banco exige aal2.
+ * duas chaves de limite e grava a trilha. O banco exige aal2. Desde a 0.19.2
+ * (migração 20261219100500, PEND-251), o banco também avisa a pessoa no app
+ * e por e-mail; a resposta continua a mesma.
  */
 export function desbloquearSegundoFatorUsuario(cliente: ClienteAdministracao, usuarioId: string, idCorrelacao: string) {
   return chamar(cliente, 'desbloquear_segundo_fator_usuario', { p_usuario: usuarioId, p_id_correlacao: idCorrelacao },

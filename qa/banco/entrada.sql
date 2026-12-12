@@ -14,6 +14,11 @@
 --   ENT04 e ENT05: o teto do dia do segundo fator na trilha e o desbloqueio
 --     pelo administrador (20261218100800, PEND-226; Provas 37 e 38). Também
 --     só com o aviso presente.
+--   ENT06: o aviso do desbloqueio pelo administrador (20261219100500,
+--     PEND-251 e PEND-252; Prova 48): sai logo depois do e-mail do
+--     bloqueio, sem a frase dos papéis, e tem teto próprio. As verificações
+--     valem também com a guarda sabotada pela Prova 38 (ENT05a e ENT05b
+--     desbloqueiam de verdade e avisam): nenhuma conta avisos exatos.
 -- Roda depois de convite.sql e antes de saida.sql, só no modo de migrações
 -- e só se a migração 20261218100300 existe. Fixtures próprias, com o
 -- prefixo e1900000 nos UUIDs e as chaves de limite com o prefixo `ent:`.
@@ -259,6 +264,24 @@ select teste.ok('ENT05e o administrador em aal2 apaga as duas chaves e grava a t
                 and a.registro_id = :'presa' and a.ator_id = :'admx'::uuid
                 and a.id_correlacao = 'e1900000-0000-0000-0000-0000000000cc'::uuid),
   current_setting('ent.d1'));
+-- ENT06a e ENT06b: o e-mail do bloqueio (ENT04c, pendente, há menos de 10
+-- minutos) não suprime o do desbloqueio, que não fala de papéis.
+select teste.ok('ENT06a o desbloqueio pelo administrador avisa no app e por e-mail, logo depois do e-mail do bloqueio',
+  exists (select 1 from public.notificacoes_app n
+           where n.destinatario_id = :'presa' and n.titulo = 'Verificação em duas etapas desbloqueada')
+  and exists (select 1 from public.fila_envios f
+               where f.destinatario_id = :'presa' and f.canal = 'email' and f.tipo_evento = 'conta.seguranca'
+                 and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado' and f.estado = 'pendente')
+  and exists (select 1 from public.fila_envios f
+               where f.destinatario_id = :'presa' and f.tipo_evento = 'conta.seguranca' and f.estado = 'pendente'
+                 and f.detalhes ->> 'aviso' is null and f.criado_em > now() - interval '10 minutes'));
+select teste.ok('ENT06b o aviso do desbloqueio não cita mudanças nos papéis',
+  (select count(*) > 0 and bool_and(f.corpo not ilike '%papéis%' and f.assunto not ilike '%papéis%')
+     from public.fila_envios f
+    where f.destinatario_id = :'presa' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado')
+  and (select count(*) > 0 and bool_and(n.texto not ilike '%papéis%')
+         from public.notificacoes_app n
+        where n.destinatario_id = :'presa' and n.titulo = 'Verificação em duas etapas desbloqueada'));
 -- Depois do desbloqueio, um bloqueio novo volta à trilha.
 insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'presa' from generate_series(1, 50);
 select teste.como(:'presa', 'aal1');
@@ -270,6 +293,23 @@ select teste.ok('ENT05f depois do desbloqueio, o bloqueio seguinte grava de novo
   current_setting('ent.t4') = 'true'
   and (select count(*) from public.auditoria a where a.acao = 'segundo_fator_bloqueado' and a.registro_id = :'presa') = 2,
   current_setting('ent.t4'));
+-- ENT06c: outro desbloqueio nos mesmos 10 minutos: o aviso no app sai de
+-- novo, e o e-mail nasce suprimido (o teto próprio, R0017-12).
+select teste.como(:'admx', 'aal2');
+set role authenticated;
+select set_config('ent.d2', public.desbloquear_segundo_fator_usuario(:'presa') ->> 'id', false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ENT06c o segundo desbloqueio em 10 minutos: aviso no app, e-mail suprimido na janela',
+  current_setting('ent.d2') = :'presa'
+  and (select count(*) >= 2 from public.notificacoes_app n
+        where n.destinatario_id = :'presa' and n.titulo = 'Verificação em duas etapas desbloqueada')
+  and (select count(*) = 1 from public.fila_envios f
+        where f.destinatario_id = :'presa' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado' and f.estado = 'pendente')
+  and exists (select 1 from public.fila_envios f
+               where f.destinatario_id = :'presa' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado'
+                 and f.estado = 'suprimida' and f.motivo_supressao = 'seguranca_na_janela'),
+  current_setting('ent.d2'));
 set role anon;
 select teste.erro('ENT05g anon não executa', format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
 reset role;

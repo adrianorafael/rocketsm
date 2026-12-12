@@ -90,14 +90,14 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
   scripts/provisionar/conferir-instalacao.ts
 ```
 
-A primeira linha diz se a `POSTGRES_URL` é do mesmo projeto da `NEXT_PUBLIC_SUPABASE_URL` (ref conferido) ou "a verificar"; de projetos diferentes, a conferência recusa antes de conectar.
+A primeira linha diz se a `POSTGRES_URL` é do mesmo projeto da `NEXT_PUBLIC_SUPABASE_URL` (ref conferido) ou "a verificar"; de projetos diferentes, a conferência recusa antes de conectar. Com o `--env-file`, tudo o que a conferência lê precisa estar no arquivo: variável que só o terminal tem é recusada pelo nome (0.19.2, R0020-14). O arquivo vai sempre na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node recusa, e o script também; PEND-256).
 
 Neste passo, antes do seed, o item `instalacao.permite_demo` sempre falha numa instalação de cliente (o banco nasce com `true`, a variável é `false`): é esperado, e a saída é 1 só por ele. O seed do passo 8 alinha o espelho, e a conferência do passo 9.6 precisa sair com 0.
 
 | Item automático | Falha quando |
 | --- | --- |
 | Funções que a conexão direta chama (`FUNCOES_DA_CONEXAO_DIRETA`, PEND-216) | O papel da `POSTGRES_URL` não executa alguma delas (sai o nome) ou não tem USAGE no schema `privado` (o EXECUTE sozinho não basta: "permission denied for schema"; 0.19.1, R0020-02) |
-| `public.eventos_limite`: select, insert e delete | Falta um dos três grants ou o USAGE no schema `public` (o login falharia fechado) |
+| `public.eventos_limite`: select, insert e delete | Falta um dos três grants ou o USAGE no schema `public` (o login falharia fechado). Sem o USAGE, o item reprova com "sem USAGE no schema public" e a conferência segue (até a 0.19.1, parava com 42501; R0020-16) |
 | Extensões | Falta `pgcrypto`; sem `unaccent` ou `pg_cron`, a verificar |
 | Papel `feedsm_integracao` | Ausente, sem login ou com BYPASSRLS (passo 3) |
 | Gancho executável por `supabase_auth_admin` | Sem o grant; ligar o gancho continua manual (passo 4) |
@@ -111,15 +111,18 @@ Saída 0: nenhum item automático falhou. Saída 1: algum falhou, ou faltou vari
 
 O seed cria a conta no Auth sem mandar e-mail, grava o perfil `seed` com a troca de senha pendente e o papel `administrador`, e escreve o link do primeiro acesso num arquivo novo. Não existe senha inicial (P-026, ADR 0019).
 
-1. Na pasta do passo 0, criar `seed.env` (`chmod 600`) com: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `POSTGRES_URL_NON_POOLING` (a conexão do dono, porta 5432; obrigatória desde a 0.19.1, sem recuo para a `POSTGRES_URL`, P-286), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL`, `ADMIN_NOME` e `VERCEL_ENV=production`. As variáveis Sensitive da Vercel não voltam pelo `vercel env pull` (a verificar, provisionamento-por-empresa.md, seção 8): copiar do painel do Supabase direto para o arquivo.
-2. Rodar da raiz do repositório:
+1. Na pasta do passo 0, criar `seed.env` (`chmod 600`) com: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `POSTGRES_URL_NON_POOLING` (a conexão do dono, porta 5432; obrigatória desde a 0.19.1, sem recuo para a `POSTGRES_URL`, P-286), `FEEDSM_PERMITE_DEMO`, `ADMIN_EMAIL`, `ADMIN_NOME` e `VERCEL_ENV=production`. As variáveis Sensitive da Vercel não voltam pelo `vercel env pull` (a verificar, provisionamento-por-empresa.md, seção 8): copiar do painel do Supabase direto para o arquivo. Tudo o que o seed lê fica no arquivo: com o `--env-file`, variável que só o terminal tem é recusada pelo nome (0.19.2, R0020-14).
+2. Tirar do **inventário da instalação** (nunca do `seed.env`) o ref do projeto do Supabase: o subdomínio de `<ref>.supabase.co`. Fora do Supabase hospedado (banco local, domínio próprio), o host da `NEXT_PUBLIC_SUPABASE_URL`. Ele vai em `--projeto` e é o portão do projeto (0.19.2, R0020-15): o seed confere contra a `NEXT_PUBLIC_SUPABASE_URL` do arquivo antes de qualquer conexão e recusa sem dizer qual seria o certo.
+3. Rodar da raiz do repositório:
 
 ```bash
 env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/seed.env scripts/seed.ts \
+  --projeto <ref do inventário> \
   --link-em $HOME/feedsm-provisionamento/<slug>/link-primeiro-acesso.txt
 ```
 
-3. Ler a saída. As duas primeiras linhas saem antes de qualquer escrita: o host do projeto do Auth com o `VERCEL_ENV`, e se o Postgres é do mesmo projeto (ref conferido) ou "a verificar". Se o projeto não é o do inventário, interrompa (Ctrl+C) antes de qualquer outra linha. O terminal nunca mostra chave, e-mail, host do Postgres ou link. Falha mostra só um código curto (do Postgres ou do Auth).
+   O arquivo vai na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node 22.23 recusa, e o seed também, PEND-256). O seed exige o Node 22.18 ou mais novo (`import.meta.main`) e recusa com 1 num Node anterior (PEND-255); o `npm ci` também recusa (`.npmrc` com `engine-strict`).
+4. Ler a saída. As duas primeiras linhas saem antes de qualquer escrita: o host do projeto do Auth com o `VERCEL_ENV`, e se o Postgres é do mesmo projeto (ref conferido) ou "a verificar". Elas confirmam o que o `--projeto` já barrou; se ainda assim o projeto não é o do inventário, trate como incidente (o inventário e o `seed.env` divergem). Antes de ler o estado, o seed confere que a conexão do dono está em READ COMMITTED (0.19.2, R0020-13). O terminal nunca mostra chave, e-mail, host do Postgres ou link. Falha mostra só um código curto (do Postgres ou do Auth).
 
 | Saída | Significado | O que fazer |
 | --- | --- | --- |
@@ -134,6 +137,10 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 | "Falta --link-em" ou caminho recusado (1) | Arquivo ausente, já existente, dentro do repositório ou numa pasta que não existe | Corrija o caminho; nada mudou no Auth nem no perfil (o espelho `permite_demo` foi alinhado, como em toda execução) |
 | "Seed recusado: ... o valor exportado no shell é diferente do arquivo" (1) | Uma variável do terminal venceria o `seed.env` | Rode com `env -i`, como no comando acima |
 | "Seed recusado: ... projetos diferentes do Supabase" (1) | `NEXT_PUBLIC_SUPABASE_URL` e `POSTGRES_URL_NON_POOLING` de instalações diferentes | Corrija o `seed.env` pelo inventário; nada foi lido nem gravado |
+| "Seed recusado: --projeto <ref> é obrigatório" ou "--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL" (1) | Faltou o `--projeto`, ou o `seed.env` aponta para outro projeto que o do inventário (0.19.2, R0020-15) | Confira o `seed.env` contra o inventário; nada foi lido nem gravado. Nunca copie o ref do `seed.env` para o `--projeto` |
+| "Seed recusado: ... vem do shell e não está em nenhum arquivo" ou "NODE_OPTIONS" (1) | O `seed.env` esqueceu a variável e o terminal a completaria, ou o arquivo veio por `NODE_OPTIONS` (0.19.2) | Ponha a variável no `seed.env` e rode com `env -i`, o arquivo na linha de comando |
+| "A conexão do dono ... não em READ COMMITTED" (1) | O `default_transaction_isolation` do papel ou do banco não é `read committed`, e o banco recusaria o perfil depois de o Auth criar a conta (0.19.2, R0020-13) | Nada alterado. Com `psql` na conexão do dono: `show default_transaction_isolation;`, e `alter role <papel> reset default_transaction_isolation;` ou `alter database postgres reset default_transaction_isolation;` (o que estiver mudado). Rode de novo |
+| "Falhou (25000): a transação do banco não está em READ COMMITTED" (1) | O isolamento mudou entre a conferência e o perfil | Corrija como na linha acima e rode de novo: a conta marcada como do seed é retomada |
 | "Falhou ao marcar a conta como do seed" ou "Falhou (42501) ... ficou órfã" (1) | O Auth criou a conta e a marca ou o perfil não foi gravado (no 42501, outro seed ou outro administrador chegou antes) | "Conta órfã no Auth", abaixo |
 | "Falhou ao gravar o arquivo do link ... depois de gravar o perfil" (1) | O perfil existe, o link não foi entregue (disco cheio, por exemplo) | Rode de novo com `--reenviar-convite` e um arquivo novo |
 | "Falhou no Auth (conta_diferente)" (1) | Na retomada ou no reenvio, o Auth devolveu outra conta com o mesmo e-mail (0.19.1, R0020-09) | Nada gravado; confira no painel do Auth as contas com o e-mail de `ADMIN_EMAIL` e apague a que não for a do seed |
@@ -148,7 +155,7 @@ Uma conta do Auth com o e-mail de `ADMIN_EMAIL` e sem perfil, que o seed não re
 
 1. No painel do Supabase da instalação (Authentication, Users), procurar o e-mail de `ADMIN_EMAIL` e conferir que a conta não tem perfil: com `psql` na conexão do dono, `select count(*) from public.perfis where id = '<uuid da conta>';` devolve 0.
 2. Se a conta nunca entrou ("Last signed in" vazio), apagá-la no painel. Se entrou, trate como incidente (alguém usou o cadastro aberto com o e-mail da administradora): RB-09 antes de seguir, e confira que o cadastro aberto está desligado (passo 4).
-3. Rodar o seed de novo (passo 8.2), com um arquivo novo.
+3. Rodar o seed de novo (passo 8.3), com um arquivo novo.
 
 ### Link perdido ou vazado
 
@@ -191,8 +198,9 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 ## 10. Go-live
 
 1. Dados de referência: já vêm nas migrações (`--referencia` só avisa). Feriados locais, SLA e catálogo ficam com o administrador (provisionamento-por-empresa.md, seção 8).
-2. O administrador percorre o checklist de go-live (`/administracao/checklist-de-go-live`, spec 0013) e o operador marca a seção 15 de provisionamento-por-empresa.md, inclusive GL-09, GL-14, GL-29 e GL-30.
-3. Registrar no inventário a data do go-live, a versão e quem fez cada passo.
+2. No dia do go-live, a conferência do passo 7 de novo, com o `conferir.env` da instalação e `env -i` (um `conferir.env` recriado se o do passo 9 já foi apagado): a saída precisa ser 0 (GL-31, PEND-240). O item não está no checklist do banco: o código 0.19.1 lê os itens por esquema estrito, e o administrador da empresa não roda o script (spec 0020, seção 16).
+3. O administrador percorre o checklist de go-live (`/administracao/checklist-de-go-live`, spec 0013) e o operador marca a seção 15 de provisionamento-por-empresa.md, inclusive GL-09, GL-14, GL-29, GL-30 e GL-31.
+4. Registrar no inventário a data do go-live, a versão e quem fez cada passo.
 
 ## 11. Pendências deste runbook
 
@@ -205,4 +213,4 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 | PEND-238 (proposta) | Conferir a configuração do Auth sem passo manual |
 | PEND-239 (proposta) | Validade do link do primeiro acesso |
 | PEND-150 | Fechamento proposto: o caminho do único administrador bloqueado no segundo fator (RB-15, migração 20261219100100) |
-| PEND-240 (proposta) | Item do checklist de go-live para a conferência do provisionamento |
+| PEND-240 | Fechamento proposto pela 0.19.2: GL-31 e o passo 10.2 (a conferência do provisionamento no dia do go-live), fora do checklist do banco |

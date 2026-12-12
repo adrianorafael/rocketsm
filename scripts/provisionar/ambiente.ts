@@ -11,12 +11,24 @@
  *      `process.execArgv` (com `util.parseEnv`, a mesma leitura do Node) e
  *      aponta, só pelo nome, a variável cujo valor no processo é diferente
  *      do arquivo.
+ *      Com algum arquivo lido, a variável que o script lê e que está no
+ *      processo sem estar em nenhum arquivo também é recusada (0.19.2,
+ *      R0020-14, PEND-259): com arquivo, tudo vem do arquivo. E
+ *      `NODE_OPTIONS` com `--env-file` é recusado (PEND-256): o Node
+ *      22.23.5 já recusa, a verificar a cada versão.
  *   2. Auth e Postgres do mesmo projeto: o ref do projeto sai do host da
  *      `NEXT_PUBLIC_SUPABASE_URL` (`<ref>.supabase.co`) e do host da URL do
  *      Postgres (`db.<ref>.supabase.co`) ou do usuário do pooler
  *      (`<papel>.<ref>`). As duas formas estão a verificar num projeto
  *      (PEND-235): fora delas (banco local, domínio próprio), "a verificar",
  *      nunca recusa.
+ *
+ *   3. O projeto confirmado pelo operador (`--projeto`, 0.19.2, R0020-15,
+ *      PEND-260): `projetoDaUrl` dá o ref (ou, fora do Supabase hospedado,
+ *      o host) que ele precisa digitar.
+ *   4. A guarda de execução direta (`execucaoDireta`, 0.19.2, PEND-255):
+ *      `import.meta.main` que não é booleano (Node anterior ao 22.18)
+ *      recusa em vez de sair com 0 sem fazer nada.
  *
  * Nada aqui devolve valor de variável, host do Postgres, usuário ou senha:
  * só nomes e o resultado da comparação.
@@ -56,28 +68,73 @@ function lerSeExistir(caminho: string): string | null {
 
 /**
  * Variáveis que o processo tem com valor diferente do que os arquivos de
- * `--env-file` dizem (o shell venceu o arquivo).
+ * `--env-file` dizem (o shell venceu o arquivo) ou, com algum arquivo lido,
+ * que só o processo tem (o arquivo esqueceu a linha e o shell completou;
+ * R0020-14). Também recusa `NODE_OPTIONS` com `--env-file` (PEND-256).
  *
  * @param nomes - As variáveis que o script lê.
  * @param execArgv - `process.execArgv`.
  * @param ambiente - `process.env`.
  * @param ler - Leitura do arquivo (dublê nos testes); null quando não existe.
- * @returns Uma linha por variável divergente, só com o nome.
+ * @returns Uma linha por problema, só com o nome.
  */
 export function divergenciasDoAmbiente(
   nomes: readonly string[], execArgv: readonly string[], ambiente: Record<string, string | undefined>,
   ler: (caminho: string) => string | null = lerSeExistir,
 ): string[] {
+  const problemas: string[] = [];
+  // O Node 22.23.5 recusa --env-file em NODE_OPTIONS antes de rodar o script;
+  // o engines é aberto para cima, então o script recusa também (a verificar a cada versão).
+  if (/--env-file/.test(ambiente.NODE_OPTIONS ?? '')) {
+    problemas.push('NODE_OPTIONS: --env-file fora da linha de comando do node não é conferido; passe o arquivo como node --env-file=<arquivo> (docs/provisionamento.md)');
+  }
   const doArquivo: Record<string, string | undefined> = {};
+  let algumLido = false;
   for (const a of arquivosDeAmbiente(execArgv)) {
     const conteudo = ler(a.caminho);
     // Arquivo que não existe: o Node já recusou (--env-file) ou ignorou (--env-file-if-exists).
-    if (conteudo !== null) Object.assign(doArquivo, parseEnv(conteudo));
+    if (conteudo !== null) {
+      algumLido = true;
+      Object.assign(doArquivo, parseEnv(conteudo));
+    }
   }
-  return nomes
-    .filter((nome) => doArquivo[nome] !== undefined && ambiente[nome] !== undefined && ambiente[nome] !== doArquivo[nome])
-    .map((nome) => `${nome}: o valor exportado no shell é diferente do arquivo de --env-file e venceria o arquivo; rode com env -i (docs/provisionamento.md)`);
+  const temValor = (v: string | undefined) => v !== undefined && v !== '';
+  for (const nome of nomes) {
+    if (doArquivo[nome] !== undefined && ambiente[nome] !== undefined && ambiente[nome] !== doArquivo[nome]) {
+      problemas.push(`${nome}: o valor exportado no shell é diferente do arquivo de --env-file e venceria o arquivo; rode com env -i (docs/provisionamento.md)`);
+    } else if (algumLido && doArquivo[nome] === undefined && temValor(ambiente[nome])) {
+      problemas.push(`${nome}: vem do shell e não está em nenhum arquivo de --env-file; ponha no arquivo e rode com env -i (docs/provisionamento.md)`);
+    }
+  }
+  return problemas;
 }
+
+/**
+ * O que o operador confirma em `--projeto` (R0020-15): o ref de
+ * `<ref>.supabase.co` ou, fora dessa forma, o host da URL do Auth.
+ *
+ * @param supabaseUrl - NEXT_PUBLIC_SUPABASE_URL.
+ */
+export function projetoDaUrl(supabaseUrl: string): string {
+  return refDoSupabase(supabaseUrl) ?? new URL(supabaseUrl).host.toLowerCase();
+}
+
+/**
+ * Se o script deve rodar (PEND-255): `import.meta.main` existe desde o Node
+ * 22.18 (experimental no Node 22); antes dele é `undefined`, e a guarda
+ * antiga sairia com 0 sem fazer nada.
+ *
+ * @param main - `import.meta.main`.
+ * @returns 'sim' (chamado como script), 'nao' (importado, por exemplo pelo
+ *   vitest, onde vale false) ou 'sem_suporte' (Node sem `import.meta.main`).
+ */
+export function execucaoDireta(main: unknown): 'sim' | 'nao' | 'sem_suporte' {
+  if (typeof main !== 'boolean') return 'sem_suporte';
+  return main ? 'sim' : 'nao';
+}
+
+/** A linha do terminal quando o Node não tem `import.meta.main`. */
+export const NODE_SEM_SUPORTE = 'Node sem import.meta.main: use o Node 22.18 ou mais novo (engines do package.json). Nada foi feito.';
 
 /** O ref do projeto no host da API do Supabase (`<ref>.supabase.co`), ou null. */
 export function refDoSupabase(url: string): string | null {

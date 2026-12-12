@@ -26,11 +26,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                    # os quatro scanners de scripts/scan/
 npm run test:e2e                # e2e das telas do portal e de entrada (specs 0015 e 0018): next build + next start com um Supabase falso e um Postgres 16 temporário (initdb do sistema) para o limite de taxa do login; precisa do playwright em NODE_PATH
 npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem a migração que o corrige
-npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2309 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, administração, contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
+npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2315 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, administração, contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
 
 # Provisionamento de uma instalação (docs/provisionamento.md), com as variáveis da instalação num arquivo fora do repositório
 env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts   # npm run instalacao:conferir: só leitura
-env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
+env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --projeto <ref do inventário> --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
 ```
 
 Banco: as migrações em `supabase/migrations/` são a fonte canônica. Os comandos `db:migrate`, `db:status`, `db:tipos` e `db:reset:local` usam o Supabase CLI e exigem um projeto vinculado ou o stack local (Docker). Ver [qa/banco/README.md](qa/banco/README.md) e a [spec 0002](specs/0002-banco-e-rls.md). Autenticação e autorização no servidor: [spec 0003](specs/0003-autenticacao-e-autorizacao.md).
