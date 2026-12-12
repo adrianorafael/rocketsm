@@ -15,6 +15,11 @@
 -- Os ataques que, se passassem, mudariam o estado das verificações
 -- seguintes vão num bloco que desfaz (MUD13): com a guarda sabotada pelas
 -- Provas 39 a 42, só a verificação do ataque falha.
+--
+-- 0.19.2: PRV09h (o aviso do desbloqueio pelo operador com texto e janela
+-- próprios, 20261219100500, Prova 48) e PRV11 (dois seeds ao mesmo tempo
+-- por duas conexões de verdade, pelo dblink, como o LIM14 e o ENT02;
+-- Provas 40 e 49).
 -- =====================================================================
 \set ON_ERROR_STOP 1
 \pset format unaligned
@@ -29,6 +34,8 @@
 \set semconvite 'c2000000-0000-0000-0000-000000000008'
 \set entrou  'c2000000-0000-0000-0000-000000000009'
 \set semmarca 'c2000000-0000-0000-0000-00000000000a'
+\set corrida1 'c2000000-0000-0000-0000-00000000000b'
+\set corrida2 'c2000000-0000-0000-0000-00000000000c'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -68,7 +75,9 @@ values (:'seed', upper(teste.em('prv01')), '', '{"provider": "email", "feedsm_or
        (:'forjada', teste.em('prv07'), null, '{"provider": "email"}', '{"feedsm_origem": "seed"}', null, null),
        (:'semconvite', teste.em('prv08'), '', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', null, null),
        (:'entrou', teste.em('prv09'), '', '{"feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), now()),
-       (:'semmarca', teste.em('prv10'), '', '{"provider": "email"}', '{"feedsm_origem": "seed"}', now(), null);
+       (:'semmarca', teste.em('prv10'), '', '{"provider": "email"}', '{"feedsm_origem": "seed"}', now(), null),
+       (:'corrida1', teste.em('prv11'), '', '{"provider": "email", "feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), null),
+       (:'corrida2', teste.em('prv12'), '', '{"provider": "email", "feedsm_origem": "seed"}', '{"feedsm_origem": "seed"}', now(), null);
 insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente)
 values (:'manual', 'Pessoa Manual PRV', teste.em('prv05'), 'manual', false),
        (:'comseed', 'Pessoa Convite PRV', teste.em('prv06'), 'convite', true);
@@ -294,6 +303,11 @@ set session_replication_role = origin;
 select teste.ok('PRV09d as recusas não apagaram nenhuma tentativa',
   (select count(*) from public.eventos_limite where chave in ('segundo_fator:' || :'seed', 'segundo_fator_dia:' || :'seed')) = 4);
 
+-- O e-mail do bloqueio do dia, que chega minutos antes do desbloqueio (o
+-- que public.registrar_teto_do_segundo_fator manda): não pode suprimir o
+-- aviso do desbloqueio (PEND-252, PRV09h).
+select privado.avisar_seguranca_da_conta(:'seed', array[:'seed']::uuid[],
+  'Verificação em duas etapas bloqueada hoje', 'Bloqueio do dia, na fixture.');
 select set_config('prv.desbloqueio',
   privado.desbloquear_segundo_fator_pelo_operador(:'seed', ' CH-0001 ')::text, false);
 select teste.ok('PRV09e único administrador: as duas chaves zeradas e a trilha como sistema com a referência',
@@ -309,6 +323,13 @@ select teste.ok('PRV09g a pessoa desbloqueada recebe o aviso de segurança no ap
   and exists (select 1 from public.fila_envios f
                where f.tipo_evento = 'conta.seguranca' and f.canal = 'email' and f.destinatario_id = :'seed'
                  and f.detalhes ->> 'pessoa_afetada' = :'seed'));
+select teste.ok('PRV09h o e-mail do desbloqueio pelo operador sai logo depois do e-mail do bloqueio, sem a frase dos papéis',
+  exists (select 1 from public.fila_envios f
+           where f.destinatario_id = :'seed' and f.tipo_evento = 'conta.seguranca' and f.estado = 'pendente'
+             and f.detalhes ->> 'aviso' is null and f.criado_em > now() - interval '10 minutes')
+  and (select count(*) = 1 and bool_and(f.estado = 'pendente' and f.corpo not ilike '%papéis%')
+         from public.fila_envios f
+        where f.destinatario_id = :'seed' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado'));
 select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_role',
   not has_function_privilege('anon', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
@@ -316,12 +337,64 @@ select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_
 \endif
 
 -- ---------------------------------------------------------------------
+-- PRV11: dois seeds ao mesmo tempo, por duas conexões de verdade (PEND-254).
+-- A conexão 1 cria o administrador e segura a trava da linha da instalação
+-- sem confirmar; a 2 chama com outra conta do seed, espera a trava, vê o
+-- administrador confirmado e é recusada (42501). lock_timeout nas duas: a
+-- trava que nunca soltasse falharia a verificação em vez de travar o
+-- ensaio. A Prova 49 tira o `for update` da instalação das duas cópias da
+-- função (as duas viram administradoras); a Prova 40 tira a recusa com
+-- outro administrador (a 2 espera e cria a segunda).
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+set session_replication_role = replica;
+delete from public.papeis_usuario where papel = 'administrador';
+set session_replication_role = origin;
+update public.instalacao set bootstrap_concluido_em = null;
+create extension if not exists dblink;
+select set_config('prv.conexao', format('dbname=%s user=postgres host=%s port=%s', current_database(),
+  split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port')), false);
+select dblink_connect('prv_c1', current_setting('prv.conexao'));
+select dblink_connect('prv_c2', current_setting('prv.conexao'));
+select dblink_exec('prv_c1', 'set lock_timeout = ''10s''');
+select dblink_exec('prv_c2', 'set lock_timeout = ''10s''');
+select dblink_exec('prv_c1', 'begin');
+select set_config('prv.c1', (select r from dblink('prv_c1',
+  $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000b', 'Corrida Um')$q$) as t (r text)), false);
+select dblink_send_query('prv_c2',
+  $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000c', 'Corrida Dois')$q$);
+select pg_sleep(0.3);
+select dblink_exec('prv_c1', 'commit');
+create function pg_temp.resultado_prv(p_conexao text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  select t.r into v from dblink_get_result(p_conexao, false) as t (r text);
+  perform 1 from dblink_get_result(p_conexao, false) as t (r text);
+  return coalesce(v, '') || '|' || dblink_error_message(p_conexao);
+end;
+$$;
+select set_config('prv.c2', pg_temp.resultado_prv('prv_c2'), false);
+select dblink_disconnect('prv_c1');
+select dblink_disconnect('prv_c2');
+select teste.ok('PRV11a dois seeds simultâneos: a primeira conexão cria, a segunda espera a trava e é recusada',
+  current_setting('prv.c1') = 'criado'
+  and current_setting('prv.c2') like '|%instalação já tem administrador%'
+  and (select count(*) from public.papeis_usuario where papel = 'administrador'
+          and usuario_id in (:'corrida1', :'corrida2')) = 1,
+  current_setting('prv.c1') || ' / ' || current_setting('prv.c2'));
+select teste.ok('PRV11b o perdedor da corrida não ganhou perfil nem papel',
+  not exists (select 1 from public.perfis where id = :'corrida2')
+  and not exists (select 1 from public.papeis_usuario where usuario_id = :'corrida2'));
+
+-- ---------------------------------------------------------------------
 -- Devolve a instalação como estava.
 -- ---------------------------------------------------------------------
 set session_replication_role = replica;
 delete from public.papeis_usuario where usuario_id in (:'seed', :'seed2', :'comum', :'senha', :'manual', :'comseed',
-                                                     :'forjada', :'semconvite', :'entrou', :'semmarca');
-update public.perfis set ativo = false where id in (:'seed', :'manual', :'comseed');
+                                                     :'forjada', :'semconvite', :'entrou', :'semmarca', :'corrida1', :'corrida2');
+update public.perfis set ativo = false where id in (:'seed', :'manual', :'comseed', :'corrida1', :'corrida2');
 insert into public.papeis_usuario (usuario_id, papel, concedido_por, concedido_em)
 select usuario_id, 'administrador', concedido_por, concedido_em from prv_administradores
 on conflict do nothing;

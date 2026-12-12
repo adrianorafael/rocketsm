@@ -191,6 +191,21 @@
 #   operador desbloqueia qualquer pessoa: falha só a PRV09c;
 # - 47 (R0020-12): sem 20261219100400, a pessoa desbloqueada pelo operador
 #   não recebe aviso: falha só a PRV09g.
+# Provas 48 e 49, correções da 0.19.2 (spec 0020, seção 16):
+# - 48 (PEND-251 e PEND-252): sem 20261219100500, o desbloqueio pelo
+#   administrador não avisa, e o do operador avisa com a frase dos papéis e
+#   suprimido pelo e-mail do bloqueio: falham ENT06a a ENT06c e PRV09h;
+# - 49 (PEND-254): sem o `for update` da linha da instalação nas duas
+#   cópias de privado.provisionar_primeiro_administrador, dois seeds
+#   simultâneos por duas conexões viram administradores: falham PRV11a e
+#   PRV11b.
+# Desde a 0.19.2, a 20261219100500 copia public.desbloquear_segundo_fator_usuario
+# e privado.desbloquear_segundo_fator_pelo_operador: a Prova 38 tira a
+# guarda das duas cópias da primeira; as Provas 43 e 46, das três cópias da
+# segunda; e a 47 remove 20261219100400 e 20261219100500 (falham também
+# ENT06a a ENT06c e PRV09h). A Prova 40 também pega a corrida: sem a recusa
+# com outro administrador, a segunda conexão espera a trava e cria outro
+# (falham PRV04a, PRV11a e PRV11b).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -847,10 +862,16 @@ prova37() {
   sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
   ! grep -q 'v_total < 50' "$arquivo" && grep -q 'privado.exigir_administrador_aal2()' "$arquivo"
 }
+# 0.19.2 (PEND-251): a cópia vigente do desbloqueio pelo administrador e do
+# desbloqueio pelo operador.
+DESBLOQUEIO_AVISADO="20261219100500_avisa_desbloqueio_do_segundo_fator.sql"
 prova38() {
-  local arquivo="$1/$TETO_FATOR"
-  sed -i 's/^  v_uid uuid := privado.exigir_administrador_aal2();$/  v_uid uuid := (select auth.uid());/' "$arquivo"
-  ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" && grep -q 'v_total < 50' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO"; do
+    sed -i 's/^  v_uid uuid := privado.exigir_administrador_aal2();$/  v_uid uuid := (select auth.uid());/' "$arquivo"
+    ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" || return 1
+  done
+  grep -q 'v_total < 50' "$1/$TETO_FATOR" && grep -q 'segundo_fator_desbloqueado_pelo_administrador' "$1/$DESBLOQUEIO_AVISADO"
 }
 
 PROVISIONAMENTO="20261219100000_cria_provisionamento_do_primeiro_administrador.sql"
@@ -892,16 +913,22 @@ DESBLOQUEIO_AVISO="20261219100400_avisa_desbloqueio_pelo_operador.sql"
 # administrador ativo, nas duas cópias; o resto da função fica.
 prova43() {
   sem_guarda "$1" '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' \
-    'outros_administradores(p_usuario) > 0' 'char_length(v_referencia)' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO"
+    'outros_administradores(p_usuario) > 0' 'char_length(v_referencia)' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"
 }
 # 0.19.1 (R0020-01, R0020-06, R0020-12).
 prova44() { remover "$1" 20261219100200_marca_conta_do_seed_pelo_servidor.sql; }
 prova45() { remover "$1" "$PROVISIONAMENTO_RC"; }
 prova46() {
   sem_guarda "$1" '/^  if not exists (select 1$/,/^  end if;$/d' \
-    'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO"
+    'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"
 }
-prova47() { remover "$1" "$DESBLOQUEIO_AVISO"; }
+prova47() { remover "$1" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"; }
+# 0.19.2 (PEND-252, PEND-254).
+prova48() { remover "$1" "$DESBLOQUEIO_AVISADO"; }
+prova49() {
+  sem_guarda "$1" 's/ from public.instalacao i where i.id for update;$/ from public.instalacao i where i.id;/' \
+    'where i.id for update' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
+}
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
@@ -922,11 +949,13 @@ provar_sem 36 "sem o fator novo no registro do cadastro" "ENT03e ENT03f ENT03g" 
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
 provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38
 provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b PRV02h PRV02i PRV02j PRV02k" prova39
-provar_sem 40 "sem a recusa com outro administrador" "PRV04a" prova40
+provar_sem 40 "sem a recusa com outro administrador" "PRV04a PRV11a PRV11b" prova40
 provar_sem 41 "sem a recusa do bootstrap concluído" "PRV08a" prova41
 provar_sem 42 "sem a recusa do perfil existente" "PRV02d" prova42
 provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" prova43
 provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01e PRV02h PRV02i PRV02j PRV02k" prova44
 provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
 provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
-provar_sem 47 "sem o aviso do desbloqueio pelo operador" "PRV09g" prova47
+provar_sem 47 "sem o aviso do desbloqueio pelo operador" "ENT06a ENT06b ENT06c PRV09g PRV09h" prova47
+provar_sem 48 "sem o aviso próprio do desbloqueio" "ENT06a ENT06b ENT06c PRV09h" prova48
+provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" prova49
