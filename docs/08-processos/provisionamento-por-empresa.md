@@ -169,7 +169,7 @@ alter role feedsm_integracao with login;
 Passo manual (RN-507, R-010): no painel do Supabase, Authentication, Hooks, ligar o Custom Access Token Hook apontando para a função `public.gancho_token_acesso`, criada pela migração e executável só por `supabase_auth_admin` (caminho do painel conferido em https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook, segundo `06-acessos-e-administracao/autenticacao-e-papeis.md`). Sem o hook, a interface não recebe `app_metadata.papeis` e o menu do administrador não aparece; a autorização continua correta porque a RLS lê `papeis_usuario` (ADR 0007). O banco não mostra se o hook está ligado: `npm run instalacao:conferir` reprova a instalação quando `supabase_auth_admin` não executa a função e lista o hook ligado entre os itens manuais (spec 0020, PEND-238 proposta); o seed lembra o passo.
 
 > **Dado** a instalação `metalpar` com migrações aplicadas e o hook ainda desligado,
-> **Quando** o operador roda `npm run instalacao:conferir`,
+> **Quando** o operador roda a conferência com o `conferir.env` da instalação ([../provisionamento.md](../provisionamento.md), passo 7),
 > **Então** a lista manual pede "Custom Access Token Hook ligado em public.gancho_token_acesso (PV-17)", e o GL-29 continua desmarcado até o operador conferir no painel.
 
 ## 8. Seed de referência (PV-07)
@@ -185,7 +185,7 @@ Passo manual (RN-507, R-010): no painel do Supabase, Authentication, Hooks, liga
 Rodar o seed contra a instalação exige no processo `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` de produção. Ponto em aberto: as credenciais de produção são cadastradas como Sensitive (seção 6), e a documentação da Vercel diz que o valor Secret fica só de escrita depois de salvo (vercel.com/docs/environment-variables/manage-across-environments, conferido). Por isso `vercel env pull --environment=production` provavelmente **não** devolve esses valores; está a verificar. Caminho proposto, que não depende disso:
 
 1. Criar um arquivo `seed.env` numa pasta FORA do repositório, só do operador, com as variáveis que o seed precisa, copiando a URL, a secret key e a conexão do dono **direto do painel do Supabase** para o arquivo, sem passar por chat nem por terminal com eco.
-2. Rodar com `node --env-file=<seed.env> scripts/seed.ts --link-em <arquivo fora do repositório>` e apagar os dois arquivos depois ([../provisionamento.md](../provisionamento.md), passos 8 e 9).
+2. Rodar com `env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --link-em <arquivo fora do repositório>` (o `env -i` impede que uma variável do terminal vença o arquivo, 0.19.1) e apagar os arquivos só no fim do passo 9 ([../provisionamento.md](../provisionamento.md), passos 8 e 9).
 3. O primeiro administrador nasce sem senha inicial (seção 9, P-026, ADR 0019): nenhuma senha passa por variável de ambiente.
 
 ### 8.1 Feriados nacionais de 2027 (proposta de carga, conferir com o calendário oficial)
@@ -212,7 +212,7 @@ O seed carrega o ano corrente e o seguinte. Feriados estaduais e municipais fica
 O procedimento completo está em [bootstrap-do-primeiro-admin.md](../06-acessos-e-administracao/bootstrap-do-primeiro-admin.md). Resumo do que o provisionamento garante:
 
 1. `ADMIN_EMAIL` e `ADMIN_NOME` no arquivo do seed. Não existe senha inicial nem rota de cadastro aberto (P-026, ADR 0019).
-2. `npm run db:seed -- --link-em <arquivo>` cria a conta pelo `generateLink` do Auth Admin (sem e-mail), grava o perfil `seed` com a troca de senha pendente e o papel `administrador` por `privado.provisionar_primeiro_administrador` e escreve o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório (spec 0020). Rodar duas vezes diz "Nada alterado"; `--reenviar-convite` gera um link de `recovery`; depois de `bootstrap_concluido_em`, o seed recusa criar outro administrador.
+2. O seed (`scripts/seed.ts --link-em <arquivo>`, com o `seed.env` da instalação e `env -i`, [../provisionamento.md](../provisionamento.md), passo 8) cria a conta pelo `generateLink` do Auth Admin (sem e-mail), marca a conta como do seed em `app_metadata` (0.19.1), grava o perfil `seed` com a troca de senha pendente e o papel `administrador` por `privado.provisionar_primeiro_administrador` e escreve o link `<site>/confirmar-acesso?token_hash=...&type=invite` num arquivo novo, 0600, fora do repositório (spec 0020). Rodar duas vezes diz "Nada alterado"; `--reenviar-convite` gera um link de `recovery`; depois de `bootstrap_concluido_em`, o seed recusa criar outro administrador.
 3. O operador entrega o link por canal seguro e apaga o arquivo; a pessoa define a senha em `/aceitar-convite` (TELA-006) e é levada ao checklist de go-live com MFA recomendado no topo (P-006, R-002).
 4. O hook de token (PV-17) precisa estar ligado antes do primeiro login, senão o menu de administração não aparece.
 
