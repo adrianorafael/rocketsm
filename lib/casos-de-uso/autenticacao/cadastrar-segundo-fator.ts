@@ -110,7 +110,9 @@ export async function concluirCadastro(contexto: ContextoAutenticacao, usuarioId
 /**
  * Achado 5 da revisão: a trilha `segundo_fator_cadastrado` e o aviso
  * `conta.seguranca` à dona, pelo banco (que confere a aal2 e o código
- * recente no claim). A falha não desfaz o cadastro: só vai ao log.
+ * recente no claim e, desde a 0.18.2, o fator TOTP verificado criado na
+ * última hora em `auth.mfa_factors`, PEND-218). A falha ou a recusa não
+ * desfaz o cadastro: só vai ao log.
  */
 async function registrarCadastro(contexto: ContextoAutenticacao): Promise<void> {
   try {

@@ -84,6 +84,10 @@ export const MENSAGENS_DE_ADMINISTRACAO = {
   propriaMfa: 'Para trocar ou remover o seu segundo fator, use Segurança da conta.',
   mfaPedeSegundoFator: 'Confirme o seu segundo fator antes de redefinir o de outra pessoa.',
   mfaRedefinido: 'Os fatores da pessoa serão removidos e as sessões dela foram encerradas. No próximo acesso ela cadastra de novo.',
+  // Reconferência da spec 0019 (PEND-226): desbloqueio do teto de códigos do segundo fator.
+  propriaDesbloqueio: 'Outra pessoa da administração precisa desbloquear o seu segundo fator.',
+  desbloqueioPedeSegundoFator: 'Confirme o seu segundo fator antes de desbloquear o de outra pessoa.',
+  segundoFatorDesbloqueado: 'As tentativas de código da pessoa foram apagadas. Ela já pode digitar o código de novo.',
   /** Spec 0012, RF-V07 (RN-417, RN-511). */
   avisoDeRepasse: (repassadas: number, semSubstituto: number) => {
     const partes: string[] = [];

@@ -144,6 +144,16 @@ export function redefinirMfaUsuario(cliente: ClienteAdministracao, usuarioId: st
     z.object({ id: z.string(), encerradas_em: z.string() }), { '42501': t('regra_violada', M.mfaPedeSegundoFator) });
 }
 
+/**
+ * Desbloqueia o segundo fator de outra pessoa (`public.desbloquear_segundo_fator_usuario`,
+ * reconferência da spec 0019, PEND-226): apaga as tentativas de código das
+ * duas chaves de limite e grava a trilha. O banco exige aal2.
+ */
+export function desbloquearSegundoFatorUsuario(cliente: ClienteAdministracao, usuarioId: string, idCorrelacao: string) {
+  return chamar(cliente, 'desbloquear_segundo_fator_usuario', { p_usuario: usuarioId, p_id_correlacao: idCorrelacao },
+    z.object({ id: z.string(), tentativas_removidas: z.number().int().nonnegative() }), { '42501': t('regra_violada', M.desbloqueioPedeSegundoFator) });
+}
+
 /** Uma linha já validada pelo domínio, na forma que `public.importar_usuarios` lê. */
 export type LinhaParaImportar = {
   linha: number; nome: string; email: string; cargo: string | null; departamento: string | null; localidade: string | null;

@@ -438,13 +438,29 @@ export async function registrarAceiteDaPolitica(cliente: ClienteAuth, meta: Meta
 /**
  * Trilha e aviso do cadastro do segundo fator (revisão da spec 0019, achado
  * 5; migração 20261218100400). O banco confere a sessão em aal2 com o código
- * recente no `amr` e grava uma vez por sessão; nenhum IP vai (achado 8).
+ * recente no `amr` e, desde a 0.18.2 (PEND-218, migração 20261218100700),
+ * um fator TOTP verificado da própria pessoa criado na última hora em
+ * `auth.mfa_factors`; grava uma vez por sessão e por fator; nenhum IP vai
+ * (achado 8).
  *
  * @returns true quando gravou; false quando o banco não reconheceu o cadastro.
  * @throws FalhaDeDependencia quando o banco falha.
  */
 export async function registrarSegundoFatorCadastrado(cliente: ClienteAuth, idCorrelacao: string): Promise<boolean> {
   return rpcBooleana(cliente, 'registrar_segundo_fator_cadastrado', { p_id_correlacao: idCorrelacao });
+}
+
+/**
+ * Trilha e aviso do teto do dia do segundo fator (reconferência da spec
+ * 0019, PEND-226; migração 20261218100800). O banco confere ele mesmo que a
+ * chave `segundo_fator_dia` da sessão está cheia e grava uma vez por
+ * bloqueio; nada vem de quem chama além da correlação.
+ *
+ * @returns true quando gravou; false quando a chave não está cheia ou o bloqueio já estava na trilha.
+ * @throws FalhaDeDependencia quando o banco falha.
+ */
+export async function registrarTetoDoSegundoFator(cliente: ClienteAuth, idCorrelacao: string): Promise<boolean> {
+  return rpcBooleana(cliente, 'registrar_teto_do_segundo_fator', { p_id_correlacao: idCorrelacao });
 }
 
 /** Ações aceitas por public.registrar_evento_de_acesso (lista fechada na migração). */

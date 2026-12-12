@@ -8,7 +8,16 @@
  * do ar: falha fechada (o código não é conferido). Revisão da spec 0019,
  * achado 6 (P-266 proposta): também o teto de 50 códigos por dia por pessoa
  * (`segundo_fator_dia`), que o código certo não zera. As duas chaves contam
- * em série entre conexões (achado 2). O Auth também limita
+ * em série entre conexões (achado 2). Reconferência da 0019 (PEND-226,
+ * P-276 proposta): a tentativa barrada não conta no teto do dia. A janela
+ * curta conta primeiro (toda tentativa, também a barrada); se ela barra, a
+ * chave do dia nem é tocada; se cabe, a chave do dia RESERVA a vaga só
+ * quando ainda cabe (`reservar`, que não grava o excedente). Assim só as
+ * tentativas que chegam a conferir o código enchem o teto, e quem insiste
+ * depois dele não prolonga o bloqueio. Quando o teto barra, a sessão pede
+ * ao banco a trilha e o aviso de segurança (`registrarTetoDoSegundoFator`,
+ * migração 20261218100800, uma vez por bloqueio); o desbloqueio é do
+ * administrador (`desbloquearSegundoFator`, RB-15). O Auth também limita
  * desafio e verificação por IP (linha de base §7; valores a conferir no
  * painel do projeto).
  */
@@ -23,15 +32,28 @@ import type { ContextoAutenticacao } from './contexto';
  */
 export async function contarTentativaDeCodigo(contexto: ContextoAutenticacao, usuarioId: string): Promise<EstadoDoFormulario | null> {
   try {
-    const naJanela = await contexto.dados.limite.permitir(LIMITES.segundoFator, usuarioId);
-    const noDia = await contexto.dados.limite.permitir(LIMITES.segundoFatorDia, usuarioId);
-    if (naJanela && noDia) return null;
-    log.aviso('autenticacao.segundo_fator_limitado', { id_correlacao: contexto.idCorrelacao, codigo_erro: noDia ? 'limite_de_taxa' : 'limite_do_dia' });
-    const mensagem = noDia ? MENSAGENS.muitosCodigos : MENSAGENS.muitosCodigosNoDia;
-    return { ok: false, mensagem, campos: { codigo: mensagem } };
+    if (!(await contexto.dados.limite.permitir(LIMITES.segundoFator, usuarioId))) {
+      log.aviso('autenticacao.segundo_fator_limitado', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'limite_de_taxa' });
+      return { ok: false, mensagem: MENSAGENS.muitosCodigos, campos: { codigo: MENSAGENS.muitosCodigos } };
+    }
+    if ((await contexto.dados.limite.reservar(LIMITES.segundoFatorDia, usuarioId)).cabe) return null;
+    log.aviso('autenticacao.segundo_fator_limitado', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'limite_do_dia' });
+    await registrarTeto(contexto);
+    return { ok: false, mensagem: MENSAGENS.muitosCodigosNoDia, campos: { codigo: MENSAGENS.muitosCodigosNoDia } };
   } catch (erro) {
     log.erro('autenticacao.limite_indisponivel', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'segundo_fator', pilha: pilhaSemMensagem(erro) });
     return { ok: false, mensagem: MENSAGENS.segundoFatorIndisponivel, campos: { codigo: MENSAGENS.segundoFatorIndisponivel } };
+  }
+}
+
+/** Trilha e aviso do teto do dia; a falha aqui só vai ao log (a resposta já é o bloqueio). */
+async function registrarTeto(contexto: ContextoAutenticacao): Promise<void> {
+  try {
+    if (await contexto.dados.autenticacao.registrarTetoDoSegundoFator(contexto.idCorrelacao)) {
+      log.aviso('autenticacao.segundo_fator_bloqueado', { id_correlacao: contexto.idCorrelacao });
+    }
+  } catch (erro) {
+    log.erro('autenticacao.teto_nao_registrado', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'segundo_fator_dia', pilha: pilhaSemMensagem(erro) });
   }
 }
 

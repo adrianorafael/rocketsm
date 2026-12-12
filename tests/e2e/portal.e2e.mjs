@@ -764,6 +764,9 @@ async function percorrerConvite(navegador, supabase, variante) {
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Boas-vindas, Letícia' })), `${variante.nome}: TELA-005 com o nome do convite`);
   conferir(await visivel(page.getByText('Marcos Oliveira convidou você para a Central de TI da Aurora Alimentos.', { exact: false })), `${variante.nome}: quem convidou e a instalação`);
   conferir(await page.getByLabel('E-mail').isDisabled() && await page.getByLabel('E-mail').inputValue() === EMAILS['letícia'], `${variante.nome}: e-mail do convite, desabilitado`);
+  // Reconferência da 0019 (PEND-227, N5): o e-mail travado tem o fundo rebaixado do quadro 33:827, não o do campo editável.
+  const fundoDe = (rotulo) => page.getByLabel(rotulo, { exact: true }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  conferir(await fundoDe('E-mail') !== await fundoDe('Senha'), `${variante.nome}: o e-mail travado com a aparência de travado`);
   conferir(await focoEm(page, 'senha'), `${variante.nome}: foco inicial na senha do convite`);
   conferir(await page.getByLabel('Ativar a verificação em duas etapas agora').count() === 0, `${variante.nome}: a caixa do segundo fator é só da TELA-006`);
   await inspecionar(page, '005-aceitar-convite', variante);
@@ -820,11 +823,19 @@ async function percorrerConvite(navegador, supabase, variante) {
   conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'ajuda-codigo', `${variante.nome}: a ajuda ligada ao campo`);
   conferir(await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'codigo', null, { timeout: 3000 }).then(() => true, () => false), `${variante.nome}: foco no código depois do "Começar"`);
   await inspecionar(page, '007-configurar-segundo-fator', variante);
+  // Reconferência da 0019 (PEND-227, N3): "Copiar chave" ao lado da chave a partir de 768 px (quadros 73:10009 e 73:10182), abaixo a 360.
+  const caixaDaChave = await page.locator('#chave-do-fator').boundingBox();
+  const caixaDoCopiar = await page.getByRole('button', { name: 'Copiar chave' }).boundingBox();
+  const copiarAoLado = Boolean(caixaDaChave && caixaDoCopiar) && caixaDoCopiar.x > caixaDaChave.x + caixaDaChave.width - 1
+    && Math.abs((caixaDaChave.y + caixaDaChave.height / 2) - (caixaDoCopiar.y + caixaDoCopiar.height / 2)) < 8;
+  conferir(copiarAoLado === (variante.largura >= 768), `${variante.nome}: "Copiar chave" ${variante.largura >= 768 ? 'ao lado da' : 'abaixo da'} chave`);
   await page.getByRole('button', { name: 'Copiar chave' }).click();
   conferir(await visivel(page.getByText('Chave copiada.')), `${variante.nome}: a chave vai para a área de transferência`);
   await page.getByLabel('Código de verificação').fill('000000');
   await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
   conferir(await visivel(page.getByText('Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.')), `${variante.nome}: código errado no cadastro`);
+  // PEND-227, N4: o código digitado fica no campo depois do erro (quadros 73:10182 e 73:10274).
+  conferir(await page.getByLabel('Código de verificação').inputValue() === '000000', `${variante.nome}: o código digitado fica depois do erro`);
   conferir(await page.getByLabel('Código de verificação').getAttribute('aria-describedby') === 'erro-codigo ajuda-codigo' && await focoEm(page, 'codigo'), `${variante.nome}: erro do cadastro ligado ao campo, com o foco`);
   await inspecionar(page, '007-configurar-segundo-fator-erro', variante);
   await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);

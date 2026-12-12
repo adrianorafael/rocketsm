@@ -935,6 +935,46 @@ describe('limites de entrada (spec 0019, RF-G12 e RF-G13, CT-G04; PEND-197)', ()
     expect(limite.contagem.get(`segundo_fator_dia:${USUARIO}`)).toBe(4);
   });
 
+  test('reconferência da 0019 (PEND-226): a tentativa barrada não conta no teto do dia', async () => {
+    // Barrada pela janela curta: a chave do dia nem é tocada.
+    limite.contagem.set(`segundo_fator:${USUARIO}`, 10);
+    limite.contagem.set(`segundo_fator_dia:${USUARIO}`, 7);
+    expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' }))
+      .toMatchObject({ mensagem: MENSAGENS.muitosCodigos });
+    expect(limite.contagem.get(`segundo_fator_dia:${USUARIO}`)).toBe(7);
+    // Barrada pelo teto: insistir não grava o excedente (a dona não fica presa mais tempo).
+    limite.contagem.delete(`segundo_fator:${USUARIO}`);
+    limite.contagem.set(`segundo_fator_dia:${USUARIO}`, 50);
+    for (let i = 0; i < 3; i++) {
+      expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' }))
+        .toMatchObject({ mensagem: MENSAGENS.muitosCodigosNoDia });
+    }
+    expect(limite.contagem.get(`segundo_fator_dia:${USUARIO}`)).toBe(50);
+  });
+
+  test('reconferência da 0019 (PEND-226): o teto do dia pede ao banco a trilha e o aviso; a falha só vai ao log', async () => {
+    limite.contagem.set(`segundo_fator_dia:${USUARIO}`, 50);
+    let c = contexto({ fatores: [{ id: 'f1' }] });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.muitosCodigosNoDia });
+    expect(chamadasDe(cliente, 'rpc:registrar_teto_do_segundo_fator')).toEqual([[{ p_id_correlacao: expect.any(String) }]]);
+    expect(saidaDeLog.join('\n')).toContain('segundo_fator_bloqueado');
+    // O banco diz que o bloqueio já estava na trilha: nada a registrar no log de bloqueio novo.
+    saidaDeLog.length = 0;
+    c = contexto({ fatores: [{ id: 'f1' }], rpcs: { registrar_teto_do_segundo_fator: { data: false, error: null } } });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.muitosCodigosNoDia });
+    expect(saidaDeLog.join('\n')).not.toContain('segundo_fator_bloqueado');
+    c = contexto({ fatores: [{ id: 'f1' }], rpcs: { registrar_teto_do_segundo_fator: { data: null, error: { message: 'x' } } } });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).toEqual({
+      ok: false, mensagem: MENSAGENS.muitosCodigosNoDia, campos: { codigo: MENSAGENS.muitosCodigosNoDia },
+    });
+    expect(saidaDeLog.join('\n')).toContain('teto_nao_registrado');
+    // Abaixo do teto, nada vai ao banco.
+    limite.contagem.set(`segundo_fator_dia:${USUARIO}`, 3);
+    c = contexto({ fatores: [{ id: 'f1' }] });
+    await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' });
+    expect(chamadasDe(cliente, 'rpc:registrar_teto_do_segundo_fator')).toHaveLength(0);
+  });
+
   test('limitador fora do ar: o código não é conferido (falha fechada); zerar que falha não muda a resposta', async () => {
     limite.falhar = true;
     expect(await m.fator.verificarSegundoFator(contexto({ fatores: [{ id: 'f1' }] }), USUARIO, { codigo: '123456' })).toMatchObject({ mensagem: MENSAGENS.segundoFatorIndisponivel });

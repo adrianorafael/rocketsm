@@ -565,6 +565,9 @@
   textarea.controle { min-height: --spacing(28); padding: --spacing(3) var(--densidade-controle-padding-x); resize: vertical; }
   .controle::placeholder { color: var(--color-texto-terciario); opacity: 1; }
   .controle[aria-invalid="true"] { border-color: var(--color-estado-critico-solido); }
+  /* CampoTexto desabilitado (quadros 33:827 e 33:1000, PEND-227): fundo rebaixado, borda padrão, texto e rótulo apagados. */
+  .controle:disabled { background: var(--color-superficie-rebaixada); border-color: var(--color-borda-padrao); color: var(--color-texto-desabilitado); -webkit-text-fill-color: var(--color-texto-desabilitado); opacity: 1; cursor: not-allowed; }
+  .campo:has(> .controle:disabled) > .campo-rotulo { color: var(--color-texto-desabilitado); }
   .campo-embutido { border: 0; background: none; padding: 0; min-width: 0; color: inherit; font: inherit; }
   .campo-embutido:focus, .campo-embutido:focus-visible { outline: none; }
   .controle:focus-within { outline: 2px solid var(--color-borda-foco); outline-offset: 2px; }

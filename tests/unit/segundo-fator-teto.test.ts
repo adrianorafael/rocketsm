@@ -1,0 +1,32 @@
+// Reconferência da spec 0019 (PEND-226): o teto do dia do segundo fator tem
+// duas portas. O app conta pelas chaves de LIMITES (lib/dominio/autenticacao.ts)
+// montadas por `chaveDeLimite` (lib/dados/limite.ts); o banco confere a chave
+// cheia e apaga as chaves no desbloqueio pela migração 20261218100800. Mudar
+// uma exige mudar a outra.
+import { readFileSync } from 'node:fs';
+import { describe, expect, test, vi } from 'vitest';
+import { LIMITES } from '@/lib/dominio/autenticacao';
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/env', () => ({ env: { POSTGRES_URL: 'postgres://ficticio' } }));
+
+const MIGRACAO = readFileSync('supabase/migrations/20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql', 'utf8');
+const USUARIO = '0b9e6c1e-1f2a-4c3d-8e4f-00000000000a';
+
+describe('teto do dia do segundo fator: app e banco (PEND-226)', () => {
+  test('o prefixo das duas chaves e o formato de chaveDeLimite são os do banco', async () => {
+    const { chaveDeLimite } = await import('@/lib/dados/limite');
+    expect(chaveDeLimite(LIMITES.segundoFatorDia.prefixo, USUARIO.toUpperCase())).toBe(`segundo_fator_dia:${USUARIO}`);
+    expect(chaveDeLimite(LIMITES.segundoFator.prefixo, USUARIO)).toBe(`segundo_fator:${USUARIO}`);
+    expect(MIGRACAO).toContain(`e.chave = '${LIMITES.segundoFatorDia.prefixo}:' || v_uid::text`);
+    expect(MIGRACAO).toContain(
+      `e.chave in ('${LIMITES.segundoFator.prefixo}:' || p_usuario::text, '${LIMITES.segundoFatorDia.prefixo}:' || p_usuario::text)`, // scan-sql:allow: texto da migração comparado, nunca executado
+    );
+  });
+
+  test('o máximo e a janela do banco são os de LIMITES.segundoFatorDia', () => {
+    expect(MIGRACAO).toContain(`if v_total < ${LIMITES.segundoFatorDia.maximo} then`);
+    expect(LIMITES.segundoFatorDia.janelaSegundos).toBe(24 * 60 * 60);
+    expect(MIGRACAO).toContain(`e.criado_em > now() - interval '24 hours'`);
+  });
+});

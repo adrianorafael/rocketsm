@@ -5,7 +5,9 @@
  *
  * O link da política abre em outra aba, para não perder o que foi digitado.
  * O e-mail vem do convite e aparece desabilitado, fora do envio (o servidor
- * não lê e-mail do formulário). A caixa da política é obrigatória e o
+ * não lê e-mail do formulário), com o estado desabilitado do `CampoTexto`
+ * (`.controle:disabled` em app/globals.css, quadros 33:827 e 33:1000;
+ * reconferência da 0019, PEND-227). A caixa da política é obrigatória e o
  * servidor confere (`politica=sim`); a do segundo fator só existe na
  * TELA-006, marcada, e leva ao cadastro do aplicativo autenticador depois
  * da senha. Erros por campo, como no formulário de senha nova; os campos de

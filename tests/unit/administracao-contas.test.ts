@@ -124,6 +124,18 @@ describe('redefinir MFA (RF-V09)', () => {
   });
 });
 
+describe('desbloquear o segundo fator (reconferência da 0019, PEND-226)', () => {
+  test('a própria conta é recusada; a de outra pessoa vai ao banco; sem aal2 o banco recusa', async () => {
+    const c = contexto({ desbloquear_segundo_fator_usuario: ok({ id: OUTRA, tentativas_removidas: 51 }) });
+    expect(recusa(await m.pessoas.desbloquearSegundoFator(c, { usuarioId: USUARIO }))).toEqual(['sem_permissao', M.propriaDesbloqueio]);
+    expect(await m.pessoas.desbloquearSegundoFator(c, { usuarioId: OUTRA }))
+      .toEqual({ ok: true, valor: { id: OUTRA, tentativas_removidas: 51, aviso: M.segundoFatorDesbloqueado } });
+    expect(ultimaRpc('desbloquear_segundo_fator_usuario')).toEqual({ p_usuario: OUTRA, p_id_correlacao: CORRELACAO });
+    const d = contexto({ desbloquear_segundo_fator_usuario: erroDb('42501') });
+    expect(recusa(await m.pessoas.desbloquearSegundoFator(d, { usuarioId: OUTRA }))).toEqual(['regra_violada', M.desbloqueioPedeSegundoFator]);
+  });
+});
+
 describe('importação (RF-V10 a RF-V13)', () => {
   const linhaBoa = `Ana;ana${A}exemplo.invalid;;;;;Rede;agente`;
   test('prévia conta as válidas e diz o motivo de cada linha', async () => {
@@ -179,17 +191,20 @@ describe('Server Actions da spec 0012 (RF-V14)', () => {
   test('quem não é administrador recebe 404', async () => {
     cliente = criarClienteFalso({ linha: { ...LINHA_PADRAO, papeis: ['agente'] } });
     await expect(m.acoes.redefinirMfaUsuario(null, formulario({ usuarioId: OUTRA }))).rejects.toMatchObject({ tipo: 'notFound' });
+    await expect(m.acoes.desbloquearSegundoFatorUsuario(null, formulario({ usuarioId: OUTRA }))).rejects.toMatchObject({ tipo: 'notFound' });
     await expect(m.acoes.importarUsuarios(null, formulario({}))).rejects.toMatchObject({ tipo: 'notFound' });
   });
   test('cada ação chega ao caso de uso; o arquivo vira texto', async () => {
     comAdministrador({
       trocar_email_usuario: ok({ id: 9, estado: 'pendente' }), redefinir_mfa_usuario: ok({ id: OUTRA, encerradas_em: 'x' }),
+      desbloquear_segundo_fator_usuario: ok({ id: OUTRA, tentativas_removidas: 0 }),
       importar_usuarios: ok({ ...IMPORTADO, erros: 0, erros_por_linha: [] }), liberar_convites: ok({ liberados: 1 }),
     });
     const arquivo = new Blob([`﻿${csv(`Ana;ana${A}exemplo.invalid;;;;;;`)}`], { type: 'text/csv' });
     expect((await m.acoes.trocarEmailUsuario(null, formulario({ usuarioId: OUTRA, email: `Nova${A}Exemplo.invalid` }))).ok).toBe(true);
     expect(ultimaRpc('trocar_email_usuario')).toMatchObject({ p_novo_email: `nova${A}exemplo.invalid` });
     expect((await m.acoes.redefinirMfaUsuario(null, formulario({ usuarioId: OUTRA }))).ok).toBe(true);
+    expect((await m.acoes.desbloquearSegundoFatorUsuario(null, formulario({ usuarioId: OUTRA }))).ok).toBe(true);
     expect(await m.acoes.previaDaImportacao(null, formulario({ arquivo }))).toMatchObject({ ok: true, valor: { resumo: '1 válida, 0 com erro' } });
     expect(await m.acoes.importarUsuarios(null, formulario({ arquivo, modo: 'criar_e_atualizar', enviar: 'on' })))
       .toMatchObject({ ok: true, valor: { criadas: 1, frases: [] } });

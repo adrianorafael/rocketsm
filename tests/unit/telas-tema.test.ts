@@ -84,6 +84,8 @@ describe('nada de estilo solto nas telas (CT-T02)', () => {
     ['cor hexadecimal solta', /#[0-9a-fA-F]{3,8}\b(?![\w-])/],
     ['valor arbitrário em px ou rem', /\[[\d.]+(px|rem)\]/],
     ['script inline', /<script\b/],
+    // Reconferência da 0019 (PEND-227): `--breakpoint-sm: initial` (seção A) apaga a quebra `sm`.
+    ['variante `sm:`, que o tema não tem (classe morta)', /(?<![\w-])sm:[\w[]/],
   ])('nenhum arquivo de app/ e components/ usa %s', (_nome, padrao) => {
     expect(telas.filter((t) => padrao.test(t.codigo)).map((t) => t.f)).toEqual([]);
   });

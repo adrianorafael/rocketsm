@@ -9,7 +9,12 @@
  *     ação e só então os três passos aparecem;
  *   - achado 7: a chave em grupos de quatro (o botão copia sem espaços), o
  *     exemplo "000 000" e a ajuda "O código muda a cada 30 segundos." no
- *     campo, os títulos dos passos no corpo em negrito do quadro.
+ *     campo, os títulos dos passos no corpo em negrito do quadro;
+ *   - reconferência (PEND-227): "Copiar chave" ao lado da chave a partir de
+ *     `md` (a quebra `sm` não existe no tema: `--breakpoint-sm: initial` na
+ *     seção A de app/globals.css), como nos quadros 73:10009 e 73:10182; o
+ *     código digitado fica no campo depois do erro (quadros 73:10182 e
+ *     73:10274), com o foco de volta nele.
  *
  * O QR é a imagem SVG em `data:` que o servidor conferiu (`imagemDoQr`); a
  * CSP aceita `data:` em `img-src`. O fator verificado é escolhido no
@@ -57,7 +62,6 @@ export function FormularioCadastroFator({ qr, chave, voltar }: { qr: string; cha
 
   useEffect(() => {
     if (!estado || estado.ok || !codigoRef.current) return;
-    codigoRef.current.value = '';
     codigoRef.current.focus();
   }, [estado]);
 
@@ -87,7 +91,7 @@ export function FormularioCadastroFator({ qr, chave, voltar }: { qr: string; cha
           <img src={qr} alt="QR code para o aplicativo autenticador" width={162} height={162} />
         </div>
         <p className="t-corpo-m text-texto-secundario">Não consegue ler o código? Digite esta chave no aplicativo:</p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
           <p className="chave-do-fator" id="chave-do-fator">{chaveEmGrupos(chave)}</p>
           <button type="button" className="link-acesso gap-2" onClick={copiar} aria-describedby="chave-do-fator">
             <Icone nome="copy" tamanho={16} />

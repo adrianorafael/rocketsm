@@ -63,6 +63,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerMeuConvite: () => autenticacao.lerMeuConvite(cliente),
       registrarAceiteDaPolitica: (meta: autenticacao.MetadadosDeAuditoria) => autenticacao.registrarAceiteDaPolitica(cliente, meta),
       registrarSegundoFatorCadastrado: (idCorrelacao: string) => autenticacao.registrarSegundoFatorCadastrado(cliente, idCorrelacao),
+      registrarTetoDoSegundoFator: (idCorrelacao: string) => autenticacao.registrarTetoDoSegundoFator(cliente, idCorrelacao),
       registrarEventoDeAcesso: (acao: autenticacao.AcaoDeAcesso, meta: autenticacao.MetadadosDeAuditoria) =>
         autenticacao.registrarEventoDeAcesso(cliente, acao, meta),
       concluirDefinicaoDeSenha: (motivo: autenticacao.MotivoDeSenha, meta: autenticacao.MetadadosDeAuditoria) =>
@@ -211,6 +212,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       trocarEmailUsuario: (id: string, novoEmail: string, idCorrelacao: string) =>
         administracao.trocarEmailUsuario(cliente, id, novoEmail, idCorrelacao),
       redefinirMfaUsuario: (id: string, idCorrelacao: string) => administracao.redefinirMfaUsuario(cliente, id, idCorrelacao),
+      desbloquearSegundoFatorUsuario: (id: string, idCorrelacao: string) =>
+        administracao.desbloquearSegundoFatorUsuario(cliente, id, idCorrelacao),
       importarUsuarios: (
         linhas: readonly administracao.LinhaParaImportar[], modo: 'criar' | 'criar_e_atualizar', enviar: boolean, confirmacao: boolean,
         idCorrelacao: string,

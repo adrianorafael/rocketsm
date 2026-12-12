@@ -29,8 +29,8 @@ import {
 } from '@/lib/casos-de-uso/administracao/importacao';
 import {
   cancelarConvite as casoCancelar, type ContextoAdministracao, convidarUsuario as casoConvidar, definirPapeis as casoPapeis,
-  desativarUsuario as casoDesativar, encerrarSessoes as casoEncerrar, reativarUsuario as casoReativar,
-  redefinirMfa as casoRedefinirMfa, reenviarConvite as casoReenviar, salvarDepartamento as casoDepartamento,
+  desativarUsuario as casoDesativar, desbloquearSegundoFator as casoDesbloquearFator, encerrarSessoes as casoEncerrar,
+  reativarUsuario as casoReativar, redefinirMfa as casoRedefinirMfa, reenviarConvite as casoReenviar, salvarDepartamento as casoDepartamento,
   salvarLocalizacao as casoLocalizacao, salvarUsuario as casoSalvarUsuario, trocarEmail as casoTrocarEmail,
 } from '@/lib/casos-de-uso/administracao/pessoas';
 import {
@@ -124,6 +124,10 @@ export async function trocarEmailUsuario(_anterior: unknown, formulario: FormDat
 }
 export async function redefinirMfaUsuario(_anterior: unknown, formulario: FormData) {
   return executar(admin, EsquemaUsuario, formulario, casoRedefinirMfa);
+}
+// Reconferência da spec 0019 (PEND-226): o teto do dia do segundo fator.
+export async function desbloquearSegundoFatorUsuario(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaUsuario, formulario, casoDesbloquearFator);
 }
 export async function previaDaImportacao(_anterior: unknown, formulario: FormData) {
   return executar(admin, EsquemaImportacao, formulario, casoPrevia, camposComArquivo);

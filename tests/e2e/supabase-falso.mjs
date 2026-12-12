@@ -12,7 +12,7 @@
 //   - /rest/v1/rpc/<nome> para minha_autorizacao, portal_por_slug,
 //     formulario_do_item, disponibilidade_carrinho, submeter_carrinho,
 //     ler_meu_convite, registrar_aceite_da_politica e (revisão da 0019)
-//     registrar_segundo_fator_cadastrado;
+//     registrar_segundo_fator_cadastrado e (reconferência) registrar_teto_do_segundo_fator;
 //   - /rest/v1/<tabela> para as leituras e escritas da Data API.
 // Os formatos seguem os esquemas Zod de lib/dados (catalogo.ts, portal.ts,
 // autenticacao.ts): um formato errado aqui derruba a página, como faria no banco.
@@ -304,8 +304,12 @@ export async function subirSupabaseFalso(porta) {
       nome: PESSOAS[sub].perfil.nome, email: JSON.parse(`"${PESSOAS[sub].email}"`), instalacao: 'Central de TI da Aurora Alimentos',
       convidado_por: sub === LETICIA ? 'Marcos Oliveira' : null, primeiro_administrador: sub === ANA,
     }] : []),
-    registrar_aceite_da_politica: (_corpo, sub) => {
+    // Como o banco desde 20261218100600 (PEND-225): também o link (`invite` ou `recovery`) dos últimos 16 minutos no `amr`.
+    registrar_aceite_da_politica: (_corpo, sub, claims) => {
       if (!estado.trocaPendente[sub]) throw { status: 403, corpo: { code: '42501', message: 'aceite fora do convite', details: null, hint: null } };
+      const agora = Math.floor(Date.now() / 1000);
+      const doLink = (claims?.amr ?? []).some((m) => ['invite', 'recovery'].includes(m.method) && m.timestamp > agora - 960 && m.timestamp <= agora + 60);
+      if (!doLink) throw { status: 403, corpo: { code: '42501', message: 'aceite sem o link recente', details: null, hint: null } };
       estado.aceites += 1;
       estado.aceitou[sub] = true;
       return true;
@@ -319,12 +323,16 @@ export async function subirSupabaseFalso(porta) {
       estado.trocaPendente[sub] = false;
       return false;
     },
-    // Como o banco (20261218100400): só o token em aal2 com `totp` no `amr`; senão false, sem gravar.
-    registrar_segundo_fator_cadastrado: (_corpo, _sub, claims) => {
+    // Como o banco (20261218100400 e 20261218100700): só o token em aal2 com `totp` no `amr` e um fator
+    // verificado (no falso, todo fator verificado da lista que não é o semeado `f1`); senão false, sem gravar.
+    registrar_segundo_fator_cadastrado: (_corpo, sub, claims) => {
       if (claims?.aal !== 'aal2' || !claims.amr?.some((m) => m.method === 'totp')) return false;
+      if (!(estado.fatores[sub] ?? []).some((f) => f.status === 'verified' && f.id !== 'f1')) return false;
       estado.fatoresRegistrados += 1;
       return true;
     },
+    // Como o banco (20261218100800): o falso não guarda o limite, então nunca grava o bloqueio.
+    registrar_teto_do_segundo_fator: () => false,
     portal_por_slug: ({ p_slug }) => {
       if (p_slug === 'antigo') return { redirecionar: 'ti' };
       if (p_slug === 'quebrado') throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };

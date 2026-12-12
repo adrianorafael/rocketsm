@@ -105,6 +105,19 @@ export async function redefinirMfa(contexto: ContextoAdministracao, e: { usuario
   return r.ok ? sucesso({ ...r.valor, aviso: M.mfaRedefinido }) : r;
 }
 
+/**
+ * Desbloqueia o segundo fator de outra pessoa (reconferência da spec 0019,
+ * PEND-226): o teto de 50 códigos por dia prenderia a dona por até 24 horas
+ * depois de um ataque. A própria conta é recusada; o banco exige aal2, apaga
+ * as tentativas das duas chaves e grava a trilha. Runbook: RB-15.
+ */
+export async function desbloquearSegundoFator(contexto: ContextoAdministracao, e: { usuarioId: string }) {
+  const propria = recusarPropriaConta(e.usuarioId, contexto.usuarioId, M.propriaDesbloqueio);
+  if (!propria.ok) return propria;
+  const r = await contexto.dados.administracao.desbloquearSegundoFatorUsuario(e.usuarioId, contexto.idCorrelacao);
+  return r.ok ? sucesso({ ...r.valor, aviso: M.segundoFatorDesbloqueado }) : r;
+}
+
 /** Reativa com os mesmos papéis e pede o desbanimento; o perfil anonimizado não volta (404). */
 export async function reativarUsuario(contexto: ContextoAdministracao, e: { usuarioId: string }) {
   return contexto.dados.administracao.reativarUsuario(e.usuarioId, contexto.idCorrelacao);
