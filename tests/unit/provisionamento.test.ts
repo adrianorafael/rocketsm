@@ -1,0 +1,189 @@
+// Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09).
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { FORMATO_DO_HASH, linkDeAcesso } from '@/lib/dominio/link-de-acesso';
+import {
+  EXTENSOES_DESEJADAS, EXTENSOES_EXIGIDAS, FUNCOES_DA_CONEXAO_DIRETA, avaliar, conferirAmbiente, itensManuais, lerFatos,
+  ultimaMigracaoDoRepositorio, type ConsultaSql, type ExecutorSql, type FatosDoBanco,
+} from '@/scripts/provisionar/conferir-instalacao';
+
+const RAIZ = resolve(__dirname, '..', '..');
+const SITE = 'https://feedsm.exemplo.invalid';
+
+describe('linkDeAcesso (CT-H06)', () => {
+  test('monta o link de /confirmar-acesso com o hash e o tipo', () => {
+    expect(linkDeAcesso(`${SITE}/confirmar-acesso`, 'abc-1_2.Z', 'invite')).toBe(`${SITE}/confirmar-acesso?token_hash=abc-1_2.Z&type=invite`);
+    expect(linkDeAcesso(`${SITE}/confirmar-acesso`, 'abc', 'recovery')).toBe(`${SITE}/confirmar-acesso?token_hash=abc&type=recovery`);
+  });
+  test('hash ausente, vazio ou fora do formato: null', () => {
+    for (const h of [undefined, null, '', 'a b', 'a&type=recovery', 'x'.repeat(513)]) expect(linkDeAcesso(SITE, h, 'invite')).toBeNull();
+    expect(FORMATO_DO_HASH.test('x'.repeat(512))).toBe(true);
+  });
+});
+
+describe('lista de funções da conexão direta (CT-H07, PEND-216)', () => {
+  test('cobre toda função de privado chamada pelos arquivos de lib/dados que usam POSTGRES_URL', () => {
+    const chamadas = new Set<string>();
+    for (const f of readdirSync(join(RAIZ, 'lib', 'dados'))) {
+      if (!f.endsWith('.ts')) continue;
+      const fonte = readFileSync(join(RAIZ, 'lib', 'dados', f), 'utf8');
+      if (!fonte.includes('postgres(env.POSTGRES_URL')) continue;
+      for (const m of fonte.matchAll(/privado\.([a-z_]+)\(/g)) chamadas.add(m[1]!);
+    }
+    expect(chamadas.size).toBeGreaterThan(20);
+    expect([...FUNCOES_DA_CONEXAO_DIRETA].sort()).toEqual([...chamadas].sort());
+  });
+
+  test('as extensões exigidas são criadas sem condição pelas migrações', () => {
+    const migracoes = readdirSync(join(RAIZ, 'supabase', 'migrations')).map((f) => readFileSync(join(RAIZ, 'supabase', 'migrations', f), 'utf8')).join('\n');
+    for (const x of EXTENSOES_EXIGIDAS) expect(migracoes).toMatch(new RegExp(`^create extension if not exists ${x}\\b`, 'm'));
+    for (const x of EXTENSOES_DESEJADAS) expect(migracoes).toMatch(new RegExp(`^ +create extension if not exists ${x}\\b`, 'm'));
+  });
+
+  test('última migração do repositório', () => {
+    const ultima = readdirSync(join(RAIZ, 'supabase', 'migrations')).filter((f) => f.endsWith('.sql')).sort().at(-1)!.slice(0, 14);
+    expect(ultimaMigracaoDoRepositorio()).toBe(ultima);
+  });
+});
+
+/** Executor falso: guarda as opções do begin e cada consulta; responde pelo texto. */
+function executorFalso(respostas: (texto: string) => Record<string, unknown>[]) {
+  const registro = { opcoes: [] as string[], consultas: [] as string[] };
+  const tx: ConsultaSql = async (partes) => {
+    const texto = partes.join('?');
+    registro.consultas.push(texto);
+    return respostas(texto);
+  };
+  const sql: ExecutorSql = {
+    async begin(opcoes, cb) { registro.opcoes.push(opcoes); return cb(tx); },
+  };
+  return { sql, registro };
+}
+
+function respostasBoas(texto: string): Record<string, unknown>[] {
+  if (texto.includes('current_user::text')) return [{ nome: 'postgres' }];
+  if (texto.includes('unnest(')) return FUNCOES_DA_CONEXAO_DIRETA.map((nome) => ({ nome, pode: nome !== 'reservar_tentativa_de_limite' }));
+  if (texto.includes('eventos_limite')) return [{ sel: true, ins: true, del: false }];
+  if (texto.includes('pg_extension')) return [{ nome: 'pgcrypto' }, { nome: 'unaccent' }];
+  if (texto.includes('gancho_token_acesso')) return [{ existe: true, auth: true }];
+  if (texto.includes('pg_roles where rolname')) return [{ existe: true, login: true, bypass: false }];
+  if (texto.includes('to_regclass(\'supabase_migrations')) return [{ existe: true }];
+  if (texto.includes('max(version)')) return [{ versao: '20261219100000' }];
+  if (texto.includes('as pode')) return [{ pode: true }];
+  if (texto.includes('from public.instalacao')) return [{ permite_demo: false, bootstrap: false, go_live: false }];
+  if (texto.includes('origem = \'seed\'')) return [{ total: 1 }];
+  return [];
+}
+
+describe('lerFatos (CT-H08)', () => {
+  test('lê tudo numa transação read only e nunca executa função do FeedSM', async () => {
+    const { sql, registro } = executorFalso(respostasBoas);
+    const f = await lerFatos(sql);
+    expect(registro.opcoes).toEqual(['read only']);
+    for (const consulta of registro.consultas) {
+      // Sem os literais ('insert' e 'delete' são nomes de privilégio, não comandos).
+      const c = consulta.replace(/'[^']*'/g, "''");
+      expect(c).not.toMatch(/\b(insert|update|delete from|truncate|alter|grant|create)\b/i);
+      expect(c).not.toMatch(/privado\.[a-z_]+\(/);
+    }
+    expect(f).toEqual({
+      papel: 'postgres',
+      funcoesSemExecucao: ['reservar_tentativa_de_limite'],
+      eventosLimite: { select: true, insert: true, delete: false },
+      extensoes: ['pgcrypto', 'unaccent'],
+      integracao: { existe: true, login: true, bypassrls: false },
+      gancho: { existe: true, executavelPeloAuth: true },
+      ultimaMigracaoAplicada: '20261219100000',
+      instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false },
+      administradoresDoSeed: 1,
+    });
+  });
+
+  test('sem a tabela de migrações, sem papel do Auth e sem leitura da instalação: fatos ausentes, sem consulta', async () => {
+    const { sql } = executorFalso((t) => {
+      if (t.includes('to_regclass(\'supabase_migrations')) return [{ existe: false }];
+      if (t.includes('gancho_token_acesso')) return [{ existe: true, auth: null }];
+      if (t.includes('as pode')) return [{ pode: false }];
+      return respostasBoas(t);
+    });
+    const f = await lerFatos(sql);
+    expect(f.administradoresDoSeed).toBe(0);
+    expect(f.ultimaMigracaoAplicada).toBeNull();
+    expect(f.gancho.executavelPeloAuth).toBeNull();
+    expect(f.instalacao).toBeNull();
+  });
+});
+
+const BOM: FatosDoBanco = {
+  papel: 'postgres', funcoesSemExecucao: [], eventosLimite: { select: true, insert: true, delete: true },
+  extensoes: ['pgcrypto', 'unaccent', 'pg_cron'], integracao: { existe: true, login: true, bypassrls: false },
+  gancho: { existe: true, executavelPeloAuth: true }, ultimaMigracaoAplicada: '20261219100000',
+  instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false }, administradoresDoSeed: 1,
+};
+const ESPERADO = { permiteDemo: false, ultimaMigracao: '20261219100000' };
+
+describe('avaliar (CT-H09)', () => {
+  test('tudo em ordem: nenhum item falha', () => {
+    const itens = avaliar(BOM, ESPERADO);
+    expect(itens).toHaveLength(8);
+    expect(itens.every((i) => i.ok === true)).toBe(true);
+  });
+
+  test('cada pré-requisito faltando reprova o seu item', () => {
+    const casos: [Partial<FatosDoBanco>, string][] = [
+      [{ funcoesSemExecucao: ['reservar_tentativa_de_limite'] }, 'Funções de privado'],
+      [{ eventosLimite: { select: true, insert: false, delete: true } }, 'eventos_limite'],
+      [{ extensoes: ['unaccent', 'pg_cron'] }, 'Extensões'],
+      [{ integracao: { existe: false, login: false, bypassrls: false } }, 'feedsm_integracao'],
+      [{ integracao: { existe: true, login: true, bypassrls: true } }, 'feedsm_integracao'],
+      [{ gancho: { existe: false, executavelPeloAuth: null } }, 'Gancho'],
+      [{ gancho: { existe: true, executavelPeloAuth: false } }, 'Gancho'],
+      [{ ultimaMigracaoAplicada: '20261218100800' }, 'Última migração'],
+      [{ instalacao: { permiteDemo: true, bootstrapConcluido: false, goLiveConcluido: false } }, 'permite_demo'],
+      [{ instalacao: null }, 'permite_demo'],
+    ];
+    for (const [mudanca, item] of casos) {
+      const falhos = avaliar({ ...BOM, ...mudanca }, ESPERADO).filter((i) => i.ok === false);
+      expect(falhos.map((i) => i.item).join(' | ')).toContain(item);
+    }
+  });
+
+  test('o que o banco não prova fica a verificar, não aprovado', () => {
+    const itens = avaliar({ ...BOM, extensoes: ['pgcrypto'], ultimaMigracaoAplicada: null, gancho: { existe: true, executavelPeloAuth: null }, administradoresDoSeed: 0 }, ESPERADO);
+    expect(itens.filter((i) => i.ok === null).map((i) => i.item)).toEqual([
+      'Extensões das migrações',
+      'Gancho public.gancho_token_acesso executável por supabase_auth_admin (PV-17)',
+      'Última migração aplicada igual à do repositório',
+      'Primeiro administrador do seed',
+    ]);
+    expect(avaliar(BOM, { ...ESPERADO, ultimaMigracao: null }).find((i) => i.item.startsWith('Última'))?.ok).toBeNull();
+    const concluido = avaliar({ ...BOM, administradoresDoSeed: 0, instalacao: { ...BOM.instalacao!, bootstrapConcluido: true } }, ESPERADO);
+    expect(concluido.at(-1)).toMatchObject({ ok: true, detalhe: 'primeiro acesso concluído' });
+  });
+});
+
+describe('itens manuais e ambiente', () => {
+  test('Redirect URL e modelos com token_hash para /confirmar-acesso (PEND-203)', () => {
+    const m = itensManuais(`${SITE}/`).join('\n');
+    expect(m).toContain(`Site URL = ${SITE}`);
+    expect(m).toContain(`Redirect URLs inclui ${SITE}/confirmar-acesso`);
+    expect(m).toContain('{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=invite');
+    expect(m).toContain('{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=recovery');
+  });
+
+  test('conferirAmbiente exige as três variáveis e não ecoa valor', () => {
+    const r = conferirAmbiente({ POSTGRES_URL: 'mysql://x', FEEDSM_PERMITE_DEMO: '' });
+    expect(r).toEqual({ ok: false, problemas: ['POSTGRES_URL: precisa ser uma URL postgres:// ou postgresql://', 'NEXT_PUBLIC_SITE_URL: não definida', 'FEEDSM_PERMITE_DEMO: não definida'] });
+    expect(conferirAmbiente({ POSTGRES_URL: 'postgresql://h/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'true' }))
+      .toEqual({ ok: true, postgresUrl: 'postgresql://h/db', site: SITE, permiteDemo: true });
+  });
+
+  test('node scripts/provisionar/conferir-instalacao.ts sem ambiente: sai com 1', () => {
+    const r = spawnSync(process.execPath, [join(RAIZ, 'scripts', 'provisionar', 'conferir-instalacao.ts')], { env: {} as unknown as NodeJS.ProcessEnv, encoding: 'utf8', cwd: tmpdir() });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('Conferência recusada:');
+  });
+});

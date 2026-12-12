@@ -1,0 +1,284 @@
+/**
+ * scripts/provisionar/conferir-instalacao.ts: `npm run instalacao:conferir`
+ * (spec 0020, RF-H09 a RF-H11; PEND-216, PEND-203 e PEND-096; PV-15 mínimo).
+ *
+ * Confere, SÓ LENDO, os pré-requisitos do provisionamento que o banco
+ * mostra, pela mesma `POSTGRES_URL` que o app usa (o papel que precisa dos
+ * grants):
+ *   - o papel executa toda função de `privado` que a conexão direta chama
+ *     (`FUNCOES_DA_CONEXAO_DIRETA`, a lista de lib/dados/{filas,limite,
+ *     contas,retencao}.ts, conferida por tests/unit/provisionamento.test.ts)
+ *     e lê, grava e apaga `public.eventos_limite` (PEND-216);
+ *   - as extensões que as migrações criam (pgcrypto sempre; unaccent e
+ *     pg_cron só onde existem, por isso "a verificar" quando faltam);
+ *   - o papel `feedsm_integracao` com login e sem BYPASSRLS (PV-16);
+ *   - o gancho de token executável por `supabase_auth_admin` (PV-17; se o
+ *     gancho está LIGADO no painel não aparece no banco);
+ *   - a última migração aplicada igual à última de supabase/migrations;
+ *   - `instalacao.permite_demo` igual a FEEDSM_PERMITE_DEMO (PEND-096) e o
+ *     primeiro administrador.
+ *
+ * Tudo numa transação `read only` (o Postgres recusa qualquer escrita
+ * dentro dela); nenhuma função do FeedSM é executada, só os catálogos e
+ * `has_*_privilege`. O que o banco não mostra (Site URL, Redirect URLs,
+ * modelos de e-mail, SMTP, gancho ligado, cadastro aberto desligado) sai
+ * como lista manual, "a verificar no painel" (PEND-238 proposta), com os
+ * valores esperados montados a partir de NEXT_PUBLIC_SITE_URL.
+ *
+ * Nunca imprime valor de variável, URL de conexão nem segredo. Sai com 0
+ * quando todo item automático passa, 1 quando algum falha.
+ *
+ * Roda direto no Node (remoção de tipos), como scripts/seed.ts.
+ */
+import { readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { rota, urlAbsoluta } from '../../lib/rotas.ts';
+
+const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** Funções de `privado` que o app chama pela `POSTGRES_URL` (lib/dados). */
+export const FUNCOES_DA_CONEXAO_DIRETA = [
+  // lib/dados/filas.ts
+  'avaliar_slas', 'canal_teams_para_envio', 'concluir_entrega_webhook', 'concluir_envio', 'concluir_execucao',
+  'dados_a_recifrar', 'destinos_de_canal', 'enfileirar_webhooks', 'fechar_entregas_presas', 'fechar_execucoes_presas',
+  'gerar_resumos_email', 'gravar_despacho', 'iniciar_execucao', 'marcar_canal_com_problema', 'modelo_de_conta',
+  'modelos_ativos', 'regravar_dado_cifrado', 'regravar_segredo', 'reservar_entregas_webhook', 'reservar_envios',
+  'reservar_eventos', 'segredos_a_recifrar',
+  // lib/dados/limite.ts
+  'reservar_tentativa_de_limite',
+  // lib/dados/contas.ts
+  'concluir_convite', 'concluir_pendencia_conta', 'conta_auth_por_email', 'falhar_convite', 'reservar_convites',
+  'reservar_pedidos_de_conta',
+  // lib/dados/retencao.ts
+  'concluir_pendencia_lgpd', 'executar_retencao', 'fuso_da_instalacao', 'reservar_pendencias_lgpd',
+] as const;
+
+/** Extensão que as migrações criam sem condição. */
+export const EXTENSOES_EXIGIDAS = ['pgcrypto'] as const;
+/** Criadas só onde existem (busca sem acento, agenda do banco): sem elas, a verificar. */
+export const EXTENSOES_DESEJADAS = ['unaccent', 'pg_cron'] as const;
+
+/** O que a leitura do banco devolve. */
+export type FatosDoBanco = {
+  papel: string;
+  funcoesSemExecucao: string[];
+  eventosLimite: { select: boolean; insert: boolean; delete: boolean };
+  extensoes: string[];
+  integracao: { existe: boolean; login: boolean; bypassrls: boolean };
+  gancho: { existe: boolean; executavelPeloAuth: boolean | null };
+  ultimaMigracaoAplicada: string | null;
+  instalacao: { permiteDemo: boolean; bootstrapConcluido: boolean; goLiveConcluido: boolean } | null;
+  administradoresDoSeed: number;
+};
+
+/** Executor mínimo do postgres.js (`sql.begin` com opções e o template). */
+export type ExecutorSql = {
+  begin<T>(opcoes: string, cb: (tx: ConsultaSql) => Promise<T>): Promise<T>;
+};
+export type ConsultaSql = (partes: TemplateStringsArray, ...valores: unknown[]) => Promise<Record<string, unknown>[]>;
+
+/**
+ * Lê os fatos numa transação só de leitura.
+ *
+ * @param sql - Conexão do postgres.js (ou dublê).
+ */
+export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
+  return sql.begin('read only', async (tx) => {
+    const [papel] = await tx`select current_user::text as nome`;
+    const funcoes = await tx`
+      select f.nome,
+             coalesce((select bool_or(has_function_privilege(current_user, p.oid, 'execute'))
+                         from pg_catalog.pg_proc p
+                         join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+                        where n.nspname = 'privado' and p.proname = f.nome), false) as pode
+        from unnest(${[...FUNCOES_DA_CONEXAO_DIRETA]}::text[]) f(nome)`;
+    const [limite] = await tx`
+      select to_regclass('public.eventos_limite') is not null as existe,
+             case when to_regclass('public.eventos_limite') is null then false
+                  else has_table_privilege(current_user, 'public.eventos_limite', 'select') end as sel,
+             case when to_regclass('public.eventos_limite') is null then false
+                  else has_table_privilege(current_user, 'public.eventos_limite', 'insert') end as ins,
+             case when to_regclass('public.eventos_limite') is null then false
+                  else has_table_privilege(current_user, 'public.eventos_limite', 'delete') end as del`;
+    const extensoes = await tx`select extname::text as nome from pg_catalog.pg_extension`;
+    const [integracao] = await tx`
+      select count(*) > 0 as existe, coalesce(bool_or(rolcanlogin), false) as login, coalesce(bool_or(rolbypassrls), false) as bypass
+        from pg_catalog.pg_roles where rolname = 'feedsm_integracao'`;
+    const [gancho] = await tx`
+      select to_regprocedure('public.gancho_token_acesso(jsonb)') is not null as existe,
+             case when to_regprocedure('public.gancho_token_acesso(jsonb)') is null
+                    or not exists (select 1 from pg_catalog.pg_roles where rolname = 'supabase_auth_admin') then null
+                  else has_function_privilege('supabase_auth_admin', 'public.gancho_token_acesso(jsonb)', 'execute') end as auth`;
+    // Só lê o que o papel pode ler: sem o grant, o fato fica ausente em vez de derrubar a conferência.
+    const [migracoes] = await tx`
+      select to_regclass('supabase_migrations.schema_migrations') is not null
+             and has_table_privilege(current_user, 'supabase_migrations.schema_migrations', 'select') as existe`;
+    let ultima: string | null = null;
+    if (migracoes?.existe) {
+      const [m] = await tx`select max(version)::text as versao from supabase_migrations.schema_migrations`;
+      ultima = (m?.versao as string | null) ?? null;
+    }
+    const [leitura] = await tx`
+      select has_table_privilege(current_user, 'public.instalacao', 'select')
+             and has_table_privilege(current_user, 'public.perfis', 'select')
+             and has_table_privilege(current_user, 'public.papeis_usuario', 'select') as pode`;
+    const [inst] = leitura?.pode ? await tx`
+      select permite_demo, bootstrap_concluido_em is not null as bootstrap, go_live_concluido_em is not null as go_live
+        from public.instalacao where id` : [];
+    const [seed] = leitura?.pode ? await tx`
+      select count(*)::int as total from public.perfis p
+        join public.papeis_usuario pu on pu.usuario_id = p.id and pu.papel = 'administrador'
+       where p.origem = 'seed' and p.ativo and p.anonimizado_em is null` : [];
+    return {
+      papel: String(papel?.nome ?? ''),
+      funcoesSemExecucao: funcoes.filter((f) => !f.pode).map((f) => String(f.nome)).sort(),
+      eventosLimite: { select: Boolean(limite?.sel), insert: Boolean(limite?.ins), delete: Boolean(limite?.del) },
+      extensoes: extensoes.map((x) => String(x.nome)),
+      integracao: { existe: Boolean(integracao?.existe), login: Boolean(integracao?.login), bypassrls: Boolean(integracao?.bypass) },
+      gancho: { existe: Boolean(gancho?.existe), executavelPeloAuth: gancho?.auth === null || gancho?.auth === undefined ? null : Boolean(gancho.auth) },
+      ultimaMigracaoAplicada: ultima,
+      instalacao: inst ? { permiteDemo: Boolean(inst.permite_demo), bootstrapConcluido: Boolean(inst.bootstrap), goLiveConcluido: Boolean(inst.go_live) } : null,
+      administradoresDoSeed: Number(seed?.total ?? 0),
+    };
+  });
+}
+
+/** Um item da conferência. `ok: null` é "a verificar" (o banco não mostra). */
+export type ItemDaConferencia = { item: string; ok: boolean | null; detalhe: string };
+
+/**
+ * Avalia os fatos contra o esperado. Função pura.
+ *
+ * @param f - Os fatos lidos.
+ * @param esperado - FEEDSM_PERMITE_DEMO e a última migração do repositório.
+ */
+export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultimaMigracao: string | null }): ItemDaConferencia[] {
+  const itens: ItemDaConferencia[] = [];
+  const faltam = f.funcoesSemExecucao;
+  itens.push({
+    item: `Funções de privado executáveis pelo papel da POSTGRES_URL (${f.papel})`,
+    ok: faltam.length === 0,
+    detalhe: faltam.length === 0 ? `${FUNCOES_DA_CONEXAO_DIRETA.length} de ${FUNCOES_DA_CONEXAO_DIRETA.length}` : `sem execução ou ausentes: ${faltam.join(', ')}`,
+  });
+  const l = f.eventosLimite;
+  itens.push({
+    item: 'public.eventos_limite: select, insert e delete (limite de taxa)',
+    ok: l.select && l.insert && l.delete,
+    detalhe: `select ${l.select}, insert ${l.insert}, delete ${l.delete}`,
+  });
+  const semExtensao = EXTENSOES_EXIGIDAS.filter((x) => !f.extensoes.includes(x));
+  const semDesejada = EXTENSOES_DESEJADAS.filter((x) => !f.extensoes.includes(x));
+  itens.push({
+    item: 'Extensões das migrações',
+    ok: semExtensao.length > 0 ? false : semDesejada.length > 0 ? null : true,
+    detalhe: semExtensao.length > 0 ? `faltam: ${semExtensao.join(', ')}`
+      : semDesejada.length > 0 ? `sem ${semDesejada.join(', ')}: a verificar (criadas só onde existem)` : [...EXTENSOES_EXIGIDAS, ...EXTENSOES_DESEJADAS].join(', '),
+  });
+  itens.push({
+    item: 'Papel feedsm_integracao com login e sem BYPASSRLS (PV-16)',
+    ok: f.integracao.existe && f.integracao.login && !f.integracao.bypassrls,
+    detalhe: !f.integracao.existe ? 'papel ausente' : `login ${f.integracao.login}, bypassrls ${f.integracao.bypassrls}`,
+  });
+  itens.push({
+    item: 'Gancho public.gancho_token_acesso executável por supabase_auth_admin (PV-17)',
+    ok: !f.gancho.existe ? false : f.gancho.executavelPeloAuth,
+    detalhe: !f.gancho.existe ? 'função ausente' : f.gancho.executavelPeloAuth === null ? 'papel supabase_auth_admin ausente: a verificar' : `execução ${f.gancho.executavelPeloAuth}`,
+  });
+  itens.push({
+    item: 'Última migração aplicada igual à do repositório',
+    ok: f.ultimaMigracaoAplicada === null || esperado.ultimaMigracao === null ? null : f.ultimaMigracaoAplicada === esperado.ultimaMigracao,
+    detalhe: f.ultimaMigracaoAplicada === null ? 'supabase_migrations.schema_migrations ausente: confira com npm run db:status'
+      : `aplicada ${f.ultimaMigracaoAplicada}, repositório ${esperado.ultimaMigracao ?? 'desconhecida'}`,
+  });
+  itens.push({
+    item: 'instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)',
+    ok: f.instalacao !== null && f.instalacao.permiteDemo === esperado.permiteDemo,
+    detalhe: f.instalacao === null ? 'linha da instalação ausente ou sem leitura pelo papel' : `banco ${f.instalacao.permiteDemo}, ambiente ${esperado.permiteDemo}; o seed grava o espelho`,
+  });
+  itens.push({
+    item: 'Primeiro administrador do seed',
+    ok: f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
+    detalhe: f.instalacao?.bootstrapConcluido ? 'primeiro acesso concluído'
+      : f.administradoresDoSeed > 0 ? 'criado, primeiro acesso pendente' : 'ainda não criado: rode npm run db:seed',
+  });
+  return itens;
+}
+
+/**
+ * O que o banco não mostra, com os valores esperados (Auth do projeto).
+ * Modelo com `{{ .TokenHash }}` conferido em
+ * https://supabase.com/docs/guides/auth/auth-email-templates (2026-12-12).
+ *
+ * @param site - NEXT_PUBLIC_SITE_URL.
+ */
+export function itensManuais(site: string): string[] {
+  const destino = urlAbsoluta(site, rota('confirmar-acesso'));
+  return [
+    `Authentication, URL Configuration: Site URL = ${new URL(site).origin}`,
+    `Authentication, URL Configuration: Redirect URLs inclui ${destino}`,
+    `Modelo "Invite user": link {{ .SiteURL }}${rota('confirmar-acesso')}?token_hash={{ .TokenHash }}&type=invite (nunca {{ .ConfirmationURL }}; PEND-203)`,
+    `Modelo "Reset password": link {{ .SiteURL }}${rota('confirmar-acesso')}?token_hash={{ .TokenHash }}&type=recovery (PEND-203)`,
+    'Authentication, Hooks: Custom Access Token Hook ligado em public.gancho_token_acesso (PV-17)',
+    'Authentication, SMTP próprio configurado e testado (PV-10)',
+    'Authentication: cadastro aberto (signups) desligado (RN-514)',
+  ];
+}
+
+/** A última migração do repositório (o prefixo de 14 dígitos). */
+export function ultimaMigracaoDoRepositorio(pasta: string = resolve(RAIZ, 'supabase', 'migrations')): string | null {
+  const versoes = readdirSync(pasta).map((n) => /^(\d{14})_.+\.sql$/.exec(n)?.[1]).filter((v): v is string => Boolean(v)).sort();
+  return versoes.at(-1) ?? null;
+}
+
+const EsquemaDaConferencia = z.object({
+  POSTGRES_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'precisa ser uma URL postgres:// ou postgresql://' }),
+  NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }),
+  FEEDSM_PERMITE_DEMO: z.enum(['true', 'false'], { error: 'precisa ser true ou false' }),
+});
+
+/**
+ * Confere o ambiente da conferência.
+ *
+ * @returns As variáveis, ou os problemas (sem valores).
+ */
+export function conferirAmbiente(fonte: Record<string, string | undefined>):
+  { ok: true; postgresUrl: string; site: string; permiteDemo: boolean } | { ok: false; problemas: string[] } {
+  const limpa = Object.fromEntries(Object.entries(fonte).filter(([, v]) => v !== undefined && v !== ''));
+  const r = EsquemaDaConferencia.safeParse(limpa);
+  if (!r.success) {
+    return { ok: false, problemas: [...new Set(r.error.issues.map((p) => {
+      const nome = String(p.path[0]);
+      return limpa[nome] !== undefined ? `${nome}: ${p.message}` : `${nome}: não definida`;
+    }))] };
+  }
+  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true' };
+}
+
+async function principal(): Promise<number> {
+  const amb = conferirAmbiente(process.env);
+  if (!amb.ok) {
+    console.error('Conferência recusada:\n' + amb.problemas.map((p) => `  - ${p}`).join('\n'));
+    return 1;
+  }
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(amb.postgresUrl, { prepare: false, max: 1, connect_timeout: 10, onnotice: () => undefined });
+  try {
+    const fatos = await lerFatos(sql as unknown as ExecutorSql);
+    const itens = avaliar(fatos, { permiteDemo: amb.permiteDemo, ultimaMigracao: ultimaMigracaoDoRepositorio() });
+    for (const i of itens) console.log(`${i.ok === true ? '[ok]' : i.ok === false ? '[falhou]' : '[a verificar]'} ${i.item}: ${i.detalhe}`);
+    console.log('\nA verificar no painel do Supabase (o banco não mostra):');
+    for (const m of itensManuais(amb.site)) console.log(`  [ ] ${m}`);
+    return itens.some((i) => i.ok === false) ? 1 : 0;
+  } catch (erro) {
+    const codigo = erro && typeof erro === 'object' && 'code' in erro ? String(erro.code).slice(0, 40) : 'desconhecido';
+    console.error(`Conferência falhou (${codigo}). Nada foi alterado.`);
+    return 1;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+// Só executa quando chamado como script, não quando importado por um teste.
+if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await principal();

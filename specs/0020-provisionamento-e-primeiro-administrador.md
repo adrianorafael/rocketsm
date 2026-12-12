@@ -1,0 +1,190 @@
+# Spec: Provisionamento de uma instalação e primeiro administrador
+
+| | |
+| --- | --- |
+| **Spec** | `0020-provisionamento-e-primeiro-administrador` |
+| **Status** | autorizado a seguir, revisão pendente (G1, P-050). Não aprovada |
+| **Autor** | squad da Fase 5 (desenvolvedor de plataforma, que também escreveu a spec e o ensaio, por pedido do orquestrador) |
+| **Data** | 2026-12-12 |
+| **Versão alvo** | 0.19.0 |
+| **Stack** | Node 22 (remoção de tipos), postgres 3.4.10, @supabase/supabase-js 2.120.0 (@supabase/auth-js 2.120.0), zod 4.6.7. Nenhuma dependência nova |
+| **Nível de segurança** | N3 (P-001) |
+| **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
+
+---
+
+## 1. Objetivo
+
+Fechar o que bloqueia o go-live do lado do provisionamento:
+
+1. **PEND-210.** O seed do primeiro administrador. Desde a 0.18.2 (PEND-224), só a conta de origem `seed` conclui o bootstrap: sem o seed, a TELA-006 não é alcançada numa instalação nova e o go-live não fecha.
+2. **PEND-096.** `instalacao.permite_demo` espelha `FEEDSM_PERMITE_DEMO`, gravado pelo provisionamento, sem grant à sessão.
+3. **PEND-216 e PEND-203.** Um script de conferência dos pré-requisitos, só leitura (grants do papel de `POSTGRES_URL`, extensões, papel de integração, gancho de token, migrações, espelho), com a lista do que o banco não mostra (Site URL, Redirect URLs, modelos de e-mail com `token_hash`, SMTP, gancho ligado).
+4. O runbook de provisionamento completo, passo a passo da primeira empresa (`docs/provisionamento.md`).
+
+Princípio: **a barreira mora no banco**. O script é conveniência; quem tem a conexão do dono e chama a função sem ele é recusado do mesmo jeito.
+
+## 2. O que já existe e não se repete
+
+- ADR 0019 (primeiro administrador por seed, nunca senha em variável) e `docs/06-acessos-e-administracao/bootstrap-do-primeiro-admin.md` (RN-545 a RN-549).
+- O link montado pelo FeedSM com o `hashed_token` (spec 0019, RF-G01; ADR 0044) e a página `/confirmar-acesso` (spec 0018), que decide o destino pelo estado da conta: a conta `seed` com a troca pendente vai a `/aceitar-convite` pelo link de `invite` ou de `recovery`.
+- A TELA-006 (`/aceitar-convite` para a origem `seed`), `public.ler_meu_convite`, `public.registrar_aceite_da_politica` e `public.concluir_definicao_de_senha` (cópias vigentes de 20261218100500 e 20261218100600), que concluem o bootstrap só para a origem `seed`.
+- `instalacao.permite_demo` (20261213100300) e o item `demonstracao_bloqueada` do checklist de go-live (`privado.fatos_go_live`, 20261213100400).
+
+## 3. Fora de escopo (recortado, com pendência proposta)
+
+- **`--recuperar-acesso`** (RN-549, todos os administradores sem acesso): fica para a spec da recuperação de emergência (PEND-236 proposta). O seed recusa criar administrador com o bootstrap concluído (PRV08).
+- **`--com-exemplos`**: continua saindo com 2, recusado em Production (PEND-237 proposta).
+- **`--referencia`**: só avisa; os dados de referência vêm na migração 20261205120700 (os feriados, o SLA e o catálogo inicial da seção 8 do provisionamento ficam com o administrador ou numa spec própria).
+- **O e-mail do convite pelo provedor no seed.** O link sai num arquivo para o operador (RF-H05), não por e-mail: o provedor da instalação mora no banco, cifrado, e pode nem estar configurado no dia do provisionamento (P-282 proposta).
+- **Ler a configuração do Auth (Site URL, Redirect URLs, modelos, gancho ligado, SMTP).** Exige a Management API com token de acesso pessoal; a conferência lista os itens como manuais (PEND-238 proposta).
+- **Script `provisionar.ts` completo (PV-15, Fase 2).** Só a conferência mínima (`instalacao:conferir`).
+
+## 4. Requisitos funcionais
+
+### Seed do primeiro administrador (`npm run db:seed`)
+
+- **RF-H01** O seed valida a própria entrada (esquema Zod, sem imprimir valores): `ADMIN_EMAIL`, `ADMIN_NOME` (padrão "Administrador"), `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `POSTGRES_URL_NON_POOLING` (ou `POSTGRES_URL`), `FEEDSM_PERMITE_DEMO` (obrigatória) e `VERCEL_ENV`. Flags: `--link-em <arquivo>`, `--reenviar-convite`, `--referencia`, `--com-exemplos`. Recusa: saída 1, uma linha por problema.
+- **RF-H02** Antes de falar com o Auth, o seed lê o estado por `privado.estado_do_provisionamento(email)`: a linha da instalação, o bootstrap, o espelho, a conta do Auth com o e-mail, se ela foi criada pelo seed, o perfil (origem, ativo, pendente, administrador) e quantos outros administradores ativos existem. Estado fora do esquema estrito: saída 1 ("confira se as migrações estão em dia").
+- **RF-H03** Instalação livre (sem conta, sem administrador, bootstrap aberto): o seed abre o arquivo do link, pede `generateLink({ type: 'invite', email, options: { data: { nome, feedsm_origem: 'seed' }, redirectTo: <site>/confirmar-acesso } })`, grava o perfil e o papel por `privado.provisionar_primeiro_administrador(conta, nome)` e escreve no arquivo `<site>/confirmar-acesso?token_hash=<hashed_token>&type=invite`, montado por `linkDeAcesso` (`lib/dominio/link-de-acesso.ts`, o mesmo do tique). Nunca o `action_link`, nunca `inviteUserByEmail`. O link leva a `/confirmar-acesso`, que troca o hash por sessão no POST e manda a conta `seed` pendente à TELA-006.
+- **RF-H04** `privado.provisionar_primeiro_administrador(usuario, nome)`, numa transação com a linha da instalação travada (`for update`, dois seeds em série): recusa (42501) com o bootstrap concluído, com perfil existente que não é o do seed pendente, com outro administrador ativo e com conta que o seed não criou (`privado.conta_criada_pelo_seed`: metadado `feedsm_origem = 'seed'` e senha vazia); recusa (22023) nome fora de 1 a 120 caracteres. Cria o perfil `origem = 'seed'`, `troca_de_senha_pendente = true`, com o e-mail lido de `auth.users` (nunca de parâmetro), e o papel `administrador`. A trilha vem dos gatilhos de `perfis` e `papeis_usuario`, com `ator_tipo = 'sistema'`. Reexecução com o perfil do seed pendente: `ja_existia`, nada muda.
+- **RF-H05** Entrega do link: só num arquivo novo (`O_CREAT | O_EXCL`, modo 0600), fora do repositório, numa pasta que existe, aberto ANTES do Auth (arquivo existente ou caminho recusado: nada muda no Auth nem no banco). O link nunca vai ao terminal, ao log nem a mensagem de erro; a falha mostra só o código curto (Postgres `code` ou Auth `code`). Falha depois de aberto: o arquivo é apagado. O operador entrega o link à pessoa por canal seguro e apaga o arquivo (runbook, passo 9).
+- **RF-H06** Reexecução e recusas (RN-549): bootstrap concluído com conta existente, "Nada alterado" (0); com e-mail novo, "Instalação já tem administrador; convide novos administradores pelo painel." (1). Perfil do seed pendente: "Nada alterado" (0) e, com `--reenviar-convite`, link novo de `recovery` (`type=recovery`, que a TELA-006 aceita desde a emenda da ADR 0044) sem novo perfil. Perfil de outra origem: "Nada alterado" (0), nunca promovido. Outro administrador ativo: recusa (1). Conta do Auth sem perfil: retomada só se foi criada pelo seed (link de `recovery` e perfil), senão recusa (1).
+- **RF-H07** PEND-096: depois de ler o estado e antes de decidir, o seed grava o espelho por `privado.sincronizar_permite_demo(FEEDSM_PERMITE_DEMO)` (devolve se mudou; nulo recusado com 22004). Toda execução do seed alinha o espelho, inclusive "Nada alterado". A trilha da instalação registra a mudança como sistema.
+- **RF-H08** Nenhuma das funções novas é executável por `public`, `anon`, `authenticated` ou `service_role` (a sessão e a Data API não chegam a elas); o seed usa a conexão do dono (`POSTGRES_URL_NON_POOLING`, "scripts do operador" no `.env.example`).
+
+### Conferência do provisionamento (`npm run instalacao:conferir`)
+
+- **RF-H09** `scripts/provisionar/conferir-instalacao.ts` conecta pela `POSTGRES_URL` (o papel que o app usa) e lê, numa transação `read only`, sem executar função do FeedSM: `has_function_privilege` de cada função de `privado` que a conexão direta chama (`FUNCOES_DA_CONEXAO_DIRETA`, a lista de `lib/dados/{filas,limite,contas,retencao}.ts`, PEND-216); `select`, `insert` e `delete` em `public.eventos_limite`; `pgcrypto` (e `unaccent` e `pg_cron`, criadas só onde existem: sem elas, "a verificar"); `feedsm_integracao` com login e sem BYPASSRLS (PV-16); `public.gancho_token_acesso` executável por `supabase_auth_admin` (PV-17); a última versão de `supabase_migrations.schema_migrations` contra a última de `supabase/migrations`; `instalacao.permite_demo` contra `FEEDSM_PERMITE_DEMO` (PEND-096); o primeiro administrador do seed. Sem o grant de leitura numa tabela, o fato fica ausente (falha ou "a verificar"), sem derrubar a conferência.
+- **RF-H10** O que o banco não mostra sai como lista manual, com os valores esperados de `NEXT_PUBLIC_SITE_URL`: Site URL; Redirect URL `<site>/confirmar-acesso`; modelos "Invite user" e "Reset password" com `{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=invite|recovery` (PEND-203; variáveis conferidas em supabase.com/docs/guides/auth/auth-email-templates em 2026-12-12); gancho ligado; SMTP próprio; cadastro aberto desligado.
+- **RF-H11** Saída 0 quando nenhum item automático falha, 1 quando algum falha; ambiente inválido: 1 com o nome da variável, sem valor.
+
+### Runbook
+
+- **RF-H12** `docs/provisionamento.md`: o passo a passo da primeira empresa, do projeto Supabase ao go-live, com cada item que depende do projeto real marcado "a verificar" e a pendência citada. `docs/08-processos/provisionamento-por-empresa.md` (seções 6 a 9 e o GL-09) e `docs/06-acessos-e-administracao/bootstrap-do-primeiro-admin.md` passam a apontar para ele e deixam de dizer `inviteUserByEmail`, `redirectTo` em `/aceitar-convite` e que `CRON_SECRET` não é variável.
+
+## 5. Requisitos não funcionais
+
+- Os dois scripts rodam direto no Node 22 (remoção de tipos): sem o apelido `@/`, sem `lib/env.ts`, imports relativos com `.ts` (`lib/rotas.ts` e `lib/dominio/link-de-acesso.ts` não importam nada). Um teste executa cada um com ambiente vazio e espera a saída 1.
+- Nenhum valor de variável, URL de conexão, chave, hash ou link no terminal.
+- Nenhuma dependência nova.
+
+## 6. Modelo de dados
+
+Migração `20261219100000_cria_provisionamento_do_primeiro_administrador.sql`, só funções novas (R10: o código 0.18.2 não as chama; nenhuma função existente recriada, as Provas 1 a 38 continuam valendo):
+
+| Função | O que faz |
+| --- | --- |
+| `privado.conta_criada_pelo_seed(uuid)` | A conta do Auth tem `raw_user_meta_data.feedsm_origem = 'seed'` e senha vazia |
+| `privado.outros_administradores(uuid)` | Perfis ativos, não anonimizados, com `administrador`, fora o dado (sem a exceção do lote de `administradores_ativos`) |
+| `privado.estado_do_provisionamento(text)` | O estado do RF-H02, em jsonb |
+| `privado.provisionar_primeiro_administrador(uuid, text)` | RF-H04 |
+| `privado.sincronizar_permite_demo(boolean)` | RF-H07 |
+
+Todas `security definer`, `search_path = ''`, sem execução para `public`, `anon`, `authenticated` e `service_role`. Nenhuma tabela nova. Ensaio: `qa/banco/provisionamento.sql` (PRV01 a PRV08), antes de `saida.sql` e de `configuracao.sql`, com o bootstrap, o espelho e os administradores guardados e devolvidos.
+
+## 7. Telas e rotas
+
+Nenhuma tela nova nem rota nova: o link do seed chega a `/confirmar-acesso` e de lá à TELA-006 (`/aceitar-convite`), das specs 0018 e 0019, já cobertas pelo e2e (Ana, origem `seed`).
+
+## 8. Regras de negócio e divergências
+
+1. **Link num arquivo, não por e-mail** (RF-H05). A ADR 0019 fala em "convite por e-mail". O seed não manda e-mail: o `generateLink` não envia (conferido na referência do `generateLink`, "without sending it", a verificar no JavaScript num projeto, PEND-060), o modelo do Auth com `{{ .ConfirmationURL }}` gastaria o link num GET, e o provedor da instalação pode não estar configurado. O operador entrega o link. Proposta P-280 e ADR 0045.
+2. **Reenvio por `recovery`** (RF-H06). A ADR 0019 cita `--reenviar-convite` sem dizer o tipo. O `invite` para conta que já existe tende a falhar com `email_exists` (a verificar, PEND-060); o `recovery` da conta pendente chega à TELA-006 pela regra do destino (spec 0019, RF-G03). Proposta P-281.
+3. **Retomada da conta criada pelo seed** (RF-H04, RF-H06). Se o Auth criou a conta e o perfil falhou, a reexecução retoma a conta só com o metadado do seed e sem senha. O metadado fica em `user_metadata`, que a própria pessoa poderia mudar depois de entrar; antes do perfil, ninguém entra (o link só sai depois do perfil). Proposta P-283.
+4. **"Nada alterado" sai com 0, recusa com 1** (RN-549). Perfil de outra origem com o e-mail de `ADMIN_EMAIL` é "Nada alterado" (0), como a RN-549 pede; com o bootstrap aberto e outro administrador ativo, recusa (1). Proposta P-284.
+5. **O espelho alinha a cada execução do seed, não no tique** (RF-H07). O tique não grava: a fonte é a variável do ambiente do operador, e a conferência mostra divergência. Proposta P-285.
+6. **Conferência pela `POSTGRES_URL`, o seed pela `POSTGRES_URL_NON_POOLING`** (RF-H08, RF-H09): a conferência prova os grants do papel que o app usa; o seed precisa do dono das migrações. Se as duas forem o mesmo papel no projeto (Marketplace), a conferência mostra o mesmo resultado. Proposta P-286.
+7. **`ADMIN_EMAIL` não aparece no terminal** nem no arquivo (o arquivo diz "a pessoa de ADMIN_EMAIL"). O projeto aparece pelo host (sem chave) e o `VERCEL_ENV`, como pede a tabela de riscos da RN-549. Proposta P-287.
+
+## 9. Segurança
+
+- Superfície nova: cinco funções em `privado` alcançáveis só pelo dono, dois scripts do operador e um arquivo com o link de uso único.
+- Barreiras, cada uma com teste que falha sem ela (seção 13): a conta que o seed não criou nunca vira administradora; perfil existente nunca promovido; outro administrador ativo recusa; bootstrap concluído recusa; nenhuma execução para a sessão; o link só do `hashed_token` e no formato; o link só no arquivo novo, 0600, fora do repositório, aberto antes do Auth e apagado na falha; o estado lido antes do Auth, com esquema estrito; a conferência só em transação `read only`; a lista de funções da conferência igual às chamadas de `lib/dados`.
+- O arquivo do link é a chave da conta de administrador até ela definir a senha: o runbook manda entregar por canal seguro, apagar e conferir no mesmo dia que a TELA-006 foi usada (o checklist de go-live mostra o bootstrap aberto em vermelho).
+- Quem tem a secret key ou a conexão do dono já alcança o banco inteiro; o seed não aumenta esse poder, só evita o erro e deixa trilha.
+
+## 10. Critérios de aceite
+
+- **Dado** um projeto recém-migrado e `ADMIN_EMAIL` sem conta, **Quando** o operador roda `npm run db:seed -- --link-em <arquivo fora do repositório>`, **Então** existe uma conta convidada no Auth, um perfil `seed` pendente com `administrador`, duas linhas de trilha como sistema, e o arquivo (0600) tem `<site>/confirmar-acesso?token_hash=...&type=invite`; o terminal não mostra o link.
+- **Dado** o seed rodado duas vezes, **Quando** a segunda termina, **Então** "Nada alterado" e nenhuma conta, perfil ou link novo; com `--reenviar-convite`, um link novo de `recovery`.
+- **Dado** a pessoa que abre o link, **Quando** segue "Continuar", aceita a política e cria a senha, **Então** o bootstrap da instalação está concluído e o seed seguinte com outro e-mail recusa.
+- **Dado** `ADMIN_EMAIL` de uma conta comum, **Quando** o seed roda, **Então** nada muda e a conta continua sem `administrador`.
+- **Dado** `FEEDSM_PERMITE_DEMO=false` e o banco com o padrão `true`, **Quando** o seed roda, **Então** `instalacao.permite_demo` é `false` e a conferência passa nesse item.
+- **Dado** o papel da `POSTGRES_URL` sem execução de `privado.reservar_tentativa_de_limite`, **Quando** o operador roda `npm run instalacao:conferir`, **Então** o item das funções falha com o nome dela e a saída é 1.
+
+## 11. Casos de teste
+
+| Caso | Cobre | Tipo | Onde |
+| --- | --- | --- | --- |
+| CT-H01 | Entrada do seed: variáveis, flags, `--link-em`, e-mail normalizado, `--com-exemplos` em Production | Unitário | `tests/unit/seed.test.ts` |
+| CT-H02 | Fluxo do seed: convite, retomada, reenvio, "Nada alterado", recusas, espelho, arquivo descartado, só o código do erro, nada do link no terminal | Unitário | `tests/unit/seed.test.ts` |
+| CT-H03 | Caminho do arquivo do link fora do repositório e numa pasta que existe | Unitário | `tests/unit/seed.test.ts` |
+| CT-H04 | A fonte do seed usa `linkDeAcesso` e o `hashed_token`, nunca `action_link` nem `inviteUserByEmail`; arquivo `O_EXCL` e 0600 | Unitário | `tests/unit/seed.test.ts` |
+| CT-H05 | Os dois scripts rodam direto no Node com ambiente vazio e saem com 1 | Unitário | `tests/unit/seed.test.ts`, `tests/unit/provisionamento.test.ts` |
+| CT-H06 | `linkDeAcesso`: formato e hash recusado | Unitário | `tests/unit/provisionamento.test.ts`, `tests/unit/supabase-admin.test.ts` |
+| CT-H07 | A lista de funções da conferência é a de `lib/dados`; as extensões e a última migração | Unitário | `tests/unit/provisionamento.test.ts` |
+| CT-H08 | `lerFatos` em transação `read only`, sem comando nem função do FeedSM; fatos ausentes sem o grant | Unitário | `tests/unit/provisionamento.test.ts` |
+| CT-H09 | `avaliar`: cada pré-requisito faltando reprova o seu item; o que o banco não prova fica a verificar | Unitário | `tests/unit/provisionamento.test.ts` |
+| CT-H10 | Banco: estado (PRV01), recusas (PRV02, PRV04, PRV08), criação e reexecução com trilha (PRV03), grants (PRV05), espelho (PRV06), caminho inteiro até o bootstrap (PRV07); Provas 39 a 42 | Ensaio do banco | `qa/banco/provisionamento.sql`, `qa/banco/provar-regressao.sh` |
+| CT-H11 | O mesmo contra um projeto real: `generateLink` de `invite` sem e-mail do Auth, metadado em `raw_user_meta_data`, senha vazia da convidada, `recovery` de conta não confirmada, `schema_migrations`, grants do papel da `POSTGRES_URL` | Integração (QA) | a verificar (PEND-235) |
+
+## 12. Impacto na documentação e no release
+
+- Versão 0.19.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
+- `docs/provisionamento.md` (novo, RF-H12), `docs/08-processos/provisionamento-por-empresa.md`, `docs/06-acessos-e-administracao/bootstrap-do-primeiro-admin.md`, `docs/08-processos/operacao-e-runbooks.md` (matriz), `docs/manutencao.md`, `docs/10-system-design/estrutura-do-repositorio.md`, `README.md`, `AGENTS.md`, `.env.example` e o comentário das variáveis do seed em `lib/env.ts`, `qa/banco/README.md`.
+- `docs/00-controle` e `docs/11-design` não são editados: P-280 a P-287, a ADR 0045 e PEND-235 a PEND-240 vão propostas no relatório (seção 14).
+
+## 13. Evidências
+
+Os números estão no CHANGELOG (testes unitários, cobertura, ensaio do banco e provas de regressão).
+
+### Prova das barreiras
+
+Cada barreira foi sabotada no código e restaurada, uma por vez; o número é de testes que falharam sem ela (`tests/unit/seed.test.ts`, `provisionamento.test.ts` e `supabase-admin.test.ts`).
+
+| Barreira | Onde | Falhas sem ela |
+| --- | --- | --- |
+| `--link-em` obrigatório | `executarSeed` | 1 |
+| Arquivo do link fora do repositório | `conferirCaminhoDoLink` | 2 |
+| Arquivo aberto antes do Auth | `executarSeed` | 1 |
+| Link só com o `hashed_token` válido | `executarSeed` | 1 |
+| Arquivo apagado na falha | `executarSeed` | 2 |
+| Recusa com outro administrador | `executarSeed` | 1 |
+| Conta sem perfil só se criada pelo seed | `executarSeed` | 1 |
+| Perfil existente nunca promovido | `executarSeed` | 1 |
+| Bootstrap concluído recusa e-mail novo | `executarSeed` | 1 |
+| Estado em esquema estrito | `executarSeed` | 1 |
+| Conferência em transação `read only` | `lerFatos` | 1 |
+| Lista de funções completa | `FUNCOES_DA_CONEXAO_DIRETA` | 2 |
+| Hash no formato | `linkDeAcesso` | 3 |
+
+No banco, as Provas 39 a 42 tiram uma guarda de `privado.provisionar_primeiro_administrador` cada: sem a conta do seed, falham exatamente PRV02a e PRV02b; sem a recusa com outro administrador, PRV04a; sem a do bootstrap concluído, PRV08a; sem a do perfil existente, PRV02d. Os ataques do ensaio rodam num bloco que desfaz (MUD13): com a guarda sabotada, só a verificação do ataque falha.
+
+Além dos testes, o seed foi exercitado com o postgres.js de verdade contra um Postgres 16 local com as migrações (só o `generateLink` simulado): criou o perfil e o papel, gravou o link `type=invite` num arquivo 0600, disse "Nada alterado" na segunda vez e gerou o `type=recovery` com `--reenviar-convite`. A conferência rodou contra o mesmo banco como dono (todos os itens automáticos aprovados, `pg_cron` e as migrações a verificar) e como um papel sem grants (as funções, `eventos_limite` e o espelho reprovados, saída 1).
+
+## 14. Questões em aberto e propostas
+
+1. O link entregue pelo operador num arquivo (divergência 1, ADR 0045 proposta) serve, ou o Product Owner quer o e-mail pelo provedor da instalação quando ele existir?
+2. Aceitar as divergências 2 a 7 (P-281 a P-287)?
+3. `--recuperar-acesso` (PEND-236) entra antes do go-live da primeira empresa?
+
+Propostas para `docs/00-controle` (não editado por esta spec):
+
+| Id | Proposta |
+| --- | --- |
+| P-280 | O seed entrega o link do primeiro acesso num arquivo novo, 0600, fora do repositório; nunca no terminal nem por e-mail do Auth |
+| P-281 | O reenvio do primeiro acesso é um link de `recovery` para a conta `seed` pendente |
+| P-282 | O seed não usa o provedor de e-mail da instalação |
+| P-283 | A conta do Auth criada pelo seed é reconhecida pelo metadado `feedsm_origem = 'seed'` e pela senha vazia, e só ela é retomada |
+| P-284 | "Nada alterado" sai com 0 e recusa com 1; conta existente de outra origem nunca é promovida |
+| P-285 | O espelho `permite_demo` é gravado a cada execução do seed; o tique não grava |
+| P-286 | A conferência usa a `POSTGRES_URL`; o seed, a `POSTGRES_URL_NON_POOLING` |
+| P-287 | O seed não imprime `ADMIN_EMAIL`; mostra o host do projeto e o `VERCEL_ENV` |
+| ADR 0045 | Provisionamento do primeiro administrador: barreiras no banco, link num arquivo do operador, conferência só leitura |
+| PEND-235 | Conferir num projeto (CT-H11): `generateLink` de `invite` sem e-mail, metadado em `raw_user_meta_data`, senha vazia, `recovery` de conta não confirmada, `supabase_migrations.schema_migrations` |
+| PEND-236 | `--recuperar-acesso` do seed (RN-549) |
+| PEND-237 | `--com-exemplos` do seed |
+| PEND-238 | Conferir a configuração do Auth (Site URL, Redirect URLs, modelos, gancho, SMTP) pela Management API ou registrar a conferência manual no checklist |
+| PEND-239 | A validade do link do primeiro acesso (`mailer_otp_exp` do projeto) e o que o operador faz quando vence (hoje: `--reenviar-convite`) |
+| PEND-240 | O checklist de go-live (`privado.fatos_go_live`) não tem item para a conferência do provisionamento (`instalacao:conferir`) |

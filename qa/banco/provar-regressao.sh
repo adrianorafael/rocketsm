@@ -160,6 +160,17 @@
 # - 38 (PEND-226): com a guarda do administrador em aal2 tirada de
 #   20261218100800, quem não é administrador e o administrador em aal1
 #   apagam as tentativas de outra pessoa: falham ENT05a a ENT05c.
+# Provas 39 a 42, spec 0020 (provisionamento do primeiro administrador),
+# cada uma tira uma guarda de privado.provisionar_primeiro_administrador
+# (20261219100000):
+# - 39: sem a conferência da conta criada pelo seed, a conta comum e a
+#   conta com senha viram administradoras: falham PRV02a e PRV02b;
+# - 40: sem a recusa com outro administrador ativo, uma segunda conta do
+#   seed vira administradora: falha só a PRV04a;
+# - 41: sem a recusa do bootstrap concluído, a instalação que perdeu todos
+#   os administradores ganha outro pelo seed: falha só a PRV08a;
+# - 42: sem a recusa do perfil existente, a conta com perfil de convite e o
+#   metadado do seed chega ao insert: falha só a PRV02d.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -822,6 +833,30 @@ prova38() {
   ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" && grep -q 'v_total < 50' "$arquivo"
 }
 
+PROVISIONAMENTO="20261219100000_cria_provisionamento_do_primeiro_administrador.sql"
+# Spec 0020: cada guarda de privado.provisionar_primeiro_administrador
+# tirada da migração; o resto da função fica.
+prova39() {
+  local arquivo="$1/$PROVISIONAMENTO"
+  sed -i '/^  if not privado.conta_criada_pelo_seed(p_usuario) then$/,/^  end if;$/d' "$arquivo"
+  ! grep -q 'if not privado.conta_criada_pelo_seed' "$arquivo" && grep -q 'outros_administradores(p_usuario) > 0' "$arquivo"
+}
+prova40() {
+  local arquivo="$1/$PROVISIONAMENTO"
+  sed -i '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' "$arquivo"
+  ! grep -q 'outros_administradores(p_usuario) > 0' "$arquivo" && grep -q 'if not privado.conta_criada_pelo_seed' "$arquivo"
+}
+prova41() {
+  local arquivo="$1/$PROVISIONAMENTO"
+  sed -i '/^  if v_bootstrap is not null then$/,/^  end if;$/d' "$arquivo"
+  ! grep -q 'if v_bootstrap is not null' "$arquivo" && grep -q 'outros_administradores(p_usuario) > 0' "$arquivo"
+}
+prova42() {
+  local arquivo="$1/$PROVISIONAMENTO"
+  sed -i "/^    raise exception 'conta existente não é a do provisionamento'/d" "$arquivo"
+  ! grep -q 'conta existente não é a do provisionamento' "$arquivo" && grep -q "return 'ja_existia'" "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -840,3 +875,7 @@ provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
 provar_sem 36 "sem o fator novo no registro do cadastro" "ENT03e ENT03f ENT03g" prova36
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
 provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38
+provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b" prova39
+provar_sem 40 "sem a recusa com outro administrador" "PRV04a" prova40
+provar_sem 41 "sem a recusa do bootstrap concluído" "PRV08a" prova41
+provar_sem 42 "sem a recusa do perfil existente" "PRV02d" prova42

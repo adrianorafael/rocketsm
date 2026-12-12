@@ -117,7 +117,8 @@ const EsquemaServidor = z.object({
   FEEDSM_LOG_NIVEL: z.enum(['debug', 'info', 'aviso', 'erro'], { error: 'precisa ser debug, info, aviso ou erro' }).optional(),
   FEEDSM_MODO_TESTE: BOOLEANO_TEXTO.optional(),
 
-  // Primeiro administrador: obrigatórias só para o seed (ADR 0019), que as valida.
+  // Primeiro administrador: obrigatórias só para o seed (ADR 0019, spec 0020),
+  // que as valida com esquema próprio (scripts/seed.ts não importa este módulo).
   ADMIN_EMAIL: z.email('precisa ser um e-mail válido').optional(),
   ADMIN_NOME: z.string().trim().min(1).max(120).optional(),
 

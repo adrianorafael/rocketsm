@@ -41,6 +41,8 @@
  * `hashed_token` conferido em `GenerateLinkProperties` (lib/types.d.ts).
  * Sem provedor, o `redirectTo` é `/confirmar-acesso` e o modelo de e-mail do
  * projeto precisa do mesmo formato (docs/manutencao.md; a verificar).
+ * Spec 0020: a montagem mora em `lib/dominio/link-de-acesso.ts`, a mesma que o
+ * seed do primeiro administrador usa.
  */
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -51,6 +53,7 @@ import {
   CONVITE_DE_FABRICA, DEFINIR_SENHA_DE_FABRICA, mensagemDeConta, type ModeloAtivo, type TextoDeFabrica,
 } from '@/lib/dominio/notificacoes/modelos';
 import { env } from '@/lib/env';
+import { linkDeAcesso } from '@/lib/dominio/link-de-acesso';
 import type { ProvedorEmail } from '@/lib/integracoes/email/tipos';
 import { rota, urlAbsoluta } from '@/lib/rotas';
 
@@ -146,9 +149,10 @@ export function criarPortaContas(cliente: ClienteAuthAdmin, o: OpcoesDaPortaDeCo
   /** Link do e-mail a partir do `hashed_token`, no formato que `/confirmar-acesso` aceita. */
   function linkDe(r: { data: { properties: { hashed_token?: string } | null }; error: ErroBruto | null }, tipo: 'invite' | 'recovery'): string {
     lancar(r.error);
-    const hash = r.data.properties?.hashed_token;
-    if (!hash || !/^[A-Za-z0-9._-]{1,512}$/.test(hash)) throw new ErroDoAuth('sem_link');
-    return `${destinoDosLinks}?token_hash=${hash}&type=${tipo}`;
+    // O mesmo formato do seed do primeiro administrador (spec 0020, RF-H03).
+    const link = linkDeAcesso(destinoDosLinks, r.data.properties?.hashed_token, tipo);
+    if (!link) throw new ErroDoAuth('sem_link');
+    return link;
   }
 
   async function enviarLinkDeSenha(email: string, nome: string): Promise<void> {
