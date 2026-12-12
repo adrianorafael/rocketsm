@@ -399,3 +399,168 @@ npm run db:ensaio && npm run db:ensaio:regressao
 # Rajada pelo app: duas instâncias next start no mesmo banco, 95 linhas login_falha_ip:<ip> semeadas,
 #   40 logins errados em paralelo com x-vercel-forwarded-for -> 5 chegam ao Auth, contador 100
 ```
+
+## 6. Reconferência (0.18.2)
+
+- Papel: o mesmo revisor das seções 1 a 5. Não escrevi as correções; conferi e não corrigi código, spec nem `docs/00-controle`.
+- Data: 12/12/2026.
+- Objeto: ponta `9e5ca2d` (versão 0.18.2), commits `dd70dad`, `e22e9aa`, `541f12c` e `2971a2d`: migrações `20261218100500` a `20261218100800`, `public.registrar_teto_do_segundo_fator`, `public.desbloquear_segundo_fator_usuario` (RPC, ação `desbloquearSegundoFatorUsuario` e RB-15), `lib/casos-de-uso/autenticacao/verificar-segundo-fator.ts`, o stub de `auth.mfa_factors`, CNV08, CNV09, ENT03e a ENT05 e as Provas 34 a 38 (e o ajuste das 31 e 32). As ressalvas conferidas são as da seção 5, registradas como PEND-218 e PEND-224 a PEND-228.
+- Método:
+  - `npm ci`; `npm test`; `NODE_PATH=/opt/node-tools/node_modules npm run test:e2e`; `npm run db:ensaio`; `npm run db:ensaio:regressao` (sozinho); a busca de travessão do AGENTS.md.
+  - Banco próprio da sonda: Postgres 16 com `qa/banco/stubs.sql`, as 79 migrações e `qa/banco/helpers.sql`, chamando as RPCs como `authenticated` com os claims à escolha (a "RPC direto").
+  - Sonda HTTP própria sobre o build do e2e: o Supabase falso da `9e5ca2d`, o Postgres do limite com a migração `20261218100300` e `next start`; Chromium do Playwright; axe-core com as marcas `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` e `best-practice`, e o evento `securitypolicyviolation`. Contagem das linhas de `public.eventos_limite` depois de cada tentativa de código.
+  - Figma `8BWZwPyLpRqwpVbzWirW8K`, só leitura: o quadro 73:10182.
+
+### 6.1 Parecer
+
+**Aprovado.** As seis pendências da seção 5 que cabiam à 0.18.2 estão corrigidas, cada correção do banco com prova que falha sem ela, e as Provas 31 e 32 continuam pegando o que pegavam depois das cópias novas. Nenhum ataque pedido passou. Ficam quatro achados novos baixos e informativos, nenhum que impeça a prévia ou o portão; a PEND-229 (escritório atrás de um IP) segue como decisão do Product Owner, fora desta reconferência.
+
+| Pendência | Situação |
+| --- | --- |
+| PEND-218 (trilha do fator só com fator novo) | Corrigida (`auth.mfa_factors` real a verificar, PEND-230) |
+| PEND-224 (bootstrap só pela origem `seed`) | Corrigida |
+| PEND-225 (aceite só com o link recente) | Corrigida |
+| PEND-226 (teto do dia, trilha, aviso e desbloqueio) | Corrigida (aviso à administração na PEND-232; tela na PEND-231) |
+| PEND-227 (fidelidade da TELA-005 a 007) | Corrigida (resta o rótulo "Copiar chave" em duas linhas, N9) |
+| PEND-228 (spec e AGENTS.md com a ADR e o portão) | Corrigida (uma frase antiga no AGENTS.md, N10) |
+
+### 6.2 Testes
+
+- `npm test`: 83 arquivos, 1594 testes, todos passam.
+- e2e: `1825 verificações, 0 falha(s)`.
+- `npm run db:ensaio`: `TOTAL=2267 PASSOU=2267 FALHOU=0` (`convite: 29 de 29`, `entrada: 25 de 25`).
+- `npm run db:ensaio:regressao`: as 38 provas passam; as novas e as ajustadas pegam exatamente o que dizem:
+  - `Prova 31 ... falharam: CNV02a CNV02b CNV05a CNV05b CNV05e` (as guardas tiradas também da cópia `20261218100600`, e a prova exige que o link recente continue nela, então a CNV05 falha pela guarda, não pelo link)
+  - `Prova 32 ... falharam: CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a` (remove `20261218100100` e a cópia `20261218100500`; sem a segunda, a prova passaria no vazio)
+  - `Prova 34 ... falharam: CNV08a`
+  - `Prova 35 ... falharam: CNV09a CNV09b CNV09c`
+  - `Prova 36 ... falharam: ENT03e ENT03f ENT03g`
+  - `Prova 37 ... falharam: ENT04a`
+  - `Prova 38 ... falharam: ENT05a ENT05b ENT05c`
+- R17: a busca de travessão do AGENTS.md não acha nada.
+- Os números conferem com `AGENTS.md`, `README.md` e `CHANGELOG.md` (83 e 1594, 1825, 79 migrações e 2267, trinta e oito provas).
+
+### 6.3 Pendência por pendência
+
+**PEND-224 (achado 9). Corrigida.** `public.concluir_definicao_de_senha` só conclui o bootstrap com `p_motivo = 'convite' and v_origem = 'seed'` e o papel de administrador (`20261218100500_...sql:91`); o resto é cópia da `20261218100100`. RPC direto, bootstrap aberto:
+
+```
+administrador de origem convite, aceite gravado, invite de 10 s: concluir('convite') -> false; senha_definida gravada; bootstrap_concluido_em continua nulo
+administrador de origem csv, pendente:                         concluir('convite') -> 42501 motivo de convite fora do convite
+a própria sessão muda perfis.origem para seed:                 permission denied for table perfis
+```
+
+CNV08a e CNV08b provam os dois lados; a Prova 34 tira só esta migração.
+
+**PEND-225 (N1). Corrigida.** `public.registrar_aceite_da_politica` exige `invite` ou `recovery` no `amr` dos últimos 960 s (60 s de tolerância à frente), depois das guardas da conta e antes do "já aceitou" (`20261218100600_...sql:48` a `:60`): a sessão vencida não recebe nem o `true` do aceite repetido. RPC direto, conta de convite pendente:
+
+```
+invite de 30 dias:            42501 aceite sem o link recente
+invite de 1000 s:             42501
+otp recente:                  42501
+password recente:             42501
+invite com horário 1 h à frente: 42501
+amr só com nomes ["invite"]:  42501
+```
+
+Nenhuma linha `politica_aceita` gravada por essas sessões. O falso do e2e confere a mesma janela.
+
+**PEND-218 (achado 5). Corrigida, com a leitura real a verificar.** `public.registrar_segundo_fator_cadastrado` exige, além do aal2 com `totp` recente e `session_id`, um fator TOTP verificado da própria pessoa criado na última hora em `auth.mfa_factors`, e grava uma linha por sessão e por fator (`20261218100700_...sql:59` a `:78`). RPC direto: login comum de quem tem fator de 30 dias, aal2 e `totp` de 5 s, devolve `false` sem gravar; a sessão não grava em `auth.mfa_factors` (no stub, `permission denied`; no Auth real, a tabela não é exposta à Data API, a verificar). ENT03e a ENT03g cobrem o fator antigo, outra sessão com o mesmo fator e o fator não verificado. As colunas e enums reais e a leitura pelo dono das migrações ficam na PEND-230; sem ela, a RPC falha e só o log registra (o cadastro não muda). Ver N8 sobre o que a trilha não cobre.
+
+**PEND-226 (N2 e achado 6). Corrigida.** No app, a janela curta (`permitir`) conta primeiro e, se barra, a chave do dia não é tocada; a do dia usa `reservar`, que não grava o excedente (`verificar-segundo-fator.ts:35` a `:42`). Sonda HTTP com o Marcos (TELA-002), contando as linhas depois de cada envio:
+
+```
+50 no dia, código errado:          "Muitas tentativas hoje..."; dia=50 curta=1
+de novo:                           "Muitas tentativas hoje..."; dia=50 curta=2   (antes da 0.18.2: 51, 52...)
+49 no dia, código errado:          "Código incorreto..."; dia=50
+de novo:                           "Muitas tentativas hoje..."; dia=50
+curta com 10, código errado:       "Muitas tentativas. Espere 15 minutos..."; dia=0 curta=11
+50 no dia, código CERTO:           "Muitas tentativas hoje..."; dia=50
+10 no dia, código certo:           entra no portal; dia=11 curta=0
+```
+
+Quem insiste depois do teto não o prolonga: o bloqueio acaba 24 horas depois das tentativas que o encheram, ou antes, pelo administrador.
+
+No banco, `public.registrar_teto_do_segundo_fator` conta ele mesmo `segundo_fator_dia:<auth.uid()>` e só grava com 50 linhas (`20261218100800_...sql:55` a `:61`), uma vez por bloqueio. Forjar pela Data API (RPC direto):
+
+```
+insert em public.eventos_limite pela sessão:            permission denied (RLS sem política, sem grant)
+privado.reservar_tentativa_de_limite pela sessão:       permission denied for function
+registrar_teto com a chave vazia:                        false, nenhuma linha segundo_fator_bloqueado
+```
+
+A chave só leva o `sub` da própria sessão: ninguém enche nem registra o teto de outra pessoa. `public.desbloquear_segundo_fator_usuario` passa por `privado.exigir_administrador_aal2()` e recusa a própria conta:
+
+```
+administrador aal2 na própria conta (e com o uuid em maiúsculas): 42501 a própria conta
+administrador aal1:                                                42501 não autorizado
+não administrador aal2:                                            42501 não autorizado
+sem sessão:                                                        42501 não autorizado
+id inexistente:                                                    usuário não encontrado
+outro administrador aal2:                                          {"tentativas_removidas": 50}, trilha com o ator
+```
+
+Travar a dona de novo: depois do desbloqueio, 50 tentativas novas gravam o segundo bloqueio e o segundo aviso (`segundo_fator_bloqueado` 2, `segundo_fator_desbloqueado_pelo_administrador` 1; também ENT05f). Quem tem a senha volta a travar em cerca de 75 minutos (10 por 15 minutos); o RB-15 manda tratar a conta como comprometida, encerrar as sessões e trocar a senha antes de desbloquear, que é o que fecha o laço. O aviso à administração no estouro não existe (PEND-232) e a tela do desbloqueio também não (PEND-231). Ver N7.
+
+**PEND-227 (N3 a N5). Corrigida.** `md:flex-row` em `components/acesso/formulario-cadastro-fator.tsx:94`, o teste de tema recusa `sm:`, o campo do código não é mais esvaziado e `.controle:disabled` desenha o e-mail travado (`app/globals.css:569` e `:570`). Sonda:
+
+```
+"Copiar chave" a 768, 1024 e 1280 (claro e escuro): ao lado da chave, sem sobreposição, sem rolagem; alvo 56x44 a 768, 105x44 acima
+"Copiar chave" a 320 e 360:                         abaixo da chave, alvo 107x44
+código "000000" depois do erro:                     continua no campo, com o foco nele
+e-mail travado, claro:  fundo rgb(238,240,243) contra rgb(255,255,255) da senha; texto e rótulo rgb(154,161,174)
+e-mail travado, escuro: fundo rgb(10,13,18) contra rgb(24,28,36) da senha; texto e rótulo rgb(74,82,96)
+```
+
+Comparado com o quadro 73:10182: chave em duas linhas e "Copiar chave" ao lado, como no quadro; o código digitado com a mensagem abaixo, como no quadro. Diverge só o rótulo do botão, que no app quebra em duas linhas (N9).
+
+**PEND-228 (achado 10). Corrigida.** A spec chama a ADR 0044 e a emenda de registradas (`specs/0019-...md:113`, `:165`, questão 2 em `:205`), e o `AGENTS.md` diz `invite` ou `recovery` no portão de `/aceitar-convite`. Ver N10.
+
+### 6.4 Achados novos
+
+| N | Severidade | Achado |
+| --- | --- | --- |
+| N6 | Baixa | O RB-15 não tem caminho para o administrador único |
+| N7 | Baixa | O desbloqueio próprio (ENT05d) não tem prova de regressão |
+| N8 | Baixa | A trilha do cadastro do fator depende de o app chamar a RPC |
+| N9 | Informativo | "Copiar chave" quebra em duas linhas de 768 a 1280 |
+| N10 | Informativo | A armadilha da 0.18.1 no AGENTS.md ainda aponta as cópias antigas |
+| N11 | Informativo | O e-mail travado tem contraste de 2,3:1 (claro) e 2,5:1 (escuro) |
+
+**N6 (baixa): o RB-15 não tem caminho para o administrador único.** O desbloqueio exige outro administrador em aal2 e recusa a própria conta, e o RB-15 proíbe apagar `public.eventos_limite` à mão. A primeira administradora (`seed`, MFA exigido) é justamente quem pode ser a única: travada, só espera as 24 horas, e quem tem a senha dela a trava de novo. O RB-09 (seção "se não há outro administrador ativo") aponta o procedimento de bootstrap, mas o RB-15 não o cita. Correção sugerida: uma linha no RB-15 com o caso do administrador único (RB-09, troca de senha pelo operador e, se o bloqueio precisar cair antes, o caminho com trilha).
+
+**N7 (baixa): o desbloqueio próprio não tem prova.** A Prova 38 tira a guarda do administrador em aal2, e nenhuma prova tira a linha `if p_usuario = v_uid` (`20261218100800_...sql:95`); ENT05d passaria a falhar, mas nada no `provar-regressao.sh` exige isso. Na ação há `recusarPropriaConta` com teste unitário; no banco, a barreira só tem a verificação. Correção sugerida: uma prova que troca a linha por `if false then` e espera exatamente ENT05d.
+
+**N8 (baixa): a trilha do cadastro do fator depende de o app chamar a RPC.** O registro e o aviso só acontecem quando a ação da TELA-007 chama `registrar_segundo_fator_cadastrado`. Quem tem a senha de uma conta sem fator verificado pode cadastrar e verificar um fator direto na API do Auth (`/factors`, que o Supabase aceita em aal1 quando não há fator verificado, a verificar num projeto, PEND-212) sem passar pelo app: não há trilha nem aviso, e a dona fica fora da TELA-007 ("quem já tem fator verificado não cadastra outro") até o "Redefinir MFA". Pressupõe a senha, por isso baixa. Correção sugerida: conciliar `auth.mfa_factors` com a trilha numa etapa do tique (a mesma leitura da PEND-230), com aviso à dona quando aparece fator sem linha, ou o gancho do Auth, a verificar.
+
+**N9 (informativo): rótulo em duas linhas.** De 768 a 1280 o botão "Copiar chave" fica ao lado da chave, mas o rótulo quebra ("Copiar" / "chave"; 56 px de largura a 768, 105 px a 1280); no quadro 73:10182 ele fica numa linha. A chave quebrar em duas linhas é igual ao quadro.
+
+**N10 (informativo): armadilha antiga no AGENTS.md.** A armadilha "Últimas cópias inteiras da 0.18.1" ainda diz "mudar uma exige partir dela" para `concluir_definicao_de_senha` (20261218100100) e `registrar_aceite_da_politica` (20261218100200), cujas cópias vigentes são agora 20261218100500 e 20261218100600. A armadilha seguinte, da 0.18.2, diz o certo; a anterior pede uma ressalva para não levar alguém à cópia velha.
+
+**N11 (informativo): contraste do e-mail travado.** O texto do e-mail desabilitado mede 2,28:1 no claro e 2,47:1 no escuro. A WCAG 1.4.3 isenta componente inativo e o axe não acusa, e os tokens são os do handoff (`--texto-desabilitado`); mas o e-mail é a informação que a pessoa precisa conferir no convite. Fica para a revisão humana de design.
+
+### 6.5 Acessibilidade e CSP
+
+Sonda própria em 320, 360 e 1280 px, claro e escuro (36 páginas): TELA-005, TELA-005 com o erro da política, TELA-006, TELA-007 no início, com o QR e com o erro do código. Em todas: axe sem violação (WCAG 2.2 AA e boas práticas), rolagem lateral 0, nenhuma violação de CSP; 130 verificações, nenhuma falha. A TELA-007 com o QR também a 768 e 1024 px: sem rolagem lateral e sem sobreposição. O e2e do repositório cobre as mesmas telas nas seis variantes e passa.
+
+### 6.6 Condições
+
+- Nada impede a prévia nem o portão de release por esta reconferência.
+- Seguem abertas, com dono no controle: PEND-229 (decisão do Product Owner e do cliente), PEND-230 (leitura real de `auth.mfa_factors`), PEND-231 a PEND-234 e as anteriores (PEND-212, 219 a 223).
+- N6 a N8 na próxima correção, ou como pendência; N9 a N11 a critério do design e da documentação.
+
+### 6.7 Comandos para repetir
+
+```bash
+npm ci && npm test
+NODE_PATH=/opt/node-tools/node_modules npm run test:e2e
+npm run db:ensaio && npm run db:ensaio:regressao
+# RPC direto: banco com qa/banco/stubs.sql, as migrações e qa/banco/helpers.sql; claims com
+#   select set_config('request.jwt.claims', json_build_object('sub', <uuid>, 'role', 'authenticated', 'aal', 'aal1',
+#     'amr', json_build_array(json_build_object('method', 'invite', 'timestamp', extract(epoch from now())::bigint - 2592000)))::text, false);
+#   set role authenticated; select public.registrar_aceite_da_politica();
+#   insert into public.eventos_limite (chave) values ('segundo_fator_dia:' || <uuid>);   -> permission denied
+#   select public.desbloquear_segundo_fator_usuario(<o próprio uuid>);                   -> 42501
+# Teto pelo app: build do e2e, Supabase falso, Postgres do limite; cookie do Marcos em aal1 (cookiePara);
+#   semear 50 linhas segundo_fator_dia:<sub>, enviar um código em /confirmar-segundo-fator -> "Muitas tentativas hoje", ainda 50 linhas
+```
