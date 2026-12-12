@@ -22,6 +22,27 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.19.2] - 2026-12-12
+
+Correções baixas do provisionamento e do segundo fator (reconferência da 0.19.1 em `docs/09-seguranca/revisao-spec-0020.md`; PEND-240, PEND-251, PEND-252, PEND-254 a PEND-256 e PEND-258 a PEND-261; spec 0020, seção 16). Uma migração nova e aditiva (`20261219100500`), só com uma função nova de `privado` e cópias inteiras das duas funções de desbloqueio com a mesma assinatura e o mesmo retorno, compatível com o código 0.19.1 e de aplicação instantânea; o `delete` de `public.eventos_limite` continua dentro das funções, como na 0.18.2. Nenhuma tela nova e nenhuma dependência nova.
+
+### Segurança
+- O desbloqueio do segundo fator pelo administrador passa a avisar a pessoa no app e por e-mail (`conta.seguranca`), como o do operador (PEND-251). Os dois saem por `privado.avisar_desbloqueio_do_segundo_fator`, com texto próprio (sem "papéis") e janela própria de 10 minutos que só conta e-mails de desbloqueio: o e-mail do bloqueio não suprime mais o do desbloqueio, e um laço de desbloqueios manda no máximo um e-mail a cada 10 minutos (PEND-252).
+- `npm run db:seed` exige `--projeto <ref>`, conferido contra a `NEXT_PUBLIC_SUPABASE_URL` antes de qualquer escrita (PEND-260).
+- Com algum `--env-file`, o seed e a conferência recusam variável exigida que veio só do shell e `--env-file` em `NODE_OPTIONS` (PEND-259, PEND-256).
+- O seed confere o isolamento da conexão do dono antes do Auth e, fora de READ COMMITTED, diz o que corrigir sem criar conta órfã; o 25000 do banco ganhou mensagem própria (PEND-258).
+
+### Corrigido
+- A conferência parava inteira com 42501 quando o papel não tinha USAGE em `public`: agora lê os catálogos por OID e reprova só o item (PEND-261).
+- O seed e a conferência saem com 1 e dizem a versão mínima quando o Node não tem `import.meta.main` (antes de 22.18); `engines` pede `>=22.18.0` e o `.npmrc` com `engine-strict=true` faz o `npm ci` recusar o Node antigo (PEND-255).
+- Runbook `docs/provisionamento.md`: o ref do projeto no passo 8, o `--projeto` nos comandos, as saídas novas, o aviso de `NODE_OPTIONS` e o item GL-31 (a conferência do provisionamento de novo no dia do go-live, com saída 0) no checklist de `docs/08-processos/provisionamento-por-empresa.md` (PEND-240; o checklist do banco tem duas portas e um esquema estrito, e o item lá fica para uma spec própria). RB-15 com o aviso do administrador.
+
+### Evidências
+- Testes unitários: 85 arquivos, 1667 testes (13 novos em `tests/unit/seed.test.ts`, `provisionamento.test.ts` e `provisionamento-ambiente.test.ts`, incluindo a recusa real do Node a `--env-file` em `NODE_OPTIONS`).
+- Ensaio do banco: 2315 verificações (6 novas: ENT06a a ENT06c em `qa/banco/entrada.sql`; PRV09h, PRV11a e PRV11b em `qa/banco/provisionamento.sql`, a PRV11 com dois seeds concorrentes pelo `dblink`), 0 falhas.
+- Provas de regressão: 49, todas pegam o furo. A 38 tira o aviso também da cópia nova, a 43 e a 46 tiram as guardas das três cópias, a 47 remove `20261219100400` e `20261219100500`; a 48 remove só `20261219100500` (ENT06a a ENT06c, PRV09h) e a 49 tira a trava da instalação das duas cópias do provisionamento (PRV11a, PRV11b).
+- A verificar: o `engine-strict` no build da Vercel, a recusa de `--env-file` em `NODE_OPTIONS` a cada versão do Node e, num projeto, o que já estava na PEND-235.
+
 ## [0.19.1] - 2026-12-12
 
 Correções da revisão de segurança e operação da spec 0020 (`docs/09-seguranca/revisao-spec-0020.md`, R0020-01 a R0020-12; PEND-241 a PEND-250; spec 0020, seção 15). Três migrações novas, só com cópias inteiras de funções de `privado` sem grant para a sessão, de aplicação instantânea e compatíveis com o código 0.19.0, exceto que o seed 0.19.0 (sem a marca em `app_metadata`) passa a ser recusado no banco, falhando fechado (nenhuma instalação foi provisionada com ele). Nenhuma tela nova e nenhuma dependência nova.
