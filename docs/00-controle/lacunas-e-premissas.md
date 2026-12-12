@@ -268,6 +268,17 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-311 | Textos da administração sem marca de gênero. | Spec 0021. |
 | P-312 | O 404 da administração é o da raiz; sem sessão, vai para o login. | Spec 0021. |
 | P-313 | Filtros por GET com botão "Filtrar" visível, sem navegação por setas entre linhas. | Spec 0021. |
+| P-314 | A reautenticação recente (`totp` no `amr` há até 600 s) é conferida também no banco por `privado.exigir_reautenticacao()` (SQLSTATE 28R01) nas RPCs de `public` das ações privilegiadas; jobs e dono não passam por ela. | Spec 0021 corrigida (revisão R0021). |
+| P-315 | Conta privilegiada é quem tem `administrador` ou `auditor`; a lista fechada do RF-D20 (spec 0021) pede reautenticação. Decisão do orquestrador, questão aberta ao Product Owner. | Spec 0021 corrigida (revisão R0021). |
+| P-316 | A reconfirmação vale para qualquer sessão com fator verificado, em aal1 ou aal2. | Spec 0021 corrigida (revisão R0021). |
+| P-317 | A reconfirmação acontece num diálogo dentro da ficha e do convite (`mfa.challengeAndVerify`); a TELA-002 com `reconfirmar=1` é reserva. | Spec 0021 corrigida (revisão R0021). |
+| P-318 | "Salvar alterações" leva os papéis e o e-mail carregados e recusa com conflito se mudaram; cada RPC só roda se a parte mudou. | Spec 0021 corrigida (revisão R0021). |
+| P-319 | As ações do cartão "Acesso e sessões" avisam quando há edição não salva. | Spec 0021 corrigida (revisão R0021). |
+| P-320 | A caixa VIP é visível na ficha. | Spec 0021 corrigida (revisão R0021). |
+| P-321 | A ficha mostra a data do convite e os textos de vazio do quadro. | Spec 0021 corrigida (revisão R0021). |
+| P-322 | O e-mail repetido do convite é conferido por comparação exata no TypeScript. | Spec 0021 corrigida (revisão R0021). |
+| P-323 | Plano B do CT-D13: se o Auth não renovar o `totp` numa sessão aal2, reconfirmar é sair e entrar de novo com senha e código. | Spec 0021 corrigida (revisão R0021). |
+| P-324 | A lista ganha o filtro "Anonimizados"; o filtro de Origem fica fora. | Spec 0021 corrigida (revisão R0021). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

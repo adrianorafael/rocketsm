@@ -224,13 +224,17 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
 | PEND-273 | Moldura completa da administração e caminho do portal até ela | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
-| PEND-274 | Reautenticação conferida também no banco (hoje a RPC direta passa sem ela) | Spec 0021 recortou; R0021-01 da revisão pede nesta versão | Ver P-300 a P-313; decidido: entra na 0.20.0 | Spec 0021 |
-| PEND-275 | Num projeto: `auth.sessions`, `last_sign_in_at` e o `totp` renovado em aal2 | Spec 0021 recortou | Ver P-300 a P-313 | Release |
+| PEND-274 | Reautenticação conferida também no banco (hoje a RPC direta passa sem ela) | Resolvida no texto da spec 0021 corrigida (RF-D23, P-314); fecha com o código da 0.20.0 | Ver P-314 | Spec 0021 |
+| PEND-275 | Num projeto: `auth.sessions`, `last_sign_in_at`, o nome do método (`totp` ou `mfa/totp`) e o `totp` renovado em aal2 (CT-D13 é portão de release) | Spec 0021 | Ver P-323 (plano B) | Release |
 | PEND-276 | Próxima leva de pessoas: TELA-205 a 208 e TELA-241 | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
 | PEND-277 | Telas do auditor (inclui TELA-236) | Spec 0021 recortou | Ver P-300 a P-313 | Leva do auditor |
 | PEND-278 | Link "Ver auditoria desta pessoa" na TELA-203 | Spec 0021 recortou | Ver P-300 a P-313 | Leva do auditor |
 | PEND-279 | "Reatribuir agora?" depois de desativar | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
 | PEND-280 | Dispositivo de cada sessão na ficha | Spec 0021 recortou | Ver P-300 a P-313 | Fase 2 |
+| PEND-281 | Filtro de Origem na lista de usuários | Spec 0021 corrigida | Ver P-314 a P-324 | Próxima leva da administração |
+| PEND-282 | Reautenticação na configuração que enfraquece o MFA (`mfa_obrigatorio_papeis` e afins) | Spec 0021 corrigida | Ver P-314 a P-324 | Leva da configuração |
+| PEND-283 | Trava dos papéis no banco (hoje a releitura na ação deixa uma janela) | Spec 0021 corrigida | Ver P-314 a P-324 | Próxima correção |
+| PEND-284 | Decisão do Product Owner: o auditor entra na lista de contas privilegiadas que pedem reautenticação (P-315)? | Spec 0021 corrigida | Ver P-314 a P-324 | Nada; assumido que sim |
 | PEND-160 | Foco no `h1` ao trocar de rota na categoria, no item, em Minhas solicitações e no início (RF-T04): `foco-no-titulo.tsx` procura o título ainda no esqueleto do `loading.tsx` | Fechada em 2026-12-11 pela correção das telas da 0015, commits 44b113e e cd3b211 (espera o h1 fora do esqueleto; o e2e falha sem a correção) | Leitor de tela e teclado começam no lugar errado | Antes da revisão humana das telas |
 | PEND-161 | Textos dos estados que têm quadro no Figma (carrinho vazio 39:5696; Minhas solicitações vazio, erro e carregando 44:4326, 44:4465, 44:4190; categoria vazia e erro 56:9174, 56:9322) e retirar "Pedir para outra pessoa chega numa próxima versão do portal." | Fechada em 2026-12-11 pela correção das telas da 0015, commit 37a1bad (textos dos quadros, loading e error de Minhas solicitações e da categoria) | Texto diferente do design aprovado | Antes da revisão humana das telas |
 | PEND-162 | Link "Política de privacidade" no rodapé do portal | Fechada em 2026-12-11 pela correção das telas da 0015, commit 141c6b8 (rodapé e `/politica-de-privacidade` com texto provisório; o definitivo segue na PEND-146) | LGPD: política sem acesso pelo portal | Antes da revisão humana das telas |
