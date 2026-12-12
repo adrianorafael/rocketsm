@@ -234,6 +234,15 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-277 | Ao estourar o teto diário, trilha e aviso só à pessoa, uma vez por bloqueio (24 horas ou até o desbloqueio). | Correção da reconferência da spec 0019 (versão 0.18.2). |
 | P-278 | O desbloqueio do segundo fator é do administrador em aal2, nunca da própria conta, e apaga as duas chaves do limite. | Correção da reconferência da spec 0019 (versão 0.18.2). |
 | P-279 | O aceite da política exige o mesmo link recente da definição de senha, e o bootstrap só conclui pela origem `seed`. | Correção da reconferência da spec 0019 (versão 0.18.2). |
+| P-280 | O link do primeiro acesso sai num arquivo 0600 fora do repositório, nunca no terminal nem por e-mail do Auth. | Spec 0020. |
+| P-281 | O reenvio do primeiro acesso pelo seed (`--reenviar-convite`) é um link `recovery`. | Spec 0020. |
+| P-282 | O seed não usa o provedor de e-mail da instalação; o operador entrega o link. | Spec 0020. |
+| P-283 | O seed só retoma a conta que ele mesmo criou (metadado `feedsm_origem` e senha vazia). | Spec 0020. |
+| P-284 | "Nada alterado" sai com código 0 e recusa com 1; conta de outra origem nunca é promovida. | Spec 0020. |
+| P-285 | O espelho `instalacao.permite_demo` é gravado pelo seed, não pelo tique. | Spec 0020. |
+| P-286 | A conferência da instalação usa a `POSTGRES_URL`; o seed, a `POSTGRES_URL_NON_POOLING`. | Spec 0020. |
+| P-287 | O seed não imprime o `ADMIN_EMAIL`; mostra só o host do projeto e o `VERCEL_ENV`. | Spec 0020. |
+| P-288 | O único administrador bloqueado no segundo fator espera a janela de 24 horas ou é desbloqueado pelo operador, com chamado e trilha. | Spec 0020. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

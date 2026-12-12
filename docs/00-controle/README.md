@@ -16,7 +16,7 @@ Estado atual: **Fase 1 consolidada, Fase 2 (system design) em andamento**. Ver o
 | [05-dados](../05-dados/) | Modelo de dados, DDL inicial, políticas RLS, retenção e LGPD | [modelo-de-dados.md](../05-dados/modelo-de-dados.md) |
 | [06-acessos-e-administracao](../06-acessos-e-administracao/) | Autenticação, papéis, grupos, painel de administração, primeiro administrador | [autenticacao-e-papeis.md](../06-acessos-e-administracao/autenticacao-e-papeis.md) |
 | [07-integracoes](../07-integracoes/) | Entrada (API, webhooks, e-mail) e saída (e-mail, Slack, Teams, webhooks) | [entrada-api-webhooks-email.md](../07-integracoes/entrada-api-webhooks-email.md) |
-| [08-processos](../08-processos/) | Processos de atendimento, provisionamento por empresa, atualização, operação | [processos-de-atendimento.md](../08-processos/processos-de-atendimento.md) |
+| [08-processos](../08-processos/) | Processos de atendimento, provisionamento por empresa (passo a passo técnico em [provisionamento.md](../provisionamento.md)), atualização, operação | [processos-de-atendimento.md](../08-processos/processos-de-atendimento.md) |
 | [09-seguranca](../09-seguranca/) | Modelo de ameaças e controles | [modelo-de-ameacas.md](../09-seguranca/modelo-de-ameacas.md) |
 
 ## Convenções de identificadores

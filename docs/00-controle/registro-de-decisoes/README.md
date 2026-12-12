@@ -48,3 +48,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0042](0042-limite-de-email-na-fila-e-alcance-no-despacho.md) | Limite de e-mail na fila e alcance da regra no despacho | Aceita |
 | [0043](0043-rota-do-link-de-email-do-auth.md) | Rota do link de e-mail do Auth | Aceita |
 | [0044](0044-link-de-convite-e-senha-montado-pelo-feedsm.md) | Link de convite e de senha montado pelo FeedSM | Aceita |
+| [0045](0045-provisionamento-do-primeiro-administrador.md) | Provisionamento do primeiro administrador | Aceita |
