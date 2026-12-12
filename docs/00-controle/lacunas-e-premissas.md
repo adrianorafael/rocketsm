@@ -243,6 +243,12 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-286 | A conferência da instalação usa a `POSTGRES_URL`; o seed, a `POSTGRES_URL_NON_POOLING`. | Spec 0020. |
 | P-287 | O seed não imprime o `ADMIN_EMAIL`; mostra só o host do projeto e o `VERCEL_ENV`. | Spec 0020. |
 | P-288 | O único administrador bloqueado no segundo fator espera a janela de 24 horas ou é desbloqueado pelo operador, com chamado e trilha. | Spec 0020. |
+| P-289 | A conta do Auth criada pelo seed é reconhecida por `raw_app_meta_data.feedsm_origem = 'seed'` (gravado pelo seed com `updateUserById`), `invited_at` preenchido, `last_sign_in_at` vazio e senha vazia; o metadado de usuário não decide nada, e a conta sem a marca não é retomada. Substitui o critério da P-283. | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-290 | O provisionamento do primeiro administrador só roda em READ COMMITTED; fora dele, recusa (25000). | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-291 | O seed e a conferência rodam com `env -i` e recusam variável do shell que diverge do arquivo de `--env-file`; Auth e Postgres são comparados pelo ref do projeto e, fora das formas conhecidas, ficam a verificar. | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-292 | Link do primeiro acesso perdido é tratado como vazado; o reenvio não é revogação. | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-293 | O desbloqueio do segundo fator pelo operador avisa a pessoa (`conta.seguranca`). | Correções da 0.19.1 (revisão R19 da spec 0020). |
+| P-294 | O seed exige a `POSTGRES_URL_NON_POOLING`, sem recuo (reforça a P-286). | Correções da 0.19.1 (revisão R19 da spec 0020). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
