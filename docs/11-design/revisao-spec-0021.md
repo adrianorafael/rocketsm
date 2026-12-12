@@ -209,3 +209,145 @@ Conferi: hoje só existem `app/(publico)/portais/[portal]/loading.tsx` e o da li
 2. Reautenticação estrita: aceita, com R0021-01 a R0021-03.
 3. "Salvar alterações" não atômico: aceito, com R0021-04 e R0021-05.
 4. Recorte sem a TELA-200: aceito.
+
+## Reconferência da spec corrigida
+
+- Papel: o mesmo revisor independente (Designer de produto e de segurança). Não escrevi a spec nem a correção (R19). Não alterei a spec, o código nem `docs/00-controle`.
+- Data: 12/12/2026.
+- Objeto: `specs/0021-telas-de-pessoas-da-administracao.md` no ramo `claude/vigilant-faraday-fp30fl`, ponta `4d59b8c`, com a seção "Resposta à revisão".
+- Método: cada achado R0021-01 a R0021-17 conferido no texto corrigido e, onde a spec cita código, migração, prova ou API, no repositório: `supabase/migrations/` (20261205120500, 20261205120800, 20261206120000, 20261208100200, 20261211100000, 20261211100100, 20261212100000, 20261212100300, 20261216100200, 20261217101300, 20261218100800, 20261219100500), `qa/banco/provar-regressao.sh` (Provas 25, 30, 37, 38, 43, 46, 47 e 48 e as funções `provar_sem`, `remover` e `sem_guarda`), `qa/banco/helpers.sql` (`teste.erro`, `teste.como`), `qa/banco/entrada.sql` (ENT05 e ENT06), `app/_acoes/autenticacao.ts`, `app/_acoes/privacidade.ts`, `app/(acesso)/confirmar-segundo-fator/page.tsx`, `lib/supabase/servidor.ts`, `docs/08-processos/operacao-e-runbooks.md` (RB-15) e, no `node_modules` do checkout principal, `@supabase/auth-js` 2.120.0 (`dist/module/lib/types.d.ts`), `@supabase/ssr` 0.12.7 (`dist/main/createServerClient.js`) e `next/dist/docs/app/api-reference/functions/cookies.md`. Nada foi executado contra Supabase ou Vercel reais; não rodei o ensaio (não há migração nova).
+
+### 1. Veredito
+
+**Aprovada com ressalvas, condicionada.** A correção é séria: a reautenticação desceu ao banco com paridade, prova própria e a receita das cópias; a trava dos papéis, o modo reconfirmar, o diálogo, a moldura com "Sair", o VIP visível e os vazios da lista ficaram como pedi. Os achados novos são todos corrigíveis no texto, sem mudar o desenho. Mas dois deles (R0021-18 e R0021-19) mostram que a barreira do banco ainda tem caminho em volta, e a spec diz que a lista é fechada; por isso o G1 fica condicionado:
+
+- R0021-18 e R0021-19 (alta) e R0021-20 a R0021-24 (média) entram no texto da spec antes do G1, como emenda curta. Eu confiro a emenda, sem nova revisão completa.
+- Os baixos (R0021-25 a R0021-29) entram como ajuste de texto ou pendência com dono antes do código da parte afetada.
+
+| Gravidade | Quantidade |
+| --- | --- |
+| Crítica | 0 |
+| Alta | 2 |
+| Média | 5 |
+| Baixa | 5 |
+
+### 2. Situação de cada achado da primeira revisão
+
+| Achado | Situação | Conferência |
+| --- | --- | --- |
+| R0021-01 | tratado, com furo novo (R0021-18) | `privado.reautenticacao_recente_em`, `reautenticacao_recente` e `exigir_reautenticacao` (28R01) nas nove RPCs, depois da guarda do administrador. O `amr` vem do JWT assinado: o PostgREST só grava `request.jwt.claims` depois de conferir a assinatura; o gancho `public.gancho_token_acesso` (20261205120500) só mexe em `app_metadata`; e as duas funções que trocam os claims dentro da transação (`privado.chat_preparar`, 20261205120800, e `privado.destinatario_pode`, 20261206120000) gravam só `sub` e `role`, sem `amr`, então falham fechado e não chamam essas RPCs. Pela sessão, o claim não é forjável. O que a sessão consegue é obter um `totp` novo sem o aplicativo da dona (R0021-18). |
+| R0021-02 | em parte | A tabela do RF-D20 cobre importação, liberação, troca de e-mail, reativar e desativar. Ficaram de fora `anonimizar_titular` e `reenviar_convite` (R0021-19). Os demais caminhos que gravam `papeis_usuario`, `convites_usuario` ou `pendencias_contas` e que conferi (`privado.concluir_convite`, `reservar_convites`, `falhar_convite`, `provisionar_primeiro_administrador`) são do tique ou do dono, sem sessão. A reautenticação da configuração (`mfa_obrigatorio_papeis`) ficou na PEND-282, recorte que aceito. |
+| R0021-03 | em parte | O modo reconfirmar vale para aal1 e aal2 com fator verificado (hoje `page.tsx:25` ainda manda à volta, e a RF-D21 manda mudar). CT-D13 virou portão com plano B e a sonda inversa do refresh entrou no Auth falso. O plano B não fecha no caso padrão (R0021-22). |
+| R0021-04 | tratado | `papeisCarregados`, `emailCarregado`, releitura dos papéis antes de gravar qualquer parte, cada RPC só se a parte mudou; janela aceita na P-318 com a PEND-283. A ordem dos passos merece um ajuste (R0021-29). |
+| R0021-05 | em parte | O aviso de edição não salva e a volta limpa depois das ações do cartão estão certos. A origem da "trava nova" do "Salvar" ainda gera o falso conflito num caso e abre perda de atualização noutro (R0021-21). |
+| R0021-06 | tratado | Diálogo com `reconfirmarSegundoFator`, sem redirecionar. Conferi: `challengeAndVerify` devolve `AuthMFAVerifyResponse` (auth-js 2.120.0, `types.d.ts:1721`); o `createServerClient` do `@supabase/ssr` 0.12.7 chama o `setAll` no evento `MFA_CHALLENGE_VERIFIED` (`createServerClient.js:64`); `lib/supabase/servidor.ts` grava pelo `cookies().set`, que a doc do Next 16.5.0 permite em Server Function (`cookies.md`, linhas 6 e 75). O cookie novo é gravado. Pela mesma doc (linha 88), gravar cookie numa Server Action devolve a rota renderizada de novo no mesmo retorno: o formulário não pode depender de `key` ou de valor inicial vindos do servidor, senão a releitura apaga o que foi digitado antes do reenvio (nota para o código). O reenvio tem dois ajustes (R0021-23). |
+| R0021-07 | tratado | Selo no campo, `Faixa` de alerta abaixo dele, `lock-open` (nunca `refresh-cw`), os três botões do quadro intactos, sem diálogo e com a reautenticação. Bate com o que aceitei. |
+| R0021-08 | tratado | Caixa VIP visível abaixo do fuso, com legenda por `aria-describedby`; citação corrigida para a seção 3.1 do painel. |
+| R0021-09 | tratado | "Sair do FeedSM" no pé da `NavLateral`, POST para `sair`, no e2e. |
+| R0021-10 | em parte | A leitura recebe os `convite_id` e devolve o `enviado_em`; "Solicitante" e "Nenhum" escritos. O convite `falhou` ficou sem texto (R0021-27). |
+| R0021-11 | tratado | "Anonimizados" na Situação, Origem como divergência 19 (PEND-281), saneamento campo a campo antes do esquema, página além do total por redirecionamento. |
+| R0021-12 | tratado | "Fechar" no canto, número de sessões com singular, texto de retirar administrador, faixa da TELA-204 fixa como divergência 20. Faltou o texto de retirar o auditor (R0021-28). |
+| R0021-13 | tratado | Comparação exata no TypeScript; convite pendente sem conta com texto próprio e sem link. |
+| R0021-14 | tratado | Prova da guarda de MFA (TAD02a a TAD02c); stub de `auth.sessions` com `not_after` e `refreshed_at`; bloqueio pela contagem do limitador, paridade contra `privado.reservar_tentativa_de_limite`; restritivas registradas como não aplicáveis. |
+| R0021-15 | tratado | A reconfirmação conta nos dois limites, CT-D11 com a 50ª tentativa e linha no RB-15. |
+| R0021-16 | tratado | CT-D12 recusa `loading.tsx` em `app/`, `app/administracao/` e grupos que os envolvam. |
+| R0021-17 | tratado | Divergência 18 declarada; divergência 15 com o link ao cadastro com a volta. |
+
+Separação das migrações por causa do `sed` (pergunta da coordenação): confere. A linha `  v_uid uuid := privado.exigir_administrador_aal2();` aparece, com essa forma exata, em 20261212100000 (linha 237, `redefinir_mfa_usuario`), 20261218100800 (linha 91) e 20261219100500 (linha 108). A Prova 38 de hoje (`prova38`) aplica o `sed` só aos arquivos que nomeia, então ela nunca alcançaria a migração 4 por acaso; o motivo real para o desbloqueio morar num arquivo só dele é outro, e mais forte: as Provas 47 e 48 removem a migração do desbloqueio e precisam remover a cópia nova sem levar as outras sete RPCs junto (R0021-20). A RPC `public.anonimizar_titular` (R0021-18) usa a forma `  v_uid := privado.exigir_administrador_aal2();` (sem `uuid`), fora do alcance do `sed` da Prova 38, e pode ir na migração 4.
+
+Efeito R10 na janela entre a migração e o código: aceitável. O código 0.19.x não tem tela de pessoas; as Server Actions da lista só são chamadas por POST direto, e o único chamador real é o RB-15 pela Data API, que precisa de ajuste de texto (R0021-26). A falha é fechada e só nas ações privilegiadas.
+
+### 3. Achados novos
+
+#### R0021-18 (alta): a sessão roubada consegue um `totp` novo cadastrando o próprio fator
+
+A RF-D23 confere que o `amr` assinado tem `totp` recente. Mas o `amr` diz que algum fator TOTP da conta foi verificado há pouco, não que foi o aplicativo da dona. Quem tem o cookie (que não é `HttpOnly`, a premissa do R0021-01) tem o token de acesso e fala com o Auth direto, sem passar pelas regras da TELA-007:
+
+1. `POST /auth/v1/factors` cadastra um fator TOTP com o segredo do atacante (`mfa.enroll`, "creates a new `unverified` factor", `types.d.ts:1376`);
+2. `challenge` e `verify` com o código do aplicativo do atacante: "Upon verifying a factor (...) the current session's authenticator level is promoted to `aal2`" (`types.d.ts:1382`), e o `amr` da sessão ganha o `totp` com o horário de agora;
+3. as nove RPCs da lista passam, inclusive `definir_papeis_usuario` dando `administrador` a uma conta do atacante.
+
+A regra de que "quem já tem fator verificado não cadastra outro pela TELA-007" é do FeedSM, não do Auth. Se o Auth exige aal2 para cadastrar quando já há fator verificado (a documentação do auth-js não diz; só o `unenroll` de fator verificado está escrito como exigindo aal2, `types.d.ts:1618`), o ataque precisa de sessão em aal2, que é o caso de toda administradora numa instalação com MFA exigido e, pela RF-D21 e pela RF-D22, de toda sessão que já reconfirmou uma vez, até o fim dela. O atacante pode ainda remover o fator da dona (aal2) e ficar com um fator só, o dele.
+
+Correção proposta:
+
+- A regra do banco passa a recusar também quando o fator TOTP verificado de quem chama não é o "fator estabelecido": mais de um fator TOTP verificado (o FeedSM nunca cria dois) ou fator verificado criado há menos de um prazo (proponho 24 horas; o horário sai de `auth.mfa_factors`, `created_at` e `updated_at`, a mesma leitura da 20261218100700, PEND-230). `privado.reautenticacao_recente()` faz as duas conferências pela sessão, e a porta TypeScript igual, com fixtures novas no CT-D14.
+- A administradora que acabou de cadastrar o fator espera o prazo para as ações da lista; o texto da recusa diz isso ("O segundo fator foi cadastrado há pouco. As ações que dão ou tiram acesso de administração ficam liberadas em <data e hora>."). Para o primeiro administrador recém-provisionado, que precisa dar papel a outra pessoa no mesmo dia, o caminho é o operador (RB novo ou nota no `docs/provisionamento.md`), não afrouxar a regra.
+- O CT-D13 ganha: o Auth real exige aal2 para cadastrar fator com outro já verificado; o fator novo do atacante dá `totp` no `amr`; a leitura de `auth.mfa_factors` pelo dono.
+- TAD novos: com dois fatores verificados e `totp` recente, recusa; com o fator criado há 1 hora e `totp` recente, recusa; com o fator de 25 horas, grava. A prova nova da reautenticação passa a esperar também esses, ou uma prova própria tira só a conferência do fator.
+- A seção 9 diz o resíduo: nos 600 s depois de uma reconfirmação legítima, quem tem o cookie faz as ações da lista.
+
+#### R0021-19 (alta): a lista fechada deixa dois caminhos de tomar conta privilegiada
+
+- **`anonimizarTitular`** (`app/_acoes/privacidade.ts`, `public.anonimizar_titular`, 20261208100200): o administrador em aal2 anonimiza qualquer outra pessoa, e `privado.anonimizar_titular` (20261212100300, linha 55) faz `delete from public.papeis_usuario`, troca o e-mail e corta as sessões, sem volta e sem guarda de administrador. A confirmação pedida é o e-mail da pessoa, que a sessão roubada lê na lista. É o mesmo argumento que a spec usou para pôr `desativar_usuario` na lista ("desativar as outras administradoras é tomar a instalação"), com efeito pior, porque não se reativa. Não está na tabela, nem na PEND-282, nem nas exclusões com motivo.
+- **`reenviarConvite`** (`public.reenviar_convite`, cópia de 20261212100000): faz `set estado = 'pendente', ..., envio_liberado = true`. No convite guardado por uma importação anterior à 0.20.0 com `administrador`, reenviar é o mesmo efeito de `liberar_convites`, que a spec pôs na lista exatamente por causa desse convite. O motivo da exclusão ("manda o mesmo link ao mesmo endereço, que já passou pela concessão") não vale para o guardado.
+
+Correção: a tabela do RF-D20 ganha `anonimizarTitular` (quando a pessoa tem `administrador` ou `auditor`) e `reenviarConvite` (quando o convite tem `administrador` ou `auditor` e `envio_liberado` é falso; ou, mais simples, sempre que o convite tem um dos dois). As cópias inteiras vão na migração 4 (nenhuma prova remove ou sabota 20261208100200 ou a cópia de `reenviar_convite` em 20261212100000), com TAD09 novos no padrão do bloco que desfaz e na lista da prova nova. A P-315 e a divergência 18 mudam junto. A frase "a lista é fechada" só fica se a spec disser como foi fechada: o `grep` das RPCs de `public` que gravam em `papeis_usuario`, `convites_usuario`, `pendencias_contas`, `perfis.email`, `perfis.ativo` ou `anonimizado_em`, com o resultado na seção 6.
+
+#### R0021-20 (média): as Provas 47 e 48 removem a migração de onde sai a cópia do desbloqueio
+
+A seção 6 trata as Provas 25, 30, 37 e 38 e diz que as demais não alcançam as origens da migração 4, mas não olha a migração 5. As Provas 47 (`remover ... 20261219100400 20261219100500`) e 48 (`remover ... 20261219100500`) tiram 20261219100500, a cópia vigente de `public.desbloquear_segundo_fator_usuario`, e esperam ENT06a a ENT06c (o desbloqueio pelo administrador não avisa). A migração 5 recria a função a partir dessa cópia, com o aviso: sem 20261219100500, ENT06a a ENT06c passam, e as duas provas deixam de falhar exatamente o esperado. É a armadilha do AGENTS.md ("Migração nova que recria uma função de uma migração que uma prova remove..."). A suíte acusaria, mas o plano da spec está errado, e o conserto fácil (mexer na lista esperada) seria o errado.
+
+Correção: as Provas 47 e 48 passam a remover também a migração 5, e a lista de cada uma ganha TAD09b (sem a migração 5, o desbloqueio de 20261218100800 não tem a reautenticação; TAD09k, sob `\if`, e TAD03c continuam passando): 47 espera `ENT06a ENT06b ENT06c PRV09g PRV09h TAD09b` e 48 espera `ENT06a ENT06b ENT06c PRV09h TAD09b`. A spec diz também que a migração 5 copia só `public.desbloquear_segundo_fator_usuario`, nunca `privado.desbloquear_segundo_fator_pelo_operador`, senão as Provas 43 e 46 (que tiram guardas desta em 20261219100500) passam a ter o mesmo problema. O texto "hoje 20261218100800, mas a 0.19.2 em andamento a recria" está velho: 20261219100500 já está na ponta, e a Prova 38 já a trata.
+
+#### R0021-21 (média): a "trava nova" do "Salvar" ainda dá falso conflito num caso e perde atualização noutro
+
+A RF-D12 manda adotar o `atualizado_em` de `Gravado` quando os dados gravaram, ou o da releitura quando só os papéis ou o e-mail gravaram.
+
+- Dados e papéis mudam, e `administrador` entra ou sai: `salvarUsuario` devolve a trava T1; em seguida `definir_papeis_usuario` chama `privado.cortar_sessoes` (20261217101300), que faz `update public.perfis` e sobe a trava para T2. O formulário adota T1, e o próximo "Salvar" dá 40001, a mensagem que culpa outra pessoa pelo que a própria administradora fez. É o caso do R0021-05 que continua aberto.
+- Só os papéis mudam: o formulário adota a trava da releitura, mas mantém os dados que carregou. Se outra pessoa gravou os dados entre a carga e a releitura, a trava nova "absolve" o formulário velho, e o próximo "Salvar" com qualquer mudança de dados sobrescreve a edição da outra pessoa sem conflito.
+
+Correção: depois da última gravação, a ação sempre relê a ficha. Adota a trava da releitura só se os dados relidos forem iguais aos que o formulário tem como base (os gravados, quando os dados gravaram; os carregados, quando não); se forem diferentes, devolve a trava antiga, e o próximo "Salvar" dá o conflito, que agora é verdadeiro. O CT-D04 ganha os dois casos.
+
+#### R0021-22 (média): o plano B (RF-D24) entra no mesmo laço do R0021-03
+
+O plano B troca a reconfirmação por sair e entrar de novo, porque "o login com senha e código cria uma sessão nova, cujo `amr` traz o `totp` novo". No caso padrão (`instalacao.mfa_obrigatorio_papeis` vazio desde 20261205120100), o login não pede código: `entrar` (`app/_acoes/autenticacao.ts:61`) redireciona à volta, e a TELA-002 manda embora quem não tem `mfaExigido`. A sessão nova nasce em aal1 só com `password`, e a ação pede de novo a reconfirmação. E `sair` (linha 71) sempre termina em `/entrar` sem a volta.
+
+Correção: o plano B é sair, entrar e passar pela TELA-002 em `reconfirmar=1` com a volta encadeada (`/entrar?voltar=/confirmar-segundo-fator?reconfirmar=1&voltar=<tela>`, conferida por `destinoDeVolta` nos dois níveis). A subida de aal1 para aal2 pelo `challengeAndVerify` é o caminho comum do Auth e traz o `totp`; o que o CT-D13 põe em dúvida é só a renovação numa sessão já em aal2. A ação `sair` ganha a volta, ou o plano B usa uma ação própria. O e2e do plano B roda com o Auth falso configurado para não renovar o `totp` em aal2.
+
+#### R0021-23 (média): o reenvio automático do diálogo e a fronteira dos 600 s
+
+- A Server Action e o banco usam a mesma janela de 600 s. Uma ação que confere aos 599 s e chega ao banco aos 601 s grava os dados e recebe 28R01 nos papéis ou no e-mail. A resposta é parcial, o diálogo abre, e o reenvio usa "o mesmo `FormData` guardado em memória", com `papeisCarregados` e trava velhos: os papéis, que já gravaram, parecem trocados por outra pessoa, e a ação recusa com o conflito. Correção: a porta TypeScript usa uma margem (proponho 540 s na Server Action, 600 s no banco; a paridade do CT-D14 continua sobre a função de 600 s, e a margem é um parâmetro da porta), e o reenvio é montado do estado atual do formulário, depois de adotar o que a resposta parcial devolveu, nunca do `FormData` congelado.
+- O reenvio é automático. Para não virar laço nem envio duplo: no máximo um reenvio por reconfirmação; "Confirmar" desabilitado enquanto a ação roda; se o reenvio volta `reautenticacao_exigida` de novo, o diálogo mostra o erro ("Não foi possível confirmar agora. Entre de novo para continuar.") e não reabre sozinho, porque esse é o sintoma do CT-D13 negativo. A intenção da pessoa está no clique que motivou o pedido e no código que ela digitou; a Server Action continua com a conferência de Origin do Next, então o reenvio não abre CSRF novo.
+
+#### R0021-24 (média): o ensaio precisa de mais fixtures com o auxiliar do que a spec lista
+
+A regra da spec é que toda fixture que chama "com efeito privilegiado" uma RPC da lista passa a usar `teste.como_reautenticado`. Mas a linha da reautenticação fica logo depois da guarda do administrador, que nas nove RPCs está no `declare`; tudo o que a função recusa depois disso passa a sair como 28R01 sem `totp`. Exemplo conferido: ENT05d (`qa/banco/entrada.sql:255`) espera 42501 para "a própria conta não se desbloqueia", com `teste.como` (sem `amr`, `helpers.sql:38`); a recusa da própria conta vem depois da guarda (20261219100500, linhas 108 e 112), então ENT05d passaria a receber 28R01 e falharia. O mesmo vale para os testes antigos de último administrador, confirmação ausente, `P0002` e `23505` dessas RPCs. Correção: a regra vira "toda chamada a uma RPC da lista cujo caso seja privilegiado e cuja recusa esperada venha depois da reautenticação" e o CT-D15 lista os arquivos e os nomes conferidos. Na Prova 38, a conferência "a chamada da reautenticação ficou" só vale para a migração 5: 20261218100800 e 20261219100500 não têm a linha, e o `sem_guarda` com um único padrão de "ficou" para todos os arquivos falharia no preparo; a prova confere por arquivo.
+
+#### R0021-25 (baixa): TAD10a pode quebrar a lista da prova nova
+
+TAD10a recusa o `amr` só com nomes, o de 601 s e o de 61 s à frente "pela sessão, não só pela função pura". Se a verificação passar por uma RPC da lista, a prova nova (que tira a linha das cópias) faz TAD10a falhar, e a lista esperada (TAD08a a TAD08c e TAD09a a TAD09h) não fecha. Correção: TAD10a chama `privado.exigir_reautenticacao()` direto, como dono com os claims montados, ou entra na lista esperada da prova nova.
+
+#### R0021-26 (baixa): o RB-15 pela Data API muda com a migração 5
+
+O RB-15 manda chamar `desbloquear_segundo_fator_usuario` pela Data API com o token da sessão do administrador em aal2. Depois da migração 5, o token precisa de `totp` de até 600 s; um token de uma sessão aberta há mais tempo recebe 28R01 (403 pelo PostgREST, a verificar na PEND-275). A seção 12 só leva ao RB-15 a linha do teto. Correção: o RB-15 diz para entrar de novo, ou reconfirmar o código, e usar o token nos 10 minutos seguintes, e que 28R01 é "confirme o código de novo"; com a TELA-203 no ar, o caminho do runbook passa a ser a tela.
+
+#### R0021-27 (baixa): o convite que falhou fica sem texto na lista
+
+`listar_usuarios` mostra o convite sem conta em `pendente` e em `falhou` (20261211100100, linha 761), mas a leitura nova devolve só o convite pendente. A linha do convite que falhou fica sem "Último acesso". Correção: a leitura devolve os dois estados com o estado junto, e a tela mostra "O envio do convite falhou. Reenvie pelo menu." para o `falhou`; o TAD04 e o CT-D03 ganham o caso. A contagem por estado já segue `listar_usuarios` (TAD06).
+
+#### R0021-28 (baixa, design): textos dos diálogos
+
+- "Descartar e continuar" no lugar do botão de confirmação tira o nome da ação de um botão destrutivo ("Desativar acesso", "Redefinir", "Encerrar sessões"), contra a H5 (efeito escrito). Proponho manter o rótulo da ação e pôr o descarte na frase: "Há alterações não salvas nos dados ou nos papéis. Se continuar, elas são descartadas." No desbloqueio, que só ganha o diálogo nesse caso, o botão é "Descartar e desbloquear".
+- Com a P-315, retirar o auditor pede a reautenticação, mas a seção 10 não tem o texto. Ou entra "Retirar o papel de auditor de <nome>?" com "A pessoa deixa de ler a trilha de auditoria e a privacidade.", ou a spec diz que retirar o auditor não tem diálogo, só a reconfirmação.
+- O apoio da TELA-002 em modo reconfirmar ("Para continuar, digite o código de 6 dígitos que aparece agora...") e o do diálogo ("Digite o código de 6 dígitos que aparece agora...") são duas versões do mesmo texto do quadro `33:362`. Use a do diálogo nas duas.
+
+#### R0021-29 (baixa): a ordem dos passos da RF-D12
+
+O passo 2 (confirmação e reautenticação) vem antes do passo 3 (conflito dos papéis). Quem teve os papéis trocados por outra pessoa digita o código e só depois descobre que precisa recarregar. A conferência do conflito só lê; ela pode vir antes da reautenticação, sem perda de segurança (a reautenticação continua antes de qualquer gravação, e o banco a exige de novo).
+
+### 4. Parecer sobre o auditor como conta privilegiada (P-315)
+
+Favorável. O auditor lê a trilha de auditoria e a privacidade de todas as pessoas, num sistema N3 (P-001): dar o papel a uma conta controlada por quem roubou a sessão é exfiltração de dado pessoal de terceiros, o mesmo peso, para a confidencialidade, que o administrador tem para a integridade. A extensão reusa o predicado que `decidirPapeis` e `privado.importar_linha` já usam para a `confirmacao` (`array['administrador', 'auditor']`, RN-517), então não há regra nova para manter em duas portas. Duas notas para o Product Owner na questão 1:
+
+- Pedir a reautenticação para retirar o auditor e para desativar quem tem o papel é mais estrito do que a confirmação de hoje, que só vale para conceder. O ganho é pequeno (retirar não exfiltra), mas é barato e deixa a regra simétrica e fácil de explicar; aceito.
+- Com o R0021-19, a anonimização de um auditor também pede a reautenticação, pelo mesmo predicado.
+
+### 5. O que confere e não muda
+
+- A guarda do administrador vem antes da reautenticação em todas as cópias, e a 42501 de quem não é administrador continua sendo a recusa das provas antigas; a regra "ataque que muda estado vai num bloco que desfaz" com `teste.erro(..., '28R01')` funciona como descrita: `teste.erro` (`helpers.sql:15`) compara o `sqlstate`, e o `raise ... 'P0001'` desfaz o efeito quando a prova tira a linha.
+- As Provas 25 e 30 com a migração 3 removida e TAD08a a TAD08c na lista estão certas: sem 20261217101300, a cópia nova chamaria `privado.avisar_seguranca_da_conta`, que só existe ali, e a cópia anterior grava o papel sem a reautenticação. TAD08e passa sem a migração 3.
+- A Prova 38 com as fixtures do ataque reautenticadas está certa: sem isso, com a guarda tirada, ENT05a e ENT05b receberiam 28R01 em vez de 42501 (ainda falhariam), mas ENT05c passaria, e a lista deixaria de ser exatamente ENT05a a ENT05c.
+- As provas novas das guardas das leituras usam a forma de linha de `privado.entrar_na_administracao` (20261211100100, linhas 33 e 34), e os `sed` produzem SQL válido.
+- O 28R01 é um SQLSTATE válido (classe 28 com subclasse própria); o status HTTP que o PostgREST dá à classe 28 fica a verificar, como a spec já diz.
+- As decisões de design R0021-07 a R0021-12 batem com o que aceitei na primeira revisão e com `telas-administracao-e-relatorios.md` (linhas 47 a 49) e `heuristicas-administracao-e-relatorios.md` (TELA-203, H2, H5 e H6); a divergência 18 cobre o "Mudar papel pede reautenticação" da H5.
