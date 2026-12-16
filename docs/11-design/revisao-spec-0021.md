@@ -356,3 +356,112 @@ Favorável. O auditor lê a trilha de auditoria e a privacidade de todas as pess
 - As provas novas das guardas das leituras usam a forma de linha de `privado.entrar_na_administracao` (20261211100100, linhas 33 e 34), e os `sed` produzem SQL válido.
 - O 28R01 é um SQLSTATE válido (classe 28 com subclasse própria); o status HTTP que o PostgREST dá à classe 28 fica a verificar, como a spec já diz.
 - As decisões de design R0021-07 a R0021-12 batem com o que aceitei na primeira revisão e com `telas-administracao-e-relatorios.md` (linhas 47 a 49) e `heuristicas-administracao-e-relatorios.md` (TELA-203, H2, H5 e H6); a divergência 18 cobre o "Mudar papel pede reautenticação" da H5.
+
+## Conferência da emenda
+
+- Papel: revisor independente de segurança e design (R19). Não escrevi a spec, a correção nem a emenda. Não alterei a spec, o código nem `docs/00-controle`.
+- Data: 16/12/2026.
+- Objeto: a emenda do commit `51800ca` em `specs/0021-telas-de-pessoas-da-administracao.md` (achados R0021-18 a R0021-29 da reconferência) e o registro do controle em `3f6aa5f`.
+- Método: cada achado conferido no texto emendado e, onde a spec cita migração, prova, fixture ou API, no repositório: `supabase/migrations/` (levantamento refeito por script sobre a última definição de cada função de `public` e de `privado`, com o alcance transitivo das chamadas a `privado`), `qa/banco/provar-regressao.sh` (todos os nomes de migração citados no script, inclusive as Provas 1 a 20 fora de `provar_sem`), `qa/banco/entrada.sql`, `contas.sql`, `lgpd.sql`, `administracao.sql`, `limites-e-regras.sql`, `canais.sql`, `stubs.sql`, `supabase/config.jsonc`, `lib/dados/autenticacao.ts`, `lib/dados/lgpd.ts` e, no `node_modules` do checkout principal, `@supabase/auth-js` 2.120.0 (`dist/module/lib/types.d.ts`). `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` rodou sem mudar nada (256 requisitos). Nada foi executado contra Supabase ou Vercel reais; não rodei o ensaio (não há migração nova).
+
+### 1. Veredito
+
+**Reprovada. O G1 não abre.** A emenda resolve de verdade R0021-19 a R0021-29 (R0021-24 em parte, com ajuste de texto), e o levantamento das funções que tocam conta bate com as migrações. Mas o achado alto R0021-18 continua aberto por outro caminho: a conferência do fator e a do `totp` olham coisas diferentes (o fator vem do estado vivo de `auth.mfa_factors`, o `totp` vem do JWT), e nada amarra uma à outra. Quem tem o cookie cadastra e verifica um fator próprio, remove esse fator logo em seguida e usa o JWT recém-emitido nos 600 s seguintes: o único fator verificado que sobra é o da dona, com mais de 24 horas, e as duas partes passam (R0021-30). E as 24 horas são atraso sem detecção, e a seção 9 apoia o resíduo numa frase do auth-js que outra frase do mesmo arquivo contradiz (R0021-31).
+
+As duas correções são de texto e locais (uma conferência a mais em `privado.reautenticacao_recente`, um registro da mudança dos fatores e o aviso), sem mudar o desenho das telas. Eu confiro a próxima emenda só nesses pontos e nos baixos abaixo, sem nova revisão completa.
+
+| Gravidade | Achados novos |
+| --- | --- |
+| Crítica | 0 |
+| Alta | 1 (R0021-30) |
+| Média | 1 (R0021-31) |
+| Baixa | 4 (R0021-32 a R0021-35) |
+
+### 2. Situação de cada achado da reconferência
+
+| Achado | Situação | Conferência |
+| --- | --- | --- |
+| R0021-18 | resolvido em parte | O fator estabelecido entrou nas duas portas, com paridade pelas fixtures (bloco `fatores` do CT-D14, TAD07), `28R02` antes de `28R01`, falha fechada no formato inesperado e na leitura que falha (o erro de permissão aborta a RPC; a leitura vazia dá `sem_fator`), e a Prova 53 tira as duas linhas com `sed`, confere por `grep` e espera TAD11a, b, c e f, que não passam no vazio (são recusas e um "falso"). Os dois fatores verificados e o fator novo do atacante ficam barrados. Fica aberto: o `totp` do JWT não precisa vir do fator estabelecido (R0021-30), e as 24 horas não detectam nada nem fecham o caminho de remover o fator da dona depois da espera (R0021-31). A frase "Upon verifying a factor, all other sessions are logged out" existe em `types.d.ts:1382`, mas na documentação de `enroll`; a linha 1244 do mesmo arquivo diz "The user's other `aal1` sessions are signed out" |
+| R0021-19 | resolvido | O levantamento confere: as dezesseis funções de `public` que gravam, direto ou por `privado` em qualquer profundidade, em `papeis_usuario`, `convites_usuario`, `pendencias_contas`, `pendencias_lgpd_externas` ou `perfis` são exatamente as da tabela da seção 6, com a mesma última definição; nenhuma função de gatilho do `public` grava nelas; `git diff 75f3d20 HEAD -- supabase/migrations` está vazio. A classificação está certa (`cancelar_convite` recusa com `23514` a conta que já definiu a senha, 20261211100100; `trocar_email_usuario` só grava `pendencias_contas`). As concessões de escrita da sessão são as descritas (20261205120900, linha 84; 20261211100000, linha 330). `public.anonimizar_titular` só existe em 20261208100200, nenhuma prova cita essa migração, e as duas versões de `privado.anonimizar_titular` têm a mesma assinatura (`uuid, timestamptz, text, bigint, text`) e as duas apagam `papeis_usuario` e preenchem `anonimizado_em`: a Prova 14 continua com CNT14a a CNT14f. Ajustes de texto em R0021-32 e R0021-34 |
+| R0021-20 | resolvido | As Provas 47 e 48 removem também a migração 5 e ganham TAD09b; a migração 5 não copia `privado.desbloquear_segundo_fator_pelo_operador` (as Provas 43 e 46 fazem `sed` em 20261219100500, linhas 143 e 149, que são da função do operador). O cruzamento de todos os nomes de migração do script com as origens das cópias (20261208100200, 20261211100100, 20261212100000, 20261216100200, 20261217101300, 20261218100800, 20261219100500) só acha as Provas 25, 30, 37, 38, 43, 46, 47 e 48, todas tratadas. A outra cópia de `desativar_usuario` (20261212100100) e a de `reenviar_convite` em 20261211100100 não são citadas por prova |
+| R0021-21 | resolvido | Passo 5 do RF-D12: releitura depois da última gravação e a trava relida só quando os dados relidos são a base do formulário; os dois casos estão no CT-D04 e nos critérios de aceite |
+| R0021-22 | resolvido | O plano B não encadeia a volta pela tela de entrada (que `destinoDeVolta` recusa): `entrarDeNovoParaConfirmar` leva a `/entrar?reconfirmar=1&voltar=<tela>`, e `entrar` com o campo leva à TELA-002 em modo reconfirmar; `sair` não muda. CT-D11 cobre com e sem MFA exigido e com o Auth falso sem renovar o `totp` |
+| R0021-23 | resolvido | 540 s na Server Action, 600 s no banco, paridade sobre a função de 600 s; reenvio montado do estado atual, um só por reconfirmação, botões desabilitados, sem reabrir no segundo `reautenticacao_exigida` |
+| R0021-24 | resolvido em parte | A regra das fixtures ficou certa na forma ("recusa posterior à reautenticação") e a Prova 38 confere por arquivo. A lista de arquivos e nomes tem erros (R0021-32) |
+| R0021-25 | resolvido | TAD10a chama `privado.exigir_reautenticacao()` direto, como dono, fora das listas das provas |
+| R0021-26 | resolvido | Seção 12 leva ao RB-15 o token com `totp` de até 10 minutos, o fator de 24 horas e o sentido de `28R01` e `28R02` |
+| R0021-27 | resolvido | Confere com o banco: `privado.concluir_convite` grava `estado`, `usuario_id` e `enviado_em` no mesmo `update` (20261212100000, linha 141), o estado convidado do perfil é `troca_de_senha_pendente` com origem `convite`, `manual` ou `csv` (20261211100100, linha 731), e o convite sem conta entra na lista como `convidado` (linha 757). TAD04, CT-D03 e P-321 mudaram junto |
+| R0021-28 | resolvido | Botão com o nome da ação, "Descartar e desbloquear", texto de retirar o auditor e o mesmo apoio no diálogo e na TELA-002 |
+| R0021-29 | resolvido | O conflito dos papéis vem antes do código (passo 2), só lendo; a reautenticação continua antes de qualquer gravação |
+
+Consistência interna conferida: Provas 50 a 53 com as mesmas listas na seção 6, no CT-D09 e no CT-D15; onze RPCs recriadas em três migrações (1 na 3, 9 na 4, 1 na 5) e cinco funções de `privado`; TAD08a a TAD08c e TAD09a a TAD09h, l e m são exatamente os ataques em bloco que desfaz; P-325 a P-329 e PEND-291 a PEND-293 têm o mesmo conteúdo na spec e em `docs/00-controle` (com os problemas de texto do R0021-35).
+
+### 3. Achados novos
+
+#### R0021-30 (alta): o `totp` do JWT não precisa ser do fator estabelecido
+
+Evidência: a condição tem duas partes independentes (spec, linhas 138 e 139; RF-D23, linhas 155 a 161). `privado.motivo_do_fator()` lê o estado de agora de `auth.mfa_factors`; `privado.reautenticacao_recente_em` lê `auth.jwt() -> 'amr'`, que é o que o Auth assinou quando emitiu o token. Nada no banco consulta o estado vivo da sessão: `privado.mfa_satisfeito()` só olha o `aal` do JWT (20261205120500, linha 489) e `privado.usuario_ativo()` só o corte de sessões (20261211100200, linha 42). O token vale até expirar (`jwt_expiry` 3600, `supabase/config.jsonc`, linha 200).
+
+Sequência, com o cookie de uma administradora com fator estabelecido F1 e sessão em aal2 (o caso de toda administradora numa instalação com MFA exigido e, pelo RF-D21 e pelo RF-D22, de toda sessão que já reconfirmou):
+
+1. `mfa.enroll` cria F2 com o segredo do atacante; `challenge` e `verify` com o código dele devolvem um JWT novo com `totp` de agora (`types.d.ts:1382`);
+2. `mfa.unenroll(F2)`: a sessão está em aal2, que é o que o Auth pede para remover fator verificado (`types.d.ts:1618`);
+3. em até 600 s, a RPC da lista com esse JWT: `motivo_do_fator()` vê só F1, com 24 horas ou mais, e dá `estabelecido`; o `amr` tem `totp` recente. As duas partes passam, sem espera e sem nenhum sinal para a dona (F1 continua lá, e o aviso de fator está adiado, PEND-292).
+
+As TAD11 e a Prova 53 não pegam esse caminho, porque todas montam o `amr` e os fatores como estado parado. Se o Auth recusar o `unenroll` logo depois do `verify`, ou encerrar a sessão no `unenroll`, o ataque continua, porque o JWT já emitido vale até expirar; isso está a verificar e não pode ser a barreira.
+
+Correção proposta: a verificação recente tem de ser **do fator estabelecido**, por estado vivo, e não só um `totp` qualquer no JWT. Duas formas, a escolher pelo que o CT-D13 confirmar (as colunas são do esquema interno do Auth, a verificar, R4):
+
+- `auth.mfa_challenges` com `factor_id` igual ao id do fator estabelecido e `verified_at` nos últimos 600 s (com a tolerância de 60 s à frente): só quem tem o aplicativo da dona produz essa linha. O `challenge` sem `verify`, que qualquer sessão faz, não conta;
+- ou `auth.sessions` da sessão do claim `session_id`, com `aal` igual a `aal2` e `factor_id` igual ao fator estabelecido (a sessão que subiu de nível pelo fator do atacante tem o `factor_id` dele).
+
+O `amr` continua como primeira conferência (a porta TypeScript e a mensagem), e a nova entra em `privado.reautenticacao_recente()` numa linha própria, com forma fixa para uma prova que a tire. O stub de `qa/banco/stubs.sql` ganha a tabela ou as colunas usadas; `teste.como_reautenticado` passa a gravar também a linha do desafio verificado (ou o `factor_id` da sessão); TAD nova: com F1 de 30 dias, `totp` de agora no `amr` e o último desafio verificado de F1 há 2 horas (o F2 do atacante já removido), recusa; uma prova própria tira só essa linha e espera exatamente essa TAD. O CT-D13 ganha: se o `verify` do `challengeAndVerify` grava `verified_at` em `auth.mfa_challenges` (ou o `factor_id` em `auth.sessions`) e a leitura pelo dono das migrações; sem a leitura, falha fechada, como a de `auth.mfa_factors`.
+
+#### R0021-31 (média): as 24 horas atrasam, mas não detectam, e o resíduo escrito não confere
+
+Evidência:
+
+- Seção 9 (linha 318): "o próprio Auth encerra as outras sessões quando um fator é verificado (...): a dona perde a sessão". A frase de `types.d.ts:1382` está na documentação de `enroll`, e a linha 1244 do mesmo arquivo diz que só as outras sessões **aal1** saem. A sessão da administradora em aal2 pode continuar. O próprio CT-D13 (linha 369) põe a frase em dúvida, mas a seção 9 a usa como fato.
+- A PEND-291 (`maior entre created_at e updated_at`) "fecha o resíduo", diz a spec. Não fecha o caminho mais simples: o atacante cadastra e verifica F2 já (dois verificados: a ação recusa com `mais_de_um`), espera 24 horas e então remove F1 da dona. F2 sobra sozinho, verificado há mais de 24 horas, e passa. A recusa com dois fatores só aparece para a dona se ela tentar uma ação da lista nessas 24 horas.
+- Administradora sem fator (o caso padrão, com `instalacao.mfa_obrigatorio_papeis` vazio): o atacante cadastra o próprio fator em aal1, sem nada a remover, espera 24 horas e passa. A dona só descobre se abrir a TELA-007.
+- A espera é viável: a sessão não tem limite (`sessions.timebox` e `inactivity_timeout` comentados em `supabase/config.jsonc`, linhas 336 a 340), e o atacante renova o token.
+- A TAD11d aceita um fator não verificado ao lado do estabelecido, que é o caminho sem nenhum sinal; o fluxo legítimo (TELA-007, `lib/dados/autenticacao.ts`) nunca deixa um não verificado junto de um verificado, porque quem tem fator verificado não cadastra outro.
+- O aviso que detectaria tudo isso, a PEND-292, está registrado para a "Fase 2" (`docs/00-controle/pendencias.md`, linha 230).
+
+Correção proposta:
+
+- O relógio das 24 horas passa a ser o da **última mudança no conjunto de fatores TOTP da pessoa** (fator criado, verificado ou removido), não o `created_at` do fator que sobrou. A remoção não deixa linha, então o horário precisa ser gravado: um gatilho em `auth.mfa_factors` (insert, update de `status`, delete) que grava a mudança numa tabela de `privado` (o precedente é `trg_auth_users_sincronizar_email` em `auth.users`, com a mesma ressalva do dono das migrações, a verificar); sem o gatilho no projeto, a etapa do tique compara o conjunto e grava a mudança, e a regra falha fechado enquanto o tique não rodou para a pessoa. Fixtures novas no bloco `fatores` (a remoção de outro fator há 1 hora recusa) e TAD própria.
+- O aviso da PEND-292 vem para esta spec, antes do release: toda mudança no conjunto de fatores fora da TELA-007 sai por `privado.avisar_seguranca_da_conta` para a pessoa e para os outros administradores ativos, com trilha. É a única coisa que transforma as 24 horas em janela de reação.
+- Fator não verificado ao lado do verificado recusa como `mais_de_um` (TAD11d muda para recusa) ou, se a Designer preferir não bloquear por isso, entra no aviso.
+- A seção 9, a P-329, a PEND-291 e o CT-D13 deixam de afirmar que a dona perde a sessão; o resíduo escrito passa a ser "o atacante com a sessão viva por 24 horas, com a pessoa e os administradores avisados no começo". A sugestão de ligar `sessions.timebox` no projeto vai como pendência do RB ou da configuração, não como barreira desta spec.
+
+#### R0021-32 (baixa): a lista de fixtures da regra do R0021-24 não confere com os arquivos
+
+Evidência (spec, linha 247):
+
+- `contas.sql` não chama `public.anonimizar_titular`: a linha 315 chama `privado.anonimizar_titular` como dono, fora da regra.
+- Em `entrada.sql`, as chamadas da RPC da lista são as das linhas 256 (ENT05d) e 257 (ENT05e) e a da linha 300 (o segundo desbloqueio, que a ENT06c confere), mas a spec diz "ENT05d a ENT05f": a ENT05f chama `registrar_teto_do_segundo_fator`, que não está na lista, e a chamada da ENT06c ficou fora. Sem o auxiliar ali, a ENT06c falha no ensaio normal e muda a lista das Provas 38, 47 e 48.
+- O lugar da reautenticação no invólucro de `public.anonimizar_titular` não está escrito. A condição depende dos papéis do titular, então a linha vem depois da leitura do perfil; se vier antes ou depois das recusas `22023` (confirmação errada, a si mesmo), `P0002` e `23514` (já anonimizado, registro aberto) muda o que as LGP09b a LGP09f esperam quando o titular for privilegiado. Hoje o titular delas (`saulo`) não é, e nada muda; a spec deve fixar a posição (proponho logo antes de `privado.anonimizar_titular`, depois de todas as recusas de entrada).
+
+Correção: corrigir a lista (tirar `contas.sql`/`anonimizar_titular`, trocar "ENT05d a ENT05f" por "ENT05d, ENT05e e a chamada da ENT06c") e escrever a posição no invólucro.
+
+#### R0021-33 (baixa): falta a recusa `28R02` por uma RPC no ensaio, e a falha de `listFactors` na Server Action
+
+- Todas as TAD11 chamam `privado.exigir_reautenticacao()` direto. Nenhuma verificação prova que uma RPC da lista devolve `28R02` com o fator não estabelecido; a Prova 50 só pega isso pelas `28R01`. Proposta: uma TAD (por exemplo, `definir_papeis_usuario` dando `administrador` com dois fatores verificados e `totp` recente, em bloco que desfaz, `teste.erro(..., '28R02')`) nas listas das Provas 50 e 53.
+- A spec não diz o que a Server Action faz quando `mfa.listFactors()` falha. Tratado como lista vazia, a pessoa recebe "cadastre a verificação em duas etapas", que é falso. Proposta: falha de `listFactors` dá `FalhaDeDependencia` e nada grava (o banco é a barreira; a mensagem é que fica errada), com caso no CT-D05.
+
+#### R0021-34 (baixa): forma das linhas da Prova 53 e omissões do levantamento
+
+- A Prova 53 apaga a linha que termina em `and privado.motivo_do_fator() = 'estabelecido'`. A spec precisa dizer que essa linha não leva `;` nem fecha parêntese (o fim do comando fica na linha seguinte), senão o `sed` não casa ou o SQL que sobra quebra. Com o R0021-30, a conferência nova também precisa de forma fixa.
+- A lista das funções de `privado` "do tique, do gatilho do Auth ou do dono" (linha 201) omite `anonimizar_registro`, `concluir_pendencia_lgpd` e `reservar_pendencias_lgpd`, que gravam em `pendencias_lgpd_externas` (20261208100200) e que nenhuma função de `public` alcança. Não muda a classificação, só completa o texto que a implementação vai refazer.
+
+#### R0021-35 (baixa, documentação): o estado do registro das premissas e o texto do controle
+
+- A spec diz que P-325 em diante e PEND-291 em diante "vão propostas" e que "o registro fica com o controle" (linhas 387 e 418), mas `3f6aa5f` já as registrou em `docs/00-controle`. Trocar por "registradas pelo controle em 3f6aa5f".
+- Em `docs/00-controle/registro-de-aprovacoes.md`, a linha do G5 ficou "Nenhum deploy feito Spec 0021: emenda..." sem ponto entre as frases; e, depois desta conferência, "aguarda a conferência" passa a "conferência reprovada, aguarda a emenda de R0021-30 e R0021-31".
+- A P-329 e a PEND-291 mudam com o R0021-31.
+
+### 4. O que precisa entrar antes do G1
+
+- R0021-30 e R0021-31 no texto da spec (RF-D20, RF-D23, seção 6, seção 9, CT-D13, CT-D14, TAD, provas, P-325, P-329, PEND-291 e PEND-292), em emenda curta que eu confiro.
+- R0021-32 a R0021-35 como ajuste de texto na mesma emenda, ou como pendência com dono antes do código da parte afetada.
