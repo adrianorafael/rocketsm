@@ -724,3 +724,76 @@ Correção (do controle): a remissão "texto revisto pela terceira emenda: vale 
 
 - R0021-45 e R0021-46 no texto da spec (linhas 10, 16, 31 e 32 da tabela, resíduo, RF-D25 com a regra da janela e os textos fixos, RB-15, P-329, P-335, P-337, CT-D13, uma TAD da janela e a pendência da ação "retomar a conta"), conferidos por mim só nesses pontos.
 - R0021-47 a R0021-50 na mesma correção ou como pendência com dono antes do código da migração 2; R0021-51 com o controle.
+
+## Conferência da quarta emenda
+
+- Papel: revisor independente de segurança (R19). Não escrevi a spec, nenhuma das emendas nem as conferências anteriores. Não alterei a spec, o código nem `docs/00-controle`.
+- Data: 16/12/2026.
+- Objeto: a quarta emenda dos commits `6ceed15` e `56968a4` (`git diff e6357b2 56968a4 -- specs/`), só nos pontos R0021-45 a R0021-50, e o registro do controle em `45f875d`.
+- Método: a reação nova conferida contra as migrações vigentes (`public.desativar_usuario` de 20261216100200, `public.reativar_usuario` e `privado.cortar_sessoes` de 20261211100100, `public.redefinir_mfa_usuario`, `privado.reservar_pedidos_de_conta` e `privado.reservar_pendencias_contas` de 20261212100000, `privado.perfil_para_gravar`, a tabela e a política de leitura de `public.pendencias_contas` de 20261211100000), contra `lib/casos-de-uso/jobs/contas.ts` e `lib/supabase/admin.ts` (`banir`, `desbanir`, `removerFatores`), contra `lib/sessao.ts` e `decidirAcesso` (`lib/dominio/autenticacao.ts`) e `app/(acesso)/redefinir-senha/page.tsx`, e contra o mesmo clone do GoTrue (`master`, `9d6c7e7`): `internal/api/user.go` (linhas 105 a 109), `internal/api/mfa.go` (linhas 120 a 133), `internal/api/admin.go` (`adminUserUpdate`, linhas 196 a 399, com o banimento nas linhas 222 a 226 e 376 a 380, sem `Logout`, que só roda na remoção da conta, linha 643), `internal/models/user.go` (`Ban`, linhas 1049 a 1057) e `internal/tokens/service.go` (o `refresh` de usuário banido, linha 223). A janela conferida contra `public.reenviar_envio` (20261217101200), `app/api/interno/tique/route.ts` (só com o `CRON_SECRET`), `despacharAposCommit` (`lib/casos-de-uso/jobs/tique.ts`: só eventos e envios de uma tarefa, nunca a etapa `fatores`), os `execute format` de todas as migrações (só laços de criação de política e gatilho) e os privilégios padrão (`20261205120600`: só o schema `public`). As Provas 25, 59 e 60 e a TAD14n foram simuladas sobre o texto da spec e `qa/banco/provar-regressao.sh`. `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` rodou sem mudar nada (256 requisitos). Nada foi executado contra Supabase ou Vercel reais; não rodei o ensaio (não há migração nova).
+
+### 1. Veredito
+
+**Aprovada com ressalvas. O G1 da spec 0021 abre: sim.** R0021-45 e R0021-46 estão resolvidos no texto e conferem com as migrações e com o GoTrue; R0021-47 a R0021-50 também. Os três achados novos são baixos e vão como pendências propostas para o código, sem condicionar o G1.
+
+O principal:
+
+- **A reação nova funciona nas linhas do resíduo.** `desativar_usuario` corta as sessões na hora (`privado.cortar_sessoes`: `perfis.sessoes_encerradas_em` e `delete from auth.sessions`) e grava `banir`; `redefinir_mfa_usuario` passa por `privado.perfil_para_gravar`, que só recusa perfil inexistente ou anonimizado, então aceita a conta desativada, corta de novo e grava `remover_fatores`; `privado.reservar_pedidos_de_conta` não filtra `perfis.ativo` (o `left join` só traz o e-mail), e `removerFatores` lista os fatores **na hora da entrega** e apaga todos, inclusive um que quem tem o cookie cadastrou depois da RPC; `reativar_usuario` grava `desbanir`. Com a conta banida, o GoTrue recusa o token já emitido (`auth.go:64`), o `refresh` (`tokens/service.go:223`), o login (`token.go:120`) e o link (`verify.go:677`). Sem fator verificado, a sessão de recuperação em `aal1` troca a senha (`user.go:105`: a recusa só vale com `HasMFAEnabled`) e cadastra fator (`mfa.go:130`: `aal2` só com fator verificado). Nas linhas 9 e 11 sem a linha 16, quem tem o cookie não conhece a senha e não volta: a reação fecha.
+- **Nenhum passo pede reautenticação que a administradora que reage não tenha**: as três ações estão na lista do RF-D20 e pedem o fator estabelecido e o código recente **dela**, o que a spec diz; `redefinir_mfa_usuario` pede também `aal2` (`exigir_administrador_aal2`). Sem outra administradora nessas condições, o texto remete à PEND-293, cujo texto novo cobre a reação. A dona não usa a reautenticação: só o link de recuperação e o cadastro do fator, que não estão na lista.
+- **A janela não pode ser movida por sessão.** `privado.janelas_de_aviso` é tabela nova em `privado`, sem grant; nenhuma função existente a conhece; nenhum `execute format` de migração recebe nome de tabela de quem chama; o tique só roda pela rota com o `CRON_SECRET`, e o despacho depois do commit (`despacharAposCommit`) não chama a etapa `fatores`. A única gravação é a do aviso, na mesma transação do e-mail: mover a janela exige mandar o e-mail, que é o sinal.
+- **TAD14n e Prova 60 não passam no vazio**: sob a Prova 60, `reenviar_envio` grava `criado_em = now()` nas duas linhas (`canal = 'email'`, 20261217101200, linha 75), o `max(criado_em)` da troca fica em agora e a passada não manda a mudança pendente: a parte "um e-mail novo por destinatário, `count(*) > 0`" falha. Sem a prova, a janela recuada fecha e o e-mail sai. O reenvio só aceita destinatário ativo e com o mesmo e-mail (linhas 41 a 45), e a fixture usa dois administradores ativos: o reenvio não vira `suprimida`.
+
+O que fica, baixo: o banimento não encerra sessões, e a sessão aberta com a senha antes de o tique entregar o `banir` sobrevive à reativação (R0021-52); nada prova que as quatro tabelas novas ficaram sem grant (R0021-53); o resumo da P-337 no controle ainda descreve a reação antiga (R0021-54).
+
+| Gravidade | Achados novos |
+| --- | --- |
+| Crítica | 0 |
+| Alta | 0 |
+| Média | 0 |
+| Baixa | 3 (R0021-52 a R0021-54) |
+
+### 2. Situação de cada achado da conferência da terceira emenda
+
+| Achado | Situação | Conferência |
+| --- | --- | --- |
+| R0021-45 (média) | resolvido | A ordem nova (desativar e redefinir, reativar quando o tique concluiu, a dona troca a senha pelo link e cadastra o fator) está nas linhas 10 e 16, no resíduo, na P-337, na PEND-293, nos textos fixos aos administradores e à pessoa (nenhum manda trocar a senha antes de avisar a administração; o de senha mantém o "Esqueci minha senha" como segundo passo, com "se a tela pedir o código, espere a administração") e no CT-D13 (a troca com fator verificado em `aal2` na sessão de recuperação, o fluxo da spec 0018 com fator e o banimento). Conferida nas migrações e no GoTrue (seção 1). A corrida residual está escrita (entre a reativação e a troca pela dona, com a senha que quem tem o cookie definiu na linha 16) e remetida à PEND-299, cuja ação faz a troca da senha por uma aleatória com a conta banida. Ressalva baixa: a corrida é maior do que a escrita, porque o banimento não encerra a sessão aberta antes dele (R0021-52) |
+| R0021-46 (média) | resolvido | A janela lê `privado.janelas_de_aviso` pela linha fixa `  v_ultimo := privado.ultimo_email_de_aviso(p_afetado, p_aviso);`; a tabela é gravada só pelo aviso, que só o tique chama; as linhas 31 e 32 da tabela da seção 9 foram corrigidas e o efeito do reenvio na janela dos avisos antigos foi à PEND-296. TAD14n e Prova 60 conferidas (seção 1); a TAD14i e a TAD16d recuam as duas fontes e não mudam sob a Prova 60 |
+| R0021-47 (baixa) | resolvido | A Prova 25 espera `LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k`: sem 20261217100500, a cópia de `privado.email_conta_no_limite` que sobra (20261217100100) conta `conta.seguranca`, e a migração 2 não a recria. As outras TAD14 e TAD16 conferem `pendente` só no e-mail da pessoa afetada, com menos de 20 na hora, e contam os dos outros administradores em qualquer estado (a TAD14n não confere o estado depois do reenvio pelo mesmo motivo); a implementação confere rodando a prova. A TAD16d tem `count(*) > 0` na marca avisada, no e-mail da primeira passada e no de senha esperado |
+| R0021-48 (baixa) | resolvido | Escrito que todo escritor das duas tabelas toma a trava da pessoa antes e que o tique a toma no `where` da leitura, antes do `for update skip locked` (TAD14m). A TAD14l usa `statement_timeout` de 2 s sem `lock_timeout` na conexão do teste, com a trava consultiva, a linha do relógio e a de `perfis` presas pela outra; a TAD16e faz o mesmo na senha. A Prova 59 troca a linha fixa dos dois gatilhos por `perform pg_advisory_xact_lock(...); v_trava := true;`, confere por `grep` que só as duas linhas mudaram e espera exatamente TAD14l e TAD16e, com o cancelamento pego por `exception when query_canceled` no bloco do teste (o PL/pgSQL aceita o nome explícito, que o `others` não pega), para não parar o ensaio |
+| R0021-49 (baixa) | resolvido | Sem a trava, o gatilho da senha insere em `privado.trocas_de_senha_pendentes` (identidade, sem chave única nem estrangeira: o insert não espera); o tique consolida sob a trava da pessoa, apaga e avisa (TAD16e, P-340) |
+| R0021-50 (baixa, código) | resolvido | `set local lock_timeout = '5s'` no início da migração 2, o gatilho de `auth.mfa_factors` antes da carga (R0021-43 mantido) e o de `auth.users` por último; o `--single-transaction` do ensaio confere, e o do `db push` ficou a verificar no CT-D13 |
+| R0021-51 (controle) | feito em `5985c94` | Não reaberto |
+
+Provas antigas: a quarta emenda não mascara as Provas 10, 19, 22, 23, 24, 28, 29, 30, 38, 47, 48, 50 e 53 a 58. A trilha nova não passa por `privado.registrar_auditoria` (Prova 10); o aviso isento devolve nulo antes da trava do endereço (Provas 23, 24 e 28) e não depende do gatilho do limite (Prova 19); sob as Provas 22 e 29 a TAD14n confere só o que toda cópia de `reenviar_envio` faz; a migração 2 não recria função de migração que uma prova remove; a Prova 25 ganhou só a TAD14k, que mora na migração 2, e a Prova 30 não muda.
+
+### 3. Achados novos
+
+#### R0021-52 (baixa, para o código e o RB-15): o banimento não encerra a sessão aberta antes dele
+
+Evidência:
+
+- `desativar_usuario` corta as sessões na transação da RPC e só grava `banir` em `pendencias_contas`; o banimento chega ao Auth na passada seguinte do tique.
+- No GoTrue, o banimento só grava `banned_until` (`models/user.go:1049` a `1057`; `admin.go:376` a `380`, em `adminUserUpdate`, que não chama `Logout`); `models.Logout` só roda na remoção da conta (`admin.go:643`). O `refresh` recusa usuário banido só enquanto o banimento vale (`tokens/service.go:223`).
+- Quem tem o cookie e conhece a senha (linha 16) entra de novo entre o corte e a entrega do `banir`. A sessão nova começou depois de `sessoes_encerradas_em` e passa por `privado.usuario_ativo()`; o `remover_fatores` a corta de novo só se a RPC vier depois do login. Ela sobrevive ao banimento, e `reativar_usuario` não corta sessões: depois da reativação, quem tem o cookie já está dentro, em `aal1`, sem fator verificado na conta, e cadastra o dele antes da dona, **sem precisar ganhar corrida nenhuma**.
+- A spec diz que "o banimento fecha essa corrida enquanto os fatores são removidos" e descreve o resíduo só entre a reativação e a troca pela dona. É a mesma classe de atacante (conhece a senha) cuja corrida já ficou aceita até a PEND-299, e um atacante automatizado já a venceria; por isso é baixa. Mas o RB-15 manual fica sem o passo que a fecha nesta parte.
+- Também: o passo 2 diz "quando o tique concluiu os dois", e nenhuma tela desta spec mostra `pendencias_contas` (a administradora lê a tabela pela política `pendencias_contas_select`, mas não há leitura na TELA-203). Uma reativação antes de concluído o `remover_fatores` que falhou e voltou à fila deixa a conta ativa com o fator de quem tem o cookie (o `desbanir` pode ser entregue antes da nova tentativa).
+- Observação, sem achado: no FeedSM, a conta com MFA exigido que abre o link de recuperação em `aal1` e sem fator vai antes ao cadastro do fator (`decidirAcesso`, `lib/dominio/autenticacao.ts:86`; `/redefinir-senha` não passa `aceitaAal1`), então o passo 3 sai na ordem "fator, depois senha"; a ordem também serve e é mais forte.
+
+Correção (pendência proposta, para o código da 0.20.0 e o RB-15): no passo 2, depois de o tique concluir o `banir` e o `remover_fatores` (o RB-15 diz onde a administradora confere a conclusão: a trilha ou a leitura de `pendencias_contas`), encerrar as sessões de novo (`encerrar_sessoes_usuario`, que aceita a conta desativada) e só então reativar; a frase do resíduo passa a dizer que a sessão aberta antes do banimento sobrevive a ele; a PEND-299 deixa explícito que o encerramento das sessões vem depois do banimento entregue. Alternativa no código: `reativar_usuario` corta as sessões ao reativar (cópia nova, com a reautenticação da migração 4).
+
+#### R0021-53 (baixa, para o código): nada prova que as quatro tabelas novas ficaram sem grant
+
+Evidência: o RF-D25 diz que `privado.fatores_conhecidos`, `privado.senhas_trocadas`, `privado.trocas_de_senha_pendentes` e `privado.janelas_de_aviso` ficam sem grant para `anon`, `authenticated` e `service_role`, e a R0021-46 depende disso (só o aviso grava a janela). A TAD14h confere só as funções. O schema `privado` tem `usage` para os três papéis (20261205120000, linha 54), e `service_role` ignora a RLS no Supabase: um grant por engano numa migração futura deixaria a chave secreta gravar a janela sem que nada falhasse. O ensaio só tem esse tipo de conferência para `privado.canais_com_problema` (`limites-e-regras.sql:128`).
+
+Correção (pendência proposta): a TAD14h confere também `not has_table_privilege(<papel>, <tabela>, <privilégio>)` para as quatro tabelas, os três papéis e `select`, `insert`, `update` e `delete`.
+
+#### R0021-54 (baixa, documentação do controle): o resumo da P-337 descreve a reação antiga
+
+Evidência: `docs/00-controle/lacunas-e-premissas.md`, linha da P-337: "reação do RB-15 começa pela troca de senha da dona pelo link do e-mail", seguida da remissão "Texto revisto pela quarta emenda (...): vale a redação da spec 0021". A remissão segue o padrão aceito no R0021-51, mas aqui o resumo diz o contrário do texto vigente, e é justamente a ordem que falha no resíduo. As outras remissões (P-329, P-335, P-336, PEND-275, PEND-293, PEND-296) e as novas P-339, P-340 e PEND-299 conferem com a spec.
+
+Correção (do controle): trocar o resumo da P-337 por "reação do RB-15: outra administradora desativa e redefine o segundo fator, reativa quando o tique concluiu, e só então a dona troca a senha pelo link", mantendo a remissão.
+
+### 4. O que vai com o G1
+
+- O G1 da spec 0021 abre com esta conferência; a decisão e o registro são do controle e do revisor humano do portão (R19, risco aceito R-004).
+- R0021-52 e R0021-53 entram como pendências com dono antes do código da 0.20.0 (o RB-15 é escrito com o código); R0021-54 vai ao controle.
