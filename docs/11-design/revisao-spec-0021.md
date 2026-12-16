@@ -618,3 +618,109 @@ Correção (do controle): as mesmas remissões "texto revisto pela segunda emend
 
 - R0021-37, R0021-38 e R0021-39 no texto da spec (RF-D25, seção 9: tabela, resíduos e reação; seção 12: RB-15; CT-D13; TAD14 e a TAD do modelo; P-329, P-332 e uma pendência da senha), em emenda curta que eu confiro só nesses pontos.
 - R0021-40 a R0021-43 na mesma emenda ou como pendência com dono antes do código da migração 2; R0021-44 com o controle.
+
+## Conferência da terceira emenda
+
+- Papel: revisor independente de segurança (R19). Não escrevi a spec, nenhuma das emendas nem as conferências anteriores. Não alterei a spec, o código nem `docs/00-controle`.
+- Data: 16/12/2026.
+- Objeto: a terceira emenda dos commits `745085e` e `d38d05c` (`git diff 29adebb d38d05c -- specs/`), só nos pontos R0021-37 a R0021-43, e o registro do controle em `bdae009` (R0021-44) e `ecf6d74`.
+- Método: cada afirmação nova da emenda conferida contra as migrações vigentes (`privado.email_conta_no_limite` de 20261217100100 e de 20261217100500, `privado.motivo_de_retencao_de_email` de 20261217100700, `privado.vigiar_limite_de_email` de 20261217100800, `privado.avisar_seguranca_da_conta` de 20261217101300, `public.reenviar_envio` de 20261217101200, `privado.cortar_sessoes` de 20261211100100, os grants de `perfis` e `notificacoes_app` de 20261205120900, os gatilhos de `public.auditoria` e de `public.fila_envios`, as travas consultivas de todas as migrações), contra `supabase/config.jsonc`, `qa/banco/provar-regressao.sh` (listas exatas das Provas 19 a 49), `lib/supabase/admin.ts` e `lib/casos-de-uso/jobs/`, e contra o mesmo clone do GoTrue da conferência anterior (`master`, `9d6c7e7`): `internal/api/user.go` (`UserUpdate`), `internal/api/token.go` (login por senha, `ReEncryptPassword`), `internal/api/auth.go`, `internal/models/user.go` (`Authenticate`, `ReEncryptPassword`, `HasMFAEnabled`, `ClearUnconfirmedPassword`) e `internal/models/factor.go`. As Provas 25, 54, 56, 57 e 58 foram simuladas sobre o texto da spec. `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` rodou sem mudar nada (256 requisitos). Nada foi executado contra Supabase ou Vercel reais; não rodei o ensaio (não há migração nova).
+
+### 1. Veredito
+
+**Aprovada com ressalvas, condicionada. O G1 da spec 0021 ainda não abre**: abre com uma correção de texto de R0021-45 e R0021-46 (médios), que eu confiro só nesses dois pontos. Os baixos R0021-47 a R0021-51 podem ir na mesma correção ou ficar como pendência com dono antes do código da migração 2 (o R0021-51 é do controle).
+
+O principal: o que a conferência anterior pediu está no texto e confere com as migrações. O e-mail de texto fixo não lê `modelos_mensagem`; `conta.seguranca` é isento em `privado.email_conta_no_limite` (20261217100500, linha 33) e `privado.motivo_de_retencao_de_email` devolve nulo antes de `privado.travar_endereco_de_email` (20261217100700, linhas 26 a 31), então a linha nasce `pendente`; o destino é `perfis.email`, que a sessão não grava (o `grant update` de `perfis` não tem `email`) e que só muda pela troca confirmada nos dois endereços (`double_confirm_changes`; no GoTrue, usuário permanente sempre confirma a troca, `user.go:251` a `254`) ou por `trocar_email_usuario`, que está na lista quando a pessoa é privilegiada, também a própria; o nome saiu do texto. Os gatilhos só marcam e a trava é `pg_try_advisory_xact_lock` de duas partes, espaço que nenhuma trava do FeedSM usa (todas são de uma parte, `hashtextextended`). O `challenge` grava só `last_challenged_at` (`factor.go:401`) e não dispara o gatilho.
+
+Os dois pontos que ainda seguram o G1 são da **reação** e da **janela**, os dois apoios do parecer sobre o resíduo:
+
+- a ordem de reação escrita (a dona troca a senha pelo link primeiro) **não funciona nas linhas 9 e 11**, que são o resíduo: com um fator verificado na conta, o Auth exige `aal2` para trocar a senha, também na sessão de recuperação, e o fator verificado é o de quem tem o cookie (R0021-45);
+- a janela conta `fila_envios.criado_em`, que `reenviar_envio` (administração, sem reautenticação) regrava para agora: com um destinatário cujo e-mail falha de forma persistente, a sessão roubada adia em laço o aviso de **todos** os destinatários da pessoa (R0021-46).
+
+| Gravidade | Achados novos |
+| --- | --- |
+| Crítica | 0 |
+| Alta | 0 |
+| Média | 2 (R0021-45, R0021-46) |
+| Baixa | 5 (R0021-47 a R0021-51) |
+
+### 2. Situação de cada achado da conferência da segunda emenda
+
+| Achado | Situação | Conferência |
+| --- | --- | --- |
+| R0021-37 | resolvido em parte | Texto fixo em `privado.avisar_seguranca_em_texto_fixo`, sem ler modelo (TAD14j); isenção e teto conferidos nas migrações (seção 1); destino e identificação da conta conferidos; marcar lida, regras, canais, alcance, limite por hora e nome de exibição não alcançam o e-mail (linhas 26 a 34 conferidas contra as migrações que gravam em `fila_envios`: a supressão só acontece por destinatário inativo, anonimizado ou de lote de demonstração, e `lote_demo_id` não tem grant para a sessão). Falta: a linha 31 diz que `reenviar_envio` não tem efeito, e ele adia a janela (R0021-46); o texto à pessoa manda usar "Esqueci minha senha" primeiro, o que falha nas linhas 9 e 11 (R0021-45) |
+| R0021-38 | resolvido, com ressalvas baixas | Os gatilhos não travam `perfis`, não chamam aviso e não inserem em `fila_envios`; a trilha vai por insert direto em `public.auditoria`, que só tem gatilho de `update` e `delete` (`trg_auditoria_imutavel`) e chave por identidade (o insert não espera); o aviso saiu para o tique; idempotência por `id_evento` determinístico com `on conflict (id_evento, canal, destino)`, chave que já existe (usada por `avisar_seguranca_da_conta`), e o despacho usa a mesma tripla como chave de idempotência no provedor (`jobs/enviar.ts:61`). Ressalvas: a ordem entre o `for update skip locked` do tique e a trava consultiva não está escrita, e a TAD14l não pega uma implementação que espera (R0021-48); sem a trava, a marca da senha se perde, ao contrário da dos fatores (R0021-49) |
+| R0021-39 | resolvido em parte | O gatilho em `auth.users` com `when (old.encrypted_password is distinct from new.encrypted_password)` está certo (o `update of` dispara mesmo sem mudança de valor). Aviso falso em login comum: pelo código, o login só regrava `encrypted_password` quando a cifragem do banco está ligada (`token.go:146` a `158`, `ReEncryptPassword`, uma vez por chave); a troca de custo do bcrypt fica só na memória (`models/user.go:557` a `565`, "don't bother"); `ClearUnconfirmedPassword` e `RemoveUnconfirmedIdentities` limpam a senha só de conta não confirmada. O "a verificar" do CT-D13 basta. A linha 16 está correta. A reação nova não é executável no resíduo (R0021-45) |
+| R0021-40 | resolvido | Linha 10 corrigida e linhas 18 a 34 acrescentadas; conferidas contra o código (o `challenge` não dispara; o `refresh` com o token antigo encerra S1 por reuso). A reação citada na linha 10 herda o R0021-45 |
+| R0021-41 | resolvido | Frase reescrita, TAD10c e Prova 57. Simulada: com `  select true` no lugar da primeira linha, a função fica `select true` seguida das duas linhas que começam por `and`, SQL válido; falham exatamente TAD10a (a sessão viva válida, só o `amr` fora) e TAD10c; TAD08 e TAD09 (sessão e `amr` antigos), TAD11e (601 s nos dois) e TAD12 (`amr` de agora) não mudam |
+| R0021-42 | resolvido | Limite superior de 60 s, frase corrigida, TAD12i na Prova 54 (sem a linha da sessão viva, a TAD12i, com o fator estabelecido e o `amr` de agora, passa a aceitar: não passa no vazio; nas Provas 53 e 57 continua recusando pela sessão viva) |
+| R0021-43 | resolvido | Gatilho antes da carga e `on conflict (usuario_id) do nothing`. Na mesma transação, o `create trigger` segura `ShareRowExclusiveLock` em `auth.mfa_factors` até o commit, então nenhuma operação do Auth confirma entre a carga e o gatilho: a ordem está certa. O efeito colateral da trava sobre o Auth está no R0021-50 |
+| R0021-44 (controle) | feito em `bdae009`; repetido na terceira emenda | Ver R0021-51 |
+
+Provas antigas: as Provas 10, 19, 30, 38, 47, 48, 50 e 53 a 56 não são mascaradas pela terceira emenda (o aviso novo não chama `avisar_seguranca_da_conta` nem o aviso do desbloqueio; a trilha não passa por `privado.registrar_auditoria`; sem o gatilho do limite, a TAD14k continua passando, então a Prova 19 não muda; as listas das Provas 54, 56, 57 e 58 conferem, salvo a TAD16d, R0021-47). A **Prova 25** muda: R0021-47.
+
+### 3. Achados novos
+
+#### R0021-45 (média): a reação do RB-15 não é executável nas linhas 9 e 11
+
+Evidência:
+
+- `internal/api/user.go:105` a `109`: `if user.HasMFAEnabled() && !session.IsAAL2()` recusa a troca de senha ("AAL2 session is required to update email or password when MFA is enabled"). `HasMFAEnabled` é "algum fator verificado" (`models/user.go:1067`). A sessão de recuperação só é isenta da senha atual (`!session.IsRecovery()`, `user.go:175`), **não** do `aal2`.
+- Nas linhas 9 e 11 (o resíduo), o único fator verificado é o de quem tem o cookie. A dona abre o link de recuperação, a sessão nasce em `aal1`, e a troca de senha é recusada: ela não tem o código. O primeiro passo da reação escrita na linha 16, no resíduo (spec linha 401), na P-337, no RB-15 (seção 12) e nos textos fixos (spec linha 188: à pessoa, "use agora o 'Esqueci minha senha'"; aos administradores, "ela troca a senha pelo link do e-mail, e você encerra as sessões e redefine o segundo fator dela") falha justamente onde o resíduo foi aceito.
+- Feita na outra ordem (outra administradora encerra as sessões e redefine o segundo fator, depois a dona troca a senha), ainda há corrida: se quem tem o cookie também trocou a senha (linha 16), ele entra de novo com ela em `aal1`, cadastra e verifica um fator (permitido sem fator verificado, `mfa.go:130`) antes da dona, e a recuperação dela volta a pedir `aal2`. `privado.cortar_sessoes` apaga `auth.sessions` (20261211100100, linha 102), mas não tira a senha.
+- O que tira quem tem o cookie de fato é o banimento: com `banned_until`, o Auth recusa o token de acesso já emitido (`auth.go:64`), o login (`token.go:120`) e a verificação de link (`verify.go:677`). `desativar_usuario` pede `banir` ao tique (`jobs/contas.ts:43`) e está na lista do RF-D20.
+
+Correção proposta:
+
+- Reação, na ordem, em todos os lugares citados (linhas 10 e 16, resíduo, P-337, RB-15, os dois textos fixos aos administradores e os dois à pessoa): (1) outra administradora **desativa** a conta (banimento e corte de sessões, pelo tique) e redefine o segundo fator (o tique remove os fatores); (2) reativa a conta e avisa a dona por outro canal; (3) a dona pede o link de recuperação logo em seguida, troca a senha (sem fator verificado, `aal1` basta) e cadastra o fator antes de qualquer outra coisa. Os textos à pessoa dizem "avise agora a administração", sem mandar trocar a senha antes; o da senha pode manter o "Esqueci minha senha" como segundo passo, com "se a tela pedir o código e você não tiver o aplicativo, avise a administração".
+- A corrida entre (2) e (3) fica escrita como resíduo, com uma pendência para o release: uma ação "retomar a conta" que, com a conta banida, remove os fatores, troca a senha por uma aleatória pelo Auth Admin (`updateUserById` com `password`, a verificar no tipo do auth-js), corta as sessões, reativa e manda o link de recuperação, num pedido só do tique.
+- CT-D13 ganha: a troca de senha na sessão de recuperação com fator verificado exige `aal2` no projeto; e o fluxo de recuperação da spec 0018 com fator verificado (a tela pede o código antes de gravar a senha?), a verificar.
+
+#### R0021-46 (média): `reenviar_envio` regrava `criado_em` e adia a janela em laço
+
+Evidência:
+
+- A regra da janela (spec linha 187) conta "os e-mails desse aviso em `fila_envios` que não nasceram suprimidos" nos últimos 10 minutos, por `criado_em`, e, com **algum** destinatário na janela, não manda a nenhum deles e não marca a pessoa.
+- `public.reenviar_envio` (20261217101200) só exige `privado.entrar_na_administracao` (sem reautenticação), aceita qualquer linha `falhou` ou `dead_letter`, de qualquer tipo (inclusive `conta.seguranca`), e grava `criado_em = now()` no e-mail ("conta como envio novo"). O conteúdo reenviado é o antigo.
+- Com um destinatário da pessoa cujo e-mail falha de forma persistente (caixa extinta, endereço recusado pelo provedor, um administrador desligado e ainda ativo no FeedSM), a sessão roubada reenvia a linha `dead_letter` desse destinatário a cada menos de 10 minutos: ela volta a falhar, e a janela de todos os destinatários fica aberta. A dona e os outros administradores não recebem nada enquanto o laço durar. A linha 31 da tabela diz "nenhum" efeito, e a linha 32, que a primeira mudança depois de um aviso sempre sai: as duas deixam de valer.
+
+Correção proposta: a janela não lê `fila_envios.criado_em`. O instante do último e-mail de cada aviso fica em `privado` (por exemplo, `ultimo_email_em` em `privado.fatores_conhecidos` e em `privado.senhas_trocadas`, gravado só pelo tique, na mesma transação do `avisado_em`), e a janela é "o último e-mail desta pessoa e deste aviso saiu há menos de 10 minutos". A sessão não alcança essas colunas. Linhas 31 e 32 corrigidas; TAD nova: com a linha anterior do aviso em `dead_letter` reenviada pelo administrador dentro da janela, a passada depois dos 10 minutos do e-mail anterior manda o aviso pendente.
+
+#### R0021-47 (baixa): a Prova 25 passa a pegar a TAD14k, e a TAD16d não tem `count(*) > 0`
+
+Evidência: a Prova 25 remove 20261217100500 (`provar-regressao.sh:819`); a definição que sobra de `privado.email_conta_no_limite` é a de 20261217100100 (linhas 17 a 26), que **não** isenta `conta.seguranca`. Com 20 e-mails não isentos na hora (a fixture da TAD14k), o aviso nasce `retida` e a TAD14k falha; a lista exata da Prova 25 (spec linha 283: LIM15a a LIM15c, LIM17a a LIM17c, TAD08a a TAD08c) não fecha, e a spec diz que as Provas 19, 25 e 30 não mudam as TAD14 (linha 268). A TAD16d está na lista da Prova 58, mas o texto não exige linha: "a segunda passada sem troca nova não avisa" e "um aviso de fatores não segura o de senha" passam no vazio sem o gatilho.
+
+Correção: a lista da Prova 25 ganha a TAD14k (é a prova de que o aviso novo depende da isenção; a migração 2 não recria `email_conta_no_limite`); a frase da linha 268 corrigida; a TAD16d com `count(*) > 0` na marca e no e-mail de senha que ela espera.
+
+#### R0021-48 (baixa): o "nunca espera" não está fechado na ordem nem no teste
+
+Evidência:
+
+- Spec linha 184: "as linhas são lidas com `for update skip locked`, e cada pessoa passa antes pela mesma trava sem espera". Se o tique trava as linhas do lote com `for update` antes de tentar a trava consultiva de cada pessoa, um gatilho que pegou a trava consultiva espera a trava de linha no upsert até o fim da transação do lote: é a espera que o R0021-38 proíbe.
+- A TAD14l mede o fim do insert pelo `lock_timeout` de 2 s. O erro do `lock_timeout` é `55P03` (`lock_not_available`), que `exception when others` **pega**: uma implementação com trava que espera chega ao `lock_timeout`, cai no bloco de exceção, não grava nada (a mesma divergência esperada) e o insert termina; a TAD14l passa. Só o `statement_timeout` (`57014`) reproduz o risco real. E a TAD14l segura a trava consultiva e a linha juntas, então não pega a ordem errada do item anterior.
+- Nenhuma prova troca a trava sem espera por uma que espera (o precedente é a Prova 23 do limite de e-mail).
+
+Correção: escrever que nenhuma função trava linha das duas tabelas sem segurar antes a trava consultiva da pessoa (o tique filtra por `pg_try_advisory_xact_lock` antes do `for update`, ou dispensa o `for update`); a TAD14l com `statement_timeout` curto na conexão que insere (sem `lock_timeout`), num caso com só a trava de linha presa e noutro com só a consultiva; Prova 59 que troca `pg_try_advisory_xact_lock` por `pg_advisory_xact_lock` na função do gatilho, com a linha em forma fixa, e espera exatamente a TAD14l.
+
+#### R0021-49 (baixa): sem a trava, a troca de senha não deixa marca
+
+Evidência: nos fatores, a falta da trava vira impressão divergente, e o tique a recupera. Na senha não há impressão: sem a trava, `privado.registrar_troca_de_senha` não grava nada, e a troca some. A trava da pessoa fica com o lote do tique enquanto a pessoa tem aviso pendente (o que a janela estende por até 10 minutos, com uma tomada por passada) ou com a transação do Auth de uma mudança de fator concorrente. Quem tem o cookie pode disparar as duas operações juntas. Não há caminho silencioso: quem segura a trava só existe quando há outro aviso da mesma pessoa a caminho; o que se perde é o e-mail de senha.
+
+Correção: a marca da senha vira insert numa tabela só de acréscimo (`privado.trocas_de_senha`, chave por identidade, sem chave única por pessoa), que não espera e dispensa a trava; o tique consolida e avisa. TAD16 ganha o caso com a trava presa por outra conexão.
+
+#### R0021-50 (baixa, para o código): a migração 2 trava `auth.users` e `auth.mfa_factors` até o commit
+
+Evidência: `create trigger` toma `ShareRowExclusiveLock` na tabela e o segura até o fim da transação da migração; com a ordem da spec (linha 202: gatilhos, aviso, funções do tique e carga), todo login (que grava `auth.users`) e toda operação de fator esperam o resto da migração, e, se o `create trigger` esperar uma transação longa do Auth, as novas fazem fila atrás dele. O precedente (`trg_auth_users_sincronizar_email`, 20261212100000) tem o mesmo efeito, menor.
+
+Correção: `set local lock_timeout` curto na migração 2 (falha e se repete em vez de enfileirar o Auth); o `create trigger` de `auth.users` por último, depois da carga; a ordem do R0021-43 (gatilho de fatores antes da carga) continua. Item no plano de implantação.
+
+#### R0021-51 (baixa, documentação): o controle não acompanhou os textos novos da terceira emenda
+
+Evidência: a spec marca "(texto novo, terceira emenda)" em P-329, P-331, P-332, P-334, PEND-271, PEND-274, PEND-275, PEND-292 e PEND-294. Em `docs/00-controle/lacunas-e-premissas.md`, as quatro premissas têm a remissão; em `pendencias.md`, nenhuma das cinco pendências tem (PEND-271 não fala dos textos fixos que a Designer confere; PEND-275 não tem os itens novos do CT-D13, o `statement_timeout`, o gatilho em `auth.users` e a regravação no login; PEND-292 ainda descreve o aviso pelo gatilho). A P-332 do controle cita `privado.avisar_mudanca_de_fatores`, nome que a emenda trocou. `ecf6d74` registrou P-335 a P-338 e PEND-296 a PEND-298 com o mesmo conteúdo da spec.
+
+Correção (do controle): a remissão "texto revisto pela terceira emenda: vale a redação da spec 0021" nas cinco pendências e o nome da função na P-332.
+
+### 4. O que precisa entrar antes do G1
+
+- R0021-45 e R0021-46 no texto da spec (linhas 10, 16, 31 e 32 da tabela, resíduo, RF-D25 com a regra da janela e os textos fixos, RB-15, P-329, P-335, P-337, CT-D13, uma TAD da janela e a pendência da ação "retomar a conta"), conferidos por mim só nesses pontos.
+- R0021-47 a R0021-50 na mesma correção ou como pendência com dono antes do código da migração 2; R0021-51 com o controle.
