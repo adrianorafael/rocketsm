@@ -257,7 +257,7 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-300 | Primeira leva da administração (spec 0021): moldura reduzida, TELA-202 Usuários, TELA-203 Usuário e TELA-204 Convidar usuário; o resto fica para levas seguintes. | Spec 0021. |
 | P-301 | A moldura e a subnavegação da administração só mostram o que existe. | Spec 0021. |
 | P-302 | Só o administrador entra na administração; o auditor recebe 404. | Spec 0021. |
-| P-303 | Conceder ou retirar administrador e redefinir ou desbloquear o segundo fator exigem `totp` no `amr` há até 600 s, conferido nas Server Actions; quem não tem fator não concede administrador. | Spec 0021. |
+| P-303 | Conceder ou retirar administrador e redefinir ou desbloquear o segundo fator exigem `totp` no `amr` há até 600 s, conferido nas Server Actions; quem não tem fator não concede administrador. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021. |
 | P-304 | "Salvar alterações" da TELA-203 é único e não atômico: dados, papéis e e-mail nessa ordem, parando na primeira falha. | Spec 0021. |
 | P-305 | Listas da administração com 20 por página (o quadro mostra 25). | Spec 0021. |
 | P-306 | Desbloquear o segundo fator é um quarto botão no cartão "Acesso e sessões", visível só com a pessoa bloqueada, sujeito ao aceite da Designer. | Spec 0021. |
@@ -268,17 +268,22 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-311 | Textos da administração sem marca de gênero. | Spec 0021. |
 | P-312 | O 404 da administração é o da raiz; sem sessão, vai para o login. | Spec 0021. |
 | P-313 | Filtros por GET com botão "Filtrar" visível, sem navegação por setas entre linhas. | Spec 0021. |
-| P-314 | A reautenticação recente (`totp` no `amr` há até 600 s) é conferida também no banco por `privado.exigir_reautenticacao()` (SQLSTATE 28R01) nas RPCs de `public` das ações privilegiadas; jobs e dono não passam por ela. | Spec 0021 corrigida (revisão R0021). |
-| P-315 | Conta privilegiada é quem tem `administrador` ou `auditor`; a lista fechada do RF-D20 (spec 0021) pede reautenticação. Decisão do orquestrador, questão aberta ao Product Owner. | Spec 0021 corrigida (revisão R0021). |
+| P-314 | A reautenticação recente (`totp` no `amr` há até 600 s) é conferida também no banco por `privado.exigir_reautenticacao()` (SQLSTATE 28R01) nas RPCs de `public` das ações privilegiadas; jobs e dono não passam por ela. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
+| P-315 | Conta privilegiada é quem tem `administrador` ou `auditor`; a lista fechada do RF-D20 (spec 0021) pede reautenticação. Decisão do orquestrador, questão aberta ao Product Owner. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
 | P-316 | A reconfirmação vale para qualquer sessão com fator verificado, em aal1 ou aal2. | Spec 0021 corrigida (revisão R0021). |
-| P-317 | A reconfirmação acontece num diálogo dentro da ficha e do convite (`mfa.challengeAndVerify`); a TELA-002 com `reconfirmar=1` é reserva. | Spec 0021 corrigida (revisão R0021). |
+| P-317 | A reconfirmação acontece num diálogo dentro da ficha e do convite (`mfa.challengeAndVerify`); a TELA-002 com `reconfirmar=1` é reserva. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
 | P-318 | "Salvar alterações" leva os papéis e o e-mail carregados e recusa com conflito se mudaram; cada RPC só roda se a parte mudou. | Spec 0021 corrigida (revisão R0021). |
-| P-319 | As ações do cartão "Acesso e sessões" avisam quando há edição não salva. | Spec 0021 corrigida (revisão R0021). |
+| P-319 | As ações do cartão "Acesso e sessões" avisam quando há edição não salva. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
 | P-320 | A caixa VIP é visível na ficha. | Spec 0021 corrigida (revisão R0021). |
-| P-321 | A ficha mostra a data do convite e os textos de vazio do quadro. | Spec 0021 corrigida (revisão R0021). |
+| P-321 | A ficha mostra a data do convite e os textos de vazio do quadro. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
 | P-322 | O e-mail repetido do convite é conferido por comparação exata no TypeScript. | Spec 0021 corrigida (revisão R0021). |
-| P-323 | Plano B do CT-D13: se o Auth não renovar o `totp` numa sessão aal2, reconfirmar é sair e entrar de novo com senha e código. | Spec 0021 corrigida (revisão R0021). |
+| P-323 | Plano B do CT-D13: se o Auth não renovar o `totp` numa sessão aal2, reconfirmar é sair e entrar de novo com senha e código. Texto emendado pela reconferência (R0021-18 a R0021-29): vale a redação da spec 0021. | Spec 0021 corrigida (revisão R0021). |
 | P-324 | A lista ganha o filtro "Anonimizados"; o filtro de Origem fica fora. | Spec 0021 corrigida (revisão R0021). |
+| P-325 | As ações da lista do RF-D20 exigem fator estabelecido: exatamente um fator TOTP verificado, criado há 24 h ou mais (`created_at` de `auth.mfa_factors`); recusa com SQLSTATE 28R02 antes do 28R01; quem acabou de cadastrar o fator, teve o fator redefinido ou é o primeiro administrador espera o prazo; o plano B não encurta. Questão 3 ao Product Owner. | Spec 0021 emendada (reconferência R0021). |
+| P-326 | A lista do RF-D20 inclui `anonimizar_titular` de pessoa com `administrador` ou `auditor` e `reenviar_convite` de convite com um dos dois; de `anonimizar_titular` só o invólucro de `public` é recriado (a Prova 14 fica intacta). | Spec 0021 emendada (reconferência R0021). |
+| P-327 | "Salvar alterações" confere o conflito dos papéis antes de pedir o código e, depois da última gravação, relê a ficha e adota a trava relida só se os dados relidos forem a base do formulário. | Spec 0021 emendada (reconferência R0021). |
+| P-328 | A Server Action confere o `totp` com 540 s, 60 s a menos que o banco (600 s). | Spec 0021 emendada (reconferência R0021). |
+| P-329 | Resíduos aceitos da reautenticação (seção 9 da spec 0021): os 600 s depois de uma reconfirmação legítima, o fator cadastrado sem verificar e verificado 24 h depois (até a PEND-291) e a falha fechada sem a leitura de `auth.mfa_factors`. | Spec 0021 emendada (reconferência R0021). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
