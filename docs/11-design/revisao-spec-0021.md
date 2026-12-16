@@ -471,3 +471,150 @@ Correção: as duas funções puras recebem a lista crua, com `factor_type`, `st
 
 - R0021-30 e R0021-31 no texto da spec (RF-D20, RF-D23, seção 6, seção 9, CT-D13, CT-D14, TAD, provas, P-325, P-329, PEND-291 e PEND-292), em emenda curta que eu confiro.
 - R0021-32 a R0021-36 como ajuste de texto na mesma emenda, ou como pendência com dono antes do código da parte afetada.
+
+## Conferência da segunda emenda
+
+- Papel: revisor independente de segurança (R19). Não escrevi a spec, a correção, a emenda nem a segunda emenda, e não fiz as conferências anteriores. Não alterei a spec, o código nem `docs/00-controle`.
+- Data: 16/12/2026.
+- Objeto: a segunda emenda dos commits `d721dbf` e `c88a1ef` em `specs/0021-telas-de-pessoas-da-administracao.md` (`git diff 3716cab c88a1ef -- specs/`), que trata R0021-30 a R0021-36 e completa R0021-18 e R0021-24, e o registro do controle em `dff656a`.
+- Método: a tabela de ataques da seção 9 refeita contra o código do GoTrue (`github.com/supabase/auth`, `master` no commit `9d6c7e7`, de 14/12/2026, lido por clone esparso de `internal/api`, `internal/models`, `internal/tokens` e `internal/conf`): `internal/models/amr.go` (`AddClaimToSession`), `sessions.go` (`CalculateAALAndAMR`, `UpdateAALAndAssociatedFactor`, `InvalidateSessionsWithAALLessThan`, `LogoutAllExceptMe`), `factor.go` (`DowngradeSessionsToAAL1`, `DeleteUnverifiedFactors`, `DeleteExpiredFactors`, `UpdateStatus`, `WriteChallengeToDatabase`), `user.go` (`UpdatePassword`), `internal/api/mfa.go` (`validateFactors`, `verifyTOTPFactor`, `UnenrollFactor`, `removeOrphanedRecoveryCodes`), `token.go` (`updateMFASessionAndClaims`), `user.go` (`UserUpdate`), `recovery_codes.go`, `admin.go` e `internal/tokens/service.go` (`RefreshTokenGrant`, `IssueRefreshToken`). Todas as chamadas a `AddClaimToSession`, `UpdateAALAndAssociatedFactor` e `DowngradeSessionsToAAL1` do repositório foram levantadas por `grep`. No FeedSM: `supabase/config.jsonc`, as migrações citadas abaixo, `qa/banco/provar-regressao.sh`, `entrada.sql`, `contas.sql`, `lgpd.sql`, `stubs.sql`, `app/` e `components/`. As Provas 53 a 56 foram simuladas linha a linha sobre o texto das funções da spec, verificação por verificação. `python3 scripts/docs/gerar-matriz-de-rastreabilidade.py` rodou sem mudar nada (256 requisitos). Nada foi executado contra Supabase ou Vercel reais; não rodei o ensaio (não há migração nova).
+
+### 1. Veredito
+
+**Aprovada com ressalvas, condicionada. O G1 ainda não abre**: abre com uma emenda curta de R0021-37 (alto) e R0021-38 e R0021-39 (médios), que eu confiro só nesses pontos, sem nova revisão completa. Os baixos R0021-40 a R0021-44 podem ir na mesma emenda ou como pendência com dono antes do código da parte afetada.
+
+O principal: **não achei um quarto contorno da guarda**. A sessão viva prende a prova ao fator e à sessão, e o código do GoTrue confirma o que a emenda usa (seção 3 abaixo). O quarto contorno é **do sinal que sustenta o resíduo**: a própria sessão roubada, sem reautenticação, apaga o texto do e-mail de aviso trocando o modelo `aviso_conta_email`, e o aviso no app não tem tela. Com isso, na conta privilegiada sem fator (o caso padrão, linha 11 da tabela), o caminho de 24 horas fica silencioso, e o resíduo volta a ser o atraso sem detecção do R0021-31 (R0021-37). A reação escrita ao aviso também não tira quem tem o cookie, porque ele pode trocar a senha sem saber a atual (R0021-39), e o gatilho dentro da transação do Auth pode esperar trava e, por `statement_timeout`, recusar a operação do Auth, o contrário do que a spec promete (R0021-38).
+
+| Gravidade | Achados novos |
+| --- | --- |
+| Crítica | 0 |
+| Alta | 1 (R0021-37) |
+| Média | 2 (R0021-38, R0021-39) |
+| Baixa | 5 (R0021-40 a R0021-44) |
+
+### 2. Situação de cada achado da conferência da emenda
+
+| Achado | Situação | Conferência |
+| --- | --- | --- |
+| R0021-18 | resolvido | Completado por R0021-30 e R0021-31: o fator estabelecido passou a ser um fator só, pelo relógio do conjunto, e a prova do código passou a ser da sessão que chama. A regra conferida no código do GoTrue é a da seção 3 |
+| R0021-24 | resolvido | Completado por R0021-32 (abaixo) |
+| R0021-30 | resolvido | `privado.sessao_reautenticada()` lê `auth.sessions` pelo `session_id` do claim e exige `aal2`, `factor_id` de um TOTP verificado da pessoa e a linha `totp` de `auth.mfa_amr_claims` recente. No GoTrue, a linha do método só é gravada por `AddClaimToSession`, chamada só em `updateMFASessionAndClaims` (`token.go:391`, no `verify`) e em `IssueRefreshToken` (`tokens/service.go:939`, sessão nova, sempre `aal1` por `NewSession`); no `verify`, a linha do método e o `factor_id` da sessão são gravados na mesma transação (`token.go:391` e `:450`). O `refresh` não toca nenhuma das duas (`RefreshTokenGrant`). A remoção de um fator rebaixa as sessões com aquele `factor_id`, limpa o `factor_id` e apaga a linha do método (`factor.go:449` a `463`), também pela API de administração (`admin.go:683`) e pelos códigos de recuperação (`recovery_codes.go:498`). Com exatamente um fator, `factor_id` igual a ele e a linha `totp` recente só existem se a última verificação na própria sessão foi desse fator e recente (seção 3). Duas ressalvas de texto em R0021-41 e R0021-42 |
+| R0021-31 | resolvido em parte | O relógio do conjunto (`privado.fatores_conhecidos`, gatilho, tique, falha fechada) está certo e as Provas 55 e 56 o provam. O aviso, que é o que transforma as 24 horas em detecção, é neutralizável pela própria sessão (R0021-37); o gatilho pode esperar trava e recusar a operação do Auth (R0021-38); a reação escrita não tira quem tem o cookie (R0021-39). A seção 9 não diz mais que a dona perde a sessão, como pedido: o `verify` apaga só as sessões abaixo de `aal2` (`mfa.go:799`) |
+| R0021-32 | resolvido | Conferido: `contas.sql:315` chama `privado.anonimizar_titular` como dono; em `entrada.sql`, as chamadas das linhas 256 (ENT05d), 257 (ENT05e) e 300 (a da ENT06c) estão na lista, e a ENT05f (linha 292) chama `registrar_teto_do_segundo_fator`; em `lgpd.sql`, a chamada da linha 319 é da própria administradora e recusa com `22023` antes. A posição no invólucro (dentro do `if` dos papéis, logo antes de `v_res := privado.anonimizar_titular(`, 20261208100200, linha 846) fica depois de todas as recusas de entrada (linhas 821 a 843) e antes da `23514` do registro aberto (linha 848) |
+| R0021-33 | resolvido | TAD15 por `redefinir_mfa_usuario` (migração 4), em bloco que desfaz, nas listas das Provas 50 e 53 e fora das 25 e 30; falha de `listFactors` ou do relógio vira `FalhaDeDependencia`, com critério de aceite e caso no CT-D05 |
+| R0021-34 | resolvido | Forma das linhas fixada (sem `;`, `$$;` sozinho, texto único no arquivo e fora do cabeçalho); as três funções de `pendencias_lgpd_externas` na lista das sem sessão |
+| R0021-35 | resolvido na spec, em parte no controle | A spec descreve o registro de `3f6aa5f`, e a linha do G5 ganhou o ponto. O controle não acompanhou todos os textos novos da segunda emenda (R0021-44) |
+| R0021-36 | resolvido | As duas portas recebem a lista crua com `factor_type` e `status`; o bloco `fatores` tem o `phone`, a situação desconhecida, o item sem chave e o relógio |
+
+Consistência interna conferida: as listas das Provas 50 e 53 a 56 são as mesmas na seção 6 e no CT-D09; CT-D08 cobre TAD01 a TAD15; as TAD em bloco que desfaz são exatamente os ataques por RPC (TAD08a a TAD08c, TAD09a a TAD09h, TAD09l, TAD09m, TAD15); P-330 a P-334 e PEND-294 e PEND-295 têm o mesmo conteúdo na spec e em `docs/00-controle` (`dff656a`), com as faltas do R0021-44.
+
+### 3. A guarda contra a tabela de ataques
+
+**Por que não há quarto contorno da guarda.** Para uma ação da lista passar na sessão S1, o banco exige, no mesmo comando (um instantâneo só, em `privado.reautenticacao_recente()`): exatamente um fator F na pessoa, TOTP verificado, com o conjunto parado há 24 horas; S1 em `aal2` com `factor_id = F`; a linha `totp` de S1 recente; e o `totp` recente no `amr`. No GoTrue, o `factor_id` de S1 só muda pelo `verify` (que grava junto a linha do método do fator verificado) ou pela remoção do fator (que o zera e apaga a linha). Então `factor_id = F` com a linha `totp` recente só acontece se o último `verify` em S1 foi de F e recente, o que pede o segredo de F. Se F é o fator da dona, quem tem o cookie não tem o segredo; se F é o dele, F é o único fator há 24 horas (linhas 9 e 11, o resíduo). Os sinais que quem tem o cookie produz sem o segredo (`challenge`, `refresh`, `enroll`, `verify` de outro fator, `unenroll`, `signOut`, `updateUser`) ou não mudam a sessão, ou a rebaixam, ou mudam o conjunto e zeram o relógio. Corridas: o `verify` concorrente na mesma sessão serializa na linha de `mfa_amr_claims` e na de `auth.sessions` (`FindSessionByID(..., true)`), e quem grava o método por último grava também o `factor_id`; a guarda lê fator, relógio e sessão num instantâneo só.
+
+**Cada célula da tabela.** As linhas 1 a 9, 11, 12, 14, 15 e 17 conferem com o código. Ressalvas:
+
+- Linha 10: o `verify` de qualquer fator apaga os fatores não verificados do mesmo tipo (`DeleteUnverifiedFactors`, `mfa.go:802`), e todo `enroll`, de qualquer pessoa, apaga os não verificados de todas as pessoas com mais de 5 minutos e sem desafio (`DeleteExpiredFactors`, `validateFactors`, `mfa.go:101`; `factor.go:500`). O F2 não verificado não fica "enquanto existir": sai no próximo código que a dona confirmar no login ou pela limpeza do Auth, e cada saída zera o relógio de novo. Quem tem o cookie repete o cadastro e mantém a dona bloqueada nas ações da lista enquanto a sessão viver (disponibilidade, com aviso a cada rajada). R0021-40.
+- Linha 13: pelo código, o `verify` sobe o contador do token de renovação em 2 (`token.go:417`), e o token antigo de S1, usado fora dos 10 s de `refresh_token_reuse_interval`, encerra a sessão por reuso (`tokens/service.go`, "session is terminated due to refresh token reuse"). Quem tem só um token de acesso antigo de S1 (o XSS que levou o JWT uma vez) passa nas partes 1 e 2 depois da reconfirmação legítima da dona em S1 e é barrado **só pela parte 3** (o `amr` do JWT dele é antigo). A spec diz que a parte 3 "não prova nada sozinha" (linha 140) e nenhuma prova tira essa linha. R0021-41.
+- Linha 16: incompleta. `updateUser` com senha nova, numa sessão em `aal2` (exigido quando a pessoa tem fator, `user.go:106`), não pede a senha atual (`require_current_password` comentado e `secure_password_change` falso em `supabase/config.jsonc`, linhas 268 a 271) e chama `UpdatePassword`, que **encerra todas as outras sessões da dona** (`LogoutAllExceptMe`, `models/user.go:519` a `525`), sem aviso do FeedSM (o `password_changed` do Auth está comentado). Quem tem o cookie fica com a senha. R0021-39.
+- Linhas que faltam para a tabela ser fechada como a P-334 promete: token de renovação roubado sem o cookie (igual à linha 2, com a ressalva do reuso); sessão nova por senha vazada (nasce `aal1` por `NewSession`, sem `factor_id` nem linha `totp`; com fator verificado, o `enroll` pede `aal2`, `mfa.go:130`; sem fator, é a linha 11); `reauthenticate` (manda um código ao e-mail, não grava linha de método); link de recuperação (vai ao e-mail da dona); identidades (`enable_manual_linking` falso e nenhum provedor externo ligado, `config.jsonc:215` e `external`); fator `phone`, WebAuthn e códigos de recuperação (desligados no `config.jsonc`, linhas 357 a 381; os códigos são `false` por padrão em `internal/conf/configuration.go:179`; se ligados, o fator a mais recusa como `mais_de_um`, e o `verify` de um código põe o `factor_id` do fator de recuperação, que a sessão viva recusa); a remoção de fator pela API de administração (tique), que rebaixa as sessões e dispara o gatilho; e as operações da sessão **fora do Auth** que alcançam o sinal do resíduo (R0021-37). R0021-40.
+
+**Renovação e `mfa_amr_claims.updated_at`.** O `refresh` não renova a linha: `RefreshTokenGrant` não chama `AddClaimToSession`, e o `amr` do JWT é calculado das linhas (`CalculateAALAndAMR`, `Timestamp: claim.UpdatedAt.Unix()`). Se uma versão futura do Auth renovasse a linha no `refresh`, a parte 2 passaria a aceitar qualquer sessão em `aal2` com `factor_id` do fator estabelecido depois de uma renovação, e o resíduo viraria permanente para a sessão roubada que a dona já subiu a `aal2`: é por isso que a sonda inversa do refresh no Auth falso e o item do CT-D13 são portão, e o RB precisa dizer que a conferência se refaz a cada versão do Auth (R0021-42). O horário da linha não é do banco, como diz a linha 167: é `time.Now()` do servidor do Auth (`amr.go:31`), gravado no banco; sem limite superior na guarda, um relógio do Auth adiantado alarga a janela (R0021-42).
+
+### 4. O relógio do conjunto (RF-D25)
+
+- Falha fechada sem o gatilho: certa. Sem linha ou com a impressão divergente, `privado.relogio_dos_fatores` dá nulo, `recente`, `28R02`. Sem o gatilho, a mudança de ida e volta entre duas passadas do tique deixa a impressão igual (ABA), e a barreira é a sessão viva, que, pelo código, rebaixa S1 na remoção (linha 7): confere.
+- Carga inicial: certa no critério (o `updated_at` do TOTP só muda em `UpdateStatus`, `factor.go:427`; `UpdateFriendlyName` também grava `updated_at`, o que só deixa a carga mais estrita). A ordem não está escrita: se a carga roda antes do `create trigger` na mesma migração, uma operação do Auth que confirme entre a leitura e o gatilho fica sem registro; o efeito é a impressão divergente, falha fechada até o tique. Proponho escrever "gatilho antes da carga" (R0021-43).
+- Corrida entre gatilho e guarda: sem contorno. O gatilho grava na transação do Auth, que confirma fator e relógio juntos; a guarda lê os dois num instantâneo. Duas operações concorrentes da mesma pessoa podem gravar a impressão de um instantâneo velho; o efeito é a divergência, falha fechada.
+- Gatilho que nunca recusa: **não garantido** (R0021-38).
+- Tique e gatilho divergentes: os dois gravam `mudou_em = now()` quando a impressão muda, então a divergência só atrasa (falha fechada), nunca adianta o relógio. O tique que regrava uma impressão de instantâneo velho por cima da do gatilho cria divergência até a passada seguinte; proponho `for update skip locked` na etapa, para ela não segurar a linha que o gatilho espera (R0021-38).
+
+### 5. Provas 54 a 56 e TAD12 a TAD15
+
+- Prova 53: sem as duas linhas, falham exatamente TAD11a, b, c (que passa a `28R01`, porque o `factor_id` é do não verificado), d, f, g, TAD13a a c e TAD15; TAD11e continua pelo `amr` e pela linha de 601 s; as TAD12 têm o fator estabelecido. Confere.
+- Prova 54: sem a linha da sessão viva, as TAD12a a g (todas com o fator estabelecido e o `amr` de agora) passam a aceitar; nenhuma passa no vazio. TAD08 e TAD09 continuam pelo `amr` antigo das fixtures de ataque. Confere.
+- Prova 55: com o relógio de 30 dias, falham TAD11b, TAD11f e TAD13a a c; as de mais de um fator e a sem verificado continuam recusando. A linha `           privado.relogio_dos_fatores(auth.uid()),` precisa ser casada com `^...$`, como os `sed` das Provas 38 a 49, porque `public.meu_relogio_de_fatores()` usa a mesma chamada no mesmo arquivo; com âncora, confere.
+- Prova 56: sem o `create trigger`, TAD14a a f não acham os efeitos (todas com `count(*) > 0`), e TAD14g, do tique, continua. Confere.
+- As provas antigas: Provas 25 e 30 não alcançam a migração 2 (o aviso novo não chama `avisar_seguranca_da_conta`); Provas 47 e 48 não alcançam o aviso novo, que só copia o modelo de 20261219100500; Prova 10 não alcança a trilha do gatilho (insere direto em `public.auditoria`); Prova 38 com ENT05a e ENT05b reautenticadas continua falhando exatamente ENT05a a ENT05c (simulado com `(select auth.uid())` no lugar da guarda, `provar-regressao.sh:871`). Confere.
+- O ajuste de `entrada.sql:131`: necessário e certo. O insert está sob `\if :ent_tem_aviso`; com o gatilho, a dona ganharia um e-mail `conta.seguranca` `pendente` com `pessoa_afetada` dela (ENT03c conta exatamente um, linhas 164 a 167), e o e-mail novo ainda entraria na janela de `avisar_seguranca_da_conta`. Gravar com `session_replication_role` em `replica` e voltar a `origin` funciona como dono do ensaio (o stub não tem chave estrangeira que o `replica` desligaria).
+
+### 6. Parecer sobre o resíduo aceito
+
+O resíduo escrito é: quem tem o cookie, com a sessão viva, passa 24 horas depois de deixar o conjunto só com o fator dele (linha 9, verificar F2 e remover F1; linha 11, a conta sem fator), detectado pelo aviso à pessoa e aos administradores.
+
+- **A detecção hoje não é confiável.** O e-mail sai pelo modelo `aviso_conta_email`, que a própria sessão roubada reescreve sem reautenticação (R0021-37); o aviso no app tem texto fixo, mas nenhuma tela mostra `notificacoes_app` (nenhum `.tsx` em `app/` ou `components/` as lê; o sino é da PEND-273) e a sessão da dona pode marcar as dela como lidas (`grant update (lida_em)`, `20261205120900`, linha 80). Na instalação com uma administradora só, ninguém mais recebe nada. A janela de 10 minutos, por outro lado, está certa: só conta e-mails deste aviso que não nasceram suprimidos, então o primeiro de cada rajada sempre sai, e quem tem o cookie não a consome antes (todo e-mail deste aviso é ele mesmo um aviso). O atacante não muda o endereço (`double_confirm_changes`).
+- **A reação escrita não tira quem tem o cookie** (R0021-39): encerrar as sessões e redefinir o segundo fator deixa a senha que ele trocou; ele entra de novo em `aal1`, a conta sem fator aceita o cadastro dele, e o ciclo recomeça.
+- **Parecer:** com R0021-37 e R0021-39 corrigidos (o e-mail de segurança com texto que a sessão não altera, e a reação completa no RB-15 com a senha), o resíduo é **aceitável para N3**: o caminho exige manter a sessão viva por mais de 24 horas, gera um e-mail que a pessoa e os outros administradores recebem no começo e que quem tem o cookie não suprime, e deixa trilha. Sem eles, **não é aceitável**: é o atraso sem detecção do R0021-31, agora silencioso também no caso padrão. Duas condições a mais, para antes do release e não do G1: a PEND-295 (limite de sessão) decidida, porque é ela que põe teto nas 24 horas para quem não troca a senha; e a PEND-294 decidida com a recomendação de MFA obrigatório para o administrador por padrão, porque a linha 11 (conta sem fator) é o caminho mais barato e o padrão de instalação.
+- **A confirmação por link no e-mail antes de o conjunto novo valer** fecharia o resíduo de vez: quem tem o cookie não controla a caixa de correio (`double_confirm_changes`), e a impressão nova só passaria a contar depois do clique. O custo é um fluxo novo (token de confirmação por pessoa e impressão, tela de confirmação, expiração, e o cadastro legítimo pela TELA-007 passa a pedir o clique). Não a exijo para o G1 se R0021-37 e R0021-39 entrarem; recomendo registrá-la como alternativa na questão 4 da seção 14, para o Product Owner, se ele não quiser depender da leitura do e-mail.
+
+### 7. Achados novos
+
+#### R0021-37 (alta): o aviso que sustenta o resíduo é neutralizável pela própria sessão
+
+Evidência:
+
+- O e-mail do aviso novo sai pelo modelo `aviso_conta_email` (RF-D25, spec linha 183, "no modelo de `privado.avisar_desbloqueio_do_segundo_fator`", que lê o modelo em `20261219100500`, linhas 65 a 75, e só cai no texto de fábrica quando o assunto ou o corpo renderizados ficam vazios).
+- `public.salvar_modelo_mensagem` (`20261214100100_cria_rpcs_de_notificacoes_e_saida.sql`, linhas 321 a 342; última definição) só exige `privado.entrar_na_administracao`: administrador ativo com MFA satisfeito, sem reautenticação, e MFA satisfeito em `aal1` quando a instalação não o exige do papel (o padrão). `privado.modelo_invalido` (`20261216100000`, linhas 52 a 95) não exige `{{aviso.titulo}}` nem `{{aviso.texto}}` em `aviso_conta_email` (só exige `link` nos `conta_*`). Assunto "FeedSM" e corpo "Mensagem automática do FeedSM." passam e esvaziam todos os avisos de segurança: este, o do desbloqueio e o de `avisar_seguranca_da_conta`.
+- O aviso no app não tem tela (nenhum componente lê `notificacoes_app`) e a sessão marca `lida_em` das próprias.
+- Caminho silencioso no padrão (conta privilegiada sem fator, `instalacao.mfa_obrigatorio_papeis` vazio): salvar o modelo neutro; cadastrar e verificar o próprio TOTP em `aal1` (permitido sem fator verificado, `mfa.go:130`); renovar o token por 24 horas; conceder `administrador` a uma conta própria; restaurar o modelo (`restaurar_modelo_mensagem`). Só fica a trilha, que ninguém é avisado de ler. Na linha 9, igual, com a dona perdendo o `aal2` quando F1 é removido.
+
+Correção proposta: o e-mail dos avisos de segurança não depende de texto que a administração edita. Duas formas, a escolher na emenda:
+
+- assunto e corpo fixos em `privado.avisar_mudanca_de_fatores` (como o aviso no app), sem ler `modelos_mensagem`; e a mesma regra registrada como pendência para `avisar_seguranca_da_conta` e para o aviso do desbloqueio (sem recriá-las nesta spec: as Provas 25, 30, 47 e 48 removem as migrações delas);
+- ou `aviso_conta_email` passa a exigir `{{aviso.titulo}}` e `{{aviso.texto}}` nas duas portas da spec 0014 (`lib/dominio/notificacoes/modelos.ts` e `privado.modelo_invalido`, com fixture em `tests/fixtures/saida-casos.json`), o que vale também para o dono pelo gatilho `trg_modelos_mensagem_conferir`; R10: o modelo atual de fábrica já tem as duas, e a migração confere a linha gravada.
+
+Nas duas, a tabela de ataques da seção 9 ganha as operações da sessão **fora do Auth** que alcançam o sinal (salvar e restaurar modelo, marcar como lida), com o resultado; TAD nova: com o modelo salvo pela administração sem as variáveis, o e-mail de `fatores_mudaram` sai com o texto do aviso; e o resíduo escrito na seção 9 e na P-329 deixa de contar o aviso no app como detecção enquanto não houver tela (PEND-273).
+
+#### R0021-38 (média): o gatilho em `auth.mfa_factors` pode esperar trava e recusar a operação do Auth
+
+Evidência:
+
+- RF-D25 (spec linha 181): "O gatilho **nunca recusa a operação do Auth**", por blocos `exception when others`. Em PL/pgSQL, `others` não pega `query_canceled` (57014) nem `assert_failure`: um `statement_timeout` durante o gatilho cancela a operação do Auth (cadastro, `verify` do primeiro código, remoção).
+- O aviso, "no modelo" do desbloqueio, trava a linha do perfil com `for update` para serializar duas chamadas (`20261219100500`, linha 55; spec linha 183: "ficam em série pela linha do perfil"). Dentro do gatilho, isso faz o `verify` e o `unenroll` do Auth **esperarem** qualquer transação que segure a linha de `public.perfis` da pessoa (uma RPC da administração sobre ela, a etapa do tique que avisa a mesma pessoa), com o `statement_timeout` do papel do Auth (a verificar) como único limite. O AGENTS.md já registra a regra para o limite de e-mail: trava no caminho de envio nunca espera (`pg_try_advisory_xact_lock` por até 1 s).
+- A etapa `fatores` do tique grava a mesma linha de `privado.fatores_conhecidos` que o gatilho; sem `skip locked`, uma passada longa segura o `verify` do Auth.
+
+Correção proposta: o gatilho só grava o relógio e a trilha (sem nenhuma trava além da própria linha de `privado.fatores_conhecidos`) e deixa `avisado_em` antes de `mudou_em`; o aviso sai pela etapa `fatores` do tique, que já é a rede escrita na spec (o atraso é de uma passada). Se o aviso continuar no gatilho, ele usa `for update nowait` ou `pg_try_advisory_xact_lock` sem espera, e, sem a trava, deixa para o tique. A etapa do tique lê com `for update skip locked`. A frase "nunca recusa" vira "não recusa por erro dele, e não espera trava", com o `statement_timeout` do papel do Auth no CT-D13. TAD14 ganha: com a linha do perfil travada por outra conexão (`dblink`, como LIM14 e PRV11, com `lock_timeout`), o insert em `auth.mfa_factors` termina e o aviso fica para o tique.
+
+#### R0021-39 (média): quem tem o cookie troca a senha, derruba as outras sessões da dona e sobrevive à reação
+
+Evidência:
+
+- `supabase/config.jsonc`, linhas 268 a 271: `secure_password_change` falso e `require_current_password` comentado. No GoTrue, `UserUpdate` aceita a senha nova numa sessão em `aal2` sem a atual e sem código (`user.go:106`, `:154` a `:185`), e `UpdatePassword` chama `LogoutAllExceptMe` (`models/user.go:519` a `525`): as sessões da dona caem, a de quem tem o cookie fica. O FeedSM não avisa troca de senha (só há gatilho em `auth.users` para o e-mail, `trg_auth_users_sincronizar_email`), e o aviso do Auth (`password_changed`) está comentado.
+- A tabela (linha 16) só diz que a senha nova dá login em `aal1`. O resíduo (spec linha 370) e o RB-15 (seção 12) mandam reagir com "encerrar as sessões e redefinir o segundo fator": depois disso, quem tem o cookie entra com a senha, a conta sem fator aceita o cadastro dele em `aal1`, e as 24 horas recomeçam, com a dona sem conseguir entrar (a senha dela não vale) e sem entender por quê.
+
+Correção proposta: a linha 16 com o efeito real (as outras sessões caem; a senha fica com quem tem o cookie; sem aviso); a reação do resíduo e do RB-15 com a ordem completa: a dona redefine a senha pelo link do e-mail ("Esqueci minha senha"; a sessão de recuperação também chama `LogoutAllExceptMe`), outra administradora encerra as sessões e redefine o segundo fator, e a dona cadastra o fator antes de qualquer outra coisa. E uma pendência com dono, antes do release: ligar `require_current_password` (a sessão de recuperação fica isenta, `!session.IsRecovery()`), conferindo que `/trocar-senha` manda a senha atual e que o convite e o aceite não quebram (spec 0019), ou um aviso de troca de senha (gatilho em `auth.users` na coluna da senha, como o do e-mail, ou o `password_changed` do Auth).
+
+#### R0021-40 (baixa): a tabela fechada tem células imprecisas e linhas faltando
+
+Evidência: seção 3 acima. Linha 10 (spec linha 359): o F2 não verificado sai pelo próximo `verify` da dona (`DeleteUnverifiedFactors`, `mfa.go:802`) ou pela limpeza do Auth (`DeleteExpiredFactors`, em todo `enroll` de qualquer pessoa, 5 minutos sem desafio), não só pela redefinição; cada saída zera o relógio, e o cadastro repetido mantém a dona bloqueada. Faltam as linhas do token de renovação roubado, da sessão nova por senha vazada, de `reauthenticate`, do link de recuperação, das identidades, dos tipos de fator desligados (`phone`, WebAuthn, códigos de recuperação), da remoção pela API de administração e das operações fora do Auth (R0021-37).
+
+Correção: corrigir a linha 10 (com o bloqueio repetido como efeito de disponibilidade aceito, sob o aviso) e acrescentar as linhas, cada uma com o resultado; o CT-D13 ganha a conferência de que os códigos de recuperação, o `phone` e o WebAuthn estão desligados no projeto.
+
+#### R0021-41 (baixa): a parte 3 (o `amr`) é barreira e não tem prova
+
+Evidência: spec linha 140 ("não prova nada sozinho") e seção 6 (nenhuma das Provas 50 a 56 tira a linha `select privado.reautenticacao_recente_em(auth.jwt() -> 'amr', now())`). Pela linha 13 da tabela, quem tem um token de acesso antigo de S1, sem o de renovação, passa nas partes 1 e 2 depois de a dona reconfirmar em S1, e só o `amr` antigo o barra. TAD10a só chama a função com a sessão viva válida, e uma sabotagem da linha passaria no ensaio.
+
+Correção: reescrever a frase (a parte 3 barra o token de acesso antigo da mesma sessão); TAD nova com a sessão viva de agora e o `amr` de 2 horas atrás; Prova 57 que troca a primeira linha de `privado.reautenticacao_recente()` por `  select true` e espera exatamente TAD10a e a TAD nova; a linha da tabela fica com o resultado.
+
+#### R0021-42 (baixa): o horário da linha `totp` vem do relógio do Auth e a guarda não tem limite superior
+
+Evidência: `AddClaimToSession` grava `updated_at` com `time.Now()` do servidor do Auth (`internal/models/amr.go:31`); a spec diz "o horário é do banco do Auth, sem a tolerância à frente do JWT" (linha 167) e confere só `updated_at` depois de `now() - 600 s`.
+
+Correção: `updated_at` entre `now() - 600 s` e `now() + 60 s` (fora disso, falso), a frase corrigida, uma fixture com a linha no futuro (TAD12h ou nova); e, no RB, que a sonda inversa do refresh e o comportamento de `AddClaimToSession` se conferem a cada versão do Auth.
+
+#### R0021-43 (baixa): a ordem da carga inicial e do gatilho
+
+Evidência: RF-D25 (spec linhas 181 e 185) não diz se o gatilho é criado antes ou depois da carga na migração 2. Com a carga antes, a operação do Auth que confirma entre a leitura e o `create trigger` não é registrada (falha fechada até o tique, sem aviso dessa mudança).
+
+Correção: "o `create trigger` vem antes da carga inicial"; a carga usa `on conflict do nothing` para não sobrescrever a linha que o gatilho já gravou.
+
+#### R0021-44 (baixa, documentação): o controle não acompanhou todos os textos novos
+
+Evidência: a spec marca "(texto novo, segunda emenda)" em P-303, P-314, P-323, PEND-271, PEND-274, PEND-275 e PEND-293. Em `docs/00-controle/lacunas-e-premissas.md`, P-303, P-314 e P-323 (linhas 260, 271 e 280) só remetem à reconferência; em `pendencias.md`, PEND-271, 274 e 275 (linhas 235, 238 e 239) não falam da sessão viva, de `auth.mfa_amr_claims`, do gatilho nem das Provas 54 a 56, e a PEND-293 (linha 231) ainda diz "mais de um fator TOTP verificado", não "verificado ou não, de qualquer tipo" (P-333).
+
+Correção (do controle): as mesmas remissões "texto revisto pela segunda emenda: vale a redação da spec 0021" nessas sete linhas, e a linha do G5 com esta conferência.
+
+### 8. O que precisa entrar antes do G1
+
+- R0021-37, R0021-38 e R0021-39 no texto da spec (RF-D25, seção 9: tabela, resíduos e reação; seção 12: RB-15; CT-D13; TAD14 e a TAD do modelo; P-329, P-332 e uma pendência da senha), em emenda curta que eu confiro só nesses pontos.
+- R0021-40 a R0021-43 na mesma emenda ou como pendência com dono antes do código da migração 2; R0021-44 com o controle.
