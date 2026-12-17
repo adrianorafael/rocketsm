@@ -24,7 +24,7 @@ function classes(tipo: Comum['tipo'], largo: boolean | undefined, className: str
 
 export function Botao({
   tipo, icone, largo, children, className, carregando, desabilitado, type = 'button', ...resto
-}: Comum & { carregando?: boolean; desabilitado?: boolean; type?: 'button' | 'submit'; name?: string; value?: string; formAction?: string; onClick?: () => void; autoFocus?: boolean; id?: string; 'aria-describedby'?: string }) {
+}: Comum & { carregando?: boolean; desabilitado?: boolean; type?: 'button' | 'submit'; name?: string; value?: string; formAction?: string; form?: string; onClick?: () => void; autoFocus?: boolean; id?: string; 'aria-describedby'?: string }) {
   const inerte = carregando || desabilitado;
   return (
     <button

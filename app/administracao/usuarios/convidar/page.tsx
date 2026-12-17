@@ -10,13 +10,17 @@ import type { Metadata } from 'next';
 import { gruposParaATela } from '@/lib/casos-de-uso/administracao/telas';
 import { rota } from '@/lib/rotas';
 import { FormularioDeConvite } from '@/components/administracao/formulario-de-convite';
+import { Faixa } from '@/components/ui/faixa';
 import { Migalhas } from '@/components/ui/migalhas';
 import { sessaoDaAdministracao } from '../../_sessao';
 
 export const metadata: Metadata = { title: 'Convidar usuário | Administração | FeedSM' };
 
-export default async function ConvidarUsuario() {
+type Busca = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function ConvidarUsuario({ searchParams }: { searchParams: Busca }) {
   const { contexto } = await sessaoDaAdministracao();
+  const { reconfirmado } = await searchParams;
   const [estrutura, grupos] = await Promise.all([
     contexto.dados.administracao.listarEstrutura().catch(() => null), gruposParaATela(contexto),
   ]);
@@ -28,6 +32,7 @@ export default async function ConvidarUsuario() {
         <h1 className="t-titulo-2" tabIndex={-1}>Convidar usuário</h1>
         <p className="t-corpo-g text-texto-secundario">A pessoa recebe um e-mail com um link de uso único para definir a própria senha.</p>
       </div>
+      {(Array.isArray(reconfirmado) ? reconfirmado[0] : reconfirmado) === '1' ? <Faixa tom="sucesso">Código confirmado. Refaça a alteração.</Faixa> : null}
       <FormularioDeConvite departamentos={departamentos} grupos={grupos.filter((g) => g.ativo).map((g) => ({ id: g.id, nome: g.nome }))} />
     </>
   );

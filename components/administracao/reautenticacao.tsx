@@ -31,15 +31,28 @@ type Acao<T> = (anterior: unknown, formulario: FormData) => Promise<EstadoDaAcao
  * @param aoTerminar - Recebe o estado final (sucesso ou recusa que não é a do código).
  * @param volta - A tela atual, para o link de reserva.
  */
-export function useAcaoReautenticada<T>(acao: Acao<T>, aoTerminar: (estado: EstadoDaAcaoDeRegistro<T>) => void, volta: string) {
+export function useAcaoReautenticada<T>(
+  acao: Acao<T>, aoTerminar: (estado: EstadoDaAcaoDeRegistro<T>) => void, volta: string,
+  pedeCodigo?: (valor: T) => boolean,
+) {
   const [pendente, iniciar] = useTransition();
   const [aberto, setAberto] = useState(false);
   const [erroFinal, setErroFinal] = useState<string | null>(null);
   const montar = useRef<(() => FormData) | null>(null);
   const terminar = useRef(aoTerminar);
-  useEffect(() => { terminar.current = aoTerminar; });
+  const parcial = useRef(pedeCodigo);
+  useEffect(() => { terminar.current = aoTerminar; parcial.current = pedeCodigo; });
 
   const tratar = useCallback((e: EstadoDaAcaoDeRegistro<T>, reenvio: boolean) => {
+    // Resposta parcial (a ficha gravou uma parte e a seguinte pediu o código):
+    // o formulário adota o que gravou antes, e o reenvio sai do estado novo.
+    if (e.ok && parcial.current?.(e.valor)) {
+      terminar.current(e);
+      if (reenvio) { setErroFinal(NAO_FOI_POSSIVEL_CONFIRMAR); return; }
+      setErroFinal(null);
+      setAberto(true);
+      return;
+    }
     if (!e.ok && e.reautenticacao === 'codigo') {
       if (reenvio) { setErroFinal(NAO_FOI_POSSIVEL_CONFIRMAR); return; }
       setErroFinal(null);
