@@ -13,8 +13,8 @@
 // conta, o convite com e-mail repetido e o envio, o "Reenviar convite" de
 // administrador pela lista, a sonda do 404 (agente e auditora, a trilha uma
 // vez por requisição), a TELA-002 em modo reconfirmar e o "Sair" da moldura.
-import { BRUNO, JULIANA, PATRICIA, RAFAEL, RENATA, TIAGO } from './administracao-falso.mjs';
-import { CODIGO_TOTP_E2E } from './supabase-falso.mjs';
+import { BRUNO, JULIANA, PATRICIA, RAFAEL, RENATA, SERGIO, TIAGO } from './administracao-falso.mjs';
+import { CODIGO_TOTP_E2E, USUARIO } from './supabase-falso.mjs';
 
 const agoraS = () => Math.floor(Date.now() / 1000);
 
@@ -109,6 +109,27 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   const ir = (caminho) => page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
   const juliana = () => supabase.pessoaDaAdministracao(JULIANA);
   const salvar = () => page.getByRole('button', { name: 'Salvar alterações' }).click();
+
+  // "Voltar" no diálogo do código não grava nada.
+  const dialogo = page.getByRole('dialog', { name: 'Confirme que é você' });
+  await dialogo.getByRole('button', { name: 'Voltar' }).click();
+  await page.waitForTimeout(300);
+  conferir(!(await dialogo.isVisible()) && !juliana().papeis.includes('administrador'), `${v}: "Voltar" no diálogo do código não grava`);
+  // O segundo reautenticacao_exigida (o código não renovou a sessão) mostra o erro sem reabrir o diálogo.
+  const pedirDeNovo = async () => {
+    await salvar();
+    await page.getByRole('button', { name: 'Dar o papel' }).click();
+    await page.getByLabel('Código de verificação').waitFor({ timeout: 5000 }).catch(() => {});
+  };
+  await pedirDeNovo();
+  supabase.naoRenovarTotp(true);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Não foi possível confirmar agora. Entre de novo para continuar.')), `${v}: o segundo pedido do código mostra o erro`);
+  conferir(!(await page.getByLabel('Código de verificação').isVisible()) && !juliana().papeis.includes('administrador'), `${v}: o segundo pedido não reabre o código nem grava`);
+  supabase.naoRenovarTotp(false);
+  await dialogo.getByRole('button', { name: 'Voltar' }).click();
+  await pedirDeNovo();
 
   // O diálogo aberto pela parte comum: "Confirme que é você" com o código certo grava e não pede de novo.
   await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
@@ -240,6 +261,19 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(/\/administracao\/usuarios\?reconfirmado=1/.test(antiga.page.url()), `${v}: TELA-002 volta com reconfirmado=1 (${antiga.page.url()})`);
   conferir(await visivel(antiga.page.getByText('Código confirmado. Refaça a alteração.')), `${v}: a faixa do código confirmado`);
   await antiga.contexto.close();
+  // aal1 sem MFA exigido e com fator verificado também desenha o formulário (R0021-03); "Voltar sem confirmar" vai à volta.
+  const sergio = await abrirComo(navegador, supabase, variante, APP, SERGIO, 'aal1', 'password', agoraS() - 60);
+  await sergio.page.goto(`${APP}${reconfirmar}`, { waitUntil: 'load' });
+  conferir(await visivel(sergio.page.getByRole('heading', { level: 1, name: 'Confirme que é você' })), `${v}: TELA-002 em aal1 sem MFA exigido desenha o formulário`);
+  await sergio.page.getByRole('link', { name: 'Voltar sem confirmar' }).click();
+  await sergio.page.waitForURL((u) => !u.pathname.startsWith('/confirmar-segundo-fator'), { timeout: 10000 }).catch(() => {});
+  conferir(new URL(sergio.page.url()).pathname === volta && !/reconfirmado/.test(sergio.page.url()), `${v}: "Voltar sem confirmar" vai à volta (${sergio.page.url()})`);
+  await sergio.contexto.close();
+  // Sem fator: o modo reconfirmar manda ao cadastro, com a volta.
+  const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO, 'aal1', 'password', agoraS() - 60);
+  await carla.page.goto(`${APP}${reconfirmar}`, { waitUntil: 'load' });
+  conferir(new URL(carla.page.url()).pathname === '/configurar-segundo-fator', `${v}: TELA-002 sem fator vai ao cadastro (${carla.page.url()})`);
+  await carla.contexto.close();
 
   // Bruno: o conjunto de fatores mudou há 1 hora; a mensagem com a data, sem o diálogo do código.
   const bruno = await abrirComo(navegador, supabase, variante, APP, BRUNO, 'aal2', 'totp', agoraS());

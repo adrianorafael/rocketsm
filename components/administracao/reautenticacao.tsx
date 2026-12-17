@@ -30,10 +30,13 @@ type Acao<T> = (anterior: unknown, formulario: FormData) => Promise<EstadoDaAcao
  * @param acao - A Server Action (assinatura de `useActionState`).
  * @param aoTerminar - Recebe o estado final (sucesso ou recusa que não é a do código).
  * @param volta - A tela atual, para o link de reserva.
+ * @param pedeCodigo - Diz se uma resposta `ok` é parcial e ainda pede o código.
+ * @param aoDesistir - Chamado quando a pessoa fecha o diálogo sem confirmar (desfaz confirmações já dadas).
  */
 export function useAcaoReautenticada<T>(
   acao: Acao<T>, aoTerminar: (estado: EstadoDaAcaoDeRegistro<T>) => void, volta: string,
   pedeCodigo?: (valor: T) => boolean,
+  aoDesistir?: () => void,
 ) {
   const [pendente, iniciar] = useTransition();
   const [aberto, setAberto] = useState(false);
@@ -41,7 +44,8 @@ export function useAcaoReautenticada<T>(
   const montar = useRef<(() => FormData) | null>(null);
   const terminar = useRef(aoTerminar);
   const parcial = useRef(pedeCodigo);
-  useEffect(() => { terminar.current = aoTerminar; parcial.current = pedeCodigo; });
+  const desistir = useRef(aoDesistir);
+  useEffect(() => { terminar.current = aoTerminar; parcial.current = pedeCodigo; desistir.current = aoDesistir; });
 
   const tratar = useCallback((e: EstadoDaAcaoDeRegistro<T>, reenvio: boolean) => {
     // Resposta parcial (a ficha gravou uma parte e a seguinte pediu o código):
@@ -77,7 +81,7 @@ export function useAcaoReautenticada<T>(
   const dialogo = (
     <DialogoDeReconfirmacao
       aberto={aberto} ocupado={pendente} erroFinal={erroFinal} volta={volta}
-      aoFechar={() => { setAberto(false); setErroFinal(null); }} aoConfirmar={reenviar}
+      aoFechar={() => { setAberto(false); setErroFinal(null); desistir.current?.(); }} aoConfirmar={reenviar}
     />
   );
   return { executar, pendente, dialogo };

@@ -189,7 +189,10 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
       aoSujar(false);
     }
     if (v.gravadas.dados || v.gravadas.papeis || v.gravadas.email) aoSalvar();
-  }, volta, (v: FichaSalva) => v.recusa?.reautenticacao === 'codigo');
+  }, volta, (v: FichaSalva) => v.recusa?.reautenticacao === 'codigo', () => {
+    // "Voltar" no diálogo do código desfaz a confirmação do papel: o próximo salvar pergunta de novo.
+    confirmado.current = false;
+  });
 
   useEffect(() => { aoOcupar(acao.pendente); }, [acao.pendente, aoOcupar]);
 

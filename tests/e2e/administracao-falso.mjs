@@ -14,6 +14,8 @@ export const RAFAEL = 'e2e00000-0000-4000-8000-000000000012';
 export const PATRICIA = 'e2e00000-0000-4000-8000-000000000013';
 export const JULIANA = 'e2e00000-0000-4000-8000-000000000020';
 export const TIAGO = 'e2e00000-0000-4000-8000-000000000021';
+/** Fator verificado sem MFA exigido: a TELA-002 em modo reconfirmar desenha o formulário em aal1 (R0021-03). */
+export const SERGIO = 'e2e00000-0000-4000-8000-000000000014';
 const DESATIVADO = 'e2e00000-0000-4000-8000-000000000022';
 const ANONIMIZADO = 'e2e00000-0000-4000-8000-000000000023';
 const CONVIDADO_COM_CONTA = 'e2e00000-0000-4000-8000-000000000024';
@@ -28,6 +30,7 @@ export function pessoasDaAdministracao(agora = Date.now()) {
     [BRUNO]: { email: 'bruno\u0040e2e.invalid', perfil: { nome: 'Bruno Alves', nome_exibicao: null }, mfa: true, fator: true, fatorDesde: new Date(agora - HORA).toISOString(), origem: 'manual', papeis: ['solicitante', 'administrador'] },
     [RAFAEL]: { email: 'rafael\u0040e2e.invalid', perfil: { nome: 'Rafael Souza', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', papeis: ['solicitante', 'agente'] },
     [PATRICIA]: { email: 'patricia\u0040e2e.invalid', perfil: { nome: 'Patrícia Lima', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', papeis: ['solicitante', 'auditor'] },
+    [SERGIO]: { email: 'sergio\u0040e2e.invalid', perfil: { nome: 'Sérgio Prado', nome_exibicao: null }, mfa: false, fator: true, fatorDesde: new Date(agora - 30 * DIA).toISOString(), origem: 'manual', papeis: ['solicitante'] },
   };
 }
 

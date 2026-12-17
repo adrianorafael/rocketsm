@@ -50,11 +50,12 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
       router.push(rota('administracao.usuarios'));
       return;
     }
+    confirmado.current = false;
     setCampos(e.campos ?? {});
     setExistente(e.existente ?? null);
     if (e.campos?.email) { setMensagem(null); email.current?.focus(); return; }
     setMensagem(mensagemDaRecusa(e));
-  }, volta);
+  }, volta, undefined, () => { confirmado.current = false; });
 
   function enviar() {
     setMensagem(null);
