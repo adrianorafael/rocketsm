@@ -83,6 +83,12 @@ export type Identidade = {
   recuperacaoEm: number | null;
   /** Horário do método `invite` no `amr` (spec 0019, RF-G03; a verificar, PEND-212 proposta). */
   conviteEm: number | null;
+  /**
+   * Horário do método `totp` no `amr` (spec 0021, RF-D20): a pré-conferência
+   * da reautenticação na Server Action. Não é a barreira: o banco confere a
+   * sessão viva e o fator estabelecido (RF-D23).
+   */
+  segundoFatorEm: number | null;
 };
 
 /**
@@ -140,6 +146,7 @@ export async function lerIdentidade(cliente: ClienteAuth): Promise<Identidade | 
       metodos: metodosDoClaim(data.claims.amr),
       recuperacaoEm: recuperacaoDoClaim(data.claims.amr),
       conviteEm: horarioDoMetodo(data.claims.amr, 'invite'),
+      segundoFatorEm: horarioDoMetodo(data.claims.amr, 'totp'),
     };
   } catch {
     // Token ilegível, JWKS fora do ar: sem sessão, nunca com uma sessão suposta.
@@ -334,6 +341,55 @@ export async function listarFatores(cliente: ClienteAuth): Promise<FatoresDaCont
 /** Remove um fator (o não verificado de um cadastro abandonado). */
 export function removerFator(cliente: ClienteAuth, fatorId: string): Promise<ResultadoAuth> {
   return chamar(() => cliente.auth.mfa.unenroll({ factorId: fatorId }));
+}
+
+/** Um item da lista crua dos fatores, só com o que a regra do fator lê (spec 0021, R0021-36). */
+export type FatorCru = { factor_type: string; status: string };
+
+/**
+ * A lista crua dos fatores de quem está na sessão (`listFactors().all`:
+ * todos, de qualquer tipo e situação), para `motivoDoFator` (spec 0021,
+ * RF-D20). Falha do Auth nunca vira lista vazia, que diria "cadastre a
+ * verificação em duas etapas" a quem tem fator (R0021-33).
+ *
+ * @throws FalhaDeDependencia quando o Auth falha ou devolve sem a lista.
+ */
+export async function listarFatoresCrus(cliente: ClienteAuth): Promise<readonly FatorCru[]> {
+  let resposta: Awaited<ReturnType<ClienteAuth['auth']['mfa']['listFactors']>>;
+  try {
+    resposta = await cliente.auth.mfa.listFactors();
+  } catch (causa) {
+    throw new FalhaDeDependencia('auth', causa);
+  }
+  if (resposta.error || !resposta.data || !Array.isArray(resposta.data.all)) throw new FalhaDeDependencia('auth', resposta.error ?? undefined);
+  // O formato inesperado de um item fica para motivoDoFator, que falha fechado.
+  return resposta.data.all.map((f) => ({ factor_type: f.factor_type, status: f.status }));
+}
+
+const RelogioDosFatores = z.strictObject({ mudou_em: z.string().nullable() });
+
+/**
+ * O relógio do conjunto de fatores da própria sessão
+ * (`public.meu_relogio_de_fatores()`, spec 0021, RF-D23): quando o conjunto
+ * mudou pela última vez, ou null (sem registro, ou divergente: recente).
+ *
+ * @returns O instante, em segundos desde 1970, ou null.
+ * @throws FalhaDeDependencia quando o banco falha ou responde fora do formato.
+ */
+export async function lerRelogioDosFatores(cliente: ClienteAuth): Promise<number | null> {
+  let resposta: { data: unknown; error: unknown };
+  try {
+    resposta = await cliente.rpc('meu_relogio_de_fatores');
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (resposta.error) throw new FalhaDeDependencia('banco', resposta.error);
+  const r = RelogioDosFatores.safeParse(resposta.data);
+  if (!r.success) throw new FalhaDeDependencia('banco', r.error);
+  if (r.data.mudou_em === null) return null;
+  const ms = Date.parse(r.data.mudou_em);
+  if (!Number.isFinite(ms)) throw new FalhaDeDependencia('banco');
+  return Math.floor(ms / 1000);
 }
 
 /** O que a tela mostra de um cadastro novo. Nunca vai ao log (SD-080). */

@@ -58,6 +58,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       verificarCodigoTotp: (codigo: string) => autenticacao.verificarCodigoTotp(cliente, codigo),
       listarFatores: () => autenticacao.listarFatores(cliente),
       removerFator: (fatorId: string) => autenticacao.removerFator(cliente, fatorId),
+      listarFatoresCrus: () => autenticacao.listarFatoresCrus(cliente),
+      lerRelogioDosFatores: () => autenticacao.lerRelogioDosFatores(cliente),
       cadastrarFatorTotp: (nome: string) => autenticacao.cadastrarFatorTotp(cliente, nome),
       verificarCodigoDoFator: (fatorId: string, codigo: string) => autenticacao.verificarCodigoDoFator(cliente, fatorId, codigo),
       lerMeuConvite: () => autenticacao.lerMeuConvite(cliente),
@@ -241,6 +243,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       matrizDeAcessos: () => administracao.matrizDeAcessos(cliente),
       contagemPorPapel: () => administracao.contagemPorPapel(cliente),
       explicarAcesso: (pessoaId: string, numero: string) => administracao.explicarAcesso(cliente, pessoaId, numero),
+      contarPessoasPorEstado: () => administracao.contarPessoasPorEstado(cliente),
+      ultimosAcessosDeUsuarios: (usuarios: readonly string[], convites: readonly number[]) =>
+        administracao.ultimosAcessosDeUsuarios(cliente, usuarios, convites),
+      lerAcessoDeUsuario: (id: string) => administracao.lerAcessoDeUsuario(cliente, id),
     },
     // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
     configuracao: {

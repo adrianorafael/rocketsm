@@ -16,6 +16,7 @@
  */
 import 'server-only';
 import { z } from 'zod';
+import { TRADUCOES_DA_REAUTENTICACAO } from './administracao';
 import { type CodigoDeErro, ErroDeDominio, falha, FalhaDeDependencia, type Resultado, sucesso } from '@/lib/dominio/erros';
 import {
   ErroDeBloqueio, EsquemaDaExportacao, type EstadoDeAtendimento, type Exportacao, MENSAGENS_DO_TITULAR as M,
@@ -143,6 +144,8 @@ export async function anonimizarTitular(cliente: ClienteLgpd, a: Anonimizacao, i
   const t = responder(r, {
     '22023': { codigo: 'entrada_invalida', mensagem: M.confirmacaoNaoConfere },
     '23514': { codigo: 'regra_violada', mensagem: M.jaAnonimizado },
+    // Spec 0021 (RF-D20, RF-D23): titular com papel privilegiado pede a reautenticação no banco.
+    ...TRADUCOES_DA_REAUTENTICACAO,
   });
   if (!t.ok) return t;
   return sucesso({ pseudonimo: formato(z.object({ pseudonimo: z.string() }), t.valor).pseudonimo });

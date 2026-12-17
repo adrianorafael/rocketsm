@@ -96,4 +96,26 @@ export const MENSAGENS_DE_ADMINISTRACAO = {
     return partes.length === 0 ? null : `${partes.join('; ')}.`;
   },
   conviteNaoLiberado: 'Escolha convites da importação para liberar.',
+  // Spec 0021 (RF-D20): a reautenticação das ações que dão ou tiram conta privilegiada.
+  reautenticacaoSemFator:
+    'Para esta ação, cadastre a verificação em duas etapas na sua conta. Depois do cadastro, estas ações ficam liberadas em 24 horas.',
+  reautenticacaoFatorRecente: (liberadoEm: string) =>
+    `Os fatores da verificação em duas etapas da sua conta mudaram há pouco. As ações que dão ou tiram acesso de administração ficam liberadas em ${liberadoEm}.`,
+  reautenticacaoFatorRecenteSemData:
+    'Os fatores da verificação em duas etapas da sua conta mudaram há pouco. As ações que dão ou tiram acesso de administração ficam liberadas 24 horas depois da última mudança.',
+  reautenticacaoMaisDeUmFator:
+    'A sua conta tem mais de um fator de verificação, ou um cadastro que não foi concluído. Por segurança, as ações que dão ou tiram acesso de administração ficam bloqueadas. Peça a outra pessoa da administração que redefina o seu segundo fator.',
+  reautenticacaoExigida: 'Para esta ação, confirme o código do segundo fator.',
+  // Spec 0021 (RF-D12): a ficha.
+  nadaASalvar: 'Nada a salvar.',
+  fichaSalva: 'Alterações salvas.',
+  dadosSalvosPapeisNao: (motivo: string) => `Os dados foram salvos. Os papéis não: ${motivo}`,
+  dadosSalvosEmailNao: (motivo: string) => `Os dados foram salvos. O e-mail não: ${motivo}`,
+  papeisSalvosEmailNao: (motivo: string) => `Os papéis foram salvos. O e-mail não: ${motivo}`,
+  dadosEPapeisSalvosEmailNao: (motivo: string) => `Os dados e os papéis foram salvos. O e-mail não: ${motivo}`,
+  /** RF-D18. */
+  emailRepetidoNoCampo: 'Já existe um usuário com este e-mail.',
+  convitePendenteNoCampo: 'Já há um convite pendente para este e-mail. Reenvie ou cancele pela lista de usuários.',
+  conviteEnviado: (nome: string) => `Convite enviado para ${nome}.`,
+  cadastroCriado: (nome: string) => `Cadastro criado para ${nome}.`,
 } as const;

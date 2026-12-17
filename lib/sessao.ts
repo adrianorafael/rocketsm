@@ -58,6 +58,8 @@ export type Sessao = Requisicao & {
   recuperacaoEm: number | null;
   /** Horário do método `invite` no `amr`, ou null (spec 0019, RF-G03). */
   conviteEm: number | null;
+  /** Horário do método `totp` no `amr`, ou null (spec 0021, RF-D20: a pré-conferência da reautenticação). */
+  segundoFatorEm: number | null;
   autorizacao: Autorizacao;
   dados: AcessoDados;
 };
@@ -102,6 +104,7 @@ export async function exigirSessao(exigencia: Exigencia = {}): Promise<Sessao> {
     metodos: identidade.metodos,
     recuperacaoEm: identidade.recuperacaoEm,
     conviteEm: identidade.conviteEm,
+    segundoFatorEm: identidade.segundoFatorEm,
     autorizacao: autorizacao!,
     dados,
   };
