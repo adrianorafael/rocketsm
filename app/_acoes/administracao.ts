@@ -39,6 +39,7 @@ import {
   EsquemaRetirarMembro, EsquemaSalvarDepartamento, EsquemaSalvarGrupo, EsquemaSalvarLocalizacao, EsquemaSalvarUsuario,
   EsquemaTrocarEmail, EsquemaUsuario,
 } from '@/lib/dominio/administracao/entradas';
+import { ErroDeReautenticacao } from '@/lib/casos-de-uso/administracao/reautenticacao';
 import { LIMITES_DA_IMPORTACAO } from '@/lib/dominio/administracao/importacao';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
@@ -77,15 +78,21 @@ async function executar<S extends z.ZodType, T>(
   if (!r.success) return estadoDaValidacao(r.error);
   const contexto: ContextoAdministracao = {
     dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId,
-    papeis: sessao.autorizacao.papeis,
+    papeis: sessao.autorizacao.papeis, segundoFatorEm: sessao.segundoFatorEm,
   };
   try {
-    return estadoDoResultado(await caso(contexto, r.data));
+    return estadoComReautenticacao(await caso(contexto, r.data));
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro('administracao.acao_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return ESTADO_DE_FALHA;
   }
+}
+
+/** O estado da ação com o motivo da reautenticação, quando a recusa foi dela (RF-D20). */
+function estadoComReautenticacao<T>(r: Resultado<T>): EstadoDaAcaoDeRegistro<T> {
+  if (r.ok || !(r.erro instanceof ErroDeReautenticacao)) return estadoDoResultado(r);
+  return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, reautenticacao: r.erro.motivo };
 }
 
 const admin = () => exigirAdministracao(ADMINISTRADOR);

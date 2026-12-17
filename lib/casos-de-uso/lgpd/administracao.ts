@@ -9,6 +9,7 @@ import { ErroDeDominio, falha, type Resultado } from '@/lib/dominio/erros';
 import { MENSAGENS_DE_RETENCAO } from '@/lib/dominio/lgpd/retencao';
 import { type EstadoDeAtendimento, MENSAGENS_DO_TITULAR, validarAnonimizacao, validarAtendimento } from '@/lib/dominio/lgpd/titular';
 import type { ContextoLgpd } from './titular';
+import { refinarRecusa } from '@/lib/casos-de-uso/administracao/reautenticacao';
 
 /** A fila aberta, por prazo (administrador e auditor). */
 export async function filaDePedidos(contexto: ContextoLgpd): Promise<Resultado<PedidoNaFila[]>> {
@@ -30,10 +31,11 @@ export async function anonimizarTitular(
   if (entrada.titularId === contexto.usuarioId) return falha(new ErroDeDominio('regra_violada', MENSAGENS_DO_TITULAR.semPermissao));
   const v = validarAnonimizacao(entrada.motivo, entrada.confirmacao);
   if (!v.ok) return v;
-  return contexto.dados.lgpd.anonimizarTitular(
+  // Titular privilegiado pede a reautenticação, e o banco decide (spec 0021, RF-D20).
+  return refinarRecusa(contexto, await contexto.dados.lgpd.anonimizarTitular(
     { titularId: entrada.titularId, confirmacao: v.valor.confirmacao, pedidoId: entrada.pedidoId ?? null, motivo: v.valor.motivo },
     contexto.idCorrelacao,
-  );
+  ));
 }
 
 function motivoValido(motivo: string): string | null {

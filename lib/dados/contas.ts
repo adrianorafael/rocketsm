@@ -1,9 +1,10 @@
 /**
  * Fila de contas no banco (spec 0011, RF-U12; spec 0012, RF-V04): pedidos
  * de conta (`convites_usuario`) e os pedidos `banir`, `desbanir`,
- * `trocar_email` e `remover_fatores` (`pendencias_contas`). Só chama as
- * funções de `privado` das migrações 20261211100100 e 20261212100000;
- * nenhuma regra de negócio aqui.
+ * `trocar_email` e `remover_fatores` (`pendencias_contas`), e, desde a
+ * spec 0021, a etapa `fatores` do tique. Só chama as funções de `privado`
+ * das migrações 20261211100100, 20261212100000 e 20261220100100; nenhuma
+ * regra de negócio aqui.
  *
  * Mesma conexão de servidor dos jobs (`POSTGRES_URL`, pooler em modo
  * transação, sem prepared statements), como lib/dados/retencao.ts: as
@@ -96,12 +97,62 @@ export function criarRepositorioContas(sql: ExecutorSql): RepositorioContas {
   };
 }
 
+/** Contagens da etapa `fatores` (spec 0021, RF-D25); chaves que o banco não mandou valem zero. */
+export type ContagemDosFatores = { regravadas: number; avisadas: number; adiadas: number };
+export type ContagemDasSenhas = { consolidadas: number; avisadas: number; adiadas: number };
+
+/**
+ * O relógio do conjunto de fatores e a marca da troca de senha (spec 0021,
+ * RF-D25), pela mesma conexão: as duas funções tomam a trava da pessoa sem
+ * espera antes de travar linha e avisam pela janela de 10 minutos.
+ */
+export type RepositorioFatores = {
+  /** Regrava a impressão divergente e avisa (`conferir_fatores_conhecidos`). */
+  conferirFatoresConhecidos(lote: number): Promise<ContagemDosFatores>;
+  /** Consolida as marcas pendentes e avisa (`avisar_trocas_de_senha`). */
+  avisarTrocasDeSenha(lote: number): Promise<ContagemDasSenhas>;
+};
+
+const contagem = <K extends string>(chaves: readonly K[], valor: unknown): Record<K, number> => {
+  const o = typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : {};
+  return Object.fromEntries(chaves.map((k) => [k, Number(o[k] ?? 0) || 0])) as Record<K, number>;
+};
+
+/**
+ * Monta o repositório dos fatores sobre uma conexão.
+ *
+ * @param sql - Conexão postgres.js (ou dublê com a mesma forma).
+ */
+export function criarRepositorioFatores(sql: ExecutorSql): RepositorioFatores {
+  return {
+    async conferirFatoresConhecidos(lote) {
+      const [l] = await sql<Linha<{ r: unknown }>>`select privado.conferir_fatores_conhecidos(${lote}) as r`;
+      return contagem(['regravadas', 'avisadas', 'adiadas'], l?.r);
+    },
+    async avisarTrocasDeSenha(lote) {
+      const [l] = await sql<Linha<{ r: unknown }>>`select privado.avisar_trocas_de_senha(${lote}) as r`;
+      return contagem(['consolidadas', 'avisadas', 'adiadas'], l?.r);
+    },
+  };
+}
+
+let conexao: ExecutorSql | undefined;
 let instancia: RepositorioContas | undefined;
+let fatores: RepositorioFatores | undefined;
+
+function conexaoDasContas(): ExecutorSql {
+  conexao ??= postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ExecutorSql;
+  return conexao;
+}
 
 /** O repositório da aplicação, com a conexão criada na primeira chamada. */
 export function repositorioContas(): RepositorioContas {
-  instancia ??= criarRepositorioContas(
-    postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ExecutorSql,
-  );
+  instancia ??= criarRepositorioContas(conexaoDasContas());
   return instancia;
+}
+
+/** O repositório dos fatores, na mesma conexão das contas. */
+export function repositorioFatores(): RepositorioFatores {
+  fatores ??= criarRepositorioFatores(conexaoDasContas());
+  return fatores;
 }

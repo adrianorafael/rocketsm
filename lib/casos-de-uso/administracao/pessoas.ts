@@ -8,6 +8,7 @@
  * Aqui só a decisão que dá a mensagem certa antes do banco.
  */
 import type { ContextoExecucao } from '@/lib/casos-de-uso/contexto';
+import { comReautenticacao, mudaPapelPrivilegiado, temPapelPrivilegiado } from './reautenticacao';
 import type { Desativado, Gravado, PapeisDefinidos, PedidoGravado } from '@/lib/dados/administracao';
 import type {
   EntradaConvidarUsuario, EntradaDefinirPapeis, EntradaSalvarDepartamento, EntradaSalvarLocalizacao, EntradaSalvarUsuario,
@@ -23,6 +24,8 @@ import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/err
 export type ContextoAdministracao = Pick<ContextoExecucao, 'dados' | 'idCorrelacao' | 'agora'> & {
   usuarioId: string;
   papeis: readonly Papel[];
+  /** Horário (segundos) do `totp` no `amr` da sessão (spec 0021, RF-D20); ausente vale nulo. */
+  segundoFatorEm?: number | null;
 };
 
 function camposDe(e: EntradaSalvarUsuario | EntradaConvidarUsuario) {
@@ -44,12 +47,14 @@ export async function convidarUsuario(contexto: ContextoAdministracao, e: Entrad
   const p = decidirPapeis(e.papeis, [], e.confirmacao);
   if (!p.ok) return p;
   const grupos = [...new Set([...e.grupos, ...e.coordenadorDe])].map((grupoId) => ({ grupoId, coordenador: e.coordenadorDe.includes(grupoId) }));
-  return contexto.dados.administracao.convidarUsuario({ ...camposDe(e), email: e.email, papeis: p.valor, grupos }, e.confirmacao, contexto.idCorrelacao);
+  return comReautenticacao(contexto, temPapelPrivilegiado(p.valor), () =>
+    contexto.dados.administracao.convidarUsuario({ ...camposDe(e), email: e.email, papeis: p.valor, grupos }, e.confirmacao, contexto.idCorrelacao));
 }
 
 /** Devolve o pedido de conta à fila, do zero; recusa o cancelado e o já aceito. */
 export async function reenviarConvite(contexto: ContextoAdministracao, e: { conviteId: number }) {
-  return contexto.dados.administracao.reenviarConvite(e.conviteId, contexto.idCorrelacao);
+  // O banco decide pela lista de papéis do convite (RF-D20, R0021-19).
+  return comReautenticacao(contexto, false, () => contexto.dados.administracao.reenviarConvite(e.conviteId, contexto.idCorrelacao));
 }
 
 /** Cancela o pedido; com a conta criada e a senha pendente, o banco desativa e pede o banimento. */
@@ -70,7 +75,8 @@ export async function desativarUsuario(contexto: ContextoAdministracao, e: { usu
   const ficha = await contexto.dados.administracao.lerUsuario(e.usuarioId);
   if (!ficha.ok) return ficha;
   if (ficha.valor.ultimo_administrador) return falha(new ErroDeDominio('regra_violada', M.ultimoAdministrador));
-  const r = await contexto.dados.administracao.desativarUsuario(e.usuarioId, contexto.idCorrelacao);
+  const r = await comReautenticacao(contexto, temPapelPrivilegiado(ficha.valor.papeis), () =>
+    contexto.dados.administracao.desativarUsuario(e.usuarioId, contexto.idCorrelacao));
   if (!r.ok) return r;
   // As pendentes que sobram são as sem substituto: o aviso do repasse as conta.
   const avisos = [
@@ -89,7 +95,8 @@ export async function trocarEmail(contexto: ContextoAdministracao, e: EntradaTro
   const ficha = await contexto.dados.administracao.lerUsuario(e.usuarioId);
   if (!ficha.ok) return ficha;
   if (ficha.valor.email?.toLowerCase() === e.email) return falha(new ErroDeDominio('entrada_invalida', M.emailIgual));
-  const r = await contexto.dados.administracao.trocarEmailUsuario(e.usuarioId, e.email, contexto.idCorrelacao);
+  const r = await comReautenticacao(contexto, temPapelPrivilegiado(ficha.valor.papeis), () =>
+    contexto.dados.administracao.trocarEmailUsuario(e.usuarioId, e.email, contexto.idCorrelacao));
   return r.ok ? sucesso({ ...r.valor, aviso: M.trocaDeEmailPedida }) : r;
 }
 
@@ -101,7 +108,7 @@ export async function trocarEmail(contexto: ContextoAdministracao, e: EntradaTro
 export async function redefinirMfa(contexto: ContextoAdministracao, e: { usuarioId: string }) {
   const propria = recusarPropriaConta(e.usuarioId, contexto.usuarioId, M.propriaMfa);
   if (!propria.ok) return propria;
-  const r = await contexto.dados.administracao.redefinirMfaUsuario(e.usuarioId, contexto.idCorrelacao);
+  const r = await comReautenticacao(contexto, true, () => contexto.dados.administracao.redefinirMfaUsuario(e.usuarioId, contexto.idCorrelacao));
   return r.ok ? sucesso({ ...r.valor, aviso: M.mfaRedefinido }) : r;
 }
 
@@ -114,13 +121,21 @@ export async function redefinirMfa(contexto: ContextoAdministracao, e: { usuario
 export async function desbloquearSegundoFator(contexto: ContextoAdministracao, e: { usuarioId: string }) {
   const propria = recusarPropriaConta(e.usuarioId, contexto.usuarioId, M.propriaDesbloqueio);
   if (!propria.ok) return propria;
-  const r = await contexto.dados.administracao.desbloquearSegundoFatorUsuario(e.usuarioId, contexto.idCorrelacao);
+  const r = await comReautenticacao(contexto, true, () =>
+    contexto.dados.administracao.desbloquearSegundoFatorUsuario(e.usuarioId, contexto.idCorrelacao));
   return r.ok ? sucesso({ ...r.valor, aviso: M.segundoFatorDesbloqueado }) : r;
 }
 
-/** Reativa com os mesmos papéis e pede o desbanimento; o perfil anonimizado não volta (404). */
+/**
+ * Reativa com os mesmos papéis e pede o desbanimento; o perfil anonimizado
+ * não volta (404). Reativar quem tem papel privilegiado pede a
+ * reautenticação (RF-D20): a ficha é lida antes.
+ */
 export async function reativarUsuario(contexto: ContextoAdministracao, e: { usuarioId: string }) {
-  return contexto.dados.administracao.reativarUsuario(e.usuarioId, contexto.idCorrelacao);
+  const ficha = await contexto.dados.administracao.lerUsuario(e.usuarioId);
+  if (!ficha.ok) return ficha;
+  return comReautenticacao(contexto, temPapelPrivilegiado(ficha.valor.papeis), () =>
+    contexto.dados.administracao.reativarUsuario(e.usuarioId, contexto.idCorrelacao));
 }
 
 /** Encerra as sessões de outra pessoa (RF-U04, RF-349); as próprias saem por "Sair dos outros dispositivos". */
@@ -142,7 +157,8 @@ export async function definirPapeis(contexto: ContextoAdministracao, e: EntradaD
   if (ficha.valor.ultimo_administrador && !p.valor.includes('administrador')) {
     return falha(new ErroDeDominio('regra_violada', M.ultimoAdministrador));
   }
-  return contexto.dados.administracao.definirPapeisUsuario(e.usuarioId, p.valor, e.confirmacao, contexto.idCorrelacao);
+  return comReautenticacao(contexto, mudaPapelPrivilegiado(ficha.valor.papeis, p.valor), () =>
+    contexto.dados.administracao.definirPapeisUsuario(e.usuarioId, p.valor, e.confirmacao, contexto.idCorrelacao));
 }
 
 /** Cria ou edita o departamento com a trava; o gestor precisa estar ativo (gatilho). */
