@@ -511,7 +511,19 @@ As quatro questões da primeira versão foram respondidas pela revisão (seção
 
 ## Desvios na implementação
 
-Nenhum até aqui.
+Fase A da 0.20.0 (só o banco; as telas, as Server Actions, os casos de uso, a etapa `fatores` do tique em TypeScript, `FUNCOES_DA_CONEXAO_DIRETA` e os esquemas Zod das RPCs novas ficam para a fase B):
+
+1. **PEND-300, a escolha.** Das duas saídas, a mais simples: `public.reativar_usuario` (cópia da migração 4) chama `privado.cortar_sessoes(p_usuario)` sempre que reativa, logo depois do update. O corte vale também para quem não tem papel privilegiado (inofensivo: a pessoa reativada entra de novo); não há conferência de que o tique entregou o `banir` antes da reativação. O RB-15 diz onde a administradora confere a entrega (`pendencias_contas` em `concluida`).
+2. **Retornos não fixados pela seção 6.** `privado.avisar_seguranca_em_texto_fixo` devolve `text` (`enviado`, `na_janela` ou `sem_destinatario`) e lê a marca da pessoa (`mudou_em` ou `trocada_em`) dentro dela para o `id_evento`; `privado.conferir_fatores_conhecidos` e `privado.avisar_trocas_de_senha` devolvem `jsonb` com as contagens (`regravadas` ou `consolidadas`, `avisadas` e `adiadas`). A assinatura dos parâmetros é a da spec.
+3. **A carga inicial da migração 2** toma a trava da pessoa com espera (`pg_advisory_xact_lock`), dentro do `lock_timeout` de 5 s da migração; os gatilhos e o tique só usam a tentativa sem espera, como a spec pede.
+4. **Forma das verificações de ataque.** TAD08a a TAD08c, TAD09a a TAD09h, TAD09l, TAD09m e TAD15 rodam pelo auxiliar `teste.ataque` (o bloco `do` que termina com `P0001`, como a MUD13) e são conferidas por `teste.ok` com o sqlstate e o estado da linha alvo (`count(*) > 0` e "continua como estava") numa verificação só, em vez de `teste.erro` mais uma verificação separada: o nome de cada caso continua um só, e o efeito é sempre desfeito.
+5. **TAD16a** confere "nada em `public.auditoria`" só nas linhas de `tabela = 'auth.users'` da pessoa: as fixtures gravam trilha dos inserts em `perfis` e `papeis_usuario`, que não vêm do gatilho.
+6. **TAD14j** troca o `nome_exibicao` como dono, não pela sessão da pessoa: o aviso nunca lê o nome, e o efeito na fila é o mesmo.
+7. **TAD07** grava uma verificação por caso com o nome `TAD07 amr: <caso>` e `TAD07 fatores: <caso>`; TAD14d e TAD14i gravam duas linhas cada (a passada e a seguinte).
+8. **`teste.como_sessao`** ganhou o parâmetro opcional `p_totp`, mas as TAD montam a sessão pelas funções do próprio arquivo (o estado do Auth, além dos claims); nenhuma verificação antiga mudou.
+9. **CI**: o `timeout-minutes` do job do banco foi de 40 para 60, com as sessenta provas (61 execuções do ensaio).
+
+Sob as Provas 22, 25, 29, 30, 47 e 48 a implementação conferiu as listas da seção 6 rodando cada uma: nenhuma verificação nova falha além das listadas. `configuracao.sql`, o único arquivo depois de `administracao-telas.sql`, passa igual (não conta e-mails das pessoas que a passada do tique avisa). PEND-301 fechada pela TAD14h (`has_table_privilege` nas quatro tabelas, para `anon`, `authenticated` e `service_role`).
 
 ## Premissas e pendências propostas
 

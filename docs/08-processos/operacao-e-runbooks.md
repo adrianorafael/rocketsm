@@ -491,6 +491,24 @@ select privado.desbloquear_segundo_fator_pelo_operador('<uuid da pessoa>', '<nú
 
 **Comunicação.** A pessoa, com o que foi encontrado; o contato técnico do cliente se as tentativas não eram dela.
 
+**Desde a 0.20.0 (spec 0021, migrações `20261220100100` a `20261220100400`).** O desbloqueio e as outras ações que concedem ou tomam conta privilegiada pedem, no banco, a reautenticação recente: um token com `totp` de até 10 minutos, na mesma sessão em que o código foi confirmado (o banco lê a sessão do claim `session_id`), com o conjunto de fatores sem mudança há 24 horas ou mais e um só fator. Pela Data API: entrar de novo, ou reconfirmar o código, e usar o token nos 10 minutos seguintes. `28R01` é "confirme o código de novo nesta sessão"; `28R02` é "o conjunto de fatores mudou há menos de 24 horas, ou há mais de um fator" (reconfirmar não resolve). A reconfirmação da administradora conta no teto do dia dela, e quem tem a sessão dela pode esgotá-lo (R0021-15).
+
+**Aviso de fatores ou de senha de uma conta privilegiada.** Os e-mails de texto fixo "Verificação em duas etapas da conta <e-mail> alterada" e "Senha da conta <e-mail> alterada" (`conta.seguranca`, `detalhes->>'aviso'` em `fatores_mudaram` ou `senha_trocada`) dizem que alguém mexeu nos fatores ou na senha da conta. Se a pessoa não confirmar que foi ela, nesta ordem:
+
+1. Outra administradora, reconfirmada, desativa a conta e redefine o segundo fator dela.
+2. Espera o tique concluir os dois: `public.pendencias_contas` da pessoa com `banir` e `remover_fatores` em `concluida` (ou a trilha das etapas de contas), e as sessões cortadas (`perfis.sessoes_encerradas_em` preenchido).
+3. Reativa a conta: desde a 0.20.0, `reativar_usuario` corta as sessões de novo ao reativar (PEND-300), e a sessão aberta entre o corte da desativação e a entrega do banimento não sobrevive.
+4. Avisa a pessoa por outro canal; ela troca a senha pelo link do e-mail logo em seguida e cadastra o fator antes de qualquer outra coisa.
+
+A troca de senha não vem primeiro porque, com fator verificado na conta, o Auth exige `aal2` também na sessão de recuperação, e encerrar as sessões sem banir deixa quem trocou a senha entrar de novo. Sem outra administradora com o fator estabelecido, o passo é do operador (PEND-293); a ação "retomar a conta" é a PEND-299.
+
+```sql
+-- Relógio dos fatores, marca da senha e janela dos avisos da pessoa (troque o uuid).
+select * from privado.fatores_conhecidos where usuario_id = '<uuid da pessoa>';
+select * from privado.senhas_trocadas where usuario_id = '<uuid da pessoa>';
+select * from privado.janelas_de_aviso where afetado_id = '<uuid da pessoa>';
+```
+
 ## 4. Matriz de runbooks
 
 | ID | Runbook | Gravidade típica | Quem executa | Fase |
