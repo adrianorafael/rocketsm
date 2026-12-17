@@ -1,0 +1,1110 @@
+-- =====================================================================
+-- Spec 0021: leituras de acesso da administração, reautenticação recente,
+-- relógio do conjunto de fatores e aviso de texto fixo (TAD01 a TAD16,
+-- seção 6 da spec). Migrações 20261220100000 a 20261220100400.
+--   TAD01 a TAD06: as três leituras novas (guardas, bloqueio, últimos
+--     acessos, sessões abertas e contagem por estado).
+--   TAD07: paridade com a porta TypeScript (tests/fixtures/
+--     reautenticacao-casos.json, CT-D14).
+--   TAD08, TAD09 e TAD15: as RPCs da tabela do RF-D20. Cada ataque roda num
+--     bloco que desfaz (a regra da MUD13): sem a chamada tirada pela Prova
+--     50, sai P0001 e o efeito some, então só a verificação do ataque falha.
+--   TAD10 a TAD13: privado.exigir_reautenticacao chamada direto, como dono,
+--     com os claims montados (o amr, o fator estabelecido e a sessão viva).
+--   TAD14 e TAD16: os gatilhos em auth.mfa_factors e em auth.users, o tique
+--     e o aviso de texto fixo. São as únicas fixtures do ensaio que gravam
+--     nessas tabelas com os gatilhos; TAD14l, TAD14m e TAD16e abrem
+--     conexões pelo dblink, como LIM14 e PRV11.
+-- Roda depois de limites-e-regras.sql e antes de configuracao.sql, só no
+-- modo de migrações e só se a migração 20261220100100 existe. Fixtures
+-- próprias, com o prefixo c2100000 nos UUIDs; os e-mails saem de teste.em.
+-- TAD03c e TAD09k só rodam com privado.avisar_seguranca_da_conta presente
+-- (as Provas 25 e 30 removem a migração dela, e o desbloqueio a chama).
+-- =====================================================================
+\set ON_ERROR_STOP 1
+\pset format unaligned
+\pset tuples_only on
+\set adm    'c2100000-0000-0000-0000-000000000001'
+\set ag     'c2100000-0000-0000-0000-000000000002'
+\set aud    'c2100000-0000-0000-0000-000000000003'
+\set adm2   'c2100000-0000-0000-0000-000000000004'
+\set conv   'c2100000-0000-0000-0000-000000000005'
+\set ativo  'c2100000-0000-0000-0000-000000000006'
+\set sess   'c2100000-0000-0000-0000-000000000007'
+\set alvo8  'c2100000-0000-0000-0000-000000000008'
+\set adm9   'c2100000-0000-0000-0000-000000000009'
+\set nada   'c2100000-0000-0000-0000-00000000000a'
+\set nada2  'c2100000-0000-0000-0000-00000000000b'
+\set adma   'c2100000-0000-0000-0000-00000000000c'
+\set presa  'c2100000-0000-0000-0000-00000000000d'
+\set admdes 'c2100000-0000-0000-0000-00000000000e'
+\set agt    'c2100000-0000-0000-0000-00000000000f'
+\set agt2   'c2100000-0000-0000-0000-000000000010'
+\set adman  'c2100000-0000-0000-0000-000000000011'
+\set agan   'c2100000-0000-0000-0000-000000000012'
+\set bloq   'c2100000-0000-0000-0000-000000000013'
+\set t11a   'c2100000-0000-0000-0000-000000000020'
+\set t11b   'c2100000-0000-0000-0000-000000000021'
+\set t11c   'c2100000-0000-0000-0000-000000000022'
+\set t11d   'c2100000-0000-0000-0000-000000000023'
+\set t11e   'c2100000-0000-0000-0000-000000000024'
+\set t11g   'c2100000-0000-0000-0000-000000000025'
+\set t12    'c2100000-0000-0000-0000-000000000026'
+\set t12f   'c2100000-0000-0000-0000-000000000027'
+\set t13a   'c2100000-0000-0000-0000-000000000028'
+\set t13b   'c2100000-0000-0000-0000-000000000029'
+\set t13c   'c2100000-0000-0000-0000-00000000002a'
+\set t13d   'c2100000-0000-0000-0000-00000000002b'
+\set t14a   'c2100000-0000-0000-0000-000000000030'
+\set t14e   'c2100000-0000-0000-0000-000000000031'
+\set t14g   'c2100000-0000-0000-0000-000000000032'
+\set t14i   'c2100000-0000-0000-0000-000000000033'
+\set t14j   'c2100000-0000-0000-0000-000000000034'
+\set t14k   'c2100000-0000-0000-0000-000000000035'
+\set t14l   'c2100000-0000-0000-0000-000000000036'
+\set t14m   'c2100000-0000-0000-0000-000000000037'
+\set t14n   'c2100000-0000-0000-0000-000000000038'
+\set t15    'c2100000-0000-0000-0000-000000000039'
+\set t16a   'c2100000-0000-0000-0000-000000000040'
+\set t16b   'c2100000-0000-0000-0000-000000000041'
+\set t16c   'c2100000-0000-0000-0000-000000000042'
+\set t16d   'c2100000-0000-0000-0000-000000000043'
+\set t16e   'c2100000-0000-0000-0000-000000000044'
+
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+create or replace function teste.em(p text) returns text language sql immutable as $$
+  select p || chr(64) || 'exemplo.invalid';
+$$;
+grant execute on function teste.em(text) to public;
+-- Executa e devolve 'ok' ou o sqlstate do erro. Para os ataques, o comando
+-- vai num bloco que termina com P0001: o efeito é sempre desfeito.
+create or replace function teste.estado(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function teste.estado(text) to public;
+create or replace function teste.ataque(p_sql text) returns text language sql as $$
+  select teste.estado('do $x$ begin ' || p_sql || '; raise exception ''passou'' using errcode = ''P0001''; end $x$');
+$$;
+grant execute on function teste.ataque(text) to public;
+
+-- ---------------------------------------------------------------------
+-- Fixtures
+-- ---------------------------------------------------------------------
+-- As pessoas, sem os gatilhos do Auth: nenhuma grava senha nem fator aqui.
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2))
+  from unnest(array[:'adm', :'ag', :'aud', :'adm2', :'conv', :'ativo', :'sess', :'alvo8', :'adm9', :'nada', :'nada2',
+                    :'adma', :'presa', :'admdes', :'agt', :'agt2', :'adman', :'agan', :'bloq',
+                    :'t11a', :'t11b', :'t11c', :'t11d', :'t11e', :'t11g', :'t12', :'t12f', :'t13a', :'t13b', :'t13c',
+                    :'t13d', :'t14a', :'t14e', :'t14g', :'t14i', :'t14j', :'t14k', :'t14l', :'t14m', :'t14n', :'t15',
+                    :'t16a', :'t16b', :'t16c', :'t16d', :'t16e']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa TAD ' || right(u, 2), teste.em('tad' || right(u, 2))
+  from unnest(array[:'adm', :'ag', :'aud', :'adm2', :'ativo', :'sess', :'alvo8', :'adm9', :'nada', :'nada2',
+                    :'adma', :'presa', :'admdes', :'agt', :'agt2', :'adman', :'agan', :'bloq',
+                    :'t11a', :'t11b', :'t11c', :'t11d', :'t11e', :'t11g', :'t12', :'t12f', :'t13a', :'t13b', :'t13c',
+                    :'t13d', :'t14a', :'t14e', :'t14g', :'t14i', :'t14j', :'t14k', :'t14l', :'t14m', :'t14n', :'t15',
+                    :'t16a', :'t16b', :'t16c', :'t16d', :'t16e']) u;
+insert into public.perfis (id, nome, email, origem, troca_de_senha_pendente)
+values (:'conv', 'Pessoa TAD 05', teste.em('tad05'), 'convite', true);
+insert into public.papeis_usuario (usuario_id, papel) values
+  (:'adm', 'administrador'), (:'ag', 'agente'), (:'aud', 'auditor'), (:'adm2', 'administrador'),
+  (:'ativo', 'agente'), (:'alvo8', 'agente'), (:'adm9', 'administrador'), (:'adma', 'administrador'),
+  (:'presa', 'agente'), (:'admdes', 'administrador'), (:'agt', 'agente'), (:'agt2', 'agente'),
+  (:'adman', 'administrador'), (:'agan', 'agente'), (:'t14a', 'agente'), (:'t14e', 'administrador'),
+  (:'t14j', 'administrador'), (:'t14n', 'administrador'), (:'t15', 'administrador'), (:'t16a', 'agente'),
+  (:'t16c', 'administrador');
+update public.perfis set ativo = false, desativado_em = now() where id = :'admdes';
+update auth.users set last_sign_in_at = now() - interval '3 hours' where id = :'ativo';
+
+-- Funções do dono para montar o estado do Auth à mão (TAD10 a TAD15).
+-- Fator gravado sem o gatilho dos fatores.
+create function pg_temp.fator(p_uid uuid, p_tipo text, p_status text, p_idade interval) returns uuid
+language plpgsql as $$
+declare
+  v uuid;
+begin
+  perform set_config('session_replication_role', 'replica', false);
+  insert into auth.mfa_factors (user_id, friendly_name, factor_type, status, created_at, updated_at)
+  values (p_uid, 'fixture', p_tipo, p_status, now() - p_idade, now() - p_idade)
+  returning id into v;
+  perform set_config('session_replication_role', 'origin', false);
+  return v;
+end $$;
+-- A linha do relógio escrita pela fixture: a impressão de agora (ou a dada)
+-- e o mudou_em de p_idade atrás, já avisado.
+create function pg_temp.relogio(p_uid uuid, p_idade interval, p_impressao text default null) returns void
+language sql as $$
+  insert into privado.fatores_conhecidos (usuario_id, impressao, mudou_em, avisado_em)
+  values (p_uid, coalesce(p_impressao, privado.impressao_dos_fatores(p_uid)), now() - p_idade, now() - p_idade)
+  on conflict (usuario_id) do update
+    set impressao = excluded.impressao, mudou_em = excluded.mudou_em, avisado_em = excluded.avisado_em;
+$$;
+-- Uma sessão do Auth com as linhas de auth.mfa_amr_claims (totp de
+-- p_totp segundos atrás; nulo, sem a linha totp).
+create function pg_temp.sessao(p_uid uuid, p_fator uuid, p_aal text, p_totp integer,
+                               p_not_after timestamptz default null) returns uuid
+language plpgsql as $$
+declare
+  v uuid;
+begin
+  insert into auth.sessions (user_id, created_at, not_after, aal, factor_id)
+  values (p_uid, now() - interval '1 hour', p_not_after, p_aal, p_fator)
+  returning id into v;
+  insert into auth.mfa_amr_claims (session_id, authentication_method, updated_at)
+  values (v, 'password', now() - interval '1 hour'); -- scan-secrets:allow (nome do método do amr)
+  if p_totp is not null then
+    insert into auth.mfa_amr_claims (session_id, authentication_method, updated_at)
+    values (v, 'totp', now() - make_interval(secs => p_totp));
+  end if;
+  return v;
+end $$;
+-- O amr do JWT: password de 1 hora e totp de p_totp segundos atrás.
+create function pg_temp.amr(p_totp double precision) returns jsonb language sql as $$
+  select jsonb_build_array(
+    jsonb_build_object('method', 'password', 'timestamp', extract(epoch from now()) - 3600), -- scan-secrets:allow (nome do método do amr)
+    jsonb_build_object('method', 'totp', 'timestamp', extract(epoch from now()) - p_totp));
+$$;
+create function pg_temp.claims(p_uid uuid, p_sessao uuid, p_amr jsonb) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    (jsonb_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal2', 'amr', p_amr)
+     || case when p_sessao is null then '{}'::jsonb else jsonb_build_object('session_id', p_sessao) end)::text, false);
+$$;
+-- A conferência chamada direto, como dono: 'ok' ou o sqlstate.
+create function pg_temp.exigir() returns text language plpgsql as $$
+begin
+  perform privado.exigir_reautenticacao();
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+-- O comando com o statement_timeout da conexão: o 57014 vira 'cancelado'.
+create function pg_temp.com_prazo(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'ok';
+exception when query_canceled then
+  return 'cancelado';
+end $$;
+-- A pessoa com um TOTP verificado de 30 dias e o relógio de 30 dias.
+create function pg_temp.estabelecido(p_uid uuid) returns uuid language plpgsql as $$
+declare
+  v uuid;
+begin
+  v := pg_temp.fator(p_uid, 'totp', 'verified', interval '30 days');
+  perform pg_temp.relogio(p_uid, interval '30 days');
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- TAD01: só o administrador lê (RF-D01)
+-- ---------------------------------------------------------------------
+set role authenticated;
+select teste.como(:'ag', 'aal2');
+select set_config('tad.a1', teste.estado('select public.contar_pessoas_por_estado()'), false);
+select set_config('tad.b1', teste.estado(format('select public.ultimos_acessos_de_usuarios(array[%L]::uuid[], null)', :'ativo')), false);
+select set_config('tad.c1', teste.estado(format('select public.ler_acesso_de_usuario(%L)', :'ativo')), false);
+select teste.como(:'aud', 'aal2');
+select set_config('tad.a2', teste.estado('select public.contar_pessoas_por_estado()'), false);
+select set_config('tad.b2', teste.estado(format('select public.ultimos_acessos_de_usuarios(array[%L]::uuid[], null)', :'ativo')), false);
+select set_config('tad.c2', teste.estado(format('select public.ler_acesso_de_usuario(%L)', :'ativo')), false);
+reset role;
+select teste.ok('TAD01a contar_pessoas_por_estado recusa o agente e a auditora',
+  current_setting('tad.a1') = '42501' and current_setting('tad.a2') = '42501',
+  current_setting('tad.a1') || ' ' || current_setting('tad.a2'));
+select teste.ok('TAD01b ultimos_acessos_de_usuarios recusa o agente e a auditora',
+  current_setting('tad.b1') = '42501' and current_setting('tad.b2') = '42501',
+  current_setting('tad.b1') || ' ' || current_setting('tad.b2'));
+select teste.ok('TAD01c ler_acesso_de_usuario recusa o agente e a auditora',
+  current_setting('tad.c1') = '42501' and current_setting('tad.c2') = '42501',
+  current_setting('tad.c1') || ' ' || current_setting('tad.c2'));
+
+-- ---------------------------------------------------------------------
+-- TAD02: o administrador sem MFA satisfeito (R0021-14)
+-- ---------------------------------------------------------------------
+select set_config('tad.mfa_papeis', (select coalesce(mfa_obrigatorio_papeis, '{}')::text from public.instalacao limit 1), false);
+update public.instalacao set mfa_obrigatorio_papeis = array['administrador'];
+set role authenticated;
+select teste.como(:'adm', 'aal1');
+select set_config('tad.a1', teste.estado('select public.contar_pessoas_por_estado()'), false);
+select set_config('tad.b1', teste.estado(format('select public.ultimos_acessos_de_usuarios(array[%L]::uuid[], null)', :'ativo')), false);
+select set_config('tad.c1', teste.estado(format('select public.ler_acesso_de_usuario(%L)', :'ativo')), false);
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('tad.mfa_papeis')::text[];
+select teste.ok('TAD02a contar_pessoas_por_estado recusa o administrador em aal1 com MFA exigido',
+  current_setting('tad.a1') = '42501', current_setting('tad.a1'));
+select teste.ok('TAD02b ultimos_acessos_de_usuarios recusa o administrador em aal1 com MFA exigido',
+  current_setting('tad.b1') = '42501', current_setting('tad.b1'));
+select teste.ok('TAD02c ler_acesso_de_usuario recusa o administrador em aal1 com MFA exigido',
+  current_setting('tad.c1') = '42501', current_setting('tad.c1'));
+select teste.ok('TAD02d anon não executa nenhuma das três leituras',
+  not has_function_privilege('anon', 'public.contar_pessoas_por_estado()', 'execute')
+  and not has_function_privilege('anon', 'public.ultimos_acessos_de_usuarios(uuid[], bigint[])', 'execute')
+  and not has_function_privilege('anon', 'public.ler_acesso_de_usuario(uuid)', 'execute'));
+
+-- ---------------------------------------------------------------------
+-- TAD03: o bloqueio do segundo fator contra o limitador (RF-D11)
+-- ---------------------------------------------------------------------
+insert into public.eventos_limite (chave)
+select 'segundo_fator_dia:' || :'bloq' from generate_series(1, 49);
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.r', public.ler_acesso_de_usuario(:'bloq')::text, false);
+reset role;
+select teste.ok('TAD03a com 49 tentativas no dia, não bloqueado',
+  current_setting('tad.r')::jsonb -> 'segundo_fator_bloqueado' = 'false'::jsonb, current_setting('tad.r'));
+insert into public.eventos_limite (chave) values ('segundo_fator_dia:' || :'bloq');
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.r', public.ler_acesso_de_usuario(:'bloq')::text, false);
+reset role;
+select teste.ok('TAD03b com 50 tentativas no dia, bloqueado',
+  current_setting('tad.r')::jsonb -> 'segundo_fator_bloqueado' = 'true'::jsonb, current_setting('tad.r'));
+select (to_regprocedure('privado.avisar_seguranca_da_conta(uuid, uuid[], text, text)') is not null) as tad_tem_aviso \gset
+\if :tad_tem_aviso
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select set_config('tad.d', public.desbloquear_segundo_fator_usuario(:'bloq')::text, false);
+select set_config('tad.r', public.ler_acesso_de_usuario(:'bloq')::text, false);
+reset role;
+select teste.ok('TAD03c depois do desbloqueio do administrador, não bloqueado',
+  current_setting('tad.r')::jsonb -> 'segundo_fator_bloqueado' = 'false'::jsonb, current_setting('tad.r'));
+\endif
+
+-- ---------------------------------------------------------------------
+-- TAD04: últimos acessos e convites (RF-D07, R0021-27)
+-- ---------------------------------------------------------------------
+insert into public.convites_usuario (email, nome, modo, estado, papeis, usuario_id, criado_em, enviado_em) values
+  (teste.em('tad04.conv.velho'), 'Convite velho', 'convite', 'cancelado', '{}', :'conv',
+   now() - interval '3 days', now() - interval '3 days'),
+  (teste.em('tad04.conv.novo'), 'Convite novo', 'convite', 'enviado', '{}', :'conv',
+   now() - interval '1 day', now() - interval '20 hours'),
+  (teste.em('tad04.ativo'), 'Convite do ativo', 'convite', 'enviado', '{}', :'ativo',
+   now() - interval '5 days', now() - interval '5 days');
+insert into public.convites_usuario (email, nome, modo, estado, papeis) values
+  (teste.em('tad04.pendente'), 'Convite pendente', 'convite', 'pendente', '{}'),
+  (teste.em('tad04.falhou'), 'Convite falhou', 'convite', 'falhou', '{}'),
+  (teste.em('tad04.enviado'), 'Convite enviado', 'convite', 'enviado', '{}');
+select set_config('tad.cv_p', (select id::text from public.convites_usuario where email = teste.em('tad04.pendente')), false);
+select set_config('tad.cv_f', (select id::text from public.convites_usuario where email = teste.em('tad04.falhou')), false);
+select set_config('tad.cv_e', (select id::text from public.convites_usuario where email = teste.em('tad04.enviado')), false);
+select set_config('tad.cv_c', (select id::text from public.convites_usuario where email = teste.em('tad04.ativo')), false);
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.r', public.ultimos_acessos_de_usuarios(array[:'conv', :'ativo']::uuid[],
+  array[current_setting('tad.cv_p'), current_setting('tad.cv_f'), current_setting('tad.cv_e'), current_setting('tad.cv_c')]::bigint[])::text, false);
+select set_config('tad.t1', teste.estado(
+  'select public.ultimos_acessos_de_usuarios(array(select gen_random_uuid() from generate_series(1, 21)), null)'), false);
+select set_config('tad.t2', teste.estado(
+  'select public.ultimos_acessos_de_usuarios(null, array(select g::bigint from generate_series(1, 21) g))'), false);
+select set_config('tad.t3', teste.estado(
+  'select public.ultimos_acessos_de_usuarios(array(select gen_random_uuid() from generate_series(1, 20)), array(select g::bigint from generate_series(1, 20) g))'), false);
+reset role;
+select teste.ok('TAD04 só os pedidos, o teto de 20 e o convite enviado só do convidado',
+  jsonb_array_length(current_setting('tad.r')::jsonb -> 'pessoas') = 2
+  and (select (e ->> 'convite_enviado_em')::timestamptz from jsonb_array_elements(current_setting('tad.r')::jsonb -> 'pessoas') e
+        where e ->> 'id' = :'conv')
+      = (select enviado_em from public.convites_usuario where email = teste.em('tad04.conv.novo'))
+  and (select e -> 'convite_enviado_em' = 'null'::jsonb and (e ->> 'ultimo_acesso')::timestamptz
+                = (select last_sign_in_at from auth.users where id = :'ativo')
+         from jsonb_array_elements(current_setting('tad.r')::jsonb -> 'pessoas') e where e ->> 'id' = :'ativo')
+  and current_setting('tad.r')::jsonb -> 'convites'
+      = jsonb_build_array(jsonb_build_object('convite_id', current_setting('tad.cv_p')::bigint, 'estado', 'pendente'),
+                          jsonb_build_object('convite_id', current_setting('tad.cv_f')::bigint, 'estado', 'falhou'))
+  and current_setting('tad.t1') = '22023' and current_setting('tad.t2') = '22023' and current_setting('tad.t3') = 'ok',
+  current_setting('tad.r') || ' ' || current_setting('tad.t1') || ' ' || current_setting('tad.t2') || ' ' || current_setting('tad.t3'));
+
+-- ---------------------------------------------------------------------
+-- TAD05: as sessões abertas (RF-D11)
+-- ---------------------------------------------------------------------
+update public.perfis set sessoes_encerradas_em = now() - interval '1 hour' where id = :'sess';
+insert into auth.sessions (user_id, created_at, not_after) values
+  (:'sess', now() - interval '2 hours', null),
+  (:'sess', now() - interval '10 minutes', now() - interval '1 minute'),
+  (:'sess', now() - interval '10 minutes', null),
+  (:'sess', now() - interval '5 minutes', now() + interval '1 hour');
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.r', public.ler_acesso_de_usuario(:'sess')::text, false);
+reset role;
+select teste.ok('TAD05 as sessões cortadas pela marca e as vencidas não contam; as válidas contam',
+  (current_setting('tad.r')::jsonb ->> 'sessoes_abertas')::int = 2
+  and (select count(*) from auth.sessions where user_id = :'sess' and created_at > now() - interval '1 hour'
+         and (not_after is null or not_after > now())) > 0, current_setting('tad.r'));
+
+-- ---------------------------------------------------------------------
+-- TAD06: a contagem por estado igual à de listar_usuarios (RF-D05)
+-- ---------------------------------------------------------------------
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.r', public.contar_pessoas_por_estado()::text, false);
+select set_config('tad.l', jsonb_build_object(
+  'ativo', public.listar_usuarios(p_estado => 'ativo', p_limite => 1) -> 'total',
+  'convidado', public.listar_usuarios(p_estado => 'convidado', p_limite => 1) -> 'total',
+  'desativado', public.listar_usuarios(p_estado => 'desativado', p_limite => 1) -> 'total',
+  'anonimizado', public.listar_usuarios(p_estado => 'anonimizado', p_limite => 1) -> 'total')::text, false);
+reset role;
+select teste.ok('TAD06 a contagem por estado é a de listar_usuarios, com linhas em cada estado',
+  current_setting('tad.r')::jsonb = current_setting('tad.l')::jsonb
+  and (select bool_and((current_setting('tad.r')::jsonb ->> k)::int > 0)
+         from unnest(array['ativo', 'convidado', 'desativado', 'anonimizado']) k),
+  current_setting('tad.r') || ' ' || current_setting('tad.l'));
+
+-- ---------------------------------------------------------------------
+-- TAD07: paridade com a porta TypeScript (CT-D14)
+-- ---------------------------------------------------------------------
+select set_config('tad.casos', :'reautenticacao_casos', false);
+select teste.ok('TAD07 amr: ' || (c ->> 'nome'),
+  privado.reautenticacao_recente_em(c -> 'amr', to_timestamp((current_setting('tad.casos')::jsonb ->> 'agora')::double precision))
+    = (c ->> 'recente')::boolean)
+  from jsonb_array_elements(current_setting('tad.casos')::jsonb -> 'amr') c;
+select teste.ok('TAD07 fatores: ' || (c ->> 'nome'),
+  privado.motivo_do_fator_em(c -> 'fatores',
+    case when jsonb_typeof(c -> 'relogioHaSegundos') = 'number'
+         then to_timestamp((current_setting('tad.casos')::jsonb ->> 'agora')::double precision
+                           - (c ->> 'relogioHaSegundos')::double precision) end,
+    to_timestamp((current_setting('tad.casos')::jsonb ->> 'agora')::double precision)) = c ->> 'motivo')
+  from jsonb_array_elements(current_setting('tad.casos')::jsonb -> 'fatores') c;
+
+-- ---------------------------------------------------------------------
+-- TAD08: definir_papeis_usuario (RF-D20)
+-- ---------------------------------------------------------------------
+set role authenticated;
+-- O fator estabelecido e a sessão viva, com o código de 2 horas atrás.
+select teste.como_reautenticado(:'adm', 'aal2', 7200);
+select set_config('tad.a', teste.ataque(format('perform public.definir_papeis_usuario(%L, array[''agente'', ''administrador''], true)', :'alvo8')), false);
+select set_config('tad.b', teste.ataque(format('perform public.definir_papeis_usuario(%L, array[''agente''], true)', :'adm9')), false);
+select set_config('tad.c', teste.ataque(format('perform public.definir_papeis_usuario(%L, array[''auditor''], true)', :'nada')), false);
+select set_config('tad.d', teste.estado(format('select public.definir_papeis_usuario(%L, array[''agente''], false)', :'nada2')), false);
+reset role;
+select teste.ok('TAD08a sem totp recente, dar administrador é recusado com 28R01 e nada muda',
+  current_setting('tad.a') = '28R01'
+  and (select count(*) from public.papeis_usuario where usuario_id = :'alvo8') > 0
+  and not exists (select 1 from public.papeis_usuario where usuario_id = :'alvo8' and papel = 'administrador'),
+  current_setting('tad.a'));
+select teste.ok('TAD08b sem totp recente, retirar administrador é recusado com 28R01 e nada muda',
+  current_setting('tad.b') = '28R01'
+  and (select count(*) from public.papeis_usuario where usuario_id = :'adm9' and papel = 'administrador') > 0,
+  current_setting('tad.b'));
+select teste.ok('TAD08c sem totp recente, dar auditor é recusado com 28R01 e nada muda',
+  current_setting('tad.c') = '28R01'
+  and (select count(*) from public.perfis where id = :'nada') > 0
+  and not exists (select 1 from public.papeis_usuario where usuario_id = :'nada' and papel = 'auditor'),
+  current_setting('tad.c'));
+select teste.ok('TAD08d trocar só agente passa sem totp recente',
+  current_setting('tad.d') = 'ok'
+  and exists (select 1 from public.papeis_usuario where usuario_id = :'nada2' and papel = 'agente'),
+  current_setting('tad.d'));
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select set_config('tad.e', teste.estado(format('select public.definir_papeis_usuario(%L, array[''agente'', ''administrador''], true)', :'alvo8')), false);
+reset role;
+select teste.ok('TAD08e com totp recente, dar administrador grava',
+  current_setting('tad.e') = 'ok'
+  and exists (select 1 from public.papeis_usuario where usuario_id = :'alvo8' and papel = 'administrador'),
+  current_setting('tad.e'));
+
+-- ---------------------------------------------------------------------
+-- TAD09: as ações de conta (RF-D20, R0021-19)
+-- ---------------------------------------------------------------------
+insert into public.eventos_limite (chave)
+select 'segundo_fator_dia:' || :'presa' from generate_series(1, 50);
+insert into public.convites_usuario (email, nome, modo, estado, papeis, envio_liberado) values
+  (teste.em('tad09.lib.adm'), 'Liberar ADM', 'convite', 'pendente', array['administrador'], false),
+  (teste.em('tad09.lib.ag'), 'Liberar AG', 'convite', 'pendente', array['agente'], false);
+insert into public.convites_usuario (email, nome, modo, estado, papeis, tentativas, ultimo_erro) values
+  (teste.em('tad09.reenv.adm'), 'Reenviar ADM', 'convite', 'falhou', array['administrador'], 3, 'falha'),
+  (teste.em('tad09.reenv.ag'), 'Reenviar AG', 'convite', 'falhou', array['agente'], 3, 'falha');
+select set_config('tad.lib_adm', (select id::text from public.convites_usuario where email = teste.em('tad09.lib.adm')), false);
+select set_config('tad.lib_ag', (select id::text from public.convites_usuario where email = teste.em('tad09.lib.ag')), false);
+select set_config('tad.reenv_adm', (select id::text from public.convites_usuario where email = teste.em('tad09.reenv.adm')), false);
+select set_config('tad.reenv_ag', (select id::text from public.convites_usuario where email = teste.em('tad09.reenv.ag')), false);
+create function pg_temp.importacao(p_email text, p_papel text) returns text language sql as $$
+  select jsonb_build_array(jsonb_build_object('linha', 2, 'nome', 'Importada TAD', 'email', p_email,
+                                              'papeis', jsonb_build_array(p_papel)))::text;
+$$;
+select set_config('tad.imp_adm', pg_temp.importacao(teste.em('tad09.imp.adm'), 'administrador'), false);
+
+set role authenticated;
+select teste.como_reautenticado(:'adm', 'aal2', 7200);
+select set_config('tad.a', teste.ataque(format('perform public.redefinir_mfa_usuario(%L)', :'adma')), false);
+select set_config('tad.b', teste.ataque(format('perform public.desbloquear_segundo_fator_usuario(%L)', :'presa')), false);
+select set_config('tad.c', teste.ataque(format(
+  'perform public.convidar_usuario(''Convite ADM'', %L, null, null, null, null, null, null, false, array[''administrador''], null, true)',
+  teste.em('tad09.conv.adm'))), false);
+select set_config('tad.d', teste.ataque(format('perform public.importar_usuarios(%L::jsonb, ''criar'', false, true)',
+  current_setting('tad.imp_adm'))), false);
+select set_config('tad.e', teste.ataque(format('perform public.trocar_email_usuario(%L, %L)', :'adma', teste.em('tad09.novo.adma'))), false);
+select set_config('tad.f', teste.ataque(format('perform public.reativar_usuario(%L)', :'admdes')), false);
+select set_config('tad.g', teste.ataque(format('perform public.desativar_usuario(%L)', :'adma')), false);
+select set_config('tad.h', teste.ataque(format('perform public.liberar_convites(array[%s]::bigint[])', current_setting('tad.lib_adm'))), false);
+select set_config('tad.l', teste.ataque(format('perform public.anonimizar_titular(%L, %L, null, ''Desligamento confirmado'')',
+  :'adman', teste.em('tad11'))), false);
+select set_config('tad.m', teste.ataque(format('perform public.reenviar_convite(%s)', current_setting('tad.reenv_adm'))), false);
+reset role;
+select teste.ok('TAD09a sem totp recente, redefinir_mfa_usuario recusa com 28R01 e nada muda',
+  current_setting('tad.a') = '28R01'
+  and (select count(*) from public.perfis where id = :'adma' and sessoes_encerradas_em is null) > 0
+  and not exists (select 1 from public.pendencias_contas where usuario_id = :'adma' and tipo = 'remover_fatores'),
+  current_setting('tad.a'));
+select teste.ok('TAD09b sem totp recente, desbloquear_segundo_fator_usuario recusa com 28R01 e nada muda',
+  current_setting('tad.b') = '28R01'
+  and (select count(*) from public.eventos_limite where chave = 'segundo_fator_dia:' || :'presa') = 50,
+  current_setting('tad.b'));
+select teste.ok('TAD09c sem totp recente, convidar_usuario com administrador recusa com 28R01 e nada muda',
+  current_setting('tad.c') = '28R01'
+  and (select count(*) from public.convites_usuario where email = teste.em('tad09.lib.adm')) > 0
+  and not exists (select 1 from public.convites_usuario where email = teste.em('tad09.conv.adm')),
+  current_setting('tad.c'));
+select teste.ok('TAD09d sem totp recente, importar_usuarios com uma linha de administrador recusa com 28R01 e nada muda',
+  current_setting('tad.d') = '28R01'
+  and (select count(*) from public.convites_usuario where email = teste.em('tad09.lib.adm')) > 0
+  and not exists (select 1 from public.convites_usuario where email = teste.em('tad09.imp.adm')),
+  current_setting('tad.d'));
+select teste.ok('TAD09e sem totp recente, trocar_email_usuario de uma administradora recusa com 28R01 e nada muda',
+  current_setting('tad.e') = '28R01'
+  and (select count(*) from public.perfis where id = :'adma') > 0
+  and not exists (select 1 from public.pendencias_contas where usuario_id = :'adma' and tipo = 'trocar_email'),
+  current_setting('tad.e'));
+select teste.ok('TAD09f sem totp recente, reativar_usuario de uma administradora desativada recusa com 28R01 e nada muda',
+  current_setting('tad.f') = '28R01'
+  and (select count(*) from public.perfis where id = :'admdes' and not ativo) > 0
+  and not exists (select 1 from public.pendencias_contas where usuario_id = :'admdes' and tipo = 'desbanir'),
+  current_setting('tad.f'));
+select teste.ok('TAD09g sem totp recente, desativar_usuario de uma administradora recusa com 28R01 e nada muda',
+  current_setting('tad.g') = '28R01'
+  and (select count(*) from public.perfis where id = :'adma' and ativo) > 0
+  and not exists (select 1 from public.pendencias_contas where usuario_id = :'adma' and tipo = 'banir'),
+  current_setting('tad.g'));
+select teste.ok('TAD09h sem totp recente, liberar_convites com um convite de administrador recusa com 28R01 e nada muda',
+  current_setting('tad.h') = '28R01'
+  and (select count(*) from public.convites_usuario where id = current_setting('tad.lib_adm')::bigint and not envio_liberado) > 0,
+  current_setting('tad.h'));
+select teste.ok('TAD09l sem totp recente, anonimizar_titular de uma administradora recusa com 28R01 e nada muda',
+  current_setting('tad.l') = '28R01'
+  and (select count(*) from public.perfis where id = :'adman' and anonimizado_em is null) > 0
+  and exists (select 1 from public.papeis_usuario where usuario_id = :'adman' and papel = 'administrador'),
+  current_setting('tad.l'));
+select teste.ok('TAD09m sem totp recente, reenviar_convite de um convite com administrador recusa com 28R01 e nada muda',
+  current_setting('tad.m') = '28R01'
+  and (select count(*) from public.convites_usuario where id = current_setting('tad.reenv_adm')::bigint and estado = 'falhou') > 0,
+  current_setting('tad.m'));
+
+-- TAD09i: os mesmos casos sem papel privilegiado, sem totp recente.
+set role authenticated;
+select teste.como_reautenticado(:'adm', 'aal2', 7200);
+select set_config('tad.i1', teste.estado(format(
+  'select public.convidar_usuario(''Convite AG'', %L, null, null, null, null, null, null, false, array[''agente''], null, false)',
+  teste.em('tad09.conv.ag'))), false);
+select set_config('tad.i2', teste.estado(format('select public.trocar_email_usuario(%L, %L)', :'agt', teste.em('tad09.novo.agt'))), false);
+select set_config('tad.i3', teste.estado(format('select public.desativar_usuario(%L)', :'agt2')), false);
+select set_config('tad.i4', teste.estado(format('select public.reativar_usuario(%L)', :'agt2')), false);
+select set_config('tad.i5', teste.estado(format('select public.liberar_convites(array[%s]::bigint[])', current_setting('tad.lib_ag'))), false);
+reset role;
+select teste.ok('TAD09i sem papel privilegiado, as ações passam sem totp recente',
+  current_setting('tad.i1') || current_setting('tad.i2') || current_setting('tad.i3') || current_setting('tad.i4')
+    || current_setting('tad.i5') = 'okokokokok'
+  and exists (select 1 from public.convites_usuario where email = teste.em('tad09.conv.ag'))
+  and exists (select 1 from public.pendencias_contas where usuario_id = :'agt' and tipo = 'trocar_email')
+  and exists (select 1 from public.pendencias_contas where usuario_id = :'agt2' and tipo = 'banir')
+  and exists (select 1 from public.perfis where id = :'agt2' and ativo)
+  and exists (select 1 from public.convites_usuario where id = current_setting('tad.lib_ag')::bigint and envio_liberado),
+  current_setting('tad.i1') || ' ' || current_setting('tad.i2') || ' ' || current_setting('tad.i3') || ' '
+    || current_setting('tad.i4') || ' ' || current_setting('tad.i5'));
+
+-- TAD09j: com totp recente, as sete primeiras sem o desbloqueio gravam.
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select set_config('tad.j1', teste.estado(format('select public.redefinir_mfa_usuario(%L)', :'adma')), false);
+select set_config('tad.j2', teste.estado(format(
+  'select public.convidar_usuario(''Convite ADM'', %L, null, null, null, null, null, null, false, array[''administrador''], null, true)',
+  teste.em('tad09.conv.adm'))), false);
+select set_config('tad.j3', teste.estado(format('select public.importar_usuarios(%L::jsonb, ''criar'', false, true)',
+  current_setting('tad.imp_adm'))), false);
+select set_config('tad.j4', teste.estado(format('select public.trocar_email_usuario(%L, %L)', :'adma', teste.em('tad09.novo.adma'))), false);
+select set_config('tad.j5', teste.estado(format('select public.reativar_usuario(%L)', :'admdes')), false);
+select set_config('tad.j6', teste.estado(format('select public.liberar_convites(array[%s]::bigint[])', current_setting('tad.lib_adm'))), false);
+select set_config('tad.j7', teste.estado(format('select public.desativar_usuario(%L)', :'adma')), false);
+reset role;
+select teste.ok('TAD09j com totp recente, as sete ações privilegiadas sem o desbloqueio gravam',
+  current_setting('tad.j1') || current_setting('tad.j2') || current_setting('tad.j3') || current_setting('tad.j4')
+    || current_setting('tad.j5') || current_setting('tad.j6') || current_setting('tad.j7') = 'okokokokokokok'
+  and exists (select 1 from public.pendencias_contas where usuario_id = :'adma' and tipo = 'remover_fatores')
+  and exists (select 1 from public.convites_usuario where email = teste.em('tad09.conv.adm'))
+  and exists (select 1 from public.convites_usuario where email = teste.em('tad09.imp.adm'))
+  and exists (select 1 from public.pendencias_contas where usuario_id = :'adma' and tipo = 'trocar_email')
+  and exists (select 1 from public.perfis where id = :'admdes' and ativo)
+  and exists (select 1 from public.convites_usuario where id = current_setting('tad.lib_adm')::bigint and envio_liberado)
+  and exists (select 1 from public.perfis where id = :'adma' and not ativo),
+  current_setting('tad.j1') || ' ' || current_setting('tad.j2') || ' ' || current_setting('tad.j3') || ' '
+    || current_setting('tad.j4') || ' ' || current_setting('tad.j5') || ' ' || current_setting('tad.j6') || ' '
+    || current_setting('tad.j7'));
+\if :tad_tem_aviso
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select set_config('tad.k', teste.estado(format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa')), false);
+reset role;
+select teste.ok('TAD09k com totp recente, o desbloqueio grava',
+  current_setting('tad.k') = 'ok'
+  and not exists (select 1 from public.eventos_limite where chave = 'segundo_fator_dia:' || :'presa'),
+  current_setting('tad.k'));
+\endif
+
+-- TAD09n: anonimizar um agente e reenviar um convite de agente, sem totp recente.
+set role authenticated;
+select teste.como_reautenticado(:'adm', 'aal2', 7200);
+select set_config('tad.n1', teste.estado(format('select public.anonimizar_titular(%L, %L, null, ''Desligamento confirmado'')',
+  :'agan', teste.em('tad12'))), false);
+select set_config('tad.n2', teste.estado(format('select public.reenviar_convite(%s)', current_setting('tad.reenv_ag'))), false);
+reset role;
+select teste.ok('TAD09n sem papel privilegiado, anonimizar e reenviar o convite passam sem totp recente',
+  current_setting('tad.n1') || current_setting('tad.n2') = 'okok'
+  and exists (select 1 from public.perfis where id = :'agan' and anonimizado_em is not null)
+  and not exists (select 1 from public.papeis_usuario where usuario_id = :'agan' and papel <> 'solicitante')
+  and exists (select 1 from public.convites_usuario where id = current_setting('tad.reenv_ag')::bigint and estado = 'pendente'),
+  current_setting('tad.n1') || ' ' || current_setting('tad.n2'));
+-- TAD09o: com totp recente, anonimizar a administradora e reenviar o convite gravam.
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select set_config('tad.o1', teste.estado(format('select public.anonimizar_titular(%L, %L, null, ''Desligamento confirmado'')',
+  :'adman', teste.em('tad11'))), false);
+select set_config('tad.o2', teste.estado(format('select public.reenviar_convite(%s)', current_setting('tad.reenv_adm'))), false);
+reset role;
+select teste.ok('TAD09o com totp recente, anonimizar a administradora e reenviar o convite gravam',
+  current_setting('tad.o1') || current_setting('tad.o2') = 'okok'
+  and exists (select 1 from public.perfis where id = :'adman' and anonimizado_em is not null)
+  and not exists (select 1 from public.papeis_usuario where usuario_id = :'adman' and papel <> 'solicitante')
+  and exists (select 1 from public.convites_usuario where id = current_setting('tad.reenv_adm')::bigint and estado = 'pendente'),
+  current_setting('tad.o1') || ' ' || current_setting('tad.o2'));
+
+-- ---------------------------------------------------------------------
+-- TAD10: o amr do JWT, chamado direto como dono (R0021-25, R0021-41)
+-- ---------------------------------------------------------------------
+select set_config('tad.f12', pg_temp.estabelecido(:'t12')::text, false);
+select set_config('tad.s', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 0)::text, false);
+select pg_temp.claims(:'t12', current_setting('tad.s')::uuid, '["password", "totp"]'::jsonb); -- scan-secrets:allow (nome do método do amr)
+select set_config('tad.a1', pg_temp.exigir(), false);
+select pg_temp.claims(:'t12', current_setting('tad.s')::uuid, pg_temp.amr(601));
+select set_config('tad.a2', pg_temp.exigir(), false);
+select pg_temp.claims(:'t12', current_setting('tad.s')::uuid, pg_temp.amr(-61));
+select set_config('tad.a3', pg_temp.exigir(), false);
+select pg_temp.claims(:'t12', current_setting('tad.s')::uuid, pg_temp.amr(0));
+select set_config('tad.a4', pg_temp.exigir(), false);
+select teste.ok('TAD10a o amr só com nomes, de 601 s atrás ou de 61 s à frente recusa com 28R01',
+  current_setting('tad.a1') || ' ' || current_setting('tad.a2') || ' ' || current_setting('tad.a3') || ' '
+    || current_setting('tad.a4') = '28R01 28R01 28R01 ok',
+  current_setting('tad.a1') || ' ' || current_setting('tad.a2') || ' ' || current_setting('tad.a3') || ' ' || current_setting('tad.a4'));
+-- TAD10c: a sessão viva de agora com o token de acesso de 2 horas atrás.
+select pg_temp.claims(:'t12', current_setting('tad.s')::uuid, pg_temp.amr(7200));
+select set_config('tad.c', pg_temp.exigir(), false);
+select teste.ok('TAD10c a sessão viva de agora com o amr do JWT de 2 horas atrás recusa com 28R01',
+  current_setting('tad.c') = '28R01', current_setting('tad.c'));
+-- TAD10b: o dono e os jobs, sem claims, não passam pela conferência.
+select set_config('request.jwt.claims', '', false);
+select set_config('tad.b', teste.estado(
+  'do $x$ begin perform privado.reservar_pedidos_de_conta(1, 1); raise exception ''desfeito'' using errcode = ''P0001''; end $x$'), false);
+select teste.ok('TAD10b a conferência não alcança o dono nem os jobs',
+  current_setting('tad.b') = 'P0001', current_setting('tad.b'));
+
+-- ---------------------------------------------------------------------
+-- TAD11: o fator estabelecido (R0021-18, R0021-31)
+-- ---------------------------------------------------------------------
+-- a: dois TOTP verificados, relógio de 2 dias.
+select set_config('tad.f', pg_temp.fator(:'t11a', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.fator(:'t11a', 'totp', 'verified', interval '2 days');
+select pg_temp.relogio(:'t11a', interval '2 days');
+select pg_temp.claims(:'t11a', pg_temp.sessao(:'t11a', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.a', pg_temp.exigir(), false);
+-- b e f: um TOTP de 30 dias, o conjunto mudou há 1 hora.
+select set_config('tad.f', pg_temp.fator(:'t11b', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.relogio(:'t11b', interval '1 hour');
+select pg_temp.claims(:'t11b', pg_temp.sessao(:'t11b', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.b', pg_temp.exigir(), false);
+select set_config('tad.bf', privado.reautenticacao_recente()::text, false);
+-- c: só um TOTP não verificado de 30 dias.
+select set_config('tad.f', pg_temp.fator(:'t11c', 'totp', 'unverified', interval '30 days')::text, false);
+select pg_temp.relogio(:'t11c', interval '30 days');
+select pg_temp.claims(:'t11c', pg_temp.sessao(:'t11c', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.c', pg_temp.exigir(), false);
+-- d: um verificado e um não verificado, relógio de 30 dias.
+select set_config('tad.f', pg_temp.fator(:'t11d', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.fator(:'t11d', 'totp', 'unverified', interval '30 days');
+select pg_temp.relogio(:'t11d', interval '30 days');
+select pg_temp.claims(:'t11d', pg_temp.sessao(:'t11d', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.d', pg_temp.exigir(), false);
+-- e: o fator estabelecido e o código de 601 s atrás nos dois lugares.
+select set_config('tad.f', pg_temp.estabelecido(:'t11e')::text, false);
+select pg_temp.claims(:'t11e', pg_temp.sessao(:'t11e', current_setting('tad.f')::uuid, 'aal2', 601), pg_temp.amr(601));
+select set_config('tad.e', pg_temp.exigir(), false);
+-- g: um phone verificado ao lado do TOTP verificado, relógio de 30 dias.
+select set_config('tad.f', pg_temp.fator(:'t11g', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.fator(:'t11g', 'phone', 'verified', interval '30 days');
+select pg_temp.relogio(:'t11g', interval '30 days');
+select pg_temp.claims(:'t11g', pg_temp.sessao(:'t11g', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.g', pg_temp.exigir(), false);
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD11a dois TOTP verificados recusam com 28R02', current_setting('tad.a') = '28R02', current_setting('tad.a'));
+select teste.ok('TAD11b o conjunto mudado há 1 hora recusa com 28R02', current_setting('tad.b') = '28R02', current_setting('tad.b'));
+select teste.ok('TAD11c sem TOTP verificado recusa com 28R02', current_setting('tad.c') = '28R02', current_setting('tad.c'));
+select teste.ok('TAD11d um não verificado ao lado do verificado recusa com 28R02', current_setting('tad.d') = '28R02', current_setting('tad.d'));
+select teste.ok('TAD11e o fator estabelecido e o código de 601 s recusa com 28R01 (o fator antes do código)',
+  current_setting('tad.e') = '28R01', current_setting('tad.e'));
+select teste.ok('TAD11f com o relógio de 1 hora, reautenticacao_recente dá falso',
+  current_setting('tad.bf') = 'false', current_setting('tad.bf'));
+select teste.ok('TAD11g um phone verificado ao lado do TOTP recusa com 28R02', current_setting('tad.g') = '28R02', current_setting('tad.g'));
+
+-- ---------------------------------------------------------------------
+-- TAD12: a sessão viva (R0021-30, R0021-42); t12 tem o fator estabelecido
+-- ---------------------------------------------------------------------
+select set_config('tad.f12f', pg_temp.estabelecido(:'t12f')::text, false);
+-- a: a sessão rebaixada, em aal1, sem factor_id e sem a linha totp.
+select pg_temp.claims(:'t12', pg_temp.sessao(:'t12', null, 'aal1', null), pg_temp.amr(0));
+select set_config('tad.a', pg_temp.exigir(), false);
+-- b: em aal2 com o factor_id de um fator que não existe e de um de outra pessoa.
+select pg_temp.claims(:'t12', pg_temp.sessao(:'t12', gen_random_uuid(), 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.b1', pg_temp.exigir(), false);
+select pg_temp.claims(:'t12', pg_temp.sessao(:'t12', current_setting('tad.f12f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.b2', pg_temp.exigir(), false);
+-- c: a linha totp de 2 horas atrás nesta sessão; outra sessão dela tem a de agora.
+select set_config('tad.s_velha', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 7200)::text, false);
+select pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 0);
+select pg_temp.claims(:'t12', current_setting('tad.s_velha')::uuid, pg_temp.amr(0));
+select set_config('tad.c', pg_temp.exigir(), false);
+-- d: o claim sem session_id.
+select pg_temp.claims(:'t12', null, pg_temp.amr(0));
+select set_config('tad.d', pg_temp.exigir(), false);
+-- e: o session_id sem linha em auth.sessions.
+select pg_temp.claims(:'t12', gen_random_uuid(), pg_temp.amr(0));
+select set_config('tad.e', pg_temp.exigir(), false);
+-- f: o session_id de uma sessão válida de outra pessoa.
+select pg_temp.claims(:'t12', pg_temp.sessao(:'t12f', current_setting('tad.f12f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.ff', pg_temp.exigir(), false);
+-- g: a sessão vencida.
+select pg_temp.claims(:'t12', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 0, now() - interval '1 minute'),
+  pg_temp.amr(0));
+select set_config('tad.g', pg_temp.exigir(), false);
+-- h: tudo coerente.
+select set_config('tad.s_boa', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 0, now() + interval '1 hour')::text, false);
+select pg_temp.claims(:'t12', current_setting('tad.s_boa')::uuid, pg_temp.amr(0));
+select set_config('tad.h', privado.reautenticacao_recente()::text, false);
+-- i: a linha totp 5 minutos à frente (o relógio do Auth adiantado).
+select set_config('tad.s_i', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', -300)::text, false);
+select pg_temp.claims(:'t12', current_setting('tad.s_i')::uuid, pg_temp.amr(0));
+select set_config('tad.i', pg_temp.exigir(), false);
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD12a a sessão rebaixada para aal1 recusa com 28R01', current_setting('tad.a') = '28R01', current_setting('tad.a'));
+select teste.ok('TAD12b o factor_id de um fator que não existe ou de outra pessoa recusa com 28R01',
+  current_setting('tad.b1') = '28R01' and current_setting('tad.b2') = '28R01',
+  current_setting('tad.b1') || ' ' || current_setting('tad.b2'));
+select teste.ok('TAD12c o código confirmado em outra sessão não serve a esta (28R01)',
+  current_setting('tad.c') = '28R01', current_setting('tad.c'));
+select teste.ok('TAD12d o claim sem session_id recusa com 28R01', current_setting('tad.d') = '28R01', current_setting('tad.d'));
+select teste.ok('TAD12e o session_id sem linha recusa com 28R01', current_setting('tad.e') = '28R01', current_setting('tad.e'));
+select teste.ok('TAD12f o session_id de outra pessoa recusa com 28R01', current_setting('tad.ff') = '28R01', current_setting('tad.ff'));
+select teste.ok('TAD12g a sessão vencida recusa com 28R01', current_setting('tad.g') = '28R01', current_setting('tad.g'));
+select teste.ok('TAD12h com tudo coerente, reautenticacao_recente dá verdadeiro',
+  current_setting('tad.h') = 'true'
+  and (select count(*) from auth.sessions where id = current_setting('tad.s_boa')::uuid) > 0, current_setting('tad.h'));
+select teste.ok('TAD12i a linha totp 5 minutos à frente recusa com 28R01', current_setting('tad.i') = '28R01', current_setting('tad.i'));
+
+-- ---------------------------------------------------------------------
+-- TAD13: o relógio do conjunto (R0021-31)
+-- ---------------------------------------------------------------------
+-- a: o relógio gravado de 1 hora com a impressão de agora.
+select set_config('tad.f', pg_temp.fator(:'t13a', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.relogio(:'t13a', interval '1 hour');
+select pg_temp.claims(:'t13a', pg_temp.sessao(:'t13a', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.a', pg_temp.exigir(), false);
+-- b: sem linha no relógio.
+select set_config('tad.f', pg_temp.fator(:'t13b', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.claims(:'t13b', pg_temp.sessao(:'t13b', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.b', pg_temp.exigir(), false);
+-- c: a impressão gravada diferente da de agora.
+select set_config('tad.f', pg_temp.fator(:'t13c', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.relogio(:'t13c', interval '30 days', 'impressao-antiga');
+select pg_temp.claims(:'t13c', pg_temp.sessao(:'t13c', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+select set_config('tad.c', pg_temp.exigir(), false);
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD13a o relógio de 1 hora com a impressão de agora recusa com 28R02', current_setting('tad.a') = '28R02', current_setting('tad.a'));
+select teste.ok('TAD13b sem linha no relógio recusa com 28R02 (falha fechada)', current_setting('tad.b') = '28R02', current_setting('tad.b'));
+select teste.ok('TAD13c a impressão divergente recusa com 28R02', current_setting('tad.c') = '28R02', current_setting('tad.c'));
+-- d: o relógio da própria sessão.
+select pg_temp.estabelecido(:'t13d');
+select pg_temp.claims(:'t13d', null, pg_temp.amr(0));
+set role authenticated;
+select set_config('tad.d1', public.meu_relogio_de_fatores()::text, false);
+reset role;
+select pg_temp.claims(:'t13c', null, pg_temp.amr(0));
+set role authenticated;
+select set_config('tad.d2', public.meu_relogio_de_fatores()::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD13d meu_relogio_de_fatores devolve o mudou_em só da própria sessão, nulo com a impressão divergente',
+  (current_setting('tad.d1')::jsonb ->> 'mudou_em')::timestamptz
+    = (select mudou_em from privado.fatores_conhecidos where usuario_id = :'t13d')
+  and current_setting('tad.d2')::jsonb -> 'mudou_em' = 'null'::jsonb
+  and not has_function_privilege('anon', 'public.meu_relogio_de_fatores()', 'execute'),
+  current_setting('tad.d1') || ' ' || current_setting('tad.d2'));
+
+-- ---------------------------------------------------------------------
+-- TAD15: o 28R02 por uma RPC da migração 4 (R0021-33)
+-- ---------------------------------------------------------------------
+select set_config('tad.f', pg_temp.fator(:'t15', 'totp', 'verified', interval '30 days')::text, false);
+select pg_temp.fator(:'t15', 'totp', 'verified', interval '30 days');
+select pg_temp.relogio(:'t15', interval '30 days');
+select pg_temp.claims(:'t15', pg_temp.sessao(:'t15', current_setting('tad.f')::uuid, 'aal2', 0), pg_temp.amr(0));
+set role authenticated;
+select set_config('tad.r', teste.ataque(format('perform public.redefinir_mfa_usuario(%L)', :'nada')), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD15 com dois fatores, redefinir_mfa_usuario recusa com 28R02 e nada muda',
+  current_setting('tad.r') = '28R02'
+  and (select count(*) from public.perfis where id = :'nada' and sessoes_encerradas_em is null) > 0
+  and not exists (select 1 from public.pendencias_contas where usuario_id = :'nada' and tipo = 'remover_fatores'),
+  current_setting('tad.r'));
+
+-- ---------------------------------------------------------------------
+-- TAD14: o gatilho dos fatores, o tique e o aviso (R0021-31, R0021-37,
+-- R0021-38, R0021-46, R0021-48)
+-- ---------------------------------------------------------------------
+create function pg_temp.emails(p_afetado uuid, p_aviso text) returns bigint language sql as $$
+  select count(*) from public.fila_envios f
+   where f.canal = 'email' and f.tipo_evento = 'conta.seguranca'
+     and f.detalhes ->> 'pessoa_afetada' = p_afetado::text and f.detalhes ->> 'aviso' = p_aviso;
+$$;
+create function pg_temp.tique() returns void language sql as $$
+  select privado.conferir_fatores_conhecidos(5000);
+$$;
+-- a: o insert grava a linha do relógio antes de qualquer passada do tique.
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14a', 'a', 'totp', 'unverified');
+select teste.ok('TAD14a o insert de um fator grava o relógio com a impressão de agora e mudou_em recente',
+  (select count(*) from privado.fatores_conhecidos
+    where usuario_id = :'t14a' and impressao = privado.impressao_dos_fatores(:'t14a')
+      and mudou_em > now() - interval '1 minute') > 0);
+-- b: o update de status move; o de friendly_name ou updated_at, não.
+select set_config('tad.m0', coalesce((select mudou_em::text from privado.fatores_conhecidos where usuario_id = :'t14a'), ''), false);
+select set_config('tad.i0', coalesce((select impressao from privado.fatores_conhecidos where usuario_id = :'t14a'), ''), false);
+update auth.mfa_factors set status = 'verified' where user_id = :'t14a';
+select set_config('tad.m1', coalesce((select mudou_em::text from privado.fatores_conhecidos where usuario_id = :'t14a'), ''), false);
+select set_config('tad.i1', coalesce((select impressao from privado.fatores_conhecidos where usuario_id = :'t14a'), ''), false);
+update auth.mfa_factors set friendly_name = 'outro nome' where user_id = :'t14a';
+update auth.mfa_factors set updated_at = now() where user_id = :'t14a';
+update auth.mfa_factors set status = 'verified' where user_id = :'t14a';
+select teste.ok('TAD14b o update de status move a impressão e o mudou_em; o de outra coluna não',
+  current_setting('tad.m1') <> '' and current_setting('tad.m1') <> current_setting('tad.m0')
+  and current_setting('tad.i1') <> current_setting('tad.i0')
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t14a' and mudou_em::text = current_setting('tad.m1')
+          and impressao = current_setting('tad.i1')) > 0);
+-- c: o delete move o mudou_em também quando o conjunto volta ao de antes.
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14a', 'b', 'totp', 'unverified');
+select set_config('tad.m2', coalesce((select mudou_em::text from privado.fatores_conhecidos where usuario_id = :'t14a'), ''), false);
+delete from auth.mfa_factors where user_id = :'t14a' and friendly_name = 'b';
+select teste.ok('TAD14c o delete move o mudou_em também quando o conjunto volta ao de antes',
+  current_setting('tad.m2') <> '' and current_setting('tad.m2') <> current_setting('tad.m1')
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t14a' and impressao = current_setting('tad.i1')
+          and mudou_em > nullif(current_setting('tad.m2'), '')::timestamptz) > 0);
+-- f: uma linha de trilha por mudança, como sistema, e nada na fila nem no app.
+select teste.ok('TAD14f o gatilho grava uma trilha por mudança, como sistema, e nenhum aviso',
+  (select count(*) from public.auditoria
+    where acao = 'segundo_fator_conjunto_mudou' and registro_id = :'t14a' and ator_tipo = 'sistema'
+      and depois ->> 'origem' = 'gatilho') = 4
+  and not exists (select 1 from public.fila_envios where destinatario_id = :'t14a' or detalhes ->> 'pessoa_afetada' = :'t14a')
+  and not exists (select 1 from public.notificacoes_app where destinatario_id = :'t14a'));
+-- d: a passada do tique avisa; a segunda passada não grava nem avisa.
+select pg_temp.tique();
+select teste.ok('TAD14d a passada avisa a pessoa por e-mail e no app, e a segunda passada não repete',
+  (select count(*) from public.fila_envios
+    where destinatario_id = :'t14a' and tipo_evento = 'conta.seguranca' and estado = 'pendente'
+      and detalhes ->> 'aviso' = 'fatores_mudaram' and detalhes ->> 'pessoa_afetada' = :'t14a') > 0
+  and (select count(*) from public.notificacoes_app where destinatario_id = :'t14a') > 0
+  and (select count(*) from privado.fatores_conhecidos where usuario_id = :'t14a' and avisado_em = mudou_em) > 0);
+select set_config('tad.e1', pg_temp.emails(:'t14a', 'fatores_mudaram')::text, false);
+select set_config('tad.n1', (select count(*)::text from public.notificacoes_app where destinatario_id = :'t14a'), false);
+select set_config('tad.m3', (select mudou_em::text from privado.fatores_conhecidos where usuario_id = :'t14a'), false);
+select pg_temp.tique();
+select teste.ok('TAD14d a segunda passada sem mudança não grava nem avisa',
+  pg_temp.emails(:'t14a', 'fatores_mudaram')::text = current_setting('tad.e1')
+  and (select count(*)::text from public.notificacoes_app where destinatario_id = :'t14a') = current_setting('tad.n1')
+  and (select mudou_em::text from privado.fatores_conhecidos where usuario_id = :'t14a') = current_setting('tad.m3'));
+-- e: os fatores de uma administradora avisam os outros administradores; os
+-- de um agente, nenhum.
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14e', 'e', 'totp', 'verified');
+select pg_temp.tique();
+select teste.ok('TAD14e a mudança de uma administradora avisa os outros administradores; a de um agente, nenhum',
+  (select count(*) from public.fila_envios
+    where detalhes ->> 'pessoa_afetada' = :'t14e' and detalhes ->> 'aviso' = 'fatores_mudaram'
+      and destinatario_id = :'adm') > 0
+  and (select count(*) from public.fila_envios
+        where detalhes ->> 'pessoa_afetada' = :'t14e' and destinatario_id = :'t14e' and estado = 'pendente') > 0
+  and not exists (select 1 from public.fila_envios
+                   where detalhes ->> 'pessoa_afetada' = :'t14a' and destinatario_id <> :'t14a'));
+-- g: o tique sem o gatilho.
+select pg_temp.fator(:'t14g', 'totp', 'verified', interval '1 minute');
+select set_config('tad.g0', (select count(*)::text from privado.fatores_conhecidos where usuario_id = :'t14g'), false);
+select pg_temp.tique();
+select teste.ok('TAD14g sem o gatilho, o tique grava a impressão e o mudou_em e avisa',
+  current_setting('tad.g0') = '0'
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t14g' and impressao = privado.impressao_dos_fatores(:'t14g')
+          and mudou_em > now() - interval '1 minute' and avisado_em = mudou_em) > 0
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t14g' and detalhes ->> 'pessoa_afetada' = :'t14g' and estado = 'pendente') > 0
+  and exists (select 1 from public.auditoria where acao = 'segundo_fator_conjunto_mudou' and registro_id = :'t14g'
+                 and depois ->> 'origem' = 'tique'));
+-- h: nada de privado é executável pela sessão, e as tabelas não têm grant (PEND-301).
+select teste.ok('TAD14h nenhuma função nova de privado é executável por anon, authenticated ou service_role',
+  not exists (
+    select 1
+      from unnest(array['privado.segundo_fator_bloqueado(uuid)', 'privado.reautenticacao_recente_em(jsonb, timestamptz)',
+                        'privado.motivo_do_fator_em(jsonb, timestamptz, timestamptz)', 'privado.fatores_crus(uuid)',
+                        'privado.impressao_dos_fatores(uuid)', 'privado.relogio_dos_fatores(uuid)', 'privado.motivo_do_fator()',
+                        'privado.sessao_reautenticada()', 'privado.reautenticacao_recente()', 'privado.exigir_reautenticacao()',
+                        'privado.ultimo_email_de_aviso(uuid, text)',
+                        'privado.avisar_seguranca_em_texto_fixo(uuid, text, timestamptz)',
+                        'privado.conferir_fatores_conhecidos(integer)', 'privado.avisar_trocas_de_senha(integer)',
+                        'privado.registrar_mudanca_de_fatores()', 'privado.registrar_troca_de_senha()']) f,
+           unnest(array['anon', 'authenticated', 'service_role']) p
+     where has_function_privilege(p, f, 'execute'))
+  and not exists (
+    select 1
+      from unnest(array['privado.fatores_conhecidos', 'privado.senhas_trocadas', 'privado.trocas_de_senha_pendentes',
+                        'privado.janelas_de_aviso']) t,
+           unnest(array['anon', 'authenticated', 'service_role']) p,
+           unnest(array['select', 'insert', 'update', 'delete']) d
+     where has_table_privilege(p, t, d)));
+-- i: a janela adia e não descarta.
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14i', 'i1', 'totp', 'verified');
+select pg_temp.tique();
+select set_config('tad.av1', (select avisado_em::text from privado.fatores_conhecidos where usuario_id = :'t14i'), false);
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14i', 'i2', 'totp', 'unverified');
+select pg_temp.tique();
+select teste.ok('TAD14i a segunda mudança na janela fica pendente, sem e-mail novo e sem suprimida',
+  (select count(*) from privado.fatores_conhecidos where usuario_id = :'t14i' and avisado_em < mudou_em) > 0
+  and pg_temp.emails(:'t14i', 'fatores_mudaram') = 1
+  and not exists (select 1 from public.fila_envios where detalhes ->> 'pessoa_afetada' = :'t14i' and estado = 'suprimida'));
+update privado.janelas_de_aviso set ultimo_email_em = ultimo_email_em - interval '11 minutes' where afetado_id = :'t14i';
+update public.fila_envios set criado_em = criado_em - interval '11 minutes' where detalhes ->> 'pessoa_afetada' = :'t14i';
+select pg_temp.tique();
+select teste.ok('TAD14i depois da janela, um e-mail só, desde o aviso anterior, e a pessoa marcada',
+  pg_temp.emails(:'t14i', 'fatores_mudaram') = 2
+  and exists (select 1 from public.fila_envios
+               where detalhes ->> 'pessoa_afetada' = :'t14i' and criado_em > now() - interval '1 minute'
+                 and (detalhes ->> 'desde')::timestamptz = current_setting('tad.av1')::timestamptz)
+  and (select count(*) from privado.fatores_conhecidos where usuario_id = :'t14i' and avisado_em = mudou_em) > 0);
+-- j: o texto fixo, com o modelo trocado pelo dono e o nome trocado pela pessoa.
+select set_config('tad.modelo', coalesce((select jsonb_build_object('assunto', assunto, 'corpo', corpo)::text
+                                            from public.modelos_mensagem where codigo = 'aviso_conta_email'), ''), false);
+update public.modelos_mensagem set assunto = 'FeedSM', corpo = 'Mensagem automática do FeedSM.' where codigo = 'aviso_conta_email';
+update public.perfis set nome_exibicao = 'Nome Falso TAD' where id = :'t14j';
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14j', 'j', 'totp', 'verified');
+select pg_temp.tique();
+update public.modelos_mensagem set assunto = current_setting('tad.modelo')::jsonb ->> 'assunto',
+                                   corpo = current_setting('tad.modelo')::jsonb ->> 'corpo'
+ where codigo = 'aviso_conta_email' and current_setting('tad.modelo') <> '';
+select set_config('tad.quando', (
+  select to_char((f.detalhes ->> 'desde')::timestamptz
+                   at time zone coalesce((select nullif(btrim(i.fuso), '') from public.instalacao i limit 1), 'America/Sao_Paulo'),
+                 'DD/MM/YYYY "às" HH24:MI')
+    from public.fila_envios f where f.destinatario_id = :'t14j' and f.detalhes ->> 'pessoa_afetada' = :'t14j'
+   order by f.id desc limit 1), false);
+select teste.ok('TAD14j o aviso sai com o texto fixo, e o dos administradores traz o e-mail da conta e não o nome',
+  (select count(*) from public.fila_envios
+    where destinatario_id = :'t14j' and detalhes ->> 'pessoa_afetada' = :'t14j'
+      and assunto = 'Verificação em duas etapas alterada'
+      and corpo = 'Os fatores da verificação em duas etapas da sua conta mudaram desde ' || current_setting('tad.quando')
+                  || ': um aplicativo foi cadastrado, confirmado ou removido. Se não foi você, avise agora a '
+                  || 'administração, porque alguém pode estar usando a sua sessão.'
+                  || E'\n\nMensagem automática do FeedSM.') > 0
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'adm' and detalhes ->> 'pessoa_afetada' = :'t14j'
+          and assunto = 'Verificação em duas etapas da conta ' || teste.em('tad34') || ' alterada'
+          and position(teste.em('tad34') in corpo) > 0 and position('Nome Falso TAD' in corpo) = 0
+          and position('Nome Falso TAD' in assunto) = 0) > 0);
+-- k: a isenção do limite por hora.
+insert into public.fila_envios (tipo_evento, canal, destino, assunto, corpo)
+select 'incidente.atribuido', 'email', teste.em('tad35'), 'Assunto TAD', 'Corpo TAD' from generate_series(1, 20);
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14k', 'k', 'totp', 'verified');
+select pg_temp.tique();
+select teste.ok('TAD14k com 20 e-mails não isentos na hora, o aviso nasce pendente',
+  (select count(*) from public.fila_envios where destino = teste.em('tad35') and tipo_evento <> 'conta.seguranca') = 20
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t14k' and detalhes ->> 'pessoa_afetada' = :'t14k' and estado = 'pendente') > 0);
+-- l: o gatilho não espera a trava da pessoa (R0021-48).
+create extension if not exists dblink;
+select set_config('tad.conexao', format('dbname=%s user=postgres host=%s port=%s', current_database(),
+  split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port')), false);
+select dblink_connect('tad_c1', current_setting('tad.conexao'));
+select dblink_connect('tad_c2', current_setting('tad.conexao'));
+select dblink_exec('tad_c1', 'set lock_timeout = ''10s''');
+select dblink_exec('tad_c2', 'set lock_timeout = ''10s''');
+select pg_temp.relogio(:'t14l', interval '30 days');
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', format($q$do $d$ begin
+  perform pg_advisory_xact_lock(21021, hashtext(%L));
+  perform 1 from privado.fatores_conhecidos where usuario_id = %L for update;
+  perform 1 from public.perfis where id = %L for update;
+end $d$$q$, :'t14l', :'t14l', :'t14l'));
+set statement_timeout = '2s';
+select set_config('tad.l1', pg_temp.com_prazo(format(
+  $q$insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (%L, 'l', 'totp', 'verified')$q$, :'t14l')), false);
+reset statement_timeout;
+select set_config('tad.l2', (privado.relogio_dos_fatores(:'t14l') is null)::text, false);
+select dblink_exec('tad_c1', 'rollback');
+select pg_temp.tique();
+select teste.ok('TAD14l com a trava presa, o insert não espera, o relógio fica divergente e a passada seguinte grava e avisa',
+  current_setting('tad.l1') = 'ok' and current_setting('tad.l2') = 'true'
+  and privado.relogio_dos_fatores(:'t14l') is not null
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t14l' and detalhes ->> 'pessoa_afetada' = :'t14l' and estado = 'pendente') > 0,
+  current_setting('tad.l1') || ' ' || current_setting('tad.l2'));
+-- m: a ordem do tique: a trava da pessoa antes da trava de linha.
+select pg_temp.relogio(:'t14m', interval '30 days');
+select pg_temp.fator(:'t14m', 'totp', 'verified', interval '1 minute');
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', format('do $d$ begin perform pg_advisory_xact_lock(21021, hashtext(%L)); end $d$', :'t14m'));
+select dblink_exec('tad_c2', 'begin');
+select dblink_exec('tad_c2', 'do $d$ begin perform privado.conferir_fatores_conhecidos(5000); end $d$');
+create function pg_temp.travar_linha(p_uid uuid) returns text language plpgsql as $$
+declare
+  n integer;
+begin
+  perform 1 from privado.fatores_conhecidos k where k.usuario_id = p_uid for update nowait;
+  get diagnostics n = row_count;
+  return n::text;
+exception when others then
+  return sqlstate;
+end $$;
+select set_config('tad.m', pg_temp.travar_linha(:'t14m'), false);
+select dblink_exec('tad_c2', 'rollback');
+select dblink_exec('tad_c1', 'rollback');
+select teste.ok('TAD14m o tique não trava a linha de quem ele não pegou a trava',
+  current_setting('tad.m') = '1', current_setting('tad.m'));
+-- n: o reenvio não move a janela (R0021-46).
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14n', 'n1', 'totp', 'verified');
+select pg_temp.tique();
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t14n', 'n2', 'totp', 'unverified');
+select pg_temp.tique();
+select set_config('tad.n_proprio', (select id::text from public.fila_envios
+  where destinatario_id = :'t14n' and detalhes ->> 'pessoa_afetada' = :'t14n' order by id limit 1), false);
+select set_config('tad.n_adm', (select id::text from public.fila_envios
+  where destinatario_id = :'adm' and detalhes ->> 'pessoa_afetada' = :'t14n' order by id limit 1), false);
+update public.fila_envios set estado = 'falhou', criado_em = criado_em - interval '11 minutes'
+ where id = current_setting('tad.n_proprio')::bigint;
+update public.fila_envios set estado = 'dead_letter', criado_em = criado_em - interval '11 minutes'
+ where id = current_setting('tad.n_adm')::bigint;
+update privado.janelas_de_aviso set ultimo_email_em = ultimo_email_em - interval '11 minutes' where afetado_id = :'t14n';
+select set_config('tad.n_janela', (select max(ultimo_email_em)::text from privado.janelas_de_aviso where afetado_id = :'t14n'), false);
+set role authenticated;
+select teste.como_reautenticado(:'adm');
+select public.reenviar_envio(current_setting('tad.n_proprio')::bigint);
+select public.reenviar_envio(current_setting('tad.n_adm')::bigint);
+reset role;
+select set_config('tad.n_ok', (
+  (select count(*) from public.fila_envios
+    where id in (current_setting('tad.n_proprio')::bigint, current_setting('tad.n_adm')::bigint)
+      and estado not in ('falhou', 'dead_letter')) = 2
+  and (select count(*) from privado.janelas_de_aviso where afetado_id = :'t14n') > 0
+  and (select max(ultimo_email_em)::text from privado.janelas_de_aviso where afetado_id = :'t14n') = current_setting('tad.n_janela'))::text,
+  false);
+select set_config('tad.n_antes', pg_temp.emails(:'t14n', 'fatores_mudaram')::text, false);
+select pg_temp.tique();
+select teste.ok('TAD14n o reenvio não move a janela, e a passada seguinte manda a mudança pendente',
+  current_setting('tad.n_ok') = 'true'
+  and pg_temp.emails(:'t14n', 'fatores_mudaram') > current_setting('tad.n_antes')::bigint
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t14n' and detalhes ->> 'pessoa_afetada' = :'t14n'
+          and id > current_setting('tad.n_proprio')::bigint and criado_em > now() - interval '1 minute') > 0
+  and (select count(*) from privado.fatores_conhecidos where usuario_id = :'t14n' and avisado_em = mudou_em) > 0,
+  current_setting('tad.n_ok') || ' ' || current_setting('tad.n_antes'));
+
+-- ---------------------------------------------------------------------
+-- TAD16: a troca de senha (R0021-39, R0021-49)
+-- ---------------------------------------------------------------------
+create function pg_temp.senhas() returns void language sql as $$
+  select privado.avisar_trocas_de_senha(5000);
+$$;
+-- a: o update de encrypted_password só marca.
+update auth.users set encrypted_password = md5('tad16a-1') where id = :'t16a';
+select teste.ok('TAD16a a troca de senha marca a pessoa e não avisa nem grava trilha',
+  (select count(*) from privado.senhas_trocadas
+    where usuario_id = :'t16a' and trocada_em > now() - interval '1 minute'
+      and (avisado_em is null or avisado_em < trocada_em)) > 0
+  and not exists (select 1 from public.fila_envios where destinatario_id = :'t16a' or detalhes ->> 'pessoa_afetada' = :'t16a')
+  and not exists (select 1 from public.notificacoes_app where destinatario_id = :'t16a')
+  and not exists (select 1 from public.auditoria where registro_id = :'t16a' and tabela = 'auth.users'));
+-- b: outra coluna e o mesmo valor não marcam.
+update auth.users set encrypted_password = md5('tad16b-1') where id = :'t16b';
+delete from privado.senhas_trocadas where usuario_id = :'t16b';
+update auth.users set email = teste.em('tad41.novo') where id = :'t16b';
+update auth.users set last_sign_in_at = now() where id = :'t16b';
+update auth.users set encrypted_password = encrypted_password where id = :'t16b';
+select teste.ok('TAD16b outra coluna e o mesmo valor não marcam',
+  not exists (select 1 from privado.senhas_trocadas where usuario_id = :'t16b')
+  and not exists (select 1 from privado.trocas_de_senha_pendentes where usuario_id = :'t16b'));
+-- c: a passada grava a trilha e avisa; a administradora avisa os outros administradores.
+update auth.users set encrypted_password = md5('tad16c-1') where id = :'t16c';
+select pg_temp.senhas();
+select teste.ok('TAD16c a passada grava a trilha e avisa; a administradora avisa os outros, o agente só a si',
+  exists (select 1 from public.auditoria where acao = 'senha_trocada' and registro_id = :'t16c')
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t16c' and detalhes ->> 'pessoa_afetada' = :'t16c' and detalhes ->> 'aviso' = 'senha_trocada'
+          and estado = 'pendente' and assunto = 'Senha da sua conta alterada') > 0
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'adm' and detalhes ->> 'pessoa_afetada' = :'t16c' and detalhes ->> 'aviso' = 'senha_trocada') > 0
+  and (select count(*) from public.fila_envios
+        where destinatario_id = :'t16a' and detalhes ->> 'pessoa_afetada' = :'t16a' and detalhes ->> 'aviso' = 'senha_trocada') > 0
+  and not exists (select 1 from public.fila_envios where detalhes ->> 'pessoa_afetada' = :'t16a' and destinatario_id <> :'t16a'));
+-- d: a janela e a idempotência; um aviso de fatores na janela não segura o de senha.
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (:'t16d', 'd', 'totp', 'verified');
+select pg_temp.tique();
+update auth.users set encrypted_password = md5('tad16d-1') where id = :'t16d';
+select pg_temp.senhas();
+select set_config('tad.d1', pg_temp.emails(:'t16d', 'senha_trocada')::text, false);
+select pg_temp.senhas();
+select set_config('tad.d2', pg_temp.emails(:'t16d', 'senha_trocada')::text, false);
+update auth.users set encrypted_password = md5('tad16d-2') where id = :'t16d';
+select pg_temp.senhas();
+select set_config('tad.d3', (
+  pg_temp.emails(:'t16d', 'senha_trocada') = 1
+  and (select count(*) from privado.senhas_trocadas where usuario_id = :'t16d' and avisado_em < trocada_em) > 0
+  and not exists (select 1 from public.fila_envios where detalhes ->> 'pessoa_afetada' = :'t16d' and estado = 'suprimida'))::text,
+  false);
+update privado.janelas_de_aviso set ultimo_email_em = ultimo_email_em - interval '11 minutes'
+ where afetado_id = :'t16d' and aviso = 'senha_trocada';
+update public.fila_envios set criado_em = criado_em - interval '11 minutes'
+ where detalhes ->> 'pessoa_afetada' = :'t16d' and detalhes ->> 'aviso' = 'senha_trocada';
+select pg_temp.senhas();
+select teste.ok('TAD16d a segunda passada não repete, a troca na janela espera e sai depois dela',
+  current_setting('tad.d1') = '1' and current_setting('tad.d2') = '1' and current_setting('tad.d3') = 'true'
+  and pg_temp.emails(:'t16d', 'fatores_mudaram') > 0
+  and pg_temp.emails(:'t16d', 'senha_trocada') = 2
+  and (select count(*) from privado.senhas_trocadas where usuario_id = :'t16d' and avisado_em = trocada_em) > 0,
+  current_setting('tad.d1') || ' ' || current_setting('tad.d2') || ' ' || current_setting('tad.d3'));
+-- e: a troca com a trava ocupada vai para as pendentes e o tique consolida.
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', format('do $d$ begin perform pg_advisory_xact_lock(21021, hashtext(%L)); end $d$', :'t16e'));
+set statement_timeout = '2s';
+select set_config('tad.e1', pg_temp.com_prazo(format(
+  $q$update auth.users set encrypted_password = md5('tad16e-1') where id = %L$q$, :'t16e')), false);
+reset statement_timeout;
+select set_config('tad.e2', (
+  (select count(*) from privado.trocas_de_senha_pendentes where usuario_id = :'t16e') > 0
+  and not exists (select 1 from privado.senhas_trocadas where usuario_id = :'t16e'))::text, false);
+select dblink_exec('tad_c1', 'rollback');
+select pg_temp.senhas();
+select teste.ok('TAD16e com a trava ocupada, a troca termina, fica nas pendentes e o tique consolida e avisa',
+  current_setting('tad.e1') = 'ok' and current_setting('tad.e2') = 'true'
+  and not exists (select 1 from privado.trocas_de_senha_pendentes where usuario_id = :'t16e')
+  and (select count(*) from privado.senhas_trocadas where usuario_id = :'t16e' and avisado_em = trocada_em) > 0
+  and pg_temp.emails(:'t16e', 'senha_trocada') > 0,
+  current_setting('tad.e1') || ' ' || current_setting('tad.e2'));
+select dblink_disconnect('tad_c1');
+select dblink_disconnect('tad_c2');

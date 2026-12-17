@@ -206,6 +206,31 @@
 # ENT06a a ENT06c e PRV09h). A Prova 40 também pega a corrida: sem a recusa
 # com outro administrador, a segunda conexão espera a trava e cria outro
 # (falham PRV04a, PRV11a e PRV11b).
+# Desde a 0.20.0 (spec 0021), as migrações 20261220100200 (migração 3) e
+# 20261220100400 (migração 5) recriam definir_papeis_usuario e o desbloqueio
+# pelo administrador por cópia inteira: as Provas 25 e 30 removem também a
+# migração 3 (falham também TAD08a a TAD08c; a 25, também a TAD14k, porque
+# conta.seguranca volta a contar no limite da hora); a 38 tira a guarda
+# também da cópia da migração 5; e as 47 e 48 removem também a migração 5
+# (falha também a TAD09b).
+# Provas 50 a 60, spec 0021 (reautenticação recente, relógio dos fatores e
+# aviso de texto fixo), cada uma tira ou troca com sed uma linha de forma
+# fixa das migrações 20261220100000 a 20261220100400:
+# - 50: sem a chamada privado.exigir_reautenticacao nas migrações 3 a 5, as
+#   ações privilegiadas gravam com o código antigo: falham TAD08a a TAD08c,
+#   TAD09a a TAD09h, TAD09l, TAD09m e TAD15;
+# - 51: sem a guarda do papel nas três leituras: falham TAD01a a TAD01c;
+# - 52: sem a guarda de MFA nas três leituras: falham TAD02a a TAD02c;
+# - 53: sem a conferência do fator estabelecido: falham TAD11a a TAD11d,
+#   TAD11f, TAD11g, TAD13a a TAD13c e TAD15;
+# - 54: sem a sessão viva: falham TAD12a a TAD12g e TAD12i;
+# - 55: com o relógio trocado por um de 30 dias: falham TAD11b, TAD11f e
+#   TAD13a a TAD13c;
+# - 56: sem o gatilho em auth.mfa_factors: falham TAD14a a TAD14c e TAD14f;
+# - 57: sem o amr do JWT: falham TAD10a e TAD10c;
+# - 58: sem o gatilho em auth.users: falham TAD16a e TAD16c a TAD16e;
+# - 59: com a trava que espera nos dois gatilhos: falham TAD14l e TAD16e;
+# - 60: com a janela lida de fila_envios.criado_em: falha só a TAD14n.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -816,7 +841,10 @@ prova21() { remover "$1" 20261217100400_limita_testes_por_hora.sql; }
 prova22() { remover "$1" 20261217100900_reconfere_reenvio.sql 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
 prova23() { trava_sabotada "$1" "perform pg_advisory_xact_lock(hashtextextended('fila_envios.email:' || lower(p_destino), 0));"; }
 prova24() { trava_sabotada "$1" "-- sem trava"; }
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql; }
+# Spec 0021: a migração 3 recria definir_papeis_usuario a partir de
+# 20261217101300; as Provas 25 e 30 a removem também.
+REAUT_PAPEIS="20261220100200_exige_reautenticacao_nos_papeis.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -828,7 +856,7 @@ prova28() {
     && grep -q 'feedsm_limite.esperou' "$arquivo"
 }
 prova29() { remover "$1" 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
-prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql; }
+prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS"; }
 
 CONVITE_AJUSTADO="20261218100200_ajusta_leitura_do_convite_e_aceite.sql"
 ACEITE_COM_LINK="20261218100600_exige_link_recente_no_aceite.sql"
@@ -865,13 +893,18 @@ prova37() {
 # 0.19.2 (PEND-251): a cópia vigente do desbloqueio pelo administrador e do
 # desbloqueio pelo operador.
 DESBLOQUEIO_AVISADO="20261219100500_avisa_desbloqueio_do_segundo_fator.sql"
+# Spec 0021: a migração 5 é a cópia vigente do desbloqueio pelo
+# administrador (nunca a migração 4, onde a mesma linha é a guarda de
+# redefinir_mfa_usuario).
+REAUT_DESBLOQUEIO="20261220100400_exige_reautenticacao_no_desbloqueio.sql"
 prova38() {
   local arquivo
-  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO"; do
+  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO" "$1/$REAUT_DESBLOQUEIO"; do
     sed -i 's/^  v_uid uuid := privado.exigir_administrador_aal2();$/  v_uid uuid := (select auth.uid());/' "$arquivo"
     ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" || return 1
   done
-  grep -q 'v_total < 50' "$1/$TETO_FATOR" && grep -q 'segundo_fator_desbloqueado_pelo_administrador' "$1/$DESBLOQUEIO_AVISADO"
+  grep -q 'v_total < 50' "$1/$TETO_FATOR" && grep -q 'segundo_fator_desbloqueado_pelo_administrador' "$1/$DESBLOQUEIO_AVISADO" \
+    && grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$REAUT_DESBLOQUEIO"
 }
 
 PROVISIONAMENTO="20261219100000_cria_provisionamento_do_primeiro_administrador.sql"
@@ -922,24 +955,96 @@ prova46() {
   sem_guarda "$1" '/^  if not exists (select 1$/,/^  end if;$/d' \
     'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"
 }
-prova47() { remover "$1" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"; }
+prova47() { remover "$1" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO"; }
 # 0.19.2 (PEND-252, PEND-254).
-prova48() { remover "$1" "$DESBLOQUEIO_AVISADO"; }
+prova48() { remover "$1" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO"; }
 prova49() {
   sem_guarda "$1" 's/ from public.instalacao i where i.id for update;$/ from public.instalacao i where i.id;/' \
     'where i.id for update' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
+}
+
+# Spec 0021 (Provas 50 a 60).
+LEITURAS_ACESSO="20261220100000_cria_leituras_de_acesso_da_administracao.sql"
+REAUTENTICACAO="20261220100100_cria_reautenticacao_e_relogio_dos_fatores.sql"
+REAUT_CONTAS="20261220100300_exige_reautenticacao_nas_acoes_de_conta.sql"
+prova50() {
+  local arquivo
+  for arquivo in "$REAUT_PAPEIS" "$REAUT_CONTAS" "$REAUT_DESBLOQUEIO"; do
+    sed -i '/^ *perform privado.exigir_reautenticacao();$/d' "$1/$arquivo"
+    ! grep -q 'perform privado.exigir_reautenticacao();' "$1/$arquivo" || return 1
+  done
+  grep -q 'privado.entrar_na_administracao(p_id_correlacao)' "$1/$REAUT_PAPEIS" \
+    && grep -q 'privado.exigir_administrador_aal2()' "$1/$REAUT_CONTAS" \
+    && grep -q 'privado.entrar_na_administracao(p_id_correlacao)' "$1/$REAUT_CONTAS" \
+    && grep -q 'privado.exigir_administrador_aal2()' "$1/$REAUT_DESBLOQUEIO"
+}
+prova51() {
+  sem_guarda "$1" "s/^     or not privado.tem_papel('administrador') then$/     then/" \
+    "tem_papel('administrador')" 'not privado.mfa_satisfeito()' "$LEITURAS_ACESSO"
+}
+prova52() {
+  sem_guarda "$1" 's/ or not privado.mfa_satisfeito()$//' \
+    'mfa_satisfeito' "or not privado.tem_papel('administrador') then" "$LEITURAS_ACESSO"
+}
+prova53() {
+  local arquivo="$1/$REAUTENTICACAO"
+  sed -i -e "/and privado.motivo_do_fator() = 'estabelecido'$/d" \
+         -e "s/^  if privado.motivo_do_fator() <> 'estabelecido' then$/  if false then/" "$arquivo"
+  ! grep -q "motivo_do_fator() = 'estabelecido'" "$arquivo" && ! grep -q "motivo_do_fator() <> 'estabelecido'" "$arquivo" \
+    && grep -q '^  if false then$' "$arquivo"
+}
+prova54() {
+  sem_guarda "$1" '/^     and privado.sessao_reautenticada()$/d' \
+    'and privado.sessao_reautenticada()' 'create or replace function privado.sessao_reautenticada()' "$REAUTENTICACAO"
+}
+prova55() {
+  local arquivo="$1/$REAUTENTICACAO"
+  sed -i "s/^           privado\.relogio_dos_fatores(auth\.uid()),$/           now() - interval '30 days',/" "$arquivo"
+  ! grep -q 'privado.relogio_dos_fatores(auth.uid())' "$arquivo" \
+    && grep -q "^           now() - interval '30 days',$" "$arquivo" \
+    && grep -q 'privado.relogio_dos_fatores((select auth.uid()))' "$arquivo"
+}
+prova56() {
+  sem_guarda "$1" '/^create trigger trg_mfa_factors_registrar_mudanca /d' \
+    'create trigger trg_mfa_factors_registrar_mudanca' 'create or replace function privado.registrar_mudanca_de_fatores()' \
+    "$REAUTENTICACAO"
+}
+prova57() {
+  local arquivo="$1/$REAUTENTICACAO"
+  sed -i "s/^  select privado.reautenticacao_recente_em(auth.jwt() -> 'amr', now())$/  select true/" "$arquivo"
+  ! grep -q "reautenticacao_recente_em(auth.jwt() -> 'amr', now())" "$arquivo" && grep -q '^  select true$' "$arquivo" \
+    && grep -q 'create or replace function privado.reautenticacao_recente_em(p_amr jsonb' "$arquivo"
+}
+prova58() {
+  sem_guarda "$1" '/^create trigger trg_auth_users_registrar_troca_de_senha /d' \
+    'create trigger trg_auth_users_registrar_troca_de_senha' 'create or replace function privado.registrar_troca_de_senha()' \
+    "$REAUTENTICACAO"
+}
+prova59() {
+  local arquivo="$1/$REAUTENTICACAO"
+  sed -i 's/^    v_trava := pg_try_advisory_xact_lock(21021, hashtext(v_usuario::text));$/    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;/' "$arquivo"
+  ! grep -q 'v_trava := pg_try_advisory_xact_lock' "$arquivo" \
+    && [ "$(grep -c '^    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;$' "$arquivo")" -eq 2 ] \
+    && [ "$(grep -c 'pg_try_advisory_xact_lock(21021' "$arquivo")" -eq 4 ]
+}
+prova60() {
+  local arquivo="$1/$REAUTENTICACAO"
+  sed -i "s/^  v_ultimo := privado.ultimo_email_de_aviso(p_afetado, p_aviso);$/  v_ultimo := (select max(f.criado_em) from public.fila_envios f where f.canal = 'email' and f.detalhes ->> 'pessoa_afetada' = p_afetado::text and f.detalhes ->> 'aviso' = p_aviso);/" "$arquivo"
+  ! grep -q 'v_ultimo := privado.ultimo_email_de_aviso' "$arquivo" \
+    && grep -q '^  v_ultimo := (select max(f.criado_em) from public.fila_envios f ' "$arquivo" \
+    && grep -q 'create or replace function privado.ultimo_email_de_aviso(p_afetado uuid, p_aviso text)' "$arquivo"
 }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
 provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
-provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c" prova30
+provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c" prova30
 provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
 provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a" prova32
 provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
@@ -956,6 +1061,17 @@ provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" pro
 provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01e PRV02h PRV02i PRV02j PRV02k" prova44
 provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
 provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
-provar_sem 47 "sem o aviso do desbloqueio pelo operador" "ENT06a ENT06b ENT06c PRV09g PRV09h" prova47
-provar_sem 48 "sem o aviso próprio do desbloqueio" "ENT06a ENT06b ENT06c PRV09h" prova48
+provar_sem 47 "sem o aviso do desbloqueio pelo operador" "ENT06a ENT06b ENT06c PRV09g PRV09h TAD09b" prova47
+provar_sem 48 "sem o aviso próprio do desbloqueio" "ENT06a ENT06b ENT06c PRV09h TAD09b" prova48
 provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" prova49
+provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
+provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
+provar_sem 52 "sem a guarda de MFA nas leituras de acesso" "TAD02a TAD02b TAD02c" prova52
+provar_sem 53 "sem a conferência do fator estabelecido" "TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
+provar_sem 54 "sem a sessão viva" "TAD12a TAD12b TAD12c TAD12d TAD12e TAD12f TAD12g TAD12i" prova54
+provar_sem 55 "com o relógio dos fatores de 30 dias" "TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
+provar_sem 56 "sem o gatilho dos fatores" "TAD14a TAD14b TAD14c TAD14f" prova56
+provar_sem 57 "sem o amr do JWT" "TAD10a TAD10c" prova57
+provar_sem 58 "sem o gatilho da senha" "TAD16a TAD16c TAD16d TAD16e" prova58
+provar_sem 59 "com a trava que espera nos gatilhos" "TAD14l TAD16e" prova59
+provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
