@@ -35,15 +35,20 @@ select set_config('adm.casos', :'administracao_casos', false);
 update public.instalacao set mfa_obrigatorio_papeis = '{}';
 
 -- Claims com o instante de início da sessão (amr) e, se dado, o session_id.
-create function teste.como_sessao(p_uid text, p_inicio double precision, p_sessao text default null) returns void
+-- Spec 0021: p_totp (opcional) acrescenta ao amr o método totp com esse
+-- horário; sem ele, o amr é o de antes.
+create function teste.como_sessao(p_uid text, p_inicio double precision, p_sessao text default null,
+                                  p_totp double precision default null) returns void
 language sql as $$
   select set_config('request.jwt.claims',
     (jsonb_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal2')
      || case when p_inicio is null then '{}'::jsonb
-             else jsonb_build_object('amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', p_inicio))) end -- scan-secrets:allow (nome do método do amr)
+             else jsonb_build_object('amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', p_inicio)) -- scan-secrets:allow (nome do método do amr)
+                  || case when p_totp is null then '[]'::jsonb
+                          else jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', p_totp)) end) end
      || case when p_sessao is null then '{}'::jsonb else jsonb_build_object('session_id', p_sessao) end)::text, false);
 $$;
-grant execute on function teste.como_sessao(text, double precision, text) to public;
+grant execute on function teste.como_sessao(text, double precision, text, double precision) to public;
 
 -- ---------------------------------------------------------------------
 -- ADM01: paridade com a porta TypeScript (CT-U08)
@@ -215,7 +220,7 @@ select teste.erro('ADM04g o gatilho recusa o ciclo também na escrita direta do 
 -- ---------------------------------------------------------------------
 update public.instalacao set convites_ativos = false;
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('adm.r', public.convidar_usuario('Novo ADM', ' NOVO.adm@Exemplo.invalid ', null, null, -- scan-secrets:allow (fixture fictícia)
   current_setting('adm.d_ti')::bigint, null, :'chefe', null, false, array['agente'],
   jsonb_build_array(jsonb_build_object('grupo_id', current_setting('adm.g_rede')::bigint, 'coordenador', false)), false)::text, false);
@@ -302,7 +307,7 @@ reset role;
 -- ADM07: desativar, reativar e os pedidos ao Auth (RF-U03, RF-321)
 -- ---------------------------------------------------------------------
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select teste.erro('ADM07a desativar a própria conta recusado',
   $q$select public.desativar_usuario('ad000000-0000-0000-0000-000000000001')$q$, '42501');
 select set_config('adm.r', public.desativar_usuario(:'resp')::text, false);
@@ -334,7 +339,7 @@ select teste.ok('ADM07f na quinta falha o pedido de conta fica como falhou',
 -- ADM08: papéis e a guarda do último administrador (RF-U05, RN-517)
 -- ---------------------------------------------------------------------
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select teste.erro('ADM08a auditor com papel de escrita recusado',
   $q$select public.definir_papeis_usuario('ad000000-0000-0000-0000-00000000000b', array['auditor', 'agente'], true)$q$, '22023');
 select teste.erro('ADM08b novo administrador sem a confirmação recusado',
@@ -348,7 +353,7 @@ select teste.ok('ADM08d os outros administradores recebem o aviso no aplicativo'
   exists (select 1 from public.notificacoes_app where destinatario_id = :'adm2' and titulo = 'Papéis de administração alterados')
   and not exists (select 1 from public.notificacoes_app where destinatario_id = :'adm' and titulo = 'Papéis de administração alterados'));
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('adm.r', public.definir_papeis_usuario(:'fora', array['agente'], false)::text, false);
 reset role;
 select teste.ok('ADM08e tirar o papel não pede confirmação',
@@ -374,7 +379,7 @@ begin
     end;
     begin
       perform set_config('role', 'authenticated', true);
-      perform teste.como('ad000000-0000-0000-0000-000000000001', 'aal2');
+      perform teste.como_reautenticado('ad000000-0000-0000-0000-000000000001');
       perform public.definir_papeis_usuario('ad000000-0000-0000-0000-000000000001', array['agente'], false);
     exception when others then v_rpc := sqlstate;
     end;

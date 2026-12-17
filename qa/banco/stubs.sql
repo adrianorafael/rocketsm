@@ -4,12 +4,21 @@ create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, encrypted_password varchar(255), raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}', invited_at timestamptz, last_sign_in_at timestamptz, created_at timestamptz default now());
 -- Sessões do Auth (spec 0011): o corte de sessões apaga as linhas da pessoa e
 -- lê created_at pelo claim session_id quando o JWT não traz amr.
-create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, created_at timestamptz default now());
+-- Spec 0021 (R0021-14 e R0021-30): not_after, refreshed_at, aal e factor_id,
+-- as colunas que as leituras da administração e a sessão viva leem. No Auth,
+-- aal é o enum aal_level e factor_id não tem chave estrangeira; aqui, texto
+-- e uuid, nulos por padrão (as linhas antigas do ensaio continuam válidas).
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, created_at timestamptz default now(), not_after timestamptz, refreshed_at timestamp, aal text, factor_id uuid);
 -- Fatores do segundo fator (reconferência da 0019, PEND-218): só as colunas
 -- que public.registrar_segundo_fator_cadastrado lê, com os nomes do tipo
 -- `Factor` do auth-js; no Auth real `factor_type` e `status` são enums e a
 -- tabela tem mais colunas (a verificar num projeto, PEND-230 proposta).
 create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, friendly_name text, factor_type text not null, status text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+-- Métodos de autenticação de cada sessão (spec 0021, R0021-30): só as colunas
+-- que privado.sessao_reautenticada lê, mais a chave e a unicidade por sessão
+-- e método (código do GoTrue, master; a verificar no projeto, CT-D13). No
+-- Auth, authentication_method é enum; aqui, texto.
+create table auth.mfa_amr_claims (id uuid primary key default gen_random_uuid(), session_id uuid not null references auth.sessions (id) on delete cascade, authentication_method text not null, updated_at timestamptz not null default now(), unique (session_id, authentication_method));
 create function auth.uid() returns uuid language sql stable as $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub','')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
 grant usage on schema auth to anon, authenticated, service_role;

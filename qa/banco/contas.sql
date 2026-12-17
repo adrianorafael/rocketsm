@@ -110,7 +110,7 @@ reset role;
 -- CNT03: troca de e-mail (RF-V08)
 -- ---------------------------------------------------------------------
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select teste.erro('CNT03a e-mail inválido', format('select public.trocar_email_usuario(%L, %L)', :'carla', 'sem-arroba'), '22023');
 select teste.erro('CNT03b o mesmo e-mail', format('select public.trocar_email_usuario(%L, %L)', :'carla', upper(teste.em('cnt0a'))), '22023');
 select teste.erro('CNT03c e-mail de outra pessoa', format('select public.trocar_email_usuario(%L, %L)', :'carla', teste.em('cnt0b')), '23505');
@@ -127,7 +127,7 @@ select teste.ok('CNT03g a trilha guarda a ação sem os endereços',
   exists (select 1 from public.auditoria a where a.acao = 'email_troca_pedida' and a.registro_id = :'carla'
              and a.depois::text not like '%' || chr(64) || '%'));
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select teste.erro('CNT03h o endereço pedido para outra pessoa fica reservado',
   format('select public.trocar_email_usuario(%L, %L)', :'rafa', teste.em('carla.nova')), '23505');
 reset role;
@@ -146,7 +146,7 @@ select teste.ok('CNT04c o e-mail de anonimização do Auth não é copiado', (se
 -- CNT05: redefinir MFA (RF-V09, RN-504)
 -- ---------------------------------------------------------------------
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select teste.erro('CNT05a a própria conta', format('select public.redefinir_mfa_usuario(%L)', :'adm'), '42501');
 select public.redefinir_mfa_usuario(:'rafa');
 select public.redefinir_mfa_usuario(:'rafa');
@@ -177,7 +177,7 @@ update public.pendencias_contas set reservado_ate = null;
 -- CNT07: importação (RF-V10, RF-V11, RF-323)
 -- ---------------------------------------------------------------------
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('cnt.imp', public.importar_usuarios(jsonb_build_array(
   jsonb_build_object('linha', 2, 'nome', 'Nova CSV', 'email', upper(teste.em('nova.csv')), 'cargo', 'Analista',
                      'departamento', 'depto cnt', 'localidade', 'Local CNT', 'email_gestor', teste.em('cnt05'),
@@ -208,7 +208,7 @@ select teste.ok('CNT07e o pedido retido não é reservado',
   not exists (select 1 from privado.reservar_convites(100, 60) r where r.email = teste.em('nova.csv')));
 update public.convites_usuario set reservado_ate = null;
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('cnt.imp2', public.importar_usuarios(jsonb_build_array(
   jsonb_build_object('linha', 2, 'nome', 'Rafa Atualizado', 'email', teste.em('cnt0b'), 'cargo', 'Coordenador CSV'),
   jsonb_build_object('linha', 3, 'nome', 'Nova de novo', 'email', teste.em('nova.csv')),
@@ -248,7 +248,7 @@ update public.aprovacoes set estado = 'aprovada', decidido_em = now()
  where aprovador_id = :'hel' and tarefa_id = (select id from public.tarefas where titulo = 'INC CNT 1');
 update public.perfis set gestor_id = :'sil' where id = :'rod';
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('cnt.d1', public.desativar_usuario(:'rod')::text, false);
 select set_config('cnt.d2', public.desativar_usuario(:'rod2')::text, false);
 select set_config('cnt.d3', public.desativar_usuario(:'sem')::text, false);
@@ -279,7 +279,7 @@ select teste.ok('CNT08g o substituto e o coordenador do grupo de aprovação sã
   exists (select 1 from public.notificacoes_app where destinatario_id = :'sil' and titulo = 'Nova aprovação')
   and exists (select 1 from public.notificacoes_app where destinatario_id = :'sil' and titulo = 'Aprovação repassada'));
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select public.desativar_usuario(:'rod');
 reset role;
 select teste.ok('CNT08h desativar de novo não repassa outra vez',

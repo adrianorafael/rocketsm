@@ -70,3 +70,60 @@ exception when others then
   return 'erro ' || sqlstate;
 end $$;
 grant execute on function teste.bloqueio(text) to public;
+-- Spec 0021 (R0021-24 e R0021-30): claims de quem acabou de confirmar o
+-- código, com o estado do Auth coerente com eles (a reautenticação do banco
+-- lê a sessão viva pelo claim session_id, nunca só o amr do JWT). Com
+-- p_fator, garante a p_uid um fator TOTP verificado de 30 dias quando a
+-- pessoa não tem nenhum, gravado sem disparar o gatilho dos fatores
+-- (session_replication_role só durante o insert), e a linha do relógio com
+-- a impressão de agora e mudou_em e avisado_em de 25 horas atrás (sem trilha
+-- nem marca pendente). Com fatores, não muda nada neles nem no relógio. Cria
+-- uma sessão nova em auth.sessions (aal = p_aal; em aal2, o factor_id do
+-- TOTP verificado mais antigo), as linhas de auth.mfa_amr_claims dela
+-- (password no início e, em aal2, totp de p_idade segundos atrás) e grava os
+-- claims com o session_id e o amr dessas linhas. Em plpgsql: a função é
+-- criada também quando as migrações da spec 0021 não estão na pasta (Prova
+-- 1 e modo histórico) e só falha se for chamada.
+create function teste.como_reautenticado(p_uid text, p_aal text default 'aal2', p_idade integer default 0,
+                                          p_fator boolean default true) returns void
+language plpgsql security definer as $$
+declare
+  v_uid uuid := p_uid::uuid;
+  v_fator uuid;
+  v_sessao uuid;
+  v_agora double precision := extract(epoch from now());
+  v_amr jsonb;
+begin
+  if p_fator and not exists (select 1 from auth.mfa_factors f where f.user_id = v_uid) then
+    perform set_config('session_replication_role', 'replica', false);
+    begin
+      insert into auth.mfa_factors (user_id, friendly_name, factor_type, status, created_at, updated_at)
+      values (v_uid, 'fixture', 'totp', 'verified', now() - interval '30 days', now() - interval '30 days');
+    exception when others then
+      perform set_config('session_replication_role', 'origin', false);
+      raise;
+    end;
+    perform set_config('session_replication_role', 'origin', false);
+    insert into privado.fatores_conhecidos (usuario_id, impressao, mudou_em, avisado_em)
+    values (v_uid, privado.impressao_dos_fatores(v_uid), now() - interval '25 hours', now() - interval '25 hours')
+    on conflict (usuario_id) do update
+      set impressao = excluded.impressao, mudou_em = excluded.mudou_em, avisado_em = excluded.avisado_em;
+  end if;
+  select f.id into v_fator from auth.mfa_factors f
+   where f.user_id = v_uid and f.factor_type = 'totp' and f.status = 'verified'
+   order by f.created_at, f.id limit 1;
+  insert into auth.sessions (user_id, created_at, aal, factor_id)
+  values (v_uid, now(), p_aal, case when p_aal = 'aal2' then v_fator end)
+  returning id into v_sessao;
+  insert into auth.mfa_amr_claims (session_id, authentication_method, updated_at) values (v_sessao, 'password', now()); -- scan-secrets:allow (nome do método do amr)
+  v_amr := jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', v_agora)); -- scan-secrets:allow (nome do método do amr)
+  if p_aal = 'aal2' then
+    insert into auth.mfa_amr_claims (session_id, authentication_method, updated_at)
+    values (v_sessao, 'totp', now() - make_interval(secs => p_idade));
+    v_amr := v_amr || jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', v_agora - p_idade));
+  end if;
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal, 'session_id', v_sessao, 'amr', v_amr)::text,
+    false);
+end $$;
+grant execute on function teste.como_reautenticado(text, text, integer, boolean) to public;

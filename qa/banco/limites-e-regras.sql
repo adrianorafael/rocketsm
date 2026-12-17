@@ -709,7 +709,7 @@ language sql as $$
 $$;
 begin;
 set local role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select set_config('lim.n17', count(public.definir_papeis_usuario(:'alvo',
   case when i % 2 = 1 then array['auditor'] else '{}'::text[] end, true))::text, false)
   from generate_series(1, 30) i;
@@ -726,7 +726,7 @@ select teste.ok('LIM17a 30 trocas de papel em seguida: cada administrador recebe
 update public.fila_envios set criado_em = criado_em - interval '11 minutes'
  where tipo_evento = 'conta.seguranca' and detalhes ->> 'pessoa_afetada' = :'alvo';
 set role authenticated;
-select teste.como(:'adm', 'aal2');
+select teste.como_reautenticado(:'adm');
 select public.definir_papeis_usuario(:'alvo', array['auditor'], true) is not null;
 select public.definir_papeis_usuario(:'alvo2', array['auditor'], true) is not null;
 reset role;

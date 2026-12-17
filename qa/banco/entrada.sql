@@ -127,11 +127,16 @@ select u::uuid, 'Pessoa ENT ' || right(u, 2), 'ent' || right(u, 2) || chr(64) ||
   from unnest(array[:'dona', :'quase', :'presa', :'admx', :'velha', :'nova']) u;
 insert into public.papeis_usuario (usuario_id, papel) values (:'admx', 'administrador');
 -- Fatores (stub de auth.mfa_factors): o da dona acabou de ser verificado; o
--- da velha tem 30 dias; o da nova é recente, mas não foi verificado.
+-- da velha tem 30 dias; o da nova é recente, mas não foi verificado. Desde a
+-- 0.20.0, gravados sem o gatilho dos fatores (spec 0021, R0021-31): com ele,
+-- a dona ganharia a marca pendente e o e-mail de texto fixo do tique, que
+-- entra na janela de avisar_seguranca_da_conta (ENT03c e ENT06).
+select set_config('session_replication_role', 'replica', false);
 insert into auth.mfa_factors (user_id, factor_type, status, created_at) values
   (:'dona', 'totp', 'verified', now() - interval '2 minutes'),
   (:'velha', 'totp', 'verified', now() - interval '30 days'),
   (:'nova', 'totp', 'unverified', now() - interval '2 minutes');
+select set_config('session_replication_role', 'origin', false);
 -- Claims de quem acabou de confirmar um código (`totp` no amr há p_idade segundos).
 create function pg_temp.com_codigo(p_uid text, p_aal text, p_idade integer, p_sessao text) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal,
@@ -235,14 +240,18 @@ reset role;
 
 -- ---------------------------------------------------------------------
 -- ENT05: o desbloqueio só pelo administrador em aal2 (PEND-226). A Prova 38
--- tira a guarda e exige que falhem exatamente ENT05a a ENT05c.
+-- tira a guarda e exige que falhem exatamente ENT05a a ENT05c. Desde a
+-- 0.20.0 (spec 0021), quem ataca vem reautenticado (o fator estabelecido, a
+-- sessão viva e o totp de agora): a reautenticação vem depois da guarda e
+-- não pode segurar o ataque no lugar dela. A ENT05b vem em aal1, sem fator
+-- na sessão: sem a guarda, recusa com 28R01 e continua falhando.
 -- ---------------------------------------------------------------------
-select teste.como(:'quase', 'aal2');
+select teste.como_reautenticado(:'quase');
 set role authenticated;
 select teste.erro('ENT05a quem não é administrador não desbloqueia',
   format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
 reset role;
-select teste.como(:'admx', 'aal1');
+select teste.como_reautenticado(:'admx', 'aal1');
 set role authenticated;
 select teste.erro('ENT05b administrador sem o segundo fator não desbloqueia',
   format('select public.desbloquear_segundo_fator_usuario(%L)', :'presa'), '42501');
@@ -250,7 +259,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('ENT05c as tentativas da pessoa continuam depois das recusas',
   (select count(*) from public.eventos_limite where chave in ('segundo_fator:' || :'presa', 'segundo_fator_dia:' || :'presa')) = 51);
-select teste.como(:'admx', 'aal2');
+select teste.como_reautenticado(:'admx');
 set role authenticated;
 select teste.erro('ENT05d a própria conta não se desbloqueia',
   format('select public.desbloquear_segundo_fator_usuario(%L)', :'admx'), '42501');
@@ -295,7 +304,7 @@ select teste.ok('ENT05f depois do desbloqueio, o bloqueio seguinte grava de novo
   current_setting('ent.t4'));
 -- ENT06c: outro desbloqueio nos mesmos 10 minutos: o aviso no app sai de
 -- novo, e o e-mail nasce suprimido (o teto próprio, R0017-12).
-select teste.como(:'admx', 'aal2');
+select teste.como_reautenticado(:'admx');
 set role authenticated;
 select set_config('ent.d2', public.desbloquear_segundo_fator_usuario(:'presa') ->> 'id', false);
 reset role;
