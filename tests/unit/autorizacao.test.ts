@@ -229,3 +229,27 @@ describe('sessão do link de recuperação recente (revisão da spec 0018, achad
     expect(recuperacaoDoClaim([{ method: 'recovery', timestamp: 4 }, { method: 'recovery', timestamp: 2 }])).toBe(4);
   });
 });
+
+describe('sessão da administração de pessoas (spec 0021, CT-D02)', () => {
+  // A deduplicação por requisição vem do `cache` do React, que só vale no
+  // servidor do Next; aqui cada chamada confere de novo. O e2e conta a trilha
+  // uma vez por requisição (sondaDoAdministracao404).
+  const carregar = async () => (await import('@/app/administracao/_sessao')).sessaoDaAdministracao();
+
+  test('agente e auditor: 404 com uma trilha por chamada', async () => {
+    for (const papeis of [['solicitante', 'agente'], ['solicitante', 'auditor']]) {
+      usar({ linha: { papeis } });
+      expect((await interrupcaoDe(carregar())).tipo).toBe('notFound');
+      expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toHaveLength(1);
+    }
+  });
+
+  test('administrador em aal1 com MFA exigido vai ao segundo fator; em aal2 recebe o contexto', async () => {
+    usar({ claims: { sub: USUARIO, aal: 'aal1' }, linha: { papeis: ['solicitante', 'administrador'], mfa_exigido: true }, fatores: [{ id: 'f1' }] });
+    expect(await interrupcaoDe(carregar())).toMatchObject({ tipo: 'redirect', destino: '/confirmar-segundo-fator' });
+    usar({ claims: { sub: USUARIO, aal: 'aal2' }, linha: { papeis: ['solicitante', 'administrador'], mfa_exigido: true } });
+    const s = await carregar();
+    expect(s.contexto).toMatchObject({ usuarioId: USUARIO, papeis: ['solicitante', 'administrador'] });
+    expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toHaveLength(0);
+  });
+});
