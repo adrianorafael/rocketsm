@@ -62,6 +62,7 @@ export function FichaDoUsuario(p: {
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [geracao, setGeracao] = useState(0);
   const [sujo, setSujo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
   const [pedido, setPedido] = useState<AcaoDoCartao | null>(null);
   const aguardando = useRef(false);
   const ultimaAcao = useRef<AcaoDoCartao | null>(null);
@@ -78,7 +79,8 @@ export function FichaDoUsuario(p: {
     if (!e.ok) { setMensagem(mensagemDaRecusa(e)); return; }
     const feita = ultimaAcao.current;
     const aviso = avisoDe(e.valor);
-    setMensagem({ tom: 'sucesso', texto: feita === 'desativar' && aviso ? `${SUCESSO_DA_ACAO.desativar} ${aviso}` : SUCESSO_DA_ACAO[feita ?? 'encerrar_sessoes'] });
+    const texto = SUCESSO_DA_ACAO[feita ?? 'encerrar_sessoes'];
+    setMensagem({ tom: 'sucesso', texto: aviso && feita !== 'desbloquear' ? (feita === 'redefinir_fator' ? aviso : `${texto} ${aviso}`) : texto });
     aguardando.current = true;
     setSujo(false);
     router.refresh();
@@ -118,13 +120,15 @@ export function FichaDoUsuario(p: {
             {`${ficha.email ? `${ficha.email}. ` : ''}Entrou por ${p.origem}${acesso.cadastradoEm ? ` em ${acesso.cadastradoEm}` : ''}.`}
           </p>
         </div>
-        {leitura ? null : <BotaoSalvar formulario={formulario} />}
+        {leitura ? null : (
+          <Botao tipo="primario" type="submit" form={formulario} icone="check" carregando={salvando}>Salvar alterações</Botao>
+        )}
       </div>
       {p.reconfirmado ? <Faixa tom="sucesso">Código confirmado. Refaça a alteração.</Faixa> : null}
       <MensagemDaAcao mensagem={mensagem} volta={p.volta} />
       <FormularioDaFicha
         key={geracao} id={formulario} ficha={ficha} leitura={leitura} departamentos={p.departamentos} localizacoes={p.localizacoes}
-        fusoPadrao={p.fusoPadrao} fusos={p.fusos} volta={p.volta} aoSujar={setSujo} aoTerminar={setMensagem}
+        fusoPadrao={p.fusoPadrao} fusos={p.fusos} volta={p.volta} aoSujar={setSujo} aoOcupar={setSalvando} aoTerminar={setMensagem}
         aoSalvar={() => router.refresh()}
       />
       <CartaoDeGrupos ficha={ficha} grupos={p.grupos} leitura={leitura} aoTerminar={setMensagem} aoMudar={() => router.refresh()} />
@@ -138,18 +142,6 @@ export function FichaDoUsuario(p: {
   );
 }
 
-function BotaoSalvar({ formulario }: { formulario: string }) {
-  const [ocupado, setOcupado] = useState(false);
-  useEffect(() => {
-    const f = document.getElementById(formulario);
-    if (!f) return;
-    const aoMudar = (e: Event) => setOcupado((e as CustomEvent<boolean>).detail);
-    f.addEventListener('ficha:ocupada', aoMudar);
-    return () => f.removeEventListener('ficha:ocupada', aoMudar);
-  }, [formulario]);
-  return <Botao tipo="primario" type="submit" form={formulario} icone="check" carregando={ocupado}>Salvar alterações</Botao>;
-}
-
 const OCULTOS = new Set(['usuarioId', 'atualizadoEm', 'papeisCarregados', 'emailCarregado', 'confirmacao']);
 
 function serializar(f: HTMLFormElement): string {
@@ -158,9 +150,10 @@ function serializar(f: HTMLFormElement): string {
   return JSON.stringify(pares);
 }
 
-function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fusoPadrao, fusos, volta, aoSujar, aoTerminar, aoSalvar }: {
+function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fusoPadrao, fusos, volta, aoSujar, aoOcupar, aoTerminar, aoSalvar }: {
   id: string; ficha: FichaDaPessoa; leitura: boolean; departamentos: Opcao[]; localizacoes: Opcao[]; fusoPadrao: string; fusos: string[];
-  volta: string; aoSujar: (sujo: boolean) => void; aoTerminar: (m: Mensagem | null) => void; aoSalvar: () => void;
+  volta: string; aoSujar: (sujo: boolean) => void; aoOcupar: (ocupado: boolean) => void; aoTerminar: (m: Mensagem | null) => void;
+  aoSalvar: () => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const base = useRef<string | null>(null);
@@ -176,7 +169,8 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   const conferir = () => { if (form.current && base.current !== null) aoSujar(serializar(form.current) !== base.current); };
 
   const acao = useAcaoReautenticada(salvarFichaDoUsuario, (e) => {
-    confirmado.current = false;
+    // A confirmação do papel, já dada, vai junto no reenvio da resposta parcial (RF-D22).
+    if (!(e.ok && e.valor.recusa?.reautenticacao === 'codigo')) confirmado.current = false;
     if (!e.ok) {
       setCampos(e.campos ?? {});
       aoTerminar(mensagemDaRecusa(e));
@@ -197,9 +191,7 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
     if (v.gravadas.dados || v.gravadas.papeis || v.gravadas.email) aoSalvar();
   }, volta, (v: FichaSalva) => v.recusa?.reautenticacao === 'codigo');
 
-  useEffect(() => {
-    form.current?.dispatchEvent(new CustomEvent('ficha:ocupada', { detail: acao.pendente }));
-  }, [acao.pendente]);
+  useEffect(() => { aoOcupar(acao.pendente); }, [acao.pendente, aoOcupar]);
 
   function enviar() {
     aoTerminar(null);

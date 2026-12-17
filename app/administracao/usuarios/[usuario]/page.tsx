@@ -39,9 +39,10 @@ const ativosEOAtual = (lista: { id: number; nome: string; ativo: boolean }[], at
   lista.filter((i) => i.ativo || i.id === atual).map((i) => ({ id: i.id, nome: i.nome }));
 
 export default async function Usuario({ params, searchParams }: { params: Parametros; searchParams: Busca }) {
+  // O papel antes de tudo: a página confere por conta própria, sem depender do layout.
+  const { contexto, sessao } = await sessaoDaAdministracao();
   const { usuario } = await params;
   if (!ehUuid(usuario)) notFound();
-  const { contexto, sessao } = await sessaoDaAdministracao();
   const busca = await searchParams;
   const volta = rota('administracao.usuario', { usuario });
   let r: Awaited<ReturnType<typeof lerFichaParaATela>> | null = null;

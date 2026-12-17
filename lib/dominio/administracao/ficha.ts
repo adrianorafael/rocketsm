@@ -116,10 +116,11 @@ export function dialogoDaAcao(acao: AcaoDaFicha, nome: string, sessoes: number):
         textos: ['O link enviado deixa de valer. Para convidar de novo, comece outro convite.'],
         botao: 'Cancelar convite', critico: true,
       };
+    // Sem diálogo próprio: com edição não salva, só a frase do aviso e o botão da ação (R0021-28; o título é o nome da ação).
     case 'reenviar_convite':
-      return { titulo: `Reenviar o convite de ${nome}?`, textos: ['Um link novo vai para o e-mail do convite.'], botao: 'Reenviar convite', critico: false };
+      return { titulo: 'Reenviar convite', textos: [], botao: 'Reenviar convite', critico: false };
     case 'reativar':
-      return { titulo: `Reativar o acesso de ${nome}?`, textos: ['A pessoa volta a entrar no FeedSM com os mesmos papéis.'], botao: 'Reativar acesso', critico: false };
+      return { titulo: 'Reativar acesso', textos: [], botao: 'Reativar acesso', critico: false };
   }
 }
 
@@ -145,7 +146,12 @@ export function segundoFatorEmTexto(desde: string | null): string {
 
 export const PAPEIS_DA_FICHA: readonly PapelGravavel[] = ['agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor'];
 
-/** A mensagem de sucesso de cada ação do cartão (RF-D14), anunciada no `role="status"` do topo. */
+/**
+ * A mensagem de sucesso de cada ação do cartão (RF-D14), anunciada no
+ * `role="status"` do topo; o aviso do domínio vem junto quando há (o de
+ * desativar e o de redefinir). Só o desbloqueio tem texto na spec; os
+ * outros estão nos desvios da spec 0021, para a Designer (PEND-271).
+ */
 export const SUCESSO_DA_ACAO: Record<AcaoDaFicha | 'desbloquear', string> = {
   encerrar_sessoes: 'Sessões encerradas.',
   redefinir_fator: 'Segundo fator redefinido. No próximo acesso a pessoa cadastra um novo.',
