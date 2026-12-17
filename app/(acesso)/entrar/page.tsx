@@ -10,6 +10,9 @@
  *
  * Os botões de Google e Microsoft só aparecem com o SSO ligado (RF-346), e o
  * servidor ainda não tem o fluxo: não aparecem (spec 0018, seção 3).
+ *
+ * Com `?reconfirmar=1` (spec 0021, RF-D24), o formulário leva o campo, e a
+ * ação manda a sessão nova à TELA-002 em modo reconfirmar.
  */
 import type { Metadata } from 'next';
 import { destinoDeVolta, rota } from '@/lib/rotas';
@@ -19,11 +22,12 @@ import { FormularioEntrar } from '@/components/acesso/formulario-entrar';
 export const metadata: Metadata = { title: 'Entrar | FeedSM' };
 
 export default async function Entrar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const voltar = destinoDeVolta((await searchParams).voltar);
+  const busca = await searchParams;
+  const voltar = destinoDeVolta(busca.voltar);
   return (
     <>
       <CabecalhoDeAcesso titulo="Entrar">Use o e-mail e a senha da empresa.</CabecalhoDeAcesso>
-      <FormularioEntrar voltar={voltar} recuperarHref={rota('recuperar-acesso')} />
+      <FormularioEntrar voltar={voltar} recuperarHref={rota('recuperar-acesso')} reconfirmar={busca.reconfirmar === '1'} />
     </>
   );
 }

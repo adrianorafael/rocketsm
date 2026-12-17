@@ -18,6 +18,8 @@ export type EstadoDaAcaoDeRegistro<T> =
      * `mais_de_um` só mostram a mensagem.
      */
     reautenticacao?: 'sem_fator' | 'mais_de_um' | 'recente' | 'codigo';
+    /** A pessoa que já tem o e-mail do convite (spec 0021, RF-D18), para o link "Abrir o cadastro". */
+    existente?: { id: string; nome: string };
   };
 
 /** Resultado do caso de uso para o estado da ação; a mensagem é a do domínio, nunca a do banco. */

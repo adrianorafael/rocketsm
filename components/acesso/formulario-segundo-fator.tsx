@@ -10,7 +10,7 @@ import { verificarSegundoFator } from '@/app/_acoes/autenticacao';
 import { Botao } from '@/components/ui/botao';
 import { ErroDeCampo } from './comum';
 
-export function FormularioSegundoFator({ voltar }: { voltar: string | null }) {
+export function FormularioSegundoFator({ voltar, reconfirmar = false }: { voltar: string | null; reconfirmar?: boolean }) {
   const [estado, despachar, pendente] = useActionState(verificarSegundoFator, null);
   const codigoRef = useRef<HTMLInputElement>(null);
   const erro = estado && !estado.ok ? (estado.campos?.codigo ?? estado.mensagem) : null;
@@ -31,6 +31,7 @@ export function FormularioSegundoFator({ voltar }: { voltar: string | null }) {
   return (
     <form className="flex flex-col gap-5" noValidate onSubmit={aoEnviar} aria-label="Confirmar o código">
       {voltar ? <input type="hidden" name="voltar" value={voltar} /> : null}
+      {reconfirmar ? <input type="hidden" name="reconfirmar" value="1" /> : null}
       <div className="campo">
         <label className="campo-rotulo" htmlFor="codigo">Código de verificação</label>
         <input

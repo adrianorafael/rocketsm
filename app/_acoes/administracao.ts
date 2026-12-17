@@ -36,9 +36,11 @@ import {
 import {
   EsquemaConvidarUsuario, EsquemaConvite, EsquemaDefinirAcessos, EsquemaDefinirPapeis, EsquemaExplicarAcesso, EsquemaGrupo,
   EsquemaGruposSensiveis, EsquemaImportacao, EsquemaLiberarConvites, EsquemaListarUsuarios, EsquemaMembro, EsquemaNada,
-  EsquemaRetirarMembro, EsquemaSalvarDepartamento, EsquemaSalvarGrupo, EsquemaSalvarLocalizacao, EsquemaSalvarUsuario,
+  EsquemaRetirarMembro, EsquemaSalvarDepartamento, EsquemaSalvarFicha, EsquemaSalvarGrupo, EsquemaSalvarLocalizacao, EsquemaSalvarUsuario,
   EsquemaTrocarEmail, EsquemaUsuario,
 } from '@/lib/dominio/administracao/entradas';
+import { convidarPelaTela as casoConvidarPelaTela, ErroDeEmailRepetido } from '@/lib/casos-de-uso/administracao/convite';
+import { salvarFichaDoUsuario as casoFicha } from '@/lib/casos-de-uso/administracao/ficha';
 import { ErroDeReautenticacao } from '@/lib/casos-de-uso/administracao/reautenticacao';
 import { LIMITES_DA_IMPORTACAO } from '@/lib/dominio/administracao/importacao';
 import type { Papel } from '@/lib/dominio/autenticacao';
@@ -91,7 +93,14 @@ async function executar<S extends z.ZodType, T>(
 
 /** O estado da ação com o motivo da reautenticação, quando a recusa foi dela (RF-D20). */
 function estadoComReautenticacao<T>(r: Resultado<T>): EstadoDaAcaoDeRegistro<T> {
-  if (r.ok || !(r.erro instanceof ErroDeReautenticacao)) return estadoDoResultado(r);
+  if (r.ok) return estadoDoResultado(r);
+  if (r.erro instanceof ErroDeEmailRepetido) {
+    return {
+      ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, campos: { email: r.erro.message },
+      ...(r.erro.existente ? { existente: r.erro.existente } : {}),
+    };
+  }
+  if (!(r.erro instanceof ErroDeReautenticacao)) return estadoDoResultado(r);
   return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, reautenticacao: r.erro.motivo };
 }
 
@@ -123,6 +132,14 @@ export async function encerrarSessoesUsuario(_anterior: unknown, formulario: For
 }
 export async function definirPapeisUsuario(_anterior: unknown, formulario: FormData) {
   return executar(admin, EsquemaDefinirPapeis, formulario, casoPapeis);
+}
+
+// Spec 0021: as telas de pessoas (TELA-203 e TELA-204)
+export async function salvarFichaDoUsuario(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaSalvarFicha, formulario, casoFicha);
+}
+export async function convidarUsuarioPelaTela(_anterior: unknown, formulario: FormData) {
+  return executar(admin, EsquemaConvidarUsuario, formulario, casoConvidarPelaTela);
 }
 
 // Spec 0012: e-mail, MFA (RN-504) e importação (RF-323)
