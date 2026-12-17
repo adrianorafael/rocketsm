@@ -20,6 +20,9 @@
 // no projeto hospedado, com o CT-T09 (a verificar).
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import {
+  estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
+} from './administracao-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -48,6 +51,8 @@ const PESSOAS = {
   [LETICIA]: { email: 'leticia\u0040e2e.invalid', perfil: { nome: 'Letícia Souza', nome_exibicao: null }, mfa: false, fator: false, origem: 'convite', trocaPendente: true },
   [ANA]: { email: 'ana\u0040e2e.invalid', perfil: { nome: 'Ana Ribeiro', nome_exibicao: null }, mfa: true, fator: false, origem: 'seed', trocaPendente: true, papeis: ['solicitante', 'administrador'] },
   'e2e00000-0000-4000-8000-000000000006': { email: 'rita\u0040e2e.invalid', perfil: { nome: 'Rita Alves', nome_exibicao: null }, mfa: true, fator: false, origem: 'manual' },
+  // Spec 0021: Renata e Bruno (administradores, fator de 30 dias e de 1 hora), Rafael (agente) e Patrícia (auditora).
+  ...pessoasDaAdministracao(),
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -121,7 +126,9 @@ const ESTADO_INICIAL = () => ({
   // Troca de senha pendente por pessoa; a conclusão no banco zera (spec 0003, RN-508).
   trocaPendente: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, Boolean(p.trocaPendente)])),
   // Fatores por pessoa (spec 0019): o cadastro acrescenta um não verificado; a verificação o marca.
-  fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: '2026-12-01T00:00:00Z' }] : []])),
+  fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: p.fatorDesde ?? '2026-12-01T00:00:00Z' }] : []])),
+  // Spec 0021: a lista de pessoas da administração e o relógio dos fatores.
+  adm: estadoDaAdministracao(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -178,13 +185,13 @@ export async function subirSupabaseFalso(porta) {
   // Chamadas ao /verify (o link do e-mail), para o e2e provar que o GET de /confirmar-acesso não gasta o link.
   let verificacoesDoLink = 0;
 
-  function token(sub = USUARIO, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
+  function token(sub = USUARIO, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID()) {
     const agora = Math.floor(Date.now() / 1000);
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
       sub, role: 'authenticated', aud: 'authenticated', aal,
       amr: [{ method: metodo, timestamp: desde }],
-      iat: agora, exp: agora + 6 * 3600, session_id: randomUUID(),
+      iat: agora, exp: agora + 6 * 3600, session_id: sid,
     }));
     const assinatura = sign('sha256', Buffer.from(`${cabecalho}.${corpo}`), { key: privateKey, dsaEncoding: 'ieee-p1363' });
     return `${cabecalho}.${corpo}.${base64url(assinatura)}`;
@@ -192,17 +199,22 @@ export async function subirSupabaseFalso(porta) {
 
   // Renovação: o refresh token devolve a mesma identidade (sub, aal, método e o horário do método, como o Auth).
   const renovacoes = new Map();
+  // Spec 0021: a sessão do Auth por `session_id` (como auth.sessions e auth.mfa_amr_claims): o `aal` e o
+  // horário do `totp`, que o `verify` renova e a renovação do token não (a sonda inversa, R0021-03).
+  const sessoes = new Map();
+  let naoRenovarTotp = false;
 
   function usuarioDoAuth(sub) {
     return { id: sub, aud: 'authenticated', role: 'authenticated', email: JSON.parse(`"${PESSOAS[sub].email}"`), app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z',
       factors: estado.fatores[sub].map((f) => ({ id: f.id, factor_type: 'totp', status: f.status, friendly_name: `Autenticador ${f.id}`, created_at: f.criado_em, updated_at: f.criado_em })) };
   }
 
-  function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
+  function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID()) {
     const agora = Math.floor(Date.now() / 1000);
     const renovacao = randomUUID();
-    renovacoes.set(renovacao, { sub, aal, metodo, desde });
-    return { access_token: token(sub, aal, metodo, desde), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
+    renovacoes.set(renovacao, { sub, aal, metodo, desde, sid });
+    if (!sessoes.has(sid)) sessoes.set(sid, { sub, aal, totpEm: metodo === 'totp' ? desde : null });
+    return { access_token: token(sub, aal, metodo, desde, sid), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
   }
 
   /** Os claims do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
@@ -235,7 +247,7 @@ export async function subirSupabaseFalso(porta) {
     if (req.method === 'POST' && caminho === '/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       const r = renovacoes.get(corpo.refresh_token);
       if (!r) throw ERRO_AUTH(400, 'refresh_token_not_found');
-      return [200, sessaoPara(r.sub, r.aal, r.metodo, r.desde)];
+      return [200, sessaoPara(r.sub, r.aal, r.metodo, r.desde, r.sid)];
     }
     if (caminho === '/user' && sub && PESSOAS[sub]) return [200, usuarioDoAuth(sub)];
     // Cadastro do fator (auth-js@2.120.0, `_enroll`: POST /factors; o pacote prefixa o qr_code com `data:`).
@@ -254,14 +266,24 @@ export async function subirSupabaseFalso(porta) {
       if (!alvo) throw ERRO_AUTH(404, 'mfa_factor_not_found');
       if (req.method === 'DELETE' && !acao) {
         estado.fatores[sub] = lista.filter((f) => f.id !== id);
+        estado.adm.relogio[sub] = new Date().toISOString();
         return [200, { id }];
       }
       if (req.method === 'POST' && acao === 'challenge') return [200, { id: `desafio-${id}`, type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }];
       if (req.method === 'POST' && acao === 'verify') {
         if (corpo.code !== CODIGO_TOTP_E2E) throw ERRO_AUTH(422, 'mfa_verification_failed');
+        const novo = alvo.status !== 'verified';
         alvo.status = 'verified';
-        // Como o Auth: a sessão sobe a aal2 com `totp` no `amr` (a RPC do cadastro confere os dois).
-        return [200, sessaoPara(sub, 'aal2', 'totp')];
+        // A confirmação do cadastro muda o conjunto de fatores (o relógio, como o gatilho da spec 0021).
+        if (novo) estado.adm.relogio[sub] = new Date().toISOString();
+        // Como o Auth: a sessão sobe a aal2 com `totp` no `amr` (a RPC do cadastro confere os dois). Na
+        // mesma sessão (`session_id`), o horário do `totp` é renovado, salvo com a chave do plano B.
+        const claims = claimsDe(req);
+        const sid = claims?.session_id ?? randomUUID();
+        const s = sessoes.get(sid) ?? { sub, aal: 'aal1', totpEm: null };
+        const totpEm = naoRenovarTotp && s.totpEm !== null ? s.totpEm : Math.floor(Date.now() / 1000);
+        sessoes.set(sid, { sub, aal: 'aal2', totpEm });
+        return [200, sessaoPara(sub, 'aal2', 'totp', totpEm, sid)];
       }
     }
     if (req.method === 'POST' && caminho === '/recover') return [200, {}];
@@ -367,6 +389,9 @@ export async function subirSupabaseFalso(porta) {
       };
     },
   };
+
+  // Spec 0021: as RPCs da administração (e o contador de registrar_evento_de_acesso).
+  Object.assign(rpcs, rpcsDaAdministracao(() => estado.adm, { fatoresDe: (sub) => estado.fatores[sub] ?? [], sessao: (sid) => sessoes.get(sid) }));
 
   const tabelas = {
     GET: {
@@ -522,6 +547,29 @@ export async function subirSupabaseFalso(porta) {
     /** Minhas solicitações com a leitura atrasada em 3 s, para o carregando. */
     atrasarSolicitacoes(atrasar) {
       estado.atrasarSolicitacoes = atrasar;
+    },
+    // Spec 0021: o que o e2e da administração lê e força.
+    /** Os registros de `registrar_evento_de_acesso` (a trilha do 404). */
+    eventosDeAcesso: () => [...estado.adm.eventosDeAcesso],
+    /** A leitura da lista de pessoas falhando (`true`) ou de volta ao normal. */
+    falharListaDePessoas(falhar) {
+      estado.adm.falharLista = falhar;
+    },
+    /** A pessoa da administração como o falso a guarda. */
+    pessoaDaAdministracao: (id) => estado.adm.perfis.find((p) => p.id === id),
+    mudarPapeisPorOutraSessao: (id, papeis) => mudarPapeisPorOutraSessao(estado.adm, id, papeis),
+    gravarDadosPorOutraSessao: (id, cargo) => gravarDadosPorOutraSessao(estado.adm, id, cargo),
+    /**
+     * Envelhece o `totp` das sessões do Auth da pessoa, sem mexer no token: a
+     * pré-conferência da Server Action passa e o "banco" do falso recusa com
+     * 28R01 (o caminho da resposta parcial da ficha, RF-D22).
+     */
+    envelhecerTotpDasSessoes(sub) {
+      for (const s of sessoes.values()) if (s.sub === sub) s.totpEm = Math.floor(Date.now() / 1000) - 3600;
+    },
+    /** A chave do plano B: o `verify` em aal2 não renova o horário do `totp`. */
+    naoRenovarTotp(ligado) {
+      naoRenovarTotp = ligado;
     },
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };

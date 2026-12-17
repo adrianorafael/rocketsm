@@ -24,6 +24,7 @@ import { TabelaDeUsuarios } from '@/components/administracao/tabela-de-usuarios'
 import { BotaoLink } from '@/components/ui/botao';
 import { Esqueleto } from '@/components/ui/esqueleto';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
+import { Faixa } from '@/components/ui/faixa';
 import { Migalhas } from '@/components/ui/migalhas';
 import { sessaoDaAdministracao, type SessaoDaAdministracao } from '../_sessao';
 
@@ -33,7 +34,10 @@ type Busca = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Usuarios({ searchParams }: { searchParams: Busca }) {
   const sessao = await sessaoDaAdministracao();
-  const filtros = sanearFiltros(await searchParams);
+  const busca = await searchParams;
+  const filtros = sanearFiltros(busca);
+  // A volta da TELA-002 em modo reconfirmar (RF-D21; o "Reenviar convite" da lista também reconfirma).
+  const reconfirmado = (Array.isArray(busca.reconfirmado) ? busca.reconfirmado[0] : busca.reconfirmado) === '1';
   const grupos = await gruposParaATela(sessao.contexto);
   const base = rota('administracao.usuarios');
   return (
@@ -49,6 +53,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Busca }
         <BotaoLink tipo="primario" icone="send" href={rota('administracao.usuarios.convidar')}>Convidar usuário</BotaoLink>
       </div>
       <AvisoPendente />
+      {reconfirmado ? <Faixa tom="sucesso">Código confirmado. Refaça a alteração.</Faixa> : null}
       <FiltrosDeUsuarios filtros={filtros} grupos={grupos} acao={base} />
       <Suspense key={buscaDosFiltros(filtros)} fallback={<Esqueleto cartoes={5} rotulo="Carregando usuários" rotuloVisivel cabecalho={<></>} />}>
         <ListaDeUsuarios sessao={sessao} filtros={filtros} grupos={grupos} base={base} />

@@ -219,7 +219,10 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   const erro = (nome: string) => campos[nome] ?? null;
   const fusoAtual = ficha.fuso;
   const listaDeFusos = fusos.length > 0 ? fusos : [];
+  // Os diálogos ficam FORA do <form>: o do código tem um <form> próprio, e
+  // formulário aninhado é HTML inválido (o navegador o descarta e a hidratação falha).
   return (
+    <>
     <form ref={form} id={id} className="flex flex-col gap-6" noValidate onSubmit={aoEnviar} onChange={conferir} onInput={conferir} aria-label="Cadastro da pessoa">
       <input type="hidden" name="usuarioId" value={ficha.id} />
       <input type="hidden" name="atualizadoEm" value={atualizadoEm} />
@@ -281,6 +284,7 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
           </fieldset>
         </section>
       </fieldset>
+    </form>
       {acao.dialogo}
       <Dialogo aberto={confirmar !== null} titulo={confirmar?.titulo ?? ''} aoFechar={() => setConfirmar(null)}>
         {confirmar?.textos.map((t) => <p key={t} className="t-corpo-m">{t}</p>)}
@@ -289,7 +293,7 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
           <Botao tipo="primario" onClick={() => { confirmado.current = true; setConfirmar(null); enviar(); }}>{confirmar?.botao ?? 'Dar o papel'}</Botao>
         </div>
       </Dialogo>
-    </form>
+    </>
   );
 }
 
@@ -448,12 +452,14 @@ function CartaoDeAcesso({ ficha, acesso, origem, propria, pendente, aoPedir }: {
         <div><dt>Origem do cadastro</dt><dd>{origem.charAt(0).toUpperCase() + origem.slice(1)}</dd></div>
       </dl>
       {desbloquear ? (
-        <Faixa
-          tom="alerta"
-          acao={<Botao icone="lock-open" carregando={pendente} onClick={() => aoPedir('desbloquear')}>Desbloquear segundo fator</Botao>}
-        >
-          A verificação em duas etapas desta pessoa está bloqueada por muitas tentativas de código nas últimas 24 horas.
-        </Faixa>
+        <div className="flex flex-col gap-3">
+          <Faixa tom="alerta">
+            A verificação em duas etapas desta pessoa está bloqueada por muitas tentativas de código nas últimas 24 horas.
+          </Faixa>
+          <div className="flex pilha-estreita">
+            <Botao icone="lock-open" carregando={pendente} onClick={() => aoPedir('desbloquear')}>Desbloquear segundo fator</Botao>
+          </div>
+        </div>
       ) : null}
       {acoes.tipo === 'propria' ? (
         <p className="t-corpo-m text-texto-secundario">Para encerrar as suas sessões ou trocar o seu segundo fator, use a sua conta.</p>

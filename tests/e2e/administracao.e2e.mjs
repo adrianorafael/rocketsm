@@ -1,0 +1,287 @@
+// e2e das telas de pessoas da administração (spec 0021, CT-D10 e CT-D11).
+//
+// Chamado por tests/e2e/portal.e2e.mjs, que sobe o Supabase falso, o build e
+// o navegador e passa os auxiliares (este arquivo não roda sozinho, para não
+// rodar o principal() de lá). Em cada variante (1280, 360 e 320, claro e
+// escuro): a lista, o vazio, o erro, a ficha, o convite e o diálogo de
+// reconfirmação, com axe, alvos, rolagem e CSP. Só na primeira variante, os
+// fluxos: salvar, conflito da trava e dos papéis, edição não salva antes de
+// encerrar sessões (Esc e foco de volta), papel de administrador com a
+// reconfirmação do código (o reenvio automático, montado do estado atual),
+// a resposta parcial (o banco pede o código depois de gravar os dados), o
+// conjunto de fatores recente (Bruno, sem diálogo), o desbloqueio, a própria
+// conta, o convite com e-mail repetido e o envio, o "Reenviar convite" de
+// administrador pela lista, a sonda do 404 (agente e auditora, a trilha uma
+// vez por requisição), a TELA-002 em modo reconfirmar e o "Sair" da moldura.
+import { BRUNO, JULIANA, PATRICIA, RAFAEL, RENATA, TIAGO } from './administracao-falso.mjs';
+import { CODIGO_TOTP_E2E } from './supabase-falso.mjs';
+
+const agoraS = () => Math.floor(Date.now() / 1000);
+
+/**
+ * @param {any} navegador
+ * @param {any} supabase
+ * @param {{ nome: string, largura: number, tema: string }} variante
+ * @param {{ APP: string, conferir: Function, visivel: Function, inspecionar: Function, escrever: Function, focoNoTitulo: Function }} a
+ * @param {boolean} fluxos - Se roda os fluxos (só numa variante).
+ */
+export async function percorrerAdministracao(navegador, supabase, variante, a, fluxos) {
+  const { APP, conferir, visivel, inspecionar, escrever } = a;
+  supabase.reiniciar();
+  escrever(`\n== administração ${variante.nome} ==`);
+  const { contexto, page } = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', agoraS() - 20 * 60);
+  const v = variante.nome;
+  const ir = (caminho) => page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+
+  // TELA-202 lista.
+  await ir('/administracao/usuarios');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Usuários' })), `${v}: TELA-202 com o título`);
+  conferir(await visivel(page.getByText('Mostrando 1 a 20 de 35 usuários')), `${v}: TELA-202 mostra a contagem da página`);
+  await inspecionar(page, '202-usuarios', variante);
+
+  // Filtro inválido e página além do total: a situação vale "Todas" e a página vira a última.
+  await ir('/administracao/usuarios?situacao=qualquer&pagina=999');
+  await page.waitForURL(/pagina=2/, { timeout: 5000 }).catch(() => {});
+  conferir(/pagina=2/.test(page.url()) && !/situacao=/.test(page.url()), `${v}: página além do total vai à última, sem a situação inválida (${page.url()})`);
+
+  // Vazio com os filtros.
+  await ir('/administracao/usuarios?situacao=desativado&papel=auditor');
+  conferir(await visivel(page.getByRole('heading', { name: 'Nenhum usuário com esses filtros' })), `${v}: vazio com os filtros`);
+  conferir(await visivel(page.getByRole('link', { name: 'Limpar filtros' })), `${v}: vazio com "Limpar filtros"`);
+  await inspecionar(page, '202-vazio', variante);
+
+  // Erro da leitura.
+  supabase.falharListaDePessoas(true);
+  await ir('/administracao/usuarios?termo=ana');
+  conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar os usuários' })), `${v}: erro da lista`);
+  conferir(await visivel(page.getByRole('link', { name: 'Tentar de novo' })), `${v}: erro da lista com "Tentar de novo"`);
+  await inspecionar(page, '202-erro', variante);
+  supabase.falharListaDePessoas(false);
+
+  // TELA-203 ficha.
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Juliana Prado' })), `${v}: TELA-203 com o nome`);
+  conferir(await visivel(page.getByRole('button', { name: 'Salvar alterações' })), `${v}: TELA-203 com "Salvar alterações"`);
+  await inspecionar(page, '203-ficha', variante);
+
+  // TELA-203 com o fator bloqueado.
+  await ir(`/administracao/usuarios/${TIAGO}`);
+  conferir(await visivel(page.getByText('Bloqueado por tentativas')), `${v}: selo do fator bloqueado`);
+  await inspecionar(page, '203-bloqueado', variante);
+
+  // TELA-204 convite.
+  await ir('/administracao/usuarios/convidar');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Convidar usuário' })), `${v}: TELA-204 com o título`);
+  await inspecionar(page, '204-convidar', variante);
+
+  // O diálogo de reconfirmação aberto (marcar Administrador na ficha, com o código de 20 minutos atrás).
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  await page.getByRole('checkbox', { name: 'Administrador' }).check();
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await page.getByRole('button', { name: 'Dar o papel' }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: diálogo de reconfirmação`);
+  await inspecionar(page, '203-reconfirmar', variante);
+
+  if (fluxos) await percorrerFluxos(navegador, supabase, variante, a, page);
+  await contexto.close();
+}
+
+async function abrirComo(navegador, supabase, variante, APP, sub, aal, metodo, desde) {
+  const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  await contexto.addCookies([{ ...supabase.cookiePara(sub, aal, metodo, desde), url: APP }]);
+  await contexto.addInitScript(() => {
+    window.__violacoesCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const page = await contexto.newPage();
+  if (process.env.E2E_DEPURAR) {
+    page.on('console', (m) => process.stdout.write(`  console: ${m.type()} ${m.text().slice(0, 300)}\n`));
+    page.on('pageerror', (e) => process.stdout.write(`  pageerror: ${page.url()} ${String(e).slice(0, 120)}\n`));
+    page.on('request', (r) => { if (r.method() === 'POST') process.stdout.write(`  POST ${r.url()} ${(r.headers()['next-action'] ?? '').slice(0, 12)}\n`); });
+    page.on('response', (r) => { if (r.request().method() === 'POST') process.stdout.write(`  <- ${r.status()} ${r.url()}\n`); });
+  }
+  return { contexto, page };
+}
+
+async function percorrerFluxos(navegador, supabase, variante, a, page) {
+  const { APP, conferir, visivel } = a;
+  const v = `${variante.nome} fluxo`;
+  const ir = (caminho) => page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+  const juliana = () => supabase.pessoaDaAdministracao(JULIANA);
+  const salvar = () => page.getByRole('button', { name: 'Salvar alterações' }).click();
+
+  // O diálogo aberto pela parte comum: "Confirme que é você" com o código certo grava e não pede de novo.
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  if (process.env.E2E_DEPURAR) {
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: '.e2e-capturas/depurar-confirmar.png', fullPage: true });
+    a.escrever('depois de confirmar');
+  }
+  conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o acerto do código reenvia sozinho e salva`);
+  conferir(juliana().papeis.includes('administrador'), `${v}: o papel de administrador foi gravado`);
+
+  // Retirar o papel logo depois: o código está recente, sem diálogo de código.
+  await page.getByRole('checkbox', { name: 'Administrador' }).uncheck();
+  await salvar();
+  conferir(await visivel(page.getByRole('heading', { name: 'Retirar o papel de administrador de Juliana Prado?' })), `${v}: diálogo de retirar o papel`);
+  await page.getByRole('button', { name: 'Retirar o papel' }).click();
+  await page.waitForTimeout(500);
+  conferir(!juliana().papeis.includes('administrador'), `${v}: papel retirado sem pedir o código de novo`);
+  conferir(!(await page.getByRole('heading', { name: 'Confirme que é você' }).isVisible()), `${v}: sem diálogo de código com a confirmação recente`);
+
+  // Salvar o cargo e o conflito da trava.
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  await page.getByLabel('Cargo').fill('Coordenadora de suporte');
+  await salvar();
+  conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: cargo salvo`);
+  conferir(juliana().cargo === 'Coordenadora de suporte', `${v}: cargo gravado no falso`);
+  await page.getByLabel('Cargo').fill('Outro cargo');
+  await salvar();
+  conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o segundo salvar não dá conflito (a trava foi adotada)`);
+  supabase.gravarDadosPorOutraSessao(JULIANA, 'Cargo de outra sessão');
+  await page.getByLabel('Cargo').fill('Mais um cargo');
+  await salvar();
+  conferir(await visivel(page.getByText('O cadastro mudou desde que você abriu. Atualize a página e tente de novo.')), `${v}: conflito da trava`);
+
+  // Conflito dos papéis (R0021-29): outra sessão tirou Agente; mexer nos papéis recusa sem gravar nem o cargo.
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  supabase.mudarPapeisPorOutraSessao(JULIANA, []);
+  await page.getByLabel('Cargo').fill('Cargo que não grava');
+  await page.getByRole('checkbox', { name: 'Coordenador' }).check();
+  await salvar();
+  conferir(await visivel(page.getByText('O cadastro mudou desde que você abriu. Atualize a página e tente de novo.')), `${v}: conflito dos papéis`);
+  conferir(juliana().cargo !== 'Cargo que não grava', `${v}: o conflito dos papéis não grava o cargo`);
+  supabase.mudarPapeisPorOutraSessao(JULIANA, ['agente']);
+
+  // Edição não salva antes de encerrar as sessões; Esc fecha e devolve o foco.
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  await page.getByLabel('Cargo').fill('Edição não salva');
+  const encerrar = page.getByRole('button', { name: 'Encerrar todas as sessões' });
+  await encerrar.click();
+  conferir(await visivel(page.getByText('Há alterações não salvas nos dados ou nos papéis. Se continuar, elas são descartadas.')), `${v}: aviso da edição não salva`);
+  conferir(await visivel(page.getByRole('button', { name: 'Encerrar sessões' })), `${v}: o botão mantém o nome da ação`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  conferir(await encerrar.evaluate((el) => el === document.activeElement), `${v}: Esc devolve o foco ao botão`);
+  await encerrar.click();
+  await page.getByRole('button', { name: 'Encerrar sessões' }).click();
+  conferir(await visivel(page.getByText('Sessões encerradas.')), `${v}: sessões encerradas`);
+  conferir(juliana().sessoes === 0, `${v}: sessões zeradas no falso`);
+  await page.waitForTimeout(800);
+  conferir(await page.getByLabel('Cargo').inputValue() !== 'Edição não salva', `${v}: a ficha volta limpa depois da ação`);
+  await page.getByLabel('Cargo').fill('Depois da ação');
+  await salvar();
+  conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o salvar depois da ação não dá conflito`);
+
+  // Resposta parcial (RF-D22): o "banco" pede o código depois de gravar os dados; o reenvio sai do estado novo.
+  supabase.envelhecerTotpDasSessoes(RENATA);
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  await page.getByLabel('Cargo').fill('Cargo da resposta parcial');
+  await page.getByRole('checkbox', { name: 'Administrador' }).check();
+  await salvar();
+  await page.getByRole('button', { name: 'Dar o papel' }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: a resposta parcial abre o diálogo do código`);
+  conferir(juliana().cargo === 'Cargo da resposta parcial', `${v}: os dados gravaram antes do código`);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o reenvio da resposta parcial salva`);
+  conferir(juliana().papeis.includes('administrador'), `${v}: o reenvio leva a confirmação do papel`);
+
+  // Desbloqueio (o código está recente).
+  await ir(`/administracao/usuarios/${TIAGO}`);
+  await page.getByRole('button', { name: 'Desbloquear segundo fator' }).click();
+  conferir(await visivel(page.getByText('Segundo fator desbloqueado.')), `${v}: desbloqueio anunciado`);
+  conferir(!supabase.pessoaDaAdministracao(TIAGO).bloqueado, `${v}: desbloqueio gravado`);
+
+  // A própria conta.
+  await ir(`/administracao/usuarios/${RENATA}`);
+  conferir(await visivel(page.getByText('Para encerrar as suas sessões ou trocar o seu segundo fator, use a sua conta.')), `${v}: a própria conta sem as ações`);
+
+  // Convite: e-mail repetido e o envio.
+  await ir('/administracao/usuarios/convidar');
+  await page.getByLabel('Nome').fill('Nova Pessoa');
+  await page.getByLabel('E-mail').fill(JSON.parse('"juliana\\u0040e2e.invalid"'));
+  await page.getByRole('button', { name: 'Enviar convite' }).click();
+  conferir(await visivel(page.getByText('Já existe um usuário com este e-mail.')), `${v}: e-mail repetido no campo`);
+  conferir(await visivel(page.getByRole('link', { name: 'Abrir o cadastro de Juliana Prado' })), `${v}: link para o cadastro da pessoa`);
+  conferir(await page.getByLabel('E-mail').evaluate((el) => el === document.activeElement), `${v}: foco no campo do e-mail`);
+  conferir(await page.getByLabel('Nome').inputValue() === 'Nova Pessoa', `${v}: o formulário mantém o que foi digitado`);
+  await page.getByLabel('E-mail').fill(JSON.parse('"nova\\u0040e2e.invalid"'));
+  await page.getByRole('button', { name: 'Enviar convite' }).click();
+  await page.waitForURL(/\/administracao\/usuarios$/, { timeout: 10000 }).catch(() => {});
+  conferir(await visivel(page.getByText('Convite enviado para Nova Pessoa.')), `${v}: convite enviado, de volta à lista`);
+
+  // "Reenviar convite" de administrador pela lista, sem o código recente: o diálogo abre na lista.
+  supabase.envelhecerTotpDasSessoes(RENATA);
+  await ir('/administracao/usuarios?termo=Igor');
+  await page.getByRole('button', { name: 'Mais ações de Igor Teles' }).click();
+  await page.getByRole('menuitem', { name: 'Reenviar convite' }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: reenviar convite de administrador abre o diálogo`);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Convite reenviado.')), `${v}: convite reenviado depois do código`);
+
+  // TELA-002 em modo reconfirmar (RF-D21): com o código de agora há pouco, direto à volta com reconfirmado=1.
+  const volta = '/administracao/usuarios';
+  const reconfirmar = `/confirmar-segundo-fator?voltar=${encodeURIComponent(volta)}&reconfirmar=1`;
+  await ir(reconfirmar);
+  await page.waitForURL(/reconfirmado=1/, { timeout: 10000 }).catch(() => {});
+  conferir(/\/administracao\/usuarios\?reconfirmado=1/.test(page.url()), `${v}: TELA-002 com o código de até 60 s volta direto (${page.url()})`);
+  // Com o código de 20 minutos atrás: o formulário; "Voltar sem confirmar" e o acerto voltam à tela.
+  const antiga = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', agoraS() - 20 * 60);
+  await antiga.page.goto(`${APP}${reconfirmar}`, { waitUntil: 'load' });
+  conferir(await visivel(antiga.page.getByRole('heading', { level: 1, name: 'Confirme que é você' })), `${v}: TELA-002 em modo reconfirmar`);
+  conferir(await visivel(antiga.page.getByRole('link', { name: 'Voltar sem confirmar' })), `${v}: TELA-002 com "Voltar sem confirmar"`);
+  await a.inspecionar(antiga.page, '002-reconfirmar', variante);
+  await antiga.page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await antiga.page.getByRole('button', { name: 'Confirmar' }).click();
+  await antiga.page.waitForURL(/reconfirmado=1/, { timeout: 10000 }).catch(() => {});
+  conferir(/\/administracao\/usuarios\?reconfirmado=1/.test(antiga.page.url()), `${v}: TELA-002 volta com reconfirmado=1 (${antiga.page.url()})`);
+  conferir(await visivel(antiga.page.getByText('Código confirmado. Refaça a alteração.')), `${v}: a faixa do código confirmado`);
+  await antiga.contexto.close();
+
+  // Bruno: o conjunto de fatores mudou há 1 hora; a mensagem com a data, sem o diálogo do código.
+  const bruno = await abrirComo(navegador, supabase, variante, APP, BRUNO, 'aal2', 'totp', agoraS());
+  await bruno.page.goto(`${APP}/administracao/usuarios/${JULIANA}`, { waitUntil: 'load' });
+  await bruno.page.getByRole('checkbox', { name: 'Auditor' }).waitFor({ timeout: 5000 }).catch(() => {});
+  const marcado = await bruno.page.getByRole('checkbox', { name: 'Administrador' }).isChecked();
+  await bruno.page.getByRole('checkbox', { name: 'Administrador' }).setChecked(!marcado);
+  await bruno.page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await bruno.page.getByRole('button', { name: /Dar o papel|Retirar o papel/ }).click();
+  await bruno.page.waitForTimeout(1500);
+  await bruno.page.screenshot({ path: '.e2e-capturas/203-bruno-conjunto-recente.png', fullPage: true });
+  conferir(await visivel(bruno.page.getByText(/Os fatores da verificação em duas etapas da sua conta mudaram há pouco\. As ações que dão ou tiram acesso de administração ficam liberadas em \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}\./)), `${v}: conjunto recente com a data`);
+  conferir(!(await bruno.page.getByRole('heading', { name: 'Confirme que é você' }).isVisible()), `${v}: conjunto recente sem o diálogo do código`);
+  await bruno.contexto.close();
+
+  // Sair pela moldura.
+  await ir('/administracao/usuarios');
+  await page.getByRole('button', { name: 'Sair do FeedSM' }).click();
+  await page.waitForURL(/\/entrar/, { timeout: 10000 }).catch(() => {});
+  conferir(/\/entrar/.test(page.url()), `${v}: "Sair do FeedSM" leva ao login`);
+}
+
+/** A sonda do 404 (RF-D01, RN-532): agente e auditora recebem o mesmo 404 da rota inexistente, com a trilha uma vez. */
+export async function sondaDoAdministracao404(supabase, a) {
+  const { APP, conferir } = a;
+  supabase.reiniciar();
+  for (const [nome, sub] of [['agente', RAFAEL], ['auditora', PATRICIA]]) {
+    const cookie = supabase.cookiePara(sub, 'aal1', 'password');
+    const pedir = (caminho) => fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}` }, redirect: 'manual' });
+    const antes = supabase.eventosDeAcesso().length;
+    const lista = await pedir('/administracao/usuarios');
+    const depois = supabase.eventosDeAcesso().length;
+    const inexistente = await pedir('/administracao/rota-que-nao-existe');
+    const ficha = await pedir(`/administracao/usuarios/${JULIANA}`);
+    const semNonce = (t) => t.replace(/nonce="[^"]*"/g, '').replace(/"nonce":"[^"]*"/g, '');
+    const corpoLista = semNonce(await lista.text());
+    const corpoInexistente = semNonce(await inexistente.text());
+    await ficha.text();
+    conferir(lista.status === 404, `404: ${nome} recebe 404 na lista (${lista.status})`);
+    conferir(ficha.status === 404, `404: ${nome} recebe 404 na ficha (${ficha.status})`);
+    conferir(inexistente.status === 404, `404: a rota inexistente dá 404 (${inexistente.status})`);
+    conferir(/Página não encontrada|não encontrada/i.test(corpoLista) && /Página não encontrada|não encontrada/i.test(corpoInexistente), `404: ${nome} vê o mesmo texto da rota inexistente`);
+    conferir(depois - antes === 1, `404: a trilha do ${nome} gravada uma vez por requisição (${depois - antes})`);
+  }
+}

@@ -73,7 +73,9 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
   }
 
   const erro = (nome: string) => campos[nome] ?? null;
+  // Os diálogos ficam FORA do <form> (o do código tem um <form> próprio; aninhado é HTML inválido).
   return (
+    <>
     <form ref={form} className="flex flex-col gap-6" noValidate onSubmit={aoEnviar} aria-label="Convidar usuário">
       <MensagemDaAcao mensagem={mensagem} volta={volta} />
       <section className="cartao cartao-p flex flex-col gap-4" aria-labelledby="quem-e">
@@ -124,6 +126,7 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
         <Botao tipo="primario" type="submit" icone="send" carregando={acao.pendente}>Enviar convite</Botao>
         <BotaoLink href={rota('administracao.usuarios')}>Cancelar</BotaoLink>
       </div>
+    </form>
       {acao.dialogo}
       <Dialogo aberto={confirmar !== null} titulo={`Dar o papel de administrador a ${confirmar ?? 'a pessoa'}?`} aoFechar={() => setConfirmar(null)}>
         <p className="t-corpo-m">A pessoa poderá configurar toda a instalação, inclusive pessoas e papéis. A ação fica registrada na auditoria e os outros administradores são avisados.</p>
@@ -132,7 +135,7 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
           <Botao tipo="primario" onClick={() => { confirmado.current = true; setConfirmar(null); enviar(); }}>Dar o papel</Botao>
         </div>
       </Dialogo>
-    </form>
+    </>
   );
 }
 

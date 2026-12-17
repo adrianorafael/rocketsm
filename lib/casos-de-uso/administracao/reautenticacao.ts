@@ -14,6 +14,7 @@ import {
   MARGEM_DA_ACAO_SEGUNDOS, motivoDoFator, PRAZO_DA_REAUTENTICACAO_SEGUNDOS, PRAZO_DO_FATOR_SEGUNDOS, reautenticacaoRecente,
   type MotivoDoFator,
 } from '@/lib/dominio/reautenticacao';
+import { FUSO_DE_RESERVA } from '@/lib/dominio/administracao/apresentacao';
 import { dataEHoraNoFuso } from '@/lib/dominio/administracao/datas';
 import { MENSAGENS_DE_ADMINISTRACAO as M } from '@/lib/dominio/administracao/mensagens';
 import { PAPEIS_COM_CONFIRMACAO } from '@/lib/dominio/administracao/tipos';
@@ -52,9 +53,10 @@ export function mudaPapelPrivilegiado(antes: readonly string[], depois: readonly
 
 async function liberacaoEm(contexto: ContextoDaReautenticacao, relogio: number | null): Promise<string | null> {
   if (relogio === null) return null;
+  // Sem os parâmetros, o fuso de reserva: a data da liberação ainda aparece.
   const parametros = await contexto.dados.configuracao.lerParametros().catch(() => null);
-  if (!parametros?.ok) return null;
-  return dataEHoraNoFuso(new Date((relogio + PRAZO_DO_FATOR_SEGUNDOS) * 1000), parametros.valor.fuso);
+  const fuso = parametros?.ok ? parametros.valor.fuso : FUSO_DE_RESERVA;
+  return dataEHoraNoFuso(new Date((relogio + PRAZO_DO_FATOR_SEGUNDOS) * 1000), fuso);
 }
 
 async function erroDoFator(contexto: ContextoDaReautenticacao, motivo: Exclude<MotivoDoFator, 'estabelecido'>, relogio: number | null) {
