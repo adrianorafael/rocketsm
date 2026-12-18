@@ -235,13 +235,20 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await dialogo.getByRole('button', { name: 'Voltar' }).click();
   conferir(await visivel(page.getByText(/^Os dados foram salvos\. Os papéis não/).first()), `${v}: desistir da resposta parcial diz que os dados foram salvos`);
   conferir(juliana().cargo === 'Cargo da desistência' && !juliana().papeis.includes('administrador'), `${v}: desistir grava só os dados`);
+  // Sem prova no vazio: o papel marcado continua e é o que deixa a ficha suja.
+  const aviso = page.getByText('Há alterações não salvas nos dados ou nos papéis. Se continuar, elas são descartadas.');
+  const sujaAoEncerrar = async () => {
+    await page.getByRole('button', { name: 'Encerrar todas as sessões' }).click();
+    await visivel(page.getByRole('button', { name: 'Encerrar sessões' }));
+    const sujo = await aviso.isVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    return sujo;
+  };
+  conferir(await page.getByRole('checkbox', { name: 'Administrador' }).isChecked(), `${v}: depois da desistência, o papel marcado continua`);
+  conferir(await sujaAoEncerrar(), `${v}: depois da desistência, a ficha está suja pelo papel que faltou`);
   await page.getByRole('checkbox', { name: 'Administrador' }).uncheck();
-  await page.getByLabel('Cargo').fill('Cargo da desistência');
-  await page.getByRole('button', { name: 'Encerrar todas as sessões' }).click();
-  await visivel(page.getByRole('button', { name: 'Encerrar sessões' }));
-  const sujoDepois = await page.getByText('Há alterações não salvas nos dados ou nos papéis. Se continuar, elas são descartadas.').isVisible();
-  await page.keyboard.press('Escape');
-  conferir(!sujoDepois, `${v}: depois da desistência, a base é o que foi gravado (sem o papel novo, a ficha está limpa)`);
+  conferir(!(await sujaAoEncerrar()), `${v}: sem o papel novo, a ficha está limpa (a base é o que foi gravado)`);
 
   // Resposta parcial (RF-D22): o "banco" pede o código depois de gravar os dados; o reenvio sai do estado novo.
   supabase.envelhecerTotpDasSessoes(RENATA);
