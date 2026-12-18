@@ -311,6 +311,8 @@ describe('portão sobre postgres(url).options (CT-H18)', () => {
     expect(conexaoConfere(d, { ...certo, host: ['db.refa.supabase.co', 'x.invalid'], port: [5432, 5432] })).toBe(false);
     expect(conexaoConfere(d, { ...certo, user: 'postgres.refb' })).toBe(false);
     expect(conexaoConfere(d, { ...certo, port: [6000] })).toBe(false);
+    expect(conexaoConfere(d, { ...certo, host: ['x.invalid'] })).toBe(false);
+    expect(conexaoConfere(d, { ...certo, path: '/tmp/.s.PGSQL.5432' })).toBe(false);
     expect(conexaoConfere(d, { ...certo, database: 'outro' })).toBe(false);
     expect(conexaoConfere(d, null)).toBe(false);
     // Pelo portão, com o dublê: a recusa não ecoa nada.
