@@ -16,6 +16,8 @@
 -- seguintes vão num bloco que desfaz (MUD13): com a guarda sabotada pelas
 -- Provas 39 a 42, só a verificação do ataque falha.
 --
+-- Revisão da 0.20.7 (não lançado): PRV12e (lista fechada das security
+-- invoker de privado executáveis por authenticated, PEND-349, Prova 76).
 -- Revisão da 0.20.4 (não lançado): PRV12d (lista fechada das security definer
 -- de privado executáveis por authenticated, PEND-337, Provas 69 e 73),
 -- PRV13 (a consulta da leitura sob RLS do script de conferência, PEND-335,
@@ -266,6 +268,33 @@ select teste.ok('PRV12d nada de privado security definer executável por authent
   and (select count(*) > 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'privado' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')),
   'fora da lista: ' || current_setting('prv.definer_da_sessao'));
+-- PRV12e (PEND-349, R0207-07): a mesma lista fechada, no mesmo formato e no
+-- mesmo sentido, para as security invoker de privado executáveis por
+-- authenticated: as 13 de hoje (as portas SQL puras das regras com fixtures
+-- de paridade, consulta_de_prefixo, as duas do GUC da correlação e
+-- tocar_registro, que só faz o que a sessão já faz direto; revisão da
+-- 0.20.7, seção 5). Rodam com o privilégio de quem chama, mas uma nova
+-- concedida à sessão precisa de decisão: entra aqui no mesmo commit. A
+-- invoker que vire definer sai daqui e cai na PRV12d. A Prova 76 concede
+-- privado.ip_reservado(inet), invoker de fora da lista, a authenticated
+-- numa migração a mais.
+select set_config('prv.invoker_da_sessao', coalesce((
+  select string_agg(p.proname || '(' || oidvectortypes(p.proargtypes) || ')', ';' order by p.proname)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'privado' and not p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
+     and p.proname || '(' || oidvectortypes(p.proargtypes) || ')' not in (
+         'avaliar_go_live(jsonb)', 'consulta_de_prefixo(text, boolean, text)', 'estado_cancelado(text)',
+         'gestor_cria_ciclo(uuid, uuid[])',
+         'hierarquia_de_categoria_valida(integer, integer, boolean, boolean, boolean)',
+         'hierarquia_de_grupo_valida(boolean, boolean, boolean, boolean)', 'id_correlacao_atual()',
+         'marcar_correlacao(uuid)', 'matriz_prioridade_valida(jsonb)', 'papeis_combinam(text[])',
+         'parametro_invalido(text, jsonb)', 'termo_de_busca(text, integer)', 'tocar_registro(bigint)'
+  )), ''), false);
+select teste.ok('PRV12e nada de privado security invoker executável por authenticated fora da lista fechada',
+  current_setting('prv.invoker_da_sessao') = ''
+  and (select count(*) > 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'privado' and not p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')),
+  'fora da lista: ' || current_setting('prv.invoker_da_sessao'));
 
 -- ---------------------------------------------------------------------
 -- PRV13 (PEND-335, R0204-03): a consulta da leitura sob RLS de lerFatos

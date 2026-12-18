@@ -97,7 +97,8 @@ select teste.ok('AUT11 perfil demo em instalacao mista nao herda MFA de administ
 reset role;
 update public.instalacao set mfa_obrigatorio_papeis = '{}';
 
--- Conta inativa: sem papéis.
+-- Conta inativa: sem papéis. A Prova 77 tira `p.ativo` de
+-- privado.usuario_ativo e derruba AUT12 e AUT13 (com a TAD20e e a m6).
 select teste.como(:'inat'); set role authenticated;
 select teste.ok('AUT12 conta desativada: ativo falso e nenhum papel',
   (select not ativo and papeis = '{}'::text[] from public.minha_autorizacao()));

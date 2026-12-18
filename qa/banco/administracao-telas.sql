@@ -1356,9 +1356,10 @@ select teste.ok('TAD20d só authenticated executa, e a coluna continua fora do s
 -- a anterior. As duas saem sem o papel e inativas no fim. A guarda
 -- `privado.usuario_ativo()` de ler_modo_de_cadastro repete a que
 -- privado.tem_papel já aplica (por privado.papeis_atuais): a Prova 13, que
--- tira o corte de usuario_ativo, derruba a TAD20e; tirar só a linha da
--- leitura não muda o resultado (a TAD20e continua passando pela guarda do
--- papel).
+-- tira o corte de usuario_ativo, derruba a TAD20e, e a 77, que tira
+-- `p.ativo` de usuario_ativo, também (com AUT12, AUT13 e a m6); tirar só a
+-- linha da leitura não muda o resultado (a TAD20e continua passando pela
+-- guarda do papel).
 \set t20ina 'c2100000-0000-0000-0000-000000000057'
 \set t20cor 'c2100000-0000-0000-0000-000000000058'
 reset role;

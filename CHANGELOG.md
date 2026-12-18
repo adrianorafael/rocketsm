@@ -10,6 +10,22 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [0.20.10] - 2026-12-18
+
+### Ensaio do banco
+
+Lacunas de prova da revisão da 0.20.7 (`docs/09-seguranca/revisao-0.20.7.md`, R0207-06 e R0207-07, sabotagens S6 e S7, seção 5.1) e a parte opcional da PEND-331. Só testes: nenhuma migração, nenhum código do app; o banco e a versão não mudam.
+
+- **A AVS05c acha a chamadora em qualquer forma (PEND-349, R0207-06).** A busca das chamadoras de `privado.avisar_seguranca_da_conta` e `privado.avisar_desbloqueio_do_segundo_fator` em `public` e `privado` passa a ler `pg_get_functiondef` (o `prosrc` do corpo `begin atomic` é vazio), sem diferença de maiúsculas e com o nome entre aspas ou não, e `pg_depend` de função para função, que o corpo `begin atomic` grava. Continua exigindo funções conferidas e a chamada vigente a `avisar_seguranca_por_tipo`, e ganha dois controles em `pg_temp` que chamam essa função, um `begin atomic` (achado pela dependência) e um com o schema e o nome entre aspas (achado pelo texto). Provas 74 e 75: a chamadora da Prova 71 com corpo `begin atomic` e com `"privado"."avisar_seguranca_da_conta"(`, numa migração a mais cada; falha só a AVS05c em cada uma. Provas separadas, e não a 71 com três rodadas, porque `provar_sem` faz um preparo por prova e assim cada forma derruba a AVS05c sozinha. Ficam de fora o SQL dinâmico com o nome montado em pedaços e a chamada numa política ou visão.
+- **Lista fechada das `security invoker` de `privado` executáveis pela sessão (PEND-349, R0207-07).** PRV12e em `qa/banco/provisionamento.sql`, no formato e no sentido da PRV12d: por OID, nada `security invoker` de `privado` executável por `authenticated` fora das 13 de hoje (nome e `oidvectortypes`), e ao menos uma dentro. Prova 76: uma migração a mais concede `privado.ip_reservado(inet)` a `authenticated`, e falha só a PRV12e.
+- **A AVS06 confere quem bloqueia (PEND-349, revisão da 0.20.7, seção 5.1).** Como a PRV11a: o pid da primeira conexão é guardado, e a espera da segunda só conta com `wait_event` `transactionid` ou `tuple` e esse pid em `pg_blocking_pids`; a última leitura vai no detalhe das AVS06. A AVS06d (tipos diferentes) passa a exigir nenhuma espera de trava, de linha ou outra.
+- **Conta ativa em `privado.usuario_ativo` com prova própria (PEND-331, opcional; a sabotagem S6).** Prova 77: a cópia vigente em `20261211100200` sem `p.ativo`, e falham exatamente AUT12, AUT13, TAD20e e a m6 da bateria.
+
+### Evidências (ensaio do banco)
+- `npm run db:ensaio`: 2475 verificações, 0 falha (nova: PRV12e; a AVS05c e as AVS06 mudaram de forma).
+- `npm run db:ensaio:regressao`: saída 0, as setenta e sete provas pegam o furo (cerca de 32 min); conjuntos novos: 74 e 75, só AVS05c; 76, só PRV12e; 77, AUT12, AUT13, TAD20e e m6. As provas que já derrubavam a AVS05c ou as AVS06 (25, 36, 48, 64, 65, 66, 70 e 71) e as da PRV12d e da PRV11a (40, 49, 69 e 73) seguem com os mesmos conjuntos.
+- `npm run lint`, `npm run typecheck`, `npm test` (93 arquivos, 1861 testes) e `npm run scan` limpos. Nada rodou contra Supabase ou Vercel reais.
+
 ## [0.20.9] - 2026-12-18
 
 ### Provisionamento
