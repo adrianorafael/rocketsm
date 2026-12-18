@@ -22,6 +22,11 @@ export const CODIGOS_DE_ERRO = [
   // e regra de negócio não atendida (guarda, vínculo proibido).
   'sem_permissao',
   'regra_violada',
+  // Spec 0021 (RF-D20, RF-D23): a ação privilegiada pede o código do
+  // segundo fator confirmado há pouco nesta sessão (`28R01` no banco), ou o
+  // conjunto de fatores de quem pede não é o estabelecido (`28R02`).
+  'reautenticacao_exigida',
+  'fator_nao_estabelecido',
 ] as const;
 export type CodigoDeErro = (typeof CODIGOS_DE_ERRO)[number];
 
@@ -76,6 +81,8 @@ export function statusHttpDe(codigo: CodigoDeErro): number {
     case 'regra_violada':
       return 422;
     case 'sem_permissao':
+    case 'reautenticacao_exigida':
+    case 'fator_nao_estabelecido':
       return 403;
     case 'nao_encontrado':
       return 404;

@@ -198,6 +198,8 @@ feedsm/
 └── package.json
 ```
 
+Como ficou na 0.20.0 (spec 0021): a administração mora em `app/administracao/` sem grupo de rotas, com `layout.tsx` (moldura reduzida que cresce a cada leva), `_sessao.ts` (`sessaoDaAdministracao`, uma conferência por requisição com `React.cache`) e `usuarios/` (`page.tsx`, `[usuario]/page.tsx`, `convidar/page.tsx`); nenhum `loading.tsx` em `app/`, em `app/administracao/` e abaixo, para o 404 sair antes do primeiro byte (CT-D12). Os componentes ficam em `components/administracao/` (moldura, tabela, filtros, paginação, ficha, convite, diálogo, reautenticação), os casos de uso em `lib/casos-de-uso/administracao/` (`reautenticacao.ts`, `telas.ts`, `ficha.ts`, `convite.ts`), as regras puras das telas em `lib/dominio/administracao/` (`apresentacao.ts`, `datas.ts`, `entradas.ts`, `ficha.ts`) e o e2e em `tests/e2e/administracao.e2e.mjs`, com o falso em `tests/e2e/administracao-falso.mjs`.
+
 Pastas `_privadas` (prefixo `_`) ao lado das páginas guardam componentes que só aquela rota usa, sem criar URL (skill `rotas-e-urls.md` §3). As Server Actions de cada rota ficam em `acoes.ts` ao lado da página (`app/(atendimento)/incidentes/[numero]/acoes.ts`) com `'use server'`, ou em `app/_acoes/<modulo>.ts` quando várias rotas as usam.
 
 ### SD-051: desvios do layout da skill (MVP)

@@ -76,6 +76,18 @@ export const EsquemaConvidarUsuario = z.object({
 });
 export type EntradaConvidarUsuario = z.infer<typeof EsquemaConvidarUsuario>;
 
+/**
+ * "Salvar alterações" da ficha (spec 0021, RF-D12): os dados, o e-mail e os
+ * papéis, com o que foi carregado (`papeisCarregados`, `emailCarregado`)
+ * para a ação saber o que mudou.
+ */
+export const EsquemaSalvarFicha = z.object({
+  usuarioId: Pessoa, atualizadoEm: Versao, ...CamposDaPessoa,
+  email: Email, emailCarregado: z.string({ error: M.email }).trim().toLowerCase().max(L.emailMaximo, M.email),
+  papeis: Papeis, papeisCarregados: Papeis, confirmacao: Booleano,
+});
+export type EntradaSalvarFicha = z.infer<typeof EsquemaSalvarFicha>;
+
 export const EsquemaConvite = z.object({ conviteId: Id });
 export const EsquemaUsuario = z.object({ usuarioId: Pessoa });
 

@@ -26,12 +26,17 @@
  * A etapa `resumos_email` (spec 0017, RF-Z03) junta num resumo por endereço
  * e hora os e-mails retidos pelo limite de 20 por hora; sem o repositório,
  * fica `desligada`. Roda antes de `envios`, para o resumo sair no mesmo tique.
+ * A etapa `fatores` (spec 0021, RF-D25) regrava o relógio do conjunto de
+ * fatores, consolida as trocas de senha e enfileira os e-mails de texto fixo
+ * (lib/casos-de-uso/jobs/fatores.ts), também antes de `envios`; sem o
+ * repositório, fica `desligada`.
  * As etapas de outras specs (entrada de e-mail e antivírus) ficam
  * registradas como `pendente_de_spec`.
  */
 import type { RepositorioFilas, RepositorioResumos, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
 import { processarContas, type DependenciasContas } from './contas';
+import { processarFatores, type DependenciasFatores } from './fatores';
 import { despacharEventos, type DependenciasDespacho } from './despachar';
 import { enviarPendentes, type DependenciasEnvio } from './enviar';
 import { executarRetencaoDoDia, type DependenciasRetencao } from './retencao';
@@ -54,6 +59,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   retencao?: Pick<DependenciasRetencao, 'retencao' | 'porta'>;
   /** Spec 0011: fila de contas e porta do Auth; ausente nos testes antigos. */
   contas?: DependenciasContas;
+  /** Spec 0021: relógio dos fatores e avisos de senha; ausente nos testes antigos. */
+  fatores?: DependenciasFatores;
   /** Spec 0014: entrega dos webhooks de saída; ausente nos testes antigos. */
   webhooksSaida?: DependenciasWebhooksSaida;
   /** Spec 0014: recifragem dos segredos; ausente nos testes antigos. */
@@ -156,6 +163,13 @@ export async function executarTique(
     });
   } else {
     etapas.resumos_email = { resultado: 'desligada' };
+  }
+  // Antes dos envios: os e-mails de texto fixo saem na mesma passada.
+  const fatores = dep.fatores;
+  if (fatores) {
+    await etapa('fatores', () => processarFatores(fatores));
+  } else {
+    etapas.fatores = { resultado: 'desligada' };
   }
   // Reserva o suficiente para o prazo restante; o resto é devolvido sem gastar tentativa.
   const prazo = opcoes.prazoMs === undefined ? undefined : new Date(inicio + opcoes.prazoMs);

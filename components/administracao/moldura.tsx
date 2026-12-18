@@ -1,0 +1,66 @@
+/**
+ * Moldura reduzida da administração (spec 0021, RF-D03; divergência 1): a
+ * `NavLateral` recolhida com a marca, o único item "Administração", as
+ * iniciais e o "Sair" (POST para a ação `sair`); a subnavegação só com o
+ * que existe ("Pessoas e acessos", "Usuários"). Abaixo de 768 px, a
+ * subnavegação vira a seleção "Seção da administração" no topo do conteúdo
+ * (`SecaoEstreita`). Sem barra superior (parecer da Designer).
+ */
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { sair } from '@/app/_acoes/autenticacao';
+import { iniciais } from '@/lib/dominio/administracao/apresentacao';
+import { rota } from '@/lib/rotas';
+import { FocoNoTitulo } from '@/components/portal/foco-no-titulo';
+import { Icone } from '@/components/ui/icone';
+import { SecaoEstreita } from './secao-estreita';
+
+export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
+  const usuarios = rota('administracao.usuarios');
+  return (
+    <div className="adm">
+      <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
+      <nav className="adm-nav" aria-label="Principal">
+        <Link className="item" href={usuarios}>
+          <span className="visualmente-oculto">FeedSM: administração</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- next/image grava style inline, recusado pela CSP */}
+          <img src="/marca/simbolo.svg" width={24} height={24} alt="" className="logo-claro" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
+          <img src="/marca/simbolo-negativo.svg" width={24} height={24} alt="" className="logo-escuro" />
+        </Link>
+        <ul>
+          <li>
+            <Link className="item" href={usuarios} aria-current="page">
+              <Icone nome="settings" />
+              <span className="visualmente-oculto">Administração</span>
+            </Link>
+          </li>
+        </ul>
+        <div className="pe">
+          <span className="avatar avatar--m" aria-hidden="true">{iniciais(nomePessoa)}</span>
+          <form action={sair}>
+            <button type="submit" className="botao-icone">
+              <Icone nome="log-out" />
+              <span className="visualmente-oculto">Sair do FeedSM</span>
+            </button>
+          </form>
+        </div>
+      </nav>
+      <nav className="adm-sub" aria-label="Administração">
+        <p className="t-titulo-4">Administração</p>
+        <div className="grupo-sub">
+          <p className="t-rotulo-p text-texto-secundario">Pessoas e acessos</p>
+          <Link className="item-sub" href={usuarios} aria-current="page">
+            <Icone nome="users" tamanho={16} />
+            Usuários
+          </Link>
+        </div>
+      </nav>
+      <main id="conteudo" className="adm-conteudo">
+        <SecaoEstreita destino={usuarios} />
+        {children}
+      </main>
+      <FocoNoTitulo />
+    </div>
+  );
+}

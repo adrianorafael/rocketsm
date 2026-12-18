@@ -39,7 +39,7 @@ import {
   type EstadoDoInicioDoCadastro,
 } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
-import { comVoltar, destinoDeVolta, destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
+import { comParametro, comVoltar, destinoDeVolta, destinoOuInicio, rota, urlAbsoluta } from '@/lib/rotas';
 import { contextoDaRequisicao, contextoDaSessao, exigirSessao, sessaoDeLinkRecente, sessaoDeRecuperacaoRecente } from '@/lib/sessao';
 
 /** Valor de um campo do formulário como texto; arquivo ou ausente vira undefined (o Zod recusa). */
@@ -64,7 +64,26 @@ export async function entrar(_anterior: EstadoDoFormulario | null, formulario: F
   if (!r.success) return { ok: false, mensagem: MENSAGENS.credenciaisInvalidas };
   const resultado = await casoEntrar(await contextoDaRequisicao(), r.data);
   if (!resultado.ok) return resultado;
+  // Plano B da reconfirmação (spec 0021, RF-D24): a sessão nova vai direto à
+  // TELA-002 em modo reconfirmar, com a volta conferida.
+  if (campo(formulario, 'reconfirmar') === '1') redirect(paraReconfirmar(destinoDeVolta(campo(formulario, 'voltar'))));
   redirect(destino(formulario));
+}
+
+/** A TELA-002 em modo reconfirmar com a volta (spec 0021, RF-D21). */
+function paraReconfirmar(voltar: string | null): string {
+  return comParametro(comVoltar(rota('confirmar-segundo-fator'), voltar), 'reconfirmar', '1');
+}
+
+/**
+ * Plano B da reconfirmação (spec 0021, RF-D24): encerra a sessão local (o
+ * mesmo caso de uso de `sair`) e leva ao login com `reconfirmar=1` e a volta
+ * da tela. A ação `sair` continua terminando em `/entrar` sem a volta.
+ */
+export async function entrarDeNovoParaConfirmar(formulario: FormData): Promise<void> {
+  const voltar = destinoDeVolta(campo(formulario, 'voltar'));
+  await casoSair(await contextoDaRequisicao());
+  redirect(comParametro(comVoltar(rota('entrar'), voltar), 'reconfirmar', '1'));
 }
 
 /** Sair desta sessão (SD-054: Server Action, nunca GET). Sempre termina em /entrar. */
@@ -176,7 +195,23 @@ export async function verificarSegundoFator(_anterior: EstadoDoFormulario | null
   if (!r.success) return estadoDeErroDeValidacao(r.error);
   const resultado = await casoVerificar(contextoDaSessao(sessao), sessao.usuarioId, r.data);
   if (!resultado.ok) return resultado;
+  // Modo reconfirmar (spec 0021, RF-D21): aceita a sessão em aal2 e volta com `reconfirmado=1`.
+  if (campo(formulario, 'reconfirmar') === '1') redirect(comParametro(destino(formulario), 'reconfirmado', '1'));
   redirect(destino(formulario));
+}
+
+/**
+ * Reconfirmar o código no diálogo das telas da administração (spec 0021,
+ * RF-D22): o mesmo caso de uso de `verificarSegundoFator` (o fator escolhido
+ * no servidor, os limites `segundo_fator` e `segundo_fator_dia` e o registro
+ * do teto), em aal1 ou aal2, sem redirecionar: devolve o estado, e a sessão
+ * nova volta pelos cookies da resposta.
+ */
+export async function reconfirmarSegundoFator(_anterior: EstadoDoFormulario | null, formulario: FormData): Promise<EstadoDoFormulario> {
+  const sessao = await exigirSessao({ aceitaAal1: true });
+  const r = EsquemaCodigoTotp.safeParse({ codigo: campo(formulario, 'codigo') });
+  if (!r.success) return estadoDeErroDeValidacao(r.error);
+  return casoVerificar(contextoDaSessao(sessao), sessao.usuarioId, r.data);
 }
 
 /**

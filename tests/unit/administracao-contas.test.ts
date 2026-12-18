@@ -52,6 +52,8 @@ const OUTRA = '0b9e6c1e-1f2a-4c3d-8e4f-5a6b7c8d9e01';
 const A = String.fromCharCode(64);
 const erroDb = (code: string) => ({ data: null, error: { code, message: 'mensagem interna do banco com detalhe' } });
 const ok = (data: unknown) => ({ data, error: null });
+/** Fator estabelecido há meses (spec 0021): as ações da reautenticação seguem. */
+const RELOGIO_ANTIGO = ok({ mudou_em: '2026-01-01T00:00:00Z' });
 const recusa = (r: { ok: boolean; erro?: { codigo: string; message: string } }) => (r.ok ? ['ok'] : [r.erro!.codigo, r.erro!.message]);
 
 function ficha(extra: Record<string, unknown> = {}) {
@@ -62,11 +64,13 @@ function ficha(extra: Record<string, unknown> = {}) {
     grupos: [], convite: null, ultimo_administrador: false, registros_abertos: 0, aprovacoes_pendentes: 0, ...extra,
   };
 }
+const padrao = (nome: string) => (nome === 'ler_usuario' ? ok(ficha()) : nome === 'meu_relogio_de_fatores' ? RELOGIO_ANTIGO : undefined);
 function contexto(respostas: Record<string, { data: unknown; error: unknown }> = {}): ContextoAdministracao {
-  cliente = criarClienteFalso({ rpcPor: (nome) => respostas[nome] ?? (nome === 'ler_usuario' ? ok(ficha()) : undefined) });
+  cliente = criarClienteFalso({ fatores: [{ id: 'f1' }], rpcPor: (nome) => respostas[nome] ?? padrao(nome) });
   return {
     dados: m.dados.criarAcessoDados(cliente), idCorrelacao: CORRELACAO, agora: () => new Date('2026-12-10T12:00:00Z'),
     usuarioId: USUARIO, papeis: ['administrador'],
+    segundoFatorEm: Date.parse('2026-12-10T11:59:00Z') / 1000,
   };
 }
 const ultimaRpc = (nome: string) => chamadasDe(cliente, `rpc:${nome}`).at(-1)?.[0] as Record<string, unknown> | undefined;
@@ -184,8 +188,9 @@ describe('Server Actions da spec 0012 (RF-V14)', () => {
   };
   const comAdministrador = (respostas: Record<string, { data: unknown; error: unknown }>) => {
     cliente = criarClienteFalso({
-      linha: { ...LINHA_PADRAO, papeis: ['administrador'] },
-      rpcPor: (nome) => respostas[nome] ?? (nome === 'ler_usuario' ? ok(ficha()) : undefined),
+      linha: { ...LINHA_PADRAO, papeis: ['administrador'] }, fatores: [{ id: 'f1' }],
+      claims: { sub: USUARIO, aal: 'aal2', role: 'authenticated', amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) - 30 }] },
+      rpcPor: (nome) => respostas[nome] ?? padrao(nome),
     });
   };
   test('quem não é administrador recebe 404', async () => {

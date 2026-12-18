@@ -25,6 +25,7 @@
 // Uso (o Playwright não é dependência do projeto; aponte NODE_PATH para ele):
 //   NODE_PATH=<pasta com playwright> node tests/e2e/portal.e2e.mjs
 //   E2E_SEM_BUILD=1 reaproveita o build anterior (só se foi feito por este script).
+//   E2E_SO_ADMINISTRACAO=1 roda só as telas de pessoas da administração (spec 0021, tests/e2e/administracao.e2e.mjs).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
 import { execFileSync, spawn } from 'node:child_process';
@@ -36,6 +37,7 @@ import {
   CHAVE_TOTP_E2E, CODIGO_TOTP_E2E, EMAILS, LETICIA, LINK_DE_CONVITE_E2E, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, LINK_DO_PRIMEIRO_ADMIN_E2E, SENHA_E2E,
   subirSupabaseFalso,
 } from './supabase-falso.mjs';
+import { percorrerAdministracao, sondaDoAdministracao404 } from './administracao.e2e.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -1031,29 +1033,42 @@ async function principal() {
     app = spawn('npx', ['next', 'start', '-p', String(PORTA_APP), '-H', '127.0.0.1'], { stdio: ['ignore', log, log], env: { ...process.env, ...AMBIENTE }, detached: true });
     await esperarApp();
     const navegador = await chromium.launch();
+    // Spec 0021 (CT-D10): as telas de pessoas da administração, em 1280, 360 e 320, claro e escuro.
+    const auxiliares = { APP, conferir, visivel, inspecionar, escrever, focoNoTitulo };
+    const administracao = async () => {
+      await sondaDoAdministracao404(supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAdministracao(navegador, supabase, variante, auxiliares, i === 0);
+    };
     try {
-      await semSessao(navegador);
-      await sondaDaVolta(navegador, supabase);
-      await temaPorCookie(navegador, supabase);
-      for (const variante of [
-        { nome: '1280-claro', largura: 1280, tema: 'light' },
-        { nome: '1280-escuro', largura: 1280, tema: 'dark' },
-        { nome: '360-claro', largura: 360, tema: 'light' },
-        { nome: '360-escuro', largura: 360, tema: 'dark' },
-      ]) {
-        await percorrerEntrada(navegador, supabase, variante);
-        await percorrerConvite(navegador, supabase, variante);
-        await percorrer(navegador, supabase, variante);
+      if (process.env.E2E_SO_ADMINISTRACAO) {
+        await administracao();
+      } else {
+        await semSessao(navegador);
+        await sondaDaVolta(navegador, supabase);
+        await temaPorCookie(navegador, supabase);
+        for (const variante of [
+          { nome: '1280-claro', largura: 1280, tema: 'light' },
+          { nome: '1280-escuro', largura: 1280, tema: 'dark' },
+          { nome: '360-claro', largura: 360, tema: 'light' },
+          { nome: '360-escuro', largura: 360, tema: 'dark' },
+        ]) {
+          await percorrerEntrada(navegador, supabase, variante);
+          await percorrerConvite(navegador, supabase, variante);
+          await percorrer(navegador, supabase, variante);
+        }
+        // Spec 0019: as telas novas também em 320 px.
+        for (const variante of [
+          { nome: '320-claro', largura: 320, tema: 'light' },
+          { nome: '320-escuro', largura: 320, tema: 'dark' },
+        ]) {
+          await percorrerConvite(navegador, supabase, variante);
+        }
+        await administracao();
+        // Por último: o bloqueio do código dura 15 minutos para o Marcos.
+        await limitesDeEntrada(navegador);
       }
-      // Spec 0019: as telas novas também em 320 px.
-      for (const variante of [
-        { nome: '320-claro', largura: 320, tema: 'light' },
-        { nome: '320-escuro', largura: 320, tema: 'dark' },
-      ]) {
-        await percorrerConvite(navegador, supabase, variante);
-      }
-      // Por último: o bloqueio do código dura 15 minutos para o Marcos.
-      await limitesDeEntrada(navegador);
     } finally {
       await navegador.close();
     }

@@ -60,8 +60,9 @@ export const FUNCOES_DA_CONEXAO_DIRETA = [
   // lib/dados/limite.ts
   'reservar_tentativa_de_limite',
   // lib/dados/contas.ts
-  'concluir_convite', 'concluir_pendencia_conta', 'conta_auth_por_email', 'falhar_convite', 'reservar_convites',
-  'reservar_pedidos_de_conta',
+  'avisar_trocas_de_senha', // scan-secrets:allow (nome de função, sem valor)
+  'concluir_convite', 'concluir_pendencia_conta', 'conferir_fatores_conhecidos', 'conta_auth_por_email',
+  'falhar_convite', 'reservar_convites', 'reservar_pedidos_de_conta',
   // lib/dados/retencao.ts
   'concluir_pendencia_lgpd', 'executar_retencao', 'fuso_da_instalacao', 'reservar_pendencias_lgpd',
 ] as const;

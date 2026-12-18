@@ -57,6 +57,8 @@ const CORRELACAO = '0b9e6c1e-1f2a-4c3d-8e4f-000000000003';
 const OUTRA = '0b9e6c1e-1f2a-4c3d-8e4f-5a6b7c8d9e01';
 const erroDb = (code: string) => ({ data: null, error: { code, message: 'mensagem interna do banco com detalhe' } });
 const ok = (data: unknown) => ({ data, error: null });
+/** Fator estabelecido há meses (spec 0021): as ações da reautenticação seguem. */
+const RELOGIO_ANTIGO = ok({ mudou_em: '2026-01-01T00:00:00Z' });
 const recusa = (r: { ok: boolean; erro?: { codigo: string; message: string } }) => (r.ok ? ['ok'] : [r.erro!.codigo, r.erro!.message]);
 
 function ficha(extra: Record<string, unknown> = {}) {
@@ -77,12 +79,15 @@ function fichaDoGrupo(extra: Record<string, unknown> = {}) {
   };
 }
 
+const padrao = (nome: string) => (nome === 'ler_usuario' ? ok(ficha()) : nome === 'meu_relogio_de_fatores' ? RELOGIO_ANTIGO : undefined);
+
 /** Contexto com o cliente falso: `respostas` por nome de RPC. */
 function contexto(respostas: Record<string, { data: unknown; error: unknown }> = {}, papeis: string[] = ['administrador']): ContextoAdministracao {
-  cliente = criarClienteFalso({ rpcPor: (nome) => respostas[nome] ?? (nome === 'ler_usuario' ? ok(ficha()) : undefined) });
+  cliente = criarClienteFalso({ fatores: [{ id: 'f1' }], rpcPor: (nome) => respostas[nome] ?? padrao(nome) });
   return {
     dados: m.dados.criarAcessoDados(cliente), idCorrelacao: CORRELACAO, agora: () => new Date('2026-12-10T12:00:00Z'),
     usuarioId: USUARIO, papeis: papeis as ContextoAdministracao['papeis'],
+    segundoFatorEm: Date.parse('2026-12-10T11:59:00Z') / 1000,
   };
 }
 const ultimaRpc = (nome: string) => chamadasDe(cliente, `rpc:${nome}`).at(-1)?.[0] as Record<string, unknown> | undefined;

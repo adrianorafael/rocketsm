@@ -10,7 +10,17 @@ import { MENSAGENS_DE_REGISTRO } from './mensagens';
 
 export type EstadoDaAcaoDeRegistro<T> =
   | { ok: true; valor: T }
-  | { ok: false; codigo: CodigoDeErro | 'falha_de_dependencia'; mensagem: string; campos?: Partial<Record<string, string>> };
+  | {
+    ok: false; codigo: CodigoDeErro | 'falha_de_dependencia'; mensagem: string; campos?: Partial<Record<string, string>>;
+    /**
+     * Por que a ação pediu a reautenticação (spec 0021, RF-D20): `codigo` abre
+     * o diálogo de reconfirmação; `sem_fator` leva ao cadastro; `recente` e
+     * `mais_de_um` só mostram a mensagem.
+     */
+    reautenticacao?: 'sem_fator' | 'mais_de_um' | 'recente' | 'codigo';
+    /** A pessoa que já tem o e-mail do convite (spec 0021, RF-D18), para o link "Abrir o cadastro". */
+    existente?: { id: string; nome: string };
+  };
 
 /** Resultado do caso de uso para o estado da ação; a mensagem é a do domínio, nunca a do banco. */
 export function estadoDoResultado<T>(r: Resultado<T, ErroDeDominio>): EstadoDaAcaoDeRegistro<T> {

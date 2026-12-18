@@ -16,7 +16,7 @@ import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 
-export function FormularioEntrar({ voltar, recuperarHref }: { voltar: string | null; recuperarHref: string }) {
+export function FormularioEntrar({ voltar, recuperarHref, reconfirmar = false }: { voltar: string | null; recuperarHref: string; reconfirmar?: boolean }) {
   const [estado, despachar, pendente] = useActionState(entrar, null);
   const [fechadaPara, setFechadaPara] = useState<unknown>(null);
   const faixaRef = useRef<HTMLDivElement>(null);
@@ -55,6 +55,7 @@ export function FormularioEntrar({ voltar, recuperarHref }: { voltar: string | n
       ) : null}
       <form className="flex flex-col gap-5" noValidate onSubmit={aoEnviar} aria-label="Entrar">
         {voltar ? <input type="hidden" name="voltar" value={voltar} /> : null}
+        {reconfirmar ? <input type="hidden" name="reconfirmar" value="1" /> : null}
         <div className="campo">
           <label className="campo-rotulo" htmlFor="email">E-mail</label>
           <input id="email" name="email" type="email" className="controle" autoComplete="username" inputMode="email" maxLength={254} required autoFocus />

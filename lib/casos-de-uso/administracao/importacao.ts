@@ -14,6 +14,7 @@ import {
 import { MENSAGENS_DE_ADMINISTRACAO as M } from '@/lib/dominio/administracao/mensagens';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import type { ContextoAdministracao } from './pessoas';
+import { comReautenticacao, temPapelPrivilegiado } from './reautenticacao';
 
 export type PreviaFeita = Previa & { resumo: string; frases: string[] };
 
@@ -39,7 +40,8 @@ export async function importarUsuarios(contexto: ContextoAdministracao, e: Entra
   if (!p.ok) return p;
   const d = decidirImportacao(p.valor, e.soValidas);
   if (!d.ok) return d;
-  const r = await contexto.dados.administracao.importarUsuarios(d.valor, e.modo, e.enviar, e.confirmacao, contexto.idCorrelacao);
+  const r = await comReautenticacao(contexto, d.valor.some((l) => temPapelPrivilegiado(l.papeis)), () =>
+    contexto.dados.administracao.importarUsuarios(d.valor, e.modo, e.enviar, e.confirmacao, contexto.idCorrelacao));
   if (!r.ok) return r;
   const { erros_por_linha: doBanco, ...contagem } = r.valor;
   const erros = porLinha([...p.valor.erros, ...doBanco.map((x) => ({ linha: x.linha, codigo: motivoDoBanco(x.codigo) }))]);
@@ -50,5 +52,6 @@ export async function importarUsuarios(contexto: ContextoAdministracao, e: Entra
 /** Libera o envio dos convites guardados da importação (RF-V11). */
 export async function liberarConvites(contexto: ContextoAdministracao, e: { convites: number[] }) {
   if (e.convites.length === 0) return falha(new ErroDeDominio('entrada_invalida', M.conviteNaoLiberado));
-  return contexto.dados.administracao.liberarConvites(e.convites, contexto.idCorrelacao);
+  // O banco decide pelos papéis dos convites liberados (RF-D20).
+  return comReautenticacao(contexto, false, () => contexto.dados.administracao.liberarConvites(e.convites, contexto.idCorrelacao));
 }

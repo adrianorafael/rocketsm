@@ -39,6 +39,10 @@ export const ROTAS = {
   // Página inicial padrão depois do login (RN-508, D-011) e área de administração (SD-057).
   feed: '/feed',
   administracao: '/administracao',
+  // Telas de pessoas da administração (spec 0021, TELA-202 a TELA-204).
+  'administracao.usuarios': '/administracao/usuarios',
+  'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
+  'administracao.usuario': '/administracao/usuarios/[usuario]',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',
@@ -151,6 +155,16 @@ export function destinoOuInicio(valor: unknown): string {
  */
 export function comVoltar(caminho: string, voltar: string | null): string {
   return voltar ? `${caminho}?voltar=${encodeURIComponent(voltar)}` : caminho;
+}
+
+/**
+ * Acrescenta um parâmetro à busca de um caminho interno (o `reconfirmado=1`
+ * e o `reconfirmar=1` da spec 0021, RF-D21 e RF-D24), mantendo o resto.
+ */
+export function comParametro(caminho: string, nome: string, valor: string): string {
+  const u = new URL(caminho, 'http://interno.invalid');
+  u.searchParams.set(nome, valor);
+  return `${u.pathname}${u.search}${u.hash}`;
 }
 
 /** Nomes dos segmentos dinâmicos de um modelo: '/a/[numero]' dá 'numero'. */

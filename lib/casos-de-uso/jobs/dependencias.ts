@@ -13,7 +13,7 @@
 import 'server-only';
 import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
 import { env } from '@/lib/env';
-import { repositorioContas } from '@/lib/dados/contas';
+import { repositorioContas, repositorioFatores } from '@/lib/dados/contas';
 import { repositorioFilas, repositorioResumos, repositorioSaida } from '@/lib/dados/filas';
 import { limitador } from '@/lib/dados/limite';
 import { postarConferido } from '@/lib/integracoes/http/saida';
@@ -63,6 +63,7 @@ export function dependenciasDosJobs(): DependenciasTique {
       cifrar: (texto, aad) => cifrar(texto, aad, 'dados'),
     },
     retencao: { retencao: repositorioRetencao(), porta: criarPortaLgpd(admin) },
+    fatores: { fatores: repositorioFatores() },
     contas: {
       contas,
       porta: criarPortaContas(admin, {

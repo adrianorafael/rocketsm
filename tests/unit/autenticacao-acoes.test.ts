@@ -1030,3 +1030,40 @@ describe('fidelidade da TELA-007 (revisão da spec 0019, achado 7)', () => {
     expect(readFileSync('lib/dominio/chave-do-fator.ts', 'utf8')).not.toContain('zod');
   });
 });
+
+// ---------------------------------------------------------------------
+// Spec 0021 (CT-D11): a reconfirmação do código e o plano B
+// ---------------------------------------------------------------------
+
+describe('reconfirmar o código (spec 0021, RF-D21, RF-D22 e RF-D24, CT-D11)', () => {
+  const ADM = '/administracao/usuarios';
+
+  test('verificarSegundoFator em aal2 com reconfirmar volta à tela com reconfirmado=1', async () => {
+    usarSessao({}, { aal: 'aal2' }, undefined, [{ id: 'f1' }]);
+    expect(await interrupcaoDe(m.acoes.verificarSegundoFator(null, formulario({ codigo: '123456', voltar: ADM, reconfirmar: '1' }))))
+      .toMatchObject({ tipo: 'redirect', destino: `${ADM}?reconfirmado=1` });
+  });
+
+  test('reconfirmarSegundoFator devolve o estado sem redirecionar, em aal1 e em aal2, e conta nos limites', async () => {
+    usarSessao({}, { aal: 'aal1' }, undefined, [{ id: 'f1' }]);
+    expect(await m.acoes.reconfirmarSegundoFator(null, formulario({ codigo: '123456' }))).toEqual({ ok: true });
+    usarSessao({}, { aal: 'aal2' }, undefined, [{ id: 'f1' }]);
+    expect(await m.acoes.reconfirmarSegundoFator(null, formulario({ codigo: '123456' }))).toEqual({ ok: true });
+    expect([...limite.contagem.keys()].some((k) => k.startsWith('segundo_fator'))).toBe(true);
+    expect(await m.acoes.reconfirmarSegundoFator(null, formulario({ codigo: '12a456' }))).toMatchObject({ mensagem: MENSAGENS.codigoFormato });
+  });
+
+  test('entrar com reconfirmar=1 leva à TELA-002 em modo reconfirmar com a volta conferida', async () => {
+    const i = await interrupcaoDe(m.acoes.entrar(null, formulario({ email: 'ana@exemplo.com.br', senha: SENHA, voltar: ADM, reconfirmar: '1' })));
+    expect(i).toMatchObject({ tipo: 'redirect', destino: `/confirmar-segundo-fator?voltar=${encodeURIComponent(ADM)}&reconfirmar=1` });
+    const ataque = await interrupcaoDe(m.acoes.entrar(null, formulario({ email: 'ana@exemplo.com.br', senha: SENHA, voltar: '//outro.exemplo', reconfirmar: '1' })));
+    expect(ataque).toMatchObject({ destino: '/confirmar-segundo-fator?reconfirmar=1' });
+  });
+
+  test('entrarDeNovoParaConfirmar sai e leva ao login com reconfirmar=1 e a volta', async () => {
+    cliente = criarClienteFalso();
+    const i = await interrupcaoDe(m.acoes.entrarDeNovoParaConfirmar(formulario({ voltar: ADM })));
+    expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'local' }]]);
+    expect(i).toMatchObject({ tipo: 'redirect', destino: `/entrar?voltar=${encodeURIComponent(ADM)}&reconfirmar=1` });
+  });
+});

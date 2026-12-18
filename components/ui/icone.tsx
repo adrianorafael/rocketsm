@@ -6,7 +6,7 @@
  */
 import {
   Ban, Bell, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, CircleDot,
-  CirclePause, CirclePlay, CircleX, Clock, Copy, FolderOpen, Inbox, Info, KeyRound, Laptop, LoaderCircle, Lock, Mail, Menu,
+  CirclePause, CirclePlay, CircleX, Clock, Copy, Ellipsis, FolderOpen, Inbox, Info, KeyRound, Laptop, LoaderCircle, Lock, LockOpen, LogOut, Mail, Menu,
   MessageSquare, Monitor, Package, RefreshCw, Rss, Search, Send, Settings, ShieldCheck, ShoppingCart, ThumbsDown, Ticket,
   TriangleAlert, UserCheck, Users, Wifi, Wrench, X, type LucideIcon,
 } from 'lucide-react';
@@ -14,9 +14,9 @@ import {
 const ICONES = {
   ban: Ban, bell: Bell, 'book-open': BookOpen, check: Check, 'chevron-down': ChevronDown, 'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight, circle: Circle, 'circle-alert': CircleAlert, 'circle-check': CircleCheck,
-  'circle-dot': CircleDot, 'circle-pause': CirclePause, 'circle-play': CirclePlay, 'circle-x': CircleX, clock: Clock, copy: Copy,
+  'circle-dot': CircleDot, 'circle-pause': CirclePause, 'circle-play': CirclePlay, 'circle-x': CircleX, clock: Clock, copy: Copy, ellipsis: Ellipsis,
   'folder-open': FolderOpen, inbox: Inbox, info: Info, 'key-round': KeyRound, laptop: Laptop, 'loader-circle': LoaderCircle,
-  lock: Lock, mail: Mail, menu: Menu, 'message-square': MessageSquare, monitor: Monitor, package: Package,
+  lock: Lock, 'lock-open': LockOpen, 'log-out': LogOut, mail: Mail, menu: Menu, 'message-square': MessageSquare, monitor: Monitor, package: Package,
   'refresh-cw': RefreshCw, rss: Rss, search: Search, send: Send, settings: Settings, 'shield-check': ShieldCheck,
   'shopping-cart': ShoppingCart, 'thumbs-down': ThumbsDown, ticket: Ticket, 'triangle-alert': TriangleAlert,
   'user-check': UserCheck, users: Users, wifi: Wifi, wrench: Wrench, x: X,

@@ -28,10 +28,26 @@ import { chamarRpc, type ClienteRpc, formato, type Traducoes, traducoesPadrao } 
 
 export type ClienteAdministracao = ClienteRpc;
 
-const PADRAO = traducoesPadrao({
-  semPermissao: M.semPermissao, naoEncontrado: M.pessoaNaoEncontrada, conflitoDeVersao: M.conflitoDeVersao,
-  regraViolada: M.recusadoPeloBanco, entradaInvalida: M.entradaInvalida,
-});
+/**
+ * Os códigos próprios da reautenticação (spec 0021, RF-D23), de toda RPC da
+ * tabela do RF-D20: `28R01` (a sessão não provou o código há pouco) vira
+ * `reautenticacao_exigida`, que abre a reconfirmação; `28R02` (o fator de
+ * quem pede não é o estabelecido) vira `fator_nao_estabelecido`, que nunca a
+ * abre. A mensagem do `28R02` aqui é a sem data: o caso de uso a troca pela
+ * da leitura que tiver.
+ */
+export const TRADUCOES_DA_REAUTENTICACAO: Traducoes = {
+  '28R01': { codigo: 'reautenticacao_exigida', mensagem: M.reautenticacaoExigida },
+  '28R02': { codigo: 'fator_nao_estabelecido', mensagem: M.reautenticacaoFatorRecenteSemData },
+};
+
+const PADRAO: Traducoes = {
+  ...traducoesPadrao({
+    semPermissao: M.semPermissao, naoEncontrado: M.pessoaNaoEncontrada, conflitoDeVersao: M.conflitoDeVersao,
+    regraViolada: M.recusadoPeloBanco, entradaInvalida: M.entradaInvalida,
+  }),
+  ...TRADUCOES_DA_REAUTENTICACAO,
+};
 
 async function chamar<S extends z.ZodType>(
   cliente: ClienteAdministracao, nome: string, argumentos: Record<string, unknown>, esquema: S, traducoes: Traducoes = {},
@@ -378,4 +394,46 @@ export type Explicacao = z.infer<typeof Explicacao>;
 export function explicarAcesso(cliente: ClienteAdministracao, pessoaId: string, numero: string): Promise<Resultado<Explicacao>> {
   return chamar(cliente, 'explicar_acesso', { p_pessoa: pessoaId, p_numero: numero }, Explicacao,
     { P0002: t('nao_encontrado', M.registroNaoEncontrado) });
+}
+
+// ---------------------------------------------------------------------
+// Leituras das telas de pessoas (spec 0021, migração 20261220100000):
+// só o administrador ativo com MFA satisfeito. Esquemas estritos: chave nova
+// na RPC exige a chave aqui no mesmo commit.
+// ---------------------------------------------------------------------
+
+const Contagem = z.number().int().min(0);
+const PessoasPorEstado = z.strictObject({ ativo: Contagem, convidado: Contagem, desativado: Contagem, anonimizado: Contagem });
+export type PessoasPorEstado = z.infer<typeof PessoasPorEstado>;
+
+/** Quantas pessoas há em cada estado (`public.contar_pessoas_por_estado`, RF-D05). */
+export function contarPessoasPorEstado(cliente: ClienteAdministracao): Promise<Resultado<PessoasPorEstado>> {
+  return chamar(cliente, 'contar_pessoas_por_estado', {}, PessoasPorEstado);
+}
+
+const UltimosAcessos = z.strictObject({
+  pessoas: z.array(z.strictObject({ id: z.string(), ultimo_acesso: Data, convite_enviado_em: Data })),
+  convites: z.array(z.strictObject({ convite_id: z.number().int().positive(), estado: z.enum(['pendente', 'falhou']) })),
+});
+export type UltimosAcessos = z.infer<typeof UltimosAcessos>;
+
+/**
+ * Último acesso, envio do convite e estado do convite sem conta, só dos ids
+ * da página (`public.ultimos_acessos_de_usuarios`, RF-D06; até 20 de cada).
+ */
+export function ultimosAcessosDeUsuarios(
+  cliente: ClienteAdministracao, usuarios: readonly string[], convites: readonly number[],
+): Promise<Resultado<UltimosAcessos>> {
+  return chamar(cliente, 'ultimos_acessos_de_usuarios', { p_usuarios: usuarios, p_convites: convites }, UltimosAcessos,
+    { '22023': t('entrada_invalida', M.filtros) });
+}
+
+const AcessoDaPessoa = z.strictObject({
+  cadastrado_em: z.string(), ultimo_acesso: Data, sessoes_abertas: Contagem, fator_desde: Data, segundo_fator_bloqueado: z.boolean(),
+});
+export type AcessoDaPessoa = z.infer<typeof AcessoDaPessoa>;
+
+/** O cartão "Acesso e sessões" da ficha (`public.ler_acesso_de_usuario`, RF-D14); 404 quando não existe. */
+export function lerAcessoDeUsuario(cliente: ClienteAdministracao, usuarioId: string): Promise<Resultado<AcessoDaPessoa>> {
+  return chamar(cliente, 'ler_acesso_de_usuario', { p_usuario: usuarioId }, AcessoDaPessoa);
 }
