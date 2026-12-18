@@ -34,7 +34,7 @@ O servidor passa a saber quem está na sessão e o que essa pessoa pode fazer, l
 
 | # | Requisito |
 | --- | --- |
-| RF-A01 | `proxy.ts` renova a sessão com `getClaims()` por um cliente de `@supabase/ssr` próprio (`lib/supabase/proxy.ts`), antes de montar os cabeçalhos da requisição, e copia para a resposta os cookies renovados e os cabeçalhos anti-cache. Em manutenção, não chama o Supabase. Não redireciona nem lê papel. |
+| RF-A01 | `proxy.ts` renova a sessão com `getClaims()` por um cliente de `@supabase/ssr` próprio (`lib/supabase/proxy.ts`), antes de montar os cabeçalhos da requisição, e copia para a resposta os cookies renovados e os cabeçalhos anti-cache. Em manutenção, não chama o Supabase. Não redireciona nem lê papel. Emendado pela ADR 0046 (`docs/00-controle/registro-de-decisoes/0046-proxy-le-papel-so-para-o-404-da-administracao.md`): lê papel só em `/administracao`, só para escolher a página do 404; não é barreira e continua sem redirecionar. |
 | RF-A02 | `lib/sessao.ts` expõe `exigirSessao`, `exigirPapel`, `exigirAdministracao` e `exigirNivelMfa`. A identidade vem de `getClaims()` (`sub`, `aal`, `amr`); papel, lote, conta ativa, MFA exigido e troca pendente vêm de `public.minha_autorizacao()`, que lê `privado.papeis_atuais()`. O claim `app_metadata` e `user_metadata` nunca são lidos para autorizar (ADR 0007, RN-506). |
 | RF-A03 | Ordem da decisão (`decidirAcesso`, puro): sem sessão, sem perfil ou conta inativa vai a `/entrar`; troca de senha pendente vai a `/aceitar-convite` (origem convite ou seed) ou `/trocar-senha`; MFA exigido em aal1 vai a `/confirmar-segundo-fator` (com fator) ou `/configurar-segundo-fator`; papel ausente é 403 na própria rota (P-035). |
 | RF-A04 | `/administracao` sem o papel responde 404 (P-051) e grava `acesso_negado_administracao` na auditoria (RN-532). Falha da auditoria não muda a resposta. O auditor só entra onde a página passa `['administrador', 'auditor']`. |
@@ -82,6 +82,8 @@ Desvios do modelo da skill e dos documentos, com ADR proposta no relatório:
 Nenhuma tela. Rotas novas só em `lib/rotas.ts`, em `ROTAS_SEM_TELA`; o teste CT-030 exige pasta em `app/` só para quem não está nesse conjunto.
 
 Arquitetura (ADR 0025): `app/_acoes/autenticacao.ts` (portas, `'use server'`) chama `lib/sessao.ts` e `lib/casos-de-uso/autenticacao/*`, que usam `lib/dominio/autenticacao.ts` (puro) e o objeto `dados` de `lib/dados`. O proxy só renova; quem barra é `lib/sessao.ts` em cada página e Server Action, e o banco, pela RLS.
+
+Emendado pela ADR 0046: além de renovar, o proxy lê `public.minha_autorizacao()` só nas requisições de `/administracao` com sessão e, para quem não tem papel da área, reescreve para o 404 da rota inexistente; não redireciona, não responde 403 e não é barreira (a página, as Server Actions e o banco conferem de novo).
 
 ## 7. Regras de negócio
 
