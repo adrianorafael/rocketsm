@@ -22,7 +22,12 @@
 import 'server-only';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { NextRequest } from 'next/server';
+import { criarAcessoDados } from '@/lib/dados';
+import type { MetadadosDeAuditoria } from '@/lib/dados/autenticacao';
+import { decidirAcesso, nivelDoClaim, type NivelDeGarantia } from '@/lib/dominio/autenticacao';
 import { env } from '@/lib/env';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
+import { PAPEIS_DA_ADMINISTRACAO } from '@/lib/seguranca/administracao';
 
 /** Um cookie que a resposta precisa gravar no navegador. */
 export type CookieParaGravar = { name: string; value: string; options: CookieOptions };
@@ -31,6 +36,11 @@ export type CookieParaGravar = { name: string; value: string; options: CookieOpt
 export type SessaoRenovada = {
   /** Há sessão com assinatura válida (`sub` no claim). Não diz nada sobre papel. */
   logado: boolean;
+  /** O `sub` e o `aal` do claim conferido, quando há sessão (o 404 da administração, abaixo). */
+  usuarioId?: string;
+  aal?: NivelDeGarantia;
+  /** O cliente desta requisição, já com o token renovado; só para `esconderAdministracao`. */
+  cliente?: ReturnType<typeof createServerClient>;
   cookies: CookieParaGravar[];
   /** Cache-Control, Expires e Pragma quando houve gravação de cookie. */
   cabecalhos: Record<string, string>;
@@ -62,13 +72,55 @@ export async function renovarSessaoNoProxy(request: NextRequest): Promise<Sessao
     },
   });
   // Nada entre a criação do cliente e getClaims() (proxy.ts.template).
-  let logado = false;
+  let claims: { sub?: unknown; aal?: unknown } | undefined;
   try {
     const { data } = await supabase.auth.getClaims();
-    logado = Boolean(data?.claims?.sub);
+    claims = data?.claims;
   } catch {
     // Falha de rede ou token ilegível: segue sem sessão; a página confere de novo.
-    logado = false;
+    claims = undefined;
   }
-  return { logado, cookies, cabecalhos };
+  if (typeof claims?.sub !== 'string' || claims.sub === '') return { logado: false, cookies, cabecalhos };
+  return { logado: true, usuarioId: claims.sub, aal: nivelDoClaim(claims.aal), cliente: supabase, cookies, cabecalhos };
+}
+
+/**
+ * Se a requisição de `/administracao` deve receber o 404 da rota inexistente
+ * (spec 0021, RF-D02, RN-532; revisão R020B-01). Lê `minha_autorizacao()`
+ * pela sessão e aplica a mesma `decidirAcesso` de `exigirAdministracao`: só
+ * `nao_encontrado` esconde, e então grava a trilha do acesso negado (a página
+ * não roda, então a trilha sai daqui, uma vez por requisição).
+ *
+ * Não é a barreira: a página e as Server Actions conferem de novo, e o banco
+ * pela RLS. Sem sessão, com decisão de redirecionar (senha pendente, segundo
+ * fator) ou com falha na leitura, devolve `false` e a página decide como
+ * antes, com o 404 do `notFound()` (falha aberta para a página, nunca para o
+ * conteúdo).
+ *
+ * @param sessao - O resultado de `renovarSessaoNoProxy` desta requisição.
+ * @param meta - Correlação e IP da requisição, para a trilha.
+ * @returns `true` quando o proxy deve reescrever para o 404.
+ */
+export async function esconderAdministracao(sessao: SessaoRenovada, meta: MetadadosDeAuditoria): Promise<boolean> {
+  if (!sessao.logado || !sessao.cliente || !sessao.usuarioId || !sessao.aal) return false;
+  const dados = criarAcessoDados(sessao.cliente);
+  let autorizacao;
+  try {
+    autorizacao = await dados.autenticacao.lerAutorizacao(sessao.usuarioId);
+  } catch (erro) {
+    log.aviso('autenticacao.proxy_sem_autorizacao', { id_correlacao: meta.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return false;
+  }
+  // O fator só escolhe o destino de um redirecionamento, que fica com a página.
+  const decisao = decidirAcesso(autorizacao, sessao.aal, false, { papeis: PAPEIS_DA_ADMINISTRACAO, naoRevelar: true });
+  if (decisao.tipo !== 'nao_encontrado') return false;
+  try {
+    await dados.autenticacao.registrarEventoDeAcesso('acesso_negado_administracao', meta);
+  } catch (erro) {
+    // Como em lib/sessao.ts: a falha da trilha não muda a resposta (continua 404).
+    log.erro('autenticacao.auditoria_falhou', {
+      id_correlacao: meta.idCorrelacao, usuario_id: sessao.usuarioId, codigo_erro: 'acesso_negado_administracao', pilha: pilhaSemMensagem(erro),
+    });
+  }
+  return true;
 }

@@ -7,12 +7,34 @@
  * anuncia "<n> pessoas encontradas". O valor enviado é o id escolhido;
  * texto sem escolha não vale. A própria pessoa não aparece (o servidor
  * recusa de novo).
+ *
+ * Texto sem escolha (revisão R020B-05): o campo fica marcado com
+ * `data-sem-escolha`, e o formulário chama `exigirEscolha` antes de enviar:
+ * sem isso, o campo escondido ia vazio e o servidor gravava "sem gestor". A
+ * busca que falha anuncia "Não foi possível buscar agora.", não "0 pessoas".
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { listarUsuarios } from '@/app/_acoes/administracao';
 import { Icone } from '@/components/ui/icone';
 
 type Opcao = { id: string; nome: string; email: string | null };
+
+const SEM_ESCOLHA = 'feedsm:sem-escolha';
+export const BUSCA_FALHOU = 'Não foi possível buscar agora.';
+
+/**
+ * Antes de enviar o formulário: se algum combobox de pessoa tem texto sem
+ * escolha, mostra o erro nele, põe o foco nele e devolve `true` (não envie).
+ *
+ * @param formulario - O `<form>` da tela.
+ */
+export function exigirEscolha(formulario: HTMLFormElement | null): boolean {
+  const campo = formulario?.querySelector<HTMLInputElement>('input[role="combobox"][data-sem-escolha="true"]');
+  if (!campo) return false;
+  campo.dispatchEvent(new Event(SEM_ESCOLHA));
+  campo.focus();
+  return true;
+}
 
 export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, aoMudar }: {
   rotulo: string; nome: string; inicial: { id: string; nome: string } | null; excluir?: string; erroExterno?: string | null;
@@ -27,6 +49,15 @@ export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, 
   const [anuncio, setAnuncio] = useState('');
   const [semEscolha, setSemEscolha] = useState(false);
   const pedido = useRef(0);
+  const entrada = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const campo = entrada.current;
+    if (!campo) return;
+    const marcar = () => setSemEscolha(true);
+    campo.addEventListener(SEM_ESCOLHA, marcar);
+    return () => campo.removeEventListener(SEM_ESCOLHA, marcar);
+  }, []);
 
   useEffect(() => {
     const termo = texto.trim();
@@ -37,9 +68,15 @@ export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, 
       const fd = new FormData();
       fd.set('termo', termo);
       fd.set('estado', 'ativo');
-      const r = await listarUsuarios(null, fd);
+      const r = await listarUsuarios(null, fd).catch(() => null);
       if (meu !== pedido.current) return;
-      const lista = r.ok ? r.valor.itens.filter((p): p is typeof p & { id: string } => p.id !== null && p.id !== excluir).slice(0, 20) : [];
+      if (!r?.ok) {
+        setOpcoes([]);
+        setAberto(false);
+        setAnuncio(BUSCA_FALHOU);
+        return;
+      }
+      const lista = r.valor.itens.filter((p): p is typeof p & { id: string } => p.id !== null && p.id !== excluir).slice(0, 20);
       setOpcoes(lista.map((p) => ({ id: p.id, nome: p.nome, email: p.email })));
       setAberto(true);
       setAtivo(-1);
@@ -78,13 +115,15 @@ export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, 
       <label className="campo-rotulo" htmlFor={`${id}-campo`}>{rotulo}</label>
       <div className="relative">
         <input
-          id={`${id}-campo`} type="text" role="combobox" className="controle" autoComplete="off" value={texto}
+          ref={entrada} id={`${id}-campo`} type="text" role="combobox" className="controle" autoComplete="off" value={texto}
+          data-sem-escolha={texto.trim() !== '' && !escolhido ? 'true' : undefined}
           aria-expanded={aberto} aria-controls={lista} aria-autocomplete="list"
           aria-activedescendant={aberto && ativo >= 0 ? `${id}-op-${ativo}` : undefined}
           aria-invalid={erro ? true : undefined} aria-describedby={erro ? `${id}-erro` : undefined}
           onChange={(e) => {
             setTexto(e.target.value);
             if (escolhido) { setEscolhido(null); aoMudar?.(); }
+            setSemEscolha(false);
             if (e.target.value.trim().length < 2) { setOpcoes([]); setAberto(false); }
           }}
           onKeyDown={teclas}

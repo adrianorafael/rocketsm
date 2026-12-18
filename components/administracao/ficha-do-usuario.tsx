@@ -27,7 +27,7 @@ import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 import { Selo } from '@/components/ui/selo';
-import { ComboboxDePessoa } from './combobox-de-pessoa';
+import { ComboboxDePessoa, exigirEscolha } from './combobox-de-pessoa';
 import { Dialogo } from './dialogo';
 import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from './mensagem-da-acao';
 import { useAcaoReautenticada } from './reautenticacao';
@@ -54,7 +54,7 @@ const avisoDe = (valor: unknown): string | null =>
   typeof valor === 'object' && valor !== null && 'aviso' in valor && typeof valor.aviso === 'string' ? valor.aviso : null;
 
 export function FichaDoUsuario(p: {
-  ficha: FichaDaPessoa; acesso: Acesso; origem: string; departamentos: Opcao[]; localizacoes: Opcao[]; grupos: Opcao[];
+  ficha: FichaDaPessoa; acesso: Acesso; origem: string; departamentos: Opcao[]; localizacoes: Opcao[]; grupos: Opcao[] | null;
   fusoPadrao: string; fusos: string[]; propria: boolean; reconfirmado: boolean; volta: string;
 }) {
   const { ficha, acesso } = p;
@@ -133,7 +133,6 @@ export function FichaDoUsuario(p: {
       />
       <CartaoDeGrupos ficha={ficha} grupos={p.grupos} leitura={leitura} aoTerminar={setMensagem} aoMudar={() => router.refresh()} />
       <CartaoDeAcesso ficha={ficha} acesso={acesso} origem={p.origem} propria={p.propria} pendente={acao.pendente} aoPedir={pedir} />
-      {acao.dialogo}
       <DialogoDaAcao
         pedido={pedido} nome={ficha.nome} sessoes={acesso.sessoes} sujo={sujo}
         aoFechar={() => setPedido(null)} aoConfirmar={rodar}
@@ -144,9 +143,21 @@ export function FichaDoUsuario(p: {
 
 const OCULTOS = new Set(['usuarioId', 'atualizadoEm', 'papeisCarregados', 'emailCarregado', 'confirmacao']);
 
-function serializar(f: HTMLFormElement): string {
+/**
+ * O formulário em texto, para saber se está sujo. Os papéis vão no fim, em
+ * ordem; com `gravado`, o e-mail e os papéis saem do que o servidor tem, não
+ * dos campos: depois de uma resposta parcial (R020B-06), a base é o que já
+ * foi gravado, e o que faltou gravar continua sujo.
+ */
+function serializar(f: HTMLFormElement, gravado?: { papeis: readonly string[]; email: string }): string {
   const pares: [string, string][] = [];
-  for (const [k, v] of new FormData(f).entries()) if (!OCULTOS.has(k) && typeof v === 'string') pares.push([k, v]);
+  const papeis: string[] = [];
+  for (const [k, v] of new FormData(f).entries()) {
+    if (OCULTOS.has(k) || typeof v !== 'string') continue;
+    if (k === 'papel') papeis.push(v);
+    else pares.push([k, k === 'email' && gravado ? gravado.email : v]);
+  }
+  for (const p of [...(gravado ? gravado.papeis : papeis)].sort()) pares.push(['papel', p]);
   return JSON.stringify(pares);
 }
 
@@ -158,6 +169,8 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   const form = useRef<HTMLFormElement>(null);
   const base = useRef<string | null>(null);
   const confirmado = useRef(false);
+  // O aviso da resposta parcial ("Os dados foram salvos. Os papéis não..."), para a desistência (R020B-06).
+  const parcial = useRef<string | null>(null);
   const [atualizadoEm, setAtualizadoEm] = useState(ficha.atualizado_em);
   const [papeisCarregados, setPapeisCarregados] = useState<string[]>(ficha.papeis);
   const [emailCarregado, setEmailCarregado] = useState(ficha.email ?? '');
@@ -181,23 +194,35 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
     setAtualizadoEm(v.atualizadoEm);
     setPapeisCarregados(v.papeisCarregados);
     setEmailCarregado(v.emailCarregado);
-    if (v.recusa) {
-      aoTerminar(v.recusa.reautenticacao === 'codigo' ? null : mensagemDaRecusa({ mensagem: v.aviso, reautenticacao: v.recusa.reautenticacao }));
+    if (v.recusa?.reautenticacao === 'codigo') {
+      // Só o diálogo do código aparece; o aviso fica guardado para o caso de a pessoa desistir.
+      parcial.current = v.aviso;
+      aoTerminar(null);
     } else {
-      aoTerminar({ tom: 'sucesso', texto: v.aviso });
+      parcial.current = null;
+      aoTerminar(v.recusa ? mensagemDaRecusa({ mensagem: v.aviso, reautenticacao: v.recusa.reautenticacao }) : { tom: 'sucesso', texto: v.aviso });
+    }
+    if (!v.recusa) {
       if (form.current) base.current = serializar(form.current);
       aoSujar(false);
+    } else if (form.current && (v.gravadas.dados || v.gravadas.papeis || v.gravadas.email)) {
+      base.current = serializar(form.current, { papeis: v.papeisCarregados, email: v.emailCarregado });
+      conferir();
     }
     if (v.gravadas.dados || v.gravadas.papeis || v.gravadas.email) aoSalvar();
   }, volta, (v: FichaSalva) => v.recusa?.reautenticacao === 'codigo', () => {
     // "Voltar" no diálogo do código desfaz a confirmação do papel: o próximo salvar pergunta de novo.
     confirmado.current = false;
+    // Se uma parte já foi gravada, a tela diz o quê (R020B-06), também depois do erro final do reenvio.
+    if (parcial.current) aoTerminar({ tom: 'alerta', texto: parcial.current });
+    parcial.current = null;
   });
 
   useEffect(() => { aoOcupar(acao.pendente); }, [acao.pendente, aoOcupar]);
 
   function enviar() {
     aoTerminar(null);
+    parcial.current = null;
     acao.executar(() => {
       const f = new FormData(form.current!);
       f.set('papeis', f.getAll('papel').map(String).join(','));
@@ -210,6 +235,8 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (acao.pendente || leitura) return;
+    // Gestor digitado e não escolhido: erro no campo, nada sai (R020B-05).
+    if (exigirEscolha(form.current)) return;
     const c = confirmacaoDoPapel(ficha.nome, papeisCarregados, marcados);
     if (c && !confirmado.current) { setConfirmar(c); return; }
     enviar();
@@ -222,7 +249,7 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   const erro = (nome: string) => campos[nome] ?? null;
   const fusoAtual = ficha.fuso;
   const listaDeFusos = fusos.length > 0 ? fusos : [];
-  // Os diálogos ficam FORA do <form>: o do código tem um <form> próprio, e
+  // O diálogo da confirmação do papel fica FORA do <form> (o do código fica na moldura, R020B-02):
   // formulário aninhado é HTML inválido (o navegador o descarta e a hidratação falha).
   return (
     <>
@@ -288,7 +315,6 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
         </section>
       </fieldset>
     </form>
-      {acao.dialogo}
       <Dialogo aberto={confirmar !== null} titulo={confirmar?.titulo ?? ''} aoFechar={() => setConfirmar(null)}>
         {confirmar?.textos.map((t) => <p key={t} className="t-corpo-m">{t}</p>)}
         <div className="botoes">
@@ -335,13 +361,14 @@ function Selecao({ id, nome, rotulo, inicial, opcoes, erro }: {
 }
 
 function CartaoDeGrupos({ ficha, grupos, leitura, aoTerminar, aoMudar }: {
-  ficha: FichaDaPessoa; grupos: Opcao[]; leitura: boolean; aoTerminar: (m: Mensagem | null) => void; aoMudar: () => void;
+  ficha: FichaDaPessoa; grupos: Opcao[] | null; leitura: boolean; aoTerminar: (m: Mensagem | null) => void; aoMudar: () => void;
 }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aberto, setAberto] = useState(false);
   const [erroDoDialogo, setErroDoDialogo] = useState<string | null>(null);
-  const livres = grupos.filter((g) => !ficha.grupos.some((m) => m.id === g.id));
+  // Sem a lista dos grupos (a leitura falhou), "Adicionar" não aparece e a faixa diz por quê (R020B-08).
+  const livres = (grupos ?? []).filter((g) => !ficha.grupos.some((m) => m.id === g.id));
 
   async function remover(grupo: { id: number; nome: string }) {
     if (ocupado) return;
@@ -384,6 +411,9 @@ function CartaoDeGrupos({ ficha, grupos, leitura, aoTerminar, aoMudar }: {
         )}
       </div>
       <p className="t-corpo-m text-texto-secundario">Os grupos definem o que a pessoa vê e atende.</p>
+      {grupos === null && !leitura ? (
+        <Faixa tom="critico">Não foi possível carregar os grupos para adicionar. Atualize a página para tentar de novo.</Faixa>
+      ) : null}
       {ficha.grupos.length === 0 ? (
         <p className="t-corpo-m">Nenhum grupo. A pessoa só pede itens e abre incidentes pelo portal.</p>
       ) : (

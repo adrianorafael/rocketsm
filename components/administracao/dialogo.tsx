@@ -4,12 +4,16 @@
  * nativo aberto por `showModal()` (o navegador prende o foco), título ligado
  * por `aria-labelledby`, o "Fechar" do canto, e Esc, "Fechar" e "Voltar"
  * fecham; o foco volta ao elemento que abriu. Nenhum atributo `style`.
+ * `bloqueado` (o reenvio da reconfirmação já saiu, R020B-03): o "Fechar"
+ * fica desabilitado e o Esc (`cancel`) não fecha. O navegador pode fechar
+ * assim mesmo num segundo Esc (a regra de abuso do `cancel`); então vale o
+ * `onClose`, como em qualquer fechamento.
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icone } from '@/components/ui/icone';
 
-export function Dialogo({ aberto, titulo, aoFechar, children }: {
-  aberto: boolean; titulo: string; aoFechar: () => void; children: ReactNode;
+export function Dialogo({ aberto, titulo, aoFechar, bloqueado = false, children }: {
+  aberto: boolean; titulo: string; aoFechar: () => void; bloqueado?: boolean; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
@@ -32,11 +36,14 @@ export function Dialogo({ aberto, titulo, aoFechar, children }: {
   }
 
   return (
-    <dialog ref={ref} className="dialogo" aria-labelledby={`${id}-titulo`} onClose={aoFecharNativo}>
+    <dialog
+      ref={ref} className="dialogo" aria-labelledby={`${id}-titulo`} onClose={aoFecharNativo}
+      onCancel={(e) => { if (bloqueado) e.preventDefault(); }}
+    >
       <div className="corpo">
         <div className="titulo">
           <h2 id={`${id}-titulo`} className="t-titulo-4">{titulo}</h2>
-          <button type="button" className="botao-icone" onClick={() => ref.current?.close()}>
+          <button type="button" className="botao-icone" disabled={bloqueado} onClick={() => ref.current?.close()}>
             <Icone nome="x" />
             <span className="visualmente-oculto">Fechar</span>
           </button>

@@ -167,7 +167,7 @@ export async function executarTique(
   // Antes dos envios: os e-mails de texto fixo saem na mesma passada.
   const fatores = dep.fatores;
   if (fatores) {
-    await etapa('fatores', () => processarFatores(fatores));
+    await etapa('fatores', () => processarFatores(fatores, { log: dep.log, execucaoId }));
   } else {
     etapas.fatores = { resultado: 'desligada' };
   }

@@ -14,6 +14,8 @@
  */
 import 'server-only';
 import postgres from 'postgres';
+import { z } from 'zod';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { env } from '@/lib/env';
 import type { ExecutorSql } from './limite';
 
@@ -97,7 +99,7 @@ export function criarRepositorioContas(sql: ExecutorSql): RepositorioContas {
   };
 }
 
-/** Contagens da etapa `fatores` (spec 0021, RF-D25); chaves que o banco não mandou valem zero. */
+/** Contagens da etapa `fatores` (spec 0021, RF-D25), conferidas por esquema estrito. */
 export type ContagemDosFatores = { regravadas: number; avisadas: number; adiadas: number };
 export type ContagemDasSenhas = { consolidadas: number; avisadas: number; adiadas: number };
 
@@ -113,10 +115,19 @@ export type RepositorioFatores = {
   avisarTrocasDeSenha(lote: number): Promise<ContagemDasSenhas>;
 };
 
-const contagem = <K extends string>(chaves: readonly K[], valor: unknown): Record<K, number> => {
-  const o = typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : {};
-  return Object.fromEntries(chaves.map((k) => [k, Number(o[k] ?? 0) || 0])) as Record<K, number>;
-};
+const quantidade = z.number().int().nonnegative();
+const EsquemaDosFatores = z.object({ regravadas: quantidade, avisadas: quantidade, adiadas: quantidade }).strict();
+const EsquemaDasSenhas = z.object({ consolidadas: quantidade, avisadas: quantidade, adiadas: quantidade }).strict();
+
+/**
+ * O jsonb da função pelo esquema estrito (revisão R020B-09): uma forma
+ * inesperada é falha de dependência, nunca "nada a fazer" com zeros.
+ */
+function contagem<T>(esquema: z.ZodType<T>, valor: unknown): T {
+  const r = esquema.safeParse(valor);
+  if (!r.success) throw new FalhaDeDependencia('banco', r.error);
+  return r.data;
+}
 
 /**
  * Monta o repositório dos fatores sobre uma conexão.
@@ -127,11 +138,11 @@ export function criarRepositorioFatores(sql: ExecutorSql): RepositorioFatores {
   return {
     async conferirFatoresConhecidos(lote) {
       const [l] = await sql<Linha<{ r: unknown }>>`select privado.conferir_fatores_conhecidos(${lote}) as r`;
-      return contagem(['regravadas', 'avisadas', 'adiadas'], l?.r);
+      return contagem(EsquemaDosFatores, l?.r);
     },
     async avisarTrocasDeSenha(lote) {
       const [l] = await sql<Linha<{ r: unknown }>>`select privado.avisar_trocas_de_senha(${lote}) as r`;
-      return contagem(['consolidadas', 'avisadas', 'adiadas'], l?.r);
+      return contagem(EsquemaDasSenhas, l?.r);
     },
   };
 }

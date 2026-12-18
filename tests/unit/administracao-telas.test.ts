@@ -60,11 +60,14 @@ function fichaDe(p: Partial<Record<string, unknown>> = {}) {
  * O contexto com o falso: `fichas` são as leituras de `ler_usuario` em
  * ordem (a última se repete); `rpcs` responde as gravações.
  */
-function contexto(c: { fichas?: ReturnType<typeof fichaDe>[]; rpcs?: Record<string, Resposta | (() => Resposta)>; totp?: number | null } = {}): ContextoAdministracao {
+function contexto(c: {
+  fichas?: ReturnType<typeof fichaDe>[]; rpcs?: Record<string, Resposta | (() => Resposta)>; totp?: number | null; falharFatores?: boolean;
+} = {}): ContextoAdministracao {
   const fichas = c.fichas ?? [fichaDe()];
   let leitura = 0;
   cliente = criarClienteFalso({
     todos: [fator],
+    ...(c.falharFatores ? { erros: { listFactors: 'falhou' } } : {}),
     rpcPor: (nome) => {
       const r = c.rpcs?.[nome];
       if (r) return typeof r === 'function' ? r() : r;
@@ -149,6 +152,14 @@ describe('CT-D04 salvarFichaDoUsuario', () => {
   test('administrador sem a confirmação: nada grava', async () => {
     const r = await m.ficha.salvarFichaDoUsuario(contexto(), entrada({ papeis: ['agente', 'administrador'] }));
     expect(r.ok).toBe(false);
+    expect(gravadas()).toEqual([]);
+  });
+
+  test('listFactors que falha na pré-conferência sobe como falha de dependência e nada grava (R020B-11)', async () => {
+    const { FalhaDeDependencia } = await import('@/lib/dominio/erros');
+    const ctx = contexto({ falharFatores: true, totp: AGORA - 900 });
+    await expect(m.ficha.salvarFichaDoUsuario(ctx, entrada({ cargo: 'Gerente', papeis: ['agente', 'administrador'], confirmacao: true })))
+      .rejects.toBeInstanceOf(FalhaDeDependencia);
     expect(gravadas()).toEqual([]);
   });
 
@@ -257,6 +268,27 @@ describe('CT-D03 filtros, vazio e último acesso', () => {
     expect(r.ok && r.valor).toEqual({ tipo: 'redirecionar', pagina: 2 });
     const falha = contexto({ rpcs: { listar_usuarios: erroDb('XX000') } });
     await expect(m.telas.lerPaginaDaLista(falha, { termo: null, papel: null, grupoId: null, estado: null, pagina: 1 })).rejects.toThrow();
+  });
+  // R020B-08: a contagem por estado é só da linha de apoio; a lista não a lê nem cai com ela.
+  test('a lista não lê a contagem por estado', async () => {
+    const ctx = contexto({ rpcs: {
+      listar_usuarios: ok({ total: 0, itens: [] }),
+      contar_pessoas_por_estado: erroDb('XX000'),
+      ultimos_acessos_de_usuarios: ok({ pessoas: [], convites: [] }),
+    } });
+    const r = await m.telas.lerPaginaDaLista(ctx, { termo: null, papel: null, grupoId: null, estado: null, pagina: 1 });
+    expect(r.ok && r.valor.tipo).toBe('lista');
+    expect(chamadasDe(cliente, 'rpc:contar_pessoas_por_estado')).toHaveLength(0);
+  });
+  test('a ficha distingue "sem grupo" da leitura dos grupos que falhou', async () => {
+    const comum = {
+      ler_acesso_de_usuario: ok({ cadastrado_em: 'x', ultimo_acesso: null, sessoes_abertas: 0, fator_desde: null, segundo_fator_bloqueado: false }),
+      listar_estrutura: ok({ departamentos: [], localizacoes: [] }),
+    };
+    const semGrupo = await m.telas.lerFichaParaATela(contexto({ rpcs: { ...comum, listar_grupos: ok([]) } }), OUTRA);
+    expect(semGrupo.ok && semGrupo.valor.grupos).toEqual([]);
+    const falhou = await m.telas.lerFichaParaATela(contexto({ rpcs: { ...comum, listar_grupos: erroDb('XX000') } }), OUTRA);
+    expect(falhou.ok && falhou.valor.grupos).toBeNull();
   });
 });
 

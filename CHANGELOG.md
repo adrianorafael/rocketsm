@@ -32,13 +32,28 @@ Correções baixas da revisão do banco da 0.20.0 (`docs/09-seguranca/revisao-0.
 
 ### Corrigido
 - Verificações que faltavam no ensaio do banco: a carga inicial da migração 2 rodada de novo sobre fatores que já existem (TAD17, R020A-02; o `rodar.sh` extrai o bloco `do $carga$` da pasta de migrações em uso e passa o arquivo em `carga_dos_fatores`), a importação sem papel privilegiado sem `totp` recente (TAD09p, R020A-03), só a linha `totp` antiga na sessão viva com a `password` de agora e o `amr` recente (TAD12j, R020A-04), os gatilhos com trava de relação presa por outra conexão (TAD18a a TAD18c) e o `id_evento` igual em dois fusos (TAD19a). A TAD14l e a TAD16e medem também a duração (menos de 150 ms), porque a trava que espera da Prova 59 passou a terminar sem erro.
-- Spec 0021, desvio 23: a porta TypeScript da reautenticação mora em `lib/dominio/reautenticacao.ts` (módulo sem Zod), não em `lib/dominio/autenticacao.ts` (R020A-06). AGENTS.md com as cópias, as formas fixas e a armadilha dos gatilhos da 0.20.1.
+- Spec 0021, desvio 32: a porta TypeScript da reautenticação mora em `lib/dominio/reautenticacao.ts` (módulo sem Zod), não em `lib/dominio/autenticacao.ts` (R020A-06). AGENTS.md com as cópias, as formas fixas e a armadilha dos gatilhos da 0.20.1.
 
 ### Evidências
 - Testes unitários: 89 arquivos e 1753 testes, sem mudança (a 0.20.1 não muda o TypeScript).
 - Ensaio do banco: 2440 verificações (9 novas em `qa/banco/administracao-telas.sql`: TAD09p, TAD12j, TAD17a a TAD17c, TAD18a a TAD18c e TAD19a), 0 falhas. As sabotagens B (sem o filtro `totp` na sessão viva) e C (importação que exige sempre) da revisão agora derrubam exatamente a TAD12j e a TAD09p.
 - Provas de regressão: 63, todas pegam o furo. A 54 espera também a TAD12j, a 56 também TAD18a e TAD18c e a 58 também TAD18b (as TAD18 exigem a marca dos gatilhos); a 59 troca a trava nas duas cópias das funções de gatilho e a 60, a janela nas duas cópias do aviso; a 61 remove `20261221100000` (TAD18a a TAD18c), a 62 remove `20261221100100` (TAD19a) e a 63 sabota a carga inicial de `20261220100100` (TAD17a, TAD17c).
 - A verificar num projeto (CT-D13): o `lock_timeout` como atributo de função de gatilho em tabela do Auth criada pelo dono das migrações, como o resto dos gatilhos.
+
+Correções da revisão das telas da 0.20.0 (`docs/09-seguranca/revisao-0.20.0-telas.md`, R020B-01 a R020B-12; PEND-309 a PEND-320). Os desvios novos estão na seção "Desvios na implementação" da spec 0021 (23 em diante).
+
+### Telas
+
+#### Corrigido
+- O 404 da administração para quem não é administrador é o mesmo da rota inexistente, no status, nos cabeçalhos, no corpo e no título, na lista, no convite e na ficha (R020B-01, RF-D02, RN-532). A causa da casca `__next_error__`: todo `notFound()` de página ou layout no Next 16.5 responde com a casca de erro e o payload do RSC da rota pedida. O `proxy.ts` passou a ler o papel só em `/administracao` e a reescrever quem não administra para um caminho que nunca casa, com a trilha `acesso_negado_administracao` (`esconderAdministracao`, `lib/seguranca/administracao.ts`); a página e as ações conferem de novo. As páginas leem o título por `generateMetadata` depois da guarda. A sonda do e2e compara status, cabeçalhos e corpo (HTML e RSC) com os da rota inexistente e o título no navegador; o e2e sobe o `next start` em `localhost` (desvio 23).
+- Um diálogo "Confirme que é você" por tela, na moldura (`ProvedorDeReautenticacao`), com ids de `useId`: o campo do código tem nome acessível em qualquer diálogo, também no das ações do cartão e no de qualquer linha da lista (R020B-02). O conteúdo remonta a cada abertura, sem o código nem o erro da vez anterior (R020B-04; desvio 24).
+- Desistir ("Voltar", "Fechar", Esc) enquanto o código é conferido cancela a ação; o reenvio que já saiu trava o fechamento até terminar (R020B-03, `lib/dominio/administracao/reconfirmacao.ts`; desvio 25). O e2e segura o `verify` do falso para provar.
+- O erro final do diálogo oferece "Entrar de novo para confirmar" (`entrarDeNovoParaConfirmar`, o plano B), com a volta da tela (R020B-12; desvio 26).
+- O gestor digitado e não escolhido da lista não sai mais como "sem gestor": o envio para com o erro no campo e o foco nele; a busca que falha anuncia "Não foi possível buscar agora." (R020B-05; desvio 27).
+- Desistir do código numa resposta parcial da ficha diz o que já foi gravado, e a ficha fica suja só pelo que faltou (R020B-06; desvio 28).
+- "Convite cancelado." e "Convite reenviado." ficam na página, fora da linha que o `refresh` tira da lista, com o foco no `h1` quando ele se perde (R020B-07). As mensagens das ações são anunciadas por regiões vivas sempre montadas; "Usuários" na moldura tem `aria-current="page"` só na lista; o menu da linha fecha com Tab para fora (R020B-10; desvio 29).
+- A ficha diz quando a lista de grupos não carregou, em vez de esconder "Adicionar a um grupo"; a lista não cai mais pela falha da contagem por estado, que ela não usava (R020B-08). Na etapa `fatores` do tique, a falha de uma função não impede a outra, e a resposta passa por esquema estrito (R020B-09; desvio 30).
+- Testes novos no e2e e no unitário para os casos que o desvio 21 não declarava (R020B-11; desvio 31, com a sonda inversa na PEND-321 proposta).
 
 ## [0.20.0] - 2026-12-17
 

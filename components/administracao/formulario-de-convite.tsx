@@ -18,7 +18,7 @@ import { Botao, BotaoLink } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 import { guardarAviso } from './aviso-pendente';
-import { ComboboxDePessoa } from './combobox-de-pessoa';
+import { ComboboxDePessoa, exigirEscolha } from './combobox-de-pessoa';
 import { Dialogo } from './dialogo';
 import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from './mensagem-da-acao';
 import { useAcaoReautenticada } from './reautenticacao';
@@ -65,6 +65,8 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
   function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (acao.pendente) return;
+    // Gestor digitado e não escolhido: erro no campo, nada sai (R020B-05).
+    if (exigirEscolha(e.currentTarget)) return;
     const fd = new FormData(e.currentTarget);
     if (fd.getAll('papel').includes('administrador') && !confirmado.current) {
       setConfirmar(String(fd.get('nome') ?? '').trim() || 'a pessoa');
@@ -128,7 +130,6 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
         <BotaoLink href={rota('administracao.usuarios')}>Cancelar</BotaoLink>
       </div>
     </form>
-      {acao.dialogo}
       <Dialogo aberto={confirmar !== null} titulo={`Dar o papel de administrador a ${confirmar ?? 'a pessoa'}?`} aoFechar={() => setConfirmar(null)}>
         <p className="t-corpo-m">A pessoa poderá configurar toda a instalação, inclusive pessoas e papéis. A ação fica registrada na auditoria e os outros administradores são avisados.</p>
         <div className="botoes">

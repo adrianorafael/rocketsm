@@ -13,6 +13,8 @@ import { iniciais } from '@/lib/dominio/administracao/apresentacao';
 import { rota } from '@/lib/rotas';
 import { FocoNoTitulo } from '@/components/portal/foco-no-titulo';
 import { Icone } from '@/components/ui/icone';
+import { LinkDaSecao } from './link-da-secao';
+import { ProvedorDeReautenticacao } from './reautenticacao';
 import { SecaoEstreita } from './secao-estreita';
 
 export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
@@ -30,10 +32,10 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
         </Link>
         <ul>
           <li>
-            <Link className="item" href={usuarios} aria-current="page">
+            <LinkDaSecao className="item" href={usuarios}>
               <Icone nome="settings" />
               <span className="visualmente-oculto">Administração</span>
-            </Link>
+            </LinkDaSecao>
           </li>
         </ul>
         <div className="pe">
@@ -50,15 +52,16 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
         <p className="t-titulo-4">Administração</p>
         <div className="grupo-sub">
           <p className="t-rotulo-p text-texto-secundario">Pessoas e acessos</p>
-          <Link className="item-sub" href={usuarios} aria-current="page">
+          <LinkDaSecao className="item-sub" href={usuarios}>
             <Icone nome="users" tamanho={16} />
             Usuários
-          </Link>
+          </LinkDaSecao>
         </div>
       </nav>
       <main id="conteudo" className="adm-conteudo">
         <SecaoEstreita destino={usuarios} />
-        {children}
+        {/* Um diálogo "Confirme que é você" só, para a tela inteira (R020B-02). */}
+        <ProvedorDeReautenticacao>{children}</ProvedorDeReautenticacao>
       </main>
       <FocoNoTitulo />
     </div>

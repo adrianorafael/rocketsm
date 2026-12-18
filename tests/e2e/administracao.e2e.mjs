@@ -64,6 +64,14 @@ export async function percorrerAdministracao(navegador, supabase, variante, a, f
   conferir(await visivel(page.getByRole('button', { name: 'Salvar alterações' })), `${v}: TELA-203 com "Salvar alterações"`);
   await inspecionar(page, '203-ficha', variante);
 
+  // R020B-11: o diálogo de encerrar sessões com o número da ficha (Juliana tem 2), e Esc sem gravar.
+  if (fluxos) {
+    await page.getByRole('button', { name: 'Encerrar todas as sessões' }).click();
+    conferir(await visivel(page.getByText('2 sessões abertas serão encerradas.')), `${v}: o diálogo diz quantas sessões serão encerradas`);
+    await page.keyboard.press('Escape');
+    conferir(supabase.pessoaDaAdministracao(JULIANA).sessoes === 2, `${v}: Esc no diálogo não encerra as sessões`);
+  }
+
   // TELA-203 com o fator bloqueado.
   await ir(`/administracao/usuarios/${TIAGO}`);
   conferir(await visivel(page.getByText('Bloqueado por tentativas')), `${v}: selo do fator bloqueado`);
@@ -127,9 +135,13 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await page.getByRole('button', { name: 'Confirmar' }).click();
   conferir(await visivel(page.getByText('Não foi possível confirmar agora. Entre de novo para continuar.')), `${v}: o segundo pedido do código mostra o erro`);
   conferir(!(await page.getByLabel('Código de verificação').isVisible()) && !juliana().papeis.includes('administrador'), `${v}: o segundo pedido não reabre o código nem grava`);
+  conferir(await visivel(dialogo.getByRole('button', { name: 'Entrar de novo para confirmar' })), `${v}: o erro final oferece entrar de novo (R020B-12)`);
   supabase.naoRenovarTotp(false);
   await dialogo.getByRole('button', { name: 'Voltar' }).click();
+  // R020B-04: o diálogo reabre limpo, sem o código nem o erro da vez anterior.
   await pedirDeNovo();
+  conferir(await page.getByRole('textbox', { name: 'Código de verificação' }).inputValue() === '', `${v}: o diálogo reabre com o campo vazio`);
+  conferir(await page.getByRole('textbox', { name: 'Código de verificação' }).getAttribute('aria-invalid') === null, `${v}: o diálogo reabre sem o erro anterior`);
 
   // O diálogo aberto pela parte comum: "Confirme que é você" com o código certo grava e não pede de novo.
   await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
@@ -165,6 +177,22 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await salvar();
   conferir(await visivel(page.getByText('O cadastro mudou desde que você abriu. Atualize a página e tente de novo.')), `${v}: conflito da trava`);
 
+  // Gestor digitado e não escolhido (R020B-05): Enter não salva, o erro fica no campo, com o foco nele.
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  const antesDoGestor = JSON.stringify(juliana());
+  const gestor = page.getByRole('combobox', { name: 'Gestor' });
+  await gestor.fill('Pessoa que não existe');
+  await gestor.press('Enter');
+  conferir(await visivel(page.getByText('Escolha uma pessoa da lista.')), `${v}: gestor sem escolha mostra o erro no campo`);
+  conferir(await gestor.evaluate((el) => el === document.activeElement), `${v}: o foco fica no campo do gestor`);
+  await page.waitForTimeout(500);
+  conferir(JSON.stringify(juliana()) === antesDoGestor && !(await page.getByText('Alterações salvas.').isVisible()), `${v}: gestor sem escolha não salva nada`);
+  // A busca que falha anuncia o erro, não "0 pessoas encontradas".
+  supabase.falharListaDePessoas(true);
+  await gestor.fill('Ren');
+  conferir(await visivel(page.getByText('Não foi possível buscar agora.')), `${v}: a busca do gestor que falha anuncia o erro`);
+  supabase.falharListaDePessoas(false);
+
   // Conflito dos papéis (R0021-29): outra sessão tirou Agente; mexer nos papéis recusa sem gravar nem o cargo.
   await ir(`/administracao/usuarios/${JULIANA}`);
   supabase.mudarPapeisPorOutraSessao(JULIANA, []);
@@ -195,6 +223,33 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await salvar();
   conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o salvar depois da ação não dá conflito`);
 
+  // Resposta parcial e desistência (R020B-06): "Voltar" no diálogo do código diz o que já foi gravado,
+  // e a ficha continua suja só pelo que faltou (os papéis).
+  supabase.envelhecerTotpDasSessoes(RENATA);
+  await ir(`/administracao/usuarios/${JULIANA}`);
+  await page.getByLabel('Cargo').fill('Cargo da desistência');
+  await page.getByRole('checkbox', { name: 'Administrador' }).check();
+  await salvar();
+  await page.getByRole('button', { name: 'Dar o papel' }).click();
+  await page.getByRole('textbox', { name: 'Código de verificação' }).waitFor({ timeout: 5000 }).catch(() => {});
+  await dialogo.getByRole('button', { name: 'Voltar' }).click();
+  conferir(await visivel(page.getByText(/^Os dados foram salvos\. Os papéis não/).first()), `${v}: desistir da resposta parcial diz que os dados foram salvos`);
+  conferir(juliana().cargo === 'Cargo da desistência' && !juliana().papeis.includes('administrador'), `${v}: desistir grava só os dados`);
+  // Sem prova no vazio: o papel marcado continua e é o que deixa a ficha suja.
+  const aviso = page.getByText('Há alterações não salvas nos dados ou nos papéis. Se continuar, elas são descartadas.');
+  const sujaAoEncerrar = async () => {
+    await page.getByRole('button', { name: 'Encerrar todas as sessões' }).click();
+    await visivel(page.getByRole('button', { name: 'Encerrar sessões' }));
+    const sujo = await aviso.isVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    return sujo;
+  };
+  conferir(await page.getByRole('checkbox', { name: 'Administrador' }).isChecked(), `${v}: depois da desistência, o papel marcado continua`);
+  conferir(await sujaAoEncerrar(), `${v}: depois da desistência, a ficha está suja pelo papel que faltou`);
+  await page.getByRole('checkbox', { name: 'Administrador' }).uncheck();
+  conferir(!(await sujaAoEncerrar()), `${v}: sem o papel novo, a ficha está limpa (a base é o que foi gravado)`);
+
   // Resposta parcial (RF-D22): o "banco" pede o código depois de gravar os dados; o reenvio sai do estado novo.
   supabase.envelhecerTotpDasSessoes(RENATA);
   await ir(`/administracao/usuarios/${JULIANA}`);
@@ -209,11 +264,46 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o reenvio da resposta parcial salva`);
   conferir(juliana().papeis.includes('administrador'), `${v}: o reenvio leva a confirmação do papel`);
 
-  // Desbloqueio (o código está recente).
+  // Desbloqueio pelo cartão com o "banco" pedindo o código (R020B-02 e R020B-03): o diálogo de uma ação do
+  // cartão tem o campo com nome acessível e passa no axe; desistir (Esc) enquanto o código é conferido
+  // cancela a ação, e o código já aceito continua valendo para a próxima ação.
+  supabase.envelhecerTotpDasSessoes(RENATA);
   await ir(`/administracao/usuarios/${TIAGO}`);
   await page.getByRole('button', { name: 'Desbloquear segundo fator' }).click();
+  conferir(await visivel(page.getByRole('textbox', { name: 'Código de verificação' })), `${v}: o campo do código do cartão tem nome acessível`);
+  conferir(await page.locator('input[name="codigo"]').count() === 1, `${v}: um campo de código só na ficha (${await page.locator('input[name="codigo"]').count()})`);
+  await a.inspecionar(page, '203-reconfirmar-cartao', variante);
+  const parado = supabase.segurarVerify();
+  await page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await parado.chegou;
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  conferir(!(await page.getByRole('dialog', { name: 'Confirme que é você' }).isVisible()), `${v}: Esc fecha o diálogo durante a conferência do código`);
+  parado.soltar();
+  await page.waitForTimeout(1500);
+  conferir(supabase.pessoaDaAdministracao(TIAGO).bloqueado, `${v}: desistir durante a conferência não desbloqueia`);
+  conferir(!(await page.getByText('Segundo fator desbloqueado.').isVisible()), `${v}: desistir durante a conferência não anuncia sucesso`);
+  // O código foi aceito: a próxima ação privilegiada nos 540 s não pede de novo.
+  await page.getByRole('button', { name: 'Desbloquear segundo fator' }).click();
   conferir(await visivel(page.getByText('Segundo fator desbloqueado.')), `${v}: desbloqueio anunciado`);
+  conferir(!(await page.getByRole('dialog', { name: 'Confirme que é você' }).isVisible()), `${v}: o código aceito antes vale para o desbloqueio`);
   conferir(!supabase.pessoaDaAdministracao(TIAGO).bloqueado, `${v}: desbloqueio gravado`);
+
+  // Desativar pela ficha (R020B-11): o diálogo, "Desativar acesso", a faixa e o estado gravado.
+  const pessoa01 = 'e2e00000-0000-4000-8000-000000000101';
+  await ir(`/administracao/usuarios/${pessoa01}`);
+  await page.getByRole('button', { name: 'Desativar acesso' }).click();
+  const desativar = page.getByRole('dialog', { name: 'Desativar o acesso de Pessoa 01?' });
+  conferir(await visivel(desativar), `${v}: diálogo de desativar com o nome`);
+  await desativar.getByRole('button', { name: 'Desativar acesso' }).click();
+  await page.waitForTimeout(800);
+  conferir(supabase.pessoaDaAdministracao(pessoa01).estado === 'desativado', `${v}: desativar grava o estado`);
+  conferir(!(await desativar.isVisible()), `${v}: o diálogo de desativar fecha depois da ação`);
+
+  // Foco no h1 na troca de rota da administração (R020B-11): da ficha para a lista pela migalha.
+  await page.getByRole('navigation', { name: /migalhas|Você está em/i }).getByRole('link', { name: 'Usuários' }).click();
+  conferir(await a.focoNoTitulo(page, 'Usuários'), `${v}: foco no h1 da lista depois da troca de rota`);
 
   // A própria conta.
   await ir(`/administracao/usuarios/${RENATA}`);
@@ -234,14 +324,37 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(await visivel(page.getByText('Convite enviado para Nova Pessoa.')), `${v}: convite enviado, de volta à lista`);
 
   // "Reenviar convite" de administrador pela lista, sem o código recente: o diálogo abre na lista.
+  // Igor é a segunda linha dos convidados: o diálogo dela tem o campo com nome (R020B-02).
   supabase.envelhecerTotpDasSessoes(RENATA);
-  await ir('/administracao/usuarios?termo=Igor');
+  await ir('/administracao/usuarios?situacao=convidado');
   await page.getByRole('button', { name: 'Mais ações de Igor Teles' }).click();
   await page.getByRole('menuitem', { name: 'Reenviar convite' }).click();
   conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: reenviar convite de administrador abre o diálogo`);
-  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  conferir(await visivel(page.getByRole('textbox', { name: 'Código de verificação' })), `${v}: o campo do código da segunda linha tem nome acessível`);
+  conferir(await page.locator('input[name="codigo"]').count() === 1, `${v}: um campo de código só na lista`);
+  await a.inspecionar(page, '202-reconfirmar-linha', variante);
+  await page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
   await page.getByRole('button', { name: 'Confirmar' }).click();
   conferir(await visivel(page.getByText('Convite reenviado.')), `${v}: convite reenviado depois do código`);
+
+  // "Cancelar convite" pelo menu (R020B-07 e R020B-11): a linha sai da lista e a mensagem fica na página,
+  // com o foco no h1 (o item do menu que o tinha saiu da tela). Tab para fora do menu fecha (R020B-10).
+  await ir('/administracao/usuarios?situacao=convidado');
+  await page.getByRole('button', { name: 'Mais ações de Helena Prado' }).click();
+  await page.getByRole('menu', { name: 'Ações de Helena Prado' }).waitFor({ timeout: 5000 }).catch(() => {});
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  conferir(!(await page.getByRole('menu', { name: 'Ações de Helena Prado' }).isVisible()), `${v}: Tab para fora do menu da linha fecha o menu`);
+  await page.getByRole('button', { name: 'Mais ações de Helena Prado' }).click();
+  await page.getByRole('menuitem', { name: 'Cancelar convite' }).click();
+  await page.getByRole('dialog', { name: 'Cancelar o convite de Helena Prado?' }).getByRole('button', { name: 'Cancelar convite' }).click();
+  conferir(await visivel(page.getByText('Convite cancelado.').first()), `${v}: "Convite cancelado." fica na página depois de a linha sair`);
+  await page.getByRole('button', { name: 'Mais ações de Helena Prado' }).waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  conferir(!(await page.getByRole('button', { name: 'Mais ações de Helena Prado' }).isVisible()), `${v}: a linha do convite cancelado saiu da lista`);
+  conferir(await visivel(page.getByText('Convite cancelado.').first()), `${v}: "Convite cancelado." continua depois do refresh`);
+  await page.waitForTimeout(500);
+  conferir(await page.getByRole('heading', { level: 1, name: 'Usuários' }).evaluate((el) => el === document.activeElement), `${v}: o foco vai ao h1 depois do cancelamento`);
 
   // TELA-002 em modo reconfirmar (RF-D21): com o código de agora há pouco, direto à volta com reconfirmado=1.
   const volta = '/administracao/usuarios';
@@ -289,6 +402,23 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(!(await bruno.page.getByRole('heading', { name: 'Confirme que é você' }).isVisible()), `${v}: conjunto recente sem o diálogo do código`);
   await bruno.contexto.close();
 
+  // Plano B (RF-D24, R020B-12): o erro final leva a entrar de novo, com a volta da ficha e reconfirmar=1.
+  const planoB = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', agoraS() - 20 * 60);
+  await planoB.page.goto(`${APP}/administracao/usuarios/${JULIANA}`, { waitUntil: 'load' });
+  const marcadoB = await planoB.page.getByRole('checkbox', { name: 'Administrador' }).isChecked();
+  await planoB.page.getByRole('checkbox', { name: 'Administrador' }).setChecked(!marcadoB);
+  await planoB.page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await planoB.page.getByRole('button', { name: /Dar o papel|Retirar o papel/ }).click();
+  supabase.naoRenovarTotp(true);
+  await planoB.page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
+  await planoB.page.getByRole('button', { name: 'Confirmar' }).click();
+  await planoB.page.getByRole('button', { name: 'Entrar de novo para confirmar' }).click();
+  await planoB.page.waitForURL(/\/entrar\?/, { timeout: 10000 }).catch(() => {});
+  const destinoB = new URL(planoB.page.url());
+  conferir(destinoB.pathname === '/entrar' && destinoB.searchParams.get('reconfirmar') === '1' && destinoB.searchParams.get('voltar') === `/administracao/usuarios/${JULIANA}`, `${v}: "Entrar de novo para confirmar" leva ao login com a volta (${planoB.page.url()})`);
+  supabase.naoRenovarTotp(false);
+  await planoB.contexto.close();
+
   // Sair pela moldura.
   await ir('/administracao/usuarios');
   await page.getByRole('button', { name: 'Sair do FeedSM' }).click();
@@ -296,26 +426,66 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(/\/entrar/.test(page.url()), `${v}: "Sair do FeedSM" leva ao login`);
 }
 
-/** A sonda do 404 (RF-D01, RN-532): agente e auditora recebem o mesmo 404 da rota inexistente, com a trilha uma vez. */
-export async function sondaDoAdministracao404(supabase, a) {
+/**
+ * A sonda do 404 (RF-D01, RF-D02, RN-532; revisão R020B-01): agente e
+ * auditora recebem, na lista, no convite e na ficha, a MESMA resposta da rota
+ * inexistente: status, cabeçalhos e corpo (sem o nonce, o id de correlação e
+ * o caminho pedido, que a pessoa já conhece), comparados com a rota
+ * inexistente da raiz e com a de dentro de `/administracao`, também na
+ * requisição do RSC; no navegador, o mesmo `document.title` e o mesmo `h1`.
+ * A trilha do acesso negado sai uma vez por requisição (o proxy grava; a
+ * página não roda).
+ */
+export async function sondaDoAdministracao404(navegador, supabase, a) {
   const { APP, conferir } = a;
   supabase.reiniciar();
+  const rotas = ['/administracao/usuarios', '/administracao/usuarios/convidar', `/administracao/usuarios/${JULIANA}`];
+  const inexistentes = ['/rota-que-nao-existe', '/administracao/rota-que-nao-existe'];
+  // O caminho pedido aparece no payload (`"c":["","administracao","usuarios"]`): só ele muda entre as respostas.
+  const normalizarCorpo = (t, caminho) => t
+    .replace(/nonce="[^"]*"/g, '')
+    .replace(/\\"nonce\\":\\"[^"\\]*\\"/g, '')
+    .replace(/"nonce":"[^"]*"/g, '')
+    // A chave das fronteiras do metadata no RSC muda a cada resposta, até na mesma rota.
+    .replace(/"(\$L[0-9a-f]+)","[A-Za-z0-9_-]{20,}"/g, '"$1","K"')
+    .replace(/\\"c\\":\[[^\]]*\]/g, '"c":X')
+    .split(caminho).join('CAMINHO');
+  const variaveis = new Set(['date', 'x-feedsm-correlacao', 'content-security-policy', 'content-length', 'set-cookie', 'keep-alive', 'connection', 'transfer-encoding']);
+  const cabecalhosFixos = (r) => [...r.headers.entries()].filter(([k]) => !variaveis.has(k)).map(([k, v]) => `${k}: ${v}`).sort().join('\n');
   for (const [nome, sub] of [['agente', RAFAEL], ['auditora', PATRICIA]]) {
     const cookie = supabase.cookiePara(sub, 'aal1', 'password');
-    const pedir = (caminho) => fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}` }, redirect: 'manual' });
-    const antes = supabase.eventosDeAcesso().length;
-    const lista = await pedir('/administracao/usuarios');
-    const depois = supabase.eventosDeAcesso().length;
-    const inexistente = await pedir('/administracao/rota-que-nao-existe');
-    const ficha = await pedir(`/administracao/usuarios/${JULIANA}`);
-    const semNonce = (t) => t.replace(/nonce="[^"]*"/g, '').replace(/"nonce":"[^"]*"/g, '');
-    const corpoLista = semNonce(await lista.text());
-    const corpoInexistente = semNonce(await inexistente.text());
-    await ficha.text();
-    conferir(lista.status === 404, `404: ${nome} recebe 404 na lista (${lista.status})`);
-    conferir(ficha.status === 404, `404: ${nome} recebe 404 na ficha (${ficha.status})`);
-    conferir(inexistente.status === 404, `404: a rota inexistente dá 404 (${inexistente.status})`);
-    conferir(/Página não encontrada|não encontrada/i.test(corpoLista) && /Página não encontrada|não encontrada/i.test(corpoInexistente), `404: ${nome} vê o mesmo texto da rota inexistente`);
-    conferir(depois - antes === 1, `404: a trilha do ${nome} gravada uma vez por requisição (${depois - antes})`);
+    const pedir = async (caminho, rsc) => {
+      const r = await fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}`, ...(rsc ? { rsc: '1' } : {}) }, redirect: 'manual' });
+      return { status: r.status, cabecalhos: cabecalhosFixos(r), corpo: normalizarCorpo(await r.text(), caminho) };
+    };
+    for (const rsc of [false, true]) {
+      const tipo = rsc ? 'RSC' : 'HTML';
+      const [raiz, daArea] = [await pedir(inexistentes[0], rsc), await pedir(inexistentes[1], rsc)];
+      conferir(raiz.status === 404 && daArea.status === 404, `404 ${tipo}: as rotas inexistentes dão 404 (${raiz.status}, ${daArea.status})`);
+      conferir(raiz.corpo === daArea.corpo, `404 ${tipo}: a rota inexistente da administração tem o corpo da raiz (${nome})`);
+      for (const caminho of rotas) {
+        const antes = supabase.eventosDeAcesso().length;
+        const r = await pedir(caminho, rsc);
+        const depois = supabase.eventosDeAcesso().length;
+        conferir(r.status === 404, `404 ${tipo}: ${nome} recebe 404 em ${caminho} (${r.status})`);
+        conferir(r.corpo === raiz.corpo, `404 ${tipo}: ${nome} recebe em ${caminho} o corpo da rota inexistente da raiz`);
+        conferir(r.cabecalhos === daArea.cabecalhos, `404 ${tipo}: ${nome} recebe em ${caminho} os cabeçalhos da rota inexistente da administração`);
+        conferir(!r.corpo.includes('__next_error__') && !/Administração/.test(r.corpo), `404 ${tipo}: ${nome} não recebe a casca de erro nem o título da tela em ${caminho}`);
+        conferir(depois - antes === 1, `404 ${tipo}: a trilha do ${nome} gravada uma vez em ${caminho} (${depois - antes})`);
+      }
+    }
+    // No navegador: o título e o h1 da rota inexistente, nas três rotas.
+    const contexto = await navegador.newContext();
+    await contexto.addCookies([{ ...cookie, url: APP }]);
+    const page = await contexto.newPage();
+    await page.goto(`${APP}${inexistentes[0]}`, { waitUntil: 'load' });
+    const tituloDaRaiz = await page.title();
+    for (const caminho of rotas) {
+      await page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+      await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).waitFor({ timeout: 5000 }).catch(() => {});
+      conferir(await page.title() === tituloDaRaiz, `404: ${nome} vê em ${caminho} o título da rota inexistente ("${await page.title()}")`);
+      conferir(await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).isVisible(), `404: ${nome} vê "Página não encontrada" em ${caminho}`);
+    }
+    await contexto.close();
   }
 }

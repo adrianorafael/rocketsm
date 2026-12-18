@@ -18,6 +18,7 @@ import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { AvisoPendente } from '@/components/administracao/aviso-pendente';
+import { ProvedorDaMensagemDaLista } from '@/components/administracao/mensagem-da-lista';
 import { FiltrosDeUsuarios } from '@/components/administracao/filtros-de-usuarios';
 import { Paginacao } from '@/components/administracao/paginacao';
 import { TabelaDeUsuarios } from '@/components/administracao/tabela-de-usuarios';
@@ -28,7 +29,15 @@ import { Faixa } from '@/components/ui/faixa';
 import { Migalhas } from '@/components/ui/migalhas';
 import { sessaoDaAdministracao, type SessaoDaAdministracao } from '../_sessao';
 
-export const metadata: Metadata = { title: 'Usuários | Administração | FeedSM' };
+/**
+ * O título só depois da guarda (revisão R020B-01): sem o papel, o
+ * `notFound()` sai daqui e o nome da tela nunca vai no payload. O `cache` de
+ * `sessaoDaAdministracao` evita a segunda leitura.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  await sessaoDaAdministracao();
+  return { title: 'Usuários | Administração | FeedSM' };
+}
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -55,9 +64,11 @@ export default async function Usuarios({ searchParams }: { searchParams: Busca }
       <AvisoPendente />
       {reconfirmado ? <Faixa tom="sucesso">Código confirmado. Refaça a alteração.</Faixa> : null}
       <FiltrosDeUsuarios filtros={filtros} grupos={grupos} acao={base} />
-      <Suspense key={buscaDosFiltros(filtros)} fallback={<Esqueleto cartoes={5} rotulo="Carregando usuários" rotuloVisivel cabecalho={<></>} />}>
-        <ListaDeUsuarios sessao={sessao} filtros={filtros} grupos={grupos} base={base} />
-      </Suspense>
+      <ProvedorDaMensagemDaLista volta={`${base}${buscaDosFiltros(filtros)}`}>
+        <Suspense key={buscaDosFiltros(filtros)} fallback={<Esqueleto cartoes={5} rotulo="Carregando usuários" rotuloVisivel cabecalho={<></>} />}>
+          <ListaDeUsuarios sessao={sessao} filtros={filtros} grupos={grupos} base={base} />
+        </Suspense>
+      </ProvedorDaMensagemDaLista>
     </>
   );
 }
