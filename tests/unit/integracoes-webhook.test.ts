@@ -128,3 +128,54 @@ describe('teste do mapeamento (RF-I20)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
+
+describe('bloqueio por falhas do IP atômico no webhook (spec 0022, RF-J06 a RF-J09, PEND-222)', () => {
+  test('CT-J06 vaga antes da credencial; o 401 a deixa; a válida a devolve na primeira transação; IPv6 pelo /64', async () => {
+    expect((await receberEntrega(f.dep, pedido({ autorizacao: `Bearer ${TOKEN_OUTRO}` }))).status).toBe(401);
+    expect((await receberEntrega(f.dep, pedido({ identificador: 'whk_../../x' }))).status).toBe(401);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(2);
+    expect((await receberEntrega(f.dep, pedido())).status).toBe(202);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(2);
+    expect(f.devolucoes).toEqual(['integracao_falha_ip:203.0.113.7']);
+    await receberEntrega(f.dep, pedido({ autorizacao: `Bearer ${TOKEN_OUTRO}`, ip: '2001:db8:0:1::5' }));
+    await receberEntrega(f.dep, pedido({ autorizacao: `Bearer ${TOKEN_OUTRO}`, ip: '2001:db8:0:1:ffff::9' }));
+    expect(f.contagem.get('integracao_falha_ip:2001:db8:0:1::/64')).toBe(2);
+  });
+
+  test('CT-J06 origem desativada entre as transações: a vaga já voltou, e a falha conta por permitir', async () => {
+    let n = 0;
+    const real = f.dep.repo.comTokenWebhook.bind(f.dep.repo);
+    f.dep.repo.comTokenWebhook = async (i, t, ip, fn) => (++n === 2 ? { autenticado: false } : real(i, t, ip, fn));
+    expect((await receberEntrega(f.dep, pedido())).status).toBe(401);
+    expect(f.devolucoes).toHaveLength(1);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(1);
+  });
+
+  test('CT-J07 rajada paralela de 40 tokens errados: no máximo 20 chegam ao banco', async () => {
+    const respostas = await Promise.all(Array.from({ length: 40 }, () => receberEntrega(f.dep, pedido({ autorizacao: `Bearer ${TOKEN_OUTRO}` }))));
+    expect(f.auth.length).toBeLessThanOrEqual(20);
+    expect(respostas.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(20);
+  });
+
+  test('CT-J08 entregas válidas, 400, 422, 429 do identificador e 503 devolvem a vaga: nenhuma fica', async () => {
+    for (let i = 0; i < 30; i++) expect((await receberEntrega(f.dep, pedido())).status).toBe(202);
+    expect((await receberEntrega(f.dep, pedido({ corpo: corpo('{"a":') }))).status).toBe(400);
+    f.origens[3]!.mapeamento = { predefinicao: null, regras: { iterar_em: '$..alerts[*]', campos: {} } };
+    expect((await receberEntrega(f.dep, pedido())).status).toBe(422);
+    f.origens[3]!.mapeamento = null;
+    f.limite.cheio.add('webhook');
+    expect((await receberEntrega(f.dep, pedido())).status).toBe(429);
+    f.limite.cheio.clear();
+    f.dep.repo.comTokenWebhook = async () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); };
+    expect((await receberEntrega(f.dep, pedido())).status).toBe(503);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(0);
+    expect(f.reservas.size).toBe(0);
+  });
+
+  test('CT-J09 sem IP: nem reserva nem contagem, e o log', async () => {
+    expect((await receberEntrega(f.dep, pedido({ ip: null, autorizacao: `Bearer ${TOKEN_OUTRO}` }))).status).toBe(401);
+    expect((await receberEntrega(f.dep, pedido({ ip: null }))).status).toBe(202);
+    expect([...f.contagem.keys()].filter((k) => k.startsWith('integracao_falha_ip:'))).toEqual([]);
+    expect(f.logs.filter(([, , c]) => c?.codigo_erro === 'ip_desconhecido')).toHaveLength(2);
+  });
+});

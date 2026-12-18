@@ -10,7 +10,10 @@
  * em 5 minutos, a regra do portal anônimo, com chave própria `saude_ip:<ip>`.
  * Acima disso, 429 com Retry-After. Se o contador não responder, a rota segue
  * (falha aberta): o monitor precisa ver o estado do banco, e o próprio banco
- * fora do ar já vira 503 abaixo.
+ * fora do ar já vira 503 abaixo. A chave é `chaveDoIp` (IPv6 pelo /64); sem
+ * IP conhecido, o limite não se aplica e o fato vai ao log
+ * (`saude.ip_desconhecido`), sem o balde comum `desconhecido`, que deixava
+ * qualquer um tirar o monitor do ar (spec 0022, RF-J04; PEND-220).
  */
 import { criarAcessoDados } from '@/lib/dados';
 import { verificarSaude } from '@/lib/casos-de-uso/saude/verificar-saude';
@@ -19,7 +22,7 @@ import { respostaJson } from '@/lib/http/respostas';
 import { CABECALHO_CORRELACAO, idCorrelacaoDe, log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 import { LIMITES } from '@/lib/dominio/autenticacao';
-import { IP_DESCONHECIDO, ipDoCliente } from '@/lib/seguranca/ip';
+import { chaveDoIp, ipDoCliente } from '@/lib/seguranca/ip';
 
 const ROTA = '/api/saude';
 
@@ -28,9 +31,11 @@ export async function GET(request: Request): Promise<Response> {
   const idCorrelacao = idCorrelacaoDe(request.headers.get(CABECALHO_CORRELACAO));
   const dados = criarAcessoDados(await criarClienteServidor());
 
+  const ip = ipDoCliente(request.headers);
   let cabe = true;
   try {
-    cabe = await dados.limite.permitir(LIMITES.saude, ipDoCliente(request.headers) ?? IP_DESCONHECIDO);
+    if (ip === null) log.aviso('saude.ip_desconhecido', { id_correlacao: idCorrelacao, rota: ROTA, codigo_erro: 'ip_desconhecido' });
+    else cabe = await dados.limite.permitir(LIMITES.saude, chaveDoIp(ip));
   } catch {
     log.aviso('saude.limite_indisponivel', { id_correlacao: idCorrelacao, rota: ROTA, codigo_erro: 'limite_indisponivel' });
   }

@@ -3,9 +3,12 @@
  * seção 2.4). Um caso de uso para as seis operações, com a ordem da seção 8
  * da spec:
  *
- * 1. corpo dentro do limite e credencial no formato (sem ir ao banco);
- * 2. IP bloqueado por falhas de credencial: 429;
- * 3. autenticação no banco, na mesma transação do efeito (REV-008): 401;
+ * 1. corpo dentro do limite (sem ir ao banco);
+ * 2. vaga do IP no bloqueio por falhas de credencial, reservada antes da
+ *    credencial (spec 0022, RF-J06; IPv6 pelo /64): sem vaga, 429;
+ * 3. credencial no formato e autenticação no banco, na mesma transação do
+ *    efeito (REV-008): 401, e a vaga fica como a falha contada; autenticada,
+ *    a vaga é devolvida antes de qualquer outra coisa (RF-J07);
  * 4. escopo, lido de `integracao_configuracao()`: 403 antes de qualquer 404;
  * 5. limite da origem (leitura 120, escrita 60 por minuto): 429;
  * 6. JSON e Zod: 400 e 422;
@@ -18,7 +21,6 @@
 import { createHash } from 'node:crypto';
 import type { TransacaoIntegracao } from '@/lib/dados/integracao';
 import { LIMITES } from '@/lib/dominio/autenticacao';
-import { IP_DESCONHECIDO } from '@/lib/seguranca/ip';
 import { lerChaveApi } from '@/lib/dominio/integracoes/credenciais';
 import {
   CHAVE_IDEMPOTENCIA, EsquemaNovaNota, EsquemaNovoIncidente, NUMERO_INCIDENTE, NUMERO_REGISTRO, validarCorpo,
@@ -133,19 +135,20 @@ export async function executarNaApi(dep: DependenciasDaIntegracao, p: PedidoDaAp
   if (p.corpo?.tipo === 'grande') return terminar(problema('corpo_grande', p.idCorrelacao));
   if (p.corpo?.tipo === 'tipo_de_conteudo') return terminar(problema('tipo_de_conteudo', p.idCorrelacao));
 
-  const falhas = criarBloqueioPorFalhas(dep, EVENTO, base);
-  const chaveDoIp = p.ip ?? IP_DESCONHECIDO;
-  if (await falhas.bloqueado(chaveDoIp)) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
+  const falhas = criarBloqueioPorFalhas(dep, EVENTO, base, p.ip);
+  if (!(await falhas.reservar())) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
 
   const credencial = p.credencialNaQuery ? null : lerChaveApi(bearer(p.autorizacao));
   if (!credencial) {
-    await falhas.registrarFalha(chaveDoIp);
+    await falhas.registrarFalha();
     return terminar(problema('nao_autenticado', p.idCorrelacao));
   }
 
   let origemId: number | undefined;
   try {
     const r = await dep.repo.comChaveApi(credencial.prefixo, credencial.chave, p.ip, async (tx) => {
+      // O banco autenticou: a vaga do IP volta antes do limite da origem e do efeito.
+      await falhas.liberar();
       const cfg = await tx.configuracao();
       if (!cfg) return problema('nao_autenticado', p.idCorrelacao);
       origemId = cfg.origem_id;
@@ -187,11 +190,13 @@ export async function executarNaApi(dep: DependenciasDaIntegracao, p: PedidoDaAp
       return resposta;
     });
     if (!r.autenticado) {
-      await falhas.registrarFalha(chaveDoIp);
+      await falhas.registrarFalha();
       return terminar(problema('nao_autenticado', p.idCorrelacao));
     }
     return terminar(r.valor, origemId);
   } catch (erro) {
+    // Banco fora ou erro do efeito: não é falha de credencial.
+    await falhas.liberar();
     if (ehRecusaDoBanco(erro)) return terminar(problema('sem_escopo', p.idCorrelacao), origemId);
     const codigo = ehIndisponibilidade(erro) ? 'indisponivel' : 'erro_interno';
     dep.log.erro(EVENTO, { ...base, status: codigo === 'indisponivel' ? 503 : 500, origem_id: origemId, codigo_erro: codigo, pilha: pilhaSemMensagem(erro) });

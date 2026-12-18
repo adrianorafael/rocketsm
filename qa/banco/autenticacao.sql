@@ -124,8 +124,10 @@ select teste.ok('AUT15 login de solicitante nao grava', public.registrar_evento_
 select teste.ok('AUT16 acesso negado a administracao grava (RN-532)', public.registrar_evento_de_acesso('acesso_negado_administracao'));
 select teste.erro('AUT17 acao fora da lista e recusada', $q$select public.registrar_evento_de_acesso('promover_a_admin')$q$, '22023');
 reset role;
+-- Desde a spec 0022 (PEND-219) o IP do parâmetro não vai à trilha: a AUT18
+-- não olha o IP (a Prova 1 roda sem 20261205140000), e a CNV10b confere o nulo.
 select teste.ok('AUT18 linhas ACAO com o ator da sessao, nunca de parametro',
-  (select count(*) from public.auditoria where operacao = 'ACAO' and ator_id = :'adm' and acao = 'login' and ip = '203.0.113.7') = 1
+  (select count(*) from public.auditoria where operacao = 'ACAO' and ator_id = :'adm' and acao = 'login') = 1
   and (select count(*) from public.auditoria where operacao = 'ACAO' and ator_id = :'sol' and acao = 'login') = 0
   and (select count(*) from public.auditoria where operacao = 'ACAO' and ator_id = :'sol' and acao = 'acesso_negado_administracao') = 1);
 

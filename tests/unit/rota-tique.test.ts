@@ -68,15 +68,25 @@ describe('limite de taxa do tique (PEND-029)', () => {
   });
 
   test('CT-S59 tentativa com segredo errado também conta no balde', async () => {
-    const r = await pedir({ authorization: 'Bearer ERRADO-DE-TESTE-0000' }); // scan-secrets:allow (fictício)
+    const r = await pedir({ authorization: 'Bearer ERRADO-DE-TESTE-0000', 'x-real-ip': '203.0.113.7' }); // scan-secrets:allow (fictício)
     expect(r.status).toBe(401);
-    expect(estado.limite.chamadas).toEqual([['tique_ip', 'desconhecido']]);
+    expect(estado.limite.chamadas).toEqual([['tique_ip', '203.0.113.7']]);
+  });
+
+  test('CT-J03 IPv6 conta pelo /64; sem IP, nenhum balde comum, só o log, e o segredo segue a trava (spec 0022, RF-J04)', async () => {
+    estado.limite.cabe = false;
+    expect((await pedir({ ...AUTORIZADO, 'x-real-ip': '2001:db8:0:1::5' })).status).toBe(429);
+    expect(estado.limite.chamadas).toEqual([['tique_ip', '2001:db8:0:1::/64']]);
+    expect((await pedir({ authorization: 'Bearer ERRADO-DE-TESTE-0000' })).status).toBe(401); // scan-secrets:allow (fictício)
+    expect((await pedir(AUTORIZADO)).status).toBe(200);
+    expect(estado.limite.chamadas).toHaveLength(1);
+    expect(estado.logs.filter((l) => l[2]?.codigo_erro === 'ip_desconhecido')).toHaveLength(2);
   });
 
   test('CT-S60 contador fora do ar: segue para o segredo (falha aberta) e registra o aviso', async () => {
     estado.limite.lancar = true;
-    expect((await pedir()).status).toBe(401);
-    expect((await pedir(AUTORIZADO)).status).toBe(200);
+    expect((await pedir({ 'x-real-ip': '203.0.113.7' })).status).toBe(401);
+    expect((await pedir({ ...AUTORIZADO, 'x-real-ip': '203.0.113.7' })).status).toBe(200);
     expect(estado.logs.some((l) => l[2]?.codigo_erro === 'limite_indisponivel')).toBe(true);
   });
 });
@@ -84,7 +94,8 @@ describe('limite de taxa do tique (PEND-029)', () => {
 describe('rota do tique', () => {
   test('CT-S49 sem cabeçalho, segredo errado ou outro esquema: 401 sem rodar e sem motivo no corpo', async () => {
     const errado = 'Bearer SEGREDO-ERRADO-DE-TESTE'; // scan-secrets:allow (fictício)
-    const casos: Array<Record<string, string>> = [{}, { authorization: errado }, { authorization: `Basic ${estado.env.CRON_SECRET}` }];
+    const ip = { 'x-real-ip': '203.0.113.7' };
+    const casos: Array<Record<string, string>> = [ip, { ...ip, authorization: errado }, { ...ip, authorization: `Basic ${estado.env.CRON_SECRET}` }];
     for (const h of casos) {
       const r = await pedir(h);
       expect(r.status).toBe(401);

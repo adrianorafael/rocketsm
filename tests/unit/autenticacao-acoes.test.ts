@@ -157,7 +157,7 @@ describe('entrar (RN-500, RF-345, CTRL-009)', () => {
     expect(await m.entrar.entrar(c, { email: 'ana@exemplo.com.br', senha: SENHA })).toEqual({ ok: true });
     expect(limite.contagem.has('login:ana@exemplo.com.br')).toBe(false);
     expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toEqual([
-      [{ p_acao: 'login', p_ip: '203.0.113.7', p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000003' }],
+      [{ p_acao: 'login', p_ip: null, p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000003' }],
     ]);
   });
 
@@ -353,6 +353,19 @@ describe('recuperar acesso: resposta neutra (RN-509, CTRL-026)', () => {
     expect(limite.contagem.get('recuperar_ip:203.0.113.7')).toBe(21);
   });
 
+  test('CT-J02 IPv6 pelo /64; sem IP, só o limite por e-mail, nenhum balde comum, e o log (spec 0022, RF-J04)', async () => {
+    await m.recuperar.recuperarAcesso({ ...contexto(), ip: '2001:db8:0:1::a' }, { email: 'p1@exemplo.com.br' }, destino);
+    await m.recuperar.recuperarAcesso({ ...contexto(), ip: '2001:DB8:0:1:ffff::b' }, { email: 'p2@exemplo.com.br' }, destino);
+    expect(limite.contagem.get('recuperar_ip:2001:db8:0:1::/64')).toBe(2);
+    limite = criarLimiteFalso();
+    for (let i = 0; i < 4; i++) {
+      expect(await m.recuperar.recuperarAcesso({ ...contexto(), ip: null }, { email: 'ana@exemplo.com.br' }, destino)).toEqual(neutra);
+    }
+    expect([...limite.contagem.keys()]).toEqual(['recuperar:ana@exemplo.com.br']);
+    expect(chamadasDe(cliente, 'resetPasswordForEmail')).toHaveLength(0);
+    expect(saidaDeLog.join('\n')).toContain('autenticacao.ip_desconhecido');
+  });
+
   test('ação: e-mail inválido é recusado pelo Zod; válido devolve a neutra com o destino absoluto (CT-A18)', async () => {
     expect(await m.acoes.recuperarAcesso(null, formulario({ email: 'x' }))).toMatchObject({ ok: false, mensagem: MENSAGENS.emailInvalido });
     expect(await m.acoes.recuperarAcesso(null, formulario({ email: 'ana@exemplo.com.br' }))).toEqual(neutra);
@@ -368,7 +381,7 @@ describe('definir senha (RN-547, RN-508, RN-509, P-043)', () => {
     expect(cliente.chamadas.map((x) => x.metodo)).toEqual(['updateUser', 'refreshSession', 'signOut', 'rpc:concluir_definicao_de_senha']);
     expect(chamadasDe(cliente, 'signOut')).toEqual([[{ scope: 'others' }]]);
     expect(chamadasDe(cliente, 'rpc:concluir_definicao_de_senha')[0]).toEqual([
-      { p_motivo: 'convite', p_ip: '203.0.113.7', p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000003' },
+      { p_motivo: 'convite', p_ip: null, p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000003' },
     ]);
   });
 

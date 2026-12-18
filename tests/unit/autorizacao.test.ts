@@ -178,7 +178,7 @@ describe('redirecionamento, 403 e o 404 de /administracao (P-035, P-051, RN-532)
     usar({ linha: { papeis: ['solicitante', 'agente', 'coordenador'] } });
     expect((await interrupcaoDe(sessao.exigirAdministracao())).tipo).toBe('notFound');
     expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toEqual([
-      [{ p_acao: 'acesso_negado_administracao', p_ip: '203.0.113.7', p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000001' }],
+      [{ p_acao: 'acesso_negado_administracao', p_ip: null, p_id_correlacao: '0b9e6c1e-1f2a-4c3d-8e4f-000000000001' }],
     ]);
   });
 

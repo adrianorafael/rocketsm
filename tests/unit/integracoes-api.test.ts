@@ -212,3 +212,59 @@ describe('status e falhas', () => {
     expect((await executarNaApi(f.dep, pedido({ operacao: 'consultarIncidente', numero: 'INC0000001' }))).status).toBe(503);
   });
 });
+
+describe('bloqueio por falhas do IP atômico (spec 0022, RF-J06 a RF-J09, PEND-222)', () => {
+  const ERRADA = `Bearer fsm_prod_ZZZZZZZZ_${'z'.repeat(40)}`;
+  const consulta = (p: Partial<PedidoDaApi> = {}) => pedido({ operacao: 'consultarIncidente', numero: 'INC0000001', ...p });
+
+  test('CT-J05 a vaga é reservada antes da credencial; o 401 a deixa; IPv6 do mesmo /64 na mesma chave', async () => {
+    expect((await executarNaApi(f.dep, consulta({ autorizacao: 'Basic abc' }))).status).toBe(401);
+    expect((await executarNaApi(f.dep, consulta({ autorizacao: ERRADA }))).status).toBe(401);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(2);
+    expect(f.devolucoes).toEqual([]);
+    await executarNaApi(f.dep, consulta({ autorizacao: ERRADA, ip: '2001:db8:0:1::5' }));
+    await executarNaApi(f.dep, consulta({ autorizacao: ERRADA, ip: '2001:DB8:0:1:ffff:ffff:ffff:ffff' }));
+    expect(f.contagem.get('integracao_falha_ip:2001:db8:0:1::/64')).toBe(2);
+    // O IP cru (não a chave) continua indo ao banco de integração.
+    expect(f.auth.at(-1)).toEqual({ tipo: 'api', ip: '2001:DB8:0:1:ffff:ffff:ffff:ffff' });
+  });
+
+  test('CT-J07 rajada paralela de 40 credenciais erradas do mesmo IP: no máximo 20 chegam ao banco', async () => {
+    const respostas = await Promise.all(Array.from({ length: 40 }, () => executarNaApi(f.dep, consulta({ autorizacao: ERRADA }))));
+    expect(f.auth.length).toBeLessThanOrEqual(20);
+    expect(respostas.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(20);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(20);
+  });
+
+  test('CT-J08 requisições válidas devolvem a vaga em qualquer saída: nenhuma fica', async () => {
+    for (let i = 0; i < 30; i++) expect((await executarNaApi(f.dep, consulta())).status).toBe(200);
+    // 400, 422, 403, 404 e 429 da origem, depois da autenticação.
+    const escrita = { operacao: 'criarIncidente' as const, metodo: 'POST' };
+    expect((await executarNaApi(f.dep, pedido({ ...escrita, corpo: { tipo: 'texto', texto: '{', bytes: 1 } }))).status).toBe(400);
+    expect((await executarNaApi(f.dep, pedido({ ...escrita, corpo: texto({ titulo: 'x' }) }))).status).toBe(422);
+    expect((await executarNaApi(f.dep, pedido({ operacao: 'adicionarNotaPrivada', metodo: 'POST', numero: 'INC0000001', corpo: texto({ texto: 'x' }) }))).status).toBe(403);
+    expect((await executarNaApi(f.dep, consulta({ numero: 'INC0000002' }))).status).toBe(404);
+    f.limite.cheio.add('api_leitura');
+    expect((await executarNaApi(f.dep, consulta())).status).toBe(429);
+    f.limite.cheio.clear();
+    // Banco de integração fora: 503, e a vaga volta (não é falha de credencial).
+    const real = f.dep.repo.comChaveApi.bind(f.dep.repo);
+    f.dep.repo.comChaveApi = async () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); };
+    expect((await executarNaApi(f.dep, consulta())).status).toBe(503);
+    f.dep.repo.comChaveApi = real;
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(0);
+    expect(f.reservas.size).toBe(0);
+    expect(f.devolucoes).toHaveLength(36);
+  });
+
+  test('CT-J09 sem IP: nem reserva nem contagem, e o log; contador fora do ar: passa com aviso', async () => {
+    expect((await executarNaApi(f.dep, consulta({ ip: null, autorizacao: ERRADA }))).status).toBe(401);
+    expect((await executarNaApi(f.dep, consulta({ ip: null }))).status).toBe(200);
+    expect([...f.contagem.keys()].filter((k) => k.startsWith('integracao_falha_ip:'))).toEqual([]);
+    expect(f.logs.filter(([, , c]) => c?.codigo_erro === 'ip_desconhecido')).toHaveLength(2);
+    f.limite.lancar = true;
+    expect((await executarNaApi(f.dep, consulta())).status).toBe(200);
+    expect((await executarNaApi(f.dep, consulta({ autorizacao: ERRADA }))).status).toBe(401);
+    expect(f.logs.some(([, , c]) => c?.codigo_erro === 'limite_indisponivel')).toBe(true);
+  });
+});

@@ -525,7 +525,11 @@ export async function registrarTetoDoSegundoFator(cliente: ClienteAuth, idCorrel
 /** Ações aceitas por public.registrar_evento_de_acesso (lista fechada na migração). */
 export type AcaoDeAcesso = 'login' | 'acesso_negado_administracao' | 'sessoes_encerradas_outros';
 
-/** Metadados que o servidor declara na linha de auditoria. */
+/**
+ * Metadados da requisição. Desde a spec 0022 (RF-J01 a RF-J03, PEND-219) só
+ * o `idCorrelacao` vai às RPCs da trilha: o `p_ip` vem de quem chama (a Data
+ * API aceita qualquer valor), e o banco grava IP nulo; o código manda null.
+ */
 export type MetadadosDeAuditoria = { ip: string | null; idCorrelacao: string };
 
 /**
@@ -536,7 +540,8 @@ export type MetadadosDeAuditoria = { ip: string | null; idCorrelacao: string };
  * @throws FalhaDeDependencia quando o banco falha.
  */
 export async function registrarEventoDeAcesso(cliente: ClienteAuth, acao: AcaoDeAcesso, meta: MetadadosDeAuditoria): Promise<boolean> {
-  return rpcBooleana(cliente, 'registrar_evento_de_acesso', { p_acao: acao, p_ip: meta.ip, p_id_correlacao: meta.idCorrelacao });
+  // Spec 0022 (RF-J02): o banco ignora o `p_ip` desde 20261223100100.
+  return rpcBooleana(cliente, 'registrar_evento_de_acesso', { p_acao: acao, p_ip: null, p_id_correlacao: meta.idCorrelacao });
 }
 
 /** Motivos aceitos por public.concluir_definicao_de_senha. */
@@ -550,7 +555,8 @@ export type MotivoDeSenha = 'convite' | 'primeiro_acesso' | 'recuperacao';
  * @throws FalhaDeDependencia quando o banco falha.
  */
 export async function concluirDefinicaoDeSenha(cliente: ClienteAuth, motivo: MotivoDeSenha, meta: MetadadosDeAuditoria): Promise<boolean> {
-  return rpcBooleana(cliente, 'concluir_definicao_de_senha', { p_motivo: motivo, p_ip: meta.ip, p_id_correlacao: meta.idCorrelacao });
+  // Spec 0022 (RF-J01): o banco ignora o `p_ip` desde 20261223100000.
+  return rpcBooleana(cliente, 'concluir_definicao_de_senha', { p_motivo: motivo, p_ip: null, p_id_correlacao: meta.idCorrelacao });
 }
 
 async function rpcBooleana(cliente: ClienteAuth, nome: string, argumentos: Record<string, unknown>): Promise<boolean> {

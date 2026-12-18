@@ -190,6 +190,11 @@ export function destinoDoLink(tipo: TipoDeLink, autorizacao: Autorizacao | null)
 
 // ---------------------------------------------------------------------
 // Limites de taxa (CTRL-009, seção 5; RN-500, RN-509; SD-087)
+//
+// As regras por IP (`loginFalhaIp`, `recuperarIp`, `saude`, `tique`,
+// `integracaoFalhaIp`) chaveiam por `chaveDoIp` (IPv6 pelo /64) e, sem IP
+// conhecido, não se aplicam: o fato vai ao log, nunca a um balde comum
+// (spec 0022, RF-J04 e RF-J09; tests/unit/ip-e-limites.test.ts).
 // ---------------------------------------------------------------------
 
 /** Um limite: prefixo da chave, máximo de tentativas e janela em segundos. */
@@ -236,7 +241,11 @@ export const LIMITES = {
   apiLeitura: { prefixo: 'api_leitura', maximo: 120, janelaSegundos: 60 },
   /** RF-386, spec 0006 RF-I11: escrita da API, 60 por minuto por origem. */
   apiEscrita: { prefixo: 'api_escrita', maximo: 60, janelaSegundos: 60 },
-  /** Spec 0006 RF-I11: 20 credenciais recusadas em 5 minutos bloqueiam o IP (API e webhook). */
+  /**
+   * Spec 0006 RF-I11: 20 credenciais recusadas em 5 minutos bloqueiam o IP
+   * (API e webhook). Desde a spec 0022 (RF-J06, RF-J07) a vaga é reservada
+   * antes da credencial e devolvida quando o banco autentica.
+   */
   integracaoFalhaIp: { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 5 * 60 },
   /** RF-386, spec 0006 RF-I11: 600 entregas por minuto por identificador de webhook. */
   webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },

@@ -46,7 +46,7 @@ describe('esconderAdministracao', () => {
     expect(chamadasDe(cliente, 'rpc:minha_autorizacao')).toHaveLength(1);
     const trilha = chamadasDe(cliente, 'rpc:registrar_evento_de_acesso');
     expect(trilha).toHaveLength(1);
-    expect(trilha[0]![0]).toMatchObject({ p_acao: 'acesso_negado_administracao', p_ip: META.ip, p_id_correlacao: META.idCorrelacao });
+    expect(trilha[0]![0]).toMatchObject({ p_acao: 'acesso_negado_administracao', p_ip: null, p_id_correlacao: META.idCorrelacao });
   });
 
   test('o auditor também não vê as telas de pessoas (divergência 3)', async () => {

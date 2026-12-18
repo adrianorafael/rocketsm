@@ -6,10 +6,14 @@
  * um link." Limites: 3 por hora por e-mail e 20 por hora por IP, contados em
  * série; estourado ou fora do ar, o link não é pedido e a resposta não muda.
  * O IPv6 conta pelo /64 (revisão da spec 0019, achado 3, `chaveDoIp`).
+ * Sem IP conhecido, o limite por IP não se aplica (fica o por e-mail) e o
+ * fato vai ao log (`autenticacao.ip_desconhecido`, como no login): o balde
+ * comum `desconhecido` deixava qualquer um barrar a recuperação de todos
+ * (spec 0022, RF-J04; PEND-220).
  */
 import { LIMITES, MENSAGENS, type EstadoDoFormulario } from '@/lib/dominio/autenticacao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
-import { chaveDoIp, IP_DESCONHECIDO } from '@/lib/seguranca/ip';
+import { chaveDoIp } from '@/lib/seguranca/ip';
 import type { ContextoAutenticacao } from './contexto';
 
 const NEUTRA: EstadoDoFormulario = { ok: true, mensagem: MENSAGENS.recuperacaoNeutra };
@@ -27,9 +31,11 @@ export async function recuperarAcesso(
   destino: string,
 ): Promise<EstadoDoFormulario> {
   const { dados, idCorrelacao } = contexto;
+  const ip = contexto.ip === null ? null : chaveDoIp(contexto.ip);
+  if (ip === null) log.aviso('autenticacao.ip_desconhecido', { id_correlacao: idCorrelacao, codigo_erro: 'recuperacao' });
   try {
     const porEmail = await dados.limite.permitir(LIMITES.recuperar, entrada.email);
-    const porIp = await dados.limite.permitir(LIMITES.recuperarIp, contexto.ip === null ? IP_DESCONHECIDO : chaveDoIp(contexto.ip));
+    const porIp = ip === null || (await dados.limite.permitir(LIMITES.recuperarIp, ip));
     if (!porEmail || !porIp) {
       log.aviso('autenticacao.recuperacao_limitada', { id_correlacao: idCorrelacao, codigo_erro: porEmail ? 'limite_ip' : 'limite_email' });
       return NEUTRA;

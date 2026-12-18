@@ -8,7 +8,10 @@
  * também gaste o balde. Acima do limite, 429 com Retry-After e o mesmo corpo
  * neutro, sem dizer se o segredo estava certo. Se o contador não responder, a
  * rota segue para o segredo (falha aberta): o segredo continua sendo a trava,
- * e o banco fora do ar já impede o tique de fazer qualquer coisa.
+ * e o banco fora do ar já impede o tique de fazer qualquer coisa. A chave é
+ * `chaveDoIp` (IPv6 pelo /64); sem IP conhecido, o limite não se aplica e o
+ * fato vai ao log (`codigo_erro: 'ip_desconhecido'`), sem o balde comum
+ * `desconhecido` (spec 0022, RF-J04; PEND-220).
  *
  * Autenticação: `Authorization: Bearer <CRON_SECRET>`, comparado em tempo
  * constante (lib/seguranca/segredo.ts). Sem `CRON_SECRET` configurado, tudo
@@ -26,7 +29,7 @@
 import { executarTique } from '@/lib/casos-de-uso/jobs/tique';
 import { limitador } from '@/lib/dados/limite';
 import { LIMITES } from '@/lib/dominio/autenticacao';
-import { IP_DESCONHECIDO, ipDoCliente } from '@/lib/seguranca/ip';
+import { chaveDoIp, ipDoCliente } from '@/lib/seguranca/ip';
 import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { env } from '@/lib/env';
 import { respostaJson } from '@/lib/http/respostas';
@@ -41,9 +44,11 @@ const PRAZO_DO_TRABALHO_MS = 90_000;
 export async function POST(request: Request): Promise<Response> {
   const idCorrelacao = idCorrelacaoDe(request.headers.get(CABECALHO_CORRELACAO));
   const ROTA = rota('api.interno.tique');
+  const ip = ipDoCliente(request.headers);
   let cabe = true;
   try {
-    cabe = await limitador().permitir(LIMITES.tique, ipDoCliente(request.headers) ?? IP_DESCONHECIDO);
+    if (ip === null) log.aviso('job.tique', { id_correlacao: idCorrelacao, rota: ROTA, codigo_erro: 'ip_desconhecido' });
+    else cabe = await limitador().permitir(LIMITES.tique, chaveDoIp(ip));
   } catch {
     log.aviso('job.tique', { id_correlacao: idCorrelacao, rota: ROTA, codigo_erro: 'limite_indisponivel' });
   }

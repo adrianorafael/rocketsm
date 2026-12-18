@@ -22,7 +22,10 @@
  * A espera tem teto de 2 s (erro 55P03, que vira FalhaDeDependencia e falha
  * fechado). `reservar` grava só a tentativa que cabe e devolve o id, que
  * `devolver` apaga: o login reserva a falha por IP ANTES do Auth e devolve a
- * reserva quando a senha confere (lib/casos-de-uso/autenticacao/entrar.ts).
+ * reserva quando a senha confere (lib/casos-de-uso/autenticacao/entrar.ts);
+ * desde a spec 0022 (RF-J06, RF-J07), a API e o webhook fazem o mesmo com a
+ * vaga de `integracao_falha_ip`, devolvida quando o banco autentica
+ * (lib/casos-de-uso/integracoes/comum.ts).
  *
  * Conferido em postgres@3.4.10 (node_modules/postgres/types/index.d.ts:
  * `postgres(url, options)`, opção `prepare`, tag de template parametrizada)
@@ -97,8 +100,9 @@ export type Limitador = {
   zerar: (regra: RegraDeLimite, valor: string) => Promise<void>;
   /**
    * Diz se a chave já passou do limite na janela, sem registrar tentativa.
-   * Usado pelo bloqueio por falhas (spec 0006 RF-I11): só a falha conta
-   * (`permitir`), e a consulta antes da autenticação só lê.
+   * Usado pelo limite do canal do Teams (lib/casos-de-uso/jobs/canal-teams.ts).
+   * Não serve para bloqueio por falhas: ler e depois contar deixa a rajada
+   * paralela passar (spec 0022, PEND-222; a API e o webhook usam `reservar`).
    *
    * @throws FalhaDeDependencia quando o banco não responde.
    */

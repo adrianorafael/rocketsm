@@ -10,6 +10,29 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Segurança
+
+IP de quem chama e limites de taxa por IP, pela spec 0022 (`specs/0022-ip-e-limites-de-taxa.md`, proposta, revisão pendente), que fecha em proposta as PEND-219, PEND-220 e PEND-222 da revisão da spec 0019. Duas migrações que recriam funções com a mesma assinatura (R10: o código 0.20.11 continua mandando `p_ip`, que passa a ser ignorado); a versão não muda aqui.
+
+- **O IP de quem chama fora da trilha (PEND-219, RF-J01 a RF-J03).** `public.concluir_definicao_de_senha` (cópia vigente em `20261223100000`, a partir de `20261218100500`) e `public.registrar_evento_de_acesso` (`20261223100100`, a partir de `20261205140000`) gravam a linha da trilha com IP nulo, como o aceite da política desde a 0.18.1: a Data API aceita qualquer valor, e quem tem sessão punha na trilha o IP de outra pessoa. O código manda `p_ip: null`. A trilha do login e da senha perde o IP (divergência 1 da spec); a ligação com o IP fica pelo `id_correlacao`, nos logs da plataforma (a verificar).
+- **Sem balde comum `desconhecido` (PEND-220, RF-J04 e RF-J05).** Recuperar acesso, o tique e a saúde chaveiam o IP por `chaveDoIp` (IPv6 pelo /64; o tique e a saúde contavam por endereço) e, sem IP conhecido, o limite por IP não se aplica e o fato vai ao log (`autenticacao.ip_desconhecido` com `recuperacao`, `saude.ip_desconhecido`, `job.tique` com `ip_desconhecido`): antes, qualquer um enchia o balde comum e barrava todos. `IP_DESCONHECIDO` saiu de `lib/seguranca/ip.ts`.
+- **Bloqueio por falhas da API e do webhook atômico (PEND-222, RF-J06 a RF-J10).** A vaga em `integracao_falha_ip:<chaveDoIp>` é reservada antes da credencial por `privado.reservar_tentativa_de_limite` (em série entre conexões) e devolvida assim que o banco autentica e em qualquer saída que não seja o 401 da credencial; antes, a rota lia a contagem e só contava a falha depois, e uma rajada paralela passava inteira. No webhook, uma vaga por requisição; a origem desativada entre as transações conta por `permitir`. Sem IP, não se aplica e vai ao log. Efeito colateral declarado (divergência 2): mais de 20 requisições válidas do mesmo IP esperando autenticação ao mesmo tempo recebem 429 transitório.
+
+### Ensaio do banco
+
+- **CNV10 (`qa/banco/convite.sql`).** A senha definida, o login e o acesso negado com `p_ip` preenchido: a linha existe e o IP é nulo (CNV10a a CNV10c); as duas assinaturas mantêm o `p_ip` (CNV10d). A AUT18 deixou de olhar o IP (a Prova 1 roda com a função antiga).
+- **Provas 79 e 80.** Sem `20261223100000`, só a CNV10a; sem `20261223100100`, CNV10b e CNV10c. As Provas 32 e 34 removem também a `20261223100000` (a cópia vigente da mesma função) e esperam também a CNV10a.
+
+### Evidências
+
+- `npm run lint`, `npm run typecheck`, `npm test` (94 arquivos, 1899 testes; 1 arquivo e 15 testes novos: CT-J01 a CT-J09) e `npm run scan` limpos.
+- `npm run db:ensaio`: 2479 verificações, 0 falha (4 novas, CNV10a a CNV10d).
+- `npm run db:ensaio:regressao`: as oitenta provas passam (Prova 1 a 80; a 32 com CNV07a a CNV07e, CNV07g, CNV08a e CNV10a, a 34 com CNV08a e CNV10a, a 79 só com CNV10a, a 80 com CNV10b e CNV10c).
+- `npm run test:e2e` (completo, com build): 2559 verificações, 0 falha, sem violação do axe nem de CSP (o mesmo número da 0.20.11: o e2e não tem caso novo; recuperar acesso e o login seguem com IP conhecido).
+- Barreiras sabotadas no código: sem a reserva antes da credencial, falham CT-I34, CT-I57 e as CT-J06 a CT-J08; sem a devolução da vaga, as CT-J06 e CT-J08.
+
 ## [0.20.11] - 2026-12-18
 
 ### Provisionamento

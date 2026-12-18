@@ -9,6 +9,7 @@ import type { Limitador } from '@/lib/dados/limite';
 import { LIMITES, type RegraDeLimite } from '@/lib/dominio/autenticacao';
 import { montarProblema, type CodigoDaApi, type ErrosPorCampo } from '@/lib/dominio/integracoes/erros-da-api';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
+import { chaveDoIp } from '@/lib/seguranca/ip';
 
 /** O que a rota transforma em `Response`. Corpo `null` é resposta sem corpo. */
 export type RespostaDaIntegracao = {
@@ -32,7 +33,7 @@ type LogDaIntegracao = {
 
 export type DependenciasDaIntegracao = {
   repo: RepositorioIntegracao;
-  limite: Pick<Limitador, 'permitir' | 'bloqueado'>;
+  limite: Pick<Limitador, 'permitir' | 'reservar' | 'devolver'>;
   log: LogDaIntegracao;
 };
 
@@ -63,26 +64,70 @@ export function ehIndisponibilidade(erro: unknown): boolean {
 }
 
 /**
- * Bloqueio por falhas de credencial do IP (RF-I11). O contador fora do ar
- * não derruba a integração (falha aberta, com aviso): a credencial no banco
- * continua sendo a trava.
+ * Bloqueio por falhas de credencial do IP (RF-I11), atômico desde a spec
+ * 0022 (RF-J06 a RF-J09, PEND-222). Antes, a rota lia a contagem e só
+ * contava a falha depois da credencial: uma rajada paralela passava inteira.
+ *
+ * Agora, como o login (spec 0019, RF-G12):
+ * - `reservar`, ANTES de conferir a credencial, grava uma vaga em
+ *   `integracao_falha_ip:<chaveDoIp(ip)>` por `privado.reservar_tentativa_de_limite`
+ *   (em série entre conexões; a barrada não grava). Sem vaga: o IP está
+ *   bloqueado. O IPv6 conta pelo /64.
+ * - `liberar`, assim que o banco autentica a credencial, devolve a vaga: a
+ *   integração válida nunca se bloqueia sozinha. Também em qualquer saída
+ *   que não seja o 401 da credencial (banco fora, por exemplo).
+ * - `registrarFalha` não faz nada enquanto a vaga está reservada (a vaga é
+ *   a falha contada); depois de liberada (a origem foi desativada entre as
+ *   transações do webhook), conta uma falha por `permitir`.
+ *
+ * Sem IP conhecido, nada disso se aplica e o fato vai ao log
+ * (`ip_desconhecido`): o balde comum deixava qualquer um bloquear todos. O
+ * contador fora do ar não derruba a integração (falha aberta, com aviso): a
+ * credencial no banco continua sendo a trava. A vaga ocupa o limite até o
+ * banco autenticar: um IP com mais de 20 requisições válidas esperando
+ * autenticação ao mesmo tempo recebe 429 transitório (spec 0022, divergência 2).
+ *
+ * @param ip - O IP cru de `ipDoCliente`, ou null.
  */
-export function criarBloqueioPorFalhas(dep: DependenciasDaIntegracao, evento: string, base: CamposDoEvento) {
+export function criarBloqueioPorFalhas(dep: DependenciasDaIntegracao, evento: string, base: CamposDoEvento, ip: string | null) {
   const regra = LIMITES.integracaoFalhaIp;
+  const chave = ip === null ? null : chaveDoIp(ip);
+  let reserva: string | null = null;
+  const indisponivel = () => dep.log.aviso(evento, { ...base, codigo_erro: 'limite_indisponivel' });
   return {
-    async bloqueado(ip: string): Promise<boolean> {
+    /** Reserva a vaga antes da credencial. `false`: o IP está bloqueado. */
+    async reservar(): Promise<boolean> {
+      if (chave === null) {
+        dep.log.aviso(evento, { ...base, codigo_erro: 'ip_desconhecido' });
+        return true;
+      }
       try {
-        return await dep.limite.bloqueado(regra, ip);
+        const r = await dep.limite.reservar(regra, chave);
+        reserva = r.reserva;
+        return r.cabe;
       } catch {
-        dep.log.aviso(evento, { ...base, codigo_erro: 'limite_indisponivel' });
-        return false;
+        indisponivel();
+        return true;
       }
     },
-    async registrarFalha(ip: string): Promise<void> {
+    /** A credencial valeu (ou a saída não é o 401 dela): devolve a vaga. */
+    async liberar(): Promise<void> {
+      if (chave === null || reserva === null) return;
+      const id = reserva;
+      reserva = null;
       try {
-        await dep.limite.permitir(regra, ip);
+        await dep.limite.devolver(regra, chave, id);
       } catch {
-        dep.log.aviso(evento, { ...base, codigo_erro: 'limite_indisponivel' });
+        dep.log.aviso(evento, { ...base, codigo_erro: 'reserva_nao_devolvida' });
+      }
+    },
+    /** A credencial foi recusada: a vaga reservada fica; sem ela, conta uma falha. */
+    async registrarFalha(): Promise<void> {
+      if (chave === null || reserva !== null) return;
+      try {
+        await dep.limite.permitir(regra, chave);
+      } catch {
+        indisponivel();
       }
     },
   };

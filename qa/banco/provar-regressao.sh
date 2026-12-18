@@ -143,13 +143,15 @@
 #   mesma função), a senha da conta de convite conclui sem o aceite, sem o
 #   link recente e pela troca do primeiro acesso, e o administrador de
 #   origem manual conclui com o motivo do convite: falham CNV07a a CNV07e,
-#   CNV07g e CNV08a;
+#   CNV07g e CNV08a (desde a spec 0022, sem 20261223100000 também, e
+#   também a CNV10a);
 # - 33 (achado 2): com a reserva de 20261218100300 sem a trava da chave,
 #   a segunda conexão conta sem ver a primeira e não espera: falham
 #   exatamente ENT02a e ENT02b.
 # Provas 34 a 38, correções da reconferência da spec 0019 (seção 5):
 # - 34 (PEND-224): sem 20261218100500, o administrador de origem convite
-#   conclui o bootstrap da instalação: falha só a CNV08a;
+#   conclui o bootstrap da instalação: falha só a CNV08a (desde a spec
+#   0022, sem 20261223100000 também, e também a CNV10a);
 # - 35 (PEND-225): sem 20261218100600, a sessão do convite de 30 dias (e a
 #   sem link) grava o aceite da política: falham CNV09a a CNV09c;
 # - 36 (PEND-218): sem 20261218100700, o login comum de quem já tinha fator,
@@ -340,6 +342,15 @@
 #   (privado.avisar_seguranca_da_conta /* ... */ (, sem pg_depend nem o
 #   texto cru que case): falha só a AVS05c, achada pelo texto sem os
 #   comentários. A AVS05c olha só public, privado e o pg_temp da sessão.
+# Spec 0022 (PEND-219, o IP de quem chama fora da trilha):
+# - 79 (RF-J01): sem 20261223100000, a senha definida volta a gravar o
+#   `p_ip` de quem chama: falha só a CNV10a;
+# - 80 (RF-J02): sem 20261223100100, o login e o acesso negado voltam a
+#   gravar o `p_ip`: falham exatamente CNV10b e CNV10c.
+# A 20261223100000 é a cópia vigente de public.concluir_definicao_de_senha:
+# as Provas 32 e 34, que removem as cópias anteriores, removem também ela e
+# esperam também a CNV10a. A AUT18 deixou de olhar o IP (a Prova 1 roda
+# sem 20261205140000, com a função que grava o `p_ip`).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -995,7 +1006,11 @@ prova31() {
   done
   grep -q "'invite', 'recovery'" "$1/$ACEITE_COM_LINK"
 }
-prova32() { remover "$1" 20261218100100_exige_aceite_na_senha_do_convite.sql 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql; }
+# Spec 0022: a cópia vigente da senha (sem o IP de quem chama) e a dos
+# eventos de acesso. As Provas 32 e 34 removem também a da senha.
+SENHA_SEM_IP="20261223100000_ignora_ip_de_quem_chama_na_senha.sql"
+EVENTOS_SEM_IP="20261223100100_ignora_ip_de_quem_chama_nos_eventos_de_acesso.sql"
+prova32() { remover "$1" 20261218100100_exige_aceite_na_senha_do_convite.sql 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql "$SENHA_SEM_IP"; }
 RESERVA_LIMITE="20261218100300_cria_reserva_atomica_do_limite.sql"
 prova33() {
   local arquivo="$1/$RESERVA_LIMITE"
@@ -1003,7 +1018,7 @@ prova33() {
   ! grep -q 'pg_advisory_xact_lock' "$arquivo" && grep -q 'transaction_isolation' "$arquivo"
 }
 
-prova34() { remover "$1" 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql; }
+prova34() { remover "$1" 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql "$SENHA_SEM_IP"; }
 prova35() { remover "$1" "$ACEITE_COM_LINK"; }
 prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql "$AVISO_CADASTRO"; }
 TETO_FATOR="20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql"
@@ -1313,6 +1328,10 @@ revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from publi
 SQL
   grep -q 'privado.avisar_seguranca_da_conta /\* comentário \*/ (' "$1/29991231235959_sabotagem_chama_aviso_antigo_com_comentario.sql"
 }
+# Spec 0022 (PEND-219): sem a cópia da senha (Prova 79) e sem a dos
+# eventos de acesso (Prova 80).
+prova79() { remover "$1" "$SENHA_SEM_IP"; }
+prova80() { remover "$1" "$EVENTOS_SEM_IP"; }
 prova76() {
   cat >"$1/29991231235959_sabotagem_invoker_para_a_sessao.sql" <<'SQL'
 grant execute on function privado.ip_reservado(inet) to authenticated;
@@ -1338,9 +1357,9 @@ provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
 provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
 provar_sem 30 "sem a janela do aviso de segurança" "AVS01d AVS04a LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c" prova30
 provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
-provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a" prova32
+provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a CNV10a" prova32
 provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
-provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a" prova34
+provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a CNV10a" prova34
 provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
 provar_sem 36 "sem o fator novo no registro do cadastro" "AVS01c AVS02b AVS05c ENT03e ENT03f ENT03g" prova36
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
@@ -1385,3 +1404,5 @@ provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" 
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
 provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
+provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
+provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c" prova80

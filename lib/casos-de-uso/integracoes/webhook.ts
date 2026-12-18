@@ -5,6 +5,10 @@
  * transação que autenticou (REV-008), então não há fila entre o recebimento
  * e o processamento.
  *
+ * Antes de tudo, a vaga do IP no bloqueio por falhas de credencial (spec
+ * 0022, RF-J06 a RF-J08; `criarBloqueioPorFalhas`): sem vaga, 429; a vaga
+ * volta na primeira transação autenticada e fica no 401.
+ *
  * Três transações, cada uma autenticando de novo:
  * 1. limite do identificador e gravação da entrega em `entregas_recebidas`
  *    (corpo até 64 KB; acima, só o tamanho), estado `processando`;
@@ -19,7 +23,6 @@
  * ocorrências).
  */
 import { LIMITES } from '@/lib/dominio/autenticacao';
-import { IP_DESCONHECIDO } from '@/lib/seguranca/ip';
 import { identificadorValido, tokenValido } from '@/lib/dominio/integracoes/credenciais';
 import { ERRO_MUITOS_ALERTAS, mapearEntrega } from '@/lib/dominio/integracoes/mapeador';
 import { MAPEAMENTO_ALERTMANAGER } from '@/lib/dominio/integracoes/predefinicoes';
@@ -71,12 +74,13 @@ export async function receberEntrega(dep: DependenciasDaIntegracao, p: PedidoDoW
   if (p.corpo.tipo === 'tipo_de_conteudo') return terminar(problema('tipo_de_conteudo', p.idCorrelacao));
   const corpo = p.corpo;
 
-  const falhas = criarBloqueioPorFalhas(dep, EVENTO, base);
-  const chaveDoIp = p.ip ?? IP_DESCONHECIDO;
-  if (await falhas.bloqueado(chaveDoIp)) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
+  // Spec 0022 (RF-J06 a RF-J08): uma vaga do IP por requisição, reservada
+  // antes da credencial e devolvida na primeira transação autenticada.
+  const falhas = criarBloqueioPorFalhas(dep, EVENTO, base, p.ip);
+  if (!(await falhas.reservar())) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
   const token = p.credencialNaQuery ? null : tokenDo(p);
   const recusar = async () => {
-    await falhas.registrarFalha(chaveDoIp);
+    await falhas.registrarFalha();
     return terminar(problema('nao_autenticado', p.idCorrelacao));
   };
   if (!identificadorValido(p.identificador) || !tokenValido(token)) return recusar();
@@ -84,6 +88,7 @@ export async function receberEntrega(dep: DependenciasDaIntegracao, p: PedidoDoW
   let gravada: Extract<Registro, { tipo: 'gravada' }>;
   try {
     const r1 = await dep.repo.comTokenWebhook(p.identificador, token, p.ip, async (tx): Promise<Registro> => {
+      await falhas.liberar();
       const cfg = await tx.configuracao();
       origemId = cfg?.origem_id;
       if (!(await cabeNoLimite(dep, LIMITES.webhook, p.identificador, EVENTO, { ...base, origem_id: origemId }))) {
@@ -103,6 +108,7 @@ export async function receberEntrega(dep: DependenciasDaIntegracao, p: PedidoDoW
     if (r1.valor.tipo === 'resposta') return terminar(r1.valor.resposta);
     gravada = r1.valor;
   } catch (erro) {
+    await falhas.liberar();
     return falhaInterna(dep, base, origemId, erro, p.idCorrelacao);
   }
 

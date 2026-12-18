@@ -5,7 +5,9 @@
 -- primeiro administrador só do provisionamento e o IP do aceite nulo,
 -- CNV03c e CNV04b) e da reconferência (20261218100500: o bootstrap só pela
 -- origem `seed`, CNV08; 20261218100600: o aceite só com o link recente,
--- CNV09). Roda depois de contas.sql e antes de saida.sql,
+-- CNV09) e da spec 0022 (20261223100000 e 20261223100100: o IP de quem
+-- chama fora da trilha da senha e dos eventos de acesso, CNV10). Roda
+-- depois de contas.sql e antes de saida.sql,
 -- só no modo de migrações e só se a migração existe. Fixtures próprias, com
 -- o prefixo c1900000 nos UUIDs; os e-mails são montados com chr(64) (sem
 -- arroba literal no arquivo). O estado do bootstrap da instalação é guardado
@@ -269,6 +271,61 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('CNV09c nenhuma linha de aceite da sessão sem o link recente',
   (select count(*) = 0 from public.auditoria a where a.acao = 'politica_aceita' and a.registro_id = :'sen5'));
+
+-- ---------------------------------------------------------------------
+-- CNV10: o IP de quem chama não vai à trilha (spec 0022, RF-J01 e RF-J02,
+-- PEND-219; migrações 20261223100000 e 20261223100100). Cada chamada manda
+-- um `p_ip` preenchido; a linha precisa existir e ter `ip` nulo (sem a
+-- linha, a verificação passaria no vazio). Fixtures próprias (0e a 10). A
+-- Prova 79 remove 20261223100000 e espera só a CNV10a (as Provas 32 e 34
+-- também a removem e também a esperam); a Prova 80 remove 20261223100100 e
+-- espera CNV10b e CNV10c.
+-- ---------------------------------------------------------------------
+\set ipsen 'c1900000-0000-0000-0000-00000000000e'
+\set ipadm 'c1900000-0000-0000-0000-00000000000f'
+\set ipsol 'c1900000-0000-0000-0000-000000000010'
+insert into auth.users (id, email)
+select u::uuid, 'cnv' || right(u, 2) || chr(64) || 'exemplo.invalid' from unnest(array[:'ipsen', :'ipadm', :'ipsol']) u;
+insert into public.perfis (id, nome, email, origem)
+select u::uuid, 'Pessoa IP ' || right(u, 2), 'cnv' || right(u, 2) || chr(64) || 'exemplo.invalid', 'manual'
+  from unnest(array[:'ipsen', :'ipadm', :'ipsol']) u;
+insert into public.papeis_usuario (usuario_id, papel) values (:'ipadm', 'administrador');
+-- A senha trocada no Auth (sem troca pendente, sem resumo guardado: a recuperação conclui).
+update auth.users set encrypted_password = 'hash-cnv10-' || right(id::text, 2) where id = :'ipsen'; -- scan-secrets:allow (fixture fictícia)
+
+select pg_temp.pelo_link(:'ipsen', 'recovery', 10);
+set role authenticated;
+select set_config('cnv.ipsen', public.concluir_definicao_de_senha('recuperacao', '198.51.100.23'::inet, null)::text, false);
+reset role;
+select pg_temp.pelo_link(:'ipadm', 'password', 5);
+set role authenticated;
+select set_config('cnv.ipadm', public.registrar_evento_de_acesso('login', '198.51.100.23'::inet, null)::text, false);
+reset role;
+select teste.como(:'ipsol', 'aal1');
+set role authenticated;
+select set_config('cnv.ipsol', public.registrar_evento_de_acesso('acesso_negado_administracao', '198.51.100.23'::inet, null)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('CNV10a senha definida com p_ip preenchido: a linha existe e o IP é nulo',
+  current_setting('cnv.ipsen') = 'false'
+  and (select count(*) = 1 and bool_and(a.ip is null) from public.auditoria a
+        where a.ator_id = :'ipsen' and a.operacao = 'ACAO' and a.acao = 'senha_definida'),
+  (select string_agg(coalesce(host(a.ip), 'nulo'), ',') from public.auditoria a where a.ator_id = :'ipsen' and a.acao = 'senha_definida'));
+select teste.ok('CNV10b login com p_ip preenchido: a linha existe e o IP é nulo',
+  current_setting('cnv.ipadm') = 'true'
+  and (select count(*) = 1 and bool_and(a.ip is null) from public.auditoria a
+        where a.ator_id = :'ipadm' and a.operacao = 'ACAO' and a.acao = 'login'),
+  (select string_agg(coalesce(host(a.ip), 'nulo'), ',') from public.auditoria a where a.ator_id = :'ipadm' and a.acao = 'login'));
+select teste.ok('CNV10c acesso negado com p_ip preenchido: a linha existe e o IP é nulo',
+  current_setting('cnv.ipsol') = 'true'
+  and (select count(*) = 1 and bool_and(a.ip is null) from public.auditoria a
+        where a.ator_id = :'ipsol' and a.operacao = 'ACAO' and a.acao = 'acesso_negado_administracao'),
+  (select string_agg(coalesce(host(a.ip), 'nulo'), ',') from public.auditoria a where a.ator_id = :'ipsol' and a.acao = 'acesso_negado_administracao'));
+select teste.ok('CNV10d as duas RPCs mantêm a assinatura com p_ip (R10)',
+  (select proargnames from pg_proc where oid = 'public.concluir_definicao_de_senha(text, inet, uuid)'::regprocedure)
+    = array['p_motivo', 'p_ip', 'p_id_correlacao']
+  and (select proargnames from pg_proc where oid = 'public.registrar_evento_de_acesso(text, inet, uuid)'::regprocedure)
+    = array['p_acao', 'p_ip', 'p_id_correlacao']);
 
 -- Devolve o bootstrap como estava.
 update public.instalacao set bootstrap_concluido_em = nullif(current_setting('cnv.bootstrap'), '')::timestamptz;

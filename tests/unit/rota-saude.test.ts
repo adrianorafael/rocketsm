@@ -75,7 +75,7 @@ describe('limite de taxa de /api/saude (CTRL-009, SD-087)', () => {
   test('acima de 300 em 5 minutos: 429, Retry-After 300, sem consultar o banco (CT-A29)', async () => {
     limite = { permitir: async () => false };
     resposta = { data: null, error: { message: 'não deveria ser lido' } };
-    const r = await GET(pedido());
+    const r = await GET(pedido({ 'x-vercel-forwarded-for': '203.0.113.7' }));
     expect(r.status).toBe(429);
     expect(await r.text()).toBe('{"estado":"limite"}');
     expect(r.headers.get('retry-after')).toBe('300');
@@ -90,10 +90,25 @@ describe('limite de taxa de /api/saude (CTRL-009, SD-087)', () => {
     };
     resposta = { data: [{ banco_ok: true }], error: null };
     saidaDeLog.length = 0;
-    const r = await GET(pedido());
+    const r = await GET(pedido({ 'x-vercel-forwarded-for': '203.0.113.7' }));
     expect(r.status).toBe(200);
     expect(saidaDeLog.join('\n')).toContain('saude.limite_indisponivel');
     expect(saidaDeLog.join('\n')).not.toContain('ECONNREFUSED');
+    limite = { permitir: async () => true };
+  });
+
+  test('CT-J03 IPv6 conta pelo /64; sem IP, nenhum balde comum, só o log (spec 0022, RF-J04)', async () => {
+    limite = { permitir: async () => false };
+    resposta = { data: [{ banco_ok: true }], error: null };
+    pedidosDeLimite.length = 0;
+    expect((await GET(pedido({ 'x-vercel-forwarded-for': '2001:db8:0:1::5' }))).status).toBe(429);
+    expect((await GET(pedido({ 'x-vercel-forwarded-for': '2001:DB8:0:1:ffff:ffff:ffff:ffff' }))).status).toBe(429);
+    expect(pedidosDeLimite).toEqual(['saude_ip:2001:db8:0:1::/64', 'saude_ip:2001:db8:0:1::/64']);
+    saidaDeLog.length = 0;
+    const r = await GET(pedido());
+    expect(r.status).toBe(200);
+    expect(pedidosDeLimite).toHaveLength(2);
+    expect(saidaDeLog.join('\n')).toContain('saude.ip_desconhecido');
     limite = { permitir: async () => true };
   });
 });

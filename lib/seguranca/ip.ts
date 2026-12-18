@@ -12,6 +12,11 @@
  * de outra pessoa (bloqueio direcionado). O limite por IP só vale como
  * proteção na Vercel (spec 0003, "a verificar" no preview; revisão da spec
  * 0019, achado 3); o limite por e-mail e o do segundo fator não dependem dele.
+ *
+ * Sem IP conhecido (null), nenhum limite por IP se aplica e quem chama
+ * registra o fato no log (`ip_desconhecido`): o antigo balde comum
+ * `desconhecido` deixava qualquer um bloquear todos (spec 0022, RF-J04 e
+ * RF-J09; PEND-220). Toda chave de limite por IP sai de `chaveDoIp`.
  */
 import { isIP } from 'node:net';
 
@@ -33,9 +38,6 @@ export function ipDoCliente(cabecalhos: LeitorDeCabecalhos): string | null {
   }
   return null;
 }
-
-/** Valor usado na chave de limite quando o IP não veio: todos dividem o mesmo balde. */
-export const IP_DESCONHECIDO = 'desconhecido';
 
 /**
  * Chave do limite por IP (revisão da spec 0019, achado 3): o IPv4 inteiro;

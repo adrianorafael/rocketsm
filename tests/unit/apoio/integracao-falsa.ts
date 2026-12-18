@@ -145,7 +145,14 @@ export function criarIntegracaoFalsa() {
     },
   };
 
+  // Linhas gravadas por chave, como public.eventos_limite. `permitir` grava
+  // toda tentativa; `reservar` conta e grava no mesmo passo (atômico, como
+  // privado.reservar_tentativa_de_limite) e só grava a que cabe; `devolver`
+  // apaga a reserva (spec 0022).
   const contagem = new Map<string, number>();
+  const reservas = new Map<string, string>();
+  const devolucoes: string[] = [];
+  let proximaReserva = 1;
   const logs: Array<[string, string, Record<string, unknown> | undefined]> = [];
   const limite = { lancar: false, cheio: new Set<string>() };
   const dep: DependenciasDaIntegracao = {
@@ -158,9 +165,23 @@ export function criarIntegracaoFalsa() {
         contagem.set(k, n);
         return !limite.cheio.has(regra.prefixo) && n <= regra.maximo;
       },
-      bloqueado: async (regra, valor) => {
+      reservar: async (regra, valor) => {
         if (limite.lancar) throw new Error('banco fora');
-        return (contagem.get(`${regra.prefixo}:${valor}`) ?? 0) >= regra.maximo;
+        const k = `${regra.prefixo}:${valor}`;
+        const n = contagem.get(k) ?? 0;
+        if (limite.cheio.has(regra.prefixo) || n >= regra.maximo) return { cabe: false, reserva: null };
+        contagem.set(k, n + 1);
+        const id = String(proximaReserva++);
+        reservas.set(id, k);
+        return { cabe: true, reserva: id };
+      },
+      devolver: async (regra, valor, reserva) => {
+        if (limite.lancar) throw new Error('banco fora');
+        const k = `${regra.prefixo}:${valor}`;
+        if (reservas.get(reserva) !== k) return;
+        reservas.delete(reserva);
+        devolucoes.push(k);
+        contagem.set(k, (contagem.get(k) ?? 1) - 1);
       },
     },
     log: {
@@ -168,5 +189,5 @@ export function criarIntegracaoFalsa() {
       erro: (e, c) => logs.push(['erro', e, c]),
     },
   };
-  return { dep, origens, incidentes, notas, idempotencia, entregas, eventos, alertas, auth, falhas, contagem, logs, limite };
+  return { dep, origens, incidentes, notas, idempotencia, entregas, eventos, alertas, auth, falhas, contagem, reservas, devolucoes, logs, limite };
 }
