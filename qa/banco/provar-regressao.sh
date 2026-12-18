@@ -267,6 +267,9 @@
 #   reenvio adia o e-mail: falha só a AVS04a;
 # - 66: sem a janela, toda chamada manda e-mail: falham ENT06c, LIM17a e
 #   LIM17b.
+# - 67 e 68 (PEND-308): public.ler_modo_de_cadastro (20261222100500) sem a
+#   guarda do papel, o agente e a auditora leem (falha só a TAD20b); sem a do
+#   MFA, o administrador em aal1 com MFA exigido lê (só a TAD20c).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1123,6 +1126,18 @@ prova66() {
   ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where true$' "$arquivo"
 }
 
+# 0.20.3 (PEND-308): a leitura do modo de cadastro sem a guarda do papel
+# (Prova 67) e sem a do MFA (68).
+MODO_DE_CADASTRO="20261222100500_cria_leitura_do_modo_de_cadastro.sql"
+prova67() {
+  sem_guarda "$1" "s/^     or not privado.tem_papel('administrador') then$/     then/" \
+    "tem_papel('administrador')" 'or not privado.mfa_satisfeito()' "$MODO_DE_CADASTRO"
+}
+prova68() {
+  sem_guarda "$1" '/^     or not privado.mfa_satisfeito()$/d' \
+    'mfa_satisfeito' "or not privado.tem_papel('administrador') then" "$MODO_DE_CADASTRO"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1169,3 +1184,5 @@ provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63
 provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a PRV09i" prova64
 provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a" prova65
 provar_sem 66 "sem a janela do aviso por tipo" "ENT06c LIM17a LIM17b" prova66
+provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
+provar_sem 68 "sem a guarda de MFA na leitura do modo de cadastro" "TAD20c" prova68

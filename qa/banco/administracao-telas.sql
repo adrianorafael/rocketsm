@@ -1302,3 +1302,49 @@ select teste.ok('TAD19a a mesma marca avisada em dois fusos dá o mesmo id_event
   and (select count(*) from public.notificacoes_app where destinatario_id = :'t19') = 1,
   current_setting('tad.r1') || ' ' || current_setting('tad.r2') || ' ' || pg_temp.emails(:'t19', 'senha_trocada')::text);
 update privado.senhas_trocadas set avisado_em = trocada_em where usuario_id = :'t19';
+
+-- ---------------------------------------------------------------------
+-- TAD20 (0.20.3, PEND-308): public.ler_modo_de_cadastro, só para o
+-- administrador ativo com o MFA satisfeito (20261222100500). A Prova 67
+-- tira a guarda do papel (falha só a TAD20b) e a 68 a do MFA (só a TAD20c).
+-- ---------------------------------------------------------------------
+select set_config('tad.convites', (select coalesce(convites_ativos, false)::text from public.instalacao limit 1), false);
+update public.instalacao set convites_ativos = false;
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+select set_config('tad.m1', public.ler_modo_de_cadastro()::text, false);
+reset role;
+update public.instalacao set convites_ativos = true;
+set role authenticated;
+select teste.como(:'adm', 'aal1');
+select set_config('tad.m2', public.ler_modo_de_cadastro()::text, false);
+select teste.como(:'ag', 'aal2');
+select set_config('tad.m3', teste.estado('select public.ler_modo_de_cadastro()'), false);
+select teste.como(:'aud', 'aal2');
+select set_config('tad.m4', teste.estado('select public.ler_modo_de_cadastro()'), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('tad.mfa_papeis', (select coalesce(mfa_obrigatorio_papeis, '{}')::text from public.instalacao limit 1), false);
+update public.instalacao set mfa_obrigatorio_papeis = array['administrador'];
+set role authenticated;
+select teste.como(:'adm', 'aal1');
+select set_config('tad.m5', teste.estado('select public.ler_modo_de_cadastro()'), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('tad.mfa_papeis')::text[],
+                             convites_ativos = current_setting('tad.convites')::boolean;
+select teste.ok('TAD20a o administrador lê o modo de cadastro da instalação, nos dois valores',
+  current_setting('tad.m1')::jsonb = '{"convites_ativos": false}'::jsonb
+  and current_setting('tad.m2')::jsonb = '{"convites_ativos": true}'::jsonb,
+  current_setting('tad.m1') || ' ' || current_setting('tad.m2'));
+select teste.ok('TAD20b o agente e a auditora não leem',
+  current_setting('tad.m3') = '42501' and current_setting('tad.m4') = '42501',
+  current_setting('tad.m3') || ' ' || current_setting('tad.m4'));
+select teste.ok('TAD20c o administrador em aal1 com MFA exigido não lê',
+  current_setting('tad.m5') = '42501', current_setting('tad.m5'));
+select teste.ok('TAD20d só authenticated executa, e a coluna continua fora do select da sessão',
+  has_function_privilege('authenticated', 'public.ler_modo_de_cadastro()', 'execute')
+  and not has_function_privilege('anon', 'public.ler_modo_de_cadastro()', 'execute')
+  and not has_function_privilege('service_role', 'public.ler_modo_de_cadastro()', 'execute')
+  and not has_column_privilege('authenticated', 'public.instalacao', 'convites_ativos', 'select')
+  and not has_column_privilege('anon', 'public.instalacao', 'convites_ativos', 'select'));
