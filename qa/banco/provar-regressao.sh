@@ -270,6 +270,14 @@
 # - 67 e 68 (PEND-308): public.ler_modo_de_cadastro (20261222100500) sem a
 #   guarda do papel, o agente e a auditora leem (falha só a TAD20b); sem a do
 #   MFA, o administrador em aal1 com MFA exigido lê (só a TAD20c).
+# Spec 0020, seção 17 (PEND-289 e PEND-264):
+# - 47 e 48 removem a 20261219100500, que cria a função do aviso do
+#   desbloqueio: falha também a PRV12a (a função não existe);
+# - 49: sem o for update, a segunda conexão não espera a trava, e a PRV11a
+#   falha também por não ver a espera em pg_stat_activity;
+# - 69: a 20261219100500 com grant a public no lugar do revoke da função do
+#   aviso do desbloqueio: a sessão e a Data API a executariam; falham
+#   PRV12a, PRV12b e PRV12c.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1137,6 +1145,13 @@ prova68() {
   sem_guarda "$1" '/^     or not privado.mfa_satisfeito()$/d' \
     'mfa_satisfeito' "or not privado.tem_papel('administrador') then" "$MODO_DE_CADASTRO"
 }
+prova69() {
+  sed -i '/^revoke execute on function privado.avisar_desbloqueio_do_segundo_fator(uuid, text, text)$/{s/^revoke/grant/;n;s/^  from public, anon, authenticated, service_role;$/  to public;/}' \
+    "$1/$DESBLOQUEIO_AVISADO"
+  grep -q '^grant execute on function privado.avisar_desbloqueio_do_segundo_fator(uuid, text, text)$' "$1/$DESBLOQUEIO_AVISADO" \
+    && ! grep -q 'revoke execute on function privado.avisar_desbloqueio_do_segundo_fator' "$1/$DESBLOQUEIO_AVISADO" \
+    && grep -q '^  to public;$' "$1/$DESBLOQUEIO_AVISADO"
+}
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
@@ -1164,8 +1179,8 @@ provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" pro
 provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01e PRV02h PRV02i PRV02j PRV02k" prova44
 provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
 provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
-provar_sem 47 "sem o aviso do desbloqueio pelo operador" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09g PRV09h PRV09i TAD09b" prova47
-provar_sem 48 "sem o aviso próprio do desbloqueio" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09h PRV09i TAD09b" prova48
+provar_sem 47 "sem o aviso do desbloqueio pelo operador" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09g PRV09h PRV09i PRV12a TAD09b" prova47
+provar_sem 48 "sem o aviso próprio do desbloqueio" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09h PRV09i PRV12a TAD09b" prova48
 provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" prova49
 provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
@@ -1186,3 +1201,4 @@ provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a" prova65
 provar_sem 66 "sem a janela do aviso por tipo" "ENT06c LIM17a LIM17b" prova66
 provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
 provar_sem 68 "sem a guarda de MFA na leitura do modo de cadastro" "TAD20c" prova68
+provar_sem 69 "com o aviso do desbloqueio executável pela sessão" "PRV12a PRV12b PRV12c" prova69

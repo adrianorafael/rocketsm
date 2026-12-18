@@ -20,15 +20,22 @@
  *      `NEXT_PUBLIC_SUPABASE_URL` (`<ref>.supabase.co`) e do host da URL do
  *      Postgres (`db.<ref>.supabase.co`) ou do usuário do pooler
  *      (`<papel>.<ref>`). As duas formas estão a verificar num projeto
- *      (PEND-235): fora delas (banco local, domínio próprio), "a verificar",
- *      nunca recusa.
+ *      (PEND-235): fora delas (banco local, domínio próprio), "a verificar"
+ *      nesta comparação; o portão do item 3 decide.
  *
  *   3. O projeto confirmado pelo operador (`--projeto`, 0.19.2, R0020-15,
  *      PEND-260): `projetoDaUrl` dá o ref (ou, fora do Supabase hospedado,
- *      o host) que ele precisa digitar.
+ *      o host) que ele precisa digitar. Desde a seção 17 da spec 0020
+ *      (R0020-18, PEND-286), `portaoDoProjeto` amarra também a URL do
+ *      Postgres: o ref dela precisa ser o do `--projeto`, e fora das formas
+ *      conhecidas o operador confirma o host dela em `--postgres`; sem isso,
+ *      recusa (não há mais "a verificar" que deixe seguir).
  *   4. A guarda de execução direta (`execucaoDireta`, 0.19.2, PEND-255):
- *      `import.meta.main` que não é booleano (Node anterior ao 22.18)
- *      recusa em vez de sair com 0 sem fazer nada.
+ *      `import.meta.main` que não é booleano (Node anterior ao 22.18, ou
+ *      23 e 24.0 a 24.1) recusa em vez de sair com 0 sem fazer nada.
+ *   5. As variáveis `PG*` que o postgres.js usa para completar a URL
+ *      (`VARIAVEIS_DO_POSTGRES_JS`, R0020-19, PEND-287) entram na lista de
+ *      `divergenciasDoAmbiente` dos dois scripts.
  *
  * Nada aqui devolve valor de variável, host do Postgres, usuário ou senha:
  * só nomes e o resultado da comparação.
@@ -133,8 +140,22 @@ export function execucaoDireta(main: unknown): 'sim' | 'nao' | 'sem_suporte' {
   return main ? 'sim' : 'nao';
 }
 
-/** A linha do terminal quando o Node não tem `import.meta.main`. */
-export const NODE_SEM_SUPORTE = 'Node sem import.meta.main: use o Node 22.18 ou mais novo (engines do package.json). Nada foi feito.';
+/**
+ * A linha do terminal quando o Node não tem `import.meta.main` (entrou no
+ * v22.18.0 e no v24.2.0: nodejs.org/api/esm.html, conferido em 2026-12-18;
+ * no 23 e no 24.0 e 24.1 é `undefined`).
+ */
+export const NODE_SEM_SUPORTE = 'Node sem import.meta.main: use o Node 22.18 ou mais novo da linha 22, ou o 24.2 ou mais novo (engines do package.json). Nada foi feito.';
+
+/**
+ * Variáveis que o postgres.js 3.4.10 lê para completar a URL do Postgres
+ * (`node_modules/postgres/src/index.js`, `parseOptions`; conferida por
+ * tests/unit/provisionamento-ambiente.test.ts). Com algum `--env-file`
+ * lido, a que vem só do shell é recusada como as demais (R0020-19).
+ */
+export const VARIAVEIS_DO_POSTGRES_JS = [
+  'PGHOST', 'PGPORT', 'PGUSER', 'PGUSERNAME', 'PGPASSWORD', 'PGDATABASE', 'PGAPPNAME', 'PGTARGETSESSIONATTRS', // scan-secrets:allow (nomes de variável, sem valor)
+] as const;
 
 /** O ref do projeto no host da API do Supabase (`<ref>.supabase.co`), ou null. */
 export function refDoSupabase(url: string): string | null {
@@ -160,8 +181,12 @@ export function refDoPostgres(url: string): string | null {
   }
 }
 
-/** Resultado da comparação do projeto do Auth com o do Postgres. */
-export type ProjetoDoPostgres = 'mesmo' | 'diferente' | 'a_verificar';
+/**
+ * Resultado da comparação do projeto do Auth com o do Postgres.
+ * 'host_confirmado': fora das formas do Supabase, o host confirmado pelo
+ * operador em `--postgres` (seção 17 da spec 0020).
+ */
+export type ProjetoDoPostgres = 'mesmo' | 'diferente' | 'a_verificar' | 'host_confirmado';
 
 /**
  * Compara o ref do projeto da API do Supabase com o da URL do Postgres.
@@ -179,5 +204,89 @@ export function projetoDoPostgres(supabaseUrl: string, postgresUrl: string): Pro
 export function linhaDoPostgres(r: ProjetoDoPostgres, variavel: string): string {
   if (r === 'mesmo') return `Postgres (${variavel}): mesmo projeto da NEXT_PUBLIC_SUPABASE_URL (ref conferido).`;
   if (r === 'diferente') return `Postgres (${variavel}): projeto DIFERENTE da NEXT_PUBLIC_SUPABASE_URL.`;
+  if (r === 'host_confirmado') return `Postgres (${variavel}): host confirmado por --postgres (fora do formato do Supabase, sem ref para conferir).`;
   return `Postgres (${variavel}): a verificar se é o mesmo projeto da NEXT_PUBLIC_SUPABASE_URL (host fora do formato do Supabase).`;
+}
+
+/** O que o operador confirmou na linha de comando (seção 17 da spec 0020). */
+export type ConfirmacaoDoProjeto = { projeto: string | null; postgres: string | null };
+
+/**
+ * Lê `--projeto` e `--postgres` dos argumentos, normalizados (sem espaço,
+ * em minúsculas). Argumento que não é dos dois vai para `outros`.
+ *
+ * @param argumentos - process.argv sem os dois primeiros.
+ */
+export function lerConfirmacao(argumentos: readonly string[]): { confirmacao: ConfirmacaoDoProjeto; outros: string[]; problemas: string[] } {
+  const confirmacao: ConfirmacaoDoProjeto = { projeto: null, postgres: null };
+  const outros: string[] = [];
+  const problemas: string[] = [];
+  for (let i = 0; i < argumentos.length; i++) {
+    const a = argumentos[i]!;
+    if (a === '--projeto' || a === '--postgres') {
+      const valor = argumentos[i + 1];
+      if (!valor || valor.startsWith('--')) {
+        // O argumento seguinte, se for outra opção, não é engolido.
+        problemas.push(a === '--projeto' ? '--projeto precisa do ref do projeto' : '--postgres precisa do host da URL do Postgres');
+      } else {
+        confirmacao[a === '--projeto' ? 'projeto' : 'postgres'] = valor.trim().toLowerCase();
+        i++;
+      }
+    } else {
+      outros.push(a);
+    }
+  }
+  return { confirmacao, outros, problemas };
+}
+
+/**
+ * O host da URL do Postgres como o operador o confirma em `--postgres`: o
+ * `host` do WHATWG URL (com a porta quando a URL tem), em minúsculas.
+ */
+export function hostDoPostgres(postgresUrl: string): string | null {
+  try {
+    return new URL(postgresUrl).host.toLowerCase() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O portão do projeto (R0020-15 e R0020-18): `--projeto` igual ao projeto da
+ * `NEXT_PUBLIC_SUPABASE_URL` e a URL do Postgres amarrada a ele, pelo ref
+ * (`db.<ref>.supabase.co` ou usuário `<papel>.<ref>`) ou, fora dessas
+ * formas, pelo host confirmado em `--postgres`. Nenhuma recusa mostra o
+ * valor esperado: copiar da mensagem desfaria o portão.
+ *
+ * @param c - O que o operador confirmou.
+ * @param supabaseUrl - NEXT_PUBLIC_SUPABASE_URL (já validada).
+ * @param postgresUrl - A URL do Postgres que o script vai usar (já validada).
+ * @param variavel - O nome dela, para a mensagem.
+ * @param arquivo - O arquivo do operador, para a mensagem (`seed.env`, `conferir.env`).
+ */
+export function portaoDoProjeto(
+  c: ConfirmacaoDoProjeto, supabaseUrl: string, postgresUrl: string, variavel: string, arquivo: string,
+): { ok: true; projeto: ProjetoDoPostgres } | { ok: false; problemas: string[] } {
+  const problemas: string[] = [];
+  const projetoOk = c.projeto !== null && c.projeto === projetoDaUrl(supabaseUrl);
+  if (c.projeto === null) {
+    problemas.push(`--projeto <ref> é obrigatório: o ref do projeto do Supabase tirado do inventário da instalação (fora do Supabase hospedado, o host da NEXT_PUBLIC_SUPABASE_URL); docs/provisionamento.md`);
+  } else if (c.projeto !== projetoDaUrl(supabaseUrl)) {
+    problemas.push(`--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o ${arquivo} contra o inventário da instalação`);
+  }
+  const refPg = refDoPostgres(postgresUrl);
+  const refAuth = refDoSupabase(supabaseUrl);
+  if (refPg !== null) {
+    if (refAuth !== null && refAuth !== refPg) {
+      problemas.push(`NEXT_PUBLIC_SUPABASE_URL e ${variavel} são de projetos diferentes do Supabase (ref diferente)`);
+    } else if (projetoOk && c.projeto !== refPg) {
+      problemas.push(`${variavel} não é do projeto de --projeto (ref diferente): confira o ${arquivo} contra o inventário da instalação`);
+    }
+  } else if (c.postgres === null) {
+    problemas.push(`${variavel} está fora das formas do Supabase (db.<ref>.supabase.co ou usuário <papel>.<ref>), e o ref não amarra o projeto: confirme o host dela pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md`);
+  } else if (c.postgres !== hostDoPostgres(postgresUrl)) {
+    problemas.push(`--postgres não é o host da ${variavel}: confira o ${arquivo} contra o inventário da instalação (o host com a porta, como está na URL)`);
+  }
+  if (problemas.length > 0) return { ok: false, problemas };
+  return { ok: true, projeto: refPg !== null ? 'mesmo' : 'host_confirmado' };
 }
