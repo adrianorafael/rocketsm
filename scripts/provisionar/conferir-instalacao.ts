@@ -179,6 +179,11 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
     }
     // PEND-262: row_security_active pelo OID (sem resolver nome) diz se a RLS
     // vale para o papel; valendo, a leitura sairia vazia e não é feita.
+    // PEND-335: o ensaio do banco (qa/banco/rodar.sh) extrai esta consulta
+    // da linha `const [leitura] = await tx` (com a crase) até o primeiro
+    // fim de linha em crase e ponto e vírgula, e a roda com sete papéis
+    // (PRV13 de qa/banco/provisionamento.sql; a Prova 72 troca o bool_or da
+    // linha do sujeito). Mantenha a forma e nenhuma interpolação nela.
     const [leitura] = await tx`
       select count(*) = 3 and coalesce(bool_and(has_table_privilege(current_user, c.oid, 'select')), false) as pode,
              coalesce(bool_or(pg_catalog.row_security_active(c.oid)), false) as sujeito

@@ -16,6 +16,10 @@
 -- seguintes vão num bloco que desfaz (MUD13): com a guarda sabotada pelas
 -- Provas 39 a 42, só a verificação do ataque falha.
 --
+-- Revisão da 0.20.4 (não lançado): PRV12d (lista fechada das security definer
+-- de privado executáveis por authenticated, PEND-337, Provas 69 e 73),
+-- PRV13 (a consulta da leitura sob RLS do script de conferência, PEND-335,
+-- Prova 72) e a PRV11a com o bloqueador conferido (PEND-338).
 -- 0.20.3: PRV09i (o texto fixo do aviso do desbloqueio pelo operador,
 -- PEND-296; Provas 47, 48 e 64).
 -- 0.19.2: PRV09h (o aviso do desbloqueio pelo operador com texto e janela
@@ -226,6 +230,129 @@ select teste.ok('PRV12c nada de privado executável por anon ou service_role for
   (select string_agg(r || ':' || p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
           unnest(array['anon', 'service_role']) r
     where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')));
+-- PRV12d (PEND-337, R0204-05): o mesmo para authenticated, só das funções
+-- security definer (as invoker rodam com o privilégio de quem chama). A
+-- lista fechada tem as 49 de hoje, por nome e tipos dos argumentos
+-- (oidvectortypes, sem nomes de parâmetro nem search_path): função security
+-- definer nova de privado executável pela sessão exige a linha aqui no mesmo
+-- commit. Só num sentido (nada fora da lista, com alguma dentro): as provas
+-- que removem migrações tiram funções da lista sem derrubar a verificação.
+-- A Prova 73 concede privado.cortar_sessoes(uuid) a authenticated numa
+-- migração a mais; a 69, a função do aviso do desbloqueio a public.
+select set_config('prv.definer_da_sessao', coalesce((
+  select string_agg(p.proname || '(' || oidvectortypes(p.proargtypes) || ')', ';' order by p.proname)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'privado' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
+     and p.proname || '(' || oidvectortypes(p.proargtypes) || ')' not in (
+         'acessos_atribuidos(text)', 'alcanca_portal(bigint)', 'artigo_alcanca_portal(bigint)',
+         'artigo_do_lote(bigint)', 'artigo_erro_conhecido(bigint, bigint)', 'artigo_vitrine_anonima(bigint)',
+         'atende_sctask_do_ritm(bigint)', 'atende_tarefa_filha(bigint)', 'cancelar_filhas_abertas(bigint)',
+         'conflitos_mudanca(bigint)', 'coordena_grupo(bigint)', 'dias_confirmacao_incidente()', 'eh_atendente()',
+         'eh_delegado_de(uuid)', 'eh_membro_do_grupo(bigint)', 'envolvido_no_registro(bigint, uuid)',
+         'estado_terminal(text, text)', 'grupo_do_lote(bigint)', 'incidentes_do_problema(bigint)',
+         'inicio_da_sessao()', 'item_vitrine_anonima(bigint)', 'le_bastidores_artigo(bigint)', 'meus_grupos()',
+         'meus_grupos_diretos()', 'mfa_satisfeito()', 'motivo_cancelamento_valido(bigint, text, text, text)',
+         'motivo_incidente_pendente(bigint)', 'nivel_grupo_tipo(bigint, text)', 'papeis_atuais()',
+         'passa_trava_sensivel(bigint)', 'perfil_demo_isolado()', 'perfil_do_lote(uuid)',
+         'pessoa_no_grupo(bigint, uuid)', 'pode_atender_tarefa(bigint)', 'pode_escrever_interno(bigint)',
+         'pode_ler_artigo_interno(bigint)', 'pode_ler_interno(bigint)', 'pode_ver_item(bigint)',
+         'pode_ver_tarefa(bigint)', 'portal_do_lote(bigint)', 'prioridade_matriz(text, text)',
+         'situacao_artigo_no_portal(bigint, text)', 'sugerir_resolucao_incidente(bigint, bigint)',
+         'tarefa_do_lote(bigint)', 'tarefa_sensivel(bigint)', 'tem_papel(text)', 'tipo_tarefa(bigint)',
+         'tipos_ler_todos()', 'usuario_ativo()'
+  )), ''), false);
+select teste.ok('PRV12d nada de privado security definer executável por authenticated fora da lista fechada',
+  current_setting('prv.definer_da_sessao') = ''
+  and (select count(*) > 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'privado' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')),
+  'fora da lista: ' || current_setting('prv.definer_da_sessao'));
+
+-- ---------------------------------------------------------------------
+-- PRV13 (PEND-335, R0204-03): a consulta da leitura sob RLS de lerFatos
+-- (scripts/provisionar/conferir-instalacao.ts), a MESMA do script: o
+-- rodar.sh a extrai do arquivo e a passa na variável leitura_sob_rls do
+-- psql. Roda em sete situações, com quatro papéis: o dono superusuário,
+-- authenticated, um papel com BYPASSRLS, um dono não superusuário das três
+-- tabelas, o mesmo dono de só uma (perfis), o dono das três com FORCE só em
+-- papeis_usuario e o BYPASSRLS com FORCE em instalacao. Os dois casos mistos (PRV13e, PRV13f: a RLS vale para o papel
+-- em uma ou duas das três) são os que separam bool_or de bool_and; nos
+-- outros, a resposta é igual nas três tabelas. A troca de dono e o FORCE
+-- pedem access exclusive: tudo numa transação desfeita, fora da janela do
+-- dblink da PRV11; os resultados saem para variáveis do psql (gset; o
+-- rollback apaga teste.r e set_config) e as verificações vêm depois. A Prova 72 troca o bool_or da
+-- linha do sujeito por bool_and numa cópia do script: falham exatamente a
+-- PRV13e e a PRV13f.
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+create role prv13_dono nologin;
+create role prv13_livre nologin bypassrls;
+grant usage on schema public to prv13_dono, prv13_livre;
+grant select on public.instalacao, public.perfis, public.papeis_usuario to prv13_livre;
+select q.pode as prv13_superusuario_pode, q.sujeito as prv13_superusuario_sujeito from (
+:leitura_sob_rls
+) q \gset
+set local role authenticated;
+select q.sujeito as prv13_sessao_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+set local role prv13_livre;
+select q.pode as prv13_livre_pode, q.sujeito as prv13_livre_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+alter table public.perfis owner to prv13_dono;
+set local role prv13_dono;
+select q.sujeito as prv13_parcial_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+alter table public.instalacao owner to prv13_dono;
+alter table public.papeis_usuario owner to prv13_dono;
+set local role prv13_dono;
+select q.pode as prv13_dono_pode, q.sujeito as prv13_dono_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+alter table public.papeis_usuario force row level security;
+set local role prv13_dono;
+select q.sujeito as prv13_forcado_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+alter table public.papeis_usuario no force row level security;
+alter table public.instalacao force row level security;
+set local role prv13_livre;
+select q.sujeito as prv13_livre_forcado_sujeito from (
+:leitura_sob_rls
+) q \gset
+reset role;
+rollback;
+select teste.ok('PRV13a leitura sob RLS: o dono superusuário lê as três e não está sujeito',
+  :'prv13_superusuario_pode'::boolean and not :'prv13_superusuario_sujeito'::boolean,
+  'pode ' || :'prv13_superusuario_pode' || ' sujeito ' || :'prv13_superusuario_sujeito');
+select teste.ok('PRV13b leitura sob RLS: authenticated está sujeito',
+  :'prv13_sessao_sujeito'::boolean, 'sujeito ' || :'prv13_sessao_sujeito');
+select teste.ok('PRV13c leitura sob RLS: o papel com BYPASSRLS lê as três e não está sujeito',
+  :'prv13_livre_pode'::boolean and not :'prv13_livre_sujeito'::boolean,
+  'pode ' || :'prv13_livre_pode' || ' sujeito ' || :'prv13_livre_sujeito');
+select teste.ok('PRV13d leitura sob RLS: o dono não superusuário das três, sem FORCE, lê e não está sujeito',
+  :'prv13_dono_pode'::boolean and not :'prv13_dono_sujeito'::boolean,
+  'pode ' || :'prv13_dono_pode' || ' sujeito ' || :'prv13_dono_sujeito');
+select teste.ok('PRV13e leitura sob RLS: o dono de só uma das três está sujeito (a RLS vale nas outras duas)',
+  :'prv13_parcial_sujeito'::boolean, 'sujeito ' || :'prv13_parcial_sujeito');
+select teste.ok('PRV13f leitura sob RLS: o dono das três com FORCE em uma está sujeito',
+  :'prv13_forcado_sujeito'::boolean, 'sujeito ' || :'prv13_forcado_sujeito');
+select teste.ok('PRV13g leitura sob RLS: o BYPASSRLS continua livre com FORCE numa tabela',
+  not :'prv13_livre_forcado_sujeito'::boolean, 'sujeito ' || :'prv13_livre_forcado_sujeito');
+select teste.ok('PRV13h a troca de dono e o FORCE foram desfeitos',
+  (select count(*) = 3 and bool_and(pg_get_userbyid(c.relowner) = 'postgres' and not c.relforcerowsecurity)
+     from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname in ('instalacao', 'perfis', 'papeis_usuario'))
+  and not exists (select 1 from pg_roles where rolname in ('prv13_dono', 'prv13_livre')));
+
 set role authenticated;
 select teste.como(:'seed', 'aal1');
 select teste.erro('PRV05b a sessão não cria administrador',
@@ -391,7 +518,10 @@ select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_
 -- por até 5 s, que pg_stat_activity a mostre em espera de trava
 -- (wait_event_type = 'Lock'), com pg_stat_clear_snapshot a cada volta (a
 -- leitura de pg_stat_activity é fixada na transação); a PRV11a exige que a
--- espera tenha sido vista. A Prova 49 tira o `for update` da instalação das
+-- espera tenha sido vista. Desde a PEND-338 (R0204-06), a espera vista é a
+-- da linha (wait_event transactionid ou tuple) e o pid da conexão 1,
+-- guardado antes do begin, está em pg_blocking_pids da 2; a última leitura
+-- vai no detalhe da PRV11a. A Prova 49 tira o `for update` da instalação das
 -- duas cópias da função (a 2 não espera e as duas viram administradoras); a
 -- Prova 40 tira a recusa com outro administrador (a 2 espera e cria a
 -- segunda).
@@ -409,21 +539,28 @@ select dblink_connect('prv_c1', current_setting('prv.conexao'));
 select dblink_connect('prv_c2', current_setting('prv.conexao'));
 select dblink_exec('prv_c1', 'set lock_timeout = ''10s''');
 select dblink_exec('prv_c2', 'set lock_timeout = ''10s''');
+select set_config('prv.pid_c1', (select pid::text from dblink('prv_c1', 'select pg_backend_pid()') as t (pid int)), false);
 select set_config('prv.pid_c2', (select pid::text from dblink('prv_c2', 'select pg_backend_pid()') as t (pid int)), false);
 select dblink_exec('prv_c1', 'begin');
 select set_config('prv.c1', (select r from dblink('prv_c1',
   $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000b', 'Corrida Um')$q$) as t (r text)), false);
 select dblink_send_query('prv_c2',
   $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000c', 'Corrida Dois')$q$);
-create function pg_temp.esperou_trava(p_pid int) returns boolean language plpgsql as $$
+create function pg_temp.esperou_trava(p_pid int, p_bloqueador int) returns boolean language plpgsql as $$
 declare
   v_ate timestamptz := clock_timestamp() + interval '5 seconds';
 begin
   loop
     perform pg_stat_clear_snapshot();
-    if exists (select 1 from pg_stat_activity a where a.pid = p_pid and a.wait_event_type = 'Lock') then
+    -- PEND-338: a espera é a da linha (transactionid ou tuple) e quem
+    -- bloqueia é a conexão 1, não outra trava qualquer.
+    if exists (select 1 from pg_stat_activity a
+                where a.pid = p_pid and a.wait_event_type = 'Lock' and a.wait_event in ('transactionid', 'tuple')
+                  and p_bloqueador = any (pg_blocking_pids(p_pid))) then
       return true;
     end if;
+    perform set_config('prv.bloqueadores', coalesce((select a.wait_event_type || '/' || a.wait_event || ' por ' || pg_blocking_pids(p_pid)::text
+                                                       from pg_stat_activity a where a.pid = p_pid), 'sem linha'), false);
     -- A 2 terminou sem esperar (sem a trava, Prova 49) ou o teto passou.
     if dblink_is_busy('prv_c2') = 0 or clock_timestamp() > v_ate then
       return false;
@@ -432,7 +569,8 @@ begin
   end loop;
 end;
 $$;
-select set_config('prv.esperou', pg_temp.esperou_trava(current_setting('prv.pid_c2')::int)::text, false);
+select set_config('prv.bloqueadores', '', false);
+select set_config('prv.esperou', pg_temp.esperou_trava(current_setting('prv.pid_c2')::int, current_setting('prv.pid_c1')::int)::text, false);
 select dblink_exec('prv_c1', 'commit');
 create function pg_temp.resultado_prv(p_conexao text) returns text language plpgsql as $$
 declare
@@ -452,7 +590,8 @@ select teste.ok('PRV11a dois seeds simultâneos: a primeira conexão cria, a seg
   and current_setting('prv.c2') like '|%instalação já tem administrador%'
   and (select count(*) from public.papeis_usuario where papel = 'administrador'
           and usuario_id in (:'corrida1', :'corrida2')) = 1,
-  'espera vista ' || current_setting('prv.esperou') || ' / ' || current_setting('prv.c1') || ' / ' || current_setting('prv.c2'));
+  'espera vista ' || current_setting('prv.esperou') || ' (última leitura: ' || current_setting('prv.bloqueadores')
+  || '; conexão 1 ' || current_setting('prv.pid_c1') || ') / ' || current_setting('prv.c1') || ' / ' || current_setting('prv.c2'));
 select teste.ok('PRV11b o perdedor da corrida não ganhou perfil nem papel',
   not exists (select 1 from public.perfis where id = :'corrida2')
   and not exists (select 1 from public.papeis_usuario where usuario_id = :'corrida2'));
