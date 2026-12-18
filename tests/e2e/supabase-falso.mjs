@@ -185,8 +185,9 @@ export async function subirSupabaseFalso(porta) {
   // Chamadas ao /verify (o link do e-mail), para o e2e provar que o GET de /confirmar-acesso não gasta o link.
   let verificacoesDoLink = 0;
 
-  function token(sub = USUARIO, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID()) {
-    const agora = Math.floor(Date.now() / 1000);
+  function token(sub = USUARIO, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID(), vencidoHa = 0) {
+    // `vencidoHa` (segundos) põe o token no passado, já vencido, para o proxy renovar (PEND-321).
+    const agora = Math.floor(Date.now() / 1000) - (vencidoHa > 0 ? 6 * 3600 + vencidoHa : 0);
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
       sub, role: 'authenticated', aud: 'authenticated', aal,
@@ -203,6 +204,8 @@ export async function subirSupabaseFalso(porta) {
   // horário do `totp`, que o `verify` renova e a renovação do token não (a sonda inversa, R0021-03).
   const sessoes = new Map();
   let naoRenovarTotp = false;
+  // Renovações pelo refresh token (PEND-321: a sonda inversa prova que o proxy renovou).
+  let renovacoesFeitas = 0;
   // Revisão R020B-03: o `verify` do fator fica parado até o e2e soltar, para a pessoa desistir no meio.
   let verifyParado = null;
 
@@ -211,12 +214,12 @@ export async function subirSupabaseFalso(porta) {
       factors: estado.fatores[sub].map((f) => ({ id: f.id, factor_type: 'totp', status: f.status, friendly_name: `Autenticador ${f.id}`, created_at: f.criado_em, updated_at: f.criado_em })) };
   }
 
-  function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID()) {
-    const agora = Math.floor(Date.now() / 1000);
+  function sessaoPara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), sid = randomUUID(), vencidoHa = 0) {
+    const agora = Math.floor(Date.now() / 1000) - (vencidoHa > 0 ? 6 * 3600 + vencidoHa : 0);
     const renovacao = randomUUID();
     renovacoes.set(renovacao, { sub, aal, metodo, desde, sid });
     if (!sessoes.has(sid)) sessoes.set(sid, { sub, aal, totpEm: metodo === 'totp' ? desde : null });
-    return { access_token: token(sub, aal, metodo, desde, sid), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
+    return { access_token: token(sub, aal, metodo, desde, sid, vencidoHa), token_type: 'bearer', expires_in: 6 * 3600, expires_at: agora + 6 * 3600, refresh_token: renovacao, user: usuarioDoAuth(sub) };
   }
 
   /** Os claims do token da requisição (o falso não confere a assinatura: quem confere é o getClaims do app). */
@@ -249,6 +252,7 @@ export async function subirSupabaseFalso(porta) {
     if (req.method === 'POST' && caminho === '/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       const r = renovacoes.get(corpo.refresh_token);
       if (!r) throw ERRO_AUTH(400, 'refresh_token_not_found');
+      renovacoesFeitas += 1;
       return [200, sessaoPara(r.sub, r.aal, r.metodo, r.desde, r.sid)];
     }
     if (caminho === '/user' && sub && PESSOAS[sub]) return [200, usuarioDoAuth(sub)];
@@ -526,8 +530,8 @@ export async function subirSupabaseFalso(porta) {
      * (a sonda da Letícia da revisão da 0019: o link do convite recente, de
      * 20 minutos ou antigo).
      */
-    cookiePara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000)) {
-      const sessao = sessaoPara(sub, aal, metodo, desde);
+    cookiePara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), vencidoHa = 0) {
+      const sessao = sessaoPara(sub, aal, metodo, desde, randomUUID(), vencidoHa);
       return { name: `sb-${new URL(url).hostname.split('.')[0]}-auth-token`, value: `base64-${base64url(JSON.stringify(sessao))}` };
     },
     /** Se a troca de senha da pessoa continua pendente. */
@@ -587,6 +591,8 @@ export async function subirSupabaseFalso(porta) {
       verifyParado = { chegar, solto };
       return { chegou, soltar };
     },
+    /** Quantas renovações pelo refresh token o Auth falso atendeu (PEND-321). */
+    renovacoesFeitas: () => renovacoesFeitas,
     /** A chave do plano B: o `verify` em aal2 não renova o horário do `totp`. */
     naoRenovarTotp(ligado) {
       naoRenovarTotp = ligado;

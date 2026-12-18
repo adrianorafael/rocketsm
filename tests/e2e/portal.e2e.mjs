@@ -38,7 +38,7 @@ import {
   subirSupabaseFalso,
 } from './supabase-falso.mjs';
 import { RENATA } from './administracao-falso.mjs';
-import { percorrerAdministracao, sondaDoAdministracao404 } from './administracao.e2e.mjs';
+import { percorrerAdministracao, sondaDoAdministracao404, sondaDoMatcher, sondaInversaDaReautenticacao } from './administracao.e2e.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -1061,6 +1061,8 @@ async function principal() {
     const auxiliares = { APP, conferir, visivel, inspecionar, escrever, focoNoTitulo };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
+      await sondaDoMatcher(supabase, auxiliares);
+      await sondaInversaDaReautenticacao(navegador, supabase, auxiliares);
       const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdministracao(navegador, supabase, variante, auxiliares, i === 0);

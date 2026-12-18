@@ -94,9 +94,9 @@ export async function percorrerAdministracao(navegador, supabase, variante, a, f
   await contexto.close();
 }
 
-async function abrirComo(navegador, supabase, variante, APP, sub, aal, metodo, desde) {
+async function abrirComo(navegador, supabase, variante, APP, sub, aal, metodo, desde, vencidoHa = 0) {
   const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-  await contexto.addCookies([{ ...supabase.cookiePara(sub, aal, metodo, desde), url: APP }]);
+  await contexto.addCookies([{ ...supabase.cookiePara(sub, aal, metodo, desde, vencidoHa), url: APP }]);
   await contexto.addInitScript(() => {
     window.__violacoesCsp = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
@@ -426,21 +426,39 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(/\/entrar/.test(page.url()), `${v}: "Sair do FeedSM" leva ao login`);
 }
 
+/** Pessoas do Auth falso de fora da administração, para as sondas (R0201-03). */
+const MARCOS = 'e2e00000-0000-4000-8000-000000000002';
+const PEDRO = 'e2e00000-0000-4000-8000-000000000003';
+const ANA = 'e2e00000-0000-4000-8000-000000000005';
+const RITA = 'e2e00000-0000-4000-8000-000000000006';
+
+/** Os cabeçalhos que só a reescrita do proxy põe (resíduo (a) do desvio 23). */
+const CABECALHOS_DA_REESCRITA = ['x-middleware-rewrite', 'x-nextjs-rewritten-path'];
+
 /**
- * A sonda do 404 (RF-D01, RF-D02, RN-532; revisão R020B-01): agente e
- * auditora recebem, na lista, no convite e na ficha, a MESMA resposta da rota
- * inexistente: status, cabeçalhos e corpo (sem o nonce, o id de correlação e
- * o caminho pedido, que a pessoa já conhece), comparados com a rota
- * inexistente da raiz e com a de dentro de `/administracao`, também na
- * requisição do RSC; no navegador, o mesmo `document.title` e o mesmo `h1`.
- * A trilha do acesso negado sai uma vez por requisição (o proxy grava; a
- * página não roda).
+ * A sonda do 404 (RF-D01, RF-D02, RN-532; revisões R020B-01, R0201-01 e
+ * R0201-03): agente e auditora recebem, na lista, no convite e na ficha,
+ * também com extensão de imagem no caminho (`x.png`, `x.svg`,
+ * `convidar.png`), a MESMA resposta da rota inexistente: status, cabeçalhos e
+ * corpo (sem o nonce, o id de correlação e o caminho pedido, que a pessoa já
+ * conhece), comparados com a rota inexistente da raiz (cabeçalhos fora os da
+ * reescrita) e com a de dentro de `/administracao` (cabeçalhos inteiros),
+ * também na requisição do RSC; a CSP com nonce em todas (o proxy rodou); no
+ * navegador, o mesmo `document.title` e o mesmo `h1`. A trilha do acesso
+ * negado sai uma vez por requisição (o proxy grava; a página não roda).
+ * Depois, quem não administra e tem MFA exigido em aal1 ou a senha pendente
+ * recebe o 404 antes do redirecionamento, e o administrador continua sendo
+ * redirecionado.
  */
 export async function sondaDoAdministracao404(navegador, supabase, a) {
   const { APP, conferir } = a;
   supabase.reiniciar();
-  const rotas = ['/administracao/usuarios', '/administracao/usuarios/convidar', `/administracao/usuarios/${JULIANA}`];
+  const rotas = [
+    '/administracao/usuarios', '/administracao/usuarios/convidar', `/administracao/usuarios/${JULIANA}`,
+    '/administracao/usuarios/x.png', '/administracao/usuarios/x.svg', '/administracao/usuarios/convidar.png', `/administracao/usuarios/${JULIANA}.svg`,
+  ];
   const inexistentes = ['/rota-que-nao-existe', '/administracao/rota-que-nao-existe'];
+  const inexistentesComExtensao = ['/rota-que-nao-existe.png', '/administracao/nao/x.png'];
   // O caminho pedido aparece no payload (`"c":["","administracao","usuarios"]`): só ele muda entre as respostas.
   const normalizarCorpo = (t, caminho) => t
     .replace(/nonce="[^"]*"/g, '')
@@ -451,18 +469,31 @@ export async function sondaDoAdministracao404(navegador, supabase, a) {
     .replace(/\\"c\\":\[[^\]]*\]/g, '"c":X')
     .split(caminho).join('CAMINHO');
   const variaveis = new Set(['date', 'x-feedsm-correlacao', 'content-security-policy', 'content-length', 'set-cookie', 'keep-alive', 'connection', 'transfer-encoding']);
-  const cabecalhosFixos = (r) => [...r.headers.entries()].filter(([k]) => !variaveis.has(k)).map(([k, v]) => `${k}: ${v}`).sort().join('\n');
+  const cabecalhosFixos = (r, sem = []) => [...r.headers.entries()].filter(([k]) => !variaveis.has(k) && !sem.includes(k)).map(([k, v]) => `${k}: ${v}`).sort().join('\n');
+  const pedidoDe = (sub) => {
+    const cookie = supabase.cookiePara(sub, 'aal1', 'password');
+    return async (caminho, rsc) => {
+      const r = await fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}`, ...(rsc ? { rsc: '1' } : {}) }, redirect: 'manual' });
+      const csp = r.headers.get('content-security-policy') ?? '';
+      return {
+        status: r.status, local: r.headers.get('location'), cabecalhos: cabecalhosFixos(r), semReescrita: cabecalhosFixos(r, CABECALHOS_DA_REESCRITA),
+        comNonce: /script-src[^;]*'nonce-[^']+'/.test(csp) && r.headers.has('x-feedsm-correlacao'), corpo: normalizarCorpo(await r.text(), caminho),
+      };
+    };
+  };
   for (const [nome, sub] of [['agente', RAFAEL], ['auditora', PATRICIA]]) {
     const cookie = supabase.cookiePara(sub, 'aal1', 'password');
-    const pedir = async (caminho, rsc) => {
-      const r = await fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}`, ...(rsc ? { rsc: '1' } : {}) }, redirect: 'manual' });
-      return { status: r.status, cabecalhos: cabecalhosFixos(r), corpo: normalizarCorpo(await r.text(), caminho) };
-    };
+    const pedir = pedidoDe(sub);
     for (const rsc of [false, true]) {
       const tipo = rsc ? 'RSC' : 'HTML';
       const [raiz, daArea] = [await pedir(inexistentes[0], rsc), await pedir(inexistentes[1], rsc)];
       conferir(raiz.status === 404 && daArea.status === 404, `404 ${tipo}: as rotas inexistentes dão 404 (${raiz.status}, ${daArea.status})`);
       conferir(raiz.corpo === daArea.corpo, `404 ${tipo}: a rota inexistente da administração tem o corpo da raiz (${nome})`);
+      for (const caminho of inexistentesComExtensao) {
+        const r = await pedir(caminho, rsc);
+        conferir(r.status === 404 && r.corpo === raiz.corpo && r.comNonce, `404 ${tipo}: ${caminho} dá o 404 da raiz com a CSP com nonce (${nome}, ${r.status})`);
+        conferir(r.semReescrita === raiz.semReescrita, `404 ${tipo}: ${caminho} tem os cabeçalhos da raiz, fora os da reescrita (${nome})`);
+      }
       for (const caminho of rotas) {
         const antes = supabase.eventosDeAcesso().length;
         const r = await pedir(caminho, rsc);
@@ -470,6 +501,8 @@ export async function sondaDoAdministracao404(navegador, supabase, a) {
         conferir(r.status === 404, `404 ${tipo}: ${nome} recebe 404 em ${caminho} (${r.status})`);
         conferir(r.corpo === raiz.corpo, `404 ${tipo}: ${nome} recebe em ${caminho} o corpo da rota inexistente da raiz`);
         conferir(r.cabecalhos === daArea.cabecalhos, `404 ${tipo}: ${nome} recebe em ${caminho} os cabeçalhos da rota inexistente da administração`);
+        conferir(r.semReescrita === raiz.semReescrita, `404 ${tipo}: ${nome} recebe em ${caminho} os cabeçalhos da rota inexistente da raiz, fora os da reescrita`);
+        conferir(r.comNonce, `404 ${tipo}: ${nome} recebe em ${caminho} a CSP com nonce e a correlação (o proxy rodou)`);
         conferir(!r.corpo.includes('__next_error__') && !/Administração/.test(r.corpo), `404 ${tipo}: ${nome} não recebe a casca de erro nem o título da tela em ${caminho}`);
         conferir(depois - antes === 1, `404 ${tipo}: a trilha do ${nome} gravada uma vez em ${caminho} (${depois - antes})`);
       }
@@ -487,5 +520,101 @@ export async function sondaDoAdministracao404(navegador, supabase, a) {
       conferir(await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).isVisible(), `404: ${nome} vê "Página não encontrada" em ${caminho}`);
     }
     await contexto.close();
+  }
+
+  // R0201-03: o papel decide antes do segundo fator e da senha pendente. Marcos (fator cadastrado) e Rita
+  // (sem fator), com MFA exigido em aal1, e Pedro, com a senha pendente, recebem o 404 da raiz, com a trilha.
+  const raiz = await pedidoDe(RAFAEL)(inexistentes[0], false);
+  for (const [nome, sub] of [['Marcos (MFA exigido, aal1)', MARCOS], ['Rita (MFA exigido sem fator, aal1)', RITA], ['Pedro (senha pendente)', PEDRO]]) {
+    const pedir = pedidoDe(sub);
+    for (const caminho of ['/administracao/usuarios', '/administracao/usuarios/x.png']) {
+      const antes = supabase.eventosDeAcesso().length;
+      const r = await pedir(caminho, false);
+      const depois = supabase.eventosDeAcesso().length;
+      conferir(r.status === 404 && r.corpo === raiz.corpo && r.semReescrita === raiz.semReescrita, `404: ${nome} recebe em ${caminho} o 404 da raiz, sem redirecionar (${r.status} ${r.local ?? ''})`);
+      conferir(depois - antes === 1, `404: a trilha de ${nome} gravada uma vez em ${caminho} (${depois - antes})`);
+    }
+  }
+  // Quem administra continua sendo redirecionado pela página: Renata em aal1 ao segundo fator, Ana ao convite.
+  for (const [nome, sub, destino] of [['Renata', RENATA, '/confirmar-segundo-fator'], ['Ana', ANA, '/aceitar-convite']]) {
+    const antes = supabase.eventosDeAcesso().length;
+    const r = await pedidoDe(sub)('/administracao/usuarios', false);
+    conferir(r.status === 307 && (r.local ?? '').startsWith(destino), `404: ${nome}, administradora em aal1 ou com a senha pendente, vai a ${destino} (${r.status} ${r.local ?? ''})`);
+    conferir(supabase.eventosDeAcesso().length === antes, `404: nenhuma trilha de acesso negado para ${nome}`);
+  }
+}
+
+/** O corpo do token de acesso guardado no cookie do `@supabase/ssr` (pedaços `.0`, `.1` juntados). */
+async function claimsDoCookie(contexto) {
+  const cookies = (await contexto.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name));
+  cookies.sort((x, y) => Number(x.name.split('.').pop()) - Number(y.name.split('.').pop()));
+  const valor = cookies.map((c) => c.value).join('');
+  if (!valor.startsWith('base64-')) return null;
+  const sessao = JSON.parse(Buffer.from(valor.slice('base64-'.length), 'base64url').toString());
+  return JSON.parse(Buffer.from(sessao.access_token.split('.')[1], 'base64url').toString());
+}
+
+/**
+ * A sonda inversa da reautenticação (PEND-321; spec 0021, desvio 31): a
+ * renovação do token pelo proxy não renova o `totp` do `amr`. Renata abre a
+ * ficha com o token vencido e o `totp` de 20 minutos atrás; o proxy renova
+ * (o Auth falso, como o real, guarda o horário do método), o token novo
+ * continua com o `totp` antigo, e a ação privilegiada pede o código.
+ */
+export async function sondaInversaDaReautenticacao(navegador, supabase, a) {
+  const { APP, conferir, visivel } = a;
+  supabase.reiniciar();
+  const totpEm = agoraS() - 20 * 60;
+  const variante = { largura: 1280, tema: 'light' };
+  const antes = supabase.renovacoesFeitas();
+  const { contexto, page } = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', totpEm, 60);
+  const vencido = await claimsDoCookie(contexto);
+  conferir(vencido !== null && vencido.exp < agoraS(), 'sonda inversa: o cookie começa com o token vencido');
+  await page.goto(`${APP}/administracao/usuarios/${JULIANA}`, { waitUntil: 'load' });
+  conferir(supabase.renovacoesFeitas() > antes, `sonda inversa: o proxy renovou o token (${supabase.renovacoesFeitas() - antes} renovação(ões))`);
+  const renovado = await claimsDoCookie(contexto);
+  const totp = (renovado?.amr ?? []).find((m) => m.method === 'totp');
+  conferir(renovado !== null && renovado.exp > agoraS(), 'sonda inversa: o cookie ficou com o token renovado');
+  conferir(totp?.timestamp === totpEm, `sonda inversa: a renovação não renova o totp do amr (${totp?.timestamp} contra ${totpEm})`);
+  await page.getByRole('checkbox', { name: 'Auditor' }).waitFor({ timeout: 5000 }).catch(() => {});
+  const marcado = await page.getByRole('checkbox', { name: 'Administrador' }).isChecked();
+  await page.getByRole('checkbox', { name: 'Administrador' }).setChecked(!marcado);
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await page.getByRole('button', { name: /Dar o papel|Retirar o papel/ }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), 'sonda inversa: com a sessão renovada, a ação privilegiada pede o código');
+  conferir(supabase.pessoaDaAdministracao(JULIANA).papeis.includes('administrador') === marcado, 'sonda inversa: o papel não mudou sem o código');
+  await contexto.close();
+}
+
+/**
+ * O `matcher` do proxy (R0201-04; ADR 0046): página dinâmica com extensão de
+ * imagem passa pelo proxy (CSP com nonce e correlação, com e sem sessão), e
+ * os arquivos estáticos que existem de fato (fontes e marca de `public/`, os
+ * ícones de `app/` e os chunks de `_next/static`, com os endereços lidos do
+ * HTML) saem sem passar por ele e carregam.
+ */
+export async function sondaDoMatcher(supabase, a) {
+  const { APP, conferir } = a;
+  const cookie = supabase.cookiePara(RAFAEL, 'aal1', 'password');
+  const comNonce = (r) => /script-src[^;]*'nonce-[^']+'/.test(r.headers.get('content-security-policy') ?? '') && r.headers.has('x-feedsm-correlacao');
+  for (const [quem, cabecalhos] of [['com sessão', { cookie: `${cookie.name}=${cookie.value}` }], ['sem sessão', {}]]) {
+    for (const caminho of ['/portais/x.png', '/portais/ti/x.svg']) {
+      const r = await fetch(`${APP}${caminho}`, { headers: cabecalhos, redirect: 'manual' });
+      await r.arrayBuffer();
+      conferir(comNonce(r), `matcher: ${caminho} ${quem} sai com a CSP com nonce e a correlação (${r.status})`);
+    }
+  }
+  const html = await (await fetch(`${APP}/entrar`)).text();
+  const hrefs = [...html.matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*>/g)].map((m) => /href="([^"]+)"/.exec(m[0])?.[1]).filter(Boolean);
+  const chunk = /<script[^>]+src="(\/_next\/static\/[^"]+)"/.exec(html)?.[1];
+  conferir(hrefs.length >= 2 && Boolean(chunk), `matcher: o HTML tem os ícones e um chunk (${hrefs.join(', ')})`);
+  const estaticos = [
+    ...hrefs.map((h) => h.replace(/&amp;/g, '&')), chunk,
+    '/fontes/IBMPlexSans-Regular-Latin1.woff2', '/marca/simbolo.svg', '/marca/logotipo-horizontal-negativo.svg',
+  ].filter(Boolean);
+  for (const caminho of estaticos) {
+    const r = await fetch(`${APP}${caminho}`, { redirect: 'manual' });
+    await r.arrayBuffer();
+    conferir(r.status === 200 && !r.headers.has('x-feedsm-correlacao'), `matcher: ${caminho} carrega sem passar pelo proxy (${r.status})`);
   }
 }
