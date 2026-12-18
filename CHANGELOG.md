@@ -23,6 +23,8 @@ Lacunas de prova da revisão da 0.20.3 (`docs/09-seguranca/revisao-0.20.3.md`, R
 
 ### Evidências (ensaio do banco)
 - `npm run db:ensaio`: 2465 verificações, 0 falha (novas: AVS05c, AVS06a a AVS06d e TAD20e).
+- `npm run db:ensaio:regressao`: saída 0, as setenta e uma provas pegam o furo (cerca de 29 min); conjuntos novos ou tocados: 13, ADM14a a ADM14d e TAD20e; 25, os de antes mais AVS06d; 36, 48 e 64, os de antes mais AVS05c; 65, AVS04a, AVS06a e AVS06b; 66, AVS06a, AVS06b, ENT06c, LIM17a e LIM17b; 70, AVS06a e AVS06b; 71, só AVS05c. A linha `usuario_ativo` tirada só de `ler_modo_de_cadastro` deixa o ensaio inteiro passando (2465 de 2465), por isso não virou prova.
+- `npm run lint`, `npm run typecheck`, `npm test` (92 arquivos, 1802 testes) e `npm run scan` limpos.
 
 ## [0.20.4] - 2026-12-18
 
