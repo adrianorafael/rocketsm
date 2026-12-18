@@ -25,8 +25,8 @@ Revisão da 0.21.2 (`docs/09-seguranca/revisao-0.21.2.md`, PEND-358 e PEND-359),
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm run scan`: limpo.
-- `npm test`: 1913 testes, 0 falha (nenhum código TypeScript mudou).
+- `npm run lint` e `npm run typecheck`: limpos. `npm run scan` com tudo staged: segredos, SQL e linguagem limpos; o doc-sync acusa "migração destrutiva" pelo `delete from` do corpo copiado de `definir_papeis_usuario` (falso positivo, explicado no item das migrações).
+- `npm test`: 94 arquivos, 1913 testes, 0 falha (nenhum código TypeScript mudou).
 - `npm run db:ensaio`: 2510 verificações, 0 falha (novas: TAD23a a TAD23p, TAD23r e TAD22f; a AVS05c com dois controles a mais).
 - `E2E_SO_ADMINISTRACAO=1 NODE_PATH=... npm run test:e2e`: 717 verificações, 0 falha.
 - `npm run db:ensaio:regressao`: saída 0 com noventa e seis provas (cerca de 44 min numa máquina local com 4 núcleos; o `timeout-minutes` do job do banco na CI subiu de 60 para 70). Conjuntos novos: 94, TAD22a, TAD23a a TAD23l e TAD23n; 95, TAD23l, TAD23m e TAD23r; 96, só TAD23o; 97, só TAD23p; 98, só TAD22f; 99 e 100, só AVS05c. Mudaram: 25, 30 e 64 (mais TAD23n) e 90 (sem a TAD22a); 50 e 87 a 89 com os mesmos conjuntos.
