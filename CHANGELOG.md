@@ -10,7 +10,7 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [Não lançado]
+## [0.20.7] - 2026-12-18
 
 ### Provisionamento
 

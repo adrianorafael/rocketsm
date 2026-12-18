@@ -1,6 +1,6 @@
 {
   "name": "feedsm",
-  "version": "0.20.6",
+  "version": "0.20.7",
   "private": true,
   "type": "module",
   "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
