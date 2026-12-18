@@ -57,7 +57,7 @@ O desvio muda a convenção do AGENTS.md, "o proxy não barra nada". Para as req
 - `app/_acoes/administracao.ts` não mudou: toda Server Action ainda passa por `entrar()`.
 - As RPCs e a RLS do banco não mudaram.
 - Com a leitura do proxy derrubada (N=1), a página do agente ainda dá 404 pela guarda dela.
-- O POST de Server Action do agente em `/administracao/usuarios` é reescrito e responde 400, sem executar nada.
+- Um POST com cabeçalho `next-action` do agente em `/administracao/usuarios` é reescrito (`x-middleware-rewrite` na resposta). A ação usada na sonda era inventada, então o 400 que voltou não prova a guarda. A prova da guarda das ações é que `app/_acoes/administracao.ts` não mudou, e a revisão das telas já leu `executar()` e `entrar()` nele.
 
 **Igualdade da resposta, para o agente (sessão sem o papel).** Em `/administracao/usuarios`, o HTML e o RSC normalizados (sem o nonce e sem as chaves das fronteiras do metadata) foram comparados por diferença de caracteres com os de `/rota-que-nao-existe`:
 
@@ -65,6 +65,7 @@ O desvio muda a convenção do AGENTS.md, "o proxy não barra nada". Para as req
 - **RSC:** idêntico.
 - **Status:** 404 nos dois.
 - **Título:** "FeedSM" nos dois.
+- **Cabeçalhos:** todos foram comparados, menos `date`, correlação, `content-length`, `set-cookie`, os de conexão e o nonce da CSP. A única diferença é `x-middleware-rewrite: /_nao-encontrado` no HTML. No RSC e no prefetch, a diferença é esse cabeçalho e `x-nextjs-rewritten-path: /_nao-encontrado`. Nada sai só na raiz.
 
 ### 3.2 Formas do caminho
 
@@ -75,9 +76,12 @@ O desvio muda a convenção do AGENTS.md, "o proxy não barra nada". Para as req
 | `/Administracao/usuarios`, `/ADMINISTRACAO/usuarios`, `/administracao%2Fusuarios`, `/%61dministracao/usuarios` | 404 da raiz: nenhuma rota casa (o Next é sensível à caixa e não decodifica para casar) | 404 da raiz |
 | `/x/../administracao/usuarios`, `/administracao/usuarios/../usuarios`, `/administracao/usuarios/%2e%2e/usuarios` | normalizado antes do proxy e reescrito | a página |
 | `/administracao/usuarios;x` | reescrito | 404 |
-| `?_rsc=...`, `rsc: 1`, `next-router-prefetch: 1` | reescrito; mesmo status e tamanho da raiz | a página |
-| `Next-Router-State-Tree` forjado | 500 igual ao da raiz | 500 igual ao da raiz |
+| `?_rsc=...` | reescrito, 404 igual à raiz | a página |
+| `rsc: 1` e `next-router-prefetch: 1`, sem `?_rsc` | reescrito; mesmo status, corpo e tamanho da raiz | 307 para a mesma rota com `?_rsc=...` (a proteção de cache do Next) |
+| `Next-Router-State-Tree` inventado na sonda | 500 em todos, também na raiz | 500 |
 | **`/administracao/usuarios/x.png`, `.svg`, `/administracao/usuarios/convidar.png`** | **casca `__next_error__`, sem o proxy** (R0201-01) | casca de erro |
+
+A linha da árvore de estado só mostra que uma árvore inválida falha igual em toda rota; uma árvore capturada de uma navegação real não foi testada. As formas da tabela foram medidas no `next start`. A normalização de caixa e de codificação por cento na borda da Vercel não foi: se ela diferir da do Next, o proxy e o roteador podem discordar e reabrir o oráculo da casca de erro. Entra na lista do CT-D13.
 
 ### 3.3 Falha da leitura no proxy
 
@@ -107,7 +111,10 @@ Medida com o repassador derrubando `minha_autorizacao`:
   - Isso só vale para self-host com o endereço de ligação diferente do nome que o `NextURL` usa. Na Vercel, a reescrita relativa e o repasse dos cabeçalhos `x-middleware-rewrite` e `x-nextjs-rewritten-path` ao navegador estão **a verificar** (CT-D13).
 - **Custo.** O administrador paga uma leitura de `minha_autorizacao()` a mais por requisição de `/administracao`, prefetch e RSC incluídos (medido: 2 leituras por requisição). Quem não administra paga a mesma uma e não chega à página. Aceitável para uma área de poucas pessoas.
 - **Trilha.** Uma linha `acesso_negado_administracao` por requisição reescrita, também por prefetch e RSC. É o que a página já fazia, e o e2e confere que sai uma vez por requisição.
-- **Papel com MFA exigido.** Quem não administra mas tem um papel em `instalacao.mfa_obrigatorio_papeis` chega em aal1 a uma rota que existe. O proxy devolve `false` (é redirecionamento), e a página manda ao segundo fator, enquanto a rota inexistente dá 404. Hoje a tela de configuração só liga o MFA do administrador (`mfa_administradores`). Mas a coluna aceita qualquer papel, e o resíduo não está no desvio (R0201-03).
+- **Redirecionamentos de quem não administra.** Quando a decisão é redirecionar, o proxy devolve `false` e a página decide. Medido com Marcos (fator cadastrado) e Rita (sem fator), os dois sem o papel e com MFA exigido, em aal1:
+  - `/administracao/usuarios` dá 307 para `/confirmar-segundo-fator` (Marcos) ou `/configurar-segundo-fator` (Rita), com a volta;
+  - `/administracao/rota-que-nao-existe` e `/rota-que-nao-existe` dão 404.
+  O unitário do proxy mostra o mesmo caminho para a conta inativa e para a senha pendente (o proxy devolve `false`); esses dois não foram medidos no e2e. Hoje a tela de configuração só liga o MFA do administrador (`mfa_administradores`), mas a coluna `mfa_obrigatorio_papeis` aceita qualquer papel. Nenhum desses casos está no desvio (R0201-03).
 
 ### 3.5 Parecer do Arquiteto
 
@@ -174,7 +181,7 @@ Todos dizem no máximo que a área existe, ou que uma rota existe durante uma fa
 - O `55P03` é pego pelo `exception when others` de cada bloco:
   - no gatilho dos fatores, a marca não é gravada, a impressão fica divergente e o tique avisa;
   - no da senha, a marca vai para as pendentes.
-- Pior caso medido no desenho: duas esperas de 200 ms por linha, bem abaixo do `statement_timeout` do papel do Auth.
+- Pior caso, pela construção (não medido): duas esperas de 200 ms por linha, bem abaixo do `statement_timeout` do papel do Auth. As TAD18 só limitam o fim a menos de 1 s.
 - As TAD18 seguram `access exclusive` por outra conexão em `privado.fatores_conhecidos`, `privado.senhas_trocadas` e `public.auditoria`, e exigem fim em menos de 1 s e o estado certo, com `count > 0`.
 - As provas, rodadas uma a uma:
   - a Prova 61 derruba exatamente as três TAD18;
@@ -273,7 +280,7 @@ A sonda do e2e (`sondaDoAdministracao404`) não tem esse caso.
 **Correção proposta.**
 
 1. Acrescentar ao `matcher` uma entrada que cubra a área inteira, por exemplo `'/administracao/:path*'`. As entradas do array se somam (`dist/docs/app/api-reference/file-conventions/proxy.md`, a conferir na versão instalada antes de escrever). Outra opção é tirar o filtro de extensão do `matcher` e decidir no próprio `proxy`.
-2. Na sonda do e2e, os caminhos `/administracao/usuarios/x.png` e `/administracao/usuarios/<uuid>.svg` comparados com `/rota-que-nao-existe.png`.
+2. Na sonda do e2e, os caminhos `/administracao/usuarios/x.png` e `/administracao/usuarios/<uuid>.svg` comparados com `/administracao/nao/x.png`, que também passará pelo proxy. Comparar com `/rota-que-nao-existe.png` só funciona se a exclusão do `matcher` também for estreitada (a correção do R0201-04): senão a resposta da área terá a CSP com nonce e a da raiz não, e os cabeçalhos diferem.
 3. No unitário do proxy, o `config.matcher` aplicado a esses caminhos.
 
 ### R0201-02 (baixa): o bloco do banco no CHANGELOG da 0.20.1 ficou falso depois do merge
@@ -297,7 +304,7 @@ A versão inclui as telas: 91 arquivos e 1780 testes nesta reconferência, e o e
 
 - `x-nextjs-rewritten-path: /_nao-encontrado` nas respostas de RSC e prefetch;
 - com a leitura do proxy falhando, a rota que existe responde na casca de erro (N=1) ou com 500 (N=2), e a inexistente com o 404 completo;
-- quem tem papel em `mfa_obrigatorio_papeis` sem ser administrador, em aal1, é redirecionado na rota que existe e recebe 404 na inexistente.
+- quem tem papel em `mfa_obrigatorio_papeis` sem ser administrador, em aal1, é redirecionado na rota que existe e recebe 404 na inexistente (medido com Marcos e Rita); a conta inativa e a senha pendente seguem o mesmo caminho no código (o unitário do proxy), sem medida no e2e.
 
 `sondaDoAdministracao404` compara os cabeçalhos com os de `/administracao/rota-que-nao-existe`, também reescrita, e não com os da raiz. O CHANGELOG ("o mesmo da rota inexistente, no status, nos cabeçalhos, no corpo e no título") promete mais do que a sonda prova.
 
@@ -310,7 +317,7 @@ A versão inclui as telas: 91 arquivos e 1780 testes nesta reconferência, e o e
 
 ### R0201-04 (baixa, anterior à 0.20.1): páginas dinâmicas servidas sem a CSP com nonce nos caminhos com extensão de imagem
 
-**Evidência.** O mesmo `matcher` do R0201-01 deixa sem o proxy toda URL de página dinâmica terminada em `.png`, `.svg` e afins, também fora da administração. Por exemplo, `/portais/x.png` sai com status 404 (com sessão) ou 307 (sem sessão), com a casca de erro. Essas respostas:
+**Evidência.** O mesmo `matcher` do R0201-01 deixa sem o proxy toda URL de página dinâmica terminada em `.png`, `.svg` e afins, também fora da administração. Medido em `/portais/x.png` e `/administracao/usuarios/x.png`: status 404 (com sessão) ou 307 (sem sessão), com a casca de erro, `content-security-policy: frame-ancestors 'none'` e nenhum `x-feedsm-correlacao`. Essas respostas:
 
 - não têm `script-src` com nonce (só o `frame-ancestors` do `next.config.ts`);
 - não têm id de correlação;
