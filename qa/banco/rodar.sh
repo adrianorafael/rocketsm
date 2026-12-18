@@ -286,6 +286,7 @@ if [ "$MODO" = migracoes ]; then
   # 0.20.3 (PEND-296, PEND-263, PEND-285): os avisos de segurança por tipo,
   # com texto fixo e janela própria. Depois de administracao-telas.sql (não
   # roda o tique) e antes da configuração: fixtures próprias (c2200000).
+  # Abre duas conexões pelo dblink (AVS06, a vez com chamadas simultâneas).
   if [ -f "$MIGRACOES/20261222100000_cria_aviso_de_seguranca_por_tipo.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
       -f "$AQUI/avisos.sql" >"$TMP/avisos.log" 2>&1 \
