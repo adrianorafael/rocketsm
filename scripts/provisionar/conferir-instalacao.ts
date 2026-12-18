@@ -253,7 +253,7 @@ export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultim
     ok: !f.sujeitoARls,
     detalhe: f.sujeitoARls
       ? `o papel ${f.papel} está sujeito à RLS nessas tabelas: a leitura sairia vazia, então o espelho e o primeiro administrador não foram conferidos. ` +
-        'Rode a conferência com a POSTGRES_URL do papel dono das tabelas (docs/provisionamento.md, passo 7)'
+        'Rode de novo com a POSTGRES_URL do papel dono das tabelas para estes itens; os grants valem pela rodada com a POSTGRES_URL do app (docs/provisionamento.md, passo 7)'
       : 'sem RLS para o papel',
   });
   const naoConferido = 'não conferido: o papel está sujeito à RLS (item da leitura sem RLS)';

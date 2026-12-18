@@ -285,7 +285,7 @@ describe('itens manuais e ambiente', () => {
     const sem = conferirAmbiente([], base);
     expect(sem.ok ? [] : sem.problemas).toEqual([
       expect.stringMatching(/^--projeto <ref> é obrigatório/),
-      expect.stringMatching(/^POSTGRES_URL está fora das formas do Supabase .* --postgres <host:porta>/),
+      expect.stringMatching(/^POSTGRES_URL ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase .* --postgres <host:porta>/),
     ]);
     const errado = conferirAmbiente([...REFA, '--postgres', 'outro.empresa.invalid:5432'], base);
     expect(errado.ok ? [] : errado.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da POSTGRES_URL/)]);

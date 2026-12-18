@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import {
   arquivosDeAmbiente, divergenciasDoAmbiente, execucaoDireta, hostDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
-  portaoDoProjeto, projetoDaUrl, projetoDoPostgres, refDoPostgres, refDoSupabase, VARIAVEIS_DO_POSTGRES_JS,
+  portaoDoProjeto, projetoDaUrl, refDoPostgres, refDoSupabase, VARIAVEIS_DO_POSTGRES_JS,
 } from '@/scripts/provisionar/ambiente';
 
 const RAIZ = resolve(__dirname, '..', '..');
@@ -87,11 +87,7 @@ describe('ref do projeto', () => {
     expect(refDoPostgres('não é url')).toBeNull();
   });
 
-  test('mesmo, diferente ou a verificar; a linha não traz host nem usuário', () => {
-    const api = 'https://abcdef123.supabase.co';
-    expect(projetoDoPostgres(api, 'postgresql://postgres.abcdef123:s@pooler.supabase.com:6543/postgres')).toBe('mesmo'); // scan-secrets:allow (URL fictícia)
-    expect(projetoDoPostgres(api, 'postgresql://postgres.outro999:s@pooler.supabase.com:6543/postgres')).toBe('diferente'); // scan-secrets:allow (URL fictícia)
-    expect(projetoDoPostgres(api, 'postgresql://u:s@localhost:5432/postgres')).toBe('a_verificar'); // scan-secrets:allow (URL fictícia)
+  test('a linha do Postgres não traz host nem usuário', () => {
     for (const r of ['mesmo', 'diferente', 'a_verificar', 'host_confirmado'] as const) {
       const linha = linhaDoPostgres(r, 'POSTGRES_URL');
       expect(linha).toContain('POSTGRES_URL');
@@ -122,11 +118,19 @@ describe('portão do projeto (CT-H13, R0020-18)', () => {
     expect(hostDoPostgres('não é url')).toBeNull();
   });
 
+  test('domínio próprio no Auth com o Postgres do Supabase: passa só com o host confirmado (R0020-18)', () => {
+    const propria = 'https://auth.empresa.invalid';
+    const sem = portaoDoProjeto({ projeto: 'auth.empresa.invalid', postgres: null }, propria, DIRETA, 'X', 'a.env');
+    expect(sem.ok ? [] : sem.problemas).toEqual([expect.stringMatching(/fora das formas do Supabase .*--postgres <host:porta>/)]);
+    expect(portaoDoProjeto({ projeto: 'auth.empresa.invalid', postgres: 'db.refa.supabase.co:5432' }, propria, DIRETA, 'X', 'a.env'))
+      .toEqual({ ok: true, projeto: 'host_confirmado' });
+  });
+
   test('ref na URL do Postgres: precisa ser o do --projeto; fora das formas: só com o host confirmado', () => {
     expect(portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env')).toEqual({ ok: true, projeto: 'mesmo' });
     expect(portaoDoProjeto({ projeto: 'refa', postgres: 'banco.empresa.invalid:6000' }, API, PROPRIO, 'X', 'a.env')).toEqual({ ok: true, projeto: 'host_confirmado' });
     const sem = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, PROPRIO, 'X', 'a.env');
-    expect(sem.ok ? [] : sem.problemas).toEqual([expect.stringMatching(/^X está fora das formas do Supabase .*--postgres <host:porta>/)]);
+    expect(sem.ok ? [] : sem.problemas).toEqual([expect.stringMatching(/^X ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase .*--postgres <host:porta>/)]);
     // Sem a porta, não é o host da URL; a mensagem não mostra o esperado.
     const semPorta = portaoDoProjeto({ projeto: 'refa', postgres: 'banco.empresa.invalid' }, API, PROPRIO, 'X', 'a.env');
     expect(semPorta.ok ? [] : semPorta.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da X: confira o a.env/)]);
@@ -141,10 +145,15 @@ describe('portão do projeto (CT-H13, R0020-18)', () => {
 });
 
 describe('PG* do postgres.js (CT-H14, R0020-19)', () => {
-  test('a lista é a que o postgres.js instalado lê do ambiente', () => {
+  test('a lista é a que o postgres.js instalado lê do ambiente: pelo nome e pelas opções padrão', () => {
     const fonte = readFileSync(join(RAIZ, 'node_modules', 'postgres', 'src', 'index.js'), 'utf8');
-    const lidas = [...new Set([...fonte.matchAll(/env\.(PG[A-Z]+)/g)].map((m) => m[1]!))].sort();
-    expect([...VARIAVEIS_DO_POSTGRES_JS].sort()).toEqual(lidas);
+    const peloNome = [...fonte.matchAll(/env\.(PG[A-Z_]+)/g)].map((m) => m[1]!);
+    // env['PG' + k.toUpperCase()] para cada chave de `defaults`.
+    expect(fonte).toContain("env['PG' + k.toUpperCase()]");
+    const bloco = /const defaults = \{([\s\S]*?)\n\s*\}/.exec(fonte)?.[1] ?? '';
+    const padrao = [...bloco.matchAll(/^\s*([a-z_]+)\s*:/gm)].map((m) => `PG${m[1]!.toUpperCase()}`);
+    expect(padrao.length).toBeGreaterThan(5);
+    expect([...VARIAVEIS_DO_POSTGRES_JS].sort()).toEqual([...new Set([...peloNome, ...padrao])].sort());
   });
 
   test('com arquivo lido, PG* só do shell é apontada só pelo nome; no arquivo, vale', () => {

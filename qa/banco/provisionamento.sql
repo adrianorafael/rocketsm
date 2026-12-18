@@ -196,11 +196,13 @@ select teste.ok('PRV05a nenhuma execução para anon, authenticated nem service_
           unnest(array['privado.estado_do_provisionamento(text)', 'privado.provisionar_primeiro_administrador(uuid, text)',
                        'privado.sincronizar_permite_demo(boolean)', 'privado.conta_criada_pelo_seed(uuid)',
                        'privado.outros_administradores(uuid)']) f));
--- PRV12 (PEND-289, R0020-21): o revoke é a única barreira entre a sessão e
--- uma função security definer de privado (o schema dá USAGE a anon e
--- authenticated). Por OID: a Prova 47 e a 48 removem a migração da função,
--- e o nome levantaria erro. A de privado.avisar_seguranca_por_tipo é a
--- AVS05b. A Prova 69 troca o revoke da 20261219100500 por um grant.
+-- PRV12 (PEND-289, R0020-21): o schema privado dá USAGE a anon e
+-- authenticated, então o EXECUTE decide se a sessão chama uma função
+-- security definer dele (20261205120600 já tira o EXECUTE padrão de public;
+-- cada migração ainda revoga explicitamente). Por OID: a Prova 47 e a 48
+-- removem a migração da função, e o nome levantaria erro. A de
+-- privado.avisar_seguranca_por_tipo é a AVS05b. A Prova 69 troca o revoke da
+-- 20261219100500 por um grant explícito, que estas verificações pegam.
 select teste.ok('PRV12a privado.avisar_desbloqueio_do_segundo_fator existe e não é executável por anon, authenticated nem service_role',
   (select count(*) = 1 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
                                    and not has_function_privilege('authenticated', p.oid, 'execute')

@@ -127,7 +127,7 @@ describe('conferirEntrada', () => {
     const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://u:s@banco.empresa.invalid:5432/postgres' }; // scan-secrets:allow (URL fictícia)
     const sem = conferirEntrada(['--projeto', 'refa'], hospedado);
     expect(sem.ok ? [] : sem.problemas).toEqual([
-      'POSTGRES_URL_NON_POOLING está fora das formas do Supabase (db.<ref>.supabase.co ou usuário <papel>.<ref>), e o ref não amarra o projeto: confirme o host dela pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
+      'POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase (<ref>.supabase.co; db.<ref>.supabase.co ou usuário <papel>.<ref>), e o ref não amarra o projeto: confirme o host da POSTGRES_URL_NON_POOLING pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
     ]);
     const outro = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid'], hospedado);
     expect(outro.ok ? [] : outro.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da POSTGRES_URL_NON_POOLING: confira o seed.env/)]);
@@ -135,10 +135,11 @@ describe('conferirEntrada', () => {
     const certo = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid:5432'], hospedado);
     expect(certo.ok && certo.entrada.projeto).toBe('host_confirmado');
     expect(conferirEntrada(['--projeto', 'refa', '--postgres'], hospedado).ok).toBe(false);
-    // Com o ref na URL do Postgres, ele precisa ser o do --projeto mesmo com a URL do Auth fora do formato.
-    const local = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
-    const r = conferirEntrada(['--projeto', 'projeto.supabase.invalid'], local);
-    expect(r.ok ? [] : r.problemas).toEqual(['POSTGRES_URL_NON_POOLING não é do projeto de --projeto (ref diferente): confira o seed.env contra o inventário da instalação']);
+    // URL do Auth fora do formato (domínio próprio) e Postgres do Supabase: sem ref dos dois lados, só com o host confirmado.
+    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
+    expect(conferirEntrada(['--projeto', 'projeto.supabase.invalid'], propria).ok).toBe(false);
+    const confirmado = conferirEntrada(['--projeto', 'projeto.supabase.invalid', '--postgres', 'pooler.supabase.com:6543'], propria);
+    expect(confirmado.ok && confirmado.entrada.projeto).toBe('host_confirmado');
   });
 
   test('PG* só do shell, com arquivo lido, são recusadas pelo nome (CT-H14, R0020-19)', () => {
