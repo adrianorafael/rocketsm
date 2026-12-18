@@ -6,13 +6,13 @@ Quem executa: o operador, no terminal dele, com acesso ao painel do Supabase e d
 
 Tudo o que depende do projeto real e não foi conferido num projeto está marcado **a verificar**, com a pendência.
 
-**Ambiente limpo (0.19.1, R0020-04).** O `node --env-file` não sobrescreve variável já exportada no shell: um `POSTGRES_URL_NON_POOLING` de outra instalação no terminal do operador venceria o arquivo. Por isso todo comando deste runbook roda com `env -i PATH="$PATH" HOME="$HOME"`, que começa de um ambiente vazio. Os dois scripts também releem os arquivos de `--env-file` e recusam (saída 1, só com o nome) variável do processo com valor diferente do arquivo, e recusam Auth e Postgres de projetos diferentes (o ref do projeto em `NEXT_PUBLIC_SUPABASE_URL` contra o host `db.<ref>.supabase.co` ou o usuário `<papel>.<ref>` do pooler; as duas formas estão **a verificar** num projeto, PEND-235; fora delas, a linha "Postgres: a verificar" sai no terminal e nada é recusado).
+**Ambiente limpo (0.19.1, R0020-04).** O `node --env-file` não sobrescreve variável já exportada no shell: um `POSTGRES_URL_NON_POOLING` de outra instalação no terminal do operador venceria o arquivo. Por isso todo comando deste runbook roda com `env -i PATH="$PATH" HOME="$HOME"`, que começa de um ambiente vazio. Os dois scripts também releem os arquivos de `--env-file` e recusam (saída 1, só com o nome) variável do processo com valor diferente do arquivo, e recusam Auth e Postgres de projetos diferentes (o ref do projeto em `NEXT_PUBLIC_SUPABASE_URL` contra o host `db.<ref>.supabase.co` ou o usuário `<papel>.<ref>` do pooler; as duas formas estão **a verificar** num projeto, PEND-235). Desde a seção 17 da spec 0020 (R0020-18), os dois exigem `--projeto <ref>` e amarram a ele também a URL do Postgres: com o ref nela, ele precisa ser o do `--projeto`; fora das duas formas (banco local, domínio próprio), recusam, a menos que o operador confirme o host da URL do Postgres pelo inventário em `--postgres <host:porta>` (o host com a porta, como está na URL). As variáveis `PG*` que o postgres.js usa para completar a URL (`PGHOST`, `PGPORT`, `PGUSER`, `PGUSERNAME`, `PGPASSWORD`, `PGDATABASE`, `PGAPPNAME`, `PGTARGETSESSIONATTRS`) são recusadas como as demais quando vêm só do terminal (R0020-19); a URL do Postgres no arquivo traz sempre host, porta, usuário e banco.
 
 ## 0. Antes de começar
 
 | Item | Onde |
 | --- | --- |
-| Inventário da instalação: slug, ref do projeto Supabase, projeto Vercel, domínio, e-mail do primeiro administrador | Inventário de instalações (fora do repositório) |
+| Inventário da instalação: slug, ref do projeto Supabase, projeto Vercel, domínio, e-mail do primeiro administrador e, se a URL do Postgres não for do formato do Supabase, o host dela com a porta | Inventário de instalações (fora do repositório) |
 | Repositório na versão a implantar, `npm ci` feito | Máquina do operador |
 | Supabase CLI 3.x (`npx supabase --version`) | Máquina do operador |
 | Uma pasta FORA do repositório, só do operador, para os arquivos temporários desta instalação (`.env` do seed e o arquivo do link) | Ex.: `~/feedsm-provisionamento/<slug>/`, com `chmod 700` |
@@ -78,19 +78,19 @@ A lista e a regra de obrigatoriedade por ambiente estão em `lib/env.ts` e `.env
 
 Implantar a versão pela Vercel (RB-01 se o build quebrar). A primeira implantação de Production depois das variáveis; o tique começa a rodar sozinho.
 
-## 7. Conferência do provisionamento (`npm run instalacao:conferir`)
+## 7. Conferência do provisionamento (`scripts/provisionar/conferir-instalacao.ts`)
 
-Só leitura: conecta pela `POSTGRES_URL` (o papel que o app usa), numa transação `read only`, sem executar função do FeedSM, e não imprime valor nenhum.
+Só leitura: conecta pela `POSTGRES_URL` (o papel que o app usa), numa transação `read only`, sem executar função do FeedSM, e não imprime valor nenhum. Numa instalação, sempre pelo `conferir.env` da instalação, como abaixo: o `npm run instalacao:conferir` lê o `.env.local` do repositório, que na máquina do operador é o do desenvolvimento, e serve só para ele (spec 0020, seção 17, R0020-22).
 
-1. Criar, na pasta do passo 0, um arquivo `conferir.env` com `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SITE_URL` e `FEEDSM_PERMITE_DEMO` da instalação, copiados do painel do Supabase e da Vercel direto para o arquivo (sem chat, sem terminal com eco); `chmod 600`. Ele fica até o fim do passo 9 (a conferência roda de novo no passo 9.6).
-2. Rodar da raiz do repositório:
+1. Criar, na pasta do passo 0, um arquivo `conferir.env` com `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL` (obrigatória desde a seção 17), `NEXT_PUBLIC_SITE_URL` e `FEEDSM_PERMITE_DEMO` da instalação, copiados do painel do Supabase e da Vercel direto para o arquivo (sem chat, sem terminal com eco); `chmod 600`. Ele fica até o fim do passo 9 (a conferência roda de novo no passo 9.6).
+2. Rodar da raiz do repositório, com o ref do **inventário** (como no passo 8.2) e, só quando a `POSTGRES_URL` não é do formato do Supabase, o host dela com a porta, também do inventário:
 
 ```bash
 env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/conferir.env \
-  scripts/provisionar/conferir-instalacao.ts
+  scripts/provisionar/conferir-instalacao.ts --projeto <ref do inventário> [--postgres <host:porta do inventário>]
 ```
 
-A primeira linha diz se a `POSTGRES_URL` é do mesmo projeto da `NEXT_PUBLIC_SUPABASE_URL` (ref conferido) ou "a verificar"; de projetos diferentes, a conferência recusa antes de conectar. Com o `--env-file`, tudo o que a conferência lê precisa estar no arquivo: variável que só o terminal tem é recusada pelo nome (0.19.2, R0020-14). O arquivo vai sempre na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node recusa, e o script também; PEND-256).
+Antes de conectar, a conferência passa pelo portão do projeto (o mesmo do seed, R0020-18): sem `--projeto`, com outro projeto, com a `POSTGRES_URL` de outro ref ou, fora das formas do Supabase, sem o `--postgres` certo, recusa (1) sem dizer qual seria o valor certo; corrija o `conferir.env` pelo inventário, nunca o contrário. A primeira linha diz se a `POSTGRES_URL` é do mesmo projeto da `NEXT_PUBLIC_SUPABASE_URL` (ref conferido) ou teve o host confirmado por `--postgres`. Com o `--env-file`, tudo o que a conferência lê precisa estar no arquivo: variável que só o terminal tem é recusada pelo nome (0.19.2, R0020-14). O arquivo vai sempre na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node recusa, e o script também; PEND-256).
 
 Neste passo, antes do seed, o item `instalacao.permite_demo` sempre falha numa instalação de cliente (o banco nasce com `true`, a variável é `false`): é esperado, e a saída é 1 só por ele. O seed do passo 8 alinha o espelho, e a conferência do passo 9.6 precisa sair com 0.
 
@@ -102,8 +102,11 @@ Neste passo, antes do seed, o item `instalacao.permite_demo` sempre falha numa i
 | Papel `feedsm_integracao` | Ausente, sem login ou com BYPASSRLS (passo 3) |
 | Gancho executável por `supabase_auth_admin` | Sem o grant; ligar o gancho continua manual (passo 4) |
 | Última migração | A aplicada é diferente da do repositório; sem leitura de `supabase_migrations.schema_migrations`, a verificar (confira com `npm run db:status`) |
-| `instalacao.permite_demo` | Diferente de `FEEDSM_PERMITE_DEMO`: rode o seed (passo 8) |
-| Primeiro administrador do seed | Informativo: "ainda não criado", "criado, primeiro acesso pendente", "primeiro acesso concluído" ou, sem leitura de `instalacao`, `perfis` ou `papeis_usuario` pelo papel, "a verificar" |
+| Leitura de `instalacao`, `perfis` e `papeis_usuario` sem RLS | O papel da `POSTGRES_URL` está sujeito à RLS numa das três tabelas (não é o dono delas, nem tem BYPASSRLS): a leitura sairia vazia, então a conferência não lê e os dois itens abaixo saem "não conferido" (PEND-262). Rode com um `conferir.env` cuja `POSTGRES_URL` seja a do papel dono das tabelas; no Supabase hospedado, a `POSTGRES_URL` do projeto (usuário `postgres.<ref>`) é a do dono das migrações, **a verificar** (PEND-235) |
+| `instalacao.permite_demo` | Diferente de `FEEDSM_PERMITE_DEMO`: rode o seed (passo 8). Com o papel sujeito à RLS, "não conferido" (falha) |
+| Primeiro administrador do seed | Informativo: "ainda não criado", "criado, primeiro acesso pendente", "primeiro acesso concluído" ou, sem leitura de `instalacao`, `perfis` ou `papeis_usuario` pelo papel, "a verificar". Com o papel sujeito à RLS, "não conferido" (falha), nunca "ainda não criado" |
+
+Itens "a verificar" saem com 0 e o operador confere à mão, no dia, antes de marcar o GL-31: sem `unaccent` ou `pg_cron` (confira no painel, Database, Extensions, se a busca sem acento e a agenda do banco eram esperadas na instalação); a última migração sem leitura de `schema_migrations` (`npx supabase migration list --remote` com Local igual a Remote, passo 2); o gancho sem o papel `supabase_auth_admin` (o projeto hospedado sempre o tem: "a verificar" aí é sinal de banco errado); o primeiro administrador sem leitura das tabelas (com `psql` na conexão do dono, a consulta de "Link perdido ou vazado", passo 8). E os itens manuais do painel, sempre.
 
 Saída 0: nenhum item automático falhou. Saída 1: algum falhou, ou faltou variável (sai o nome, nunca o valor). Os itens manuais do passo 4 saem no fim, com os valores esperados da instalação. A leitura de `schema_migrations` e os grants do papel da `POSTGRES_URL` num projeto (Marketplace) estão **a verificar** (PEND-235 proposta). O `conferir.env` só é apagado no fim do passo 9.
 
@@ -121,8 +124,8 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
   --link-em $HOME/feedsm-provisionamento/<slug>/link-primeiro-acesso.txt
 ```
 
-   O arquivo vai na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node 22.23 recusa, e o seed também, PEND-256). O seed exige o Node 22.18 ou mais novo (`import.meta.main`) e recusa com 1 num Node anterior (PEND-255); o `npm ci` também recusa (`.npmrc` com `engine-strict`).
-4. Ler a saída. As duas primeiras linhas saem antes de qualquer escrita: o host do projeto do Auth com o `VERCEL_ENV`, e se o Postgres é do mesmo projeto (ref conferido) ou "a verificar". Elas confirmam o que o `--projeto` já barrou; se ainda assim o projeto não é o do inventário, trate como incidente (o inventário e o `seed.env` divergem). Antes de ler o estado, o seed confere que a conexão do dono está em READ COMMITTED (0.19.2, R0020-13). O terminal nunca mostra chave, e-mail, host do Postgres ou link. Falha mostra só um código curto (do Postgres ou do Auth).
+   Com a `POSTGRES_URL_NON_POOLING` fora das formas do Supabase, acrescente `--postgres <host:porta do inventário>` (R0020-18). O arquivo vai na linha de comando do `node`, nunca em `NODE_OPTIONS` (o Node 22.23 recusa, e o seed também, PEND-256). O seed exige o Node 22.18 ou mais novo na linha 22, ou o 24.2 ou mais novo (`import.meta.main`; `engines` `^22.18.0 || >=24.2.0`), e recusa com 1 num Node sem ele (PEND-255, PEND-288); o `npm ci` também recusa (`.npmrc` com `engine-strict`).
+4. Ler a saída. As duas primeiras linhas saem antes de qualquer escrita: o host do projeto do Auth com o `VERCEL_ENV`, e se o Postgres é do mesmo projeto (ref conferido) ou teve o host confirmado por `--postgres`. Elas confirmam o que o `--projeto` já barrou; se ainda assim o projeto não é o do inventário, trate como incidente (o inventário e o `seed.env` divergem). Antes de ler o estado, o seed confere que a conexão do dono está em READ COMMITTED (0.19.2, R0020-13). O terminal nunca mostra chave, e-mail, host do Postgres ou link. Falha mostra só um código curto (do Postgres ou do Auth).
 
 | Saída | Significado | O que fazer |
 | --- | --- | --- |
@@ -138,7 +141,8 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 | "Seed recusado: ... o valor exportado no shell é diferente do arquivo" (1) | Uma variável do terminal venceria o `seed.env` | Rode com `env -i`, como no comando acima |
 | "Seed recusado: ... projetos diferentes do Supabase" (1) | `NEXT_PUBLIC_SUPABASE_URL` e `POSTGRES_URL_NON_POOLING` de instalações diferentes | Corrija o `seed.env` pelo inventário; nada foi lido nem gravado |
 | "Seed recusado: --projeto <ref> é obrigatório" ou "--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL" (1) | Faltou o `--projeto`, ou o `seed.env` aponta para outro projeto que o do inventário (0.19.2, R0020-15) | Confira o `seed.env` contra o inventário; nada foi lido nem gravado. Nunca copie o ref do `seed.env` para o `--projeto` |
-| "Seed recusado: ... vem do shell e não está em nenhum arquivo" ou "NODE_OPTIONS" (1) | O `seed.env` esqueceu a variável e o terminal a completaria, ou o arquivo veio por `NODE_OPTIONS` (0.19.2) | Ponha a variável no `seed.env` e rode com `env -i`, o arquivo na linha de comando |
+| "Seed recusado: ... vem do shell e não está em nenhum arquivo" ou "NODE_OPTIONS" (1) | O `seed.env` esqueceu a variável e o terminal a completaria, ou o arquivo veio por `NODE_OPTIONS` (0.19.2). Também uma `PG*` do terminal que completaria a URL do Postgres (R0020-19) | Ponha a variável no `seed.env` (uma `PG*`: tire do terminal e ponha a parte que falta na própria URL) e rode com `env -i`, o arquivo na linha de comando |
+| "Seed recusado: POSTGRES_URL_NON_POOLING está fora das formas do Supabase", "--postgres não é o host" ou "não é do projeto de --projeto" (1) | A URL do Postgres não traz o ref do projeto e faltou o `--postgres`, ou o host confirmado não é o da URL, ou o ref dela é de outro projeto (seção 17, R0020-18) | Confira o `seed.env` contra o inventário; nada foi lido nem gravado. O `--postgres` vem do inventário, com a porta, nunca copiado do `seed.env` |
 | "A conexão do dono ... não em READ COMMITTED" (1) | O `default_transaction_isolation` do papel ou do banco não é `read committed`, e o banco recusaria o perfil depois de o Auth criar a conta (0.19.2, R0020-13) | Nada alterado. Com `psql` na conexão do dono: `show default_transaction_isolation;`, e `alter role <papel> reset default_transaction_isolation;` ou `alter database postgres reset default_transaction_isolation;` (o que estiver mudado). Rode de novo |
 | "Falhou (25000): a transação do banco não está em READ COMMITTED" (1) | O isolamento mudou entre a conferência e o perfil | Corrija como na linha acima e rode de novo: a conta marcada como do seed é retomada |
 | "Falhou ao marcar a conta como do seed" ou "Falhou (42501) ... ficou órfã" (1) | O Auth criou a conta e a marca ou o perfil não foi gravado (no 42501, outro seed ou outro administrador chegou antes) | "Conta órfã no Auth", abaixo |
@@ -189,7 +193,7 @@ where acao = 'politica_aceita' order by criado_em desc limit 5;
 
 ```bash
 env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<slug>/conferir.env \
-  scripts/provisionar/conferir-instalacao.ts
+  scripts/provisionar/conferir-instalacao.ts --projeto <ref do inventário> [--postgres <host:porta do inventário>]
 ```
 
    A saída precisa ser 0, com "primeiro acesso concluído", e o checklist de go-live não pode mostrar mais o bootstrap aberto. Se o link venceu, volte ao passo 8 com `--reenviar-convite`; se foi perdido, "Link perdido ou vazado" no passo 8.
@@ -198,7 +202,7 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 ## 10. Go-live
 
 1. Dados de referência: já vêm nas migrações (`--referencia` só avisa). Feriados locais, SLA e catálogo ficam com o administrador (provisionamento-por-empresa.md, seção 8).
-2. No dia do go-live, a conferência do passo 7 de novo, com o `conferir.env` da instalação e `env -i` (um `conferir.env` recriado se o do passo 9 já foi apagado): a saída precisa ser 0 (GL-31, PEND-240). O item não está no checklist do banco: o código 0.19.1 lê os itens por esquema estrito, e o administrador da empresa não roda o script (spec 0020, seção 16).
+2. No dia do go-live, a conferência do passo 7 de novo, com o `conferir.env` da instalação, `env -i` e o `--projeto` do inventário (um `conferir.env` recriado se o do passo 9 já foi apagado): a saída precisa ser 0, com o item da leitura sem RLS "[ok]", e cada item "a verificar" conferido à mão como diz o passo 7 (GL-31, PEND-240, PEND-290). O item não está no checklist do banco: o código 0.19.1 lê os itens por esquema estrito, e o administrador da empresa não roda o script (spec 0020, seção 16).
 3. O administrador percorre o checklist de go-live (`/administracao/checklist-de-go-live`, spec 0013) e o operador marca a seção 15 de provisionamento-por-empresa.md, inclusive GL-09, GL-14, GL-29, GL-30 e GL-31.
 4. Registrar no inventário a data do go-live, a versão e quem fez cada passo.
 
@@ -214,3 +218,7 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 | PEND-239 (proposta) | Validade do link do primeiro acesso |
 | PEND-150 | Fechamento proposto: o caminho do único administrador bloqueado no segundo fator (RB-15, migração 20261219100100) |
 | PEND-240 | Fechamento proposto pela 0.19.2: GL-31 e o passo 10.2 (a conferência do provisionamento no dia do go-live), fora do checklist do banco |
+| PEND-253 | Descartar a conta `seed` pendente por função do operador: proposta na seção 17 da spec 0020, sem comando ainda; até lá, "Link perdido ou vazado" e "Conta órfã no Auth" |
+| PEND-262, PEND-290 | Fechamento proposto pela seção 17 da spec 0020: a conferência recusa o papel sujeito à RLS e o GL-31 aponta só o arquivo da instalação |
+| PEND-267 | Node do build da Vercel com `engine-strict` (`docs/manutencao.md`, dívida técnica) |
+| PEND-286, PEND-287 | Fechamento proposto pela seção 17 da spec 0020: `--projeto` e `--postgres` amarram a URL do Postgres, nos dois scripts; `PG*` do terminal recusadas |
