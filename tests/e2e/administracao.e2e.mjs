@@ -13,6 +13,7 @@
 // conta, o convite com e-mail repetido e o envio, o "Reenviar convite" de
 // administrador pela lista, a sonda do 404 (agente e auditora, a trilha uma
 // vez por requisição), a TELA-002 em modo reconfirmar e o "Sair" da moldura.
+import { request as pedidoHttp } from 'node:http';
 import { BRUNO, JULIANA, PATRICIA, RAFAEL, RENATA, SERGIO, TIAGO } from './administracao-falso.mjs';
 import { CODIGO_TOTP_E2E, USUARIO } from './supabase-falso.mjs';
 
@@ -522,6 +523,33 @@ export async function sondaDoAdministracao404(navegador, supabase, a) {
     await contexto.close();
   }
 
+  // Caminhos crus com `..` que começam por uma exclusão do `matcher` (`fontes/`, `marca/`, `_next/static/`), mandados
+  // sem normalizar (o `fetch` resolveria o `..` no cliente): o proxy precisa rodar também neles.
+  const cookieDoAgente = supabase.cookiePara(RAFAEL, 'aal1', 'password');
+  const pedirCru = (caminho) => new Promise((resolver, rejeitar) => {
+    const url = new URL(APP);
+    const req = pedidoHttp({ host: url.hostname, port: url.port, path: caminho, headers: { cookie: `${cookieDoAgente.name}=${cookieDoAgente.value}` } }, (r) => {
+      let corpo = '';
+      r.setEncoding('utf8');
+      r.on('data', (d) => { corpo += d; });
+      r.on('end', () => resolver({ status: r.statusCode, csp: String(r.headers['content-security-policy'] ?? ''), correlacao: Boolean(r.headers['x-feedsm-correlacao']), corpo }));
+    });
+    req.on('error', rejeitar);
+    req.end();
+  });
+  for (const caminho of [
+    '/fontes/../administracao/usuarios', '/marca/%2e%2e/administracao/usuarios', '/_next/static/../../administracao/usuarios',
+    '/fontes/..%2fadministracao/usuarios', '/marca/..%2fadministracao%2fusuarios.svg', '/_next/static/..%2f..%2fadministracao/usuarios',
+  ]) {
+    const antes = supabase.eventosDeAcesso().length;
+    const r = await pedirCru(caminho);
+    const depois = supabase.eventosDeAcesso().length;
+    const comNonce = /script-src[^;]*'nonce-[^']+'/.test(r.csp) && r.correlacao;
+    conferir(r.status === 404 && !r.corpo.includes('__next_error__') && !/Administração/.test(r.corpo), `404 cru: ${caminho} não sai na casca de erro (${r.status}, ${r.corpo.length} bytes, nonce: ${comNonce}, trilha: ${depois - antes})`);
+    conferir(comNonce || r.corpo === '', `404 cru: ${caminho} passou pelo proxy ou não desenhou página (nonce: ${comNonce})`);
+    conferir(r.status !== 200, `404 cru: ${caminho} não abre a página da administração (${r.status})`);
+  }
+
   // R0201-03: o papel decide antes do segundo fator e da senha pendente. Marcos (fator cadastrado) e Rita
   // (sem fator), com MFA exigido em aal1, e Pedro, com a senha pendente, recebem o 404 da raiz, com a trilha.
   const raiz = await pedidoDe(RAFAEL)(inexistentes[0], false);
@@ -590,8 +618,8 @@ export async function sondaInversaDaReautenticacao(navegador, supabase, a) {
  * O `matcher` do proxy (R0201-04; ADR 0046): página dinâmica com extensão de
  * imagem passa pelo proxy (CSP com nonce e correlação, com e sem sessão), e
  * os arquivos estáticos que existem de fato (fontes e marca de `public/`, os
- * ícones de `app/` e os chunks de `_next/static`, com os endereços lidos do
- * HTML) saem sem passar por ele e carregam.
+ * ícones de `app/` e todos os arquivos de `_next/static` que o HTML pede, com
+ * os endereços lidos do HTML) saem sem passar por ele e carregam.
  */
 export async function sondaDoMatcher(supabase, a) {
   const { APP, conferir } = a;
@@ -606,10 +634,11 @@ export async function sondaDoMatcher(supabase, a) {
   }
   const html = await (await fetch(`${APP}/entrar`)).text();
   const hrefs = [...html.matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*>/g)].map((m) => /href="([^"]+)"/.exec(m[0])?.[1]).filter(Boolean);
-  const chunk = /<script[^>]+src="(\/_next\/static\/[^"]+)"/.exec(html)?.[1];
-  conferir(hrefs.length >= 2 && Boolean(chunk), `matcher: o HTML tem os ícones e um chunk (${hrefs.join(', ')})`);
+  // Todos os arquivos de `_next/static/` que o HTML pede (scripts, CSS e fontes pré-carregadas).
+  const chunks = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]))];
+  conferir(hrefs.length >= 2 && chunks.length > 0, `matcher: o HTML tem os ícones e os arquivos de _next/static (${hrefs.join(', ')}; ${chunks.length})`);
   const estaticos = [
-    ...hrefs.map((h) => h.replace(/&amp;/g, '&')), chunk,
+    ...hrefs.map((h) => h.replace(/&amp;/g, '&')), ...chunks,
     '/fontes/IBMPlexSans-Regular-Latin1.woff2', '/marca/simbolo.svg', '/marca/logotipo-horizontal-negativo.svg',
   ].filter(Boolean);
   for (const caminho of estaticos) {

@@ -92,9 +92,16 @@ export async function proxy(request: NextRequest) {
  * Onde o proxy roda (revisão R0201-01 e R0201-04; ADR 0046). As entradas se
  * somam (dist/docs/app/api-reference/file-conventions/proxy.md, "matcher").
  *
- * 1. Tudo, menos os arquivos estáticos que existem de fato: `_next/static`,
- *    `_next/image`, as pastas de `public/` (`fontes/`, `marca/`) e os ícones
- *    de `app/` (`icon.svg`, `apple-icon.png`). Nenhuma exceção por extensão:
+ * 1. Tudo, menos os arquivos estáticos que existem de fato: os de
+ *    `_next/static/` (nome só com letras, dígitos, `_`, `.`, `/` e `-`, como
+ *    o build gera), `_next/image`, os arquivos das pastas de `public/`
+ *    (`fontes/<nome>.woff2` ou `.txt` e `marca/<nome>.svg`, nome só com
+ *    letras, dígitos, `_` e `-`) e os ícones de `app/` (`icon.svg`,
+ *    `apple-icon.png`). Os nomes estreitos fazem um caminho cru como
+ *    `/fontes/..%2fadministracao/usuarios` ou
+ *    `/_next/static/..%2f..%2fadministracao/usuarios` passar pelo proxy (o
+ *    Next desenha o 404 neles, que sairia sem a CSP com nonce).
+ *    Nenhuma exceção por extensão fora delas:
  *    página dinâmica com `.png` ou `.svg` no caminho (`/portais/x.png`) passa
  *    pelo proxy e sai com a CSP com nonce e a correlação. Pasta nova em
  *    `public/` ou ícone novo em `app/` entra aqui (`tests/unit/proxy-matcher.test.ts`
@@ -105,7 +112,7 @@ export async function proxy(request: NextRequest) {
  */
 export const config = {
   matcher: [
-    '/((?!_next/static/|_next/image|fontes/|marca/|icon\\.svg$|apple-icon\\.png$).*)',
+    '/((?!_next/static/[\\w./-]+$|_next/image$|fontes/[\\w-]+\\.(?:woff2|txt)$|marca/[\\w-]+\\.svg$|icon\\.svg$|apple-icon\\.png$).*)',
     '/administracao/:path*',
   ],
 };

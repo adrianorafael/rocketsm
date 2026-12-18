@@ -51,14 +51,19 @@ describe('a área de administração (R0201-01)', () => {
 describe('a exclusão só dos arquivos que existem (R0201-04)', () => {
   test('página dinâmica com extensão de imagem passa pelo proxy', async () => {
     const todas = await entradas();
-    for (const caminho of ['/portais/x.png', '/portais/ti/x.svg', '/rota-que-nao-existe.png', '/x.jpg', '/favicon.ico', '/', '/entrar', '/fontesx', '/marcas/x', '/icon.svg.png']) {
+    for (const caminho of [
+      '/portais/x.png', '/portais/ti/x.svg', '/rota-que-nao-existe.png', '/x.jpg', '/favicon.ico', '/', '/entrar', '/fontesx', '/marcas/x', '/icon.svg.png',
+      // Caminhos crus que começam por uma pasta de public/ e não são um arquivo dela (medido no e2e).
+      '/fontes/..%2fadministracao/usuarios', '/marca/..%2fadministracao%2fusuarios.svg', '/fontes/x/y.woff2', '/fontes/nao-existe.png',
+      '/_next/static/..%2f..%2fadministracao/usuarios', '/_next/image%2f..%2fadministracao/usuarios', '/_next/imagex',
+    ]) {
       expect(casa(todas, caminho), caminho).toBe(true);
     }
   });
 
   test('os arquivos estáticos do Next não passam pelo proxy', async () => {
     const todas = await entradas();
-    for (const caminho of ['/_next/static/chunks/app.js', '/_next/static/media/x.woff2', '/_next/image']) {
+    for (const caminho of ['/_next/static/chunks/app.js', '/_next/static/media/x.woff2', '/_next/static/chunks/19pkf2z5h5pf-.js', '/_next/static/media/icon.0yl-gco9wsx15.svg', '/_next/image']) {
       expect(casa(todas, caminho), caminho).toBe(false);
     }
   });

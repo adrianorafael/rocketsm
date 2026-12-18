@@ -528,7 +528,9 @@ export async function subirSupabaseFalso(porta) {
     /**
      * Cookie de sessão de outra pessoa, com o método e a idade do `amr` dados
      * (a sonda da Letícia da revisão da 0019: o link do convite recente, de
-     * 20 minutos ou antigo).
+     * 20 minutos ou antigo). Com `vencidoHa` (segundos), o token e o
+     * `expires_at` ficam no passado e o proxy renova pelo refresh token
+     * (PEND-321).
      */
     cookiePara(sub, aal = 'aal1', metodo = 'password', desde = Math.floor(Date.now() / 1000), vencidoHa = 0) {
       const sessao = sessaoPara(sub, aal, metodo, desde, randomUUID(), vencidoHa);
