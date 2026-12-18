@@ -10,6 +10,24 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Provisionamento
+
+Correções da revisão da 0.20.4 (`docs/09-seguranca/revisao-0.20.4.md`, R0204-01, R0204-02, R0204-04 e R0204-07 a R0204-09), pelo portão da seção 18 da spec 0020. Nenhuma migração nova; o banco não muda (R10). Os scripts mudam só para o operador.
+
+- **URL do Postgres completa e portão sobre a conexão (PEND-333, R0204-01).** `conferirUrlDoPostgres` (`scripts/provisionar/ambiente.ts`) exige host, porta, usuário e banco explícitos, recusa fragmento e toda chave da query fora de `sslmode`: o postgres.js 3.4.10 manda as outras (`options`, `host`, `user`, `database`...) como parâmetros de inicialização, e elas vencem o usuário e o banco da URL. Nenhuma `PG*` do postgres.js vale mais, nem do terminal, nem do próprio arquivo, com ou sem `--env-file` (`variaveisDoPostgresNoProcesso`; substitui a frase da seção 17 "dentro do próprio arquivo elas continuam valendo"). O portão compara a URL com `postgres(url, OPCOES_DA_CONEXAO).options`, montado sem conectar (`conexaoDoPostgresJs`, `conexaoConfere`), e os dois scripts conectam com as mesmas opções. `--postgres` é recusado para host de pooler compartilhado do Supabase (`pooler.supabase.com` e `*.pooler.supabase.com`, normalizado), e o Auth em domínio próprio com o Postgres no pooler é recusado.
+- **Ref do usuário só no pooler (PEND-334, R0204-02).** O ref de `<papel>.<ref>` só vale com o host `aws-<n>-<região>.pooler.supabase.com` (a verificar, PEND-235); com o host direto, usuário de outro ref é recusado; host com vírgula, crua ou `%2C`, é recusado.
+- **Conferência em duas rodadas (PEND-336, R0204-04).** `--papel app` julga os grants do app e deixa as três tabelas sob RLS "a verificar" (sem reprovar); `--papel dono` julga as tabelas e deixa os grants do app "a verificar". Uma linha mostra a rodada e o papel conectado. Sem `--papel`, a rodada única da seção 17. O GL-31 e os passos 7, 9.6 e 10.2 do runbook pedem as duas rodadas com saída 0 quando o app está sob RLS. O seed recusa `--papel`.
+- **Informativos (PEND-339, R0204-07 a R0204-09).** O runbook não cita mais a recusa inexistente "não é do projeto de --projeto" e ganhou as recusas novas; `ProjetoDoPostgres` só tem `mesmo` e `host_confirmado` (sem os ramos mortos de `linhaDoPostgres`); IPv6 literal (`[::1]`) recusado com o remédio (`localhost` ou `127.0.0.1`). O job "Node mínimo" da CI vira uma matriz com os dois pisos do `engines`.
+- **Node 24.2.0 fora (achado ao rodar a suíte nele).** No 24.2.0, `import.meta.main` vale `false` num `.ts` chamado como script (só o `.mjs` dá `true`): o seed e a conferência saíam com 0 sem fazer nada. `engines.node` passa a `^22.18.0 || >=24.3.0` (o `npm ci` com `engine-strict` recusa o 24.2.0), `execucaoDireta` confere também a versão (`versaoComSuporte`) e sai com 1 e `NODE_SEM_SUPORTE` fora da faixa, e a matriz da CI é 22.18.0 e 24.3.0.
+
+### Evidências (provisionamento)
+- `npm run lint`, `npm run typecheck` e `npm test` (92 arquivos, 1831 testes) no Node 22.23.5, no 22.18.0 e no 24.3.0 (binários oficiais, SHA-256 conferido com o `SHASUMS256.txt`). No 24.2.0, antes da recusa pela versão, seis testes do CT-H05 caíam com saída 0 dos scripts; `console.log(import.meta.main)` num `.ts` dá `false` no 24.2.0 e `true` no 22.18.0 e no 24.3.0. `npm ci` (pasta descartável, `--ignore-scripts`) passa no 24.3.0; `npm ci --dry-run` recusa o 24.2.0 com `EBADENGINE`.
+- Sabotagens (cada uma desfeita): recusa das `PG*`, porta, usuário, banco, query, multi-host, IPv6, conferência do postgres.js, parâmetros de inicialização, TLS, `--postgres` no pooler, ref do usuário com qualquer host, conflito usuário e host direto, as duas rodadas, `--papel` com valor qualquer, a matriz da CI, o 24.2 aceito, a versão fora de `execucaoDireta` e o `engines` antigo: cada uma derruba ao menos um teste novo.
+- Conferência de verdade num Postgres 16 local (stubs e todas as migrações, por TCP em 127.0.0.1) com um papel do app sujeito à RLS e com os grants: `--papel app` saiu com 0 (as três tabelas "a verificar"), `--papel dono` com o superusuário saiu com 0, a rodada única com o app saiu com 1; sem o `delete` em `eventos_limite`, `--papel app` saiu com 1 e `--papel dono` com 0. `PGSSL` no terminal e `--papel` errado recusados antes de conectar; `[::1]` recusado com a mensagem do IPv6.
+- `npm run scan` limpo. Nada rodou contra Supabase ou Vercel reais.
+
 ## [0.20.4] - 2026-12-18
 
 ### Provisionamento

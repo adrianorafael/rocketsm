@@ -11,7 +11,7 @@ Estado: **fundação** (Fase 5, versão 0.20.0, não publicada). Há ambiente va
 
 ## Stack
 
-Next.js 16 (App Router, TypeScript estrito) e React 19 na Vercel, Tailwind 4, Supabase (Postgres com RLS, Auth, Storage, Realtime), Zod e Vitest. Node 22.18 ou mais novo na linha 22, ou 24.2 ou mais novo (`engines`: `^22.18.0 || >=24.2.0`; o `npm ci` recusa o resto).
+Next.js 16 (App Router, TypeScript estrito) e React 19 na Vercel, Tailwind 4, Supabase (Postgres com RLS, Auth, Storage, Realtime), Zod e Vitest. Node 22.18 ou mais novo na linha 22, ou 24.3 ou mais novo (`engines`: `^22.18.0 || >=24.3.0`; o `npm ci` recusa o resto, e os scripts do operador também, pela versão).
 
 ## Comandos
 
@@ -29,7 +29,7 @@ npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem
 npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2459 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, administração (com a reautenticação recente e o relógio dos fatores e os avisos de segurança por tipo), contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
 
 # Provisionamento de uma instalação (docs/provisionamento.md), com as variáveis da instalação num arquivo fora do repositório
-env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts --projeto <ref do inventário>   # só leitura (com --postgres <host:porta> se a URL do Postgres não é do Supabase)
+env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts --projeto <ref do inventário> [--papel app|dono]   # só leitura (com --postgres <host:porta> se a URL do Postgres não é do Supabase; URL completa, nenhuma PG*; duas rodadas --papel com o app sob RLS)
 env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --projeto <ref do inventário> --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
 ```
 

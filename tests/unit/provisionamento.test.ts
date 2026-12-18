@@ -1,7 +1,8 @@
 // Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09;
 // correções da 0.19.1, seção 15: R0020-02, R0020-03, R0020-04 e R0020-10; da
 // 0.19.2, seção 16: R0020-14 e R0020-16; seção 17: CT-H12, RLS nas tabelas
-// da instalação, e CT-H13, o portão do projeto na conferência).
+// da instalação, e CT-H13, o portão do projeto na conferência; seção 18:
+// CT-H16 a CT-H18, os cenários da revisão da 0.20.4, e CT-H19, --papel).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { FORMATO_DO_HASH, linkDeAcesso } from '@/lib/dominio/link-de-acesso';
 import {
-  EXTENSOES_DESEJADAS, EXTENSOES_EXIGIDAS, FUNCOES_DA_CONEXAO_DIRETA, avaliar, conferirAmbiente, itensManuais, lerFatos,
+  EXTENSOES_DESEJADAS, EXTENSOES_EXIGIDAS, FUNCOES_DA_CONEXAO_DIRETA, avaliar, conferirAmbiente, itensManuais, lerFatos, linhaDaRodada,
   ultimaMigracaoDoRepositorio, type ConsultaSql, type ExecutorSql, type FatosDoBanco,
 } from '@/scripts/provisionar/conferir-instalacao';
 
@@ -266,7 +267,7 @@ describe('itens manuais e ambiente', () => {
     const r = conferirAmbiente(REFA, { POSTGRES_URL: 'mysql://x', FEEDSM_PERMITE_DEMO: '' });
     expect(r).toEqual({ ok: false, problemas: ['POSTGRES_URL: precisa ser uma URL postgres:// ou postgresql://', 'NEXT_PUBLIC_SUPABASE_URL: não definida', 'NEXT_PUBLIC_SITE_URL: não definida', 'FEEDSM_PERMITE_DEMO: não definida'] });
     expect(conferirAmbiente(REFA, { ...API, POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'true' })) // scan-secrets:allow (URL fictícia)
-      .toEqual({ ok: true, postgresUrl: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', site: SITE, permiteDemo: true, projeto: 'mesmo' }); // scan-secrets:allow (URL fictícia)
+      .toEqual({ ok: true, postgresUrl: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', site: SITE, permiteDemo: true, projeto: 'mesmo', papel: null }); // scan-secrets:allow (URL fictícia)
   });
 
   test('POSTGRES_URL de outro projeto que a NEXT_PUBLIC_SUPABASE_URL: recusa sem ecoar valor (R0020-04)', () => {
@@ -297,22 +298,132 @@ describe('itens manuais e ambiente', () => {
   });
 
   test('variável do shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
-    const ambiente = { ...API, POSTGRES_URL: 'postgresql://shell/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
-    const arquivo = `NEXT_PUBLIC_SUPABASE_URL=${API.NEXT_PUBLIC_SUPABASE_URL}\nPOSTGRES_URL=postgresql://arquivo/db\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`;
-    const r = conferirAmbiente([...REFA, '--postgres', 'shell'], ambiente, ['--env-file=conferir.env'], () => arquivo);
+    const ambiente = { ...API, POSTGRES_URL: 'postgresql://u:s@shell.invalid:5432/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' }; // scan-secrets:allow (URL fictícia)
+    const arquivo = `NEXT_PUBLIC_SUPABASE_URL=${API.NEXT_PUBLIC_SUPABASE_URL}\nPOSTGRES_URL=postgresql://u:s@arquivo.invalid:5432/db\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`; // scan-secrets:allow (URL fictícia)
+    const r = conferirAmbiente([...REFA, '--postgres', 'shell.invalid:5432'], ambiente, ['--env-file=conferir.env'], () => arquivo);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problemas).toHaveLength(1);
     expect(r.problemas[0]).toMatch(/^POSTGRES_URL: o valor exportado no shell é diferente do arquivo/);
-    expect(r.problemas.join(' ')).not.toMatch(/shell\/db|arquivo\/db/);
+    expect(r.problemas.join(' ')).not.toMatch(/shell\.invalid|arquivo\.invalid/);
   });
 
-  test('PGPORT só do shell, com arquivo lido: recusada pelo nome (CT-H14, R0020-19)', () => {
-    const arquivo = `NEXT_PUBLIC_SUPABASE_URL=${API.NEXT_PUBLIC_SUPABASE_URL}\nPOSTGRES_URL=postgresql://postgres:s@db.refa.supabase.co/postgres\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`; // scan-secrets:allow (URL fictícia)
-    const ambiente = { ...API, POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co/postgres', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', PGPORT: '6543' }; // scan-secrets:allow (URL fictícia)
-    const r = conferirAmbiente(REFA, ambiente, ['--env-file=conferir.env'], () => arquivo);
-    expect(r.ok ? [] : r.problemas).toEqual([expect.stringMatching(/^PGPORT: vem do shell e não está em nenhum arquivo de --env-file/)]);
-    expect((r.ok ? [] : r.problemas).join(' ')).not.toContain('6543');
+  // CT-H16 e CT-H18 (R0204-01): um caso por linha da tabela da seção 3.2 da revisão da 0.20.4.
+  const POOLER = 'aws-0-sa-east-1.pooler.supabase.com';
+  const conferirComArquivo = (args: string[], linhas: Record<string, string>) => {
+    const ambiente = { ...API, NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', ...linhas };
+    const arquivo = Object.entries(ambiente).map(([k, v]) => `${k}=${v}`).join('\n');
+    const r = conferirAmbiente(args, ambiente, ['--env-file=conferir.env'], () => arquivo);
+    return r.ok ? [] : r.problemas;
+  };
+
+  test('linha 1: URL do pooler sem usuário e PGUSER e PGPASSWORD no arquivo: recusa (CT-H16, CT-H18)', () => {
+    const r = conferirComArquivo([...REFA, '--postgres', `${POOLER}:6543`], { POSTGRES_URL: `postgresql://${POOLER}:6543/postgres`, PGUSER: 'postgres.refb', PGPASSWORD: 'segredo' }); // scan-secrets:allow (fixture sem segredo real)
+    expect(r).toEqual([
+      expect.stringMatching(/^PGUSER: o postgres.js a usaria/),
+      expect.stringMatching(/^PGPASSWORD: o postgres.js a usaria/),
+      expect.stringMatching(/^POSTGRES_URL: a URL precisa trazer host, porta, usuário e banco explícitos \(falta: usuário\)/),
+    ]);
+    expect(r.join(' ')).not.toMatch(/refb|segredo|pooler\.supabase/);
+  });
+
+  test('linha 2: options=reference na query do pooler: recusa (CT-H16)', () => {
+    const r = conferirComArquivo([...REFA, '--postgres', `${POOLER}:6543`], { POSTGRES_URL: `postgresql://postgres:s@${POOLER}:6543/postgres?options=reference%3Drefb` }); // scan-secrets:allow (URL fictícia)
+    expect(r).toEqual([expect.stringMatching(/^POSTGRES_URL: a URL só aceita o parâmetro sslmode/)]);
+    // Mesmo sem a query, --postgres não confirma o pooler compartilhado.
+    const semQuery = conferirComArquivo([...REFA, '--postgres', `${POOLER}:6543`], { POSTGRES_URL: `postgresql://postgres:s@${POOLER}:6543/postgres` }); // scan-secrets:allow (URL fictícia)
+    expect(semQuery).toEqual([expect.stringMatching(/^POSTGRES_URL usa o pooler compartilhado do Supabase/)]);
+  });
+
+  test('linha 3: URL sem porta e PGPORT no arquivo: recusa (CT-H16, CT-H18)', () => {
+    const r = conferirComArquivo(REFA, { POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co/postgres', PGPORT: '6000' }); // scan-secrets:allow (URL fictícia)
+    expect(r).toEqual([expect.stringMatching(/^PGPORT: o postgres.js a usaria/), expect.stringMatching(/\(falta: porta\)/)]);
+    expect(r.join(' ')).not.toContain('6000');
+  });
+
+  test('linha 4: URL certa e PGSSL=disable no arquivo: recusa (CT-H18)', () => {
+    const r = conferirComArquivo(REFA, { POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', PGSSL: 'disable' }); // scan-secrets:allow (URL fictícia)
+    expect(r).toEqual([expect.stringMatching(/^PGSSL: o postgres.js a usaria/)]);
+    // Sem arquivo, do shell, também (antes da seção 18, sem arquivo o shell valia).
+    const soShell = conferirAmbiente(REFA, { ...API, NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', PGSSL: 'disable' }); // scan-secrets:allow (URL fictícia)
+    expect(soShell.ok ? [] : soShell.problemas).toEqual([expect.stringMatching(/^PGSSL: /)]);
+  });
+
+  // CT-H17 (R0204-02): o ref do usuário com host qualquer e o multi-host.
+  test('postgres.refa com host fora do pooler e multi-host: nunca "ref conferido" (CT-H17)', () => {
+    const evil = conferirComArquivo(REFA, { POSTGRES_URL: 'postgresql://postgres.refa:s@evil.invalid:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(evil).toEqual([expect.stringMatching(/^POSTGRES_URL ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase/)]);
+    const multi = conferirComArquivo(REFA, { POSTGRES_URL: 'postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres' }); // scan-secrets:allow (URL fictícia)
+    expect(multi).toContainEqual(expect.stringMatching(/^POSTGRES_URL: mais de um host \(vírgula\)/));
+  });
+});
+
+// CT-H19 (R0204-04): --papel app e --papel dono.
+describe('rodadas --papel app e --papel dono (CT-H19)', () => {
+  const API = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
+  const BASE = { ...API, NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' }; // scan-secrets:allow (URL fictícia)
+  const SOB_RLS: FatosDoBanco = { ...BOM, papel: 'feedsm_app', sujeitoARls: true, leituraDoPerfil: false, instalacao: null, administradoresDoSeed: 0 };
+  const falhos = (itens: ReturnType<typeof avaliar>) => itens.filter((i) => i.ok === false).map((i) => i.item);
+
+  test('--papel lido; sem valor ou com outro valor, recusado', () => {
+    for (const modo of ['app', 'dono'] as const) {
+      const r = conferirAmbiente(['--projeto', 'refa', '--papel', modo], BASE);
+      expect(r.ok && r.papel).toBe(modo);
+    }
+    expect(conferirAmbiente(['--projeto', 'refa'], BASE)).toMatchObject({ ok: true, papel: null });
+    for (const args of [['--papel'], ['--papel', 'todos'], ['--papel', '--projeto', 'refa']]) {
+      const r = conferirAmbiente(['--projeto', 'refa', ...args], BASE);
+      expect(r.ok ? [] : r.problemas, args.join(' ')).toContain('--papel precisa de app ou dono (docs/provisionamento.md, passo 7)');
+    }
+  });
+
+  test('app sob RLS: as três tabelas "a verificar" na rodada do dono, os grants julgados; saída 0 com os grants certos', () => {
+    const itens = avaliar(SOB_RLS, ESPERADO, 'app');
+    expect(falhos(itens)).toEqual([]);
+    const tabelas = itens.filter((i) => /sem RLS|permite_demo|Primeiro administrador/.test(i.item));
+    expect(tabelas).toHaveLength(3);
+    for (const i of tabelas) {
+      expect(i.ok).toBeNull();
+      expect(i.detalhe).toContain('conferir na rodada do dono (--papel dono)');
+    }
+    expect(itens[0]).toMatchObject({ ok: true });
+    expect(itens[1]).toMatchObject({ ok: true });
+    // Grant faltando no app reprova na rodada do app.
+    expect(falhos(avaliar({ ...SOB_RLS, funcoesSemExecucao: ['reservar_envios'] }, ESPERADO, 'app'))).toEqual([expect.stringMatching(/^Funções de privado/)]);
+    expect(falhos(avaliar({ ...SOB_RLS, eventosLimite: { select: true, insert: false, delete: true } }, ESPERADO, 'app'))).toEqual([expect.stringMatching(/^public\.eventos_limite/)]);
+    // App sem RLS (dono das tabelas): tudo julgado, como na rodada única.
+    expect(avaliar(BOM, ESPERADO, 'app')).toEqual(avaliar(BOM, ESPERADO));
+  });
+
+  test('dono: as tabelas julgadas, os grants do app "a verificar"; sob RLS reprova', () => {
+    const semGrants = { ...BOM, funcoesSemExecucao: ['reservar_envios'], eventosLimite: { select: false, insert: false, delete: false } };
+    const itens = avaliar(semGrants, ESPERADO, 'dono');
+    expect(falhos(itens)).toEqual([]);
+    for (const i of itens.slice(0, 2)) {
+      expect(i.ok).toBeNull();
+      expect(i.detalhe).toMatch(/^não julgado na rodada do dono: os grants do app valem pela rodada --papel app/);
+    }
+    expect(itens.find((i) => /sem RLS/.test(i.item))).toMatchObject({ ok: true });
+    // O dono precisa ler as tabelas: sujeito à RLS, reprova (a URL não é a do dono).
+    const sob = avaliar(SOB_RLS, ESPERADO, 'dono');
+    expect(falhos(sob)).toEqual([
+      'Leitura de instalacao, perfis e papeis_usuario sem RLS (dono das tabelas ou BYPASSRLS)',
+      'instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)',
+      'Primeiro administrador do seed',
+    ]);
+    expect(sob.find((i) => /sem RLS/.test(i.item))?.detalhe).toContain('A rodada --papel dono precisa da POSTGRES_URL do papel dono das tabelas');
+    // Espelho divergente reprova na rodada do dono.
+    expect(falhos(avaliar({ ...BOM, instalacao: { ...BOM.instalacao!, permiteDemo: true } }, ESPERADO, 'dono'))).toEqual(['instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)']);
+  });
+
+  test('sem --papel: o comportamento da seção 17 (app sob RLS reprova)', () => {
+    expect(falhos(avaliar(SOB_RLS, ESPERADO))).toHaveLength(3);
+  });
+
+  test('a linha da rodada mostra o modo e o papel conectado', () => {
+    expect(linhaDaRodada('app', 'feedsm_app')).toBe('Rodada --papel app, papel conectado: feedsm_app; confira pelo inventário que é o papel do app.');
+    expect(linhaDaRodada('dono', 'postgres')).toContain('papel dono das tabelas');
+    expect(linhaDaRodada(null, 'postgres')).toBe('Rodada única (sem --papel), papel conectado: postgres.');
   });
 });
 

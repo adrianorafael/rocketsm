@@ -34,11 +34,18 @@
  * valores esperados montados a partir de NEXT_PUBLIC_SITE_URL.
  *
  * Antes de conectar (0.19.1, R0020-04): recusa variável exportada no shell
- * com valor diferente do arquivo de `--env-file` (e, desde a seção 17, as
- * `PG*` que o postgres.js usaria, só do shell; R0020-19) e passa pelo
- * portão do projeto (`--projeto`, e `--postgres` fora das formas do
- * Supabase; R0020-18), com a NEXT_PUBLIC_SUPABASE_URL obrigatória
+ * com valor diferente do arquivo de `--env-file`, recusa qualquer `PG*` que
+ * o postgres.js usaria, do shell ou do arquivo (seção 18, R0204-01), e passa
+ * pelo portão do projeto (`--projeto`, e `--postgres` fora das formas do
+ * Supabase; R0020-18), com a NEXT_PUBLIC_SUPABASE_URL obrigatória, a URL do
+ * Postgres completa e a conexão do postgres.js conferida
  * (`scripts/provisionar/ambiente.ts`).
+ *
+ * `--papel app` e `--papel dono` (seção 18, R0204-04): com o papel do app
+ * sujeito à RLS, a rodada `app` julga os grants e deixa as três tabelas "a
+ * verificar" para a rodada `dono`, que julga as tabelas e deixa os grants
+ * do app "a verificar"; o GL-31 pede as duas com saída 0. Sem `--papel`, uma
+ * rodada só julga tudo.
  *
  * Nunca imprime valor de variável, URL de conexão nem segredo. Sai com 0
  * quando todo item automático passa, 1 quando algum falha.
@@ -51,8 +58,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, type ProjetoDoPostgres,
-  VARIAVEIS_DO_POSTGRES_JS,
+  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, OPCOES_DA_CONEXAO, portaoDoProjeto,
+  type ProjetoDoPostgres, variaveisDoPostgresNoProcesso,
 } from './ambiente.ts';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -202,26 +209,48 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
 export type ItemDaConferencia = { item: string; ok: boolean | null; detalhe: string };
 
 /**
+ * A rodada da conferência (spec 0020, seção 18, R0204-04): `app` com a
+ * `POSTGRES_URL` do app (julga os grants; as tabelas sob RLS ficam para a
+ * rodada do dono), `dono` com a URL do dono das tabelas (julga as tabelas;
+ * os grants do app ficam para a rodada do app), ou null (sem `--papel`: uma
+ * rodada só julga tudo, como na seção 17).
+ */
+export type ModoDaConferencia = 'app' | 'dono' | null;
+
+/** A linha do terminal com o modo e o papel conectado (o operador confere o papel pelo inventário). */
+export function linhaDaRodada(modo: ModoDaConferencia, papel: string): string {
+  return modo === null
+    ? `Rodada única (sem --papel), papel conectado: ${papel}.`
+    : `Rodada --papel ${modo}, papel conectado: ${papel}; confira pelo inventário que é o papel ${modo === 'app' ? 'do app' : 'dono das tabelas'}.`;
+}
+
+/**
  * Avalia os fatos contra o esperado. Função pura.
  *
  * @param f - Os fatos lidos.
  * @param esperado - FEEDSM_PERMITE_DEMO e a última migração do repositório.
+ * @param modo - A rodada (`--papel`); null julga tudo.
  */
-export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultimaMigracao: string | null }): ItemDaConferencia[] {
+export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultimaMigracao: string | null }, modo: ModoDaConferencia = null): ItemDaConferencia[] {
   const itens: ItemDaConferencia[] = [];
   const faltam = f.funcoesSemExecucao;
   const semUsage = f.schemas.privado ? '' : 'sem USAGE no schema privado (o EXECUTE não basta: permission denied for schema)';
+  // R0204-04: na rodada do dono, os grants são os do dono, não os do app.
+  const grantsDoDono = 'não julgado na rodada do dono: os grants do app valem pela rodada --papel app';
+  const funcoesOk = faltam.length === 0 && f.schemas.privado;
+  const funcoesDetalhe = [semUsage, faltam.length === 0 ? `${FUNCOES_DA_CONEXAO_DIRETA.length} de ${FUNCOES_DA_CONEXAO_DIRETA.length} com EXECUTE` : `sem execução ou ausentes: ${faltam.join(', ')}`]
+    .filter(Boolean).join('; ');
   itens.push({
     item: `Funções de privado executáveis pelo papel da POSTGRES_URL (${f.papel})`,
-    ok: faltam.length === 0 && f.schemas.privado,
-    detalhe: [semUsage, faltam.length === 0 ? `${FUNCOES_DA_CONEXAO_DIRETA.length} de ${FUNCOES_DA_CONEXAO_DIRETA.length} com EXECUTE` : `sem execução ou ausentes: ${faltam.join(', ')}`]
-      .filter(Boolean).join('; '),
+    ok: modo === 'dono' ? null : funcoesOk,
+    detalhe: modo === 'dono' ? `${grantsDoDono} (${funcoesDetalhe})` : funcoesDetalhe,
   });
   const l = f.eventosLimite;
+  const limiteDetalhe = `${f.schemas.public ? '' : 'sem USAGE no schema public; '}select ${l.select}, insert ${l.insert}, delete ${l.delete}`;
   itens.push({
     item: 'public.eventos_limite: select, insert e delete (limite de taxa)',
-    ok: l.select && l.insert && l.delete && f.schemas.public,
-    detalhe: `${f.schemas.public ? '' : 'sem USAGE no schema public; '}select ${l.select}, insert ${l.insert}, delete ${l.delete}`,
+    ok: modo === 'dono' ? null : l.select && l.insert && l.delete && f.schemas.public,
+    detalhe: modo === 'dono' ? `${grantsDoDono} (${limiteDetalhe})` : limiteDetalhe,
   });
   const semExtensao = EXTENSOES_EXIGIDAS.filter((x) => !f.extensoes.includes(x));
   const semDesejada = EXTENSOES_DESEJADAS.filter((x) => !f.extensoes.includes(x));
@@ -248,24 +277,31 @@ export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultim
       : `aplicada ${f.ultimaMigracaoAplicada}, repositório ${esperado.ultimaMigracao ?? 'desconhecida'}`,
   });
   // PEND-262: sujeito à RLS, a leitura vazia não vira "linha ausente" nem "ainda não criado".
+  // R0204-04: na rodada do app, as tabelas sob RLS ficam para a rodada do dono, sem reprovar.
+  const paraODono = modo === 'app' && f.sujeitoARls;
+  const naRodadaDoDono = 'conferir na rodada do dono (--papel dono)';
   itens.push({
     item: 'Leitura de instalacao, perfis e papeis_usuario sem RLS (dono das tabelas ou BYPASSRLS)',
-    ok: !f.sujeitoARls,
-    detalhe: f.sujeitoARls
-      ? `o papel ${f.papel} está sujeito à RLS nessas tabelas: a leitura sairia vazia, então o espelho e o primeiro administrador não foram conferidos. ` +
-        'Rode de novo com a POSTGRES_URL do papel dono das tabelas para estes itens; os grants valem pela rodada com a POSTGRES_URL do app (docs/provisionamento.md, passo 7)'
-      : 'sem RLS para o papel',
+    ok: paraODono ? null : !f.sujeitoARls,
+    detalhe: paraODono
+      ? `o papel ${f.papel} está sujeito à RLS nessas tabelas, como se espera do app: ${naRodadaDoDono}`
+      : f.sujeitoARls
+        ? `o papel ${f.papel} está sujeito à RLS nessas tabelas: a leitura sairia vazia, então o espelho e o primeiro administrador não foram conferidos. ` +
+          (modo === 'dono'
+            ? 'A rodada --papel dono precisa da POSTGRES_URL do papel dono das tabelas (docs/provisionamento.md, passo 7)'
+            : 'Rode de novo com a POSTGRES_URL do papel dono das tabelas para estes itens; os grants valem pela rodada com a POSTGRES_URL do app (docs/provisionamento.md, passo 7)')
+        : 'sem RLS para o papel',
   });
-  const naoConferido = 'não conferido: o papel está sujeito à RLS (item da leitura sem RLS)';
+  const naoConferido = paraODono ? naRodadaDoDono : 'não conferido: o papel está sujeito à RLS (item da leitura sem RLS)';
   itens.push({
     item: 'instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)',
-    ok: !f.sujeitoARls && f.instalacao !== null && f.instalacao.permiteDemo === esperado.permiteDemo,
+    ok: paraODono ? null : !f.sujeitoARls && f.instalacao !== null && f.instalacao.permiteDemo === esperado.permiteDemo,
     detalhe: f.sujeitoARls ? naoConferido
       : f.instalacao === null ? 'linha da instalação ausente ou sem leitura pelo papel' : `banco ${f.instalacao.permiteDemo}, ambiente ${esperado.permiteDemo}; o seed grava o espelho`,
   });
   itens.push({
     item: 'Primeiro administrador do seed',
-    ok: f.sujeitoARls ? false : !f.leituraDoPerfil ? null : f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
+    ok: paraODono ? null : f.sujeitoARls ? false : !f.leituraDoPerfil ? null : f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
     detalhe: f.sujeitoARls ? naoConferido
       : !f.leituraDoPerfil ? 'sem leitura de instalacao, perfis ou papeis_usuario pelo papel: a verificar'
       : f.instalacao?.bootstrapConcluido ? 'primeiro acesso concluído'
@@ -311,7 +347,7 @@ const EsquemaDaConferencia = z.object({
 /**
  * Confere os argumentos e o ambiente da conferência.
  *
- * @param argumentos - process.argv sem os dois primeiros (`--projeto`, `--postgres`).
+ * @param argumentos - process.argv sem os dois primeiros (`--projeto`, `--postgres`, `--papel`).
  * @param fonte - process.env.
  * @param execArgv - process.execArgv (os arquivos de --env-file).
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
@@ -320,10 +356,31 @@ const EsquemaDaConferencia = z.object({
 export function conferirAmbiente(
   argumentos: readonly string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
   lerArquivo?: (caminho: string) => string | null,
-): { ok: true; postgresUrl: string; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres } | { ok: false; problemas: string[] } {
-  const divergentes = divergenciasDoAmbiente([...Object.keys(EsquemaDaConferencia.shape), ...VARIAVEIS_DO_POSTGRES_JS], execArgv, fonte, lerArquivo);
+): { ok: true; postgresUrl: string; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres; papel: ModoDaConferencia } | { ok: false; problemas: string[] } {
+  // R0204-01 (seção 18): nenhuma PG* do postgres.js, venha do shell ou do arquivo.
+  const divergentes = [
+    ...divergenciasDoAmbiente(Object.keys(EsquemaDaConferencia.shape), execArgv, fonte, lerArquivo),
+    ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
+  ];
   const lidos = lerConfirmacao(argumentos);
-  const argumentosRuins = [...lidos.problemas, ...lidos.outros.map((a) => `argumento desconhecido: ${a}`)];
+  const argumentosRuins = [...lidos.problemas];
+  // R0204-04: --papel app ou --papel dono; sem ele, a rodada única.
+  let papel: ModoDaConferencia = null;
+  for (let i = 0; i < lidos.outros.length; i++) {
+    const a = lidos.outros[i]!;
+    if (a === '--papel') {
+      const valor = lidos.outros[i + 1];
+      if (valor === 'app' || valor === 'dono') {
+        papel = valor;
+        i++;
+      } else {
+        argumentosRuins.push('--papel precisa de app ou dono (docs/provisionamento.md, passo 7)');
+        if (valor !== undefined && !valor.startsWith('--')) i++;
+      }
+    } else {
+      argumentosRuins.push(`argumento desconhecido: ${a}`);
+    }
+  }
   const limpa = Object.fromEntries(Object.entries(fonte).filter(([, v]) => v !== undefined && v !== ''));
   const r = EsquemaDaConferencia.safeParse(limpa);
   if (!r.success) {
@@ -336,7 +393,7 @@ export function conferirAmbiente(
   const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL, 'POSTGRES_URL', 'conferir.env');
   const problemas = [...divergentes, ...argumentosRuins, ...(portao.ok ? [] : portao.problemas)];
   if (problemas.length > 0 || !portao.ok) return { ok: false, problemas };
-  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto: portao.projeto };
+  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto: portao.projeto, papel };
 }
 
 async function principal(): Promise<number> {
@@ -347,10 +404,12 @@ async function principal(): Promise<number> {
   }
   console.log(linhaDoPostgres(amb.projeto, 'POSTGRES_URL'));
   const { default: postgres } = await import('postgres');
-  const sql = postgres(amb.postgresUrl, { prepare: false, max: 1, connect_timeout: 10, onnotice: () => undefined });
+  // As mesmas opções com que o portão conferiu a conexão (R0204-01).
+  const sql = postgres(amb.postgresUrl, { ...OPCOES_DA_CONEXAO, onnotice: () => undefined });
   try {
     const fatos = await lerFatos(sql as unknown as ExecutorSql);
-    const itens = avaliar(fatos, { permiteDemo: amb.permiteDemo, ultimaMigracao: ultimaMigracaoDoRepositorio() });
+    console.log(linhaDaRodada(amb.papel, fatos.papel));
+    const itens = avaliar(fatos, { permiteDemo: amb.permiteDemo, ultimaMigracao: ultimaMigracaoDoRepositorio() }, amb.papel);
     for (const i of itens) console.log(`${i.ok === true ? '[ok]' : i.ok === false ? '[falhou]' : '[a verificar]'} ${i.item}: ${i.detalhe}`);
     console.log('\nA verificar no painel do Supabase (o banco não mostra):');
     for (const m of itensManuais(amb.site)) console.log(`  [ ] ${m}`);

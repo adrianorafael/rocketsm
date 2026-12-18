@@ -7,7 +7,10 @@
  *      `--projeto <ref>`, que o operador tira do inventário e precisa ser o
  *      projeto da NEXT_PUBLIC_SUPABASE_URL (0.19.2, R0020-15) e o da URL do
  *      Postgres, ou, fora das formas do Supabase, `--postgres <host:porta>`
- *      igual ao host dela (spec 0020, seção 17, R0020-18);
+ *      igual ao host dela (spec 0020, seção 17, R0020-18); desde a seção 18
+ *      (R0204-01), a URL do Postgres completa (host, porta, usuário e banco,
+ *      só `sslmode` na query), nenhuma `PG*` no processo nem no arquivo, e o
+ *      portão sobre a conexão que o postgres.js montaria;
  *   1a. confere que a conexão do dono está em READ COMMITTED (0.19.2,
  *      R0020-13): fora dele, o banco recusaria o perfil só depois de o Auth
  *      criar a conta;
@@ -58,8 +61,8 @@ import { z } from 'zod';
 import { linkDeAcesso, type TipoDoLinkDeAcesso } from '../lib/dominio/link-de-acesso.ts';
 import { rota, urlAbsoluta } from '../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, type ProjetoDoPostgres,
-  VARIAVEIS_DO_POSTGRES_JS,
+  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, OPCOES_DA_CONEXAO, portaoDoProjeto,
+  type ProjetoDoPostgres, variaveisDoPostgresNoProcesso,
 } from './provisionar/ambiente.ts';
 
 const FLAGS_SIMPLES = new Set(['--referencia', '--com-exemplos', '--reenviar-convite']);
@@ -112,8 +115,11 @@ export function conferirEntrada(
   argumentos: string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
   lerArquivo?: (caminho: string) => string | null,
 ): { ok: true; entrada: EntradaDoSeed } | { ok: false; problemas: string[] } {
-  // R0020-19: as PG* que o postgres.js usaria para completar a URL entram na conferência do shell.
-  const problemas: string[] = divergenciasDoAmbiente([...Object.keys(EsquemaDoSeed.shape), ...VARIAVEIS_DO_POSTGRES_JS], execArgv, fonte, lerArquivo);
+  // R0204-01 (seção 18): nenhuma PG* do postgres.js, venha do shell ou do arquivo.
+  const problemas: string[] = [
+    ...divergenciasDoAmbiente(Object.keys(EsquemaDoSeed.shape), execArgv, fonte, lerArquivo),
+    ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
+  ];
   const lidos = lerConfirmacao(argumentos);
   problemas.push(...lidos.problemas);
   const resto = lidos.outros;
@@ -141,10 +147,11 @@ export function conferirEntrada(
   if (comExemplos && fonte.VERCEL_ENV === 'production') {
     problemas.push('--com-exemplos é recusado com VERCEL_ENV=production: usuário de teste nunca entra no banco real');
   }
-  // R0020-15 e R0020-18: o portão do projeto, antes de qualquer conexão e em
-  // todo caminho (o espelho é gravado até no "Nada alterado"): o --projeto
-  // amarra a URL do Auth e a do Postgres. A recusa não mostra o esperado.
-  let projeto: ProjetoDoPostgres = 'a_verificar';
+  // R0020-15, R0020-18 e R0204-01: o portão do projeto, antes de qualquer
+  // conexão e em todo caminho (o espelho é gravado até no "Nada alterado"):
+  // o --projeto amarra a URL do Auth e a conexão que o postgres.js montaria
+  // para o Postgres. A recusa não mostra o esperado.
+  let projeto: ProjetoDoPostgres | null = null;
   if (r.success) {
     const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING, 'POSTGRES_URL_NON_POOLING', 'seed.env');
     if (portao.ok) projeto = portao.projeto;
@@ -152,7 +159,7 @@ export function conferirEntrada(
   } else if (lidos.confirmacao.projeto === null) {
     problemas.push('--projeto <ref> é obrigatório: o ref do projeto do Supabase tirado do inventário da instalação (fora do Supabase hospedado, o host da NEXT_PUBLIC_SUPABASE_URL); docs/provisionamento.md');
   }
-  if (problemas.length > 0 || !r.success) return { ok: false, problemas };
+  if (problemas.length > 0 || !r.success || projeto === null) return { ok: false, problemas };
   return {
     ok: true,
     entrada: {
@@ -415,7 +422,8 @@ async function principal(): Promise<number> {
   const e = conferida.entrada;
   const { default: postgres } = await import('postgres');
   const { createClient } = await import('@supabase/supabase-js');
-  const sql = postgres(e.postgresUrl, { prepare: false, max: 1, connect_timeout: 10, onnotice: () => undefined });
+  // As mesmas opções com que o portão conferiu a conexão (R0204-01).
+  const sql = postgres(e.postgresUrl, { ...OPCOES_DA_CONEXAO, onnotice: () => undefined });
   const auth = createClient(e.supabaseUrl, e.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }).auth.admin;

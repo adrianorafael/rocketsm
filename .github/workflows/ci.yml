@@ -64,21 +64,27 @@ jobs:
         run: npm audit --omit=dev --audit-level=critical
 
   node-minimo:
-    # PEND-265 e PEND-288 (spec 0020, seção 17): o piso do engines
-    # (^22.18.0 || >=24.2.0). O import.meta.main dos scripts do operador entrou
-    # no 22.18.0; o npm test roda o CT-H05, que executa o seed e a conferência
-    # no Node deste job. Sem build nem variáveis: lint, typecheck e os testes
-    # rodaram assim no 22.18.0 local (CHANGELOG, seção Não lançado).
-    name: Node mínimo (22.18.0)
+    # PEND-265 e PEND-288 (spec 0020, seção 17): o piso de cada faixa do
+    # engines (^22.18.0 || >=24.3.0). O import.meta.main dos scripts do
+    # operador entrou no 22.18.0 e no 24.2.0, mas no 24.2.0 vale false num
+    # .ts (seção 18); o npm test roda o CT-H05, que executa o seed e a
+    # conferência no Node deste job. Desde a seção 18 (PEND-339, R0204-09),
+    # uma matriz com os dois pisos. Sem build nem variáveis: lint, typecheck
+    # e os testes rodaram assim no 22.18.0 e no 24.3.0 locais (CHANGELOG).
+    name: Node mínimo (${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.18.0', '24.3.0']
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22.18.0
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: node --version
       - run: npm ci

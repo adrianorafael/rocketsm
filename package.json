@@ -5,7 +5,7 @@
   "type": "module",
   "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
   "engines": {
-    "node": "^22.18.0 || >=24.2.0"
+    "node": "^22.18.0 || >=24.3.0"
   },
   "scripts": {
     "dev": "next dev",

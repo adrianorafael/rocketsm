@@ -1,7 +1,7 @@
 // Seed do primeiro administrador (spec 0002: CT-B12; spec 0020: CT-H01 a CT-H05;
 // correções da 0.19.1, seção 15: R0020-01, R0020-03, R0020-04, R0020-05,
 // R0020-07, R0020-08 e R0020-09; da 0.19.2, seção 16: R0020-13, R0020-15,
-// PEND-255).
+// PEND-255; seção 18: CT-H16 a CT-H19, os cenários da revisão da 0.20.4).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -127,7 +127,7 @@ describe('conferirEntrada', () => {
     const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://u:s@banco.empresa.invalid:5432/postgres' }; // scan-secrets:allow (URL fictícia)
     const sem = conferirEntrada(['--projeto', 'refa'], hospedado);
     expect(sem.ok ? [] : sem.problemas).toEqual([
-      'POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase (<ref>.supabase.co; db.<ref>.supabase.co ou usuário <papel>.<ref>), e o ref não amarra o projeto: confirme o host da POSTGRES_URL_NON_POOLING pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
+      'POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase (<ref>.supabase.co; db.<ref>.supabase.co ou usuário <papel>.<ref> no pooler), e o ref não amarra o projeto: confirme o host da POSTGRES_URL_NON_POOLING pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
     ]);
     const outro = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid'], hospedado);
     expect(outro.ok ? [] : outro.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da POSTGRES_URL_NON_POOLING: confira o seed.env/)]);
@@ -135,19 +135,71 @@ describe('conferirEntrada', () => {
     const certo = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid:5432'], hospedado);
     expect(certo.ok && certo.entrada.projeto).toBe('host_confirmado');
     expect(conferirEntrada(['--projeto', 'refa', '--postgres'], hospedado).ok).toBe(false);
-    // URL do Auth fora do formato (domínio próprio) e Postgres do Supabase: sem ref dos dois lados, só com o host confirmado.
-    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
+    // URL do Auth fora do formato (domínio próprio) e Postgres no pooler do Supabase: nada amarra o ref, e
+    // --postgres não confirma o pooler compartilhado (seção 18, R0204-01); antes da seção 18, passava.
+    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
     expect(conferirEntrada(['--projeto', 'projeto.supabase.invalid'], propria).ok).toBe(false);
-    const confirmado = conferirEntrada(['--projeto', 'projeto.supabase.invalid', '--postgres', 'pooler.supabase.com:6543'], propria);
-    expect(confirmado.ok && confirmado.entrada.projeto).toBe('host_confirmado');
+    const confirmado = conferirEntrada(['--projeto', 'projeto.supabase.invalid', '--postgres', 'aws-0-sa-east-1.pooler.supabase.com:6543'], propria);
+    expect(confirmado.ok ? [] : confirmado.problemas).toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING usa o pooler compartilhado do Supabase/)]);
   });
 
-  test('PG* só do shell, com arquivo lido, são recusadas pelo nome (CT-H14, R0020-19)', () => {
+  // CT-H18 (R0204-01): nenhuma PG*, nem do shell, nem do arquivo, com ou sem arquivo.
+  test('PG* do shell ou do arquivo, com ou sem arquivo, recusadas pelo nome (CT-H18)', () => {
     const r = conferirEntrada([...PROJETO], { ...AMBIENTE, PGPORT: '6543', PGDATABASE: 'outro' }, ['--env-file=seed.env'], () => ARQUIVO);
     expect(r.ok ? [] : r.problemas.map((x) => x.split(':')[0])).toEqual(['PGPORT', 'PGDATABASE']);
     expect(r.ok ? '' : r.problemas.join(' ')).not.toMatch(/6543|outro/);
-    // Sem arquivo lido, o shell vale (como as demais).
-    expect(conferirEntrada([...PROJETO], { ...AMBIENTE, PGPORT: '6543' }).ok).toBe(true);
+    // Sem arquivo lido também (antes da seção 18, o shell valia).
+    const semArquivo = conferirEntrada([...PROJETO], { ...AMBIENTE, PGPORT: '6543' });
+    expect(semArquivo.ok ? [] : semArquivo.problemas).toEqual([expect.stringMatching(/^PGPORT: o postgres.js a usaria para montar a conexão por fora da URL/)]);
+  });
+
+  // Um caso por linha da tabela da seção 3.2 da revisão da 0.20.4 (CT-H16, CT-H18), e os dois da seção 3.3 (CT-H17).
+  describe('cenários da revisão da 0.20.4 no seed', () => {
+    const POOLER = 'aws-0-sa-east-1.pooler.supabase.com';
+    const HOSPEDADO = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
+    const comArquivo = (args: string[], linhas: Record<string, string>) => {
+      const ambiente = { ...HOSPEDADO, ...linhas };
+      const arquivo = Object.entries(ambiente).map(([k, v]) => `${k}=${v}`).join('\n');
+      const r = conferirEntrada(args, ambiente, ['--env-file=seed.env'], () => arquivo);
+      return r.ok ? [] : r.problemas;
+    };
+
+    test('linha 1: URL do pooler sem usuário, PGUSER e PGPASSWORD no seed.env, --postgres do pooler', () => {
+      const r = comArquivo(['--projeto', 'refa', '--postgres', `${POOLER}:6543`], { POSTGRES_URL_NON_POOLING: `postgresql://${POOLER}:6543/postgres`, PGUSER: 'postgres.refb', PGPASSWORD: 'segredo' }); // scan-secrets:allow (fixture sem segredo real)
+      expect(r.map((x) => x.split(':')[0])).toEqual(['PGUSER', 'PGPASSWORD', 'POSTGRES_URL_NON_POOLING']);
+      expect(r[2]).toContain('(falta: usuário)');
+      expect(r.join(' ')).not.toMatch(/refb|segredo|pooler\.supabase/);
+    });
+
+    test('linha 2: options=reference na query', () => {
+      const r = comArquivo(['--projeto', 'refa', '--postgres', `${POOLER}:6543`], { POSTGRES_URL_NON_POOLING: `postgresql://postgres:s@${POOLER}:6543/postgres?options=reference%3Drefb` }); // scan-secrets:allow (URL fictícia)
+      expect(r).toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING: a URL só aceita o parâmetro sslmode/)]);
+    });
+
+    test('linha 3: URL sem porta e PGPORT no seed.env', () => {
+      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co/postgres', PGPORT: '6000' }); // scan-secrets:allow (URL fictícia)
+      expect(r).toEqual([expect.stringMatching(/^PGPORT: /), expect.stringMatching(/^POSTGRES_URL_NON_POOLING: .*\(falta: porta\)/)]);
+    });
+
+    test('linha 4: URL certa e PGSSL=disable no seed.env', () => {
+      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', PGSSL: 'disable' }); // scan-secrets:allow (URL fictícia)
+      expect(r).toEqual([expect.stringMatching(/^PGSSL: /)]);
+      // Sem a PG*, a mesma URL passa com o ref conferido.
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' })).toEqual([]); // scan-secrets:allow (URL fictícia)
+    });
+
+    test('R0204-02: postgres.refa com host qualquer e o multi-host', () => {
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@evil.invalid:5432/postgres' })) // scan-secrets:allow (URL fictícia)
+        .toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase/)]);
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres' })) // scan-secrets:allow (URL fictícia)
+        .toContainEqual(expect.stringMatching(/^POSTGRES_URL_NON_POOLING: mais de um host \(vírgula\)/));
+    });
+
+    // CT-H19: --papel é só da conferência.
+    test('--papel no seed: argumento desconhecido', () => {
+      const r = conferirEntrada([...PROJETO, '--papel', 'dono'], AMBIENTE);
+      expect(r.ok ? [] : r.problemas).toEqual(['argumento desconhecido: --papel', 'argumento desconhecido: dono']);
+    });
   });
 
   test('variável exportada no shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
