@@ -25,7 +25,7 @@ O que foi lido por inteiro:
 As ressalvas são de dois tipos:
 
 1. **Duas médias, que quebram um critério de aceite ou a WCAG:**
-   - o 404 da administração para quem não é administrador não é o mesmo da rota inexistente: o título da página vaza a rota (R020B-01);
+   - o 404 da administração para quem não é administrador não é o mesmo da rota inexistente: o título e a casca do HTML revelam a rota (R020B-01);
    - o campo do código no diálogo de reautenticação perde o nome acessível fora do primeiro diálogo da página (R020B-02).
 2. **Dez baixas:** comportamento do diálogo, mensagens que se perdem, estados vazios que escondem falhas, a etapa `fatores` e lacunas de teste não declaradas.
 
@@ -43,7 +43,7 @@ As ressalvas são de dois tipos:
 | `npm run lint && npm run typecheck && npm test` | os três passam; 89 arquivos, 1753 testes |
 | `E2E_SO_ADMINISTRACAO=1 NODE_PATH=/opt/node22/lib/node_modules npm run test:e2e` | "343 verificações, 0 falha(s)", saída 0 |
 | Sondas próprias no navegador do e2e (uma função a mais no fim de `tests/e2e/administracao.e2e.mjs`, desfeita depois; `E2E_SEM_BUILD=1`) | resultados nos achados R020B-01, R020B-02, R020B-03 e R020B-07 |
-| Travessão (R17) nos arquivos do diff e neste parecer | nenhum |
+| Travessão (R17): `grep -P` nos 77 arquivos de `git diff --name-only 4db121d 9acbd30` que existem e neste parecer | nenhum |
 
 ## 3. O que foi conferido e está correto
 
@@ -90,33 +90,47 @@ As ressalvas são de dois tipos:
   - `privado.conferir_fatores_conhecidos` e `privado.avisar_trocas_de_senha` estão em `FUNCOES_DA_CONEXAO_DIRETA`. O CT-H07 passa.
   - A etapa roda pela mesma conexão das contas e antes de `envios`, para o aviso sair na mesma passada.
 - **Mensagens.** Os textos do diálogo, das recusas da reautenticação e das faixas de sucesso conferem com a seção 10 da spec (`lib/dominio/administracao/ficha.ts`, `components/administracao/reautenticacao.tsx`).
+- **Foco no `h1`.** `components/administracao/moldura.tsx:63` monta o `FocoNoTitulo` do portal. Sem `loading.tsx` no segmento, a armadilha do título dentro do `Esqueleto` não se aplica. A prova no e2e falta (R020B-11).
+- **`forbidden()`.** Não é usado na administração: a única recusa de acesso é o 404 (RF-D02). As recusas de reautenticação são estados da ação, não páginas.
+- **Carregando.** A lista abre dois `Suspense` (`app/administracao/usuarios/page.tsx:49` e `:58`). O da tabela usa o `Esqueleto` com o rótulo visível "Carregando usuários" e a chave dos filtros, que refaz o esqueleto a cada filtro. A ficha e o convite não têm `Suspense`: a página espera a leitura inteira.
 - **Diálogo.** `<dialog>` nativo com `showModal`, `aria-labelledby`, botão "Fechar" e a volta do foco à origem no `onClose`. O axe passa com o diálogo do formulário aberto.
 
 ## 4. Achados
 
-### R020B-01 (média): o 404 da administração revela a rota pelo título
+### R020B-01 (média): o 404 da administração revela a rota pelo título e pela casca
 
 **Evidência.**
 
 - `app/administracao/usuarios/page.tsx:31`, `app/administracao/usuarios/[usuario]/page.tsx:24` e `app/administracao/usuarios/convidar/page.tsx:17` declaram `metadata` estático: "Usuários | Administração | FeedSM", "Usuário | Administração | FeedSM" e "Convidar usuário | Administração | FeedSM".
-- O Next resolve o `metadata` da página junto com o `notFound()` que `sessaoDaAdministracao()` lança.
+- A recusa sai de `sessaoDaAdministracao()`, chamada primeiro pelo layout (`app/administracao/layout.tsx:14`) e de novo pela página. O AGENTS.md já registra que o `notFound()` do layout sobe para a raiz.
 
-O que foi observado para quem não é administrador (agente e auditora do falso):
+O que foi observado para quem não é administrador (agente e auditora do falso), na lista e na ficha:
 
 | Rota | Casca do HTML | Título | Tamanho |
 | --- | --- | --- | --- |
 | `/administracao/usuarios` e a ficha | `<html id="__next_error__">`, sem a marcação do not-found desenhada no servidor | o da página, no payload do RSC; no navegador, `document.title` é "Usuários \| Administração \| FeedSM" | 9676 bytes |
 | `/administracao/rota-que-nao-existe` e a rota inexistente da raiz | `<html lang="pt-BR">` com a página "Página não encontrada" | "FeedSM" | 11430 bytes |
 
-Nos dois casos o status é 404, o `h1` é "Página não encontrada" e não há violação de CSP. Mas o título (lido por leitor de tela e visível na aba) e o corpo dizem a quem não é administrador que a rota existe. Isso contraria o RF-D02 e a RN-532 ("não revelar a rota") e o critério de aceite do mesmo corpo da rota inexistente.
+`/administracao/usuarios/convidar` não foi sondada. O mesmo resultado é inferido do mesmo padrão (metadata estático e a mesma guarda).
+
+Nos dois casos o status é 404, o `h1` é "Página não encontrada" e não há violação de CSP. Mas a rota inexistente e a rota protegida diferem em duas coisas, e cada uma diz a quem não é administrador que a rota existe:
+
+- **(a) O título.** É lido por leitor de tela, visível na aba e está no payload.
+- **(b) A casca.** É `__next_error__` sem o not-found desenhado no servidor, contra a página completa. Basta um `curl` para ver a diferença, sem navegador.
+
+Isso contraria o RF-D02, a RN-532 ("não revelar a rota") e o critério de aceite do mesmo corpo da rota inexistente.
 
 **Por que o teste passa.** A sonda `sondaDoAdministracao404` (`tests/e2e/administracao.e2e.mjs:300-318`) calcula os corpos sem o nonce (`semNonce`, linha 311), mas não os compara. Ela só procura `/não encontrada/` em cada um (linha 318), e o texto aparece também dentro do payload do RSC.
 
 **Correção proposta.**
 
-1. Trocar o `metadata` estático por `generateMetadata` que chame `sessaoDaAdministracao()` antes (o `React.cache` evita a segunda leitura), ou usar títulos neutros. A primeira forma é melhor, porque mantém o título certo para o administrador.
-2. Fazer a sonda comparar os corpos normalizados (sem nonce e sem ids de build) com os da rota inexistente da raiz.
-3. Conferir `document.title` no navegador para as três rotas e para os dois perfis sem acesso.
+1. **Título (a).** Trocar o `metadata` estático por `generateMetadata` que chame `sessaoDaAdministracao()` antes (o `React.cache` evita a segunda leitura), ou usar títulos neutros.
+   - A documentação do Next instalado permite `notFound()` dentro de `generateMetadata` (`node_modules/next/dist/docs/app/api-reference/functions/generate-metadata.md`, linha 197).
+   - Fica a verificar se o título passa a ser o da raiz nesse caminho.
+2. **Casca (b).** Fazer a recusa sair como a rota inexistente.
+   - Não conferi na documentação por que o `notFound()` lançado pelo layout do segmento sai na casca `__next_error__`. A causa está a verificar.
+   - Caminhos possíveis: uma rota de captura dentro do segmento que reproduza a raiz; ou um `not-found.tsx` em `app/administracao/` que só valha se a recusa vier da página (com o layout sem lançar e só a página chamando `notFound()`). Medir com `curl` antes de escolher.
+3. **Sonda.** Fazer a sonda comparar os corpos normalizados (sem nonce e sem ids de build) com os da rota inexistente da raiz, e conferir `document.title` no navegador para as três rotas e para os dois perfis sem acesso. Sem a correção (b), essa comparação continua falhando: é o que deve acontecer.
 
 ### R020B-02 (média): o campo do código fica sem nome acessível (id repetido)
 
@@ -207,7 +221,7 @@ Se a pessoa clica "Voltar", nenhuma mensagem diz que os dados foram salvos e os 
 
 **Evidência.**
 
-- `lib/casos-de-uso/administracao/telas.ts:25-28`: `gruposParaATela` troca a falha de `listarGrupos` por `[]`. Na ficha, o cartão de grupos mostra "Nenhum" e esconde "Adicionar", como se a pessoa não tivesse grupo. No filtro, o "Grupo" fica só com "Todos".
+- `lib/casos-de-uso/administracao/telas.ts:23-26`: `gruposParaATela` troca a falha de `listarGrupos` por `[]`. Na ficha, o cartão de grupos mostra "Nenhum" e esconde "Adicionar", como se a pessoa não tivesse grupo. No filtro, o "Grupo" fica só com "Todos".
 - `telas.ts:48-55`: `lerPaginaDaLista` lê `contarPessoasPorEstado` junto com a lista e devolve a falha dela como falha da página inteira. Mas a página não usa essas `contagens`: lê as próprias em `app/administracao/usuarios/page.tsx:66`, com `catch`. Uma falha da contagem derruba a lista sem necessidade, e a leitura é feita duas vezes.
 
 **Correção proposta.**
@@ -253,7 +267,7 @@ Se a pessoa clica "Voltar", nenhuma mensagem diz que os dados foram salvos e os 
 - "Cancelar convite" pelo menu da linha;
 - a "sonda inversa" da spec: a renovação do token não renova o `totp`, então a reautenticação volta a pedir o código depois de 540 s mesmo com a sessão renovada;
 - o plano B (`entrarDeNovoParaConfirmar`), coberto só no unitário;
-- o foco no `h1` na troca de rota da administração: `focoNoTitulo` é recebido em `tests/e2e/administracao.e2e.mjs:25` e nunca é usado;
+- o foco no `h1` na troca de rota da administração: `focoNoTitulo` é recebido em `tests/e2e/administracao.e2e.mjs:25` e nunca é usado (o componente está montado, ver a seção 3; falta só a prova);
 - os redirecionamentos novos (`reconfirmar=1`, `reconfirmado=1`) na `sondaDaVolta`, que a armadilha do AGENTS.md pede para todo ataque novo de volta.
 
 **No unitário:** a falha de `listFactors` no caminho de `salvarFichaDoUsuario`. Só `redefinirMfa` prova a falha fechada da pré-conferência.
@@ -278,8 +292,8 @@ A reserva `?reconfirmar=1` (linha 96) existe no diálogo comum, mas não neste e
 
 ## 6. Recomendação
 
-Corrigir R020B-01 e R020B-02 antes do release da 0.20.0. Os dois quebram um critério de aceite da spec e a WCAG que o projeto promete, e as correções são locais (metadata, `useId`) com testes novos no e2e.
+Corrigir R020B-01 e R020B-02 antes do release da 0.20.0. Os dois quebram um critério de aceite da spec e a WCAG que o projeto promete, O R020B-02 tem correção local (`useId`). O R020B-01 tem correção local no título, mas a casca pede a investigação marcada "a verificar". Os dois precisam de testes novos no e2e.
 
-R020B-03, R020B-05 e R020B-06 mudam o que a pessoa acredita ter acontecido numa ação de administração. Também convém corrigi-los antes do release, ou registrá-los como pendência com prazo.
+R020B-03 é baixa só porque a administradora já tinha digitado o código certo: no e2e, a ação privilegiada correu depois de ela desistir. R020B-03, R020B-05 e R020B-06 mudam o que a pessoa acredita ter acontecido numa ação de administração. Também convém corrigi-los antes do release, ou registrá-los como pendência com prazo.
 
 Os demais podem ir para a próxima versão, com R020B-11 registrado no desvio 21 enquanto os testes não existem.
