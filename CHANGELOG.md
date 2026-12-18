@@ -22,6 +22,24 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## [0.20.1] - 2026-12-18
+
+Correções baixas da revisão do banco da 0.20.0 (`docs/09-seguranca/revisao-0.20.0-banco.md`, R020A-01 a R020A-06; no controle, PEND-302 a PEND-307). Duas migrações novas e aditivas (`20261221100000` e `20261221100100`), só com cópias inteiras de três funções de `privado` com a mesma assinatura e a mesma resposta, compatíveis com o código 0.20.0 (R10). Nenhuma tabela, coluna ou dado muda; aplicar leva o tempo de três `create or replace function`, e a volta é rodar de novo as definições de `20261220100100`. Sem mudança no aplicativo.
+
+### Segurança
+- Os gatilhos em `auth.mfa_factors` e em `auth.users` ganharam `set lock_timeout = '200ms'` como atributo da função (R020A-01, migração `20261221100000`): uma DDL concorrente que segure trava forte em `public.auditoria` ou nas tabelas de `privado` que eles gravam não faz mais a operação do Auth (cadastrar, confirmar ou remover um fator, trocar a senha) esperar até o `statement_timeout` e ser cancelada; a espera cai em `55P03`, que o bloco de exceção pega, e a operação segue sem a marca (no de fatores, a impressão fica divergente e a passada seguinte do tique grava e avisa; no da senha, a marca vai para as pendentes).
+- O `id_evento` do aviso de texto fixo (`privado.avisar_seguranca_em_texto_fixo`) passa a usar a marca em segundos desde a época Unix em vez do texto do `timestamptz`, que saía no fuso da conexão (R020A-05, migração `20261221100100`): a mesma marca dá o mesmo `id_evento` em qualquer conexão, e o `on conflict` volta a deduplicar entre elas. Uma marca já avisada pela 0.20.0 não é avisada de novo (o `avisado_em` continua decidindo).
+
+### Corrigido
+- Verificações que faltavam no ensaio do banco: a carga inicial da migração 2 rodada de novo sobre fatores que já existem (TAD17, R020A-02; o `rodar.sh` extrai o bloco `do $carga$` da pasta de migrações em uso e passa o arquivo em `carga_dos_fatores`), a importação sem papel privilegiado sem `totp` recente (TAD09p, R020A-03), só a linha `totp` antiga na sessão viva com a `password` de agora e o `amr` recente (TAD12j, R020A-04), os gatilhos com trava de relação presa por outra conexão (TAD18a a TAD18c) e o `id_evento` igual em dois fusos (TAD19a). A TAD14l e a TAD16e medem também a duração (menos de 150 ms), porque a trava que espera da Prova 59 passou a terminar sem erro.
+- Spec 0021, desvio 23: a porta TypeScript da reautenticação mora em `lib/dominio/reautenticacao.ts` (módulo sem Zod), não em `lib/dominio/autenticacao.ts` (R020A-06). AGENTS.md com as cópias, as formas fixas e a armadilha dos gatilhos da 0.20.1.
+
+### Evidências
+- Testes unitários: 89 arquivos e 1753 testes, sem mudança (a 0.20.1 não muda o TypeScript).
+- Ensaio do banco: 2440 verificações (9 novas em `qa/banco/administracao-telas.sql`: TAD09p, TAD12j, TAD17a a TAD17c, TAD18a a TAD18c e TAD19a), 0 falhas. As sabotagens B (sem o filtro `totp` na sessão viva) e C (importação que exige sempre) da revisão agora derrubam exatamente a TAD12j e a TAD09p.
+- Provas de regressão: 63, todas pegam o furo. A 54 espera também a TAD12j, a 56 também TAD18a e TAD18c e a 58 também TAD18b (as TAD18 exigem a marca dos gatilhos); a 59 troca a trava nas duas cópias das funções de gatilho e a 60, a janela nas duas cópias do aviso; a 61 remove `20261221100000` (TAD18a a TAD18c), a 62 remove `20261221100100` (TAD19a) e a 63 sabota a carga inicial de `20261220100100` (TAD17a, TAD17c).
+- A verificar num projeto (CT-D13): o `lock_timeout` como atributo de função de gatilho em tabela do Auth criada pelo dono das migrações, como o resto dos gatilhos.
+
 ## [0.20.0] - 2026-12-17
 
 Telas de pessoas da administração (spec 0021, `specs/0021-telas-de-pessoas-da-administracao.md`, G1 aberto em 16/12/2026), em duas fases: o banco (fase A) e as telas, as Server Actions, os casos de uso e a etapa `fatores` do tique (fase B). A fase B não muda o banco; os desvios das duas estão na spec.
