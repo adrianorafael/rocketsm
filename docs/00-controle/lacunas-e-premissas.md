@@ -298,10 +298,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-341 | O IP de quem chama nunca vai à trilha pelas RPCs da sessão: `concluir_definicao_de_senha`, `registrar_evento_de_acesso` e `registrar_aceite_da_politica` gravam IP nulo; o IP do login fica nos logs do Auth (RB-09). | Spec 0022 (IP e limites de taxa), proposta. |
 | P-342 | O bloqueio por falhas de credencial da API e do webhook reserva a vaga antes da credencial e a devolve quando o banco autentica; mais de 20 requisições simultâneas de um IP esperando autenticação recebem 429 transitório. | Spec 0022 (IP e limites de taxa), proposta. |
 | P-343 | Sem IP conhecido, nenhum limite por IP se aplica (login, recuperar acesso, tique, saúde, API e webhook) e o fato vai ao log; nunca o balde comum. | Spec 0022 (IP e limites de taxa), proposta. |
-| P-344 | Trava de linha de `perfis` para gravar é `for no key update`; `for update` só onde a função muda a chave ou apaga a linha. | Spec 0021, emenda da PEND-353 (revisão da 0.21.0). |
+| P-344 | Trava de linha de `perfis` para gravar é `for no key update`; `for update` só onde a função muda a chave ou apaga a linha. Ressalva (0.21.3): a troca para `for no key update` só vale junto com a trava consultiva da invariante do último administrador (P-348). | Spec 0021, emenda da PEND-353 (revisão da 0.21.0). |
 | P-345 | Recuperar acesso conta o IP antes do e-mail; o e-mail só conta quando o IP coube. | Spec 0022, emenda (revisão da 0.21.0). |
 | P-346 | O 429 da reserva barrada da integração diz o caso: `Retry-After: 300` quando as vagas com mais de 30 s enchem o teto (falhas), `Retry-After: 2` quando não (vagas em voo) ou quando a trava do limite cai em `55P03` (falha fechada). | Spec 0022, emenda (revisão da 0.21.0). |
 | P-347 | `ipDoCliente` recusa endereço com zona; o cabeçalho conta como sem IP. | Spec 0022, emenda (revisão da 0.21.0). |
+| P-348 | Invariante entre linhas diferentes (sempre um administrador ativo) tem trava consultiva própria, tomada no começo de toda função que pode quebrá-la, antes da guarda de quem age e de qualquer trava de linha; o gatilho só tenta a mesma trava e recusa sem esperar. | Spec 0021, emenda da PEND-358 (revisão da 0.21.2). |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
