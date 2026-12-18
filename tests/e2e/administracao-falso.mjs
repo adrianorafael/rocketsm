@@ -87,6 +87,8 @@ export function estadoDaAdministracao(agora = Date.now()) {
     ],
     proximoConvite: 60,
     falharLista: false,
+    // instalacao.convites_ativos (PEND-308): o modo de cadastro que a TELA-204 lê e que convidar_usuario grava.
+    convitesAtivos: true,
     eventosDeAcesso: [],
     // Relógio do conjunto de fatores por pessoa (privado.fatores_conhecidos).
     relogio: { [RENATA]: new Date(agora - 30 * DIA).toISOString(), [BRUNO]: new Date(agora - HORA).toISOString() },
@@ -145,6 +147,8 @@ export function rpcsDaAdministracao(doEstado, auth) {
       return null;
     },
     meu_relogio_de_fatores: (_c, sub) => ({ mudou_em: doEstado().relogio[sub] ?? (auth.fatoresDe(sub).length > 0 ? '2026-11-01T00:00:00Z' : null) }),
+    // Como public.ler_modo_de_cadastro (20261222100500): o valor da instalação.
+    ler_modo_de_cadastro: () => ({ convites_ativos: doEstado().convitesAtivos }),
     contar_pessoas_por_estado: () => {
       const c = { ativo: 0, convidado: doEstado().convites.length, desativado: 0, anonimizado: 0 };
       for (const p of doEstado().perfis) c[p.estado] += 1;
@@ -211,7 +215,7 @@ export function rpcsDaAdministracao(doEstado, auth) {
       if (repetido) throw ERRO(409, '23505', 'email');
       const id = doEstado().proximoConvite++;
       doEstado().convites.push({ convite_id: id, nome: c.p_nome, email: c.p_email, papeis: c.p_papeis ?? [], estado: 'pendente' });
-      return { id, modo: 'convite', estado: 'pendente' };
+      return { id, modo: doEstado().convitesAtivos ? 'convite' : 'cadastro', estado: 'pendente' };
     },
     encerrar_sessoes_usuario: ({ p_usuario }) => {
       const p = exigir(p_usuario);

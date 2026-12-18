@@ -569,6 +569,10 @@ export async function subirSupabaseFalso(porta) {
     falharListaDePessoas(falhar) {
       estado.adm.falharLista = falhar;
     },
+    /** `instalacao.convites_ativos` do falso (PEND-308): `false` põe a TELA-204 no modo cadastro. */
+    definirConvitesAtivos(ativos) {
+      estado.adm.convitesAtivos = ativos;
+    },
     /** A pessoa da administração como o falso a guarda. */
     pessoaDaAdministracao: (id) => estado.adm.perfis.find((p) => p.id === id),
     mudarPapeisPorOutraSessao: (id, papeis) => mudarPapeisPorOutraSessao(estado.adm, id, papeis),

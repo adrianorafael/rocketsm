@@ -247,6 +247,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       ultimosAcessosDeUsuarios: (usuarios: readonly string[], convites: readonly number[]) =>
         administracao.ultimosAcessosDeUsuarios(cliente, usuarios, convites),
       lerAcessoDeUsuario: (id: string) => administracao.lerAcessoDeUsuario(cliente, id),
+      lerModoDeCadastro: () => administracao.lerModoDeCadastro(cliente),
     },
     // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
     configuracao: {

@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { convidarUsuarioPelaTela } from '@/app/_acoes/administracao';
 import { DESCRICAO_DO_PAPEL, ROTULO_DO_PAPEL } from '@/lib/dominio/administracao/apresentacao';
+import { TEXTOS_DO_MODO, type ModoDeCadastro } from '@/lib/dominio/administracao/modo-de-cadastro';
 import type { PapelGravavel } from '@/lib/dominio/administracao/tipos';
 import { rota } from '@/lib/rotas';
 import { Botao, BotaoLink } from '@/components/ui/botao';
@@ -26,7 +27,10 @@ import { SeletorDeGrupos } from './seletor-de-grupos';
 
 const PAPEIS_DO_CONVITE: PapelGravavel[] = ['agente', 'coordenador', 'gestor_de_mudancas', 'administrador'];
 
-export function FormularioDeConvite({ departamentos, grupos }: { departamentos: { id: number; nome: string }[]; grupos: { id: number; nome: string }[] }) {
+export function FormularioDeConvite({ modo, departamentos, grupos }: {
+  modo: ModoDeCadastro; departamentos: { id: number; nome: string }[]; grupos: { id: number; nome: string }[];
+}) {
+  const textos = TEXTOS_DO_MODO[modo];
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const email = useRef<HTMLInputElement>(null);
@@ -124,9 +128,9 @@ export function FormularioDeConvite({ departamentos, grupos }: { departamentos: 
         </fieldset>
         <SeletorDeGrupos grupos={grupos} nome="grupos" />
       </section>
-      <Faixa tom="informacao">O convite expira no prazo do provedor de autenticação. Se expirar, reenvie pela lista de usuários.</Faixa>
+      {textos.faixaDaValidade ? <Faixa tom="informacao">O convite expira no prazo do provedor de autenticação. Se expirar, reenvie pela lista de usuários.</Faixa> : null}
       <div className="flex gap-3 flex-wrap pilha-estreita">
-        <Botao tipo="primario" type="submit" icone="send" carregando={acao.pendente}>Enviar convite</Botao>
+        <Botao tipo="primario" type="submit" icone="send" carregando={acao.pendente}>{textos.botao}</Botao>
         <BotaoLink href={rota('administracao.usuarios')}>Cancelar</BotaoLink>
       </div>
     </form>

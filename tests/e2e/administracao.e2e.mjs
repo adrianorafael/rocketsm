@@ -81,6 +81,8 @@ export async function percorrerAdministracao(navegador, supabase, variante, a, f
   // TELA-204 convite.
   await ir('/administracao/usuarios/convidar');
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Convidar usuário' })), `${v}: TELA-204 com o título`);
+  conferir(await page.title() === 'Convidar usuário | Administração | FeedSM', `${v}: TELA-204 no modo convite com o título da aba`);
+  conferir(await visivel(page.getByText('O convite expira no prazo do provedor de autenticação.', { exact: false })), `${v}: TELA-204 no modo convite com a faixa da validade`);
   await inspecionar(page, '204-convidar', variante);
 
   // O diálogo de reconfirmação aberto (marcar Administrador na ficha, com o código de 20 minutos atrás).
@@ -323,6 +325,23 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await page.getByRole('button', { name: 'Enviar convite' }).click();
   await page.waitForURL(/\/administracao\/usuarios$/, { timeout: 10000 }).catch(() => {});
   conferir(await visivel(page.getByText('Convite enviado para Nova Pessoa.')), `${v}: convite enviado, de volta à lista`);
+
+  // Modo cadastro (PEND-308, divergência 13): com instalacao.convites_ativos falso, outro título, outro
+  // apoio, outro botão e sem a faixa da validade; o aviso de sucesso é o do cadastro.
+  supabase.definirConvitesAtivos(false);
+  await ir('/administracao/usuarios/convidar');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Cadastrar usuário' })), `${v}: modo cadastro com o título`);
+  conferir(await page.title() === 'Cadastrar usuário | Administração | FeedSM', `${v}: modo cadastro com o título da aba`);
+  conferir(await visivel(page.getByText('A pessoa recebe um e-mail para definir a própria senha.')), `${v}: modo cadastro com o apoio`);
+  conferir(await page.getByText('O convite expira no prazo do provedor de autenticação.', { exact: false }).count() === 0, `${v}: modo cadastro sem a faixa da validade`);
+  conferir(await page.getByRole('button', { name: 'Enviar convite' }).count() === 0, `${v}: modo cadastro sem o botão do convite`);
+  await a.inspecionar(page, '204-cadastrar', variante);
+  await page.getByLabel('Nome').fill('Pessoa Cadastrada');
+  await page.getByLabel('E-mail').fill(JSON.parse('"cadastrada\\u0040e2e.invalid"'));
+  await page.getByRole('button', { name: 'Cadastrar usuário' }).click();
+  await page.waitForURL(/\/administracao\/usuarios$/, { timeout: 10000 }).catch(() => {});
+  conferir(await visivel(page.getByText('Cadastro criado para Pessoa Cadastrada.')), `${v}: cadastro criado, de volta à lista`);
+  supabase.definirConvitesAtivos(true);
 
   // "Reenviar convite" de administrador pela lista, sem o código recente: o diálogo abre na lista.
   // Igor é a segunda linha dos convidados: o diálogo dela tem o campo com nome (R020B-02).

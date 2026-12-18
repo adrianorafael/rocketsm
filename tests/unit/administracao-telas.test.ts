@@ -357,3 +357,28 @@ describe('CT-D12 nenhum loading.tsx acima da administração e as armadilhas da 
     }
   });
 });
+
+describe('PEND-308 o modo de cadastro da TELA-204', () => {
+  test('a leitura passa pelo esquema estrito e recusa chave a mais', async () => {
+    const dados = (r: Resposta) => { contexto({ rpcs: { ler_modo_de_cadastro: r } }); return m.dados.criarAcessoDados(cliente); };
+    const lido = await dados(ok({ convites_ativos: false })).administracao.lerModoDeCadastro();
+    expect(lido.ok && lido.valor).toEqual({ convites_ativos: false });
+    expect(chamadasDe(cliente, 'rpc:ler_modo_de_cadastro')).toHaveLength(1);
+    await expect(dados(ok({ convites_ativos: true, outra: 1 })).administracao.lerModoDeCadastro()).rejects.toThrow();
+    const recusado = await dados(erroDb('42501')).administracao.lerModoDeCadastro();
+    expect(recusado.ok).toBe(false);
+  });
+
+  test('os textos seguem o modo, e sem a leitura ficam os do convite', async () => {
+    const { modoDaLeitura, TEXTOS_DO_MODO } = await import('@/lib/dominio/administracao/modo-de-cadastro');
+    expect(modoDaLeitura(false)).toBe('cadastro');
+    expect(modoDaLeitura(true)).toBe('convite');
+    expect(modoDaLeitura(null)).toBe('convite');
+    expect(TEXTOS_DO_MODO.cadastro).toEqual({
+      titulo: 'Cadastrar usuário', apoio: 'A pessoa recebe um e-mail para definir a própria senha.', botao: 'Cadastrar usuário', faixaDaValidade: false,
+    });
+    expect(TEXTOS_DO_MODO.convite.titulo).toBe('Convidar usuário');
+    expect(TEXTOS_DO_MODO.convite.botao).toBe('Enviar convite');
+    expect(TEXTOS_DO_MODO.convite.faixaDaValidade).toBe(true);
+  });
+});

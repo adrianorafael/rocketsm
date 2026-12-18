@@ -428,6 +428,18 @@ export function ultimosAcessosDeUsuarios(
     { '22023': t('entrada_invalida', M.filtros) });
 }
 
+const ModoDeCadastro = z.strictObject({ convites_ativos: z.boolean() });
+export type ModoDeCadastroLido = z.infer<typeof ModoDeCadastro>;
+
+/**
+ * O modo de cadastro da instalação (`public.ler_modo_de_cadastro`, PEND-308;
+ * migração 20261222100500): `instalacao.convites_ativos`, só para o
+ * administrador com o MFA satisfeito, para os textos da TELA-204.
+ */
+export function lerModoDeCadastro(cliente: ClienteAdministracao): Promise<Resultado<ModoDeCadastroLido>> {
+  return chamar(cliente, 'ler_modo_de_cadastro', {}, ModoDeCadastro);
+}
+
 const AcessoDaPessoa = z.strictObject({
   cadastrado_em: z.string(), ultimo_acesso: Data, sessoes_abertas: Contagem, fator_desde: Data, segundo_fator_bloqueado: z.boolean(),
 });
