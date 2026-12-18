@@ -2,6 +2,8 @@
 
 O passo a passo da primeira empresa, do projeto Supabase vazio ao go-live, com o primeiro administrador criado pelo seed (spec 0020). O desenho, os modelos de conta e as escolhas estão em [08-processos/provisionamento-por-empresa.md](08-processos/provisionamento-por-empresa.md); as regras do primeiro administrador em [06-acessos-e-administracao/bootstrap-do-primeiro-admin.md](06-acessos-e-administracao/bootstrap-do-primeiro-admin.md). Em divergência sobre a ordem dos passos ou sobre os comandos, vale este documento.
 
+Para um ambiente só de teste, com dados fictícios, siga a versão curta em [preview-de-teste.md](preview-de-teste.md).
+
 Quem executa: o operador, no terminal dele, com acesso ao painel do Supabase e da Vercel da instalação. Nenhum passo roda no build, nenhum comando leva `--yes`, e nenhum valor real (chave, senha, URL de conexão, link) passa por chat, ticket, print ou por este repositório (R1).
 
 Tudo o que depende do projeto real e não foi conferido num projeto está marcado **a verificar**, com a pendência.

@@ -10,6 +10,12 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Documentação
+
+- Roteiro do preview de teste na Vercel e no Supabase, só com dados fictícios, em `docs/preview-de-teste.md`: a versão curta do runbook de provisionamento, com as variáveis de um teste e a lista do que conferir num projeto real (PEND-060, PEND-192, PEND-212, PEND-235).
+
 ## [0.21.3] - 2026-12-18
 
 ### Correções
