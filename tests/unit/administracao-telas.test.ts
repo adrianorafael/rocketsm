@@ -75,7 +75,7 @@ function contexto(c: {
       if (nome === 'ler_parametros') return ok({ parametros: [], fuso: 'America/Sao_Paulo', idioma: 'pt-BR', atualizado_em: 'x' });
       if (nome === 'ler_usuario') return ok(fichas[Math.min(leitura++, fichas.length - 1)]);
       if (nome === 'salvar_usuario') return ok({ id: 1, atualizado_em: 'T2' });
-      if (nome === 'definir_papeis_usuario') return ok({ id: OUTRA, papeis: ['agente', 'administrador'], sessoes_encerradas: true });
+      if (nome === 'definir_papeis_usuario_conferidos') return ok({ id: OUTRA, papeis: ['agente', 'administrador'], sessoes_encerradas: true });
       if (nome === 'trocar_email_usuario') return ok({ id: 9, estado: 'pendente' });
       return undefined;
     },
@@ -95,10 +95,10 @@ function entrada(p: Partial<EntradaSalvarFicha> = {}): EntradaSalvarFicha {
   };
 }
 
-const gravadas = () => ['salvar_usuario', 'definir_papeis_usuario', 'trocar_email_usuario']
+const gravadas = () => ['salvar_usuario', 'definir_papeis_usuario_conferidos', 'trocar_email_usuario']
   .filter((n) => chamadasDe(cliente, `rpc:${n}`).length > 0);
 const ordem = () => cliente.chamadas.map((x) => x.metodo)
-  .filter((x) => ['rpc:salvar_usuario', 'rpc:definir_papeis_usuario', 'rpc:trocar_email_usuario'].includes(x));
+  .filter((x) => ['rpc:salvar_usuario', 'rpc:definir_papeis_usuario_conferidos', 'rpc:trocar_email_usuario'].includes(x));
 
 describe('CT-D04 salvarFichaDoUsuario', () => {
   test('nada mudou: "Nada a salvar." sem RPC de gravação', async () => {
@@ -118,7 +118,7 @@ describe('CT-D04 salvarFichaDoUsuario', () => {
     const ctx = contexto({ fichas: [fichaDe(), fichaDe({ papeis: ['agente', 'coordenador'] })] });
     const r = await m.ficha.salvarFichaDoUsuario(ctx, entrada({ papeis: ['agente', 'coordenador'] }));
     expect(r.ok && r.valor.gravadas).toEqual({ dados: false, papeis: true, email: false });
-    expect(gravadas()).toEqual(['definir_papeis_usuario']);
+    expect(gravadas()).toEqual(['definir_papeis_usuario_conferidos']);
   });
 
   test('ordem dados, papéis e e-mail; o e-mail comparado com o carregado', async () => {
@@ -126,7 +126,7 @@ describe('CT-D04 salvarFichaDoUsuario', () => {
     const r = await m.ficha.salvarFichaDoUsuario(ctx, entrada({
       cargo: 'Gerente', papeis: ['agente', 'coordenador'], email: 'nova@exemplo.invalid', // scan-secrets:allow (fictício)
     }));
-    expect(ordem()).toEqual(['rpc:salvar_usuario', 'rpc:definir_papeis_usuario', 'rpc:trocar_email_usuario']);
+    expect(ordem()).toEqual(['rpc:salvar_usuario', 'rpc:definir_papeis_usuario_conferidos', 'rpc:trocar_email_usuario']);
     expect(r.ok && r.valor).toMatchObject({ gravadas: { dados: true, papeis: true, email: true }, atualizadoEm: 'T3', emailCarregado: 'nova@exemplo.invalid' }); // scan-secrets:allow (fictício)
   });
 
@@ -140,13 +140,37 @@ describe('CT-D04 salvarFichaDoUsuario', () => {
   test('para na primeira falha e diz o que gravou; a trava adotada evita o 40001 no salvar seguinte', async () => {
     const ctx = contexto({
       fichas: [fichaDe(), fichaDe({ cargo: 'Gerente', atualizado_em: 'T2' })],
-      rpcs: { definir_papeis_usuario: erroDb('22023') },
+      rpcs: { definir_papeis_usuario_conferidos: erroDb('22023') },
     });
     const r = await m.ficha.salvarFichaDoUsuario(ctx, entrada({ cargo: 'Gerente', papeis: ['agente', 'coordenador'] }));
     expect(r.ok && r.valor).toMatchObject({
       gravadas: { dados: true, papeis: false, email: false }, atualizadoEm: 'T2', papeisCarregados: ['agente'],
       aviso: M.dadosSalvosPapeisNao(M.auditorSemEscrita),
     });
+  });
+
+  test('PEND-283: os papéis vão ao banco com os carregados, que confere sob a trava', async () => {
+    const ctx = contexto({ fichas: [fichaDe(), fichaDe({ papeis: ['agente', 'coordenador'] })] });
+    await m.ficha.salvarFichaDoUsuario(ctx, entrada({ papeis: ['agente', 'coordenador'] }));
+    expect(chamadasDe(cliente, 'rpc:definir_papeis_usuario_conferidos')).toEqual([[expect.objectContaining({
+      p_usuario: OUTRA, p_papeis_esperados: ['agente'], p_papeis: ['agente', 'coordenador'], p_confirmacao: false,
+    })]]);
+    expect(chamadasDe(cliente, 'rpc:definir_papeis_usuario')).toHaveLength(0);
+  });
+
+  test('PEND-283: o banco viu os papéis mudarem depois da releitura: o conflito, com os dados já salvos ditos', async () => {
+    const ctx = contexto({
+      fichas: [fichaDe(), fichaDe({ cargo: 'Gerente', atualizado_em: 'T2' })],
+      rpcs: { definir_papeis_usuario_conferidos: erroDb('40001') },
+    });
+    const r = await m.ficha.salvarFichaDoUsuario(ctx, entrada({ cargo: 'Gerente', papeis: ['agente', 'coordenador'] }));
+    expect(r.ok && r.valor).toMatchObject({
+      gravadas: { dados: true, papeis: false, email: false }, papeisCarregados: ['agente'],
+      aviso: M.dadosSalvosPapeisNao(M.conflitoDeVersao), recusa: { codigo: 'conflito_de_versao' },
+    });
+    const so = contexto({ rpcs: { definir_papeis_usuario_conferidos: erroDb('40001') } });
+    const s = await m.ficha.salvarFichaDoUsuario(so, entrada({ papeis: ['agente', 'coordenador'] }));
+    expect(s.ok ? null : [s.erro.codigo, s.erro.message]).toEqual(['conflito_de_versao', M.conflitoDeVersao]);
   });
 
   test('administrador sem a confirmação: nada grava', async () => {

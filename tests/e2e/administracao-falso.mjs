@@ -141,7 +141,7 @@ export function rpcsDaAdministracao(doEstado, auth) {
     convite: p.convite, ultimo_administrador: false, registros_abertos: 0, aprovacoes_pendentes: 0,
   });
 
-  return {
+  const rpcs = {
     registrar_evento_de_acesso: (corpo, sub) => {
       doEstado().eventosDeAcesso.push({ sub, ...corpo });
       return null;
@@ -188,6 +188,14 @@ export function rpcsDaAdministracao(doEstado, auth) {
       });
       tocar(p);
       return { id: 1, atualizado_em: atualizadoEm(p) };
+    },
+    // PEND-283: a troca conferida compara os papéis atuais com os esperados
+    // (40001 se mudaram) e delega à troca de sempre, como o banco.
+    definir_papeis_usuario_conferidos: (c, sub, claims) => {
+      const p = exigir(c.p_usuario);
+      const conjunto = (x) => [...new Set((x ?? []).filter((y) => y !== 'solicitante'))].sort().join(',');
+      if (conjunto(p.papeis) !== conjunto(c.p_papeis_esperados)) throw ERRO(409, '40001', 'papeis');
+      return rpcs.definir_papeis_usuario(c, sub, claims);
     },
     definir_papeis_usuario: ({ p_usuario, p_papeis }, sub, claims) => {
       const p = exigir(p_usuario);
@@ -287,6 +295,7 @@ export function rpcsDaAdministracao(doEstado, auth) {
       return { grupo_id: p_grupo, usuario_id: p.id };
     },
   };
+  return rpcs;
 }
 
 /** Muda os papéis de uma pessoa "por outra sessão" (o conflito dos papéis, R0021-29). */

@@ -1386,3 +1386,102 @@ select teste.ok('TAD20e a conta inativa e a sessão anterior ao corte não leem;
   current_setting('tad.m6') = '42501' and current_setting('tad.m7') = '42501' and current_setting('tad.m8') = 'ok',
   'inativa ' || current_setting('tad.m6') || ' / anterior ao corte ' || current_setting('tad.m7')
     || ' / sessão nova ' || current_setting('tad.m8'));
+
+-- TAD21 (PEND-283, spec 0021, emenda da PEND-283): a troca de papéis
+-- conferida no banco, public.definir_papeis_usuario_conferidos
+-- (20261223200200). Uma administradora (aal2) e duas pessoas só daqui; as
+-- trocas são entre papéis de escrita (agente, coordenador, gestor de
+-- mudanças), sem papel privilegiado: nenhuma reautenticação nem aviso entra
+-- no caminho. A administradora sai sem o papel no fim.
+--   TAD21a: os esperados iguais aos atuais gravam os novos;
+--   TAD21b: os esperados de antes da troca recusam com 40001 e nada muda;
+--   TAD21c: quem não administra recebe 42501, nunca 40001 (o conflito não
+--     vira oráculo dos papéis), e os esperados nulos, 22023;
+--   TAD21d: duas gravações da mesma ficha carregada por duas conexões de
+--     verdade pelo dblink: a 2 espera a trava da 1, e, depois do commit da
+--     1, recusa com 40001; ficam os papéis da 1.
+-- A Prova 87 troca a comparação por um if falso (TAD21b e TAD21d); a 88
+-- tira a trava da função nova, e a 2 lê os papéis antes do commit da 1,
+-- passa na comparação e grava por cima (TAD21d).
+\set t21adm 'c2100000-0000-0000-0000-000000000060'
+\set t21a   'c2100000-0000-0000-0000-000000000061'
+\set t21d   'c2100000-0000-0000-0000-000000000062'
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2)) from unnest(array[:'t21adm', :'t21a', :'t21d']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa TAD ' || right(u, 2), teste.em('tad' || right(u, 2)) from unnest(array[:'t21adm', :'t21a', :'t21d']) u;
+insert into public.papeis_usuario (usuario_id, papel)
+values (:'t21adm', 'administrador'), (:'t21a', 'agente'), (:'t21d', 'agente');
+create function pg_temp.papeis_de(p uuid) returns text language sql as $$
+  select coalesce(string_agg(pu.papel, ',' order by pu.papel), '') from public.papeis_usuario pu
+   where pu.usuario_id = p and pu.papel <> 'solicitante';
+$$;
+set role authenticated;
+select teste.como(:'t21adm', 'aal2');
+select set_config('tad.p1', teste.estado(format(
+  'select public.definir_papeis_usuario_conferidos(%L, array[''agente''], array[''coordenador''], false)', :'t21a')), false);
+select set_config('tad.p2', teste.estado(format(
+  'select public.definir_papeis_usuario_conferidos(%L, array[''agente''], array[''gestor_de_mudancas''], false)', :'t21a')), false);
+select set_config('tad.p3', teste.estado(format(
+  'select public.definir_papeis_usuario_conferidos(%L, null, array[''agente''], false)', :'t21a')), false);
+select teste.como(:'ag', 'aal2');
+select set_config('tad.p4', teste.estado(format(
+  'select public.definir_papeis_usuario_conferidos(%L, array[''agente''], array[''agente''], false)', :'t21a')), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('TAD21a os esperados iguais aos atuais gravam os novos',
+  current_setting('tad.p1') = 'ok', current_setting('tad.p1'));
+select teste.ok('TAD21b os esperados de antes da troca recusam com 40001 e nada muda',
+  current_setting('tad.p2') = '40001' and pg_temp.papeis_de(:'t21a') = 'coordenador',
+  current_setting('tad.p2') || ' / ' || pg_temp.papeis_de(:'t21a'));
+select teste.ok('TAD21c quem não administra recebe 42501, nunca o conflito; os esperados nulos, 22023',
+  current_setting('tad.p4') = '42501' and current_setting('tad.p3') = '22023',
+  current_setting('tad.p4') || ' / ' || current_setting('tad.p3'));
+
+select set_config('tad.conexao21', format('dbname=%s user=postgres host=%s port=%s', current_database(),
+  split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port')), false);
+select dblink_connect('t21_c1', current_setting('tad.conexao21'));
+select dblink_connect('t21_c2', current_setting('tad.conexao21'));
+select dblink_exec(c, 'set lock_timeout = ''10s''') from unnest(array['t21_c1', 't21_c2']) c;
+select dblink_exec(c, format('do $d$ begin perform teste.como(%L, ''aal2''); end $d$', :'t21adm'))
+  from unnest(array['t21_c1', 't21_c2']) c;
+select dblink_exec(c, 'set role authenticated') from unnest(array['t21_c1', 't21_c2']) c;
+select set_config('tad.pid21', (select pid::text from dblink('t21_c2', 'select pg_backend_pid()') as t (pid int)), false);
+select dblink_exec('t21_c1', 'begin');
+select dblink_exec('t21_c1', format($q$do $d$ begin
+  perform public.definir_papeis_usuario_conferidos(%L, array['agente'], array['coordenador'], false);
+end $d$$q$, :'t21d'));
+select dblink_send_query('t21_c2', format($q$do $d$ begin
+  perform public.definir_papeis_usuario_conferidos(%L, array['agente'], array['gestor_de_mudancas'], false);
+end $d$$q$, :'t21d'));
+create function pg_temp.esperou21(p_pid int) returns boolean language plpgsql as $$
+declare
+  v_ate timestamptz := clock_timestamp() + interval '5 seconds';
+begin
+  loop
+    perform pg_stat_clear_snapshot();
+    if exists (select 1 from pg_stat_activity a where a.pid = p_pid and a.wait_event_type = 'Lock') then
+      return true;
+    end if;
+    if dblink_is_busy('t21_c2') = 0 or clock_timestamp() > v_ate then
+      return false;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end;
+$$;
+select set_config('tad.e21', pg_temp.esperou21(current_setting('tad.pid21')::int)::text, false);
+select dblink_exec('t21_c1', 'commit');
+select set_config('tad.r21', coalesce((select t.r from dblink_get_result('t21_c2', false) as t (r text) limit 1), ''), false);
+select set_config('tad.r21', current_setting('tad.r21') || '|' || dblink_error_message('t21_c2'), false);
+select 1 from dblink_get_result('t21_c2', false) as t (r text);
+select dblink_disconnect('t21_c1');
+select dblink_disconnect('t21_c2');
+select teste.ok('TAD21d duas gravações da mesma ficha carregada: a segunda espera a trava e recusa com 40001',
+  current_setting('tad.e21') = 'true' and current_setting('tad.r21') like '%papéis alterados%'
+  and pg_temp.papeis_de(:'t21d') = 'coordenador',
+  current_setting('tad.e21') || ' / ' || current_setting('tad.r21') || ' / ' || pg_temp.papeis_de(:'t21d'));
+delete from public.papeis_usuario where usuario_id = :'t21adm';
+update public.perfis set ativo = false, desativado_em = now() where id = :'t21adm';

@@ -340,6 +340,28 @@
 #   (privado.avisar_seguranca_da_conta /* ... */ (, sem pg_depend nem o
 #   texto cru que case): falha só a AVS05c, achada pelo texto sem os
 #   comentários. A AVS05c olha só public, privado e o pg_temp da sessão.
+# Triagem das pendências do segundo fator e dos papéis (PEND-151, PEND-232 e
+# PEND-283; specs 0019 e 0021, emendas):
+# - 85 (PEND-151, N7 da reconferência da 0.18.2): a recusa do desbloqueio
+#   da própria conta (a linha `  if p_usuario = v_uid then`) trocada por um
+#   if falso nas quatro cópias de public.desbloquear_segundo_fator_usuario
+#   (20261218100800, 20261219100500, 20261220100400 e 20261222100400; nunca
+#   20261220100300, onde a mesma linha é de outras funções): falha só a
+#   ENT05d;
+# - 86 (PEND-232): a cópia vigente de registrar_teto_do_segundo_fator
+#   (20261223200100) sem a chamada do aviso à administração: falham as
+#   AVS07. A 20261223200000 recopia avisar_seguranca_por_tipo com o tipo
+#   novo: as Provas 65, 66 e 70 trocam as linhas da janela nas duas cópias
+#   (a 66 espera também AVS07a e AVS07b); a 37 troca a conferência da chave
+#   cheia também na cópia nova do teto, e a 64 a remove (espera também as
+#   AVS07);
+# - 87 e 88 (PEND-283): public.definir_papeis_usuario_conferidos
+#   (20261223200200) sem a comparação com os papéis esperados (a linha
+#   `  if v_atuais is distinct from v_esperados then` vira um if falso:
+#   TAD21b e TAD21d) e sem a trava da linha do perfil (a linha
+#   `  perform privado.perfil_para_gravar(p_usuario);` some: a segunda
+#   conexão lê os papéis antes do commit da primeira e grava por cima, só a
+#   TAD21d).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -966,6 +988,12 @@ AVISO_CADASTRO="20261222100100_avisa_cadastro_do_segundo_fator_por_tipo.sql"
 AVISO_BLOQUEIO="20261222100200_avisa_bloqueio_do_segundo_fator_por_tipo.sql"
 AVISO_PAPEIS="20261222100300_avisa_papeis_por_tipo.sql"
 AVISO_DESBLOQUEIO="20261222100400_avisa_desbloqueio_por_tipo.sql"
+# PEND-232: a cópia de avisar_seguranca_por_tipo com o tipo da administração
+# (as Provas 65, 66 e 70 trocam as linhas da janela nas duas cópias) e a
+# cópia de registrar_teto_do_segundo_fator que o chama (as Provas 37 e 64
+# a alcançam; a 86 tira dela só a chamada nova).
+AVISO_POR_TIPO_ADMINISTRACAO="20261223200000_cria_aviso_do_bloqueio_a_administracao.sql"
+AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_fator.sql"
 prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
@@ -1009,7 +1037,7 @@ prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql "$AVI
 TETO_FATOR="20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql"
 prova37() {
   local arquivo
-  for arquivo in "$1/$TETO_FATOR" "$1/$AVISO_BLOQUEIO"; do
+  for arquivo in "$1/$TETO_FATOR" "$1/$AVISO_BLOQUEIO" "$1/$AVISO_TETO_ADMINISTRACAO"; do
     sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
     ! grep -q 'v_total < 50' "$arquivo" && grep -q '^  if false then$' "$arquivo" || return 1
   done
@@ -1189,16 +1217,20 @@ prova63() {
 
 # 0.20.3 (PEND-296, PEND-263, PEND-285): os chamadores de volta às funções
 # antigas (Prova 64), a janela lida da fila (65) e nenhuma janela (66).
-prova64() { remover "$1" "$AVISO_CADASTRO" "$AVISO_BLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO"; }
+prova64() { remover "$1" "$AVISO_CADASTRO" "$AVISO_BLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO" "$AVISO_TETO_ADMINISTRACAO"; }
 prova65() {
-  local arquivo="$1/$AVISO_POR_TIPO"
-  sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where not exists (select 1 from public.fila_envios g where g.canal = 'email' and g.destinatario_id = r.id and g.detalhes ->> 'pessoa_afetada' = p_afetado::text and g.detalhes ->> 'aviso' = v_tipo and g.estado not in ('suprimida', 'descartado') and g.criado_em > now() - interval '10 minutes')/" "$arquivo"
-  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where not exists (select 1 from public.fila_envios g ' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$AVISO_POR_TIPO" "$1/$AVISO_POR_TIPO_ADMINISTRACAO"; do
+    sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where not exists (select 1 from public.fila_envios g where g.canal = 'email' and g.destinatario_id = r.id and g.detalhes ->> 'pessoa_afetada' = p_afetado::text and g.detalhes ->> 'aviso' = v_tipo and g.estado not in ('suprimida', 'descartado') and g.criado_em > now() - interval '10 minutes')/" "$arquivo"
+    ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where not exists (select 1 from public.fila_envios g ' "$arquivo" || return 1
+  done
 }
 prova66() {
-  local arquivo="$1/$AVISO_POR_TIPO"
-  sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where true/" "$arquivo"
-  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where true$' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$AVISO_POR_TIPO" "$1/$AVISO_POR_TIPO_ADMINISTRACAO"; do
+    sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where true/" "$arquivo"
+    ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where true$' "$arquivo" || return 1
+  done
 }
 
 # 0.20.3 (PEND-308): a leitura do modo de cadastro sem a guarda do papel
@@ -1225,13 +1257,15 @@ prova69() {
 # sabotagem C da revisão), e uma função nova que chama a função antiga do
 # aviso (Prova 71, uma migração a mais, depois de todas).
 prova70() {
-  local arquivo="$1/$AVISO_POR_TIPO"
-  sed -i -e "s/^    v_vez := null;$/    v_vez := not exists (select 1 from privado.janelas_de_aviso j where j.destinatario_id = r.id and j.afetado_id = p_afetado and j.aviso = v_tipo and j.ultimo_email_em > now() - interval '10 minutes'); if v_vez then/" \
-    -e "/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/d" \
-    -e 's/^    returning true into v_vez;$/    ; end if;/' "$arquivo"
-  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && ! grep -q 'returning true into v_vez' "$arquivo" \
-    && grep -q '^    v_vez := not exists (select 1 from privado.janelas_de_aviso j ' "$arquivo" \
-    && grep -q '^    ; end if;$' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$AVISO_POR_TIPO" "$1/$AVISO_POR_TIPO_ADMINISTRACAO"; do
+    sed -i -e "s/^    v_vez := null;$/    v_vez := not exists (select 1 from privado.janelas_de_aviso j where j.destinatario_id = r.id and j.afetado_id = p_afetado and j.aviso = v_tipo and j.ultimo_email_em > now() - interval '10 minutes'); if v_vez then/" \
+      -e "/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/d" \
+      -e 's/^    returning true into v_vez;$/    ; end if;/' "$arquivo"
+    ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && ! grep -q 'returning true into v_vez' "$arquivo" \
+      && grep -q '^    v_vez := not exists (select 1 from privado.janelas_de_aviso j ' "$arquivo" \
+      && grep -q '^    ; end if;$' "$arquivo" || return 1
+  done
 }
 prova71() {
   cat >"$1/29991231235959_sabotagem_chama_aviso_antigo.sql" <<'SQL'
@@ -1327,6 +1361,41 @@ prova77() {
     && grep -q '^    where p.id = (select auth.uid()) and p.anonimizado_em is null$' "$arquivo"
 }
 
+# Triagem das pendências do segundo fator e dos papéis (Provas 85 a 88).
+# 85 (PEND-151, N7 da reconferência da 0.18.2): a recusa do desbloqueio da
+# própria conta trocada por um if falso nas quatro cópias de
+# public.desbloquear_segundo_fator_usuario (as mesmas da Prova 38).
+prova85() {
+  local arquivo
+  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO" "$1/$REAUT_DESBLOQUEIO" "$1/$AVISO_DESBLOQUEIO"; do
+    sed -i 's/^  if p_usuario = v_uid then$/  if false then/' "$arquivo"
+    ! grep -q 'p_usuario = v_uid' "$arquivo" && grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" || return 1
+  done
+  grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$REAUT_DESBLOQUEIO" \
+    && grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$AVISO_DESBLOQUEIO"
+}
+# 86 (PEND-232): a cópia vigente de registrar_teto_do_segundo_fator sem a
+# chamada do aviso à administração; o aviso à pessoa fica.
+prova86() {
+  local arquivo="$1/$AVISO_TETO_ADMINISTRACAO"
+  sed -i "/^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado_na_administracao');$/d" "$arquivo"
+  ! grep -q "'segundo_fator_bloqueado_na_administracao'" "$arquivo" \
+    && grep -q "^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado');$" "$arquivo"
+}
+# 87 e 88 (PEND-283): a troca de papéis conferida sem a comparação com os
+# esperados (87) e sem a trava da linha do perfil (88).
+PAPEIS_CONFERIDOS="20261223200200_cria_troca_de_papeis_conferida.sql"
+prova87() {
+  local arquivo="$1/$PAPEIS_CONFERIDOS"
+  sed -i 's/^  if v_atuais is distinct from v_esperados then$/  if false then/' "$arquivo"
+  ! grep -q 'v_atuais is distinct from v_esperados' "$arquivo" && grep -q '^  perform privado.perfil_para_gravar(p_usuario);$' "$arquivo"
+}
+prova88() {
+  local arquivo="$1/$PAPEIS_CONFERIDOS"
+  sed -i '/^  perform privado.perfil_para_gravar(p_usuario);$/d' "$arquivo"
+  ! grep -q '^  perform privado.perfil_para_gravar' "$arquivo" && grep -q '^  if v_atuais is distinct from v_esperados then$' "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1370,9 +1439,9 @@ provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
 provar_sem 61 "sem o lock_timeout nos gatilhos" "TAD18a TAD18b TAD18c" prova61
 provar_sem 62 "com o id_evento do aviso no fuso da conexão" "TAD19a" prova62
 provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63
-provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a AVS05c PRV09i" prova64
+provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a AVS05c AVS07a AVS07b AVS07c PRV09i" prova64
 provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a AVS06a AVS06b" prova65
-provar_sem 66 "sem a janela do aviso por tipo" "AVS06a AVS06b ENT06c LIM17a LIM17b" prova66
+provar_sem 66 "sem a janela do aviso por tipo" "AVS06a AVS06b AVS07a AVS07b ENT06c LIM17a LIM17b" prova66
 provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
 provar_sem 68 "sem a guarda de MFA na leitura do modo de cadastro" "TAD20c" prova68
 provar_sem 69 "com o aviso do desbloqueio executável pela sessão" "PRV12a PRV12b PRV12c PRV12d" prova69
@@ -1385,3 +1454,7 @@ provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" 
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
 provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
+provar_sem 85 "sem a recusa do desbloqueio da própria conta" "ENT05d" prova85
+provar_sem 86 "sem o aviso à administração no teto do dia" "AVS07a AVS07b AVS07c" prova86
+provar_sem 87 "sem a comparação dos papéis esperados" "TAD21b TAD21d" prova87
+provar_sem 88 "sem a trava da troca de papéis conferida" "TAD21d" prova88

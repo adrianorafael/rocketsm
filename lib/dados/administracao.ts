@@ -215,6 +215,22 @@ export function definirPapeisUsuario(
   }, PapeisDefinidos, { ...ULTIMO_ADMINISTRADOR, '22023': t('entrada_invalida', M.auditorSemEscrita) });
 }
 
+/**
+ * Troca o conjunto de papéis só se os do banco ainda forem os carregados
+ * (`public.definir_papeis_usuario_conferidos`, migração 20261223200200;
+ * spec 0021, emenda da PEND-283). O banco trava a linha do perfil, compara
+ * os papéis atuais com `esperados` e, se mudaram, recusa com `40001`, que
+ * vira `conflito_de_versao`; senão, delega a `definir_papeis_usuario`.
+ */
+export function definirPapeisConferidos(
+  cliente: ClienteAdministracao, usuarioId: string, esperados: readonly string[], papeis: readonly PapelGravavel[],
+  confirmacao: boolean, idCorrelacao: string,
+): Promise<Resultado<PapeisDefinidos>> {
+  return chamar(cliente, 'definir_papeis_usuario_conferidos', {
+    p_usuario: usuarioId, p_papeis_esperados: esperados, p_papeis: papeis, p_confirmacao: confirmacao, p_id_correlacao: idCorrelacao,
+  }, PapeisDefinidos, { ...ULTIMO_ADMINISTRADOR, '22023': t('entrada_invalida', M.auditorSemEscrita) });
+}
+
 // ---------------------------------------------------------------------
 // Estrutura organizacional
 // ---------------------------------------------------------------------
