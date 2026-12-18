@@ -12,9 +12,9 @@ Nada rodou contra Supabase ou Vercel reais. O comportamento do postgres.js foi l
 
 ## 1. Veredito
 
-**Aprovada com ressalvas: nenhum achado alto nem médio, um baixo e seis informativos.** Os sete achados da 0.20.5 estão corrigidos. O ensaio da 0.20.6 e o da 0.20.8 fazem o que dizem, e a divergência da PEND-331 está certa.
+**Aprovada com ressalvas: nenhum achado alto nem médio, um baixo e sete informativos.** Os sete achados da 0.20.5 estão corrigidos. O ensaio da 0.20.6 e o da 0.20.8 fazem o que dizem, e a divergência da PEND-331 está certa.
 
-- **Parte A.** Fora do banco local, não achei caminho que conecte sem conferir o certificado e o nome do servidor. `require`, `prefer`, `allow`, `verify-ca`, maiúsculas, o valor codificado e o repetido são recusados, e o `ssl` explícito vence o `NODE_TLS_REJECT_UNAUTHORIZED=0`. O furo que sobra é no próprio banco local. `localhost.` e `127.0.0.1.`, com ponto final, contam como banco local e passam sem TLS, mas o resolvedor os manda ao DNS. Executado com um DNS falso, a senha chegou em texto puro a outro endereço (R0207-01). O operador confirma `--postgres localhost:5432`, sem o ponto, e o portão aprova.
+- **Parte A.** Fora do banco local, não achei caminho que conecte sem conferir o certificado e o nome do servidor. `require`, `prefer`, `allow`, `verify-ca`, maiúsculas, o valor codificado e o repetido são recusados, e o `ssl` explícito vence o `NODE_TLS_REJECT_UNAUTHORIZED=0`. O furo que sobra é no próprio banco local. `localhost.` e `127.0.0.1.`, com ponto final, contam como banco local e passam sem TLS, mas o resolvedor os manda ao DNS. Executado com um DNS falso, a senha chegou em texto puro a outro endereço (R0207-01). O operador confirma `--postgres localhost:5432`, sem o ponto, e o portão aprova. A conferência do nome foi executada: com a CA certa e o certificado de outro nome, o cliente recusa com `ERR_TLS_CERT_ALTNAME_INVALID` antes do StartupMessage, mas a suíte não tem esse caso (R0207-08).
 - **`abrirConexaoConferida`.** Os dois scripts abrem só por ela, e ela julga o `.options` do mesmo cliente que devolve. Mas o objeto `ssl` julgado continua mutável. Uma linha no script depois da chamada desliga a verificação, e o teste pela fonte não pega (R0207-02).
 - **Variáveis do Node.** A lista está completa para o Node 22.23.5 no que muda TLS, código e rede. O `NODE_OPTIONS` que vem do arquivo está documentado com honestidade: o código pré-carregado já rodou quando o script recusa. As flags de linha de comando com o mesmo efeito não são recusadas (`--use-system-ca`, `--tls-keylog`, `--require`; R0207-03).
 - **`--ca-postgres`.** Arquivo inexistente, diretório, FIFO e symlink para FIFO são recusados. Certificado fora do prazo e certificado sem `CA:TRUE` também. Os vários blocos PEM são lidos um a um, e a CA fica na memória entre a leitura e o uso (não há TOCTOU entre ler e conectar). Sobra uma janela entre o `stat` e o `read`, e o ramo do arquivo não regular não tem teste (R0207-04). Os testes com `openssl` passaram 10 de 10 e não deixam chave no repositório. Mas eles dependem do `openssl.cnf` do sistema (R0207-05).
@@ -28,7 +28,7 @@ Nada rodou contra Supabase ou Vercel reais. O comportamento do postgres.js foi l
 | Alta | 0 |
 | Média | 0 |
 | Baixa | 1 (R0207-01) |
-| Informativa | 6 (R0207-02 a R0207-07) |
+| Informativa | 7 (R0207-02 a R0207-08) |
 
 ### 1.1 Situação dos achados da 0.20.5
 
@@ -47,12 +47,12 @@ O `npm test`, o lint, o typecheck, o scan e a primeira passada da regressão rod
 | O quê | Resultado |
 | --- | --- |
 | `npm ci` no worktree | sem erro |
-| `npm run lint`, `npm run typecheck` (0.20.7) | saída 0 |
-| `npm test` (Node 22.23.5, 0.20.7) | 93 arquivos, 1861 testes, saída 0 |
-| `npm run scan` (0.20.7) | os quatro scanners, saída 0 |
+| `npm run lint`, `npm run typecheck` (0.20.7 e de novo na 0.20.8) | saída 0 nas duas |
+| `npm test` (Node 22.23.5, 0.20.7 e de novo na 0.20.8) | 93 arquivos, 1861 testes, saída 0 nas duas |
+| `npm run scan` (0.20.7 e de novo na 0.20.8) | os quatro scanners encadeados (segredos, SQL concatenado, linguagem e documentação), saída 0 nas duas |
 | `npm run db:ensaio` (0.20.7) | 2465 de 2465 |
 | `npm run db:ensaio` (0.20.8) | 2474 de 2474 |
-| `npm run db:ensaio:regressao` (0.20.7) | Provas 1 a 24 passaram; interrompida por mim no escopo ampliado, para rodar de novo na 0.20.8 |
+| `npm run db:ensaio:regressao` (0.20.7) | 25 provas pegaram o furo até a interrupção; interrompida por mim no escopo ampliado, para rodar de novo na 0.20.8 |
 | `npm run db:ensaio:regressao` (0.20.8) | 73 de 73 provas, saída 0 (seção 8) |
 | `tests/unit/provisionamento-tls.test.ts` dez vezes seguidas | 10 de 10, 7 de 7 testes em cada; nenhuma pasta `feedsm-tls-*` sobrou em `/tmp`; `git status` limpo; `PRIVATE KEY` só aparece no padrão do `scan-secrets.sh` |
 | O mesmo com `OPENSSL_CONF=/dev/null` | 4 de 7 caem (R0207-05) |
@@ -65,11 +65,12 @@ O `npm test`, o lint, o typecheck, o scan e a primeira passada da regressão rod
 | `node --tls-keylog` no 22.23.5 | grava as chaves da sessão TLS no arquivo (com aviso no stderr) |
 | `SSLKEYLOGFILE` no 22.23.5 (OpenSSL 3.5.9 embutido) | nenhum arquivo gravado: a variável não tem efeito nesse build |
 | `lerCaDoPostgres` com symlink para arquivo, FIFO, symlink para FIFO, symlink para `/dev/stdin`, `/proc/self/environ`, PEM com lixo e bloco `TRUSTED CERTIFICATE`, PEM com dois certificados e certificado de servidor autoassinado com `CA:TRUE` | seção 3.4 |
-| As 13 funções `invoker` de `privado` executáveis por `authenticated` e o USAGE em `privado`, por duas verificações temporárias numa cópia do ensaio | seção 6 |
-| Quatro variações do texto de `lerFatos` contra o `awk` e o `grep` do `rodar.sh` | seção 6 |
-| 9 sabotagens próprias | seção 7 |
+| As 13 funções `invoker` de `privado` executáveis por `authenticated` e o USAGE em `privado`, por duas verificações temporárias numa cópia do ensaio | seção 5 |
+| Quatro variações do texto de `lerFatos` contra o `awk` e o `grep` do `rodar.sh` | seção 5.1 |
+| CA certa com certificado de outro nome (`DNS:outro.invalid`, `CA:TRUE`) contra o servidor falso, conexão a `localhost` | `ERR_TLS_CERT_ALTNAME_INVALID`, nenhuma mensagem depois do TLS (R0207-08) |
+| 10 sabotagens próprias | seção 7 |
 
-**Não rodados:** o e2e, o `next build`, o `npm test` nos Node 22.18.0, 24.3.0, 24.24.0 e 26.15.1, e o `npm test` na 0.20.8. A 0.20.8 só acrescentou um comentário em `scripts/provisionar/conferir-instalacao.ts`, e os testes unitários do provisionamento rodaram na cópia da 0.20.8 durante as sabotagens.
+**Não rodados:** o e2e, o `next build` e o `npm test` nos Node 22.18.0, 24.3.0, 24.24.0 e 26.15.1. A regressão inteira rodou só na 0.20.8.
 
 ## 3. Parte A: a conexão do operador
 
@@ -87,6 +88,7 @@ O `npm test`, o lint, o typecheck, o scan e a primeira passada da regressão rod
 | `127.1` com `verify-full` | aceita. Não é furo: `net.isIP('127.1')` é 0, o postgres.js passa `servername` = `127.1`, e o certificado precisaria do nome DNS `127.1` |
 | `localhost`, `LOCALHOST`, `127.0.0.1` sem TLS | aceita (o desenho) |
 | `localhost.` e `127.0.0.1.` sem TLS | **aceita, e o nome vai ao DNS** (R0207-01) |
+| `localhost` com `verify-full` e `--ca-postgres` de uma CA certa cujo certificado é de `outro.invalid` | recusa com `ERR_TLS_CERT_ALTNAME_INVALID`, sem mensagem depois do TLS (R0207-08) |
 
 No postgres.js 3.4.10, o `secure()` faz `Object.assign` do objeto `ssl` por cima de `{ socket, servername }`. Como `tlsConfere` só aceita as chaves `rejectUnauthorized` e `ca`, o `servername` e o `checkServerIdentity` não podem ser trocados por opção. O `rejectUnauthorized: true` explícito vence o `NODE_TLS_REJECT_UNAUTHORIZED=0` (o CT-H22 prova). Com o servidor recusando o `SSLRequest`, o objeto `ssl` não cai para texto puro (só `prefer` cai). A URL do Auth exige `https` no esquema Zod dos dois scripts.
 
@@ -96,11 +98,12 @@ No postgres.js 3.4.10, o `secure()` faz `Object.assign` do objeto `ssl` por cima
 
 **O furo.** `hostLocal` compara o host **normalizado** (sem o ponto final) com `localhost` e `127.0.0.1` e, se bate, aceita a URL sem `sslmode` ou com `disable`. O postgres.js recebe o host **cru**, `localhost.` ou `127.0.0.1.`. Com o ponto final, o glibc não acha o nome no `/etc/hosts`, e `127.0.0.1.` não é endereço literal para o `getaddrinfo`. Os dois vão ao DNS. Neste sandbox, `dns.lookup('localhost.')` e `dns.lookup('127.0.0.1.')` dão `ENOTFOUND`, e `localhost` dá `127.0.0.1` pelo `/etc/hosts`. O `--postgres` é comparado pelo host normalizado: o operador confirma `localhost:5432`, como no inventário, e não vê o ponto.
 
-**Cenário (executado, sem rede externa).** Rodei num namespace de montagem próprio, com `/etc/resolv.conf` apontando para um DNS falso local que responde `127.0.0.2` a toda consulta A. Um Postgres falso em `127.0.0.2` pedia a senha em claro.
+**Cenário (executado, sem rede externa).** Rodei num namespace de montagem próprio, com `/etc/resolv.conf` apontando para um DNS falso local que responde `127.0.0.2` a toda consulta A. Um Postgres falso em `127.0.0.2` pedia a senha em claro. São dois experimentos compostos: o vazamento foi medido por `abrirConexaoConferida` (a função que os dois scripts usam para abrir), com `sslmode=disable` e outra porta, e a aprovação do portão dos dois scripts por `conferirEntrada` e `conferirAmbiente`, sem conectar.
 
 | URL no arquivo (senha omitida) | `--postgres` | Portão dos dois scripts | O falso recebeu |
 | --- | --- | --- | --- |
-| `postgresql://postgres:...@localhost.:5432/postgres` | `localhost:5432` | aprova | a senha em texto puro |
+| `postgresql://postgres:...@localhost.:5432/postgres` | `localhost:5432` | aprova (`conferirEntrada` e `conferirAmbiente`) | (não conectado) |
+| `postgresql://postgres:...@localhost.:<porta>/postgres?sslmode=disable` | (por `abrirConexaoConferida`) | aprova | a senha em texto puro |
 | `postgresql://postgres:...@127.0.0.1.:<porta>/postgres?sslmode=disable` | (por `abrirConexaoConferida`) | aprova | a senha em texto puro |
 | `postgresql://postgres:...@localhost:5432/postgres` com `/etc/hosts` sem a linha do `localhost` | `localhost:5432` | aprova | o nome foi resolvido pelo DNS falso |
 
@@ -112,11 +115,11 @@ No postgres.js 3.4.10, o `secure()` faz `Object.assign` do objeto `ssl` por cima
 
 **Onde.** `abrirConexaoConferida` em `scripts/provisionar/ambiente.ts` e o CT-H25 pela fonte.
 
-**O furo.** O postgres.js 3.4.10 cria as conexões no construtor (`Connection(options, ...)` desestrutura `ssl` e `host` ali), mas guarda o **objeto** `ssl` e o **vetor** `host` por referência, e o `secure()` lê o objeto na hora de conectar. Uma linha no script depois da chamada, `(sql.options as any).ssl.rejectUnauthorized = false`, desliga a verificação do cliente já julgado. Executado contra o servidor falso com certificado autoassinado: o TLS fechou e a senha chegou. O CT-H25 procura `postgres(`, o import e `OPCOES_DA_CONEXAO` na fonte, mas não `.options`.
+**O furo.** O postgres.js 3.4.10 cria as conexões no construtor (`Connection(options, ...)` desestrutura `ssl` e `host` ali), mas guarda o **objeto** `ssl` e o **vetor** `host` por referência, e o `secure()` lê o objeto na hora de conectar. Uma linha no script depois da chamada, `(sql.options as any).ssl.rejectUnauthorized = false`, desliga a verificação do cliente já julgado. Executado contra o servidor falso com certificado autoassinado: o TLS fechou e a senha chegou. Também executado: com `sql.options.host[0]` trocado depois do julgamento, o cliente julgado para `db.<ref>.supabase.co` conectou ao `localhost` do servidor falso (o TLS recusou só porque o nome do certificado não batia). O CT-H25 procura `postgres(`, o import e `OPCOES_DA_CONEXAO` na fonte, mas não `.options`.
 
 **Por que informativa.** É preciso mudar o código do script, e a revisão do diff é a defesa. É o mesmo tipo de regressão que a R0205-04 quis impedir pela forma.
 
-**Correção proposta.** `Object.freeze` no objeto `ssl` e no vetor `ca` antes de passá-los ao postgres.js (ele só lê o objeto no `Object.assign`; **a verificar** no teste com o servidor falso). No CT-H25, recusar `.options` nos dois scripts.
+**Correção proposta.** `Object.freeze` no objeto `ssl`, no vetor `ca` e nos vetores `host` e `port` do `.options` antes de devolver o cliente (ele só lê o objeto no `Object.assign`; **a verificar** no teste com o servidor falso). No CT-H25, recusar `.options` nos dois scripts.
 
 ### 3.4 `--ca-postgres` e R0207-04 (informativa): `stat` e leitura por caminho
 
@@ -148,9 +151,13 @@ A CA lida fica na memória e é a mesma que vai ao `ca` do cliente, então não 
 
 **Correção proposta.** Recusar qualquer item de `process.execArgv` fora de `--env-file` e `--env-file-if-exists`, por lista permitida: o runbook e os scripts do `package.json` só usam esses. Teste: um caso por flag, nos dois scripts.
 
-### 3.6 A lista de `VARIAVEIS_DO_NODE_RECUSADAS` e o `NODE_OPTIONS`
+### 3.6 R0207-08 (informativa): nenhum teste prova a conferência do nome
 
-Comparei a lista com a seção "Environment variables" do `node --help` do 22.23.5. As que ficaram fora são `NODE_DISABLE_COLORS`, `NODE_NO_WARNINGS`, `NODE_PENDING_DEPRECATION`, `NODE_PENDING_PIPE_INSTANCES`, `NODE_REDIRECT_WARNINGS`, `NODE_REPL_HISTORY`, `NODE_SKIP_PLATFORM_CHECK`, `TZ`, `UV_THREADPOOL_SIZE`, `FORCE_COLOR` e `NO_COLOR`. A documentação oficial lista ainda `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_TEST_CONTEXT`, `NODE_DISABLE_COMPILE_CACHE` e `UV_USE_IO_URING`. Nenhuma delas muda TLS, carrega código ou muda a rota da rede. A `NODE_REDIRECT_WARNINGS` grava avisos num arquivo e a `NODE_V8_COVERAGE` grava cobertura: nenhuma das duas leva segredo. O `SSLKEYLOGFILE` do OpenSSL não teve efeito no 22.23.5. Ele depende de como o OpenSSL foi compilado, e o Node 24 e o 26 da matriz ficam **a verificar**. As variáveis do carregador (`LD_PRELOAD`, `LD_LIBRARY_PATH`) já agiram antes do script, quando vêm do shell, e não agem no processo, quando vêm do arquivo. A defesa é o `env -i`, como o runbook diz.
+O CT-H22 usa sempre um certificado de `DNS:localhost` e conecta a `localhost`: o nome sempre bate. Nenhum caso prova que, com a CA certa, um certificado de outro nome é recusado. Executado aqui: uma CA autoassinada de `DNS:outro.invalid` com `CA:TRUE`, aceita por `lerCaDoPostgres` e passada como `ca`, servida pelo servidor falso, e a conexão a `localhost` com `verify-full`. O cliente recusou com `ERR_TLS_CERT_ALTNAME_INVALID`, e o servidor não recebeu nenhuma mensagem depois do TLS. O comportamento está certo, mas é o Node que o garante, pelo `servername` que o postgres.js passa. Uma versão do postgres.js que deixasse de passar o `servername` (como já faz com host IP) passaria pela suíte. **Correção proposta:** acrescentar esse caso ao CT-H22.
+
+### 3.7 A lista de `VARIAVEIS_DO_NODE_RECUSADAS` e o `NODE_OPTIONS`
+
+Comparei a lista com a seção "Environment variables" do `node --help` do 22.23.5. As que ficaram fora são `NODE_DISABLE_COLORS`, `NODE_NO_WARNINGS`, `NODE_PENDING_DEPRECATION`, `NODE_PENDING_PIPE_INSTANCES`, `NODE_REDIRECT_WARNINGS`, `NODE_REPL_HISTORY`, `NODE_SKIP_PLATFORM_CHECK`, `TZ`, `UV_THREADPOOL_SIZE`, `FORCE_COLOR` e `NO_COLOR`. Nenhuma delas muda TLS, carrega código ou muda a rota da rede, e a `NODE_REDIRECT_WARNINGS` grava avisos num arquivo, sem segredo. Pela memória do revisor, a página oficial (nodejs.org/api/cli.html) lista ainda `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_TEST_CONTEXT`, `NODE_DISABLE_COMPILE_CACHE` e `UV_USE_IO_URING`, também sem efeito de TLS, código ou rede: **a verificar** contra a página (não lida nesta revisão). O `SSLKEYLOGFILE` do OpenSSL não teve efeito no 22.23.5. Ele depende de como o OpenSSL foi compilado, e o Node 24 e o 26 da matriz ficam **a verificar**. As variáveis do carregador (`LD_PRELOAD`, `LD_LIBRARY_PATH`) já agiram antes do script, quando vêm do shell, e não agem no processo, quando vêm do arquivo. A defesa é o `env -i`, como o runbook diz.
 
 O runbook (passo do TLS e tabela de erros) e a spec dizem com honestidade que o `NODE_OPTIONS` do arquivo é aplicado antes do script. Falta uma frase. O código pré-carregado pode apagar a variável de `process.env` e trocar a leitura do arquivo, e aí o operador nunca vê a recusa. A recusa é um aviso de melhor esforço, e só a conferência a olho do arquivo antes de rodar protege. Sugiro dizer isso no runbook.
 
@@ -164,13 +171,13 @@ O runbook (passo do TLS e tabela de erros) e a spec dizem com honestidade que o 
 
 ### 4.2 R0207-06 (informativa): a AVS05c procura as chamadoras pelo texto
 
-A AVS05c busca `avisar_seguranca_da_conta\s*\(` e `avisar_desbloqueio_do_segundo_fator\s*\(` em `pg_proc.prosrc`. Na sabotagem S7 (seção 7), pus duas chamadoras novas numa migração a mais. Uma é `language sql` com corpo `begin atomic` (corpo no padrão SQL, guardado em `prosqlbody`, com `prosrc` vazio). A outra é plpgsql e chama `privado."avisar_seguranca_da_conta"(` com o nome entre aspas. A AVS05c continuou passando. Ficam de fora também a chamada por SQL dinâmico e a chamada numa política ou visão.
+A AVS05c busca `avisar_seguranca_da_conta\s*\(` e `avisar_desbloqueio_do_segundo_fator\s*\(` em `pg_proc.prosrc`. Na sabotagem S7 (seção 7), pus duas chamadoras novas numa migração a mais. Uma é `language sql` com corpo `begin atomic` (corpo no padrão SQL; executado numa verificação temporária: `prosrc` vazio e `prosqlbody` preenchido). A outra é plpgsql e chama `privado."avisar_seguranca_da_conta"(` com o nome entre aspas. A AVS05c continuou passando. Ficam de fora também a chamada por SQL dinâmico e a chamada numa política ou visão.
 
 **Correção proposta.** Para os corpos `begin atomic`, procurar a dependência em `pg_depend` (`refobjid` da função antiga, `classid = 'pg_proc'`). Para os outros, procurar em `pg_get_functiondef` com um regex que aceite as aspas (`"?avisar_seguranca_da_conta"?\s*\(`). A Prova 71 pode ganhar as duas variações.
 
 ### 4.3 PEND-331: a divergência está certa
 
-`public.ler_modo_de_cadastro` exige `privado.usuario_ativo()`, `privado.mfa_satisfeito()` e `privado.tem_papel('administrador')`. `tem_papel` lê `privado.papeis_atuais()`, que devolve `'{}'` quando `usuario_ativo()` é falso (20261205120500; as duas não foram recriadas depois). Tirar só a linha de `usuario_ativo` da leitura não muda nenhum resultado, então nenhuma prova a isola. O registro está certo.
+`public.ler_modo_de_cadastro` exige `privado.usuario_ativo()`, `privado.mfa_satisfeito()` e `privado.tem_papel('administrador')`. `tem_papel` lê `privado.papeis_atuais()`, que devolve `'{}'` quando `usuario_ativo()` é falso (20261205120500; as duas não foram recriadas depois). Tirar só a linha de `usuario_ativo` da leitura não muda nenhum resultado, então nenhuma prova a isola. Executado (S10, seção 7): sem a linha, a TAD20e continua passando. O registro está certo.
 
 Sobre a conta inativa "sem prova própria": na sabotagem S6 (seção 7), tirei `p.ativo` de `privado.usuario_ativo` (20261211100200). A TAD20e caiu ("inativa ok / anterior ao corte 42501 / sessão nova ok"), junto com AUT12, AUT13 e as duas linhas m6. A TAD20e prova, pela regra comum, que a conta inativa não lê o modo de cadastro. Uma prova nova não acrescentaria nada. Opcional: registrar essa sabotagem como prova da regressão ("sem `p.ativo` em `usuario_ativo`"), esperando AUT12, AUT13, TAD20e e as m6.
 
@@ -199,7 +206,7 @@ O `awk` começa na linha exata `    const [leitura] = await tx` + crase e para n
 | o original | aceita, 5 linhas |
 | comentário depois da crase final (`` `; // x ``) | recusa: o `awk` segue até a próxima consulta e pega uma crase |
 | espaço depois da crase da abertura | recusa: nada extraído |
-| `sujeito` trocado por `false`, com `row_security_active(c.oid)` num comentário SQL | aceita pelo `grep`, mas a PRV13b, a e e a f caem pelo sentido |
+| `sujeito` trocado por `false`, com `row_security_active(c.oid)` num comentário SQL | aceita pelo `grep`, mas a PRV13b, a e e a f caem pelo sentido (executado, S9) |
 
 Ela não passa no vazio: sem linha, o `\gset` dá erro e o `ON_ERROR_STOP` derruba o arquivo. O texto extraído é o que o postgres.js manda, porque o template não tem interpolação, e o `$` é recusado. O que a PRV13 não prova é o **uso** do fato em `lerFatos`. Isso fica com o teste unitário: a sabotagem S5 (seção 7) faz o fato ser ignorado quando o papel pode ler, e o CT-H12 cai, com as PRV13 ainda passando. É a divisão certa.
 
@@ -213,19 +220,20 @@ A PRV11a pelo `pg_blocking_pids` amarra a espera à conexão 1 e à trava de lin
 
 ## 7. Sabotagens próprias
 
-As sabotagens rodaram numa cópia do repositório em `/tmp/claude-0/s/751711410271/scratchpad/revisor-0207/copia` (`git archive`, com os `node_modules` do worktree por link), nunca no worktree. As S1 a S4 rodaram nos quatro arquivos de teste do provisionamento, e as S5 a S8 rodaram com `qa/banco/rodar.sh` inteiro na cópia.
+As sabotagens rodaram numa cópia do repositório em `/tmp/claude-0/s/751711410271/scratchpad/revisor-0207/copia` (`git archive`, com os `node_modules` do worktree por link), nunca no worktree. As S1 a S3 e a S5 rodaram nos arquivos de teste do provisionamento indicados em cada linha, a S4 num script de prova, e as S6 a S10 com `qa/banco/rodar.sh` inteiro na cópia.
 
 | # | Sabotagem | Resultado |
 | --- | --- | --- |
-| S1 | `lerArquivoRegular` sem o `isFile()` (o `statSync` continua chamado) | **passa calada**: 145 de 145 e lint limpo; com ela, um FIFO trava o script (R0207-04) |
+| S1 | `lerArquivoRegular` sem o `isFile()` (o `statSync` continua chamado) | **passa calada**: `provisionamento-tls` e `provisionamento-ambiente`, 55 de 55, e lint limpo (sem chamar o `statSync`, os quatro arquivos dão 145 de 145, e só o lint acusa o import sem uso); com ela, um FIFO trava o script (R0207-04) |
 | S2 | a recusa do host IP fora do local só para `10.x` | **pega**: o teste do host IP do CT-H21 cai |
-| S3 | variáveis do Node vazias aceitas (`ambiente[nome] \|\| doArquivo[nome]`) | **pega**: o CT-H23 cai |
+| S3 | variáveis do Node vazias aceitas (`ambiente[nome] \|\| doArquivo[nome]`) | **pega** (três arquivos, 137 de 138): o CT-H23 cai |
 | S4 | mutação de `sql.options.ssl.rejectUnauthorized` depois de `abrirConexaoConferida` (fora do código, num script de prova) | o TLS fecha com certificado autoassinado e a senha sai; o CT-H25 não procura `.options` (R0207-02) |
 | S5 | `lerFatos` com `sujeitoARls = leitura?.pode ? false : ...` (0.20.8) | **pega**: o CT-H12 cai; as PRV13 passam, como devem (provam o texto, não o uso) |
-| S6 | `privado.usuario_ativo` sem `p.ativo` | **pega**: TAD20e, AUT12, AUT13 e as duas m6 caem (2461 de 2465) |
+| S6 | `privado.usuario_ativo` sem `p.ativo` | **pega**: TAD20e, AUT12, AUT13 e a m6 caem (2461 de 2465); a m6 cai também na fase da bateria (479 verificações), antes do ensaio |
 | S7 | migração a mais com duas chamadoras de `privado.avisar_seguranca_da_conta`, uma `begin atomic` e outra com o nome entre aspas | **passa calada**: a AVS05c continua passando (R0207-06) |
 | S8 | no `avisos.sql`, a conexão 1 termina antes de a 2 começar | **pega**: AVS06a, AVS06b e AVS06c caem pela espera não vista (2471 de 2474) |
-| S9 | quatro variações do texto de `lerFatos` contra a extração pelo `awk` | **falha fechado** nas três que mudam a forma; a que só troca o sentido cai nas PRV13 (seção 5.1) |
+| S9 | quatro variações do texto de `lerFatos` contra a extração pelo `awk`; a do sentido rodou no ensaio inteiro com `CONFERENCIA_DA_INSTALACAO` | **falha fechado** nas duas que mudam a forma; a que só troca o sentido cai em PRV13b, PRV13e e PRV13f (seção 5.1) |
+| S10 | a linha `usuario_ativo` tirada de `ler_modo_de_cadastro` (20261222100500), no mesmo ensaio da S9 | **passa calada**, como a PEND-331 registra: a TAD20e continua passando (2471 de 2475, as falhas são as três da S9 e a verificação temporária do `prosrc`) |
 
 ## 8. Regressão
 
@@ -238,7 +246,7 @@ A regressão rodou inteira na 0.20.8 (`6d18a30`), com outra regressão rodando e
 | 72 (a leitura sob RLS por `bool_and`) | PRV13e, PRV13f |
 | 73 (`privado.cortar_sessoes` executável pela sessão) | PRV12d |
 
-A primeira passada, na 0.20.7, foi interrompida por mim depois da Prova 24 (todas pegaram até ali), para rodar de novo sobre a 0.20.8.
+A primeira passada, na 0.20.7, foi interrompida por mim durante a Prova 26 (as 25 primeiras pegaram o furo), para rodar de novo sobre a 0.20.8. A pasta temporária que ela deixou em `/tmp` foi apagada; nenhum Postgres dela ficou rodando.
 
 ## 9. Pendências propostas (para o controle; este arquivo não edita `docs/00-controle`)
 
@@ -246,7 +254,7 @@ A primeira passada, na 0.20.7, foi interrompida por mim depois da Prova 24 (toda
 | --- | --- | --- |
 | PEND nova | R0207-01 | Sem TLS, só o host cru exatamente `127.0.0.1` (ou `localhost` sem ponto final); `localhost.` e `127.0.0.1.` recusados sem TLS; o CT-H21 da spec corrigido; o runbook manda `127.0.0.1` no túnel |
 | PEND nova | R0207-02, R0207-03 | `Object.freeze` no `ssl` e no `ca` antes do postgres.js e o CT-H25 recusando `.options`; `process.execArgv` só com `--env-file` e `--env-file-if-exists`; frase no runbook de que a recusa do `NODE_OPTIONS` do arquivo é melhor esforço |
-| PEND nova | R0207-04, R0207-05 | `lerCaDoPostgres` por descritor (`O_NONBLOCK`, `fstat`), com caso de FIFO; a CA do teste com `basicConstraints` e `keyUsage` explícitos e o `openssl` com configuração própria |
+| PEND nova | R0207-04, R0207-05, R0207-08 | `lerCaDoPostgres` por descritor (`O_NONBLOCK`, `fstat`), com caso de FIFO; a CA do teste com `basicConstraints` e `keyUsage` explícitos e o `openssl` com configuração própria; caso de CA certa e nome errado no CT-H22 |
 | PEND nova | R0207-06, R0207-07 | AVS05c por `pg_depend` e `pg_get_functiondef` (com aspas), e a Prova 71 com as duas variações; lista fechada também das 13 `invoker` de `privado` executáveis por `authenticated`; a AVS06 com `pg_blocking_pids`, como a PRV11a |
 | Opcional | PEND-331 | Prova "sem `p.ativo` em `usuario_ativo`", esperando AUT12, AUT13, TAD20e e as m6 |
 | PEND-235 (existente) | R0207-01, seção 5 | acrescentar: o schema `privado` fora da Data API no projeto hospedado e o `SSLKEYLOGFILE` no Node 24 e no 26 |
