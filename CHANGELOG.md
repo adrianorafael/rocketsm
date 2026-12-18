@@ -24,7 +24,8 @@ Correções da revisão da 0.19.2 do provisionamento (`docs/09-seguranca/revisao
 - **PEND-253** (descartar a conta `seed` pendente): proposta na seção 17 da spec 0020, não implementada (pede spec própria).
 
 ### Evidências (provisionamento)
-- `npm run lint`, `npm run typecheck` e `npm test` no Node 22.23.5; `npm ci`, lint, typecheck e `npm test` também no Node 22.18.0 (binário oficial, SHA-256 conferido com o `SHASUMS256.txt`).
+- `npm run lint`, `npm run typecheck` e `npm test` (92 arquivos, 1802 testes) no Node 22.23.5; `npm ci`, lint, typecheck e `npm test` também no Node 22.18.0 (binário oficial, SHA-256 conferido com o `SHASUMS256.txt`). `npm ci` com `engine-strict`: passa no 24.2.0 e recusa o 24.1.0 (`EBADENGINE`), onde `import.meta.main` é `undefined`.
+- `npm run db:ensaio`: 2459 verificações, 0 falha (novas: PRV12a a PRV12c). `npm run db:ensaio:regressao`: saída 0, as sessenta e nove provas pegam o furo; conjuntos tocados: 40, PRV04a, PRV11a e PRV11b; 47 e 48, os de antes mais PRV12a; 49, PRV11a e PRV11b; 69, PRV12a a PRV12c. `npm run scan` limpo.
 - Conferência de verdade num Postgres 16 local (stubs e todas as migrações): com um papel com os grants e sujeito à RLS, "[falhou] Leitura de instalacao, perfis e papeis_usuario sem RLS ... o papel conferente está sujeito à RLS" e os dois itens "não conferido", saída 1; com o dono, os três "[ok]". Sem `--postgres` para uma URL local, recusa antes de conectar; `PGPORT` só do shell com a URL sem porta, recusada pelo nome.
 
 ## [Não publicado]
