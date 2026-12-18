@@ -204,7 +204,8 @@ export async function subirSupabaseFalso(porta) {
   // horário do `totp`, que o `verify` renova e a renovação do token não (a sonda inversa, R0021-03).
   const sessoes = new Map();
   let naoRenovarTotp = false;
-  // Renovações pelo refresh token (PEND-321: a sonda inversa prova que o proxy renovou).
+  // Renovações pelo refresh token (PEND-321: a sonda inversa confere que o Auth falso atendeu a renovação;
+  // o contador não diz se quem pediu foi o proxy ou a página, PEND-329).
   let renovacoesFeitas = 0;
   // Revisão R020B-03: o `verify` do fator fica parado até o e2e soltar, para a pessoa desistir no meio.
   let verifyParado = null;

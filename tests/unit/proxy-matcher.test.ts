@@ -5,7 +5,9 @@
 // tipo público: conferido em next@16.5.0 em 2026-12-18, a verificar a cada
 // versão. A prova de comportamento é a do e2e (`sondaDoMatcher` e
 // `sondaDoAdministracao404`); este teste pega a mudança do `matcher` antes do
-// build.
+// build. A exclusão dos arquivos de `public/` e dos ícones de `app/` é pelo
+// nome exato de cada arquivo que existe (PEND-327, R0202-01): o teste remonta
+// a entrada a partir das pastas e exige que seja igual.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -70,17 +72,46 @@ describe('a exclusão só dos arquivos que existem (R0201-04)', () => {
 
   test('cada arquivo de public/ e cada ícone de app/ fica fora do proxy (pasta ou ícone novo entra no matcher)', async () => {
     const todas = await entradas();
-    const publicos: string[] = [];
-    for (const item of readdirSync(join(RAIZ, 'public'), { withFileTypes: true })) {
-      if (item.isDirectory()) {
-        for (const arquivo of readdirSync(join(RAIZ, 'public', item.name))) publicos.push(`/${item.name}/${arquivo}`);
-      } else {
-        publicos.push(`/${item.name}`);
-      }
+    const estaticos = arquivosEstaticos();
+    expect(estaticos.length).toBeGreaterThan(0);
+    expect(estaticos.some((c) => c.startsWith('/fontes/'))).toBe(true);
+    expect(estaticos.some((c) => /^\/(icon|apple-icon)/.test(c))).toBe(true);
+    for (const caminho of estaticos) expect(casa(todas, caminho), caminho).toBe(false);
+  });
+
+  test('a entrada geral é exatamente a lista dos arquivos que existem (PEND-327)', async () => {
+    const geral = (await entradas())[0];
+    const escapar = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lista = arquivosEstaticos().map((c) => `${escapar(c.slice(1))}$`).sort().join('|');
+    expect(geral).toBe(`/((?!_next/static/[\\w./-]+$|_next/image$|${lista}).*)`);
+  });
+
+  test('nome que não existe numa pasta de public/ passa pelo proxy, também na forma de um que existe (R0202-01)', async () => {
+    const todas = await entradas();
+    for (const caminho of [
+      '/fontes/nao-existe.woff2', '/fontes/nao-existe.txt', '/marca/nao-existe.svg', '/fontes/ibmplexsans-regular-latin1.woff2',
+      '/fontes/IBMPlexSans-Regular-Latin1.woff2x', '/fontes/xIBMPlexSans-Regular-Latin1.woff2', '/marca/simbolo.svg.svg',
+      '/marca/simboloXsvg', '/fontes/IBMPlexSans-Regular-Latin1Xwoff2', '/iconXsvg', '/apple-icon.png/x',
+    ]) {
+      expect(casa(todas, caminho), caminho).toBe(true);
     }
-    expect(publicos.length).toBeGreaterThan(0);
-    const icones = readdirSync(join(RAIZ, 'app')).filter((n) => /^(icon|apple-icon|favicon)[^/]*\.(svg|png|ico|jpg|jpeg)$/.test(n)).map((n) => `/${n}`);
-    expect(icones.length).toBeGreaterThan(0);
-    for (const caminho of [...publicos, ...icones]) expect(casa(todas, caminho), caminho).toBe(false);
   });
 });
+
+/** Os caminhos de cada arquivo de `public/` (um nível de pasta) e de cada ícone de `app/`. */
+function arquivosEstaticos(): string[] {
+  const publicos: string[] = [];
+  for (const item of readdirSync(join(RAIZ, 'public'), { withFileTypes: true })) {
+    if (item.isDirectory()) {
+      for (const arquivo of readdirSync(join(RAIZ, 'public', item.name), { withFileTypes: true })) {
+        // Subpasta dentro de uma pasta de public/ não cabe na lista: o teste recusa.
+        expect(arquivo.isFile(), `public/${item.name}/${arquivo.name}`).toBe(true);
+        publicos.push(`/${item.name}/${arquivo.name}`);
+      }
+    } else {
+      publicos.push(`/${item.name}`);
+    }
+  }
+  const icones = readdirSync(join(RAIZ, 'app')).filter((n) => /^(icon|apple-icon|favicon)[^/]*\.(svg|png|ico|jpg|jpeg)$/.test(n)).map((n) => `/${n}`);
+  return [...publicos, ...icones];
+}

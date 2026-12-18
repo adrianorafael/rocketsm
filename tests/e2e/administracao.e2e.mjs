@@ -603,10 +603,12 @@ async function claimsDoCookie(contexto) {
 
 /**
  * A sonda inversa da reautenticação (PEND-321; spec 0021, desvio 31): a
- * renovação do token pelo proxy não renova o `totp` do `amr`. Renata abre a
- * ficha com o token vencido e o `totp` de 20 minutos atrás; o proxy renova
- * (o Auth falso, como o real, guarda o horário do método), o token novo
- * continua com o `totp` antigo, e a ação privilegiada pede o código.
+ * renovação do token não renova o `totp` do `amr`. Renata abre a ficha com o
+ * token vencido e o `totp` de 20 minutos atrás; o Auth falso atende a
+ * renovação (o contador é dele e não diz se quem renovou foi o proxy ou o
+ * `getClaims` da página; PEND-329) e, como o real, guarda o horário do
+ * método: o token novo continua com o `totp` antigo, e a ação privilegiada
+ * pede o código.
  */
 export async function sondaInversaDaReautenticacao(navegador, supabase, a) {
   const { APP, conferir, visivel } = a;
@@ -618,7 +620,7 @@ export async function sondaInversaDaReautenticacao(navegador, supabase, a) {
   const vencido = await claimsDoCookie(contexto);
   conferir(vencido !== null && vencido.exp < agoraS(), 'sonda inversa: o cookie começa com o token vencido');
   await page.goto(`${APP}/administracao/usuarios/${JULIANA}`, { waitUntil: 'load' });
-  conferir(supabase.renovacoesFeitas() > antes, `sonda inversa: o proxy renovou o token (${supabase.renovacoesFeitas() - antes} renovação(ões))`);
+  conferir(supabase.renovacoesFeitas() > antes, `sonda inversa: o Auth falso atendeu a renovação do token (${supabase.renovacoesFeitas() - antes} renovação(ões))`);
   const renovado = await claimsDoCookie(contexto);
   const totp = (renovado?.amr ?? []).find((m) => m.method === 'totp');
   conferir(renovado !== null && renovado.exp > agoraS(), 'sonda inversa: o cookie ficou com o token renovado');
@@ -636,9 +638,11 @@ export async function sondaInversaDaReautenticacao(navegador, supabase, a) {
 /**
  * O `matcher` do proxy (R0201-04; ADR 0046): página dinâmica com extensão de
  * imagem passa pelo proxy (CSP com nonce e correlação, com e sem sessão), e
- * os arquivos estáticos que existem de fato (fontes e marca de `public/`, os
- * ícones de `app/` e todos os arquivos de `_next/static` que o HTML pede, com
- * os endereços lidos do HTML) saem sem passar por ele e carregam.
+ * os arquivos estáticos (fontes e marca de `public/`, os ícones de `app/` e
+ * todos os arquivos de `_next/static` que o HTML pede, com os endereços lidos
+ * do HTML) saem sem passar por ele e carregam. Um nome que não existe nas
+ * pastas de `public/`, também na forma de um que existe, passa pelo proxy:
+ * o 404 sai com a CSP com nonce e a correlação (PEND-327, R0202-01).
  */
 export async function sondaDoMatcher(supabase, a) {
   const { APP, conferir } = a;
@@ -649,6 +653,11 @@ export async function sondaDoMatcher(supabase, a) {
       const r = await fetch(`${APP}${caminho}`, { headers: cabecalhos, redirect: 'manual' });
       await r.arrayBuffer();
       conferir(comNonce(r), `matcher: ${caminho} ${quem} sai com a CSP com nonce e a correlação (${r.status})`);
+    }
+    for (const caminho of ['/fontes/nao-existe.woff2', '/fontes/nao-existe.txt', '/marca/nao-existe.svg', '/fontes/ibmplexsans-regular-latin1.woff2']) {
+      const r = await fetch(`${APP}${caminho}`, { headers: cabecalhos, redirect: 'manual' });
+      await r.arrayBuffer();
+      conferir(r.status === 404 && comNonce(r), `matcher: ${caminho} ${quem} dá 404 com a CSP com nonce e a correlação (${r.status})`);
     }
   }
   const html = await (await fetch(`${APP}/entrar`)).text();
