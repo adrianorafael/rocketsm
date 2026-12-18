@@ -292,7 +292,7 @@ A reserva `?reconfirmar=1` (linha 96) existe no diálogo comum, mas não neste e
 
 ## 6. Recomendação
 
-Corrigir R020B-01 e R020B-02 antes do release da 0.20.0. Os dois quebram um critério de aceite da spec e a WCAG que o projeto promete, O R020B-02 tem correção local (`useId`). O R020B-01 tem correção local no título, mas a casca pede a investigação marcada "a verificar". Os dois precisam de testes novos no e2e.
+Corrigir R020B-01 e R020B-02 antes do release da 0.20.0. Os dois quebram um critério de aceite da spec e a WCAG que o projeto promete. O R020B-02 tem correção local (`useId`). O R020B-01 tem correção local no título, mas a casca pede a investigação marcada "a verificar". Os dois precisam de testes novos no e2e.
 
 R020B-03 é baixa só porque a administradora já tinha digitado o código certo: no e2e, a ação privilegiada correu depois de ela desistir. R020B-03, R020B-05 e R020B-06 mudam o que a pessoa acredita ter acontecido numa ação de administração. Também convém corrigi-los antes do release, ou registrá-los como pendência com prazo.
 
