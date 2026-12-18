@@ -295,6 +295,9 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-338 | O `amr` do JWT é a barreira contra o token de acesso antigo da mesma sessão (Prova 57); o horário da linha `totp` de `auth.mfa_amr_claims` vale entre `now() - 600 s` e `now() + 60 s`. | Spec 0021, terceira emenda (conferência R0021-37 a 43). |
 | P-339 | A janela de 10 minutos dos avisos de texto fixo lê `privado.janelas_de_aviso` (último e-mail por destinatário, pessoa afetada e aviso), gravada só pelo tique; o reenvio não a move. | Spec 0021, quarta emenda (conferência R0021-45 a 50). |
 | P-340 | Sem a trava consultiva da pessoa, a marca da troca de senha vai por insert só de acréscimo em `privado.trocas_de_senha_pendentes`, que o tique consolida e avisa. | Spec 0021, quarta emenda (conferência R0021-45 a 50). |
+| P-341 | O IP de quem chama nunca vai à trilha pelas RPCs da sessão: `concluir_definicao_de_senha`, `registrar_evento_de_acesso` e `registrar_aceite_da_politica` gravam IP nulo; o IP do login fica nos logs do Auth (RB-09). | Spec 0022 (IP e limites de taxa), proposta. |
+| P-342 | O bloqueio por falhas de credencial da API e do webhook reserva a vaga antes da credencial e a devolve quando o banco autentica; mais de 20 requisições simultâneas de um IP esperando autenticação recebem 429 transitório. | Spec 0022 (IP e limites de taxa), proposta. |
+| P-343 | Sem IP conhecido, nenhum limite por IP se aplica (login, recuperar acesso, tique, saúde, API e webhook) e o fato vai ao log; nunca o balde comum. | Spec 0022 (IP e limites de taxa), proposta. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 
