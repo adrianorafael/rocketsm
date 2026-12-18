@@ -353,6 +353,24 @@ describe('recuperar acesso: resposta neutra (RN-509, CTRL-026)', () => {
     expect(limite.contagem.get('recuperar_ip:203.0.113.7')).toBe(21);
   });
 
+  test('CT-J11 um IP pede para 200 contas, três vezes cada: só as que couberam no IP têm o e-mail contado (spec 0022, RF-J11)', async () => {
+    const c = contexto();
+    for (let volta = 0; volta < 3; volta++) {
+      for (let i = 0; i < 200; i++) expect(await m.recuperar.recuperarAcesso(c, { email: `p${i}@exemplo.com.br` }, destino)).toEqual(neutra);
+    }
+    expect(limite.contagem.get('recuperar_ip:203.0.113.7')).toBe(600);
+    expect(chamadasDe(cliente, 'resetPasswordForEmail')).toHaveLength(20);
+    const contados = [...limite.contagem.keys()].filter((k) => k.startsWith('recuperar:'));
+    expect(contados).toHaveLength(20);
+    for (let i = 0; i < 20; i++) expect(limite.contagem.get(`recuperar:p${i}@exemplo.com.br`)).toBe(1);
+    expect(limite.contagem.has('recuperar:p20@exemplo.com.br')).toBe(false);
+    expect(saidaDeLog.join('\n')).toContain('limite_ip');
+    // A conta além do teto do IP não ficou bloqueada: de outro IP, o link sai.
+    expect(await m.recuperar.recuperarAcesso({ ...c, ip: '198.51.100.9' }, { email: 'p199@exemplo.com.br' }, destino)).toEqual(neutra);
+    expect(chamadasDe(cliente, 'resetPasswordForEmail')).toHaveLength(21);
+    expect(chamadasDe(cliente, 'resetPasswordForEmail')[20]).toEqual(['p199@exemplo.com.br', { redirectTo: destino }]);
+  });
+
   test('CT-J02 IPv6 pelo /64; sem IP, só o limite por e-mail, nenhum balde comum, e o log (spec 0022, RF-J04)', async () => {
     await m.recuperar.recuperarAcesso({ ...contexto(), ip: '2001:db8:0:1::a' }, { email: 'p1@exemplo.com.br' }, destino);
     await m.recuperar.recuperarAcesso({ ...contexto(), ip: '2001:DB8:0:1:ffff::b' }, { email: 'p2@exemplo.com.br' }, destino);

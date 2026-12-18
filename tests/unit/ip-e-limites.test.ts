@@ -36,12 +36,24 @@ describe('chave do IP sem balde comum (spec 0022, CT-J04)', () => {
       'app/api/saude/route.ts',
       'lib/casos-de-uso/autenticacao/entrar.ts',
       'lib/casos-de-uso/autenticacao/recuperar-acesso.ts',
-      'lib/casos-de-uso/integracoes/api.ts',
       'lib/casos-de-uso/integracoes/comum.ts',
-      'lib/casos-de-uso/integracoes/webhook.ts',
     ]);
-    // api.ts e webhook.ts só levam a regra ao 429; a chave sai de comum.ts.
-    const semChave = usam.filter((a) => !/integracoes\/(api|webhook)\.ts$/.test(a.caminho) && !a.texto.includes('chaveDoIp('));
+    // Desde a emenda da revisão da 0.21.0 (RF-J13), api.ts e webhook.ts não
+    // levam mais a regra ao 429: o Retry-After sai de comum.ts, com a chave.
+    const semChave = usam.filter((a) => !a.texto.includes('chaveDoIp('));
     expect(semChave.map((a) => a.caminho)).toEqual([]);
+  });
+});
+
+describe('IP com zona (spec 0022, RF-J15, CT-J15)', () => {
+  const cabecalhos = (h: Record<string, string>) => ({ get: (n: string) => h[n] ?? null });
+  test('o endereço com zona é recusado em cada cabeçalho: null, ou o próximo cabeçalho válido', async () => {
+    const { ipDoCliente } = await import('@/lib/seguranca/ip');
+    for (const nome of ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for']) {
+      expect(ipDoCliente(cabecalhos({ [nome]: 'fe80::1%eth0' }))).toBeNull();
+      expect(ipDoCliente(cabecalhos({ [nome]: 'fe80::1%25eth0' }))).toBeNull();
+    }
+    expect(ipDoCliente(cabecalhos({ 'x-vercel-forwarded-for': 'fe80::1%eth0', 'x-real-ip': '2001:db8::7' }))).toBe('2001:db8::7');
+    expect(ipDoCliente(cabecalhos({ 'x-real-ip': 'fe80::1' }))).toBe('fe80::1');
   });
 });

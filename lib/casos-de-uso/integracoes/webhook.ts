@@ -28,7 +28,7 @@ import { ERRO_MUITOS_ALERTAS, mapearEntrega } from '@/lib/dominio/integracoes/ma
 import { MAPEAMENTO_ALERTMANAGER } from '@/lib/dominio/integracoes/predefinicoes';
 import { pilhaSemMensagem, type CamposDoEvento } from '@/lib/observabilidade/log';
 import {
-  cabeNoLimite, criarBloqueioPorFalhas, ehIndisponibilidade, limiteExcedido, problema,
+  cabeNoLimite, criarBloqueioPorFalhas, ehIndisponibilidade, ipSemVaga, limiteExcedido, problema,
   type CorpoLido, type DependenciasDaIntegracao, type RespostaDaIntegracao,
 } from './comum';
 
@@ -77,74 +77,84 @@ export async function receberEntrega(dep: DependenciasDaIntegracao, p: PedidoDoW
   // Spec 0022 (RF-J06 a RF-J08): uma vaga do IP por requisição, reservada
   // antes da credencial e devolvida na primeira transação autenticada.
   const falhas = criarBloqueioPorFalhas(dep, EVENTO, base, p.ip);
-  if (!(await falhas.reservar())) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
-  const token = p.credencialNaQuery ? null : tokenDo(p);
-  const recusar = async () => {
-    await falhas.registrarFalha();
-    return terminar(problema('nao_autenticado', p.idCorrelacao));
-  };
-  if (!identificadorValido(p.identificador) || !tokenValido(token)) return recusar();
-
-  let gravada: Extract<Registro, { tipo: 'gravada' }>;
+  const semVaga = await falhas.reservar();
+  if (semVaga !== null) return terminar(ipSemVaga(semVaga, p.idCorrelacao));
+  // RF-J12: a devolução corre fora da transação; a resposta espera o fim dela.
   try {
-    const r1 = await dep.repo.comTokenWebhook(p.identificador, token, p.ip, async (tx): Promise<Registro> => {
-      await falhas.liberar();
-      const cfg = await tx.configuracao();
-      origemId = cfg?.origem_id;
-      if (!(await cabeNoLimite(dep, LIMITES.webhook, p.identificador, EVENTO, { ...base, origem_id: origemId }))) {
-        return { tipo: 'resposta', resposta: limiteExcedido(LIMITES.webhook, p.idCorrelacao) };
-      }
-      let json: unknown;
-      try {
-        json = JSON.parse(corpo.texto);
-      } catch {
-        return { tipo: 'resposta', resposta: problema('json_invalido', p.idCorrelacao) };
-      }
-      const guardado = corpo.bytes > TAMANHO_GUARDADO ? { truncado: true, tamanho: corpo.bytes } : json;
-      const e = await tx.registrarEntrega(guardado, corpo.bytes, p.ip);
-      return { tipo: 'gravada', id: e.id, id_entrega: e.id_entrega, json, origemId };
-    });
-    if (!r1.autenticado) return recusar();
-    if (r1.valor.tipo === 'resposta') return terminar(r1.valor.resposta);
-    gravada = r1.valor;
-  } catch (erro) {
-    await falhas.liberar();
-    return falhaInterna(dep, base, origemId, erro, p.idCorrelacao);
+    return await depoisDaVaga();
+  } finally {
+    await falhas.aguardar();
   }
 
-  // Transação 2: mapear e processar. Erro de mapeamento não grava nada além do estado da entrega.
-  let codigoDaFalha: string;
-  let resposta: RespostaDaIntegracao;
-  try {
-    const r2 = await dep.repo.comTokenWebhook(p.identificador, token, p.ip, async (tx) => {
-      const cfg = await tx.configuracao();
-      const regras = cfg?.mapeamento?.regras ?? (cfg?.tipo === 'alertmanager' ? MAPEAMENTO_ALERTMANAGER : null);
-      const m = mapearEntrega(gravada.json, regras);
-      if (!m.ok) return { ok: false as const, erros: m.erros };
-      for (const alerta of m.alertas) await tx.processarAlerta(alerta, gravada.id);
-      await tx.concluirEntrega(gravada.id, 'processada');
-      return { ok: true as const };
-    });
-    if (!r2.autenticado) return recusar();
-    if (r2.valor.ok) {
-      return { status: 202, corpo: { recebido: true, id_entrega: gravada.id_entrega }, cabecalhos: {} };
+  async function depoisDaVaga(): Promise<RespostaDaIntegracao> {
+    const token = p.credencialNaQuery ? null : tokenDo(p);
+    const recusar = async () => {
+      await falhas.registrarFalha();
+      return terminar(problema('nao_autenticado', p.idCorrelacao));
+    };
+    if (!identificadorValido(p.identificador) || !tokenValido(token)) return recusar();
+
+    let gravada: Extract<Registro, { tipo: 'gravada' }>;
+    try {
+      const r1 = await dep.repo.comTokenWebhook(p.identificador, token, p.ip, async (tx): Promise<Registro> => {
+        falhas.liberar();
+        const cfg = await tx.configuracao();
+        origemId = cfg?.origem_id;
+        if (!(await cabeNoLimite(dep, LIMITES.webhook, p.identificador, EVENTO, { ...base, origem_id: origemId }))) {
+          return { tipo: 'resposta', resposta: limiteExcedido(LIMITES.webhook, p.idCorrelacao) };
+        }
+        let json: unknown;
+        try {
+          json = JSON.parse(corpo.texto);
+        } catch {
+          return { tipo: 'resposta', resposta: problema('json_invalido', p.idCorrelacao) };
+        }
+        const guardado = corpo.bytes > TAMANHO_GUARDADO ? { truncado: true, tamanho: corpo.bytes } : json;
+        const e = await tx.registrarEntrega(guardado, corpo.bytes, p.ip);
+        return { tipo: 'gravada', id: e.id, id_entrega: e.id_entrega, json, origemId };
+      });
+      if (!r1.autenticado) return recusar();
+      if (r1.valor.tipo === 'resposta') return terminar(r1.valor.resposta);
+      gravada = r1.valor;
+    } catch (erro) {
+      falhas.liberar();
+      return falhaInterna(dep, base, origemId, erro, p.idCorrelacao);
     }
-    const muitos = r2.valor.erros[0] === ERRO_MUITOS_ALERTAS;
-    codigoDaFalha = muitos ? 'muitos_alertas' : `mapeamento_invalido: ${r2.valor.erros.slice(0, 10).join('; ')}`;
-    resposta = muitos ? problema('corpo_grande', p.idCorrelacao)
-      : problema('invalido', p.idCorrelacao, { erros: { corpo: r2.valor.erros.slice(0, 50) } });
-  } catch (erro) {
-    codigoDaFalha = 'falha_no_processamento';
-    resposta = falhaInterna(dep, base, origemId, erro, p.idCorrelacao);
-  }
 
-  // Transação 3: marca a entrega com o código da falha.
-  try {
-    await dep.repo.comTokenWebhook(p.identificador, token, p.ip, (tx) => tx.concluirEntrega(gravada.id, 'erro', codigoDaFalha));
-  } catch (erro) {
-    dep.log.erro(EVENTO, { ...base, origem_id: origemId, codigo_erro: 'falha_ao_marcar_entrega', pilha: pilhaSemMensagem(erro) });
+    // Transação 2: mapear e processar. Erro de mapeamento não grava nada além do estado da entrega.
+    let codigoDaFalha: string;
+    let resposta: RespostaDaIntegracao;
+    try {
+      const r2 = await dep.repo.comTokenWebhook(p.identificador, token, p.ip, async (tx) => {
+        const cfg = await tx.configuracao();
+        const regras = cfg?.mapeamento?.regras ?? (cfg?.tipo === 'alertmanager' ? MAPEAMENTO_ALERTMANAGER : null);
+        const m = mapearEntrega(gravada.json, regras);
+        if (!m.ok) return { ok: false as const, erros: m.erros };
+        for (const alerta of m.alertas) await tx.processarAlerta(alerta, gravada.id);
+        await tx.concluirEntrega(gravada.id, 'processada');
+        return { ok: true as const };
+      });
+      if (!r2.autenticado) return recusar();
+      if (r2.valor.ok) {
+        return { status: 202, corpo: { recebido: true, id_entrega: gravada.id_entrega }, cabecalhos: {} };
+      }
+      const muitos = r2.valor.erros[0] === ERRO_MUITOS_ALERTAS;
+      codigoDaFalha = muitos ? 'muitos_alertas' : `mapeamento_invalido: ${r2.valor.erros.slice(0, 10).join('; ')}`;
+      resposta = muitos ? problema('corpo_grande', p.idCorrelacao)
+        : problema('invalido', p.idCorrelacao, { erros: { corpo: r2.valor.erros.slice(0, 50) } });
+    } catch (erro) {
+      codigoDaFalha = 'falha_no_processamento';
+      resposta = falhaInterna(dep, base, origemId, erro, p.idCorrelacao);
+    }
+
+    // Transação 3: marca a entrega com o código da falha.
+    try {
+      await dep.repo.comTokenWebhook(p.identificador, token, p.ip, (tx) => tx.concluirEntrega(gravada.id, 'erro', codigoDaFalha));
+    } catch (erro) {
+      dep.log.erro(EVENTO, { ...base, origem_id: origemId, codigo_erro: 'falha_ao_marcar_entrega', pilha: pilhaSemMensagem(erro) });
+    }
+    return resposta.status >= 500 ? resposta : terminar(resposta);
   }
-  return resposta.status >= 500 ? resposta : terminar(resposta);
 }
 
 function falhaInterna(dep: DependenciasDaIntegracao, base: CamposDoEvento, origemId: number | undefined,

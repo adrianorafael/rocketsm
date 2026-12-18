@@ -42,6 +42,8 @@ describe('autenticação', () => {
 
   test('CT-I34 20 falhas em 5 minutos bloqueiam o IP com 429 e Retry-After; outro IP segue', async () => {
     for (let i = 0; i < 20; i++) await executarNaApi(f.dep, pedido({ operacao: 'consultarIncidente', numero: 'INC0000001', autorizacao: null }));
+    // As falhas assentam depois de 30 s (spec 0022, RF-J13): é o bloqueio por falhas.
+    f.limite.agora += 31;
     const r = await executarNaApi(f.dep, pedido({ operacao: 'consultarIncidente', numero: 'INC0000001' }));
     expect(r.status).toBe(429);
     expect(r.cabecalhos['retry-after']).toBe('300');
@@ -265,6 +267,90 @@ describe('bloqueio por falhas do IP atômico (spec 0022, RF-J06 a RF-J09, PEND-2
     f.limite.lancar = true;
     expect((await executarNaApi(f.dep, consulta())).status).toBe(200);
     expect((await executarNaApi(f.dep, consulta({ autorizacao: ERRADA }))).status).toBe(401);
+    expect(f.logs.some(([, , c]) => c?.codigo_erro === 'limite_indisponivel')).toBe(true);
+  });
+});
+
+describe('reserva barrada e IP com zona (spec 0022, emenda da revisão da 0.21.0: RF-J12 a RF-J15)', () => {
+  const ERRADA = `Bearer fsm_prod_ZZZZZZZZ_${'z'.repeat(40)}`;
+  const consulta = (p: Partial<PedidoDaApi> = {}) => pedido({ operacao: 'consultarIncidente', numero: 'INC0000001', ...p });
+  const semEspera = () => { f.dep.esperar = async () => {}; };
+
+  test('CT-J13 barrada duas vezes: falhas assentadas dão 300; vagas recentes dão 2 e vagas_em_voo; contagem fora dá 300', async () => {
+    semEspera();
+    for (let i = 0; i < 20; i++) expect((await executarNaApi(f.dep, consulta({ autorizacao: ERRADA }))).status).toBe(401);
+    const recente = await executarNaApi(f.dep, consulta());
+    expect(recente.status).toBe(429);
+    expect(recente.cabecalhos['retry-after']).toBe('2');
+    expect(f.logs.some(([, , c]) => c?.codigo_erro === 'vagas_em_voo')).toBe(true);
+    f.limite.agora += 30;
+    const assentada = await executarNaApi(f.dep, consulta());
+    expect(assentada.cabecalhos['retry-after']).toBe('300');
+    // A contagem das assentadas falha: o lado conservador.
+    f.limite.agora = 0;
+    const real = f.dep.limite.assentadas;
+    f.dep.limite.assentadas = async () => { throw new Error('banco fora'); };
+    expect((await executarNaApi(f.dep, consulta())).cabecalhos['retry-after']).toBe('300');
+    f.dep.limite.assentadas = real;
+    // Nenhuma das barradas chegou ao banco de integração nem gravou vaga.
+    expect(f.auth).toHaveLength(20);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(20);
+  });
+
+  test('CT-J13 a segunda tentativa que cabe segue: a vaga em voo voltou durante a espera', async () => {
+    for (let i = 0; i < 19; i++) await executarNaApi(f.dep, consulta({ autorizacao: ERRADA }));
+    // Uma válida em voo segura a vigésima vaga até a espera da outra.
+    let soltar: () => void = () => {};
+    const presa = new Promise<void>((r) => { soltar = r; });
+    const real = f.dep.repo.comChaveApi.bind(f.dep.repo);
+    f.dep.repo.comChaveApi = async (pr, ch, ip, fn) => { await presa; return real(pr, ch, ip, fn); };
+    let esperas = 0;
+    f.dep.esperar = async () => { esperas++; soltar(); await new Promise((r) => setTimeout(r, 5)); };
+    const emVoo = executarNaApi(f.dep, consulta());
+    await new Promise((r) => setTimeout(r, 0));
+    const segunda = await executarNaApi(f.dep, consulta());
+    expect(esperas).toBe(1);
+    expect(segunda.status).toBe(200);
+    expect((await emVoo).status).toBe(200);
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(19);
+  });
+
+  test('CT-J12 a devolução não segura a transação e termina antes da resposta', async () => {
+    let soltar: () => void = () => {};
+    const lenta = new Promise<void>((r) => { soltar = r; });
+    const devolver = f.dep.limite.devolver;
+    f.dep.limite.devolver = async (...a) => { await lenta; return devolver(...a); };
+    const real = f.dep.repo.comChaveApi.bind(f.dep.repo);
+    let transacaoTerminou = false;
+    f.dep.repo.comChaveApi = async (pr, ch, ip, fn) => {
+      const r = await real(pr, ch, ip, fn);
+      transacaoTerminou = true;
+      return r;
+    };
+    let respondeu = false;
+    const resposta = executarNaApi(f.dep, consulta()).then((r) => { respondeu = true; return r; });
+    for (let i = 0; i < 20 && !transacaoTerminou; i++) await new Promise((r) => setTimeout(r, 1));
+    // A transação terminou com a devolução ainda pendente; a resposta espera.
+    expect(transacaoTerminou).toBe(true);
+    expect(respondeu).toBe(false);
+    expect(f.reservas.size).toBe(1);
+    soltar();
+    expect((await resposta).status).toBe(200);
+    expect(f.reservas.size).toBe(0);
+  });
+
+  test('CT-J14 55P03 na reserva falha fechada com 2 e limite_ocupado; outro erro do contador deixa passar', async () => {
+    f.limite.lancar = true;
+    f.limite.erro = Object.assign(new Error('dependência indisponível: banco'), {
+      cause: Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }),
+    });
+    const r = await executarNaApi(f.dep, consulta());
+    expect(r.status).toBe(429);
+    expect(r.cabecalhos['retry-after']).toBe('2');
+    expect(f.auth).toEqual([]);
+    expect(f.logs.some(([, , c]) => c?.codigo_erro === 'limite_ocupado')).toBe(true);
+    f.limite.erro = Object.assign(new Error('dependência indisponível: banco'), { cause: Object.assign(new Error('x'), { code: '57P01' }) });
+    expect((await executarNaApi(f.dep, consulta())).status).toBe(200);
     expect(f.logs.some(([, , c]) => c?.codigo_erro === 'limite_indisponivel')).toBe(true);
   });
 });

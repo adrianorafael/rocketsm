@@ -254,41 +254,83 @@ select teste.ok('AVS05b nenhuma execução para anon, authenticated nem service_
   and not has_function_privilege('authenticated', 'privado.avisar_seguranca_por_tipo(uuid, text, boolean)', 'execute')
   and not has_function_privilege('service_role', 'privado.avisar_seguranca_por_tipo(uuid, text, boolean)', 'execute'));
 
--- AVS05c (R0203-03, R0207-06, R0210-03): privado.avisar_seguranca_da_conta
+-- AVS05c (R0203-03, R0207-06, R0210-03, R0210c-08): privado.avisar_seguranca_da_conta
 -- e privado.avisar_desbloqueio_do_segundo_fator continuam no banco sem
 -- chamador vigente e leem o modelo editável. Nenhuma outra função dos três
 -- schemas olhados (public, privado e o pg_temp desta sessão, onde moram só
--- os controles) as chama. Uma chamadora noutro schema (teste, extensions,
--- auth) fica de fora. Duas buscas, desde a PEND-349 (R0207-06):
+-- os controles e a limpeza) as chama. Uma chamadora noutro schema (teste,
+-- extensions, auth) fica de fora. Três buscas:
 --   pelo texto: pg_get_functiondef (não só prosrc, que é vazio no corpo
 --     begin atomic), sem diferença de maiúsculas e com o nome entre aspas
 --     ou não ("privado"."avisar_seguranca_da_conta"( também casa), no
---     texto cru e, desde a PEND-352 (R0210-03), também no texto sem os
---     comentários: os de bloco tirados de dentro para fora, até não sobrar
---     nenhum (o Postgres aceita comentário de bloco aninhado), e depois os
---     de linha. Sem isso, um comentário entre o nome e o parêntese numa
---     função plpgsql escondia a chamada (o corpo plpgsql não grava
---     pg_depend);
+--     texto cru e no texto sem os comentários. Desde a emenda da revisão da
+--     0.21.0 (spec 0022, RF-J17), a limpeza é uma passada só, da esquerda
+--     para a direita (pg_temp.avs_sem_comentarios), como o lexer do
+--     Postgres: fora de comentário, a primeira coisa que casa é um
+--     comentário de linha (`--`, até o fim da linha, mesmo com `/*`
+--     depois), a abertura de um comentário de bloco (aninhado, até fechar o
+--     último), uma string entre aspas simples ou um identificador entre
+--     aspas duplas (os dois guardados como estão, com o `--` e o `/*` de
+--     dentro); o corpo entre `$$` é lido como código, porque é onde a
+--     chamada mora. Antes, os comentários de bloco saíam primeiro, e um
+--     `-- /*` de linha antes do parêntese, com o `*/` adiante, comia a
+--     chamada (a SB1 da revisão da 0.21.0);
+--   pelo identificador Unicode: todo `U&"` (ou `u&"`) numa função de public
+--     ou privado é acusado, porque o nome escapado não casa com o texto
+--     (a SB2 da revisão da 0.21.0) e nenhuma função o usa;
 --   pela dependência: pg_depend de pg_proc para pg_proc, que o corpo
---     begin atomic grava para cada função que chama.
+--     begin atomic grava para cada função que chama (o plpgsql não grava).
 -- Fica de fora a chamada por SQL dinâmico com o nome montado em pedaços, a
--- de uma política ou visão, e o texto com cara de comentário dentro de uma
--- string literal ('--' ou '/*' antes da chamada, na mesma linha ou até um
--- '*/' adiante), que a limpeza toma por comentário: a busca não tokeniza o
--- SQL, e a chamada assim escondida precisa também de um comentário entre o
--- nome e o parêntese para escapar do texto cru. A consulta não passa no
--- vazio: exige funções conferidas, o controle de que a busca pelo texto
--- acha as chamadas vigentes a privado.avisar_seguranca_por_tipo e três
--- controles em pg_temp que chamam a mesma função, um begin atomic (achado
+-- de uma política ou visão, a string com barra invertida antes do apóstrofo
+-- (E'\'', que a limpeza toma pelo fim da string; nenhuma função do banco a
+-- usa) e o corpo entre `$tag$` dentro de outra string. A consulta não passa
+-- no vazio: exige funções conferidas, o controle de que a busca pelo texto
+-- acha as chamadas vigentes a privado.avisar_seguranca_por_tipo e cinco
+-- controles em pg_temp que chamam a mesma função: um begin atomic (achado
 -- pela dependência), um plpgsql com o schema e o nome entre aspas (achado
--- pelo texto cru) e um plpgsql com um comentário de bloco aninhado e um de
--- linha entre o nome e o parêntese (achado só pelo texto sem comentários).
--- As buscas são a mesma expressão para o alvo antigo e para o controle.
--- Vale com ou sem as funções antigas no banco (as Provas 25, 30, 47 e 48
--- removem as migrações delas). Consulta direta, sem função auxiliar: o
--- padrão no corpo de uma auxiliar a acusaria. As Provas 71, 74, 75 e 78
--- criam uma chamadora a mais, uma de cada forma (a 78, a SB1 da revisão
--- da 0.20.10: plpgsql com um comentário entre o nome e o parêntese).
+-- pelo texto cru), um com um comentário de bloco aninhado e um de linha
+-- entre o nome e o parêntese, um com `-- /*` antes do parêntese e o `*/`
+-- adiante (os dois achados só pelo texto sem comentários) e um com o nome
+-- em `U&"` (achado pelo identificador Unicode). As buscas são a mesma
+-- expressão para o alvo antigo e para o controle. Vale com ou sem as
+-- funções antigas no banco (as Provas 25, 30, 47 e 48 removem as
+-- migrações delas). A limpeza não tem o nome das funções no corpo: a
+-- consulta a acusaria. As Provas 71, 74, 75, 78, 92 e 93 criam uma
+-- chamadora a mais, uma de cada forma (a 92 e a 93, a SB1 e a SB2 da
+-- revisão da 0.21.0).
+create function pg_temp.avs_sem_comentarios(p_texto text) returns text language plpgsql immutable as $f$
+declare
+  v_resto text := p_texto;
+  v_saida text := '';
+  v_nivel integer := 0;
+  v_pedaco text;
+begin
+  while v_resto <> '' loop
+    if v_nivel > 0 then
+      v_pedaco := (regexp_match(v_resto, '^(/\*|\*/|[^/*]+|.)'))[1];
+      if v_pedaco = '/*' then
+        v_nivel := v_nivel + 1;
+      elsif v_pedaco = '*/' then
+        v_nivel := v_nivel - 1;
+        if v_nivel = 0 then
+          v_saida := v_saida || ' ';
+        end if;
+      end if;
+    else
+      v_pedaco := (regexp_match(v_resto, '^(--[^\n]*|/\*|''(?:[^'']|'''')*''|"(?:[^"]|"")*"|[^-/''"]+|.)'))[1];
+      if v_pedaco like '--%' then
+        v_saida := v_saida || ' ';
+      elsif v_pedaco = '/*' then
+        v_nivel := 1;
+      else
+        v_saida := v_saida || v_pedaco;
+      end if;
+    end if;
+    v_resto := substr(v_resto, char_length(v_pedaco) + 1);
+  end loop;
+  return v_saida;
+end;
+$f$;
 create function pg_temp.avs_controle_atomico(p_afetado uuid) returns integer language sql
 begin atomic
   select privado.avisar_seguranca_por_tipo(p_afetado, 'segundo_fator_cadastrado');
@@ -304,25 +346,31 @@ begin
     (p_afetado, 'segundo_fator_cadastrado');
 end;
 $$;
+create function pg_temp.avs_controle_linha_e_bloco(p_afetado uuid) returns integer language plpgsql as $$
+begin
+  return privado.avisar_seguranca_por_tipo -- /*
+    (p_afetado, 'segundo_fator_cadastrado'); -- */
+end;
+$$;
+create function pg_temp.avs_controle_unicode(p_afetado uuid) returns integer language plpgsql as $$
+begin
+  return privado.U&"avisar\005Fseguranca_por_tipo"(p_afetado, 'segundo_fator_cadastrado');
+end;
+$$;
 create temporary view avs_chamadas as
-  with recursive funcoes as (
+  with funcoes as (
     select p.oid, n.nspname, p.proname, p.pronamespace = pg_my_temp_schema() as controle,
            pg_get_functiondef(p.oid) as definicao
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where (n.nspname in ('public', 'privado') or p.pronamespace = pg_my_temp_schema())
        and p.prokind in ('f', 'p')
        and p.proname not in ('avisar_seguranca_da_conta', 'avisar_desbloqueio_do_segundo_fator')
-  ), sem_bloco (oid, texto) as (
-    -- Tira o comentário de bloco mais de dentro (sem outra abertura nem fecho no meio), até não sobrar nenhum.
-    select oid, definicao from funcoes
-    union all
-    select oid, regexp_replace(texto, '/\*(?:(?!/\*|\*/).)*\*/', ' ', 'g')
-      from sem_bloco where texto ~ '/\*(?:(?!/\*|\*/).)*\*/'
   ), c as (
-    select f.*, regexp_replace(s.texto, '--[^\n]*', ' ', 'g') as sem_comentarios
-      from funcoes f join sem_bloco s on s.oid = f.oid and s.texto !~ '/\*(?:(?!/\*|\*/).)*\*/'
+    select f.*, pg_temp.avs_sem_comentarios(f.definicao) as sem_comentarios,
+           f.definicao ~* 'u&"' as unicode
+      from funcoes f
   )
-  select c.nspname, c.proname, c.controle, a.alvo, a.antiga,
+  select c.nspname, c.proname, c.controle, c.unicode, a.alvo, a.antiga,
          (c.definicao ~* ('"?' || a.alvo || '"?\s*\(')
           or c.sem_comentarios ~* ('"?' || a.alvo || '"?\s*\(')) as pelo_texto,
          exists (select 1 from pg_depend d
@@ -343,20 +391,29 @@ select teste.ok('AVS05c nenhuma função chama as funções antigas do aviso de 
                                  and proname = 'avs_controle_com_aspas') = 1
           and count(*) filter (where controle and not antiga and pelo_texto
                                  and proname = 'avs_controle_com_comentario') = 1
-          and count(*) filter (where not controle and antiga and (pelo_texto or pela_dependencia)) = 0
+          and count(*) filter (where controle and not antiga and pelo_texto
+                                 and proname = 'avs_controle_linha_e_bloco') = 1
+          and count(*) filter (where controle and not antiga and unicode
+                                 and proname = 'avs_controle_unicode') = 1
+          and count(*) filter (where not controle and antiga and (pelo_texto or pela_dependencia or unicode)) = 0
      from avs_chamadas),
   (select coalesce(string_agg(nspname || '.' || proname || ' -> ' || alvo
                               || case when pelo_texto then ' (texto)' else '' end
-                              || case when pela_dependencia then ' (dependência)' else '' end,
+                              || case when pela_dependencia then ' (dependência)' else '' end
+                              || case when unicode then ' (U&)' else '' end,
                               ', ' order by nspname, proname, alvo), 'nenhuma chamadora')
-     from avs_chamadas where not controle and antiga and (pelo_texto or pela_dependencia))
+     from avs_chamadas where not controle and antiga and (pelo_texto or pela_dependencia or unicode))
   || ' / controles: '
-  || (select coalesce(string_agg(proname || ':' || pelo_texto::text || '/' || pela_dependencia::text, ', ' order by proname), 'nenhum')
+  || (select coalesce(string_agg(proname || ':' || pelo_texto::text || '/' || pela_dependencia::text || '/' || unicode::text,
+                                 ', ' order by proname), 'nenhum')
         from avs_chamadas where controle and not antiga and proname like 'avs\_controle\_%'));
 drop view avs_chamadas;
 drop function pg_temp.avs_controle_atomico(uuid);
 drop function pg_temp.avs_controle_com_aspas(uuid);
 drop function pg_temp.avs_controle_com_comentario(uuid);
+drop function pg_temp.avs_controle_linha_e_bloco(uuid);
+drop function pg_temp.avs_controle_unicode(uuid);
+drop function pg_temp.avs_sem_comentarios(text);
 
 -- ---------------------------------------------------------------------
 -- AVS06 (R0203-01): a vez por duas conexões de verdade, pelo dblink, como

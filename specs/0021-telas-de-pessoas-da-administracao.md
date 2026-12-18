@@ -652,6 +652,39 @@ A P-318 aceitava a janela entre a releitura dos papéis na Server Action (RF-D12
 
 Premissa proposta (o registro fica com o controle): **P-318 revista**: "Salvar alterações" leva os papéis e o e-mail carregados e recusa com conflito se mudaram, na ação (antes do código) e no banco (sob a trava da linha do perfil); cada RPC só roda se a parte mudou. A PEND-283 fica resolvida por esta emenda.
 
+A trava da linha do perfil desta emenda era `for update` e fazia deadlock com o `for key share` da chave estrangeira de quem é avisado (R0210c-09 da revisão da 0.21.0). A emenda da PEND-353, logo abaixo, a troca por `for no key update`.
+
+## Emenda da PEND-353 (trava do perfil sem a chave)
+
+A revisão da 0.21.0 (`docs/09-seguranca/revisao-0.21.0.md`, seção 7.3, R0210c-09) executou, pelas RPCs reais, dois deadlocks:
+
+- **P1:** duas trocas de papéis simultâneas, por administradores diferentes, que mexem em administradores;
+- **P2:** o teto do segundo fator de um administrador ao mesmo tempo que outro administrador troca os papéis de um terceiro.
+
+A causa é uma só. `privado.perfil_para_gravar` e `public.registrar_teto_do_segundo_fator` travam a linha do perfil com `for update`. Os inserts em `public.notificacoes_app`, `privado.janelas_de_aviso`, `public.fila_envios` e `public.papeis_usuario` (`concedido_por`) pegam `for key share` na linha do perfil referido, pela chave estrangeira. `for key share` conflita com `for update` e com nenhum outro modo. Cada transação trava a linha de uma pessoa e avisa (ou registra como concedente) a pessoa que a outra travou. Pela leitura, o caso mútuo (A acrescenta papel a B enquanto B acrescenta a A) fecha o mesmo ciclo pelo `concedido_por`. O Postgres aborta uma das duas (40P01): a troca de papéis volta com falha, e o teto perdido fica só no log (`autenticacao.teto_nao_registrado`).
+
+- **RF-D12b** `privado.perfil_para_gravar` trava a linha com `for no key update` (migração `20261224100000`, cópia inteira de 20261211100100, que muda só o modo da trava). `public.registrar_teto_do_segundo_fator` também (migração `20261224100100`, cópia inteira de 20261223200100). `for no key update` conflita com ele mesmo: duas gravações da mesma pessoa continuam em série (a TAD21d e o "uma linha por bloqueio" do teto não mudam). Não conflita com `for key share`: avisar ou registrar como concedente a pessoa que outra transação travou deixa de esperar.
+- Nenhuma das chamadoras muda a chave de `perfis`: a única chave única que uma chave estrangeira pode referir é `id`, e `uq_perfis_email` é parcial e sobre expressão. Nenhuma apaga a linha. Por isso o `update` que vem depois da trava (desativar, cortar as sessões, trocar o gestor) também pega só `for no key update`, e a trava não sobe de modo no meio da transação.
+- Cada função num arquivo, sem nada copiado além dela. As Provas 37, 64 e 86, que trocam ou removem a cópia vigente do teto, alcançam também a 20261224100100. Nenhuma prova toca 20261211100100.
+- R10: mesmas assinaturas, mesmos retornos, mesmos grants. O código da versão anterior não vê diferença.
+
+As outras funções que travam `perfis` com `for update`, uma a uma:
+
+| Função (cópia vigente) | Decisão | Por quê |
+| --- | --- | --- |
+| `public.registrar_segundo_fator_cadastrado` (20261222100100) | Fica | Trava só a própria linha e avisa só a própria pessoa. Nunca espera trava de outra pessoa, então não fecha ciclo: quem a encontra só espera. As Provas 36 e 64 a removem; uma cópia nova as obrigaria a mudar sem ganho |
+| `public.concluir_definicao_de_senha` (20261223100000) | Fica | Trava só a própria linha e não grava referência a outra pessoa. As Provas 32, 34 e 79 removem a cópia vigente |
+| `privado.anonimizar_titular` (20261212100300) e o invólucro `public.anonimizar_titular` (20261220100300) | Fica | A Prova 14 remove a 20261212100300 e nenhuma migração pode recriá-la (AGENTS.md). Depois da RF-D12b, `for update` restam só aqui e nas três linhas desta tabela; nenhuma delas espera `for key share` alheio, então nenhum ciclo de duas transações passa só por elas. Fica declarado |
+| `privado.provisionar_primeiro_administrador` (20261219100300) | Fica | Só pelo dono, uma vez, sem outro administrador ativo; as Provas 39 a 42 e 49 conferem as linhas das duas cópias |
+
+| Caso | Cobre | Tipo | Onde |
+| --- | --- | --- | --- |
+| CT-D19 | Duas conexões de verdade pelo `dblink`. A conexão 1 abre a transação, chama a RPC até o fim e fica aberta. A 2 chama a outra RPC por `dblink_send_query`, e o ensaio exige que ela termine sem esperar trava de linha (`wait_event` `transactionid` ou `tuple`) e com o efeito (os papéis gravados; o teto `true`). As duas desfazem no fim. TAD22a P1 (A1 tira o administrador de B1; A2, o de B2); TAD22b mútuo (A acrescenta `coordenador` a B; B, a A); TAD22c P2 com a troca de papéis primeiro e o teto depois; TAD22d P2 com o teto primeiro; TAD22e o teto de dois administradores. Prova 90 (`perfil_para_gravar` de volta a `for update`: TAD22a a TAD22d) e Prova 91 (o teto de volta a `for update`: TAD22c a TAD22e) | Ensaio do banco | `qa/banco/administracao-telas.sql`, `qa/banco/provar-regressao.sh` |
+
+Desvio: o ensaio prova a ausência da espera e não reproduz o deadlock. A espera é a aresta do ciclo: sem ela, não há ciclo. A ordem "a primeira termina, a segunda chama" é determinística e pega cada trava revertida sozinha, enquanto o deadlock só aparece com as duas travas revertidas e a ordem certa entre as conexões.
+
+Premissa proposta (o registro fica com o controle): **P-344**: "Trava de linha de `perfis` para gravar é `for no key update`; `for update` só onde a função muda a chave ou apaga a linha". A PEND-353 fica resolvida por esta emenda.
+
 ## Rastreabilidade com os requisitos de produto
 
 | RF de produto | Cobertura | Nesta spec |

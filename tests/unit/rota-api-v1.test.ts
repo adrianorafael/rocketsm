@@ -56,6 +56,14 @@ describe('rotas da API v1', () => {
     expect(grande.status).toBe(413);
   });
 
+  test('CT-J15 IP com zona no cabeçalho: a rota responde sem 500 e não manda o endereço ao banco (spec 0022, RF-J15)', async () => {
+    const { GET } = await import('@/app/api/v1/incidentes/[numero]/route');
+    const r = await GET(new Request(`${base}/api/v1/incidentes/INC0000001`, { headers: { ...auth, 'x-vercel-forwarded-for': 'fe80::1%eth0' } }),
+      params({ numero: 'INC0000001' }));
+    expect(r.status).toBe(200);
+    expect(estado.f.auth.at(-1)).toEqual({ tipo: 'api', ip: null });
+  });
+
   test('CT-I64 webhook: 202 com o token em X-FeedSM-Token; 401 sem token', async () => {
     const { POST } = await import('@/app/api/v1/webhooks/entrada/[identificador]/route');
     const corpo = readFileSync('tests/fixtures/alertmanager-payload.json', 'utf8');

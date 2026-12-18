@@ -3,8 +3,11 @@
  *
  * A resposta é SEMPRE a mesma, exista ou não o e-mail, estoure ou não o
  * limite, responda ou não o Auth: "Se o e-mail estiver cadastrado, enviamos
- * um link." Limites: 3 por hora por e-mail e 20 por hora por IP, contados em
- * série; estourado ou fora do ar, o link não é pedido e a resposta não muda.
+ * um link." Limites: 20 por hora por IP e 3 por hora por e-mail; estourado ou
+ * fora do ar, o link não é pedido e a resposta não muda. O IP conta primeiro,
+ * e o e-mail só conta quando o IP coube (spec 0022, RF-J11; PEND-354), como
+ * no login: antes, um IP que pedia para muitas contas enchia o balde do
+ * e-mail de todas elas, e nenhuma recebia link por uma hora, nem de outro IP.
  * O IPv6 conta pelo /64 (revisão da spec 0019, achado 3, `chaveDoIp`).
  * Sem IP conhecido, o limite por IP não se aplica (fica o por e-mail) e o
  * fato vai ao log (`autenticacao.ip_desconhecido`, como no login): o balde
@@ -34,10 +37,13 @@ export async function recuperarAcesso(
   const ip = contexto.ip === null ? null : chaveDoIp(contexto.ip);
   if (ip === null) log.aviso('autenticacao.ip_desconhecido', { id_correlacao: idCorrelacao, codigo_erro: 'recuperacao' });
   try {
-    const porEmail = await dados.limite.permitir(LIMITES.recuperar, entrada.email);
     const porIp = ip === null || (await dados.limite.permitir(LIMITES.recuperarIp, ip));
-    if (!porEmail || !porIp) {
-      log.aviso('autenticacao.recuperacao_limitada', { id_correlacao: idCorrelacao, codigo_erro: porEmail ? 'limite_ip' : 'limite_email' });
+    if (!porIp) {
+      log.aviso('autenticacao.recuperacao_limitada', { id_correlacao: idCorrelacao, codigo_erro: 'limite_ip' });
+      return NEUTRA;
+    }
+    if (!(await dados.limite.permitir(LIMITES.recuperar, entrada.email))) {
+      log.aviso('autenticacao.recuperacao_limitada', { id_correlacao: idCorrelacao, codigo_erro: 'limite_email' });
       return NEUTRA;
     }
   } catch (erro) {

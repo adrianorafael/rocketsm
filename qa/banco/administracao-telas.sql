@@ -1486,3 +1486,153 @@ select teste.ok('TAD21d duas gravações da mesma ficha carregada: a segunda esp
   current_setting('tad.e21') || ' / ' || current_setting('tad.r21') || ' / ' || pg_temp.papeis_de(:'t21d'));
 delete from public.papeis_usuario where usuario_id = :'t21adm';
 update public.perfis set ativo = false, desativado_em = now() where id = :'t21adm';
+
+-- TAD22 (PEND-353, spec 0021, emenda da PEND-353; revisão da 0.21.0,
+-- R0210c-09): a trava da linha do perfil para gravar
+-- (privado.perfil_para_gravar, 20261224100000) e a do teto do segundo
+-- fator (20261224100100) não esperam o `for key share` que a chave
+-- estrangeira de quem é avisado (notificacoes_app, janelas_de_aviso,
+-- fila_envios) ou registrado como concedente (papeis_usuario.concedido_por)
+-- pega na linha que a outra transação travou. Duas conexões de verdade pelo
+-- dblink: a 1 abre a transação, chama a RPC até o fim e fica aberta; a 2
+-- chama a outra RPC por dblink_send_query, e o ensaio espera por até 6 s
+-- que ela termine, olhando pg_stat_activity a cada volta (espera de trava
+-- de linha: wait_event_type Lock com wait_event transactionid ou tuple; a
+-- espera da trava consultiva do e-mail, que só a Prova 23 provoca, não
+-- conta). Depois as duas desfazem: as mesmas fixtures servem a todos os casos.
+-- Cada verificação exige o efeito das duas chamadas (os papéis gravados,
+-- o teto `true`), para não passar no vazio numa recusa.
+--   TAD22a P1: a1 tira o papel de administrador de b1; a2, o de b2 (cada
+--     troca avisa os administradores, a outra pessoa travada inclusive);
+--   TAD22b mútuo: a1 acrescenta coordenador a a2, e a2 a a1 (sem papel
+--     privilegiado: só o concedido_por cruza);
+--   TAD22c P2: a1 tira o administrador de b1 primeiro, o teto de x depois;
+--   TAD22d P2 na ordem inversa: o teto de x, depois a troca de b1;
+--   TAD22e o teto de x e o de y (cada teto avisa o outro administrador).
+-- Com o modo antigo, a 2 espera a trava da 1 (a aresta do ciclo que, com
+-- as duas trocando de ordem, vira o 40P01 da revisão). A Prova 90 devolve
+-- perfil_para_gravar ao modo antigo (TAD22a a TAD22d); a 91, o teto
+-- (TAD22c a TAD22e).
+\set t22a1 'c2100000-0000-0000-0000-000000000070'
+\set t22b1 'c2100000-0000-0000-0000-000000000071'
+\set t22a2 'c2100000-0000-0000-0000-000000000072'
+\set t22b2 'c2100000-0000-0000-0000-000000000073'
+\set t22x  'c2100000-0000-0000-0000-000000000074'
+\set t22y  'c2100000-0000-0000-0000-000000000075'
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2))
+  from unnest(array[:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa TAD ' || right(u, 2), teste.em('tad' || right(u, 2))
+  from unnest(array[:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y']) u;
+insert into public.papeis_usuario (usuario_id, papel)
+select u::uuid, 'administrador' from unnest(array[:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y']) u;
+insert into public.eventos_limite (chave)
+select 'segundo_fator_dia:' || u from unnest(array[:'t22x', :'t22y']) u, generate_series(1, 50);
+
+select dblink_connect('t22_c1', current_setting('tad.conexao21'));
+select dblink_connect('t22_c2', current_setting('tad.conexao21'));
+select dblink_exec(c, 'set lock_timeout = ''10s''') from unnest(array['t22_c1', 't22_c2']) c;
+select set_config('tad.pid22', (select pid::text from dblink('t22_c2', 'select pg_backend_pid()') as t (pid int)), false);
+-- Os claims de quem chama: o administrador reautenticado (a troca de papéis
+-- privilegiados pede o código recente) ou a pessoa do teto.
+create function pg_temp.t22_quem(p_uid text, p_teto boolean) returns text language sql as $$
+  select case when p_teto then format('do $d$ begin perform teste.como(%L, ''aal1''); end $d$', p_uid)
+              else format('do $d$ begin perform teste.como_reautenticado(%L); end $d$', p_uid) end;
+$$;
+create function pg_temp.t22_papeis(p_usuario text, p_esperados text, p_novos text) returns text language sql as $$
+  select format('select public.definir_papeis_usuario_conferidos(%L, %s, %s, false)::text', p_usuario, p_esperados, p_novos);
+$$;
+-- Um caso: devolve "resultado 1 | resultado 2 | espera da 2 | erro 1 | erro 2".
+create function pg_temp.t22_caso(p_quem1 text, p_rpc1 text, p_quem2 text, p_rpc2 text) returns text
+language plpgsql as $$
+declare
+  v_r1 text;
+  v_r2 text;
+  v_e1 text;
+  v_e2 text;
+  v_espera text := 'livre';
+  v_pid int := current_setting('tad.pid22')::int;
+  v_ate timestamptz;
+begin
+  perform dblink_exec('t22_c1', p_quem1);
+  perform dblink_exec('t22_c2', p_quem2);
+  perform dblink_exec('t22_c1', 'set role authenticated');
+  perform dblink_exec('t22_c2', 'set role authenticated');
+  perform dblink_exec('t22_c1', 'begin');
+  select t.r into v_r1 from dblink('t22_c1', p_rpc1, false) as t (r text);
+  v_e1 := dblink_error_message('t22_c1');
+  perform dblink_exec('t22_c2', 'begin');
+  perform dblink_send_query('t22_c2', p_rpc2);
+  v_ate := clock_timestamp() + interval '6 seconds';
+  loop
+    perform pg_stat_clear_snapshot();
+    if exists (select 1 from pg_stat_activity a
+                where a.pid = v_pid and a.wait_event_type = 'Lock' and a.wait_event in ('transactionid', 'tuple')) then
+      v_espera := 'linha';
+      exit;
+    end if;
+    -- A trava consultiva do endereço de e-mail que espera (Prova 23) não é
+    -- a deste caso: a 2 segue quando a 1 desfaz.
+    if exists (select 1 from pg_stat_activity a
+                where a.pid = v_pid and a.wait_event_type = 'Lock' and a.wait_event = 'advisory') then
+      v_espera := 'consultiva';
+      exit;
+    end if;
+    exit when dblink_is_busy('t22_c2') = 0;
+    if clock_timestamp() > v_ate then
+      v_espera := 'ocupada';
+      exit;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+  perform dblink_exec('t22_c1', 'rollback');
+  select t.r into v_r2 from dblink_get_result('t22_c2', false) as t (r text);
+  v_e2 := dblink_error_message('t22_c2');
+  perform 1 from dblink_get_result('t22_c2', false) as t (r text);
+  perform dblink_exec('t22_c2', 'rollback');
+  perform dblink_exec('t22_c1', 'reset role');
+  perform dblink_exec('t22_c2', 'reset role');
+  return coalesce(v_r1, '?') || ' | ' || coalesce(v_r2, '?') || ' | ' || v_espera
+    || ' | ' || coalesce(v_e1, '') || ' | ' || coalesce(v_e2, '');
+end;
+$$;
+select set_config('tad.c22a', pg_temp.t22_caso(
+  pg_temp.t22_quem(:'t22a1', false), pg_temp.t22_papeis(:'t22b1', 'array[''administrador'']', 'array[''agente'']'),
+  pg_temp.t22_quem(:'t22a2', false), pg_temp.t22_papeis(:'t22b2', 'array[''administrador'']', 'array[''agente'']')), false);
+select set_config('tad.c22b', pg_temp.t22_caso(
+  pg_temp.t22_quem(:'t22a1', false), pg_temp.t22_papeis(:'t22a2', 'array[''administrador'']', 'array[''administrador'', ''coordenador'']'),
+  pg_temp.t22_quem(:'t22a2', false), pg_temp.t22_papeis(:'t22a1', 'array[''administrador'']', 'array[''administrador'', ''coordenador'']')), false);
+select set_config('tad.c22c', pg_temp.t22_caso(
+  pg_temp.t22_quem(:'t22a1', false), pg_temp.t22_papeis(:'t22b1', 'array[''administrador'']', 'array[''agente'']'),
+  pg_temp.t22_quem(:'t22x', true), 'select public.registrar_teto_do_segundo_fator(null)::text'), false);
+select set_config('tad.c22d', pg_temp.t22_caso(
+  pg_temp.t22_quem(:'t22x', true), 'select public.registrar_teto_do_segundo_fator(null)::text',
+  pg_temp.t22_quem(:'t22a1', false), pg_temp.t22_papeis(:'t22b1', 'array[''administrador'']', 'array[''agente'']')), false);
+select set_config('tad.c22e', pg_temp.t22_caso(
+  pg_temp.t22_quem(:'t22x', true), 'select public.registrar_teto_do_segundo_fator(null)::text',
+  pg_temp.t22_quem(:'t22y', true), 'select public.registrar_teto_do_segundo_fator(null)::text'), false);
+select dblink_disconnect('t22_c1');
+select dblink_disconnect('t22_c2');
+select teste.ok('TAD22a P1: duas trocas de papéis de administradores, por administradores diferentes, sem espera',
+  split_part(current_setting('tad.c22a'), ' | ', 1) like '%"agente"%' and split_part(current_setting('tad.c22a'), ' | ', 2) like '%"agente"%'
+  and split_part(current_setting('tad.c22a'), ' | ', 3) in ('livre', 'consultiva'), current_setting('tad.c22a'));
+select teste.ok('TAD22b mútuo: cada administrador acrescenta um papel ao outro, sem espera',
+  split_part(current_setting('tad.c22b'), ' | ', 1) like '%"coordenador"%' and split_part(current_setting('tad.c22b'), ' | ', 2) like '%"coordenador"%'
+  and split_part(current_setting('tad.c22b'), ' | ', 3) in ('livre', 'consultiva'), current_setting('tad.c22b'));
+select teste.ok('TAD22c P2: a troca de papéis e depois o teto de um administrador avisado, sem espera',
+  split_part(current_setting('tad.c22c'), ' | ', 1) like '%"agente"%' and split_part(current_setting('tad.c22c'), ' | ', 2) = 'true'
+  and split_part(current_setting('tad.c22c'), ' | ', 3) in ('livre', 'consultiva'), current_setting('tad.c22c'));
+select teste.ok('TAD22d P2: o teto e depois a troca de papéis que avisa o administrador bloqueado, sem espera',
+  split_part(current_setting('tad.c22d'), ' | ', 1) = 'true' and split_part(current_setting('tad.c22d'), ' | ', 2) like '%"agente"%'
+  and split_part(current_setting('tad.c22d'), ' | ', 3) in ('livre', 'consultiva'), current_setting('tad.c22d'));
+select teste.ok('TAD22e o teto de dois administradores ao mesmo tempo, sem espera',
+  split_part(current_setting('tad.c22e'), ' | ', 1) = 'true' and split_part(current_setting('tad.c22e'), ' | ', 2) = 'true'
+  and split_part(current_setting('tad.c22e'), ' | ', 3) in ('livre', 'consultiva'), current_setting('tad.c22e'));
+delete from public.eventos_limite where chave in ('segundo_fator_dia:' || :'t22x', 'segundo_fator_dia:' || :'t22y');
+delete from public.papeis_usuario
+ where usuario_id in (:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y');
+update public.perfis set ativo = false, desativado_em = now()
+ where id in (:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y');

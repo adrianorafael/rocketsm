@@ -279,7 +279,8 @@ select teste.ok('CNV09c nenhuma linha de aceite da sessão sem o link recente',
 -- linha, a verificação passaria no vazio). Fixtures próprias (0e a 10). A
 -- Prova 79 remove 20261223100000 e espera só a CNV10a (as Provas 32 e 34
 -- também a removem e também a esperam); a Prova 80 remove 20261223100100 e
--- espera CNV10b e CNV10c.
+-- espera CNV10b, CNV10c e, desde a emenda da revisão da 0.21.0 (RF-J16,
+-- R0210c-05), a CNV10e (`sessoes_encerradas_outros`, a terceira ação).
 -- ---------------------------------------------------------------------
 \set ipsen 'c1900000-0000-0000-0000-00000000000e'
 \set ipadm 'c1900000-0000-0000-0000-00000000000f'
@@ -304,6 +305,7 @@ reset role;
 select teste.como(:'ipsol', 'aal1');
 set role authenticated;
 select set_config('cnv.ipsol', public.registrar_evento_de_acesso('acesso_negado_administracao', '198.51.100.23'::inet, null)::text, false);
+select set_config('cnv.ipout', public.registrar_evento_de_acesso('sessoes_encerradas_outros', '198.51.100.23'::inet, null)::text, false);
 reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('CNV10a senha definida com p_ip preenchido: a linha existe e o IP é nulo',
@@ -321,6 +323,11 @@ select teste.ok('CNV10c acesso negado com p_ip preenchido: a linha existe e o IP
   and (select count(*) = 1 and bool_and(a.ip is null) from public.auditoria a
         where a.ator_id = :'ipsol' and a.operacao = 'ACAO' and a.acao = 'acesso_negado_administracao'),
   (select string_agg(coalesce(host(a.ip), 'nulo'), ',') from public.auditoria a where a.ator_id = :'ipsol' and a.acao = 'acesso_negado_administracao'));
+select teste.ok('CNV10e sessões encerradas nos outros dispositivos com p_ip preenchido: a linha existe e o IP é nulo',
+  current_setting('cnv.ipout') = 'true'
+  and (select count(*) = 1 and bool_and(a.ip is null) from public.auditoria a
+        where a.ator_id = :'ipsol' and a.operacao = 'ACAO' and a.acao = 'sessoes_encerradas_outros'),
+  (select string_agg(coalesce(host(a.ip), 'nulo'), ',') from public.auditoria a where a.ator_id = :'ipsol' and a.acao = 'sessoes_encerradas_outros'));
 select teste.ok('CNV10d as duas RPCs mantêm a assinatura com p_ip (R10)',
   (select proargnames from pg_proc where oid = 'public.concluir_definicao_de_senha(text, inet, uuid)'::regprocedure)
     = array['p_motivo', 'p_ip', 'p_id_correlacao']

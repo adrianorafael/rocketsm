@@ -107,6 +107,16 @@ export type Limitador = {
    * @throws FalhaDeDependencia quando o banco não responde.
    */
   bloqueado: (regra: RegraDeLimite, valor: string) => Promise<boolean>;
+  /**
+   * Conta, sem gravar, as tentativas da chave na janela gravadas há mais de
+   * `idadeSegundos`. Usado pela integração para dizer, na reserva barrada,
+   * se o teto está cheio de falhas assentadas ou de vagas de requisições
+   * ainda em voo (spec 0022, RF-J13; PEND-355). Só orienta o `Retry-After`:
+   * não decide se a tentativa cabe.
+   *
+   * @throws FalhaDeDependencia quando o banco não responde.
+   */
+  assentadas: (regra: RegraDeLimite, valor: string, idadeSegundos: number) => Promise<number>;
 };
 
 /**
@@ -114,7 +124,7 @@ export type Limitador = {
  * de servidor usa `limitador()`.
  *
  * @param sql - Tag de template do driver `postgres` (ou falsa, no teste).
- * @returns `permitir`, `reservar`, `devolver`, `bloqueado` e `zerar`.
+ * @returns `permitir`, `reservar`, `devolver`, `bloqueado`, `assentadas` e `zerar`.
  */
 export function criarLimitador(sql: ExecutorSql): Limitador {
   /** Um comando: a função conta e grava em série pela trava da chave. */
@@ -162,6 +172,22 @@ export function criarLimitador(sql: ExecutorSql): Limitador {
         const total = Number(linhas[0]?.total);
         if (!Number.isFinite(total)) throw new Error('contagem sem resultado');
         return total >= regra.maximo;
+      } catch (causa) {
+        throw new FalhaDeDependencia('banco', causa);
+      }
+    },
+    async assentadas(regra, valor, idadeSegundos) {
+      const chave = chaveDeLimite(regra.prefixo, valor);
+      try {
+        const linhas = await sql<{ total: number }[]>`
+          select count(*)::int as total from public.eventos_limite
+           where chave = ${chave}
+             and criado_em > now() - make_interval(secs => ${regra.janelaSegundos})
+             and criado_em <= now() - make_interval(secs => ${idadeSegundos})
+        `;
+        const total = Number(linhas[0]?.total);
+        if (!Number.isFinite(total)) throw new Error('contagem sem resultado');
+        return total;
       } catch (causa) {
         throw new FalhaDeDependencia('banco', causa);
       }

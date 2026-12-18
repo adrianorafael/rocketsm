@@ -346,7 +346,9 @@
 # - 79 (RF-J01): sem 20261223100000, a senha definida volta a gravar o
 #   `p_ip` de quem chama: falha só a CNV10a;
 # - 80 (RF-J02): sem 20261223100100, o login e o acesso negado voltam a
-#   gravar o `p_ip`: falham exatamente CNV10b e CNV10c.
+#   gravar o `p_ip`: falham exatamente CNV10b e CNV10c, e, desde a emenda
+#   da revisão da 0.21.0 (RF-J16), também a CNV10e (o encerramento das
+#   outras sessões).
 # A 20261223100000 é a cópia vigente de public.concluir_definicao_de_senha:
 # as Provas 32 e 34, que removem as cópias anteriores, removem também ela e
 # esperam também a CNV10a. A AUT18 deixou de olhar o IP (a Prova 1 roda
@@ -377,6 +379,21 @@
 #   `  perform privado.entrar_na_administracao(p_id_correlacao);` some):
 #   quem não administra recebe o 40001 e aprende os papéis de alguém, só a
 #   TAD21c.
+# Revisão da 0.21.0 (PEND-353 e PEND-356; specs 0021 e 0022, emendas):
+# - 90 (RF-D12b): a cópia vigente de privado.perfil_para_gravar
+#   (20261224100000) volta ao `for update`: a chave estrangeira de quem é
+#   avisado (o `for key share` de outra pessoa) espera a trava da linha do
+#   perfil: falham TAD22a a TAD22d;
+# - 91 (RF-D12b): a cópia vigente de registrar_teto_do_segundo_fator
+#   (20261224100100) volta ao `for update`: falham TAD22c a TAD22e. A 37
+#   troca a conferência da chave cheia também nessa cópia, a 86 tira o
+#   aviso das duas cópias do teto, e a 64 a remove (espera também TAD22c e
+#   TAD22d, porque o teto deixa de rodar);
+# - 92 e 93 (RF-J17, a SB1 e a SB2 da revisão da 0.21.0): a chamadora da
+#   Prova 71 com um `-- /*` de linha antes do parêntese e o `*/` adiante
+#   (a limpeza antiga comia a chamada) e pelo nome em `U&"..."`: falha só a
+#   AVS05c, achada pelo texto sem os comentários (numa passada só) e pelo
+#   identificador Unicode.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1009,6 +1026,11 @@ AVISO_DESBLOQUEIO="20261222100400_avisa_desbloqueio_por_tipo.sql"
 # a alcançam; a 86 tira dela só a chamada nova).
 AVISO_POR_TIPO_ADMINISTRACAO="20261223200000_cria_aviso_do_bloqueio_a_administracao.sql"
 AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_fator.sql"
+# PEND-353: a cópia vigente do teto com a trava sem a chave (as Provas 37,
+# 64 e 86 a alcançam junto da anterior; a 91 devolve a trava ao modo antigo)
+# e a de privado.perfil_para_gravar (a 90).
+TETO_SEM_CHAVE="20261224100100_trava_teto_sem_a_chave.sql"
+PERFIL_SEM_CHAVE="20261224100000_trava_perfil_sem_a_chave.sql"
 prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
@@ -1056,7 +1078,7 @@ prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql "$AVI
 TETO_FATOR="20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql"
 prova37() {
   local arquivo
-  for arquivo in "$1/$TETO_FATOR" "$1/$AVISO_BLOQUEIO" "$1/$AVISO_TETO_ADMINISTRACAO"; do
+  for arquivo in "$1/$TETO_FATOR" "$1/$AVISO_BLOQUEIO" "$1/$AVISO_TETO_ADMINISTRACAO" "$1/$TETO_SEM_CHAVE"; do
     sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
     ! grep -q 'v_total < 50' "$arquivo" && grep -q '^  if false then$' "$arquivo" || return 1
   done
@@ -1236,7 +1258,7 @@ prova63() {
 
 # 0.20.3 (PEND-296, PEND-263, PEND-285): os chamadores de volta às funções
 # antigas (Prova 64), a janela lida da fila (65) e nenhuma janela (66).
-prova64() { remover "$1" "$AVISO_CADASTRO" "$AVISO_BLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO" "$AVISO_TETO_ADMINISTRACAO"; }
+prova64() { remover "$1" "$AVISO_CADASTRO" "$AVISO_BLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO" "$AVISO_TETO_ADMINISTRACAO" "$TETO_SEM_CHAVE"; }
 prova65() {
   local arquivo
   for arquivo in "$1/$AVISO_POR_TIPO" "$1/$AVISO_POR_TIPO_ADMINISTRACAO"; do
@@ -1366,6 +1388,38 @@ revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from publi
 SQL
   grep -q 'privado.avisar_seguranca_da_conta /\* comentário \*/ (' "$1/29991231235959_sabotagem_chama_aviso_antigo_com_comentario.sql"
 }
+# Spec 0022 (RF-J17, R0210c-08): a SB1 e a SB2 da revisão da 0.21.0. A
+# Prova 92 chama o aviso antigo com um `-- /*` de linha antes do parêntese
+# e o `*/` adiante (a limpeza antiga, bloco antes de linha, comia a
+# chamada); a 93, pelo nome em identificador Unicode (`U&"..."`), que não
+# casa com o texto.
+prova92() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_linha_e_bloco.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  return privado.avisar_seguranca_da_conta -- /*
+    (p_afetado, array[p_afetado], 'título', 'texto'); -- */
+end;
+$$;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  grep -q 'privado.avisar_seguranca_da_conta -- /\*$' "$1/29991231235959_sabotagem_chama_aviso_antigo_linha_e_bloco.sql"
+}
+prova93() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_unicode.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  return privado.U&"avisar\005Fseguranca_da_conta"(p_afetado, array[p_afetado], 'título', 'texto');
+end;
+$$;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  grep -q 'U&"avisar' "$1/29991231235959_sabotagem_chama_aviso_antigo_unicode.sql"
+}
 # Spec 0022 (PEND-219): sem a cópia da senha (Prova 79) e sem a dos
 # eventos de acesso (Prova 80).
 prova79() { remover "$1" "$SENHA_SEM_IP"; }
@@ -1400,10 +1454,12 @@ prova85() {
 # 86 (PEND-232): a cópia vigente de registrar_teto_do_segundo_fator sem a
 # chamada do aviso à administração; o aviso à pessoa fica.
 prova86() {
-  local arquivo="$1/$AVISO_TETO_ADMINISTRACAO"
-  sed -i "/^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado_na_administracao');$/d" "$arquivo"
-  ! grep -q "'segundo_fator_bloqueado_na_administracao'" "$arquivo" \
-    && grep -q "^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado');$" "$arquivo"
+  local arquivo
+  for arquivo in "$1/$AVISO_TETO_ADMINISTRACAO" "$1/$TETO_SEM_CHAVE"; do
+    sed -i "/^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado_na_administracao');$/d" "$arquivo"
+    ! grep -q "'segundo_fator_bloqueado_na_administracao'" "$arquivo" \
+      && grep -q "^  perform privado.avisar_seguranca_por_tipo(v_uid, 'segundo_fator_bloqueado');$" "$arquivo" || return 1
+  done
 }
 # 87 e 88 (PEND-283): a troca de papéis conferida sem a comparação com os
 # esperados (87) e sem a trava da linha do perfil (88).
@@ -1427,6 +1483,22 @@ prova89() {
   ! grep -q '^  perform privado.entrar_na_administracao' "$arquivo" \
     && grep -q '^  perform privado.perfil_para_gravar(p_usuario);$' "$arquivo" \
     && grep -q '^  if v_atuais is distinct from v_esperados then$' "$arquivo"
+}
+
+# PEND-353 (spec 0021, emenda da PEND-353; revisão da 0.21.0, R0210c-09):
+# as duas travas de volta ao modo exclusivo, cada uma na própria cópia
+# vigente. 90: privado.perfil_para_gravar (a troca de papéis espera o
+# `for key share` de quem a outra transação avisou ou registrou como
+# concedente: TAD22a a TAD22d); 91: o teto (TAD22c a TAD22e).
+prova90() {
+  local arquivo="$1/$PERFIL_SEM_CHAVE"
+  sed -i 's/^  select \* into v from public.perfis p where p.id = p_usuario for no key update;$/  select * into v from public.perfis p where p.id = p_usuario for update;/' "$arquivo"
+  ! grep -q 'p_usuario for no key update;$' "$arquivo" && grep -q '^  select \* into v from public.perfis p where p.id = p_usuario for update;$' "$arquivo"
+}
+prova91() {
+  local arquivo="$1/$TETO_SEM_CHAVE"
+  sed -i 's/^  perform 1 from public.perfis p where p.id = v_uid for no key update;$/  perform 1 from public.perfis p where p.id = v_uid for update;/' "$arquivo"
+  ! grep -q 'v_uid for no key update;$' "$arquivo" && grep -q '^  perform 1 from public.perfis p where p.id = v_uid for update;$' "$arquivo"
 }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
@@ -1472,7 +1544,7 @@ provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
 provar_sem 61 "sem o lock_timeout nos gatilhos" "TAD18a TAD18b TAD18c" prova61
 provar_sem 62 "com o id_evento do aviso no fuso da conexão" "TAD19a" prova62
 provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63
-provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a AVS05c AVS07a AVS07b AVS07c PRV09i" prova64
+provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a AVS05c AVS07a AVS07b AVS07c PRV09i TAD22c TAD22d" prova64
 provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a AVS06a AVS06b" prova65
 provar_sem 66 "sem a janela do aviso por tipo" "AVS06a AVS06b AVS07a AVS07b ENT06c LIM17a LIM17b" prova66
 provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
@@ -1488,9 +1560,13 @@ provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" pro
 provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
-provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c" prova80
+provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
 provar_sem 85 "sem a recusa do desbloqueio da própria conta" "ENT05d" prova85
 provar_sem 86 "sem o aviso à administração no teto do dia" "AVS07a AVS07b AVS07c" prova86
 provar_sem 87 "sem a comparação dos papéis esperados" "TAD21b TAD21d" prova87
 provar_sem 88 "sem a trava da troca de papéis conferida" "TAD21d" prova88
 provar_sem 89 "sem a guarda da administração na troca de papéis conferida" "TAD21c" prova89
+provar_sem 90 "com a trava do perfil no modo exclusivo" "TAD22a TAD22b TAD22c TAD22d" prova90
+provar_sem 91 "com a trava do teto no modo exclusivo" "TAD22c TAD22d TAD22e" prova91
+provar_sem 92 "com uma função que chama o aviso antigo atrás de um -- /* de linha" "AVS05c" prova92
+provar_sem 93 "com uma função que chama o aviso antigo pelo nome em U&" "AVS05c" prova93

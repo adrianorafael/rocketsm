@@ -138,3 +138,47 @@ Propostas para `docs/00-controle` (não editado por esta spec):
 | P-342 | O bloqueio por falhas de credencial da API e do webhook reserva a vaga antes da credencial e a devolve quando o banco autentica; mais de 20 requisições simultâneas de um IP esperando autenticação recebem 429 transitório |
 | P-343 | Sem IP conhecido, nenhum limite por IP se aplica (login, recuperar acesso, tique, saúde, API e webhook) e o fato vai ao log; nunca o balde comum |
 | PEND-219, PEND-220, PEND-222 | Fechamento proposto por esta spec |
+
+## Emenda da revisão da 0.21.0 (PEND-354 a PEND-356)
+
+A revisão `docs/09-seguranca/revisao-0.21.0.md` aprovou o G1 com ressalvas. Esta emenda trata as PEND-354 (R0210c-04), PEND-355 (R0210c-02) e PEND-356 (R0210c-05 a R0210c-08). O R0210c-01 (o /64 na integração) e o R0210c-03 (o IP do login) continuam com o Product Owner (seção 14). Casos escritos antes do código.
+
+### Recuperar acesso conta o IP antes do e-mail (PEND-354)
+
+- **RF-J11** `recuperarAcesso` conta primeiro o IP (`recuperar_ip`, 20 por hora pelo `chaveDoIp`). Quando o IP já passou do limite, o e-mail não é contado, como no login: um IP que pede para muitas contas não enche o balde do e-mail de nenhuma delas além das que couberam no dele. Sem IP, conta só o e-mail (RF-J04). A resposta continua neutra.
+
+### Rajada de entregas válidas (PEND-355)
+
+- **RF-J12** A vaga volta sem segurar a conexão de integração: assim que o banco autentica, a devolução começa, e a transação segue sem esperar por ela. A resposta espera a devolução terminar antes de sair. Antes, a ida ao banco do limite rodava dentro da transação, com a conexão `max: 1` presa, e alongava a fila das requisições seguintes.
+- **RF-J13** Reserva barrada: uma segunda tentativa depois de 250 ms (`ESPERA_DA_NOVA_RESERVA_MS`), para a fila da conexão andar e as vagas das válidas em voo voltarem. Barrada de novo, o 429 diz qual é o caso pelo banco, nunca pela memória do processo:
+  - as vagas gravadas há mais de 30 s (`IDADE_DA_VAGA_ASSENTADA_SEGUNDOS`; nenhuma requisição em voo passa disso) enchem o teto: é o bloqueio por falhas, `Retry-After: 300`, como antes;
+  - não enchem: o teto está ocupado por vagas recentes, de requisições em voo (ou falhas de menos de 30 s), e o 429 é transitório: `Retry-After: 2` (`RETRY_AFTER_TRANSITORIO_SEGUNDOS`) e o aviso `vagas_em_voo`;
+  - a leitura das vagas assentadas (`Limitador.assentadas`, uma contagem em `public.eventos_limite` sem gravar) falha: `Retry-After: 300`, o lado conservador.
+- Nada muda no que a vaga protege: sem vaga, nenhuma credencial é conferida, e no máximo 20 conferências erradas por IP em 5 minutos chegam ao banco de integração (CT-J07). O `Retry-After` só orienta quem chama.
+- Desvio (a opção (a) da revisão, a reserva com a conexão de integração em mãos, não foi tomada): ela prenderia a conexão de integração, `max: 1`, durante a espera de até 2 s da trava do limite, e mudaria a RF-J06 (sem vaga, nada vai ao banco de integração). Com várias instâncias da Vercel, as vagas em voo de um IP também não ficariam limitadas a uma. O comportamento do Alertmanager diante do 429 e do `Retry-After` curto fica a verificar na versão em uso, com a primeira integração real (P-342).
+
+### Os informativos (PEND-356)
+
+- **RF-J14** (R0210c-06) A reserva que cai em `55P03` (a trava consultiva da chave ocupada por mais de 2 s, `lock_timeout` de `privado.reservar_tentativa_de_limite`) falha fechada: 429 transitório (`Retry-After: 2`) e o aviso `limite_ocupado`. A contenção numa chave de IP é o próprio sinal da rajada. As outras falhas do contador (banco fora) continuam deixando passar com o aviso `limite_indisponivel` (CT-I35, RF-J09): a credencial no banco é a trava. O código chega pela `cause` da `FalhaDeDependencia` de `lib/dados/limite.ts`.
+- **RF-J15** (R0210c-07) `ipDoCliente` recusa o endereço com zona (`%`, como `fe80::1%eth0`): o `net.isIP` do Node o aceita, mas o `::inet` do Postgres dá 22P02, e a API e o webhook respondiam 500. Recusado, o cabeçalho conta como sem IP (RF-J04 e RF-J09: o limite por IP não se aplica, e o fato vai ao log). Só fora da Vercel o cabeçalho pode trazer a zona.
+- **RF-J16** (R0210c-05) A CNV10 cobre também `sessoes_encerradas_outros`, a terceira ação do RF-J02: CNV10e, e a Prova 80 passa a esperar CNV10b, CNV10c e CNV10e.
+- **RF-J17** (R0210c-08) A AVS05c (`qa/banco/avisos.sql`, a busca de chamadoras das funções antigas do aviso de segurança) tira os comentários numa passada só, da esquerda para a direita, com os comentários de linha e de bloco (aninhados), as strings entre aspas simples e os identificadores entre aspas duplas como alternativas do mesmo laço. Fora das strings e dos identificadores, `--` abre comentário de linha mesmo com `/*` depois, como no lexer do Postgres. O corpo entre `$$` continua lido: é onde a chamada mora. A AVS05c também acusa todo identificador Unicode (`U&"`) em função de `public` ou `privado`, que nenhuma usa. Fica de fora o que já estava (SQL dinâmico montado em pedaços, política, visão, outro schema), mais o corpo entre `$tag$` aninhado dentro de outra string.
+
+| Caso | Cobre | Tipo | Onde |
+| --- | --- | --- | --- |
+| CT-J11 | Um IP pede a recuperação de 200 contas, três vezes cada: só as que couberam no IP têm o e-mail contado; uma conta além do teto do IP recebe o link depois, de outro IP (RF-J11) | Unitário | `tests/unit/autenticacao-acoes.test.ts` |
+| CT-J12 | A devolução começa sem segurar a transação e termina antes da resposta; 30 entregas válidas simultâneas do mesmo IP, com a conexão de integração em fila de uma transação por vez, dão 30 respostas 202 e nenhuma vaga fica (o C1 da revisão, no CT-J08) (RF-J12, RF-J13) | Unitário | `tests/unit/integracoes-webhook.test.ts` |
+| CT-J13 | Reserva barrada duas vezes: 20 falhas com mais de 30 s dão `Retry-After: 300`; 20 vagas recentes dão `Retry-After: 2` e o aviso `vagas_em_voo`; a leitura das assentadas falhando dá 300; a segunda tentativa que cabe segue (RF-J13) | Unitário | `tests/unit/integracoes-api.test.ts`, `tests/unit/integracoes-webhook.test.ts` |
+| CT-J14 | `55P03` na reserva: 429 com `Retry-After: 2` e `limite_ocupado`, sem ir ao banco de integração; outro erro do contador continua deixando passar (RF-J14) | Unitário | `tests/unit/integracoes-api.test.ts` |
+| CT-J15 | `ipDoCliente` com `fe80::1%eth0` em cada cabeçalho: null, ou o próximo cabeçalho válido; a API com esse cabeçalho não responde 500 (RF-J15) | Unitário | `tests/unit/ip-e-limites.test.ts`, `tests/unit/rota-api-v1.test.ts` |
+| CT-J16 | CNV10e: `sessoes_encerradas_outros` com `p_ip` preenchido grava a linha com `ip` nulo; Prova 80 com CNV10b, CNV10c e CNV10e (RF-J16) | Ensaio do banco | `qa/banco/convite.sql`, `qa/banco/provar-regressao.sh` |
+| CT-J17 | AVS05c com dois controles novos em `pg_temp` (`-- /*` antes do parêntese, achado só pela limpeza numa passada; `U&"`, achado pela recusa do identificador Unicode) e duas provas: a 92 cria a chamadora da SB1 da revisão (`-- /*` e, na linha seguinte, o parêntese e `-- */`) e a 93 a da SB2 (`privado.U&"avisar\005Fseguranca_da_conta"(`); cada uma derruba só a AVS05c (RF-J17) | Ensaio do banco | `qa/banco/avisos.sql`, `qa/banco/provar-regressao.sh` |
+
+Propostas para `docs/00-controle` (não editado por esta emenda):
+
+| Id | Proposta |
+| --- | --- |
+| P-345 | Recuperar acesso conta o IP antes do e-mail; o e-mail só conta quando o IP coube |
+| P-346 | O 429 da reserva barrada da integração diz o caso: `Retry-After: 300` quando as vagas com mais de 30 s enchem o teto (falhas), `Retry-After: 2` quando não (vagas em voo) ou quando a trava do limite cai em `55P03` (falha fechada) |
+| P-347 | `ipDoCliente` recusa endereço com zona; o cabeçalho conta como sem IP |
+| PEND-354, PEND-355, PEND-356 | Fechamento proposto por esta emenda (a PEND-355 com o comportamento do Alertmanager a verificar na primeira integração real) |

@@ -148,40 +148,53 @@ export function criarIntegracaoFalsa() {
   // Linhas gravadas por chave, como public.eventos_limite. `permitir` grava
   // toda tentativa; `reservar` conta e grava no mesmo passo (atômico, como
   // privado.reservar_tentativa_de_limite) e só grava a que cabe; `devolver`
-  // apaga a reserva (spec 0022).
+  // apaga a reserva (spec 0022). Cada linha guarda o segundo em que nasceu
+  // pelo relógio do falso (`limite.agora`, que o teste avança), para
+  // `assentadas` (RF-J13). `limite.lancar` derruba o contador; `limite.erro`
+  // escolhe o erro (o 55P03 vem na `cause`, como em lib/dados/limite.ts).
   const contagem = new Map<string, number>();
   const reservas = new Map<string, string>();
+  const nascidas = new Map<string, Array<{ reserva: string | null; em: number }>>();
   const devolucoes: string[] = [];
   let proximaReserva = 1;
   const logs: Array<[string, string, Record<string, unknown> | undefined]> = [];
-  const limite = { lancar: false, cheio: new Set<string>() };
+  const limite = { lancar: false, erro: null as unknown, cheio: new Set<string>(), agora: 0 };
+  const falhar = () => { throw limite.erro ?? new Error('banco fora'); };
+  const nascer = (k: string, reserva: string | null) => nascidas.set(k, [...(nascidas.get(k) ?? []), { reserva, em: limite.agora }]);
   const dep: DependenciasDaIntegracao = {
     repo,
     limite: {
       permitir: async (regra, valor) => {
-        if (limite.lancar) throw new Error('banco fora');
+        if (limite.lancar) falhar();
         const k = `${regra.prefixo}:${valor}`;
         const n = (contagem.get(k) ?? 0) + 1;
         contagem.set(k, n);
+        nascer(k, null);
         return !limite.cheio.has(regra.prefixo) && n <= regra.maximo;
       },
       reservar: async (regra, valor) => {
-        if (limite.lancar) throw new Error('banco fora');
+        if (limite.lancar) falhar();
         const k = `${regra.prefixo}:${valor}`;
         const n = contagem.get(k) ?? 0;
         if (limite.cheio.has(regra.prefixo) || n >= regra.maximo) return { cabe: false, reserva: null };
         contagem.set(k, n + 1);
         const id = String(proximaReserva++);
         reservas.set(id, k);
+        nascer(k, id);
         return { cabe: true, reserva: id };
       },
       devolver: async (regra, valor, reserva) => {
-        if (limite.lancar) throw new Error('banco fora');
+        if (limite.lancar) falhar();
         const k = `${regra.prefixo}:${valor}`;
         if (reservas.get(reserva) !== k) return;
         reservas.delete(reserva);
+        nascidas.set(k, (nascidas.get(k) ?? []).filter((l) => l.reserva !== reserva));
         devolucoes.push(k);
         contagem.set(k, (contagem.get(k) ?? 1) - 1);
+      },
+      assentadas: async (regra, valor, idade) => {
+        if (limite.lancar) falhar();
+        return (nascidas.get(`${regra.prefixo}:${valor}`) ?? []).filter((l) => l.em <= limite.agora - idade).length;
       },
     },
     log: {

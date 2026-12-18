@@ -10,6 +10,30 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Correções
+
+Revisão da 0.21.0 (`docs/09-seguranca/revisao-0.21.0.md`, PEND-353 a PEND-356), com as emendas das specs 0021 e 0022 antes do código.
+
+- **Deadlock entre a trava do perfil e a chave estrangeira de quem é avisado (PEND-353, R0210c-09).** `privado.perfil_para_gravar` (cópia inteira em `20261224100000`) e a trava da linha do perfil em `public.registrar_teto_do_segundo_fator` (cópia inteira em `20261224100100`) passam de `for update` a `for no key update`. O `for key share` que a chave estrangeira de `fila_envios`, `notificacoes` e `auditoria` toma na linha do perfil de quem é avisado só conflita com `for update`: duas gravações cruzadas (cada administrador avisando o outro) se esperavam em ciclo. Duas gravações da mesma pessoa continuam em fila (`for no key update` conflita consigo mesmo, TAD21d). O cadastro do fator, a definição da senha, a anonimização e o provisionamento ficam com `for update`, com o motivo na emenda. Emenda da spec 0021 (RF-D12b, CT-D19, P-344 proposta). TAD22a a TAD22e por duas conexões do `dblink` (papéis, teto e o caso mútuo); Provas 90 e 91.
+- **Recuperação de acesso conta o IP antes do e-mail (PEND-354, R0210c-04).** Um IP barrado não gasta mais a vaga do e-mail de quem ele tenta: antes, 200 contas pedidas três vezes de um IP enchiam o limite do e-mail de todas, e a pessoa ficava sem link de outro IP. CT-J11.
+- **Rajada de webhooks válidos sem 429 longo (PEND-355, R0210c-02).** Em `criarBloqueioPorFalhas`, a vaga reservada volta assim que o banco aceita a credencial, sem segurar a transação de integração (`liberar()` não espera; a resposta espera a devolução por `aguardar()`); a reserva recusada tenta de novo uma vez depois de 250 ms e, se recusa de novo, `limite.assentadas` (vagas com mais de 30 s) separa o bloqueio por falhas de verdade (`Retry-After: 300`) das vagas em voo (`Retry-After: 2`, aviso `vagas_em_voo`). Função nova `assentadas` em `lib/dados/limite.ts`. CT-J08 com 30 entregas paralelas, CT-J12 e CT-J13.
+- **Trava do limitador ocupada falha fechada (PEND-356, R0210c-06).** `55P03` na reserva da API e do webhook vira 429 com `Retry-After: 2` e aviso `limite_ocupado`; outro erro do limitador continua deixando passar (`limite_indisponivel`). CT-J14.
+- **IP com zona recusado (PEND-356, R0210c-07).** `ipDoCliente` recusa o candidato com `%` (`fe80::1%eth0`) antes de qualquer chave ou parâmetro `inet`: a API não responde mais 500 com esse cabeçalho. CT-J15.
+- **CNV10e (PEND-356, R0210c-05).** O encerramento das outras sessões (`sessoes_encerradas_outros`) com `p_ip` preenchido grava IP nulo; a Prova 80 espera também a CNV10e. CT-J16.
+- **AVS05c sem os contornos da SB1 e da SB2 (PEND-356, R0210c-08).** A limpeza dos comentários é uma passada só da esquerda para a direita, como o lexer (`pg_temp.avs_sem_comentarios`): um `-- /*` de linha antes do parêntese, com o `*/` adiante, não come mais a chamada; e todo identificador `U&"..."` numa função de `public` ou `privado` é acusado. Controles `avs_controle_linha_e_bloco` e `avs_controle_unicode`; Provas 92 e 93. CT-J17.
+- Emenda da spec 0022 (RF-J11 a RF-J17, CT-J11 a CT-J17, P-345 a P-347 propostas). `docs/manutencao.md` com os avisos `vagas_em_voo`, `limite_ocupado` e `reserva_nao_devolvida`.
+- Provas antigas que alcançam as cópias novas: 37 (a chave cheia também em `20261224100100`), 64 (remove também `20261224100100`; espera também TAD22c e TAD22d), 86 (tira o aviso das duas cópias do teto) e 80 (espera também a CNV10e).
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm run scan`: limpo.
+- `npm test`: 1912 testes (novos: CT-J11 em `tests/unit/autenticacao-acoes.test.ts`; CT-D19 em `tests/unit/segundo-fator-teto.test.ts`; CT-J12 a CT-J14 em `tests/unit/integracoes-api.test.ts`; CT-J08 paralelo em `tests/unit/integracoes-webhook.test.ts`; CT-J15 em `tests/unit/ip-e-limites.test.ts` e `tests/unit/rota-api-v1.test.ts`; `assentadas` em `tests/unit/limite.test.ts`).
+- `npm run db:ensaio`: 2492 verificações, 0 falha (novas: TAD22a a TAD22e e CNV10e; a AVS05c com dois controles a mais).
+- `E2E_SO_ADMINISTRACAO=1 NODE_PATH=... npm run test:e2e`: 717 verificações, 0 falha.
+- `npm run db:ensaio:regressao`: saída 0 com oitenta e nove provas (cerca de 39 min numa máquina local). Conjuntos novos: 90, TAD22a a TAD22d; 91, TAD22c a TAD22e; 92 e 93, só AVS05c. Mudaram: 64 (mais TAD22c e TAD22d) e 80 (mais CNV10e); 37 e 86 com os mesmos conjuntos.
+
 ## [0.21.1] - 2026-12-18
 
 ### Correções

@@ -5,7 +5,10 @@
  * A Vercel sobrescreve `x-forwarded-for` "to prevent IP spoofing";
  * `x-vercel-forwarded-for` é idêntico e não é trocado por um proxy na frente;
  * `x-real-ip` também é idêntico. Lemos nessa ordem e aceitamos só um endereço
- * IPv4 ou IPv6 válido (net.isIP); qualquer outra coisa vira null. Fora da
+ * IPv4 ou IPv6 válido (net.isIP) e sem zona; qualquer outra coisa vira
+ * null. O endereço com zona (`fe80::1%eth0`) passa no `net.isIP`, mas o
+ * `::inet` do Postgres o recusa com 22P02, e a API e o webhook respondiam
+ * 500: é recusado e conta como sem IP (spec 0022, RF-J15; R0210c-07). Fora da
  * Vercel (máquina local, outro provedor, um proxy na frente que não
  * sobrescreve os três) os cabeçalhos podem vir do próprio cliente: quem
  * chama troca de chave a cada tentativa (burla o limite por IP) ou usa o IP
@@ -29,12 +32,12 @@ export type LeitorDeCabecalhos = { get(nome: string): string | null };
  * Lê o IP do cliente.
  *
  * @param cabecalhos - Cabeçalhos da requisição (Request.headers ou headers() do Next).
- * @returns O primeiro endereço válido, ou null.
+ * @returns O primeiro endereço válido e sem zona, ou null.
  */
 export function ipDoCliente(cabecalhos: LeitorDeCabecalhos): string | null {
   for (const nome of CABECALHOS) {
     const primeiro = cabecalhos.get(nome)?.split(',')[0]?.trim();
-    if (primeiro && isIP(primeiro) !== 0) return primeiro;
+    if (primeiro && !primeiro.includes('%') && isIP(primeiro) !== 0) return primeiro;
   }
   return null;
 }

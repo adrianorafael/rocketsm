@@ -29,7 +29,7 @@ import { podeExecutar, type OperacaoDaApi } from '@/lib/dominio/integracoes/esco
 import { rota } from '@/lib/rotas';
 import { pilhaSemMensagem } from '@/lib/observabilidade/log';
 import {
-  cabeNoLimite, criarBloqueioPorFalhas, ehIndisponibilidade, ehRecusaDoBanco, limiteExcedido, problema,
+  cabeNoLimite, criarBloqueioPorFalhas, ehIndisponibilidade, ehRecusaDoBanco, ipSemVaga, limiteExcedido, problema,
   type CorpoLido, type DependenciasDaIntegracao, type RespostaDaIntegracao,
 } from './comum';
 
@@ -136,70 +136,79 @@ export async function executarNaApi(dep: DependenciasDaIntegracao, p: PedidoDaAp
   if (p.corpo?.tipo === 'tipo_de_conteudo') return terminar(problema('tipo_de_conteudo', p.idCorrelacao));
 
   const falhas = criarBloqueioPorFalhas(dep, EVENTO, base, p.ip);
-  if (!(await falhas.reservar())) return terminar(limiteExcedido(LIMITES.integracaoFalhaIp, p.idCorrelacao));
-
-  const credencial = p.credencialNaQuery ? null : lerChaveApi(bearer(p.autorizacao));
-  if (!credencial) {
-    await falhas.registrarFalha();
-    return terminar(problema('nao_autenticado', p.idCorrelacao));
+  const semVaga = await falhas.reservar();
+  if (semVaga !== null) return terminar(ipSemVaga(semVaga, p.idCorrelacao));
+  // RF-J12: a devolução corre fora da transação; a resposta espera o fim dela.
+  try {
+    return await depoisDaVaga();
+  } finally {
+    await falhas.aguardar();
   }
 
-  let origemId: number | undefined;
-  try {
-    const r = await dep.repo.comChaveApi(credencial.prefixo, credencial.chave, p.ip, async (tx) => {
-      // O banco autenticou: a vaga do IP volta antes do limite da origem e do efeito.
-      await falhas.liberar();
-      const cfg = await tx.configuracao();
-      if (!cfg) return problema('nao_autenticado', p.idCorrelacao);
-      origemId = cfg.origem_id;
-      if (!podeExecutar(cfg.escopos, p.operacao)) return problema('sem_escopo', p.idCorrelacao);
-      const regra = ESCRITAS.has(p.operacao) ? LIMITES.apiEscrita : LIMITES.apiLeitura;
-      if (!(await cabeNoLimite(dep, regra, String(cfg.origem_id), EVENTO, { ...base, origem_id: cfg.origem_id }))) {
-        return limiteExcedido(regra, p.idCorrelacao);
-      }
-      const lidos = lerDados(p);
-      if ('resposta' in lidos) return lidos.resposta;
-      if (!numeroValido(p)) return problema('nao_encontrado', p.idCorrelacao);
-      // RF-I07: as notas privadas saem só com `notas_privadas:ler`; quem filtra é a função, sob a RLS.
-      const efeito = efeitoDa(p);
-      const chave = p.chaveIdempotencia ?? null;
-      if (!ESCRITAS.has(p.operacao)) return efeito(tx, lidos.dados);
-      if (chave === null) {
-        if (p.operacao === 'criarIncidente' && cfg.exige_idempotencia) {
-          return problema('invalido', p.idCorrelacao, { erros: { 'Idempotency-Key': ['Envie o cabeçalho Idempotency-Key.'] } });
-        }
-        return efeito(tx, lidos.dados);
-      }
-      if (!CHAVE_IDEMPOTENCIA.test(chave)) {
-        return problema('invalido', p.idCorrelacao, { erros: { 'Idempotency-Key': ['Use de 1 a 128 caracteres entre letras, números, _ e -.'] } });
-      }
-      const hash = createHash('sha256').update(`${p.operacao}\n${p.numero ?? ''}\n`).update(p.corpo?.tipo === 'texto' ? p.corpo.texto : '').digest();
-      const estado = await tx.iniciarIdempotencia(chave, hash);
-      if (estado.estado === 'em_andamento') return problema('idempotencia_em_andamento', p.idCorrelacao);
-      if (estado.estado === 'conflito') return problema('idempotencia_conflito', p.idCorrelacao);
-      if (estado.estado === 'concluida') {
-        const corpo = estado.corpo as { numero?: unknown; codigo?: unknown } | null;
-        const cabecalhos: Record<string, string> = { 'idempotent-replayed': 'true' };
-        if (estado.status === 201 && p.operacao === 'criarIncidente' && typeof corpo?.numero === 'string') {
-          cabecalhos.location = rota('api.v1.incidente', { numero: corpo.numero });
-        }
-        return { status: estado.status, corpo, cabecalhos, ...(typeof corpo?.codigo === 'string' ? { problema: true as const } : {}) };
-      }
-      const resposta = await efeito(tx, lidos.dados);
-      await tx.concluirIdempotencia(chave, resposta.status, resposta.corpo);
-      return resposta;
-    });
-    if (!r.autenticado) {
+  async function depoisDaVaga(): Promise<RespostaDaIntegracao> {
+    const credencial = p.credencialNaQuery ? null : lerChaveApi(bearer(p.autorizacao));
+    if (!credencial) {
       await falhas.registrarFalha();
       return terminar(problema('nao_autenticado', p.idCorrelacao));
     }
-    return terminar(r.valor, origemId);
-  } catch (erro) {
-    // Banco fora ou erro do efeito: não é falha de credencial.
-    await falhas.liberar();
-    if (ehRecusaDoBanco(erro)) return terminar(problema('sem_escopo', p.idCorrelacao), origemId);
-    const codigo = ehIndisponibilidade(erro) ? 'indisponivel' : 'erro_interno';
-    dep.log.erro(EVENTO, { ...base, status: codigo === 'indisponivel' ? 503 : 500, origem_id: origemId, codigo_erro: codigo, pilha: pilhaSemMensagem(erro) });
-    return problema(codigo, p.idCorrelacao);
+
+    let origemId: number | undefined;
+    try {
+      const r = await dep.repo.comChaveApi(credencial.prefixo, credencial.chave, p.ip, async (tx) => {
+        // O banco autenticou: a vaga do IP volta antes do limite da origem e do efeito.
+        falhas.liberar();
+        const cfg = await tx.configuracao();
+        if (!cfg) return problema('nao_autenticado', p.idCorrelacao);
+        origemId = cfg.origem_id;
+        if (!podeExecutar(cfg.escopos, p.operacao)) return problema('sem_escopo', p.idCorrelacao);
+        const regra = ESCRITAS.has(p.operacao) ? LIMITES.apiEscrita : LIMITES.apiLeitura;
+        if (!(await cabeNoLimite(dep, regra, String(cfg.origem_id), EVENTO, { ...base, origem_id: cfg.origem_id }))) {
+          return limiteExcedido(regra, p.idCorrelacao);
+        }
+        const lidos = lerDados(p);
+        if ('resposta' in lidos) return lidos.resposta;
+        if (!numeroValido(p)) return problema('nao_encontrado', p.idCorrelacao);
+        // RF-I07: as notas privadas saem só com `notas_privadas:ler`; quem filtra é a função, sob a RLS.
+        const efeito = efeitoDa(p);
+        const chave = p.chaveIdempotencia ?? null;
+        if (!ESCRITAS.has(p.operacao)) return efeito(tx, lidos.dados);
+        if (chave === null) {
+          if (p.operacao === 'criarIncidente' && cfg.exige_idempotencia) {
+            return problema('invalido', p.idCorrelacao, { erros: { 'Idempotency-Key': ['Envie o cabeçalho Idempotency-Key.'] } });
+          }
+          return efeito(tx, lidos.dados);
+        }
+        if (!CHAVE_IDEMPOTENCIA.test(chave)) {
+          return problema('invalido', p.idCorrelacao, { erros: { 'Idempotency-Key': ['Use de 1 a 128 caracteres entre letras, números, _ e -.'] } });
+        }
+        const hash = createHash('sha256').update(`${p.operacao}\n${p.numero ?? ''}\n`).update(p.corpo?.tipo === 'texto' ? p.corpo.texto : '').digest();
+        const estado = await tx.iniciarIdempotencia(chave, hash);
+        if (estado.estado === 'em_andamento') return problema('idempotencia_em_andamento', p.idCorrelacao);
+        if (estado.estado === 'conflito') return problema('idempotencia_conflito', p.idCorrelacao);
+        if (estado.estado === 'concluida') {
+          const corpo = estado.corpo as { numero?: unknown; codigo?: unknown } | null;
+          const cabecalhos: Record<string, string> = { 'idempotent-replayed': 'true' };
+          if (estado.status === 201 && p.operacao === 'criarIncidente' && typeof corpo?.numero === 'string') {
+            cabecalhos.location = rota('api.v1.incidente', { numero: corpo.numero });
+          }
+          return { status: estado.status, corpo, cabecalhos, ...(typeof corpo?.codigo === 'string' ? { problema: true as const } : {}) };
+        }
+        const resposta = await efeito(tx, lidos.dados);
+        await tx.concluirIdempotencia(chave, resposta.status, resposta.corpo);
+        return resposta;
+      });
+      if (!r.autenticado) {
+        await falhas.registrarFalha();
+        return terminar(problema('nao_autenticado', p.idCorrelacao));
+      }
+      return terminar(r.valor, origemId);
+    } catch (erro) {
+      // Banco fora ou erro do efeito: não é falha de credencial.
+      falhas.liberar();
+      if (ehRecusaDoBanco(erro)) return terminar(problema('sem_escopo', p.idCorrelacao), origemId);
+      const codigo = ehIndisponibilidade(erro) ? 'indisponivel' : 'erro_interno';
+      dep.log.erro(EVENTO, { ...base, status: codigo === 'indisponivel' ? 503 : 500, origem_id: origemId, codigo_erro: codigo, pilha: pilhaSemMensagem(erro) });
+      return problema(codigo, p.idCorrelacao);
+    }
   }
 }

@@ -101,6 +101,21 @@ describe('limitador', () => {
     await expect(vazio.bloqueado(regra, 'x')).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
 
+  test('assentadas só lê, com a chave, a janela e a idade como parâmetros (spec 0022, CT-J13)', async () => {
+    const { sql, tabela, consultas } = criarSqlFalso();
+    const l = limite.criarLimitador(sql);
+    const regra = { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 300 };
+    await l.permitir(regra, '203.0.113.7');
+    const antes = tabela.get('integracao_falha_ip:203.0.113.7')?.length;
+    expect(await l.assentadas(regra, '203.0.113.7', 30)).toBe(1);
+    expect(tabela.get('integracao_falha_ip:203.0.113.7')?.length).toBe(antes);
+    const consulta = consultas.at(-1)!;
+    expect(consulta.texto).toContain('criado_em <= now() - make_interval(secs => $)');
+    expect(consulta.valores).toEqual(['integracao_falha_ip:203.0.113.7', 300, 30]);
+    const falho = limite.criarLimitador(criarSqlFalso({ falhar: true }).sql);
+    await expect(falho.assentadas(regra, 'x', 30)).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('valores vão como parâmetros, nunca no texto do SQL (CT-A27)', async () => {
     const { sql, consultas } = criarSqlFalso();
     const malicioso = "x'); drop table public.auditoria; --";

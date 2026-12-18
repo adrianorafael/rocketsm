@@ -95,6 +95,7 @@ describe('webhook', () => {
     expect((await receberEntrega(f.dep, pedido())).status).toBe(429);
     f.limite.cheio.clear();
     for (let i = 0; i < 20; i++) await receberEntrega(f.dep, pedido({ autorizacao: null }));
+    f.limite.agora += 31;
     const bloqueado = await receberEntrega(f.dep, pedido());
     expect(bloqueado.status).toBe(429);
     expect(bloqueado.cabecalhos['retry-after']).toBe('300');
@@ -170,6 +171,25 @@ describe('bloqueio por falhas do IP atômico no webhook (spec 0022, RF-J06 a RF-
     expect((await receberEntrega(f.dep, pedido())).status).toBe(503);
     expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(0);
     expect(f.reservas.size).toBe(0);
+  });
+
+  test('CT-J08 e CT-J12 30 entregas válidas simultâneas com a conexão em fila de uma transação: 30 de 202, nenhuma vaga fica (o C1 da revisão)', async () => {
+    // A conexão de integração com `max: 1`: uma transação por vez, 1 ms cada.
+    let fila: Promise<unknown> = Promise.resolve();
+    const real = f.dep.repo.comTokenWebhook.bind(f.dep.repo);
+    f.dep.repo.comTokenWebhook = (i, t, ip, fn) => {
+      const vez = fila.then(async () => {
+        await new Promise((r) => setTimeout(r, 1));
+        return real(i, t, ip, fn);
+      });
+      fila = vez.catch(() => undefined);
+      return vez;
+    };
+    const respostas = await Promise.all(Array.from({ length: 30 }, () => receberEntrega(f.dep, pedido())));
+    expect(respostas.map((r) => r.status)).toEqual(Array<number>(30).fill(202));
+    expect(f.contagem.get('integracao_falha_ip:203.0.113.7')).toBe(0);
+    expect(f.reservas.size).toBe(0);
+    expect(f.devolucoes).toHaveLength(30);
   });
 
   test('CT-J09 sem IP: nem reserva nem contagem, e o log', async () => {
