@@ -14,7 +14,15 @@
 --   TAD14 e TAD16: os gatilhos em auth.mfa_factors e em auth.users, o tique
 --     e o aviso de texto fixo. São as únicas fixtures do ensaio que gravam
 --     nessas tabelas com os gatilhos; TAD14l, TAD14m e TAD16e abrem
---     conexões pelo dblink, como LIM14 e PRV11.
+--     conexões pelo dblink, como LIM14 e PRV11, e medem a duração da
+--     operação do Auth (R020A-01).
+--   TAD17 a TAD19 (0.20.1, revisão docs/09-seguranca/revisao-0.20.0-banco.md):
+--     TAD17, a carga inicial da migração 2 rodada de novo sobre fatores que
+--     já existem (o bloco vem de :carga_dos_fatores, extraído pelo rodar.sh
+--     da pasta de migrações em uso; R020A-02, Prova 63); TAD18, os gatilhos
+--     com trava de relação presa por outra conexão (R020A-01, Prova 61);
+--     TAD19, o id_evento do aviso igual em fusos diferentes (R020A-05,
+--     Prova 62). TAD09p e TAD12j fecham o R020A-03 e o R020A-04.
 -- Roda depois de limites-e-regras.sql e antes de configuracao.sql, só no
 -- modo de migrações e só se a migração 20261220100100 existe. Fixtures
 -- próprias, com o prefixo c2100000 nos UUIDs; os e-mails saem de teste.em.
@@ -70,6 +78,13 @@
 \set t16c   'c2100000-0000-0000-0000-000000000042'
 \set t16d   'c2100000-0000-0000-0000-000000000043'
 \set t16e   'c2100000-0000-0000-0000-000000000044'
+\set t17a   'c2100000-0000-0000-0000-000000000050'
+\set t17b   'c2100000-0000-0000-0000-000000000051'
+\set t17c   'c2100000-0000-0000-0000-000000000052'
+\set t18a   'c2100000-0000-0000-0000-000000000053'
+\set t18b   'c2100000-0000-0000-0000-000000000054'
+\set t18c   'c2100000-0000-0000-0000-000000000055'
+\set t19    'c2100000-0000-0000-0000-000000000056'
 
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -191,6 +206,18 @@ begin
   return 'ok';
 exception when query_canceled then
   return 'cancelado';
+end $$;
+-- O mesmo, com a duração em milissegundos em tad.ms (R020A-01: a trava que
+-- espera cai em 55P03 pelo lock_timeout dos gatilhos e o estado final fica
+-- igual; só o tempo a distingue).
+create function pg_temp.medido(p_sql text) returns text language plpgsql as $$
+declare
+  v_inicio timestamptz := clock_timestamp();
+  v text;
+begin
+  v := pg_temp.com_prazo(p_sql);
+  perform set_config('tad.ms', round(extract(epoch from clock_timestamp() - v_inicio) * 1000)::text, false);
+  return v;
 end $$;
 -- A pessoa com um TOTP verificado de 30 dias e o relógio de 30 dias.
 create function pg_temp.estabelecido(p_uid uuid) returns uuid language plpgsql as $$
@@ -517,6 +544,23 @@ select teste.ok('TAD09i sem papel privilegiado, as ações passam sem totp recen
   and exists (select 1 from public.convites_usuario where id = current_setting('tad.lib_ag')::bigint and envio_liberado),
   current_setting('tad.i1') || ' ' || current_setting('tad.i2') || ' ' || current_setting('tad.i3') || ' '
     || current_setting('tad.i4') || ' ' || current_setting('tad.i5'));
+-- TAD09p: a importação sem papel privilegiado (uma linha de agente e uma sem
+-- papeis) passa sem totp recente e cria os dois convites (R020A-03).
+select set_config('tad.imp_sem', (
+  pg_temp.importacao(teste.em('tad09.imp.ag'), 'agente')::jsonb
+  || jsonb_build_array(jsonb_build_object('linha', 3, 'nome', 'Importada TAD sem papel', 'email', teste.em('tad09.imp.sem')))
+)::text, false);
+set role authenticated;
+select teste.como_reautenticado(:'adm', 'aal2', 7200);
+select set_config('tad.p', teste.estado(format('select public.importar_usuarios(%L::jsonb, ''criar'', false, false)',
+  current_setting('tad.imp_sem'))), false);
+reset role;
+select teste.ok('TAD09p sem papel privilegiado, importar_usuarios passa sem totp recente e cria os convites',
+  current_setting('tad.p') = 'ok'
+  and (select count(*) from public.convites_usuario
+        where email in (teste.em('tad09.imp.ag'), teste.em('tad09.imp.sem'))
+          and not (papeis && array['administrador', 'auditor']::text[])) = 2,
+  current_setting('tad.p'));
 
 -- TAD09j: com totp recente, as sete primeiras sem o desbloqueio gravam.
 set role authenticated;
@@ -697,6 +741,13 @@ select set_config('tad.h', privado.reautenticacao_recente()::text, false);
 select set_config('tad.s_i', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', -300)::text, false);
 select pg_temp.claims(:'t12', current_setting('tad.s_i')::uuid, pg_temp.amr(0));
 select set_config('tad.i', pg_temp.exigir(), false);
+-- j: nesta sessão, a linha password de agora e a totp de 2 horas atrás, com o
+-- amr do JWT recente: só o método da linha da sessão viva decide (R020A-04).
+select set_config('tad.s_j', pg_temp.sessao(:'t12', current_setting('tad.f12')::uuid, 'aal2', 7200)::text, false);
+update auth.mfa_amr_claims set updated_at = now()
+ where session_id = current_setting('tad.s_j')::uuid and authentication_method = 'password'; -- scan-secrets:allow (nome do método do amr)
+select pg_temp.claims(:'t12', current_setting('tad.s_j')::uuid, pg_temp.amr(0));
+select set_config('tad.j', pg_temp.exigir(), false);
 select set_config('request.jwt.claims', '', false);
 select teste.ok('TAD12a a sessão rebaixada para aal1 recusa com 28R01', current_setting('tad.a') = '28R01', current_setting('tad.a'));
 select teste.ok('TAD12b o factor_id de um fator que não existe ou de outra pessoa recusa com 28R01',
@@ -712,6 +763,11 @@ select teste.ok('TAD12h com tudo coerente, reautenticacao_recente dá verdadeiro
   current_setting('tad.h') = 'true'
   and (select count(*) from auth.sessions where id = current_setting('tad.s_boa')::uuid) > 0, current_setting('tad.h'));
 select teste.ok('TAD12i a linha totp 5 minutos à frente recusa com 28R01', current_setting('tad.i') = '28R01', current_setting('tad.i'));
+select teste.ok('TAD12j só a linha totp antiga na sessão, com a password de agora e o amr recente, recusa com 28R01',
+  current_setting('tad.j') = '28R01'
+  and (select count(*) from auth.mfa_amr_claims
+        where session_id = current_setting('tad.s_j')::uuid and updated_at > now() - interval '1 minute') > 0,
+  current_setting('tad.j'));
 
 -- ---------------------------------------------------------------------
 -- TAD13: o relógio do conjunto (R0021-31)
@@ -953,18 +1009,19 @@ select dblink_exec('tad_c1', format($q$do $d$ begin
   perform 1 from public.perfis where id = %L for update;
 end $d$$q$, :'t14l', :'t14l', :'t14l'));
 set statement_timeout = '2s';
-select set_config('tad.l1', pg_temp.com_prazo(format(
+select set_config('tad.l1', pg_temp.medido(format(
   $q$insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (%L, 'l', 'totp', 'verified')$q$, :'t14l')), false);
 reset statement_timeout;
+select set_config('tad.l_ms', current_setting('tad.ms'), false);
 select set_config('tad.l2', (privado.relogio_dos_fatores(:'t14l') is null)::text, false);
 select dblink_exec('tad_c1', 'rollback');
 select pg_temp.tique();
-select teste.ok('TAD14l com a trava presa, o insert não espera, o relógio fica divergente e a passada seguinte grava e avisa',
-  current_setting('tad.l1') = 'ok' and current_setting('tad.l2') = 'true'
+select teste.ok('TAD14l com a trava presa, o insert não espera (menos de 150 ms), o relógio fica divergente e a passada seguinte grava e avisa',
+  current_setting('tad.l1') = 'ok' and current_setting('tad.l_ms')::numeric < 150 and current_setting('tad.l2') = 'true'
   and privado.relogio_dos_fatores(:'t14l') is not null
   and (select count(*) from public.fila_envios
         where destinatario_id = :'t14l' and detalhes ->> 'pessoa_afetada' = :'t14l' and estado = 'pendente') > 0,
-  current_setting('tad.l1') || ' ' || current_setting('tad.l2'));
+  current_setting('tad.l1') || ' ' || current_setting('tad.l_ms') || ' ms ' || current_setting('tad.l2'));
 -- m: a ordem do tique: a trava da pessoa antes da trava de linha.
 select pg_temp.relogio(:'t14m', interval '30 days');
 select pg_temp.fator(:'t14m', 'totp', 'verified', interval '1 minute');
@@ -1092,19 +1149,156 @@ select teste.ok('TAD16d a segunda passada não repete, a troca na janela espera 
 select dblink_exec('tad_c1', 'begin');
 select dblink_exec('tad_c1', format('do $d$ begin perform pg_advisory_xact_lock(21021, hashtext(%L)); end $d$', :'t16e'));
 set statement_timeout = '2s';
-select set_config('tad.e1', pg_temp.com_prazo(format(
+select set_config('tad.e1', pg_temp.medido(format(
   $q$update auth.users set encrypted_password = md5('tad16e-1') where id = %L$q$, :'t16e')), false);
 reset statement_timeout;
+select set_config('tad.e_ms', current_setting('tad.ms'), false);
 select set_config('tad.e2', (
   (select count(*) from privado.trocas_de_senha_pendentes where usuario_id = :'t16e') > 0
   and not exists (select 1 from privado.senhas_trocadas where usuario_id = :'t16e'))::text, false);
 select dblink_exec('tad_c1', 'rollback');
 select pg_temp.senhas();
-select teste.ok('TAD16e com a trava ocupada, a troca termina, fica nas pendentes e o tique consolida e avisa',
-  current_setting('tad.e1') = 'ok' and current_setting('tad.e2') = 'true'
+select teste.ok('TAD16e com a trava ocupada, a troca termina sem esperar (menos de 150 ms), fica nas pendentes e o tique consolida e avisa',
+  current_setting('tad.e1') = 'ok' and current_setting('tad.e_ms')::numeric < 150 and current_setting('tad.e2') = 'true'
   and not exists (select 1 from privado.trocas_de_senha_pendentes where usuario_id = :'t16e')
   and (select count(*) from privado.senhas_trocadas where usuario_id = :'t16e' and avisado_em = trocada_em) > 0
   and pg_temp.emails(:'t16e', 'senha_trocada') > 0,
-  current_setting('tad.e1') || ' ' || current_setting('tad.e2'));
+  current_setting('tad.e1') || ' ' || current_setting('tad.e_ms') || ' ms ' || current_setting('tad.e2'));
+
+-- ---------------------------------------------------------------------
+-- TAD18: os gatilhos com trava de relação presa (R020A-01). Outra conexão
+-- segura `access exclusive` numa tabela que o gatilho grava, como uma DDL
+-- faria; com o lock_timeout dos gatilhos (20261221100000), a operação do
+-- Auth termina bem antes do statement_timeout, sem a marca que dependia da
+-- tabela presa. Sem ele, espera até o prazo e é cancelada (Prova 61). A
+-- conexão solta a trava antes de qualquer leitura da tabela aqui.
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2)) from unnest(array[:'t18a', :'t18b', :'t18c']) u;
+-- a: privado.fatores_conhecidos presa: nada no relógio, a trilha gravada.
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', 'lock table privado.fatores_conhecidos in access exclusive mode');
+set statement_timeout = '2s';
+select set_config('tad.a1', pg_temp.medido(format(
+  $q$insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (%L, 'a', 'totp', 'verified')$q$, :'t18a')), false);
+reset statement_timeout;
+select set_config('tad.a_ms', current_setting('tad.ms'), false);
+select dblink_exec('tad_c1', 'rollback');
+select teste.ok('TAD18a com privado.fatores_conhecidos presa, o insert do fator termina em menos de 1 s, sem relógio e com a trilha',
+  current_setting('tad.a1') = 'ok' and current_setting('tad.a_ms')::numeric < 1000
+  and (select count(*) from auth.mfa_factors where user_id = :'t18a') > 0
+  and not exists (select 1 from privado.fatores_conhecidos where usuario_id = :'t18a')
+  and (select count(*) from public.auditoria
+        where acao = 'segundo_fator_conjunto_mudou' and registro_id = :'t18a' and depois ->> 'origem' = 'gatilho') > 0,
+  current_setting('tad.a1') || ' ' || current_setting('tad.a_ms') || ' ms');
+-- b: privado.senhas_trocadas presa: a marca vai para as pendentes.
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', 'lock table privado.senhas_trocadas in access exclusive mode');
+set statement_timeout = '2s';
+select set_config('tad.b1', pg_temp.medido(format(
+  $q$update auth.users set encrypted_password = md5('tad18b-1') where id = %L$q$, :'t18b')), false);
+reset statement_timeout;
+select set_config('tad.b_ms', current_setting('tad.ms'), false);
+select dblink_exec('tad_c1', 'rollback');
+select teste.ok('TAD18b com privado.senhas_trocadas presa, a troca de senha termina em menos de 1 s e a marca fica nas pendentes',
+  current_setting('tad.b1') = 'ok' and current_setting('tad.b_ms')::numeric < 1000
+  and (select count(*) from auth.users where id = :'t18b' and encrypted_password = md5('tad18b-1')) > 0
+  and (select count(*) from privado.trocas_de_senha_pendentes where usuario_id = :'t18b') > 0
+  and not exists (select 1 from privado.senhas_trocadas where usuario_id = :'t18b'),
+  current_setting('tad.b1') || ' ' || current_setting('tad.b_ms') || ' ms');
+-- c: public.auditoria presa: o relógio gravado, sem a trilha.
+select dblink_exec('tad_c1', 'begin');
+select dblink_exec('tad_c1', 'lock table public.auditoria in access exclusive mode');
+set statement_timeout = '2s';
+select set_config('tad.c1', pg_temp.medido(format(
+  $q$insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values (%L, 'c', 'totp', 'verified')$q$, :'t18c')), false);
+reset statement_timeout;
+select set_config('tad.c_ms', current_setting('tad.ms'), false);
+select dblink_exec('tad_c1', 'rollback');
+select teste.ok('TAD18c com public.auditoria presa, o insert do fator termina em menos de 1 s, com o relógio e sem a trilha',
+  current_setting('tad.c1') = 'ok' and current_setting('tad.c_ms')::numeric < 1000
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t18c' and impressao = privado.impressao_dos_fatores(:'t18c')) > 0
+  and not exists (select 1 from public.auditoria where registro_id = :'t18c'),
+  current_setting('tad.c1') || ' ' || current_setting('tad.c_ms') || ' ms');
+-- A marca pendente da pessoa sem perfil não fica para outro arquivo.
+delete from privado.trocas_de_senha_pendentes where usuario_id = :'t18b';
 select dblink_disconnect('tad_c1');
 select dblink_disconnect('tad_c2');
+
+-- ---------------------------------------------------------------------
+-- TAD17: a carga inicial da migração 2 sobre fatores que já existem
+-- (R020A-02). Os fatores entram sem o gatilho; o bloco `do $carga$` da
+-- migração, lido do arquivo em uso, roda de novo: grava para quem não tem
+-- linha a impressão de agora, mudou_em no maior created_at ou updated_at e
+-- avisado_em igual, não toca a linha que já existe, e a passada seguinte
+-- do tique não avisa ninguém.
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2)) from unnest(array[:'t17a', :'t17b', :'t17c']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa TAD ' || right(u, 2), teste.em('tad' || right(u, 2)) from unnest(array[:'t17a', :'t17b', :'t17c']) u;
+select set_config('tad.t17_a', (date_trunc('second', now()) - interval '40 days')::text, false);
+select set_config('tad.t17_b1', (date_trunc('second', now()) - interval '50 days')::text, false);
+select set_config('tad.t17_b2', (date_trunc('second', now()) - interval '3 days' + interval '0.123456 seconds')::text, false);
+select set_config('tad.t17_b3', (date_trunc('second', now()) - interval '10 days')::text, false);
+set session_replication_role = replica;
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status, created_at, updated_at) values
+  (:'t17a', 'a', 'totp', 'verified', current_setting('tad.t17_a')::timestamptz, current_setting('tad.t17_a')::timestamptz),
+  (:'t17b', 'b1', 'totp', 'verified', current_setting('tad.t17_b1')::timestamptz, current_setting('tad.t17_b2')::timestamptz),
+  (:'t17b', 'b2', 'totp', 'unverified', current_setting('tad.t17_b3')::timestamptz, current_setting('tad.t17_b3')::timestamptz),
+  (:'t17c', 'c', 'totp', 'verified', current_setting('tad.t17_a')::timestamptz, current_setting('tad.t17_a')::timestamptz);
+set session_replication_role = origin;
+-- c: a linha que o gatilho já gravou, com mudou_em diferente do da carga.
+select pg_temp.relogio(:'t17c', interval '1 day');
+select set_config('tad.t17_c', (select row(impressao, mudou_em, avisado_em)::text
+                                  from privado.fatores_conhecidos where usuario_id = :'t17c'), false);
+select set_config('tad.t17_antes', (select count(*)::text from privado.fatores_conhecidos
+                                     where usuario_id in (:'t17a', :'t17b')), false);
+\i :carga_dos_fatores
+select teste.ok('TAD17a a carga grava a impressão de agora, mudou_em no maior created_at ou updated_at e avisado_em igual',
+  current_setting('tad.t17_antes') = '0'
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t17a' and impressao = privado.impressao_dos_fatores(:'t17a')
+          and mudou_em = current_setting('tad.t17_a')::timestamptz and avisado_em = mudou_em) > 0
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t17b' and impressao = privado.impressao_dos_fatores(:'t17b')
+          and mudou_em = current_setting('tad.t17_b2')::timestamptz and avisado_em = mudou_em) > 0,
+  current_setting('tad.t17_antes'));
+select teste.ok('TAD17b a carga não toca a linha que o gatilho já gravou',
+  (select count(*) from privado.fatores_conhecidos
+    where usuario_id = :'t17c' and row(impressao, mudou_em, avisado_em)::text = current_setting('tad.t17_c')) > 0);
+select pg_temp.tique();
+select teste.ok('TAD17c a passada do tique depois da carga não avisa nem regrava',
+  (select count(*) from public.perfis where id in (:'t17a', :'t17b', :'t17c') and ativo) = 3
+  and pg_temp.emails(:'t17a', 'fatores_mudaram') + pg_temp.emails(:'t17b', 'fatores_mudaram')
+      + pg_temp.emails(:'t17c', 'fatores_mudaram') = 0
+  and not exists (select 1 from public.notificacoes_app where destinatario_id in (:'t17a', :'t17b', :'t17c'))
+  and (select count(*) from privado.fatores_conhecidos
+        where usuario_id = :'t17b' and mudou_em = current_setting('tad.t17_b2')::timestamptz) > 0);
+
+-- ---------------------------------------------------------------------
+-- TAD19: o id_evento do aviso de texto fixo não depende do fuso da conexão
+-- (R020A-05). A mesma marca, avisada por duas conexões com fusos
+-- diferentes depois da janela, dá o mesmo id_evento: o segundo insert cai
+-- no `on conflict` e não sai e-mail novo. A fila também recua, para a
+-- Prova 60 (janela lida da fila) não mascarar esta.
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email) values (:'t19', teste.em('tad56'));
+insert into public.perfis (id, nome, email) values (:'t19', 'Pessoa TAD 56', teste.em('tad56'));
+insert into privado.senhas_trocadas (usuario_id, trocada_em)
+values (:'t19', date_trunc('second', now()) - interval '1 hour' + interval '0.5 seconds');
+set timezone = 'America/Sao_Paulo';
+select set_config('tad.r1', privado.avisar_seguranca_em_texto_fixo(:'t19', 'senha_trocada', null), false);
+reset timezone;
+update privado.janelas_de_aviso set ultimo_email_em = ultimo_email_em - interval '11 minutes' where afetado_id = :'t19';
+update public.fila_envios set criado_em = criado_em - interval '11 minutes' where detalhes ->> 'pessoa_afetada' = :'t19';
+set timezone = 'Asia/Tokyo';
+select set_config('tad.r2', privado.avisar_seguranca_em_texto_fixo(:'t19', 'senha_trocada', null), false);
+reset timezone;
+select teste.ok('TAD19a a mesma marca avisada em dois fusos dá o mesmo id_evento e um e-mail só',
+  current_setting('tad.r1') = 'enviado' and current_setting('tad.r2') = 'enviado'
+  and pg_temp.emails(:'t19', 'senha_trocada') = 1
+  and (select count(*) from public.notificacoes_app where destinatario_id = :'t19') = 1,
+  current_setting('tad.r1') || ' ' || current_setting('tad.r2') || ' ' || pg_temp.emails(:'t19', 'senha_trocada')::text);
+update privado.senhas_trocadas set avisado_em = trocada_em where usuario_id = :'t19';

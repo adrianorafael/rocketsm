@@ -223,14 +223,30 @@
 # - 52: sem a guarda de MFA nas três leituras: falham TAD02a a TAD02c;
 # - 53: sem a conferência do fator estabelecido: falham TAD11a a TAD11d,
 #   TAD11f, TAD11g, TAD13a a TAD13c e TAD15;
-# - 54: sem a sessão viva: falham TAD12a a TAD12g e TAD12i;
+# - 54: sem a sessão viva: falham TAD12a a TAD12g, TAD12i e TAD12j;
 # - 55: com o relógio trocado por um de 30 dias: falham TAD11b, TAD11f e
 #   TAD13a a TAD13c;
-# - 56: sem o gatilho em auth.mfa_factors: falham TAD14a a TAD14c e TAD14f;
+# - 56: sem o gatilho em auth.mfa_factors: falham TAD14a a TAD14c e TAD14f
+#   (desde a 0.20.1, também TAD18a e TAD18c, que exigem a marca do gatilho);
 # - 57: sem o amr do JWT: falham TAD10a e TAD10c;
-# - 58: sem o gatilho em auth.users: falham TAD16a e TAD16c a TAD16e;
+# - 58: sem o gatilho em auth.users: falham TAD16a e TAD16c a TAD16e (desde
+#   a 0.20.1, também TAD18b);
 # - 59: com a trava que espera nos dois gatilhos: falham TAD14l e TAD16e;
 # - 60: com a janela lida de fila_envios.criado_em: falha só a TAD14n.
+# Desde a 0.20.1 (revisão docs/09-seguranca/revisao-0.20.0-banco.md), a
+# 20261221100000 recria as duas funções de gatilho (com o lock_timeout) e a
+# 20261221100100, privado.avisar_seguranca_em_texto_fixo (com o id_evento
+# pela época), por cópia inteira de 20261220100100:
+# - 59 troca a tentativa da trava nas duas cópias; com o lock_timeout, a trava
+#   que espera cai em 55P03 em 200 ms e o estado final fica igual, e TAD14l e
+#   TAD16e falham pela duração (menos de 150 ms);
+# - 60 troca a leitura da janela nas duas cópias;
+# - 61: sem a 20261221100000, os gatilhos esperam a trava de relação até o
+#   statement_timeout: falham TAD18a a TAD18c;
+# - 62: sem a 20261221100100, o id_evento muda com o fuso: falha só a TAD19a;
+# - 63: com a carga inicial da 20261220100100 gravando a impressão inválida,
+#   mudou_em de agora e avisado_em nulo (a sabotagem I da revisão): falham
+#   TAD17a e TAD17c.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -963,10 +979,12 @@ prova49() {
     'where i.id for update' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
 }
 
-# Spec 0021 (Provas 50 a 60).
+# Spec 0021 (Provas 50 a 60) e a revisão do banco da 0.20.0 (Provas 61 a 63).
 LEITURAS_ACESSO="20261220100000_cria_leituras_de_acesso_da_administracao.sql"
 REAUTENTICACAO="20261220100100_cria_reautenticacao_e_relogio_dos_fatores.sql"
 REAUT_CONTAS="20261220100300_exige_reautenticacao_nas_acoes_de_conta.sql"
+GATILHOS_SEM_ESPERA="20261221100000_limita_espera_dos_gatilhos_do_auth.sql"
+EVENTO_DO_AVISO="20261221100100_fixa_evento_do_aviso_de_texto_fixo.sql"
 prova50() {
   local arquivo
   for arquivo in "$REAUT_PAPEIS" "$REAUT_CONTAS" "$REAUT_DESBLOQUEIO"; do
@@ -1020,19 +1038,39 @@ prova58() {
     'create trigger trg_auth_users_registrar_troca_de_senha' 'create or replace function privado.registrar_troca_de_senha()' \
     "$REAUTENTICACAO"
 }
+# A trava que espera nas duas cópias das funções de gatilho: na migração 2
+# sobram as quatro tentativas do tique; na 0.20.1, nenhuma.
 prova59() {
-  local arquivo="$1/$REAUTENTICACAO"
-  sed -i 's/^    v_trava := pg_try_advisory_xact_lock(21021, hashtext(v_usuario::text));$/    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;/' "$arquivo"
-  ! grep -q 'v_trava := pg_try_advisory_xact_lock' "$arquivo" \
-    && [ "$(grep -c '^    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;$' "$arquivo")" -eq 2 ] \
-    && [ "$(grep -c 'pg_try_advisory_xact_lock(21021' "$arquivo")" -eq 4 ]
+  local arquivo restantes
+  for arquivo in "$REAUTENTICACAO" "$GATILHOS_SEM_ESPERA"; do
+    sed -i 's/^    v_trava := pg_try_advisory_xact_lock(21021, hashtext(v_usuario::text));$/    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;/' "$1/$arquivo"
+    restantes=0
+    [ "$arquivo" = "$REAUTENTICACAO" ] && restantes=4
+    ! grep -q 'v_trava := pg_try_advisory_xact_lock' "$1/$arquivo" \
+      && [ "$(grep -c '^    perform pg_advisory_xact_lock(21021, hashtext(v_usuario::text)); v_trava := true;$' "$1/$arquivo")" -eq 2 ] \
+      && [ "$(grep -c 'pg_try_advisory_xact_lock(21021' "$1/$arquivo")" -eq "$restantes" ] || return 1
+  done
+  grep -q "set lock_timeout = '200ms'" "$1/$GATILHOS_SEM_ESPERA"
 }
+# A janela lida da fila nas duas cópias do aviso.
 prova60() {
+  local arquivo
+  for arquivo in "$REAUTENTICACAO" "$EVENTO_DO_AVISO"; do
+    sed -i "s/^  v_ultimo := privado.ultimo_email_de_aviso(p_afetado, p_aviso);$/  v_ultimo := (select max(f.criado_em) from public.fila_envios f where f.canal = 'email' and f.detalhes ->> 'pessoa_afetada' = p_afetado::text and f.detalhes ->> 'aviso' = p_aviso);/" "$1/$arquivo"
+    ! grep -q 'v_ultimo := privado.ultimo_email_de_aviso' "$1/$arquivo" \
+      && grep -q '^  v_ultimo := (select max(f.criado_em) from public.fila_envios f ' "$1/$arquivo" || return 1
+  done
+  grep -q 'create or replace function privado.ultimo_email_de_aviso(p_afetado uuid, p_aviso text)' "$1/$REAUTENTICACAO"
+}
+prova61() { remover "$1" "$GATILHOS_SEM_ESPERA"; }
+prova62() { remover "$1" "$EVENTO_DO_AVISO"; }
+# A sabotagem I da revisão na carga inicial (o bloco que a TAD17 roda de novo).
+prova63() {
   local arquivo="$1/$REAUTENTICACAO"
-  sed -i "s/^  v_ultimo := privado.ultimo_email_de_aviso(p_afetado, p_aviso);$/  v_ultimo := (select max(f.criado_em) from public.fila_envios f where f.canal = 'email' and f.detalhes ->> 'pessoa_afetada' = p_afetado::text and f.detalhes ->> 'aviso' = p_aviso);/" "$arquivo"
-  ! grep -q 'v_ultimo := privado.ultimo_email_de_aviso' "$arquivo" \
-    && grep -q '^  v_ultimo := (select max(f.criado_em) from public.fila_envios f ' "$arquivo" \
-    && grep -q 'create or replace function privado.ultimo_email_de_aviso(p_afetado uuid, p_aviso text)' "$arquivo"
+  sed -i "s/^    values (r.user_id, privado.impressao_dos_fatores(r.user_id), r.mudou, r.mudou)$/    values (r.user_id, 'impressao-invalida', now(), null)/" "$arquivo"
+  ! grep -q 'privado.impressao_dos_fatores(r.user_id), r.mudou, r.mudou' "$arquivo" \
+    && grep -q "^    values (r.user_id, 'impressao-invalida', now(), null)$" "$arquivo" \
+    && grep -q '^do \$carga\$$' "$arquivo"
 }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
@@ -1068,10 +1106,13 @@ provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b 
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
 provar_sem 52 "sem a guarda de MFA nas leituras de acesso" "TAD02a TAD02b TAD02c" prova52
 provar_sem 53 "sem a conferência do fator estabelecido" "TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
-provar_sem 54 "sem a sessão viva" "TAD12a TAD12b TAD12c TAD12d TAD12e TAD12f TAD12g TAD12i" prova54
+provar_sem 54 "sem a sessão viva" "TAD12a TAD12b TAD12c TAD12d TAD12e TAD12f TAD12g TAD12i TAD12j" prova54
 provar_sem 55 "com o relógio dos fatores de 30 dias" "TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
-provar_sem 56 "sem o gatilho dos fatores" "TAD14a TAD14b TAD14c TAD14f" prova56
+provar_sem 56 "sem o gatilho dos fatores" "TAD14a TAD14b TAD14c TAD14f TAD18a TAD18c" prova56
 provar_sem 57 "sem o amr do JWT" "TAD10a TAD10c" prova57
-provar_sem 58 "sem o gatilho da senha" "TAD16a TAD16c TAD16d TAD16e" prova58
+provar_sem 58 "sem o gatilho da senha" "TAD16a TAD16c TAD16d TAD16e TAD18b" prova58
 provar_sem 59 "com a trava que espera nos gatilhos" "TAD14l TAD16e" prova59
 provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
+provar_sem 61 "sem o lock_timeout nos gatilhos" "TAD18a TAD18b TAD18c" prova61
+provar_sem 62 "com o id_evento do aviso no fuso da conexão" "TAD19a" prova62
+provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63

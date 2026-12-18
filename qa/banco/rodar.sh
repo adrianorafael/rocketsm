@@ -267,11 +267,19 @@ if [ "$MODO" = migracoes ]; then
   # relógio dos fatores e aviso de texto fixo. Recebe
   # tests/fixtures/reautenticacao-casos.json, o mesmo do Vitest (CT-D14).
   # Antes da configuração: fixtures próprias (c2100000). Depende da
-  # migração 2 da spec, que nenhuma prova remove (as Provas 53 a 60 trocam
-  # linhas dela com sed). Abre conexões pelo dblink (TAD14l, TAD14m, TAD16e).
-  if [ -f "$MIGRACOES/20261220100100_cria_reautenticacao_e_relogio_dos_fatores.sql" ]; then
+  # migração 2 da spec, que nenhuma prova remove (as Provas 53 a 60 e 63 trocam
+  # linhas dela com sed). Abre conexões pelo dblink (TAD14l, TAD14m, TAD16e,
+  # TAD18). A TAD17 roda de novo o bloco da carga inicial dessa migração, lido
+  # da pasta de migrações em uso (a Prova 63 o sabota com sed), sobre fatores
+  # que já existem (R020A-02).
+  REAUT_MIGRACAO="$MIGRACOES/20261220100100_cria_reautenticacao_e_relogio_dos_fatores.sql"
+  if [ -f "$REAUT_MIGRACAO" ]; then
+    sed -n '/^do \$carga\$$/,/^\$carga\$;$/p' "$REAUT_MIGRACAO" >"$TMP/carga_dos_fatores.sql"
+    grep -q '^\$carga\$;$' "$TMP/carga_dos_fatores.sql" \
+      || { echo "bloco da carga inicial não encontrado em $(basename "$REAUT_MIGRACAO")" >&2; exit 1; }
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
       -v reautenticacao_casos="$(cat "$RAIZ/tests/fixtures/reautenticacao-casos.json")" \
+      -v carga_dos_fatores="$TMP/carga_dos_fatores.sql" \
       -f "$AQUI/administracao-telas.sql" >"$TMP/administracao-telas.log" 2>&1 \
       || { echo "erro de SQL em administracao-telas.sql:" >&2; tail -20 "$TMP/administracao-telas.log" >&2; exit 1; }
   fi
