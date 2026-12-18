@@ -497,7 +497,8 @@ export async function registrarAceiteDaPolitica(cliente: ClienteAuth, meta: Meta
  * recente no `amr` e, desde a 0.18.2 (PEND-218, migração 20261218100700),
  * um fator TOTP verificado da própria pessoa criado na última hora em
  * `auth.mfa_factors`; grava uma vez por sessão e por fator; nenhum IP vai
- * (achado 8).
+ * (achado 8). Desde a 0.20.3 (migração 20261222100100), o aviso sai com
+ * texto fixo e janela própria do tipo (`privado.avisar_seguranca_por_tipo`).
  *
  * @returns true quando gravou; false quando o banco não reconheceu o cadastro.
  * @throws FalhaDeDependencia quando o banco falha.
@@ -510,7 +511,9 @@ export async function registrarSegundoFatorCadastrado(cliente: ClienteAuth, idCo
  * Trilha e aviso do teto do dia do segundo fator (reconferência da spec
  * 0019, PEND-226; migração 20261218100800). O banco confere ele mesmo que a
  * chave `segundo_fator_dia` da sessão está cheia e grava uma vez por
- * bloqueio; nada vem de quem chama além da correlação.
+ * bloqueio; nada vem de quem chama além da correlação. Desde a 0.20.3
+ * (migração 20261222100200), o aviso sai com texto fixo e janela própria do
+ * tipo.
  *
  * @returns true quando gravou; false quando a chave não está cheia ou o bloqueio já estava na trilha.
  * @throws FalhaDeDependencia quando o banco falha.

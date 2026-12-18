@@ -16,7 +16,7 @@
  * tentativas que chegam a conferir o código enchem o teto, e quem insiste
  * depois dele não prolonga o bloqueio. Quando o teto barra, a sessão pede
  * ao banco a trilha e o aviso de segurança (`registrarTetoDoSegundoFator`,
- * migração 20261218100800, uma vez por bloqueio); o desbloqueio é do
+ * migração 20261218100800, cópia vigente em 20261222100200, uma vez por bloqueio); o desbloqueio é do
  * administrador (`desbloquearSegundoFator`, RB-15). O Auth também limita
  * desafio e verificação por IP (linha de base §7; valores a conferir no
  * painel do projeto).

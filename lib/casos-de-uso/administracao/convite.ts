@@ -1,7 +1,9 @@
 /**
  * O convite pela TELA-204 (spec 0021, RF-D17 e RF-D18): sem coordenação
- * (P-309); o aviso pelo `modo` que o banco devolveu (a sessão não lê
- * `instalacao.convites_ativos`; desvio registrado na spec). E-mail repetido:
+ * (P-309); o aviso pelo `modo` que o banco devolveu na gravação. Os textos
+ * da tela seguem `public.ler_modo_de_cadastro` desde a 0.20.3 (PEND-308),
+ * lida pela página; o aviso continua pelo `modo` gravado, que é o que valeu
+ * para o pedido mesmo se o modo mudou entre a leitura e o envio. E-mail repetido:
  * a pessoa é achada pela comparação EXATA do e-mail, sem diferença de caixa,
  * sobre o que `listar_usuarios` devolve para o termo (a busca do banco usa
  * `like`, em que `_` e `%` são curingas).
