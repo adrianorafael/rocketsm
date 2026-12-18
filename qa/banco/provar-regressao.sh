@@ -64,7 +64,8 @@
 # Prova 13, spec 0011 (CT-U16, RF-349): sem a migração 20261211100200,
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
-# cuja linha do Auth sumiu continuam lendo).
+# cuja linha do Auth sumiu continuam lendo); desde a revisão da 0.20.3, também a
+# TAD20e (a sessão anterior ao corte lê o modo de cadastro).
 #
 # Prova 14, spec 0012 (CT-V08, PEND-064): sem a migração 20261212100300, a
 # anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
@@ -278,6 +279,23 @@
 # - 69: a 20261219100500 com grant a public no lugar do revoke da função do
 #   aviso do desbloqueio: a sessão e a Data API a executariam; falham
 #   PRV12a, PRV12b e PRV12c.
+# Revisão da 0.20.3 (docs/09-seguranca/revisao-0.20.3.md, PEND-330 a
+# PEND-332):
+# - 70 (R0203-01): com a vez do aviso por tipo decidida por `not exists` e
+#   gravada depois, em dois comandos (a sabotagem C da revisão), as duas
+#   conexões simultâneas mandam dois e-mails: falham AVS06a e AVS06b (a
+#   AVS06c, em que a primeira desfaz, e a AVS06d, de tipos diferentes,
+#   continuam passando);
+# - 71 (R0203-03): uma migração a mais, depois de todas, cria uma função de
+#   privado que chama privado.avisar_seguranca_da_conta: falha só a AVS05c.
+# As verificações novas também entram em provas antigas: a 13 (sem o corte
+# de sessões) derruba a TAD20e; a 25 (sem a isenção), a AVS06d (a segunda
+# conexão acha o endereço travado e a linha nasce retida); as 36, 48 e 64
+# trazem de volta um chamador antigo (AVS05c); as 65 e 66 trocam a janela
+# (AVS06a e AVS06b). A guarda `privado.usuario_ativo()` de
+# public.ler_modo_de_cadastro (R0203-02) não tem prova própria: ela repete a
+# que privado.tem_papel já aplica (por privado.papeis_atuais), e sem a linha
+# a TAD20e continua passando; quem a prova é a 13.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -618,7 +636,7 @@ echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do po
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ADM14a ADM14b ADM14c ADM14d"
+ESPERADAS13="ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -1153,11 +1171,38 @@ prova69() {
     && grep -q '^  to public;$' "$1/$DESBLOQUEIO_AVISADO"
 }
 
+# Revisão da 0.20.3 (docs/09-seguranca/revisao-0.20.3.md): a vez do aviso
+# por tipo decidida antes de gravar a janela, em dois comandos (Prova 70, a
+# sabotagem C da revisão), e uma função nova que chama a função antiga do
+# aviso (Prova 71, uma migração a mais, depois de todas).
+prova70() {
+  local arquivo="$1/$AVISO_POR_TIPO"
+  sed -i -e "s/^    v_vez := null;$/    v_vez := not exists (select 1 from privado.janelas_de_aviso j where j.destinatario_id = r.id and j.afetado_id = p_afetado and j.aviso = v_tipo and j.ultimo_email_em > now() - interval '10 minutes'); if v_vez then/" \
+    -e "/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/d" \
+    -e 's/^    returning true into v_vez;$/    ; end if;/' "$arquivo"
+  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && ! grep -q 'returning true into v_vez' "$arquivo" \
+    && grep -q '^    v_vez := not exists (select 1 from privado.janelas_de_aviso j ' "$arquivo" \
+    && grep -q '^    ; end if;$' "$arquivo"
+}
+prova71() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  return privado.avisar_seguranca_da_conta(p_afetado, array[p_afetado], 'título', 'texto');
+end;
+$$;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  [ -f "$1/29991231235959_sabotagem_chama_aviso_antigo.sql" ]
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
@@ -1168,7 +1213,7 @@ provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c 
 provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
 provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a" prova34
 provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
-provar_sem 36 "sem o fator novo no registro do cadastro" "AVS01c AVS02b ENT03e ENT03f ENT03g" prova36
+provar_sem 36 "sem o fator novo no registro do cadastro" "AVS01c AVS02b AVS05c ENT03e ENT03f ENT03g" prova36
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
 provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38
 provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b PRV02h PRV02i PRV02j PRV02k" prova39
@@ -1180,7 +1225,7 @@ provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01
 provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
 provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
 provar_sem 47 "sem o aviso do desbloqueio pelo operador" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09g PRV09h PRV09i PRV12a TAD09b" prova47
-provar_sem 48 "sem o aviso próprio do desbloqueio" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09h PRV09i PRV12a TAD09b" prova48
+provar_sem 48 "sem o aviso próprio do desbloqueio" "AVS01b AVS02b AVS03a AVS03b AVS05c ENT06a ENT06b ENT06c PRV09h PRV09i PRV12a TAD09b" prova48
 provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" prova49
 provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
@@ -1196,9 +1241,11 @@ provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
 provar_sem 61 "sem o lock_timeout nos gatilhos" "TAD18a TAD18b TAD18c" prova61
 provar_sem 62 "com o id_evento do aviso no fuso da conexão" "TAD19a" prova62
 provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63
-provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a PRV09i" prova64
-provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a" prova65
-provar_sem 66 "sem a janela do aviso por tipo" "ENT06c LIM17a LIM17b" prova66
+provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a AVS05c PRV09i" prova64
+provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a AVS06a AVS06b" prova65
+provar_sem 66 "sem a janela do aviso por tipo" "AVS06a AVS06b ENT06c LIM17a LIM17b" prova66
 provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
 provar_sem 68 "sem a guarda de MFA na leitura do modo de cadastro" "TAD20c" prova68
 provar_sem 69 "com o aviso do desbloqueio executável pela sessão" "PRV12a PRV12b PRV12c" prova69
+provar_sem 70 "com a vez do aviso decidida antes de gravar a janela" "AVS06a AVS06b" prova70
+provar_sem 71 "com uma função nova que chama o aviso antigo" "AVS05c" prova71

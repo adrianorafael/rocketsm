@@ -10,6 +10,20 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Ensaio do banco
+
+Lacunas de prova da revisão da 0.20.3 (`docs/09-seguranca/revisao-0.20.3.md`, R0203-01 a R0203-03). Só testes: nenhuma migração, nenhum código do app; o banco e a versão não mudam.
+
+- **A vez do aviso por tipo com duas conexões (PEND-330, R0203-01).** AVS06a a AVS06d em `qa/banco/avisos.sql`: duas conexões de verdade pelo `dblink`, como o LIM14 e o PRV11, com `lock_timeout` de 10 s e a espera da segunda vista em `pg_stat_activity` (`wait_event_type = 'Lock'`). Sem linha de janela e com a janela vencida, a segunda conexão espera e só a primeira manda o e-mail (a outra linha nasce `suprimida` com `seguranca_na_janela`); com a primeira desfazendo, a segunda manda; com tipos diferentes, a segunda não espera e cada tipo manda o seu. Prova 70: a vez decidida por `not exists` e gravada depois, em dois comandos (a sabotagem C da revisão), falha AVS06a e AVS06b.
+- **Conta inativa e sessão cortada em `ler_modo_de_cadastro` (PEND-331, R0203-02).** TAD20e em `qa/banco/administracao-telas.sql`: o administrador inativo e a sessão anterior a `perfis.sessoes_encerradas_em` (por `teste.como_sessao`) recebem 42501, e a sessão nova da mesma pessoa lê (o controle). Sem prova própria: a linha `or not privado.usuario_ativo()` repete a guarda que `privado.tem_papel` já aplica por `privado.papeis_atuais`, e sem ela a TAD20e continua passando (rodado: 2465 de 2465). Quem derruba a TAD20e é a Prova 13, que tira o corte de `privado.usuario_ativo`.
+- **Nenhum chamador das funções antigas do aviso (PEND-332, R0203-03).** AVS05c: nenhuma função de `public` ou `privado`, fora as duas, tem chamada a `privado.avisar_seguranca_da_conta` nem a `privado.avisar_desbloqueio_do_segundo_fator` no corpo; a verificação exige funções conferidas e acha as chamadas vigentes a `privado.avisar_seguranca_por_tipo` (não passa no vazio) e vale com ou sem as funções antigas no banco. Prova 71: uma migração a mais, depois de todas, cria uma função de `privado` que chama a antiga, e falha só a AVS05c.
+- **Listas das provas antigas.** A 13 espera também a TAD20e; a 25 (sem a isenção do limite), a AVS06d (a segunda conexão acha o endereço travado e a linha nasce `retida`); as 36, 48 e 64, que trazem de volta um chamador antigo, a AVS05c; as 65 e 66, que trocam a janela, AVS06a e AVS06b.
+
+### Evidências (ensaio do banco)
+- `npm run db:ensaio`: 2465 verificações, 0 falha (novas: AVS05c, AVS06a a AVS06d e TAD20e).
+
 ## [0.20.4] - 2026-12-18
 
 ### Provisionamento
