@@ -1348,3 +1348,40 @@ select teste.ok('TAD20d só authenticated executa, e a coluna continua fora do s
   and not has_function_privilege('service_role', 'public.ler_modo_de_cadastro()', 'execute')
   and not has_column_privilege('authenticated', 'public.instalacao', 'convites_ativos', 'select')
   and not has_column_privilege('anon', 'public.instalacao', 'convites_ativos', 'select'));
+
+-- TAD20e (R0203-02): a conta inativa e a sessão anterior ao corte
+-- (perfis.sessoes_encerradas_em, RF-349) não leem o modo de cadastro, mesmo
+-- com o papel de administrador e em aal2. Duas pessoas novas, só daqui: a
+-- inativa e a do corte, que lê com a sessão nova (o controle) e não lê com
+-- a anterior. As duas saem sem o papel e inativas no fim. A guarda
+-- `privado.usuario_ativo()` de ler_modo_de_cadastro repete a que
+-- privado.tem_papel já aplica (por privado.papeis_atuais): a Prova 13, que
+-- tira o corte de usuario_ativo, derruba a TAD20e; tirar só a linha da
+-- leitura não muda o resultado (a TAD20e continua passando pela guarda do
+-- papel).
+\set t20ina 'c2100000-0000-0000-0000-000000000057'
+\set t20cor 'c2100000-0000-0000-0000-000000000058'
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email)
+select u::uuid, teste.em('tad' || right(u, 2)) from unnest(array[:'t20ina', :'t20cor']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa TAD ' || right(u, 2), teste.em('tad' || right(u, 2)) from unnest(array[:'t20ina', :'t20cor']) u;
+insert into public.papeis_usuario (usuario_id, papel) values (:'t20ina', 'administrador'), (:'t20cor', 'administrador');
+update public.perfis set ativo = false, desativado_em = now() where id = :'t20ina';
+update public.perfis set sessoes_encerradas_em = now() - interval '1 minute' where id = :'t20cor';
+set role authenticated;
+select teste.como(:'t20ina', 'aal2');
+select set_config('tad.m6', teste.estado('select public.ler_modo_de_cadastro()'), false);
+select teste.como_sessao(:'t20cor', extract(epoch from now()) - 600);
+select set_config('tad.m7', teste.estado('select public.ler_modo_de_cadastro()'), false);
+select teste.como_sessao(:'t20cor', extract(epoch from now()) - 5);
+select set_config('tad.m8', teste.estado('select public.ler_modo_de_cadastro()'), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+delete from public.papeis_usuario where usuario_id in (:'t20ina', :'t20cor');
+update public.perfis set ativo = false, desativado_em = now() where id = :'t20cor';
+select teste.ok('TAD20e a conta inativa e a sessão anterior ao corte não leem; a sessão nova lê',
+  current_setting('tad.m6') = '42501' and current_setting('tad.m7') = '42501' and current_setting('tad.m8') = 'ok',
+  'inativa ' || current_setting('tad.m6') || ' / anterior ao corte ' || current_setting('tad.m7')
+    || ' / sessão nova ' || current_setting('tad.m8'));
