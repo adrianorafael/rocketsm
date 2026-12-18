@@ -296,6 +296,23 @@
 # public.ler_modo_de_cadastro (R0203-02) não tem prova própria: ela repete a
 # que privado.tem_papel já aplica (por privado.papeis_atuais), e sem a linha
 # a TAD20e continua passando; quem a prova é a 13.
+# Revisão da 0.20.4 (docs/09-seguranca/revisao-0.20.4.md, PEND-335,
+# PEND-337 e PEND-338):
+# - 72 (R0204-03): numa cópia de scripts/provisionar/conferir-instalacao.ts,
+#   a linha do sujeito da leitura sob RLS com bool_and no lugar do bool_or (a
+#   sabotagem C1 da revisão). O rodar.sh lê a consulta da cópia
+#   (CONFERENCIA_DA_INSTALACAO, só nesta prova): falham exatamente PRV13e e
+#   PRV13f, os dois casos em que a RLS vale para o papel em parte das três
+#   tabelas; nos outros cinco a resposta é igual nas três e bool_and coincide
+#   com bool_or;
+# - 73 (R0204-05): uma migração a mais, depois de todas, concede EXECUTE de
+#   privado.cortar_sessoes(uuid) a authenticated (a sabotagem E): falha só a
+#   PRV12d, a lista fechada das security definer de privado executáveis
+#   pela sessão. A 69, que concede a função do aviso do desbloqueio a
+#   public, passa a esperar também a PRV12d.
+# A PRV11a confere desde a PEND-338 que quem bloqueia a segunda conexão é a
+# primeira (pg_blocking_pids e o pid guardado); as Provas 40 e 49 continuam
+# com o mesmo conjunto.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -856,15 +873,20 @@ echo "✅ as condições da regra de notificação são guardadas pelo banco, ta
 # "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
 # pasta (remove ou troca um arquivo) e exige que falhem exatamente as
 # esperadas.
+CONFERENCIA_COPIA="conferir-instalacao.ts"
 provar_sem() {
-  local n="$1" descricao="$2" esperadas="$3" preparo="$4" pasta saida codigo falhas
+  local n="$1" descricao="$2" esperadas="$3" preparo="$4" pasta saida codigo falhas conferencia
   pasta="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao$n.XXXXXX")"
   chmod 755 "$pasta"
   cp "$RAIZ"/supabase/migrations/*.sql "$pasta/"
   "$preparo" "$pasta" || { echo "❌ o preparo da Prova $n não pegou" >&2; rm -rf "$pasta"; exit 1; }
   chmod 644 "$pasta"/*.sql
+  # A cópia sabotada do script de conferência (Prova 72) vale só para esta
+  # prova: fica na pasta dela, que some no fim.
+  conferencia="$RAIZ/scripts/provisionar/conferir-instalacao.ts"
+  [ -f "$pasta/$CONFERENCIA_COPIA" ] && conferencia="$pasta/$CONFERENCIA_COPIA"
   set +e
-  saida="$(MIGRACOES="$pasta" bash "$AQUI/rodar.sh" 2>&1)"
+  saida="$(MIGRACOES="$pasta" CONFERENCIA_DA_INSTALACAO="$conferencia" bash "$AQUI/rodar.sh" 2>&1)"
   codigo=$?
   set -e
   rm -rf "$pasta"
@@ -1198,6 +1220,27 @@ SQL
   [ -f "$1/29991231235959_sabotagem_chama_aviso_antigo.sql" ]
 }
 
+# Revisão da 0.20.4 (docs/09-seguranca/revisao-0.20.4.md, PEND-335 e
+# PEND-337): a consulta da leitura sob RLS com bool_and no lugar do bool_or
+# da linha do sujeito, numa cópia do script de conferência (Prova 72, a
+# sabotagem C1 da revisão), e o EXECUTE de privado.cortar_sessoes(uuid) para
+# authenticated numa migração a mais, depois de todas (Prova 73, a
+# sabotagem E).
+prova72() {
+  local arquivo="$1/$CONFERENCIA_COPIA"
+  cp "$RAIZ/scripts/provisionar/conferir-instalacao.ts" "$arquivo"
+  sed -i 's/^             coalesce(bool_or(pg_catalog.row_security_active(c.oid)), false) as sujeito$/             coalesce(bool_and(pg_catalog.row_security_active(c.oid)), false) as sujeito/' "$arquivo"
+  ! grep -q 'bool_or(pg_catalog.row_security_active' "$arquivo" \
+    && [ "$(grep -c 'bool_and(pg_catalog.row_security_active(c.oid))' "$arquivo")" -eq 1 ] \
+    && [ "$(diff "$RAIZ/scripts/provisionar/conferir-instalacao.ts" "$arquivo" | grep -c '^[<>]')" -eq 2 ]
+}
+prova73() {
+  cat >"$1/29991231235959_sabotagem_cortar_sessoes_para_a_sessao.sql" <<'SQL'
+grant execute on function privado.cortar_sessoes(uuid) to authenticated;
+SQL
+  [ -f "$1/29991231235959_sabotagem_cortar_sessoes_para_a_sessao.sql" ]
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1246,6 +1289,8 @@ provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a AVS06a AVS06
 provar_sem 66 "sem a janela do aviso por tipo" "AVS06a AVS06b ENT06c LIM17a LIM17b" prova66
 provar_sem 67 "sem a guarda do papel na leitura do modo de cadastro" "TAD20b" prova67
 provar_sem 68 "sem a guarda de MFA na leitura do modo de cadastro" "TAD20c" prova68
-provar_sem 69 "com o aviso do desbloqueio executável pela sessão" "PRV12a PRV12b PRV12c" prova69
+provar_sem 69 "com o aviso do desbloqueio executável pela sessão" "PRV12a PRV12b PRV12c PRV12d" prova69
 provar_sem 70 "com a vez do aviso decidida antes de gravar a janela" "AVS06a AVS06b" prova70
 provar_sem 71 "com uma função nova que chama o aviso antigo" "AVS05c" prova71
+provar_sem 72 "com a leitura sob RLS por bool_and" "PRV13e PRV13f" prova72
+provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" prova73

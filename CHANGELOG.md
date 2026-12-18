@@ -10,6 +10,21 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Ensaio do banco
+
+Lacunas de prova da revisão da 0.20.4 (`docs/09-seguranca/revisao-0.20.4.md`, R0204-03, R0204-05 e R0204-06, sabotagens C1 e E). Só testes: nenhuma migração, nenhum código do app (o script de conferência ganha só um comentário); o banco e a versão não mudam.
+
+- **A consulta da leitura sob RLS rodada num Postgres (PEND-335, R0204-03).** PRV13a a PRV13h em `qa/banco/provisionamento.sql`. O `rodar.sh` extrai a consulta de `lerFatos` do próprio `scripts/provisionar/conferir-instalacao.ts` (da linha `const [leitura] = await tx` até o primeiro fim em crase e ponto e vírgula; recusa a extração vazia, sem `row_security_active(c.oid)` ou com crase ou cifrão) e a passa ao psql; nada de cópia à mão. `CONFERENCIA_DA_INSTALACAO` aponta outra cópia do script. A consulta roda em sete situações, numa transação desfeita, com os resultados saindo por `\gset`: o dono superusuário e o papel com BYPASSRLS leem e não estão sujeitos; `authenticated` está sujeito; o dono não superusuário das três tabelas não está; o mesmo dono de só uma (`perfis`) está (PRV13e); o dono das três com FORCE só em `papeis_usuario` está (PRV13f); o BYPASSRLS com FORCE em `instalacao` não está. A PRV13h confere que a troca de dono, o FORCE e os papéis foram desfeitos. Prova 72: numa cópia do script, a linha do sujeito com `bool_and` no lugar do `bool_or` (a sabotagem C1), e falham exatamente PRV13e e PRV13f, os dois casos mistos; nos outros cinco a resposta é igual nas três tabelas.
+- **Lista fechada das `security definer` de `privado` executáveis por `authenticated` (PEND-337, R0204-05).** PRV12d: por OID, nada `security definer` de `privado` executável por `authenticated` fora de uma lista de 49 (nome e `oidvectortypes` dos argumentos; as funções das políticas e dos ajudantes da sessão), e ao menos uma dentro. Só num sentido, para as provas que removem migrações. Prova 73: uma migração a mais, depois de todas, concede `privado.cortar_sessoes(uuid)` a `authenticated` (a sabotagem E), e falha só a PRV12d. A Prova 69 (o aviso do desbloqueio concedido a `public`) passa a esperar também a PRV12d.
+- **A PRV11a confere quem bloqueia (PEND-338, R0204-06).** O pid da primeira conexão é guardado antes do `begin`, e `pg_temp.esperou_trava` só conta a espera da segunda com `wait_event` `transactionid` ou `tuple` e esse pid em `pg_blocking_pids`; a última leitura vai no detalhe da PRV11a. As Provas 40 e 49 continuam com os mesmos conjuntos.
+
+### Evidências (ensaio do banco)
+- `npm run db:ensaio`: 2474 verificações, 0 falha (novas: PRV12d e PRV13a a PRV13h).
+- `npm run db:ensaio:regressao`: saída 0, as setenta e três provas pegam o furo (cerca de 27 min); conjuntos novos ou tocados: 69, PRV12a a PRV12d; 72, PRV13e e PRV13f; 73, só PRV12d. As Provas 40 (PRV04a, PRV11a e PRV11b) e 49 (PRV11a e PRV11b) seguem iguais com o bloqueador conferido.
+- `npm run lint`, `npm run typecheck`, `npm test` (92 arquivos, 1831 testes) e `npm run scan` limpos. Nada rodou contra Supabase ou Vercel reais.
+
 ## [0.20.6] - 2026-12-18
 
 ### Ensaio do banco

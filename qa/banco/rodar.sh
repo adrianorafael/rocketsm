@@ -12,7 +12,10 @@
 #                  e os blocos sql de politicas-rls.md em vez das migrações
 # Variáveis opcionais: PG_BIN (pasta do initdb e do pg_ctl), PG_PORTA,
 # MIGRACOES (outra pasta de migrações), ESQUEMA e POLITICAS (outros arquivos,
-# por exemplo uma versão anterior; qualquer um dos dois liga o modo histórico).
+# por exemplo uma versão anterior; qualquer um dos dois liga o modo histórico),
+# CONFERENCIA_DA_INSTALACAO (outra cópia de
+# scripts/provisionar/conferir-instalacao.ts, de onde sai a consulta da
+# leitura sob RLS que a PRV13 roda; a Prova 72 passa uma cópia sabotada).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,6 +25,7 @@ if [ -n "${ESQUEMA:-}" ] || [ -n "${POLITICAS:-}" ]; then MODO=docs; fi
 ESQUEMA="${ESQUEMA:-$RAIZ/docs/05-dados/esquema-sql-inicial.sql}"
 POLITICAS="${POLITICAS:-$RAIZ/docs/05-dados/politicas-rls.md}"
 MIGRACOES="${MIGRACOES:-$RAIZ/supabase/migrations}"
+CONFERENCIA_DA_INSTALACAO="${CONFERENCIA_DA_INSTALACAO:-$RAIZ/scripts/provisionar/conferir-instalacao.ts}"
 ATAQUES=1
 MANTER=0
 for a in "$@"; do
@@ -227,8 +231,16 @@ if [ "$MODO" = migracoes ]; then
   # Spec 0020: provisionamento do primeiro administrador e espelho da
   # demonstração. Antes da configuração: fixtures próprias (c2000000); tira
   # e devolve os administradores, o bootstrap e o espelho como estavam.
+  # PEND-335: a PRV13 roda a consulta da leitura sob RLS de lerFatos, lida do
+  # próprio script (da linha `const [leitura] = await tx` com a crase até o
+  # primeiro fim em crase e ponto e vírgula), nunca uma cópia à mão.
   if [ -f "$MIGRACOES/20261219100000_cria_provisionamento_do_primeiro_administrador.sql" ]; then
+    awk '/^    const \[leitura\] = await tx`$/{dentro=1; next} dentro && /`;$/{sub(/`;$/, ""); print; exit} dentro{print}' \
+      "$CONFERENCIA_DA_INSTALACAO" >"$TMP/leitura_sob_rls.sql"
+    grep -q 'row_security_active(c.oid)' "$TMP/leitura_sob_rls.sql" && ! grep -q '[`$]' "$TMP/leitura_sob_rls.sql" \
+      || { echo "consulta da leitura sob RLS não encontrada em $CONFERENCIA_DA_INSTALACAO" >&2; exit 1; }
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v leitura_sob_rls="$(cat "$TMP/leitura_sob_rls.sql")" \
       -f "$AQUI/provisionamento.sql" >"$TMP/provisionamento.log" 2>&1 \
       || { echo "erro de SQL em provisionamento.sql:" >&2; tail -20 "$TMP/provisionamento.log" >&2; exit 1; }
   fi
