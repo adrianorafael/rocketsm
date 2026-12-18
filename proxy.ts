@@ -12,15 +12,16 @@
  *   5. fora da manutenção, renova a sessão do Supabase com getClaims()
  *      (lib/supabase/proxy.ts) ANTES de montar os cabeçalhos da requisição, e
  *      copia para a resposta os cookies renovados e os cabeçalhos anti-cache;
- *   6. em `/administracao`, com sessão de quem não administra, reescreve para
- *      um caminho que nunca casa, com a trilha do acesso negado (spec 0021,
- *      desvio 23; revisão R020B-01, lib/seguranca/administracao.ts): o 404
- *      sai igual ao da rota inexistente, o que o `notFound()` da página não
- *      consegue.
+ *   6. em `/administracao`, com sessão ativa de quem não administra (também
+ *      em aal1 com MFA exigido e com a senha pendente), reescreve para um
+ *      caminho que nunca casa, com a trilha do acesso negado (spec 0021,
+ *      desvio 23; revisões R020B-01 e R0201-03, lib/seguranca/administracao.ts):
+ *      o 404 sai igual ao da rota inexistente, o que o `notFound()` da página
+ *      não consegue.
  * O proxy não redireciona para /entrar. Fora do item 6, não lê papel: quem
  * decide é lib/sessao.ts, dentro de cada página e Server Action (spec 0003,
- * seção 6). O item 6 só escolhe a página do 404; a página e as ações da
- * administração conferem o papel de novo.
+ * seção 6). O item 6 só escolhe a página do 404 e não é barreira; a página,
+ * as ações da administração e o banco conferem o papel de novo (ADR 0046).
  * Canonicalização de caixa continua para a primeira rota de negócio.
  *
  * ESTE ARQUIVO NÃO É BARREIRA DE AUTORIZAÇÃO: rota e Server Action conferem
@@ -87,7 +88,24 @@ export async function proxy(request: NextRequest) {
   return resposta;
 }
 
-/** Tudo, menos arquivos estáticos do Next e imagens (proxy.ts.template). */
+/**
+ * Onde o proxy roda (revisão R0201-01 e R0201-04; ADR 0046). As entradas se
+ * somam (dist/docs/app/api-reference/file-conventions/proxy.md, "matcher").
+ *
+ * 1. Tudo, menos os arquivos estáticos que existem de fato: `_next/static`,
+ *    `_next/image`, as pastas de `public/` (`fontes/`, `marca/`) e os ícones
+ *    de `app/` (`icon.svg`, `apple-icon.png`). Nenhuma exceção por extensão:
+ *    página dinâmica com `.png` ou `.svg` no caminho (`/portais/x.png`) passa
+ *    pelo proxy e sai com a CSP com nonce e a correlação. Pasta nova em
+ *    `public/` ou ícone novo em `app/` entra aqui (`tests/unit/proxy-matcher.test.ts`
+ *    recusa o que ficar de fora).
+ * 2. `/administracao` inteira, sem exceção nenhuma, para o item 6 valer em
+ *    toda forma de caminho que casa com uma página da área, mesmo que a
+ *    entrada 1 volte a ganhar exceção.
+ */
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: [
+    '/((?!_next/static/|_next/image|fontes/|marca/|icon\\.svg$|apple-icon\\.png$).*)',
+    '/administracao/:path*',
+  ],
 };

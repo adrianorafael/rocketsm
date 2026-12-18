@@ -59,12 +59,27 @@ describe('esconderAdministracao', () => {
     expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toHaveLength(0);
   });
 
-  test('sem sessão, conta inativa, senha pendente ou segundo fator: a página decide (redireciona)', async () => {
+  test('sem sessão ou com a conta inativa: a página decide (redireciona para /entrar)', async () => {
     expect((await esconder({}, { logado: false })).r).toBe(false);
     expect((await esconder({ linha: { papeis: ['agente'], ativo: false } })).r).toBe(false);
-    expect((await esconder({ linha: { papeis: ['agente'], troca_de_senha_pendente: true } })).r).toBe(false);
-    expect((await esconder({ linha: { papeis: ['agente'], mfa_exigido: true } }, { aal: 'aal1' })).r).toBe(false);
+  });
+
+  test('quem não administra, com a senha pendente ou em aal1 com MFA exigido: o 404 vem antes do redirecionamento (R0201-03)', async () => {
+    expect((await esconder({ linha: { papeis: ['agente'], troca_de_senha_pendente: true } })).r).toBe(true);
+    expect((await esconder({ linha: { papeis: ['agente'], troca_de_senha_pendente: true, origem: 'convite' } })).r).toBe(true);
+    expect((await esconder({ linha: { papeis: ['agente'], mfa_exigido: true } }, { aal: 'aal1' })).r).toBe(true);
     expect((await esconder({ linha: { papeis: ['agente'], mfa_exigido: true } }, { aal: 'aal2' })).r).toBe(true);
+  });
+
+  test('administrador com a senha pendente ou em aal1 com MFA exigido: passa, e a página redireciona', async () => {
+    for (const linha of [
+      { papeis: ['administrador'], troca_de_senha_pendente: true, origem: 'seed' },
+      { papeis: ['administrador'], mfa_exigido: true },
+    ]) {
+      const { r, cliente } = await esconder({ linha }, { aal: 'aal1' });
+      expect(r).toBe(false);
+      expect(chamadasDe(cliente, 'rpc:registrar_evento_de_acesso')).toHaveLength(0);
+    }
   });
 
   test('falha na leitura do papel: a página decide (o 404 dela continua)', async () => {

@@ -42,9 +42,15 @@ export type Exigencia = {
   papeis?: readonly Papel[];
   /** Área que esconde a própria existência: responde 404 em vez de 403 (P-051, RN-532). */
   naoRevelar?: boolean;
-  /** Só as telas de definir senha: aceitam a sessão com troca pendente. */
+  /**
+   * As telas de definir senha aceitam a sessão com troca pendente; o 404 do
+   * proxy da administração usa para decidir pelo papel antes (R0201-03).
+   */
   aceitaTrocaPendente?: boolean;
-  /** Só as telas de segundo fator: aceitam aal1 mesmo com MFA exigido. */
+  /**
+   * As telas de segundo fator aceitam aal1 mesmo com MFA exigido; o 404 do
+   * proxy da administração usa para decidir pelo papel antes (R0201-03).
+   */
   aceitaAal1?: boolean;
 };
 

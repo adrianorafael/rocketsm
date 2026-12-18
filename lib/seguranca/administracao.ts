@@ -16,6 +16,11 @@
  * resposta é a mesma da rota inexistente, e o payload leva só o caminho que a
  * pessoa já pediu.
  *
+ * A convenção (ADR 0046, proposta): o proxy lê papel só neste prefixo e só
+ * para escolher a página do 404; não é barreira, e a guarda da página, das
+ * Server Actions e do banco continuam valendo. O `matcher` do `proxy.ts` tem
+ * uma entrada própria para a área, sem exceção por extensão (R0201-01).
+ *
  * Os papéis ficam aqui para o proxy e `app/administracao/_sessao.ts` usarem a
  * mesma lista. Página da administração que aceitar outro papel (as de
  * auditoria e privacidade, com o auditor) precisa de regra por caminho aqui

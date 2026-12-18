@@ -86,16 +86,20 @@ export async function renovarSessaoNoProxy(request: NextRequest): Promise<Sessao
 
 /**
  * Se a requisição de `/administracao` deve receber o 404 da rota inexistente
- * (spec 0021, RF-D02, RN-532; revisão R020B-01). Lê `minha_autorizacao()`
- * pela sessão e aplica a mesma `decidirAcesso` de `exigirAdministracao`: só
- * `nao_encontrado` esconde, e então grava a trilha do acesso negado (a página
- * não roda, então a trilha sai daqui, uma vez por requisição).
+ * (spec 0021, RF-D02, RN-532; revisões R020B-01 e R0201-03; ADR 0046). Lê
+ * `minha_autorizacao()` pela sessão e aplica a `decidirAcesso` de
+ * `exigirAdministracao` com `aceitaAal1` e `aceitaTrocaPendente`: a conta
+ * ativa sem o papel recebe o 404 ANTES do redirecionamento ao segundo fator
+ * ou à troca de senha (os papéis vêm de `privado.papeis_atuais()`, que não
+ * depende do `aal`), e só então grava a trilha do acesso negado (a página não
+ * roda, então a trilha sai daqui, uma vez por requisição). Quem tem o papel
+ * passa, e a página o redireciona como antes.
  *
  * Não é a barreira: a página e as Server Actions conferem de novo, e o banco
- * pela RLS. Sem sessão, com decisão de redirecionar (senha pendente, segundo
- * fator) ou com falha na leitura, devolve `false` e a página decide como
- * antes, com o 404 do `notFound()` (falha aberta para a página, nunca para o
- * conteúdo).
+ * pela RLS. Sem sessão, com a conta inativa (ou a sessão cortada) ou com
+ * falha na leitura, devolve `false` e a página decide como antes: redireciona
+ * para `/entrar` ou dá o 404 do `notFound()` (falha aberta para a página,
+ * nunca para o conteúdo).
  *
  * @param sessao - O resultado de `renovarSessaoNoProxy` desta requisição.
  * @param meta - Correlação e IP da requisição, para a trilha.
@@ -111,8 +115,13 @@ export async function esconderAdministracao(sessao: SessaoRenovada, meta: Metada
     log.aviso('autenticacao.proxy_sem_autorizacao', { id_correlacao: meta.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return false;
   }
-  // O fator só escolhe o destino de um redirecionamento, que fica com a página.
-  const decisao = decidirAcesso(autorizacao, sessao.aal, false, { papeis: PAPEIS_DA_ADMINISTRACAO, naoRevelar: true });
+  // O papel antes do segundo fator e da senha pendente (R0201-03): quem não
+  // administra não fica sabendo que a rota existe pelo redirecionamento. A
+  // conta inativa continua indo à página (`/entrar`), e o fator só escolhe o
+  // destino de um redirecionamento, que fica com a página.
+  const decisao = decidirAcesso(autorizacao, sessao.aal, false, {
+    papeis: PAPEIS_DA_ADMINISTRACAO, naoRevelar: true, aceitaAal1: true, aceitaTrocaPendente: true,
+  });
   if (decisao.tipo !== 'nao_encontrado') return false;
   try {
     await dados.autenticacao.registrarEventoDeAcesso('acesso_negado_administracao', meta);
