@@ -361,7 +361,11 @@
 #   TAD21b e TAD21d) e sem a trava da linha do perfil (a linha
 #   `  perform privado.perfil_para_gravar(p_usuario);` some: a segunda
 #   conexão lê os papéis antes do commit da primeira e grava por cima, só a
-#   TAD21d).
+#   TAD21d);
+# - 89 (PEND-283): a mesma função sem a guarda da administração (a linha
+#   `  perform privado.entrar_na_administracao(p_id_correlacao);` some):
+#   quem não administra recebe o 40001 e aprende os papéis de alguém, só a
+#   TAD21c.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1361,7 +1365,7 @@ prova77() {
     && grep -q '^    where p.id = (select auth.uid()) and p.anonimizado_em is null$' "$arquivo"
 }
 
-# Triagem das pendências do segundo fator e dos papéis (Provas 85 a 88).
+# Triagem das pendências do segundo fator e dos papéis (Provas 85 a 89).
 # 85 (PEND-151, N7 da reconferência da 0.18.2): a recusa do desbloqueio da
 # própria conta trocada por um if falso nas quatro cópias de
 # public.desbloquear_segundo_fator_usuario (as mesmas da Prova 38).
@@ -1394,6 +1398,16 @@ prova88() {
   local arquivo="$1/$PAPEIS_CONFERIDOS"
   sed -i '/^  perform privado.perfil_para_gravar(p_usuario);$/d' "$arquivo"
   ! grep -q '^  perform privado.perfil_para_gravar' "$arquivo" && grep -q '^  if v_atuais is distinct from v_esperados then$' "$arquivo"
+}
+# 89 (PEND-283): sem a guarda da administração antes da comparação, quem não
+# administra recebe o 40001 e aprende os papéis de alguém; a trava e a
+# comparação ficam.
+prova89() {
+  local arquivo="$1/$PAPEIS_CONFERIDOS"
+  sed -i '/^  perform privado.entrar_na_administracao(p_id_correlacao);$/d' "$arquivo"
+  ! grep -q '^  perform privado.entrar_na_administracao' "$arquivo" \
+    && grep -q '^  perform privado.perfil_para_gravar(p_usuario);$' "$arquivo" \
+    && grep -q '^  if v_atuais is distinct from v_esperados then$' "$arquivo"
 }
 
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
@@ -1458,3 +1472,4 @@ provar_sem 85 "sem a recusa do desbloqueio da própria conta" "ENT05d" prova85
 provar_sem 86 "sem o aviso à administração no teto do dia" "AVS07a AVS07b AVS07c" prova86
 provar_sem 87 "sem a comparação dos papéis esperados" "TAD21b TAD21d" prova87
 provar_sem 88 "sem a trava da troca de papéis conferida" "TAD21d" prova88
+provar_sem 89 "sem a guarda da administração na troca de papéis conferida" "TAD21c" prova89

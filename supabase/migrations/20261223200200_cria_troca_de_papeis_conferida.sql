@@ -25,8 +25,9 @@
 -- trava, e a segunda vê os papéis da primeira e recusa (TAD21, por duas
 -- conexões de verdade pelo dblink).
 --
--- Linhas de forma fixa: a comparação (a Prova 87 a troca por um if falso)
--- e a trava (a Prova 88 a tira). Este cabeçalho não as repete.
+-- Linhas de forma fixa: a comparação (a Prova 87 a troca por um if falso),
+-- a trava (a Prova 88 a tira) e a guarda da administração (a Prova 89 a
+-- tira). Este cabeçalho não as repete.
 -- R10: função nova; definir_papeis_usuario continua com a mesma assinatura
 -- e a mesma resposta, para o código da versão anterior. Idempotente.
 -- ---------------------------------------------------------------------

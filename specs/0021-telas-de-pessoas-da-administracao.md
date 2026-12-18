@@ -234,6 +234,7 @@ Levantamento feito na ponta `75f3d20`: para cada função, a última definição
 | `concluir_definicao_de_senha` | 20261218100500 | `perfis` | não: a própria conta, pelo link |
 | `convidar_usuario` | 20261211100100 | `convites_usuario` | sim, com papel privilegiado |
 | `definir_papeis_usuario` | 20261217101300 | `papeis_usuario`, `perfis` | sim, com papel privilegiado |
+| `definir_papeis_usuario_conferidos` (emenda da PEND-283) | 20261223200200 | nada direto: confere e delega a `definir_papeis_usuario` | sim, pela delegação (a reautenticação é a da função delegada) |
 | `desativar_usuario` | 20261216100200 | `perfis`, `pendencias_contas` | sim, com a pessoa privilegiada |
 | `encerrar_sessoes_usuario` | 20261211100100 | `perfis` (o corte de sessões) | não: só corta sessões |
 | `importar_usuarios` | 20261212100000 | `convites_usuario`, `perfis` | sim, com linha privilegiada |
@@ -637,7 +638,7 @@ P-300 a P-338, PEND-270 a PEND-284 e PEND-291 a PEND-298 já estão registradas 
 
 ## Emenda da PEND-283 (trava dos papéis no banco)
 
-A P-318 aceitava a janela entre a releitura dos papéis na Server Action (RF-D12, passo 2) e a gravação: duas pessoas com a mesma ficha aberta podiam, cada uma, passar pela releitura antes da gravação da outra, e a segunda gravava por cima da primeira sem ver o conflito. A emenda fecha a janela no banco, sem mudar tela nem texto.
+A P-318 aceitava a janela entre a releitura dos papéis na Server Action (RF-D12, passo 2) e a gravação: duas pessoas com a mesma ficha aberta podiam, cada uma, passar pela releitura antes da gravação da outra, e a segunda gravava por cima da primeira sem ver o conflito. A emenda fecha a janela no banco, sem mudar tela nem texto, entre as gravações pela ficha e por `definir_papeis_usuario` (as duas travam a linha do perfil; os outros inserts em `papeis_usuario` só rodam para o perfil recém-criado pelo aceite do convite).
 
 - **RF-D12a** A ficha grava os papéis por `public.definir_papeis_usuario_conferidos(p_usuario, p_papeis_esperados, p_papeis, p_confirmacao, p_id_correlacao)` (migração `20261223200200`), com `p_papeis_esperados = papeisCarregados`. A função, na ordem: (1) a guarda da administração (`privado.entrar_na_administracao`: sessão, perfil ativo, MFA e papel; `42501`), antes de qualquer leitura dos papéis, para o conflito não dizer a quem não administra quais são os papéis de alguém; (2) a trava da linha do perfil (`privado.perfil_para_gravar`, a mesma de `definir_papeis_usuario`; `P0002`); (3) os papéis atuais, lidos depois da trava, contra os esperados, os dois sem `solicitante` e sem repetição: diferentes, `40001` (o `conflito_de_versao` de `traducoesPadrao`, com a mensagem do passo 2) e nada é gravado; esperados nulos, `22023`; (4) delega a `public.definir_papeis_usuario`, que confere de novo a entrada, a reautenticação (RF-D20), a confirmação, grava, corta as sessões e avisa. Nenhuma guarda é copiada: as provas que tiram uma guarda da cópia vigente de `definir_papeis_usuario` (25, 30, 50 e 64) a alcançam pela delegação.
 - A releitura do passo 2 fica: ela dá o conflito antes do pedido do código (R0021-29); a do banco dá o conflito que a releitura não viu. O `40001` do banco chega como recusa da parte dos papéis (os dados, se gravaram antes, continuam gravados, com o aviso de sempre: "Os dados foram salvos. Os papéis não: ...").
@@ -647,7 +648,7 @@ A P-318 aceitava a janela entre a releitura dos papéis na Server Action (RF-D12
 | Caso | Cobre | Tipo | Onde |
 | --- | --- | --- | --- |
 | CT-D17 | A ficha manda os papéis carregados à RPC conferida (nunca à antiga); o `40001` do banco vira o conflito, com os dados já salvos ditos no aviso | Unitário | `tests/unit/administracao-telas.test.ts` |
-| CT-D18 | No banco: esperados iguais gravam (TAD21a); esperados velhos recusam com `40001` sem gravar (TAD21b); quem não administra recebe `42501`, nunca `40001`, e esperados nulos `22023` (TAD21c); duas gravações da mesma ficha por duas conexões de verdade pelo `dblink`, a segunda espera a trava e recusa (TAD21d). Prova 87 (sem a comparação: TAD21b e TAD21d) e Prova 88 (sem a trava: TAD21d) | Ensaio do banco | `qa/banco/administracao-telas.sql`, `qa/banco/provar-regressao.sh` |
+| CT-D18 | No banco: esperados iguais gravam (TAD21a); esperados velhos recusam com `40001` sem gravar (TAD21b); quem não administra recebe `42501`, nunca `40001`, e esperados nulos `22023` (TAD21c); duas gravações da mesma ficha por duas conexões de verdade pelo `dblink`, a segunda espera a trava e recusa (TAD21d). Prova 87 (sem a comparação: TAD21b e TAD21d), Prova 88 (sem a trava: TAD21d) e Prova 89 (sem a guarda da administração antes da comparação: TAD21c) | Ensaio do banco | `qa/banco/administracao-telas.sql`, `qa/banco/provar-regressao.sh` |
 
 Premissa proposta (o registro fica com o controle): **P-318 revista**: "Salvar alterações" leva os papéis e o e-mail carregados e recusa com conflito se mudaram, na ação (antes do código) e no banco (sob a trava da linha do perfil); cada RPC só roda se a parte mudou. A PEND-283 fica resolvida por esta emenda.
 

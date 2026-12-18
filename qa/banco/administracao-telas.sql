@@ -1402,7 +1402,8 @@ select teste.ok('TAD20e a conta inativa e a sessão anterior ao corte não leem;
 --     1, recusa com 40001; ficam os papéis da 1.
 -- A Prova 87 troca a comparação por um if falso (TAD21b e TAD21d); a 88
 -- tira a trava da função nova, e a 2 lê os papéis antes do commit da 1,
--- passa na comparação e grava por cima (TAD21d).
+-- passa na comparação e grava por cima (TAD21d); a 89 tira a guarda da
+-- administração, e o agente recebe o 40001 (TAD21c).
 \set t21adm 'c2100000-0000-0000-0000-000000000060'
 \set t21a   'c2100000-0000-0000-0000-000000000061'
 \set t21d   'c2100000-0000-0000-0000-000000000062'

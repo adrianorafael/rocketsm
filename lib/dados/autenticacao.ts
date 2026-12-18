@@ -513,7 +513,8 @@ export async function registrarSegundoFatorCadastrado(cliente: ClienteAuth, idCo
  * chave `segundo_fator_dia` da sessão está cheia e grava uma vez por
  * bloqueio; nada vem de quem chama além da correlação. Desde a 0.20.3
  * (migração 20261222100200), o aviso sai com texto fixo e janela própria do
- * tipo.
+ * tipo; desde a emenda da PEND-232 (cópia vigente em 20261223200100), avisa
+ * também cada administrador ativo menos a pessoa, com tipo próprio.
  *
  * @returns true quando gravou; false quando a chave não está cheia ou o bloqueio já estava na trilha.
  * @throws FalhaDeDependencia quando o banco falha.

@@ -28,9 +28,10 @@
 --     menos a própria pessoa (PEND-232), com texto fixo e janela própria.
 -- A Prova 64 remove as cópias dos chamadores (20261222100100 a
 -- 20261222100400) e espera as AVS01 a AVS04, a AVS05c (os chamadores
--- antigos voltam) e a PRV09i; a 65 lê a janela de fila_envios.criado_em
--- (AVS04a, AVS06a e AVS06b); a 66 tira a janela (AVS06a, AVS06b, LIM17a,
--- LIM17b e ENT06c); as 36 e 48 também trazem de volta um chamador antigo
+-- antigos voltam) e a PRV09i (desde a emenda da PEND-232, também as AVS07,
+-- porque remove também 20261223200100); a 65 lê a janela de
+-- fila_envios.criado_em (AVS04a, AVS06a e AVS06b); a 66 tira a janela
+-- (AVS06a, AVS06b, AVS07a, AVS07b, LIM17a, LIM17b e ENT06c); as 36 e 48 também trazem de volta um chamador antigo
 -- (AVS05c); a 25, sem a isenção, faz a AVS06d nascer retida; a 70 decide a vez antes de gravar a janela, em dois comandos
 -- (a sabotagem C da revisão da 0.20.3: AVS06a e AVS06b); a 71 cria uma
 -- função nova que chama a função antiga do aviso (AVS05c), a 74 a mesma com
@@ -508,7 +509,8 @@ select teste.ok('AVS06d tipos diferentes ao mesmo tempo: a segunda não espera e
 -- pessoa e tipo; a própria pessoa bloqueada nunca recebe o aviso da
 -- administração sobre si. Os dois bloqueios de alvo são os do começo do
 -- arquivo (AVS01a e AVS02a); o de adm2 é daqui. A Prova 86 tira a chamada
--- e espera exatamente as AVS07; a 64 e a 37 também as derrubam.
+-- e espera exatamente as AVS07; a 64 (remove a cópia do teto) também as
+-- derruba, e a 66 (sem janela), a AVS07a e a AVS07b.
 -- ---------------------------------------------------------------------
 create function pg_temp.adm_emails(p_dest uuid, p_afetado uuid) returns text language sql as $$
   select coalesce(string_agg(f.estado || coalesce(':' || f.motivo_supressao, ''), ',' order by f.id), '')
