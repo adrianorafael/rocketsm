@@ -295,7 +295,8 @@
 # (AVS06a e AVS06b). A guarda `privado.usuario_ativo()` de
 # public.ler_modo_de_cadastro (R0203-02) não tem prova própria: ela repete a
 # que privado.tem_papel já aplica (por privado.papeis_atuais), e sem a linha
-# a TAD20e continua passando; quem a prova é a 13.
+# a TAD20e continua passando; quem a prova é a 13 (o corte de sessões) e,
+# desde a PEND-349, a 77 (a conta ativa em privado.usuario_ativo).
 # Revisão da 0.20.4 (docs/09-seguranca/revisao-0.20.4.md, PEND-335,
 # PEND-337 e PEND-338):
 # - 72 (R0204-03): numa cópia de scripts/provisionar/conferir-instalacao.ts,
@@ -313,6 +314,26 @@
 # A PRV11a confere desde a PEND-338 que quem bloqueia a segunda conexão é a
 # primeira (pg_blocking_pids e o pid guardado); as Provas 40 e 49 continuam
 # com o mesmo conjunto.
+# Revisão da 0.20.7 (docs/09-seguranca/revisao-0.20.7.md, PEND-349 e,
+# opcional, PEND-331):
+# - 74 e 75 (R0207-06, a sabotagem S7): a chamadora da Prova 71 numa
+#   migração a mais com corpo begin atomic (prosrc vazio; achada pela
+#   dependência em pg_depend e pelo texto de pg_get_functiondef) e com o
+#   schema e o nome entre aspas ("privado"."avisar_seguranca_da_conta"(,
+#   achada pelo texto): falha só a AVS05c em cada uma. Provas separadas, uma
+#   forma por prova, para que cada forma derrube a AVS05c sozinha;
+# - 76 (R0207-07): uma migração a mais concede EXECUTE de
+#   privado.ip_reservado(inet), security invoker de fora da lista, a
+#   authenticated: falha só a PRV12e, a lista fechada das 13 invoker de
+#   privado executáveis pela sessão;
+# - 77 (a sabotagem S6, PEND-331): privado.usuario_ativo sem `p.ativo` na
+#   cópia vigente (20261211100200): a conta desativada continua ativa para
+#   a RLS e as RPCs, e falham exatamente AUT12, AUT13, TAD20e e a m6 da
+#   bateria (a linha `    where p.id = (select auth.uid()) and p.ativo and
+#   p.anonimizado_em is null` precisa continuar com essa forma).
+# Desde a PEND-349 as AVS06 conferem a espera como a PRV11a (trava de linha
+# e o pid da conexão 1 em pg_blocking_pids da 2), e a AVS06d exige nenhuma
+# espera de trava; as Provas 25, 65, 66 e 70 continuam com o mesmo conjunto.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1241,6 +1262,49 @@ SQL
   [ -f "$1/29991231235959_sabotagem_cortar_sessoes_para_a_sessao.sql" ]
 }
 
+# Revisão da 0.20.7 (docs/09-seguranca/revisao-0.20.7.md, PEND-349): as
+# duas chamadoras da sabotagem S7, cada uma numa migração a mais, depois de
+# todas (Provas 74 e 75); uma invoker de privado de fora da lista concedida
+# à sessão (Prova 76); e privado.usuario_ativo sem a conta ativa (Prova 77,
+# a sabotagem S6, PEND-331), pela linha da cópia vigente em 20261211100200.
+prova74() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_begin_atomic.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language sql security definer set search_path = ''
+begin atomic
+  select privado.avisar_seguranca_da_conta(p_afetado, array[p_afetado], 'título', 'texto');
+end;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  grep -q '^begin atomic$' "$1/29991231235959_sabotagem_chama_aviso_antigo_begin_atomic.sql"
+}
+prova75() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_entre_aspas.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  return "privado"."avisar_seguranca_da_conta"(p_afetado, array[p_afetado], 'título', 'texto');
+end;
+$$;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  grep -q '"privado"."avisar_seguranca_da_conta"(' "$1/29991231235959_sabotagem_chama_aviso_antigo_entre_aspas.sql"
+}
+prova76() {
+  cat >"$1/29991231235959_sabotagem_invoker_para_a_sessao.sql" <<'SQL'
+grant execute on function privado.ip_reservado(inet) to authenticated;
+SQL
+  [ -f "$1/29991231235959_sabotagem_invoker_para_a_sessao.sql" ]
+}
+CORTE_DE_SESSOES="20261211100200_corta_sessoes_encerradas.sql"
+prova77() {
+  local arquivo="$1/$CORTE_DE_SESSOES"
+  sed -i 's/^    where p.id = (select auth.uid()) and p.ativo and p.anonimizado_em is null$/    where p.id = (select auth.uid()) and p.anonimizado_em is null/' "$arquivo"
+  ! grep -q 'and p.ativo and' "$arquivo" \
+    && grep -q '^    where p.id = (select auth.uid()) and p.anonimizado_em is null$' "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1294,3 +1358,7 @@ provar_sem 70 "com a vez do aviso decidida antes de gravar a janela" "AVS06a AVS
 provar_sem 71 "com uma função nova que chama o aviso antigo" "AVS05c" prova71
 provar_sem 72 "com a leitura sob RLS por bool_and" "PRV13e PRV13f" prova72
 provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" prova73
+provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
+provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
+provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77

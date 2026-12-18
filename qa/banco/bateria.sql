@@ -457,6 +457,7 @@ select teste.ok('m5 agente em aal2 ve os seus', (select count(*) from public.tar
 reset role;
 update public.instalacao set mfa_obrigatorio_papeis = '{}';
 update public.perfis set ativo = false where id = :'igor';
+-- A Prova 77 (sem `p.ativo` em privado.usuario_ativo) derruba a m6.
 select teste.como(:'igor'); set role authenticated;
 select teste.ok('m6 desativado com JWT valido nao ve nada', (select count(*) from public.tarefas) = 0);
 reset role;
