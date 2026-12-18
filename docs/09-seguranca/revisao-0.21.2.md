@@ -40,7 +40,7 @@ Fora disso:
 | Alta | 0 |
 | Média | 1 (R0212-01) |
 | Baixa | 0 |
-| Informativa | 5 (R0212-02 a R0212-06) |
+| Informativa | 6 (R0212-02 a R0212-07) |
 
 ### 1.1 Situação dos achados da 0.21.0
 
@@ -122,7 +122,7 @@ Por que média e não alta: pede uma conta de administrador já em aal2 e com o 
   - o invólucro `public.anonimizar_titular` e a etapa de retenção. `privado.anonimizar_titular` não pode ser recriada (Prova 14), então a trava vai em quem a chama.
 - A mesma trava, de novo, em `privado.conferir_ultimo_administrador`, antes da contagem, como rede para o dono e os jobs. A trava consultiva de transação é reentrante na mesma sessão. Em READ COMMITTED, a contagem seguinte, num comando novo da função `plpgsql`, tem instantâneo novo e vê o que a outra gravou.
 
-Protótipo executado no clone, só no gatilho, com `pg_advisory_xact_lock(21099, 1)` antes da contagem: as linhas 1, 2 e 7 ficaram com 1 administrador, e a segunda chamada recebeu `último administrador ativo`. Ressalva, não executada: a trava só no gatilho pode fechar ciclo com `anonimizar_titular` de um administrador. Essa função segura `for update` no titular e chega ao gatilho ao apagar os papéis. Uma troca de papéis que já tenha a trava consultiva e avise o titular espera esse `for update`. Por isso a trava vai no começo das RPCs, sempre na mesma ordem. A migração nova precisa conferir quais provas removem ou trocam a migração de `conferir_ultimo_administrador` (regra do `AGENTS.md`).
+Protótipo executado no clone, só no gatilho, com `pg_advisory_xact_lock(21099, 1)` antes da contagem: as linhas 1 a 7 ficaram todas com 1 administrador, e a segunda chamada recebeu `último administrador ativo` (as linhas 1 a 4 com o mesmo ator nas duas conexões; as 5 a 7 com os dois administradores um contra o outro). Ressalva, não executada: a trava só no gatilho pode fechar ciclo com `anonimizar_titular` de um administrador. Essa função segura `for update` no titular e chega ao gatilho ao apagar os papéis. Uma troca de papéis que já tenha a trava consultiva e avise o titular espera esse `for update`. Por isso a trava vai no começo das RPCs, sempre na mesma ordem. A migração nova precisa conferir quais provas removem ou trocam a migração de `conferir_ultimo_administrador` (regra do `AGENTS.md`).
 
 Casos propostos:
 
@@ -144,9 +144,9 @@ O CT-D19 executa a ordem "a primeira termina, a segunda chama", e a seção do d
 | P1: A1 tira o administrador de B1; A2, o de B2 | `deadlock detected` numa | as duas gravam |
 | P2: o teto de X, depois A1 troca B1 (avisa X) | não executado | as duas (`t` e os papéis) |
 | P2 inverso | não executado | as duas |
-| teto de X e teto de Y | `deadlock detected` num | os dois `t` |
+| teto de X e teto de Y | `deadlock detected` num (controle: a função vigente, com a trava prévia de cada conexão em `for update`) | os dois `t` |
 | mútuo acrescentando `coordenador` | não executado | as duas gravam |
-| `anonimizar_titular` do administrador Y por A1, com A2 trocando B1 (avisa Y) | não executado | as duas terminam; a troca espera o `for update` da anonimização e segue. Nenhuma notificação sobra para Y (conferido) |
+| `anonimizar_titular` do administrador Z por A1 (transação aberta mais 3 s), com A2 trocando B1 (avisa Z) durante a espera | não executado | as duas terminam; a troca espera cerca de 2 s pelo `for update` da anonimização e segue. Sobra uma notificação no app para o perfil já anonimizado (R0212-07) |
 
 O teto precisou de 50 linhas em `segundo_fator_dia:<id>` e de uma linha de desbloqueio na trilha, para não cair no "já registrado". O par `registrar_segundo_fator_cadastrado` × troca de papéis não foi executado: precisaria do fator no stub. Pela leitura, ela trava só a própria linha e avisa só a própria pessoa, como a tabela da emenda diz, e por isso nunca espera trava alheia.
 
@@ -173,7 +173,7 @@ Ressalva pequena: o caso aceita `consultiva` como resultado bom e sai do laço s
 - `privado.provisionar_primeiro_administrador`;
 - `privado.avisar_desbloqueio_do_segundo_fator`, sem chamador vigente.
 
-Nenhuma delas pega `for key share` em linha de outra pessoa enquanto segura a própria, salvo a anonimização. A anonimização apaga linhas que apontam para o titular e não insere linha que aponte para terceiros (lido). O par executado na seção 3.2 terminou. Não achei ciclo novo.
+Nenhuma delas pega `for key share` em linha de outra pessoa enquanto segura a própria, salvo a anonimização. A anonimização apaga linhas que apontam para o titular e não insere linha que aponte para terceiros (lido). O par executado na seção 3.2 terminou sem ciclo (com o resíduo do R0212-07, anterior). Não achei ciclo novo.
 
 ### 3.4 Cópias e R10
 
@@ -189,6 +189,10 @@ A emenda diz que duas tentativas barradas da mesma pessoa continuam em série e 
 - O RF-D12b e o cabeçalho de 20261224100000 põem `privado.janelas_de_aviso` entre as tabelas cuja chave estrangeira pega `for key share` em `perfis`. Ela não tem chave estrangeira nenhuma (só a chave primária, conferido em `pg_constraint`).
 - A P-344 ("`for update` só onde a função muda a chave ou apaga a linha") precisa da ressalva do R0212-01: invariante entre linhas diferentes de `perfis` tem trava própria.
 
+### 3.7 R0212-07 (informativa, anterior à 0.21.2): aviso que sobra para o perfil anonimizado
+
+Executado no banco clonado: A1 anonimiza o administrador Z (`public.anonimizar_titular`, transação aberta por mais 3 s). Durante a espera, A2 troca os papéis de B1, o que avisa os administradores ativos, Z incluído. A troca espera o `for update` da anonimização e, depois do `commit` dela, grava uma linha em `public.notificacoes_app` para Z, já anonimizado e inativo. A lista de destinatários saiu do instantâneo anterior à espera. Nenhuma linha em `fila_envios` (conferido). O texto do aviso traz o e-mail de B1, não dado de Z. Não depende do modo da trava de `perfil_para_gravar`: a espera é pelo `for update` da anonimização. **Proposta, opcional:** `avisar_seguranca_por_tipo` filtrar os destinatários pela linha travada (`for key share` explícito antes do insert, relendo `ativo` e `anonimizado_em`), ou a retenção apagar as notificações de perfil anonimizado.
+
 ## 4. Spec 0022: IP e limites de taxa
 
 ### 4.1 Recuperar acesso pelo IP antes do e-mail
@@ -197,7 +201,7 @@ O código conta `recuperar_ip` e, só quando cabe, `recuperar`. Sem IP, só o e-
 
 **Abre outra forma de bloquear todos?** Não. O balde do IP já era contado em toda chamada antes da 0.21.2, e continua igual (`permitir` grava o excedente). O que mudou foi deixar de contar o e-mail quando o IP estoura: menos contagem, nunca mais. Quem divide o IP (o NAT de um escritório) continua podendo ser bloqueado por um vizinho por uma hora, como antes.
 
-**R0212-06 (informativa): o resíduo por vários IPs.** Um IP enche o balde do e-mail de 6 contas por hora: são 20 por IP e 3 por e-mail, conferido pelo CT-J11, em que só 20 e-mails são contados. O IPv6 conta pelo /64. Quem tem um /56 tem 256 desses, e um /48, 65.536. Pelos tetos, um /56 bloqueia a recuperação de até 1.536 contas por hora. É preciso saber os e-mails, e a resposta neutra esconde o bloqueio da vítima. A correção da 0.21.2 fecha o caso de um IP, que era o pedido. **Proposta:** registrar como risco aceito, ou dar ao balde do e-mail uma saída pela própria pessoa (o link mais recente continua valendo e não se reenvia, em vez de recusar). Decisão do Product Owner.
+**R0212-06 (informativa): o resíduo por vários IPs.** Pela conta dos tetos (20 por IP e 3 por e-mail), um IP enche o balde do e-mail de 6 contas por hora. O CT-J11 confere o que sustenta a conta: só os pedidos que couberam no IP contam o e-mail. O IPv6 conta pelo /64. Quem tem um /56 tem 256 desses, e um /48, 65.536. Pelos tetos, um /56 bloqueia a recuperação de até 1.536 contas por hora. É preciso saber os e-mails, e a resposta neutra esconde o bloqueio da vítima. A correção da 0.21.2 fecha o caso de um IP, que era o pedido. **Proposta:** registrar como risco aceito, ou dar ao balde do e-mail uma saída pela própria pessoa (o link mais recente continua valendo e não se reenvia, em vez de recusar). Decisão do Product Owner.
 
 ### 4.2 A nova tentativa e o `Retry-After: 2` não deixam fugir
 
@@ -291,4 +295,5 @@ Nenhuma prova pega o R0212-01 nem o R0212-02: não há verificação que os cubr
 | PEND nova | R0212-02 | TAD22f (o teto da mesma pessoa em duas conexões: espera e uma linha de bloqueio) e uma prova que tira a trava do teto |
 | Opcional | R0212-03 | AVS05c limpando o `prosrc` com o literal `$tag$` como string e buscando o nome sozinho no texto limpo; uma prova para `$q$'$q$` e outra para `$q$--$q$` |
 | Opcional | R0212-04 | Aviso que distingue falhas recentes de vagas em voo; resposta sem a segunda tentativa para quem já foi barrado há pouco |
+| Opcional | R0212-07 | Aviso que não sobra para perfil anonimizado: destinatários relidos depois da trava, ou limpeza pela retenção |
 | Decisão do Product Owner | R0212-06 | O balde do e-mail da recuperação por vários IPs (um /56 bloqueia até 1.536 contas por hora): risco aceito ou saída pela própria pessoa |
