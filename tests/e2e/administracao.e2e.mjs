@@ -296,26 +296,66 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(/\/entrar/.test(page.url()), `${v}: "Sair do FeedSM" leva ao login`);
 }
 
-/** A sonda do 404 (RF-D01, RN-532): agente e auditora recebem o mesmo 404 da rota inexistente, com a trilha uma vez. */
-export async function sondaDoAdministracao404(supabase, a) {
+/**
+ * A sonda do 404 (RF-D01, RF-D02, RN-532; revisão R020B-01): agente e
+ * auditora recebem, na lista, no convite e na ficha, a MESMA resposta da rota
+ * inexistente: status, cabeçalhos e corpo (sem o nonce, o id de correlação e
+ * o caminho pedido, que a pessoa já conhece), comparados com a rota
+ * inexistente da raiz e com a de dentro de `/administracao`, também na
+ * requisição do RSC; no navegador, o mesmo `document.title` e o mesmo `h1`.
+ * A trilha do acesso negado sai uma vez por requisição (o proxy grava; a
+ * página não roda).
+ */
+export async function sondaDoAdministracao404(navegador, supabase, a) {
   const { APP, conferir } = a;
   supabase.reiniciar();
+  const rotas = ['/administracao/usuarios', '/administracao/usuarios/convidar', `/administracao/usuarios/${JULIANA}`];
+  const inexistentes = ['/rota-que-nao-existe', '/administracao/rota-que-nao-existe'];
+  // O caminho pedido aparece no payload (`"c":["","administracao","usuarios"]`): só ele muda entre as respostas.
+  const normalizarCorpo = (t, caminho) => t
+    .replace(/nonce="[^"]*"/g, '')
+    .replace(/\\"nonce\\":\\"[^"\\]*\\"/g, '')
+    .replace(/"nonce":"[^"]*"/g, '')
+    // A chave das fronteiras do metadata no RSC muda a cada resposta, até na mesma rota.
+    .replace(/"(\$L[0-9a-f]+)","[A-Za-z0-9_-]{20,}"/g, '"$1","K"')
+    .replace(/\\"c\\":\[[^\]]*\]/g, '"c":X')
+    .split(caminho).join('CAMINHO');
+  const variaveis = new Set(['date', 'x-feedsm-correlacao', 'content-security-policy', 'content-length', 'set-cookie', 'keep-alive', 'connection', 'transfer-encoding']);
+  const cabecalhosFixos = (r) => [...r.headers.entries()].filter(([k]) => !variaveis.has(k)).map(([k, v]) => `${k}: ${v}`).sort().join('\n');
   for (const [nome, sub] of [['agente', RAFAEL], ['auditora', PATRICIA]]) {
     const cookie = supabase.cookiePara(sub, 'aal1', 'password');
-    const pedir = (caminho) => fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}` }, redirect: 'manual' });
-    const antes = supabase.eventosDeAcesso().length;
-    const lista = await pedir('/administracao/usuarios');
-    const depois = supabase.eventosDeAcesso().length;
-    const inexistente = await pedir('/administracao/rota-que-nao-existe');
-    const ficha = await pedir(`/administracao/usuarios/${JULIANA}`);
-    const semNonce = (t) => t.replace(/nonce="[^"]*"/g, '').replace(/"nonce":"[^"]*"/g, '');
-    const corpoLista = semNonce(await lista.text());
-    const corpoInexistente = semNonce(await inexistente.text());
-    await ficha.text();
-    conferir(lista.status === 404, `404: ${nome} recebe 404 na lista (${lista.status})`);
-    conferir(ficha.status === 404, `404: ${nome} recebe 404 na ficha (${ficha.status})`);
-    conferir(inexistente.status === 404, `404: a rota inexistente dá 404 (${inexistente.status})`);
-    conferir(/Página não encontrada|não encontrada/i.test(corpoLista) && /Página não encontrada|não encontrada/i.test(corpoInexistente), `404: ${nome} vê o mesmo texto da rota inexistente`);
-    conferir(depois - antes === 1, `404: a trilha do ${nome} gravada uma vez por requisição (${depois - antes})`);
+    const pedir = async (caminho, rsc) => {
+      const r = await fetch(`${APP}${caminho}`, { headers: { cookie: `${cookie.name}=${cookie.value}`, ...(rsc ? { rsc: '1' } : {}) }, redirect: 'manual' });
+      return { status: r.status, cabecalhos: cabecalhosFixos(r), corpo: normalizarCorpo(await r.text(), caminho) };
+    };
+    for (const rsc of [false, true]) {
+      const tipo = rsc ? 'RSC' : 'HTML';
+      const [raiz, daArea] = [await pedir(inexistentes[0], rsc), await pedir(inexistentes[1], rsc)];
+      conferir(raiz.status === 404 && daArea.status === 404, `404 ${tipo}: as rotas inexistentes dão 404 (${raiz.status}, ${daArea.status})`);
+      conferir(raiz.corpo === daArea.corpo, `404 ${tipo}: a rota inexistente da administração tem o corpo da raiz (${nome})`);
+      for (const caminho of rotas) {
+        const antes = supabase.eventosDeAcesso().length;
+        const r = await pedir(caminho, rsc);
+        const depois = supabase.eventosDeAcesso().length;
+        conferir(r.status === 404, `404 ${tipo}: ${nome} recebe 404 em ${caminho} (${r.status})`);
+        conferir(r.corpo === raiz.corpo, `404 ${tipo}: ${nome} recebe em ${caminho} o corpo da rota inexistente da raiz`);
+        conferir(r.cabecalhos === daArea.cabecalhos, `404 ${tipo}: ${nome} recebe em ${caminho} os cabeçalhos da rota inexistente da administração`);
+        conferir(!r.corpo.includes('__next_error__') && !/Administração/.test(r.corpo), `404 ${tipo}: ${nome} não recebe a casca de erro nem o título da tela em ${caminho}`);
+        conferir(depois - antes === 1, `404 ${tipo}: a trilha do ${nome} gravada uma vez em ${caminho} (${depois - antes})`);
+      }
+    }
+    // No navegador: o título e o h1 da rota inexistente, nas três rotas.
+    const contexto = await navegador.newContext();
+    await contexto.addCookies([{ ...cookie, url: APP }]);
+    const page = await contexto.newPage();
+    await page.goto(`${APP}${inexistentes[0]}`, { waitUntil: 'load' });
+    const tituloDaRaiz = await page.title();
+    for (const caminho of rotas) {
+      await page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+      await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).waitFor({ timeout: 5000 }).catch(() => {});
+      conferir(await page.title() === tituloDaRaiz, `404: ${nome} vê em ${caminho} o título da rota inexistente ("${await page.title()}")`);
+      conferir(await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).isVisible(), `404: ${nome} vê "Página não encontrada" em ${caminho}`);
+    }
+    await contexto.close();
   }
 }

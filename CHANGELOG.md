@@ -22,6 +22,15 @@ tag do Git.
 - Protótipo HTML, reconferência do G4 (PEND-097 a 099, PEND-089 e PEND-098): nada sai da própria caixa de 360 a 1440 px (aviso do editor abaixo do controle segmentado de 768 a 899 px, ações da TELA-228, texto do calendário, selo de tipo, link solto da navegação recolhida), com a medida nova em `prototipo-html/_fonte/transbordo.mjs`; Ver payload em cada cartão da TELA-245 a 360 e payload em tela cheia (P-150); fichas do `SeletorPessoa` com alvo de remover de 44 px (P-151); controle segmentado e aviso do editor de 360 como o `EditorNotaMovel`; legenda colorida, congelamento no título do dia e número da mudança como código no calendário.
 - `docs/11-design/fidelidade-fase-4.md` na terceira medida, com a medida por caixa e a TELA-245 a 360 corrigidas (PEND-087); tabela da J-04 em `docs/11-design/prototipos-e-fluxos.md` com o caminho de 360.
 
+## 0.20.1
+
+Correções da revisão das telas da 0.20.0 (`docs/09-seguranca/revisao-0.20.0-telas.md`, R020B-01 a R020B-12; PEND-309 a PEND-320). Os desvios novos estão na seção "Desvios na implementação" da spec 0021 (23 em diante).
+
+### Telas
+
+#### Corrigido
+- O 404 da administração para quem não é administrador é o mesmo da rota inexistente, no status, nos cabeçalhos, no corpo e no título, na lista, no convite e na ficha (R020B-01, RF-D02, RN-532). A causa da casca `__next_error__`: todo `notFound()` de página ou layout no Next 16.5 responde com a casca de erro e o payload do RSC da rota pedida. O `proxy.ts` passou a ler o papel só em `/administracao` e a reescrever quem não administra para um caminho que nunca casa, com a trilha `acesso_negado_administracao` (`esconderAdministracao`, `lib/seguranca/administracao.ts`); a página e as ações conferem de novo. As páginas leem o título por `generateMetadata` depois da guarda. A sonda do e2e compara status, cabeçalhos e corpo (HTML e RSC) com os da rota inexistente e o título no navegador; o e2e sobe o `next start` em `localhost` (desvio 23).
+
 ## [0.20.0] - 2026-12-17
 
 Telas de pessoas da administração (spec 0021, `specs/0021-telas-de-pessoas-da-administracao.md`, G1 aberto em 16/12/2026), em duas fases: o banco (fase A) e as telas, as Server Actions, os casos de uso e a etapa `fatores` do tique (fase B). A fase B não muda o banco; os desvios das duas estão na spec.

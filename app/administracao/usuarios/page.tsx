@@ -28,7 +28,15 @@ import { Faixa } from '@/components/ui/faixa';
 import { Migalhas } from '@/components/ui/migalhas';
 import { sessaoDaAdministracao, type SessaoDaAdministracao } from '../_sessao';
 
-export const metadata: Metadata = { title: 'Usuários | Administração | FeedSM' };
+/**
+ * O título só depois da guarda (revisão R020B-01): sem o papel, o
+ * `notFound()` sai daqui e o nome da tela nunca vai no payload. O `cache` de
+ * `sessaoDaAdministracao` evita a segunda leitura.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  await sessaoDaAdministracao();
+  return { title: 'Usuários | Administração | FeedSM' };
+}
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 

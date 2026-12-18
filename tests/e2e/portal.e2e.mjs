@@ -1030,13 +1030,17 @@ async function principal() {
     if (!process.env.E2E_SEM_BUILD) await rodar('npx', ['next', 'build']);
     // O log do servidor (inclusive os erros simulados) vai para um arquivo ao lado das capturas.
     const log = openSync(join(CAPTURAS, 'next-start.log'), 'w');
-    app = spawn('npx', ['next', 'start', '-p', String(PORTA_APP), '-H', '127.0.0.1'], { stdio: ['ignore', log, log], env: { ...process.env, ...AMBIENTE }, detached: true });
+    // `-H localhost`, não 127.0.0.1: o NextURL do proxy troca 127.0.0.1 por
+    // localhost, e com o servidor em 127.0.0.1 toda reescrita do proxy (o 404
+    // da administração, a manutenção) parecia externa ("Failed to proxy").
+    // Em produção o host do proxy é o do próprio domínio (R020B-01).
+    app = spawn('npx', ['next', 'start', '-p', String(PORTA_APP), '-H', 'localhost'], { stdio: ['ignore', log, log], env: { ...process.env, ...AMBIENTE }, detached: true });
     await esperarApp();
     const navegador = await chromium.launch();
     // Spec 0021 (CT-D10): as telas de pessoas da administração, em 1280, 360 e 320, claro e escuro.
     const auxiliares = { APP, conferir, visivel, inspecionar, escrever, focoNoTitulo };
     const administracao = async () => {
-      await sondaDoAdministracao404(supabase, auxiliares);
+      await sondaDoAdministracao404(navegador, supabase, auxiliares);
       const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdministracao(navegador, supabase, variante, auxiliares, i === 0);

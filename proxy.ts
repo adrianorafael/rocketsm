@@ -11,9 +11,16 @@
  *      volta depois de entrar (spec 0018, RF-E06);
  *   5. fora da manutenção, renova a sessão do Supabase com getClaims()
  *      (lib/supabase/proxy.ts) ANTES de montar os cabeçalhos da requisição, e
- *      copia para a resposta os cookies renovados e os cabeçalhos anti-cache.
- * O proxy não redireciona para /entrar nem lê papel: quem decide é
- * lib/sessao.ts, dentro de cada página e Server Action (spec 0003, seção 6).
+ *      copia para a resposta os cookies renovados e os cabeçalhos anti-cache;
+ *   6. em `/administracao`, com sessão de quem não administra, reescreve para
+ *      um caminho que nunca casa, com a trilha do acesso negado (spec 0021,
+ *      desvio 23; revisão R020B-01, lib/seguranca/administracao.ts): o 404
+ *      sai igual ao da rota inexistente, o que o `notFound()` da página não
+ *      consegue.
+ * O proxy não redireciona para /entrar. Fora do item 6, não lê papel: quem
+ * decide é lib/sessao.ts, dentro de cada página e Server Action (spec 0003,
+ * seção 6). O item 6 só escolhe a página do 404; a página e as ações da
+ * administração conferem o papel de novo.
  * Canonicalização de caixa continua para a primeira rota de negócio.
  *
  * ESTE ARQUIVO NÃO É BARREIRA DE AUTORIZAÇÃO: rota e Server Action conferem
@@ -31,7 +38,9 @@ import { CABECALHO_CORRELACAO, idCorrelacaoDe } from '@/lib/observabilidade/corr
 import { cabecalhoCspPara, gerarNonce, montarCsp } from '@/lib/seguranca/csp';
 import { deveServirManutencao, ESPERA_SUGERIDA_S } from '@/lib/seguranca/manutencao';
 import { CABECALHO_DO_CAMINHO, rota } from '@/lib/rotas';
-import { renovarSessaoNoProxy, type SessaoRenovada } from '@/lib/supabase/proxy';
+import { DESTINO_DO_NAO_ENCONTRADO, ehCaminhoDaAdministracao } from '@/lib/seguranca/administracao';
+import { ipDoCliente } from '@/lib/seguranca/ip';
+import { esconderAdministracao, renovarSessaoNoProxy, type SessaoRenovada } from '@/lib/supabase/proxy';
 
 const SEM_RENOVACAO: SessaoRenovada = { logado: false, cookies: [], cabecalhos: {} };
 
@@ -55,9 +64,15 @@ export async function proxy(request: NextRequest) {
   cabecalhos.set(CABECALHO_DO_CAMINHO, `${request.nextUrl.pathname}${request.nextUrl.search}`);
   cabecalhos.set(cabecalhoCsp, csp);
 
+  // Item 6: depois da renovação (o token novo vale para a leitura do papel).
+  const esconder = !emManutencao && ehCaminhoDaAdministracao(request.nextUrl.pathname)
+    && await esconderAdministracao(sessao, { idCorrelacao, ip: ipDoCliente(request.headers) });
+
   const resposta = emManutencao
     ? NextResponse.rewrite(new URL(rota('manutencao'), request.url), { status: 503, request: { headers: cabecalhos } })
-    : NextResponse.next({ request: { headers: cabecalhos } });
+    : esconder
+      ? NextResponse.rewrite(new URL(DESTINO_DO_NAO_ENCONTRADO, request.url), { request: { headers: cabecalhos } })
+      : NextResponse.next({ request: { headers: cabecalhos } });
 
   // Cookies renovados e Cache-Control/Expires/Pragma: uma resposta com o
   // cookie de sessão de uma pessoa nunca pode ser servida a outra pelo CDN.

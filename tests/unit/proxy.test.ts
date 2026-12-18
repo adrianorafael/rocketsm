@@ -12,11 +12,18 @@ vi.mock('server-only', () => ({}));
 const renovacao = vi.hoisted(() => ({
   chamadas: 0,
   resultado: { logado: false, cookies: [] as { name: string; value: string; options: Record<string, unknown> }[], cabecalhos: {} as Record<string, string> },
+  /** O que `esconderAdministracao` responde, e os caminhos em que foi chamada (R020B-01). */
+  esconder: false,
+  escondidos: [] as string[],
 }));
 vi.mock('@/lib/supabase/proxy', () => ({
   renovarSessaoNoProxy: async () => {
     renovacao.chamadas++;
     return renovacao.resultado;
+  },
+  esconderAdministracao: async (_sessao: unknown, meta: { idCorrelacao: string }) => {
+    renovacao.escondidos.push(meta.idCorrelacao);
+    return renovacao.esconder;
   },
 }));
 
@@ -122,5 +129,41 @@ describe('renovação da sessão no proxy (spec 0003: RF-A01; CT-A30)', () => {
     renovacao.chamadas = 0;
     await proxy(new NextRequest('https://seu-dominio.com.br/filas'));
     expect(renovacao.chamadas).toBe(0);
+  });
+});
+
+describe('404 da administração (spec 0021, RF-D02; revisão R020B-01)', () => {
+  test('quem não administra: reescreve para o caminho que nunca casa, sem mudar o status', async () => {
+    renovacao.esconder = true;
+    renovacao.escondidos = [];
+    const proxy = await carregarProxy('false');
+    for (const caminho of ['/administracao/usuarios', '/administracao/usuarios/convidar', '/administracao/rota-que-nao-existe']) {
+      const r = await proxy(new NextRequest(`https://seu-dominio.com.br${caminho}`));
+      expect(r.status).toBe(200);
+      expect(new URL(r.headers.get('x-middleware-rewrite')!).pathname).toBe('/_nao-encontrado');
+    }
+    expect(renovacao.escondidos).toHaveLength(3);
+  });
+
+  test('administrador e caminhos de fora: não reescreve; fora da área, nem pergunta', async () => {
+    renovacao.esconder = false;
+    renovacao.escondidos = [];
+    const proxy = await carregarProxy('false');
+    expect((await proxy(new NextRequest('https://seu-dominio.com.br/administracao/usuarios'))).headers.get('x-middleware-rewrite')).toBeNull();
+    renovacao.esconder = true;
+    for (const caminho of ['/', '/portais/ti', '/administracao-x']) {
+      expect((await proxy(new NextRequest(`https://seu-dominio.com.br${caminho}`))).headers.get('x-middleware-rewrite')).toBeNull();
+    }
+    expect(renovacao.escondidos).toHaveLength(1);
+  });
+
+  test('em manutenção, a manutenção vence (sem ler papel)', async () => {
+    renovacao.esconder = true;
+    renovacao.escondidos = [];
+    const proxy = await carregarProxy('true');
+    const r = await proxy(new NextRequest('https://seu-dominio.com.br/administracao/usuarios'));
+    expect(new URL(r.headers.get('x-middleware-rewrite')!).pathname).toBe('/manutencao');
+    expect(renovacao.escondidos).toHaveLength(0);
+    renovacao.esconder = false;
   });
 });
