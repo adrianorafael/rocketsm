@@ -116,6 +116,17 @@ describe('limitador', () => {
     await expect(falho.assentadas(regra, 'x', 30)).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
 
+  test('55P03 do banco chega à integração na cause da FalhaDeDependencia, com o código intacto (spec 0022, CT-J14)', async () => {
+    // A rota reconhece a trava ocupada pelo `code` do erro ou da `cause`
+    // (`ehTravaDoLimiteOcupada`, lib/casos-de-uso/integracoes/comum.ts).
+    const travado = (() =>
+      Promise.reject(Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }))) as unknown as import('@/lib/dados/limite').ExecutorSql;
+    const regra = { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 900 };
+    const erro = await limite.criarLimitador(travado).reservar(regra, '203.0.113.7').catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(FalhaDeDependencia);
+    expect(((erro as Error).cause as { code?: unknown }).code).toBe('55P03');
+  });
+
   test('valores vão como parâmetros, nunca no texto do SQL (CT-A27)', async () => {
     const { sql, consultas } = criarSqlFalso();
     const malicioso = "x'); drop table public.auditoria; --";

@@ -28,8 +28,8 @@ Revisão da 0.21.0 (`docs/09-seguranca/revisao-0.21.0.md`, PEND-353 a PEND-356),
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm run scan`: limpo.
-- `npm test`: 1912 testes (novos: CT-J11 em `tests/unit/autenticacao-acoes.test.ts`; CT-D19 em `tests/unit/segundo-fator-teto.test.ts`; CT-J12 a CT-J14 em `tests/unit/integracoes-api.test.ts`; CT-J08 paralelo em `tests/unit/integracoes-webhook.test.ts`; CT-J15 em `tests/unit/ip-e-limites.test.ts` e `tests/unit/rota-api-v1.test.ts`; `assentadas` em `tests/unit/limite.test.ts`).
+- `npm run lint` e `npm run typecheck`: limpos. `npm run scan`: segredos, SQL e linguagem limpos; o doc-sync aponta a versão parada (fica para o release, que sobe a versão).
+- `npm test`: 1913 testes (novos: CT-J11 em `tests/unit/autenticacao-acoes.test.ts`; CT-D19 em `tests/unit/segundo-fator-teto.test.ts`; CT-J12 a CT-J14 em `tests/unit/integracoes-api.test.ts`; CT-J08 paralelo em `tests/unit/integracoes-webhook.test.ts`; CT-J15 em `tests/unit/ip-e-limites.test.ts` e `tests/unit/rota-api-v1.test.ts`; `assentadas` e o `55P03` na `cause` em `tests/unit/limite.test.ts`).
 - `npm run db:ensaio`: 2492 verificações, 0 falha (novas: TAD22a a TAD22e e CNV10e; a AVS05c com dois controles a mais).
 - `E2E_SO_ADMINISTRACAO=1 NODE_PATH=... npm run test:e2e`: 717 verificações, 0 falha.
 - `npm run db:ensaio:regressao`: saída 0 com oitenta e nove provas (cerca de 39 min numa máquina local). Conjuntos novos: 90, TAD22a a TAD22d; 91, TAD22c a TAD22e; 92 e 93, só AVS05c. Mudaram: 64 (mais TAD22c e TAD22d) e 80 (mais CNV10e); 37 e 86 com os mesmos conjuntos.
