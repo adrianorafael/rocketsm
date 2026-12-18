@@ -247,6 +247,26 @@
 # - 63: com a carga inicial da 20261220100100 gravando a impressão inválida,
 #   mudou_em de agora e avisado_em nulo (a sabotagem I da revisão): falham
 #   TAD17a e TAD17c.
+# Desde a 0.20.3 (PEND-296, PEND-263, PEND-285), as RPCs avisam por
+# privado.avisar_seguranca_por_tipo (20261222100000: texto fixo e janela por
+# destinatário, pessoa afetada e tipo em privado.janelas_de_aviso), em cópias
+# inteiras dos chamadores (20261222100100 a 20261222100400). As provas que
+# removem ou trocam a cópia anterior de um chamador fazem o mesmo na cópia
+# nova, e as verificações novas que dependem dela entram na lista:
+# - 25 e 30 removem também 20261222100300 (falham também AVS01d e AVS04a);
+# - 36 remove também 20261222100100 (falham também AVS01c e AVS02b);
+# - 37 troca a chave cheia também em 20261222100200;
+# - 38 e 50 trocam a guarda e a reautenticação também em 20261222100400, e
+#   43 e 46, as recusas do operador, também ali;
+# - 47 e 48 removem também 20261222100400 (falham também AVS01b, AVS02b,
+#   AVS03a, AVS03b e PRV09i);
+# - 64: sem as quatro cópias, os chamadores voltam às funções antigas, que
+#   leem o modelo e contam a janela por fila_envios.criado_em: falham AVS01a
+#   a AVS01d, AVS02a, AVS02b, AVS03a, AVS03b, AVS04a e PRV09i;
+# - 65: com a janela do aviso por tipo lida de fila_envios.criado_em, o
+#   reenvio adia o e-mail: falha só a AVS04a;
+# - 66: sem a janela, toda chamada manda e-mail: falham ENT06c, LIM17a e
+#   LIM17b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -860,7 +880,15 @@ prova24() { trava_sabotada "$1" "-- sem trava"; }
 # Spec 0021: a migração 3 recria definir_papeis_usuario a partir de
 # 20261217101300; as Provas 25 e 30 a removem também.
 REAUT_PAPEIS="20261220100200_exige_reautenticacao_nos_papeis.sql"
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS"; }
+# 0.20.3 (PEND-296): as cópias dos chamadores com o aviso por tipo. Cada
+# prova que remove ou troca a cópia anterior de um chamador remove ou troca
+# também a cópia daqui.
+AVISO_POR_TIPO="20261222100000_cria_aviso_de_seguranca_por_tipo.sql"
+AVISO_CADASTRO="20261222100100_avisa_cadastro_do_segundo_fator_por_tipo.sql"
+AVISO_BLOQUEIO="20261222100200_avisa_bloqueio_do_segundo_fator_por_tipo.sql"
+AVISO_PAPEIS="20261222100300_avisa_papeis_por_tipo.sql"
+AVISO_DESBLOQUEIO="20261222100400_avisa_desbloqueio_por_tipo.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -872,7 +900,7 @@ prova28() {
     && grep -q 'feedsm_limite.esperou' "$arquivo"
 }
 prova29() { remover "$1" 20261217101200_reconfere_eventos_agrupados_no_reenvio.sql; }
-prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS"; }
+prova30() { remover "$1" 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS"; }
 
 CONVITE_AJUSTADO="20261218100200_ajusta_leitura_do_convite_e_aceite.sql"
 ACEITE_COM_LINK="20261218100600_exige_link_recente_no_aceite.sql"
@@ -899,12 +927,15 @@ prova33() {
 
 prova34() { remover "$1" 20261218100500_conclui_bootstrap_so_pela_origem_seed.sql; }
 prova35() { remover "$1" "$ACEITE_COM_LINK"; }
-prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql; }
+prova36() { remover "$1" 20261218100700_confere_fator_novo_no_registro.sql "$AVISO_CADASTRO"; }
 TETO_FATOR="20261218100800_registra_teto_e_desbloqueio_do_segundo_fator.sql"
 prova37() {
-  local arquivo="$1/$TETO_FATOR"
-  sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
-  ! grep -q 'v_total < 50' "$arquivo" && grep -q 'privado.exigir_administrador_aal2()' "$arquivo"
+  local arquivo
+  for arquivo in "$1/$TETO_FATOR" "$1/$AVISO_BLOQUEIO"; do
+    sed -i 's/^  if v_total < 50 then$/  if false then/' "$arquivo"
+    ! grep -q 'v_total < 50' "$arquivo" && grep -q '^  if false then$' "$arquivo" || return 1
+  done
+  grep -q 'privado.exigir_administrador_aal2()' "$1/$TETO_FATOR"
 }
 # 0.19.2 (PEND-251): a cópia vigente do desbloqueio pelo administrador e do
 # desbloqueio pelo operador.
@@ -915,12 +946,13 @@ DESBLOQUEIO_AVISADO="20261219100500_avisa_desbloqueio_do_segundo_fator.sql"
 REAUT_DESBLOQUEIO="20261220100400_exige_reautenticacao_no_desbloqueio.sql"
 prova38() {
   local arquivo
-  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO" "$1/$REAUT_DESBLOQUEIO"; do
+  for arquivo in "$1/$TETO_FATOR" "$1/$DESBLOQUEIO_AVISADO" "$1/$REAUT_DESBLOQUEIO" "$1/$AVISO_DESBLOQUEIO"; do
     sed -i 's/^  v_uid uuid := privado.exigir_administrador_aal2();$/  v_uid uuid := (select auth.uid());/' "$arquivo"
     ! grep -q ':= privado.exigir_administrador_aal2()' "$arquivo" || return 1
   done
   grep -q 'v_total < 50' "$1/$TETO_FATOR" && grep -q 'segundo_fator_desbloqueado_pelo_administrador' "$1/$DESBLOQUEIO_AVISADO" \
-    && grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$REAUT_DESBLOQUEIO"
+    && grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$REAUT_DESBLOQUEIO" \
+    && grep -q '^  perform privado.exigir_reautenticacao();$' "$1/$AVISO_DESBLOQUEIO"
 }
 
 PROVISIONAMENTO="20261219100000_cria_provisionamento_do_primeiro_administrador.sql"
@@ -962,18 +994,20 @@ DESBLOQUEIO_AVISO="20261219100400_avisa_desbloqueio_pelo_operador.sql"
 # administrador ativo, nas duas cópias; o resto da função fica.
 prova43() {
   sem_guarda "$1" '/^  if privado.outros_administradores(p_usuario) > 0 then$/,/^  end if;$/d' \
-    'outros_administradores(p_usuario) > 0' 'char_length(v_referencia)' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"
+    'outros_administradores(p_usuario) > 0' 'char_length(v_referencia)' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO" \
+    "$AVISO_DESBLOQUEIO"
 }
 # 0.19.1 (R0020-01, R0020-06, R0020-12).
 prova44() { remover "$1" 20261219100200_marca_conta_do_seed_pelo_servidor.sql; }
 prova45() { remover "$1" "$PROVISIONAMENTO_RC"; }
 prova46() {
   sem_guarda "$1" '/^  if not exists (select 1$/,/^  end if;$/d' \
-    'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO"
+    'só para administrador ativo' 'outros_administradores(p_usuario) > 0' "$DESBLOQUEIO_OPERADOR" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO" \
+    "$AVISO_DESBLOQUEIO"
 }
-prova47() { remover "$1" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO"; }
+prova47() { remover "$1" "$DESBLOQUEIO_AVISO" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO" "$AVISO_DESBLOQUEIO"; }
 # 0.19.2 (PEND-252, PEND-254).
-prova48() { remover "$1" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO"; }
+prova48() { remover "$1" "$DESBLOQUEIO_AVISADO" "$REAUT_DESBLOQUEIO" "$AVISO_DESBLOQUEIO"; }
 prova49() {
   sem_guarda "$1" 's/ from public.instalacao i where i.id for update;$/ from public.instalacao i where i.id;/' \
     'where i.id for update' 'outros_administradores(p_usuario) > 0' "$PROVISIONAMENTO" "$PROVISIONAMENTO_RC"
@@ -987,11 +1021,13 @@ GATILHOS_SEM_ESPERA="20261221100000_limita_espera_dos_gatilhos_do_auth.sql"
 EVENTO_DO_AVISO="20261221100100_fixa_evento_do_aviso_de_texto_fixo.sql"
 prova50() {
   local arquivo
-  for arquivo in "$REAUT_PAPEIS" "$REAUT_CONTAS" "$REAUT_DESBLOQUEIO"; do
+  for arquivo in "$REAUT_PAPEIS" "$REAUT_CONTAS" "$REAUT_DESBLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO"; do
     sed -i '/^ *perform privado.exigir_reautenticacao();$/d' "$1/$arquivo"
     ! grep -q 'perform privado.exigir_reautenticacao();' "$1/$arquivo" || return 1
   done
   grep -q 'privado.entrar_na_administracao(p_id_correlacao)' "$1/$REAUT_PAPEIS" \
+    && grep -q 'privado.entrar_na_administracao(p_id_correlacao)' "$1/$AVISO_PAPEIS" \
+    && grep -q 'privado.exigir_administrador_aal2()' "$1/$AVISO_DESBLOQUEIO" \
     && grep -q 'privado.exigir_administrador_aal2()' "$1/$REAUT_CONTAS" \
     && grep -q 'privado.entrar_na_administracao(p_id_correlacao)' "$1/$REAUT_CONTAS" \
     && grep -q 'privado.exigir_administrador_aal2()' "$1/$REAUT_DESBLOQUEIO"
@@ -1073,22 +1109,36 @@ prova63() {
     && grep -q '^do \$carga\$$' "$arquivo"
 }
 
+# 0.20.3 (PEND-296, PEND-263, PEND-285): os chamadores de volta às funções
+# antigas (Prova 64), a janela lida da fila (65) e nenhuma janela (66).
+prova64() { remover "$1" "$AVISO_CADASTRO" "$AVISO_BLOQUEIO" "$AVISO_PAPEIS" "$AVISO_DESBLOQUEIO"; }
+prova65() {
+  local arquivo="$1/$AVISO_POR_TIPO"
+  sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where not exists (select 1 from public.fila_envios g where g.canal = 'email' and g.destinatario_id = r.id and g.detalhes ->> 'pessoa_afetada' = p_afetado::text and g.detalhes ->> 'aviso' = v_tipo and g.estado not in ('suprimida', 'descartado') and g.criado_em > now() - interval '10 minutes')/" "$arquivo"
+  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where not exists (select 1 from public.fila_envios g ' "$arquivo"
+}
+prova66() {
+  local arquivo="$1/$AVISO_POR_TIPO"
+  sed -i "s/^       where j.ultimo_email_em <= now() - interval '10 minutes'$/       where true/" "$arquivo"
+  ! grep -q 'where j.ultimo_email_em <= now()' "$arquivo" && grep -q '^       where true$' "$arquivo"
+}
+
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
 provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
-provar_sem 30 "sem a janela do aviso de segurança" "LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c" prova30
+provar_sem 30 "sem a janela do aviso de segurança" "AVS01d AVS04a LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c" prova30
 provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
 provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a" prova32
 provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
 provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a" prova34
 provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
-provar_sem 36 "sem o fator novo no registro do cadastro" "ENT03e ENT03f ENT03g" prova36
+provar_sem 36 "sem o fator novo no registro do cadastro" "AVS01c AVS02b ENT03e ENT03f ENT03g" prova36
 provar_sem 37 "sem a conferência da chave cheia no teto do dia" "ENT04a" prova37
 provar_sem 38 "sem a guarda do administrador no desbloqueio" "ENT05a ENT05b ENT05c" prova38
 provar_sem 39 "sem a conferência da conta criada pelo seed" "PRV02a PRV02b PRV02h PRV02i PRV02j PRV02k" prova39
@@ -1099,8 +1149,8 @@ provar_sem 43 "sem a recusa do desbloqueio com outro administrador" "PRV09b" pro
 provar_sem 44 "com a conta do seed reconhecida pelo metadado de usuário" "PRV01e PRV02h PRV02i PRV02j PRV02k" prova44
 provar_sem 45 "sem a guarda do isolamento no provisionamento" "PRV10a PRV10b" prova45
 provar_sem 46 "sem a recusa de quem não é administrador no desbloqueio" "PRV09c" prova46
-provar_sem 47 "sem o aviso do desbloqueio pelo operador" "ENT06a ENT06b ENT06c PRV09g PRV09h TAD09b" prova47
-provar_sem 48 "sem o aviso próprio do desbloqueio" "ENT06a ENT06b ENT06c PRV09h TAD09b" prova48
+provar_sem 47 "sem o aviso do desbloqueio pelo operador" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09g PRV09h PRV09i TAD09b" prova47
+provar_sem 48 "sem o aviso próprio do desbloqueio" "AVS01b AVS02b AVS03a AVS03b ENT06a ENT06b ENT06c PRV09h PRV09i TAD09b" prova48
 provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" prova49
 provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
@@ -1116,3 +1166,6 @@ provar_sem 60 "com a janela lida da fila" "TAD14n" prova60
 provar_sem 61 "sem o lock_timeout nos gatilhos" "TAD18a TAD18b TAD18c" prova61
 provar_sem 62 "com o id_evento do aviso no fuso da conexão" "TAD19a" prova62
 provar_sem 63 "com a carga inicial sabotada" "TAD17a TAD17c" prova63
+provar_sem 64 "com os avisos de segurança pelas funções antigas" "AVS01a AVS01b AVS01c AVS01d AVS02a AVS02b AVS03a AVS03b AVS04a PRV09i" prova64
+provar_sem 65 "com a janela do aviso por tipo lida da fila" "AVS04a" prova65
+provar_sem 66 "sem a janela do aviso por tipo" "ENT06c LIM17a LIM17b" prova66

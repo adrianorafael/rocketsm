@@ -702,7 +702,8 @@ language sql as $$
          count(*) filter (where f.estado = 'suprimida' and f.motivo_supressao = 'seguranca_na_janela'),
          (select count(*) from public.notificacoes_app n
            where n.destinatario_id = f.destinatario_id and n.titulo = 'Papéis de administração alterados'
-             and n.texto like 'Os papéis de ' || (select nome from public.perfis where id = p_afetado) || ' agora são:%')
+             and (n.texto like 'Os papéis de ' || (select nome from public.perfis where id = p_afetado) || ' agora são:%'
+                  or n.texto like 'Os papéis da conta ' || (select email from public.perfis where id = p_afetado) || ' agora são:%'))
     from public.fila_envios f
    where f.canal = 'email' and f.tipo_evento = 'conta.seguranca' and f.detalhes ->> 'pessoa_afetada' = p_afetado::text
    group by f.destinatario_id;
@@ -721,10 +722,13 @@ select teste.ok('LIM17a 30 trocas de papel em seguida: cada administrador recebe
   and (select count(*) from pg_temp.seguranca(:'alvo')) > 0
   and not exists (select 1 from pg_temp.seguranca(:'alvo') s where s.pendentes <> 1 or s.suprimidas <> 29 or s.app <> 30),
   (select string_agg(pendentes || '/' || suprimidas || '/' || app, ' ') from pg_temp.seguranca(:'alvo')));
--- A janela passa (a hora de criação recua 11 minutos) e outra troca chega;
--- logo depois, a troca de outra pessoa afetada.
+-- A janela passa (a hora de criação e, desde a 0.20.3, o último e-mail em
+-- privado.janelas_de_aviso recuam 11 minutos) e outra troca chega; logo
+-- depois, a troca de outra pessoa afetada.
 update public.fila_envios set criado_em = criado_em - interval '11 minutes'
  where tipo_evento = 'conta.seguranca' and detalhes ->> 'pessoa_afetada' = :'alvo';
+update privado.janelas_de_aviso set ultimo_email_em = ultimo_email_em - interval '11 minutes'
+ where afetado_id = :'alvo';
 set role authenticated;
 select teste.como_reautenticado(:'adm');
 select public.definir_papeis_usuario(:'alvo', array['auditor'], true) is not null;

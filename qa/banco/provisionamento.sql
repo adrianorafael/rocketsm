@@ -16,6 +16,8 @@
 -- seguintes vão num bloco que desfaz (MUD13): com a guarda sabotada pelas
 -- Provas 39 a 42, só a verificação do ataque falha.
 --
+-- 0.20.3: PRV09i (o texto fixo do aviso do desbloqueio pelo operador,
+-- PEND-296; Provas 47, 48 e 64).
 -- 0.19.2: PRV09h (o aviso do desbloqueio pelo operador com texto e janela
 -- próprios, 20261219100500, Prova 48) e PRV11 (dois seeds ao mesmo tempo
 -- por duas conexões de verdade, pelo dblink, como o LIM14 e o ENT02;
@@ -308,8 +310,16 @@ select teste.ok('PRV09d as recusas não apagaram nenhuma tentativa',
 -- aviso do desbloqueio (PEND-252, PRV09h).
 select privado.avisar_seguranca_da_conta(:'seed', array[:'seed']::uuid[],
   'Verificação em duas etapas bloqueada hoje', 'Bloqueio do dia, na fixture.');
+-- PRV09i (0.20.3, PEND-296): o modelo aviso_conta_email neutralizado
+-- durante o desbloqueio; o e-mail sai com o texto fixo mesmo assim.
+select set_config('prv.modelo', coalesce((select jsonb_build_object('assunto', assunto, 'corpo', corpo)::text
+                                            from public.modelos_mensagem where codigo = 'aviso_conta_email'), ''), false);
+update public.modelos_mensagem set assunto = 'FeedSM', corpo = 'Mensagem automática do FeedSM.' where codigo = 'aviso_conta_email';
 select set_config('prv.desbloqueio',
   privado.desbloquear_segundo_fator_pelo_operador(:'seed', ' CH-0001 ')::text, false);
+update public.modelos_mensagem set assunto = current_setting('prv.modelo')::jsonb ->> 'assunto',
+                                   corpo = current_setting('prv.modelo')::jsonb ->> 'corpo'
+ where codigo = 'aviso_conta_email' and current_setting('prv.modelo') <> '';
 select teste.ok('PRV09e único administrador: as duas chaves zeradas e a trilha como sistema com a referência',
   (current_setting('prv.desbloqueio')::jsonb ->> 'tentativas_removidas')::integer = 4
   and not exists (select 1 from public.eventos_limite where chave in ('segundo_fator:' || :'seed', 'segundo_fator_dia:' || :'seed'))
@@ -330,6 +340,11 @@ select teste.ok('PRV09h o e-mail do desbloqueio pelo operador sai logo depois do
   and (select count(*) = 1 and bool_and(f.estado = 'pendente' and f.corpo not ilike '%papéis%')
          from public.fila_envios f
         where f.destinatario_id = :'seed' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado'));
+select teste.ok('PRV09i o e-mail do desbloqueio pelo operador sai com o texto fixo, com o modelo neutralizado',
+  (select count(*) > 0 and bool_and(f.assunto = 'Verificação em duas etapas desbloqueada'
+                                     and f.corpo like 'O bloqueio da verificação em duas etapas da sua conta foi retirado pelo suporte do FeedSM%')
+     from public.fila_envios f
+    where f.destinatario_id = :'seed' and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado'));
 select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_role',
   not has_function_privilege('anon', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'privado.desbloquear_segundo_fator_pelo_operador(uuid, text)', 'execute')

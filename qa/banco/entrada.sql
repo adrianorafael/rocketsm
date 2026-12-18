@@ -275,6 +275,8 @@ select teste.ok('ENT05e o administrador em aal2 apaga as duas chaves e grava a t
   current_setting('ent.d1'));
 -- ENT06a e ENT06b: o e-mail do bloqueio (ENT04c, pendente, há menos de 10
 -- minutos) não suprime o do desbloqueio, que não fala de papéis.
+-- Desde a 0.20.3 (PEND-296), o e-mail do bloqueio leva
+-- detalhes.aviso = 'segundo_fator_bloqueado'; antes, nenhum.
 select teste.ok('ENT06a o desbloqueio pelo administrador avisa no app e por e-mail, logo depois do e-mail do bloqueio',
   exists (select 1 from public.notificacoes_app n
            where n.destinatario_id = :'presa' and n.titulo = 'Verificação em duas etapas desbloqueada')
@@ -283,7 +285,8 @@ select teste.ok('ENT06a o desbloqueio pelo administrador avisa no app e por e-ma
                  and f.detalhes ->> 'aviso' = 'segundo_fator_desbloqueado' and f.estado = 'pendente')
   and exists (select 1 from public.fila_envios f
                where f.destinatario_id = :'presa' and f.tipo_evento = 'conta.seguranca' and f.estado = 'pendente'
-                 and f.detalhes ->> 'aviso' is null and f.criado_em > now() - interval '10 minutes'));
+                 and coalesce(f.detalhes ->> 'aviso', 'segundo_fator_bloqueado') = 'segundo_fator_bloqueado'
+                 and f.criado_em > now() - interval '10 minutes'));
 select teste.ok('ENT06b o aviso do desbloqueio não cita mudanças nos papéis',
   (select count(*) > 0 and bool_and(f.corpo not ilike '%papéis%' and f.assunto not ilike '%papéis%')
      from public.fila_envios f
