@@ -49,7 +49,7 @@ Fora dos desvios: recuperar acesso conta o e-mail antes do IP. Um IP só esgota 
 
 ## 2. O que foi rodado
 
-Tudo em `80e92b6`. O `npm ci` rodou no worktree. A regressão rodou numa cópia limpa da árvore (`git archive`), e as sabotagens numa segunda cópia, com os `node_modules` do worktree por link. O e2e rodou no worktree. Nenhuma sabotagem tocou o worktree.
+Tudo em `80e92b6`; o que rodou em `82ff63f` (a 0.21.1, com a regressão de 85 provas) está na tabela da seção 7. O `npm ci` rodou no worktree. A regressão rodou numa cópia limpa da árvore (`git archive`), e as sabotagens numa segunda cópia, com os `node_modules` do worktree por link. O e2e rodou no worktree. Nenhuma sabotagem tocou o worktree.
 
 | O quê | Resultado |
 | --- | --- |
@@ -228,7 +228,9 @@ Todas numa segunda cópia da árvore (`git archive`), desfeitas depois de cada u
 
 Limpeza: o Postgres local dos experimentos rodou numa pasta `feedsm-revisor.*` em `/tmp`, porque o usuário `postgres` não entra no scratchpad. Ele foi parado e a pasta apagada. Para a seção 7.3, dois bancos do ensaio foram mantidos depois da execução (`/tmp/feedsm-qa-banco.dboEvZ` e `/tmp/feedsm-qa-banco.AVUHHl`); os dois foram parados e apagados no fim. As cópias e os logs ficaram no scratchpad da sessão, fora do repositório.
 
-## 6. Regressão e e2e
+## 6. Regressão e e2e em `80e92b6`
+
+A regressão e o e2e da administração em `82ff63f` estão na tabela da seção 7.
 
 **Regressão em `80e92b6`:** rodou inteira numa cópia limpa da árvore, junto com o ensaio, o vitest, o e2e e os ensaios das sabotagens. **80 de 80 provas pegaram o furo, saída 0, nenhum `❌`.** As provas da spec 0022 falharam exatamente nas verificações anunciadas:
 
@@ -289,7 +291,7 @@ A trava nova não muda a ordem: `definir_papeis_usuario_conferidos` trava a linh
 
 Daí os pares que fazem deadlock:
 
-- **P1:** duas trocas de papéis simultâneas, por administradores diferentes, em que cada uma mexe num administrador e avisa o administrador que a outra travou (desde que `papeis_alterados` avisa os administradores, exceto a pessoa afetada);
+- **P1:** duas trocas de papéis simultâneas, por administradores diferentes, em que cada uma mexe num administrador e avisa o administrador que a outra travou (desde que `papeis_alterados` avisa os administradores ativos, exceto quem age, e por isso também o administrador que a outra transação travou);
 - **P2, desde a 0.21.1:** `registrar_teto_do_segundo_fator` de um administrador X (trava a linha de X e avisa os outros administradores) ao mesmo tempo que outro administrador A troca os papéis de um terceiro administrador B (trava B e avisa os administradores, X incluído).
 
 O par "teto de X com alguém trocando os papéis de X" não faz deadlock: as duas travam primeiro a linha de X, e a segunda só espera.
@@ -301,9 +303,9 @@ Executado no banco do ensaio de `82ff63f`, pelas RPCs públicas reais, com `test
 | P1 | administrador `c19...01` tira o papel de administrador de `c19...03` por `definir_papeis_usuario_conferidos`, ao mesmo tempo que `c19...0b` tira o de `c19...0c` | `deadlock detected` numa das duas |
 | P2 | `registrar_teto_do_segundo_fator` de `c19...07` (com 50 linhas de `segundo_fator_dia`), ao mesmo tempo que `c19...01` tira o papel de administrador de `c19...03` | `deadlock detected` no teto; a chamada do teto sozinha, de controle, devolve `t` |
 
-Num caso mínimo com as mesmas duas travas, `for no key update` no lugar do `for update` termina nas duas sem erro (executado). O caso mútuo (A mexe em B enquanto B mexe em A) não foi executado: o aviso não vai à pessoa afetada, e a ordem das travas é a mesma; fica a verificar.
+Num caso mínimo com as mesmas duas travas (não pelas RPCs reais), `for no key update` no lugar do `for update` termina nas duas sem erro (executado). O caso mútuo (A mexe nos papéis de B enquanto B mexe nos de A) não foi executado. Pela leitura, ele também deve dar deadlock quando as duas trocas acrescentam papel: cada uma trava a linha da pessoa afetada, e o `insert` em `papeis_usuario` grava `concedido_por` = quem age, cuja chave estrangeira pega `for key share` na linha que a outra transação travou. Só tirando papéis, o aviso não vai a quem age e não há esse cruzamento. A mesma correção cobre os três casos. A classe é esta: qualquer função que segura `for update` na linha de um perfil enquanto outra transação insere linha com chave estrangeira para esse perfil (`notificacoes_app`, `papeis_usuario.concedido_por` e afins). Hoje, além das duas citadas, `perfil_para_gravar` é usada pelas outras ações de conta (desativar, reativar, redefinir o segundo fator e trocar e-mail), e `anonimizar_titular` tem o próprio `for update` em `perfis` (20261220100300).
 
-O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação de papéis responde falha e pode ser repetida. O teto é pior: `verificar-segundo-fator.ts` só registra o erro no log (`autenticacao.teto_nao_registrado`), e a trilha e os avisos do bloqueio só saem se houver outra tentativa barrada que passe pela janela curta. Sem ela, o bloqueio fica sem trilha e sem aviso, só com o log. Informativo, porque pede duas ações de administradores no mesmo instante. **Correção proposta:** `for no key update` em `privado.perfil_para_gravar` e no `perform 1 ... for update` de `registrar_teto_do_segundo_fator`. As chamadas na mesma linha continuam em série entre si, porque `for no key update` conflita com ele mesmo, e nenhuma delas muda a chave de `perfis`. Um caso com duas conexões pelo `dblink`, como a TAD21, para P1 e P2.
+O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação de papéis responde falha e pode ser repetida. O teto é pior: `verificar-segundo-fator.ts` só registra o erro no log (`autenticacao.teto_nao_registrado`), e a trilha e os avisos do bloqueio só saem se houver outra tentativa barrada que passe pela janela curta. Sem ela, o bloqueio fica sem trilha e sem aviso, só com o log. Informativo, porque pede duas ações de administradores no mesmo instante. **Correção proposta:** `for no key update` em `privado.perfil_para_gravar` (20261211100100; `definir_papeis_usuario`, na cópia vigente 20261222100300, trava pela mesma função e não tem `for update` próprio, então a delegação não volta a pegar `for update`) e no `perform 1 ... for update` de `registrar_teto_do_segundo_fator`. As chamadas na mesma linha continuam em série entre si, porque `for no key update` conflita com ele mesmo, e nenhuma delas muda a chave de `perfis`. Um caso com duas conexões pelo `dblink`, como a TAD21, para P1 e P2.
 
 ### 7.4 As emendas das specs como portão
 
@@ -321,5 +323,5 @@ O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação d
 | PEND nova | R0210c-04 | Recuperar acesso confere o IP antes de contar o e-mail, como o login; caso no CT-J02 |
 | PEND nova | R0210c-05 | CNV10e para `sessoes_encerradas_outros`; Prova 80 esperando CNV10b, CNV10c e CNV10e |
 | Opcional | R0210c-06, R0210c-07 | 55P03 da reserva da integração como 429, não como contador fora do ar; `ipDoCliente` recusando endereço com zona (`%`) |
-| PEND nova | R0210c-09 | `for no key update` em `privado.perfil_para_gravar` e na trava de `registrar_teto_do_segundo_fator`; caso com duas conexões pelo `dblink` para P1 (duas trocas de papéis, por administradores diferentes, de administradores) e P2 (o teto de um administrador com a troca de papéis de outro administrador); citar na emenda da PEND-283 enquanto não corrigir; o teto perdido por deadlock fica só no log (`autenticacao.teto_nao_registrado`) |
+| PEND nova | R0210c-09 | `for no key update` em `privado.perfil_para_gravar` e na trava de `registrar_teto_do_segundo_fator`; caso com duas conexões pelo `dblink` para P1 (duas trocas de papéis, por administradores diferentes, de administradores) e P2 (o teto de um administrador com a troca de papéis de outro administrador), mais o caso mútuo acrescentando papéis, não executado; citar na emenda da PEND-283 enquanto não corrigir; o teto perdido por deadlock fica só no log (`autenticacao.teto_nao_registrado`) |
 | Opcional | R0210c-08 | AVS05c com a limpeza numa passada só e a recusa de `U&"`; as duas formas no cabeçalho do `avisos.sql` e uma prova para cada |
