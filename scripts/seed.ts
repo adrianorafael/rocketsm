@@ -10,7 +10,12 @@
  *      igual ao host dela (spec 0020, seção 17, R0020-18); desde a seção 18
  *      (R0204-01), a URL do Postgres completa (host, porta, usuário e banco,
  *      só `sslmode` na query), nenhuma `PG*` no processo nem no arquivo, e o
- *      portão sobre a conexão que o postgres.js montaria;
+ *      portão sobre a conexão que o postgres.js montaria; desde a seção 19
+ *      (R0205-01 e R0205-02), `sslmode=verify-full` fora do banco local, a
+ *      CA de `--ca-postgres` lida e conferida antes de conectar e nenhuma
+ *      variável do Node que muda o TLS, carrega código ou muda a rede. A
+ *      conexão abre só por `abrirConexaoConferida` (R0205-04), a mesma
+ *      função do portão;
  *   1a. confere que a conexão do dono está em READ COMMITTED (0.19.2,
  *      R0020-13): fora dele, o banco recusaria o perfil só depois de o Auth
  *      criar a conta;
@@ -61,8 +66,8 @@ import { z } from 'zod';
 import { linkDeAcesso, type TipoDoLinkDeAcesso } from '../lib/dominio/link-de-acesso.ts';
 import { rota, urlAbsoluta } from '../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, OPCOES_DA_CONEXAO, portaoDoProjeto,
-  type ProjetoDoPostgres, variaveisDoPostgresNoProcesso,
+  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
+  portaoDoProjeto, type ProjetoDoPostgres, variaveisDoNodeNoProcesso, variaveisDoPostgresNoProcesso,
 } from './provisionar/ambiente.ts';
 
 const FLAGS_SIMPLES = new Set(['--referencia', '--com-exemplos', '--reenviar-convite']);
@@ -91,6 +96,8 @@ export type EntradaDoSeed = {
   supabaseUrl: string;
   secretKey: string;
   postgresUrl: string;
+  /** Os certificados de `--ca-postgres`, lidos e conferidos antes de conectar (seção 19), ou null. */
+  ca: string[] | null;
   /** Auth e Postgres do mesmo projeto, pelo ref (R0020-04), ou o host confirmado em --postgres (R0020-18). */
   projeto: ProjetoDoPostgres;
   permiteDemo: boolean;
@@ -109,19 +116,29 @@ export type EntradaDoSeed = {
  * @param execArgv - process.execArgv (os arquivos de --env-file), para
  *   recusar variável do shell que venceu o arquivo.
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
+ * @param lerCa - Leitura do arquivo de `--ca-postgres` (dublê nos testes).
  * @returns A entrada, ou a lista de problemas (sem valores).
  */
 export function conferirEntrada(
   argumentos: string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
-  lerArquivo?: (caminho: string) => string | null,
+  lerArquivo?: (caminho: string) => string | null, lerCa?: (caminho: string) => string | null,
 ): { ok: true; entrada: EntradaDoSeed } | { ok: false; problemas: string[] } {
   // R0204-01 (seção 18): nenhuma PG* do postgres.js, venha do shell ou do arquivo.
+  // R0205-02 (seção 19): nem as variáveis do Node que mudam o TLS, carregam código ou mudam a rede.
   const problemas: string[] = [
     ...divergenciasDoAmbiente(Object.keys(EsquemaDoSeed.shape), execArgv, fonte, lerArquivo),
     ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
+    ...variaveisDoNodeNoProcesso(execArgv, fonte, lerArquivo),
   ];
   const lidos = lerConfirmacao(argumentos);
   problemas.push(...lidos.problemas);
+  // R0205-01: a CA de --ca-postgres é lida e conferida antes de qualquer conexão.
+  let ca: string[] | null = null;
+  if (lidos.confirmacao.ca) {
+    const lida = lerCaDoPostgres(lidos.confirmacao.ca, lerCa);
+    if (lida.ok) ca = lida.certificados;
+    else problemas.push(lida.problema);
+  }
   const resto = lidos.outros;
   let linkEm: string | null = null;
   for (let i = 0; i < resto.length; i++) {
@@ -153,7 +170,7 @@ export function conferirEntrada(
   // para o Postgres. A recusa não mostra o esperado.
   let projeto: ProjetoDoPostgres | null = null;
   if (r.success) {
-    const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING, 'POSTGRES_URL_NON_POOLING', 'seed.env');
+    const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING, 'POSTGRES_URL_NON_POOLING', 'seed.env', { ca });
     if (portao.ok) projeto = portao.projeto;
     else problemas.push(...portao.problemas);
   } else if (lidos.confirmacao.projeto === null) {
@@ -169,6 +186,7 @@ export function conferirEntrada(
       supabaseUrl: r.data.NEXT_PUBLIC_SUPABASE_URL,
       secretKey: r.data.SUPABASE_SECRET_KEY,
       postgresUrl: r.data.POSTGRES_URL_NON_POOLING,
+      ca,
       projeto,
       permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true',
       ambiente: r.data.VERCEL_ENV ?? 'não informado',
@@ -420,10 +438,15 @@ async function principal(): Promise<number> {
     return 1;
   }
   const e = conferida.entrada;
-  const { default: postgres } = await import('postgres');
   const { createClient } = await import('@supabase/supabase-js');
-  // As mesmas opções com que o portão conferiu a conexão (R0204-01).
-  const sql = postgres(e.postgresUrl, { ...OPCOES_DA_CONEXAO, onnotice: () => undefined });
+  // Seção 19 (R0205-04): a mesma função do portão monta, confere e abre; o
+  // cliente usado é o que foi julgado.
+  const conexao = abrirConexaoConferida(e.postgresUrl, 'POSTGRES_URL_NON_POOLING', e.ca, { onnotice: () => undefined, arquivo: 'seed.env' });
+  if (!conexao.ok) {
+    console.error('Seed recusado:\n' + conexao.problemas.map((p) => `  - ${p}`).join('\n'));
+    return 1;
+  }
+  const sql = conexao.sql;
   const auth = createClient(e.supabaseUrl, e.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }).auth.admin;

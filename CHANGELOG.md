@@ -10,6 +10,25 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Provisionamento
+
+Correções da revisão da 0.20.5 (`docs/09-seguranca/revisao-0.20.5.md`, R0205-01 a R0205-07), pelo portão da seção 19 da spec 0020. Só os scripts do operador, os testes, a CI e a documentação: nenhuma migração, nenhum código do app; o banco e a versão não mudam (R10).
+
+- **TLS verificado na conexão do operador (PEND-341, R0205-01, média).** Fora do banco local (host exatamente `localhost` ou `127.0.0.1`), a URL do Postgres só passa com `sslmode=verify-full`; ausente, `disable`, `prefer`, `allow`, `require`, `verify-ca` e qualquer outro texto são recusados antes de abrir socket, e host IP fora do local também (com ele, o postgres.js não confere o nome do certificado: executado com o servidor falso). O postgres.js é aberto com `ssl` explícito (`{ rejectUnauthorized: true }`), que vence também um `NODE_TLS_REJECT_UNAUTHORIZED=0`. A CA do projeto entra por `--ca-postgres <arquivo>`, nos dois scripts, lida e conferida antes de conectar (PEM de CA, no prazo; repetida ou com conexão sem TLS, recusada). Como o Supabase emite o certificado do Postgres direto e do pooler fica **a verificar** (PEND-235): a página oficial manda baixar a CA no painel. As conexões do app (`lib/dados`) não mudam; nota "a verificar" em `docs/manutencao.md`.
+- **Variáveis do Node recusadas (PEND-342, R0205-02).** `VARIAVEIS_DO_NODE_RECUSADAS`, lista fechada da documentação do Node: as que mudam o TLS (`NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `OPENSSL_CONF`), carregam código (`NODE_OPTIONS`, `NODE_PATH`, `NODE_PRESERVE_SYMLINKS`, `NODE_REPL_EXTERNAL_MODULE`, `NODE_COMPILE_CACHE`, `NODE_COMPILE_CACHE_PORTABLE`), mudam a rede (`NODE_USE_ENV_PROXY`) ou mostram o interno do Node (`NODE_DEBUG`, `NODE_DEBUG_NATIVE`), no terminal ou no arquivo de `--env-file`, nos dois scripts. `NODE_ENV` e o `NODE` que o npm põe passam.
+- **`--papel app` com a URL do dono reprova (PEND-343, R0205-03).** A rodada `app` com o papel sem RLS reprova o item da leitura (saída 1) com texto próprio; `--papel` repetido é recusado.
+- **Uma função só abre a conexão (PEND-344, R0205-04).** `abrirConexaoConferida` monta as opções, cria o cliente uma vez e julga o `.options` desse mesmo cliente, com o `ssl` exato; o portão e os dois scripts usam ela, e os scripts não chamam `postgres(` (CT-H25 confere pela fonte). As sabotagens S14 e S15 da revisão agora são pegas.
+- **Informativos (PEND-345, R0205-05 a R0205-07).** Host com rótulo vazio recusado; conflito de ref do host direto sem diferenciar maiúsculas; `versaoComSuporte` exata (`^\d+\.\d+\.\d+$`, sem zero à esquerda); a matriz do job do Node mínimo ganha `24.24.0` e `26.15.1` (nodejs.org/dist/index.json, 2026-12-18). `--projeto`, `--postgres` e `--ca-postgres` repetidos são recusados.
+
+### Evidências (provisionamento)
+- `npm run lint`, `npm run typecheck`, `npm test` (93 arquivos, 1861 testes) e `npm run scan` limpos, no Node 22.23.5. A suíte unitária também passou (1861 de 1861) nos binários oficiais 22.18.0, 24.3.0, 24.24.0 e 26.15.1 (SHA-256 conferido com o SHASUMS256.txt de nodejs.org); o `npm ci`, o lint e o typecheck neles ficam para a CI.
+- Casos CT-H21 a CT-H26 (spec 0020, seção 19), entre eles o servidor falso local com certificado autoassinado gerado na hora (`tests/unit/provisionamento-tls.test.ts`).
+- 29 sabotagens próprias, uma por recusa nova (e as S14 e S15 da revisão): todas pegas. A TLS (`provisionamento-tls.test.ts`) rodou 30 vezes seguidas sem falha.
+- A conferência real (`env -i node --env-file`) contra o servidor falso: com `require` e `prefer`, recusa sem conectar; com `verify-full`, `DEPTH_ZERO_SELF_SIGNED_CERT` sem o StartupMessage; com `NODE_TLS_REJECT_UNAUTHORIZED=0` no arquivo, recusa pelo nome; com `--ca-postgres` do certificado, o TLS fecha.
+- Não rodados: o job da matriz na CI, `npm run db:ensaio` e o e2e (o diff não toca banco nem tela).
+
 ## [0.20.6] - 2026-12-18
 
 ### Ensaio do banco

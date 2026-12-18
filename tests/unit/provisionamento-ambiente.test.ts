@@ -12,12 +12,19 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import postgres from 'postgres';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  arquivosDeAmbiente, conexaoConfere, conexaoDoPostgresJs, conferirUrlDoPostgres, divergenciasDoAmbiente, ehPoolerDoSupabase, execucaoDireta,
+  abrirConexaoConferida, arquivosDeAmbiente, type FabricaDoPostgres, hostLocal, lerCaDoPostgres, tlsDaConexao, VARIAVEIS_DO_NODE_RECUSADAS, variaveisDoNodeNoProcesso, conexaoConfere, type ConexaoDoPostgresJs, conferirUrlDoPostgres, divergenciasDoAmbiente, ehPoolerDoSupabase, execucaoDireta,
   hostDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, projetoDaUrl, refDoPostgres, refDoSupabase,
   VARIAVEIS_DO_POSTGRES_JS, variaveisDoPostgresNoProcesso, versaoComSuporte, type DestinoDoPostgres,
 } from '@/scripts/provisionar/ambiente';
+
+/** O `.options` do cliente que `abrirConexaoConferida` devolve (null se recusou). */
+function opcoesDe(url: string): ConexaoDoPostgresJs | null {
+  const r = abrirConexaoConferida(url, 'X', null);
+  return r.ok ? (r.sql.options as unknown as ConexaoDoPostgresJs) : null;
+}
 
 /** O destino de uma URL que a conferência aceita (o teste falha se ela recusar). */
 function destino(url: string): DestinoDoPostgres {
@@ -92,8 +99,8 @@ describe('ref do projeto', () => {
     expect(refDoSupabase('https://abcdef123.supabase.co')).toBe('abcdef123');
     expect(refDoSupabase('https://servicos.empresa.invalid')).toBeNull();
     expect(refDoSupabase('não é url')).toBeNull();
-    expect(refDoPostgres(destino('postgresql://postgres:s@db.abcdef123.supabase.co:5432/postgres'))).toEqual({ ref: 'abcdef123', conflito: false }); // scan-secrets:allow (URL fictícia)
-    expect(refDoPostgres(destino('postgresql://postgres.abcdef123:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres'))).toEqual({ ref: 'abcdef123', conflito: false }); // scan-secrets:allow (URL fictícia)
+    expect(refDoPostgres(destino('postgresql://postgres:s@db.abcdef123.supabase.co:5432/postgres?sslmode=verify-full'))).toEqual({ ref: 'abcdef123', conflito: false }); // scan-secrets:allow (URL fictícia)
+    expect(refDoPostgres(destino('postgresql://postgres.abcdef123:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full'))).toEqual({ ref: 'abcdef123', conflito: false }); // scan-secrets:allow (URL fictícia)
     expect(refDoPostgres(destino('postgresql://postgres:s@127.0.0.1:54322/postgres'))).toEqual({ ref: null, conflito: false }); // scan-secrets:allow (URL fictícia)
   });
 
@@ -117,12 +124,12 @@ describe('projeto do --projeto (R0020-15)', () => {
 
 describe('portão do projeto (CT-H13, R0020-18)', () => {
   const API = 'https://refa.supabase.co';
-  const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres'; // scan-secrets:allow (URL fictícia)
-  const PROPRIO = 'postgresql://u:s@Banco.Empresa.invalid:6000/postgres'; // scan-secrets:allow (URL fictícia)
+  const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
+  const PROPRIO = 'postgresql://u:s@Banco.Empresa.invalid:6000/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
 
   test('lerConfirmacao: --projeto e --postgres normalizados; o resto passa adiante', () => {
     expect(lerConfirmacao(['--projeto', ' RefA ', '--link-em', 'x', '--postgres', 'H:1'])).toEqual({
-      confirmacao: { projeto: 'refa', postgres: 'h:1' }, outros: ['--link-em', 'x'], problemas: [],
+      confirmacao: { projeto: 'refa', postgres: 'h:1', ca: null }, outros: ['--link-em', 'x'], problemas: [],
     });
     expect(lerConfirmacao(['--postgres', '--projeto']).problemas).toEqual(['--postgres precisa do host da URL do Postgres', '--projeto precisa do ref do projeto']);
     expect(hostDoPostgres(destino(PROPRIO))).toBe('banco.empresa.invalid:6000');
@@ -193,25 +200,25 @@ describe('URL do Postgres completa (CT-H16)', () => {
 
   test('sem usuário, sem porta ou sem banco: recusa dizendo o que falta, sem valor', () => {
     // Linha 1 da tabela da revisão: URL sem usuário no pooler (o PGUSER do arquivo completaria).
-    expect(recusa('postgresql://aws-0-sa-east-1.pooler.supabase.com:6543/postgres')).toEqual([expect.stringMatching(/^X: a URL precisa trazer host, porta, usuário e banco explícitos \(falta: usuário\)/)]);
+    expect(recusa('postgresql://aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full')).toEqual([expect.stringMatching(/^X: a URL precisa trazer host, porta, usuário e banco explícitos \(falta: usuário\)/)]);
     // Linha 3: sem porta (o PGPORT do arquivo completaria).
-    expect(recusa('postgresql://postgres:s@db.refa.supabase.co/postgres')).toEqual([expect.stringMatching(/\(falta: porta\)/)]); // scan-secrets:allow (URL fictícia)
-    expect(recusa('postgresql://u:s@h:5432/')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
-    expect(recusa('postgresql://u:s@h:5432')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
-    expect(recusa('postgresql://u:s@h:5432/a/b')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
-    expect(recusa('postgresql://h/postgres')).toEqual([expect.stringMatching(/\(falta: porta, usuário\)/)]);
-    expect(recusa('postgresql://aws-0-sa-east-1.pooler.supabase.com:6543/postgres').join(' ')).not.toContain('pooler');
+    expect(recusa('postgresql://postgres:s@db.refa.supabase.co/postgres?sslmode=verify-full')).toEqual([expect.stringMatching(/\(falta: porta\)/)]); // scan-secrets:allow (URL fictícia)
+    expect(recusa('postgresql://u:s@h:5432/?sslmode=verify-full')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
+    expect(recusa('postgresql://u:s@h:5432?sslmode=verify-full')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
+    expect(recusa('postgresql://u:s@h:5432/a/b?sslmode=verify-full')).toEqual([expect.stringMatching(/\(falta: banco\)/)]); // scan-secrets:allow (URL fictícia)
+    expect(recusa('postgresql://h/postgres?sslmode=verify-full')).toEqual([expect.stringMatching(/\(falta: porta, usuário\)/)]);
+    expect(recusa('postgresql://aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full').join(' ')).not.toContain('pooler');
   });
 
   test('query fora de sslmode e fragmento: recusa (options, host, user, database e outros viram parâmetro de inicialização)', () => {
     const base = 'postgresql://postgres:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres'; // scan-secrets:allow (URL fictícia)
     // Linha 2 da tabela da revisão: options=reference=refb.
-    for (const q of ['?options=reference%3Drefb', '?host=x.invalid', '?user=postgres.refb', '?database=bbb', '?search_path=x', '?sslmode=require&application_name=x', '#qqq']) {
+    for (const q of ['?sslmode=verify-full&options=reference%3Drefb', '?host=x.invalid', '?user=postgres.refb', '?database=bbb', '?search_path=x', '?sslmode=verify-full&application_name=x', '?sslmode=verify-full#qqq']) {
       const r = recusa(base + q);
       expect(r, q).toEqual([expect.stringMatching(/^X: a URL só aceita o parâmetro sslmode na query e nenhum fragmento/)]);
       expect(r.join(' ')).not.toMatch(/refb|x\.invalid|bbb|qqq/);
     }
-    expect(conferirUrlDoPostgres(`${base}?sslmode=require`, 'X')).toMatchObject({ ok: true, destino: { sslmode: 'require', porta: 6543, banco: 'postgres' } });
+    expect(conferirUrlDoPostgres(`${base}?sslmode=verify-full`, 'X')).toMatchObject({ ok: true, destino: { sslmode: 'verify-full', porta: 6543, banco: 'postgres' } });
   });
 
   test('IPv6 literal: recusa clara, com localhost ou 127.0.0.1 (R0204-08)', () => {
@@ -219,12 +226,12 @@ describe('URL do Postgres completa (CT-H16)', () => {
       expect(recusa(url)).toEqual([expect.stringMatching(/^X: host IPv6 literal \(\[\.\.\.\]\) não é aceito; .*localhost ou 127\.0\.0\.1/)]);
     }
     // O motivo: o postgres.js instalado lê o host como "[".
-    expect(conexaoDoPostgresJs('postgresql://u:s@[::1]:5432/postgres')?.host).toEqual(['[']); // scan-secrets:allow (URL fictícia)
+    expect(postgres('postgresql://u:s@[::1]:5432/postgres').options.host).toEqual(['[']); // scan-secrets:allow (URL fictícia)
   });
 
   test('URL completa: o destino é o que a URL escreve', () => {
-    expect(destino('postgresql://postgres.refa:s%40x@aws-0-sa-east-1.pooler.supabase.com:6543/postgres')).toEqual({ // scan-secrets:allow (URL fictícia)
-      host: 'aws-0-sa-east-1.pooler.supabase.com', porta: 6543, usuario: 'postgres.refa', banco: 'postgres', sslmode: null,
+    expect(destino('postgresql://postgres.refa:s%40x@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full')).toEqual({ // scan-secrets:allow (URL fictícia)
+      host: 'aws-0-sa-east-1.pooler.supabase.com', porta: 6543, usuario: 'postgres.refa', banco: 'postgres', sslmode: 'verify-full',
     });
   });
 });
@@ -236,14 +243,14 @@ describe('ref do usuário só no pooler, multi-host e pooler compartilhado (CT-H
   const problemas = (r: ReturnType<typeof portao>) => (r.ok ? [] : r.problemas);
 
   test('postgres.refa com host qualquer não é "ref conferido": cai no --postgres', () => {
-    const evil = 'postgresql://postgres.refa:s@evil.invalid:5432/postgres'; // scan-secrets:allow (URL fictícia)
+    const evil = 'postgresql://postgres.refa:s@evil.invalid:5432/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
     expect(problemas(portao('refa', null, evil))).toEqual([expect.stringMatching(/^X ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase/)]);
     // Com o host do inventário confirmado, é host próprio, nunca "mesmo projeto".
     expect(portao('refa', 'evil.invalid:5432', evil)).toEqual({ ok: true, projeto: 'host_confirmado' });
   });
 
   test('multi-host (vírgula crua ou %2C): recusa antes de qualquer ref', () => {
-    for (const url of ['postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres', 'postgresql://postgres.refa:s@db.refa.supabase.co%2Cx.invalid:5432/postgres']) { // scan-secrets:allow (URL fictícia)
+    for (const url of ['postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres?sslmode=verify-full', 'postgresql://postgres.refa:s@db.refa.supabase.co%2Cx.invalid:5432/postgres?sslmode=verify-full']) { // scan-secrets:allow (URL fictícia)
       const r = problemas(portao('refa', null, url));
       expect(r).toContainEqual(expect.stringMatching(/^X: mais de um host \(vírgula\) não é aceito/));
       expect(r.join(' ')).not.toMatch(/refb|x\.invalid/);
@@ -252,23 +259,23 @@ describe('ref do usuário só no pooler, multi-host e pooler compartilhado (CT-H
 
   test('--postgres não confirma o pooler compartilhado, nem em maiúsculas ou com ponto final', () => {
     for (const host of ['aws-0-sa-east-1.pooler.supabase.com', 'AWS-0-sa-east-1.Pooler.Supabase.com.', 'pooler.supabase.com']) {
-      const url = `postgresql://postgres:s@${host}:6543/postgres`; // scan-secrets:allow (URL fictícia)
+      const url = `postgresql://postgres:s@${host}:6543/postgres?sslmode=verify-full`; // scan-secrets:allow (URL fictícia)
       const r = problemas(portao('refa', `${host.toLowerCase()}:6543`, url));
       expect(r, host).toEqual([expect.stringMatching(/^X usa o pooler compartilhado do Supabase, e o host dele não identifica o projeto/)]);
     }
     expect(ehPoolerDoSupabase('AWS-0-x.POOLER.supabase.com.')).toBe(true);
     expect(ehPoolerDoSupabase('pooler.supabase.com.evil.invalid')).toBe(false);
     // O ref do usuário com o host do pooler (em maiúsculas também) é o caminho certo.
-    expect(portao('refa', null, 'postgresql://postgres.refa:s@AWS-0-sa-east-1.Pooler.Supabase.com:6543/postgres')).toEqual({ ok: true, projeto: 'mesmo' }); // scan-secrets:allow (URL fictícia)
+    expect(portao('refa', null, 'postgresql://postgres.refa:s@AWS-0-sa-east-1.Pooler.Supabase.com:6543/postgres?sslmode=verify-full')).toEqual({ ok: true, projeto: 'mesmo' }); // scan-secrets:allow (URL fictícia)
   });
 
   test('Auth em domínio próprio com o Postgres no pooler: nada amarra o ref, recusa mesmo com --postgres', () => {
-    const r = portao('auth.empresa.invalid', 'aws-0-sa-east-1.pooler.supabase.com:6543', 'postgresql://postgres.refa:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres', 'https://auth.empresa.invalid'); // scan-secrets:allow (URL fictícia)
+    const r = portao('auth.empresa.invalid', 'aws-0-sa-east-1.pooler.supabase.com:6543', 'postgresql://postgres.refa:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full', 'https://auth.empresa.invalid'); // scan-secrets:allow (URL fictícia)
     expect(problemas(r)).toEqual([expect.stringMatching(/pooler compartilhado/)]);
   });
 
   test('host direto com usuário de outro ref: recusa', () => {
-    const r = portao('refa', null, 'postgresql://postgres.refb:s@db.refa.supabase.co:5432/postgres'); // scan-secrets:allow (URL fictícia)
+    const r = portao('refa', null, 'postgresql://postgres.refb:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full'); // scan-secrets:allow (URL fictícia)
     expect(problemas(r)).toEqual(['X: o usuário traz o ref de outro projeto que o host da conexão direta; confira o a.env contra o inventário da instalação']);
   });
 });
@@ -276,15 +283,16 @@ describe('ref do usuário só no pooler, multi-host e pooler compartilhado (CT-H
 // CT-H18 (R0204-01): o portão olha o que o postgres.js montaria, não só a URL.
 describe('portão sobre postgres(url).options (CT-H18)', () => {
   const API = 'https://refa.supabase.co';
-  const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres'; // scan-secrets:allow (URL fictícia)
+  const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
   afterEach(() => vi.unstubAllEnvs());
 
   test('o postgres.js monta as opções sem conectar, e a URL completa confere', () => {
-    const o = conexaoDoPostgresJs(DIRETA);
-    expect(o).toMatchObject({ host: ['db.refa.supabase.co'], port: [5432], user: 'postgres', database: 'postgres', ssl: false });
-    expect(conexaoConfere(destino(DIRETA), o)).toBe(true);
-    expect(conexaoConfere(destino(`${DIRETA}?sslmode=require`), conexaoDoPostgresJs(`${DIRETA}?sslmode=require`))).toBe(true);
-    expect(conexaoConfere(destino(`${DIRETA}?sslmode=disable`), conexaoDoPostgresJs(`${DIRETA}?sslmode=disable`))).toBe(true);
+    const o = opcoesDe(DIRETA);
+    expect(o).toMatchObject({ host: ['db.refa.supabase.co'], port: [5432], user: 'postgres', database: 'postgres', ssl: { rejectUnauthorized: true } });
+    expect(conexaoConfere(destino(DIRETA), o, { rejectUnauthorized: true })).toBe(true);
+    const LOCAL = 'postgresql://u:s@localhost:5432/postgres'; // scan-secrets:allow (URL fictícia)
+    expect(conexaoConfere(destino(LOCAL), opcoesDe(LOCAL), false)).toBe(true);
+    expect(conexaoConfere(destino(`${LOCAL}?sslmode=disable`), opcoesDe(`${LOCAL}?sslmode=disable`), false)).toBe(true);
     // Com a URL completa, PGUSER, PGPORT e PGDATABASE não mudam nada (a URL vence): a recusa delas é pelo nome.
     vi.stubEnv('PGUSER', 'postgres.refb');
     vi.stubEnv('PGPORT', '6000');
@@ -292,31 +300,46 @@ describe('portão sobre postgres(url).options (CT-H18)', () => {
   });
 
   // Linha 4 da tabela da revisão: PGSSL=disable. Aqui ela está só no process.env, fora do ambiente conferido pelo nome.
+  // Desde a seção 19, o ssl explícito vence a PGSSL (postgres.js: `k in o ? o[k]`); a PGSSL sem sslmode no banco local
+  // e a PGAPPNAME continuam pegas pelo portão.
   test('PGSSL ou PGAPPNAME que só o postgres.js vê: recusa', () => {
-    for (const [nome, valor] of [['PGSSL', 'disable'], ['PGAPPNAME', 'x']] as const) {
-      vi.stubEnv(nome, valor);
-      const r = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env');
-      expect(r.ok ? [] : r.problemas, nome).toEqual([
-        'X: o postgres.js montaria uma conexão diferente da URL (variável PG* no ambiente ou parâmetro da URL); a conexão precisa sair só da URL do a.env (docs/provisionamento.md)',
-      ]);
-      vi.unstubAllEnvs();
-    }
+    const LOCAL = 'postgresql://u:s@localhost:5432/postgres'; // scan-secrets:allow (URL fictícia)
+    vi.stubEnv('PGSSL', 'disable');
+    expect(portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env')).toEqual({ ok: true, projeto: 'mesmo' });
+    expect(opcoesDe(DIRETA)!.ssl).toEqual({ rejectUnauthorized: true });
+    vi.unstubAllEnvs();
+    vi.stubEnv('PGSSL', 'require');
+    expect(abrirConexaoConferida(LOCAL, 'X', null)).toMatchObject({ ok: true });
+    expect(opcoesDe(LOCAL)!.ssl).toBe(false);
+    vi.unstubAllEnvs();
+    vi.stubEnv('PGAPPNAME', 'x');
+    const r = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env');
+    expect(r.ok ? [] : r.problemas).toEqual([
+      'X: o postgres.js montaria uma conexão diferente da URL (variável PG* no ambiente, parâmetro da URL ou opção a mais); a conexão precisa sair só da URL do a.env (docs/provisionamento.md)',
+    ]);
+    vi.unstubAllEnvs();
   });
 
   test('parâmetro de inicialização, outro host, mais de um host ou URL que o postgres.js recusa: não confere', () => {
     const d = destino(DIRETA);
-    const certo = conexaoDoPostgresJs(DIRETA)!;
-    expect(conexaoConfere(d, { ...certo, connection: { ...certo.connection, options: 'reference=refb' } })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, connection: { ...certo.connection, user: 'postgres.refb' } })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, host: ['db.refa.supabase.co', 'x.invalid'], port: [5432, 5432] })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, user: 'postgres.refb' })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, port: [6000] })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, host: ['x.invalid'] })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, path: '/tmp/.s.PGSQL.5432' })).toBe(false);
-    expect(conexaoConfere(d, { ...certo, database: 'outro' })).toBe(false);
-    expect(conexaoConfere(d, null)).toBe(false);
+    const certo = opcoesDe(DIRETA)!;
+    const tls = { rejectUnauthorized: true } as const;
+    expect(conexaoConfere(d, certo, tls)).toBe(true);
+    expect(conexaoConfere(d, { ...certo, connection: { ...certo.connection, options: 'reference=refb' } }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, connection: { ...certo.connection, user: 'postgres.refb' } }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, host: ['db.refa.supabase.co', 'x.invalid'], port: [5432, 5432] }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, user: 'postgres.refb' }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, port: [6000] }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, host: ['x.invalid'] }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, path: '/tmp/.s.PGSQL.5432' }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, database: 'outro' }, tls)).toBe(false);
+    expect(conexaoConfere(d, { ...certo, sslnegotiation: 'direct' }, tls)).toBe(false);
+    expect(conexaoConfere(d, null, tls)).toBe(false);
     // Pelo portão, com o dublê: a recusa não ecoa nada.
-    const r = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env', () => ({ ...certo, connection: { ...certo.connection, options: 'reference=refb' } }));
+    const r = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, DIRETA, 'X', 'a.env', { fabrica: (url, o) => {
+      const c = postgres(url, o);
+      return { options: { ...c.options, connection: { ...c.options.connection, options: 'reference=refb' } }, end: () => c.end() };
+    } });
     expect(r.ok ? '' : r.problemas.join(' ')).toMatch(/^X: o postgres.js montaria uma conexão diferente da URL/);
     expect(r.ok ? '' : r.problemas.join(' ')).not.toContain('refb');
   });
@@ -324,10 +347,11 @@ describe('portão sobre postgres(url).options (CT-H18)', () => {
 
 // CT-H20 (R0204-09): o job do Node mínimo roda os dois pisos do engines.
 describe('CI do Node mínimo (CT-H20)', () => {
-  test('matriz com 22.18.0 e 24.3.0 no job node-minimo', () => {
+  // CT-H26 (R0205-07): os dois pisos, a 24 corrente e a 26.
+  test('matriz com os pisos 22.18.0 e 24.3.0, a 24 corrente e a 26 no job node-minimo (CT-H20, CT-H26)', () => {
     const ci = readFileSync(join(RAIZ, '.github', 'workflows', 'ci.yml'), 'utf8');
     const job = /\n {2}node-minimo:\n([\s\S]*?)\n {2}[a-z-]+:\n/.exec(ci)?.[1] ?? '';
-    expect(job).toContain("node: ['22.18.0', '24.3.0']");
+    expect(job).toContain("node: ['22.18.0', '24.3.0', '24.24.0', '26.15.1']");
     expect(job).toContain('node-version: ${{ matrix.node }}');
   });
 });
@@ -399,4 +423,165 @@ describe('execução direta com --env-file de verdade (CT-H05, R0020-04)', () =>
       expect(pg.stderr).not.toContain('6543');
     });
   }
+});
+
+// Seção 19 da spec 0020 (revisão da 0.20.5).
+describe('sslmode numa lista fechada (CT-H21, R0205-01)', () => {
+  const remoto = (q: string) => `postgresql://postgres:s@db.refa.supabase.co:5432/postgres${q}`; // scan-secrets:allow (URL fictícia)
+  const local = (host: string, q: string) => `postgresql://u:s@${host}:5432/postgres${q}`; // scan-secrets:allow (URL fictícia)
+  const motivo = /^X: a URL precisa de sslmode=verify-full/;
+
+  test('fora do banco local: só verify-full', () => {
+    for (const q of ['', '?sslmode=disable', '?sslmode=false', '?sslmode=prefer', '?sslmode=allow', '?sslmode=require', '?sslmode=verify-ca', '?sslmode=VERIFY-FULL', '?sslmode=qualquer', '?sslmode=']) {
+      const r = conferirUrlDoPostgres(remoto(q), 'X');
+      expect(r.ok ? [] : r.problemas, q).toEqual([expect.stringMatching(motivo)]);
+    }
+    expect(conferirUrlDoPostgres(remoto('?sslmode=verify-full&sslmode=require'), 'X')).toEqual({ ok: false, problemas: ['X: sslmode repetido na URL (docs/provisionamento.md)'] });
+    expect(conferirUrlDoPostgres(remoto('?sslmode=verify-full'), 'X')).toMatchObject({ ok: true, destino: { sslmode: 'verify-full' } });
+  });
+
+  test('no banco local (localhost e 127.0.0.1, com ponto final ou maiúsculas): nenhum, disable ou verify-full', () => {
+    for (const host of ['localhost', '127.0.0.1', 'LocalHost', 'localhost.']) {
+      for (const q of ['', '?sslmode=disable', '?sslmode=verify-full']) expect(conferirUrlDoPostgres(local(host, q), 'X').ok, `${host}${q}`).toBe(true);
+      for (const q of ['?sslmode=require', '?sslmode=prefer', '?sslmode=allow', '?sslmode=false']) {
+        const r = conferirUrlDoPostgres(local(host, q), 'X');
+        expect(r.ok ? [] : r.problemas, `${host}${q}`).toEqual([expect.stringMatching(motivo)]);
+      }
+    }
+    for (const host of ['localhost.evil.invalid', '127.0.0.2', '127.0.0.1.nip.invalid', '0.0.0.0', '2130706433']) {
+      expect(hostLocal(host), host).toBe(false);
+      expect(conferirUrlDoPostgres(local(host, ''), 'X').ok, host).toBe(false);
+    }
+  });
+
+  test('host IP fora do banco local: recusado mesmo com verify-full (o nome do certificado não seria conferido)', () => {
+    for (const host of ['10.0.0.5', '203.0.113.7']) { // scan-secrets:allow (IPs de documentação e faixa privada fictícios)
+      const r = conferirUrlDoPostgres(local(host, '?sslmode=verify-full'), 'X');
+      expect(r.ok ? [] : r.problemas, host).toEqual(['X: host IP fora do banco local não é aceito: com ele, o nome do certificado não é conferido contra o servidor; use o nome do host (docs/provisionamento.md)']);
+    }
+    expect(conferirUrlDoPostgres(local('127.0.0.1', '?sslmode=verify-full'), 'X').ok).toBe(true);
+  });
+
+  test('o TLS da conexão: objeto explícito com rejectUnauthorized e a CA; nenhum TLS só sem verify-full', () => {
+    const d = destino(remoto('?sslmode=verify-full'));
+    expect(tlsDaConexao(d, null)).toEqual({ rejectUnauthorized: true });
+    expect(tlsDaConexao(d, ['pem'])).toEqual({ rejectUnauthorized: true, ca: ['pem'] });
+    expect(tlsDaConexao(destino(local('localhost', '')), null)).toBe(false);
+    expect(abrirConexaoConferida(local('localhost', '?sslmode=disable'), 'X', ['pem'])).toEqual({ ok: false, problemas: ['--ca-postgres só vale com sslmode=verify-full na X (docs/provisionamento.md)'] });
+  });
+});
+
+describe('variáveis do Node recusadas pelo nome (CT-H23, R0205-02)', () => {
+  const ler = (c: string) => (c === 'a.env' ? VARIAVEIS_DO_NODE_RECUSADAS.map((n) => `${n}=x`).join('\n') : null);
+
+  test('cada uma, no processo ou no arquivo, com ou sem arquivo, só pelo nome', () => {
+    for (const nome of VARIAVEIS_DO_NODE_RECUSADAS) {
+      const noProcesso = variaveisDoNodeNoProcesso([], { [nome]: 'valor-secreto' });
+      expect(noProcesso, nome).toEqual([`${nome}: variável do Node que muda o TLS, carrega código ou muda a rede; tire do terminal e do arquivo e rode com env -i (docs/provisionamento.md)`]);
+      expect(variaveisDoNodeNoProcesso([], { [nome]: '' }), nome).toHaveLength(1);
+    }
+    expect(variaveisDoNodeNoProcesso(['--env-file=a.env'], {}, ler)).toHaveLength(VARIAVEIS_DO_NODE_RECUSADAS.length);
+    expect(variaveisDoNodeNoProcesso(['--env-file=a.env'], {}, ler).join(' ')).not.toContain('=x');
+  });
+
+  test('o que o Node e o npm põem, e NODE_ENV, passam: lista fechada, não prefixo', () => {
+    expect(variaveisDoNodeNoProcesso([], { NODE: '/usr/bin/node', NODE_ENV: 'production', npm_lifecycle_event: 'db:seed', INIT_CWD: '/x', PATH: '/bin', HOME: '/root' })).toEqual([]);
+  });
+
+  test('a lista é a da seção 19 da spec 0020', () => {
+    const spec = readFileSync(join(RAIZ, 'specs', '0020-provisionamento-e-primeiro-administrador.md'), 'utf8');
+    const linha = spec.split('\n').find((l) => l.startsWith('| PEND-342 (R0205-02)')) ?? '';
+    for (const nome of VARIAVEIS_DO_NODE_RECUSADAS) expect(linha, nome).toContain(`\`${nome}\``);
+    expect(VARIAVEIS_DO_NODE_RECUSADAS).toHaveLength(15);
+  });
+});
+
+describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
+  const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
+  /** A fábrica real com uma opção acrescentada depois (as sabotagens S14 e S15 da revisão). */
+  const comMais = (mais: Record<string, unknown>): FabricaDoPostgres => (url, opcoes) => postgres(url, { ...opcoes, ...mais }) as never;
+
+  test('o cliente devolvido é o julgado, com o ssl explícito e o onnotice', () => {
+    const aviso = () => undefined;
+    const r = abrirConexaoConferida(DIRETA, 'X', ['pem'], { onnotice: aviso });
+    expect(r.ok).toBe(true);
+    const o = r.ok ? (r.sql.options as unknown as Record<string, unknown>) : {};
+    expect(o.ssl).toEqual({ rejectUnauthorized: true, ca: ['pem'] });
+    expect(o.onnotice).toBe(aviso);
+    expect(o).toMatchObject({ max: 1, prepare: false, connect_timeout: 10 });
+  });
+
+  test('ssl: false, outro host, checkServerIdentity, servername ou rejectUnauthorized false acrescentados depois: recusa', () => {
+    for (const mais of [{ ssl: false }, { host: 'outro.invalid' }, { ssl: 'require' }, { ssl: { rejectUnauthorized: false } },
+      { ssl: { rejectUnauthorized: true, checkServerIdentity: () => undefined } }, { ssl: { rejectUnauthorized: true, servername: 'outro.invalid' } },
+      { ssl: { rejectUnauthorized: true, ca: ['outra'] } }, { sslnegotiation: 'direct' }, { path: '/tmp/.s.PGSQL.5432' }, { connection: { options: 'x' } }]) {
+      const r = abrirConexaoConferida(DIRETA, 'X', null, { fabrica: comMais(mais) });
+      expect(r.ok, JSON.stringify(mais)).toBe(false);
+    }
+    expect(abrirConexaoConferida(DIRETA, 'X', null, { fabrica: comMais({}) }).ok).toBe(true);
+    expect(abrirConexaoConferida(DIRETA, 'X', null, { fabrica: () => { throw new Error('x'); } })).toEqual({ ok: false, problemas: ['X: o postgres.js recusou a URL (docs/provisionamento.md)'] });
+  });
+
+  test('os dois scripts abrem só por abrirConexaoConferida: nenhum postgres( nem import de postgres', () => {
+    for (const arquivo of [['scripts', 'seed.ts'], ['scripts', 'provisionar', 'conferir-instalacao.ts']]) {
+      const fonte = readFileSync(join(RAIZ, ...arquivo), 'utf8');
+      const codigo = fonte.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      // O regex do protocolo (/^postgres(ql)?$/) não conta: só a chamada.
+      expect(codigo, arquivo.join('/')).not.toMatch(/(^|[^\w^.])postgres\s*\(/m);
+      expect(codigo, arquivo.join('/')).not.toMatch(/import\s*\(\s*['"]postgres['"]|from\s+['"]postgres['"]/);
+      expect(codigo, arquivo.join('/')).not.toContain('OPCOES_DA_CONEXAO');
+      expect(codigo.match(/abrirConexaoConferida\(/g), arquivo.join('/')).toHaveLength(1);
+    }
+  });
+});
+
+describe('host, ref e versão (CT-H26, R0205-05 a R0205-07)', () => {
+  const API = 'https://refa.supabase.co';
+
+  test('rótulo vazio no host: recusado (o pooler com dois pontos finais não escapa da regra do pooler)', () => {
+    for (const host of ['aws-0-sa-east-1.pooler.supabase.com..', 'db.refa.supabase.co..', 'db..refa.supabase.co', '.db.refa.supabase.co', 'localhost..']) {
+      const r = conferirUrlDoPostgres(`postgresql://postgres.refa:s@${host}:6543/postgres?sslmode=verify-full`, 'X'); // scan-secrets:allow (URL fictícia)
+      expect(r.ok ? [] : r.problemas, host).toEqual(['X: host com rótulo vazio (dois pontos seguidos ou ponto no começo) não é aceito (docs/provisionamento.md)']);
+    }
+    // O cenário da revisão: --postgres com um ponto final não confirma o pooler com dois.
+    const r = portaoDoProjeto({ projeto: 'refa', postgres: 'aws-0-sa-east-1.pooler.supabase.com.:6543' }, API, 'postgresql://postgres:s@aws-0-sa-east-1.pooler.supabase.com..:6543/postgres?sslmode=verify-full', 'X', 'a.env'); // scan-secrets:allow (URL fictícia)
+    expect(r.ok).toBe(false);
+    // Um ponto final só continua aceito e normalizado.
+    expect(portaoDoProjeto({ projeto: 'refa', postgres: null }, API, 'postgresql://postgres:s@db.refa.supabase.co.:5432/postgres?sslmode=verify-full', 'X', 'a.env')).toEqual({ ok: true, projeto: 'mesmo' }); // scan-secrets:allow (URL fictícia)
+  });
+
+  test('conflito do host direto sem diferenciar maiúsculas; no pooler, o ref em maiúsculas falha fechado', () => {
+    const d = (usuario: string, host = 'db.refa.supabase.co') => ({ host, porta: 5432, usuario, banco: 'postgres', sslmode: 'verify-full' });
+    expect(refDoPostgres(d('postgres.REFB'))).toEqual({ ref: 'refa', conflito: true });
+    expect(refDoPostgres(d('Postgres.refb'))).toEqual({ ref: 'refa', conflito: true });
+    expect(refDoPostgres(d('postgres.REFA'))).toEqual({ ref: 'refa', conflito: false });
+    expect(refDoPostgres(d('postgres'))).toEqual({ ref: 'refa', conflito: false });
+    const r = portaoDoProjeto({ projeto: 'refa', postgres: null }, API, 'postgresql://postgres.REFB:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full', 'X', 'a.env'); // scan-secrets:allow (URL fictícia)
+    expect(r.ok ? [] : r.problemas).toEqual(['X: o usuário traz o ref de outro projeto que o host da conexão direta; confira o a.env contra o inventário da instalação']);
+    expect(refDoPostgres(d('postgres.REFA', 'aws-0-sa-east-1.pooler.supabase.com'))).toEqual({ ref: null, conflito: false });
+  });
+
+  test('versaoComSuporte só aceita a forma exata do Node oficial', () => {
+    for (const v of ['024.3.0', '24.03.0', '0x18.3.0', '1e2.0.0', 'Infinity.0.0', ' 24.3.0', '24.3.0 ', '22.18.0.1', '24.3.0-rc.1', 'v24.3.0', '24.3', '24', '', '-24.3.0', '24.3.x']) {
+      expect(versaoComSuporte(v), JSON.stringify(v)).toBe(false);
+      expect(execucaoDireta(true, v), JSON.stringify(v)).toBe('sem_suporte');
+    }
+    for (const v of ['22.18.0', '22.23.5', '24.3.0', '24.24.0', '25.9.0', '26.15.1', '100.0.0']) expect(versaoComSuporte(v), v).toBe(true);
+  });
+});
+
+describe('lerCaDoPostgres pela leitura dublê (CT-H22)', () => {
+  test('o caminho nunca aparece na recusa', () => {
+    const r = lerCaDoPostgres('/caminho/secreto.crt', () => null);
+    expect(r).toEqual({ ok: false, problema: '--ca-postgres: o arquivo não existe ou não é um arquivo regular' });
+  });
+
+  test('lerConfirmacao: --ca-postgres sem normalizar; repetido ou sem valor, recusado (os três)', () => {
+    expect(lerConfirmacao(['--ca-postgres', '/Pasta/CA.crt']).confirmacao.ca).toBe('/Pasta/CA.crt');
+    expect(lerConfirmacao(['--ca-postgres']).problemas).toEqual(['--ca-postgres precisa do caminho do arquivo da CA']);
+    expect(lerConfirmacao(['--ca-postgres', '--projeto', 'refa']).problemas).toEqual(['--ca-postgres precisa do caminho do arquivo da CA']);
+    for (const a of ['--ca-postgres', '--projeto', '--postgres']) {
+      expect(lerConfirmacao([a, 'x', a, 'y']).problemas, a).toEqual([`${a} repetido: passe uma vez só`]);
+    }
+  });
 });

@@ -1,12 +1,13 @@
 // Seed do primeiro administrador (spec 0002: CT-B12; spec 0020: CT-H01 a CT-H05;
 // correções da 0.19.1, seção 15: R0020-01, R0020-03, R0020-04, R0020-05,
 // R0020-07, R0020-08 e R0020-09; da 0.19.2, seção 16: R0020-13, R0020-15,
-// PEND-255; seção 18: CT-H16 a CT-H19, os cenários da revisão da 0.20.4).
+// PEND-255; seção 18: CT-H16 a CT-H19, os cenários da revisão da 0.20.4;
+// seção 19: CT-H21 a CT-H23, os da revisão da 0.20.5).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   codigoDoErro, conferirCaminhoDoLink, conferirEntrada, executarSeed, mensagemDaFalha,
   type EntradaDoSeed, type EstadoDoProvisionamento, type PedidoDeLink, type PortasDoSeed,
@@ -21,7 +22,7 @@ const AMBIENTE = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://projeto.supabase.invalid',
   SUPABASE_SECRET_KEY: 'sb_secret_FICTICIA', // scan-secrets:allow (valor fictício de teste)
   NEXT_PUBLIC_SITE_URL: 'https://feedsm.exemplo.invalid',
-  POSTGRES_URL_NON_POOLING: 'postgresql://u:s@h:5432/postgres', // scan-secrets:allow (URL fictícia)
+  POSTGRES_URL_NON_POOLING: 'postgresql://u:s@h:5432/postgres?sslmode=verify-full', // scan-secrets:allow (URL fictícia)
   FEEDSM_PERMITE_DEMO: 'false',
 };
 const SITE = AMBIENTE.NEXT_PUBLIC_SITE_URL;
@@ -105,18 +106,18 @@ describe('conferirEntrada', () => {
   test('só a POSTGRES_URL_NON_POOLING, sem recuo para a POSTGRES_URL (P-286, R0020-04)', () => {
     const { POSTGRES_URL_NON_POOLING: _, ...sem } = AMBIENTE;
     void _;
-    const r = conferirEntrada([...PROJETO], { ...sem, POSTGRES_URL: 'postgresql://u:s@h:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    const r = conferirEntrada([...PROJETO], { ...sem, POSTGRES_URL: 'postgresql://u:s@h:6543/postgres?sslmode=verify-full' }); // scan-secrets:allow (URL fictícia)
     expect(r.ok ? [] : r.problemas).toContain('POSTGRES_URL_NON_POOLING: não definida');
     const d = conferirEntrada([...PROJETO], AMBIENTE);
-    expect(d.ok && d.entrada.postgresUrl.endsWith(':5432/postgres')).toBe(true);
+    expect(d.ok && d.entrada.postgresUrl.endsWith(':5432/postgres?sslmode=verify-full')).toBe(true);
   });
 
   test('Auth e Postgres de projetos diferentes: recusa antes de tudo; formato desconhecido: só com --postgres (R0020-04, R0020-18)', () => {
     const supabase = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
     const refa = ['--projeto', 'refa'];
-    const outro = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refb.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    const outro = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refb.supabase.co:5432/postgres?sslmode=verify-full' }); // scan-secrets:allow (URL fictícia)
     expect(outro.ok ? [] : outro.problemas).toEqual(['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL_NON_POOLING são de projetos diferentes do Supabase (ref diferente)']);
-    const mesmo = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
+    const mesmo = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full' }); // scan-secrets:allow (URL fictícia)
     expect(mesmo.ok && mesmo.entrada.projeto).toBe('mesmo');
     const local = conferirEntrada([...PROJETO], AMBIENTE);
     expect(local.ok && local.entrada.projeto).toBe('host_confirmado');
@@ -124,7 +125,7 @@ describe('conferirEntrada', () => {
 
   // CT-H13 (R0020-18): o --projeto amarra também a URL do Postgres.
   test('URL do Postgres fora das formas do Supabase: recusa sem --postgres, ou com outro host, sem ecoar o esperado (CT-H13)', () => {
-    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://u:s@banco.empresa.invalid:5432/postgres' }; // scan-secrets:allow (URL fictícia)
+    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://u:s@banco.empresa.invalid:5432/postgres?sslmode=verify-full' }; // scan-secrets:allow (URL fictícia)
     const sem = conferirEntrada(['--projeto', 'refa'], hospedado);
     expect(sem.ok ? [] : sem.problemas).toEqual([
       'POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase (<ref>.supabase.co; db.<ref>.supabase.co ou usuário <papel>.<ref> no pooler), e o ref não amarra o projeto: confirme o host da POSTGRES_URL_NON_POOLING pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
@@ -137,7 +138,7 @@ describe('conferirEntrada', () => {
     expect(conferirEntrada(['--projeto', 'refa', '--postgres'], hospedado).ok).toBe(false);
     // URL do Auth fora do formato (domínio próprio) e Postgres no pooler do Supabase: nada amarra o ref, e
     // --postgres não confirma o pooler compartilhado (seção 18, R0204-01); antes da seção 18, passava.
-    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
+    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=verify-full' }; // scan-secrets:allow (URL fictícia)
     expect(conferirEntrada(['--projeto', 'projeto.supabase.invalid'], propria).ok).toBe(false);
     const confirmado = conferirEntrada(['--projeto', 'projeto.supabase.invalid', '--postgres', 'aws-0-sa-east-1.pooler.supabase.com:6543'], propria);
     expect(confirmado.ok ? [] : confirmado.problemas).toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING usa o pooler compartilhado do Supabase/)]);
@@ -165,7 +166,7 @@ describe('conferirEntrada', () => {
     };
 
     test('linha 1: URL do pooler sem usuário, PGUSER e PGPASSWORD no seed.env, --postgres do pooler', () => {
-      const r = comArquivo(['--projeto', 'refa', '--postgres', `${POOLER}:6543`], { POSTGRES_URL_NON_POOLING: `postgresql://${POOLER}:6543/postgres`, PGUSER: 'postgres.refb', PGPASSWORD: 'segredo' }); // scan-secrets:allow (fixture sem segredo real)
+      const r = comArquivo(['--projeto', 'refa', '--postgres', `${POOLER}:6543`], { POSTGRES_URL_NON_POOLING: `postgresql://${POOLER}:6543/postgres?sslmode=verify-full`, PGUSER: 'postgres.refb', PGPASSWORD: 'segredo' }); // scan-secrets:allow (fixture sem segredo real)
       expect(r.map((x) => x.split(':')[0])).toEqual(['PGUSER', 'PGPASSWORD', 'POSTGRES_URL_NON_POOLING']);
       expect(r[2]).toContain('(falta: usuário)');
       expect(r.join(' ')).not.toMatch(/refb|segredo|pooler\.supabase/);
@@ -177,21 +178,21 @@ describe('conferirEntrada', () => {
     });
 
     test('linha 3: URL sem porta e PGPORT no seed.env', () => {
-      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co/postgres', PGPORT: '6000' }); // scan-secrets:allow (URL fictícia)
+      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co/postgres?sslmode=verify-full', PGPORT: '6000' }); // scan-secrets:allow (URL fictícia)
       expect(r).toEqual([expect.stringMatching(/^PGPORT: /), expect.stringMatching(/^POSTGRES_URL_NON_POOLING: .*\(falta: porta\)/)]);
     });
 
     test('linha 4: URL certa e PGSSL=disable no seed.env', () => {
-      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', PGSSL: 'disable' }); // scan-secrets:allow (URL fictícia)
+      const r = comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full', PGSSL: 'disable' }); // scan-secrets:allow (URL fictícia)
       expect(r).toEqual([expect.stringMatching(/^PGSSL: /)]);
       // Sem a PG*, a mesma URL passa com o ref conferido.
-      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' })).toEqual([]); // scan-secrets:allow (URL fictícia)
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full' })).toEqual([]); // scan-secrets:allow (URL fictícia)
     });
 
     test('R0204-02: postgres.refa com host qualquer e o multi-host', () => {
-      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@evil.invalid:5432/postgres' })) // scan-secrets:allow (URL fictícia)
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@evil.invalid:5432/postgres?sslmode=verify-full' })) // scan-secrets:allow (URL fictícia)
         .toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase/)]);
-      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres' })) // scan-secrets:allow (URL fictícia)
+      expect(comArquivo(['--projeto', 'refa'], { POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refa:s@db.refb.supabase.co,x.invalid/postgres?sslmode=verify-full' })) // scan-secrets:allow (URL fictícia)
         .toContainEqual(expect.stringMatching(/^POSTGRES_URL_NON_POOLING: mais de um host \(vírgula\)/));
     });
 
@@ -203,7 +204,7 @@ describe('conferirEntrada', () => {
   });
 
   test('variável exportada no shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
-    const arquivo = ARQUIVO.replace(/^POSTGRES_URL_NON_POOLING=.*$/m, 'POSTGRES_URL_NON_POOLING=postgresql://u:s@arquivo:5432/postgres'); // scan-secrets:allow (URL fictícia)
+    const arquivo = ARQUIVO.replace(/^POSTGRES_URL_NON_POOLING=.*$/m, 'POSTGRES_URL_NON_POOLING=postgresql://u:s@arquivo:5432/postgres?sslmode=verify-full'); // scan-secrets:allow (URL fictícia)
     const r = conferirEntrada([...PROJETO], AMBIENTE, ['--env-file=seed.env'], () => arquivo);
     expect(r.ok).toBe(false);
     if (r.ok) return;
@@ -235,7 +236,7 @@ describe('conferirEntrada', () => {
     expect(outro.ok ? [] : outro.problemas).toEqual(['--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o seed.env contra o inventário da instalação']);
     expect(outro.ok ? '' : outro.problemas.join(' ')).not.toContain('projeto.supabase.invalid');
     // Supabase hospedado: o ref, sem diferença de caixa; o host inteiro não vale.
-    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://abcd1234.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.abcd1234.supabase.co:5432/postgres' }; // scan-secrets:allow (URL fictícia)
+    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://abcd1234.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.abcd1234.supabase.co:5432/postgres?sslmode=verify-full' }; // scan-secrets:allow (URL fictícia)
     expect(conferirEntrada(['--projeto', ' ABCD1234 '], hospedado).ok).toBe(true);
     expect(conferirEntrada(['--projeto', 'abcd1234.supabase.co'], hospedado).ok).toBe(false);
     expect(conferirEntrada(['--projeto', 'efgh5678'], hospedado).ok).toBe(false);
@@ -507,6 +508,10 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
     expect(codigoDoErro(new Error('sem_link'))).toBe('sem_link');
     expect(codigoDoErro(new Error('mensagem longa com dado pessoal@exemplo'))).toBe('desconhecido');
     expect(codigoDoErro('texto')).toBe('desconhecido');
+    // Seção 19: os códigos do TLS chegam ao terminal, como diz a tabela do runbook.
+    for (const c of ['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'ERR_TLS_CERT_ALTNAME_INVALID']) {
+      expect(codigoDoErro(Object.assign(new Error('x'), { code: c }))).toBe(c);
+    }
   });
 });
 
@@ -564,5 +569,54 @@ describe('execução direta no Node (CT-H05)', () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('Seed recusado:');
     }
+  });
+});
+
+// Seção 19 da spec 0020 (revisão da 0.20.5): os cenários no seed.
+describe('cenários da revisão da 0.20.5 no seed (CT-H21 a CT-H23)', () => {
+  const HOSPEDADO = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full' }; // scan-secrets:allow (URL fictícia)
+  const REFA = ['--projeto', 'refa'];
+  const comArquivo = (args: string[], linhas: Record<string, string>, lerCa?: (c: string) => string | null) => {
+    const ambiente = { ...HOSPEDADO, ...linhas };
+    const arquivo = Object.entries(ambiente).map(([k, v]) => `${k}=${v}`).join('\n');
+    return conferirEntrada(args, ambiente, ['--env-file=seed.env'], () => arquivo, lerCa);
+  };
+  const problemas = (r: ReturnType<typeof comArquivo>) => (r.ok ? [] : r.problemas);
+  let CA_PEM = '';
+  beforeAll(() => {
+    const r = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', join(PASTA, 'ca.key'),
+      '-out', join(PASTA, 'ca.crt'), '-days', '2', '-subj', '/CN=ca'], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(r.stderr);
+    CA_PEM = readFileSync(join(PASTA, 'ca.crt'), 'utf8');
+  });
+
+  test('CT-H21: sslmode require, prefer, allow ou ausente recusado; verify-full passa', () => {
+    for (const q of ['', '?sslmode=require', '?sslmode=prefer', '?sslmode=allow', '?sslmode=disable']) {
+      const r = problemas(comArquivo(REFA, { POSTGRES_URL_NON_POOLING: `postgresql://postgres:s@db.refa.supabase.co:5432/postgres${q}` })); // scan-secrets:allow (URL fictícia)
+      expect(r, q).toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING: a URL precisa de sslmode=verify-full/)]);
+    }
+    expect(comArquivo(REFA, {})).toMatchObject({ ok: true, entrada: { ca: null } });
+  });
+
+  test('CT-H22: --ca-postgres lido antes de conectar; inválido, repetido ou sem TLS recusado', () => {
+    const lerCa = (c: string) => (c === '/ca/supabase.crt' ? CA_PEM : c === '/ca/lixo.crt' ? 'lixo' : null);
+    expect(comArquivo([...REFA, '--ca-postgres', '/ca/supabase.crt'], {}, lerCa)).toMatchObject({ ok: true, entrada: { ca: [CA_PEM.trim()] } });
+    expect(problemas(comArquivo([...REFA, '--ca-postgres', '/ca/lixo.crt'], {}, lerCa))).toEqual([expect.stringMatching(/^--ca-postgres: nenhum certificado PEM/)]);
+    expect(problemas(comArquivo([...REFA, '--ca-postgres', '/ca/nao.crt'], {}, lerCa))).toEqual(['--ca-postgres: o arquivo não existe ou não é um arquivo regular']);
+    expect(problemas(comArquivo([...REFA, '--ca-postgres', '/ca/supabase.crt', '--ca-postgres', '/ca/supabase.crt'], {}, lerCa))).toContain('--ca-postgres repetido: passe uma vez só');
+    const local = { NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321', POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@localhost:54322/postgres' }; // scan-secrets:allow (URL fictícia)
+    expect(problemas(comArquivo(['--projeto', 'localhost:54321', '--postgres', 'localhost:54322', '--ca-postgres', '/ca/supabase.crt'], local, lerCa)))
+      .toEqual(['--ca-postgres só vale com sslmode=verify-full na POSTGRES_URL_NON_POOLING (docs/provisionamento.md)']);
+    expect(comArquivo(['--projeto', 'localhost:54321', '--postgres', 'localhost:54322'], local).ok).toBe(true);
+  });
+
+  test('CT-H23: as variáveis do Node, no arquivo ou no shell, recusadas pelo nome', () => {
+    for (const nome of ['NODE_TLS_REJECT_UNAUTHORIZED', 'NODE_OPTIONS', 'NODE_EXTRA_CA_CERTS', 'NODE_USE_SYSTEM_CA', 'SSL_CERT_FILE', 'NODE_PATH']) {
+      const r = problemas(comArquivo(REFA, { [nome]: '0' }));
+      expect(r, nome).toContainEqual(expect.stringMatching(new RegExp(`^${nome}: variável do Node`)));
+      const soShell = conferirEntrada(REFA, { ...HOSPEDADO, [nome]: '0' });
+      expect(soShell.ok ? [] : soShell.problemas, nome).toContainEqual(expect.stringMatching(new RegExp(`^${nome}: variável do Node`)));
+    }
+    expect(conferirEntrada(REFA, { ...HOSPEDADO, NODE: '/usr/bin/node', NODE_ENV: 'production' }).ok).toBe(true);
   });
 });

@@ -39,13 +39,19 @@
  * pelo portão do projeto (`--projeto`, e `--postgres` fora das formas do
  * Supabase; R0020-18), com a NEXT_PUBLIC_SUPABASE_URL obrigatória, a URL do
  * Postgres completa e a conexão do postgres.js conferida
- * (`scripts/provisionar/ambiente.ts`).
+ * (`scripts/provisionar/ambiente.ts`). Desde a seção 19 (R0205-01, R0205-02
+ * e R0205-04): `sslmode=verify-full` fora do banco local, a CA de
+ * `--ca-postgres` lida e conferida antes de conectar, nenhuma variável do
+ * Node que muda o TLS, carrega código ou muda a rede, e a conexão aberta só
+ * por `abrirConexaoConferida`, a mesma função do portão.
  *
  * `--papel app` e `--papel dono` (seção 18, R0204-04): com o papel do app
  * sujeito à RLS, a rodada `app` julga os grants e deixa as três tabelas "a
  * verificar" para a rodada `dono`, que julga as tabelas e deixa os grants
  * do app "a verificar"; o GL-31 pede as duas com saída 0. Sem `--papel`, uma
- * rodada só julga tudo.
+ * rodada só julga tudo. Desde a seção 19 (R0205-03), a rodada `app` com o
+ * papel sem RLS (a URL parece a do dono) reprova o item da leitura com texto
+ * próprio, e `--papel` repetido é recusado.
  *
  * Nunca imprime valor de variável, URL de conexão nem segredo. Sai com 0
  * quando todo item automático passa, 1 quando algum falha.
@@ -58,8 +64,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, OPCOES_DA_CONEXAO, portaoDoProjeto,
-  type ProjetoDoPostgres, variaveisDoPostgresNoProcesso,
+  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
+  portaoDoProjeto, type ProjetoDoPostgres, variaveisDoNodeNoProcesso, variaveisDoPostgresNoProcesso,
 } from './ambiente.ts';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -280,11 +286,16 @@ export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultim
   // R0204-04: na rodada do app, as tabelas sob RLS ficam para a rodada do dono, sem reprovar.
   const paraODono = modo === 'app' && f.sujeitoARls;
   const naRodadaDoDono = 'conferir na rodada do dono (--papel dono)';
+  // R0205-03 (seção 19): a rodada do app só existe porque o app está sujeito à
+  // RLS; sem RLS, a URL parece a do dono, e a rodada reprova com texto próprio.
+  const appSemRls = modo === 'app' && !f.sujeitoARls;
   itens.push({
     item: 'Leitura de instalacao, perfis e papeis_usuario sem RLS (dono das tabelas ou BYPASSRLS)',
-    ok: paraODono ? null : !f.sujeitoARls,
+    ok: paraODono ? null : appSemRls ? false : !f.sujeitoARls,
     detalhe: paraODono
       ? `o papel ${f.papel} está sujeito à RLS nessas tabelas, como se espera do app: ${naRodadaDoDono}`
+      : appSemRls
+        ? `rodada --papel app: o papel conectado (${f.papel}) lê as tabelas sem RLS: esta não parece a URL do app (é a do dono?); com a URL do app já dona das tabelas, rode sem --papel (docs/provisionamento.md, passo 7)`
       : f.sujeitoARls
         ? `o papel ${f.papel} está sujeito à RLS nessas tabelas: a leitura sairia vazia, então o espelho e o primeiro administrador não foram conferidos. ` +
           (modo === 'dono'
@@ -351,24 +362,37 @@ const EsquemaDaConferencia = z.object({
  * @param fonte - process.env.
  * @param execArgv - process.execArgv (os arquivos de --env-file).
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
+ * @param lerCa - Leitura do arquivo de `--ca-postgres` (dublê nos testes).
  * @returns As variáveis, ou os problemas (sem valores).
  */
 export function conferirAmbiente(
   argumentos: readonly string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
-  lerArquivo?: (caminho: string) => string | null,
-): { ok: true; postgresUrl: string; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres; papel: ModoDaConferencia } | { ok: false; problemas: string[] } {
+  lerArquivo?: (caminho: string) => string | null, lerCa?: (caminho: string) => string | null,
+): { ok: true; postgresUrl: string; ca: string[] | null; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres; papel: ModoDaConferencia } | { ok: false; problemas: string[] } {
   // R0204-01 (seção 18): nenhuma PG* do postgres.js, venha do shell ou do arquivo.
+  // R0205-02 (seção 19): nem as variáveis do Node que mudam o TLS, carregam código ou mudam a rede.
   const divergentes = [
     ...divergenciasDoAmbiente(Object.keys(EsquemaDaConferencia.shape), execArgv, fonte, lerArquivo),
     ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
+    ...variaveisDoNodeNoProcesso(execArgv, fonte, lerArquivo),
   ];
   const lidos = lerConfirmacao(argumentos);
   const argumentosRuins = [...lidos.problemas];
+  // R0205-01: a CA de --ca-postgres é lida e conferida antes de qualquer conexão.
+  let ca: string[] | null = null;
+  if (lidos.confirmacao.ca) {
+    const lida = lerCaDoPostgres(lidos.confirmacao.ca, lerCa);
+    if (lida.ok) ca = lida.certificados;
+    else argumentosRuins.push(lida.problema);
+  }
   // R0204-04: --papel app ou --papel dono; sem ele, a rodada única.
+  // R0205-03 (seção 19): repetido é recusado, mesmo com o mesmo valor.
   let papel: ModoDaConferencia = null;
+  let papeis = 0;
   for (let i = 0; i < lidos.outros.length; i++) {
     const a = lidos.outros[i]!;
     if (a === '--papel') {
+      if (++papeis === 2) argumentosRuins.push('--papel repetido: passe uma vez só (docs/provisionamento.md, passo 7)');
       const valor = lidos.outros[i + 1];
       if (valor === 'app' || valor === 'dono') {
         papel = valor;
@@ -390,10 +414,10 @@ export function conferirAmbiente(
     }))] };
   }
   // R0020-18: o mesmo portão do seed, antes de conectar.
-  const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL, 'POSTGRES_URL', 'conferir.env');
+  const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL, 'POSTGRES_URL', 'conferir.env', { ca });
   const problemas = [...divergentes, ...argumentosRuins, ...(portao.ok ? [] : portao.problemas)];
   if (problemas.length > 0 || !portao.ok) return { ok: false, problemas };
-  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto: portao.projeto, papel };
+  return { ok: true, postgresUrl: r.data.POSTGRES_URL, ca, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto: portao.projeto, papel };
 }
 
 async function principal(): Promise<number> {
@@ -403,9 +427,14 @@ async function principal(): Promise<number> {
     return 1;
   }
   console.log(linhaDoPostgres(amb.projeto, 'POSTGRES_URL'));
-  const { default: postgres } = await import('postgres');
-  // As mesmas opções com que o portão conferiu a conexão (R0204-01).
-  const sql = postgres(amb.postgresUrl, { ...OPCOES_DA_CONEXAO, onnotice: () => undefined });
+  // Seção 19 (R0205-04): a mesma função do portão monta, confere e abre; o
+  // cliente usado é o que foi julgado.
+  const conexao = abrirConexaoConferida(amb.postgresUrl, 'POSTGRES_URL', amb.ca, { onnotice: () => undefined, arquivo: 'conferir.env' });
+  if (!conexao.ok) {
+    console.error('Conferência recusada:\n' + conexao.problemas.map((p) => `  - ${p}`).join('\n'));
+    return 1;
+  }
+  const sql = conexao.sql;
   try {
     const fatos = await lerFatos(sql as unknown as ExecutorSql);
     console.log(linhaDaRodada(amb.papel, fatos.papel));

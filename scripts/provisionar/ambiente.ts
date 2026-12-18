@@ -32,7 +32,7 @@
  *      portão exige a URL completa (`conferirUrlDoPostgres`: host, porta,
  *      usuário e banco, um host só, sem IPv6 literal, só `sslmode` na
  *      query) e confere a conexão que o postgres.js montaria de fato
- *      (`conexaoDoPostgresJs`, `postgres(url).options` sem conectar).
+ *      (o `.options` do cliente de `abrirConexaoConferida`, sem conectar).
  *   4. A guarda de execução direta (`execucaoDireta`, 0.19.2, PEND-255):
  *      `import.meta.main` que não é booleano (Node anterior ao 22.18, ou
  *      23 e 24.0 a 24.1) ou Node fora da faixa (o 24.2.0 dá `false` num
@@ -40,17 +40,27 @@
  *   5. As variáveis `PG*` que o postgres.js usa (`VARIAVEIS_DO_POSTGRES_JS`):
  *      desde a seção 18 (R0204-01), recusadas pelo nome quando estão no
  *      processo ou num arquivo de `--env-file`
- *      (`variaveisDoPostgresNoProcesso`), com ou sem arquivo.
+ *      (`variaveisDoPostgresNoProcesso`), com ou sem arquivo. Desde a seção
+ *      19 (R0205-02), também as do Node que mudam o TLS, carregam código ou
+ *      mudam a rede (`VARIAVEIS_DO_NODE_RECUSADAS`).
+ *   6. O TLS (seção 19, R0205-01): fora do banco local, só
+ *      `sslmode=verify-full`, com a CA do `--ca-postgres` lida e conferida
+ *      antes de conectar (`lerCaDoPostgres`); e uma função só monta, confere
+ *      e abre a conexão (`abrirConexaoConferida`, R0205-04), usada pelo
+ *      portão e pelos dois scripts.
  *
  * Nada aqui devolve valor de variável, host do Postgres, usuário ou senha:
  * só nomes e o resultado da comparação.
  *
- * Roda direto no Node (remoção de tipos), sem o apelido @/ e sem Zod; o
- * postgres.js só monta as opções aqui, nunca conecta.
+ * Roda direto no Node (remoção de tipos), sem o apelido @/ e sem Zod. O
+ * postgres.js é chamado só por `abrirConexaoConferida`; ele só conecta na
+ * primeira consulta, que nunca sai deste arquivo.
  */
-import { readFileSync } from 'node:fs';
+import { X509Certificate } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { parseEnv } from 'node:util';
-import postgres from 'postgres';
+import postgres, { type Sql } from 'postgres';
 
 /** Um arquivo de ambiente passado ao Node, na ordem em que o Node o lê. */
 export type ArquivoDeAmbiente = { caminho: string; seExistir: boolean };
@@ -143,7 +153,11 @@ export function projetoDaUrl(supabaseUrl: string): string {
  * @param versao - `process.versions.node`.
  */
 export function versaoComSuporte(versao: string): boolean {
-  const [maior, menor] = versao.split('.').map(Number) as [number, number];
+  // Seção 19 (R0205-07): só a forma exata que o Node oficial produz; Number()
+  // aceitaria 0x18, 1e2, espaço, zero à esquerda e um quarto número.
+  const partes = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(versao);
+  if (partes === null) return false;
+  const [maior, menor] = [Number(partes[1]), Number(partes[2])];
   if (maior === 22) return menor >= 18;
   if (maior === 24) return menor >= 3;
   return maior > 24;
@@ -215,6 +229,58 @@ export function variaveisDoPostgresNoProcesso(
     .map((nome) => `${nome}: o postgres.js a usaria para montar a conexão por fora da URL; tire do terminal e do arquivo (a URL traz host, porta, usuário e banco; docs/provisionamento.md)`);
 }
 
+/**
+ * Variáveis do Node recusadas pelo nome (seção 19, R0205-02), tiradas da
+ * seção "Environment variables" de nodejs.org/api/cli.html (lida em
+ * 2026-12-18). Lista fechada, não prefixo: `NODE_ENV` não é do Node, e o
+ * npm 10.9 põe sempre `NODE` (o caminho do binário), nenhuma `NODE_*`; o
+ * Node 22.23.5 não põe nenhuma (executado com `env -i`).
+ *   - TLS: `NODE_TLS_REJECT_UNAUTHORIZED` (0 desliga a verificação, também a
+ *     do `fetch` do supabase-js), `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`,
+ *     `SSL_CERT_FILE`, `SSL_CERT_DIR` (CAs de fora do `--ca-postgres`) e
+ *     `OPENSSL_CONF` (configuração do OpenSSL lida na partida).
+ *   - Código: `NODE_OPTIONS` (`--require`, `--import`), `NODE_PATH`,
+ *     `NODE_PRESERVE_SYMLINKS` (resolução de módulos),
+ *     `NODE_REPL_EXTERNAL_MODULE`, `NODE_COMPILE_CACHE` e
+ *     `NODE_COMPILE_CACHE_PORTABLE` (código compilado de outra pasta).
+ *   - Rede: `NODE_USE_ENV_PROXY` (manda as requisições pelo proxy do ambiente).
+ *   - Terminal: `NODE_DEBUG` e `NODE_DEBUG_NATIVE` (o interno do Node, que
+ *     pode trazer cabeçalho ou endereço, sairia no terminal).
+ * Ficam fora as que só mexem em cor, aviso, ICU, REPL, cobertura e
+ * `UV_THREADPOOL_SIZE`.
+ */
+export const VARIAVEIS_DO_NODE_RECUSADAS = [
+  'NODE_TLS_REJECT_UNAUTHORIZED', 'NODE_EXTRA_CA_CERTS', 'NODE_USE_SYSTEM_CA', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'OPENSSL_CONF',
+  'NODE_OPTIONS', 'NODE_PATH', 'NODE_PRESERVE_SYMLINKS', 'NODE_REPL_EXTERNAL_MODULE', 'NODE_COMPILE_CACHE', 'NODE_COMPILE_CACHE_PORTABLE',
+  'NODE_USE_ENV_PROXY', 'NODE_DEBUG', 'NODE_DEBUG_NATIVE',
+] as const;
+
+/**
+ * As variáveis de `VARIAVEIS_DO_NODE_RECUSADAS` presentes no processo ou em
+ * algum arquivo de `--env-file` (R0205-02), com ou sem arquivo, vazias
+ * também. O `NODE_OPTIONS` do arquivo o Node já aplicou antes do script: a
+ * recusa impede a conexão e avisa, e a defesa é o `env -i` com o arquivo
+ * conferido (docs/provisionamento.md).
+ *
+ * @param execArgv - `process.execArgv`.
+ * @param ambiente - `process.env`.
+ * @param ler - Leitura do arquivo (dublê nos testes); null quando não existe.
+ * @returns Uma linha por variável, só com o nome.
+ */
+export function variaveisDoNodeNoProcesso(
+  execArgv: readonly string[], ambiente: Record<string, string | undefined>,
+  ler: (caminho: string) => string | null = lerSeExistir,
+): string[] {
+  const doArquivo: Record<string, string | undefined> = {};
+  for (const a of arquivosDeAmbiente(execArgv)) {
+    const conteudo = ler(a.caminho);
+    if (conteudo !== null) Object.assign(doArquivo, parseEnv(conteudo));
+  }
+  return VARIAVEIS_DO_NODE_RECUSADAS
+    .filter((nome) => ambiente[nome] !== undefined || doArquivo[nome] !== undefined)
+    .map((nome) => `${nome}: variável do Node que muda o TLS, carrega código ou muda a rede; tire do terminal e do arquivo e rode com env -i (docs/provisionamento.md)`);
+}
+
 /** O ref do projeto no host da API do Supabase (`<ref>.supabase.co`), ou null. */
 export function refDoSupabase(url: string): string | null {
   try {
@@ -225,8 +291,9 @@ export function refDoSupabase(url: string): string | null {
 }
 
 /**
- * Opções com que os dois scripts abrem o postgres.js: as mesmas do portão,
- * para ele conferir a conexão que o script vai abrir (R0204-01).
+ * Opções fixas com que o postgres.js é aberto, só por
+ * `abrirConexaoConferida` (seção 19, R0205-04), que acrescenta o `ssl` e o
+ * `onnotice`.
  */
 export const OPCOES_DA_CONEXAO = { prepare: false, max: 1, connect_timeout: 10 } as const;
 
@@ -242,9 +309,33 @@ export const PARAMETROS_DA_URL_ACEITOS: readonly string[] = ['sslmode'];
 /** O destino da conexão, como a URL o escreve (host normalizado à parte). */
 export type DestinoDoPostgres = { host: string; porta: number; usuario: string; banco: string; sslmode: string | null };
 
-/** Host em minúsculas e sem o ponto final, para comparar com as formas do Supabase. */
+/**
+ * Host em minúsculas e sem o ponto final, para comparar com as formas do
+ * Supabase. Host com rótulo vazio (dois pontos seguidos) nunca chega aqui:
+ * `conferirUrlDoPostgres` o recusa (seção 19, R0205-05).
+ */
 function normalizarHost(host: string): string {
   return host.toLowerCase().replace(/\.$/, '');
+}
+
+/** Hosts do banco local, onde a conexão pode ser sem TLS (seção 19, R0205-01). */
+export const HOSTS_LOCAIS: readonly string[] = ['localhost', '127.0.0.1'];
+
+/** O host, normalizado, é exatamente um dos `HOSTS_LOCAIS`. */
+export function hostLocal(host: string): boolean {
+  return HOSTS_LOCAIS.includes(normalizarHost(host));
+}
+
+/**
+ * Os `sslmode` aceitos (seção 19, R0205-01): fora do banco local, só
+ * `verify-full`; no local, também nenhum e `disable`. No postgres.js 3.4.10,
+ * `require`, `allow` e `prefer` fecham o TLS sem conferir certificado nem
+ * nome (`secure()` em `node_modules/postgres/src/connection.js`), e o
+ * cliente manda a senha a quem a pedir em claro.
+ */
+export function sslmodeAceito(host: string, sslmode: string | null): boolean {
+  if (sslmode === 'verify-full') return true;
+  return hostLocal(host) && (sslmode === null || sslmode === 'disable');
 }
 
 /**
@@ -272,6 +363,9 @@ export function conferirUrlDoPostgres(url: string, variavel: string): { ok: true
     problemas.push(`${variavel}: mais de um host (vírgula) não é aceito; o postgres.js e a conferência leriam hosts diferentes (${remedio})`);
   } else if (hostCru.startsWith('[')) {
     problemas.push(`${variavel}: host IPv6 literal ([...]) não é aceito; o postgres.js 3.4.10 não o conecta. No banco local, use localhost ou 127.0.0.1 (${remedio})`);
+  } else if (/^\.|\.\./.test(u.hostname)) {
+    // R0205-05: rótulo vazio tiraria o host das formas do Supabase (o pooler com dois pontos finais).
+    problemas.push(`${variavel}: host com rótulo vazio (dois pontos seguidos ou ponto no começo) não é aceito (${remedio})`);
   }
   const banco = u.pathname.slice(1);
   const faltam = [
@@ -284,6 +378,15 @@ export function conferirUrlDoPostgres(url: string, variavel: string): { ok: true
   const chaves = [...u.searchParams.keys()];
   if (u.hash !== '' || chaves.some((k) => !PARAMETROS_DA_URL_ACEITOS.includes(k))) {
     problemas.push(`${variavel}: a URL só aceita o parâmetro ${PARAMETROS_DA_URL_ACEITOS.join(', ')} na query e nenhum fragmento (#); options, host, user, database e outros mudariam a conexão por fora do portão (${remedio})`);
+  } else if (chaves.length > 1) {
+    problemas.push(`${variavel}: sslmode repetido na URL (${remedio})`);
+  } else if (problemas.length === 0 && !sslmodeAceito(u.hostname, u.searchParams.get('sslmode'))) {
+    // R0205-01: o valor da lista não é segredo; a mensagem diz o aceito.
+    problemas.push(`${variavel}: a URL precisa de sslmode=verify-full (TLS com o certificado e o nome do servidor conferidos); require, prefer, allow, verify-ca ou nenhum mandariam a senha a quem estivesse no meio da rede. Sem TLS, só no banco local (localhost ou 127.0.0.1). Com a CA do Supabase, --ca-postgres <arquivo> (${remedio})`);
+  } else if (problemas.length === 0 && isIP(u.hostname) !== 0 && !hostLocal(u.hostname)) {
+    // Seção 19: com host IP, o postgres.js 3.4.10 não passa servername ao tls.connect, e o Node confere
+    // o nome do certificado contra "localhost", não contra o IP (executado com o servidor falso, CT-H22).
+    problemas.push(`${variavel}: host IP fora do banco local não é aceito: com ele, o nome do certificado não é conferido contra o servidor; use o nome do host (${remedio})`);
   }
   if (problemas.length > 0) return { ok: false, problemas };
   let usuario: string;
@@ -295,43 +398,152 @@ export function conferirUrlDoPostgres(url: string, variavel: string): { ok: true
   return { ok: true, destino: { host: u.hostname, porta: Number(u.port), usuario, banco, sslmode: u.searchParams.get('sslmode') } };
 }
 
-/** O que o postgres.js usaria para conectar (`postgres(url).options`), no que o portão confere. */
+/** O que o postgres.js usaria para conectar (`sql.options`), no que o portão confere. */
 export type ConexaoDoPostgresJs = {
   host: readonly string[]; port: readonly number[]; user: string; database: string;
-  ssl: unknown; path: unknown; connection: Record<string, unknown>;
+  ssl: unknown; sslnegotiation: unknown; path: unknown; connection: Record<string, unknown>;
 };
 
 /**
- * As opções que o postgres.js 3.4.10 monta para a URL, com as mesmas
- * `OPCOES_DA_CONEXAO` dos scripts e o `process.env` de verdade, sem conectar:
- * ele só abre o socket na primeira consulta (`connection.connect`, chamado
- * pela fila; conferido em `node_modules/postgres/src/connection.js`).
- *
- * @param url - A URL do Postgres.
- * @returns As opções, ou null se o postgres.js recusou a URL.
+ * O `ssl` com que o postgres.js é aberto (seção 19, R0205-01): `false` sem
+ * TLS (só no banco local), ou um objeto só com `rejectUnauthorized: true` e,
+ * com `--ca-postgres`, a `ca` lida. O objeto explícito, e não o texto
+ * `verify-full`: o postgres.js 3.4.10 faz `Object.assign` dele nas opções do
+ * `tls.connect`, e o `servername` é o host da conexão (`socket.host`), que o
+ * portão confere igual ao da URL. `rejectUnauthorized` explícito vale também
+ * contra um `NODE_TLS_REJECT_UNAUTHORIZED=0` que escapasse da recusa
+ * (CT-H22, executado com o servidor falso).
  */
-export function conexaoDoPostgresJs(url: string): ConexaoDoPostgresJs | null {
-  try {
-    const o = postgres(url, OPCOES_DA_CONEXAO).options as unknown as ConexaoDoPostgresJs;
-    return { host: o.host, port: o.port, user: o.user, database: o.database, ssl: o.ssl, path: o.path, connection: { ...o.connection } };
-  } catch {
-    return null;
-  }
+export type TlsDaConexao = false | { rejectUnauthorized: true; ca?: string[] };
+
+/** O TLS que o destino pede, com a CA lida ou sem ela. */
+export function tlsDaConexao(destino: DestinoDoPostgres, ca: readonly string[] | null): TlsDaConexao {
+  if (destino.sslmode !== 'verify-full') return false;
+  return ca === null ? { rejectUnauthorized: true } : { rejectUnauthorized: true, ca: [...ca] };
+}
+
+/** O `ssl` do cliente é exatamente o esperado: nenhuma chave a mais (`checkServerIdentity`, `servername`...). */
+function tlsConfere(ssl: unknown, esperado: TlsDaConexao): boolean {
+  if (esperado === false) return ssl === false;
+  if (ssl === null || typeof ssl !== 'object' || Array.isArray(ssl)) return false;
+  const o = ssl as Record<string, unknown>;
+  const chaves = Object.keys(o).sort();
+  if (esperado.ca === undefined) return chaves.length === 1 && chaves[0] === 'rejectUnauthorized' && o.rejectUnauthorized === true;
+  return chaves.length === 2 && chaves[0] === 'ca' && chaves[1] === 'rejectUnauthorized' && o.rejectUnauthorized === true
+    && Array.isArray(o.ca) && o.ca.length === esperado.ca.length && o.ca.every((c, i) => c === esperado.ca![i]);
 }
 
 /**
  * A conexão que o postgres.js montaria é a da URL (R0204-01): um host só e
  * host, porta, usuário e banco iguais; nenhum parâmetro de inicialização além
- * do `application_name` padrão; o TLS que o `sslmode` da URL pede (sem ele,
- * nenhum). Pega a `PG*` que só o postgres.js vê e a chave da query que ele
- * mandaria ao servidor.
+ * do `application_name` padrão; nenhum `path` nem `sslnegotiation`; e o TLS
+ * exatamente o esperado (seção 19). Pega a `PG*` que só o postgres.js vê, a
+ * chave da query que ele mandaria ao servidor e a opção acrescentada depois.
+ *
+ * @param destino - O destino lido da URL.
+ * @param o - O `.options` do cliente do postgres.js, ou null.
+ * @param tls - O TLS esperado (`tlsDaConexao`).
  */
-export function conexaoConfere(destino: DestinoDoPostgres, o: ConexaoDoPostgresJs | null): boolean {
+export function conexaoConfere(destino: DestinoDoPostgres, o: ConexaoDoPostgresJs | null, tls: TlsDaConexao): boolean {
   if (o === null) return false;
-  const ssl = destino.sslmode === null ? false : destino.sslmode === 'disable' || destino.sslmode === 'false' ? false : destino.sslmode;
-  const extras = Object.entries(o.connection).filter(([k, v]) => !(k === 'application_name' && v === 'postgres.js'));
-  return o.host.length === 1 && o.port.length === 1 && o.host[0] === destino.host && o.port[0] === destino.porta
-    && o.user === destino.usuario && o.database === destino.banco && o.ssl === ssl && !o.path && extras.length === 0;
+  const extras = Object.entries(o.connection ?? {}).filter(([k, v]) => !(k === 'application_name' && v === 'postgres.js'));
+  return Array.isArray(o.host) && Array.isArray(o.port) && o.host.length === 1 && o.port.length === 1
+    && o.host[0] === destino.host && o.port[0] === destino.porta
+    && o.user === destino.usuario && o.database === destino.banco && tlsConfere(o.ssl, tls)
+    && (o.sslnegotiation === null || o.sslnegotiation === undefined) && !o.path && extras.length === 0;
+}
+
+/** O cliente que `abrirConexaoConferida` devolve: o do postgres.js (ou um dublê nos testes). */
+export type ClienteDoPostgres = { options: unknown; end(opcoes?: { timeout?: number }): Promise<void> };
+
+/** Como o cliente é criado: `postgres(url, opcoes)` (dublê nos testes). */
+export type FabricaDoPostgres = (url: string, opcoes: Record<string, unknown>) => ClienteDoPostgres;
+
+const fabricaReal: FabricaDoPostgres = (url, opcoes) => postgres(url, opcoes) as unknown as ClienteDoPostgres;
+
+/**
+ * Monta, confere e abre a conexão do Postgres (seção 19, R0205-04): a única
+ * chamada ao postgres.js dos scripts do operador. Confere a URL
+ * (`conferirUrlDoPostgres`), monta as opções (`OPCOES_DA_CONEXAO`, o `ssl`
+ * de `tlsDaConexao` e o `onnotice`), cria o cliente UMA vez e julga o
+ * `.options` desse mesmo cliente (`conexaoConfere`): o que o script usa é o
+ * que foi julgado. O postgres.js 3.4.10 só conecta na primeira consulta
+ * (`connection.connect`, chamado pela fila), então o portão usa esta mesma
+ * função sem abrir socket.
+ *
+ * @param url - A URL do Postgres.
+ * @param variavel - O nome dela, para a mensagem.
+ * @param ca - Os certificados de `--ca-postgres` (`lerCaDoPostgres`), ou null.
+ * @param extra - `onnotice`, a fábrica (dublê nos testes) e o arquivo do operador, para a mensagem.
+ */
+export function abrirConexaoConferida(
+  url: string, variavel: string, ca: readonly string[] | null,
+  extra: { onnotice?: (aviso: unknown) => void; fabrica?: FabricaDoPostgres; arquivo?: string } = {},
+): { ok: true; sql: Sql; destino: DestinoDoPostgres } | { ok: false; problemas: string[] } {
+  const lida = conferirUrlDoPostgres(url, variavel);
+  if (!lida.ok) return lida;
+  const destino = lida.destino;
+  const tls = tlsDaConexao(destino, ca);
+  if (ca !== null && tls === false) {
+    return { ok: false, problemas: [`--ca-postgres só vale com sslmode=verify-full na ${variavel} (docs/provisionamento.md)`] };
+  }
+  const opcoes: Record<string, unknown> = { ...OPCOES_DA_CONEXAO, ssl: tls };
+  if (extra.onnotice) opcoes.onnotice = extra.onnotice;
+  let sql: ClienteDoPostgres;
+  try {
+    sql = (extra.fabrica ?? fabricaReal)(url, opcoes);
+  } catch {
+    return { ok: false, problemas: [`${variavel}: o postgres.js recusou a URL (docs/provisionamento.md)`] };
+  }
+  const o = sql.options as ConexaoDoPostgresJs;
+  if (!conexaoConfere(destino, o && typeof o === 'object' ? o : null, tls)) {
+    // Nada foi conectado (só na primeira consulta); o cliente é descartado.
+    void sql.end({ timeout: 0 }).catch(() => undefined);
+    return { ok: false, problemas: [`${variavel}: o postgres.js montaria uma conexão diferente da URL (variável PG* no ambiente, parâmetro da URL ou opção a mais); a conexão precisa sair só da URL${extra.arquivo ? ` do ${extra.arquivo}` : ''} (docs/provisionamento.md)`] };
+  }
+  return { ok: true, sql: sql as unknown as Sql, destino };
+}
+
+/**
+ * Lê e confere a CA de `--ca-postgres` (seção 19, R0205-01), antes de
+ * qualquer conexão: arquivo regular que existe, ao menos um certificado PEM,
+ * cada um lido por `X509Certificate`, de CA (`ca === true`) e no prazo.
+ * Como o certificado do Supabase é emitido (CA própria do painel ou pública)
+ * está a verificar (PEND-235). As mensagens não trazem o caminho nem o
+ * conteúdo.
+ *
+ * @param caminho - O valor de `--ca-postgres`.
+ * @param ler - Leitura do arquivo (dublê nos testes); null quando não existe ou não é arquivo.
+ * @param agora - O relógio (dublê nos testes).
+ */
+export function lerCaDoPostgres(
+  caminho: string, ler: (caminho: string) => string | null = lerArquivoRegular, agora: Date = new Date(),
+): { ok: true; certificados: string[] } | { ok: false; problema: string } {
+  const conteudo = ler(caminho);
+  if (conteudo === null) return { ok: false, problema: '--ca-postgres: o arquivo não existe ou não é um arquivo regular' };
+  const blocos = conteudo.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+  if (blocos.length === 0) return { ok: false, problema: '--ca-postgres: nenhum certificado PEM (-----BEGIN CERTIFICATE-----) no arquivo' };
+  for (const pem of blocos) {
+    let x: X509Certificate;
+    try {
+      x = new X509Certificate(pem);
+    } catch {
+      return { ok: false, problema: '--ca-postgres: certificado PEM inválido no arquivo' };
+    }
+    if (!x.ca) return { ok: false, problema: '--ca-postgres: certificado que não é de CA no arquivo (baixe a CA do painel do Supabase, não o certificado do servidor)' };
+    if (agora < new Date(x.validFrom) || agora > new Date(x.validTo)) {
+      return { ok: false, problema: '--ca-postgres: certificado fora do prazo de validade no arquivo' };
+    }
+  }
+  return { ok: true, certificados: blocos };
+}
+
+function lerArquivoRegular(caminho: string): string | null {
+  try {
+    return statSync(caminho).isFile() ? readFileSync(caminho, 'utf8') : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Forma do pooler do Supabase em que o usuário traz o ref (a verificar, PEND-235). */
@@ -353,7 +565,11 @@ export function refDoPostgres(destino: DestinoDoPostgres): { ref: string | null;
   const host = normalizarHost(destino.host);
   const doUsuario = /^[a-z_][a-z0-9_]*\.([a-z0-9]+)$/.exec(destino.usuario)?.[1] ?? null;
   const direto = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(host)?.[1] ?? null;
-  if (direto !== null) return { ref: direto, conflito: doUsuario !== null && doUsuario !== direto };
+  if (direto !== null) {
+    // Seção 19 (R0205-06): o conflito não depende de maiúsculas (postgres.REFB no host de refa).
+    const qualquer = /^[a-z_][a-z0-9_]*\.([a-z0-9]+)$/i.exec(destino.usuario)?.[1]?.toLowerCase() ?? null;
+    return { ref: direto, conflito: qualquer !== null && qualquer !== direto };
+  }
   return { ref: POOLER_CONHECIDO.test(host) ? doUsuario : null, conflito: false };
 }
 
@@ -371,22 +587,40 @@ export function linhaDoPostgres(r: ProjetoDoPostgres, variavel: string): string 
   return `Postgres (${variavel}): host confirmado por --postgres (fora do formato do Supabase, sem ref para conferir).`;
 }
 
-/** O que o operador confirmou na linha de comando (seção 17 da spec 0020). */
-export type ConfirmacaoDoProjeto = { projeto: string | null; postgres: string | null };
+/**
+ * O que o operador confirmou na linha de comando (seção 17 da spec 0020) e,
+ * desde a seção 19, o caminho da CA do Postgres (`--ca-postgres`, sem
+ * normalizar). O caminho é lido por `lerCaDoPostgres` antes do portão.
+ */
+export type ConfirmacaoDoProjeto = { projeto: string | null; postgres: string | null; ca?: string | null };
 
 /**
  * Lê `--projeto` e `--postgres` dos argumentos, normalizados (sem espaço,
- * em minúsculas). Argumento que não é dos dois vai para `outros`.
+ * em minúsculas), e `--ca-postgres` (o caminho como veio; seção 19). Os
+ * três recusados repetidos. Argumento que não é dos três vai para `outros`.
  *
  * @param argumentos - process.argv sem os dois primeiros.
  */
 export function lerConfirmacao(argumentos: readonly string[]): { confirmacao: ConfirmacaoDoProjeto; outros: string[]; problemas: string[] } {
-  const confirmacao: ConfirmacaoDoProjeto = { projeto: null, postgres: null };
+  const confirmacao: ConfirmacaoDoProjeto = { projeto: null, postgres: null, ca: null };
   const outros: string[] = [];
   const problemas: string[] = [];
+  const vistos = new Set<string>();
   for (let i = 0; i < argumentos.length; i++) {
     const a = argumentos[i]!;
-    if (a === '--projeto' || a === '--postgres') {
+    if (a === '--projeto' || a === '--postgres' || a === '--ca-postgres') {
+      if (vistos.has(a)) problemas.push(`${a} repetido: passe uma vez só`);
+      vistos.add(a);
+    }
+    if (a === '--ca-postgres') {
+      const valor = argumentos[i + 1];
+      if (!valor || valor.startsWith('--')) {
+        problemas.push('--ca-postgres precisa do caminho do arquivo da CA');
+      } else {
+        confirmacao.ca = valor;
+        i++;
+      }
+    } else if (a === '--projeto' || a === '--postgres') {
       const valor = argumentos[i + 1];
       if (!valor || valor.startsWith('--')) {
         // O argumento seguinte, se for outra opção, não é engolido.
@@ -422,11 +656,12 @@ export function hostDoPostgres(destino: DestinoDoPostgres): string {
  * @param postgresUrl - A URL do Postgres que o script vai usar (já validada).
  * @param variavel - O nome dela, para a mensagem.
  * @param arquivo - O arquivo do operador, para a mensagem (`seed.env`, `conferir.env`).
- * @param conexao - O que o postgres.js montaria para a URL (`conexaoDoPostgresJs`; dublê nos testes).
+ * @param tls - Os certificados de `--ca-postgres` já lidos (`lerCaDoPostgres`) e a fábrica do
+ *   postgres.js (dublê nos testes), passados a `abrirConexaoConferida` (seção 19).
  */
 export function portaoDoProjeto(
   c: ConfirmacaoDoProjeto, supabaseUrl: string, postgresUrl: string, variavel: string, arquivo: string,
-  conexao: (url: string) => ConexaoDoPostgresJs | null = conexaoDoPostgresJs,
+  tls: { ca?: readonly string[] | null; fabrica?: FabricaDoPostgres } = {},
 ): { ok: true; projeto: ProjetoDoPostgres } | { ok: false; problemas: string[] } {
   const problemas: string[] = [];
   if (c.projeto === null) {
@@ -434,12 +669,12 @@ export function portaoDoProjeto(
   } else if (c.projeto !== projetoDaUrl(supabaseUrl)) {
     problemas.push(`--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o ${arquivo} contra o inventário da instalação`);
   }
-  const url = conferirUrlDoPostgres(postgresUrl, variavel);
-  if (!url.ok) return { ok: false, problemas: [...problemas, ...url.problemas] };
-  const destino = url.destino;
-  if (!conexaoConfere(destino, conexao(postgresUrl))) {
-    return { ok: false, problemas: [...problemas, `${variavel}: o postgres.js montaria uma conexão diferente da URL (variável PG* no ambiente ou parâmetro da URL); a conexão precisa sair só da URL do ${arquivo} (docs/provisionamento.md)`] };
-  }
+  // Seção 19 (R0205-04): a mesma função que os scripts usam para abrir; o
+  // postgres.js só conecta na primeira consulta, que o portão nunca faz.
+  const conexao = abrirConexaoConferida(postgresUrl, variavel, tls.ca ?? null, { fabrica: tls.fabrica, arquivo });
+  if (!conexao.ok) return { ok: false, problemas: [...problemas, ...conexao.problemas] };
+  void conexao.sql.end({ timeout: 0 }).catch(() => undefined);
+  const destino = conexao.destino;
   // O ref só amarra quando as duas URLs o trazem (o --projeto já é o da URL
   // do Auth); com uma delas fora dessas formas (domínio próprio no Auth,
   // banco local), o host confirmado em --postgres, nunca o do pooler

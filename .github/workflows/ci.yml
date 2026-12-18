@@ -71,13 +71,16 @@ jobs:
     # conferência no Node deste job. Desde a seção 18 (PEND-339, R0204-09),
     # uma matriz com os dois pisos. Sem build nem variáveis: lint, typecheck
     # e os testes rodaram assim no 22.18.0 e no 24.3.0 locais (CHANGELOG).
+    # Desde a seção 19 (PEND-345, R0205-07), também a 24 corrente e a 26
+    # (versões exatas de nodejs.org/dist/index.json em 2026-12-18), porque o
+    # engines é aberto para cima.
     name: Node mínimo (${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        node: ['22.18.0', '24.3.0']
+        node: ['22.18.0', '24.3.0', '24.24.0', '26.15.1']
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
