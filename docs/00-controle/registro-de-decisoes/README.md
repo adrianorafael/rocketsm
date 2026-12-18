@@ -49,3 +49,4 @@ Um arquivo por decisão que atravessa o projeto, numerado em sequência. Decisã
 | [0043](0043-rota-do-link-de-email-do-auth.md) | Rota do link de e-mail do Auth | Aceita |
 | [0044](0044-link-de-convite-e-senha-montado-pelo-feedsm.md) | Link de convite e de senha montado pelo FeedSM | Aceita |
 | [0045](0045-provisionamento-do-primeiro-administrador.md) | Provisionamento do primeiro administrador | Aceita |
+| [0046](0046-proxy-le-papel-so-para-o-404-da-administracao.md) | Proxy lê papel só para o 404 da administração | Proposta |
