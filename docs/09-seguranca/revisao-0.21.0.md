@@ -18,7 +18,7 @@ Nada rodou contra Supabase ou Vercel reais. O que está dito sobre o Postgres fo
 
 As ressalvas são condições de aprovação, presas aos desvios da seção 8:
 
-- **Desvio 2 (vaga ocupada pela válida em andamento):** confirmado e mais largo do que a spec descreve (R0210c-02). Não é preciso ter 20 requisições "esperando autenticação ao mesmo tempo" em sentido estrito: basta haver 21 na fila da conexão de integração (`max: 1`) de uma instância. Executado: 30 entregas válidas simultâneas do mesmo IP dão 20 respostas 202 e 10 respostas 429 com `Retry-After: 300`. Antes da 0.21.0, nenhuma requisição válida recebia esse 429. **Condição:** mitigar antes da primeira integração real (proposta na seção 3.2), não só observar (P-342).
+- **Desvio 2 (vaga ocupada pela válida em andamento):** confirmado (R0210c-02). A spec já cita a fila da conexão de integração (`max: 1`); o que este parecer acrescenta são os números executados, o `Retry-After: 300` para uma condição de milissegundos e a falta de um caso paralelo no CT-J08. Executado: 30 entregas válidas simultâneas do mesmo IP dão 20 respostas 202 e 10 respostas 429 com `Retry-After: 300`. Antes da 0.21.0, nenhuma requisição válida recebia esse 429. **Condição:** mitigar antes da primeira integração real (proposta na seção 3.2), não só observar (P-342).
 - **Chave pelo /64 na integração:** é efeito colateral da spec, sem desvio declarado (R0210c-01). Até a 0.20.11 a chave da integração era o IP inteiro; agora é o /64. Executado: 20 credenciais erradas de um endereço do /64 bloqueiam por 5 minutos a API e o webhook válidos de outro endereço do mesmo /64. **Condição:** declarar como desvio e levar a decisão ao Product Owner junto da PEND-229.
 - **Desvio 1 (trilha do login e da senha sem IP):** aceitável como correção do dado forjável, mas a justificativa não fecha (R0210c-03). O RB-09 manda buscar os IPs nos logs do Supabase Auth. Só que o `signInWithPassword` roda no servidor, e esses logs devem ver o IP da Vercel, não o da pessoa (a verificar). O `id_correlacao` que a spec oferece como ligação também vem de quem chama. **Condição:** o Product Owner responde à questão 1 da seção 14 antes do go-live.
 - **Desvios 3 e 4:** aceitos. O desvio 4 fica condicionado à PEND-221 (o cabeçalho de IP na Vercel).
@@ -27,7 +27,7 @@ Fora dos desvios: recuperar acesso conta o e-mail antes do IP. Um IP só esgota 
 
 **0.20.11 (parte B): correções aceitas.** Os quatro achados da 0.20.10 estão corrigidos no que foi pedido. O protótipo nulo não quebra o postgres.js: uma volta inteira por `abrirConexaoConferida` contra o Postgres local, com `begin`, parâmetros e `jsonb`, funcionou (seção 4.2). A AVS05c sem comentários pega a forma da SB1, mas tem dois contornos novos, executados, que passam calados (R0210c-08): um `-- /*` de linha antes do parêntese e o identificador `U&"..."`.
 
-**0.21.1 (parte C): emendas aprovadas, a da spec 0021 com ressalva.** O 40001 de `definir_papeis_usuario_conferidos` não vaza papéis a quem não administra, porque a guarda da administração vem antes de qualquer leitura (seção 7.1). O aviso do teto à administração não se repete em laço: é um por conta a cada 24 horas ou por desbloqueio, e só sai de uma sessão com perfil ativo (seção 7.2). A trava do perfil não muda a ordem das travas. Mas o `for update` dela, somado ao `for key share` que a chave estrangeira de `notificacoes_app` pega na linha de cada administrador avisado, dá deadlock entre duas trocas de papéis de administradores, e desde a 0.21.1 também entre o teto de um administrador e a troca de papéis dele (R0210c-09, executado; o Postgres aborta uma das duas, e nada trava).
+**0.21.1 (parte C): emendas aprovadas, a da spec 0021 com ressalva.** O 40001 de `definir_papeis_usuario_conferidos` não vaza papéis a quem não administra, porque a guarda da administração vem antes de qualquer leitura (seção 7.1). O aviso do teto à administração não se repete em laço: é um por conta a cada 24 horas ou por desbloqueio, e só sai de uma sessão com perfil ativo (seção 7.2). A trava do perfil não muda a ordem das travas. Mas o `for update` dela, somado ao `for key share` que a chave estrangeira de `notificacoes_app` pega na linha de cada administrador avisado, dá deadlock entre duas trocas de papéis simultâneas, de administradores diferentes, que mexem em administradores; e, desde a 0.21.1, também entre o teto de um administrador e a troca de papéis de outro administrador por um terceiro (R0210c-09, executado pelas RPCs reais; o Postgres aborta uma das duas, e nada trava).
 
 **Portão de release.** A 0.21.0, a 0.20.11 e a 0.21.1 podem seguir ao portão. Nenhum achado é alto ou médio. O R0210c-01 e o R0210c-02 só pesam quando existir integração real: entram como pré-requisito da primeira integração, não do primeiro provisionamento. O revisor humano continua obrigatório (R-004).
 
@@ -70,7 +70,7 @@ Tudo em `80e92b6`. O `npm ci` rodou no worktree. A regressão rodou numa cópia 
 
 ### 3.1 R0210c-01 (baixa): o vizinho no mesmo /64 bloqueia a integração válida
 
-Até a 0.20.11, a chave de `integracao_falha_ip` era o IP inteiro (`p.ip ?? IP_DESCONHECIDO`). A 0.21.0 passou a usar `chaveDoIp`, e a vaga é reservada antes da credencial. Dois efeitos somados: quem está no mesmo /64 enche o balde de outro endereço, e a integração válida desse endereço recebe 429 sem chegar a conferir a chave.
+Até a 0.20.11, a chave de `integracao_falha_ip` era o IP inteiro (`p.ip ?? IP_DESCONHECIDO`). A 0.21.0 passou a usar `chaveDoIp`, e a vaga é reservada antes da credencial. O 429 antes da credencial não é novo: na 0.20.11 o `bloqueado` já recusava o IP cheio antes de conferir a chave. O novo é a chave pelo /64: quem está no mesmo /64 enche o balde de outro endereço, e a integração válida desse endereço recebe 429.
 
 Cenário C2, executado: 20 entregas com token errado de `2001:db8:1:2::bad:0` a `2001:db8:1:2::bad:13`. Em seguida, uma entrega com o token certo de `2001:db8:1:2:aaaa:bbbb:cccc:1` e uma consulta com a chave certa de `2001:db8:1:2:aaaa:bbbb:cccc:2`. As duas recebem 429; a contagem fica `integracao_falha_ip:2001:db8:1:2::/64 = 20`. Para manter o bloqueio, bastam 20 requisições a cada 5 minutos.
 
@@ -85,7 +85,7 @@ A alternativa é manter o /64 e declarar o risco como desvio, com decisão do Pr
 
 ### 3.2 R0210c-02 (baixa): desvio 2, a fila da conexão ocupa as vagas
 
-A reserva acontece antes de `dep.repo.comChaveApi` e `comTokenWebhook`. A conexão do papel de integração tem `max: 1` por instância (`lib/dados/integracao.ts`). Com a Vercel servindo várias requisições na mesma instância (concorrência por instância; a verificar no plano da instalação), cada requisição reserva a vaga e depois espera a vez da conexão. O webhook ainda usa três transações por entrega. Então o número de vagas ocupadas é o tamanho da fila, e não o de autenticações simultâneas.
+A spec já declara este desvio e cita a fila da conexão `max: 1`. O que segue acrescenta os números executados, o efeito do `Retry-After` e a falta de caso paralelo. A reserva acontece antes de `dep.repo.comChaveApi` e `comTokenWebhook`. A conexão do papel de integração tem `max: 1` por instância (`lib/dados/integracao.ts`). Com a Vercel servindo várias requisições na mesma instância (concorrência por instância; a verificar no plano da instalação), cada requisição reserva a vaga e depois espera a vez da conexão. O webhook ainda usa três transações por entrega. Então o número de vagas ocupadas é o tamanho da fila, e não o de autenticações simultâneas.
 
 Cenário C1, executado com o repositório falso envolvido numa fila de uma transação por vez e 5 ms por transação:
 
@@ -112,7 +112,7 @@ Nos dois casos, um caso de teste com a fila de `max: 1` (o C1) entra no CT-J08. 
 
   Nas duas, a tentativa não confere a chave, e não dá oráculo. O `ultimo_uso_em` pode esperar trava de linha, mas só no caminho da chave certa.
 - **O webhook com várias entregas?** Uma vaga por requisição. O corpo com muitos alertas é uma entrega só. A recusa na segunda transação (origem desativada no meio) conta por `permitir`, que é atômico.
-- **Valer-se de uma credencial válida para soltar vagas alheias?** Não dá. O `devolver` apaga pelo id da própria reserva (`reservas.get(reserva) !== k` no falso; `id` no banco).
+- **Valer-se de uma credencial válida para soltar vagas alheias?** Não dá. O `devolver` apaga pelo id da própria reserva e pela chave (`delete ... where id = ${reserva} and chave = ${chave}` em `lib/dados/limite.ts`, lido; `reservas.get(reserva) !== k` no falso).
 - **Balde comum por outro caminho?** Conferi todas as chamadas de `permitir`, `reservar`, `bloqueado` e `zerar` em `app/` e `lib/`. As regras por IP passam todas por `chaveDoIp` e pulam o limite sem IP. As outras são chaveadas por e-mail, usuário, origem, identificador ou URL. O CT-J04 é um alarme pela fonte: só conhece o texto `desconhecido`. Uma outra constante comum escaparia dele. A SA2 (`chaveDoIp(ip ?? '0.0.0.0')` na saúde) escapa do CT-J04, mas o CT-J03, que testa o comportamento, a pega.
 
 ### 3.4 `chaveDoIp`, a zona e a falha aberta (R0210c-06 e R0210c-07, informativos)
@@ -136,7 +136,7 @@ Nenhum desses aparece como origem de uma requisição pública na Vercel. També
 | Desvio | Julgamento |
 | --- | --- |
 | 1. Trilha do login e da senha sem IP | **Aceito com condição** (R0210c-03, seção 3.6) |
-| 2. Vaga ocupada pela válida em andamento | **Aceito só com mitigação antes da primeira integração real** (R0210c-02, seção 3.2). Pior do que o descrito |
+| 2. Vaga ocupada pela válida em andamento | **Aceito só com mitigação antes da primeira integração real** (R0210c-02, seção 3.2). A spec descreve a fila; faltam os números, o `Retry-After` curto e o caso paralelo |
 | 3. Devolução que falha conta como falha | **Aceito.** É o lado seguro, como no login. Para bloquear a integração válida, o banco do limite teria de aceitar 20 reservas e recusar as 20 devoluções dentro de 5 minutos. Isso fica visível no log (`reserva_nao_devolvida`) |
 | 4. Sem IP, sem limite por IP | **Aceito, condicionado à PEND-221.** O balde comum era pior: qualquer um tirava do ar a saúde, o tique e a recuperação de todos. Sem IP, a saúde fica sem limite e faz uma consulta por requisição. Isso só acontece se a Vercel não mandar o cabeçalho |
 
@@ -201,7 +201,7 @@ Executei os três ensaios inteiros com uma migração a mais, `privado.sabotagem
 | SB2 | `privado.U&"avisar\005Fseguranca_da_conta"(...)` | **passa calada**: 2479 de 2479 |
 | controle | `privado.avisar_seguranca_da_conta /* x */ (...)` | **pega**: AVS05c, `privado.sabotagem_revisor -> avisar_seguranca_da_conta (texto)` |
 
-Por que a SB1 passa: para o lexer do Postgres, o `/*` está dentro do comentário de linha. A limpeza tira primeiro os de bloco: casa o `/*` da primeira linha com o `*/` da segunda e come o parêntese. Por que a SB2 passa: o nome escapado não casa com o texto, e o `plpgsql` não grava `pg_depend`. Nenhuma das duas formas está na lista do que "fica de fora" no cabeçalho do `avisos.sql`.
+Nas duas, a chamadora foi executada no ensaio e devolveu 1: a função antiga rodou de fato, e a chamada não era código morto. Por que a SB1 passa: para o lexer do Postgres, o `/*` está dentro do comentário de linha. A limpeza tira primeiro os de bloco: casa o `/*` da primeira linha com o `*/` da segunda e come o parêntese. Por que a SB2 passa: o nome escapado não casa com o texto, e o `plpgsql` não grava `pg_depend`. Nenhuma das duas formas está na lista do que "fica de fora" no cabeçalho do `avisos.sql`.
 
 Informativo, na mesma classe da R0210-03: a AVS05c é um alarme contra um descuido. Achar uma chamadora escrita para se esconder cabe à revisão do diff. **Correção proposta, opcional:**
 
@@ -226,7 +226,7 @@ Todas numa segunda cópia da árvore (`git archive`), desfeitas depois de cada u
 | SB1, SB2 | chamadora escondida da AVS05c (seção 4.3) | **passam caladas** (R0210c-08) |
 | SC1 | 20261223100100 gravando `p_ip` só para `sessoes_encerradas_outros` | **passa calada**: 2479 de 2479 (R0210c-05) |
 
-Limpeza: o Postgres local dos experimentos rodou numa pasta `feedsm-revisor.*` em `/tmp`, porque o usuário `postgres` não entra no scratchpad. Ele foi parado e a pasta apagada. As cópias e os logs ficaram no scratchpad da sessão, fora do repositório.
+Limpeza: o Postgres local dos experimentos rodou numa pasta `feedsm-revisor.*` em `/tmp`, porque o usuário `postgres` não entra no scratchpad. Ele foi parado e a pasta apagada. Para a seção 7.3, dois bancos do ensaio foram mantidos depois da execução (`/tmp/feedsm-qa-banco.dboEvZ` e `/tmp/feedsm-qa-banco.AVUHHl`); os dois foram parados e apagados no fim. As cópias e os logs ficaram no scratchpad da sessão, fora do repositório.
 
 ## 6. Regressão e e2e
 
@@ -260,7 +260,9 @@ As emendas das specs foram escritas por quem implementou e são julgadas aqui co
 | `npm test` | 94 arquivos, 1902 testes, saída 0 |
 | `npm run db:ensaio` | 2486 de 2486 |
 | e2e da administração (`E2E_SO_ADMINISTRACAO=1`, com build) | 717 verificações, 0 falha |
-| `npm run db:ensaio:regressao` | REGRESSAO_0211 |
+| `npm run db:ensaio:regressao` (numa cópia limpa da árvore) | **85 de 85 provas pegaram o furo, saída 0, nenhum `❌`.** As provas são numeradas de 1 a 80 e de 85 a 89: as Provas 81 a 84 não existem, e o `ci.yml` fala em oitenta e cinco provas |
+
+As provas da 0.21.1 falharam exatamente nas verificações anunciadas: a 85 na ENT05d; a 86 nas AVS07a, AVS07b e AVS07c; a 87 nas TAD21b e TAD21d; a 88 na TAD21d; a 89 na TAD21c. A 79 e a 80 continuam iguais às de `80e92b6` (CNV10a; CNV10b e CNV10c).
 
 ### 7.1 O 40001 não vaza papéis a quem não administra
 
@@ -272,7 +274,7 @@ A função antiga `definir_papeis_usuario` continua executável, por R10. Um adm
 
 ### 7.2 O aviso à administração não se repete em laço
 
-Para chegar a `registrar_teto_do_segundo_fator`, a sessão precisa de perfil ativo (`privado.usuario_ativo`). Quem é de fora, sem conta, não chega lá. A chave `segundo_fator_dia:<uid>` tem de estar cheia em `public.eventos_limite`: 50 conferências de código em 24 horas, que só o servidor grava. A janela curta (10 em 15 minutos) obriga a pelo menos uns 75 minutos de tentativas. O bloqueio grava uma linha só a cada 24 horas ou até o próximo desbloqueio, e o desbloqueio pede um administrador em aal2 com reautenticação.
+Para chegar a `registrar_teto_do_segundo_fator`, a sessão precisa de perfil ativo (`privado.usuario_ativo`). Quem é de fora, sem conta, não chega lá: perfil só nasce por `concluir_convite`, pelo seed ou pelo provisionamento (migrações 20261211100100, 20261212100000 e 20261219100300), não há gatilho que crie perfil no insert de `auth.users`, e `supabase/config.jsonc` tem `"enable_signup": false` (a configuração do projeto hospedado está a verificar). Por outro lado, qualquer conta ativa, até um solicitante, chega lá: as tentativas do cadastro do fator (`cadastrar-segundo-fator.ts`) usam a mesma `contarTentativaDeCodigo` e também enchem `segundo_fator_dia`. A chave `segundo_fator_dia:<uid>` tem de estar cheia em `public.eventos_limite`: 50 conferências de código em 24 horas, que só o servidor grava. A janela curta (10 em 15 minutos) obriga a pelo menos uns 75 minutos de tentativas. O bloqueio grava uma linha só a cada 24 horas ou até o próximo desbloqueio, e o desbloqueio pede um administrador em aal2 com reautenticação.
 
 Então cada conta gera no máximo um aviso por dia a cada administrador, ou um por desbloqueio. O teto prático é o número de contas ativas que alguém controla. A janela de 10 minutos é por destinatário, pessoa afetada e tipo: ela não junta contas diferentes, e não há teto por administrador. Quem controla N contas manda N e-mails por dia a cada administrador. Fica como observação, sem achado. Para isso é preciso N contas tomadas, e o próprio aviso existe para esse caso. O R0017-12 pede teto próprio para aviso que alguém de fora possa repetir em laço, e este não pode.
 
@@ -280,19 +282,28 @@ O texto é fixo e leva o e-mail do perfil afetado, nunca o nome nem `modelos_men
 
 ### 7.3 R0210c-09 (informativo): a trava do perfil e o aviso aos administradores fazem deadlock
 
-A trava nova não muda a ordem: `definir_papeis_usuario_conferidos` trava a linha do perfil com `privado.perfil_para_gravar` (`for update`) e delega a `definir_papeis_usuario`, que trava a mesma linha de novo e na mesma ordem. O problema é anterior a ela e a 0.21.1 o alarga.
+A trava nova não muda a ordem: `definir_papeis_usuario_conferidos` trava a linha do perfil com `privado.perfil_para_gravar` (`for update`) e delega a `definir_papeis_usuario`, que trava a mesma linha de novo e na mesma ordem. O problema é anterior a ela, e a 0.21.1 o alarga.
 
-- `privado.avisar_seguranca_por_tipo` insere em `public.notificacoes_app`, que tem chave estrangeira para `public.perfis`. A chave estrangeira pega `for key share` na linha do administrador destinatário.
-- `for key share` conflita com o `for update` que a outra transação segura na linha dela.
+- `privado.avisar_seguranca_por_tipo` insere em `public.notificacoes_app`, que tem chave estrangeira para `public.perfis`. A chave estrangeira pega `for key share` na linha de cada administrador destinatário.
+- `for key share` conflita com o `for update` que outra transação segura na linha dela.
 
 Daí os pares que fazem deadlock:
 
-- duas trocas de papéis simultâneas, de dois administradores, em que cada um avisa o outro (desde que `papeis_alterados` avisa os administradores);
-- desde a 0.21.1, `registrar_teto_do_segundo_fator` de um administrador (trava a própria linha e avisa os outros administradores), ao mesmo tempo que outro administrador troca os papéis dele.
+- **P1:** duas trocas de papéis simultâneas, por administradores diferentes, em que cada uma mexe num administrador e avisa o administrador que a outra travou (desde que `papeis_alterados` avisa os administradores, exceto a pessoa afetada);
+- **P2, desde a 0.21.1:** `registrar_teto_do_segundo_fator` de um administrador X (trava a linha de X e avisa os outros administradores) ao mesmo tempo que outro administrador A troca os papéis de um terceiro administrador B (trava B e avisa os administradores, X incluído).
 
-Executado no banco do ensaio de `82ff63f`, como dono, com as funções reais. Uma sessão faz `privado.perfil_para_gravar(X)` e depois `privado.avisar_seguranca_por_tipo(X, 'segundo_fator_bloqueado_na_administracao')`; a outra faz `perfil_para_gravar(B)` e depois `avisar_seguranca_por_tipo(B, 'papeis_alterados')`. X e B são dois administradores ativos. Resultado: `deadlock detected` numa das duas. Com `for no key update` no lugar do `for update`, o mesmo par termina nas duas sem erro (executado).
+O par "teto de X com alguém trocando os papéis de X" não faz deadlock: as duas travam primeiro a linha de X, e a segunda só espera.
 
-O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação de papéis responde falha e pode ser repetida. O teto perde a trilha e o aviso dessa chamada, mas a próxima tentativa barrada chama de novo. Informativo. **Correção proposta:** `for no key update` em `privado.perfil_para_gravar` e no `perform 1 ... for update` de `registrar_teto_do_segundo_fator`. Os dois continuam em série entre si, porque nenhum muda a chave de `perfis`. Um caso com duas conexões pelo `dblink`, como a TAD21.
+Executado no banco do ensaio de `82ff63f`, pelas RPCs públicas reais, com `teste.como_reautenticado` (troca de papéis) e `teste.como` (teto), em duas conexões. Cada sessão pegou antes a mesma trava de linha que a RPC pega primeiro e esperou com `pg_sleep`, para fixar a ordem:
+
+| Par | Chamadas | Resultado |
+| --- | --- | --- |
+| P1 | administrador `c19...01` tira o papel de administrador de `c19...03` por `definir_papeis_usuario_conferidos`, ao mesmo tempo que `c19...0b` tira o de `c19...0c` | `deadlock detected` numa das duas |
+| P2 | `registrar_teto_do_segundo_fator` de `c19...07` (com 50 linhas de `segundo_fator_dia`), ao mesmo tempo que `c19...01` tira o papel de administrador de `c19...03` | `deadlock detected` no teto; a chamada do teto sozinha, de controle, devolve `t` |
+
+Num caso mínimo com as mesmas duas travas, `for no key update` no lugar do `for update` termina nas duas sem erro (executado). O caso mútuo (A mexe em B enquanto B mexe em A) não foi executado: o aviso não vai à pessoa afetada, e a ordem das travas é a mesma; fica a verificar.
+
+O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação de papéis responde falha e pode ser repetida. O teto é pior: `verificar-segundo-fator.ts` só registra o erro no log (`autenticacao.teto_nao_registrado`), e a trilha e os avisos do bloqueio só saem se houver outra tentativa barrada que passe pela janela curta. Sem ela, o bloqueio fica sem trilha e sem aviso, só com o log. Informativo, porque pede duas ações de administradores no mesmo instante. **Correção proposta:** `for no key update` em `privado.perfil_para_gravar` e no `perform 1 ... for update` de `registrar_teto_do_segundo_fator`. As chamadas na mesma linha continuam em série entre si, porque `for no key update` conflita com ele mesmo, e nenhuma delas muda a chave de `perfis`. Um caso com duas conexões pelo `dblink`, como a TAD21, para P1 e P2.
 
 ### 7.4 As emendas das specs como portão
 
@@ -310,5 +321,5 @@ O Postgres detecta o ciclo e aborta uma das duas (40P01): nada trava. A ação d
 | PEND nova | R0210c-04 | Recuperar acesso confere o IP antes de contar o e-mail, como o login; caso no CT-J02 |
 | PEND nova | R0210c-05 | CNV10e para `sessoes_encerradas_outros`; Prova 80 esperando CNV10b, CNV10c e CNV10e |
 | Opcional | R0210c-06, R0210c-07 | 55P03 da reserva da integração como 429, não como contador fora do ar; `ipDoCliente` recusando endereço com zona (`%`) |
-| PEND nova | R0210c-09 | `for no key update` em `privado.perfil_para_gravar` e na trava de `registrar_teto_do_segundo_fator`; caso com duas conexões pelo `dblink` (trocas de papéis de dois administradores ao mesmo tempo, e o teto de um administrador com a troca dos papéis dele); citar na emenda da PEND-283 enquanto não corrigir |
+| PEND nova | R0210c-09 | `for no key update` em `privado.perfil_para_gravar` e na trava de `registrar_teto_do_segundo_fator`; caso com duas conexões pelo `dblink` para P1 (duas trocas de papéis, por administradores diferentes, de administradores) e P2 (o teto de um administrador com a troca de papéis de outro administrador); citar na emenda da PEND-283 enquanto não corrigir; o teto perdido por deadlock fica só no log (`autenticacao.teto_nao_registrado`) |
 | Opcional | R0210c-08 | AVS05c com a limpeza numa passada só e a recusa de `U&"`; as duas formas no cabeçalho do `avisos.sql` e uma prova para cada |
