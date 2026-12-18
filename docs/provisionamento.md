@@ -203,6 +203,37 @@ where acao = 'politica_aceita' order by criado_em desc limit 5;
 4. Já usado por outra pessoa (a troca não está mais pendente e a administradora não criou a senha, ou há um `politica_aceita` que ela não reconhece): administrador comprometido, RB-09, antes de qualquer outro passo.
 5. **A verificar** num projeto (PEND-235): se o link de `recovery` usado invalida o de `invite` da mesma conta; se banir a conta pelo Auth Admin (`ban_duration`) impede a troca do link no `/confirmar-acesso`. Enquanto não for conferido, o caminho é o dos itens 2 e 3, com o menor intervalo possível.
 
+### Instalação sem administrador ativo
+
+Depois do bootstrap, a instalação nunca deveria ficar sem administrador ativo: o gatilho do último administrador recusa a remoção do último (23514), e, desde a emenda da PEND-358 (spec 0021, migrações `20261225100000` a `20261225100300`), as remoções passam em série pela trava dos administradores (`pg_advisory_xact_lock(21212, 1)`). Antes dela, duas chamadas paralelas podiam tirar os dois últimos (R0212-01). O seed não serve aqui (`privado.provisionar_primeiro_administrador` recusa depois do bootstrap), e o desbloqueio do segundo fator pelo operador (RB-15) não dá papel. O caminho é do dono do banco, com chamado aberto:
+
+1. Confirmar, pelo contato técnico do cliente (nunca só pelo pedido de quem quer o papel), quem volta a administrar. Se a perda veio de uma conta comprometida, RB-09 antes de qualquer passo.
+2. Com `psql` na conexão do dono das migrações (`POSTGRES_URL_NON_POOLING`, lida de arquivo fora do Git, como no seed), numa transação em READ COMMITTED (o padrão; o gatilho recusa outro nível com 25000):
+
+```sql
+begin;
+-- A trava dos administradores: nenhuma RPC tira nem conta administrador enquanto ela vale.
+select pg_advisory_xact_lock(21212, 1);
+-- Precisa dar 0; se der mais, pare: a instalação tem administrador, e o caminho é a tela.
+select privado.administradores_ativos();
+-- A pessoa confirmada no passo 1.
+select p.id, p.ativo, p.anonimizado_em, p.troca_de_senha_pendente,
+       exists (select 1 from public.papeis_usuario pu where pu.usuario_id = p.id and pu.papel = 'administrador') as administradora
+from public.perfis p where p.email = '<e-mail confirmado>';
+```
+
+3. Conforme a linha:
+   - ativa e sem o papel: `insert into public.papeis_usuario (usuario_id, papel) values ('<uuid>', 'administrador') on conflict do nothing;`
+   - com o papel e desativada (nunca anonimizada; perfil anonimizado não volta): `update public.perfis set ativo = true, desativado_em = null where id = '<uuid>' and anonimizado_em is null;`, `select privado.cortar_sessoes('<uuid>');` e `insert into public.pendencias_contas (tipo, usuario_id) values ('desbanir', '<uuid>');` (o mesmo que `reativar_usuario` faz; o tique tira o banimento no Auth).
+4. Conferir e confirmar:
+
+```sql
+select privado.administradores_ativos();  -- precisa dar 1
+commit;
+```
+
+5. Registrar no chamado quem confirmou a pessoa, a hora e o resultado. A trilha de `papeis_usuario` e de `perfis` grava a mudança como sistema (o gatilho de auditoria, com `auth.uid()` nulo na conexão do dono). A pessoa entra com a senha e o segundo fator dela; sem fator confirmado, o cadastro vem antes de qualquer ação privilegiada, e as ações que concedem ou tomam conta privilegiada esperam 24 horas depois do cadastro (spec 0021, R0021-18). Logo depois, ela dá o papel a um segundo administrador (RN-548).
+
 ## 9. Entrega do link e primeiro acesso
 
 1. O arquivo `link-primeiro-acesso.txt` tem modo 0600 e o link de uso único `<site>/confirmar-acesso?token_hash=...&type=invite` (ou `recovery`). Ele é a chave da conta de administrador até a pessoa definir a senha.

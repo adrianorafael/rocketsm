@@ -10,6 +10,27 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Correções
+
+Revisão da 0.21.2 (`docs/09-seguranca/revisao-0.21.2.md`, PEND-358 e PEND-359), com as emendas das specs 0021 e 0022 antes do código.
+
+- **Sempre um administrador ativo, também com chamadas paralelas (PEND-358, R0212-01).** A guarda do último administrador era só o gatilho `after` que contava sem trava: duas remoções paralelas (o mesmo administrador tirando o próprio papel e o do outro em duas requisições, dois administradores tirando um ao outro, a desativação mútua) deixavam a instalação sem administrador. Trava consultiva própria, a constante de duas chaves `(21212, 1)` (`privado.travar_administradores` e `privado.travar_se_administrador`, migração `20261225100000`), tomada como primeira instrução, antes da guarda de quem age e de qualquer trava de linha, por `definir_papeis_usuario` (`20261225100100`), `definir_papeis_usuario_conferidos` (`20261225100200`), `desativar_usuario`, o invólucro `anonimizar_titular` e `cancelar_convite` (`20261225100300`), cópias inteiras das vigentes. A guarda é relida depois da espera: quem perdeu o papel enquanto esperava recebe 42501. O gatilho `privado.conferir_ultimo_administrador` (cópia inteira) só tenta a mesma trava e recusa com 55P03 sem esperar (nunca fecha ciclo), recusa fora de READ COMMITTED com 25000, conta num comando novo e só conta o administrador que estava valendo (a retenção não toma a trava). Emenda da spec 0021 (RF-D12c, CT-D20, P-348 proposta; R0212-05 corrigido na emenda da PEND-353, P-344 com ressalva). TAD23a a TAD23o e TAD23r em `qa/banco/ultimo-administrador.sql`, novo, por duas e três conexões do `dblink`; Provas 94, 95 e 96. Passo do dono para devolver um administrador: `docs/provisionamento.md`, "Instalação sem administrador ativo", com referência no RB-15.
+- **Aviso no app para o perfil anonimizado (PEND-359, R0212-07).** Gatilho `trg_notificacoes_app_descartar_anonimizado` (`20261225100400`): `for key share` na linha do destinatário e descarte quando o perfil confirmado está anonimizado. RF-D12d, CT-D22, TAD23p, Prova 97.
+- **Série do teto do segundo fator da mesma pessoa provada (PEND-359, R0212-02).** TAD22f, duas conexões da mesma pessoa: a segunda espera a linha, devolve `false`, e fica uma linha de bloqueio. CT-D21, Prova 98. Sem mudança no banco.
+- **AVS05c sem o contorno do `$tag$` (PEND-359, R0212-03).** A limpeza lê o `prosrc`, trata `$tag$...$tag$` como string e procura o nome sozinho no corpo limpo; controles `avs_controle_dolar_apostrofo` e `avs_controle_dolar_comentario`. Emenda da spec 0022 (RF-J18, CT-J18). Provas 99 e 100.
+- Migrações `20261225100000` a `20261225100400`: aditivas e rápidas (funções novas, cópias inteiras de funções com as mesmas assinaturas e grants, um gatilho novo), sem mudança de dados nem de esquema; o código da 0.21.2 roda sobre elas sem mudança (R10). O `delete from` que o doc-sync acusa é do corpo das cópias de `definir_papeis_usuario`, como antes.
+- Provas antigas que alcançam as cópias novas: 25, 30 e 64 (removem também `20261225100100`; esperam também a TAD23n), 50 (tira a reautenticação também de `20261225100100` e `20261225100300`), 87 a 89 (trocam as linhas também em `20261225100200`) e 90 (deixa de esperar a TAD22a, que passa a falhar na 94).
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm run scan`: limpo.
+- `npm test`: 1913 testes, 0 falha (nenhum código TypeScript mudou).
+- `npm run db:ensaio`: 2510 verificações, 0 falha (novas: TAD23a a TAD23p, TAD23r e TAD22f; a AVS05c com dois controles a mais).
+- `E2E_SO_ADMINISTRACAO=1 NODE_PATH=... npm run test:e2e`: 717 verificações, 0 falha.
+- `npm run db:ensaio:regressao`: saída 0 com noventa e seis provas (cerca de 44 min numa máquina local com 4 núcleos; o `timeout-minutes` do job do banco na CI subiu de 60 para 70). Conjuntos novos: 94, TAD22a, TAD23a a TAD23l e TAD23n; 95, TAD23l, TAD23m e TAD23r; 96, só TAD23o; 97, só TAD23p; 98, só TAD22f; 99 e 100, só AVS05c. Mudaram: 25, 30 e 64 (mais TAD23n) e 90 (sem a TAD22a); 50 e 87 a 89 com os mesmos conjuntos.
+
 ## [0.21.2] - 2026-12-18
 
 ### Correções

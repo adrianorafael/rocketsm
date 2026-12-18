@@ -1511,7 +1511,9 @@ update public.perfis set ativo = false, desativado_em = now() where id = :'t21ad
 --   TAD22e o teto de x e o de y (cada teto avisa o outro administrador).
 -- Com o modo antigo, a 2 espera a trava da 1 (a aresta do ciclo que, com
 -- as duas trocando de ordem, vira o 40P01 da revisão). A Prova 90 devolve
--- perfil_para_gravar ao modo antigo (TAD22a a TAD22d); a 91, o teto
+-- perfil_para_gravar ao modo antigo (TAD22b a TAD22d; desde a PEND-358, as
+-- duas trocas da TAD22a tiram administrador e passam em série pela trava
+-- dos administradores, a espera consultiva que o caso aceita); a 91, o teto
 -- (TAD22c a TAD22e).
 \set t22a1 'c2100000-0000-0000-0000-000000000070'
 \set t22b1 'c2100000-0000-0000-0000-000000000071'
@@ -1636,3 +1638,69 @@ delete from public.papeis_usuario
  where usuario_id in (:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y');
 update public.perfis set ativo = false, desativado_em = now()
  where id in (:'t22a1', :'t22b1', :'t22a2', :'t22b2', :'t22x', :'t22y');
+
+-- TAD22f (PEND-359, spec 0021, emenda da PEND-358, CT-D21; revisão da
+-- 0.21.2, R0212-02): o teto do segundo fator da MESMA pessoa em duas
+-- conexões de verdade. A 1 registra o teto e fica aberta com a linha do
+-- perfil travada; a 2 espera essa trava (wait_event transactionid ou tuple,
+-- com a 1 em pg_blocking_pids), e, depois do commit da 1, vê a linha da
+-- trilha e devolve false. Fica uma linha segundo_fator_bloqueado só. A
+-- Prova 98 tira a linha da trava do teto (20261224100100): a 2 não espera,
+-- conta no próprio instantâneo e grava a segunda linha.
+\set t22z 'c2100000-0000-0000-0000-000000000076'
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email) values (:'t22z', teste.em('tad76'));
+insert into public.perfis (id, nome, email) values (:'t22z', 'Pessoa TAD 76', teste.em('tad76'));
+insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'t22z' from generate_series(1, 50);
+select dblink_connect('t22_c1', current_setting('tad.conexao21'));
+select dblink_connect('t22_c2', current_setting('tad.conexao21'));
+select dblink_exec(c, 'set lock_timeout = ''10s''') from unnest(array['t22_c1', 't22_c2']) c;
+select dblink_exec(c, format('do $d$ begin perform teste.como(%L, ''aal1''); end $d$', :'t22z'))
+  from unnest(array['t22_c1', 't22_c2']) c;
+select dblink_exec(c, 'set role authenticated') from unnest(array['t22_c1', 't22_c2']) c;
+select set_config('tad.pid22f_1', (select pid::text from dblink('t22_c1', 'select pg_backend_pid()') as t (pid int)), false);
+select set_config('tad.pid22f_2', (select pid::text from dblink('t22_c2', 'select pg_backend_pid()') as t (pid int)), false);
+select dblink_exec('t22_c1', 'begin');
+select set_config('tad.r22f_1', (select t.r from dblink('t22_c1',
+  'select public.registrar_teto_do_segundo_fator(null)::text') as t (r text)), false);
+select dblink_exec('t22_c2', 'begin');
+select dblink_send_query('t22_c2', 'select public.registrar_teto_do_segundo_fator(null)::text');
+create function pg_temp.esperou22f(p_pid int, p_bloqueador int) returns text language plpgsql as $$
+declare
+  v_ate timestamptz := clock_timestamp() + interval '6 seconds';
+begin
+  loop
+    perform pg_stat_clear_snapshot();
+    if exists (select 1 from pg_stat_activity a
+                where a.pid = p_pid and a.wait_event_type = 'Lock' and a.wait_event in ('transactionid', 'tuple')
+                  and p_bloqueador = any (pg_blocking_pids(p_pid))) then
+      return 'linha';
+    end if;
+    if dblink_is_busy('t22_c2') = 0 then
+      return 'livre';
+    end if;
+    if clock_timestamp() > v_ate then
+      return 'ocupada';
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end;
+$$;
+select set_config('tad.e22f', pg_temp.esperou22f(current_setting('tad.pid22f_2')::int, current_setting('tad.pid22f_1')::int), false);
+select dblink_exec('t22_c1', 'commit');
+select set_config('tad.r22f_2', coalesce((select t.r from dblink_get_result('t22_c2', false) as t (r text) limit 1),
+                                         'erro: ' || dblink_error_message('t22_c2')), false);
+select 1 from dblink_get_result('t22_c2', false) as t (r text);
+select dblink_exec('t22_c2', 'commit');
+select dblink_disconnect('t22_c1');
+select dblink_disconnect('t22_c2');
+select teste.ok('TAD22f o teto da mesma pessoa em duas conexões: a segunda espera a linha, devolve false, e fica uma linha de bloqueio',
+  current_setting('tad.r22f_1') = 'true' and current_setting('tad.r22f_2') = 'false' and current_setting('tad.e22f') = 'linha'
+  and (select count(*) from public.auditoria a
+        where a.registro_id = :'t22z' and a.operacao = 'ACAO' and a.acao = 'segundo_fator_bloqueado') = 1,
+  current_setting('tad.r22f_1') || ' / ' || current_setting('tad.r22f_2') || ' / ' || current_setting('tad.e22f') || ' / '
+  || (select count(*) from public.auditoria a
+       where a.registro_id = :'t22z' and a.operacao = 'ACAO' and a.acao = 'segundo_fator_bloqueado'));
+delete from public.eventos_limite where chave = 'segundo_fator_dia:' || :'t22z';
+update public.perfis set ativo = false, desativado_em = now() where id = :'t22z';

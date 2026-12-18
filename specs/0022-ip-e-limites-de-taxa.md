@@ -182,3 +182,17 @@ Propostas para `docs/00-controle` (não editado por esta emenda):
 | P-346 | O 429 da reserva barrada da integração diz o caso: `Retry-After: 300` quando as vagas com mais de 30 s enchem o teto (falhas), `Retry-After: 2` quando não (vagas em voo) ou quando a trava do limite cai em `55P03` (falha fechada) |
 | P-347 | `ipDoCliente` recusa endereço com zona; o cabeçalho conta como sem IP |
 | PEND-354, PEND-355, PEND-356 | Fechamento proposto por esta emenda (a PEND-355 com o comportamento do Alertmanager a verificar na primeira integração real) |
+
+## Emenda da revisão da 0.21.2 (PEND-359, R0212-03)
+
+Status desta emenda: **aguardando aprovação** (R3, R19). Quem escreveu não aprova.
+
+A revisão `docs/09-seguranca/revisao-0.21.2.md` (seção 4.5) executou duas chamadoras do aviso antigo que a AVS05c deixava passar: um literal entre `$tag$` no corpo muda a leitura do resto. Com `v text := $q$'$q$;`, o apóstrofo do literal abre uma string falsa, e o comentário de linha entre o nome e o parêntese fica guardado como texto (SB-A). Com `v := $q$--$q$;` antes da chamada na mesma linha, o `--` do literal vira comentário e come a chamada (SB-A2). É alarme contra descuido, não contra quem esconde (a mesma classe do R0210c-08), e a correção é a opcional da revisão.
+
+- **RF-J18** (R0212-03) A AVS05c limpa o corpo SEM o delimitador de fora (`prosrc`; `pg_get_functiondef` só no corpo `begin atomic`, em que o `prosrc` é vazio) e trata o literal entre `$tag$` como string (até o mesmo `$tag$`, ou até o fim sem fechamento), mais uma alternativa do laço da RF-J17. No texto limpo, procura o NOME sozinho, entre limites de palavra, sem exigir o parêntese: o comentário já saiu na limpeza, e um nome dentro de string continua acusado (nenhuma função vigente o tem). A busca no texto cru de `pg_get_functiondef`, com o parêntese, continua; a limpeza de `pg_get_functiondef` inteiro sai (o corpo limpo a substitui, e nela o corpo entre `$function$` viraria uma string só). Fica de fora o que já estava na RF-J17.
+
+| Caso | Cobre | Tipo | Onde |
+| --- | --- | --- | --- |
+| CT-J18 | AVS05c com dois controles novos em `pg_temp` (`$q$'$q$` na declaração e o comentário de linha entre o nome e o parêntese; `$q$--$q$` e a chamada na mesma linha), achados só pelo nome no corpo limpo, e duas provas: a 99 cria a chamadora da SB-A e a 100 a da SB-A2; cada uma derruba só a AVS05c (RF-J18) | Ensaio do banco | `qa/banco/avisos.sql`, `qa/banco/provar-regressao.sh` |
+
+A PEND-359 fica com o R0212-03 resolvido por esta emenda; os outros itens dela (R0212-02, R0212-05 e R0212-07) estão na emenda da PEND-358 da spec 0021.

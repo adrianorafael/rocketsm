@@ -304,6 +304,16 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/avisos.sql" >"$TMP/avisos.log" 2>&1 \
       || { echo "erro de SQL em avisos.sql:" >&2; tail -20 "$TMP/avisos.log" >&2; exit 1; }
   fi
+  # PEND-358 (spec 0021, emenda da PEND-358): sempre um administrador
+  # ativo, também com chamadas paralelas (TAD23, prefixo c2300000). Depois
+  # dos avisos e antes da configuração: tira os administradores dos arquivos
+  # anteriores e os devolve no fim. Usa teste.estado e teste.em, do
+  # administracao-telas.sql, e abre três conexões pelo dblink.
+  if [ -f "$MIGRACOES/20261225100000_cria_trava_dos_administradores.sql" ] && [ -f "$REAUT_MIGRACAO" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/ultimo-administrador.sql" >"$TMP/ultimo-administrador.log" 2>&1 \
+      || { echo "erro de SQL em ultimo-administrador.sql:" >&2; tail -20 "$TMP/ultimo-administrador.log" >&2; exit 1; }
+  fi
   # Spec 0013: configuração da instalação e do processo. Recebe
   # tests/fixtures/configuracao-casos.json, o mesmo do Vitest (CT-W02). Por
   # último de todos: fixtures próprias (cf000000) e o go-live concluído, que

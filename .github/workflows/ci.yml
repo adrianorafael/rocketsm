@@ -98,9 +98,10 @@ jobs:
   banco:
     name: Ensaio do banco (migrações, RLS e ataques)
     runs-on: ubuntu-24.04
-    # O ensaio e as oitenta e nove provas rodam o ensaio inteiro 90 vezes
-    # (cerca de 30 s cada numa máquina local na 0.20.1; folga para o runner).
-    timeout-minutes: 60
+    # O ensaio e as noventa e seis provas rodam o ensaio inteiro 97 vezes
+    # (cerca de 44 min numa máquina local com 4 núcleos depois da PEND-358;
+    # folga para o runner).
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
       # O qa/banco/rodar.sh sobe o próprio Postgres com initdb e pg_ctl, por isso
