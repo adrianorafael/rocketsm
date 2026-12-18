@@ -33,7 +33,7 @@ Nada rodou contra Supabase ou Vercel reais. O comportamento do postgres.js foi l
 | R0204-04 (baixa) | **Corrigido**, com o resíduo reconhecido (R0205-03) |
 | R0204-07 (informativa) | **Corrigido.** `ProjetoDoPostgres` é só `mesmo \| host_confirmado`, o `'a_verificar'` do seed saiu, e a linha 149 do runbook cita "projetos diferentes do Supabase", o texto real |
 | R0204-08 (informativa) | **Corrigido.** O IPv6 literal é recusado com mensagem, e o runbook manda usar `localhost` |
-| R0204-09 (informativa) | **Corrigido.** A matriz roda 22.18.0 e 24.3.0. Ver R0205-07 sobre o topo da faixa |
+| R0204-09 (informativa) | **Corrigido** no arquivo: a matriz tem 22.18.0 e 24.3.0. O job não foi observado; o `npm test` passou aqui no 24.3.0, e o 22.18.0 não foi rodado. Ver R0205-07 sobre o topo da faixa |
 | R0204-03, 05, 06 | Fora do escopo da 0.20.5; seguem abertos |
 
 ## 2. O que foi rodado
@@ -43,6 +43,7 @@ Nada rodou contra Supabase ou Vercel reais. O comportamento do postgres.js foi l
 | `npm ci` no worktree | sem erro |
 | `npm run lint`, `npm run typecheck` | saída 0 |
 | `npm test` (Node 22.23.5) | 92 arquivos, 1831 testes, saída 0 |
+| `npm test` no binário oficial 24.3.0 (o piso da faixa de cima; o CT-H05 executa os dois scripts nele) | 92 arquivos, 1831 testes, saída 0 |
 | Os três arquivos de teste do provisionamento no Node 24.22.3 | 115 de 115 |
 | `npm run scan` | os quatro scanners limpos, saída 0 |
 | 35 URLs adversariais contra `portaoDoProjeto`, `conferirUrlDoPostgres` e `conexaoDoPostgresJs` (seção 3) | nenhuma diverge entre o portão e o postgres.js |
@@ -55,7 +56,7 @@ Nada rodou contra Supabase ou Vercel reais. O comportamento do postgres.js foi l
 | `versaoComSuporte` com 25 entradas, entre elas versões com sufixo e formas numéricas estranhas | seção 6 |
 | 15 sabotagens próprias | seção 7 |
 
-**Não rodados:** `npm run db:ensaio`, `npm run db:ensaio:regressao`, o e2e e o `next build`. O diff não toca migração, SQL do ensaio, tela nem código do app: só os dois scripts do operador, os testes unitários deles, a CI, o `engines` e a documentação.
+**Não rodados:** o `npm test` no 22.18.0, `npm run db:ensaio`, `npm run db:ensaio:regressao`, o e2e e o `next build`. O diff não toca migração, SQL do ensaio, tela nem código do app: só os dois scripts do operador, os testes unitários deles, a CI, o `engines` e a documentação.
 
 ## 3. Pergunta 1: a conexão que o postgres.js monta
 
@@ -72,7 +73,7 @@ O desenho em duas camadas fecha os furos da 0.20.4. A primeira camada é a URL (
 | `sslmode=` vazio; `sslmode` repetido; `SSLMODE` em maiúsculas | recusa (o vazio vira parâmetro de inicialização; o repetido dá TLS diferente do lido pelo portão; a chave em maiúsculas não está na lista) |
 | `?`, `&` sobrando, `/../postgres` no caminho, tab no host | as duas leituras concordam (o WHATWG remove o tab antes; o postgres.js passa pelo mesmo `new URL`) |
 | banco com `%2F` ou `%6f` | o postgres.js usa o `pathname` sem decodificar, como o portão; o banco enviado é o texto que o operador vê |
-| host IPv4 em forma decimal (`2130706433`) ou octal (`0177.0.0.1`) | fora das formas do Supabase; só passa com `--postgres` igual ao texto, que o operador tira do inventário. O `getaddrinfo` aceitaria a forma. É desenho: a confirmação é do texto, não do endereço |
+| host IPv4 em forma decimal (`2130706433`) ou octal (`0177.0.0.1`) | fora das formas do Supabase; só passa com `--postgres` igual ao texto, que o operador tira do inventário. O `dns.lookup` do Node resolve `2130706433` para o loopback (executado). É desenho: a confirmação é do texto, não do endereço |
 | host `%2Ftmp%2Fsock` (socket em codificação) | `path` falso (o host não tem `/` cru); a conexão tentaria o DNS do texto e falharia |
 
 **Variáveis fora das `PG*`.** O postgres.js 3.4.10 lê do ambiente só as `PG*` da lista e, sem usuário na URL, `USERNAME`, `USER` e `LOGNAME` por `osUsername()`. Ele não lê `.pgpass` nem `HOME`. Com o usuário exigido na URL, `osUsername()` nunca é chamado. `PGPASSWORD` vazio também é recusado. `ssl` não vem das `OPCOES_DA_CONEXAO`, que só têm `prepare`, `max` e `connect_timeout`, e o seed e a conferência acrescentam só `onnotice`.
@@ -84,7 +85,7 @@ O desenho em duas camadas fecha os furos da 0.20.4. A primeira camada é a URL (
 **O furo.** Toda a seção 18 confere que a conexão vai ao host do projeto certo, mas aceita qualquer `sslmode`, inclusive nenhum. No postgres.js 3.4.10:
 
 - sem `sslmode`, ou com `disable` ou `false`: texto puro;
-- `prefer`: TLS se o servidor aceitar e texto puro se ele recusar o `SSLRequest`;
+- `prefer`: TLS sem conferir certificado nem nome (`rejectUnauthorized = false`) se o servidor aceitar, e texto puro se ele recusar o `SSLRequest`;
 - `require` e `allow`: TLS com `rejectUnauthorized = false`, sem conferir certificado nem nome;
 - qualquer outro valor (`verify-full`, `verify-ca`, ou um texto qualquer): TLS com a verificação padrão do Node.
 
@@ -135,7 +136,7 @@ O portão aprova as quatro, e a última é a única segura. O runbook pede "só 
 
 ## 4. Pergunta 2: as formas do pooler e do host direto
 
-**O que resiste.** `aws-0-sa-east-1.pooler.supabase.com.evil.com` cai no `--postgres`. Com o host em maiúsculas ou com um ponto final, a forma vale depois de `normalizarHost`, e o DNS resolve para o mesmo lugar. Com codificação percentual no host (`supabase.co%6d`, `db.ref%61...`), o WHATWG não decodifica host de esquema não especial: a forma não casa, e a conexão tentaria o DNS do texto e falharia. Com o usuário `postgres.refa@x` (com `@`), o regex do usuário não casa, e o pooler recusa.
+**O que resiste.** `aws-0-sa-east-1.pooler.supabase.com.evil.com` cai no `--postgres`. Com o host em maiúsculas ou com um ponto final, a forma vale depois de `normalizarHost`, e o DNS resolve para o mesmo lugar. Com codificação percentual no host (`supabase.co%6d`, `db.ref%61...`), o WHATWG não decodifica host de esquema não especial: a forma não casa, e a conexão tentaria o DNS do texto e falharia. Com o usuário `postgres.refa@x` (com `@`), o regex do usuário não casa, e o portão recusa pela regra do pooler.
 
 ### R0205-05 (informativa): dois pontos finais tiram o host da regra do pooler
 
@@ -143,7 +144,7 @@ O portão aprova as quatro, e a última é a única segura. O runbook pede "só 
 
 ### R0205-06 (informativa): o conflito do host direto só vê ref em minúsculas
 
-`refDoPostgres` procura o ref do usuário com `[a-z0-9]+`. `postgres.REFB` com o host `db.refa.supabase.co` não acusa conflito e sai `mesmo`. No banco direto de A, o usuário `postgres.REFB` não deve existir, e a autenticação falharia (**a verificar**). No pooler, a mesma forma já falha fechado (o ref não casa e o pooler recusa). Correção: acusar conflito sempre que o usuário tiver ponto no host direto, ou comparar sem diferenciar maiúsculas.
+`refDoPostgres` procura o ref do usuário com `[a-z0-9]+`. `postgres.REFB` com o host `db.refa.supabase.co` não acusa conflito e sai `mesmo`. No banco direto de A, o usuário `postgres.REFB` não deve existir, e a autenticação falharia (**a verificar**). No pooler, a mesma forma já falha fechado (o ref não casa, e o portão recusa pela regra do pooler). Correção: acusar conflito sempre que o usuário tiver ponto no host direto, ou comparar sem diferenciar maiúsculas.
 
 ## 5. Pergunta 3: `--papel`
 
