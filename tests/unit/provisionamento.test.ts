@@ -1,6 +1,7 @@
 // Conferência do provisionamento e link de acesso (spec 0020: CT-H06 a CT-H09;
 // correções da 0.19.1, seção 15: R0020-02, R0020-03, R0020-04 e R0020-10; da
-// 0.19.2, seção 16: R0020-14 e R0020-16).
+// 0.19.2, seção 16: R0020-14 e R0020-16; seção 17: CT-H12, RLS nas tabelas
+// da instalação, e CT-H13, o portão do projeto na conferência).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -103,8 +104,19 @@ describe('lerFatos (CT-H08)', () => {
       ultimaMigracaoAplicada: '20261219100000',
       instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false },
       leituraDoPerfil: true,
+      sujeitoARls: false,
       administradoresDoSeed: 1,
     });
+  });
+
+  // CT-H12 (PEND-262): com a RLS valendo para o papel, ler instalacao e perfis
+  // daria vazio; a conferência nem lê.
+  test('papel sujeito à RLS: as três tabelas não são lidas (CT-H12)', async () => {
+    const { sql, registro } = executorFalso((t) => (t.includes('row_security_active') ? [{ pode: true, sujeito: true }] : respostasBoas(t)));
+    const f = await lerFatos(sql);
+    expect(registro.consultas.some((c) => /from public\.(instalacao|perfis)/.test(c))).toBe(false);
+    expect(registro.consultas.find((c) => c.includes('row_security_active'))).toMatch(/row_security_active\(c\.oid\)/);
+    expect(f).toMatchObject({ sujeitoARls: true, leituraDoPerfil: false, instalacao: null, administradoresDoSeed: 0 });
   });
 
   test('sem a tabela de migrações, sem papel do Auth e sem leitura da instalação: fatos ausentes, sem consulta', async () => {
@@ -163,14 +175,15 @@ const BOM: FatosDoBanco = {
   papel: 'postgres', schemas: { privado: true, public: true }, funcoesSemExecucao: [], eventosLimite: { select: true, insert: true, delete: true },
   extensoes: ['pgcrypto', 'unaccent', 'pg_cron'], integracao: { existe: true, login: true, bypassrls: false },
   gancho: { existe: true, executavelPeloAuth: true }, ultimaMigracaoAplicada: '20261219100000',
-  instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false }, leituraDoPerfil: true, administradoresDoSeed: 1,
+  instalacao: { permiteDemo: false, bootstrapConcluido: false, goLiveConcluido: false }, leituraDoPerfil: true, sujeitoARls: false,
+  administradoresDoSeed: 1,
 };
 const ESPERADO = { permiteDemo: false, ultimaMigracao: '20261219100000' };
 
 describe('avaliar (CT-H09)', () => {
   test('tudo em ordem: nenhum item falha', () => {
     const itens = avaliar(BOM, ESPERADO);
-    expect(itens).toHaveLength(8);
+    expect(itens).toHaveLength(9);
     expect(itens.every((i) => i.ok === true)).toBe(true);
   });
 
@@ -215,6 +228,20 @@ describe('avaliar (CT-H09)', () => {
     expect(item.detalhe).toContain('sem USAGE no schema privado');
   });
 
+  test('sujeito à RLS: reprova com o remédio, e o espelho e o administrador saem "não conferido" (CT-H12, PEND-262)', () => {
+    const itens = avaliar({ ...BOM, sujeitoARls: true, leituraDoPerfil: false, instalacao: null, administradoresDoSeed: 0 }, ESPERADO);
+    const falhos = itens.filter((i) => i.ok === false);
+    expect(falhos.map((i) => i.item)).toEqual([
+      'Leitura de instalacao, perfis e papeis_usuario sem RLS (dono das tabelas ou BYPASSRLS)',
+      'instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)',
+      'Primeiro administrador do seed',
+    ]);
+    expect(falhos[0]!.detalhe).toContain('está sujeito à RLS');
+    expect(falhos[0]!.detalhe).toContain('dono das tabelas');
+    for (const i of falhos.slice(1)) expect(i.detalhe).toMatch(/^não conferido/);
+    expect(itens.map((i) => i.detalhe).join(' ')).not.toMatch(/ainda não criado|linha da instalação ausente/);
+  });
+
   test('sem leitura de perfis pelo papel: a verificar, nunca "ainda não criado" (R0020-10)', () => {
     const item = avaliar({ ...BOM, leituraDoPerfil: false, instalacao: null, administradoresDoSeed: 0 }, ESPERADO).at(-1)!;
     expect(item).toMatchObject({ ok: null });
@@ -232,32 +259,60 @@ describe('itens manuais e ambiente', () => {
     expect(m).toContain('{{ .SiteURL }}/confirmar-acesso?token_hash={{ .TokenHash }}&type=recovery');
   });
 
-  test('conferirAmbiente exige as três variáveis e não ecoa valor', () => {
-    const r = conferirAmbiente({ POSTGRES_URL: 'mysql://x', FEEDSM_PERMITE_DEMO: '' });
-    expect(r).toEqual({ ok: false, problemas: ['POSTGRES_URL: precisa ser uma URL postgres:// ou postgresql://', 'NEXT_PUBLIC_SITE_URL: não definida', 'FEEDSM_PERMITE_DEMO: não definida'] });
-    expect(conferirAmbiente({ POSTGRES_URL: 'postgresql://h/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'true' }))
-      .toEqual({ ok: true, postgresUrl: 'postgresql://h/db', site: SITE, permiteDemo: true, projeto: 'a_verificar' });
+  const API = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
+  const REFA = ['--projeto', 'refa'];
+
+  test('conferirAmbiente exige as quatro variáveis e não ecoa valor', () => {
+    const r = conferirAmbiente(REFA, { POSTGRES_URL: 'mysql://x', FEEDSM_PERMITE_DEMO: '' });
+    expect(r).toEqual({ ok: false, problemas: ['POSTGRES_URL: precisa ser uma URL postgres:// ou postgresql://', 'NEXT_PUBLIC_SUPABASE_URL: não definida', 'NEXT_PUBLIC_SITE_URL: não definida', 'FEEDSM_PERMITE_DEMO: não definida'] });
+    expect(conferirAmbiente(REFA, { ...API, POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'true' })) // scan-secrets:allow (URL fictícia)
+      .toEqual({ ok: true, postgresUrl: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres', site: SITE, permiteDemo: true, projeto: 'mesmo' }); // scan-secrets:allow (URL fictícia)
   });
 
   test('POSTGRES_URL de outro projeto que a NEXT_PUBLIC_SUPABASE_URL: recusa sem ecoar valor (R0020-04)', () => {
-    const base = { NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
-    const r = conferirAmbiente({ ...base, POSTGRES_URL: 'postgresql://postgres.refb:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    const base = { ...API, NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
+    const r = conferirAmbiente(REFA, { ...base, POSTGRES_URL: 'postgresql://postgres.refb:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problemas).toEqual(['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL são de projetos diferentes do Supabase (ref diferente)']);
-    const ok = conferirAmbiente({ ...base, POSTGRES_URL: 'postgresql://postgres.refa:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
+    const ok = conferirAmbiente(REFA, { ...base, POSTGRES_URL: 'postgresql://postgres.refa:s@aws-0-x.pooler.supabase.com:6543/postgres' }); // scan-secrets:allow (URL fictícia)
     expect(ok.ok && ok.projeto).toBe('mesmo');
   });
 
+  // CT-H13 (R0020-18): o mesmo portão do seed.
+  test('portão do projeto na conferência: --projeto obrigatório, Postgres fora das formas só com --postgres certo (CT-H13)', () => {
+    const base = { ...API, NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', POSTGRES_URL: 'postgresql://u:s@banco.empresa.invalid:5432/postgres' }; // scan-secrets:allow (URL fictícia)
+    const sem = conferirAmbiente([], base);
+    expect(sem.ok ? [] : sem.problemas).toEqual([
+      expect.stringMatching(/^--projeto <ref> é obrigatório/),
+      expect.stringMatching(/^POSTGRES_URL ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase .* --postgres <host:porta>/),
+    ]);
+    const errado = conferirAmbiente([...REFA, '--postgres', 'outro.empresa.invalid:5432'], base);
+    expect(errado.ok ? [] : errado.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da POSTGRES_URL/)]);
+    expect((errado.ok ? [] : errado.problemas).join(' ')).not.toContain('banco.empresa.invalid');
+    const certo = conferirAmbiente([...REFA, '--postgres', 'Banco.Empresa.invalid:5432'], base);
+    expect(certo.ok && certo.projeto).toBe('host_confirmado');
+    const estranho = conferirAmbiente([...REFA, '--link-em', 'x'], base);
+    expect(estranho.ok ? [] : estranho.problemas).toContain('argumento desconhecido: --link-em');
+  });
+
   test('variável do shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
-    const ambiente = { POSTGRES_URL: 'postgresql://shell/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
-    const arquivo = `POSTGRES_URL=postgresql://arquivo/db\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`;
-    const r = conferirAmbiente(ambiente, ['--env-file=conferir.env'], () => arquivo);
+    const ambiente = { ...API, POSTGRES_URL: 'postgresql://shell/db', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false' };
+    const arquivo = `NEXT_PUBLIC_SUPABASE_URL=${API.NEXT_PUBLIC_SUPABASE_URL}\nPOSTGRES_URL=postgresql://arquivo/db\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`;
+    const r = conferirAmbiente([...REFA, '--postgres', 'shell'], ambiente, ['--env-file=conferir.env'], () => arquivo);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problemas).toHaveLength(1);
     expect(r.problemas[0]).toMatch(/^POSTGRES_URL: o valor exportado no shell é diferente do arquivo/);
     expect(r.problemas.join(' ')).not.toMatch(/shell\/db|arquivo\/db/);
+  });
+
+  test('PGPORT só do shell, com arquivo lido: recusada pelo nome (CT-H14, R0020-19)', () => {
+    const arquivo = `NEXT_PUBLIC_SUPABASE_URL=${API.NEXT_PUBLIC_SUPABASE_URL}\nPOSTGRES_URL=postgresql://postgres:s@db.refa.supabase.co/postgres\nNEXT_PUBLIC_SITE_URL=${SITE}\nFEEDSM_PERMITE_DEMO=false\n`; // scan-secrets:allow (URL fictícia)
+    const ambiente = { ...API, POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co/postgres', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', PGPORT: '6543' }; // scan-secrets:allow (URL fictícia)
+    const r = conferirAmbiente(REFA, ambiente, ['--env-file=conferir.env'], () => arquivo);
+    expect(r.ok ? [] : r.problemas).toEqual([expect.stringMatching(/^PGPORT: vem do shell e não está em nenhum arquivo de --env-file/)]);
+    expect((r.ok ? [] : r.problemas).join(' ')).not.toContain('6543');
   });
 });
 

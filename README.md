@@ -11,7 +11,7 @@ Estado: **fundação** (Fase 5, versão 0.20.0, não publicada). Há ambiente va
 
 ## Stack
 
-Next.js 16 (App Router, TypeScript estrito) e React 19 na Vercel, Tailwind 4, Supabase (Postgres com RLS, Auth, Storage, Realtime), Zod e Vitest. Node 22.18 ou mais novo.
+Next.js 16 (App Router, TypeScript estrito) e React 19 na Vercel, Tailwind 4, Supabase (Postgres com RLS, Auth, Storage, Realtime), Zod e Vitest. Node 22.18 ou mais novo na linha 22, ou 24.2 ou mais novo (`engines`: `^22.18.0 || >=24.2.0`; o `npm ci` recusa o resto).
 
 ## Comandos
 
@@ -26,10 +26,10 @@ npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                    # os quatro scanners de scripts/scan/
 npm run test:e2e                # e2e das telas do portal, de entrada e de pessoas da administração (specs 0015, 0018 e 0021; E2E_SO_ADMINISTRACAO=1 só as da administração): next build + next start com um Supabase falso e um Postgres 16 temporário (initdb do sistema) para o limite de taxa do login; precisa do playwright em NODE_PATH
 npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem a migração que o corrige
-npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2456 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, administração (com a reautenticação recente e o relógio dos fatores e os avisos de segurança por tipo), contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
+npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2459 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, administração (com a reautenticação recente e o relógio dos fatores e os avisos de segurança por tipo), contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
 
 # Provisionamento de uma instalação (docs/provisionamento.md), com as variáveis da instalação num arquivo fora do repositório
-env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts   # npm run instalacao:conferir: só leitura
+env -i PATH="$PATH" HOME="$HOME" node --env-file=<conferir.env> scripts/provisionar/conferir-instalacao.ts --projeto <ref do inventário>   # só leitura (com --postgres <host:porta> se a URL do Postgres não é do Supabase)
 env -i PATH="$PATH" HOME="$HOME" node --env-file=<seed.env> scripts/seed.ts --projeto <ref do inventário> --link-em <arquivo fora do repositório>   # npm run db:seed: primeiro administrador
 ```
 

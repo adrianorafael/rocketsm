@@ -63,10 +63,33 @@ jobs:
       - name: npm audit (P12, CTRL-036)
         run: npm audit --omit=dev --audit-level=critical
 
+  node-minimo:
+    # PEND-265 e PEND-288 (spec 0020, seção 17): o piso do engines
+    # (^22.18.0 || >=24.2.0). O import.meta.main dos scripts do operador entrou
+    # no 22.18.0; o npm test roda o CT-H05, que executa o seed e a conferência
+    # no Node deste job. Sem build nem variáveis: lint, typecheck e os testes
+    # rodaram assim no 22.18.0 local (CHANGELOG, seção Não lançado).
+    name: Node mínimo (22.18.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: node --version
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
   banco:
     name: Ensaio do banco (migrações, RLS e ataques)
     runs-on: ubuntu-24.04
-    # O ensaio e as sessenta e oito provas rodam o ensaio inteiro 69 vezes
+    # O ensaio e as sessenta e nove provas rodam o ensaio inteiro 70 vezes
     # (cerca de 30 s cada numa máquina local na 0.20.1; folga para o runner).
     timeout-minutes: 60
     steps:

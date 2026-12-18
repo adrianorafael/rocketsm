@@ -18,7 +18,12 @@
  *     gancho está LIGADO no painel não aparece no banco);
  *   - a última migração aplicada igual à última de supabase/migrations;
  *   - `instalacao.permite_demo` igual a FEEDSM_PERMITE_DEMO (PEND-096) e o
- *     primeiro administrador.
+ *     primeiro administrador, só quando o papel lê `instalacao`, `perfis` e
+ *     `papeis_usuario` sem RLS (dono sem FORCE, BYPASSRLS ou superusuário;
+ *     `row_security_active` por OID). Sujeito à RLS, a leitura sairia vazia
+ *     e daria "linha ausente" e "ainda não criado" falsos: o item da leitura
+ *     reprova com o remédio e os dois itens saem "não conferido" (spec 0020,
+ *     seção 17, PEND-262).
  *
  * Tudo numa transação `read only` (o Postgres recusa qualquer escrita
  * dentro dela); nenhuma função do FeedSM é executada, só os catálogos e
@@ -29,8 +34,10 @@
  * valores esperados montados a partir de NEXT_PUBLIC_SITE_URL.
  *
  * Antes de conectar (0.19.1, R0020-04): recusa variável exportada no shell
- * com valor diferente do arquivo de `--env-file` e, com a
- * NEXT_PUBLIC_SUPABASE_URL no ambiente, a POSTGRES_URL de outro projeto
+ * com valor diferente do arquivo de `--env-file` (e, desde a seção 17, as
+ * `PG*` que o postgres.js usaria, só do shell; R0020-19) e passa pelo
+ * portão do projeto (`--projeto`, e `--postgres` fora das formas do
+ * Supabase; R0020-18), com a NEXT_PUBLIC_SUPABASE_URL obrigatória
  * (`scripts/provisionar/ambiente.ts`).
  *
  * Nunca imprime valor de variável, URL de conexão nem segredo. Sai com 0
@@ -44,7 +51,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, linhaDoPostgres, NODE_SEM_SUPORTE, projetoDoPostgres, type ProjetoDoPostgres,
+  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, type ProjetoDoPostgres,
+  VARIAVEIS_DO_POSTGRES_JS,
 } from './ambiente.ts';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -86,6 +94,11 @@ export type FatosDoBanco = {
   instalacao: { permiteDemo: boolean; bootstrapConcluido: boolean; goLiveConcluido: boolean } | null;
   /** O papel lê instalacao, perfis e papeis_usuario (sem isso, o primeiro administrador fica a verificar). */
   leituraDoPerfil: boolean;
+  /**
+   * A RLS vale para o papel em alguma das três tabelas (PEND-262): a leitura
+   * sairia vazia, então elas não são lidas.
+   */
+  sujeitoARls: boolean;
   administradoresDoSeed: number;
 };
 
@@ -151,12 +164,16 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
       const [m] = await tx`select max(version)::text as versao from supabase_migrations.schema_migrations`;
       ultima = (m?.versao as string | null) ?? null;
     }
+    // PEND-262: row_security_active pelo OID (sem resolver nome) diz se a RLS
+    // vale para o papel; valendo, a leitura sairia vazia e não é feita.
     const [leitura] = await tx`
-      select count(*) = 3 and coalesce(bool_and(has_table_privilege(current_user, c.oid, 'select')), false) as pode
+      select count(*) = 3 and coalesce(bool_and(has_table_privilege(current_user, c.oid, 'select')), false) as pode,
+             coalesce(bool_or(pg_catalog.row_security_active(c.oid)), false) as sujeito
         from pg_catalog.pg_class c
         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relname in ('instalacao', 'perfis', 'papeis_usuario')`;
-    const podeLer = publico && Boolean(leitura?.pode);
+    const sujeitoARls = Boolean(leitura?.sujeito);
+    const podeLer = publico && Boolean(leitura?.pode) && !sujeitoARls;
     const [inst] = podeLer ? await tx`
       select permite_demo, bootstrap_concluido_em is not null as bootstrap, go_live_concluido_em is not null as go_live
         from public.instalacao where id` : [];
@@ -175,6 +192,7 @@ export async function lerFatos(sql: ExecutorSql): Promise<FatosDoBanco> {
       ultimaMigracaoAplicada: ultima,
       instalacao: inst ? { permiteDemo: Boolean(inst.permite_demo), bootstrapConcluido: Boolean(inst.bootstrap), goLiveConcluido: Boolean(inst.go_live) } : null,
       leituraDoPerfil: podeLer,
+      sujeitoARls,
       administradoresDoSeed: Number(seed?.total ?? 0),
     };
   });
@@ -229,15 +247,27 @@ export function avaliar(f: FatosDoBanco, esperado: { permiteDemo: boolean; ultim
     detalhe: f.ultimaMigracaoAplicada === null ? 'supabase_migrations.schema_migrations ausente: confira com npm run db:status'
       : `aplicada ${f.ultimaMigracaoAplicada}, repositório ${esperado.ultimaMigracao ?? 'desconhecida'}`,
   });
+  // PEND-262: sujeito à RLS, a leitura vazia não vira "linha ausente" nem "ainda não criado".
+  itens.push({
+    item: 'Leitura de instalacao, perfis e papeis_usuario sem RLS (dono das tabelas ou BYPASSRLS)',
+    ok: !f.sujeitoARls,
+    detalhe: f.sujeitoARls
+      ? `o papel ${f.papel} está sujeito à RLS nessas tabelas: a leitura sairia vazia, então o espelho e o primeiro administrador não foram conferidos. ` +
+        'Rode de novo com a POSTGRES_URL do papel dono das tabelas para estes itens; os grants valem pela rodada com a POSTGRES_URL do app (docs/provisionamento.md, passo 7)'
+      : 'sem RLS para o papel',
+  });
+  const naoConferido = 'não conferido: o papel está sujeito à RLS (item da leitura sem RLS)';
   itens.push({
     item: 'instalacao.permite_demo igual a FEEDSM_PERMITE_DEMO (PEND-096)',
-    ok: f.instalacao !== null && f.instalacao.permiteDemo === esperado.permiteDemo,
-    detalhe: f.instalacao === null ? 'linha da instalação ausente ou sem leitura pelo papel' : `banco ${f.instalacao.permiteDemo}, ambiente ${esperado.permiteDemo}; o seed grava o espelho`,
+    ok: !f.sujeitoARls && f.instalacao !== null && f.instalacao.permiteDemo === esperado.permiteDemo,
+    detalhe: f.sujeitoARls ? naoConferido
+      : f.instalacao === null ? 'linha da instalação ausente ou sem leitura pelo papel' : `banco ${f.instalacao.permiteDemo}, ambiente ${esperado.permiteDemo}; o seed grava o espelho`,
   });
   itens.push({
     item: 'Primeiro administrador do seed',
-    ok: !f.leituraDoPerfil ? null : f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
-    detalhe: !f.leituraDoPerfil ? 'sem leitura de instalacao, perfis ou papeis_usuario pelo papel: a verificar'
+    ok: f.sujeitoARls ? false : !f.leituraDoPerfil ? null : f.administradoresDoSeed > 0 || (f.instalacao?.bootstrapConcluido ?? false) ? true : null,
+    detalhe: f.sujeitoARls ? naoConferido
+      : !f.leituraDoPerfil ? 'sem leitura de instalacao, perfis ou papeis_usuario pelo papel: a verificar'
       : f.instalacao?.bootstrapConcluido ? 'primeiro acesso concluído'
         : f.administradoresDoSeed > 0 ? 'criado, primeiro acesso pendente' : 'ainda não criado: rode o seed (docs/provisionamento.md, passo 8)',
   });
@@ -272,41 +302,45 @@ export function ultimaMigracaoDoRepositorio(pasta: string = resolve(RAIZ, 'supab
 
 const EsquemaDaConferencia = z.object({
   POSTGRES_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'precisa ser uma URL postgres:// ou postgresql://' }),
-  // Opcional: com ela, a conferência recusa a POSTGRES_URL de outro projeto (R0020-04).
-  NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }).optional(),
+  // Obrigatória desde a seção 17 (R0020-18): o --projeto é conferido contra ela.
+  NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }),
   NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/, error: 'precisa ser uma URL http(s)' }),
   FEEDSM_PERMITE_DEMO: z.enum(['true', 'false'], { error: 'precisa ser true ou false' }),
 });
 
 /**
- * Confere o ambiente da conferência.
+ * Confere os argumentos e o ambiente da conferência.
  *
+ * @param argumentos - process.argv sem os dois primeiros (`--projeto`, `--postgres`).
  * @param fonte - process.env.
  * @param execArgv - process.execArgv (os arquivos de --env-file).
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
  * @returns As variáveis, ou os problemas (sem valores).
  */
 export function conferirAmbiente(
-  fonte: Record<string, string | undefined>, execArgv: readonly string[] = [], lerArquivo?: (caminho: string) => string | null,
+  argumentos: readonly string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
+  lerArquivo?: (caminho: string) => string | null,
 ): { ok: true; postgresUrl: string; site: string; permiteDemo: boolean; projeto: ProjetoDoPostgres } | { ok: false; problemas: string[] } {
-  const divergentes = divergenciasDoAmbiente(Object.keys(EsquemaDaConferencia.shape), execArgv, fonte, lerArquivo);
+  const divergentes = divergenciasDoAmbiente([...Object.keys(EsquemaDaConferencia.shape), ...VARIAVEIS_DO_POSTGRES_JS], execArgv, fonte, lerArquivo);
+  const lidos = lerConfirmacao(argumentos);
+  const argumentosRuins = [...lidos.problemas, ...lidos.outros.map((a) => `argumento desconhecido: ${a}`)];
   const limpa = Object.fromEntries(Object.entries(fonte).filter(([, v]) => v !== undefined && v !== ''));
   const r = EsquemaDaConferencia.safeParse(limpa);
   if (!r.success) {
-    return { ok: false, problemas: [...divergentes, ...new Set(r.error.issues.map((p) => {
+    return { ok: false, problemas: [...divergentes, ...argumentosRuins, ...new Set(r.error.issues.map((p) => {
       const nome = String(p.path[0]);
       return limpa[nome] !== undefined ? `${nome}: ${p.message}` : `${nome}: não definida`;
     }))] };
   }
-  const projeto = r.data.NEXT_PUBLIC_SUPABASE_URL ? projetoDoPostgres(r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL) : 'a_verificar';
-  const problemas = [...divergentes,
-    ...(projeto === 'diferente' ? ['NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL são de projetos diferentes do Supabase (ref diferente)'] : [])];
-  if (problemas.length > 0) return { ok: false, problemas };
-  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto };
+  // R0020-18: o mesmo portão do seed, antes de conectar.
+  const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL, 'POSTGRES_URL', 'conferir.env');
+  const problemas = [...divergentes, ...argumentosRuins, ...(portao.ok ? [] : portao.problemas)];
+  if (problemas.length > 0 || !portao.ok) return { ok: false, problemas };
+  return { ok: true, postgresUrl: r.data.POSTGRES_URL, site: r.data.NEXT_PUBLIC_SITE_URL, permiteDemo: r.data.FEEDSM_PERMITE_DEMO === 'true', projeto: portao.projeto };
 }
 
 async function principal(): Promise<number> {
-  const amb = conferirAmbiente(process.env, process.execArgv);
+  const amb = conferirAmbiente(process.argv.slice(2), process.env, process.execArgv);
   if (!amb.ok) {
     console.error('Conferência recusada:\n' + amb.problemas.map((p) => `  - ${p}`).join('\n'));
     return 1;

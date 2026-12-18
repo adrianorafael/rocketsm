@@ -27,8 +27,8 @@ const AMBIENTE = {
 const SITE = AMBIENTE.NEXT_PUBLIC_SITE_URL;
 /** O seed.env com tudo o que o seed lê. */
 const ARQUIVO = Object.entries(AMBIENTE).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
-/** O projeto confirmado (R0020-15): fora de <ref>.supabase.co, o host da URL do Auth. */
-const PROJETO = ['--projeto', 'projeto.supabase.invalid'];
+/** O projeto confirmado (R0020-15): fora de <ref>.supabase.co, o host da URL do Auth; e o host do Postgres fora das formas do Supabase (R0020-18). */
+const PROJETO = ['--projeto', 'projeto.supabase.invalid', '--postgres', 'h:5432'];
 const HASH = 'a1b2c3d4e5f6';
 const ACTION_LINK = 'https://projeto.supabase.invalid/auth/v1/verify?token=OUTRO&type=invite';
 
@@ -111,7 +111,7 @@ describe('conferirEntrada', () => {
     expect(d.ok && d.entrada.postgresUrl.endsWith(':5432/postgres')).toBe(true);
   });
 
-  test('Auth e Postgres de projetos diferentes: recusa antes de tudo; formato desconhecido: a verificar (R0020-04)', () => {
+  test('Auth e Postgres de projetos diferentes: recusa antes de tudo; formato desconhecido: só com --postgres (R0020-04, R0020-18)', () => {
     const supabase = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co' };
     const refa = ['--projeto', 'refa'];
     const outro = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refb.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
@@ -119,7 +119,35 @@ describe('conferirEntrada', () => {
     const mesmo = conferirEntrada(refa, { ...AMBIENTE, ...supabase, POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres' }); // scan-secrets:allow (URL fictícia)
     expect(mesmo.ok && mesmo.entrada.projeto).toBe('mesmo');
     const local = conferirEntrada([...PROJETO], AMBIENTE);
-    expect(local.ok && local.entrada.projeto).toBe('a_verificar');
+    expect(local.ok && local.entrada.projeto).toBe('host_confirmado');
+  });
+
+  // CT-H13 (R0020-18): o --projeto amarra também a URL do Postgres.
+  test('URL do Postgres fora das formas do Supabase: recusa sem --postgres, ou com outro host, sem ecoar o esperado (CT-H13)', () => {
+    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://u:s@banco.empresa.invalid:5432/postgres' }; // scan-secrets:allow (URL fictícia)
+    const sem = conferirEntrada(['--projeto', 'refa'], hospedado);
+    expect(sem.ok ? [] : sem.problemas).toEqual([
+      'POSTGRES_URL_NON_POOLING ou a NEXT_PUBLIC_SUPABASE_URL está fora das formas do Supabase (<ref>.supabase.co; db.<ref>.supabase.co ou usuário <papel>.<ref>), e o ref não amarra o projeto: confirme o host da POSTGRES_URL_NON_POOLING pelo inventário da instalação com --postgres <host:porta>; docs/provisionamento.md',
+    ]);
+    const outro = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid'], hospedado);
+    expect(outro.ok ? [] : outro.problemas).toEqual([expect.stringMatching(/^--postgres não é o host da POSTGRES_URL_NON_POOLING: confira o seed.env/)]);
+    expect(outro.ok ? '' : outro.problemas.join(' ')).not.toContain(':5432');
+    const certo = conferirEntrada(['--projeto', 'refa', '--postgres', 'banco.empresa.invalid:5432'], hospedado);
+    expect(certo.ok && certo.entrada.projeto).toBe('host_confirmado');
+    expect(conferirEntrada(['--projeto', 'refa', '--postgres'], hospedado).ok).toBe(false);
+    // URL do Auth fora do formato (domínio próprio) e Postgres do Supabase: sem ref dos dois lados, só com o host confirmado.
+    const propria = { ...AMBIENTE, POSTGRES_URL_NON_POOLING: 'postgresql://postgres.refb:s@pooler.supabase.com:6543/postgres' }; // scan-secrets:allow (URL fictícia)
+    expect(conferirEntrada(['--projeto', 'projeto.supabase.invalid'], propria).ok).toBe(false);
+    const confirmado = conferirEntrada(['--projeto', 'projeto.supabase.invalid', '--postgres', 'pooler.supabase.com:6543'], propria);
+    expect(confirmado.ok && confirmado.entrada.projeto).toBe('host_confirmado');
+  });
+
+  test('PG* só do shell, com arquivo lido, são recusadas pelo nome (CT-H14, R0020-19)', () => {
+    const r = conferirEntrada([...PROJETO], { ...AMBIENTE, PGPORT: '6543', PGDATABASE: 'outro' }, ['--env-file=seed.env'], () => ARQUIVO);
+    expect(r.ok ? [] : r.problemas.map((x) => x.split(':')[0])).toEqual(['PGPORT', 'PGDATABASE']);
+    expect(r.ok ? '' : r.problemas.join(' ')).not.toMatch(/6543|outro/);
+    // Sem arquivo lido, o shell vale (como as demais).
+    expect(conferirEntrada([...PROJETO], { ...AMBIENTE, PGPORT: '6543' }).ok).toBe(true);
   });
 
   test('variável exportada no shell diferente do arquivo de --env-file: recusa só com o nome (R0020-04)', () => {
@@ -147,15 +175,15 @@ describe('conferirEntrada', () => {
   });
 
   test('--projeto obrigatório e igual ao projeto da NEXT_PUBLIC_SUPABASE_URL, sem mostrar o esperado (R0020-15)', () => {
-    const sem = conferirEntrada([], AMBIENTE);
+    const sem = conferirEntrada(['--postgres', 'h:5432'], AMBIENTE);
     expect(sem.ok ? [] : sem.problemas).toEqual([expect.stringMatching(/^--projeto <ref> é obrigatório/)]);
     const vazio = conferirEntrada(['--projeto'], AMBIENTE);
     expect(vazio.ok ? [] : vazio.problemas).toContain('--projeto precisa do ref do projeto');
-    const outro = conferirEntrada(['--projeto', 'outro.supabase.invalid'], AMBIENTE);
+    const outro = conferirEntrada(['--projeto', 'outro.supabase.invalid', '--postgres', 'h:5432'], AMBIENTE);
     expect(outro.ok ? [] : outro.problemas).toEqual(['--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o seed.env contra o inventário da instalação']);
     expect(outro.ok ? '' : outro.problemas.join(' ')).not.toContain('projeto.supabase.invalid');
     // Supabase hospedado: o ref, sem diferença de caixa; o host inteiro não vale.
-    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://abcd1234.supabase.co' };
+    const hospedado = { ...AMBIENTE, NEXT_PUBLIC_SUPABASE_URL: 'https://abcd1234.supabase.co', POSTGRES_URL_NON_POOLING: 'postgresql://postgres:s@db.abcd1234.supabase.co:5432/postgres' }; // scan-secrets:allow (URL fictícia)
     expect(conferirEntrada(['--projeto', ' ABCD1234 '], hospedado).ok).toBe(true);
     expect(conferirEntrada(['--projeto', 'abcd1234.supabase.co'], hospedado).ok).toBe(false);
     expect(conferirEntrada(['--projeto', 'efgh5678'], hospedado).ok).toBe(false);
@@ -211,7 +239,7 @@ describe('executarSeed (CT-H01, CT-H02)', () => {
     await executarSeed(entrada(), p);
     expect(chamadas.ordem[0]).toBe('mostrar');
     expect(chamadas.mostradas[0]).toBe('Projeto: projeto.supabase.invalid · ambiente: não informado');
-    expect(chamadas.mostradas[1]).toContain('a verificar se é o mesmo projeto');
+    expect(chamadas.mostradas[1]).toContain('host confirmado por --postgres');
   });
 
   test('fora de READ COMMITTED: recusa antes do estado, do espelho e do Auth, dizendo o que corrigir (R0020-13)', async () => {

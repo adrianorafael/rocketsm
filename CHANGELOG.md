@@ -10,6 +10,24 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Provisionamento
+
+Correções da revisão da 0.19.2 do provisionamento (`docs/09-seguranca/revisao-spec-0020.md`, R0020-18 a R0020-22), pelo portão da seção 17 da spec 0020. Nenhuma migração nova; o banco não muda (R10). Os scripts mudam só para o operador.
+
+- **Conferência com papel sujeito à RLS (PEND-262, PEND-290).** `lerFatos` lê por OID se a RLS vale para o papel da `POSTGRES_URL` em `instalacao`, `perfis` ou `papeis_usuario` (`row_security_active`). Valendo, não lê as tabelas, e o item novo "Leitura de instalacao, perfis e papeis_usuario sem RLS" reprova com o remédio (com o papel do app sujeito à RLS, uma segunda rodada com a URL do dono para as tabelas; os grants valem pela do app); o espelho do demo e o primeiro administrador saem "não conferido", nunca "linha ausente" ou "ainda não criado". O GL-31 e os passos 7, 9.6 e 10.2 do runbook apontam só o arquivo da instalação (`env -i ... node --env-file=<conferir.env> ... --projeto <ref>`) e dizem o que o operador confere à mão nos itens "a verificar".
+- **Portão do projeto também no Postgres (PEND-286).** `portaoDoProjeto` (`scripts/provisionar/ambiente.ts`), comum ao seed e à conferência: quando as duas URLs trazem o ref, ele precisa ser o mesmo (e o do `--projeto`); com uma delas fora das formas do Supabase (banco local, domínio próprio), recusa com a instrução, a menos que o operador confirme o host dela (com a porta) em `--postgres`. A conferência ganha `--projeto` e `--postgres`, e a `NEXT_PUBLIC_SUPABASE_URL` passa a ser obrigatória nela. Nenhuma recusa mostra o valor esperado.
+- **`PG*` do shell (PEND-287).** As variáveis que o postgres.js 3.4.10 lê do ambiente (as que completam a URL, `PGHOST`, `PGPORT`, `PGUSER`, `PGUSERNAME`, `PGPASSWORD`, `PGDATABASE`, `PGAPPNAME`, `PGTARGETSESSIONATTRS`, e as das opções padrão, como `PGSSL`) são recusadas pelo nome quando vêm só do shell e há arquivo de `--env-file`; um teste confere a lista contra o código do postgres.js instalado.
+- **Node (PEND-265, PEND-288, PEND-267).** `engines.node` passa a `^22.18.0 || >=24.2.0` (`import.meta.main` entrou no v22.18.0 e no v24.2.0; no 24.1.0 é `undefined`), e a mensagem do Node sem suporte cita as duas faixas. A CI ganha o job "Node mínimo (22.18.0)" com `npm ci`, lint, typecheck e `npm test`. O build da Vercel com `engine-strict` fica a verificar em `docs/manutencao.md`.
+- **Ensaio do banco.** PRV11 sem `pg_sleep` (PEND-264): espera, por até 5 s, a segunda conexão aparecer em `pg_stat_activity` com `wait_event_type = 'Lock'`, e a PRV11a exige a espera vista. PRV12a a PRV12c (PEND-289, R0020-21): `privado.avisar_desbloqueio_do_segundo_fator` sem execução por `anon`, `authenticated` e `service_role`, nenhuma `privado.avisar%` executável por eles, e nada de `privado` executável por `anon` ou `service_role` fora de uma lista fechada (a de `privado.avisar_seguranca_por_tipo` já era a AVS05b). Prova 69: o `revoke` da função trocado por `grant` falha PRV12a a PRV12c; as Provas 47 e 48 passam a esperar também a PRV12a.
+- **PEND-253** (descartar a conta `seed` pendente): proposta na seção 17 da spec 0020, não implementada (pede spec própria).
+
+### Evidências (provisionamento)
+- `npm run lint`, `npm run typecheck` e `npm test` (92 arquivos, 1802 testes) no Node 22.23.5; `npm ci`, lint, typecheck e `npm test` também no Node 22.18.0 (binário oficial, SHA-256 conferido com o `SHASUMS256.txt`). `npm ci` com `engine-strict`: passa no 24.2.0 e recusa o 24.1.0 (`EBADENGINE`), onde `import.meta.main` é `undefined`.
+- `npm run db:ensaio`: 2459 verificações, 0 falha (novas: PRV12a a PRV12c). `npm run db:ensaio:regressao`: saída 0, as sessenta e nove provas pegam o furo; conjuntos tocados: 40, PRV04a, PRV11a e PRV11b; 47 e 48, os de antes mais PRV12a; 49, PRV11a e PRV11b; 69, PRV12a a PRV12c. `npm run scan` limpo.
+- Conferência de verdade num Postgres 16 local (stubs e todas as migrações): com um papel com os grants e sujeito à RLS, "[falhou] Leitura de instalacao, perfis e papeis_usuario sem RLS ... o papel conferente está sujeito à RLS" e os dois itens "não conferido", saída 1; com o dono, os três "[ok]". Sem `--postgres` para uma URL local, recusa antes de conectar; `PGPORT` só do shell com a URL sem porta, recusada pelo nome.
+
 ## [Não publicado]
 
 ### Adicionado

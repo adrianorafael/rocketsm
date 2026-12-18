@@ -196,6 +196,36 @@ select teste.ok('PRV05a nenhuma execução para anon, authenticated nem service_
           unnest(array['privado.estado_do_provisionamento(text)', 'privado.provisionar_primeiro_administrador(uuid, text)',
                        'privado.sincronizar_permite_demo(boolean)', 'privado.conta_criada_pelo_seed(uuid)',
                        'privado.outros_administradores(uuid)']) f));
+-- PRV12 (PEND-289, R0020-21): o schema privado dá USAGE a anon e
+-- authenticated, então o EXECUTE decide se a sessão chama uma função
+-- security definer dele (20261205120600 já tira o EXECUTE padrão de public;
+-- cada migração ainda revoga explicitamente). Por OID: a Prova 47 e a 48
+-- removem a migração da função, e o nome levantaria erro. A de
+-- privado.avisar_seguranca_por_tipo é a AVS05b. A Prova 69 troca o revoke da
+-- 20261219100500 por um grant explícito, que estas verificações pegam.
+select teste.ok('PRV12a privado.avisar_desbloqueio_do_segundo_fator existe e não é executável por anon, authenticated nem service_role',
+  (select count(*) = 1 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+                                   and not has_function_privilege('authenticated', p.oid, 'execute')
+                                   and not has_function_privilege('service_role', p.oid, 'execute'))
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'privado' and p.proname = 'avisar_desbloqueio_do_segundo_fator'));
+select teste.ok('PRV12b nenhuma função privado.avisar% executável por anon, authenticated nem service_role',
+  (select count(*) > 0 and bool_and(not has_function_privilege(r, p.oid, 'execute'))
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+          unnest(array['anon', 'authenticated', 'service_role']) r
+    where n.nspname = 'privado' and p.proname like 'avisar%'));
+select teste.ok('PRV12c nada de privado executável por anon ou service_role fora da lista fechada',
+  (select count(*) > 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'privado')
+  and not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+                  unnest(array['anon', 'service_role']) r
+     where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')
+       and (r, p.proname) not in (('anon', 'item_vitrine_anonima'), ('anon', 'artigo_vitrine_anonima'), ('anon', 'termo_de_busca'),
+                                  ('anon', 'consulta_de_prefixo'), ('anon', 'situacao_artigo_no_portal'),
+                                  ('service_role', 'id_correlacao_atual'), ('service_role', 'estado_terminal'))),
+  (select string_agg(r || ':' || p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+          unnest(array['anon', 'service_role']) r
+    where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')));
 set role authenticated;
 select teste.como(:'seed', 'aal1');
 select teste.erro('PRV05b a sessão não cria administrador',
@@ -357,9 +387,14 @@ select teste.ok('PRV09f nenhuma execução para anon, authenticated nem service_
 -- sem confirmar; a 2 chama com outra conta do seed, espera a trava, vê o
 -- administrador confirmado e é recusada (42501). lock_timeout nas duas: a
 -- trava que nunca soltasse falharia a verificação em vez de travar o
--- ensaio. A Prova 49 tira o `for update` da instalação das duas cópias da
--- função (as duas viram administradoras); a Prova 40 tira a recusa com
--- outro administrador (a 2 espera e cria a segunda).
+-- ensaio. Sem pg_sleep (PEND-264): o ensaio guarda o pid da 2 e espera,
+-- por até 5 s, que pg_stat_activity a mostre em espera de trava
+-- (wait_event_type = 'Lock'), com pg_stat_clear_snapshot a cada volta (a
+-- leitura de pg_stat_activity é fixada na transação); a PRV11a exige que a
+-- espera tenha sido vista. A Prova 49 tira o `for update` da instalação das
+-- duas cópias da função (a 2 não espera e as duas viram administradoras); a
+-- Prova 40 tira a recusa com outro administrador (a 2 espera e cria a
+-- segunda).
 -- ---------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -374,12 +409,30 @@ select dblink_connect('prv_c1', current_setting('prv.conexao'));
 select dblink_connect('prv_c2', current_setting('prv.conexao'));
 select dblink_exec('prv_c1', 'set lock_timeout = ''10s''');
 select dblink_exec('prv_c2', 'set lock_timeout = ''10s''');
+select set_config('prv.pid_c2', (select pid::text from dblink('prv_c2', 'select pg_backend_pid()') as t (pid int)), false);
 select dblink_exec('prv_c1', 'begin');
 select set_config('prv.c1', (select r from dblink('prv_c1',
   $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000b', 'Corrida Um')$q$) as t (r text)), false);
 select dblink_send_query('prv_c2',
   $q$select privado.provisionar_primeiro_administrador('c2000000-0000-0000-0000-00000000000c', 'Corrida Dois')$q$);
-select pg_sleep(0.3);
+create function pg_temp.esperou_trava(p_pid int) returns boolean language plpgsql as $$
+declare
+  v_ate timestamptz := clock_timestamp() + interval '5 seconds';
+begin
+  loop
+    perform pg_stat_clear_snapshot();
+    if exists (select 1 from pg_stat_activity a where a.pid = p_pid and a.wait_event_type = 'Lock') then
+      return true;
+    end if;
+    -- A 2 terminou sem esperar (sem a trava, Prova 49) ou o teto passou.
+    if dblink_is_busy('prv_c2') = 0 or clock_timestamp() > v_ate then
+      return false;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end;
+$$;
+select set_config('prv.esperou', pg_temp.esperou_trava(current_setting('prv.pid_c2')::int)::text, false);
 select dblink_exec('prv_c1', 'commit');
 create function pg_temp.resultado_prv(p_conexao text) returns text language plpgsql as $$
 declare
@@ -394,11 +447,12 @@ select set_config('prv.c2', pg_temp.resultado_prv('prv_c2'), false);
 select dblink_disconnect('prv_c1');
 select dblink_disconnect('prv_c2');
 select teste.ok('PRV11a dois seeds simultâneos: a primeira conexão cria, a segunda espera a trava e é recusada',
-  current_setting('prv.c1') = 'criado'
+  current_setting('prv.esperou') = 'true'
+  and current_setting('prv.c1') = 'criado'
   and current_setting('prv.c2') like '|%instalação já tem administrador%'
   and (select count(*) from public.papeis_usuario where papel = 'administrador'
           and usuario_id in (:'corrida1', :'corrida2')) = 1,
-  current_setting('prv.c1') || ' / ' || current_setting('prv.c2'));
+  'espera vista ' || current_setting('prv.esperou') || ' / ' || current_setting('prv.c1') || ' / ' || current_setting('prv.c2'));
 select teste.ok('PRV11b o perdedor da corrida não ganhou perfil nem papel',
   not exists (select 1 from public.perfis where id = :'corrida2')
   and not exists (select 1 from public.papeis_usuario where usuario_id = :'corrida2'));

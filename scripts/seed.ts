@@ -5,7 +5,9 @@
  * O que faz, nesta ordem, contra o projeto das variáveis carregadas:
  *   1. valida a entrada (esquema próprio, sem imprimir valores), inclusive
  *      `--projeto <ref>`, que o operador tira do inventário e precisa ser o
- *      projeto da NEXT_PUBLIC_SUPABASE_URL (0.19.2, R0020-15);
+ *      projeto da NEXT_PUBLIC_SUPABASE_URL (0.19.2, R0020-15) e o da URL do
+ *      Postgres, ou, fora das formas do Supabase, `--postgres <host:porta>`
+ *      igual ao host dela (spec 0020, seção 17, R0020-18);
  *   1a. confere que a conexão do dono está em READ COMMITTED (0.19.2,
  *      R0020-13): fora dele, o banco recusaria o perfil só depois de o Auth
  *      criar a conta;
@@ -56,7 +58,8 @@ import { z } from 'zod';
 import { linkDeAcesso, type TipoDoLinkDeAcesso } from '../lib/dominio/link-de-acesso.ts';
 import { rota, urlAbsoluta } from '../lib/rotas.ts';
 import {
-  divergenciasDoAmbiente, execucaoDireta, linhaDoPostgres, NODE_SEM_SUPORTE, projetoDaUrl, projetoDoPostgres, type ProjetoDoPostgres,
+  divergenciasDoAmbiente, execucaoDireta, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, type ProjetoDoPostgres,
+  VARIAVEIS_DO_POSTGRES_JS,
 } from './provisionar/ambiente.ts';
 
 const FLAGS_SIMPLES = new Set(['--referencia', '--com-exemplos', '--reenviar-convite']);
@@ -85,7 +88,7 @@ export type EntradaDoSeed = {
   supabaseUrl: string;
   secretKey: string;
   postgresUrl: string;
-  /** Auth e Postgres do mesmo projeto, pelo ref (R0020-04). */
+  /** Auth e Postgres do mesmo projeto, pelo ref (R0020-04), ou o host confirmado em --postgres (R0020-18). */
   projeto: ProjetoDoPostgres;
   permiteDemo: boolean;
   ambiente: string;
@@ -109,20 +112,18 @@ export function conferirEntrada(
   argumentos: string[], fonte: Record<string, string | undefined>, execArgv: readonly string[] = [],
   lerArquivo?: (caminho: string) => string | null,
 ): { ok: true; entrada: EntradaDoSeed } | { ok: false; problemas: string[] } {
-  const problemas: string[] = divergenciasDoAmbiente(Object.keys(EsquemaDoSeed.shape), execArgv, fonte, lerArquivo);
+  // R0020-19: as PG* que o postgres.js usaria para completar a URL entram na conferência do shell.
+  const problemas: string[] = divergenciasDoAmbiente([...Object.keys(EsquemaDoSeed.shape), ...VARIAVEIS_DO_POSTGRES_JS], execArgv, fonte, lerArquivo);
+  const lidos = lerConfirmacao(argumentos);
+  problemas.push(...lidos.problemas);
+  const resto = lidos.outros;
   let linkEm: string | null = null;
-  let projetoConfirmado: string | null = null;
-  for (let i = 0; i < argumentos.length; i++) {
-    const a = argumentos[i]!;
+  for (let i = 0; i < resto.length; i++) {
+    const a = resto[i]!;
     if (a === '--link-em') {
-      const valor = argumentos[i + 1];
+      const valor = resto[i + 1];
       if (!valor || valor.startsWith('--')) problemas.push('--link-em precisa do caminho do arquivo');
       else linkEm = valor;
-      i++;
-    } else if (a === '--projeto') {
-      const valor = argumentos[i + 1];
-      if (!valor || valor.startsWith('--')) problemas.push('--projeto precisa do ref do projeto');
-      else projetoConfirmado = valor.trim().toLowerCase();
       i++;
     } else if (!FLAGS_SIMPLES.has(a)) {
       problemas.push(`argumento desconhecido: ${a}`);
@@ -140,17 +141,16 @@ export function conferirEntrada(
   if (comExemplos && fonte.VERCEL_ENV === 'production') {
     problemas.push('--com-exemplos é recusado com VERCEL_ENV=production: usuário de teste nunca entra no banco real');
   }
-  const projeto = r.success ? projetoDoPostgres(r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING) : 'a_verificar';
-  if (projeto === 'diferente') {
-    problemas.push('NEXT_PUBLIC_SUPABASE_URL e POSTGRES_URL_NON_POOLING são de projetos diferentes do Supabase (ref diferente)');
-  }
-  // R0020-15: o portão do projeto, antes de qualquer conexão e em todo caminho
-  // (o espelho é gravado até no "Nada alterado"). A recusa não mostra o
-  // esperado: copiar da mensagem desfaria o portão.
-  if (projetoConfirmado === null) {
-    problemas.push('--projeto <ref> é obrigatório: o ref do projeto do Supabase tirado do inventário da instalação (fora do Supabase hospedado, o host da NEXT_PUBLIC_SUPABASE_URL); docs/provisionamento.md, passo 8');
-  } else if (r.success && projetoConfirmado !== projetoDaUrl(r.data.NEXT_PUBLIC_SUPABASE_URL)) {
-    problemas.push('--projeto não é o projeto da NEXT_PUBLIC_SUPABASE_URL: confira o seed.env contra o inventário da instalação');
+  // R0020-15 e R0020-18: o portão do projeto, antes de qualquer conexão e em
+  // todo caminho (o espelho é gravado até no "Nada alterado"): o --projeto
+  // amarra a URL do Auth e a do Postgres. A recusa não mostra o esperado.
+  let projeto: ProjetoDoPostgres = 'a_verificar';
+  if (r.success) {
+    const portao = portaoDoProjeto(lidos.confirmacao, r.data.NEXT_PUBLIC_SUPABASE_URL, r.data.POSTGRES_URL_NON_POOLING, 'POSTGRES_URL_NON_POOLING', 'seed.env');
+    if (portao.ok) projeto = portao.projeto;
+    else problemas.push(...portao.problemas);
+  } else if (lidos.confirmacao.projeto === null) {
+    problemas.push('--projeto <ref> é obrigatório: o ref do projeto do Supabase tirado do inventário da instalação (fora do Supabase hospedado, o host da NEXT_PUBLIC_SUPABASE_URL); docs/provisionamento.md');
   }
   if (problemas.length > 0 || !r.success) return { ok: false, problemas };
   return {
