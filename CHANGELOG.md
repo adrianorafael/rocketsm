@@ -10,6 +10,25 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Provisionamento
+
+Correções da revisão da 0.20.7 (`docs/09-seguranca/revisao-0.20.7.md`, R0207-01 a R0207-05 e R0207-08), pelo portão da seção 20 da spec 0020. Só os scripts do operador, os testes e a documentação: nenhuma migração, nenhum código do app; o banco e a versão não mudam (R10). R0207-06 e R0207-07 (ensaio do banco, PEND-349) ficam fora.
+
+- **Sem TLS, só o host exato (PEND-346, R0207-01, baixa).** `hostLocal` compara o `hostname` da URL sem normalizar: `localhost.` e `127.0.0.1.` (que o resolvedor mandava ao DNS, com a senha em texto puro a quem respondesse) e `LocalHost` só passam com `verify-full`; o ponto final tem mensagem própria. O CT-H21 da seção 19 foi corrigido com nota de emenda; o runbook manda `127.0.0.1` no túnel SSH.
+- **O cliente julgado fica congelado (PEND-347, R0207-02).** `abrirConexaoConferida` congela o `.options` (raso), o `ssl`, a `ca`, `host`, `port` e `connection` antes de julgar: o postgres.js 3.4.10 guarda essas referências e só as lê ao conectar, e a mutação depois do julgamento passa a lançar `TypeError`. O CT-H25 recusa qualquer acesso a `options` nos dois scripts.
+- **Só `--env-file` na linha de comando do `node` (PEND-347, R0207-03).** `flagsDoNodeRecusadas`: lista permitida com `--env-file` e `--env-file-if-exists`; `--use-system-ca`, `--tls-keylog`, `--require` e qualquer outra são recusadas pelo nome. O runbook diz que a recusa do `NODE_OPTIONS` vindo do arquivo é melhor esforço.
+- **A CA lida por descritor e os testes do TLS sem o `openssl.cnf` do sistema (PEND-348, R0207-04, R0207-05, R0207-08).** `lerArquivoRegular` abre com `O_NONBLOCK`, confere `fstat` no descritor e lê por ele; os certificados de teste saem de `tests/unit/apoio/certificados.ts` com configuração própria (o servidor falso serve uma folha assinada pela CA); novo caso da CA certa com o nome errado (`ERR_TLS_CERT_ALTNAME_INVALID`, nada enviado depois do TLS) e do FIFO num processo filho com prazo.
+- O GL-31 (`docs/08-processos/provisionamento-por-empresa.md`) diz que o comando não leva outra flag do `node`.
+
+### Evidências (provisionamento)
+- `npm run lint`, `npm run typecheck` e `npm test` limpos no Node 22.23.5; os quatro arquivos de teste do provisionamento também com `OPENSSL_CONF=/dev/null`. No `npm run scan`, os scanners de segredos, SQL e linguagem limpos; o de documentação, sobre o commit, aponta a versão parada em `package.json` (esta entrega não muda a versão; ela sobe no release) e o README (OLHE, sem mudança de uso).
+- Casos CT-H21, CT-H22 e CT-H25 emendados, CT-H27 e CT-H28 novos (spec 0020, seção 20).
+- 20 sabotagens (seção 20 da spec): 19 pegas, entre elas a S1 da revisão (o arquivo não regular); a S19 (postgres.js sem `servername`) passa calada, porque o Node confere o nome contra `localhost` por padrão, e está registrada.
+- O cliente congelado exercitado contra um Postgres 16 local (vetor, jsonb, bigint, `sql.begin`, aviso e cancelamento) e a conferência real (`env -i node --env-file`) contra ele: aprova com `127.0.0.1`, recusa `localhost.` e recusa `--use-system-ca --tls-keylog`.
+- Não rodados: `npm run db:ensaio` e a regressão (o diff não toca banco nem `qa/`), o e2e e a matriz do Node na CI.
+
 ## [0.20.8] - 2026-12-18
 
 ### Ensaio do banco

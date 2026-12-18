@@ -1,41 +1,38 @@
 // TLS da conexão do operador (spec 0020, seção 19; R0205-01, PEND-341): a CA
 // de --ca-postgres (CT-H22) e um servidor Postgres falso local, com
-// certificado gerado na hora pelo openssl (nenhuma chave entra no
+// certificados gerados na hora pelo openssl (nenhuma chave entra no
 // repositório). Reproduz o cenário da revisão da 0.20.5 (seção 3.2): com
 // `require`, o portão recusa antes de abrir socket; com `verify-full` sem a
 // CA, o cliente recusa o certificado antes de mandar o StartupMessage e a
 // senha, também com NODE_TLS_REJECT_UNAUTHORIZED=0 no processo; com a CA,
-// o TLS fecha.
+// o TLS fecha. Seção 20 (revisão da 0.20.7): a CA e as folhas com
+// configuração própria do openssl (R0207-05, CT-H22; o arquivo passa com
+// OPENSSL_CONF=/dev/null), o nome errado com a CA certa (R0207-08, CT-H22),
+// o cliente julgado congelado (R0207-02, CT-H28) e o arquivo que não é
+// regular lido por descritor (R0207-04, CT-H22), com o FIFO num processo
+// filho com prazo, para a regressão falhar em vez de travar o vitest.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { TLSSocket } from 'node:tls';
+import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { abrirConexaoConferida, lerCaDoPostgres } from '@/scripts/provisionar/ambiente';
+import { gerarCa, gerarFolha, type ParDeCertificado } from './apoio/certificados';
 
 const PASTA = mkdtempSync(join(tmpdir(), 'feedsm-tls-'));
 afterAll(() => rmSync(PASTA, { recursive: true, force: true }));
 
-/** Gera um certificado autoassinado (CA ou não) para localhost; devolve os caminhos. */
-function gerar(nome: string, ca: boolean): { chave: string; certificado: string } {
-  const chave = join(PASTA, `${nome}.key`);
-  const certificado = join(PASTA, `${nome}.crt`);
-  const extras = ca ? [] : ['-addext', 'basicConstraints=critical,CA:FALSE'];
-  const r = spawnSync('openssl', [
-    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', chave, '-out', certificado,
-    '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', ...extras,
-  ], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`openssl falhou: ${r.stderr}`);
-  return { chave, certificado };
-}
-
-let CA: { chave: string; certificado: string };
-let FOLHA: { chave: string; certificado: string };
+let CA: ParDeCertificado;
+let FOLHA: ParDeCertificado;
+let NOME_ERRADO: ParDeCertificado;
 beforeAll(() => {
-  CA = gerar('ca', true);
-  FOLHA = gerar('folha', false);
+  CA = gerarCa(PASTA, 'ca');
+  FOLHA = gerarFolha(PASTA, 'folha', CA, 'localhost');
+  // R0207-08: assinada pela CA certa, para outro nome.
+  NOME_ERRADO = gerarFolha(PASTA, 'nome-errado', CA, 'outro.invalid');
 });
 
 const lerArquivo = (c: string) => {
@@ -67,6 +64,7 @@ describe('lerCaDoPostgres (CT-H22)', () => {
       [CA.chave, /nenhum certificado PEM/],
       [invalido, /certificado PEM inválido/],
       [FOLHA.certificado, /não é de CA/],
+      [NOME_ERRADO.certificado, /não é de CA/],
       [CA.certificado, /fora do prazo de validade/, new Date(Date.now() + 10 * 86_400_000)],
       [CA.certificado, /fora do prazo de validade/, new Date(Date.now() - 10 * 86_400_000)],
     ];
@@ -95,17 +93,17 @@ function erroFatal(): Buffer {
  * nele (o Terminate de uma conexão antiga chega à lista dela, não à nova).
  */
 type Sessao = { tlsFechado: boolean; recebido: Buffer[] };
-type Falso = { porta: number; sessoes: Sessao[]; servidor: Server };
+type Falso = { porta: number; sessoes: Sessao[]; servidor: Server; servido: ParDeCertificado };
 
 function subirFalso(): Promise<Falso> {
-  const falso: Falso = { porta: 0, sessoes: [], servidor: createServer() };
+  const falso: Falso = { porta: 0, sessoes: [], servidor: createServer(), servido: FOLHA };
   falso.servidor.on('connection', (socket: Socket) => {
     const sessao: Sessao = { tlsFechado: false, recebido: [] };
     falso.sessoes.push(sessao);
     socket.once('data', () => {
       // SSLRequest (8 bytes): aceita o TLS.
       socket.write('S');
-      const tls = new TLSSocket(socket, { isServer: true, key: readFileSync(CA.chave), cert: readFileSync(CA.certificado) });
+      const tls = new TLSSocket(socket, { isServer: true, key: readFileSync(falso.servido.chave), cert: readFileSync(falso.servido.certificado) });
       tls.on('secure', () => {
         sessao.tlsFechado = true;
       });
@@ -140,7 +138,7 @@ async function consultar(url: string, ca: string[] | null): Promise<string> {
   }
 }
 
-describe('servidor falso local com certificado autoassinado (CT-H22, cenário da revisão da 0.20.5)', () => {
+describe('servidor falso local com certificado de uma CA de teste (CT-H22, cenário da revisão da 0.20.5)', () => {
   let falso: Falso;
   beforeAll(async () => {
     falso = await subirFalso();
@@ -149,6 +147,7 @@ describe('servidor falso local com certificado autoassinado (CT-H22, cenário da
   afterEach(() => {
     vi.unstubAllEnvs();
     falso.sessoes = [];
+    falso.servido = FOLHA;
   });
 
   const url = (q: string, host = 'localhost') => `postgresql://postgres:senha-do-dono@${host}:${falso.porta}/postgres${q}`; // scan-secrets:allow (URL fictícia)
@@ -183,16 +182,123 @@ describe('servidor falso local com certificado autoassinado (CT-H22, cenário da
     expect(await consultar(url('?sslmode=verify-full'), ca.certificados)).toBe('28P01');
     expect(falso.sessoes).toHaveLength(1);
     expect(falso.sessoes[0]!.tlsFechado).toBe(true);
-    // O StartupMessage e, só depois da verificação, a senha (com a CA certa, o servidor é o do inventário).
+    // O StartupMessage e, só depois da verificação, a senha (com a CA certa e o nome certo, o servidor é o do inventário).
     expect(Buffer.concat(falso.sessoes[0]!.recebido).toString('latin1')).toContain('senha-do-dono');
   });
 
   test('verify-full com outra CA: recusa o certificado do servidor', async () => {
-    const outra = gerar('outra', true);
+    const outra = gerarCa(PASTA, 'outra');
     const ca = lerCaDoPostgres(outra.certificado, lerArquivo);
     if (!ca.ok) throw new Error(ca.problema);
     const r = await consultar(url('?sslmode=verify-full'), ca.certificados);
     expect(r).toMatch(/SELF_SIGNED|UNABLE_TO_VERIFY|CERT/);
     expect(falso.sessoes).toEqual([{ tlsFechado: false, recebido: [] }]);
+  });
+
+  // R0207-08: com a CA certa, o nome do certificado (outro.invalid) não é o host da URL (localhost).
+  test('verify-full com a CA certa e o certificado de outro nome: recusa antes do StartupMessage (CT-H22)', async () => {
+    falso.servido = NOME_ERRADO;
+    const ca = lerCaDoPostgres(CA.certificado, lerArquivo);
+    if (!ca.ok) throw new Error(ca.problema);
+    expect(await consultar(url('?sslmode=verify-full'), ca.certificados)).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+    expect(falso.sessoes).toHaveLength(1);
+    // O Node confere o nome depois do aperto de mãos: o TLS pode ter fechado do lado do servidor, mas nada chegou por ele.
+    expect(falso.sessoes[0]!.recebido).toEqual([]);
+  });
+
+  // R0207-02: as duas mutações da revisão da 0.20.7, depois do julgamento.
+  test('o ssl julgado está congelado: rejectUnauthorized false depois do julgamento lança, e o certificado continua recusado (CT-H28)', async () => {
+    const r = abrirConexaoConferida(url('?sslmode=verify-full'), 'X', null, { onnotice: () => undefined });
+    if (!r.ok) throw new Error(r.problemas.join(' '));
+    const o = r.sql.options as unknown as { ssl: Record<string, unknown> } & Record<string, unknown>;
+    try {
+      expect(() => { o.ssl.rejectUnauthorized = false; }).toThrow(TypeError);
+      expect(() => { o.ssl.checkServerIdentity = () => undefined; }).toThrow(TypeError);
+      expect(() => { o.ssl = { rejectUnauthorized: false } as never; }).toThrow(TypeError);
+      expect(o.ssl).toEqual({ rejectUnauthorized: true });
+      await expect(r.sql`select 1`).rejects.toMatchObject({ code: expect.stringMatching(/UNABLE_TO_VERIFY|SELF_SIGNED/) });
+      expect(falso.sessoes).toEqual([{ tlsFechado: false, recebido: [] }]);
+    } finally {
+      await r.sql.end({ timeout: 0 });
+    }
+  });
+
+  test('a CA, o host, a porta e os parâmetros julgados estão congelados: a troca lança, e a conexão vai ao servidor julgado (CT-H28)', async () => {
+    const lida = lerCaDoPostgres(CA.certificado, lerArquivo);
+    if (!lida.ok) throw new Error(lida.problema);
+    const r = abrirConexaoConferida(url('?sslmode=verify-full'), 'X', lida.certificados, { onnotice: () => undefined });
+    if (!r.ok) throw new Error(r.problemas.join(' '));
+    const o = r.sql.options as unknown as { ssl: { ca: string[] }; host: string[]; port: number[]; connection: Record<string, unknown> } & Record<string, unknown>;
+    try {
+      expect(() => { o.ssl.ca.push('outra'); }).toThrow(TypeError);
+      expect(() => { o.ssl.ca[0] = 'outra'; }).toThrow(TypeError);
+      // O cenário da revisão: o host julgado trocado depois.
+      expect(() => { o.host[0] = 'db.refb.supabase.co'; }).toThrow(TypeError);
+      expect(() => { o.port[0] = 1; }).toThrow(TypeError);
+      expect(() => { o.connection.options = '-c search_path=x'; }).toThrow(TypeError);
+      expect(() => { o.host = ['db.refb.supabase.co']; }).toThrow(TypeError);
+      expect(() => { o.path = '/tmp/.s.PGSQL.5432'; }).toThrow(TypeError);
+      expect(o.host).toEqual(['localhost']);
+      expect(o.port).toEqual([falso.porta]);
+      expect(await (async () => {
+        try {
+          await r.sql`select 1`;
+          return 'conectou';
+        } catch (erro) {
+          return String((erro as { code?: string }).code);
+        }
+      })()).toBe('28P01');
+      expect(falso.sessoes).toHaveLength(1);
+      expect(falso.sessoes[0]!.tlsFechado).toBe(true);
+      expect(Buffer.concat(falso.sessoes[0]!.recebido).toString('latin1')).not.toContain('search_path');
+    } finally {
+      await r.sql.end({ timeout: 0 });
+    }
+  });
+});
+
+// R0207-04: o arquivo de --ca-postgres que não é regular, pela leitura de verdade (por descritor).
+describe('lerCaDoPostgres com arquivo que não é regular (CT-H22)', () => {
+  const NAO_REGULAR = { ok: false, problema: '--ca-postgres: o arquivo não existe ou não é um arquivo regular' };
+
+  /** Chama lerCaDoPostgres num processo filho com prazo: uma leitura que travasse no FIFO mata o filho, sem travar o vitest. */
+  function lerNoFilho(caminho: string): { saida: string; status: number | null; erro?: string } {
+    const script = join(PASTA, 'ler-ca.mts');
+    const modulo = pathToFileURL(resolve(__dirname, '..', '..', 'scripts', 'provisionar', 'ambiente.ts')).href;
+    writeFileSync(script, `import { lerCaDoPostgres } from ${JSON.stringify(modulo)};\nprocess.stdout.write(JSON.stringify(lerCaDoPostgres(process.argv[2])));\n`);
+    const r = spawnSync(process.execPath, [script, caminho], { encoding: 'utf8', timeout: 10_000, env: {} as unknown as NodeJS.ProcessEnv });
+    return { saida: r.stdout, status: r.status, erro: r.error ? String(r.error) : r.stderr || undefined };
+  }
+
+  test('FIFO sem quem escreva e link para FIFO: recusados na hora, sem travar', () => {
+    const fifo = join(PASTA, 'ca.fifo');
+    const m = spawnSync('mkfifo', [fifo], { encoding: 'utf8' });
+    if (m.status !== 0) throw new Error(`mkfifo falhou: ${m.stderr}`);
+    const link = join(PASTA, 'link-para-fifo.crt');
+    symlinkSync(fifo, link);
+    for (const caminho of [fifo, link]) {
+      const r = lerNoFilho(caminho);
+      expect(r.status, `${caminho}: ${r.erro ?? ''}`).toBe(0);
+      expect(JSON.parse(r.saida), caminho).toEqual(NAO_REGULAR);
+    }
+  });
+
+  // A janela entre o stat e a leitura pelo caminho não se reproduz num teste (as duas chamadas são síncronas):
+  // a forma é conferida pela fonte, para a volta ao stat pelo caminho não passar calada.
+  test('a leitura é por um descritor só: open, fstat e leitura pelo descritor, nada pelo caminho depois do open', () => {
+    const fonte = readFileSync(resolve(__dirname, '..', '..', 'scripts', 'provisionar', 'ambiente.ts'), 'utf8');
+    const corpo = /function lerArquivoRegular\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(fonte)?.[1] ?? '';
+    expect(corpo).toMatch(/openSync\(caminho, constants\.O_RDONLY \| \(constants\.O_NONBLOCK \?\? 0\)\)/);
+    expect(corpo).toContain('fstatSync(fd).isFile() ? readFileSync(fd,');
+    expect(corpo.match(/caminho/g)).toHaveLength(1);
+    expect(corpo).not.toMatch(/\bstatSync|lstatSync|existsSync/);
+  });
+
+  test('dispositivo e diretório: recusados como não regulares; link para a CA: lido', () => {
+    expect(lerCaDoPostgres('/dev/null')).toEqual(NAO_REGULAR);
+    expect(lerCaDoPostgres(PASTA)).toEqual(NAO_REGULAR);
+    const link = join(PASTA, 'link-para-ca.crt');
+    symlinkSync(CA.certificado, link);
+    expect(lerCaDoPostgres(link)).toEqual({ ok: true, certificados: [readFileSync(CA.certificado, 'utf8').trim()] });
   });
 });

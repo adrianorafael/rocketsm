@@ -2,12 +2,14 @@
 // correções da 0.19.1, seção 15: R0020-01, R0020-03, R0020-04, R0020-05,
 // R0020-07, R0020-08 e R0020-09; da 0.19.2, seção 16: R0020-13, R0020-15,
 // PEND-255; seção 18: CT-H16 a CT-H19, os cenários da revisão da 0.20.4;
-// seção 19: CT-H21 a CT-H23, os da revisão da 0.20.5).
+// seção 19: CT-H21 a CT-H23, os da revisão da 0.20.5; seção 20: CT-H21
+// emendado e CT-H27, os da revisão da 0.20.7).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { gerarCa } from './apoio/certificados';
 import {
   codigoDoErro, conferirCaminhoDoLink, conferirEntrada, executarSeed, mensagemDaFalha,
   type EntradaDoSeed, type EstadoDoProvisionamento, type PedidoDeLink, type PortasDoSeed,
@@ -584,10 +586,8 @@ describe('cenários da revisão da 0.20.5 no seed (CT-H21 a CT-H23)', () => {
   const problemas = (r: ReturnType<typeof comArquivo>) => (r.ok ? [] : r.problemas);
   let CA_PEM = '';
   beforeAll(() => {
-    const r = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', join(PASTA, 'ca.key'),
-      '-out', join(PASTA, 'ca.crt'), '-days', '2', '-subj', '/CN=ca'], { encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(r.stderr);
-    CA_PEM = readFileSync(join(PASTA, 'ca.crt'), 'utf8');
+    // Seção 20 (R0207-05): configuração própria do openssl, sem depender do openssl.cnf do sistema.
+    CA_PEM = readFileSync(gerarCa(PASTA, 'ca').certificado, 'utf8');
   });
 
   test('CT-H21: sslmode require, prefer, allow ou ausente recusado; verify-full passa', () => {
@@ -618,5 +618,39 @@ describe('cenários da revisão da 0.20.5 no seed (CT-H21 a CT-H23)', () => {
       expect(soShell.ok ? [] : soShell.problemas, nome).toContainEqual(expect.stringMatching(new RegExp(`^${nome}: variável do Node`)));
     }
     expect(conferirEntrada(REFA, { ...HOSPEDADO, NODE: '/usr/bin/node', NODE_ENV: 'production' }).ok).toBe(true);
+  });
+});
+
+describe('cenários da revisão da 0.20.7 no seed (CT-H21 emendado, CT-H27)', () => {
+  const comArquivo = (args: string[], linhas: Record<string, string>, execArgv: string[] = ['--env-file=seed.env']) => {
+    const ambiente = { ...AMBIENTE, ...linhas };
+    const arquivo = Object.entries(ambiente).map(([k, v]) => `${k}=${v}`).join('\n');
+    const r = conferirEntrada(args, ambiente, execArgv, () => arquivo);
+    return r.ok ? [] : r.problemas;
+  };
+
+  // R0207-01: localhost. e 127.0.0.1. iriam ao DNS; sem TLS, só o host exato.
+  test('CT-H21 (emenda): host local com ponto final sem TLS recusado, mesmo com --postgres sem o ponto', () => {
+    const local = { NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321' };
+    for (const host of ['localhost.', '127.0.0.1.']) {
+      for (const q of ['', '?sslmode=disable']) {
+        const r = comArquivo(['--projeto', 'localhost:54321', '--postgres', `${host.slice(0, -1)}:54322`], { ...local, POSTGRES_URL_NON_POOLING: `postgresql://postgres:s@${host}:54322/postgres${q}` }); // scan-secrets:allow (URL fictícia)
+        expect(r, `${host}${q}`).toEqual([expect.stringMatching(/^POSTGRES_URL_NON_POOLING: host local com ponto final/)]);
+      }
+    }
+    for (const host of ['localhost', '127.0.0.1']) {
+      expect(comArquivo(['--projeto', 'localhost:54321', '--postgres', `${host}:54322`], { ...local, POSTGRES_URL_NON_POOLING: `postgresql://postgres:s@${host}:54322/postgres` }), host).toEqual([]); // scan-secrets:allow (URL fictícia)
+    }
+  });
+
+  // R0207-03: só --env-file e --env-file-if-exists na linha de comando do node.
+  test('CT-H27: flag do Node fora da lista permitida recusada, só pelo nome', () => {
+    for (const flag of ['--use-system-ca', '--use-openssl-ca', '--openssl-config=/tmp/o.cnf', '--tls-keylog=/tmp/chaves.log', '--require=/tmp/x.cjs', '--import=/tmp/x.mjs', '--use-env-proxy', '--inspect', '--experimental-loader=/tmp/x.mjs']) {
+      const r = comArquivo([...PROJETO], {}, [flag, '--env-file=seed.env']);
+      expect(r, flag).toEqual([expect.stringMatching(new RegExp(`^flags do Node fora da lista permitida: ${flag.split('=')[0]}; só --env-file e --env-file-if-exists`))]);
+      expect(r.join(' '), flag).not.toContain('/tmp/');
+    }
+    expect(comArquivo([...PROJETO], {}, ['--require', '/tmp/x.cjs', '--env-file', 'seed.env'])).toEqual([expect.stringMatching(/^flags do Node fora da lista permitida: --require, \(argumento de outra flag\);/)]);
+    expect(comArquivo([...PROJETO], {}, ['--env-file', 'seed.env', '--env-file-if-exists=.env.local'])).toEqual([]);
   });
 });

@@ -48,6 +48,11 @@
  *      antes de conectar (`lerCaDoPostgres`); e uma função só monta, confere
  *      e abre a conexão (`abrirConexaoConferida`, R0205-04), usada pelo
  *      portão e pelos dois scripts.
+ *   7. Seção 20 (revisão da 0.20.7): sem TLS, só o host exato, sem ponto
+ *      final (`hostLocal`, R0207-01); o cliente julgado congelado
+ *      (`congelarOpcoes`, R0207-02); na linha de comando do `node`, só
+ *      `--env-file` e `--env-file-if-exists` (`flagsDoNodeRecusadas`,
+ *      R0207-03); a CA lida por descritor (`lerArquivoRegular`, R0207-04).
  *
  * Nada aqui devolve valor de variável, host do Postgres, usuário ou senha:
  * só nomes e o resultado da comparação.
@@ -57,7 +62,7 @@
  * primeira consulta, que nunca sai deste arquivo.
  */
 import { X509Certificate } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { parseEnv } from 'node:util';
 import postgres, { type Sql } from 'postgres';
@@ -281,6 +286,41 @@ export function variaveisDoNodeNoProcesso(
     .map((nome) => `${nome}: variável do Node que muda o TLS, carrega código ou muda a rede; tire do terminal e do arquivo e rode com env -i (docs/provisionamento.md)`);
 }
 
+/**
+ * As flags de `process.execArgv` fora da lista permitida (seção 20, R0207-03):
+ * só `--env-file` e `--env-file-if-exists`, nas formas `--flag=<arquivo>` e
+ * `--flag <arquivo>`, as únicas que o runbook e os scripts do `package.json`
+ * usam. As flags de linha de comando têm o mesmo efeito das variáveis de
+ * `VARIAVEIS_DO_NODE_RECUSADAS` (`--use-system-ca`, `--use-openssl-ca` e
+ * `--openssl-config` mudam as CAs; `--tls-keylog` grava as chaves de toda
+ * sessão TLS num arquivo; `--require` e `--import` carregam código;
+ * `--use-env-proxy` muda a rota da rede) e vêm de um comando copiado de outra
+ * instalação ou de um apelido do shell. Lista permitida, não proibida: flag
+ * nova do Node também é recusada. O `NODE_OPTIONS` não aparece em `execArgv`:
+ * ele é recusado pelo nome (`variaveisDoNodeNoProcesso`).
+ *
+ * @param execArgv - `process.execArgv`.
+ * @returns Uma linha com as flags recusadas, só pelo nome (sem o valor depois
+ *   do `=` nem o argumento seguinte), ou nenhuma.
+ */
+export function flagsDoNodeRecusadas(execArgv: readonly string[]): string[] {
+  const recusadas: string[] = [];
+  for (let i = 0; i < execArgv.length; i++) {
+    const a = execArgv[i]!;
+    if (a === '--env-file' || a === '--env-file-if-exists') {
+      // O arquivo vem no argumento seguinte (arquivosDeAmbiente lê igual).
+      i++;
+      continue;
+    }
+    if (a.startsWith('--env-file=') || a.startsWith('--env-file-if-exists=')) continue;
+    // Só o nome: o valor (caminho do --tls-keylog, módulo do --require) não vai ao terminal.
+    recusadas.push(a.startsWith('-') ? a.split('=')[0]! : '(argumento de outra flag)');
+  }
+  if (recusadas.length === 0) return [];
+  const lista = [...new Set(recusadas)].join(', ');
+  return [`flags do Node fora da lista permitida: ${lista}; só --env-file e --env-file-if-exists são aceitos (outra flag pode mudar o TLS, carregar código ou mudar a rede); rode o comando do runbook (docs/provisionamento.md)`];
+}
+
 /** O ref do projeto no host da API do Supabase (`<ref>.supabase.co`), ou null. */
 export function refDoSupabase(url: string): string | null {
   try {
@@ -318,12 +358,31 @@ function normalizarHost(host: string): string {
   return host.toLowerCase().replace(/\.$/, '');
 }
 
-/** Hosts do banco local, onde a conexão pode ser sem TLS (seção 19, R0205-01). */
+/**
+ * Hosts do banco local, onde a conexão pode ser sem TLS (seção 19, R0205-01;
+ * seção 20, R0207-01). `127.0.0.1` é endereço literal e não passa por
+ * resolvedor nenhum; `localhost` depende da linha do `/etc/hosts` (sem ela, o
+ * glibc pergunta ao DNS): no túnel SSH, o runbook manda `127.0.0.1`.
+ */
 export const HOSTS_LOCAIS: readonly string[] = ['localhost', '127.0.0.1'];
 
-/** O host, normalizado, é exatamente um dos `HOSTS_LOCAIS`. */
+/**
+ * O host é exatamente um dos `HOSTS_LOCAIS`, SEM normalizar (seção 20,
+ * R0207-01): o postgres.js 3.4.10 conecta ao `hostname` do WHATWG URL
+ * (`parseUrl` em `node_modules/postgres/src/index.js`), que num esquema não
+ * especial (`postgresql://`) mantém as maiúsculas e o ponto final, e é esse
+ * texto que vai ao resolvedor. `LocalHost` não é local (a comparação sem
+ * diferenciar maiúsculas é do resolvedor, não daqui). `localhost.` e
+ * `127.0.0.1.` não são locais: com o ponto final, o glibc não acha o nome no
+ * `/etc/hosts`, o
+ * `127.0.0.1.` não é endereço literal para o `getaddrinfo`, e os dois vão ao
+ * DNS (executado na revisão da 0.20.7: a senha chegou em texto puro ao
+ * servidor que o DNS falso indicou).
+ *
+ * @param host - O `hostname` do WHATWG URL, como o postgres.js o recebe.
+ */
 export function hostLocal(host: string): boolean {
-  return HOSTS_LOCAIS.includes(normalizarHost(host));
+  return HOSTS_LOCAIS.includes(host);
 }
 
 /**
@@ -380,9 +439,13 @@ export function conferirUrlDoPostgres(url: string, variavel: string): { ok: true
     problemas.push(`${variavel}: a URL só aceita o parâmetro ${PARAMETROS_DA_URL_ACEITOS.join(', ')} na query e nenhum fragmento (#); options, host, user, database e outros mudariam a conexão por fora do portão (${remedio})`);
   } else if (chaves.length > 1) {
     problemas.push(`${variavel}: sslmode repetido na URL (${remedio})`);
+  } else if (problemas.length === 0 && !sslmodeAceito(u.hostname, u.searchParams.get('sslmode'))
+    && u.hostname.endsWith('.') && hostLocal(normalizarHost(u.hostname))) {
+    // Seção 20 (R0207-01): o host local com ponto final iria ao DNS, e sem TLS a senha sairia a quem respondesse.
+    problemas.push(`${variavel}: host local com ponto final (localhost. ou 127.0.0.1.) não é banco local: o nome vai ao DNS. Sem TLS, escreva 127.0.0.1 sem o ponto (no túnel SSH, sempre 127.0.0.1) (${remedio})`);
   } else if (problemas.length === 0 && !sslmodeAceito(u.hostname, u.searchParams.get('sslmode'))) {
     // R0205-01: o valor da lista não é segredo; a mensagem diz o aceito.
-    problemas.push(`${variavel}: a URL precisa de sslmode=verify-full (TLS com o certificado e o nome do servidor conferidos); require, prefer, allow, verify-ca ou nenhum mandariam a senha a quem estivesse no meio da rede. Sem TLS, só no banco local (localhost ou 127.0.0.1). Com a CA do Supabase, --ca-postgres <arquivo> (${remedio})`);
+    problemas.push(`${variavel}: a URL precisa de sslmode=verify-full (TLS com o certificado e o nome do servidor conferidos); require, prefer, allow, verify-ca ou nenhum mandariam a senha a quem estivesse no meio da rede. Sem TLS, só no banco local (exatamente localhost ou 127.0.0.1, sem ponto final). Com a CA do Supabase, --ca-postgres <arquivo> (${remedio})`);
   } else if (problemas.length === 0 && isIP(u.hostname) !== 0 && !hostLocal(u.hostname)) {
     // Seção 19: com host IP, o postgres.js 3.4.10 não passa servername ao tls.connect, e o Node confere
     // o nome do certificado contra "localhost", não contra o IP (executado com o servidor falso, CT-H22).
@@ -416,10 +479,47 @@ export type ConexaoDoPostgresJs = {
  */
 export type TlsDaConexao = false | { rejectUnauthorized: true; ca?: string[] };
 
-/** O TLS que o destino pede, com a CA lida ou sem ela. */
+/**
+ * O TLS que o destino pede, com a CA lida ou sem ela. Congelado, com o vetor
+ * `ca` (seção 20, R0207-02): o postgres.js guarda este mesmo objeto e o lê só
+ * ao conectar.
+ */
 export function tlsDaConexao(destino: DestinoDoPostgres, ca: readonly string[] | null): TlsDaConexao {
   if (destino.sslmode !== 'verify-full') return false;
-  return ca === null ? { rejectUnauthorized: true } : { rejectUnauthorized: true, ca: [...ca] };
+  return Object.freeze(ca === null ? { rejectUnauthorized: true } : { rejectUnauthorized: true, ca: Object.freeze([...ca]) as string[] }) as TlsDaConexao;
+}
+
+/**
+ * Congela o que o portão julga no `.options` do cliente (seção 20, R0207-02):
+ * o próprio `.options` (raso: nenhuma chave trocada nem acrescentada), o `ssl`
+ * e o `ca` dele, os vetores `host` e `port` e o `connection` (os parâmetros de
+ * inicialização). No postgres.js 3.4.10, `Connection` (connection.js)
+ * desestrutura `ssl`, `host` e `port` no construtor, que roda dentro de
+ * `postgres()`, mas guarda as REFERÊNCIAS, sem copiar: o `secure()` faz
+ * `Object.assign` do objeto `ssl` só na hora de conectar, `connect()` lê
+ * `host[i]` e `port[i]` também na hora, e `options.connection`,
+ * `options.path`, `options.socket` e `options.pass` são lidos do `.options`
+ * vivo (o cancelamento cria outra `Connection(options)`). Sem o congelamento,
+ * uma linha no script depois do julgamento desligava a verificação ou trocava
+ * o host (executado na revisão da 0.20.7). Ficam vivos os objetos que o
+ * postgres.js grava depois de conectar (`shared`, `parameters`, `parsers`,
+ * `serializers`). Num módulo ES (os dois scripts), a escrita no congelado
+ * lança `TypeError`.
+ */
+function congelarOpcoes(o: unknown): void {
+  if (o === null || typeof o !== 'object') return;
+  const r = o as Record<string, unknown>;
+  const ssl = r.ssl;
+  if (ssl !== null && typeof ssl === 'object') {
+    const ca = (ssl as Record<string, unknown>).ca;
+    if (ca !== null && typeof ca === 'object') Object.freeze(ca);
+    Object.freeze(ssl);
+  }
+  for (const chave of ['host', 'port', 'connection']) {
+    const v = r[chave];
+    if (v !== null && typeof v === 'object') Object.freeze(v);
+  }
+  Object.freeze(o);
 }
 
 /** O `ssl` do cliente é exatamente o esperado: nenhuma chave a mais (`checkServerIdentity`, `servername`...). */
@@ -467,7 +567,8 @@ const fabricaReal: FabricaDoPostgres = (url, opcoes) => postgres(url, opcoes) as
  * (`conferirUrlDoPostgres`), monta as opções (`OPCOES_DA_CONEXAO`, o `ssl`
  * de `tlsDaConexao` e o `onnotice`), cria o cliente UMA vez e julga o
  * `.options` desse mesmo cliente (`conexaoConfere`): o que o script usa é o
- * que foi julgado. O postgres.js 3.4.10 só conecta na primeira consulta
+ * que foi julgado, e o julgado fica congelado (`congelarOpcoes`, seção 20,
+ * R0207-02). O postgres.js 3.4.10 só conecta na primeira consulta
  * (`connection.connect`, chamado pela fila), então o portão usa esta mesma
  * função sem abrir socket.
  *
@@ -495,6 +596,8 @@ export function abrirConexaoConferida(
   } catch {
     return { ok: false, problemas: [`${variavel}: o postgres.js recusou a URL (docs/provisionamento.md)`] };
   }
+  // Seção 20 (R0207-02): congela antes de julgar; o que foi julgado não muda depois.
+  congelarOpcoes(sql.options);
   const o = sql.options as ConexaoDoPostgresJs;
   if (!conexaoConfere(destino, o && typeof o === 'object' ? o : null, tls)) {
     // Nada foi conectado (só na primeira consulta); o cliente é descartado.
@@ -538,11 +641,29 @@ export function lerCaDoPostgres(
   return { ok: true, certificados: blocos };
 }
 
+/**
+ * Lê o arquivo de `--ca-postgres` por um descritor só (seção 20, R0207-04):
+ * abre com `O_NONBLOCK` (um FIFO abre na hora, sem esperar quem escreva),
+ * confere `fstat` NO DESCRITOR e lê por ele. Antes eram `statSync` e
+ * `readFileSync` pelo caminho: um FIFO posto no lugar entre as duas chamadas
+ * travava o script na leitura. O link simbólico continua seguido (sem
+ * `O_NOFOLLOW`): o operador escolhe o caminho, as CAs do sistema costumam
+ * ser links, e o `fstat` julga o arquivo que o descritor abriu, sem janela.
+ * Diretório, FIFO, socket e dispositivo dão null.
+ */
 function lerArquivoRegular(caminho: string): string | null {
+  let fd: number;
   try {
-    return statSync(caminho).isFile() ? readFileSync(caminho, 'utf8') : null;
+    fd = openSync(caminho, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   } catch {
     return null;
+  }
+  try {
+    return fstatSync(fd).isFile() ? readFileSync(fd, 'utf8') : null;
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
   }
 }
 

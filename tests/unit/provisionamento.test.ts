@@ -3,7 +3,8 @@
 // 0.19.2, seção 16: R0020-14 e R0020-16; seção 17: CT-H12, RLS nas tabelas
 // da instalação, e CT-H13, o portão do projeto na conferência; seção 18:
 // CT-H16 a CT-H18, os cenários da revisão da 0.20.4, e CT-H19, --papel;
-// seção 19: CT-H21 a CT-H24, os da revisão da 0.20.5).
+// seção 19: CT-H21 a CT-H24, os da revisão da 0.20.5; seção 20: CT-H21
+// emendado e CT-H27, os da revisão da 0.20.7).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -507,5 +508,36 @@ describe('cenários da revisão da 0.20.5 na conferência (CT-H21 a CT-H23)', ()
       expect(soShell.ok ? [] : soShell.problemas, nome).toContainEqual(expect.stringMatching(new RegExp(`^${nome}: variável do Node`)));
     }
     expect(conferirAmbiente(REFA, { ...BASE, NODE: '/usr/bin/node', NODE_ENV: 'production' }).ok).toBe(true);
+  });
+});
+
+describe('cenários da revisão da 0.20.7 na conferência (CT-H21 emendado, CT-H27)', () => {
+  const BASE = { NEXT_PUBLIC_SUPABASE_URL: 'https://refa.supabase.co', NEXT_PUBLIC_SITE_URL: SITE, FEEDSM_PERMITE_DEMO: 'false', POSTGRES_URL: 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full' }; // scan-secrets:allow (URL fictícia)
+  const comArquivo = (args: string[], linhas: Record<string, string>, execArgv: string[] = ['--env-file=conferir.env']) => {
+    const ambiente = { ...BASE, ...linhas };
+    const arquivo = Object.entries(ambiente).map(([k, v]) => `${k}=${v}`).join('\n');
+    const r = conferirAmbiente(args, ambiente, execArgv, () => arquivo);
+    return r.ok ? [] : r.problemas;
+  };
+
+  // R0207-01: o cenário da revisão, a URL com localhost. e --postgres localhost:5432.
+  test('CT-H21 (emenda): host local com ponto final sem TLS recusado, mesmo com --postgres sem o ponto', () => {
+    const local = { NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321' };
+    for (const host of ['localhost.', '127.0.0.1.']) {
+      for (const q of ['', '?sslmode=disable']) {
+        const r = comArquivo(['--projeto', 'localhost:54321', '--postgres', `${host.slice(0, -1)}:5432`], { ...local, POSTGRES_URL: `postgresql://postgres:s@${host}:5432/postgres${q}` }); // scan-secrets:allow (URL fictícia)
+        expect(r, `${host}${q}`).toEqual([expect.stringMatching(/^POSTGRES_URL: host local com ponto final/)]);
+      }
+    }
+    expect(comArquivo(['--projeto', 'localhost:54321', '--postgres', '127.0.0.1:5432'], { ...local, POSTGRES_URL: 'postgresql://postgres:s@127.0.0.1:5432/postgres' })).toEqual([]); // scan-secrets:allow (URL fictícia)
+  });
+
+  test('CT-H27: flag do Node fora da lista permitida recusada, só pelo nome', () => {
+    for (const flag of ['--use-system-ca', '--use-openssl-ca', '--openssl-config=/tmp/o.cnf', '--tls-keylog=/tmp/chaves.log', '--require=/tmp/x.cjs', '--import=/tmp/x.mjs', '--use-env-proxy', '--inspect', '--experimental-loader=/tmp/x.mjs']) {
+      const r = comArquivo(['--projeto', 'refa'], {}, ['--env-file=conferir.env', flag]);
+      expect(r, flag).toEqual([expect.stringMatching(new RegExp(`^flags do Node fora da lista permitida: ${flag.split('=')[0]}; só --env-file e --env-file-if-exists`))]);
+      expect(r.join(' '), flag).not.toContain('/tmp/');
+    }
+    expect(comArquivo(['--projeto', 'refa'], {}, ['--env-file-if-exists', 'conferir.env'])).toEqual([]);
   });
 });

@@ -7,7 +7,9 @@
 // faixas do import.meta.main (CT-H15, R0020-20). Seção 18: a URL completa
 // (CT-H16), o ref do usuário só no pooler e o multi-host (CT-H17), nenhuma
 // PG* e o portão sobre postgres(url).options (CT-H18) e a CI na matriz do
-// Node mínimo (CT-H20).
+// Node mínimo (CT-H20). Seção 20: o host local exato sem TLS (CT-H21
+// emendado), as flags do Node (CT-H27) e o cliente julgado congelado e sem
+// `.options` nos scripts (CT-H25 emendado, CT-H28).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +17,7 @@ import { join, resolve } from 'node:path';
 import postgres from 'postgres';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  abrirConexaoConferida, arquivosDeAmbiente, type FabricaDoPostgres, hostLocal, lerCaDoPostgres, tlsDaConexao, VARIAVEIS_DO_NODE_RECUSADAS, variaveisDoNodeNoProcesso, conexaoConfere, type ConexaoDoPostgresJs, conferirUrlDoPostgres, divergenciasDoAmbiente, ehPoolerDoSupabase, execucaoDireta,
+  abrirConexaoConferida, arquivosDeAmbiente, type FabricaDoPostgres, flagsDoNodeRecusadas, hostLocal, lerCaDoPostgres, tlsDaConexao, VARIAVEIS_DO_NODE_RECUSADAS, variaveisDoNodeNoProcesso, conexaoConfere, type ConexaoDoPostgresJs, conferirUrlDoPostgres, divergenciasDoAmbiente, ehPoolerDoSupabase, execucaoDireta,
   hostDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE, portaoDoProjeto, projetoDaUrl, refDoPostgres, refDoSupabase,
   VARIAVEIS_DO_POSTGRES_JS, variaveisDoPostgresNoProcesso, versaoComSuporte, type DestinoDoPostgres,
 } from '@/scripts/provisionar/ambiente';
@@ -440,18 +442,38 @@ describe('sslmode numa lista fechada (CT-H21, R0205-01)', () => {
     expect(conferirUrlDoPostgres(remoto('?sslmode=verify-full'), 'X')).toMatchObject({ ok: true, destino: { sslmode: 'verify-full' } });
   });
 
-  test('no banco local (localhost e 127.0.0.1, com ponto final ou maiúsculas): nenhum, disable ou verify-full', () => {
-    for (const host of ['localhost', '127.0.0.1', 'LocalHost', 'localhost.']) {
+  // Seção 20 (R0207-01): sem normalizar. Num esquema não especial (postgresql://), o WHATWG URL não passa o host a
+  // minúsculas nem tira o ponto final, e o postgres.js conecta a esse mesmo `hostname`: `LocalHost` e `localhost.`
+  // chegariam assim ao resolvedor, e só valem com TLS.
+  test('no banco local (exatamente localhost e 127.0.0.1, sem ponto final nem maiúsculas): nenhum, disable ou verify-full', () => {
+    for (const host of ['localhost', '127.0.0.1']) {
       for (const q of ['', '?sslmode=disable', '?sslmode=verify-full']) expect(conferirUrlDoPostgres(local(host, q), 'X').ok, `${host}${q}`).toBe(true);
       for (const q of ['?sslmode=require', '?sslmode=prefer', '?sslmode=allow', '?sslmode=false']) {
         const r = conferirUrlDoPostgres(local(host, q), 'X');
         expect(r.ok ? [] : r.problemas, `${host}${q}`).toEqual([expect.stringMatching(motivo)]);
       }
     }
-    for (const host of ['localhost.evil.invalid', '127.0.0.2', '127.0.0.1.nip.invalid', '0.0.0.0', '2130706433']) {
-      expect(hostLocal(host), host).toBe(false);
+    for (const host of ['localhost.evil.invalid', '127.0.0.2', '127.0.0.1.nip.invalid', '0.0.0.0', '2130706433', 'localhost.', '127.0.0.1.', 'LOCALHOST.', 'LocalHost', 'LOCALHOST', '%6Cocalhost', 'localhost%2E']) {
+      expect(hostLocal(new URL(`postgresql://${host}`).hostname), host).toBe(false);
       expect(conferirUrlDoPostgres(local(host, ''), 'X').ok, host).toBe(false);
+      expect(conferirUrlDoPostgres(local(host, '?sslmode=disable'), 'X').ok, host).toBe(false);
     }
+    // Com TLS, o nome do certificado é conferido: as outras formas do nome valem.
+    for (const host of ['LocalHost', 'localhost.']) expect(conferirUrlDoPostgres(local(host, '?sslmode=verify-full'), 'X').ok, host).toBe(true);
+  });
+
+  test('host local com ponto final (R0207-01): sem TLS, recusado com a mensagem própria; com verify-full, aceito (o nome é conferido)', () => {
+    for (const host of ['localhost.', '127.0.0.1.', 'LocalHost.']) {
+      for (const q of ['', '?sslmode=disable', '?sslmode=require']) {
+        const r = conferirUrlDoPostgres(local(host, q), 'X');
+        expect(r.ok ? [] : r.problemas, `${host}${q}`).toEqual(['X: host local com ponto final (localhost. ou 127.0.0.1.) não é banco local: o nome vai ao DNS. Sem TLS, escreva 127.0.0.1 sem o ponto (no túnel SSH, sempre 127.0.0.1) (docs/provisionamento.md)']);
+        expect(abrirConexaoConferida(local(host, q), 'X', null).ok, `${host}${q}`).toBe(false);
+      }
+    }
+    expect(conferirUrlDoPostgres(local('localhost.', '?sslmode=verify-full'), 'X').ok).toBe(true);
+    // O cenário da revisão: --postgres localhost:5432 (como no inventário) com a URL localhost. no arquivo.
+    const r = portaoDoProjeto({ projeto: 'localhost:54321', postgres: 'localhost:5432' }, 'http://localhost:54321', local('localhost.', ''), 'X', 'a.env');
+    expect(r.ok).toBe(false);
   });
 
   test('host IP fora do banco local: recusado mesmo com verify-full (o nome do certificado não seria conferido)', () => {
@@ -522,6 +544,22 @@ describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
     expect(abrirConexaoConferida(DIRETA, 'X', null, { fabrica: () => { throw new Error('x'); } })).toEqual({ ok: false, problemas: ['X: o postgres.js recusou a URL (docs/provisionamento.md)'] });
   });
 
+  // Seção 20 (R0207-02): o que foi julgado não muda depois.
+  test('o .options devolvido está congelado, com o ssl, a ca, o host, a porta e os parâmetros (CT-H28)', () => {
+    const r = abrirConexaoConferida(DIRETA, 'X', ['pem'], { onnotice: () => undefined });
+    if (!r.ok) throw new Error(r.problemas.join(' '));
+    const o = r.sql.options as unknown as Record<string, unknown> & { ssl: { ca: string[] } };
+    for (const [nome, v] of [['options', o], ['ssl', o.ssl], ['ca', o.ssl.ca], ['host', o.host], ['port', o.port], ['connection', o.connection]] as const) {
+      expect(Object.isFrozen(v), nome).toBe(true);
+    }
+    // O que o postgres.js grava depois de conectar continua vivo.
+    for (const nome of ['shared', 'parameters', 'parsers', 'serializers']) expect(Object.isFrozen(o[nome]), nome).toBe(false);
+    expect(() => { o.ssl.ca.push('outra'); }).toThrow(TypeError);
+    expect(() => { o.max = 10; }).toThrow(TypeError);
+    void r.sql.end({ timeout: 0 });
+    expect(Object.isFrozen(tlsDaConexao(destino(DIRETA), ['pem']))).toBe(true);
+  });
+
   test('os dois scripts abrem só por abrirConexaoConferida: nenhum postgres( nem import de postgres', () => {
     for (const arquivo of [['scripts', 'seed.ts'], ['scripts', 'provisionar', 'conferir-instalacao.ts']]) {
       const fonte = readFileSync(join(RAIZ, ...arquivo), 'utf8');
@@ -531,7 +569,17 @@ describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
       expect(codigo, arquivo.join('/')).not.toMatch(/import\s*\(\s*['"]postgres['"]|from\s+['"]postgres['"]/);
       expect(codigo, arquivo.join('/')).not.toContain('OPCOES_DA_CONEXAO');
       expect(codigo.match(/abrirConexaoConferida\(/g), arquivo.join('/')).toHaveLength(1);
+      // Seção 20 (R0207-02): nenhum acesso às opções do cliente julgado, por ponto, colchete ou desestruturação.
+      expect(codigo, arquivo.join('/')).not.toMatch(/\.\s*options\b|\[\s*['"`]options['"`]\s*\]|\{[^}]*\boptions\b[^}]*\}\s*=/);
     }
+  });
+
+  test('a recusa de .options pela fonte pega as três formas (CT-H25)', () => {
+    const forma = /\.\s*options\b|\[\s*['"`]options['"`]\s*\]|\{[^}]*\boptions\b[^}]*\}\s*=/;
+    for (const linha of ['(sql.options as any).ssl.rejectUnauthorized = false;', 'conexao.sql. options.host[0] = "x";', "sql['options'].ssl = false;", 'const { options } = conexao.sql;', 'const { options: o, end } = sql;']) {
+      expect(linha, linha).toMatch(forma);
+    }
+    expect('const opcoes = lerOpcoes();').not.toMatch(forma);
   });
 });
 
@@ -567,6 +615,20 @@ describe('host, ref e versão (CT-H26, R0205-05 a R0205-07)', () => {
       expect(execucaoDireta(true, v), JSON.stringify(v)).toBe('sem_suporte');
     }
     for (const v of ['22.18.0', '22.23.5', '24.3.0', '24.24.0', '25.9.0', '26.15.1', '100.0.0']) expect(versaoComSuporte(v), v).toBe(true);
+  });
+});
+
+// Seção 20 (R0207-03).
+describe('flags do Node na linha de comando (CT-H27)', () => {
+  test('só --env-file e --env-file-if-exists, nas duas formas', () => {
+    expect(flagsDoNodeRecusadas([])).toEqual([]);
+    expect(flagsDoNodeRecusadas(['--env-file=a.env', '--env-file', 'b.env', '--env-file-if-exists=c.env', '--env-file-if-exists', 'd.env'])).toEqual([]);
+  });
+
+  test('o resto é recusado numa linha só, com os nomes e sem os valores', () => {
+    const r = flagsDoNodeRecusadas(['--use-system-ca', '--tls-keylog=/segredo/chaves.log', '--env-file=a.env', '--require', '/segredo/x.cjs', '--use-system-ca', '-r', '--env-files=a.env', '--env-file-if-existsx=a']);
+    expect(r).toEqual(['flags do Node fora da lista permitida: --use-system-ca, --tls-keylog, --require, (argumento de outra flag), -r, --env-files, --env-file-if-existsx; só --env-file e --env-file-if-exists são aceitos (outra flag pode mudar o TLS, carregar código ou mudar a rede); rode o comando do runbook (docs/provisionamento.md)']);
+    expect(r.join(' ')).not.toContain('segredo');
   });
 });
 

@@ -66,7 +66,7 @@ import { z } from 'zod';
 import { linkDeAcesso, type TipoDoLinkDeAcesso } from '../lib/dominio/link-de-acesso.ts';
 import { rota, urlAbsoluta } from '../lib/rotas.ts';
 import {
-  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
+  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, flagsDoNodeRecusadas, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
   portaoDoProjeto, type ProjetoDoPostgres, variaveisDoNodeNoProcesso, variaveisDoPostgresNoProcesso,
 } from './provisionar/ambiente.ts';
 
@@ -114,7 +114,8 @@ export type EntradaDoSeed = {
  * @param argumentos - process.argv sem os dois primeiros.
  * @param fonte - process.env.
  * @param execArgv - process.execArgv (os arquivos de --env-file), para
- *   recusar variável do shell que venceu o arquivo.
+ *   recusar variável do shell que venceu o arquivo e flag do Node fora de
+ *   --env-file e --env-file-if-exists (seção 20).
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
  * @param lerCa - Leitura do arquivo de `--ca-postgres` (dublê nos testes).
  * @returns A entrada, ou a lista de problemas (sem valores).
@@ -129,6 +130,8 @@ export function conferirEntrada(
     ...divergenciasDoAmbiente(Object.keys(EsquemaDoSeed.shape), execArgv, fonte, lerArquivo),
     ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
     ...variaveisDoNodeNoProcesso(execArgv, fonte, lerArquivo),
+    // R0207-03 (seção 20): só --env-file e --env-file-if-exists na linha de comando do node.
+    ...flagsDoNodeRecusadas(execArgv),
   ];
   const lidos = lerConfirmacao(argumentos);
   problemas.push(...lidos.problemas);

@@ -64,7 +64,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rota, urlAbsoluta } from '../../lib/rotas.ts';
 import {
-  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
+  abrirConexaoConferida, divergenciasDoAmbiente, execucaoDireta, flagsDoNodeRecusadas, lerCaDoPostgres, lerConfirmacao, linhaDoPostgres, NODE_SEM_SUPORTE,
   portaoDoProjeto, type ProjetoDoPostgres, variaveisDoNodeNoProcesso, variaveisDoPostgresNoProcesso,
 } from './ambiente.ts';
 
@@ -365,7 +365,8 @@ const EsquemaDaConferencia = z.object({
  *
  * @param argumentos - process.argv sem os dois primeiros (`--projeto`, `--postgres`, `--papel`).
  * @param fonte - process.env.
- * @param execArgv - process.execArgv (os arquivos de --env-file).
+ * @param execArgv - process.execArgv (os arquivos de --env-file; flag do Node
+ *   fora de --env-file e --env-file-if-exists é recusada, seção 20).
  * @param lerArquivo - Leitura do arquivo de ambiente (dublê nos testes).
  * @param lerCa - Leitura do arquivo de `--ca-postgres` (dublê nos testes).
  * @returns As variáveis, ou os problemas (sem valores).
@@ -380,6 +381,8 @@ export function conferirAmbiente(
     ...divergenciasDoAmbiente(Object.keys(EsquemaDaConferencia.shape), execArgv, fonte, lerArquivo),
     ...variaveisDoPostgresNoProcesso(execArgv, fonte, lerArquivo),
     ...variaveisDoNodeNoProcesso(execArgv, fonte, lerArquivo),
+    // R0207-03 (seção 20): só --env-file e --env-file-if-exists na linha de comando do node.
+    ...flagsDoNodeRecusadas(execArgv),
   ];
   const lidos = lerConfirmacao(argumentos);
   const argumentosRuins = [...lidos.problemas];
