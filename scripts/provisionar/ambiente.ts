@@ -53,6 +53,10 @@
  *      (`congelarOpcoes`, R0207-02); na linha de comando do `node`, só
  *      `--env-file` e `--env-file-if-exists` (`flagsDoNodeRecusadas`,
  *      R0207-03); a CA lida por descritor (`lerArquivoRegular`, R0207-04).
+ *   8. Seção 21 (revisão da 0.20.10): as opções do postgres.js com
+ *      protótipo nulo e o julgamento sem `socket` e com `debug` falso
+ *      (R0210-02); o argumento depois de `--env-file` que começa com `-`
+ *      recusado (R0210-04); `O_NOCTTY` na leitura da CA.
  *
  * Nada aqui devolve valor de variável, host do Postgres, usuário ou senha:
  * só nomes e o resultado da comparação.
@@ -297,7 +301,11 @@ export function variaveisDoNodeNoProcesso(
  * `--use-env-proxy` muda a rota da rede) e vêm de um comando copiado de outra
  * instalação ou de um apelido do shell. Lista permitida, não proibida: flag
  * nova do Node também é recusada. O `NODE_OPTIONS` não aparece em `execArgv`:
- * ele é recusado pelo nome (`variaveisDoNodeNoProcesso`).
+ * ele é recusado pelo nome (`variaveisDoNodeNoProcesso`). Desde a seção 21
+ * (R0210-04), o argumento depois de `--env-file` ou `--env-file-if-exists`
+ * na forma separada que começa com `-` é recusado: nenhum arquivo de
+ * ambiente do runbook tem esse nome, e a recusa não depende de como cada
+ * versão do Node o trata.
  *
  * @param execArgv - `process.execArgv`.
  * @returns Uma linha com as flags recusadas, só pelo nome (sem o valor depois
@@ -309,6 +317,13 @@ export function flagsDoNodeRecusadas(execArgv: readonly string[]): string[] {
     const a = execArgv[i]!;
     if (a === '--env-file' || a === '--env-file-if-exists') {
       // O arquivo vem no argumento seguinte (arquivosDeAmbiente lê igual).
+      // Seção 21 (R0210-04): o seguinte que começa com `-` não é tomado como
+      // arquivo, seja o que o Node da vez fizer com ele (o 22.23.5 o lê como
+      // arquivo, e o 24.22.3 também; o 26, a verificar): recusado pelo nome dele.
+      const seguinte = execArgv[i + 1];
+      if (seguinte !== undefined && seguinte.startsWith('-')) {
+        recusadas.push(`${a} seguido de ${seguinte.split('=')[0]!}`);
+      }
       i++;
       continue;
     }
@@ -465,6 +480,7 @@ export function conferirUrlDoPostgres(url: string, variavel: string): { ok: true
 export type ConexaoDoPostgresJs = {
   host: readonly string[]; port: readonly number[]; user: string; database: string;
   ssl: unknown; sslnegotiation: unknown; path: unknown; connection: Record<string, unknown>;
+  socket?: unknown; debug?: unknown;
 };
 
 /**
@@ -539,6 +555,11 @@ function tlsConfere(ssl: unknown, esperado: TlsDaConexao): boolean {
  * do `application_name` padrão; nenhum `path` nem `sslnegotiation`; e o TLS
  * exatamente o esperado (seção 19). Pega a `PG*` que só o postgres.js vê, a
  * chave da query que ele mandaria ao servidor e a opção acrescentada depois.
+ * Desde a seção 21 (R0210-02), também nenhum `socket` (a função que o
+ * postgres.js 3.4.10 chama no lugar do `net.Socket`, sem passar pelo host
+ * julgado) e `debug` falso (a função que recebe cada consulta com os
+ * parâmetros): os dois vinham herdados de um `Object.prototype` poluído
+ * antes da chamada.
  *
  * @param destino - O destino lido da URL.
  * @param o - O `.options` do cliente do postgres.js, ou null.
@@ -550,7 +571,8 @@ export function conexaoConfere(destino: DestinoDoPostgres, o: ConexaoDoPostgresJ
   return Array.isArray(o.host) && Array.isArray(o.port) && o.host.length === 1 && o.port.length === 1
     && o.host[0] === destino.host && o.port[0] === destino.porta
     && o.user === destino.usuario && o.database === destino.banco && tlsConfere(o.ssl, tls)
-    && (o.sslnegotiation === null || o.sslnegotiation === undefined) && !o.path && extras.length === 0;
+    && (o.sslnegotiation === null || o.sslnegotiation === undefined) && !o.path && extras.length === 0
+    && o.socket === undefined && o.debug === false;
 }
 
 /** O cliente que `abrirConexaoConferida` devolve: o do postgres.js (ou um dublê nos testes). */
@@ -570,7 +592,15 @@ const fabricaReal: FabricaDoPostgres = (url, opcoes) => postgres(url, opcoes) as
  * que foi julgado, e o julgado fica congelado (`congelarOpcoes`, seção 20,
  * R0207-02). O postgres.js 3.4.10 só conecta na primeira consulta
  * (`connection.connect`, chamado pela fila), então o portão usa esta mesma
- * função sem abrir socket.
+ * função sem abrir socket. As opções passadas ao postgres.js têm protótipo
+ * nulo (seção 21, R0210-02): o `parseOptions` dele lê `o.socket`, `o.pass`,
+ * `o.types`, `o.transform` e afins e as chaves de `defaults` (`debug`) pelo
+ * operador `in`, e com um objeto comum herdaria o que alguém pusesse no
+ * `Object.prototype` antes da chamada. O congelamento e o julgamento valem
+ * para o `.options` do cliente, não para o processo: uma linha nova no
+ * script pode trocar `tls.checkServerIdentity` ou `dns.lookup` do processo
+ * (o CT-H25 recusa pela fonte os imports e as formas mais diretas; a defesa
+ * contra a linha deliberada é a revisão do diff).
  *
  * @param url - A URL do Postgres.
  * @param variavel - O nome dela, para a mensagem.
@@ -588,7 +618,7 @@ export function abrirConexaoConferida(
   if (ca !== null && tls === false) {
     return { ok: false, problemas: [`--ca-postgres só vale com sslmode=verify-full na ${variavel} (docs/provisionamento.md)`] };
   }
-  const opcoes: Record<string, unknown> = { ...OPCOES_DA_CONEXAO, ssl: tls };
+  const opcoes = Object.assign(Object.create(null) as Record<string, unknown>, OPCOES_DA_CONEXAO, { ssl: tls });
   if (extra.onnotice) opcoes.onnotice = extra.onnotice;
   let sql: ClienteDoPostgres;
   try {
@@ -649,12 +679,14 @@ export function lerCaDoPostgres(
  * travava o script na leitura. O link simbólico continua seguido (sem
  * `O_NOFOLLOW`): o operador escolhe o caminho, as CAs do sistema costumam
  * ser links, e o `fstat` julga o arquivo que o descritor abriu, sem janela.
- * Diretório, FIFO, socket e dispositivo dão null.
+ * Diretório, FIFO, socket e dispositivo dão null. Com `O_NOCTTY` (seção 21,
+ * revisão da 0.20.10, seção 3.4), quando o Node expõe a constante: um
+ * terminal aberto pelo caminho não vira o terminal de controle do processo.
  */
 function lerArquivoRegular(caminho: string): string | null {
   let fd: number;
   try {
-    fd = openSync(caminho, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    fd = openSync(caminho, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0));
   } catch {
     return null;
   }

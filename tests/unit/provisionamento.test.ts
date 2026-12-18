@@ -4,7 +4,8 @@
 // da instalação, e CT-H13, o portão do projeto na conferência; seção 18:
 // CT-H16 a CT-H18, os cenários da revisão da 0.20.4, e CT-H19, --papel;
 // seção 19: CT-H21 a CT-H24, os da revisão da 0.20.5; seção 20: CT-H21
-// emendado e CT-H27, os da revisão da 0.20.7).
+// emendado e CT-H27, os da revisão da 0.20.7; seção 21: CT-H27 emendado,
+// a flag depois de --env-file, da revisão da 0.20.10).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -539,5 +540,9 @@ describe('cenários da revisão da 0.20.7 na conferência (CT-H21 emendado, CT-H
       expect(r.join(' '), flag).not.toContain('/tmp/');
     }
     expect(comArquivo(['--projeto', 'refa'], {}, ['--env-file-if-exists', 'conferir.env'])).toEqual([]);
+    // Seção 21 (R0210-04): o argumento depois de --env-file-if-exists que começa com - é recusado pelo nome, sem o valor.
+    const r = comArquivo(['--projeto', 'refa'], {}, ['--env-file=conferir.env', '--env-file-if-exists', '--require=/tmp/x.cjs']);
+    expect(r).toEqual([expect.stringMatching(/^flags do Node fora da lista permitida: --env-file-if-exists seguido de --require; só --env-file e --env-file-if-exists/)]);
+    expect(r.join(' ')).not.toContain('/tmp/');
   });
 });

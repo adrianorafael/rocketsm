@@ -334,6 +334,12 @@
 # Desde a PEND-349 as AVS06 conferem a espera como a PRV11a (trava de linha
 # e o pid da conexão 1 em pg_blocking_pids da 2), e a AVS06d exige nenhuma
 # espera de trava; as Provas 25, 65, 66 e 70 continuam com o mesmo conjunto.
+# Revisão da 0.20.10 (docs/09-seguranca/revisao-0.20.10.md, PEND-352):
+# - 78 (R0210-03, a sabotagem SB1): a chamadora da Prova 71 numa migração a
+#   mais, em plpgsql, com um comentário entre o nome e o parêntese
+#   (privado.avisar_seguranca_da_conta /* ... */ (, sem pg_depend nem o
+#   texto cru que case): falha só a AVS05c, achada pelo texto sem os
+#   comentários. A AVS05c olha só public, privado e o pg_temp da sessão.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1291,6 +1297,22 @@ revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from publi
 SQL
   grep -q '"privado"."avisar_seguranca_da_conta"(' "$1/29991231235959_sabotagem_chama_aviso_antigo_entre_aspas.sql"
 }
+# Revisão da 0.20.10 (PEND-352, R0210-03): a chamadora da sabotagem SB1, em
+# plpgsql com um comentário entre o nome e o parêntese, numa migração a mais
+# (Prova 78).
+prova78() {
+  cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_com_comentario.sql" <<'SQL'
+create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  return privado.avisar_seguranca_da_conta /* comentário */ (p_afetado, array[p_afetado], 'título', 'texto');
+end;
+$$;
+revoke execute on function privado.sabotagem_chama_aviso_antigo(uuid) from public, anon, authenticated, service_role;
+SQL
+  grep -q 'privado.avisar_seguranca_da_conta /\* comentário \*/ (' "$1/29991231235959_sabotagem_chama_aviso_antigo_com_comentario.sql"
+}
 prova76() {
   cat >"$1/29991231235959_sabotagem_invoker_para_a_sessao.sql" <<'SQL'
 grant execute on function privado.ip_reservado(inet) to authenticated;
@@ -1362,3 +1384,4 @@ provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" 
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
 provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77
+provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78

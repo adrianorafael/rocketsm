@@ -9,7 +9,11 @@
 // PG* e o portão sobre postgres(url).options (CT-H18) e a CI na matriz do
 // Node mínimo (CT-H20). Seção 20: o host local exato sem TLS (CT-H21
 // emendado), as flags do Node (CT-H27) e o cliente julgado congelado e sem
-// `.options` nos scripts (CT-H25 emendado, CT-H28).
+// `.options` nos scripts (CT-H25 emendado, CT-H28). Seção 21 (revisão da
+// 0.20.10): as opções com protótipo nulo, o julgamento sem `socket` e com
+// `debug` falso (CT-H28 emendado, R0210-02), os imports e as formas recusadas
+// pela fonte dos dois scripts (CT-H25 emendado) e a flag depois de
+// `--env-file` (CT-H27 emendado, R0210-04).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -518,6 +522,11 @@ describe('variáveis do Node recusadas pelo nome (CT-H23, R0205-02)', () => {
   });
 });
 
+/** Seção 21 (R0210-02): import de tls, dns, net ou https (com ou sem `node:`, com subcaminho), por import, export, import() ou require. */
+const MODULO_DA_REDE = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"`](?:node:)?(?:tls|dns|net|https)(?:\/[\w/]*)?['"`]/;
+/** Seção 21 (R0210-02): `Reflect.`, a chave `fabrica`, `getBuiltinModule` e a poluição do protótipo. */
+const FORMA_RECUSADA = /\bReflect\s*\.|\bfabrica\b|\bgetBuiltinModule\b|Object\s*\.\s*prototype\b|__proto__|\bsetPrototypeOf\b/;
+
 describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
   const DIRETA = 'postgresql://postgres:s@db.refa.supabase.co:5432/postgres?sslmode=verify-full'; // scan-secrets:allow (URL fictícia)
   /** A fábrica real com uma opção acrescentada depois (as sabotagens S14 e S15 da revisão). */
@@ -536,7 +545,8 @@ describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
   test('ssl: false, outro host, checkServerIdentity, servername ou rejectUnauthorized false acrescentados depois: recusa', () => {
     for (const mais of [{ ssl: false }, { host: 'outro.invalid' }, { ssl: 'require' }, { ssl: { rejectUnauthorized: false } },
       { ssl: { rejectUnauthorized: true, checkServerIdentity: () => undefined } }, { ssl: { rejectUnauthorized: true, servername: 'outro.invalid' } },
-      { ssl: { rejectUnauthorized: true, ca: ['outra'] } }, { sslnegotiation: 'direct' }, { path: '/tmp/.s.PGSQL.5432' }, { connection: { options: 'x' } }]) {
+      { ssl: { rejectUnauthorized: true, ca: ['outra'] } }, { sslnegotiation: 'direct' }, { path: '/tmp/.s.PGSQL.5432' }, { connection: { options: 'x' } },
+      { socket: () => undefined }, { debug: true }, { debug: () => undefined }]) {
       const r = abrirConexaoConferida(DIRETA, 'X', null, { fabrica: comMais(mais) });
       expect(r.ok, JSON.stringify(mais)).toBe(false);
     }
@@ -560,6 +570,59 @@ describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
     expect(Object.isFrozen(tlsDaConexao(destino(DIRETA), ['pem']))).toBe(true);
   });
 
+  // Seção 21 (R0210-02): uma prova por camada; cada uma pega a sabotagem da sua.
+  test('as opções passadas ao postgres.js têm protótipo nulo (CT-H28)', () => {
+    let prototipo: unknown = 'não chamada';
+    const r = abrirConexaoConferida(DIRETA, 'X', null, { fabrica: (url, opcoes) => {
+      prototipo = Object.getPrototypeOf(opcoes);
+      return postgres(url, opcoes) as never;
+    } });
+    expect(r.ok).toBe(true);
+    expect(prototipo).toBeNull();
+    if (r.ok) void r.sql.end({ timeout: 0 });
+  });
+
+  test('conexaoConfere recusa socket definido e debug que não seja false (CT-H28)', () => {
+    const d = destino(DIRETA);
+    const certo = opcoesDe(DIRETA)!;
+    const tls = { rejectUnauthorized: true } as const;
+    expect(certo.socket).toBeUndefined();
+    expect(certo.debug).toBe(false);
+    expect(conexaoConfere(d, certo, tls)).toBe(true);
+    for (const mais of [{ socket: () => undefined }, { socket: null }, { debug: true }, { debug: () => undefined }, { debug: undefined }, { debug: 'x' }]) {
+      expect(conexaoConfere(d, { ...certo, ...mais }, tls), JSON.stringify(Object.keys(mais))).toBe(false);
+    }
+  });
+
+  // O cenário da revisão da 0.20.10 (seção 3.2): o protótipo poluído ANTES da chamada, e limpo logo depois.
+  test('socket ou debug no Object.prototype antes da chamada: o julgado não herda o socket, e o debug herdado é recusado (CT-H28)', () => {
+    const prototipo = Object.prototype as Record<string, unknown>;
+    const LOCAL = 'postgresql://u:s@localhost:5432/postgres'; // scan-secrets:allow (URL fictícia)
+    const desvio = () => undefined;
+    let comSocket: ReturnType<typeof abrirConexaoConferida>;
+    let comDebug: ReturnType<typeof abrirConexaoConferida>;
+    try {
+      prototipo.socket = desvio;
+      comSocket = abrirConexaoConferida(LOCAL, 'X', null);
+    } finally {
+      delete prototipo.socket;
+    }
+    try {
+      // O postgres.js 3.4.10 lê as chaves de `defaults` também do objeto da query da URL, que é comum:
+      // o protótipo nulo não fecha esta, e o julgamento do debug a recusa.
+      prototipo.debug = desvio;
+      comDebug = abrirConexaoConferida(LOCAL, 'X', null);
+    } finally {
+      delete prototipo.debug;
+    }
+    expect(comSocket.ok).toBe(true);
+    if (comSocket.ok) {
+      expect(Object.hasOwn(comSocket.sql.options, 'socket') ? (comSocket.sql.options as { socket?: unknown }).socket : 'sem a chave').toBeUndefined();
+      void comSocket.sql.end({ timeout: 0 });
+    }
+    expect(comDebug).toEqual({ ok: false, problemas: [expect.stringMatching(/^X: o postgres.js montaria uma conexão diferente da URL/)] });
+  });
+
   test('os dois scripts abrem só por abrirConexaoConferida: nenhum postgres( nem import de postgres', () => {
     for (const arquivo of [['scripts', 'seed.ts'], ['scripts', 'provisionar', 'conferir-instalacao.ts']]) {
       const fonte = readFileSync(join(RAIZ, ...arquivo), 'utf8');
@@ -571,6 +634,31 @@ describe('uma função só monta, confere e abre (CT-H25, R0205-04)', () => {
       expect(codigo.match(/abrirConexaoConferida\(/g), arquivo.join('/')).toHaveLength(1);
       // Seção 20 (R0207-02): nenhum acesso às opções do cliente julgado, por ponto, colchete ou desestruturação.
       expect(codigo, arquivo.join('/')).not.toMatch(/\.\s*options\b|\[\s*['"`]options['"`]\s*\]|\{[^}]*\boptions\b[^}]*\}\s*=/);
+      // Seção 21 (R0210-02): nada que troque o TLS, o DNS ou a rede do processo, nem o dublê da fábrica.
+      expect(codigo, arquivo.join('/')).not.toMatch(MODULO_DA_REDE);
+      expect(codigo, arquivo.join('/')).not.toMatch(FORMA_RECUSADA);
+    }
+  });
+
+  // Seção 21 (R0210-02): um alarme pela fonte, não uma garantia (uma dependência, um import() com o nome
+  // montado ou o getBuiltinModule com o nome montado escapam); a defesa contra a linha deliberada é a revisão do diff.
+  test('a recusa dos módulos da rede e das formas pela fonte pega cada linha da revisão, e não os módulos de hoje (CT-H25)', () => {
+    for (const linha of ["import tls from 'node:tls';", 'import * as dns from "node:dns";', "import { connect } from 'net';", "import https from 'https';",
+      "import { lookup } from 'node:dns/promises';", "import 'tls';", "const t = await import('node:tls');", "const d = require('dns');",
+      "import{connect}from'node:net'", "export { lookup } from 'node:dns';"]) {
+      expect(linha, linha).toMatch(MODULO_DA_REDE);
+    }
+    for (const linha of ["import { readdirSync } from 'node:fs';", "import { dirname, resolve } from 'node:path';", "import { fileURLToPath } from 'node:url';",
+      "import { open } from 'node:fs/promises';", "import { z } from 'zod';", "import { rota } from '../lib/rotas.ts';", "const texto = 'tls';"]) {
+      expect(linha, linha).not.toMatch(MODULO_DA_REDE);
+    }
+    for (const linha of ["Reflect.get(conexao.sql, 'opt' + 'ions');", 'Reflect .set(x, y, z);', 'abrirConexaoConferida(url, v, ca, { fabrica: f });',
+      'const extra = { fabrica };', "process.getBuiltinModule('node:' + 'dns');", 'Object.prototype.socket = s;', 'x.__proto__.debug = d;', "o['__proto__'] = p;",
+      'Object.setPrototypeOf(a, b);']) {
+      expect(linha, linha).toMatch(FORMA_RECUSADA);
+    }
+    for (const linha of ['const reflexo = 1;', 'abrirConexaoConferida(url, v, ca, { onnotice, arquivo });', 'Object.freeze(x);']) {
+      expect(linha, linha).not.toMatch(FORMA_RECUSADA);
     }
   });
 
@@ -629,6 +717,18 @@ describe('flags do Node na linha de comando (CT-H27)', () => {
     const r = flagsDoNodeRecusadas(['--use-system-ca', '--tls-keylog=/segredo/chaves.log', '--env-file=a.env', '--require', '/segredo/x.cjs', '--use-system-ca', '-r', '--env-files=a.env', '--env-file-if-existsx=a']);
     expect(r).toEqual(['flags do Node fora da lista permitida: --use-system-ca, --tls-keylog, --require, (argumento de outra flag), -r, --env-files, --env-file-if-existsx; só --env-file e --env-file-if-exists são aceitos (outra flag pode mudar o TLS, carregar código ou mudar a rede); rode o comando do runbook (docs/provisionamento.md)']);
     expect(r.join(' ')).not.toContain('segredo');
+  });
+
+  // Seção 21 (R0210-04): o argumento seguinte que começa com `-` não é engolido como arquivo.
+  test('--env-file ou --env-file-if-exists seguido de flag: recusado pelo nome da flag, sem o valor (CT-H27)', () => {
+    for (const [flag, seguinte, nome] of [['--env-file', '--import=/segredo/x.mjs', '--import'], ['--env-file-if-exists', '--tls-keylog=/segredo/k.log', '--tls-keylog'],
+      ['--env-file', '-r', '-r'], ['--env-file', '--', '--'], ['--env-file-if-exists', '-', '-']] as const) {
+      const r = flagsDoNodeRecusadas([flag, seguinte, '--env-file=a.env']);
+      expect(r, `${flag} ${seguinte}`).toEqual([`flags do Node fora da lista permitida: ${flag} seguido de ${nome}; só --env-file e --env-file-if-exists são aceitos (outra flag pode mudar o TLS, carregar código ou mudar a rede); rode o comando do runbook (docs/provisionamento.md)`]);
+      expect(r.join(' ')).not.toContain('segredo');
+    }
+    // O arquivo comum continua aceito, inclusive com hífen no meio do nome.
+    expect(flagsDoNodeRecusadas(['--env-file', 'seed-local.env', '--env-file-if-exists', './-a.env'])).toEqual([]);
   });
 });
 

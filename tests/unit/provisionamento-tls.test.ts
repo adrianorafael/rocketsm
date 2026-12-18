@@ -11,9 +11,17 @@
 // o cliente julgado congelado (R0207-02, CT-H28) e o arquivo que não é
 // regular lido por descritor (R0207-04, CT-H22), com o FIFO num processo
 // filho com prazo, para a regressão falhar em vez de travar o vitest.
+// Seção 21 (revisão da 0.20.10, R0210-01, CT-H22 emendado): o servidor falso
+// guarda o SNI recebido, e o teste exige o nome esperado (pega o postgres.js
+// sem `servername`, a S19); e um host por nome que não é `localhost`,
+// resolvido só neste arquivo pelo `dns.lookup` trocado (o `net` do Node o
+// relê a cada conexão), pega o `servername` fixo em `localhost` (a SA1 da
+// revisão). Seção 21 (R0210-02, CT-H28 emendado): o `socket` posto no
+// `Object.prototype` antes da chamada não chega ao julgado.
 import { spawnSync } from 'node:child_process';
+import dns from 'node:dns';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer, type Server, type Socket } from 'node:net';
+import { createConnection, createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TLSSocket } from 'node:tls';
@@ -28,11 +36,15 @@ afterAll(() => rmSync(PASTA, { recursive: true, force: true }));
 let CA: ParDeCertificado;
 let FOLHA: ParDeCertificado;
 let NOME_ERRADO: ParDeCertificado;
+let FOLHA_DO_NOME: ParDeCertificado;
+/** Seção 21 (R0210-01): o host por nome, que só este arquivo resolve (para 127.0.0.1), sem depender do /etc/hosts. */
+const NOME = 'db.feedsm-teste.invalid';
 beforeAll(() => {
   CA = gerarCa(PASTA, 'ca');
   FOLHA = gerarFolha(PASTA, 'folha', CA, 'localhost');
   // R0207-08: assinada pela CA certa, para outro nome.
   NOME_ERRADO = gerarFolha(PASTA, 'nome-errado', CA, 'outro.invalid');
+  FOLHA_DO_NOME = gerarFolha(PASTA, 'folha-do-nome', CA, NOME);
 });
 
 const lerArquivo = (c: string) => {
@@ -92,7 +104,7 @@ function erroFatal(): Buffer {
  * por conexão, o que recebe depois. Cada teste olha só as conexões abertas
  * nele (o Terminate de uma conexão antiga chega à lista dela, não à nova).
  */
-type Sessao = { tlsFechado: boolean; recebido: Buffer[] };
+type Sessao = { tlsFechado: boolean; recebido: Buffer[]; sni?: string | false };
 type Falso = { porta: number; sessoes: Sessao[]; servidor: Server; servido: ParDeCertificado };
 
 function subirFalso(): Promise<Falso> {
@@ -106,6 +118,8 @@ function subirFalso(): Promise<Falso> {
       const tls = new TLSSocket(socket, { isServer: true, key: readFileSync(falso.servido.chave), cert: readFileSync(falso.servido.certificado) });
       tls.on('secure', () => {
         sessao.tlsFechado = true;
+        // Seção 21 (R0210-01): o nome que o cliente mandou no SNI (false sem SNI).
+        sessao.sni = (tls as TLSSocket & { servername?: string | false }).servername ?? false;
       });
       tls.on('data', (x: Buffer) => {
         sessao.recebido.push(x);
@@ -182,8 +196,78 @@ describe('servidor falso local com certificado de uma CA de teste (CT-H22, cená
     expect(await consultar(url('?sslmode=verify-full'), ca.certificados)).toBe('28P01');
     expect(falso.sessoes).toHaveLength(1);
     expect(falso.sessoes[0]!.tlsFechado).toBe(true);
+    // Seção 21 (R0210-01): o SNI é o host da URL (sem servername, o cliente não manda SNI: a S19).
+    expect(falso.sessoes[0]!.sni).toBe('localhost');
     // O StartupMessage e, só depois da verificação, a senha (com a CA certa e o nome certo, o servidor é o do inventário).
     expect(Buffer.concat(falso.sessoes[0]!.recebido).toString('latin1')).toContain('senha-do-dono');
+  });
+
+  // Seção 21 (R0210-01): um host por nome que não é localhost. Com o servername fixo em localhost (a SA1 da revisão),
+  // a folha de localhost seria aceita para este nome e a senha sairia.
+  describe(`host por nome (${NOME}, resolvido só neste teste)`, () => {
+    const original = dns.lookup;
+    let pedidos: string[] = [];
+    beforeAll(() => {
+      vi.spyOn(dns, 'lookup').mockImplementation(((host: string, opcoes: unknown, cb?: unknown) => {
+        const retorno = (typeof opcoes === 'function' ? opcoes : cb) as (erro: Error | null, endereco: unknown, familia?: number) => void;
+        if (host !== NOME) return (original as (...a: unknown[]) => void)(host, opcoes, cb);
+        pedidos.push(host);
+        // O net do Node 22 pede `all: true` (autoSelectFamily) e espera a lista; sem ele, o endereço e a família.
+        const todos = typeof opcoes === 'object' && opcoes !== null && (opcoes as { all?: boolean }).all === true;
+        process.nextTick(() => (todos ? retorno(null, [{ address: '127.0.0.1', family: 4 }]) : retorno(null, '127.0.0.1', 4)));
+      }) as typeof dns.lookup);
+    });
+    afterAll(() => vi.restoreAllMocks());
+    afterEach(() => {
+      pedidos = [];
+    });
+
+    test('a folha de localhost, assinada pela CA certa, é recusada para o nome: nada chega depois do TLS (CT-H22)', async () => {
+      const ca = lerCaDoPostgres(CA.certificado, lerArquivo);
+      if (!ca.ok) throw new Error(ca.problema);
+      expect(await consultar(url('?sslmode=verify-full', NOME), ca.certificados)).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+      expect(pedidos).toContain(NOME);
+      expect(falso.sessoes).toHaveLength(1);
+      expect(falso.sessoes[0]!.recebido).toEqual([]);
+    });
+
+    test('a folha do próprio nome: o TLS fecha, o SNI é o nome, e só então sai a senha (CT-H22)', async () => {
+      falso.servido = FOLHA_DO_NOME;
+      const ca = lerCaDoPostgres(CA.certificado, lerArquivo);
+      if (!ca.ok) throw new Error(ca.problema);
+      expect(await consultar(url('?sslmode=verify-full', NOME), ca.certificados)).toBe('28P01');
+      expect(pedidos).toContain(NOME);
+      expect(falso.sessoes).toHaveLength(1);
+      expect(falso.sessoes[0]!.tlsFechado).toBe(true);
+      expect(falso.sessoes[0]!.sni).toBe(NOME);
+      expect(Buffer.concat(falso.sessoes[0]!.recebido).toString('latin1')).toContain('senha-do-dono');
+    });
+  });
+
+  // Seção 21 (R0210-02): o cenário da revisão da 0.20.10 (seção 3.2), com o servidor falso como o destino do desvio.
+  test('socket no Object.prototype antes da chamada: o julgado não o herda, e a conexão vai ao host da URL (CT-H28)', async () => {
+    const prototipo = Object.prototype as Record<string, unknown>;
+    let desviado = 0;
+    let r: ReturnType<typeof abrirConexaoConferida>;
+    try {
+      prototipo.socket = () => {
+        desviado++;
+        return createConnection(falso.porta, '127.0.0.1');
+      };
+      // Sem TLS, num host local cuja porta ninguém escuta: só o desvio chegaria ao falso.
+      r = abrirConexaoConferida('postgresql://postgres:senha-do-dono@127.0.0.1:1/postgres', 'X', null, { onnotice: () => undefined }); // scan-secrets:allow (URL fictícia)
+    } finally {
+      delete prototipo.socket;
+    }
+    if (!r.ok) throw new Error(r.problemas.join(' '));
+    try {
+      expect((r.sql.options as unknown as { socket?: unknown }).socket).toBeUndefined();
+      await expect(r.sql`select 1`).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+      expect(desviado).toBe(0);
+      expect(falso.sessoes).toEqual([]);
+    } finally {
+      await r.sql.end({ timeout: 0 });
+    }
   });
 
   test('verify-full com outra CA: recusa o certificado do servidor', async () => {
@@ -288,7 +372,8 @@ describe('lerCaDoPostgres com arquivo que não é regular (CT-H22)', () => {
   test('a leitura é por um descritor só: open, fstat e leitura pelo descritor, nada pelo caminho depois do open', () => {
     const fonte = readFileSync(resolve(__dirname, '..', '..', 'scripts', 'provisionar', 'ambiente.ts'), 'utf8');
     const corpo = /function lerArquivoRegular\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(fonte)?.[1] ?? '';
-    expect(corpo).toMatch(/openSync\(caminho, constants\.O_RDONLY \| \(constants\.O_NONBLOCK \?\? 0\)\)/);
+    // Seção 21: com O_NOCTTY (um terminal aberto pelo caminho não vira o de controle); só a fonte o prova.
+    expect(corpo).toMatch(/openSync\(caminho, constants\.O_RDONLY \| \(constants\.O_NONBLOCK \?\? 0\) \| \(constants\.O_NOCTTY \?\? 0\)\)/);
     expect(corpo).toContain('fstatSync(fd).isFile() ? readFileSync(fd,');
     expect(corpo.match(/caminho/g)).toHaveLength(1);
     expect(corpo).not.toMatch(/\bstatSync|lstatSync|existsSync/);

@@ -10,6 +10,27 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Provisionamento
+
+Correções da revisão da 0.20.10 (`docs/09-seguranca/revisao-0.20.10.md`, R0210-01, R0210-02 e R0210-04), pelo portão da seção 21 da spec 0020. Só os scripts do operador, os testes e a documentação: nenhuma migração, nenhum código do app; o banco e a versão não mudam (R10).
+
+- **O SNI e o nome do certificado provados (PEND-350, R0210-01).** O servidor falso do CT-H22 guarda o SNI, e o caso do TLS fechado exige `localhost`; caso novo com um host por nome (`db.feedsm-teste.invalid`) resolvido só no teste por `vi.spyOn(dns, 'lookup')`: a folha de `localhost` assinada pela CA certa é recusada com `ERR_TLS_CERT_ALTNAME_INVALID` sem nada recebido, e a folha do nome passa com o SNI do nome. Pegam o postgres.js sem `servername` (a S19) e com o `servername` fixo em `localhost` (a SA1 da revisão, que passava calada). A explicação da S19 na seção 20 da spec foi corrigida: sem `servername`, o Node 22.23.5 confere o nome contra o host da conexão, e só o SNI se perde.
+- **O `.options` sem herança do protótipo (PEND-351, R0210-02).** `abrirConexaoConferida` passa ao postgres.js opções com protótipo nulo, e o julgamento exige `socket` indefinido e `debug` exatamente `false` (o `debug` herdado chega também pela query da URL, que o protótipo nulo não fecha). O CT-H25 recusa, pela fonte dos dois scripts, o import de `tls`, `dns`, `net` e `https` (com ou sem `node:`), `Reflect.`, a chave `fabrica`, `getBuiltinModule`, `Object.prototype`, `__proto__` e `setPrototypeOf`. A spec declara o resíduo: o congelamento vale para o `.options`, não para o processo, e a recusa pela fonte é um alarme, não uma garantia.
+- **`--env-file` seguido de flag recusado (PEND-351, R0210-04).** Na forma separada, o argumento seguinte que começa com `-` é recusado pelo nome, sem o valor ("`--env-file` seguido de `--import`"), sem depender de como cada versão do Node o trata. A CA de `--ca-postgres` abre com `O_NOCTTY`. O runbook (`docs/provisionamento.md`) ganhou a frase e a causa nova da recusa; o comando não muda.
+
+### Ensaio do banco
+
+- **A AVS05c acha a chamadora com comentário entre o nome e o parêntese (PEND-352, R0210-03).** A busca pelo texto olha também a definição sem os comentários (os de bloco tirados de dentro para fora até não sobrar nenhum, porque o Postgres aceita comentário aninhado, e depois os de linha), com um terceiro controle em `pg_temp` (`plpgsql`, comentário aninhado e de linha entre o nome e o parêntese). O cabeçalho diz que só `public`, `privado` e o `pg_temp` da sessão são olhados e que o texto com cara de comentário dentro de uma string literal fica de fora. Prova 78: a SB1 da revisão, uma migração a mais com a chamadora `plpgsql` de `privado.avisar_seguranca_da_conta /* comentário */ (`; falha só a AVS05c (com o `avisos.sql` da 0.20.10, a mesma migração passa 2475 de 2475).
+
+### Evidências
+
+- `npm run lint`, `npm run typecheck`, `npm test` (93 arquivos, 1884 testes) e `npm run scan` limpos.
+- `npm run db:ensaio`: 2475 verificações, 0 falha (a AVS05c mudou de forma, sem verificação nova).
+- `npm run db:ensaio:regressao`: saída 0, as setenta e oito provas pegam o furo (cerca de 33 min); conjunto novo: 78, só AVS05c. As provas que já derrubavam a AVS05c (36, 48, 64, 71, 74 e 75) seguem com os mesmos conjuntos.
+- Sabotagens da seção 21 da spec 0020 (S19, SA1 e S21 a S34): todas pegas, salvo a S33 (a AVS05c sem o texto cru), sem controle próprio e declarada; a S26 (sem `O_NOCTTY`) só pela forma da fonte. Os dois arquivos de teste do TLS e do ambiente passam também com o Node 24.22.3. Nada rodou contra Supabase ou Vercel reais.
+
 ## [0.20.10] - 2026-12-18
 
 ### Ensaio do banco

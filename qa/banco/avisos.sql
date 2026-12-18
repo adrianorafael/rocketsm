@@ -16,7 +16,9 @@
 --     ninguém além do dono (R0020-21); nenhuma função do banco chama as
 --     duas funções antigas, pelo texto da definição (nome com ou sem aspas)
 --     nem pela dependência do corpo begin atomic (AVS05c, R0203-03 e,
---     desde a PEND-349, R0207-06).
+--     desde a PEND-349, R0207-06), também com comentário entre o nome e o
+--     parêntese (PEND-352, R0210-03). Olha só public, privado e o pg_temp
+--     da sessão (os controles).
 --   AVS06: a vez é tomada num comando só: duas chamadas simultâneas, por
 --     duas conexões de verdade pelo dblink, mandam um e-mail só para o
 --     mesmo destinatário, pessoa e tipo, e um cada para tipos diferentes
@@ -31,7 +33,9 @@
 -- (a sabotagem C da revisão da 0.20.3: AVS06a e AVS06b); a 71 cria uma
 -- função nova que chama a função antiga do aviso (AVS05c), a 74 a mesma com
 -- corpo begin atomic e a 75 com o schema e o nome entre aspas (a sabotagem
--- S7 da revisão da 0.20.7; AVS05c).
+-- S7 da revisão da 0.20.7; AVS05c), e a 78 a mesma em plpgsql com um
+-- comentário entre o nome e o parêntese (a SB1 da revisão da 0.20.10;
+-- AVS05c).
 -- Roda depois de administracao-telas.sql e antes de configuracao.sql, só
 -- com a migração 20261222100000. Não roda o tique: as pessoas daqui não
 -- recebem os avisos de texto fixo do relógio dos fatores nem da senha.
@@ -247,26 +251,41 @@ select teste.ok('AVS05b nenhuma execução para anon, authenticated nem service_
   and not has_function_privilege('authenticated', 'privado.avisar_seguranca_por_tipo(uuid, text, boolean)', 'execute')
   and not has_function_privilege('service_role', 'privado.avisar_seguranca_por_tipo(uuid, text, boolean)', 'execute'));
 
--- AVS05c (R0203-03, R0207-06): privado.avisar_seguranca_da_conta e
--- privado.avisar_desbloqueio_do_segundo_fator continuam no banco sem
--- chamador vigente e leem o modelo editável. Nenhuma outra função de public
--- ou privado as chama. Duas buscas, desde a PEND-349 (R0207-06):
+-- AVS05c (R0203-03, R0207-06, R0210-03): privado.avisar_seguranca_da_conta
+-- e privado.avisar_desbloqueio_do_segundo_fator continuam no banco sem
+-- chamador vigente e leem o modelo editável. Nenhuma outra função dos três
+-- schemas olhados (public, privado e o pg_temp desta sessão, onde moram só
+-- os controles) as chama. Uma chamadora noutro schema (teste, extensions,
+-- auth) fica de fora. Duas buscas, desde a PEND-349 (R0207-06):
 --   pelo texto: pg_get_functiondef (não só prosrc, que é vazio no corpo
 --     begin atomic), sem diferença de maiúsculas e com o nome entre aspas
---     ou não ("privado"."avisar_seguranca_da_conta"( também casa);
+--     ou não ("privado"."avisar_seguranca_da_conta"( também casa), no
+--     texto cru e, desde a PEND-352 (R0210-03), também no texto sem os
+--     comentários: os de bloco tirados de dentro para fora, até não sobrar
+--     nenhum (o Postgres aceita comentário de bloco aninhado), e depois os
+--     de linha. Sem isso, um comentário entre o nome e o parêntese numa
+--     função plpgsql escondia a chamada (o corpo plpgsql não grava
+--     pg_depend);
 --   pela dependência: pg_depend de pg_proc para pg_proc, que o corpo
 --     begin atomic grava para cada função que chama.
--- Fica de fora a chamada por SQL dinâmico com o nome montado em pedaços e a
--- de uma política ou visão. A consulta não passa no vazio: exige funções
--- conferidas, o controle de que a busca pelo texto acha as chamadas
--- vigentes a privado.avisar_seguranca_por_tipo e dois controles em pg_temp
--- que chamam a mesma função, um begin atomic (achado pela dependência) e
--- um plpgsql com o schema e o nome entre aspas (achado pelo texto). As
--- buscas são a mesma expressão para o alvo antigo e para o controle. Vale
--- com ou sem as funções antigas no banco (as Provas 25, 30, 47 e 48 removem
--- as migrações delas). Consulta direta, sem função auxiliar: o padrão no
--- corpo de uma auxiliar a acusaria. As Provas 71, 74 e 75 criam uma
--- chamadora a mais, uma de cada forma.
+-- Fica de fora a chamada por SQL dinâmico com o nome montado em pedaços, a
+-- de uma política ou visão, e o texto com cara de comentário dentro de uma
+-- string literal ('--' ou '/*' antes da chamada, na mesma linha ou até um
+-- '*/' adiante), que a limpeza toma por comentário: a busca não tokeniza o
+-- SQL, e a chamada assim escondida precisa também de um comentário entre o
+-- nome e o parêntese para escapar do texto cru. A consulta não passa no
+-- vazio: exige funções conferidas, o controle de que a busca pelo texto
+-- acha as chamadas vigentes a privado.avisar_seguranca_por_tipo e três
+-- controles em pg_temp que chamam a mesma função, um begin atomic (achado
+-- pela dependência), um plpgsql com o schema e o nome entre aspas (achado
+-- pelo texto cru) e um plpgsql com um comentário de bloco aninhado e um de
+-- linha entre o nome e o parêntese (achado só pelo texto sem comentários).
+-- As buscas são a mesma expressão para o alvo antigo e para o controle.
+-- Vale com ou sem as funções antigas no banco (as Provas 25, 30, 47 e 48
+-- removem as migrações delas). Consulta direta, sem função auxiliar: o
+-- padrão no corpo de uma auxiliar a acusaria. As Provas 71, 74, 75 e 78
+-- criam uma chamadora a mais, uma de cada forma (a 78, a SB1 da revisão
+-- da 0.20.10: plpgsql com um comentário entre o nome e o parêntese).
 create function pg_temp.avs_controle_atomico(p_afetado uuid) returns integer language sql
 begin atomic
   select privado.avisar_seguranca_por_tipo(p_afetado, 'segundo_fator_cadastrado');
@@ -276,20 +295,39 @@ begin
   return "privado"."avisar_seguranca_por_tipo"(p_afetado, 'segundo_fator_cadastrado');
 end;
 $$;
+create function pg_temp.avs_controle_com_comentario(p_afetado uuid) returns integer language plpgsql as $$
+begin
+  return privado.avisar_seguranca_por_tipo /* um /* aninhado */ dois */ -- e um de linha
+    (p_afetado, 'segundo_fator_cadastrado');
+end;
+$$;
 create temporary view avs_chamadas as
+  with recursive funcoes as (
+    select p.oid, n.nspname, p.proname, p.pronamespace = pg_my_temp_schema() as controle,
+           pg_get_functiondef(p.oid) as definicao
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where (n.nspname in ('public', 'privado') or p.pronamespace = pg_my_temp_schema())
+       and p.prokind in ('f', 'p')
+       and p.proname not in ('avisar_seguranca_da_conta', 'avisar_desbloqueio_do_segundo_fator')
+  ), sem_bloco (oid, texto) as (
+    -- Tira o comentário de bloco mais de dentro (sem outra abertura nem fecho no meio), até não sobrar nenhum.
+    select oid, definicao from funcoes
+    union all
+    select oid, regexp_replace(texto, '/\*(?:(?!/\*|\*/).)*\*/', ' ', 'g')
+      from sem_bloco where texto ~ '/\*(?:(?!/\*|\*/).)*\*/'
+  ), c as (
+    select f.*, regexp_replace(s.texto, '--[^\n]*', ' ', 'g') as sem_comentarios
+      from funcoes f join sem_bloco s on s.oid = f.oid and s.texto !~ '/\*(?:(?!/\*|\*/).)*\*/'
+  )
   select c.nspname, c.proname, c.controle, a.alvo, a.antiga,
-         c.definicao ~* ('"?' || a.alvo || '"?\s*\(') as pelo_texto,
+         (c.definicao ~* ('"?' || a.alvo || '"?\s*\(')
+          or c.sem_comentarios ~* ('"?' || a.alvo || '"?\s*\(')) as pelo_texto,
          exists (select 1 from pg_depend d
                    join pg_proc r on r.oid = d.refobjid
                    join pg_namespace rn on rn.oid = r.pronamespace
                   where d.classid = 'pg_proc'::regclass and d.refclassid = 'pg_proc'::regclass
                     and d.objid = c.oid and rn.nspname = 'privado' and r.proname = a.alvo) as pela_dependencia
-    from (select p.oid, n.nspname, p.proname, p.pronamespace = pg_my_temp_schema() as controle,
-                 pg_get_functiondef(p.oid) as definicao
-            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where (n.nspname in ('public', 'privado') or p.pronamespace = pg_my_temp_schema())
-             and p.prokind in ('f', 'p')
-             and p.proname not in ('avisar_seguranca_da_conta', 'avisar_desbloqueio_do_segundo_fator')) c
+    from c
    cross join (values ('avisar_seguranca_da_conta', true), ('avisar_desbloqueio_do_segundo_fator', true),
                       ('avisar_seguranca_por_tipo', false)) a (alvo, antiga)
    where c.proname <> a.alvo;
@@ -300,6 +338,8 @@ select teste.ok('AVS05c nenhuma função chama as funções antigas do aviso de 
                                  and proname = 'avs_controle_atomico') = 1
           and count(*) filter (where controle and not antiga and pelo_texto
                                  and proname = 'avs_controle_com_aspas') = 1
+          and count(*) filter (where controle and not antiga and pelo_texto
+                                 and proname = 'avs_controle_com_comentario') = 1
           and count(*) filter (where not controle and antiga and (pelo_texto or pela_dependencia)) = 0
      from avs_chamadas),
   (select coalesce(string_agg(nspname || '.' || proname || ' -> ' || alvo
@@ -309,10 +349,11 @@ select teste.ok('AVS05c nenhuma função chama as funções antigas do aviso de 
      from avs_chamadas where not controle and antiga and (pelo_texto or pela_dependencia))
   || ' / controles: '
   || (select coalesce(string_agg(proname || ':' || pelo_texto::text || '/' || pela_dependencia::text, ', ' order by proname), 'nenhum')
-        from avs_chamadas where controle and not antiga));
+        from avs_chamadas where controle and not antiga and proname like 'avs\_controle\_%'));
 drop view avs_chamadas;
 drop function pg_temp.avs_controle_atomico(uuid);
 drop function pg_temp.avs_controle_com_aspas(uuid);
+drop function pg_temp.avs_controle_com_comentario(uuid);
 
 -- ---------------------------------------------------------------------
 -- AVS06 (R0203-01): a vez por duas conexões de verdade, pelo dblink, como

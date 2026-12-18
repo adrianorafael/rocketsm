@@ -3,7 +3,8 @@
 // R0020-07, R0020-08 e R0020-09; da 0.19.2, seção 16: R0020-13, R0020-15,
 // PEND-255; seção 18: CT-H16 a CT-H19, os cenários da revisão da 0.20.4;
 // seção 19: CT-H21 a CT-H23, os da revisão da 0.20.5; seção 20: CT-H21
-// emendado e CT-H27, os da revisão da 0.20.7).
+// emendado e CT-H27, os da revisão da 0.20.7; seção 21: CT-H27 emendado,
+// a flag depois de --env-file, da revisão da 0.20.10).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -652,5 +653,9 @@ describe('cenários da revisão da 0.20.7 no seed (CT-H21 emendado, CT-H27)', ()
     }
     expect(comArquivo([...PROJETO], {}, ['--require', '/tmp/x.cjs', '--env-file', 'seed.env'])).toEqual([expect.stringMatching(/^flags do Node fora da lista permitida: --require, \(argumento de outra flag\);/)]);
     expect(comArquivo([...PROJETO], {}, ['--env-file', 'seed.env', '--env-file-if-exists=.env.local'])).toEqual([]);
+    // Seção 21 (R0210-04): o argumento depois de --env-file que começa com - é recusado pelo nome, sem o valor.
+    const r = comArquivo([...PROJETO], {}, ['--env-file', '--import=/tmp/x.mjs', '--env-file=seed.env']);
+    expect(r).toEqual([expect.stringMatching(/^flags do Node fora da lista permitida: --env-file seguido de --import; só --env-file e --env-file-if-exists/)]);
+    expect(r.join(' ')).not.toContain('/tmp/');
   });
 });
