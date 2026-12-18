@@ -223,6 +223,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       liberarConvites: (convites: readonly number[], idCorrelacao: string) => administracao.liberarConvites(cliente, convites, idCorrelacao),
       definirPapeisUsuario: (id: string, papeis: readonly PapelGravavel[], confirmacao: boolean, idCorrelacao: string) =>
         administracao.definirPapeisUsuario(cliente, id, papeis, confirmacao, idCorrelacao),
+      definirPapeisConferidos: (
+        id: string, esperados: readonly string[], papeis: readonly PapelGravavel[], confirmacao: boolean, idCorrelacao: string,
+      ) => administracao.definirPapeisConferidos(cliente, id, esperados, papeis, confirmacao, idCorrelacao),
       salvarDepartamento: (d: administracao.Departamento, idCorrelacao: string) => administracao.salvarDepartamento(cliente, d, idCorrelacao),
       salvarLocalizacao: (l: administracao.Localizacao, idCorrelacao: string) => administracao.salvarLocalizacao(cliente, l, idCorrelacao),
       salvarGrupo: (g: administracao.GrupoAGravar, confirmacao: boolean, idCorrelacao: string) =>

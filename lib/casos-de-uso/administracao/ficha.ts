@@ -7,6 +7,9 @@
  *     `emailCarregado`; nada mudou, "Nada a salvar." sem RPC nenhuma;
  *  2. papéis mudados: confere que os do banco ainda são os carregados
  *     (senão, o conflito) antes do código e antes de gravar qualquer parte;
+ *     a gravação dos papéis repete a conferência no banco, sob a trava da
+ *     linha do perfil (`definirPapeisConferidos`, emenda da PEND-283), e
+ *     fecha a janela entre esta releitura e a gravação;
  *  3. confirmação do papel e reautenticação (RF-D20) antes de qualquer gravação;
  *  4. grava e para na primeira falha, dizendo o que ficou gravado;
  *  5. relê a ficha e devolve a trava nova só se os dados relidos forem os do
@@ -105,7 +108,8 @@ export async function salvarFichaDoUsuario(contexto: ContextoAdministracao, e: E
     gravadas.dados = true;
   }
   if (mudouPapeis && recusa === null) {
-    const r = await refinarRecusa(contexto, await contexto.dados.administracao.definirPapeisUsuario(e.usuarioId, papeisNovos, e.confirmacao, contexto.idCorrelacao));
+    const r = await refinarRecusa(contexto, await contexto.dados.administracao.definirPapeisConferidos(
+      e.usuarioId, e.papeisCarregados, papeisNovos, e.confirmacao, contexto.idCorrelacao));
     if (!parar('papeis', r)) gravadas.papeis = true;
   }
   if (mudouEmail && recusa === null) {

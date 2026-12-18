@@ -24,11 +24,14 @@
 --     mesmo destinatário, pessoa e tipo, e um cada para tipos diferentes
 --     (R0203-01); a espera vista é a da linha, com a conexão 1 em
 --     pg_blocking_pids da 2 (PEND-349; revisão da 0.20.7, seção 5.1).
+--   AVS07: o estouro do teto do dia avisa também cada administrador ativo
+--     menos a própria pessoa (PEND-232), com texto fixo e janela própria.
 -- A Prova 64 remove as cópias dos chamadores (20261222100100 a
 -- 20261222100400) e espera as AVS01 a AVS04, a AVS05c (os chamadores
--- antigos voltam) e a PRV09i; a 65 lê a janela de fila_envios.criado_em
--- (AVS04a, AVS06a e AVS06b); a 66 tira a janela (AVS06a, AVS06b, LIM17a,
--- LIM17b e ENT06c); as 36 e 48 também trazem de volta um chamador antigo
+-- antigos voltam) e a PRV09i (desde a emenda da PEND-232, também as AVS07,
+-- porque remove também 20261223200100); a 65 lê a janela de
+-- fila_envios.criado_em (AVS04a, AVS06a e AVS06b); a 66 tira a janela
+-- (AVS06a, AVS06b, AVS07a, AVS07b, LIM17a, LIM17b e ENT06c); as 36 e 48 também trazem de volta um chamador antigo
 -- (AVS05c); a 25, sem a isenção, faz a AVS06d nascer retida; a 70 decide a vez antes de gravar a janela, em dois comandos
 -- (a sabotagem C da revisão da 0.20.3: AVS06a e AVS06b); a 71 cria uma
 -- função nova que chama a função antiga do aviso (AVS05c), a 74 a mesma com
@@ -496,6 +499,60 @@ select teste.ok('AVS06d tipos diferentes ao mesmo tempo: a segunda não espera e
   current_setting('avs.c6d') || ' / ' || pg_temp.emails(:'alvo8', 'segundo_fator_cadastrado')
     || ' / ' || pg_temp.emails(:'alvo8', 'segundo_fator_bloqueado')
     || ' (última leitura: ' || current_setting('avs.b6d') || '; espera de trava qualquer ' || current_setting('avs.q6d') || ')');
+
+-- ---------------------------------------------------------------------
+-- AVS07 (PEND-232, spec 0019, emenda da PEND-232): o estouro do teto do
+-- dia avisa também a administração (tipo
+-- segundo_fator_bloqueado_na_administracao, pela cópia de
+-- registrar_teto_do_segundo_fator em 20261223200100), com texto fixo e a
+-- conta pelo e-mail, nunca pelo nome; uma janela por administrador,
+-- pessoa e tipo; a própria pessoa bloqueada nunca recebe o aviso da
+-- administração sobre si. Os dois bloqueios de alvo são os do começo do
+-- arquivo (AVS01a e AVS02a); o de adm2 é daqui. A Prova 86 tira a chamada
+-- e espera exatamente as AVS07; a 64 (remove a cópia do teto) também as
+-- derruba, e a 66 (sem janela), a AVS07a e a AVS07b.
+-- ---------------------------------------------------------------------
+create function pg_temp.adm_emails(p_dest uuid, p_afetado uuid) returns text language sql as $$
+  select coalesce(string_agg(f.estado || coalesce(':' || f.motivo_supressao, ''), ',' order by f.id), '')
+    from public.fila_envios f
+   where f.canal = 'email' and f.tipo_evento = 'conta.seguranca' and f.destinatario_id = p_dest
+     and f.detalhes ->> 'pessoa_afetada' = p_afetado::text
+     and f.detalhes ->> 'aviso' = 'segundo_fator_bloqueado_na_administracao';
+$$;
+select teste.ok('AVS07a o bloqueio avisa cada administrador por e-mail e no app, com texto fixo e a conta pelo e-mail',
+  (select count(*) = 2 and bool_and(f.assunto = 'Verificação em duas etapas bloqueada numa conta'
+                                     and f.corpo like 'A verificação em duas etapas da conta '
+                                                      || (select email from public.perfis where id = :'alvo')
+                                                      || ' ficou bloqueada hoje%RB-15%'
+                                     and f.corpo not like '%Pessoa AVS%'
+                                     and f.corpo like '%Mensagem automática do FeedSM.')
+     from public.fila_envios f
+    where f.destinatario_id in (:'adm1', :'adm2') and f.estado = 'pendente'
+      and f.detalhes ->> 'pessoa_afetada' = :'alvo' and f.detalhes ->> 'aviso' = 'segundo_fator_bloqueado_na_administracao')
+  and (select count(*) from public.notificacoes_app n
+        where n.destinatario_id = :'adm1' and n.titulo = 'Verificação em duas etapas bloqueada numa conta') >= 1
+  and not exists (select 1 from public.fila_envios f
+                   where f.destinatario_id = :'alvo' and f.detalhes ->> 'aviso' = 'segundo_fator_bloqueado_na_administracao'),
+  pg_temp.adm_emails(:'adm1', :'alvo') || ' / ' || pg_temp.adm_emails(:'adm2', :'alvo'));
+select teste.ok('AVS07b o segundo bloqueio da mesma pessoa em 10 minutos: aviso no app de novo, e-mail suprimido na janela',
+  pg_temp.adm_emails(:'adm1', :'alvo') = 'pendente,suprimida:seguranca_na_janela'
+  and pg_temp.adm_emails(:'adm2', :'alvo') = 'pendente,suprimida:seguranca_na_janela'
+  and (select count(*) from public.notificacoes_app n
+        where n.destinatario_id = :'adm1' and n.titulo = 'Verificação em duas etapas bloqueada numa conta') = 2,
+  pg_temp.adm_emails(:'adm1', :'alvo') || ' / ' || pg_temp.adm_emails(:'adm2', :'alvo'));
+insert into public.eventos_limite (chave) select 'segundo_fator_dia:' || :'adm2' from generate_series(1, 50);
+select teste.como(:'adm2', 'aal1');
+set role authenticated;
+select set_config('avs.b7', public.registrar_teto_do_segundo_fator(null)::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+delete from public.eventos_limite where chave = 'segundo_fator_dia:' || :'adm2';
+select teste.ok('AVS07c o administrador bloqueado é avisado só como pessoa; os outros administradores, como administração',
+  current_setting('avs.b7') = 'true'
+  and pg_temp.adm_emails(:'adm1', :'adm2') = 'pendente'
+  and pg_temp.adm_emails(:'adm2', :'adm2') = ''
+  and (pg_temp.ultimo(:'adm2', :'adm2', 'segundo_fator_bloqueado')).estado = 'pendente',
+  current_setting('avs.b7') || ' / ' || pg_temp.adm_emails(:'adm1', :'adm2') || ' / ' || pg_temp.adm_emails(:'adm2', :'adm2'));
 
 -- O modelo de volta.
 update public.modelos_mensagem set assunto = current_setting('avs.modelo')::jsonb ->> 'assunto',

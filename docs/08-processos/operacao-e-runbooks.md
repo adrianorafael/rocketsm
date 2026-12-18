@@ -444,7 +444,7 @@ from public.pendencias_lgpd_externas where concluida_em is null group by tipo, t
 
 ### RB-15: pessoa bloqueada no segundo fator
 
-**Sintoma.** A pessoa digita o código do aplicativo autenticador e vê "Muitas tentativas hoje. Tente de novo amanhã ou fale com quem administra o FeedSM na sua empresa."; ela recebeu o aviso "Verificação em duas etapas bloqueada hoje" no app e por e-mail. O teto é de 50 códigos conferidos em 24 horas por pessoa (`segundo_fator_dia:<usuario>`, P-266), contados na confirmação (TELA-002) e no cadastro (TELA-007); a tentativa barrada não conta (0.18.2, PEND-226). Quem tem a senha da pessoa pode encher o teto de propósito.
+**Sintoma.** A pessoa digita o código do aplicativo autenticador e vê "Muitas tentativas hoje. Tente de novo amanhã ou fale com quem administra o FeedSM na sua empresa."; ela recebeu o aviso "Verificação em duas etapas bloqueada hoje" no app e por e-mail. O teto é de 50 códigos conferidos em 24 horas por pessoa (`segundo_fator_dia:<usuario>`, P-266), contados na confirmação (TELA-002) e no cadastro (TELA-007); a tentativa barrada não conta (0.18.2, PEND-226). Quem tem a senha da pessoa pode encher o teto de propósito. Desde a emenda da PEND-232 (spec 0019, migrações 20261223200000 e 20261223200100), cada administrador ativo, menos a própria pessoa, recebe no mesmo momento o aviso "Verificação em duas etapas bloqueada numa conta", no app e por e-mail (`fila_envios` com `detalhes->>'aviso' = 'segundo_fator_bloqueado_na_administracao'`), com a conta pelo e-mail: é o sinal para começar este runbook, confirmando com a pessoa por outro canal antes de desbloquear.
 
 **Diagnóstico.**
 
