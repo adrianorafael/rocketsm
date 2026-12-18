@@ -30,6 +30,9 @@ Correções da revisão das telas da 0.20.0 (`docs/09-seguranca/revisao-0.20.0-t
 
 #### Corrigido
 - O 404 da administração para quem não é administrador é o mesmo da rota inexistente, no status, nos cabeçalhos, no corpo e no título, na lista, no convite e na ficha (R020B-01, RF-D02, RN-532). A causa da casca `__next_error__`: todo `notFound()` de página ou layout no Next 16.5 responde com a casca de erro e o payload do RSC da rota pedida. O `proxy.ts` passou a ler o papel só em `/administracao` e a reescrever quem não administra para um caminho que nunca casa, com a trilha `acesso_negado_administracao` (`esconderAdministracao`, `lib/seguranca/administracao.ts`); a página e as ações conferem de novo. As páginas leem o título por `generateMetadata` depois da guarda. A sonda do e2e compara status, cabeçalhos e corpo (HTML e RSC) com os da rota inexistente e o título no navegador; o e2e sobe o `next start` em `localhost` (desvio 23).
+- Um diálogo "Confirme que é você" por tela, na moldura (`ProvedorDeReautenticacao`), com ids de `useId`: o campo do código tem nome acessível em qualquer diálogo, também no das ações do cartão e no de qualquer linha da lista (R020B-02). O conteúdo remonta a cada abertura, sem o código nem o erro da vez anterior (R020B-04; desvio 24).
+- Desistir ("Voltar", "Fechar", Esc) enquanto o código é conferido cancela a ação; o reenvio que já saiu trava o fechamento até terminar (R020B-03, `lib/dominio/administracao/reconfirmacao.ts`; desvio 25). O e2e segura o `verify` do falso para provar.
+- O erro final do diálogo oferece "Entrar de novo para confirmar" (`entrarDeNovoParaConfirmar`, o plano B), com a volta da tela (R020B-12; desvio 26).
 
 ## [0.20.0] - 2026-12-17
 

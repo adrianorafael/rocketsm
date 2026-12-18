@@ -133,7 +133,6 @@ export function FichaDoUsuario(p: {
       />
       <CartaoDeGrupos ficha={ficha} grupos={p.grupos} leitura={leitura} aoTerminar={setMensagem} aoMudar={() => router.refresh()} />
       <CartaoDeAcesso ficha={ficha} acesso={acesso} origem={p.origem} propria={p.propria} pendente={acao.pendente} aoPedir={pedir} />
-      {acao.dialogo}
       <DialogoDaAcao
         pedido={pedido} nome={ficha.nome} sessoes={acesso.sessoes} sujo={sujo}
         aoFechar={() => setPedido(null)} aoConfirmar={rodar}
@@ -222,7 +221,7 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
   const erro = (nome: string) => campos[nome] ?? null;
   const fusoAtual = ficha.fuso;
   const listaDeFusos = fusos.length > 0 ? fusos : [];
-  // Os diálogos ficam FORA do <form>: o do código tem um <form> próprio, e
+  // O diálogo da confirmação do papel fica FORA do <form> (o do código fica na moldura, R020B-02):
   // formulário aninhado é HTML inválido (o navegador o descarta e a hidratação falha).
   return (
     <>
@@ -288,7 +287,6 @@ function FormularioDaFicha({ id, ficha, leitura, departamentos, localizacoes, fu
         </section>
       </fieldset>
     </form>
-      {acao.dialogo}
       <Dialogo aberto={confirmar !== null} titulo={confirmar?.titulo ?? ''} aoFechar={() => setConfirmar(null)}>
         {confirmar?.textos.map((t) => <p key={t} className="t-corpo-m">{t}</p>)}
         <div className="botoes">

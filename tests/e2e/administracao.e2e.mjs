@@ -127,9 +127,13 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   await page.getByRole('button', { name: 'Confirmar' }).click();
   conferir(await visivel(page.getByText('Não foi possível confirmar agora. Entre de novo para continuar.')), `${v}: o segundo pedido do código mostra o erro`);
   conferir(!(await page.getByLabel('Código de verificação').isVisible()) && !juliana().papeis.includes('administrador'), `${v}: o segundo pedido não reabre o código nem grava`);
+  conferir(await visivel(dialogo.getByRole('button', { name: 'Entrar de novo para confirmar' })), `${v}: o erro final oferece entrar de novo (R020B-12)`);
   supabase.naoRenovarTotp(false);
   await dialogo.getByRole('button', { name: 'Voltar' }).click();
+  // R020B-04: o diálogo reabre limpo, sem o código nem o erro da vez anterior.
   await pedirDeNovo();
+  conferir(await page.getByRole('textbox', { name: 'Código de verificação' }).inputValue() === '', `${v}: o diálogo reabre com o campo vazio`);
+  conferir(await page.getByRole('textbox', { name: 'Código de verificação' }).getAttribute('aria-invalid') === null, `${v}: o diálogo reabre sem o erro anterior`);
 
   // O diálogo aberto pela parte comum: "Confirme que é você" com o código certo grava e não pede de novo.
   await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
@@ -209,10 +213,30 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(await visivel(page.getByText('Alterações salvas.')), `${v}: o reenvio da resposta parcial salva`);
   conferir(juliana().papeis.includes('administrador'), `${v}: o reenvio leva a confirmação do papel`);
 
-  // Desbloqueio (o código está recente).
+  // Desbloqueio pelo cartão com o "banco" pedindo o código (R020B-02 e R020B-03): o diálogo de uma ação do
+  // cartão tem o campo com nome acessível e passa no axe; desistir (Esc) enquanto o código é conferido
+  // cancela a ação, e o código já aceito continua valendo para a próxima ação.
+  supabase.envelhecerTotpDasSessoes(RENATA);
   await ir(`/administracao/usuarios/${TIAGO}`);
   await page.getByRole('button', { name: 'Desbloquear segundo fator' }).click();
+  conferir(await visivel(page.getByRole('textbox', { name: 'Código de verificação' })), `${v}: o campo do código do cartão tem nome acessível`);
+  conferir(await page.locator('input[name="codigo"]').count() === 1, `${v}: um campo de código só na ficha (${await page.locator('input[name="codigo"]').count()})`);
+  await a.inspecionar(page, '203-reconfirmar-cartao', variante);
+  const parado = supabase.segurarVerify();
+  await page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await parado.chegou;
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  conferir(!(await page.getByRole('dialog', { name: 'Confirme que é você' }).isVisible()), `${v}: Esc fecha o diálogo durante a conferência do código`);
+  parado.soltar();
+  await page.waitForTimeout(1500);
+  conferir(supabase.pessoaDaAdministracao(TIAGO).bloqueado, `${v}: desistir durante a conferência não desbloqueia`);
+  conferir(!(await page.getByText('Segundo fator desbloqueado.').isVisible()), `${v}: desistir durante a conferência não anuncia sucesso`);
+  // O código foi aceito: a próxima ação privilegiada nos 540 s não pede de novo.
+  await page.getByRole('button', { name: 'Desbloquear segundo fator' }).click();
   conferir(await visivel(page.getByText('Segundo fator desbloqueado.')), `${v}: desbloqueio anunciado`);
+  conferir(!(await page.getByRole('dialog', { name: 'Confirme que é você' }).isVisible()), `${v}: o código aceito antes vale para o desbloqueio`);
   conferir(!supabase.pessoaDaAdministracao(TIAGO).bloqueado, `${v}: desbloqueio gravado`);
 
   // A própria conta.
@@ -234,12 +258,16 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(await visivel(page.getByText('Convite enviado para Nova Pessoa.')), `${v}: convite enviado, de volta à lista`);
 
   // "Reenviar convite" de administrador pela lista, sem o código recente: o diálogo abre na lista.
+  // Igor é a segunda linha dos convidados: o diálogo dela tem o campo com nome (R020B-02).
   supabase.envelhecerTotpDasSessoes(RENATA);
-  await ir('/administracao/usuarios?termo=Igor');
+  await ir('/administracao/usuarios?situacao=convidado');
   await page.getByRole('button', { name: 'Mais ações de Igor Teles' }).click();
   await page.getByRole('menuitem', { name: 'Reenviar convite' }).click();
   conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: reenviar convite de administrador abre o diálogo`);
-  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  conferir(await visivel(page.getByRole('textbox', { name: 'Código de verificação' })), `${v}: o campo do código da segunda linha tem nome acessível`);
+  conferir(await page.locator('input[name="codigo"]').count() === 1, `${v}: um campo de código só na lista`);
+  await a.inspecionar(page, '202-reconfirmar-linha', variante);
+  await page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
   await page.getByRole('button', { name: 'Confirmar' }).click();
   conferir(await visivel(page.getByText('Convite reenviado.')), `${v}: convite reenviado depois do código`);
 
@@ -288,6 +316,23 @@ async function percorrerFluxos(navegador, supabase, variante, a, page) {
   conferir(await visivel(bruno.page.getByText(/Os fatores da verificação em duas etapas da sua conta mudaram há pouco\. As ações que dão ou tiram acesso de administração ficam liberadas em \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}\./)), `${v}: conjunto recente com a data`);
   conferir(!(await bruno.page.getByRole('heading', { name: 'Confirme que é você' }).isVisible()), `${v}: conjunto recente sem o diálogo do código`);
   await bruno.contexto.close();
+
+  // Plano B (RF-D24, R020B-12): o erro final leva a entrar de novo, com a volta da ficha e reconfirmar=1.
+  const planoB = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', agoraS() - 20 * 60);
+  await planoB.page.goto(`${APP}/administracao/usuarios/${JULIANA}`, { waitUntil: 'load' });
+  const marcadoB = await planoB.page.getByRole('checkbox', { name: 'Administrador' }).isChecked();
+  await planoB.page.getByRole('checkbox', { name: 'Administrador' }).setChecked(!marcadoB);
+  await planoB.page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await planoB.page.getByRole('button', { name: /Dar o papel|Retirar o papel/ }).click();
+  supabase.naoRenovarTotp(true);
+  await planoB.page.getByRole('textbox', { name: 'Código de verificação' }).fill(CODIGO_TOTP_E2E);
+  await planoB.page.getByRole('button', { name: 'Confirmar' }).click();
+  await planoB.page.getByRole('button', { name: 'Entrar de novo para confirmar' }).click();
+  await planoB.page.waitForURL(/\/entrar\?/, { timeout: 10000 }).catch(() => {});
+  const destinoB = new URL(planoB.page.url());
+  conferir(destinoB.pathname === '/entrar' && destinoB.searchParams.get('reconfirmar') === '1' && destinoB.searchParams.get('voltar') === `/administracao/usuarios/${JULIANA}`, `${v}: "Entrar de novo para confirmar" leva ao login com a volta (${planoB.page.url()})`);
+  supabase.naoRenovarTotp(false);
+  await planoB.contexto.close();
 
   // Sair pela moldura.
   await ir('/administracao/usuarios');

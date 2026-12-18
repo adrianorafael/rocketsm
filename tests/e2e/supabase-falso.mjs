@@ -203,6 +203,8 @@ export async function subirSupabaseFalso(porta) {
   // horário do `totp`, que o `verify` renova e a renovação do token não (a sonda inversa, R0021-03).
   const sessoes = new Map();
   let naoRenovarTotp = false;
+  // Revisão R020B-03: o `verify` do fator fica parado até o e2e soltar, para a pessoa desistir no meio.
+  let verifyParado = null;
 
   function usuarioDoAuth(sub) {
     return { id: sub, aud: 'authenticated', role: 'authenticated', email: JSON.parse(`"${PESSOAS[sub].email}"`), app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z',
@@ -465,6 +467,12 @@ export async function subirSupabaseFalso(porta) {
     try {
       if (url.pathname === '/auth/v1/.well-known/jwks.json') return responder(200, { keys: [jwk] });
       if (url.pathname.startsWith('/auth/v1/')) {
+        if (verifyParado && req.method === 'POST' && /^\/auth\/v1\/factors\/[\w-]+\/verify$/.test(url.pathname)) {
+          const parado = verifyParado;
+          verifyParado = null;
+          parado.chegar();
+          await parado.solto;
+        }
         const r = auth(req, url, corpo);
         if (!r) return responder(404, { code: 404, error_code: 'not_found', msg: `${req.method} ${url.pathname} ausente no falso` });
         if (r[0] === 204) {
@@ -566,6 +574,18 @@ export async function subirSupabaseFalso(porta) {
      */
     envelhecerTotpDasSessoes(sub) {
       for (const s of sessoes.values()) if (s.sub === sub) s.totpEm = Math.floor(Date.now() / 1000) - 3600;
+    },
+    /**
+     * Segura o próximo `verify` do fator (R020B-03): `chegou` resolve quando o
+     * pedido chega ao falso; `soltar()` deixa ele seguir (e conferir o código).
+     */
+    segurarVerify() {
+      let chegar;
+      let soltar;
+      const chegou = new Promise((r) => { chegar = r; });
+      const solto = new Promise((r) => { soltar = r; });
+      verifyParado = { chegar, solto };
+      return { chegou, soltar };
     },
     /** A chave do plano B: o `verify` em aal2 não renova o horário do `totp`. */
     naoRenovarTotp(ligado) {

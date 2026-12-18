@@ -72,8 +72,6 @@ export function MenuDaLinha({ nome, ficha, conviteId, volta }: { nome: string; f
         </div>
       ) : null}
       <div className="mt-1"><MensagemDaAcao mensagem={mensagem} volta={volta} /></div>
-      {reenvio.dialogo}
-      {cancelamento.dialogo}
       <Dialogo aberto={cancelar} titulo={`Cancelar o convite de ${nome}?`} aoFechar={() => setCancelar(false)}>
         <p className="t-corpo-m">O link enviado deixa de valer. Para convidar de novo, comece outro convite.</p>
         <div className="botoes">

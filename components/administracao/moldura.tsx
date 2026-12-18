@@ -13,6 +13,7 @@ import { iniciais } from '@/lib/dominio/administracao/apresentacao';
 import { rota } from '@/lib/rotas';
 import { FocoNoTitulo } from '@/components/portal/foco-no-titulo';
 import { Icone } from '@/components/ui/icone';
+import { ProvedorDeReautenticacao } from './reautenticacao';
 import { SecaoEstreita } from './secao-estreita';
 
 export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
@@ -58,7 +59,8 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
       </nav>
       <main id="conteudo" className="adm-conteudo">
         <SecaoEstreita destino={usuarios} />
-        {children}
+        {/* Um diálogo "Confirme que é você" só, para a tela inteira (R020B-02). */}
+        <ProvedorDeReautenticacao>{children}</ProvedorDeReautenticacao>
       </main>
       <FocoNoTitulo />
     </div>
