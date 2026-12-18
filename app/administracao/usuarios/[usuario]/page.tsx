@@ -92,7 +92,7 @@ export default async function Usuario({ params, searchParams }: { params: Parame
         origem={origemPorExtenso(ficha.origem)}
         departamentos={ativosEOAtual(estrutura.departamentos, ficha.departamento_id)}
         localizacoes={ativosEOAtual(estrutura.localizacoes, ficha.localizacao_id)}
-        grupos={grupos.filter((g) => g.ativo).map((g) => ({ id: g.id, nome: g.nome }))}
+        grupos={grupos === null ? null : grupos.filter((g) => g.ativo).map((g) => ({ id: g.id, nome: g.nome }))}
         fusoPadrao={fuso}
         fusos={fusosDoRuntime()}
         propria={ficha.id === sessao.usuarioId}

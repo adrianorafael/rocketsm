@@ -18,6 +18,7 @@ import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { AvisoPendente } from '@/components/administracao/aviso-pendente';
+import { ProvedorDaMensagemDaLista } from '@/components/administracao/mensagem-da-lista';
 import { FiltrosDeUsuarios } from '@/components/administracao/filtros-de-usuarios';
 import { Paginacao } from '@/components/administracao/paginacao';
 import { TabelaDeUsuarios } from '@/components/administracao/tabela-de-usuarios';
@@ -63,9 +64,11 @@ export default async function Usuarios({ searchParams }: { searchParams: Busca }
       <AvisoPendente />
       {reconfirmado ? <Faixa tom="sucesso">Código confirmado. Refaça a alteração.</Faixa> : null}
       <FiltrosDeUsuarios filtros={filtros} grupos={grupos} acao={base} />
-      <Suspense key={buscaDosFiltros(filtros)} fallback={<Esqueleto cartoes={5} rotulo="Carregando usuários" rotuloVisivel cabecalho={<></>} />}>
-        <ListaDeUsuarios sessao={sessao} filtros={filtros} grupos={grupos} base={base} />
-      </Suspense>
+      <ProvedorDaMensagemDaLista volta={`${base}${buscaDosFiltros(filtros)}`}>
+        <Suspense key={buscaDosFiltros(filtros)} fallback={<Esqueleto cartoes={5} rotulo="Carregando usuários" rotuloVisivel cabecalho={<></>} />}>
+          <ListaDeUsuarios sessao={sessao} filtros={filtros} grupos={grupos} base={base} />
+        </Suspense>
+      </ProvedorDaMensagemDaLista>
     </>
   );
 }

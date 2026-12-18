@@ -33,6 +33,11 @@ Correções da revisão das telas da 0.20.0 (`docs/09-seguranca/revisao-0.20.0-t
 - Um diálogo "Confirme que é você" por tela, na moldura (`ProvedorDeReautenticacao`), com ids de `useId`: o campo do código tem nome acessível em qualquer diálogo, também no das ações do cartão e no de qualquer linha da lista (R020B-02). O conteúdo remonta a cada abertura, sem o código nem o erro da vez anterior (R020B-04; desvio 24).
 - Desistir ("Voltar", "Fechar", Esc) enquanto o código é conferido cancela a ação; o reenvio que já saiu trava o fechamento até terminar (R020B-03, `lib/dominio/administracao/reconfirmacao.ts`; desvio 25). O e2e segura o `verify` do falso para provar.
 - O erro final do diálogo oferece "Entrar de novo para confirmar" (`entrarDeNovoParaConfirmar`, o plano B), com a volta da tela (R020B-12; desvio 26).
+- O gestor digitado e não escolhido da lista não sai mais como "sem gestor": o envio para com o erro no campo e o foco nele; a busca que falha anuncia "Não foi possível buscar agora." (R020B-05; desvio 27).
+- Desistir do código numa resposta parcial da ficha diz o que já foi gravado, e a ficha fica suja só pelo que faltou (R020B-06; desvio 28).
+- "Convite cancelado." e "Convite reenviado." ficam na página, fora da linha que o `refresh` tira da lista, com o foco no `h1` quando ele se perde (R020B-07). As mensagens das ações são anunciadas por regiões vivas sempre montadas; "Usuários" na moldura tem `aria-current="page"` só na lista; o menu da linha fecha com Tab para fora (R020B-10; desvio 29).
+- A ficha diz quando a lista de grupos não carregou, em vez de esconder "Adicionar a um grupo"; a lista não cai mais pela falha da contagem por estado, que ela não usava (R020B-08). Na etapa `fatores` do tique, a falha de uma função não impede a outra, e a resposta passa por esquema estrito (R020B-09; desvio 30).
+- Testes novos no e2e e no unitário para os casos que o desvio 21 não declarava (R020B-11; desvio 31, com a sonda inversa na PEND-321 proposta).
 
 ## [0.20.0] - 2026-12-17
 

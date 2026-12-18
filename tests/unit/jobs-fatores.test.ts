@@ -66,7 +66,7 @@ describe('etapa fatores (CT-D16)', () => {
     const sql = ((partes: TemplateStringsArray, ...valores: unknown[]) => {
       const texto = partes.join('$');
       consultas.push({ texto, valores });
-      if (texto.includes('conferir_fatores_conhecidos')) return Promise.resolve([{ r: { regravadas: 2, avisadas: '1' } }]);
+      if (texto.includes('conferir_fatores_conhecidos')) return Promise.resolve([{ r: { regravadas: 2, avisadas: 1, adiadas: 0 } }]);
       return Promise.resolve([{ r: { consolidadas: 3, avisadas: 0, adiadas: 1 } }]);
     }) as unknown as ExecutorSql;
     const repo = criarRepositorioFatores(sql);
@@ -74,5 +74,28 @@ describe('etapa fatores (CT-D16)', () => {
     expect(await repo.avisarTrocasDeSenha(50)).toEqual({ consolidadas: 3, avisadas: 0, adiadas: 1 });
     expect(consultas.map((c) => [c.texto.includes('privado.conferir_fatores_conhecidos') || c.texto.includes('privado.avisar_trocas_de_senha'), c.valores]))
       .toEqual([[true, [50]], [true, [50]]]);
+  });
+
+  // R020B-09: a forma inesperada é falha de dependência, nunca zeros; as duas funções rodam por si.
+  test.each([
+    ['sem uma chave', { regravadas: 2, avisadas: 1 }],
+    ['texto no lugar do número', { regravadas: 2, avisadas: '1', adiadas: 0 }],
+    ['chave a mais', { regravadas: 2, avisadas: 1, adiadas: 0, outra: 1 }],
+    ['nulo', null],
+  ])('o repositório recusa a resposta %s com FalhaDeDependencia', async (_nome, r) => {
+    const { criarRepositorioFatores } = await import('@/lib/dados/contas');
+    const { FalhaDeDependencia } = await import('@/lib/dominio/erros');
+    const sql = (() => Promise.resolve([{ r }])) as unknown as ExecutorSql;
+    await expect(criarRepositorioFatores(sql).conferirFatoresConhecidos(10)).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
+  test('a falha dos fatores não impede as senhas: as duas rodam, cada falha vai ao log, e a primeira sobe', async () => {
+    const f = fatoresFalsos();
+    f.repo.conferirFatoresConhecidos = async (lote) => { f.chamadas.push(['fatores', lote]); throw Object.assign(new Error('x'), { code: 'XX000' }); };
+    const erros: [string, unknown][] = [];
+    const log = { info: () => undefined, erro: (evento: string, campos?: unknown) => { erros.push([evento, campos]); } };
+    await expect(processarFatores({ fatores: f.repo }, { log, execucaoId: 7 })).rejects.toMatchObject({ code: 'XX000' });
+    expect(f.chamadas).toEqual([['fatores', LOTE_DOS_FATORES], ['senhas', LOTE_DOS_FATORES]]);
+    expect(erros).toEqual([['job.etapa', { job: 'tique.fatores.fatores', execucao_id: 7, codigo_erro: 'XX000' }]]);
   });
 });

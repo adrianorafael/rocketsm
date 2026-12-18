@@ -37,6 +37,7 @@ import {
   CHAVE_TOTP_E2E, CODIGO_TOTP_E2E, EMAILS, LETICIA, LINK_DE_CONVITE_E2E, LINK_DE_RECUPERACAO_ANTIGO_E2E, LINK_DE_RECUPERACAO_E2E, LINK_DO_PRIMEIRO_ADMIN_E2E, SENHA_E2E,
   subirSupabaseFalso,
 } from './supabase-falso.mjs';
+import { RENATA } from './administracao-falso.mjs';
 import { percorrerAdministracao, sondaDoAdministracao404 } from './administracao.e2e.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1009,7 +1010,26 @@ async function sondaDaVolta(navegador, supabase) {
     const bom = await contexto.request.get(`${APP}${pagina}?voltar=${encodeURIComponent('/portais/ti/carrinho')}`, { maxRedirects: 0 });
     conferir(bom.status() === 307 && bom.headers().location === '/portais/ti/carrinho', `${pagina} com a volta interna vai a ela (${bom.headers().location})`);
   }
+  // Modo reconfirmar (spec 0021, RF-D21; R020B-11): sem fator, vai ao cadastro sem levar a volta atacada.
+  for (const ataque of ataques) {
+    const r = await contexto.request.get(`${APP}/confirmar-segundo-fator?voltar=${encodeURIComponent(ataque)}&reconfirmar=1`, { maxRedirects: 0 });
+    const destino = r.headers().location ?? '';
+    const alvo = new URL(destino, APP);
+    conferir(r.status() === 307 && alvo.origin === new URL(APP).origin && alvo.pathname === '/configurar-segundo-fator' && !/evil/.test(decodeURIComponent(destino)),
+      `reconfirmar sem fator com a volta ${ataque} vai ao cadastro sem ela (${r.status()} ${destino})`);
+  }
   await contexto.close();
+  // Com o código de agora há pouco, reconfirmado=1 vai à volta saneada: o ataque cai no início.
+  const recente = await navegador.newContext();
+  await recente.addCookies([{ ...supabase.cookiePara(RENATA, 'aal2', 'totp', Math.floor(Date.now() / 1000)), url: APP }]);
+  for (const ataque of ataques) {
+    const r = await recente.request.get(`${APP}/confirmar-segundo-fator?voltar=${encodeURIComponent(ataque)}&reconfirmar=1`, { maxRedirects: 0 });
+    const destino = r.headers().location ?? '';
+    conferir(r.status() === 307 && destino === '/?reconfirmado=1', `reconfirmado com a volta ${ataque} vai ao início (${r.status()} ${destino})`);
+  }
+  const bom = await recente.request.get(`${APP}/confirmar-segundo-fator?voltar=${encodeURIComponent('/administracao/usuarios')}&reconfirmar=1`, { maxRedirects: 0 });
+  conferir(bom.status() === 307 && bom.headers().location === '/administracao/usuarios?reconfirmado=1', `reconfirmado com a volta interna vai a ela (${bom.headers().location})`);
+  await recente.close();
 }
 
 async function temaPorCookie(navegador, supabase) {

@@ -661,13 +661,13 @@
   .adm { display: grid; grid-template-columns: var(--layout-navegacao-recolhida) --spacing(56) minmax(0, 1fr); min-height: 100vh; background: var(--color-superficie-base); }
   .adm-nav { display: flex; flex-direction: column; align-items: center; gap: --spacing(2); padding: --spacing(3) 0; background: var(--color-superficie-elevada); border-right: 1px solid var(--color-borda-padrao); }
   .adm-nav .item { display: inline-flex; align-items: center; justify-content: center; width: var(--layout-alvo-toque-minimo); height: var(--layout-alvo-toque-minimo); border-radius: var(--radius-m); color: var(--color-texto-secundario); text-decoration: none; }
-  .adm-nav .item[aria-current="page"] { background: var(--color-superficie-selecionada); color: var(--color-texto-primario); }
+  .adm-nav .item[aria-current="page"], .adm-nav .item[aria-current="true"] { background: var(--color-superficie-selecionada); color: var(--color-texto-primario); }
   .adm-nav .item:hover, .adm-nav .botao-icone:hover { background: var(--color-superficie-hover); }
   .adm-nav .pe { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: --spacing(2); }
   .adm-sub { display: flex; flex-direction: column; gap: --spacing(4); padding: --spacing(6) --spacing(3); background: var(--color-superficie-elevada); border-right: 1px solid var(--color-borda-sutil); }
   .adm-sub .grupo-sub { display: flex; flex-direction: column; gap: --spacing(1); }
   .adm-sub .item-sub { display: flex; align-items: center; gap: --spacing(2); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border-radius: var(--radius-m); color: var(--color-texto-secundario); text-decoration: none; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); }
-  .adm-sub .item-sub[aria-current="page"] { background: var(--color-superficie-selecionada); color: var(--color-texto-primario); }
+  .adm-sub .item-sub[aria-current="page"], .adm-sub .item-sub[aria-current="true"] { background: var(--color-superficie-selecionada); color: var(--color-texto-primario); }
   .adm-conteudo { display: flex; flex-direction: column; gap: --spacing(6); padding: --spacing(8); min-width: 0; }
   .adm-secao-estreita { display: none; }
   .adm-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: --spacing(4); flex-wrap: wrap; }

@@ -5,7 +5,7 @@
  * `ler_acesso_de_usuario`). Falha de dependência sobe como exceção: a página
  * desenha o estado de erro.
  */
-import type { AcessoDaPessoa, Estrutura, FichaDaPessoa, GrupoNaLista, ListaDePessoas, PessoasPorEstado, UltimosAcessos } from '@/lib/dados/administracao';
+import type { AcessoDaPessoa, Estrutura, FichaDaPessoa, GrupoNaLista, ListaDePessoas, UltimosAcessos } from '@/lib/dados/administracao';
 import { FUSO_DE_RESERVA, totalDePaginas, type FiltrosDaLista } from '@/lib/dominio/administracao/apresentacao';
 import { EsquemaListarUsuarios } from '@/lib/dominio/administracao/entradas';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
@@ -19,19 +19,26 @@ export async function fusoDaInstalacao(contexto: ContextoAdministracao): Promise
   return r?.ok ? r.valor.fuso : FUSO_DE_RESERVA;
 }
 
+/** Os grupos da instalação, ou null quando a leitura falha (a tela diz que não carregou, R020B-08). */
+export async function lerGruposDaTela(contexto: ContextoAdministracao): Promise<GrupoNaLista[] | null> {
+  const r = await contexto.dados.administracao.listarGrupos().catch(() => null);
+  return r?.ok ? r.valor : null;
+}
+
 /** Os grupos para o filtro e para a coluna; na falha, nenhum (os filtros continuam na tela). */
 export async function gruposParaATela(contexto: ContextoAdministracao): Promise<GrupoNaLista[]> {
-  const r = await contexto.dados.administracao.listarGrupos().catch(() => null);
-  return r?.ok ? r.valor : [];
+  return (await lerGruposDaTela(contexto)) ?? [];
 }
 
 export type PaginaDaLista =
-  | { tipo: 'lista'; lista: ListaDePessoas & { pagina: number }; contagens: PessoasPorEstado; acessos: UltimosAcessos; fuso: string }
+  | { tipo: 'lista'; lista: ListaDePessoas & { pagina: number }; acessos: UltimosAcessos; fuso: string }
   | { tipo: 'redirecionar'; pagina: number };
 
 /**
  * A lista da TELA-202 (RF-D05 a RF-D08): os filtros já saneados passam pelo
- * esquema; a página além do total pede o redirecionamento para a última.
+ * esquema; a página além do total pede o redirecionamento para a última. As
+ * contagens por estado não entram aqui (R020B-08): a página as lê à parte,
+ * e a falha delas só tira a linha de apoio, nunca a lista.
  */
 export async function lerPaginaDaLista(contexto: ContextoAdministracao, f: FiltrosDaLista): Promise<Resultado<PaginaDaLista>> {
   const e = EsquemaListarUsuarios.safeParse({
@@ -45,21 +52,20 @@ export async function lerPaginaDaLista(contexto: ContextoAdministracao, f: Filtr
   if (lista.valor.total > 0 && f.pagina > ultima) return sucesso({ tipo: 'redirecionar', pagina: ultima });
   const usuarios = lista.valor.itens.map((p) => p.id).filter((id): id is string => id !== null);
   const convites = lista.valor.itens.map((p) => (p.id === null ? p.convite_id : null)).filter((id): id is number => id !== null);
-  const [contagens, acessos, fuso] = await Promise.all([
-    contexto.dados.administracao.contarPessoasPorEstado(),
+  const [acessos, fuso] = await Promise.all([
     contexto.dados.administracao.ultimosAcessosDeUsuarios(usuarios, convites),
     fusoDaInstalacao(contexto),
   ]);
-  if (!contagens.ok) return contagens;
   if (!acessos.ok) return acessos;
-  return sucesso({ tipo: 'lista', lista: lista.valor, contagens: contagens.valor, acessos: acessos.valor, fuso });
+  return sucesso({ tipo: 'lista', lista: lista.valor, acessos: acessos.valor, fuso });
 }
 
 export type FichaParaATela = {
   ficha: FichaDaPessoa;
   acesso: AcessoDaPessoa;
   estrutura: Estrutura;
-  grupos: GrupoNaLista[];
+  /** null quando a leitura dos grupos falhou: o cartão de grupos diz que não carregou (R020B-08). */
+  grupos: GrupoNaLista[] | null;
   fuso: string;
 };
 
@@ -71,7 +77,7 @@ export async function lerFichaParaATela(contexto: ContextoAdministracao, usuario
   if (!ficha.ok) return ficha;
   if (!acesso.ok) return acesso;
   const [estrutura, grupos, fuso] = await Promise.all([
-    contexto.dados.administracao.listarEstrutura(), gruposParaATela(contexto), fusoDaInstalacao(contexto),
+    contexto.dados.administracao.listarEstrutura(), lerGruposDaTela(contexto), fusoDaInstalacao(contexto),
   ]);
   if (!estrutura.ok) return estrutura;
   return sucesso({ ficha: ficha.valor, acesso: acesso.valor, estrutura: estrutura.valor, grupos, fuso });
