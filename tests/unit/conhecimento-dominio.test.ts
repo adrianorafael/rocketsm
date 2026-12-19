@@ -231,6 +231,42 @@ describe('Markdown seguro (CT-K11, RF-K19)', () => {
     expect(urlSegura('mailto:x\u0040exemplo.invalid', true)).toBeNull();
     expect(urlSegura('/a', true)).toBe('/a');
   });
+  // CT-O06 (spec 0025, G0025-05 e RF-O14)
+  test.each([
+    '/\\host/x', '/%5Chost/x', '/%5chost/x', '/a\\b', '/a\tb', '/a\u0000b', 'https://exemplo.invalid/a\\b', '//host/x', '',
+  ])('urlSegura recusa %j em imagem e em link', (url) => {
+    expect(urlSegura(url, true)).toBeNull();
+    expect(urlSegura(url, false)).toBeNull();
+  });
+  test('urlSegura: interno sai pelo caminho normalizado da origem fixa', () => {
+    expect(urlSegura('/conhecimento/../portais/x?a=1#b', false)).toBe('/portais/x?a=1#b');
+    expect(urlSegura('/a/./b', true)).toBe('/a/b');
+    expect(urlSegura('https://interno.feedsm.invalid/a', false)).toBe('https://interno.feedsm.invalid/a');
+  });
+  test('barra invertida vira texto no link e na imagem', () => {
+    expect(renderizarMarkdown('[x](/\\host/x)')).toBe('<p>x</p>');
+    expect(renderizarMarkdown('![y](/%5Chost/y.png)')).toBe('<p>y</p>');
+    expect(renderizarMarkdown('![y](/%5chost/y.png)', { imagensExternas: 'link' })).toBe('<p>y</p>');
+  });
+  test('imagensExternas: link troca só a imagem de outra origem', () => {
+    const opcoes = { imagensExternas: 'link', origemDeImagens: 'https://projeto.supabase.invalid' } as const;
+    expect(renderizarMarkdown('![tela](https://exemplo.invalid/t.png)', opcoes))
+      .toBe('<p><a href="https://exemplo.invalid/t.png" rel="noopener noreferrer nofollow">Imagem: tela</a></p>');
+    expect(renderizarMarkdown('![](https://exemplo.invalid/t.png)', opcoes))
+      .toBe('<p><a href="https://exemplo.invalid/t.png" rel="noopener noreferrer nofollow">Imagem</a></p>');
+    expect(renderizarMarkdown('![<b>](https://exemplo.invalid/t.png)', opcoes)).toContain('Imagem: &lt;b&gt;</a>');
+    expect(renderizarMarkdown('![i](/imagens/a.png)', opcoes)).toBe('<p><img src="/imagens/a.png" alt="i" loading="lazy"></p>');
+    expect(renderizarMarkdown('![s](https://projeto.supabase.invalid/storage/v1/a.png)', opcoes))
+      .toBe('<p><img src="https://projeto.supabase.invalid/storage/v1/a.png" alt="s" loading="lazy"></p>');
+    expect(renderizarMarkdown('![s](https://projeto.supabase.invalid/a.png)', { imagensExternas: 'link' }))
+      .toContain('Imagem: s</a>');
+    expect(renderizarMarkdown('| a |\n| --- |\n| ![t](https://exemplo.invalid/t.png) |', opcoes)).toContain('Imagem: t</a>');
+  });
+  test('sem opções, o padrão antigo não muda', () => {
+    expect(renderizarMarkdown('![tela](https://exemplo.invalid/t.png)'))
+      .toBe(renderizarMarkdown('![tela](https://exemplo.invalid/t.png)', { imagensExternas: 'img' }));
+    expect(renderizarMarkdown('![tela](https://exemplo.invalid/t.png)')).toContain('<img src="https://exemplo.invalid/t.png"');
+  });
 });
 
 describe('comparação de versões (RF-287)', () => {

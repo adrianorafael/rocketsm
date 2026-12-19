@@ -13,7 +13,8 @@
  */
 import 'server-only';
 import { z } from 'zod';
-import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { FalhaDeDependencia, type Resultado, sucesso } from '@/lib/dominio/erros';
+import { chamarRpc, type ClienteRpc, formato, type Traducao, traducoesPadrao } from './rpc';
 
 type Resposta = { data: unknown; error: unknown };
 /** O mínimo do construtor de consulta que este módulo usa. */
@@ -30,7 +31,8 @@ export type ConsultaDoPortal = PromiseLike<Resposta> & {
  */
 export type ClientePortal = { from(tabela: string): unknown };
 
-type Tabela = 'portais' | 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis';
+type Tabela = 'portais' | 'categorias_catalogo' | 'itens_catalogo_portais' | 'itens_carrinho' | 'tarefas' | 'itens_requisicao' | 'perfis'
+  | 'servicos' | 'motivos_cancelamento';
 
 function consulta(cliente: ClientePortal, nome: Tabela, colunas: string): ConsultaDoPortal {
   return (cliente.from(nome) as { select(c: string): ConsultaDoPortal }).select(colunas);
@@ -286,4 +288,229 @@ export async function lerNomeDaPessoa(cliente: ClientePortal, usuarioId: string)
   const p = await ler(Perfil.nullable(), () => consulta(cliente, 'perfis', 'nome, nome_exibicao').eq('id', usuarioId).maybeSingle());
   if (!p) return null;
   return p.nome_exibicao?.trim() || p.nome;
+}
+
+// ---------------------------------------------------------------------
+// Spec 0025: busca, base, relato, INC do solicitante, prévia e demonstração.
+// RPCs de forma fixa (migrações 20261227100000 a 20261227100300), lidas por
+// esquema estrito: chave nova numa RPC exige a chave aqui no mesmo commit.
+// ---------------------------------------------------------------------
+
+const Numero = z.number().int();
+const Texto = z.string();
+
+const ResultadoDaBusca = z.strictObject({
+  servicos: z.array(z.strictObject({ id: Numero, nome: Texto, descricao_curta: Texto.nullable() })),
+  artigos: z.array(z.strictObject({ numero: Texto, slug: Texto, titulo: Texto, resumo: Texto.nullable() })),
+  total_servicos: Numero,
+  total_artigos: Numero,
+  registro: z.strictObject({ numero: Texto }).nullable(),
+});
+export type ResultadoDaBuscaNoPortal = {
+  servicos: { id: number; nome: string; descricaoCurta: string | null }[];
+  artigos: { numero: string; slug: string; titulo: string; resumo: string | null }[];
+  totalServicos: number;
+  totalArtigos: number;
+  registro: string | null;
+};
+
+const ListaDaBase = z.strictObject({
+  artigos: z.array(z.strictObject({
+    numero: Texto, slug: Texto, titulo: Texto, resumo: Texto.nullable(), erro_conhecido: z.boolean(),
+    categoria_id: Numero.nullable(), categoria: Texto.nullable(), revisado_em: Texto.nullable(), minutos_de_leitura: Numero,
+  })),
+  total: Numero,
+});
+export type ArtigoDaBase = {
+  numero: string; slug: string; titulo: string; resumo: string | null; erroConhecido: boolean;
+  categoriaId: number | null; categoria: string | null; revisadoEm: string | null; minutosDeLeitura: number;
+};
+
+const Relatado = z.strictObject({
+  id: Numero, numero: Texto, estado: Texto, versao: Numero, primeira_resposta_em: Texto.nullable(), fuso: Texto,
+});
+export type Relatado = { id: number; numero: string; primeiraRespostaEm: string | null; fuso: string };
+
+/** Tipos do andamento: a lista fechada de M4 (tipo novo entra lá e aqui juntos). */
+export const TIPOS_DO_ANDAMENTO = [
+  'aberto', 'reaberto', 'em_atendimento', 'aguardando_voce', 'em_espera', 'resolvido', 'fechado', 'cancelado', 'mensagem',
+] as const;
+
+const IncidenteLido = z.strictObject({
+  id: Numero,
+  numero: Texto,
+  estado: Texto,
+  motivo_espera_do_solicitante: z.enum(['aguardando_voce', 'outro']).nullable(),
+  titulo: Texto,
+  descricao: Texto.nullable(),
+  urgencia: Texto.nullable(),
+  servico: Texto.nullable(),
+  criado_em: Texto,
+  resolvido_em: Texto.nullable(),
+  fechado_em: Texto.nullable(),
+  versao: Numero,
+  reaberturas: Numero,
+  demonstracao: z.boolean(),
+  equipe: Texto.nullable(),
+  responsavel: Texto.nullable(),
+  resolucao: z.strictObject({ codigo: Texto.nullable(), texto: Texto.nullable(), responder_ate: Texto.nullable() }).nullable(),
+  cancelamento: z.strictObject({ motivo: Texto.nullable(), observacao: Texto.nullable() }).nullable(),
+  prazo: z.strictObject({
+    situacao: z.enum(['em_curso', 'pausado']), previsto_em: Texto.nullable(), aguardando_voce: z.boolean(),
+  }).nullable(),
+  notas: z.array(z.strictObject({
+    id: Numero, autor: z.enum(['voce', 'atendimento', 'participante', 'sistema']), nome: Texto.nullable(),
+    criado_em: Texto, editada: z.boolean(), corpo: Texto,
+  })),
+  andamento: z.array(z.strictObject({ tipo: z.enum(TIPOS_DO_ANDAMENTO), texto: Texto, criado_em: Texto })),
+  acoes: z.strictObject({
+    pode_escrever: z.boolean(), pode_responder: z.boolean(), pode_cancelar: z.boolean(), pode_relatar_de_novo: z.boolean(),
+  }),
+  fuso: Texto,
+});
+export type IncidenteDoSolicitante = z.infer<typeof IncidenteLido>;
+
+const Previa = z.strictObject({
+  aberta: z.boolean(),
+  itens: z.array(z.strictObject({ numero: Texto, titulo: Texto, para_voce: z.boolean(), sera_cancelado: z.boolean() })),
+});
+export type PreviaDoCancelamento = { aberta: boolean; itens: { numero: string; titulo: string; paraVoce: boolean; seraCancelado: boolean }[] };
+
+const MENSAGENS_DO_PORTAL = {
+  semPermissao: 'Você não pode fazer isso.',
+  naoEncontrado: 'Este portal não está disponível para você.',
+  conflitoDeVersao: 'Este registro mudou enquanto você respondia. Confira e tente de novo.',
+  regraViolada: 'Não foi possível relacionar ao registro antigo. Envie sem ele ou volte ao registro.',
+  entradaInvalida: 'Confira os campos e tente de novo.',
+} as const;
+const PADRAO_DO_PORTAL = traducoesPadrao(MENSAGENS_DO_PORTAL);
+const OCUPADO: Traducao = { codigo: 'limite_de_taxa', mensagem: 'Não foi possível enviar agora. Tente de novo em alguns segundos.' };
+
+/**
+ * TELA-012 (M1): serviços e artigos do portal sob a RLS e o registro pelo
+ * número, só quando é da pessoa. `22023` (termo, faixa ou portal) vira
+ * `entrada_invalida`.
+ */
+export async function buscarNoPortal(
+  cliente: ClienteRpc, portalId: number, termo: string, tipo: 'servicos' | 'artigos' | null, limite: number, deslocamento: number,
+): Promise<Resultado<ResultadoDaBuscaNoPortal>> {
+  const r = await chamarRpc(cliente, 'buscar_no_portal', {
+    p_portal_id: portalId, p_termo: termo, p_tipo: tipo, p_limite: limite, p_deslocamento: deslocamento,
+  }, PADRAO_DO_PORTAL);
+  if (!r.ok) return r;
+  const b = formato(ResultadoDaBusca, r.valor);
+  return sucesso({
+    servicos: b.servicos.map((s) => ({ id: s.id, nome: s.nome, descricaoCurta: s.descricao_curta })),
+    artigos: b.artigos,
+    totalServicos: b.total_servicos,
+    totalArtigos: b.total_artigos,
+    registro: b.registro?.numero ?? null,
+  });
+}
+
+/** TELA-020 (M2): artigos publicados do portal, com total e tempo de leitura. */
+export async function listarArtigosDoPortal(
+  cliente: ClienteRpc, portalId: number, termo: string | null, categoriaId: number | null, limite: number, deslocamento: number,
+): Promise<Resultado<{ artigos: ArtigoDaBase[]; total: number }>> {
+  const r = await chamarRpc(cliente, 'listar_artigos_do_portal', {
+    p_portal_id: portalId, p_termo: termo, p_categoria_id: categoriaId, p_limite: limite, p_deslocamento: deslocamento,
+  }, PADRAO_DO_PORTAL);
+  if (!r.ok) return r;
+  const l = formato(ListaDaBase, r.valor);
+  return sucesso({
+    total: l.total,
+    artigos: l.artigos.map((a) => ({
+      numero: a.numero, slug: a.slug, titulo: a.titulo, resumo: a.resumo, erroConhecido: a.erro_conhecido,
+      categoriaId: a.categoria_id, categoria: a.categoria, revisadoEm: a.revisado_em, minutosDeLeitura: a.minutos_de_leitura,
+    })),
+  });
+}
+
+export type RelatoAGravar = {
+  portalId: number; titulo: string; descricao: string; urgencia: string; servicoId: number | null; relacionado: string | null;
+};
+
+/**
+ * TELA-019 (M3). `54000` é o limite de 30 por minuto; `55P03` e `25000`, a
+ * trava do limite ocupada ou a transação fora de READ COMMITTED (mesma
+ * faixa, "tente de novo em alguns segundos"); com relacionado, `P0002` e
+ * `23514` dizem que o vínculo não serve.
+ */
+export async function relatarProblema(cliente: ClienteRpc, r: RelatoAGravar, idCorrelacao: string): Promise<Resultado<Relatado>> {
+  const vinculo: Traducao = { codigo: 'regra_violada', mensagem: MENSAGENS_DO_PORTAL.regraViolada };
+  const res = await chamarRpc(cliente, 'relatar_problema', {
+    p_portal_id: r.portalId, p_titulo: r.titulo, p_descricao: r.descricao, p_urgencia: r.urgencia,
+    p_servico_id: r.servicoId, p_relacionado_numero: r.relacionado, p_id_correlacao: idCorrelacao,
+  }, PADRAO_DO_PORTAL, {
+    '54000': { codigo: 'limite_de_taxa', mensagem: 'Muitas solicitações em pouco tempo. Aguarde um minuto.' },
+    '55P03': OCUPADO,
+    '25000': OCUPADO,
+    ...(r.relacionado === null ? {} : { P0002: vinculo, '23514': vinculo }),
+  });
+  if (!res.ok) return res;
+  const g = formato(Relatado, res.valor);
+  return sucesso({ id: g.id, numero: g.numero, primeiraRespostaEm: g.primeira_resposta_em, fuso: g.fuso });
+}
+
+/**
+ * TELA-037 (M4): o INC pelo número, só para a solicitante; `null` para
+ * qualquer recusa (a função nunca é oráculo).
+ */
+export async function lerIncidenteDoSolicitante(cliente: ClienteRpc, numero: string): Promise<IncidenteDoSolicitante | null> {
+  const r = await chamarRpc(cliente, 'ler_incidente_do_solicitante', { p_numero: numero }, {});
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return formato(IncidenteLido.nullable(), r.valor);
+}
+
+/** TELA-038 (M4): o que o cancelamento faria em cada item; `null` para qualquer recusa. */
+export async function previaDoCancelamento(cliente: ClienteRpc, requisicaoId: number): Promise<PreviaDoCancelamento | null> {
+  const r = await chamarRpc(cliente, 'previa_do_cancelamento_do_pedido', { p_requisicao_id: requisicaoId }, {});
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  const p = formato(Previa.nullable(), r.valor);
+  return p === null ? null : {
+    aberta: p.aberta,
+    itens: p.itens.map((i) => ({ numero: i.numero, titulo: i.titulo, paraVoce: i.para_voce, seraCancelado: i.sera_cancelado })),
+  };
+}
+
+/** TELA-036 (M4): há lote de demonstração ativo. */
+export async function modoDemonstracaoAtivo(cliente: ClienteRpc): Promise<boolean> {
+  const r = await chamarRpc(cliente, 'modo_demonstracao_ativo', {}, {});
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return formato(z.boolean(), r.valor);
+}
+
+const Servico = z.object({ id: Numero, nome: Texto });
+const Motivo = z.object({ id: Numero, rotulo: Texto, exige_texto: z.boolean(), ordem: Numero });
+export type MotivoDoSolicitante = { id: number; rotulo: string; exigeTexto: boolean };
+
+/** Serviços ativos por nome, para "Serviço afetado" (RLS `servicos_select_logado`). */
+export async function lerServicosAtivos(cliente: ClientePortal): Promise<{ id: number; nome: string }[]> {
+  return ler(z.array(Servico), () =>
+    consulta(cliente, 'servicos', 'id, nome').eq('ativo', true).order('nome', { ascending: true }).limit(TETO_DA_LISTA));
+}
+
+/**
+ * Motivos ativos do tipo para o solicitante (`uso` `solicitante` ou
+ * `ambos`), por `ordem` (RLS `motivos_cancelamento_select_logado`).
+ */
+export async function lerMotivosDoSolicitante(cliente: ClientePortal, tipo: 'requisicao' | 'incidente'): Promise<MotivoDoSolicitante[]> {
+  const linhas = await ler(z.array(Motivo), () =>
+    consulta(cliente, 'motivos_cancelamento', 'id, rotulo, exige_texto, ordem')
+      .eq('tipo', tipo).in('uso', ['solicitante', 'ambos']).eq('ativo', true).order('ordem', { ascending: true }).limit(TETO_DA_LISTA));
+  return linhas.map((m) => ({ id: m.id, rotulo: m.rotulo, exigeTexto: m.exige_texto }));
+}
+
+/** O fuso da própria pessoa, ou nulo (RLS `perfis_select`). */
+export async function lerFusoDaPessoa(cliente: ClientePortal, usuarioId: string): Promise<string | null> {
+  const p = await ler(z.object({ fuso: Texto.nullable() }).nullable(), () => consulta(cliente, 'perfis', 'fuso').eq('id', usuarioId).maybeSingle());
+  return p?.fuso ?? null;
+}
+
+/** Os números de REQ e INC do lote de demonstração, para o selo na lista (coluna já legível). */
+export async function lerNumerosDeDemonstracao(cliente: ClientePortal, numeros: readonly string[]): Promise<Set<string>> {
+  if (numeros.length === 0) return new Set();
+  const linhas = await ler(z.array(z.object({ numero: Texto, lote_demo_id: Numero.nullable() })), () =>
+    consulta(cliente, 'tarefas', 'numero, lote_demo_id').in('numero', numeros).limit(TETO_DA_LISTA));
+  return new Set(linhas.filter((l) => l.lote_demo_id !== null).map((l) => l.numero));
 }

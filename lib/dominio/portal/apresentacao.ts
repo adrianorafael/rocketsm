@@ -258,3 +258,126 @@ export function itensDoPedido(estados: readonly string[]): string {
   const partes = [...contagem.entries()].map(([e, n]) => `${n} ${estadoDe(e).rotulo.toLowerCase()}`);
   return `${plural(estados.length, 'item', 'itens')}: ${partes.join(', ')}.`;
 }
+
+// ---------------------------------------------------------------------
+// Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido
+// ---------------------------------------------------------------------
+
+/** Fuso de reserva quando a leitura não trouxe um válido (o mesmo de `dataEHora`). */
+export const FUSO_PADRAO = 'America/Sao_Paulo';
+
+function formatador(fuso: string | null | undefined, comHora: boolean): Intl.DateTimeFormat {
+  const opcoes: Intl.DateTimeFormatOptions = comHora
+    ? { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : { day: '2-digit', month: '2-digit', year: 'numeric' };
+  try {
+    return new Intl.DateTimeFormat('pt-BR', { ...opcoes, timeZone: fuso ?? FUSO_PADRAO });
+  } catch {
+    return new Intl.DateTimeFormat('pt-BR', { ...opcoes, timeZone: FUSO_PADRAO });
+  }
+}
+
+/**
+ * "30/11/2026 às 10:12" no fuso da pessoa (RF-O22, RN-310). Fuso inválido ou
+ * nulo cai no de Brasília; data que não se lê dá `null`.
+ */
+export function dataEHoraNoFuso(iso: string | null, fuso: string | null): string | null {
+  if (iso === null) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = Object.fromEntries(formatador(fuso, true).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
+}
+
+/** "30/11/2026" no fuso da pessoa; data que não se lê dá `null`. */
+export function dataNoFuso(iso: string | null, fuso: string | null): string | null {
+  if (iso === null) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = Object.fromEntries(formatador(fuso, false).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year}`;
+}
+
+/** O prazo como a leitura do solicitante devolve (M4, decisão 8). */
+export type PrazoDoSolicitante = { situacao: 'em_curso' | 'pausado'; previstoEm: string | null; aguardandoVoce: boolean };
+
+/**
+ * A frase do prazo (RF-O17, RN-310). Só três formas: "Previsão de
+ * atendimento: <data e hora>.", "Pausado: aguardando sua resposta" e
+ * "Pausado". Nunca "Atrasado" nem "No prazo": o banco já devolve nulo para o
+ * vencido, e a previsão que passou entre a leitura e o desenho também some.
+ *
+ * @param agora - O relógio de quem desenha, para a previsão que acabou de passar.
+ */
+export function textoDoPrazo(prazo: PrazoDoSolicitante | null, fuso: string | null, agora: Date): string | null {
+  if (prazo === null) return null;
+  if (prazo.situacao === 'pausado') return prazo.aguardandoVoce ? 'Pausado: aguardando sua resposta' : 'Pausado';
+  if (prazo.previstoEm === null) return null;
+  const previsto = new Date(prazo.previstoEm);
+  if (Number.isNaN(previsto.getTime()) || previsto.getTime() <= agora.getTime()) return null;
+  const quando = dataEHoraNoFuso(prazo.previstoEm, fuso);
+  return quando === null ? null : `Previsão de atendimento: ${quando}.`;
+}
+
+function listaDeNumeros(numeros: readonly string[]): string {
+  return juntar(numeros);
+}
+
+/**
+ * A faixa depois de cancelar o pedido (RF-O24), pelo que o banco fez:
+ * todos, parcial ou nenhum.
+ */
+export function textoDoCancelamento(cancelados: readonly string[], pedidos: readonly string[]): string {
+  const c = cancelados.length;
+  const feitos = `${plural(c, 'item cancelado', 'itens cancelados')}.`;
+  if (pedidos.length === 0) return c === 0 ? 'Nenhum item foi cancelado.' : feitos;
+  if (c === 0) {
+    return `Nenhum item pôde ser cancelado agora. Seu pedido de cancelamento foi registrado em ${plural(pedidos.length, 'item', 'itens')}.`;
+  }
+  const sujeito = pedidos.length === 1 ? `O item ${pedidos[0]} já está` : `Os itens ${listaDeNumeros(pedidos)} já estão`;
+  const neles = pedidos.length === 1 ? 'nele' : 'neles';
+  return `${feitos} ${sujeito} em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado ${neles}.`;
+}
+
+/** A pergunta da urgência (RN-301) com o valor gravado. */
+export const URGENCIAS_DO_RELATO = [
+  { valor: 'alta', rotulo: 'Sim, estou parado' },
+  { valor: 'media', rotulo: 'Consigo trabalhar com dificuldade' },
+  { valor: 'baixa', rotulo: 'Não atrapalha agora' },
+] as const;
+
+const ROTULO_DA_URGENCIA: Record<string, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+
+/** Rótulo curto da urgência no resumo da TELA-037. */
+export function rotuloDaUrgencia(valor: string | null): string | null {
+  return valor === null ? null : (ROTULO_DA_URGENCIA[valor] ?? null);
+}
+
+/** Teto do título do relato (o mesmo do banco). */
+export const TITULO_DO_RELATO_MAXIMO = 200;
+
+/** "Retorno de INC0004512: <título>", cortado em 200 (RF-O11). */
+export function tituloDeRelatarDeNovo(numero: string, titulo: string): string {
+  return `Retorno de ${numero}: ${titulo}`.slice(0, TITULO_DO_RELATO_MAXIMO);
+}
+
+/** Tempo de leitura: 200 palavras por minuto, no mínimo 1 (a mesma conta de M2). */
+export function minutosDeLeitura(texto: string | null): number {
+  const palavras = (texto ?? '').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(palavras / 200));
+}
+
+/** "12 resultados" da TELA-012. */
+export function textoDeResultados(n: number): string {
+  return plural(n, 'resultado', 'resultados');
+}
+
+/** "48 artigos" da TELA-020. */
+export function textoDeArtigos(n: number): string {
+  return plural(n, 'artigo', 'artigos');
+}
+
+/** "3 artigos podem ajudar" das sugestões do relato. */
+export function textoDeSugestoes(n: number): string {
+  return n === 1 ? '1 artigo pode ajudar' : `${n} artigos podem ajudar`;
+}

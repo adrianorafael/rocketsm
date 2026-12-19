@@ -298,6 +298,19 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerEstadosDosItens: (requisicoes: readonly number[]) => portal.lerEstadosDosItens(cliente, requisicoes),
       lerPedido: (numero: string, portalId: number) => portal.lerPedido(cliente, numero, portalId),
       lerNomeDaPessoa: (usuarioId: string) => portal.lerNomeDaPessoa(cliente, usuarioId),
+      // Spec 0025: RPCs de forma fixa do solicitante e leituras do relato e do cancelamento.
+      buscarNoPortal: (portalId: number, termo: string, tipo: 'servicos' | 'artigos' | null, limite: number, deslocamento: number) =>
+        portal.buscarNoPortal(cliente, portalId, termo, tipo, limite, deslocamento),
+      listarArtigos: (portalId: number, termo: string | null, categoriaId: number | null, limite: number, deslocamento: number) =>
+        portal.listarArtigosDoPortal(cliente, portalId, termo, categoriaId, limite, deslocamento),
+      relatarProblema: (r: portal.RelatoAGravar, idCorrelacao: string) => portal.relatarProblema(cliente, r, idCorrelacao),
+      lerIncidente: (numero: string) => portal.lerIncidenteDoSolicitante(cliente, numero),
+      previaDoCancelamento: (requisicaoId: number) => portal.previaDoCancelamento(cliente, requisicaoId),
+      modoDemonstracaoAtivo: () => portal.modoDemonstracaoAtivo(cliente),
+      lerServicosAtivos: () => portal.lerServicosAtivos(cliente),
+      lerMotivos: (tipo: 'requisicao' | 'incidente') => portal.lerMotivosDoSolicitante(cliente, tipo),
+      lerFusoDaPessoa: (usuarioId: string) => portal.lerFusoDaPessoa(cliente, usuarioId),
+      lerNumerosDeDemonstracao: (numeros: readonly string[]) => portal.lerNumerosDeDemonstracao(cliente, numeros),
     },
     // Spec 0014: só RPCs de administrador; nenhuma devolve segredo.
     saida: {

@@ -249,6 +249,12 @@ export const LIMITES = {
   integracaoFalhaIp: { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 5 * 60 },
   /** RF-386, spec 0006 RF-I11: 600 entregas por minuto por identificador de webhook. */
   webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },
+  /**
+   * Spec 0025, RF-O08 (decisão 6): 60 sugestões de artigo por minuto por
+   * pessoa (a chave é o id da sessão, nunca o IP). Sem vaga ou com o
+   * limitador fora, a sugestão devolve lista vazia sem ir ao banco.
+   */
+  sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------
