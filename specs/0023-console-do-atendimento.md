@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0023-console-do-atendimento` |
-| **Status** | proposta, aguardando aprovação (G1). Nenhum código antes do portão |
+| **Status** | proposta, aguardando aprovação (G1); questões abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14). Nenhum código antes do portão |
 | **Autor** | squad da Fase 5 (analista e arquiteto) |
 | **Data** | 2026-12-19 |
 | **Versão alvo** | 0.22.0 |
@@ -31,7 +31,7 @@ O escopo pedido (moldura, TELA-100, 101, 106 com os diálogos 119, 120, 121, 124
 - **Entra na 0023** a tela cuja gravação já existe no servidor e que tem desenho conferível (protótipo HTML em `prototipo-html/telas/` ou diálogo pequeno com quadros listados): moldura, TELA-100, 101, 106 (cinco das sete abas), 121, 123 e 132. O que falta é leitura (quatro RPCs de leitura) e duas gravações pequenas sem regra nova (assumir e classificar).
 - **Vai para a 0024** (proposta na seção 15) a tela que pede regra nova no banco (prioridade ajustada, escalonamento, edição e exclusão de nota, menção, propagação ao filho), leitura nova com decisão de produto em aberto (mudança recente no serviço, erro conhecido sugerido) ou que não tem protótipo HTML (TELA-112, 115, 124, 125 e 131): TELA-109, 112, 115, 119, 120, 124, 125, 131, as ações em lote e "Salvar visão" da fila, e as abas Aprovações e Histórico do incidente.
 
-Estimativa da 0023, para conferência do portão: moldura e guarda, meio dia; leituras (migração, `lib/dados`, casos de uso, ensaio), um dia; TELA-100 e TELA-101, um dia; TELA-106 com os diálogos, um dia e meio; e2e e documentação, meio dia. Soma quatro dias e meio, acima do teto de três a quatro dias pedido para a leva. Fica assim porque a fila e o detalhe dependem das mesmas leituras e separar os dois dobraria a moldura, o falso e o ensaio. Se o portão exigir o teto, o corte é a TELA-100 (meio dia): sai para a 0024 e `/atendimento` redireciona para `filas.do-meu-grupo` até ela chegar, sem mudar mais nada nesta spec.
+Estimativa da 0023, para conferência do portão: moldura e guarda, meio dia; leituras (migração, `lib/dados`, casos de uso, ensaio), um dia; TELA-100 e TELA-101, um dia; TELA-106 com os diálogos, um dia e meio; e2e e documentação, meio dia. Soma quatro dias e meio, acima do teto de três a quatro dias pedido para a leva, porque a fila e o detalhe dependem das mesmas leituras e separar os dois dobraria a moldura, o falso e o ensaio. Estimativa aceita, sem cortar a TELA-100 (decidido pelo orquestrador em 2026-12-19, por delegação do PO).
 
 ## 2. O que já existe e não se repete
 
@@ -55,7 +55,7 @@ Estimativa da 0023, para conferência do portão: moldura e guarda, meio dia; le
 
 ## 4. Requisitos funcionais
 
-Prefixo desta spec: `RF-Q` e `CT-Q` (as letras F, A, B, N, S, I, C, L, P, K, U, V, W, X, T, Y, Z, E, G, D, H e J estão em uso nas specs 0001 a 0022; R fica livre para a 0024, mas colide com os nomes `R0021-nn` dos pareceres e com os ataques `R`, `S` e `T` do ensaio, por isso a 0024 usa `M`).
+Prefixo desta spec: `RF-Q` e `CT-Q` (as letras F, A, B, N, S, I, C, L, P, K, U, V, W, X, T, Y, Z, E, G, D, H e J estão em uso nas specs 0001 a 0022; R fica livre para a 0024, mas colide com os nomes `R0021-nn` dos pareceres e com os ataques `R`, `S` e `T` do ensaio, por isso a 0024 usa `M`). A letra Q fica com a 0023 (decidido pelo orquestrador em 2026-12-19, por delegação do PO); se outra spec já a tiver tomado, quem troca é a outra.
 
 ### Moldura e guarda
 
@@ -95,8 +95,8 @@ Prefixo desta spec: `RF-Q` e `CT-Q` (as letras F, A, B, N, S, I, C, L, P, K, U, 
 - **RF-Q19** "Mover para": lista só os destinos válidos para a pessoa naquele estado (`destinosPossiveis` filtrado por `decidirTransicao` com os sinais de `contexto_de_acao` e sem os dados que o diálogo pede), cada um com o motivo quando desabilitado. Destino que pede dado abre o diálogo antes de gravar: `em_espera` (TELA-132 espera), `resolvido` (TELA-132 resolução), `cancelado` (TELA-121), `em_atendimento` vindo de `resolvido` (reabertura, diálogo de motivo no padrão da TELA-132, divergência 10). Os demais gravam direto por `mudarEstado`.
 - **RF-Q20** Editor de nota (RF-180, RF-181, RN-350, RN-352): abre em "Nota privada"; as abas "Nota privada" e "Resposta ao solicitante" trocam fundo, borda (tracejada na privada), ícone, aviso de quem vai ler e o texto do botão ("Salvar nota privada" ou "Enviar resposta para Carla Mendes e 1 pessoa em cópia"); a escolha nunca muda sozinha; o rascunho de cada destino fica só em memória da página (divergência 8); `Ctrl` + `Enter` envia; "Resposta ao solicitante" desabilitada, com o motivo, em incidente encerrado (RN-011). A nota pública que cita artigo que o solicitante não abriria volta com a mensagem do domínio (spec 0010, RF-K13). Erro ao salvar mantém o texto e oferece tentar de novo.
 - **RF-Q21** Diálogos (no padrão do diálogo da spec 0021, fora do `<form>` da tela, foco preso e devolvido, `aria-modal`, largura `modal/largura-media`; folha inferior abaixo de 768 px):
-  - **TELA-132 espera**: os cinco motivos ativos de `motivos_espera`, cada um dizendo se pausa o SLA (`pausa_sla`); "Outro" pede texto (mínimo 10 caracteres), gravado como nota privada na mesma transação ("Motivo da espera: ..."); a faixa diz quanto falta e se o relógio para; pergunta opcional ao solicitante, gravada em seguida como nota pública por `adicionarNota` (divergência 11).
-  - **TELA-132 resolução**: código de resolução ativo do tipo (sem `duplicado` e `resolvido_pela_origem`), categoria (só quando o incidente não tem, gravada antes por `classificarRegistro`, divergência 12) e solução (20 a 5.000 caracteres, com contador), que vai como resposta ao solicitante; tarefa aberta bloqueia, nomeia a ITASK e oferece "Abrir a ITASK..." (RN-160, RN-162).
+  - **TELA-132 espera**: os cinco motivos ativos de `motivos_espera`, cada um dizendo se pausa o SLA (`pausa_sla`); "Outro" pede texto (mínimo 10 caracteres), gravado como nota privada na mesma transação ("Motivo da espera: ..."); a faixa diz quanto falta e se o relógio para; pergunta opcional ao solicitante, gravada em seguida como nota pública por `adicionarNota`, com a resposta parcial se ela falhar (divergência 11).
+  - **TELA-132 resolução**: código de resolução ativo do tipo (sem `duplicado` e `resolvido_pela_origem`), categoria (só quando o incidente não tem, gravada antes por `classificarRegistro`, com a resposta parcial se a resolução falhar, divergência 12) e solução (20 a 5.000 caracteres, com contador), que vai como resposta ao solicitante; tarefa aberta bloqueia, nomeia a ITASK e oferece "Abrir a ITASK..." (RN-160, RN-162).
   - **TELA-121 cancelar**: motivo da lista fechada de `motivos_cancelamento` ativos do tipo e observação opcional (até 1.000); avisa que o solicitante recebe o motivo e que o SLA para; erro diz que nada foi alterado e mantém o que foi digitado.
   - **Atribuir**: grupo (ativos) e responsável opcional (membros ativos do grupo escolhido, lidos de `membros_grupo`), motivo obrigatório quando o grupo muda (RN-008); quando a pessoa deixa de ver o registro (`visivel` falso), a página volta para a fila com a mensagem "INC... foi para <grupo>." (divergência 13, sem quadro próprio).
   - **TELA-123 nova tarefa**: título, descrição, grupo, responsável opcional; o texto diz que a tarefa não altera o modelo; erro junto do campo ("Escolha o grupo que vai fazer a tarefa."). Sem o campo "Posição" (divergência 14).
@@ -215,21 +215,21 @@ Provas novas em `qa/banco/provar-regressao.sh` (a forma fixa das linhas que elas
 
 ## 8. Regras de negócio e divergências
 
-1. **"Sem permissão" do detalhe e do assumir vira 404.** O quadro "sem permissão" da TELA-106 (`48:12521`) diz que o registro é de outro grupo e a quem pedir acesso; o da TELA-115 diz o grupo. Isso confirma que o registro existe para quem não o vê, contra SD-010, RF-083 (404 na chamada direta) e `naoEncontrado()`. Nesta spec: quem não vê o registro recebe o 404 do console; o estado "sem permissão" fica só para quem vê o registro e não pode agir (ações desabilitadas com o motivo). Proposta P-349 (a numerar); parecer da Designer pedido.
-2. **Barra superior sem busca, sem sino e sem "Novo incidente".** Os três levam a telas da 0024 ou de outra spec (TELA-112, 113 e 114). Mostrar o controle sem destino quebra H5; a moldura cresce a cada leva, como a da administração. Proposta P-350 (a numerar).
-3. **`/` leva o atendente ao console.** RN-041 manda o agente para "Painéis (fila do grupo)" e a RN-765 põe o painel do agente (`/paineis/meu-trabalho`, TELA-252) como padrão de "Painéis"; essa rota ainda não tem tela. SD-055 dá `/atendimento` à TELA-100 como ponto de entrada do console (P-051). Até a página inicial escolhida (RF-424) e os painéis, `/` leva quem tem papel de atendimento a `/atendimento`. Proposta P-351 (a numerar).
-4. **Páginas "em construção" para os tipos sem tela** (e "Aprovações pendentes" sem link). Mesmo caminho da P-187 da spec 0015. Proposta P-352 (a numerar).
+1. **"Sem permissão" do detalhe e do assumir vira 404.** O quadro "sem permissão" da TELA-106 (`48:12521`) diz que o registro é de outro grupo e a quem pedir acesso; o da TELA-115 diz o grupo. Isso confirma que o registro existe para quem não o vê, contra SD-010, RF-083 (404 na chamada direta) e `naoEncontrado()`. Nesta spec: quem não vê o registro recebe o 404 do console; o estado "sem permissão" fica só para quem vê o registro e não pode agir (ações desabilitadas com o motivo). P-349 (decidido pelo orquestrador em 2026-12-19, por delegação do PO): é desvio do design, e a Designer revisa o quadro depois (PEND-372, proposta).
+2. **Barra superior sem busca, sem sino e sem "Novo incidente".** Os três levam a telas da 0024 ou de outra spec (TELA-112, 113 e 114). Mostrar o controle sem destino quebra H5; a moldura cresce a cada leva, como a da administração. P-350.
+3. **`/` leva o atendente ao console.** RN-041 manda o agente para "Painéis (fila do grupo)" e a RN-765 põe o painel do agente (`/paineis/meu-trabalho`, TELA-252) como padrão de "Painéis"; essa rota ainda não tem tela. SD-055 dá `/atendimento` à TELA-100 como ponto de entrada do console (P-051). Até a página inicial escolhida (RF-424) e os painéis, `/` leva quem tem papel de atendimento a `/atendimento`. P-351 (decidido pelo orquestrador em 2026-12-19, por delegação do PO): vale até existir a página inicial escolhida (RF-424).
+4. **Páginas "em construção" para os tipos sem tela** (e "Aprovações pendentes" sem link). Mesmo caminho da P-187 da spec 0015. P-352.
 5. **Número em maiúsculas pela página, não pelo proxy.** SD-028 pede o 308 no `proxy.ts` para todo segmento com número. Nesta spec a página de detalhe e o resolvedor fazem o `permanentRedirect` (conferido em `node_modules/next/dist/docs/app/api-reference/functions/permanentRedirect.md`, Next 16.5.0); o proxy fica como pendência proposta, para não mexer no `matcher` nem na reescrita de `/administracao` nesta leva.
 6. **Sem `loading.tsx` acima da guarda e do 404.** AGENTS.md registra que `notFound()` numa página sob `loading.tsx` sai com status 200; o mesmo vale para `forbidden()` (a verificar no e2e, CT-Q15). O esqueleto vem de `Suspense` dentro da página, depois da guarda e da leitura que decide o 404; o e2e confere o status 403 e 404 e o corpo.
 7. **Fila sem seleção.** A coluna de seleção e a barra de lote saem junto com as ações em lote (0024). "Atribuir a mim" de várias linhas também; uma por vez pelo detalhe.
-8. **Rascunho só em memória.** O design guarda o rascunho por destino; guardar texto de nota privada em `localStorage` ou `sessionStorage` deixaria o conteúdo no navegador depois de sair (RF-182). Nesta spec o rascunho vive no estado da página e some ao recarregar. Proposta P-353 (a numerar).
+8. **Rascunho só em memória.** O design guarda o rascunho por destino; guardar texto de nota privada em `localStorage` ou `sessionStorage` deixaria o conteúdo no navegador depois de sair (RF-182). Nesta spec o rascunho vive no estado da página e some ao recarregar (decidido pelo orquestrador em 2026-12-19, por delegação do PO). Não há gravação intermediária: ao sair com texto não enviado, a página avisa pelo `beforeunload` do navegador (sem texto próprio, que os navegadores ignoram). P-353.
 9. **Nota em texto simples.** O RF-180 pede formatação básica sanitizada no servidor. O renderizador de Markdown com escape completo existe para artigos (`lib/dominio/conhecimento/markdown.ts`), mas a nota de integração e de e-mail já é texto; aplicar Markdown às notas muda o que o solicitante lê no portal e no e-mail. Nesta spec: texto simples com escape e quebras de linha. Pendência proposta.
 10. **Reabertura com diálogo de motivo sem quadro.** `resolvido` para `em_atendimento` exige nota (RF-N03). Sem quadro próprio, o diálogo segue o da espera (TELA-132), com o campo de motivo (mínimo 10) e o botão "Reabrir".
-11. **Espera "Outro" e pergunta ao solicitante.** `mudar_estado_registro` grava uma nota só. O texto do "Outro" vai como nota privada na transação da espera; a pergunta ao solicitante, quando preenchida, sai em seguida por `adicionarNota`. Se a segunda falhar, a faixa diz "O incidente está em espera, mas a pergunta não foi enviada." e mantém o texto. Atomicidade fica como pendência proposta.
-12. **Categoria na resolução em dois passos.** `resolver_incidente` não recebe categoria e exige categoria preenchida (RN-155). O diálogo grava a categoria por `classificar_registro` e resolve com a versão nova; se a resolução falhar, a categoria fica gravada (inofensivo) e o diálogo mostra o erro com o que foi digitado.
+11. **Espera "Outro" e pergunta ao solicitante.** `mudar_estado_registro` grava uma nota só. O texto do "Outro" vai como nota privada na transação da espera; a pergunta ao solicitante, quando preenchida, sai em seguida por `adicionarNota`. Aceito como divergência (decidido pelo orquestrador em 2026-12-19, por delegação do PO), com duas garantias: o estado intermediário é válido (incidente em espera, com o motivo gravado, sem pergunta; nada fica pela metade numa gravação) e, se a segunda gravação falhar, a resposta é parcial como o "Salvar alterações" da spec 0021: a faixa diz o que foi gravado e o que não foi ("O incidente está em espera. A pergunta ao solicitante não foi enviada; o texto continua abaixo para enviar de novo."), o diálogo fecha a parte gravada e o editor recebe a pergunta como resposta ao solicitante, sem perder o texto. A atomicidade fica como PEND-367 (CT-Q17).
+12. **Categoria na resolução em dois passos.** `resolver_incidente` não recebe categoria e exige categoria preenchida (RN-155). O diálogo grava a categoria por `classificar_registro` e resolve com a versão nova; aceito como divergência (decidido pelo orquestrador em 2026-12-19, por delegação do PO). O estado intermediário é válido (incidente classificado e ainda aberto; categoria é campo comum de edição) e, se a resolução falhar, a resposta é parcial: a faixa diz "A categoria foi gravada. O incidente não foi resolvido: <motivo>.", o diálogo continua aberto com o código e a solução digitados e a versão relida, pronto para tentar de novo (CT-Q17).
 13. **Atribuir sem quadro próprio.** O diálogo de atribuição não foi desenhado (a TELA-101 só cita "Atribuir a alguém" na barra de lote). Usa os campos e o padrão de erro da TELA-123.
 14. **Tarefa avulsa sem posição.** `criar_tarefa_filha` não tem posição; a ITASK nasce paralela. O campo "Posição" do quadro sai. Pendência proposta.
-15. **"Em risco" do filtro pela marca do tique.** Filtrar em SQL por "75% da meta em minutos úteis" pede `privado.minutos_uteis_entre`, revogada da sessão. As leituras são `security invoker` (a RLS decide as linhas) e não ganham grant em `privado`: o filtro e as contagens usam `ultimo_alerta_percentual >= 75`, gravado pelo tique, e a tela calcula o texto na hora pela porta TypeScript. Entre dois tiques, a linha pode aparecer "em risco" no texto e não no filtro. Definição sem marco de 75% nunca entra no filtro (a verificar com a administração do SLA; pendência proposta). Proposta P-354 (a numerar).
+15. **"Em risco" do filtro pela marca do tique.** Filtrar em SQL por "75% da meta em minutos úteis" pede `privado.minutos_uteis_entre`, revogada da sessão. As leituras são `security invoker` (a RLS decide as linhas) e não ganham grant em `privado`: o filtro e as contagens usam `ultimo_alerta_percentual >= 75`, gravado pelo tique, e a tela calcula o texto na hora pela porta TypeScript. Entre dois tiques, a linha pode aparecer "em risco" no texto e não no filtro. O atraso é declarado na tela: a ficha do filtro "SLA em risco" e o bloco "SLA em risco" da TELA-100 trazem a nota "Atualizado a cada passada do agendador; pode levar alguns minutos para aparecer." (texto em `lib/dominio/atendimento/`, sem número fixo de minutos, porque o intervalo do tique é configuração). Definição sem marco de 75% nunca entra no filtro (PEND-369). P-354 (decidido pelo orquestrador em 2026-12-19, por delegação do PO).
 16. **"Minhas tarefas" com rota própria.** SD-055 não tem `/filas/minhas-tarefas` nem "Sem responsável". A primeira ganha rota (RF-171); a segunda é a fila do grupo com `?responsavel=nenhum`. O SD-055 é atualizado na implementação.
 17. **Mapa de telas, seção 2.1.** A divergência da TELA-100 já foi resolvida no SD-055 (P-051); o texto do mapa está desatualizado. Esta spec não edita `docs/11-design`: pendência proposta para a Designer.
 18. **Prioridade só leitura.** Impacto, urgência e o ajuste da prioridade ficam só leitura até a 0024 (RF-221, RF-230).
@@ -276,6 +276,8 @@ Provas novas em `qa/banco/provar-regressao.sh` (a forma fixa das linhas que elas
 | CT-Q11 | e2e TELA-101: ordem padrão, filtros por URL e fichas, ordenação com `aria-sort`, "Carregar mais 50", sem resultados, erro, fora do grupo, cartões a 360 px sem rolagem lateral | e2e | `tests/e2e/atendimento.e2e.mjs` |
 | CT-Q12 | e2e TELA-106: abas, linha do tempo com os cinco sinais, editor nos dois destinos (texto mantido na troca), `Ctrl` + `Enter`, assumir (e "Já assumido por"), atribuir, classificar | e2e | `tests/e2e/atendimento.e2e.mjs` |
 | CT-Q13 | e2e diálogos: espera (Outro com texto, pergunta), resolução bloqueada e preenchida (com e sem categoria), cancelar com erro mantendo o texto, nova tarefa com erro do grupo, reabrir; foco preso e devolvido | e2e | `tests/e2e/atendimento.e2e.mjs` |
+| CT-Q17 | e2e e unitário das respostas parciais: o falso faz a segunda gravação falhar (`falharLeitura` ganha o par `falharGravacao(nome)`); na espera, o incidente fica em espera com o motivo, a faixa diz que a pergunta não saiu e o texto vai ao editor como resposta; na resolução, a categoria fica gravada, o incidente continua aberto, a faixa diz as duas coisas e o diálogo mantém código e solução com a versão nova; o caso de uso devolve `{gravado, faltou}` e nunca sucesso total nem erro total nesses casos | e2e e unitário | `tests/e2e/atendimento.e2e.mjs`, `tests/unit/atendimento-casos-de-uso.test.ts` |
+| CT-Q18 | e2e da nota do atraso: a ficha "SLA em risco" e o bloco da TELA-100 mostram o aviso do tique | e2e | `tests/e2e/atendimento.e2e.mjs` |
 | CT-Q14 | e2e conflito de versão: a faixa com o autor e a hora, o texto mantido | e2e | `tests/e2e/atendimento.e2e.mjs` |
 | CT-Q15 | e2e status e corpo: 403 da solicitante nas rotas do console, 404 do registro invisível e do número inexistente, 308 das minúsculas e do resolvedor (`maxRedirects: 0`) | e2e | `tests/e2e/atendimento.e2e.mjs` |
 | CT-Q16 | Banco: ATD01 a ATD10 (com a ATD02b) e as Provas 101 a 106 | Ensaio | `qa/banco/atendimento.sql`, `qa/banco/provar-regressao.sh` |
@@ -288,7 +290,7 @@ Módulo novo `tests/e2e/atendimento-falso.mjs`, importado por `tests/e2e/supabas
 - Registros: o INC0004512 (P2, versão 6, com nota pública, nota privada, uma nota excluída, eventos de estado e de atribuição, a ITASK0000733 aberta e uma pessoa em cópia), o INC0004514, o INC0004527 sem responsável, o RITM0001311, a SCTASK0002047 e mais de 130 registros gerados para a paginação.
 - RPCs com o formato dos esquemas de `lib/dados/atendimento.ts`: as quatro leituras (com cursor e total), `assumir_registro` (com a corrida: a segunda chamada devolve `ja_assumido`), `classificar_registro` e as gravações da spec 0004 que as telas chamam (`mudar_estado_registro`, `resolver_incidente`, `cancelar_registro`, `atribuir_registro`, `criar_tarefa_filha`, `adicionar_nota`), com `40001` pela versão.
 - Tabelas de referência pela Data API: `motivos_espera`, `codigos_resolucao`, `motivos_cancelamento`, `categorias_registro`, `servicos`, `grupos`, `membros_grupo`, `calendarios`, `horarios_expediente`, `feriados`.
-- Auxiliares JS: `mudarPorOutraSessao(numero)` (sobe a versão com o evento de Juliana, para o conflito) e `falharLeitura(nome)` (bloco com erro da TELA-100 e erro da fila).
+- Auxiliares JS: `mudarPorOutraSessao(numero)` (sobe a versão com o evento de Juliana, para o conflito), `falharLeitura(nome)` (bloco com erro da TELA-100 e erro da fila) e `falharGravacao(nome)` (a próxima chamada da RPC falha, para as respostas parciais do CT-Q17).
 
 ## 12. Impacto na documentação e no release
 
@@ -301,13 +303,19 @@ Módulo novo `tests/e2e/atendimento-falso.mjs`, importado por `tests/e2e/supabas
 
 A preencher na implementação: números de testes unitários, cobertura de `lib/dominio/atendimento/`, e2e, verificações do ensaio do banco (ATD), provas de regressão (101 a 106), o tempo da fila com mil registros (ATD10) e a tabela "Prova das barreiras" (cada barreira da seção 9 sabotada e restaurada). Nenhum número é escrito antes de medido.
 
-## 14. Questões em aberto
+## 14. Questões decididas
 
-1. A Designer aceita o 404 no lugar do estado "sem permissão" da TELA-106 e da TELA-115 para quem não vê o registro (divergência 1)?
-2. A sugestão de mudança recente (TELA-125, 0024) mostra só a CHG que a pessoa vê (leitura `security invoker`, RLS de `tarefas`) ou o número e o título de qualquer CHG fechada no serviço, por função `security definer` estreita? A primeira não sugere a mudança de outro grupo, que é o caso comum; a segunda mostra número e título a quem não lê a CHG.
-3. O Product Owner aceita `/` levar o atendente a `/atendimento` até a página inicial escolhida (divergência 3), no lugar de `/paineis/meu-trabalho` (TELA-252) da RN-765?
-4. O "em risco" do filtro pela marca do tique (divergência 15) é aceitável, ou o produto prefere uma leitura `security definer` que calcule os minutos úteis no banco, com a visibilidade repetida linha a linha (como `tarefas_internas`)?
-5. A formatação básica da nota (RF-180) entra com a 0024, junto com a edição de nota, aplicada também ao portal e ao e-mail?
+Todas as questões abertas da proposta foram decididas pelo orquestrador em 2026-12-19, por delegação do PO:
+
+1. Quem não vê o registro recebe 404 (SD-010, RF-083), também na TELA-106 e na TELA-115. É desvio do design; a Designer revisa os quadros "sem permissão" depois (PEND-372, proposta; divergência 1, P-349).
+2. Na TELA-125 (0024), a mudança recente só aparece se a pessoa enxerga a CHG (leitura `security invoker`, RLS de `tarefas`). Nenhuma função `security definer` mostra CHG que a pessoa não lê.
+3. `/` leva o atendente a `/atendimento` até existir a página inicial escolhida (RF-424; divergência 3, P-351).
+4. "Em risco" no filtro e nas contagens pela marca do tique, com o atraso declarado na tela e nesta spec (divergência 15, P-354, CT-Q18).
+5. A formatação da nota (RF-180) fica para a 0024 e vale também para o portal e o e-mail (divergência 9, PEND-366).
+6. As gravações em dois passos (espera com pergunta; categoria e resolução) e o rascunho só em memória são aceitos como divergências, desde que cada estado intermediário seja válido e a tela diga o que gravou quando a segunda gravação falha (divergências 8, 11 e 12, CT-Q17).
+7. A atualização do SD-055 e da seção 2.1 do mapa de telas fica como pendência; o orquestrador registra no controle (PEND-370).
+
+A estimativa de quatro dias e meio foi aceita sem cortar a TELA-100, e a letra Q fica com esta spec.
 
 ## 15. Divisão: o que fica para a spec 0024 (proposta)
 
@@ -342,23 +350,24 @@ A preencher.
 
 ## Premissas e pendências propostas
 
-Números a confirmar pelo controle (os próximos livres em 2026-12-19 são P-349 e PEND-365).
+P-349 a P-354 e PEND-365 a PEND-371 estão reservados para esta spec (decidido pelo orquestrador em 2026-12-19, por delegação do PO); o controle os registra. A PEND-372 é proposta nova, a numerar pelo controle.
 
 | Proposta | Texto |
 | --- | --- |
-| P-349 (a numerar) | Quem não vê o registro recebe 404 no console, também onde o design desenha "sem permissão"; o estado "sem permissão" é só de quem vê e não pode agir (divergência 1). |
-| P-350 (a numerar) | A moldura do console mostra só o que existe na leva; busca, sino e "Novo incidente" entram com as telas deles (divergência 2). |
-| P-351 (a numerar) | `/` leva quem tem papel de atendimento a `/atendimento` até a página inicial escolhida (divergência 3). |
-| P-352 (a numerar) | Detalhes sem tela respondem com "Esta página chega na próxima versão." e o resumo do registro (divergência 4). |
-| P-353 (a numerar) | O rascunho do editor de nota fica só em memória da página (divergência 8). |
-| P-354 (a numerar) | "Em risco" no filtro e nas contagens pela marca do tique; o texto da tela pela porta TypeScript (divergência 15). |
-| PEND-365 (a numerar) | SD-028 no `proxy.ts` (308 de todo segmento com número em minúsculas); nesta leva só a página e o resolvedor fazem. |
-| PEND-366 (a numerar) | Formatação básica da nota (RF-180), com o efeito no portal e no e-mail. |
-| PEND-367 (a numerar) | Espera com "Outro" e pergunta ao solicitante numa transação só (divergência 11). |
-| PEND-368 (a numerar) | Posição da tarefa avulsa (RF-163, divergência 14). |
-| PEND-369 (a numerar) | "Em risco" para definição de SLA sem marco de 75% (divergência 15). |
-| PEND-370 (a numerar) | Seção 2.1 do mapa de telas desatualizada pela P-051 (divergência 17), para a Designer. |
-| PEND-371 (a numerar) | "Por que esta definição" com a ordem de desempate (RF-225): a definição não guarda a ordem nem o grupo que o quadro cita. |
+| P-349 | Quem não vê o registro recebe 404 no console, também onde o design desenha "sem permissão"; o estado "sem permissão" é só de quem vê e não pode agir (divergência 1). |
+| P-350 | A moldura do console mostra só o que existe na leva; busca, sino e "Novo incidente" entram com as telas deles (divergência 2). |
+| P-351 | `/` leva quem tem papel de atendimento a `/atendimento` até a página inicial escolhida (divergência 3). |
+| P-352 | Detalhes sem tela respondem com "Esta página chega na próxima versão." e o resumo do registro (divergência 4). |
+| P-353 | O rascunho do editor de nota fica só em memória da página (divergência 8). |
+| P-354 | "Em risco" no filtro e nas contagens pela marca do tique; o texto da tela pela porta TypeScript (divergência 15). |
+| PEND-365 | SD-028 no `proxy.ts` (308 de todo segmento com número em minúsculas); nesta leva só a página e o resolvedor fazem. |
+| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. |
+| PEND-367 | Espera com "Outro" e pergunta ao solicitante numa transação só (divergência 11). |
+| PEND-368 | Posição da tarefa avulsa (RF-163, divergência 14). |
+| PEND-369 | "Em risco" para definição de SLA sem marco de 75% (divergência 15). |
+| PEND-370 | SD-055 (`/filas/minhas-tarefas`, `?responsavel=nenhum`, `/filas` redireciona) e seção 2.1 do mapa de telas desatualizada pela P-051 (divergências 16 e 17); o orquestrador registra no controle. |
+| PEND-371 | "Por que esta definição" com a ordem de desempate (RF-225): a definição não guarda a ordem nem o grupo que o quadro cita. |
+| PEND-372 (proposta, a numerar) | Revisão pela Designer dos quadros "sem permissão" da TELA-106 (`48:12521`) e da TELA-115, que o console troca pelo 404 (divergência 1, P-349). |
 | PEND-091 e PEND-128 | Continuam abertas: o grupo pelo serviço é da TELA-112 (0024); o link do registro em e-mails e webhooks pode passar a usar `/registros/<numero>` (RF-Q06) já nesta leva, decisão do controle. |
 
 ## Rastreabilidade proposta
