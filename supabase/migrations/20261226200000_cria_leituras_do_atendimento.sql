@@ -186,7 +186,7 @@ begin
       left join lateral (
         select jsonb_build_object(
                  'estado', rs.estado, 'prazo_em', rs.prazo_em, 'pausado_desde', rs.pausado_desde,
-                 'iniciado_em', rs.iniciado_em, 'consumido_minutos', rs.consumido_minutos,
+                 'iniciado_em', rs.iniciado_em, 'concluido_em', rs.concluido_em, 'consumido_minutos', rs.consumido_minutos,
                  'meta_minutos', rs.meta_minutos, 'ultimo_alerta_percentual', rs.ultimo_alerta_percentual,
                  'calendario_id', d.calendario_id, 'metrica', d.metrica) as relogio,
                case when rs.estado = 'em_curso' then rs.prazo_em end as prazo_em_curso,
@@ -374,7 +374,7 @@ begin
 
   if not privado.pode_ler_interno(v_id) then
     return jsonb_build_object('pode_ler_interno', false, 'id', t.id, 'numero', t.numero, 'tipo', t.tipo,
-                              'titulo', t.titulo, 'estado', t.estado, 'eh_solicitante', t.solicitante_id = v_uid);
+                              'titulo', t.titulo, 'estado', t.estado, 'eh_solicitante', coalesce(t.solicitante_id = v_uid, false));
   end if;
 
   select jsonb_build_object(
@@ -395,7 +395,7 @@ begin
     'criado_em', t.criado_em, 'atualizado_em', t.atualizado_em, 'resolvido_em', t.resolvido_em, 'fechado_em', t.fechado_em,
     'incidente_grave', coalesce((select i.incidente_grave from public.incidentes i where i.id = t.id), false),
     'codigo_resolucao', (select i.codigo_resolucao from public.incidentes i where i.id = t.id),
-    'eh_solicitante', t.solicitante_id = v_uid,
+    'eh_solicitante', coalesce(t.solicitante_id = v_uid, false),
     'pode_atender', privado.pode_atender_tarefa(t.id),
     'pode_assumir', privado.pode_atender_tarefa(t.id) and t.responsavel_id is null and t.grupo_atribuido_id is not null
                     and privado.pessoa_no_grupo(t.grupo_atribuido_id, v_uid)
