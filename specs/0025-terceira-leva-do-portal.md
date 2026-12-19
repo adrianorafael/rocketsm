@@ -1,0 +1,374 @@
+# Spec: Terceira leva do portal do solicitante
+
+| | |
+| --- | --- |
+| **Spec** | `0025-terceira-leva-do-portal` |
+| **Status** | proposta, aguardando aprovação (R3). Nenhum código de produção antes do portão |
+| **Autor** | squad da Fase 5 (analista e arquiteto) |
+| **Data** | 2026-12-19 |
+| **Versão alvo** | a definir pelo orquestrador no merge (proposta: 0.22.0; as specs 0023 e 0024 podem tomar a versão antes) |
+| **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7. Nenhuma dependência nova |
+| **Nível de segurança** | N3 (P-001) |
+| **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
+
+Identificadores: os requisitos desta spec são **RF-Q** e os casos **CT-Q**. Conferido com `git grep` em 2026-12-19: as letras usadas nas specs 0001 a 0022 são A, B, C, D, E, G, H, I, J, K, L, N, P, S, T, U, V, W, X, Y e Z (e F, que o `AGENTS.md` atribui à spec 0001); M, O, Q e R estão livres. A reserva da spec 0023 não está neste worktree: **a verificar** pelo orquestrador antes do merge (se a 0023 tiver tomado Q, troca-se a letra aqui). Pendências, premissas, ADR, carimbo das migrações, provas de regressão, prefixo do ensaio e prefixo de UUID das fixtures ficam "a numerar".
+
+---
+
+## 1. Objetivo
+
+Terceira spec de telas do portal, no modelo das specs 0015 e 0018 e na moldura que elas montaram (`app/(publico)/portais/[portal]/layout.tsx`, `sessaoDoPortal`). Fecha a maior parte da PEND-129 e da PEND-194 no lado do solicitante:
+
+1. **TELA-012** Busca no portal (serviços e artigos, ir direto pelo número).
+2. **TELA-019** Relatar um problema (cria INC pelo portal, com artigos sugeridos e "Relatar de novo").
+3. **TELA-020** e **TELA-021** Base de conhecimento do portal (lista e artigo), com o HTML só por `lib/dominio/conhecimento/markdown.ts`.
+4. **TELA-037** Incidente na visão do solicitante, no lugar do aviso provisório de Minhas solicitações para números INC: conversa pública, prazo (RF-228), confirmar ou recusar a solução, cancelar e relatar de novo.
+5. **TELA-038** Cancelar o pedido inteiro, diálogo sobre a TELA-018, com a prévia item a item, o resultado parcial e o erro.
+6. O que falta dos padrões **TELA-030** (estados vazios), **TELA-035** (indicadores de carregamento) e **TELA-036** (faixa de modo demonstração) nas telas do portal.
+7. Entradas na moldura: busca e "Conhecimento" no cabeçalho, "Relatar um problema" no início (desvio 2 da spec 0015).
+
+Princípio, o mesmo das specs 0015 e 0018: **a tela é casca, a regra está no servidor**. Toda página começa por `sessaoDoPortal` (que chama `exigirSessao`); toda gravação passa por Server Action fina, caso de uso e `lib/dados`; o banco confere de novo tudo o que decide segurança, porque a Data API aceita chamada direta.
+
+### Por que este recorte
+
+As cinco telas dependem de leituras que a RLS de hoje não dá ao solicitante (seção 6.1): sem elas, a TELA-037 seria uma lista de notas sem autor e sem prazo, a TELA-038 não saberia dizer "Será cancelado" e a TELA-012 só acharia artigos. A spec inclui essas leituras (quatro migrações novas, só funções novas, compatíveis com a versão anterior, R10) e deixa de fora o que exige tabela nova ou decisão de produto (seção 3).
+
+## 2. O que já existe e não se repete
+
+- Moldura, sessão, CSP com nonce, foco no `h1`, esqueleto com atraso de 300 ms, `EstadoVazio`, `Faixa`, `Botao`, `Migalhas`, `EtiquetaEstado` (specs 0015 e 0018).
+- Base de conhecimento (spec 0010): `public.ler_artigo_do_portal`, `public.buscar_artigos`, `public.sugerir_artigos`, `public.categorias_do_portal`, os casos de uso de `lib/casos-de-uso/conhecimento/leitura.ts` (que já devolvem `corpoHtml` e os campos do erro conhecido por `renderizarMarkdown`) e as Server Actions `lerArtigoDoPortal`, `buscarNoPortal`, `sugerirArtigos` e `categoriasDoPortal` de `app/_acoes/conhecimento.ts`.
+- Ações do solicitante sobre o incidente (spec 0004): `public.responder_solucao_incidente` e `public.cancelar_meu_incidente` (as duas `security definer`, com a conferência do solicitante), `public.adicionar_nota` (nota pública pela RLS) e as Server Actions `responderSolucao`, `cancelarMeuIncidente` e `adicionarNota` de `app/_acoes/registros.ts`, todas com `exigirSessao`.
+- Cancelamento do pedido (spec 0007): `public.cancelar_minha_requisicao` (cancela o que o solicitante ainda cancela sozinho por `privado.solicitante_cancela_item` e deixa "Pedido de cancelamento" como nota pública nos demais, numa transação) e a Server Action `cancelarRequisicao`.
+- Leituras do portal em `lib/dados/portal.ts` (lista, detalhe da REQ filtrado por portal e pessoa, spec 0018, achado 8).
+- O caminho de inserção do INC pelo portal na política `tarefas_insert` (REV-010) e o gatilho `privado.antes_inserir_tarefa` (número e prioridade pela matriz).
+
+## 3. Fora de escopo (recortado, com pendência proposta)
+
+- **Anexos no relato** (RF-018): esperam o antivírus (ADR 0022), como no catálogo. A área de anexos não aparece. Pendência existente (spec 0007).
+- **Desvio por artigo** ("Isso resolveu meu problema", RN-727, RN-151): não há tabela que grave o desvio nem o painel que o leia (RN-745, fase 2 no painel). O botão não aparece; a sugestão aparece (PEND a numerar).
+- **Avisos do portal e "Me avisar quando resolver"** (RF-016, RN-176): não há tabela de avisos (PEND-122 continua).
+- **Avaliação do artigo** (RF-289): Fase 2.
+- **Visitante sem sessão** (TELA-011, RF-003, RF-017 para o anônimo): o portal exige sessão (spec 0015, divergência 2). O artigo público continua só para quem entrou (desvio 1).
+- **Palavras-chave e sinônimos do item** (RF-013): `itens_catalogo` não tem essas colunas. A busca de serviços procura em nome, descrição curta e descrição (desvio 2; PEND a numerar).
+- **Restante da TELA-018** (andamento, conversa e prazo de cada RITM, "Cancelar item", "Pedir cancelamento", "Não fui atendido", nome da outra pessoa beneficiária): continua com a PEND-194 e a PEND-195. A leitura da seção 6.1 foi desenhada para servir também ao RITM numa leva seguinte, sem mudar de forma.
+- **Detalhe do RITM** (número RITM em Minhas solicitações): continua com o aviso provisório da spec 0015.
+- **Sino, feed, menu do perfil com tema e "Sair"** no cabeçalho: as telas deles (TELA-023 a 026) não existem.
+- **Limite de 30 submissões por minuto (RN-772) no carrinho e nas notas**: esta spec aplica o limite no relato (RF-Q07), no banco. Levar o mesmo ao `submeter_carrinho` e às notas exige cópia de função ou caminho novo e fica pendente (PEND a numerar).
+- **Itens e artigos em destaque no início** (RF-016, RF-019): sem marca de destaque no modelo.
+
+## 4. Requisitos funcionais
+
+**Fonte dos textos (R4).** Os ids de quadro citados vêm de `docs/11-design/telas-portal-acesso-e-sistema.md`. O protótipo HTML só tem, destas telas, a TELA-018 e a TELA-038: os textos entre aspas da TELA-038 vêm dele; a pergunta da urgência vem da RN-301. Os textos entre aspas das TELA-012, 019, 020, 021 e 037 (e a confirmação do relato) são PROPOSTOS aqui, no tom do protótipo, e não foram conferidos no Figma: **texto proposto, quadro a verificar** pela Designer antes da implementação (desvio 7). Onde há id de quadro ao lado de um texto dessas telas, o id indica o estado desenhado, não a fonte do texto.
+
+### Moldura e entradas
+
+- **RF-Q01** Cabeçalho do portal (`components/portal/cabecalho-portal.tsx`): a área `busca-area` passa a ter o campo "Buscar no portal" (formulário GET para `portal.buscar`, campo `termo`, `type=search`, rótulo visível só ao leitor de tela, botão com o ícone e o nome "Buscar"); abaixo de 768 px o campo vai para a gaveta do menu. A navegação ganha "Conhecimento" (`portal.artigos`, `aria-current` em `/artigos` e `/artigos/...`). A tecla `/` fora de campo de texto leva o foco para a busca (TELA-010), por um Client Component pequeno, sem script inline.
+- **RF-Q02** Início do portal: volta a ação rápida "Relatar um problema" (`portal.relatar-problema`) ao lado de "Pedir um serviço", e o vazio da categoria passa a apontar para ela (desvio 15 da spec 0015).
+- **RF-Q03** TELA-036: com algum lote de demonstração `ativo`, toda página do portal mostra, acima do cabeçalho, a faixa fixa "Instalação com dados de demonstração", que não fecha e não cobre o foco (a faixa empurra o conteúdo; não é `position: fixed` sobre ele). A informação vem de `public.modo_demonstracao_ativo()` (seção 6.1), lida uma vez por requisição em `sessaoDoPortal`. Registro de demonstração (`tarefas.lote_demo_id` não nulo, coluna já legível) mostra o selo "Demonstração" na lista e no detalhe.
+
+### TELA-012 Busca
+
+- **RF-Q04** `/portais/[portal]/buscar?termo=...`: título "Resultados para "<termo>"" com o total abaixo ("12 resultados"), o termo no campo, abas "Tudo", "Serviços" e "Artigos" (links com `aria-current`, não `role=tab`: cada aba é uma URL, `&tipo=servicos` ou `&tipo=artigos`), cada resultado com o tipo em texto ("Serviço" ou "Artigo"), o nome como link (serviço vai a `portal.item`, artigo a `portal.artigo`) e a descrição curta ou o resumo. "Tudo" mostra até 10 por grupo com "Ver todos os serviços" e "Ver todos os artigos"; cada aba pagina de 10 em 10. O total é anunciado numa região `aria-live=polite` sempre montada. Termo com menos de 2 ou mais de 200 caracteres mostra a orientação no campo, sem consulta (RN-760).
+- **RF-Q05** Ir direto pelo número (RN-763): termo no formato de número legível (`REQ`, `RITM` ou `INC`, com ou sem zeros à esquerda, sem diferenciar maiúsculas) redireciona para `portal.solicitacao` quando a leitura devolve o registro como da pessoa (REQ deste portal de que é solicitante, INC de que é solicitante, RITM de que é solicitante ou beneficiária). Fora disso, a busca segue como texto e não revela a existência (RN-762). A normalização do número mora só no SQL (uma porta, sem fixture de paridade).
+- **RF-Q06** Estados: carregando (`loading.tsx` com o termo no título e cartões de esqueleto, quadros 38:1940 e 38:2006), vazio ("Nenhum resultado para "<termo>"", "Confira a grafia ou use outra palavra." e o botão "Relatar um problema", quadro 38:2080) e erro ("Não foi possível buscar agora" com "Tentar de novo", que refaz a mesma URL, quadro 38:2212).
+
+### TELA-019 Relatar um problema
+
+- **RF-Q07** `/portais/[portal]/relatar-problema`: título "Relatar um problema", campos "O que está acontecendo?" (título, obrigatório, 5 a 200 caracteres), "Descreva o problema" (obrigatório, 10 a 5.000 caracteres na tela; o banco aceita 20.000), "Serviço afetado" (opcional, seleção dos serviços ativos por nome, com "Não sei ou não está na lista") e a pergunta da urgência da RN-301, "Isso impede seu trabalho agora?", em grupo de opções (`fieldset` com `legend`): "Sim, estou parado" (`alta`), "Consigo trabalhar com dificuldade" (`media`), "Não atrapalha agora" (`baixa`), obrigatória e sem resposta marcada de início (RN-301; a heurística H2 cita "Quanto isso atrapalha o seu trabalho", e o texto do quadro 44:5514 fica a verificar). Botões "Enviar" e "Cancelar" (volta ao início do portal). O envio chama a Server Action `relatarProblema`, que recebe o slug do portal (nunca o id), resolve o portal por `lerMoldura` sob a RLS e chama `public.relatar_problema` (seção 6.1). O banco aplica o limite de 30 submissões por minuto por pessoa (RN-772, `54000`), que a tela mostra em faixa: "Muitas solicitações em pouco tempo. Aguarde um minuto." sem perder o que foi digitado (`onSubmit` com `startTransition`, armadilha do React 19).
+- **RF-Q08** Sugestões (RF-285, RN-726): a partir de 3 caracteres do título e depois de 400 ms sem digitar, a tela chama `sugerirArtigos` com o portal e o serviço escolhido e mostra até 5 artigos (título e resumo, link que abre o artigo na mesma aba e volta ao relato pelo histórico, com os campos preservados no `sessionStorage` da página, nunca em cookie nem URL). Em 1280 a lista fica na coluna da direita; abaixo de 768 px, logo abaixo do título. A lista é região `aria-live=polite` com o resumo "3 artigos podem ajudar" e nunca recebe o foco sozinha. Falha da sugestão não bloqueia o relato: a região some, o log registra.
+- **RF-Q09** Erro de validação (quadro 44:5769): faixa de resumo com a lista dos campos e o foco nela, e a mensagem em cada campo por `aria-describedby`. As mensagens do domínio vêm do esquema Zod do caso de uso, num módulo sem Zod para a parte que o cliente importa (armadilha do Zod 4 e da CSP).
+- **RF-Q10** Confirmação: estado da própria página (como a TELA-016 no carrinho), com o título "Recebemos o seu relato", o número do INC, "Primeira resposta prevista para <data e hora>" quando o banco devolve o prazo de resposta (no fuso da RF-Q22), e os botões "Acompanhar" (`portal.solicitacao` com o número) e "Voltar ao início". O foco vai ao título.
+- **RF-Q11** "Relatar de novo" (RN-171): a TELA-037 de um INC `fechado` leva a `/relatar-problema?de=<numero>`; a página lê o INC pela leitura da RF-Q16 e, se for da pessoa e estiver `fechado`, preenche o título com "Retorno de <numero>: <título>" (cortado em 200) e a descrição vazia, e envia `p_relacionado_numero`. O banco confere de novo e cria o vínculo `relacionado`. Número que não serve é ignorado sem mensagem (o formulário abre vazio).
+
+### TELA-020 e TELA-021 Base de conhecimento
+
+- **RF-Q12** `/portais/[portal]/artigos`: título "Base de conhecimento" com o total ("48 artigos"), campo de busca própria (GET, `termo`), filtro "Assunto" por `Selecao` (categorias de `categorias_do_portal`, com "Todos os assuntos"), e a lista com título (link), resumo, assunto, "Atualizado em <data>" e "<n> min de leitura", da leitura `public.listar_artigos_do_portal` (seção 6.1), 20 por página. Paginação numerada em 1280 e "Carregar mais" abaixo de 768 px (o mesmo componente decide pela largura em CSS; sem script, os dois são links com `pagina`). Estados: carregando, sem resultados ("Nenhum artigo encontrado" com "Relatar um problema") e erro.
+- **RF-Q13** `/portais/[portal]/artigos/[artigo]` (slug): coluna de leitura de 720 px, `h1` com o título, "Atualizado em <data>" e "<n> min de leitura" no topo, o corpo em HTML que vem SÓ de `corpoHtml` (e `sintomasHtml`, `causaHtml`, `contornoHtml` no erro conhecido, nas seções "Sintomas", "Causa" e "Como contornar"), injetado por um único componente `ConteudoDoArtigo` que recebe o tipo `ConteudoEmHtml` do caso de uso. Nenhuma página nem componente recebe `corpo` cru. Coluna lateral com "Não resolveu?" e o botão "Relatar um problema", e "Na mesma categoria" com até 5 artigos (`buscar_artigos` pela categoria, sem o próprio). Artigo arquivado mostra "Este artigo foi arquivado" (RN-729) com o link para a base; interno, rascunho, de outro portal ou inexistente: a página de não encontrado do portal (sob o `loading.tsx` do portal, com status 200 e `noindex`, desvio 5 da spec 0015).
+- **RF-Q14** Imagem do artigo e CSP: a CSP do portal só aceita imagem do próprio site e do Supabase (`img-src` em `lib/seguranca/csp.ts`). O renderizador ganha a opção `imagensExternas: 'link'`, usada pelas páginas do portal: imagem `https` de outro domínio sai como link de texto "Imagem: <alt>" (com `rel="noopener noreferrer nofollow"`), sem `<img>`, para a página não gerar violação de CSP. Caminho interno e o host do Supabase continuam `<img>`. A tela do atendente (TELA-128) não muda. O host do Supabase vem da mesma configuração que monta a CSP.
+
+### TELA-037 Incidente na visão do solicitante
+
+- **RF-Q15** `/portais/[portal]/minhas-solicitacoes/[numero]` com número INC: migalhas, "<número>" e o estado em etiqueta, o título, a descrição, a conversa com o atendimento (só notas públicas, da mais antiga à mais nova, com autor e horário: "você", o nome de exibição de quem atende com "Atendimento", "Outra pessoa" sem nome, ou "Sistema"), o andamento público (até 20 eventos `publica`) e, ao lado (abaixo em 360), o resumo: "Aberto em", "Serviço", "Com a equipe <grupo>" e "Responsável: <nome>" quando houver, e o prazo (RF-Q17). INC de que a pessoa não é solicitante, de outra pessoa ou inexistente: a página de não encontrado do portal, pela mesma resposta (RN-006). O INC abre em qualquer portal que a pessoa alcança, como na lista (P-246 vale só para a REQ); a migalha é a do portal aberto.
+- **RF-Q16** A página lê por `public.ler_incidente_do_solicitante(p_numero)` (seção 6.1), por um caso de uso que devolve `null` para qualquer recusa; nenhuma outra leitura do INC (nem a Data API sobre `tarefas`) alimenta a tela.
+- **RF-Q17** Prazo (RF-228, RN-309, RN-310; divergência 7): só o relógio de nível `pedido` do INC, em texto antes da data: "No prazo. Previsão de solução: <data e hora>.", "Atrasado. Previsão de solução era <data e hora>.", "Pausado: aguardando sua resposta" (motivo `aguardando_usuario`), "Pausado" (outros motivos), nada quando não há relógio ou o INC terminou. Nunca percentual, meta, nome da definição nem relógio de tarefa. A frase sai de uma função pura `textoDoPrazo` em `lib/dominio/portal/apresentacao.ts`.
+- **RF-Q18** Mensagem do solicitante: caixa "Mensagem" com "Enviar mensagem" enquanto o INC não está `fechado` nem `cancelado`, pela Server Action `adicionarNota` com `privada` sempre falso no servidor (o campo não vem do formulário). "Ctrl + Enter envia". Depois do envio, `router.refresh()` e o foco volta à caixa vazia com o aviso "Mensagem enviada." numa região viva.
+- **RF-Q19** Estado `resolvido` (quadro 122:13674): o cartão "O seu problema foi resolvido?" com a solução registrada (`notas_resolucao`, texto simples escapado, e o rótulo do código) e o prazo para responder ("Se não responder até <data>, o registro fecha sozinho."), botões "Sim, resolveu" (fecha) e "Não, continua", que abre o campo de comentário obrigatório (1 a 2.000 caracteres na tela) e reabre (RF-086), pela Server Action `responderSolucao` com a `versao` lida. Reaberto (`reaberturas > 0` e estado de atendimento, quadro 122:13940): a faixa "Você informou que o problema continua. A equipe voltou a atender.". Versão desatualizada (`40001`): "Este registro mudou enquanto você respondia. Confira e tente de novo." e `router.refresh()`.
+- **RF-Q20** Estado `fechado` (quadro 122:14106): "Este registro foi encerrado e não pode ser reaberto. Se o problema voltou, relate de novo." com o botão "Relatar de novo" (RF-Q11). `cancelado`: só leitura, com o motivo.
+- **RF-Q21** Cancelar (RF-093, RN-161, P-052, quadros 122:14230 e 122:14404): em `novo`, `em_atendimento` ou `em_espera`, o cartão lateral oferece "Não preciso mais de ajuda", que abre o diálogo "Cancelar o <número>?" com o texto do que acontece ("A equipe para de atender e o registro fica como cancelado."), o campo opcional "Quer contar o motivo?" (até 1.000 caracteres), "Voltar" como padrão e "Cancelar registro". A Server Action `cancelarMeuIncidente` passa a escolher o motivo NO SERVIDOR (o motivo ativo de `incidente` com uso `solicitante`, sem texto obrigatório, de menor `ordem`); o formulário não manda motivo. Abaixo de 768 px o diálogo ocupa a tela (folha), como o quadro.
+- **RF-Q22** Datas da TELA-037, da TELA-038 e da confirmação do relato no fuso da pessoa (RN-310): `perfis.fuso` da própria pessoa (legível pela Data API) e, se nulo, o `fuso` que as leituras novas devolvem (o da instalação). Fecha a PEND-196 para estas telas; a TELA-018 passa a usar o mesmo.
+
+### TELA-038 Cancelar pedido inteiro
+
+- **RF-Q23** Na TELA-018, o cartão "Resumo do pedido" ganha "Cancelar pedido" quando a REQ está `aberta` e a pessoa é a solicitante (a beneficiária que abre o pedido não vê o botão). O botão abre o diálogo (1280) ou a folha (360) "Cancelar o pedido <número>?", com o texto do quadro 122:14439 e a lista de cada item não terminal com o que vai acontecer: "Será cancelado" ou "Em atendimento: só o time pode cancelar", lida na abertura por `public.previa_do_cancelamento_do_pedido` (seção 6.1). O motivo é uma `Selecao` dos motivos ativos de `requisicao` com uso `solicitante` ou `ambos` (Data API, `motivos_cancelamento`) e o campo "Detalhe" (obrigatório quando o motivo exige texto, até 1.000 caracteres); "O motivo vai para cada item cancelado e para o time." Botões "Voltar" (padrão) e "Cancelar pedido" (perigo).
+- **RF-Q24** Resultado: a Server Action `cancelarRequisicao` devolve os números cancelados e os com pedido registrado; a página fecha o diálogo, faz `router.refresh()` e mostra a faixa no topo com o texto de `textoDoCancelamento(cancelados, pedidos)`: "3 itens cancelados." quando todos; "3 itens cancelados. Os itens RITM0001311 e RITM0001314 já estão em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado neles." no parcial (quadro 122:14715); "Nenhum item pôde ser cancelado agora. Seu pedido de cancelamento foi registrado em <n> itens." quando nenhum. O resultado é o que o banco fez, não a prévia: a faixa vale mesmo que algo tenha mudado entre a abertura e o envio.
+- **RF-Q25** Erro (quadro 122:14904): falha de dependência mostra dentro do diálogo "Não foi possível cancelar agora. Nada foi alterado. Tente de novo em alguns minutos.", o diálogo continua aberto com o motivo escolhido e o foco vai à faixa. REQ já encerrada (`23514`): "Este pedido já foi encerrado." e `router.refresh()`.
+
+### Padrões (TELA-030 e TELA-035)
+
+- **RF-Q26** Cada tela nova usa o `EstadoVazio` nos quatro casos da TELA-030 que lhe cabem (primeiro uso, busca sem resultado, falha ao carregar e conteúdo restrito) no lugar exato do conteúdo; nenhuma tela nova mostra página em branco.
+- **RF-Q27** TELA-035: esqueleto no formato do conteúdo (lista, cartões, texto do artigo) só depois de 300 ms e com `aria-busy`; ação em andamento no botão ("Enviando...", "Cancelando...") com `aria-disabled` e o rótulo trocado; com movimento reduzido, troca de opacidade. Página com título fixo coloca o título dentro do `Esqueleto` (prop `cabecalho`), pela armadilha do foco no `h1`.
+
+## 5. Requisitos não funcionais
+
+- Os mesmos da 0015 e da 0018: CSP com nonce que bloqueia, nada de atributo `style`, `next/image`, `next/font` nem script inline; 360 px sem rolagem lateral; alvos de 44 px; `prefers-reduced-motion`; claro e escuro; axe sem violação.
+- Diálogos com `<dialog>` nativo (o `Dialogo` de `components/administracao/dialogo.tsx` sobe para `components/ui/` sem mudar o comportamento), FORA do formulário da tela (armadilha do `<form>` aninhado), com foco inicial em "Voltar" e devolução do foco ao botão que abriu.
+- Client Component nunca importa valor de módulo com Zod (armadilha da CSP).
+- Teto das listas: busca e base com `limite` até 50 e `deslocamento` até 1.000 no banco; a tela pede 10 ou 20.
+
+## 6. Modelo de dados
+
+### 6.1 O que falta no servidor (conferido no código e nas migrações em 2026-12-19)
+
+| Falta | Evidência | Proposta |
+| --- | --- | --- |
+| Criar o INC pelo portal | A política `tarefas_insert` aceita o INC do portal, mas o gatilho `trg_tarefas_extensao` é `deferrable initially deferred` e exige a linha de `incidentes` na mesma transação: duas chamadas da Data API são duas transações. `registrar_incidente` grava `canal_abertura = 'agente'` e a ação exige papel de atendente | `public.relatar_problema` (migração M3) |
+| Grupo do INC do portal | RF-014 diz "atribuído ao grupo padrão do serviço"; a política exige `grupo_atribuido_id is null` no portal e nenhum gatilho preenche o grupo (`grupo_suporte_id` do serviço e `instalacao.grupo_padrao_atendimento_id` não são lidos por função nenhuma) | M3 preenche pelo serviço e, sem ele, pelo grupo padrão da instalação (premissa a numerar; questão 2) |
+| Limite RN-772 | Nenhuma regra `submissao` em `LIMITES` nem no SQL; `reservar_tentativa_de_limite` é revogada da sessão | M3 chama o limite dentro da função `definer` |
+| Vínculo "Relatar de novo" | `vinculos_insert` exige `pode_atender_tarefa(origem_id)`: o solicitante não cria vínculo | M3 cria o `relacionado` depois de conferir que o INC antigo é da pessoa e está `fechado` |
+| Prazo do INC para o solicitante (RF-228) | `relogios_sla_select` é só `pode_ler_interno` | `public.ler_incidente_do_solicitante` (M4) devolve a situação e a previsão do relógio de nível `pedido` |
+| Nome de quem escreve e de quem atende | `perfis_select` deixa ler só o próprio perfil (e atendentes, administrador e auditor) | M4 devolve só `nome_exibicao` (ou `nome`) dos autores das notas públicas e do responsável, nunca e-mail, telefone ou id de outra pessoa (questão 3) |
+| Prévia "Será cancelado" | `privado.solicitante_cancela_item` é revogada da sessão, e a SCTASK que a decide é invisível ao solicitante pela RLS | `public.previa_do_cancelamento_do_pedido` (M4), com a MESMA função que `cancelar_minha_requisicao` usa |
+| Busca de serviços | `itens_catalogo` não tem `tsvector`, palavras-chave nem sinônimos; não há RPC de busca de itens | `public.buscar_no_portal` (M1), `security invoker` |
+| Lista da base sem critério, total e tempo de leitura | `buscar_artigos` recusa (`22023`) sem termo e sem categoria e não devolve total, assunto nem tempo de leitura | `public.listar_artigos_do_portal` (M2), `security invoker`; `buscar_artigos` fica como está (R10) |
+| Faixa de demonstração | `lotes_demo` não tem grant nem política para a sessão | `public.modo_demonstracao_ativo()` (M4) |
+| Fuso para o solicitante | `perfis.fuso` é legível (grant de tabela), mas pode ser nulo; `instalacao.fuso` não está no grant | As leituras de M4 devolvem `fuso` (o da pessoa ou o da instalação) |
+
+Nenhuma tabela nova, nenhuma coluna nova, nenhuma política nova. As quatro migrações só criam funções (R10: o código da 0.21.3 não as chama e continua funcionando). Carimbo e nomes "a numerar", em `supabase/migrations/<AAAAMMDDHHMMSS>_<verbo>_<objeto>.sql` por `npx supabase migration new`:
+
+- **M1** `..._cria_busca_do_portal.sql`
+- **M2** `..._cria_lista_de_artigos_do_portal.sql`
+- **M3** `..._cria_relato_de_problema_pelo_portal.sql`
+- **M4** `..._cria_leituras_do_solicitante.sql`
+
+### 6.2 Funções novas
+
+Todas com `set search_path = ''`, `revoke execute ... from public, anon` e `grant execute ... to authenticated`; nenhuma executável por `anon` (o visitante está fora). Nenhuma recria função existente, em particular nenhuma que uma prova sabota ou remove (armadilha das migrações novas). Nenhuma função nova em `privado` com grant à sessão (a PRV12d e a PRV12e não mudam); se a implementação precisar de auxiliar em `privado`, ele nasce revogado de `public, anon, authenticated, service_role`.
+
+**M1 `public.buscar_no_portal(p_portal_id bigint, p_termo text, p_tipo text default null, p_limite integer default 10, p_deslocamento integer default 0) returns jsonb`**, `stable`, `security invoker` (a RLS da pessoa decide itens e artigos, RN-057, RN-760, RN-762).
+
+- Termo por `privado.termo_de_busca(p_termo, 2)` e `privado.consulta_de_prefixo` (as da spec 0010); termo inválido, `p_tipo` fora de `servicos`, `artigos` ou nulo, limite fora de 1 a 50 ou deslocamento fora de 0 a 1.000: `22023`.
+- Serviços: `itens_catalogo` ligados ao portal por `itens_catalogo_portais`, com `to_tsvector('public.feedsm_portugues', ...)` calculado na consulta sobre nome (peso A), descrição curta (B) e descrição (C). Sem coluna nova nem índice: o catálogo de um portal é pequeno (premissa; índice fica pendente se a medição pedir).
+- Artigos: os mesmos critérios de `buscar_artigos` com o portal (publicado, `portal` ou `publico`, ligado ao portal).
+- Número (RN-763): se o termo casa com `^(req|ritm|inc)\s*0*[0-9]{1,10}$` (sem diferenciar maiúsculas), monta o número no formato de `privado.gerar_numero` (a verificar a largura do zero à esquerda na implementação) e devolve `registro` só quando `tarefas` (sob a RLS) traz a linha e a pessoa é a solicitante (REQ com `portal_id = p_portal_id`, INC) ou beneficiária (RITM, por `itens_requisicao`); senão `registro` nulo.
+- Forma, lida por `z.strictObject` em `lib/dados/portal.ts`: `{ "servicos": [{ "id", "nome", "descricao_curta" }], "artigos": [{ "numero", "slug", "titulo", "resumo" }], "total_servicos", "total_artigos", "registro": { "numero" } | null }`. Com `p_tipo`, o outro grupo vem vazio e o total dele 0. Os totais contam só o que a RLS mostra.
+
+**M2 `public.listar_artigos_do_portal(p_portal_id bigint, p_termo text default null, p_categoria_id bigint default null, p_limite integer default 20, p_deslocamento integer default 0) returns jsonb`**, `stable`, `security invoker`.
+
+- Sem termo e sem categoria, lista todos os publicados legíveis do portal por `revisado_em` desc; com termo, por relevância; categoria inclui as filhas, como `buscar_artigos`.
+- Forma (`z.strictObject`): `{ "artigos": [{ "numero", "slug", "titulo", "resumo", "erro_conhecido", "categoria_id", "categoria", "revisado_em", "minutos_de_leitura" }], "total" }`, com `minutos_de_leitura = greatest(1, ceil(palavras do corpo / 200))` calculado no banco (o corpo não sai). Nunca artigo interno, nunca de outro portal.
+
+**M3 `public.relatar_problema(p_portal_id bigint, p_titulo text, p_descricao text, p_urgencia text, p_servico_id bigint default null, p_relacionado_numero text default null, p_id_correlacao uuid default null) returns jsonb`**, `volatile`, `security definer` (precisa preencher o grupo, criar o vínculo e chamar o limite; por isso confere aqui tudo o que a política `tarefas_insert` conferiria).
+
+Ordem, numa transação (a de quem chama):
+
+1. `auth.uid()` nulo, `not privado.usuario_ativo()` ou `not privado.mfa_satisfeito()`: `42501`.
+2. Limite RN-772 como PRIMEIRA trava: `privado.reservar_tentativa_de_limite('submissao:' || auth.uid(), 60, 30, false)`; sem vaga, `54000` ("muitas submissões"). A reserva só fica se a transação confirmar: relato recusado adiante não gasta a vaga (o `raise` desfaz o insert do limite). A função do limite recusa fora de READ COMMITTED (`25000`) e põe `lock_timeout` de 2 s na transação. A chave é por pessoa, tomada antes de qualquer trava de linha: não abre ciclo com as travas existentes (a verificar no ensaio com duas conexões).
+3. Portal: ativo e `privado.alcanca_portal(p_portal_id)`; senão `P0002` (a mesma resposta do inexistente).
+4. Entradas: título aparado com 1 a 200 caracteres, descrição aparada com 1 a 20.000, `p_urgencia` em `alta`, `media`, `baixa`; senão `22023`. Serviço, se informado: existe e `ativo`; senão `22023`.
+5. Relacionado, se informado: `tarefas` com esse número, `tipo = 'incidente'`, `solicitante_id = auth.uid()` e `privado.pode_ver_tarefa`; senão `P0002`; estado diferente de `fechado`: `23514`.
+6. Grupo: `servicos.grupo_suporte_id` do serviço quando o grupo está ativo, tem `finalidade = 'atendimento'` e atende incidentes (`acessos_grupo_tipo` com `tipo = 'incidente'` e nível `atender_atribuidos`; a regra exata é a de `privado.acessos_atribuidos('atender')`, que a política `tarefas_insert` usa para o atendente, a verificar na implementação); senão `instalacao.grupo_padrao_atendimento_id` com a mesma conferência; senão nulo (fica para a triagem). Grupo que não atende incidente nunca recebe o INC.
+7. `insert into public.tarefas (tipo, estado, titulo, descricao, impacto, urgencia, solicitante_id, aberto_por_id, grupo_atribuido_id, servico_id, canal_abertura, portal_id)` com `('incidente', 'novo', ..., 'baixo', p_urgencia, auth.uid(), auth.uid(), v_grupo, p_servico_id, 'portal', p_portal_id)`, sem `returning`; o id por `currval(pg_get_serial_sequence('public.tarefas', 'id'))`; `insert into public.incidentes (id)` na mesma transação; o lote de demonstração vem do gatilho existente (`privado.meu_lote_demo()`). `sensivel` falso, sem responsável, prioridade pela matriz no gatilho (RN-300, RN-301).
+8. Vínculo: `insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values (novo, antigo, 'relacionado')`. Conferido em 20261205150000: `privado.conferir_vinculo` aceita `relacionado` com destino `fechado` e só recusa lote de demonstração diferente nas duas pontas (o INC novo herda o lote da pessoa, o antigo também); `criado_por` vem de `privado.ator_atual()` no gatilho `trg_vinculos_criador`; o evento do vínculo é `interna`.
+9. Devolve `{ "id", "numero", "estado", "versao", "primeira_resposta_em", "fuso" }`, com `primeira_resposta_em` do relógio de `metrica = 'resposta'` e nível `pedido` do INC novo (os relógios nascem no gatilho do insert; a verificar no ensaio que já existem no mesmo comando), ou nulo.
+
+Erros na tela: `54000` faixa do limite; `22023` mensagem genérica do formulário (o domínio já barrou antes); `P0002` sem relacionado, "Este portal não está disponível para você."; `P0002` ou `23514` com relacionado, nada é criado e a tela mostra "Não foi possível relacionar ao registro antigo. Envie sem ele ou volte ao registro." (a ação não reenvia sozinha sem o vínculo); outro erro: `falha_de_dependencia`.
+
+**M4 `public.ler_incidente_do_solicitante(p_numero text) returns jsonb`**, `stable`, `security definer`.
+
+- Devolve `null` (nunca erro, para não ser oráculo) quando: sem sessão, conta inativa ou sem MFA satisfeito; número inexistente; tipo diferente de `incidente`; `solicitante_id` diferente de `auth.uid()`; `not privado.pode_ver_tarefa(id)`; ou `privado.perfil_demo_isolado() and not privado.tarefa_do_lote(id)`. Quem atende e lê o INC pela RLS, mas não é o solicitante, recebe `null` aqui (a tela é do solicitante).
+- Forma (`z.strictObject` em `lib/dados/portal.ts`; chave nova exige a chave no esquema no mesmo commit, como em `contexto_de_problema`):
+  `{ "id", "numero", "estado", "motivo_espera_do_solicitante": "aguardando_voce" | "outro" | null, "titulo", "descricao", "urgencia", "servico": nome | null, "criado_em", "resolvido_em", "fechado_em", "versao", "reaberturas", "demonstracao": boolean, "equipe": nome do grupo | null, "responsavel": nome | null, "resolucao": { "codigo": rótulo, "texto": notas_resolucao, "responder_ate": confirmacao_prazo_em } | null, "cancelamento": { "motivo": rótulo, "observacao" } | null, "prazo": { "situacao": "no_prazo" | "atrasado" | "pausado", "previsto_em" } | null, "notas": [{ "id", "autor": "voce" | "atendimento" | "participante" | "sistema", "nome": text | null, "criado_em", "editada": boolean, "corpo" }], "andamento": [{ "resumo", "criado_em" }], "acoes": { "pode_escrever", "pode_responder", "pode_cancelar", "pode_relatar_de_novo" }, "fuso" }`.
+- Notas: só `notas_publicas` com `oculta_em` e `excluida_em` nulos, nunca `notas_privadas`; `autor = 'voce'` quando `autor_id = auth.uid()`; `atendimento`, com `nome_exibicao` (ou `nome`) do perfil, quando o autor tem na hora da leitura papel de quem atende (RN-506: `agente`, `coordenador` ou `gestor_de_mudancas`); `participante`, SEM nome, para qualquer outra pessoa que escreveu (participante, gestor, beneficiário de outro registro); `sistema` sem nome para integração, e-mail sem pessoa e origem `sistema`. Até 200 notas, as mais recentes, em ordem cronológica.
+- Andamento: até 20 `eventos_atividade` com `visibilidade = 'publica'`, só `resumo` e `criado_em` (sem `dados` nem `ator_id`). O conteúdo do `resumo` público dos gatilhos existentes fica a verificar: se algum traz nome interno, a lista sai vazia até a correção (questão 5).
+- Prazo: o relógio de `definicoes_sla.nivel = 'pedido'` e `metrica = 'resolucao'` do INC, `em_curso` (`no_prazo` ou `atrasado` por `prazo_em` contra `now()`) ou `pausado`; `cumprido`, `cancelado`, sem relógio ou INC terminal: `null`. Nunca meta, percentual nem definição.
+- `resolucao` só em `resolvido` e `fechado`; `cancelamento` só em `cancelado`. `acoes` repete as condições das RPCs de escrita (estado e solicitante), só para a tela decidir o que mostrar; as RPCs continuam decidindo.
+
+**M4 `public.previa_do_cancelamento_do_pedido(p_requisicao_id bigint) returns jsonb`**, `stable`, `security definer`.
+
+- As MESMAS guardas de `cancelar_minha_requisicao` (sessão, conta ativa, MFA, `tipo = 'requisicao'`, `solicitante_id = auth.uid()`, `pode_ver_tarefa`, lote): falhando qualquer uma, `null`. REQ não `aberta`: `{ "aberta": false, "itens": [] }`.
+- Forma: `{ "aberta": true, "itens": [{ "numero", "titulo", "para_voce": boolean, "sera_cancelado": boolean }] }`, cada RITM não terminal em ordem de id, com `sera_cancelado = privado.solicitante_cancela_item(id)`. Sem nome de outra pessoa beneficiária (PEND-195 continua; questão 3).
+
+**M4 `public.modo_demonstracao_ativo() returns boolean`**, `stable`, `security definer`: `exists (select 1 from public.lotes_demo where estado = 'ativo')`, para qualquer sessão ativa (sem sessão, falso). Só o booleano.
+
+### 6.3 Leituras pela Data API (sem migração)
+
+| Leitura | Tabela e colunas | Política |
+| --- | --- | --- |
+| Serviços do relato | `servicos (id, nome)` com `ativo` | `servicos_select_logado` |
+| Motivos do cancelamento | `motivos_cancelamento (id, rotulo, exige_texto, ordem)` com `tipo`, `uso in ('solicitante', 'ambos')` e `ativo` | `motivos_cancelamento_select_logado` |
+| Fuso da pessoa | `perfis (fuso)` da própria pessoa | `perfis_select` |
+| Selo de demonstração na lista | `tarefas (lote_demo_id)` | grant de coluna já existente |
+
+### 6.4 Ensaio do banco e provas de regressão
+
+Arquivo novo `qa/banco/portal-solicitante.sql` (prefixo das verificações a numerar, proposta `POR`; prefixo de UUID das fixtures a numerar, proposta `c2500000`), antes do `configuracao.sql`, que roda por último. Fixtures: INC em atendimento inserido `novo` e levado pela transição na mesma transação, com a extensão (`begin ... commit`); e-mail por `teste.em(...)`; `amr` com `password` marcado `scan-secrets:allow`; claims limpos antes das verificações "sem sessão". Cada verificação que confere "nenhuma linha fora do esperado" exige também que haja linha.
+
+Provas novas em `qa/banco/provar-regressao.sh` (números a numerar, depois da Prova 100), cada uma com a linha de forma fixa que a prova troca por `sed` (a implementação fixa e documenta a forma no `AGENTS.md`):
+
+| Prova | Sabotagem | Verificações que precisam cair |
+| --- | --- | --- |
+| a numerar (1) | tira de `ler_incidente_do_solicitante` a conferência `solicitante_id = auth.uid()` | o atendente do grupo e outra pessoa recebem `null` |
+| a numerar (2) | tira de `relatar_problema` a conferência de `privado.alcanca_portal` | relato em portal fora do alcance é recusado |
+| a numerar (3) | troca o limite de `relatar_problema` por nenhum | a 31ª submissão do minuto recebe `54000` |
+| a numerar (4) | troca em `previa_do_cancelamento_do_pedido` a chamada de `privado.solicitante_cancela_item(...)` por `true` | a paridade prévia e efeito (abaixo) falha |
+| a numerar (5) | tira de `ler_incidente_do_solicitante` o filtro de nota oculta e excluída | nota oculta nunca sai |
+| a numerar (6) | tira a conferência do estado `fechado` do relacionado | "Relatar de novo" de INC aberto é recusado com `23514` |
+
+Verificações (prefixo a numerar), no mínimo:
+
+- **Relato**: sem sessão, conta inativa, sem MFA (`42501`); portal inativo e fora do alcance (`P0002`); título vazio e com 201 caracteres, urgência inválida, serviço inativo (`22023`); INC nasce com `canal_abertura = 'portal'`, `impacto = 'baixo'`, a urgência pedida, prioridade da matriz, `portal_id`, a extensão em `incidentes`, o grupo do serviço, o grupo padrão sem serviço e nulo sem os dois; relacionado de outra pessoa (`P0002`), de INC não fechado (`23514`), de REQ (`P0002`), e o vínculo `relacionado` criado; a 31ª no minuto recebe `54000` e as 30 anteriores passam; relato recusado não gasta a vaga; lote de demonstração no INC do perfil de demonstração; o insert direto pela Data API sem a extensão continua falhando (`23514` no fim da transação).
+- **Leitura do INC**: solicitante lê; atendente do grupo, beneficiário de outra coisa e outra pessoa recebem `null`; número de REQ recebe `null`; nota privada com texto único nunca sai; nota oculta e excluída nunca saem; nome do atendente sai sem e-mail (nenhum valor do jsonb contém `chr(64)`); nota pública de quem não tem papel de atendimento sai como `participante` e sem nome; prazo só do nível `pedido` (um relógio de nível `tarefa` com prazo diferente não aparece); `aguardando_usuario` vira `aguardando_voce`; perfil de demonstração isolado não lê INC de fora do lote.
+- **Prévia**: só a solicitante; a beneficiária recebe `null`; REQ encerrada devolve `aberta = false`; **paridade**: para uma REQ com um RITM aguardando aprovação, um aberto sem SCTASK em atendimento e um com SCTASK `em_atendimento`, a prévia (guardada com `set_config` num comando) diz `sera_cancelado` exatamente para os números que `cancelar_minha_requisicao` devolve em `cancelados` no comando seguinte.
+- **Busca**: item invisível pela RLS não aparece nem conta no total; item de outro portal não aparece; artigo interno e de outro portal não aparecem; número de REQ de outra pessoa e de REQ de outro portal dão `registro` nulo; `inc4512` acha o INC da pessoa; termo de 1 caractere `22023`.
+- **Lista da base**: sem critério devolve os publicados do portal com total; nunca interno; `minutos_de_leitura` maior que zero.
+- **Demonstração**: falso sem lote ativo, verdadeiro com um; `anon` não executa.
+- **Grants**: nenhuma das funções novas executável por `anon`; as `security definer` novas estão em `public`, fora das listas fechadas de `privado` (PRV12d e PRV12e não mudam).
+
+O `rodar.sh` passa a incluir o arquivo; a contagem de verificações no `AGENTS.md` e no README muda junto.
+
+## 7. Telas e rotas
+
+| Tela | Rota (nome em `lib/rotas.ts`) | Arquivo |
+| --- | --- | --- |
+| TELA-012 | `portal.buscar` `/portais/[portal]/buscar` | `app/(publico)/portais/[portal]/buscar/page.tsx`, `loading.tsx`, `error.tsx` |
+| TELA-019 | `portal.relatar-problema` `/portais/[portal]/relatar-problema` | `app/(publico)/portais/[portal]/(solicitante)/relatar-problema/page.tsx` |
+| TELA-020 | `portal.artigos` `/portais/[portal]/artigos` | `app/(publico)/portais/[portal]/artigos/page.tsx`, `loading.tsx`, `error.tsx` (num grupo de rotas que não vale para o artigo, como `minhas-solicitacoes/(lista)/`) |
+| TELA-021 | `portal.artigo` `/portais/[portal]/artigos/[artigo]` | `app/(publico)/portais/[portal]/artigos/[artigo]/page.tsx` |
+| TELA-037 | `portal.solicitacao` (número INC) | a página existente de `minhas-solicitacoes/[numero]`, que passa a escolher por prefixo: REQ (TELA-018), INC (TELA-037), outro (aviso provisório) |
+| TELA-038 | diálogo sobre `portal.solicitacao` (número REQ) | Client Component em `components/portal/cancelar-pedido.tsx` |
+
+Rota nova entra em `ROTAS` com a pasta no mesmo commit (CT-030). Nenhuma entra em `ROTAS_SEM_TELA`. `?termo=`, `?tipo=`, `?pagina=`, `?categoria=` e `?de=` são estado de busca e de formulário na URL, não navegação (premissa a numerar, na linha da P-241). Os valores passam por esquema Zod no caso de uso; `de` só aceita o formato de número.
+
+Server Actions novas: `relatarProblema` (em `app/_acoes/portal.ts`, novo, `exigirSessao`). As demais já existem; muda só `cancelarMeuIncidente` (motivo escolhido no servidor, RF-Q21) e `adicionarNota` (quando chamada pelo portal, `privada` fixo em falso numa ação fina nova `enviarMensagemDoPortal`, para não mexer no contrato da ação do atendente).
+
+## 8. Regras de negócio e divergências
+
+1. **INC do portal com grupo** (RF-014 contra REV-010): a política continua proibindo a sessão de escolher grupo; quem escolhe é a função, pelo serviço e pela instalação. Premissa a numerar.
+2. **Motivo fixo do cancelamento do INC** (P-052): o quadro diz "Não preciso mais de ajuda"; o motivo do banco é "Não preciso mais" (`20261205120700`). O botão usa o texto do quadro; o motivo gravado é o do banco, escolhido pela ação.
+3. **Motivo do cancelamento do pedido**: o quadro mostra um campo de texto livre ("Projeto suspenso"); o banco exige `motivo_id` de `motivos_cancelamento`. A tela usa a seleção mais o detalhe. Premissa a numerar.
+4. **Abas da busca como links**, não `role=tablist`: cada aba é uma URL com resultado próprio (o estado sobrevive ao recarregar e ao voltar).
+5. **"Cancelamento pedido" desabilitado** no cartão do RITM depois do parcial (quadro 122:14715): nenhuma leitura diz que o RITM recebeu pedido de cancelamento além da nota pública. O estado aparece só na faixa do resultado (desvio 4).
+6. **Datas no fuso da pessoa** (RN-310) também na TELA-018.
+7. **"Atrasado" para o solicitante.** A RN-310 diz que o solicitante não vê violação e usa "Previsão de atendimento: <data e hora>"; o RF-228 e a TELA-018 (protótipo: "Atrasado. Prazo previsto era ..."; etapa 3B-4d) mostram "No prazo" e "Atrasado". A spec segue o RF-228 e o protótipo, sem percentual, meta nem a palavra violação. Questão 8.
+
+## 9. Segurança
+
+- Nada que decide segurança vem de quem chama: portal pelo slug resolvido sob a RLS na ação e conferido de novo na função; solicitante, aberto por, canal, impacto, grupo e lote fixados na função; motivo do INC escolhido no servidor; `privada` fixo no portal.
+- São quatro funções `security definer`. As três que tocam registro (`relatar_problema`, `ler_incidente_do_solicitante` e `previa_do_cancelamento_do_pedido`) conferem sessão, conta ativa e MFA antes de ler; a leitura do INC e a prévia devolvem `null` para toda recusa (sem oráculo de existência, RN-006, RN-762). `modo_demonstracao_ativo` só exige sessão ativa e devolve um booleano sobre a instalação, sem dado de pessoa nem de registro.
+- Exposição nova de dado pessoal: o NOME de exibição de quem atende e de quem escreve a nota pública, só para o solicitante do INC; nunca e-mail, telefone, id ou nome de quem não escreveu nem atende. LGPD: finalidade de atendimento do próprio registro; perfil anonimizado sai com o nome anonimizado já gravado (a verificar o texto). Questão 3.
+- HTML do artigo só de `renderizarMarkdown`; a página nunca recebe `corpo`. Teste unitário recusa `dangerouslySetInnerHTML` fora de `ConteudoDoArtigo` nas pastas do portal, e o e2e usa um artigo com `<script>`, `<img onerror>`, `style=` e `javascript:` no corpo, que precisa sair escapado e sem violação de CSP.
+- Texto livre do INC (título, descrição, notas, solução) sempre como texto do React, nunca como HTML.
+- Limite RN-772 no banco para o relato (a Data API chama a função direto); a sugestão de artigos não tem limite próprio além do atraso de 400 ms na tela (questão 6).
+- `sessionStorage` do relato: só título, descrição, serviço e urgência, apagado no envio aceito e no "Cancelar"; nunca dado de outra pessoa.
+
+## 10. Critérios de aceite
+
+- **Dado** Carla no portal Central de TI, **Quando** busca "vpn", **Então** vê serviços e artigos do portal com o tipo em texto e o total anunciado; **Quando** busca "inc456", **Então** abre o INC0000456 dela.
+- **Dado** um item restrito a outro grupo, **Quando** Carla busca o nome dele, **Então** ele não aparece nem conta no total.
+- **Dado** Carla em "Relatar um problema", **Quando** digita "senha expirada", **Então** vê até 5 artigos sugeridos sem perder o foco do campo; **Quando** envia com "Consigo trabalhar com dificuldade" e o serviço VPN, **Então** vê "Recebemos o seu relato" com o número e o INC nasce em `novo`, urgência `media`, impacto `baixo`, grupo do serviço VPN.
+- **Dado** 30 relatos de Carla no último minuto, **Quando** envia o 31º, **Então** vê "Muitas solicitações em pouco tempo. Aguarde um minuto." com os campos preenchidos.
+- **Dado** o INC de Carla `resolvido`, **Quando** ela responde "Não, continua" com comentário, **Então** o INC volta a `em_atendimento` e a página mostra a faixa de reaberto.
+- **Dado** o INC de Carla `fechado`, **Quando** ela usa "Relatar de novo" e envia, **Então** o INC novo tem o vínculo `relacionado` ao antigo e o título "Retorno de ...".
+- **Dado** o INC de Carla `em_espera` aguardando o usuário, **Quando** ela abre, **Então** vê "Pausado: aguardando sua resposta" e não vê percentual nem nota privada.
+- **Dado** um atendente que lê o INC de Carla pela RLS, **Quando** abre o endereço do portal com o número, **Então** vê a página de não encontrado do portal.
+- **Dado** a REQ de Carla com um item aguardando aprovação e um em atendimento, **Quando** ela abre "Cancelar pedido", **Então** vê "Será cancelado" e "Em atendimento: só o time pode cancelar"; **Quando** confirma, **Então** vê a faixa do parcial.
+- **Dado** o artigo publicado no portal, **Quando** Carla abre, **Então** lê o corpo formatado e, com uma imagem de outro site, vê o link "Imagem: ..." e nenhuma violação de CSP.
+- **Dado** um lote de demonstração ativo, **Quando** qualquer pessoa abre o portal, **Então** vê a faixa "Instalação com dados de demonstração".
+- **Dado** cada tela nova em 1280 e 360, claro e escuro, **Quando** o axe roda, **Então** não há violação; alvos de 44 px; sem rolagem lateral; nenhuma violação de CSP.
+
+## 11. Casos de teste
+
+| Caso | Cobre | Tipo | Onde |
+| --- | --- | --- | --- |
+| CT-Q01 | Rotas novas com pasta; `ROTAS_SEM_TELA` coerente | Unitário | `tests/unit/rotas.test.ts` (CT-030) |
+| CT-Q02 | `textoDoPrazo`, `textoDoCancelamento`, textos da urgência, título de "Relatar de novo" cortado em 200, datas no fuso da pessoa | Unitário | `tests/unit/portal-apresentacao.test.ts` |
+| CT-Q03 | Leituras novas em `lib/dados/portal.ts` com esquema estrito (chave a mais e a menos falham), mapeamento de `54000`, `P0002`, `22023`, `23514` | Unitário | `tests/unit/portal-dados.test.ts` |
+| CT-Q04 | Casos de uso: relato (entrada, portal pelo slug, nunca id do formulário), leitura do INC (`null` vira não encontrado), motivo do INC escolhido no servidor, prévia, cancelamento | Unitário | `tests/unit/portal-casos-de-uso.test.ts` |
+| CT-Q05 | Ações: `exigirSessao`; `enviarMensagemDoPortal` com `privada` falso mesmo com `privada=true` no formulário; `cancelarMeuIncidente` ignora motivo do formulário | Unitário | `tests/unit/portal-acoes.test.ts` |
+| CT-Q06 | `renderizarMarkdown` com `imagensExternas: 'link'`: imagem externa vira link com `rel`, interna e do Supabase continuam `<img>`, o padrão antigo não muda | Unitário | `tests/unit/conhecimento-markdown.test.ts` |
+| CT-Q07 | Nenhum `dangerouslySetInnerHTML` nas pastas do portal fora de `ConteudoDoArtigo`; nenhum `corpo` nas props das páginas do artigo; nada de `style`, `next/image`, `next/font` | Unitário | `tests/unit/telas-tema.test.ts` e teste novo de fonte |
+| CT-Q08 | Ensaio da seção 6.4 | Ensaio do banco | `qa/banco/portal-solicitante.sql` |
+| CT-Q09 | Provas da seção 6.4 | Prova de regressão | `qa/banco/provar-regressao.sh` |
+| CT-Q10 | e2e: cabeçalho com busca e "Conhecimento", tecla `/`; busca (resultados, abas, número direto, vazio, erro, carregando); relato (sugestões, validação com resumo e foco, limite, confirmação com foco, relatar de novo); base (lista, filtro, paginação e "Carregar mais", sem resultados, erro); artigo (corpo hostil escapado, imagem externa como link, arquivado, não encontrado); INC em atendimento, resolvido (sim e não), reaberto, fechado, cancelado, diálogo de cancelar (folha em 360), mensagem enviada, não encontrado para INC de outra pessoa; cancelar pedido (prévia, parcial, erro com o diálogo aberto, REQ encerrada); faixa de demonstração e selo; axe, 44 px, rolagem, CSP e foco em cada tela, 1280 e 360, claro e escuro | E2E | `tests/e2e/portal.e2e.mjs` |
+| CT-Q11 | O mesmo contra um projeto real (PostgREST e as funções novas sob a RLS, relógio no mesmo comando do insert) | Integração (QA) | a verificar |
+
+### O que o Supabase falso ganha (`tests/e2e/supabase-falso.mjs`)
+
+- RPCs com os formatos de `lib/dados`: `buscar_no_portal`, `listar_artigos_do_portal`, `ler_artigo_do_portal`, `categorias_do_portal`, `buscar_artigos`, `sugerir_artigos`, `relatar_problema` (com o contador de 30 por minuto e o `54000`), `ler_incidente_do_solicitante` (devolve `null` para quem não é solicitante), `responder_solucao_incidente`, `cancelar_meu_incidente`, `adicionar_nota`, `previa_do_cancelamento_do_pedido`, `cancelar_minha_requisicao` (com o caso de falha para o estado de erro) e `modo_demonstracao_ativo` (com auxiliar para ligar o lote).
+- Tabelas `servicos` e `motivos_cancelamento` com os motivos do seed.
+- Fixtures: INC de Carla em `em_atendimento`, `em_espera` aguardando usuário, `resolvido`, reaberto, `fechado` e `cancelado`; INC de outra pessoa; REQ com itens nos dois casos da prévia; artigos publicado, arquivado, com erro conhecido, com corpo hostil e com imagem externa; itens visível e restrito.
+- Auxiliares: `falharProximaLeitura(nome)` para os estados de erro e `submissoesDe(sub)` para o limite.
+
+## 12. Impacto na documentação e no release
+
+- Versão no `package.json`, no `package-lock.json` e no CHANGELOG.
+- `README.md` (telas novas, contagem do ensaio e das provas), `AGENTS.md` (as linhas de forma fixa das provas novas, o arquivo novo do ensaio e o prefixo, a regra "toda leitura do solicitante que precisa de nome ou prazo é RPC de forma fixa", o `imagensExternas`), `docs/10-system-design/estrutura-do-repositorio.md` (pastas novas), TSDoc das funções e componentes novos, `git grep` por cada nome alterado.
+- `docs/00-controle` (premissas, pendências, matriz) e `docs/11-design` (textos sem quadro para a Designer) só pelo orquestrador ou com pedido explícito, como nas specs anteriores.
+
+## 13. Evidências
+
+Pendentes (spec antes do código). A implementação registra aqui: lint, typecheck, testes com cobertura, build, e2e, `npm run db:ensaio`, `npm run db:ensaio:regressao` (com cada prova nova pegando o furo), `npm run scan`, `npm audit --omit=dev --audit-level=critical` e a busca por travessão.
+
+## 14. Questões em aberto
+
+1. O recorte serve (TELA-018 continua sem andamento, conversa e ações por item; RITM com o aviso provisório)?
+2. O grupo do INC do portal pode vir do serviço e, sem ele, do grupo padrão da instalação (divergência 1)? Ou o INC do portal nasce sem grupo, como hoje a política supõe, e cai numa fila de triagem que ainda não existe?
+3. LGPD e N3: o solicitante pode ler o nome de exibição de quem atende e de quem escreve na conversa (seção 9)? E o nome da outra pessoa beneficiária na prévia e na TELA-018 (PEND-195), que a função poderia devolver do mesmo jeito?
+4. O limite RN-772 entra só no relato agora, com o carrinho e as notas numa pendência (seção 3)?
+5. O `resumo` dos eventos públicos pode ir ao solicitante como está (a verificar o texto dos gatilhos), ou o andamento fica fora até uma lista de eventos com texto próprio para o portal?
+6. A sugestão de artigos precisa de limite de taxa próprio (cada tecla, depois de 400 ms, é uma Server Action)?
+7. Aceitar as divergências 1 a 7 e as premissas a numerar da seção 7 (estado de busca na URL)?
+8. Prevalece o RF-228 e o protótipo ("Atrasado") ou a RN-310 (só previsão, sem atraso) no prazo do solicitante (divergência 7)?
+
+---
+
+## Aprovação
+
+| | |
+| --- | --- |
+| **Aprovada em** | pendente |
+| **Por** | pendente |
+| **Forma** | pendente (R3) |
+| **Alterações pedidas** | nenhuma até aqui |
+
+## Desvios do design (declarados antes da implementação)
+
+1. **Artigo público sem login** (RF-017, critério do visitante): o portal exige sessão; o artigo `publico` só é lido por quem entrou. Fica com a TELA-011 (PEND-129).
+2. **Busca de serviços sem palavras-chave e sinônimos** (RF-013): procura em nome, descrição curta e descrição.
+3. **Autor do artigo** no topo da TELA-021 (heurística H1 da tela): `ler_artigo_do_portal` não devolve autor; aparece só a data e o tempo de leitura.
+4. **"Cancelamento pedido"** no cartão do RITM depois do parcial: só na faixa do resultado (divergência 5).
+5. **Prazo ou data em cada linha da busca** (heurística da TELA-012): só artigos têm data; serviço sem prazo (o prazo do item não tem leitura para o solicitante, PEND-124).
+6. **Itens do pedido no diálogo** sem o nome de outra pessoa beneficiária ("Acesso ao ERP Financeiro, Bruno Tavares" vira "Acesso ao ERP Financeiro, para outra pessoa"), até a questão 3.
+7. **Textos propostos, quadro a verificar** (R4): todos os textos entre aspas das TELA-012, 019, 020, 021 e 037 (seção 4) e, sem quadro nenhum, a confirmação do relato, o aviso de limite, "Nenhum item pôde ser cancelado agora...", "Este pedido já foi encerrado.", o link "Imagem: <alt>", o vazio da base, as mensagens de versão desatualizada e de relacionado recusado, "Mensagem enviada.".
+
+## Premissas e pendências propostas (ids a numerar)
+
+| Tipo | Texto proposto |
+| --- | --- |
+| Premissa | O INC do portal recebe o grupo de suporte do serviço escolhido e, sem serviço ou sem grupo ativo de atendimento, o grupo padrão de atendimento da instalação; a sessão nunca escolhe o grupo. |
+| Premissa | Toda leitura do portal que precisa de nome de outra pessoa ou de relógio de SLA é RPC `security definer` de forma fixa, que devolve `null` para qualquer recusa e é lida por esquema Zod estrito. |
+| Premissa | O motivo do cancelamento do pedido pelo solicitante é escolhido na lista de `motivos_cancelamento`, com detalhe livre; o motivo do cancelamento do INC pelo solicitante é escolhido pelo servidor. |
+| Premissa | Termo, tipo, página, categoria e o número de "Relatar de novo" vão na URL como estado de busca, conferidos por esquema, na linha da P-241. |
+| Premissa | Imagem externa do artigo vira link no portal enquanto a CSP só aceita imagem do próprio site e do Supabase. |
+| Pendência | Desvio por artigo (RN-727): tabela, gravação pelo "Isso resolveu" e painel. |
+| Pendência | RN-772 no `submeter_carrinho` e nas notas públicas, no banco. |
+| Pendência | Palavras-chave e sinônimos do item (RF-013) e índice da busca de serviços se a medição pedir. |
+| Pendência | Restante da TELA-018 e detalhe do RITM com a leitura de forma fixa da seção 6.2 (atualiza a PEND-194). |
+| Pendência | Imagem externa do artigo na CSP (proxy de imagem ou lista de hosts), se o produto quiser a imagem na página. |
+
+## Rastreabilidade com os requisitos de produto
+
+| Requisito local | RF de produto | Cobertura | Observação |
+| --- | --- | --- | --- |
+| RF-Q04, RF-Q05, RF-Q06 | RF-013 | parcial | Sem palavras-chave e sinônimos do item; visitante fora. |
+| RF-Q07 a RF-Q11 | RF-014 | parcial | Sem anexos e sem o desvio "Isso resolveu". |
+| RF-Q15 | RF-015 | parcial | INC com detalhe; RITM continua com o aviso provisório. |
+| RF-Q12, RF-Q13 | RF-017 | parcial | Só com sessão. |
+| RF-Q23 a RF-Q25 | RF-060 | parcial | Pelo lado do solicitante; o cancelamento pelo agente tem a TELA-130. |
+| RF-Q19, RF-Q20, RF-Q11 | RF-086 | parcial | "Não, continua" e "Relatar de novo" pelo portal; a resposta ao e-mail antigo fica com a entrada por e-mail. |
+| RF-Q21 | RF-093 | parcial | Lado do solicitante. |
+| RF-Q17, RF-Q22 | RF-228 | parcial | INC; RITM fica com a PEND-194. |
+| RF-Q12 | RF-282 | parcial | Navegação por categoria no portal. |
+| RF-Q12, RF-Q13 | RF-283 | parcial | Visibilidade por portal com sessão. |
+| RF-Q08 | RF-285 | parcial | Sugestão sem o registro do desvio. |
+| RF-Q03 | RF-404 | parcial | Faixa e selo no portal; demais áreas com as telas delas. |
