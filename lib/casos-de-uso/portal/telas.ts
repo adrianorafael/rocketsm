@@ -9,7 +9,7 @@ import { prazoEmTexto } from '@/lib/dominio/catalogo/carrinho';
 import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import {
-  dataEHora, estadoDe, type FiltroDeSolicitacoes, itensDoPedido, paraQuem, passaNoFiltro, resumoDasRespostas, resumoDosItens,
+  dataEHora, dataEHoraNoFuso, estadoDe, type FiltroDeSolicitacoes, itensDoPedido, paraQuem, passaNoFiltro, resumoDasRespostas, resumoDosItens,
 } from '@/lib/dominio/portal/apresentacao';
 import type { CategoriaDoPortal, ItemDaLista } from '@/lib/dados/portal';
 import type { FormularioDoItem } from '@/lib/dados/catalogo';
@@ -197,7 +197,11 @@ const NUMERO_DE_PEDIDO = /^REQ\d{4,10}$/;
 
 export type ItemDoPedidoParaTela = { numero: string; titulo: string; estado: string; paraQuem: string | null };
 export type PedidoParaTela = {
+  /** O id da REQ, para a prévia e o cancelamento da TELA-038 (spec 0025). */
+  id: number;
   numero: string;
+  /** A pessoa é a solicitante (só ela vê "Cancelar pedido", RF-O23). */
+  souSolicitante: boolean;
   estado: string;
   pedidoPor: string;
   enviadoEm: string | null;
@@ -217,8 +221,11 @@ export type PedidoParaTela = {
  *
  * @param nomePessoa - Nome da moldura, para "Carla Mendes (você)".
  * @param portalId - O portal da moldura.
+ * @param fuso - O fuso da pessoa (spec 0025, RF-O22); sem ele, o de Brasília.
  */
-export async function lerPedidoParaTela(contexto: ContextoCatalogo, numero: string, nomePessoa: string, portalId: number): Promise<Resultado<PedidoParaTela>> {
+export async function lerPedidoParaTela(
+  contexto: ContextoCatalogo, numero: string, nomePessoa: string, portalId: number, fuso: string | null = null,
+): Promise<Resultado<PedidoParaTela>> {
   if (!NUMERO_DE_PEDIDO.test(numero)) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
   const lido = await contexto.dados.portal.lerPedido(numero, portalId);
   if (!lido) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
@@ -226,10 +233,12 @@ export async function lerPedidoParaTela(contexto: ContextoCatalogo, numero: stri
   const daPessoa = pedido.solicitanteId === contexto.usuarioId || itens.some((i) => i.beneficiarioId === contexto.usuarioId);
   if (!daPessoa) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
   return sucesso({
+    id: pedido.id,
     numero: pedido.numero,
+    souSolicitante: pedido.solicitanteId === contexto.usuarioId,
     estado: pedido.estado,
     pedidoPor: paraQuem(pedido.solicitanteId, contexto.usuarioId, nomePessoa) ?? 'Outra pessoa',
-    enviadoEm: dataEHora(pedido.criadoEm),
+    enviadoEm: fuso === null ? dataEHora(pedido.criadoEm) : dataEHoraNoFuso(pedido.criadoEm, fuso),
     itens: itens.map((i) => ({ numero: i.numero, titulo: i.titulo, estado: i.estado, paraQuem: paraQuem(i.beneficiarioId, contexto.usuarioId, nomePessoa) })),
     resumoDosItens: itensDoPedido(itens.map((i) => i.estado)),
   });

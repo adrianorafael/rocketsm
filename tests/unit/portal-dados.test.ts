@@ -331,7 +331,7 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
     expect(lerPedido).toHaveBeenCalledWith('REQ0000011', 7);
     const r = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes', 7);
     expect(r.ok && r.valor).toEqual({
-      numero: 'REQ0000009', estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
+      id: 9, numero: 'REQ0000009', souSolicitante: true, estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
       itens: [
         { numero: 'RITM1', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Carla Mendes (você)' },
         { numero: 'RITM2', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Outra pessoa' },
@@ -341,6 +341,9 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
     });
     // Beneficiária de um item do pedido de outra pessoa: vê o pedido.
     const outro = await lerPedidoParaTela(ctx, 'REQ0000010', 'Carla', 7);
-    expect(outro.ok && outro.valor).toMatchObject({ pedidoPor: 'Outra pessoa', enviadoEm: null, resumoDosItens: '1 item: 1 novo.' });
+    expect(outro.ok && outro.valor).toMatchObject({ souSolicitante: false, pedidoPor: 'Outra pessoa', enviadoEm: null, resumoDosItens: '1 item: 1 novo.' });
+    // Com o fuso da pessoa (spec 0025, RF-O22).
+    const noFuso = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes', 7, 'America/Manaus');
+    expect(noFuso.ok && noFuso.valor.enviadoEm).toBe('30/11/2026 às 09:12');
   });
 });

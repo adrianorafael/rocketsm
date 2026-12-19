@@ -13,8 +13,11 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icone } from '@/components/ui/icone';
 
-export function Dialogo({ aberto, titulo, aoFechar, bloqueado = false, children }: {
-  aberto: boolean; titulo: string; aoFechar: () => void; bloqueado?: boolean; children: ReactNode;
+export function Dialogo({ aberto, titulo, aoFechar, bloqueado = false, folha = false, children }: {
+  aberto: boolean; titulo: string; aoFechar: () => void; bloqueado?: boolean;
+  /** Abaixo de 768 px ocupa a tela inteira (spec 0025, RF-O21 e RF-O23). */
+  folha?: boolean;
+  children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
@@ -38,7 +41,7 @@ export function Dialogo({ aberto, titulo, aoFechar, bloqueado = false, children 
 
   return (
     <dialog
-      ref={ref} className="dialogo" aria-labelledby={`${id}-titulo`} onClose={aoFecharNativo}
+      ref={ref} className={folha ? 'dialogo folha' : 'dialogo'} aria-labelledby={`${id}-titulo`} onClose={aoFecharNativo}
       onCancel={(e) => { if (bloqueado) e.preventDefault(); }}
     >
       <div className="corpo">

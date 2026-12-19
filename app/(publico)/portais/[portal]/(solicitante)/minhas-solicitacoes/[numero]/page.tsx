@@ -1,13 +1,17 @@
 /**
- * TELA-018 Detalhe da requisição, só de leitura (Figma 44:4808; spec 0018,
- * RF-E12): o pedido, cada item com estado e para quem, e o resumo. Andamento,
- * conversa, prazo, responsável e os cancelamentos (TELA-038) ficam fora
- * (PEND-129). INC e RITM ainda não têm tela: o número abre o aviso que a
- * spec 0015 deixou (divergência 9), sem consultar nada.
+ * TELA-018 Detalhe da requisição (Figma 44:4808; spec 0018, RF-E12): o
+ * pedido, cada item com estado e para quem, e o resumo; desde a spec 0025,
+ * as datas no fuso da pessoa (RF-O22) e "Cancelar pedido" para a
+ * solicitante com a REQ aberta (TELA-038). INC abre a TELA-037 (spec 0025,
+ * RF-O15), só para a solicitante; o RITM continua com o aviso que a spec
+ * 0015 deixou (divergência 9), sem consultar nada.
  */
 import { notFound } from 'next/navigation';
+import { lerIncidenteParaTela } from '@/lib/casos-de-uso/portal/solicitante';
 import { lerPedidoParaTela } from '@/lib/casos-de-uso/portal/telas';
 import { rota } from '@/lib/rotas';
+import { AreaDoCancelamento, CancelarPedido, FaixaDoCancelamento } from '@/components/portal/cancelar-pedido';
+import { DetalheDoIncidente } from '@/components/portal/detalhe-do-incidente';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
@@ -27,6 +31,20 @@ export default async function DetalheDaSolicitacao({ params }: Parametros) {
     <Migalhas itens={[{ rotulo: moldura.nomePortal, href: rota('portal', { portal: moldura.slug }) }, { rotulo: 'Minhas solicitações', href: lista }, { rotulo, mono: true }]} />
   );
 
+  if (numero.startsWith('INC')) {
+    const [inc, fuso] = await Promise.all([
+      lerIncidenteParaTela(contexto, numero),
+      contexto.dados.portal.lerFusoDaPessoa(contexto.usuarioId),
+    ]);
+    if (inc === null) notFound();
+    return (
+      <>
+        {migalhaDe(inc.numero)}
+        <DetalheDoIncidente inc={inc} fuso={fuso} slug={moldura.slug} agora={contexto.agora()} />
+      </>
+    );
+  }
+
   if (!numero.startsWith('REQ')) {
     const numeroSeguro = NUMERO_DE_REGISTRO.test(numero) ? numero : 'Solicitação';
     return (
@@ -43,12 +61,15 @@ export default async function DetalheDaSolicitacao({ params }: Parametros) {
     );
   }
 
-  const r = await lerPedidoParaTela(contexto, numero, moldura.nomePessoa, moldura.portalId);
+  const fuso = await contexto.dados.portal.lerFusoDaPessoa(contexto.usuarioId);
+  const r = await lerPedidoParaTela(contexto, numero, moldura.nomePessoa, moldura.portalId, fuso);
   if (!r.ok) notFound();
   const p = r.valor;
+  const motivos = p.souSolicitante && p.estado === 'aberta' ? await contexto.dados.portal.lerMotivos('requisicao') : [];
   return (
-    <>
+    <AreaDoCancelamento>
       {migalhaDe(p.numero)}
+      <FaixaDoCancelamento />
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="t-titulo-1">{`Pedido ${p.numero}`}</h1>
         <EtiquetaEstado codigo={p.estado} />
@@ -84,8 +105,9 @@ export default async function DetalheDaSolicitacao({ params }: Parametros) {
             <div className="flex flex-col gap-1"><dt className="text-texto-secundario">Itens</dt><dd>{p.resumoDosItens}</dd></div>
           </dl>
           <p className="t-corpo-m text-texto-secundario">O estado do pedido acompanha os itens. Ele só é concluído quando todos os itens terminam.</p>
+          {motivos.length > 0 ? <CancelarPedido requisicaoId={p.id} numero={p.numero} motivos={motivos} /> : null}
         </aside>
       </div>
-    </>
+    </AreaDoCancelamento>
   );
 }

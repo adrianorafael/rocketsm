@@ -381,3 +381,11 @@ export function textoDeArtigos(n: number): string {
 export function textoDeSugestoes(n: number): string {
   return n === 1 ? '1 artigo pode ajudar' : `${n} artigos podem ajudar`;
 }
+
+/** Quem escreveu a mensagem na conversa do INC (RF-O15): nunca o nome de outra pessoa que não atende. */
+export function autorDaMensagem(autor: 'voce' | 'atendimento' | 'participante' | 'sistema', nome: string | null): string {
+  if (autor === 'voce') return 'Você';
+  if (autor === 'atendimento') return nome ? `${nome}, Atendimento` : 'Atendimento';
+  if (autor === 'participante') return 'Outra pessoa';
+  return 'Sistema';
+}

@@ -231,7 +231,7 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
 // Spec 0025, CT-O02
 // ---------------------------------------------------------------------
 import {
-  dataEHoraNoFuso, dataNoFuso, minutosDeLeitura, rotuloDaUrgencia, textoDeArtigos, textoDeResultados, textoDeSugestoes,
+  autorDaMensagem, dataEHoraNoFuso, dataNoFuso, minutosDeLeitura, rotuloDaUrgencia, textoDeArtigos, textoDeResultados, textoDeSugestoes,
   textoDoCancelamento, textoDoPrazo, tituloDeRelatarDeNovo, URGENCIAS_DO_RELATO,
 } from '@/lib/dominio/portal/apresentacao';
 import { numeroDeRelatarDeNovo, tipoDaBusca, categoriaDaBase, termoDaUrl } from '@/lib/dominio/portal/entradas';
@@ -306,5 +306,15 @@ describe('cancelamento, urgência e textos (CT-O02)', () => {
     expect(termoDaUrl('  vpn ')).toBe('vpn');
     expect(termoDaUrl('   ')).toBeNull();
     expect(termoDaUrl(undefined)).toBeNull();
+  });
+});
+
+describe('autor da mensagem do INC (CT-O02, RF-O15)', () => {
+  test('você, quem atende com o nome, outra pessoa sem nome e o sistema', () => {
+    expect(autorDaMensagem('voce', 'Carla')).toBe('Você');
+    expect(autorDaMensagem('atendimento', 'Rafael')).toBe('Rafael, Atendimento');
+    expect(autorDaMensagem('atendimento', null)).toBe('Atendimento');
+    expect(autorDaMensagem('participante', 'Nome que não pode sair')).toBe('Outra pessoa');
+    expect(autorDaMensagem('sistema', null)).toBe('Sistema');
   });
 });
