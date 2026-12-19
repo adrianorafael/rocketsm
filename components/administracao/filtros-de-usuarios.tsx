@@ -8,21 +8,8 @@ import type { GrupoNaLista } from '@/lib/dados/administracao';
 import { ROTULO_DO_PAPEL, SITUACOES_DO_FILTRO, type FiltrosDaLista } from '@/lib/dominio/administracao/apresentacao';
 import { ESTADOS_DE_PESSOA, PAPEIS_GRAVAVEIS } from '@/lib/dominio/administracao/tipos';
 import { Botao } from '@/components/ui/botao';
+import { Selecao } from '@/components/ui/selecao';
 import { Icone } from '@/components/ui/icone';
-
-function Selecao({ id, rotulo, nome, valor, opcoes }: { id: string; rotulo: string; nome: string; valor: string; opcoes: [string, string][] }) {
-  return (
-    <div className="campo">
-      <label className="campo-rotulo" htmlFor={id}>{rotulo}</label>
-      <div className="controle-com-icone">
-        <select id={id} name={nome} className="controle" defaultValue={valor}>
-          {opcoes.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-        </select>
-        <Icone nome="chevron-down" tamanho={16} />
-      </div>
-    </div>
-  );
-}
 
 export function FiltrosDeUsuarios({ filtros, grupos, acao }: { filtros: FiltrosDaLista; grupos: GrupoNaLista[]; acao: string }) {
   return (

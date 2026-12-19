@@ -143,7 +143,7 @@ describe('casos de uso do portal (CT-O04)', () => {
   });
   test('cancelar o INC: motivo do servidor, o primeiro sem texto obrigatório; sem nenhum, falha de dependência', async () => {
     const motivos = vi.fn(async () => [{ id: 4, rotulo: 'Explique', exigeTexto: true }, { id: 5, rotulo: 'Não preciso mais', exigeTexto: false }]);
-    const cancelar = vi.fn(async () => sucesso({ id: 7 }));
+    const cancelar = vi.fn(async (...argumentos: unknown[]) => argumentos && sucesso({ id: 7 }));
     const lerContexto = vi.fn(async () => ({
       id: 7, tipo: 'incidente', estado: 'em_atendimento', ehSolicitante: true, versao: 2, ehResponsavel: false, papeis: [], motivoEspera: null,
     }));
@@ -180,7 +180,7 @@ describe('casos de uso do portal (CT-O04)', () => {
   });
   test('sugestão: a vaga antes do banco, chave pela pessoa; sem vaga e limitador fora dão lista vazia com aviso', async () => {
     const sugerir = vi.fn(async () => sucesso([]));
-    const reservar = vi.fn(async () => ({ cabe: true, reserva: '1' }));
+    const reservar = vi.fn(async (...argumentos: unknown[]) => argumentos && ({ cabe: true, reserva: '1' as string | null }));
     const avisos: string[] = [];
     const ctx = contexto({}, { conhecimento: { sugerirArtigos: sugerir }, limite: { reservar } });
     await sugerirComLimite(ctx, { termo: 'senha expirada', portalId: 3, servicoId: null }, (e) => avisos.push(e));

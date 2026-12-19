@@ -1,6 +1,7 @@
 'use client';
 /**
- * Diálogo da administração (spec 0021, RF-D15; quadro 72:19900): `<dialog>`
+ * Diálogo (spec 0021, RF-D15; quadro 72:19900; desde a spec 0025 em
+ * components/ui, também no portal): `<dialog>`
  * nativo aberto por `showModal()` (o navegador prende o foco), título ligado
  * por `aria-labelledby`, o "Fechar" do canto, e Esc, "Fechar" e "Voltar"
  * fecham; o foco volta ao elemento que abriu. Nenhum atributo `style`.
