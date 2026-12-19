@@ -19,6 +19,31 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
+-- 0. Titular ou delegado da aprovação (C4 da Emenda do G1); a política
+-- mudancas_select de 20261228100200 também a usa.
+-- ---------------------------------------------------------------------
+-- Titular ou delegado de alguma aprovação da CHG. Lê aprovacoes e
+-- delegacoes sem RLS (security definer); só devolve o booleano.
+create or replace function privado.aprova_a_mudanca(p_tarefa_id bigint)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select auth.uid()) is not null
+     and privado.usuario_ativo()
+     and exists (
+       select 1 from public.aprovacoes a
+        where a.tarefa_id = p_tarefa_id
+          and ( a.aprovador_id = (select auth.uid())
+             or a.delegado_de_id = (select auth.uid())
+             or privado.delegacao_cobre((select auth.uid()), a.aprovador_id, a.id)));
+$$;
+revoke execute on function privado.aprova_a_mudanca(bigint) from public, anon, service_role;
+grant execute on function privado.aprova_a_mudanca(bigint) to authenticated;
+
+-- ---------------------------------------------------------------------
 -- 1. Leitura da CHG (invoker: a RLS da pessoa vale)
 -- ---------------------------------------------------------------------
 create or replace function public.ler_mudanca_do_atendimento(p_tarefa_id bigint)

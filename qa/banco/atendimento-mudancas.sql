@@ -201,7 +201,7 @@ select teste.como(:'isa', 'aal2'); set role authenticated;
 select set_config('amu.d1', teste.amu_chg('AMU D1 demo na rede', current_setting('amu.gd')::bigint, :'isa',
   current_setting('amu.s1')::bigint, current_setting('amu.w_ini')::timestamptz,
   current_setting('amu.w_fim')::timestamptz)::text, false);
-select teste.amu_avancar(current_setting('amu.d1')::bigint, 'avaliacao');
+select teste.amu_avancar(current_setting('amu.d1')::bigint, 'avaliacao', 'Ciente: demonstração combinada');
 select set_config('amu.d2', teste.amu_chg('AMU D2 demo na rede', current_setting('amu.gd')::bigint, :'isa',
   current_setting('amu.s1')::bigint, current_setting('amu.w_ini')::timestamptz,
   current_setting('amu.w_fim')::timestamptz)::text, false);
@@ -209,7 +209,7 @@ select teste.amu_avancar(current_setting('amu.d2')::bigint, 'avaliacao', 'Ciente
 select set_config('amu.d3', teste.amu_chg('AMU D3 demo na telefonia', current_setting('amu.gd')::bigint, :'isa',
   current_setting('amu.s2')::bigint, current_setting('amu.w_ini')::timestamptz,
   current_setting('amu.w_fim')::timestamptz)::text, false);
-select teste.amu_avancar(current_setting('amu.d3')::bigint, 'avaliacao');
+select teste.amu_avancar(current_setting('amu.d3')::bigint, 'avaliacao', 'Ciente: demonstração combinada');
 reset role;
 select set_config('request.jwt.claims', '', false);
 
