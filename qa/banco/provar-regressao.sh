@@ -1662,6 +1662,83 @@ prova103() {
   sed -i 's/^    exception when others then$/    exception when division_by_zero then/' "$arquivo"
   ! grep -q '^    exception when others then$' "$arquivo" && grep -q '^    exception when division_by_zero then$' "$arquivo"
 }
+# Provas 104 a 106 e 115 a 123 (spec 0023, console do atendimento; a 107 a
+# 114 são da spec 0025). Cada uma tira ou troca uma linha de forma fixa das
+# duas migrações do console e espera as ATD que provam a barreira.
+LEITURAS_DO_ATENDIMENTO="20261226200000_cria_leituras_do_atendimento.sql"
+ASSUMIR_E_CLASSIFICAR="20261226200100_cria_assumir_e_classificar.sql"
+# 104 e 105: a fila e a linha do tempo como security definer: a leitura
+# ignora a RLS de quem chama (o perfil de demonstração isolado vê o grupo, o
+# solicitante lê a nota privada) e a ATD09 acusa o modo.
+leitura_definer() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO" nome="$2"
+  sed -i "s/^language plpgsql stable security invoker set search_path = '' -- $nome\$/language plpgsql stable security definer set search_path = '' -- $nome/" "$arquivo"
+  grep -q "^language plpgsql stable security definer set search_path = '' -- $nome\$" "$arquivo"
+}
+prova104() { leitura_definer "$1" ler_fila_do_atendimento; }
+prova105() { leitura_definer "$1" ler_atividade_do_registro; }
+# 106: a fila sem a lista fechada da ordem: a ordem desconhecida cai no
+# padrão em vez de 22023.
+prova106() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i "s/^  if p_ordem is null or p_ordem not in ('prazo', 'prioridade', 'numero', 'atualizado', 'estado') then\$/  if false then/" "$arquivo"
+  ! grep -q "p_ordem not in" "$arquivo"
+}
+# 115: o assumir sem o for update: a segunda conexão lê a linha sem esperar
+# e grava por cima da primeira.
+prova115() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^   where t.id = p_tarefa_id for update; -- assumir_registro$/   where t.id = p_tarefa_id; -- assumir_registro/' "$arquivo"
+  grep -q '^   where t.id = p_tarefa_id; -- assumir_registro$' "$arquivo"
+}
+# 116: o assumir sem a conferência do responsável: a segunda grava por cima.
+prova116() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if v.responsavel_id is not null then -- assumir_registro$/  if false then -- assumir_registro/' "$arquivo"
+  ! grep -q 'if v.responsavel_id is not null' "$arquivo"
+}
+# 117: o assumir sem pessoa_no_grupo: o membro do grupo pai assume.
+prova117() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if not privado.pessoa_no_grupo(v.grupo_atribuido_id, auth.uid()) then$/  if false then/' "$arquivo"
+  ! grep -q 'pessoa_no_grupo(v.grupo_atribuido_id, auth.uid()) then' "$arquivo"
+}
+# 118: classificar sem a conferência da versão.
+prova118() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if v.versao <> p_versao then -- classificar_registro$/  if false then -- classificar_registro/' "$arquivo"
+  ! grep -q 'v.versao <> p_versao' "$arquivo"
+}
+# 119: classificar sem a recusa da categoria sensível.
+prova119() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^    if v_categoria.sensivel then$/    if false then/' "$arquivo"
+  ! grep -q 'v_categoria.sensivel' "$arquivo"
+}
+# 120: o registro sem o corte de quem não lê o interno.
+prova120() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^  if not privado.pode_ler_interno(v_id) then$/  if false then/' "$arquivo"
+  ! grep -q 'pode_ler_interno(v_id) then' "$arquivo"
+}
+# 121: a linha do tempo com o corpo da nota excluída ou oculta.
+prova121() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^             case when n.excluida_em is null and n.oculta_em is null then n.corpo end as corpo,$/             n.corpo as corpo,/' "$arquivo"
+  ! grep -q 'then n.corpo end as corpo' "$arquivo" && [ "$(grep -c '^             n.corpo as corpo,$' "$arquivo")" -eq 2 ]
+}
+# 122: a fila de um grupo sem a conferência de membro.
+prova122() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i "s/^  if p_fila = 'grupo' and not (p_grupo_id = any (privado.meus_grupos())) then\$/  if false then/" "$arquivo"
+  ! grep -q 'any (privado.meus_grupos())) then' "$arquivo"
+}
+# 123: as quatro leituras sem a guarda da primeira linha.
+prova123() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then$/  if false then/' "$arquivo"
+  ! grep -q 'not privado.eh_atendente() then' "$arquivo" && [ "$(grep -c '^  if false then$' "$arquivo")" -eq 4 ]
+}
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1741,3 +1818,15 @@ provar_sem 100 "com uma função que chama o aviso antigo atrás de um \$q\$--\$
 provar_sem 101 "sem a mudança (a) do gatilho do último administrador" "TAD23s" prova101
 provar_sem 102 "sem a releitura do titular na retenção" "TAD23t" prova102
 provar_sem 103 "sem o bloco de exceção por titular na retenção" "TAD23u" prova103
+provar_sem 104 "com a fila do console como security definer" "ATD02b ATD02s ATD09a" prova104
+provar_sem 105 "com a linha do tempo como security definer" "ATD02b ATD02h ATD04b ATD09a" prova105
+provar_sem 106 "sem a lista fechada da ordem da fila" "ATD03a ATD03b" prova106
+provar_sem 115 "sem o for update do assumir" "ATD06c ATD06d ATD07e" prova115
+provar_sem 116 "sem a conferência do responsável no assumir" "ATD06c ATD06d ATD07e" prova116
+provar_sem 117 "sem a conferência do grupo no assumir" "ATD07a ATD07h" prova117
+provar_sem 118 "sem a conferência da versão na classificação" "ATD08a ATD08g ATD08i" prova118
+provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k" prova119
+provar_sem 120 "sem o corte de quem não lê o interno no registro" "ATD05a" prova120
+provar_sem 121 "com o corpo da nota excluída ou oculta na linha do tempo" "ATD04c" prova121
+provar_sem 122 "sem a recusa da fila de grupo de fora" "ATD02a ATD02c" prova122
+provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p" prova123
