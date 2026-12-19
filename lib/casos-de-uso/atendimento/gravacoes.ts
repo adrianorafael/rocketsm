@@ -12,7 +12,7 @@ import type { Gravacao } from '@/lib/dados/registros';
 import { textoDoConflito } from '@/lib/dominio/atendimento/conflito';
 import type { EntradaClassificar, EntradaEspera, EntradaReabrir, EntradaResolucao } from '@/lib/dominio/atendimento/entradas';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
-import { ErroDeDominio, falha, sucesso, type Resultado } from '@/lib/dominio/erros';
+import { ErroDeDominio, falha, FalhaDeDependencia, sucesso, type Resultado } from '@/lib/dominio/erros';
 import { MENSAGENS_DE_REGISTRO as R } from '@/lib/dominio/registros/mensagens';
 import type { ContextoDoAtendimento } from './fila';
 
@@ -91,8 +91,26 @@ export async function classificar(contexto: ContextoDoAtendimento, e: EntradaCla
   return explicarConflito(contexto, e.numero, recusaDaClassificacao(r, soCategoria));
 }
 
-/** Resposta parcial: a primeira gravação entrou, a segunda não. */
-export type Parcial = { gravado: 'espera' | 'categoria'; versao: number | null; faltou: string };
+/**
+ * Resposta parcial: a primeira gravação entrou, a segunda não. `falhaDoBanco`
+ * é a falha de dependência da segunda (o banco caiu ou respondeu fora do
+ * formato): ela não vira erro total, porque a primeira já está gravada
+ * (CT-Q17); a Server Action a registra no log.
+ */
+export type Parcial = { gravado: 'espera' | 'categoria'; versao: number | null; faltou: string; falhaDoBanco?: FalhaDeDependencia };
+
+/**
+ * A segunda gravação de um par: a falha de dependência volta como recusa,
+ * com a causa guardada, em vez de subir como erro total.
+ */
+async function segunda<T>(f: () => Promise<Resultado<T>>): Promise<{ r: Resultado<T>; falhaDoBanco?: FalhaDeDependencia }> {
+  try {
+    return { r: await f() };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    return { r: falha(new ErroDeDominio('regra_violada', R.falhaDoBanco)), falhaDoBanco: erro };
+  }
+}
 
 export type ResultadoComParcial = { ok: true; gravacao: Gravacao } | { ok: false; erro: ErroDeDominio; parcial?: Parcial };
 
@@ -113,12 +131,13 @@ export async function colocarEmEspera(contexto: ContextoDoAtendimento, e: Entrad
   }));
   if (!espera.ok) return { ok: false, erro: espera.erro };
   if (!e.pergunta) return { ok: true, gravacao: espera.valor };
-  const pergunta = await adicionarNota(contexto, { tarefaId: e.tarefaId, corpo: e.pergunta, privada: false });
+  const corpo = e.pergunta;
+  const { r: pergunta, falhaDoBanco } = await segunda(() => adicionarNota(contexto, { tarefaId: e.tarefaId, corpo, privada: false }));
   if (pergunta.ok) return { ok: true, gravacao: espera.valor };
   return {
     ok: false,
     erro: new ErroDeDominio(pergunta.erro.codigo, A.esperaSemPergunta),
-    parcial: { gravado: 'espera', versao: espera.valor.versao ?? null, faltou: pergunta.erro.message },
+    parcial: { gravado: 'espera', versao: espera.valor.versao ?? null, faltou: pergunta.erro.message, ...(falhaDoBanco && { falhaDoBanco }) },
   };
 }
 
@@ -144,15 +163,18 @@ export async function resolverComCategoria(contexto: ContextoDoAtendimento, e: E
       categoriaGravada = true;
     }
   }
-  const r = await explicarConflito(contexto, e.numero, await resolverIncidente(contexto, {
-    tarefaId: e.tarefaId, versao, codigo: e.codigo, solucao: e.solucao,
-  }));
+  const entrada = { tarefaId: e.tarefaId, versao, codigo: e.codigo, solucao: e.solucao };
+  if (!categoriaGravada) {
+    const r = await explicarConflito(contexto, e.numero, await resolverIncidente(contexto, entrada));
+    return r.ok ? { ok: true, gravacao: r.valor } : { ok: false, erro: r.erro };
+  }
+  const { r: resolucao, falhaDoBanco } = await segunda(() => resolverIncidente(contexto, entrada));
+  const r: Resultado<Gravacao> = resolucao.ok || falhaDoBanco ? resolucao : await explicarConflito<Gravacao>(contexto, e.numero, resolucao);
   if (r.ok) return { ok: true, gravacao: r.valor };
-  if (!categoriaGravada) return { ok: false, erro: r.erro };
   return {
     ok: false,
     erro: new ErroDeDominio(r.erro.codigo, A.categoriaSemResolucao(r.erro.message)),
-    parcial: { gravado: 'categoria', versao, faltou: r.erro.message },
+    parcial: { gravado: 'categoria', versao, faltou: r.erro.message, ...(falhaDoBanco && { falhaDoBanco }) },
   };
 }
 

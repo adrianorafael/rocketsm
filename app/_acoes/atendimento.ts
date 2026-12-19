@@ -116,6 +116,12 @@ function deResultado<T extends { versao?: number; visivel?: boolean }>(r: Result
   return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, ...(r.erro.codigo === 'conflito_de_versao' && { reler: true }) };
 }
 
+/** A falha de dependência da segunda gravação de um par (CT-Q17) vai ao log; a resposta continua parcial. */
+function registrarFalhaDaSegunda(sessao: Sessao, evento: string, r: ResultadoComParcial): void {
+  if (r.ok || !r.parcial?.falhaDoBanco) return;
+  log.erro(evento, { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(r.parcial.falhaDoBanco) });
+}
+
 function deParcial(r: ResultadoComParcial, mensagem: string): EstadoDoAtendimento {
   if (r.ok) return { ok: true, mensagem, ...(r.gravacao.versao !== undefined && { versao: r.gravacao.versao }) };
   return {
@@ -157,6 +163,7 @@ export async function colocarEmEspera(_anterior: EstadoDoAtendimento | null, for
   return proteger(sessao, 'atendimento.espera_falhou', async () => {
     const r = await casoEspera(contextoDe(sessao), e.data);
     if (r.ok || r.parcial) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    registrarFalhaDaSegunda(sessao, 'atendimento.pergunta_falhou', r);
     return deParcial(r, `${e.data.numero} está em espera.`);
   });
 }
@@ -169,6 +176,7 @@ export async function resolverNoConsole(_anterior: EstadoDoAtendimento | null, f
   return proteger(sessao, 'atendimento.resolucao_falhou', async () => {
     const r = await casoResolver(contextoDe(sessao), e.data);
     if (r.ok || r.parcial) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    registrarFalhaDaSegunda(sessao, 'atendimento.resolucao_falhou', r);
     return deParcial(r, `${e.data.numero} foi resolvido.`);
   });
 }

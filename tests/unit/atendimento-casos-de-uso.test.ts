@@ -3,7 +3,7 @@
 // parciais das gravações em dois passos.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import formatos from '../fixtures/atendimento-formatos.json';
-import { ErroDeDominio, falha, sucesso } from '@/lib/dominio/erros';
+import { ErroDeDominio, falha, FalhaDeDependencia, sucesso } from '@/lib/dominio/erros';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { MENSAGENS_DE_REGISTRO as R } from '@/lib/dominio/registros/mensagens';
 
@@ -199,6 +199,28 @@ describe('respostas parciais (CT-Q17)', () => {
     expect(recusada).toEqual({ ok: false, erro: new ErroDeDominio('entrada_invalida', A.categoriaSensivel) });
     const sumiu = await resolverComCategoria(contexto({ lerRegistro: async () => null }), { ...e, categoriaId: 99 });
     expect(!sumiu.ok && sumiu.erro.codigo).toBe('nao_encontrado');
+  });
+
+  test('a segunda gravação com o banco fora também é parcial, nunca erro total, e leva a causa', async () => {
+    const queda = new FalhaDeDependencia('banco', new Error('XX000'));
+    mudarEstado.mockResolvedValue(sucesso(gravacao));
+    adicionarNota.mockRejectedValue(queda);
+    const r = await colocarEmEspera(contexto({}), espera);
+    expect(r).toEqual({
+      ok: false, erro: new ErroDeDominio('regra_violada', A.esperaSemPergunta),
+      parcial: { gravado: 'espera', versao: 7, faltou: R.falhaDoBanco, falhaDoBanco: queda },
+    });
+    const semCategoria = { ...COMPLETO, categoria_id: null };
+    resolverIncidente.mockRejectedValue(queda);
+    const ctx = contexto({ lerRegistro: async () => semCategoria, classificar: async () => sucesso({ id: COMPLETO.id, versao: 8 }) });
+    const e = { tarefaId: COMPLETO.id, numero: COMPLETO.numero, versao: COMPLETO.versao, codigo: 'resolvido_definitivo', solucao: 'Troquei o cabo de rede.', categoriaId: 3 };
+    expect(await resolverComCategoria(ctx, e)).toEqual({
+      ok: false, erro: new ErroDeDominio('regra_violada', A.categoriaSemResolucao(R.falhaDoBanco)),
+      parcial: { gravado: 'categoria', versao: 8, faltou: R.falhaDoBanco, falhaDoBanco: queda },
+    });
+    // Na primeira gravação, a queda continua erro total (nada foi gravado).
+    mudarEstado.mockRejectedValue(queda);
+    await expect(colocarEmEspera(contexto({}), espera)).rejects.toBe(queda);
   });
 
   test('reabrir manda o motivo como nota privada', async () => {
