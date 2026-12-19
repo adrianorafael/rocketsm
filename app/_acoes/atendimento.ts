@@ -1,0 +1,291 @@
+'use server';
+/**
+ * Server Actions do console do atendimento (spec 0023, RF-Q29). Cada ação é
+ * um adaptador fino (ADR 0025): confere o papel (`exigirPapel(ATENDENTES)`)
+ * antes de ler o formulário, valida com Zod, chama o caso de uso com o
+ * acesso a dados ligado ao cliente da pessoa (toda gravação e leitura passa
+ * pela RLS) e devolve o estado. Nenhuma mensagem do banco chega ao retorno
+ * (CTRL-045). CSRF: a conferência de Origin do Next (CTRL-023).
+ *
+ * As gravações da spec 0004 chamadas pelo console (mudar estado, atribuir,
+ * nova tarefa, cancelar, nota) passam pelos mesmos casos de uso de
+ * `registros.ts`; aqui só ganham o texto do conflito com o autor e a hora
+ * (RF-Q23) e o despacho pós-commit (`after()`, RF-S12).
+ */
+import { after } from 'next/server';
+import type { z } from 'zod';
+import { lerPaginaDaFila, type PaginaApresentada } from '@/lib/casos-de-uso/atendimento/fila';
+import {
+  assumir as casoAssumir,
+  classificar as casoClassificar,
+  colocarEmEspera as casoEspera,
+  explicarConflito,
+  reabrir as casoReabrir,
+  resolverComCategoria as casoResolver,
+  type ResultadoComParcial,
+} from '@/lib/casos-de-uso/atendimento/gravacoes';
+import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
+import { despacharAposCommit } from '@/lib/casos-de-uso/jobs/tique';
+import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
+import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
+import { atribuir as casoAtribuir } from '@/lib/casos-de-uso/registros/atribuicao';
+import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/casos-de-uso/registros/estado';
+import { adicionarNota as casoNota } from '@/lib/casos-de-uso/registros/notas';
+import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
+import {
+  EsquemaAssumir,
+  EsquemaClassificar,
+  EsquemaEspera,
+  EsquemaLerMaisAtividade,
+  EsquemaLerMaisDaFila,
+  EsquemaNumero,
+  EsquemaReabrir,
+  EsquemaResolucao,
+} from '@/lib/dominio/atendimento/entradas';
+import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
+import { lerConsultaDaFila } from '@/lib/dominio/atendimento/fila';
+import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
+import type { Papel } from '@/lib/dominio/autenticacao';
+import type { Gravacao } from '@/lib/dados/registros';
+import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
+import {
+  EsquemaAdicionarNota,
+  EsquemaAtribuir,
+  EsquemaCancelar,
+  EsquemaCriarTarefaFilha,
+  EsquemaMudarEstado,
+} from '@/lib/dominio/registros/entradas';
+import { MENSAGENS_DE_REGISTRO as R } from '@/lib/dominio/registros/mensagens';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
+import { exigirPapel, type Sessao } from '@/lib/sessao';
+
+/** Quem atende registros (RN-506), a mesma lista de `registros.ts`. */
+const ATENDENTES: readonly Papel[] = ['agente', 'coordenador', 'gestor_de_mudancas'];
+
+const FALHA: EstadoDoAtendimento = { ok: false, codigo: 'falha_de_dependencia', mensagem: R.falhaDoBanco };
+
+function camposDe(formulario: FormData): Record<string, string | undefined> {
+  const campos: Record<string, string | undefined> = {};
+  for (const [nome, valor] of formulario.entries()) campos[nome] = typeof valor === 'string' ? valor : undefined;
+  return campos;
+}
+
+function invalido(erro: z.ZodError): EstadoDoAtendimento {
+  const campos: Record<string, string> = {};
+  for (const p of erro.issues) campos[String(p.path[0] ?? 'formulario')] ??= p.message;
+  return { ok: false, codigo: 'entrada_invalida', mensagem: R.entradaInvalida, campos };
+}
+
+function contextoDe(sessao: Sessao) {
+  return { dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() };
+}
+
+/** Despacho pós-commit dos registros tocados (RF-S12). Nunca lança. */
+function despacharDepois(ids: number | readonly number[], idCorrelacao: string): void {
+  const lista = typeof ids === 'number' ? [ids] : ids;
+  if (lista.length === 0) return;
+  after(async () => {
+    try {
+      const dep = dependenciasDosJobs();
+      for (const id of lista) await despacharAposCommit(dep, id);
+    } catch (erro) {
+      log.erro('job.pos_commit', { id_correlacao: idCorrelacao, codigo_erro: 'pos_commit_indisponivel', pilha: pilhaSemMensagem(erro) });
+    }
+  });
+}
+
+/** Converte o resultado; `FalhaDeDependencia` vira a mensagem genérica com o evento no log. */
+async function proteger(sessao: Sessao, evento: string, f: () => Promise<EstadoDoAtendimento>): Promise<EstadoDoAtendimento> {
+  try {
+    return await f();
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro(evento, { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return FALHA;
+  }
+}
+
+function deResultado<T extends { versao?: number; visivel?: boolean }>(r: Resultado<T>, mensagem: string): EstadoDoAtendimento {
+  if (r.ok) {
+    return {
+      ok: true, mensagem,
+      ...(r.valor.versao !== undefined && { versao: r.valor.versao }),
+      ...(r.valor.visivel === false && { saiuDoAlcance: true }),
+    };
+  }
+  return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, ...(r.erro.codigo === 'conflito_de_versao' && { reler: true }) };
+}
+
+function deParcial(r: ResultadoComParcial, mensagem: string): EstadoDoAtendimento {
+  if (r.ok) return { ok: true, mensagem, ...(r.gravacao.versao !== undefined && { versao: r.gravacao.versao }) };
+  return {
+    ok: false, codigo: r.erro.codigo, mensagem: r.erro.message,
+    ...(r.parcial && { parcial: { gravado: r.parcial.gravado, versao: r.parcial.versao } }),
+    ...((r.erro.codigo === 'conflito_de_versao' || r.parcial) && { reler: true }),
+  };
+}
+
+/** Assumir (RF-Q22): "Já assumido por" é sucesso com releitura. */
+export async function assumir(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaAssumir.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.assumir_falhou', async () => {
+    const r = await casoAssumir(contextoDe(sessao), e.data.tarefaId, e.data.numero);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
+    if (!r.valor.reler) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return { ok: true, mensagem: r.valor.mensagem, ...(r.valor.versao !== null && { versao: r.valor.versao }) };
+  });
+}
+
+/** Título, descrição, categoria, serviço e sistema afetado (RF-Q24). */
+export async function classificarRegistro(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaClassificar.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.classificar_falhou', async () => {
+    const r = await casoClassificar(contextoDe(sessao), e.data);
+    return deResultado(r, A.classificado);
+  });
+}
+
+/** Espera com "Outro" e a pergunta opcional (TELA-132, divergência 11). */
+export async function colocarEmEspera(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaEspera.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.espera_falhou', async () => {
+    const r = await casoEspera(contextoDe(sessao), e.data);
+    if (r.ok || r.parcial) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deParcial(r, `${e.data.numero} está em espera.`);
+  });
+}
+
+/** Resolução com a categoria antes, quando falta (TELA-132, divergência 12). */
+export async function resolverNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaResolucao.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.resolucao_falhou', async () => {
+    const r = await casoResolver(contextoDe(sessao), e.data);
+    if (r.ok || r.parcial) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deParcial(r, `${e.data.numero} foi resolvido.`);
+  });
+}
+
+/** Reabertura com motivo (divergência 10). */
+export async function reabrirNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaReabrir.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.reabertura_falhou', async () => {
+    const r = await casoReabrir(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r, `${e.data.numero} foi reaberto.`);
+  });
+}
+
+/**
+ * As gravações da spec 0004 pelo console: o mesmo esquema e o mesmo caso de
+ * uso de `registros.ts`, mais o número para reler no conflito.
+ */
+async function daSpec0004<S extends z.ZodType>(
+  formulario: FormData, esquema: S, evento: string, mensagem: (numero: string) => string,
+  caso: (contexto: ReturnType<typeof contextoDe>, entrada: z.infer<S>) => Promise<Resultado<Gravacao>>,
+): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const campos = camposDe(formulario);
+  const n = EsquemaNumero.safeParse(campos);
+  if (!n.success) return invalido(n.error);
+  const e = esquema.safeParse(campos);
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, evento, async () => {
+    const contexto = contextoDe(sessao);
+    const r = await explicarConflito(contexto, n.data.numero, await caso(contexto, e.data));
+    // Cancelar leva as filhas abertas; a tarefa nova toca o pai (registrosAfetados, como registros.ts).
+    if (r.ok) despacharDepois(registrosAfetados(e.data, r.valor), sessao.idCorrelacao);
+    return deResultado(r, mensagem(n.data.numero));
+  });
+}
+
+/** Destino sem diálogo do "Mover para" (RF-Q19). */
+export async function moverNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daSpec0004(formulario, EsquemaMudarEstado, 'atendimento.estado_falhou', (n) => `${n} mudou de estado.`, casoMudarEstado);
+}
+
+/** Atribuir grupo e responsável (RF-Q21); `visivel` falso devolve a pessoa à fila (divergência 13). */
+export async function atribuirNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daSpec0004(formulario, EsquemaAtribuir, 'atendimento.atribuicao_falhou', (n) => `${n} foi atribuído.`, casoAtribuir);
+}
+
+/** Cancelar (TELA-121). */
+export async function cancelarNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daSpec0004(formulario, EsquemaCancelar, 'atendimento.cancelamento_falhou', (n) => `${n} foi cancelado.`, casoCancelar);
+}
+
+/** Nova tarefa (TELA-123). */
+export async function novaTarefaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daSpec0004(formulario, EsquemaCriarTarefaFilha, 'atendimento.tarefa_falhou', () => 'Tarefa criada.', casoTarefa);
+}
+
+/** Nota privada ou resposta ao solicitante (RF-Q20). */
+export async function notaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daSpec0004(formulario, EsquemaAdicionarNota, 'atendimento.nota_falhou',
+    () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'), casoNota);
+}
+
+export type MaisDaFila = { ok: true; pagina: PaginaApresentada } | { ok: false; mensagem: string };
+
+/** "Carregar mais 50" (RF-Q12): leitura por POST, com o mesmo parse da página. */
+export async function lerMaisDaFila(formulario: FormData): Promise<MaisDaFila> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaLerMaisDaFila.safeParse(camposDe(formulario));
+  if (!e.success) return { ok: false, mensagem: A.falhaDaFila };
+  const parametros = Object.fromEntries(new URLSearchParams(e.data.consulta));
+  try {
+    const r = await lerPaginaDaFila(contextoDe(sessao), e.data.fila, e.data.grupoId, lerConsultaDaFila(parametros), e.data.cursor,
+      parametros.responsavel === 'nenhum');
+    return r.ok ? { ok: true, pagina: r.valor } : { ok: false, mensagem: A.falhaDaFila };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.fila_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, mensagem: A.falhaDaFila };
+  }
+}
+
+export type MaisAtividade = { ok: true; pagina: PaginaDaLinhaDoTempo } | { ok: false; mensagem: string };
+
+/**
+ * "Carregar anteriores" (RF-Q18). Quem lê o interno vem da releitura do
+ * registro pelo banco, nunca do formulário.
+ */
+export async function lerMaisAtividade(formulario: FormData): Promise<MaisAtividade> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const campos = camposDe(formulario);
+  const e = EsquemaLerMaisAtividade.safeParse(campos);
+  const n = EsquemaNumero.safeParse(campos);
+  if (!e.success || !n.success) return { ok: false, mensagem: A.falhaDaLeitura };
+  try {
+    const lido = await sessao.dados.atendimento.lerRegistro(n.data.numero);
+    if (lido === null || lido.id !== e.data.tarefaId) return { ok: false, mensagem: A.falhaDaLeitura };
+    const r = await lerLinhaDoTempo(contextoDe(sessao), e.data.tarefaId, e.data.filtro, e.data.cursor, lido.pode_ler_interno);
+    return r.ok ? { ok: true, pagina: r.valor } : { ok: false, mensagem: A.falhaDaLeitura };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.atividade_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, mensagem: A.falhaDaLeitura };
+  }
+}
+
+/** Membros ativos do grupo escolhido no diálogo de atribuição e na nova tarefa. */
+export async function lerMembrosDoGrupo(grupoId: number): Promise<{ id: string; nome: string }[]> {
+  const sessao = await exigirPapel(ATENDENTES);
+  if (!Number.isSafeInteger(grupoId) || grupoId <= 0) return [];
+  try {
+    return await sessao.dados.atendimento.lerMembrosDoGrupo(grupoId);
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.membros_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return [];
+  }
+}

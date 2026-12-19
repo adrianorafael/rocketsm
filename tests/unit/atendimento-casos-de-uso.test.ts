@@ -77,10 +77,10 @@ describe('leituras (CT-Q06)', () => {
   });
 
   test('a fila: "Sem responsável" é a fila própria no banco; sem o interno, linha sem prioridade e sem relógio', async () => {
-    const lerFila = vi.fn(async () => sucesso(formatos.fila));
+    const lerFila = vi.fn(async (pedido: unknown) => { void pedido; return sucesso(formatos.fila); });
     const lerCalendarios = vi.fn(async () => new Map());
     const r = await lerPaginaDaFila(contexto({ lerFila, lerCalendarios }), 'do_meu_grupo', null, CONSULTA_PADRAO, null, true);
-    expect(lerFila.mock.calls[0][0]).toMatchObject({ fila: 'sem_responsavel', limite: 50 });
+    expect(lerFila.mock.calls[0]![0]).toMatchObject({ fila: 'sem_responsavel', limite: 50 });
     expect(lerCalendarios).toHaveBeenCalledTimes(1);
     expect(r.ok && r.valor.linhas).toHaveLength(formatos.fila.linhas.length);
     const semInterno = { ...formatos.fila, linhas: [{ ...formatos.fila.linhas[0], pode_ler_interno: false, prioridade: 'P1' }] };
@@ -148,7 +148,7 @@ describe('classificar', () => {
 });
 
 describe('respostas parciais (CT-Q17)', () => {
-  const espera = { tarefaId: COMPLETO.id, numero: COMPLETO.numero, versao: COMPLETO.versao, motivoEspera: 'aguardando_usuario', outro: null, pergunta: 'A impressora liga?' };
+  const espera = { tarefaId: COMPLETO.id, numero: COMPLETO.numero, versao: COMPLETO.versao, motivoEspera: 'aguardando_usuario' as const, outro: null as string | null, pergunta: 'A impressora liga?' as string | null };
   const gravacao = { id: COMPLETO.id, versao: 7 };
 
   test('espera: com a pergunta falhando, a espera fica gravada e a resposta é parcial', async () => {
@@ -156,14 +156,14 @@ describe('respostas parciais (CT-Q17)', () => {
     adicionarNota.mockResolvedValue(recusa('regra_violada', 'sem vaga'));
     const r = await colocarEmEspera(contexto({}), espera);
     expect(r).toEqual({ ok: false, erro: new ErroDeDominio('regra_violada', A.esperaSemPergunta), parcial: { gravado: 'espera', versao: 7, faltou: 'sem vaga' } });
-    expect(adicionarNota.mock.calls[0][1]).toEqual({ tarefaId: COMPLETO.id, corpo: 'A impressora liga?', privada: false });
+    expect(adicionarNota.mock.calls[0]![1]).toEqual({ tarefaId: COMPLETO.id, corpo: 'A impressora liga?', privada: false });
   });
 
   test('espera: o Outro vai como nota privada; sem pergunta, uma gravação só; a pergunta entregue é sucesso', async () => {
     mudarEstado.mockResolvedValue(sucesso(gravacao));
     const s = await colocarEmEspera(contexto({}), { ...espera, motivoEspera: 'outro', outro: 'fornecedor externo', pergunta: null });
     expect(s).toEqual({ ok: true, gravacao });
-    expect(mudarEstado.mock.calls[0][1]).toMatchObject({ para: 'em_espera', nota: 'Motivo da espera: fornecedor externo', notaPublica: false });
+    expect(mudarEstado.mock.calls[0]![1]).toMatchObject({ para: 'em_espera', nota: 'Motivo da espera: fornecedor externo', notaPublica: false });
     expect(adicionarNota).not.toHaveBeenCalled();
     adicionarNota.mockResolvedValue(sucesso({ id: 1 }));
     expect(await colocarEmEspera(contexto({}), espera)).toEqual({ ok: true, gravacao });
@@ -182,7 +182,7 @@ describe('respostas parciais (CT-Q17)', () => {
       ok: false, erro: new ErroDeDominio('regra_violada', A.categoriaSemResolucao('há tarefas abertas')),
       parcial: { gravado: 'categoria', versao: 8, faltou: 'há tarefas abertas' },
     });
-    expect(resolverIncidente.mock.calls[0][1]).toMatchObject({ versao: 8 });
+    expect(resolverIncidente.mock.calls[0]![1]).toMatchObject({ versao: 8 });
     resolverIncidente.mockResolvedValue(sucesso(gravacao));
     expect(await resolverComCategoria(ctx, e)).toEqual({ ok: true, gravacao });
   });
@@ -205,6 +205,6 @@ describe('respostas parciais (CT-Q17)', () => {
     mudarEstado.mockResolvedValue(sucesso(gravacao));
     const r = await reabrir(contexto({}), { tarefaId: 1, numero: 'INC1', versao: 3, motivo: 'voltou a falhar hoje' });
     expect(r.ok).toBe(true);
-    expect(mudarEstado.mock.calls[0][1]).toEqual({ tarefaId: 1, versao: 3, para: 'em_atendimento', motivoEspera: null, nota: 'voltou a falhar hoje', notaPublica: false });
+    expect(mudarEstado.mock.calls[0]![1]).toEqual({ tarefaId: 1, versao: 3, para: 'em_atendimento', motivoEspera: null, nota: 'voltou a falhar hoje', notaPublica: false });
   });
 });

@@ -5,7 +5,7 @@
  * (`aria-hidden`); o texto ao lado diz o que é. lucide-react 1.89.0 (ISC).
  */
 import {
-  Ban, Bell, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, CircleDot,
+  Ban, Bell, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, CircleCheck, CircleDot,
   CirclePause, CirclePlay, CircleX, Clock, Copy, Ellipsis, FolderOpen, Inbox, Info, KeyRound, Laptop, LoaderCircle, Lock, LockOpen, LogOut, Mail, Menu,
   MessageSquare, Monitor, Package, RefreshCw, Rss, Search, Send, Settings, ShieldCheck, ShoppingCart, ThumbsDown, Ticket,
   TriangleAlert, UserCheck, Users, Wifi, Wrench, X, type LucideIcon,
@@ -13,7 +13,7 @@ import {
 
 const ICONES = {
   ban: Ban, bell: Bell, 'book-open': BookOpen, check: Check, 'chevron-down': ChevronDown, 'chevron-left': ChevronLeft,
-  'chevron-right': ChevronRight, circle: Circle, 'circle-alert': CircleAlert, 'circle-check': CircleCheck,
+  'chevron-right': ChevronRight, 'chevron-up': ChevronUp, circle: Circle, 'circle-alert': CircleAlert, 'circle-check': CircleCheck,
   'circle-dot': CircleDot, 'circle-pause': CirclePause, 'circle-play': CirclePlay, 'circle-x': CircleX, clock: Clock, copy: Copy, ellipsis: Ellipsis,
   'folder-open': FolderOpen, inbox: Inbox, info: Info, 'key-round': KeyRound, laptop: Laptop, 'loader-circle': LoaderCircle,
   lock: Lock, 'lock-open': LockOpen, 'log-out': LogOut, mail: Mail, menu: Menu, 'message-square': MessageSquare, monitor: Monitor, package: Package,

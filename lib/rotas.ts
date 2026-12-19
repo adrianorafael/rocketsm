@@ -43,6 +43,20 @@ export const ROTAS = {
   'administracao.usuarios': '/administracao/usuarios',
   'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
   'administracao.usuario': '/administracao/usuarios/[usuario]',
+  // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
+  // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
+  atendimento: '/atendimento',
+  filas: '/filas',
+  'filas.do-meu-grupo': '/filas/do-meu-grupo',
+  'filas.atribuidos-a-mim': '/filas/atribuidos-a-mim',
+  'filas.minhas-tarefas': '/filas/minhas-tarefas',
+  'filas.grupo': '/filas/grupos/[grupo]',
+  incidente: '/incidentes/[numero]',
+  requisicao: '/requisicoes/[numero]',
+  tarefa: '/tarefas/[numero]',
+  problema: '/problemas/[numero]',
+  mudanca: '/mudancas/[numero]',
+  registro: '/registros/[numero]',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',

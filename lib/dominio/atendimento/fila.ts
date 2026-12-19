@@ -105,10 +105,10 @@ export function queryDaFila(c: ConsultaDaFila, extra: Record<string, string> = {
   return texto ? `?${texto}` : '';
 }
 
-const ROTULOS_DOS_TIPOS: Record<TipoDaFila, string> = {
+export const ROTULOS_DOS_TIPOS: Record<TipoDaFila, string> = {
   incidente: 'Incidentes', item: 'Itens de requisição', tarefa: 'Tarefas', problema: 'Problemas', mudanca: 'Mudanças',
 };
-const ROTULOS_DOS_ESTADOS: Record<EstadoDaFila, string> = { abertos: 'Abertos', encerrados: 'Encerrados', todos: 'Todos os estados' };
+export const ROTULOS_DOS_ESTADOS: Record<EstadoDaFila, string> = { abertos: 'Abertos', encerrados: 'Encerrados', todos: 'Todos os estados' };
 export const ROTULOS_DO_SLA: Record<SlaDaFila, string> = {
   'em-dia': 'SLA em dia', 'em-risco': 'SLA em risco', violado: 'SLA violado', pausado: 'SLA em pausa', 'sem-prazo': 'Sem prazo',
 };

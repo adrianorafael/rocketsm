@@ -58,7 +58,7 @@ describe('formatos reais das RPCs (CT-Q05)', () => {
     const f = cliente({ ler_fila_do_atendimento: ok(formatos.fila) });
     const r = await dados.lerFila(f.c, PEDIDO);
     expect(r.ok && r.valor.linhas.length).toBe(formatos.fila.linhas.length);
-    expect(f.chamadas[0].argumentos).toEqual({
+    expect(f.chamadas[0]!.argumentos).toEqual({
       p_fila: 'do_meu_grupo', p_grupo_id: null, p_filtros: { estado: 'abertos' }, p_ordem: 'prazo', p_sentido: 'asc', p_cursor: null, p_limite: 50,
     });
     const vazia = await dados.lerFila(cliente({ ler_fila_do_atendimento: ok(formatos.fila_vazia_fora) }).c, PEDIDO);
@@ -89,7 +89,7 @@ describe('formatos reais das RPCs (CT-Q05)', () => {
       tarefaId: 200, versao: 1, titulo: 't', descricao: null, categoriaId: 3, servicoId: null, sistemasAfetados: null,
     }, 'corr');
     expect(r.ok && r.valor).toEqual({ id: 200, versao: 2 });
-    expect(f.chamadas[0].argumentos).toMatchObject({ p_tarefa_id: 200, p_versao: 1, p_categoria_id: 3, p_id_correlacao: 'corr' });
+    expect(f.chamadas[0]!.argumentos).toMatchObject({ p_tarefa_id: 200, p_versao: 1, p_categoria_id: 3, p_id_correlacao: 'corr' });
   });
 });
 
@@ -147,7 +147,7 @@ describe('referências pela Data API', () => {
     expect(m.get(10)).toEqual({ fuso: 'America/Sao_Paulo', vinteQuatroSete: false, horarios: [{ diaSemana: 1, inicio: '08:00', fim: '17:00' }], feriados: ['2026-12-25'] });
     expect(m.get(11)?.horarios).toEqual([]);
     expect(f.consultas.map((c) => c.tabela)).toEqual(['calendarios', 'horarios_expediente', 'feriados']);
-    expect(f.consultas[0].filtros).toEqual([['in', 'id', [10, 11]]]);
+    expect(f.consultas[0]!.filtros).toEqual([['in', 'id', [10, 11]]]);
     expect((await dados.lerCalendarios(f.c, [])).size).toBe(0);
     await expect(dados.lerCalendarios(cliente({}, {}).c, [1])).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
