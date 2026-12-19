@@ -55,32 +55,32 @@ Mudanças antes de problemas: o ciclo da CHG tem aprovação, janela, conflito e
 
 ## 4. Requisitos funcionais
 
-Os requisitos locais usam a letra R (RF-R, CT-R), conferida livre por `git grep` em todos os ramos; ver a questão decidida 1 (seção 14) sobre a colisão com `R0021-nn` e com os ataques `R` do ensaio.
+Os requisitos locais usam o prefixo de duas letras MU (RF-MU, CT-MU), conferido livre por `git grep` em todos os ramos (questão decidida 1, seção 14).
 
 ### Moldura, rotas e guarda
 
-- **RF-R01** As páginas desta spec ficam em `app/(atendimento)/mudancas/`: `registrar-mudanca/page.tsx`, `calendario/page.tsx` e `[numero]/page.tsx` (esta última troca a página "em construção" da 0023). Os segmentos fixos vencem o dinâmico no App Router (a verificar em `node_modules/next/dist/docs/` na implementação, R4); o `[numero]` continua conferindo o padrão `CHG\d+` e o 308 para maiúsculas da 0023 (RF-Q06).
-- **RF-R02** Toda página começa por `sessaoDoAtendimento()`, ANTES de ler parâmetros, query string ou dados, como na 0023. Quem não tem papel de atendimento recebe o 403 da moldura; o registro que a pessoa não vê recebe o 404 do console. Nenhum `loading.tsx` acima da guarda nem acima da leitura que decide o 404; o esqueleto vem de `Suspense` dentro da página.
-- **RF-R03** A moldura ganha a entrada "Mudanças", que leva a `/mudancas/calendario`. O calendário e a fila filtrada por tipo mudança (0023, filtro da fila) têm o botão "Registrar mudança". As rotas novas entram em `lib/rotas.ts` (`rota('mudancas.registrar')`, `rota('mudancas.calendario')`, `rota('mudancas.detalhe', numero)`), e o SD-055 é atualizado na implementação.
-- **RF-R04** `generateMetadata` depois da guarda: "Registrar mudança", "Calendário de mudanças" e "CHG0000412 Troca de nobreak" (o título só para quem lê o interno; quem não lê vê "Mudança CHG0000412").
+- **RF-MU01** As páginas desta spec ficam em `app/(atendimento)/mudancas/`: `registrar-mudanca/page.tsx`, `calendario/page.tsx` e `[numero]/page.tsx` (esta última troca a página "em construção" da 0023). Os segmentos fixos vencem o dinâmico no App Router (a verificar em `node_modules/next/dist/docs/` na implementação, R4); o `[numero]` continua conferindo o padrão `CHG\d+` e o 308 para maiúsculas da 0023 (RF-Q06).
+- **RF-MU02** Toda página começa por `sessaoDoAtendimento()`, ANTES de ler parâmetros, query string ou dados, como na 0023. Quem não tem papel de atendimento recebe o 403 da moldura; o registro que a pessoa não vê recebe o 404 do console. Nenhum `loading.tsx` acima da guarda nem acima da leitura que decide o 404; o esqueleto vem de `Suspense` dentro da página.
+- **RF-MU03** A moldura ganha a entrada "Mudanças", que leva a `/mudancas/calendario`. O calendário e a fila filtrada por tipo mudança (0023, filtro da fila) têm o botão "Registrar mudança". As rotas novas entram em `lib/rotas.ts` (`rota('mudancas.registrar')`, `rota('mudancas.calendario')`, `rota('mudancas.detalhe', numero)`), e o SD-055 é atualizado na implementação.
+- **RF-MU04** `generateMetadata` depois da guarda: "Registrar mudança", "Calendário de mudanças" e "CHG0000412 Troca de nobreak" (o título só para quem lê o interno; quem não lê vê "Mudança CHG0000412").
 
 ### TELA-117 Registrar mudança
 
-- **RF-R05** O tipo vem primeiro, num grupo de rádio com legenda "Tipo da mudança": "Normal", "Padrão (a partir de modelo)" e "Emergencial", cada um com uma linha de explicação (textos do protótipo, salvo a divergência 2). A escolha muda os campos sem recarregar e sem perder o que já foi digitado nos campos comuns.
-- **RF-R06** Campos comuns: título, descrição, grupo responsável (só os grupos em que a pessoa atende mudança, por `acessos_atribuidos('atender')`; o gestor de mudanças vê todos), responsável (combobox de pessoa do grupo, opcional), serviço principal, serviços afetados (lista de seleção múltipla). Sistemas afetados ficam fora desta leva (divergência 14, PEND-408). Normal: justificativa, janela (início e fim, em `datetime-local` com o fuso da instalação escrito ao lado, "Horário de Brasília" pelo parâmetro de fuso), plano de implementação, plano de teste (ou a justificativa de não testar), plano de reversão e tempo de reversão em minutos, e o questionário de risco (divergência 3). Padrão: o modelo ativo (lista de `modelos_mudanca` ativos legíveis) e a janela; os campos do modelo aparecem só leitura. Emergencial: justificativa da emergência e o incidente que motivou (campo de número `INC`), com a regra "um ou outro" do servidor, mais a justificativa "ciente do conflito" quando a conferência da janela acusa conflito visível ou oculto (o gatilho de 20261209100100 a exige ao entrar em `aguardando_aprovacao`).
-- **RF-R06a** Grupo e responsável decidem se o registro passa: `salvar_mudanca` (por `privado.travar_registro`) e `vinculos_insert` exigem `pode_atender_tarefa` na CHG nova, que só vale para o grupo da pessoa, para o responsável e para o gestor de mudanças. Por isso o seletor de grupo é restrito (RF-R06); um grupo alheio vindo da Data API ou de formulário forjado faz a RPC inteira falhar com 42501 e nada é gravado (AMU07).
-- **RF-R07** O questionário de risco mostra as perguntas e respostas de `PONTOS_POR_RESPOSTA` (`lib/dominio/mudancas/risco.ts`, que não importa nada, conferido em 79c8f50; o Client Component pode importar o valor, armadilha do Zod 4 e da CSP) e a soma ao vivo, "11 de 18 pontos, risco médio" (divergência 1). A soma da tela é só informação; a faixa gravada é a do servidor (`privado.pontuar_risco`).
-- **RF-R08** "Janela e conflitos": ao sair do campo de fim, do serviço principal ou dos serviços afetados, a tela pede ao servidor `conferirJanela` (Server Action nova de leitura, seção 6) com serviços, início e fim. O quadro mostra "Sem conflito", "Conflito com CHG0000409 Troca de nobreak, 09/12 21:00 a 23:00" (só as CHG que a pessoa vê), "Há mais 1 mudança em conflito que você não pode ver." (contagem das ocultas, sem número nem título) e o congelamento ("A janela cai no congelamento Fechamento contábil de dezembro, 28/12 a 05/01."). A conferência não bloqueia o rascunho: bloqueia o avanço, no servidor.
-- **RF-R09** "Criar rascunho" grava tudo numa transação só pela Server Action nova `registrarMudancaCompleta` (RPC `public.registrar_mudanca_completa`, seção 6): sem ela, o registro sairia em três ou quatro chamadas (`registrar_mudanca`, `salvar_mudanca`, os vínculos e, na emergencial, o avanço), e uma falha no meio deixaria uma CHG pela metade. Sucesso leva ao detalhe da CHG com a faixa "Mudança CHG0000412 registrada como rascunho.".
-- **RF-R10** Na emergencial, o botão principal é "Enviar para aprovação" (registra e avança para `aguardando_aprovacao` na mesma transação); "Criar rascunho" fica como secundário (divergência 4). Se o avanço for recusado pela guarda, nada é gravado e a tela mostra a mensagem do servidor (por exemplo "Vincule o incidente que motivou a mudança ou escreva a justificativa da emergência.") com os campos preenchidos.
-- **RF-R11** Na padrão sem modelo ativo, o seletor dá lugar ao estado vazio "Nenhum modelo de mudança padrão está ativo. Quem cadastra modelos é o gestor de mudanças." e o botão fica desabilitado com o motivo escrito.
-- **RF-R12** Quando a TELA-117 é aberta a partir de um incidente (`?incidente=INC0004512`) ou de um problema (`?problema=PRB0000012`), o número vem preenchido; a RPC confere o vínculo (`relacionado` CHG para INC, que é o que a origem de `causado_por` permite na direção contrária, e `resolve` CHG para PRB, RN-214) com a RLS da pessoa: número que a pessoa não vê é recusado com a mesma mensagem do número inexistente ("Incidente não encontrado.").
-- **RF-R13** Erros de validação seguem o padrão do portal: resumo no topo com links para os campos, `aria-invalid` e mensagem em cada campo, foco no resumo, nada do que foi digitado se perde (`onSubmit` com `startTransition`, armadilha do React 19).
+- **RF-MU05** O tipo vem primeiro, num grupo de rádio com legenda "Tipo da mudança": "Normal", "Padrão (a partir de modelo)" e "Emergencial", cada um com uma linha de explicação (textos do protótipo, salvo a divergência 2). A escolha muda os campos sem recarregar e sem perder o que já foi digitado nos campos comuns.
+- **RF-MU06** Campos comuns: título, descrição, grupo responsável (só os grupos em que a pessoa atende mudança, por `acessos_atribuidos('atender')`; o gestor de mudanças vê todos), responsável (combobox de pessoa do grupo, opcional), serviço principal, serviços afetados (lista de seleção múltipla). Sistemas afetados ficam fora desta leva (divergência 14, PEND-408). Normal: justificativa, janela (início e fim, em `datetime-local` com o fuso da instalação escrito ao lado, "Horário de Brasília" pelo parâmetro de fuso), plano de implementação, plano de teste (ou a justificativa de não testar), plano de reversão e tempo de reversão em minutos, e o questionário de risco (divergência 3). Padrão: o modelo ativo (lista de `modelos_mudanca` ativos legíveis) e a janela; os campos do modelo aparecem só leitura. Emergencial: justificativa da emergência e o incidente que motivou (campo de número `INC`), com a regra "um ou outro" do servidor, mais a justificativa "ciente do conflito" quando a conferência da janela acusa conflito visível ou oculto (o gatilho de 20261209100100 a exige ao entrar em `aguardando_aprovacao`).
+- **RF-MU06a** Grupo e responsável decidem se o registro passa: `salvar_mudanca` (por `privado.travar_registro`) e `vinculos_insert` exigem `pode_atender_tarefa` na CHG nova, que só vale para o grupo da pessoa, para o responsável e para o gestor de mudanças. Por isso o seletor de grupo é restrito (RF-MU06); um grupo alheio vindo da Data API ou de formulário forjado faz a RPC inteira falhar com 42501 e nada é gravado (AMU07).
+- **RF-MU07** O questionário de risco mostra as perguntas e respostas de `PONTOS_POR_RESPOSTA` (`lib/dominio/mudancas/risco.ts`, que não importa nada, conferido em 79c8f50; o Client Component pode importar o valor, armadilha do Zod 4 e da CSP) e a soma ao vivo, "11 de 18 pontos, risco médio" (divergência 1). A soma da tela é só informação; a faixa gravada é a do servidor (`privado.pontuar_risco`).
+- **RF-MU08** "Janela e conflitos": ao sair do campo de fim, do serviço principal ou dos serviços afetados, a tela pede ao servidor `conferirJanela` (Server Action nova de leitura, seção 6) com serviços, início e fim. O quadro mostra "Sem conflito", "Conflito com CHG0000409 Troca de nobreak, 09/12 21:00 a 23:00" (só as CHG que a pessoa vê), "Há mais 1 mudança em conflito que você não pode ver." (contagem das ocultas, sem número nem título) e o congelamento ("A janela cai no congelamento Fechamento contábil de dezembro, 28/12 a 05/01."). A conferência não bloqueia o rascunho: bloqueia o avanço, no servidor.
+- **RF-MU09** "Criar rascunho" grava tudo numa transação só pela Server Action nova `registrarMudancaCompleta` (RPC `public.registrar_mudanca_completa`, seção 6): sem ela, o registro sairia em três ou quatro chamadas (`registrar_mudanca`, `salvar_mudanca`, os vínculos e, na emergencial, o avanço), e uma falha no meio deixaria uma CHG pela metade. Sucesso leva ao detalhe da CHG com a faixa "Mudança CHG0000412 registrada como rascunho.".
+- **RF-MU10** Na emergencial, o botão principal é "Enviar para aprovação" (registra e avança para `aguardando_aprovacao` na mesma transação); "Criar rascunho" fica como secundário (divergência 4). Se o avanço for recusado pela guarda, nada é gravado e a tela mostra a mensagem do servidor (por exemplo "Vincule o incidente que motivou a mudança ou escreva a justificativa da emergência.") com os campos preenchidos.
+- **RF-MU11** Na padrão sem modelo ativo, o seletor dá lugar ao estado vazio "Nenhum modelo de mudança padrão está ativo. Quem cadastra modelos é o gestor de mudanças." e o botão fica desabilitado com o motivo escrito.
+- **RF-MU12** Quando a TELA-117 é aberta a partir de um incidente (`?incidente=INC0004512`) ou de um problema (`?problema=PRB0000012`), o número vem preenchido; a RPC confere o vínculo (`relacionado` CHG para INC, que é o que a origem de `causado_por` permite na direção contrária, e `resolve` CHG para PRB, RN-214) com a RLS da pessoa: número que a pessoa não vê é recusado com a mesma mensagem do número inexistente ("Incidente não encontrado.").
+- **RF-MU13** Erros de validação seguem o padrão do portal: resumo no topo com links para os campos, `aria-invalid` e mensagem em cada campo, foco no resumo, nada do que foi digitado se perde (`onSubmit` com `startTransition`, armadilha do React 19).
 
 ### TELA-108 Detalhe da mudança
 
-- **RF-R14** A página resolve o número por `ler_registro_do_atendimento` (0023): nulo dá 404; `pode_ler_interno` falso dá a **visão do aprovador** quando a pessoa tem aprovação nesta CHG (RF-R25) e, fora disso, o resumo "Você pode ver esta mudança, mas não o atendimento interno." (o texto da 0023 com "mudança"). Com o interno, a página lê `ler_mudanca_do_atendimento` (seção 6) e `contexto_de_mudanca`.
-- **RF-R15** Cabeçalho: número, título, selo do tipo, etiqueta de estado (texto e ícone, nunca só cor), selo de risco ("Risco médio"), grupo e responsável, e as ações por estado, calculadas pela tela a partir de `destinosPossiveis` e do contexto, e conferidas de novo no servidor:
+- **RF-MU14** A página resolve o número por `ler_registro_do_atendimento` (0023): nulo dá 404; `pode_ler_interno` falso dá a **visão do aprovador** quando a pessoa tem aprovação nesta CHG (RF-MU25) e, fora disso, o resumo "Você pode ver esta mudança, mas não o atendimento interno." (o texto da 0023 com "mudança"). Com o interno, a página lê `ler_mudanca_do_atendimento` (seção 6) e `contexto_de_mudanca`.
+- **RF-MU15** Cabeçalho: número, título, selo do tipo, etiqueta de estado (texto e ícone, nunca só cor), selo de risco ("Risco médio"), grupo e responsável, e as ações por estado, calculadas pela tela a partir de `destinosPossiveis` e do contexto, e conferidas de novo no servidor:
 
 | Estado | Ação (principal primeiro) | Quem (grafo de `maquina.ts` e gatilhos de 20261209100100) |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Os requisitos locais usam a letra R (RF-R, CT-R), conferida livre por `git grep`
 | `avaliacao` | Enviar para aprovação; Devolver ao rascunho (com nota) | gestor de mudanças (o gatilho recusa outro papel com 42501) |
 | `avaliacao` | Elevar risco | gestor de mudanças |
 | `avaliacao`, `aguardando_aprovacao`, `agendada` | Cancelar mudança | responsável ou gestor |
-| `agendada` | Iniciar implementação | responsável ou gestor (antes da tolerância, só o gestor, com justificativa; RF-R16) |
+| `agendada` | Iniciar implementação | responsável ou gestor (antes da tolerância, só o gestor, com justificativa; RF-MU16) |
 | `agendada` | Reagendar; Devolver ao rascunho (com nota) | responsável (reagendar); responsável ou gestor (devolver) |
 | `agendada` | Conceder exceção de congelamento | gestor, quando a janela cai num congelamento |
 | `em_implementacao` | Enviar para revisão; Reverter | responsável ou gestor |
@@ -103,37 +103,37 @@ Os requisitos locais usam a letra R (RF-R, CT-R), conferida livre por `git grep`
 
 A ação que a pessoa não pode fazer não aparece; a que ela pode fazer mas a guarda ainda barra (campos faltando, tarefas abertas, sem aprovação) aparece desabilitada com o motivo do contexto.
 
-- **RF-R16** "Iniciar implementação" antes da tolerância: para o responsável, fica desabilitado com "A implementação pode começar a partir de 15 minutos antes do início da janela." e a hora em que libera (`momentoDeInicio`); para o gestor de mudanças, fica habilitado e o diálogo pede a justificativa do início antecipado (`p_justificativa_inicio`, RN-273). Depois do fim da janela, desabilitado com "A janela expirou. Reprograme ou cancele a mudança." O servidor recusa do mesmo jeito.
-- **RF-R17** Aba **Detalhes**: descrição, justificativa, janela (com o fuso escrito), serviços, sistemas afetados, modelo (padrão: nome, quem ativou e quando), planos e tempo de reversão, questionário com a soma, as justificativas preenchidas e a seção **Conflitos e congelamento**: cada conflito visível com número (link), título e sobreposição ("se sobrepõem por 1 hora"), a contagem das ocultas, o congelamento e a exceção concedida. Os campos editáveis seguem as guardas do servidor por estado (planos e justificativas só em `rascunho`; questionário em `rascunho` e `avaliacao`; janela até `agendada`, por "Reagendar" depois do rascunho); fora disso aparecem só leitura, com a razão ("Os planos só mudam no rascunho.").
-- **RF-R18** **Ciente do conflito e demais justificativas do avanço**: o servidor já recebe `p_justificativa_conflito`, `p_justificativa_fora_do_prazo` e `p_justificativa_inicio` em `avancar_mudanca` (e a do conflito em `reprogramar_mudanca`), com 10 a 1000 caracteres (gatilho de 20261209100100 e `entradas.ts`). Nenhuma RPC nova: quando o contexto acusa conflito (visível ou oculto), janela a menos de 3 dias úteis ou início fora da janela, o diálogo do avanço ("Enviar para avaliação", "Enviar para aprovação", "Agendar", "Iniciar implementação", "Reagendar") pede a justificativa que falta, com o texto de `MENSAGENS_DE_MUDANCA`, e a envia com `avancarMudanca` ou `reprogramarMudanca`. A justificativa gravada aparece na seção com o texto e na trilha (aba Histórico).
-- **RF-R19** Aba **Tarefas**: as CTASK agrupadas por fase (planejamento, implementação, teste, as fases do modelo de dados; divergência 6), com número, título, grupo, responsável, estado e as ações de cada linha que a pessoa pode fazer (`pode_atender` por CTASK, da leitura nova): "Começar" (`aberta` para `em_atendimento`), "Concluir" e "Não concluída" (com nota obrigatória, diálogo), "Cancelar" (com motivo). Gravação por `mudarEstado` com a versão da CTASK. "Adicionar tarefa" (com a fase) por `criarTarefaFilha`, só quando `aceitaTarefaFilha` e a pessoa atende a CHG. A linha leva ao detalhe da tarefa (TELA-109, ainda "em construção" na 0023).
-- **RF-R20** Aba **Atividade**: a da 0023 (linha do tempo e editor de nota pública e privada), sem mudança de regra.
-- **RF-R21** Aba **Vínculos**: a lista da 0023, mais "Vincular incidente" e "Vincular problema" (por número, `vincular`, tipos `relacionado` e `resolve`), sem desfazer (divergência 11).
-- **RF-R22** Aba **Aprovações**: os conjuntos e níveis (`planoDeAprovacao` só para explicar a ordem), cada aprovação com aprovador (nome), estado, decisão, comentário e data; aprovações de nível futuro com "Aguardando o nível anterior.".
-- **RF-R23** **Decidir pela aba**: quando a pessoa logada tem aprovação pendente do nível corrente nesta CHG (titular; o delegado fica para a PEND-403), a aba mostra "Aprovar", "Aprovar com ressalva" (comentário obrigatório) e "Rejeitar" (motivo de 10 caracteres ou mais), num diálogo fora do `<form>` da aba, gravando por `decidirAprovacao`. A aprovação é a da spec 0007, sem versão: duas decisões simultâneas são resolvidas pelo servidor; a segunda recebe a mensagem de aprovação já decidida e a aba relê.
-- **RF-R24** "Envolvido não aprova": `decidir_aprovacao` (20261207100200) recusa quando quem decide ou o aprovador titular é envolvido no registro, e `privado.envolvido_no_registro` (cópia vigente em 20261209100200) diz envolvido quem é solicitante, o responsável da CHG, beneficiário ou participante como solicitante ou beneficiário; membro do grupo atribuído NÃO é envolvido. A tela não mostra os botões ao envolvido e mostra "Você está envolvido nesta mudança e não pode aprová-la."; o sinal é `pode_decidir`, calculado pela leitura nova com a mesma função (executável por `authenticated`: a verificar o grant na implementação; se não for, a leitura chama por uma função `privado` nova com o grant, que entra na lista da PRV12d ou da PRV12e).
-- **RF-R25** **Visão do aprovador**: quem tem aprovação nesta CHG e não lê o interno (aprovador de outro grupo, com papel de atendimento) vê cabeçalho, Detalhes (os campos de `mudancas`, que a política nova `mudancas_select` lhe dá por ter aprovação na CHG, RF-R38), a seção de risco, a janela e a aba Aprovações com a decisão; sem Atividade interna, sem Tarefas, sem conflitos e sem nenhuma ação além da decisão. A faixa diz "Você está vendo esta mudança como aprovador."
-- **RF-R26** Aba **SLA**: "Mudanças não têm SLA de fábrica." e, quando houver relógio, a aba SLA da 0023; sem a promessa de aviso (divergência 7).
-- **RF-R27** Aba **Histórico**: a trilha da CHG (`auditoria` com `tabela` `mudancas`, `aprovacoes` e `tarefas_mudanca`, que já são auditadas), lida por RPC nova `ler_historico_de_mudanca` (seção 6), com os campos mascarados por `privado.mascarar_carga_auditoria`.
-- **RF-R28** **Em revisão**: "Registrar resultado" abre o diálogo com resultado (`sucesso`, `sucesso_com_ressalvas`, `falha`, `revertida`), início e fim reais, observações (obrigatórias em `falha` e `revertida`, "Descreva o que levou à reversão") e, em `falha` e `revertida`, o link "Registrar problema" (leva à TELA-116, que na 0027; até lá, a rota "em construção"). "Fechar" mostra os campos faltando pelo `contexto_de_mudanca` (resultado, lições com 30 caracteres, tarefas abertas, revisão pós-implementação da emergencial).
-- **RF-R29** Mensagens: toda recusa do servidor vem de `MENSAGENS_DE_MUDANCA` pela tradução já existente; nenhuma mensagem do banco chega à pessoa. Conflito de versão: "A mudança foi alterada por outra pessoa. Atualize a página e tente de novo." com o botão "Atualizar".
+- **RF-MU16** "Iniciar implementação" antes da tolerância: para o responsável, fica desabilitado com "A implementação pode começar a partir de 15 minutos antes do início da janela." e a hora em que libera (`momentoDeInicio`); para o gestor de mudanças, fica habilitado e o diálogo pede a justificativa do início antecipado (`p_justificativa_inicio`, RN-273). Depois do fim da janela, desabilitado com "A janela expirou. Reprograme ou cancele a mudança." O servidor recusa do mesmo jeito.
+- **RF-MU17** Aba **Detalhes**: descrição, justificativa, janela (com o fuso escrito), serviços, sistemas afetados, modelo (padrão: nome, quem ativou e quando), planos e tempo de reversão, questionário com a soma, as justificativas preenchidas e a seção **Conflitos e congelamento**: cada conflito visível com número (link), título e sobreposição ("se sobrepõem por 1 hora"), a contagem das ocultas, o congelamento e a exceção concedida. Os campos editáveis seguem as guardas do servidor por estado (planos e justificativas só em `rascunho`; questionário em `rascunho` e `avaliacao`; janela até `agendada`, por "Reagendar" depois do rascunho); fora disso aparecem só leitura, com a razão ("Os planos só mudam no rascunho.").
+- **RF-MU18** **Ciente do conflito e demais justificativas do avanço**: o servidor já recebe `p_justificativa_conflito`, `p_justificativa_fora_do_prazo` e `p_justificativa_inicio` em `avancar_mudanca` (e a do conflito em `reprogramar_mudanca`), com 10 a 1000 caracteres (gatilho de 20261209100100 e `entradas.ts`). Nenhuma RPC nova: quando o contexto acusa conflito (visível ou oculto), janela a menos de 3 dias úteis ou início fora da janela, o diálogo do avanço ("Enviar para avaliação", "Enviar para aprovação", "Agendar", "Iniciar implementação", "Reagendar") pede a justificativa que falta, com o texto de `MENSAGENS_DE_MUDANCA`, e a envia com `avancarMudanca` ou `reprogramarMudanca`. A justificativa gravada aparece na seção com o texto e na trilha (aba Histórico).
+- **RF-MU19** Aba **Tarefas**: as CTASK agrupadas por fase (planejamento, implementação, teste, as fases do modelo de dados; divergência 6), com número, título, grupo, responsável, estado e as ações de cada linha que a pessoa pode fazer (`pode_atender` por CTASK, da leitura nova): "Começar" (`aberta` para `em_atendimento`), "Concluir" e "Não concluída" (com nota obrigatória, diálogo), "Cancelar" (com motivo). Gravação por `mudarEstado` com a versão da CTASK. "Adicionar tarefa" (com a fase) por `criarTarefaFilha`, só quando `aceitaTarefaFilha` e a pessoa atende a CHG. A linha leva ao detalhe da tarefa (TELA-109, ainda "em construção" na 0023).
+- **RF-MU20** Aba **Atividade**: a da 0023 (linha do tempo e editor de nota pública e privada), sem mudança de regra.
+- **RF-MU21** Aba **Vínculos**: a lista da 0023, mais "Vincular incidente" e "Vincular problema" (por número, `vincular`, tipos `relacionado` e `resolve`), sem desfazer (divergência 11).
+- **RF-MU22** Aba **Aprovações**: os conjuntos e níveis (`planoDeAprovacao` só para explicar a ordem), cada aprovação com aprovador (nome), estado, decisão, comentário e data; aprovações de nível futuro com "Aguardando o nível anterior.".
+- **RF-MU23** **Decidir pela aba**: quando a pessoa logada tem aprovação pendente do nível corrente nesta CHG (titular; o delegado fica para a PEND-403), a aba mostra "Aprovar", "Aprovar com ressalva" (comentário obrigatório) e "Rejeitar" (motivo de 10 caracteres ou mais), num diálogo fora do `<form>` da aba, gravando por `decidirAprovacao`. A aprovação é a da spec 0007, sem versão: duas decisões simultâneas são resolvidas pelo servidor; a segunda recebe a mensagem de aprovação já decidida e a aba relê.
+- **RF-MU24** "Envolvido não aprova": `decidir_aprovacao` (20261207100200) recusa quando quem decide ou o aprovador titular é envolvido no registro, e `privado.envolvido_no_registro` (cópia vigente em 20261209100200) diz envolvido quem é solicitante, o responsável da CHG, beneficiário ou participante como solicitante ou beneficiário; membro do grupo atribuído NÃO é envolvido. A tela não mostra os botões ao envolvido e mostra "Você está envolvido nesta mudança e não pode aprová-la."; o sinal é `pode_decidir`, calculado pela leitura nova com a mesma função (executável por `authenticated`: a verificar o grant na implementação; se não for, a leitura chama por uma função `privado` nova com o grant, que entra na lista da PRV12d ou da PRV12e).
+- **RF-MU25** **Visão do aprovador**: quem tem aprovação nesta CHG e não lê o interno (aprovador de outro grupo, com papel de atendimento) vê cabeçalho, Detalhes (os campos de `mudancas`, que a política nova `mudancas_select` lhe dá por ter aprovação na CHG, RF-MU38), a seção de risco, a janela e a aba Aprovações com a decisão; sem Atividade interna, sem Tarefas, sem conflitos e sem nenhuma ação além da decisão. A faixa diz "Você está vendo esta mudança como aprovador."
+- **RF-MU26** Aba **SLA**: "Mudanças não têm SLA de fábrica." e, quando houver relógio, a aba SLA da 0023; sem a promessa de aviso (divergência 7).
+- **RF-MU27** Aba **Histórico**: a trilha da CHG (`auditoria` com `tabela` `mudancas`, `aprovacoes` e `tarefas_mudanca`, que já são auditadas), lida por RPC nova `ler_historico_de_mudanca` (seção 6), com os campos mascarados por `privado.mascarar_carga_auditoria`.
+- **RF-MU28** **Em revisão**: "Registrar resultado" abre o diálogo com resultado (`sucesso`, `sucesso_com_ressalvas`, `falha`, `revertida`), início e fim reais, observações (obrigatórias em `falha` e `revertida`, "Descreva o que levou à reversão") e, em `falha` e `revertida`, o link "Registrar problema" (leva à TELA-116, que na 0027; até lá, a rota "em construção"). "Fechar" mostra os campos faltando pelo `contexto_de_mudanca` (resultado, lições com 30 caracteres, tarefas abertas, revisão pós-implementação da emergencial).
+- **RF-MU29** Mensagens: toda recusa do servidor vem de `MENSAGENS_DE_MUDANCA` pela tradução já existente; nenhuma mensagem do banco chega à pessoa. Conflito de versão: "A mudança foi alterada por outra pessoa. Atualize a página e tente de novo." com o botão "Atualizar".
 
 ### TELA-110 Calendário de mudanças
 
-- **RF-R30** Visão de **semana** (padrão) e de **lista**, com navegação "Semana anterior", "Hoje", "Próxima semana" e o intervalo na query string (`?de=2026-12-07&visao=semana`), validado no servidor (no máximo 92 dias, `CALENDARIO_MAXIMO_DIAS`). Filtros por serviço, grupo, tipo, risco e estado, na query string, com lista fechada.
-- **RF-R31** A leitura é `calendario_de_mudancas_do_atendimento` (RPC nova, seção 6), não a `calendario_mudancas` atual: a atual não filtra o lote de demonstração e devolve o risco e o sinal de conflito a quem não lê o interno (seção 9). Cada CHG mostra número, título, janela, estado (texto e ícone) e, em conflito, o ícone com o texto "Em conflito"; congelamentos aparecem como faixas no dia com o nome e o período.
-- **RF-R32** Na visão de semana, cada dia é uma lista (`<ol>` com cabeçalho do dia), não uma grade posicionada por altura: a CSP não aceita `style` e a posição por minuto exigiria um utilitário por horário (divergência 8). A ordem é pelo início da janela.
-- **RF-R33** **Comparar**: selecionar uma CHG em conflito abre o painel de comparação com as duas (número, título, janela, serviços em comum, sobreposição) e as ações que a pessoa pode fazer: "Abrir CHG0000412" e, quando ela atende uma das duas, "Reagendar" (leva ao detalhe com o diálogo aberto, `?acao=reagendar`). A ciência do conflito é dada no avanço (RF-R18). Só aparecem pares em que a pessoa vê as duas CHG; a outra metade oculta vira "Em conflito com uma mudança que você não pode ver.".
-- **RF-R34** Estado vazio: "Nenhuma mudança nesta semana." com "Registrar mudança".
+- **RF-MU30** Visão de **semana** (padrão) e de **lista**, com navegação "Semana anterior", "Hoje", "Próxima semana" e o intervalo na query string (`?de=2026-12-07&visao=semana`), validado no servidor (no máximo 92 dias, `CALENDARIO_MAXIMO_DIAS`). Filtros por serviço, grupo, tipo, risco e estado, na query string, com lista fechada.
+- **RF-MU31** A leitura é `calendario_de_mudancas_do_atendimento` (RPC nova, seção 6), não a `calendario_mudancas` atual: a atual não filtra o lote de demonstração e devolve o risco e o sinal de conflito a quem não lê o interno (seção 9). Cada CHG mostra número, título, janela, estado (texto e ícone) e, em conflito, o ícone com o texto "Em conflito"; congelamentos aparecem como faixas no dia com o nome e o período.
+- **RF-MU32** Na visão de semana, cada dia é uma lista (`<ol>` com cabeçalho do dia), não uma grade posicionada por altura: a CSP não aceita `style` e a posição por minuto exigiria um utilitário por horário (divergência 8). A ordem é pelo início da janela.
+- **RF-MU33** **Comparar**: selecionar uma CHG em conflito abre o painel de comparação com as duas (número, título, janela, serviços em comum, sobreposição) e as ações que a pessoa pode fazer: "Abrir CHG0000412" e, quando ela atende uma das duas, "Reagendar" (leva ao detalhe com o diálogo aberto, `?acao=reagendar`). A ciência do conflito é dada no avanço (RF-MU18). Só aparecem pares em que a pessoa vê as duas CHG; a outra metade oculta vira "Em conflito com uma mudança que você não pode ver.".
+- **RF-MU34** Estado vazio: "Nenhuma mudança nesta semana." com "Registrar mudança".
 
 ### Servidor que falta (migrações e camadas)
 
-- **RF-R35** Migração `20261228100000_cria_leituras_de_mudanca_do_atendimento.sql`: `public.ler_mudanca_do_atendimento`, `public.conferir_janela_de_mudanca`, `public.calendario_de_mudancas_do_atendimento` e `public.ler_historico_de_mudanca` (seção 6).
-- **RF-R36** Migração `20261228100100_cria_registro_completo_de_mudanca.sql`: `public.registrar_mudanca_completa` (seção 6).
-- **RF-R38** Migração `20261228100200_restringe_leitura_de_mudancas_e_problemas.sql` (questão decidida 2; PEND-402): `mudancas_select` passa a `privado.pode_ler_interno(id) or exists (select 1 from public.aprovacoes a where a.tarefa_id = mudancas.id and a.aprovador_id = (select auth.uid()))` (o aprovador titular lê o que decide; o participante comum, não) e `problemas_select` passa a `privado.pode_ler_interno(id)`. O `tarefas_mudanca_select` não muda (a fase da CTASK não é plano nem justificativa). R10 conferido em 79c8f50: nenhum código lê `mudancas` nem `problemas` direto pela Data API (`git grep` em `lib/`, `app/` e `tests/e2e/`); as leituras são as RPCs definer (`contexto_de_mudanca`, `contexto_de_problema`, `calendario_mudancas`, `conflitos_da_mudanca`), e as RPCs invoker que tocam as tabelas (`salvar_mudanca`, `avancar_mudanca`, `reprogramar_mudanca`, `registrar_analise_problema`, `resolver_problema`, `fechar_problema`, `vincular_erro_conhecido`) já exigem `pode_atender_tarefa`, contido em `pode_ler_interno`; os gatilhos de guarda são definer. A verificar no ensaio: `registrar_mudanca` e `registrar_problema` (invoker) para quem abre e ainda não atende o registro, e as verificações antigas de `problemas-e-mudancas.sql`, `registros.sql`, `sla.sql`, `lgpd.sql` e `conhecimento.sql` que leem as tabelas como participante (se alguma esperar a leitura, ela muda junto, com o motivo).
-- **RF-R39** Migração `20261228100300_filtra_conflitos_e_calendario_de_mudancas.sql` (questão decidida 6; PEND-400 e PEND-401): cópias inteiras de `public.conflitos_da_mudanca` (só as CHG com `privado.pode_ver_tarefa` e do lote da pessoa) e de `public.calendario_mudancas` (filtro do lote; `risco` nulo e `conflito` falso para a CHG cuja leitura interna a pessoa não tem). As duas mantêm a forma que os esquemas estritos de `lib/dados/mudancas.ts` leem (`risco` já é anulável e `conflito` continua booleano; R10).
-- **RF-R40** Migração `20261228100400_isola_conflitos_por_lote.sql` (questão decidida 8): cópia inteira de `privado.conflitos_mudanca` que só conta CHG do mesmo lote (`tarefas.lote_demo_id` igual, nulo com nulo), emenda E1 da RN-262 (seção 8). Nenhuma prova antiga sabota essa função (conferido em `qa/banco/provar-regressao.sh`); o grant a `authenticated` continua (a PRV12d a lista).
-- **RF-R37** Camadas: `lib/dados/mudancas.ts` ganha `lerDoAtendimento`, `conferirJanela`, `calendarioDoAtendimento`, `historico` e `registrarCompleta`, cada um com esquema Zod estrito; `lib/casos-de-uso/mudancas/` ganha os casos de uso de leitura (o padrão da 0023, com `ContextoExecucao`) e o de gravação; `app/_acoes/mudancas.ts` ganha `registrarMudancaCompleta` e `conferirJanela` (leitura chamada pela tela, com `exigirPapel` dos três papéis). O limite de taxa da conferência mora DENTRO da RPC, no banco (questão decidida 7), e vale também para quem chama pela Data API: a ação só traduz a recusa ("Muitas conferências seguidas. Espere um minuto e tente de novo.").
+- **RF-MU35** Migração `20261228100000_cria_leituras_de_mudanca_do_atendimento.sql`: `public.ler_mudanca_do_atendimento`, `public.conferir_janela_de_mudanca`, `public.calendario_de_mudancas_do_atendimento` e `public.ler_historico_de_mudanca` (seção 6).
+- **RF-MU36** Migração `20261228100100_cria_registro_completo_de_mudanca.sql`: `public.registrar_mudanca_completa` (seção 6).
+- **RF-MU38** Migração `20261228100200_restringe_leitura_de_mudancas_e_problemas.sql` (questão decidida 2; PEND-402): `mudancas_select` passa a `privado.pode_ler_interno(id) or exists (select 1 from public.aprovacoes a where a.tarefa_id = mudancas.id and a.aprovador_id = (select auth.uid()))` (o aprovador titular lê o que decide; o participante comum, não) e `problemas_select` passa a `privado.pode_ler_interno(id)`. O `tarefas_mudanca_select` não muda (a fase da CTASK não é plano nem justificativa). R10 conferido em 79c8f50: nenhum código lê `mudancas` nem `problemas` direto pela Data API (`git grep` em `lib/`, `app/` e `tests/e2e/`); as leituras são as RPCs definer (`contexto_de_mudanca`, `contexto_de_problema`, `calendario_mudancas`, `conflitos_da_mudanca`), e as RPCs invoker que tocam as tabelas (`salvar_mudanca`, `avancar_mudanca`, `reprogramar_mudanca`, `registrar_analise_problema`, `resolver_problema`, `fechar_problema`, `vincular_erro_conhecido`) já exigem `pode_atender_tarefa`, contido em `pode_ler_interno`; os gatilhos de guarda são definer. A verificar no ensaio: `registrar_mudanca` e `registrar_problema` (invoker) para quem abre e ainda não atende o registro, e as verificações antigas de `problemas-e-mudancas.sql`, `registros.sql`, `sla.sql`, `lgpd.sql` e `conhecimento.sql` que leem as tabelas como participante (se alguma esperar a leitura, ela muda junto, com o motivo).
+- **RF-MU39** Migração `20261228100300_filtra_conflitos_e_calendario_de_mudancas.sql` (questão decidida 6; PEND-400 e PEND-401): cópias inteiras de `public.conflitos_da_mudanca` (só as CHG com `privado.pode_ver_tarefa` e do lote da pessoa) e de `public.calendario_mudancas` (filtro do lote; `risco` nulo e `conflito` falso para a CHG cuja leitura interna a pessoa não tem). As duas mantêm a forma que os esquemas estritos de `lib/dados/mudancas.ts` leem (`risco` já é anulável e `conflito` continua booleano; R10).
+- **RF-MU40** Migração `20261228100400_isola_conflitos_por_lote.sql` (questão decidida 8): cópia inteira de `privado.conflitos_mudanca` que só conta CHG do mesmo lote (`tarefas.lote_demo_id` igual, nulo com nulo), emenda E1 da RN-262 (seção 8). Nenhuma prova antiga sabota essa função (conferido em `qa/banco/provar-regressao.sh`); o grant a `authenticated` continua (a PRV12d a lista).
+- **RF-MU37** Camadas: `lib/dados/mudancas.ts` ganha `lerDoAtendimento`, `conferirJanela`, `calendarioDoAtendimento`, `historico` e `registrarCompleta`, cada um com esquema Zod estrito; `lib/casos-de-uso/mudancas/` ganha os casos de uso de leitura (o padrão da 0023, com `ContextoExecucao`) e o de gravação; `app/_acoes/mudancas.ts` ganha `registrarMudancaCompleta` e `conferirJanela` (leitura chamada pela tela, com `exigirPapel` dos três papéis). O limite de taxa da conferência mora DENTRO da RPC, no banco (questão decidida 7), e vale também para quem chama pela Data API: a ação só traduz a recusa ("Muitas conferências seguidas. Espere um minuto e tente de novo.").
 
 ## 5. Requisitos não funcionais
 
@@ -151,23 +151,23 @@ A ação que a pessoa não pode fazer não aparece; a que ela pode fazer mas a g
 
 ### CSP
 
-Nenhum atributo `style`, `next/image`, `next/font` nem script inline. O calendário não posiciona por altura (RF-R32). Client Components não importam valor de módulo com Zod: o questionário e a soma vêm de um módulo sem Zod (RF-R07).
+Nenhum atributo `style`, `next/image`, `next/font` nem script inline. O calendário não posiciona por altura (RF-MU32). Client Components não importam valor de módulo com Zod: o questionário e a soma vêm de um módulo sem Zod (RF-MU07).
 
 ### Estados das telas
 
 | Estado | TELA-117 | TELA-108 | TELA-110 |
 | --- | --- | --- | --- |
 | Carregando | esqueleto do formulário dentro de `Suspense`, depois da guarda | esqueleto do cabeçalho e da aba, com o título fora de `[data-esqueleto]` | esqueleto da semana |
-| Vazio | padrão sem modelo ativo (RF-R11) | aba Tarefas: "Nenhuma tarefa nesta mudança."; Aprovações: "A aprovação começa quando a mudança vai para aprovação."; Vínculos: o vazio da 0023 | "Nenhuma mudança nesta semana." (RF-R34) |
+| Vazio | padrão sem modelo ativo (RF-MU11) | aba Tarefas: "Nenhuma tarefa nesta mudança."; Aprovações: "A aprovação começa quando a mudança vai para aprovação."; Vínculos: o vazio da 0023 | "Nenhuma mudança nesta semana." (RF-MU34) |
 | Erro de leitura | `PaginaDeErro` do console com "Tentar de novo" | idem | idem; filtros mantidos na URL |
-| Sem permissão | 403 da moldura | 403 da moldura; 404 do registro invisível; resumo sem o interno (RF-R14) | 403 da moldura |
-| Conflito de versão | não se aplica (registro novo) | faixa com "Atualizar" (RF-R29) | não se aplica |
-| Resposta parcial | não existe: o registro é atômico (RF-R09) | o "Salvar" e o avanço são chamadas separadas: o diálogo do avanço só abre com o formulário salvo, e o salvar que falha não avança (padrão da CT-Q17) | não se aplica |
+| Sem permissão | 403 da moldura | 403 da moldura; 404 do registro invisível; resumo sem o interno (RF-MU14) | 403 da moldura |
+| Conflito de versão | não se aplica (registro novo) | faixa com "Atualizar" (RF-MU29) | não se aplica |
+| Resposta parcial | não existe: o registro é atômico (RF-MU09) | o "Salvar" e o avanço são chamadas separadas: o diálogo do avanço só abre com o formulário salvo, e o salvar que falha não avança (padrão da CT-Q17) | não se aplica |
 | Conferência indisponível | o quadro "Janela e conflitos" diz "Não foi possível conferir a janela agora. A conferência é feita de novo ao avançar." e não bloqueia o rascunho | não se aplica | não se aplica |
 
 ## 6. Modelo de dados
 
-Nenhuma tabela nova. Cinco migrações (100000 a 100400), compatíveis com o código anterior (R10): funções novas, duas políticas trocadas (RF-R38) e três cópias inteiras que mantêm a forma (RF-R39, RF-R40). A ciência do conflito não precisa de RPC: `avancar_mudanca` e `reprogramar_mudanca` já a recebem (RF-R18).
+Nenhuma tabela nova. Cinco migrações (100000 a 100400), compatíveis com o código anterior (R10): funções novas, duas políticas trocadas (RF-MU38) e três cópias inteiras que mantêm a forma (RF-MU39, RF-MU40). A ciência do conflito não precisa de RPC: `avancar_mudanca` e `reprogramar_mudanca` já a recebem (RF-MU18).
 
 ### Funções novas (20261228100000)
 
@@ -184,7 +184,7 @@ Nenhuma tabela nova. Cinco migrações (100000 a 100400), compatíveis com o có
 - Guarda: sessão ativa e atendente, senão 42501. Com `p_mudanca_id`, exige `privado.pode_ler_interno(p_mudanca_id)`, senão 42501 (não vira oráculo de CHG alheia).
 - Limite por pessoa (questão decidida 7): `privado.reservar_tentativa_de_limite('conferir_janela:' || auth.uid(), 60, 60)` logo depois da guarda; sem vaga, recusa com `54000` (a ação traduz). A função de limite recusa fora de READ COMMITTED (25000) e a trava ocupada sai em `55P03`: as duas viram "tente de novo" na tela. É a primeira RPC da sessão que chama o limite por dentro: a verificar se o PostgREST roda a função `volatile` em transação de escrita (o `rpc` do supabase-js usa POST).
 - Entrada: até 50 serviços, janela com fim depois do início e no máximo 72 horas; senão 22023.
-- Conflitos: CHG em `avaliacao`, `aguardando_aprovacao`, `agendada` e `em_implementacao` com serviço em comum e janela sobreposta, fora a própria `p_mudanca_id`, **do mesmo lote** (o da `p_mudanca_id`, ou o da pessoa por `privado.meu_lote_demo()` quando a CHG ainda não existe): o MESMO conjunto que `privado.conflitos_mudanca` conta na guarda depois da RF-R40 (paridade provada no ensaio, AMU04). CHG de outro lote não entra nem na contagem (G0025-01).
+- Conflitos: CHG em `avaliacao`, `aguardando_aprovacao`, `agendada` e `em_implementacao` com serviço em comum e janela sobreposta, fora a própria `p_mudanca_id`, **do mesmo lote** (o da `p_mudanca_id`, ou o da pessoa por `privado.meu_lote_demo()` quando a CHG ainda não existe): o MESMO conjunto que `privado.conflitos_mudanca` conta na guarda depois da RF-MU40 (paridade provada no ensaio, AMU04). CHG de outro lote não entra nem na contagem (G0025-01).
 - Detalhe (número, título, janela, sobreposição em minutos) só das CHG com `privado.pode_ver_tarefa`; as demais entram só em `conflitos_ocultos` (residual aceito, P-397).
 - Congelamentos que abrangem algum serviço e cruzam a janela (nome, início e fim), mais `excecao` quando `p_mudanca_id` tem exceção.
 - `revoke ... from public, anon, service_role; grant ... to authenticated`.
@@ -217,7 +217,7 @@ Conferido nas migrações e no código da base (79c8f50). "Falta" quer dizer que
 | --- | --- | --- | --- |
 | TELA-117 | `registrar_mudanca` (só variante, título, descrição, grupo, responsável, serviço, modelo), `salvar_mudanca`, `avancar_mudanca`, `vinculos_insert` | registro atômico com os campos, vínculos e envio da emergencial (`registrar_mudanca_completa`); conferência de janela sem vazar CHG alheia (`conferir_janela_de_mudanca`) | 0026 |
 | TELA-108 | `contexto_de_mudanca`, todas as ações da spec 0009, `decidir_aprovacao`, `mudar_estado_registro` para CTASK, `ler_registro_do_atendimento` e `ler_atividade_do_registro` (0023) | leitura da CHG com aprovações, CTASK por fase com `pode_atender` e versão, conflitos só visíveis e visão do aprovador (`ler_mudanca_do_atendimento`); histórico (`ler_historico_de_mudanca`) | 0026 |
-| TELA-110 | `calendario_mudancas` (corrigida nesta leva, RF-R39) | calendário com lote, sem risco a quem não lê o interno e com pares de conflito só visíveis (`calendario_de_mudancas_do_atendimento`) | 0026 |
+| TELA-110 | `calendario_mudancas` (corrigida nesta leva, RF-MU39) | calendário com lote, sem risco a quem não lê o interno e com pares de conflito só visíveis (`calendario_de_mudancas_do_atendimento`) | 0026 |
 | TELA-107 | `contexto_de_problema`, ações de `app/_acoes/problemas.ts`, `gerar_erro_conhecido` | leitura do problema com incidentes vinculados só visíveis (hoje `contexto_de_problema` lista números de INC que a pessoa pode não ver); análise de causa com versão | 0027 |
 | TELA-116 | `registrar_problema` | cópia vigente que recuse INC sensível e categoria sensível ao copiar título, descrição, serviço e categoria do primeiro INC (análogo ao G0023-01) | 0027 |
 | TELA-122 | `mudar_estado_registro` | nada, se a seleção da fila da 0024 existir; o lote é um laço de ações com resultado por linha. Sem seleção na fila, a tela não existe (pedido) | 0027 |
@@ -238,13 +238,13 @@ Ensaio `qa/banco/atendimento-mudancas.sql`, casos `AMU` (livre no `qa/`), fixtur
 | AMU07 | `registrar_mudanca_completa`: normal com todos os campos grava numa transação; emergencial com `p_enviar` chega a `aguardando_aprovacao`; emergencial com conflito e `p_enviar` é recusada sem a justificativa do conflito e passa com ela; grupo alheio dá 42501 sem gravar nada; recusa da guarda do avanço desfaz o registro (nenhuma CHG nova, contagem antes e depois); vínculo com INC invisível recusado; chave fora da lista dá 22023 |
 | AMU08 | Conflito oculto também cobra a ciência: o avanço da CHG de Rafaela com conflito só com a CHG do grupo B é recusado sem `p_justificativa_conflito` e passa com ela (a guarda conta todas as CHG, não só as visíveis; a tela tem de pedir a justificativa também com `conflitos_ocultos > 0`) |
 | AMU09 | Histórico: só com `pode_ler_interno`; carga de perfil anonimizado sai mascarada |
-| AMU11 | Leitura direta pela Data API (RF-R38): participante comum (solicitante de uma CHG, sem atender) lê zero linhas de `mudancas` e de `problemas`; o aprovador titular lê a linha da CHG que aprova e nenhuma outra; quem atende lê; com `count(*) > 0` nos casos positivos |
+| AMU11 | Leitura direta pela Data API (RF-MU38): participante comum (solicitante de uma CHG, sem atender) lê zero linhas de `mudancas` e de `problemas`; o aprovador titular lê a linha da CHG que aprova e nenhuma outra; quem atende lê; com `count(*) > 0` nos casos positivos |
 | AMU12 | Cópias de 100300: `conflitos_da_mudanca` não devolve a CHG do grupo B nem a do lote demo; `calendario_mudancas` (a antiga) dá `risco` nulo e `conflito` falso para a CHG sem leitura interna e não traz a CHG demo; as chaves conferem com os esquemas estritos |
-| AMU13 | Guarda entre lotes (RF-R40, emenda E1): CHG real e CHG demo com serviço e janela iguais não se acusam conflito; o avanço da CHG real sem justificativa passa; duas CHG reais continuam em conflito (com `count(*) > 0`) |
+| AMU13 | Guarda entre lotes (RF-MU40, emenda E1): CHG real e CHG demo com serviço e janela iguais não se acusam conflito; o avanço da CHG real sem justificativa passa; duas CHG reais continuam em conflito (com `count(*) > 0`) |
 | AMU14 | Limite da conferência no banco: a 61ª chamada da mesma pessoa no minuto recebe `54000`; outra pessoa continua conferindo; a chamada pela Data API conta igual |
 | AMU10 | Grants por OID: as cinco funções novas (todas em `public`) não executáveis por `anon` nem `service_role`; nenhuma função nova em `privado` (se a implementação precisar de uma com grant à sessão, ela entra na PRV12d ou na PRV12e no mesmo commit) |
 
-Provas (reservadas 140 a 159, todas usadas; a emenda do G1 pede faixa nova ao orquestrador):
+Provas (reservadas 140 a 159, todas usadas; as provas extras da emenda do G1 usam a faixa 160 a 169):
 
 | Prova | Sabotagem | Espera falhar |
 | --- | --- | --- |
@@ -294,7 +294,7 @@ Divergências entre o design e o servidor (parecer da Designer antes do portão)
 5. **Campos sem modelo de dados**: "Indisponibilidade", "Quem é afetado", "Aviso aos interessados" (RF-142, Fase 2) e "Teste prévio" do protótipo. Indisponibilidade e quem é afetado são perguntas do questionário (`PONTOS_POR_RESPOSTA`), mostradas ali; o aviso fica fora; o teste é o plano de teste.
 6. **Tarefas "em sequência"**: o protótipo numera seis tarefas em sequência; o modelo agrupa por fase. A aba agrupa por fase, na ordem de criação dentro da fase.
 7. **Aba SLA**: o protótipo promete aviso à gestora no atraso; o servidor não avisa. O texto fica só com "Mudanças não têm SLA de fábrica." (PEND-405).
-8. **Semana em grade por altura**: o protótipo posiciona cada CHG pela hora; a CSP sem `style` e o Tailwind sem utilitário por minuto levam a uma lista por dia (RF-R32).
+8. **Semana em grade por altura**: o protótipo posiciona cada CHG pela hora; a CSP sem `style` e o Tailwind sem utilitário por minuto levam a uma lista por dia (RF-MU32).
 9. **CAB sem papel de atendimento**: o design põe a decisão na aba Aprovações para todo aprovador; quem não tem papel de atendimento recebe o 403 da moldura e decide pela central de aprovações (PEND-403).
 10. **Auditor no calendário**: o mapa de telas dá a TELA-110 ao auditor; o RF-137 não, e a moldura da 0023 recusa o auditor. Vale o RF-137 nesta leva (P-394).
 11. **Vínculo sem desfazer**: o protótipo tem "Remover vínculo"; não há política de `delete` em `vinculos`. A aba não mostra a ação (PEND-407).
@@ -302,7 +302,7 @@ Divergências entre o design e o servidor (parecer da Designer antes do portão)
 13. **"Mudança que causou o problema"**: o design da TELA-107 cita; o modelo só tem `causado_por` de INC para CHG e PRB. A 0027 modela pelos vínculos: o tipo `causado_por` existe, falta a combinação CHG para PRB na regra do vínculo (questão decidida 5).
 14. **Sistemas afetados na TELA-117**: o protótipo tem o campo; `registrar_mudanca` não o recebe e a sessão não tem grant de update em `tarefas.sistemas_afetados` (só `motivo_cancelamento_id` e `observacao_cancelamento`, 20261205150100). O campo fica fora desta leva (PEND-408); dar o caminho exigiria RPC `security definer` nova ou grant de coluna, decisão do G1.
 
-**Emenda E1 à RN-262 (questão decidida 8):** "Duas CHG só estão em conflito quando são do mesmo lote: a CHG do lote de demonstração nunca conflita com CHG real, nem a real com a de demonstração, nem as de lotes de demonstração diferentes." Os lotes são isolados, e o conflito entre eles vazaria a existência da CHG de um lado para o outro. Onde vale: `privado.conflitos_mudanca` (guarda do avanço, RF-R40), `conferir_janela_de_mudanca`, `calendario_de_mudancas_do_atendimento` e as cópias de `conflitos_da_mudanca` e `calendario_mudancas`. Verificação: AMU13 e a Prova 159. O texto da RN-262 em `docs/03-regras-de-negocio/mudancas.md` muda no mesmo commit da migração (R13).
+**Emenda E1 à RN-262 (questão decidida 8):** "Duas CHG só estão em conflito quando são do mesmo lote: a CHG do lote de demonstração nunca conflita com CHG real, nem a real com a de demonstração, nem as de lotes de demonstração diferentes." Os lotes são isolados, e o conflito entre eles vazaria a existência da CHG de um lado para o outro. Onde vale: `privado.conflitos_mudanca` (guarda do avanço, RF-MU40), `conferir_janela_de_mudanca`, `calendario_de_mudancas_do_atendimento` e as cópias de `conflitos_da_mudanca` e `calendario_mudancas`. Verificação: AMU13 e a Prova 159. O texto da RN-262 em `docs/03-regras-de-negocio/mudancas.md` muda no mesmo commit da migração (R13).
 
 ## 9. Segurança
 
@@ -312,9 +312,9 @@ Divergências entre o design e o servidor (parecer da Designer antes do portão)
 - **Entrada**: listas fechadas para filtros, abas e chaves de `p_dados`; tamanho máximo de lista de serviços; intervalo do calendário limitado; limite de taxa na conferência de janela.
 - **CSRF e Origin**: só Server Actions (conferência de Origin do Next); nenhum GET grava.
 - **Achados anteriores a esta spec** (no servidor da 0009; os três primeiros corrigidos nesta leva pelas questões decididas 2 e 6, os dois últimos na 0027):
-  - `public.conflitos_da_mudanca` devolve número, título e janela de CHG de outros grupos sem `pode_ver_tarefa` sobre elas (PEND-400). Corrigida pela cópia de RF-R39, que mantém a forma lida pelo esquema estrito e só filtra.
-  - `public.calendario_mudancas` não filtra o lote de demonstração e devolve o risco e o sinal de conflito a quem não lê o interno (PEND-401). Corrigida pela cópia de RF-R39; a tela usa a leitura nova.
-  - `mudancas_select` e `problemas_select` liberam por `pode_ver_tarefa` (não por `pode_ler_interno`): o participante e o aprovador leem planos e justificativas pela Data API (como a PEND-381 da 0023). Corrigida por RF-R38: só quem lê o interno, mais o aprovador titular da CHG (PEND-402).
+  - `public.conflitos_da_mudanca` devolve número, título e janela de CHG de outros grupos sem `pode_ver_tarefa` sobre elas (PEND-400). Corrigida pela cópia de RF-MU39, que mantém a forma lida pelo esquema estrito e só filtra.
+  - `public.calendario_mudancas` não filtra o lote de demonstração e devolve o risco e o sinal de conflito a quem não lê o interno (PEND-401). Corrigida pela cópia de RF-MU39; a tela usa a leitura nova.
+  - `mudancas_select` e `problemas_select` liberam por `pode_ver_tarefa` (não por `pode_ler_interno`): o participante e o aprovador leem planos e justificativas pela Data API (como a PEND-381 da 0023). Corrigida por RF-MU38: só quem lê o interno, mais o aprovador titular da CHG (PEND-402).
   - `public.registrar_problema` copia título, descrição, serviço e categoria do primeiro INC sem recusar o sensível (PEND-404, corrigida na 0027).
   - `public.contexto_de_problema` lista números de INC vinculados que a pessoa pode não ver (PEND-409, corrigida na 0027).
 
@@ -335,26 +335,26 @@ Divergências entre o design e o servidor (parecer da Designer antes do portão)
 
 | Caso | Tipo | Descrição |
 | --- | --- | --- |
-| CT-R01 | unitário | rotas novas em `lib/rotas.ts`; `rota('mudancas.detalhe', 'chg1')` recusa forma fora do padrão |
-| CT-R02 | unitário | esquemas Zod estritos das quatro leituras novas recusam chave a mais e chave faltando |
-| CT-R03 | unitário | ações por estado do cabeçalho (tabela do RF-R15) a partir de `destinosPossiveis` e do contexto |
-| CT-R04 | unitário | soma do questionário da tela igual a `privado.pontuar_risco` pelas fixtures de `tests/fixtures/mudancas-casos.json` |
-| CT-R05 | unitário | `registrarMudancaCompleta`: monta `p_dados` só com as chaves da lista; `p_enviar` só na emergencial; traduz cada SQLSTATE para `MENSAGENS_DE_MUDANCA` |
-| CT-R06 | unitário | `conferirJanela` traduz `54000`, `25000` e `55P03` da RPC para as mensagens da tela e não tem limite próprio (o limite é o do banco) |
-| CT-R07 | unitário | filtros do calendário: lista fechada, intervalo de até 92 dias, `de` inválido cai na semana atual |
-| CT-R08 | unitário | as páginas começam por `sessaoDoAtendimento()` antes de ler `params` e `searchParams` (pela fonte, como na 0023) |
-| CT-R09 | unitário | nenhum `style`, `next/image` nem import de valor de módulo com Zod nos componentes novos (`tests/unit/telas-tema.test.ts`) |
-| CT-R10 | e2e | TELA-117 normal: conflito visível e oculto no quadro, rascunho criado, faixa no detalhe |
-| CT-R11 | e2e | TELA-117 emergencial: recusa sem incidente mantém os campos; com incidente vai a `aguardando_aprovacao` |
-| CT-R12 | e2e | TELA-117 padrão sem modelo ativo: estado vazio e botão desabilitado com motivo |
-| CT-R13 | e2e | TELA-108: avanço com conflito (também só oculto) pede a justificativa no diálogo e passa com ela; Rafaela não vê "Enviar para aprovação" em `avaliacao` e Juliana vê, com a justificativa de fora do prazo; início antecipado só para Juliana; conflito de versão com "Atualizar" |
-| CT-R14 | e2e | TELA-108 aba Aprovações: Joana aprova com ressalva; rejeição com menos de 10 caracteres recusada; envolvido não vê os botões |
-| CT-R15 | e2e | TELA-108 aba Tarefas: começar, concluir com nota, cancelar com motivo, adicionar tarefa com fase |
-| CT-R16 | e2e | TELA-108 em revisão: resultado `revertida` sem observação recusado; fechar com os faltantes listados |
-| CT-R17 | e2e | TELA-110: semana, lista, filtros na URL, comparação de par visível, conflito oculto sem número |
-| CT-R18 | e2e | guarda: Carla 403 nas três rotas; Otávio 404 no detalhe; nenhuma violação de CSP; axe sem violação em cada tela e diálogo, a 320 px e no tema escuro |
-| CT-R19 | ensaio | AMU01 a AMU14 (seção 6) |
-| CT-R20 | regressão | Provas 140 a 159 (seção 6) |
+| CT-MU01 | unitário | rotas novas em `lib/rotas.ts`; `rota('mudancas.detalhe', 'chg1')` recusa forma fora do padrão |
+| CT-MU02 | unitário | esquemas Zod estritos das quatro leituras novas recusam chave a mais e chave faltando |
+| CT-MU03 | unitário | ações por estado do cabeçalho (tabela do RF-MU15) a partir de `destinosPossiveis` e do contexto |
+| CT-MU04 | unitário | soma do questionário da tela igual a `privado.pontuar_risco` pelas fixtures de `tests/fixtures/mudancas-casos.json` |
+| CT-MU05 | unitário | `registrarMudancaCompleta`: monta `p_dados` só com as chaves da lista; `p_enviar` só na emergencial; traduz cada SQLSTATE para `MENSAGENS_DE_MUDANCA` |
+| CT-MU06 | unitário | `conferirJanela` traduz `54000`, `25000` e `55P03` da RPC para as mensagens da tela e não tem limite próprio (o limite é o do banco) |
+| CT-MU07 | unitário | filtros do calendário: lista fechada, intervalo de até 92 dias, `de` inválido cai na semana atual |
+| CT-MU08 | unitário | as páginas começam por `sessaoDoAtendimento()` antes de ler `params` e `searchParams` (pela fonte, como na 0023) |
+| CT-MU09 | unitário | nenhum `style`, `next/image` nem import de valor de módulo com Zod nos componentes novos (`tests/unit/telas-tema.test.ts`) |
+| CT-MU10 | e2e | TELA-117 normal: conflito visível e oculto no quadro, rascunho criado, faixa no detalhe |
+| CT-MU11 | e2e | TELA-117 emergencial: recusa sem incidente mantém os campos; com incidente vai a `aguardando_aprovacao` |
+| CT-MU12 | e2e | TELA-117 padrão sem modelo ativo: estado vazio e botão desabilitado com motivo |
+| CT-MU13 | e2e | TELA-108: avanço com conflito (também só oculto) pede a justificativa no diálogo e passa com ela; Rafaela não vê "Enviar para aprovação" em `avaliacao` e Juliana vê, com a justificativa de fora do prazo; início antecipado só para Juliana; conflito de versão com "Atualizar" |
+| CT-MU14 | e2e | TELA-108 aba Aprovações: Joana aprova com ressalva; rejeição com menos de 10 caracteres recusada; envolvido não vê os botões |
+| CT-MU15 | e2e | TELA-108 aba Tarefas: começar, concluir com nota, cancelar com motivo, adicionar tarefa com fase |
+| CT-MU16 | e2e | TELA-108 em revisão: resultado `revertida` sem observação recusado; fechar com os faltantes listados |
+| CT-MU17 | e2e | TELA-110: semana, lista, filtros na URL, comparação de par visível, conflito oculto sem número |
+| CT-MU18 | e2e | guarda: Carla 403 nas três rotas; Otávio 404 no detalhe; nenhuma violação de CSP; axe sem violação em cada tela e diálogo, a 320 px e no tema escuro |
+| CT-MU19 | ensaio | AMU01 a AMU14 (seção 6) |
+| CT-MU20 | regressão | Provas 140 a 159 (seção 6) |
 
 ### O que o Supabase falso ganha
 
@@ -377,14 +377,14 @@ A preencher na implementação (saídas de lint, tipos, testes, ensaio, provas, 
 
 Decididas pelo orquestrador em 2026-12-19, por delegação do PO.
 
-1. **Letra dos identificadores**: a decisão foi trocar R por V. A conferência por `git grep` em todos os ramos mostrou V em uso pela spec 0012 (RF-V01 a RF-V13 e CT-V01 em diante, citados em `lib/casos-de-uso/administracao/importacao.ts`, `pessoas.ts` e afins). Nenhuma letra simples está livre além de R (só esta spec a usa) e de M (reservada à proposta 0024). Por isso a spec continua com R, e a troca volta ao orquestrador (outra letra já ocupada ou um prefixo de duas letras, como RF-MU, que hoje não existe em nenhum ramo; PEND-411). A troca é mecânica: `sed` em RF-R e CT-R deste arquivo.
-2. **Participante comum não lê planos e justificativas**: só quem lê o interno (`pode_ler_interno`), mais o aprovador titular da CHG, que precisa ler o que decide. Correção nesta leva (RF-R38, AMU11, Prova 157), com o R10 conferido.
+1. **Prefixo dos identificadores**: primeiro a decisão foi trocar R por V; V está em uso pela spec 0012 (RF-V01 a RF-V13, CT-V01 em diante), e nenhuma letra simples estava livre. Decisão revista: prefixo de duas letras MU (RF-MU, CT-MU), conferido livre por `git grep` em todos os ramos. A PEND-411 fica fechada aqui.
+2. **Participante comum não lê planos e justificativas**: só quem lê o interno (`pode_ler_interno`), mais o aprovador titular da CHG, que precisa ler o que decide. Correção nesta leva (RF-MU38, AMU11, Prova 157), com o R10 conferido.
 3. **Aprovador do CAB sem papel de atendimento e delegado** decidem pela central de aprovações (TELA-022 e TELA-111, spec futura); nada de visão fora da moldura agora (PEND-403).
 4. **TELA-129 (0027)**: a moldura do console abre para o administrador só nessa rota.
 5. **`causado_por` de CHG para PRB**: modelado na 0027, pelos vínculos (o tipo `causado_por` existe; falta a combinação CHG para PRB).
-6. **PEND-400 e PEND-401** corrigidas nesta leva, com prova (RF-R39, AMU12, Prova 158).
+6. **PEND-400 e PEND-401** corrigidas nesta leva, com prova (RF-MU39, AMU12, Prova 158).
 7. **Contagem de conflitos ocultos** aceita, com limite de taxa dentro da RPC, no banco, por pessoa (AMU14, Prova 159).
-8. **Guarda do avanço** ignora conflito entre o lote de demonstração e o real (emenda E1 à RN-262, RF-R40, AMU13, Prova 159).
+8. **Guarda do avanço** ignora conflito entre o lote de demonstração e o real (emenda E1 à RN-262, RF-MU40, AMU13, Prova 159).
 9. **Escopo**: mantido em uma spec, sem cortar a TELA-110. Com as correções das questões 2, 6, 7 e 8, a estimativa da seção 15 sobe para 4,5 dias.
 
 ## 15. Divisão: o que fica para a spec 0027 (proposta)
@@ -406,7 +406,7 @@ Estimativa em dias de um agente, contando código, testes, ensaio, provas, e2e e
 | Correção de `contexto_de_problema`; `causado_por` de CHG para PRB; visão de mês | 0,5 | 0027 |
 | **Total da 0027** | **4,25** | |
 
-A 0027 parte da moldura e dos padrões desta spec e precisa, antes de começar, dos protótipos HTML das TELA-107, 116, 122 e 129 (hoje só há o quadro do Figma) ou da decisão de seguir só pelo quadro, com os textos marcados "texto proposto, quadro a verificar". Identificadores sugeridos: continuar com as provas a partir de 160 (a emenda do G1 da 0026 também precisa de faixa), as migrações a partir de 20261229100000 e o mesmo arquivo de ensaio com casos `AMP` (a conferir livres; `APR` é o prefixo do registro de aprovação).
+A 0027 parte da moldura e dos padrões desta spec e precisa, antes de começar, dos protótipos HTML das TELA-107, 116, 122 e 129 (hoje só há o quadro do Figma) ou da decisão de seguir só pelo quadro, com os textos marcados "texto proposto, quadro a verificar". Identificadores sugeridos: continuar com as provas a partir de 170 (160 a 169 são da emenda do G1 da 0026), as migrações a partir de 20261229100000 e o mesmo arquivo de ensaio com casos `AMP` (a conferir livres; `APR` é o prefixo do registro de aprovação).
 
 ## Aprovação
 
@@ -437,9 +437,9 @@ As premissas desta spec partem de P-390 e as pendências de PEND-400, como reser
 | P-397 | A contagem de conflitos ocultos é residual aceito, com limite de taxa por pessoa dentro da RPC: revela que há mudança num serviço e intervalo, nunca qual (seção 9). |
 | P-398 | CHG de lotes diferentes nunca conflitam (emenda E1 à RN-262). |
 | P-399 | Planos e justificativas de CHG e PRB só para quem lê o interno; da CHG, também para o aprovador titular. |
-| PEND-400 | `conflitos_da_mudanca` devolve número e título de CHG que a pessoa não vê: corrigida nesta leva (RF-R39). |
-| PEND-401 | `calendario_mudancas` sem filtro do lote e com risco a quem não lê o interno: corrigida nesta leva (RF-R39). |
-| PEND-402 | `mudancas_select` e `problemas_select` por `pode_ver_tarefa`: corrigida nesta leva (RF-R38). |
+| PEND-400 | `conflitos_da_mudanca` devolve número e título de CHG que a pessoa não vê: corrigida nesta leva (RF-MU39). |
+| PEND-401 | `calendario_mudancas` sem filtro do lote e com risco a quem não lê o interno: corrigida nesta leva (RF-MU39). |
+| PEND-402 | `mudancas_select` e `problemas_select` por `pode_ver_tarefa`: corrigida nesta leva (RF-MU38). |
 | PEND-403 | Decisão do aprovador sem papel de atendimento e do delegado pela central de aprovações (TELA-022 e TELA-111, spec futura). |
 | PEND-404 | `registrar_problema` sem recusa do INC e da categoria sensíveis (0027). |
 | PEND-405 | Aviso ao gestor no atraso da mudança, prometido pela aba SLA do protótipo. |
@@ -447,7 +447,7 @@ As premissas desta spec partem de P-390 e as pendências de PEND-400, como reser
 | PEND-407 | Desfazer vínculo (sem política de `delete` em `vinculos`). |
 | PEND-408 | Sistemas afetados da CHG: sem caminho de gravação pela sessão (divergência 14). |
 | PEND-409 | `contexto_de_problema` lista INC vinculados que a pessoa pode não ver (0027). |
-| PEND-411 | Letra dos identificadores da 0026: V está ocupada pela spec 0012; o orquestrador decide de novo (seção 14, item 1). |
+| PEND-411 | Prefixo dos identificadores da 0026: fechada na própria spec (RF-MU e CT-MU, seção 14, item 1). |
 | PEND-410 | Protótipos HTML das TELA-107, 116, 122 e 129, ou decisão de seguir pelo quadro do Figma. |
 
 ## Rastreabilidade proposta
@@ -456,15 +456,15 @@ Tabela para a seção "Rastreabilidade com os requisitos de produto" da implemen
 
 | Requisito local | RF de produto | Cobertura planejada | Observação |
 | --- | --- | --- | --- |
-| RF-R05, RF-R06, RF-R09 a RF-R13 | RF-130 | total | Registro pelos três tipos. |
-| RF-R15, RF-R16 | RF-131 | total | Transições pela tela, conferidas no servidor. |
-| RF-R06, RF-R11 | RF-132 | parcial | Padrão a partir de modelo; o cadastro de modelos é da 0027. |
-| RF-R07, RF-R15 | RF-133 | total | Questionário e elevação de risco. |
-| RF-R22 a RF-R25 | RF-134 | parcial | Aprovação pela aba para quem tem papel de atendimento; o CAB sem papel decide fora (PEND-403). |
-| RF-R10 | RF-135 | total | Emergencial com envio na mesma transação. |
-| RF-R19 | RF-136 | total | CTASK por fase com as ações de linha. |
-| RF-R30 a RF-R34 | RF-137 | parcial | Semana e lista; mês e manutenção na 0027. |
-| RF-R08, RF-R17, RF-R18, RF-R33 | RF-138 | total | Conflito visível, oculto como contagem, ciência. |
-| RF-R08, RF-R15, RF-R17 | RF-139 | parcial | Congelamento e exceção; o cadastro é da 0027. |
-| RF-R28 | RF-140 | total | Resultado e revisão pós-implementação. |
-| RF-R21 | RF-141 | parcial | Vínculo com o incidente pela aba; o `causado_por` nasce no INC (0023 e 0024). |
+| RF-MU05, RF-MU06, RF-MU09 a RF-MU13 | RF-130 | total | Registro pelos três tipos. |
+| RF-MU15, RF-MU16 | RF-131 | total | Transições pela tela, conferidas no servidor. |
+| RF-MU06, RF-MU11 | RF-132 | parcial | Padrão a partir de modelo; o cadastro de modelos é da 0027. |
+| RF-MU07, RF-MU15 | RF-133 | total | Questionário e elevação de risco. |
+| RF-MU22 a RF-MU25 | RF-134 | parcial | Aprovação pela aba para quem tem papel de atendimento; o CAB sem papel decide fora (PEND-403). |
+| RF-MU10 | RF-135 | total | Emergencial com envio na mesma transação. |
+| RF-MU19 | RF-136 | total | CTASK por fase com as ações de linha. |
+| RF-MU30 a RF-MU34 | RF-137 | parcial | Semana e lista; mês e manutenção na 0027. |
+| RF-MU08, RF-MU17, RF-MU18, RF-MU33 | RF-138 | total | Conflito visível, oculto como contagem, ciência. |
+| RF-MU08, RF-MU15, RF-MU17 | RF-139 | parcial | Congelamento e exceção; o cadastro é da 0027. |
+| RF-MU28 | RF-140 | total | Resultado e revisão pós-implementação. |
+| RF-MU21 | RF-141 | parcial | Vínculo com o incidente pela aba; o `causado_por` nasce no INC (0023 e 0024). |
