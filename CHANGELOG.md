@@ -15,6 +15,7 @@ tag do Git.
 ### Documentação
 
 - Roteiro do preview de teste na Vercel e no Supabase, só com dados fictícios, em `docs/preview-de-teste.md`: a versão curta do runbook de provisionamento, com as variáveis de um teste e a lista do que conferir num projeto real (PEND-060, PEND-192, PEND-212, PEND-235).
+- Spec 0023 (proposta, aguardando o portão G1): primeira leva do console do atendimento, com a moldura e a guarda por papel, a visão geral do agente, as filas e o detalhe do incidente, quatro leituras e duas gravações novas no banco, e a divisão do resto para a spec 0024 (`specs/0023-console-do-atendimento.md`).
 
 ## [0.21.3] - 2026-12-18
 
