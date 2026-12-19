@@ -48,7 +48,19 @@
 --     anonimização de um deles pela linha e não grava aviso no app para o
 --     perfil anonimizado;
 --   TAD23r: em nenhum cenário a instalação ficou sem administrador ativo,
---     e nenhuma chamada recebeu 40P01.
+--     e nenhuma chamada recebeu 40P01;
+--   TAD23s (PEND-362, R0213-02): a retenção anonimiza o administrador
+--     desativado há mais que o prazo enquanto outra conexão segura a trava
+--     dos administradores: o gatilho só conta o administrador que estava
+--     valendo e não tenta a trava;
+--   TAD23t (PEND-361, R0213-01): a retenção para na linha do administrador
+--     desativado (for key share de uma terceira conexão), outro
+--     administrador o reativa e confirma, e a retenção, que relê o titular
+--     sob trava, não o anonimiza;
+--   TAD23u (PEND-361): a releitura de um titular que não vem no
+--     lock_timeout conta como adiada, entra em titulares_com_falha e na
+--     trilha (retencao.titular_falhou), e o titular seguinte é anonimizado
+--     na mesma execução.
 -- A Prova 94 tira as linhas da trava do começo das RPCs (TAD23a a TAD23l e
 -- TAD23n, mais a TAD22a: sem a espera, o gatilho da 2 acha a trava com a 1
 -- e recusa com 55P03 em vez de reler a guarda; a anonimização da TAD23i é a
@@ -57,7 +69,10 @@
 -- a RPC contam cada um no próprio instantâneo e a instalação fica sem
 -- administrador); a 96 tira a conferência do isolamento (TAD23o); a 97
 -- remove 20261225100400 (TAD23p); as 25, 30 e 64 removem 20261225100100
--- (TAD23n).
+-- (TAD23n). A 101 devolve a condição antiga do gatilho (TAD23s), a 102
+-- tira a releitura da retenção (TAD23t) e a 103, o bloco de exceção por
+-- titular (TAD23u); a 90 (perfil_para_gravar com for update) faz a
+-- reativação da TAD23t esperar o for key share e falha também nela.
 -- =====================================================================
 
 reset role;
@@ -341,6 +356,119 @@ select set_config('t23.papeis_p', (select coalesce(string_agg(papel, ',' order b
                                      where usuario_id = pg_temp.t23_id(31) and papel <> 'solicitante'), false);
 select pg_temp.t23_limpar();
 
+-- s, t e u (PEND-361 e PEND-362; revisão da 0.21.3, R0213-01 e R0213-02):
+-- a retenção, pelo dono, com p_agora = now(), lote 1 e sem registros (para
+-- não mexer no que o configuracao.sql usa depois), sobre perfis desativados
+-- há mais que o maior prazo aceito (20 anos). A resposta sai como texto pela
+-- conexão (ou 'erro: ...').
+create temp table t23_ret (caso text primary key, r1 text, r2 text, espera text, administradores integer);
+create function pg_temp.t23_desativado(p_n int, p_admin boolean, p_anos int) returns uuid language plpgsql as $$
+declare
+  v uuid := pg_temp.t23_pessoa(p_n, p_admin);
+begin
+  update public.perfis set ativo = false, desativado_em = now() - make_interval(years => p_anos) where id = v;
+  return v;
+end;
+$$;
+create function pg_temp.t23_retencao() returns text language sql immutable as $$
+  select 'select privado.executar_retencao(now(), 1, 0, 5)::text';
+$$;
+create function pg_temp.t23_ret_desc(p_caso text) returns text language sql as $$
+  select coalesce((select r1 || ' | ' || r2 || ' | ' || espera || ' | ' || administradores from t23_ret where caso = p_caso), 'sem o cenário');
+$$;
+
+-- s (R0213-02): o administrador X, desativado há 25 anos, e a trava dos
+-- administradores segura por outra conexão. A retenção anonimiza X sem
+-- tocar a trava: o gatilho só conta o administrador que estava valendo.
+select pg_temp.t23_pessoa(34), pg_temp.t23_desativado(35, true, 25);
+create function pg_temp.t23_caso_s() returns void language plpgsql as $$
+declare
+  v_r1 text;
+  v_espera text;
+begin
+  perform pg_temp.t23_preparar('t23_c3', null);
+  perform pg_temp.t23_preparar('t23_c1', null);
+  perform dblink_exec('t23_c3', 'begin');
+  perform dblink_exec('t23_c3', 'do $x$ begin perform pg_advisory_xact_lock(21212, 1); end $x$');
+  perform dblink_exec('t23_c1', 'begin');
+  perform dblink_send_query('t23_c1', pg_temp.t23_retencao());
+  v_espera := pg_temp.t23_espera('t23_c1', 't23_c3');
+  v_r1 := pg_temp.t23_resultado('t23_c1');
+  perform dblink_exec('t23_c1', 'commit');
+  perform dblink_exec('t23_c3', 'commit');
+  insert into t23_ret values ('s', v_r1, '-', v_espera, privado.administradores_ativos());
+end;
+$$;
+select pg_temp.t23_caso_s();
+select pg_temp.t23_limpar();
+
+-- t (R0213-01): a 3 (o dono) segura for key share na linha do administrador
+-- X, desativado há 25 anos; a 1 roda a retenção e para na linha de X; a 2,
+-- outro administrador, reativa X (o for no key update dela não conflita com
+-- o for key share) e confirma; a 3 confirma e a retenção termina.
+select pg_temp.t23_pessoa(36), pg_temp.t23_desativado(37, true, 25);
+create function pg_temp.t23_caso_t() returns void language plpgsql as $$
+declare
+  v_r1 text;
+  v_r2 text;
+  v_espera1 text;
+  v_espera2 text;
+begin
+  perform pg_temp.t23_preparar('t23_c3', null);
+  perform pg_temp.t23_preparar('t23_c1', null);
+  perform pg_temp.t23_preparar('t23_c2', pg_temp.t23_id(36));
+  perform dblink_exec('t23_c3', 'begin');
+  perform dblink_exec('t23_c3', format(
+    'do $x$ begin perform 1 from public.perfis where id = %L for key share; end $x$', pg_temp.t23_id(37)));
+  perform dblink_exec('t23_c1', 'begin');
+  perform dblink_send_query('t23_c1', pg_temp.t23_retencao());
+  v_espera1 := pg_temp.t23_espera('t23_c1', 't23_c3');
+  perform dblink_exec('t23_c2', 'begin');
+  perform dblink_send_query('t23_c2', format('select teste.estado(%L)',
+    format('select public.reativar_usuario(%L)', pg_temp.t23_id(37))));
+  v_espera2 := pg_temp.t23_espera('t23_c2', 't23_c3');
+  v_r2 := pg_temp.t23_resultado('t23_c2');
+  perform dblink_exec('t23_c2', 'commit');
+  perform dblink_exec('t23_c3', 'commit');
+  v_r1 := pg_temp.t23_resultado('t23_c1');
+  perform dblink_exec('t23_c1', 'commit');
+  perform dblink_exec(c, 'reset role') from unnest(array['t23_c1', 't23_c2', 't23_c3']) c;
+  insert into t23_ret values ('t', v_r1, v_r2, v_espera1 || ' (a 2: ' || v_espera2 || ')', privado.administradores_ativos());
+end;
+$$;
+select pg_temp.t23_caso_t();
+select set_config('t23.t_estado', (select format('ativo %s, anonimizado %s, papel %s', p.ativo, p.anonimizado_em is not null,
+    exists (select 1 from public.papeis_usuario pu where pu.usuario_id = p.id and pu.papel = 'administrador'))
+  from public.perfis p where p.id = pg_temp.t23_id(37)), false);
+select pg_temp.t23_limpar();
+
+-- u (R0213-01, a falha de um titular): a 3 segura for key share na linha de
+-- Y (desativado há 27 anos, o primeiro da lista); a 1, com lock_timeout de
+-- 200 ms, roda a retenção: a releitura de Y não vem no prazo (55P03), Y fica
+-- adiado e na trilha, e W (26 anos) é anonimizado na mesma execução.
+select pg_temp.t23_desativado(38, false, 27), pg_temp.t23_desativado(39, false, 26);
+create function pg_temp.t23_caso_u() returns void language plpgsql as $$
+declare
+  v_r1 text;
+  v_espera text;
+begin
+  perform pg_temp.t23_preparar('t23_c3', null);
+  perform pg_temp.t23_preparar('t23_c1', null);
+  perform dblink_exec('t23_c3', 'begin');
+  perform dblink_exec('t23_c3', format(
+    'do $x$ begin perform 1 from public.perfis where id = %L for key share; end $x$', pg_temp.t23_id(38)));
+  perform dblink_exec('t23_c1', 'begin');
+  perform dblink_exec('t23_c1', 'set local lock_timeout = ''200ms''');
+  perform dblink_send_query('t23_c1', pg_temp.t23_retencao());
+  v_espera := pg_temp.t23_espera('t23_c1', 't23_c3');
+  v_r1 := pg_temp.t23_resultado('t23_c1');
+  perform dblink_exec('t23_c1', 'commit');
+  perform dblink_exec('t23_c3', 'commit');
+  insert into t23_ret values ('u', v_r1, '-', v_espera, privado.administradores_ativos());
+end;
+$$;
+select pg_temp.t23_caso_u();
+
 select dblink_disconnect(c) from unnest(array['t23_c1', 't23_c2', 't23_c3']) c;
 
 -- o: o dono em REPEATABLE READ, numa sessão só.
@@ -404,3 +532,22 @@ select teste.ok('TAD23p a concessão que avisa os administradores espera a anoni
 select teste.ok('TAD23r nenhum cenário deixou a instalação sem administrador ativo, e nenhuma chamada recebeu 40P01',
   (select count(*) = 15 and bool_and(administradores >= 1) and not bool_or('40P01' in (r1, r2)) from t23_r),
   (select string_agg(caso || ': ' || administradores || ' ' || r1 || '/' || r2, '; ' order by caso) from t23_r));
+select teste.ok('TAD23s a retenção anonimiza o administrador desativado com a trava dos administradores segura por outra conexão, sem falha',
+  (select espera = 'livre' and r1 like '{%' and (r1::jsonb -> 'titulares_com_falha') = '[]'::jsonb
+          and (r1::jsonb ->> 'titulares_anonimizados')::int >= 1 and administradores >= 1 from t23_ret where caso = 's')
+  and exists (select 1 from public.perfis where id = pg_temp.t23_id(35) and anonimizado_em is not null)
+  and not exists (select 1 from public.papeis_usuario where usuario_id = pg_temp.t23_id(35)),
+  pg_temp.t23_ret_desc('s'));
+select teste.ok('TAD23t a conta reativada enquanto a retenção esperava a linha não é anonimizada',
+  (select espera ~ '^(transactionid|tuple)( com linha)? \(a 2: livre\)$' and r2 = 'ok' and r1 like '{%'
+          and (r1::jsonb -> 'titulares_com_falha') = '[]'::jsonb and administradores >= 1 from t23_ret where caso = 't')
+  and current_setting('t23.t_estado') = 'ativo t, anonimizado f, papel t',
+  pg_temp.t23_ret_desc('t') || ' | ' || current_setting('t23.t_estado'));
+select teste.ok('TAD23u a falha de um titular (a linha que não veio no lock_timeout) não derruba a retenção: fica adiado e na trilha, e o seguinte é anonimizado',
+  (select r1 like '{%' and (r1::jsonb -> 'titulares_com_falha') = '["55P03"]'::jsonb
+          and (r1::jsonb ->> 'titulares_adiados')::int >= 1 from t23_ret where caso = 'u')
+  and exists (select 1 from public.perfis where id = pg_temp.t23_id(38) and anonimizado_em is null and not ativo)
+  and exists (select 1 from public.perfis where id = pg_temp.t23_id(39) and anonimizado_em is not null)
+  and exists (select 1 from public.auditoria a where a.acao = 'retencao.titular_falhou' and a.registro_id = pg_temp.t23_id(38)::text
+                 and a.depois ->> 'erro' = '55P03'),
+  pg_temp.t23_ret_desc('u'));
