@@ -11,7 +11,7 @@
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 
-Identificadores: os requisitos desta spec são **RF-O** e os casos **CT-O** (a letra Q ficou com a spec 0023, que também usa P-349 a P-354, PEND-365 a PEND-371, as migrações 20261226100000 e 20261226100100, as Provas 101 a 106 e o ensaio `atendimento.sql` com o prefixo `c2400000`; atribuição do orquestrador em 2026-12-19). Aqui: premissas P-355 a P-361, pendências PEND-372 a PEND-376, migrações 20261227100000 a 20261227100300, Provas 107 a 114, ensaio `portal-solicitante.sql` com as verificações `POR` e as fixtures `c2500000`. A spec não toca em `app/(atendimento)/` nem nas páginas "em construção" da 0023. A versão alvo fica para a integração.
+Identificadores: os requisitos desta spec são **RF-O** e os casos **CT-O** (a letra Q ficou com a spec 0023, que também usa P-349 a P-354, PEND-365 a PEND-372, as migrações 20261226100000 e 20261226100100, as Provas 101 a 106 e o ensaio `atendimento.sql` com o prefixo `c2400000`; atribuição do orquestrador em 2026-12-19). Aqui: premissas P-355 a P-361, pendências PEND-373 a PEND-377, migrações 20261227100000 a 20261227100300, Provas 107 a 114, ensaio `portal-solicitante.sql` com as verificações `POR` e as fixtures `c2500000`. A spec não toca em `app/(atendimento)/` nem nas páginas "em construção" da 0023. A versão alvo fica para a integração.
 
 ---
 
@@ -45,15 +45,15 @@ As cinco telas dependem de leituras que a RLS de hoje não dá ao solicitante (s
 ## 3. Fora de escopo (recortado, com pendência proposta)
 
 - **Anexos no relato** (RF-018): esperam o antivírus (ADR 0022), como no catálogo. A área de anexos não aparece. Pendência existente (spec 0007).
-- **Desvio por artigo** ("Isso resolveu meu problema", RN-727, RN-151): não há tabela que grave o desvio nem o painel que o leia (RN-745, fase 2 no painel). O botão não aparece; a sugestão aparece (PEND-372).
+- **Desvio por artigo** ("Isso resolveu meu problema", RN-727, RN-151): não há tabela que grave o desvio nem o painel que o leia (RN-745, fase 2 no painel). O botão não aparece; a sugestão aparece (PEND-373).
 - **Avisos do portal e "Me avisar quando resolver"** (RF-016, RN-176): não há tabela de avisos (PEND-122 continua).
 - **Avaliação do artigo** (RF-289): Fase 2.
 - **Visitante sem sessão** (TELA-011, RF-003, RF-017 para o anônimo): o portal exige sessão (spec 0015, divergência 2). O artigo público continua só para quem entrou (desvio 1).
-- **Palavras-chave e sinônimos do item** (RF-013): `itens_catalogo` não tem essas colunas. A busca de serviços procura em nome, descrição curta e descrição (desvio 2; PEND-374).
-- **Restante da TELA-018** (andamento, conversa e prazo de cada RITM, "Cancelar item", "Pedir cancelamento", "Não fui atendido", nome da outra pessoa beneficiária): continua com a PEND-194 (atualizada pela PEND-375) e a PEND-195. A leitura da seção 6.1 foi desenhada para servir também ao RITM numa leva seguinte, sem mudar de forma.
+- **Palavras-chave e sinônimos do item** (RF-013): `itens_catalogo` não tem essas colunas. A busca de serviços procura em nome, descrição curta e descrição (desvio 2; PEND-375).
+- **Restante da TELA-018** (andamento, conversa e prazo de cada RITM, "Cancelar item", "Pedir cancelamento", "Não fui atendido", nome da outra pessoa beneficiária): continua com a PEND-194 (atualizada pela PEND-376) e a PEND-195. A leitura da seção 6.1 foi desenhada para servir também ao RITM numa leva seguinte, sem mudar de forma.
 - **Detalhe do RITM** (número RITM em Minhas solicitações): continua com o aviso provisório da spec 0015.
 - **Sino, feed, menu do perfil com tema e "Sair"** no cabeçalho: as telas deles (TELA-023 a 026) não existem.
-- **Limite de 30 submissões por minuto (RN-772) no carrinho e nas notas**: esta spec aplica o limite no relato (RF-O07), no banco. Levar o mesmo ao `submeter_carrinho` e às notas exige cópia de função ou caminho novo e fica pendente (PEND-373).
+- **Limite de 30 submissões por minuto (RN-772) no carrinho e nas notas**: esta spec aplica o limite no relato (RF-O07), no banco. Levar o mesmo ao `submeter_carrinho` e às notas exige cópia de função ou caminho novo e fica pendente (PEND-374).
 - **Itens e artigos em destaque no início** (RF-016, RF-019): sem marca de destaque no modelo.
 
 ## 4. Requisitos funcionais
@@ -341,7 +341,7 @@ Todas decidido pelo orquestrador em 2026-12-19, por delegação do PO.
 7. **Divergências 1 a 7 e o estado de busca na URL** (`?termo=` e os demais da premissa): aceitos.
 8. **Prazo**: vale a RN-310. O solicitante não vê violação nem "Atrasado"; a divergência com o RF-228 e com o protótipo da TELA-018 fica registrada (divergência 7, RF-O17, seção 6.2).
 
-Identificadores: a letra Q ficou com a spec 0023; esta usa O (RF-O, CT-O), P-355 a P-361, PEND-372 a PEND-376, migrações 20261227100000 a 20261227100300 e Provas 107 a 114 (atribuição do orquestrador em 2026-12-19). Versão alvo: definida na integração.
+Identificadores: a letra Q ficou com a spec 0023; esta usa O (RF-O, CT-O), P-355 a P-361, PEND-373 a PEND-377, migrações 20261227100000 a 20261227100300 e Provas 107 a 114 (atribuição do orquestrador em 2026-12-19). Versão alvo: definida na integração.
 
 ---
 
@@ -375,11 +375,11 @@ Identificadores: a letra Q ficou com a spec 0023; esta usa O (RF-O, CT-O), P-355
 | P-359 | Premissa | Imagem externa do artigo vira link no portal enquanto a CSP só aceita imagem do próprio site e do Supabase. |
 | P-360 | Premissa | O solicitante vê o prazo do INC só como previsão de atendimento ou pausa (RN-310); violação e atraso nunca saem da função de leitura. |
 | P-361 | Premissa | O andamento do registro para o solicitante usa texto fixo por tipo de evento, numa lista fechada; o `resumo` livre dos eventos é interno. |
-| PEND-372 | Pendência | Desvio por artigo (RN-727): tabela, gravação pelo "Isso resolveu" e painel. |
-| PEND-373 | Pendência | RN-772 no `submeter_carrinho` e nas notas públicas, no banco (decisão 4). |
-| PEND-374 | Pendência | Palavras-chave e sinônimos do item (RF-013) e índice da busca de serviços se a medição pedir. |
-| PEND-375 | Pendência | Restante da TELA-018 e detalhe do RITM com a leitura de forma fixa da seção 6.2 (atualiza a PEND-194). |
-| PEND-376 | Pendência | Imagem externa do artigo na CSP (proxy de imagem ou lista de hosts), se o produto quiser a imagem na página. |
+| PEND-373 | Pendência | Desvio por artigo (RN-727): tabela, gravação pelo "Isso resolveu" e painel. |
+| PEND-374 | Pendência | RN-772 no `submeter_carrinho` e nas notas públicas, no banco (decisão 4). |
+| PEND-375 | Pendência | Palavras-chave e sinônimos do item (RF-013) e índice da busca de serviços se a medição pedir. |
+| PEND-376 | Pendência | Restante da TELA-018 e detalhe do RITM com a leitura de forma fixa da seção 6.2 (atualiza a PEND-194). |
+| PEND-377 | Pendência | Imagem externa do artigo na CSP (proxy de imagem ou lista de hosts), se o produto quiser a imagem na página. |
 
 ## Rastreabilidade com os requisitos de produto
 
