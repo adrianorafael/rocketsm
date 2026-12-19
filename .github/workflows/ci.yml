@@ -98,8 +98,8 @@ jobs:
   banco:
     name: Ensaio do banco (migrações, RLS e ataques)
     runs-on: ubuntu-24.04
-    # O ensaio e as noventa e seis provas rodam o ensaio inteiro 97 vezes
-    # (cerca de 44 min numa máquina local com 4 núcleos depois da PEND-358;
+    # O ensaio e as noventa e nove provas rodam o ensaio inteiro 100 vezes
+    # (cerca de 44 min numa máquina local com 4 núcleos depois da PEND-361;
     # folga para o runner).
     timeout-minutes: 70
     steps:

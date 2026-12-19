@@ -10,7 +10,23 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [Não lançado]
+## [0.21.4] - 2026-12-19
+
+### Correções
+
+Revisão da 0.21.3 (`docs/09-seguranca/revisao-0.21.3.md`, PEND-361 e PEND-362), com nota da revisão na emenda da PEND-358 da spec 0021.
+
+- **A retenção relê o titular sob trava (PEND-361, R0213-01).** `privado.executar_retencao` lia os perfis desativados há mais que o prazo sem trava, e `privado.anonimizar_titular` não relê `ativo` nem `desativado_em`: sob corrida com `reativar_usuario`, a retenção anonimizava a conta que um administrador acabara de reativar e, com a conta de administrador, o gatilho do último administrador abortava a execução inteira com 55P03 ou 23514. Cópia inteira de `executar_retencao` na migração `20261226100000`: cada titular é relido com `for update` pela mesma condição da lista antes de anonimizar (quem foi reativado sai da execução) e roda num bloco de exceção próprio (a falha de um conta em `titulares_adiados`, entra na lista nova `titulares_com_falha` da resposta, só sqlstates, e na trilha `retencao.titular_falhou`, e a execução segue; o job guarda só a lista da última chamada e pode terminar `ok` com uma falha dentro, o que fica declarado na spec como pendência proposta, e a falha fica sempre na trilha). `privado.anonimizar_titular` não muda (a Prova 14). Linha da retenção no levantamento da emenda da PEND-358 corrigida, com a nota da revisão (RF-D12e, CT-D23). TAD23t e TAD23u; Provas 102 e 103.
+- **A mudança (a) do gatilho do último administrador provada (PEND-362, R0213-02).** TAD23s: a retenção anonimiza o administrador desativado com a trava dos administradores segura por outra conexão, sem falha. Prova 101 (o gatilho com a condição antiga). Sem mudança no gatilho.
+- Migração `20261226100000`: aditiva e rápida (cópia inteira de uma função com a mesma assinatura e os mesmos grants), sem mudança de dados nem de esquema. A chave nova da resposta é uma lista, que `itensDe` e `somarContagens` não somam: o código da 0.21.3 roda sobre ela sem mudança (R10). O `delete from` que o doc-sync acusa é do corpo copiado da retenção.
+- Prova antiga alcançada: a 90 (`perfil_para_gravar` com `for update`) espera também a TAD23t (a reativação espera o `for key share` com que o caso segura a linha).
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm run scan` com tudo staged: segredos, SQL e linguagem limpos; o doc-sync acusa "migração destrutiva" pelo `delete from` do corpo copiado da retenção (falso positivo, explicado no item da migração).
+- `npm test`: 94 arquivos, 1913 testes, 0 falha (nenhum código TypeScript mudou).
+- `npm run db:ensaio`: 2513 verificações, 0 falha (novas: TAD23s, TAD23t e TAD23u).
+- `npm run db:ensaio:regressao`: saída 0 com noventa e nove provas (cerca de 44 min numa máquina local com 4 núcleos). Conjuntos novos: 101, só TAD23s; 102, só TAD23t; 103, só TAD23u. Mudou: 90 (mais TAD23t).
 
 ### Documentação
 
