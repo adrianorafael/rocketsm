@@ -12,6 +12,24 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+Terceira leva do portal do solicitante (`specs/0025-terceira-leva-do-portal.md`, com a emenda do G1 em `docs/09-seguranca/revisao-spec-0025.md`).
+
+- **Busca no portal (TELA-012).** Campo "Buscar no portal" no cabeçalho (e na gaveta abaixo de 768 px, com a tecla `/`), página `/portais/<portal>/buscar` com abas por tipo, 10 por página e o número de registro levando direto ao detalhe, pela RPC `public.buscar_no_portal` (`security invoker`, migração `20261227100000`).
+- **Relatar um problema (TELA-019).** `/portais/<portal>/relatar-problema`: título, descrição, urgência pela frase e serviço; sugestões de artigos enquanto a pessoa digita (limite próprio de 60 por minuto, falha fechada só para a sugestão); rascunho no `sessionStorage` da própria pessoa; "Relatar de novo" a partir de um INC fechado (`?de=`). O INC nasce por `public.relatar_problema` (`20261227100200`), com o grupo do serviço ou o padrão da instalação, só se elegível e do mesmo lote, impacto nulo e o limite de 30 relatos por minuto.
+- **Base de conhecimento no portal (TELA-020 e TELA-021).** `/portais/<portal>/artigos` com filtro por assunto e paginação (`public.listar_artigos_do_portal`, `20261227100100`) e o artigo com o corpo renderizado só por `ConteudoDoArtigo`; imagem de outro site vira link.
+- **Incidente na visão do solicitante (TELA-037) e cancelamento do pedido (TELA-038).** Conversa com o nome só de quem atende o registro, andamento em texto fixo, previsão sem atraso nem violação, mensagem, "Sim, resolveu" e "Não, continua", cancelamento do INC e do pedido inteiro com a prévia por item (`public.ler_incidente_do_solicitante` e `public.previa_do_cancelamento_do_pedido`, `20261227100300`).
+- **Faixa "Instalação com dados de demonstração" (TELA-036)** e o selo "Demonstração" nos registros do lote, por `public.modo_demonstracao_ativo`.
+
+### Segurança
+
+- O link de Markdown classifica a URL pela origem resolvida e recusa barra invertida, `%5C` e caractere de controle, também na tela do atendente (G0025-05).
+
+### Migrações
+
+- Migrações `20261227100000` a `20261227100300`: aditivas (só funções novas e grants), sem mudança de dados nem de esquema; o código da 0.21.3 roda sobre elas sem mudança (R10). Ensaio `qa/banco/portal-solicitante.sql` (94 verificações POR) e Provas 107 a 114 e 130 a 136; a 33 e a 77 esperam também verificações do arquivo novo.
+
 ### Documentação
 
 - Roteiro do preview de teste na Vercel e no Supabase, só com dados fictícios, em `docs/preview-de-teste.md`: a versão curta do runbook de provisionamento, com as variáveis de um teste e a lista do que conferir num projeto real (PEND-060, PEND-192, PEND-212, PEND-235).

@@ -18,7 +18,7 @@ export default async function LayoutDoPortal({ children, params }: { children: R
     <div className="min-h-screen flex flex-col">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
       {/* TELA-036 (spec 0025, RF-O03): fixa, sem fechar, empurra o conteúdo em vez de cobrir o foco. */}
-      {demonstracao ? <p className="faixa-demo"><Icone nome="info" tamanho={16} />Instalação com dados de demonstração</p> : null}
+      {demonstracao ? <div role="region" aria-label="Aviso da instalação"><p className="faixa-demo"><Icone nome="info" tamanho={16} />Instalação com dados de demonstração</p></div> : null}
       <CabecalhoPortal slug={moldura.slug} nomePortal={moldura.nomePortal} nomePessoa={moldura.nomePessoa} linhasNoCarrinho={moldura.linhasNoCarrinho} />
       <main id="conteudo" className="conteudo-portal flex-1">
         {children}

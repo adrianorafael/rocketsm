@@ -510,7 +510,7 @@ export async function lerFusoDaPessoa(cliente: ClientePortal, usuarioId: string)
 /** Os números de REQ e INC do lote de demonstração, para o selo na lista (coluna já legível). */
 export async function lerNumerosDeDemonstracao(cliente: ClientePortal, numeros: readonly string[]): Promise<Set<string>> {
   if (numeros.length === 0) return new Set();
-  const linhas = await ler(z.array(z.object({ numero: Texto, lote_demo_id: Numero.nullable() })), () =>
+  const linhas = await ler(z.array(z.object({ numero: Texto, lote_demo_id: Texto.nullable() })), () =>
     consulta(cliente, 'tarefas', 'numero, lote_demo_id').in('numero', numeros).limit(TETO_DA_LISTA));
   return new Set(linhas.filter((l) => l.lote_demo_id !== null).map((l) => l.numero));
 }

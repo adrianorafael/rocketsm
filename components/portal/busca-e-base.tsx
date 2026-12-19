@@ -51,7 +51,7 @@ export function LinhaDeResultado({ tipo, href, titulo, texto, extra }: { tipo: s
   return (
     <li className="cartao cartao-p flex flex-col gap-1">
       <span className="t-legenda text-texto-secundario">{tipo}</span>
-      <Link className="t-titulo-4 text-texto-link" href={href}>{titulo}</Link>
+      <Link className="t-titulo-4 text-texto-link link-resultado" href={href}>{titulo}</Link>
       {texto ? <p className="t-corpo-m text-texto-secundario">{texto}</p> : null}
       {extra}
     </li>

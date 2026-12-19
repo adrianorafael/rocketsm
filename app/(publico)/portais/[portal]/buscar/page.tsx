@@ -28,7 +28,7 @@ export default async function Busca({ params, searchParams }: Parametros) {
   if (r.ok && r.valor.tipo === 'redirecionar') redirect(rota('portal.solicitacao', { portal: moldura.slug, numero: r.valor.numero }));
 
   const formulario = (
-    <form method="get" action={base} role="search" aria-label="Buscar no portal" className="flex flex-wrap items-end gap-3 pilha-estreita">
+    <form method="get" action={base} role="search" aria-label="Refinar a busca" className="flex flex-wrap items-end gap-3 pilha-estreita">
       <div className="campo flex-1 min-w-0">
         <label className="campo-rotulo" htmlFor="termo-da-busca">O que você procura?</label>
         <input id="termo-da-busca" name="termo" type="search" className="controle" defaultValue={termo ?? ''} aria-describedby="orientacao-da-busca" />

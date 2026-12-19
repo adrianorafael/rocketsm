@@ -335,7 +335,31 @@ Server Actions novas, em `app/_acoes/portal.ts` (novo, todas com `exigirSessao`)
 
 ## 13. Evidências
 
-Pendentes (spec antes do código). A implementação registra aqui: lint, typecheck, testes com cobertura, build, e2e, `npm run db:ensaio`, `npm run db:ensaio:regressao` (com cada prova nova pegando o furo), `npm run scan`, `npm audit --omit=dev --audit-level=critical` e a busca por travessão.
+Implementação de 2026-12-19, no worktree da spec, sobre a 0.21.3 (os números da integração com a spec 0023 são recalculados lá):
+
+- `npm run db:ensaio`: 2604 de 2604, das quais 94 de `qa/banco/portal-solicitante.sql` (POR01 a POR17).
+- `npm run db:ensaio:regressao`: 111 provas, todas com ✅ (nenhuma ❌); as quinze novas (107 a 114 e 130 a 136) pegam cada uma o furo que tiram, e a 33 e a 77 esperam também as verificações do arquivo novo.
+- `npm test`: 1961 de 1961 (CT-O01 a CT-O07 em `tests/unit/rotas.test.ts`, `portal-*.test.ts`, `conhecimento-dominio.test.ts`, `limite.test.ts` e `portal-fonte.test.ts`).
+- e2e (`NODE_PATH=... npm run test:e2e`, CT-O10): 750 verificações só da spec 0025 (E2E_SO_PORTAL_0025=1), 0 falhas.
+- `npm run lint`, `npm run typecheck`, `npm run build`, `npm run scan` e a busca por travessão: limpos.
+
+### Desvios da implementação
+
+1. **`55P03` e `25000` do relato** saem com o código `limite_de_taxa` e o texto próprio "Não foi possível enviar agora. Tente de novo em alguns segundos." (G0025-11): a faixa é a do limite (tom de alerta), com outro texto, em vez de um código novo no resultado das ações.
+2. **Prova 131 com duas linhas**: o lote do perfil isolado também passa por `privado.pode_ver_tarefa` (`passa_trava_sensivel`), e uma linha cobre a falta da outra; a prova tira as duas.
+3. **Datas da base no fuso padrão**: "Atualizado em" da lista e do artigo usam `FUSO_PADRAO`, como a TELA-018 antes da spec; só o relato e o pedido leem o fuso da pessoa.
+4. **Selo da lista**: Minhas solicitações lê `tarefas.lote_demo_id` dos números da página sempre (coluna já legível), e não só com a faixa de demonstração ligada.
+5. **Título do artigo**: o Markdown mapeia `#` para `h2` (spec 0010); artigo que começa por `##` pula um nível depois do `h1` e o axe acusa `heading-order`. O falso do e2e usa `#`; a regra para quem escreve fica para a TELA-021 do atendente.
+6. **Alvos de 44 px no corpo do artigo**: o e2e aplica a exceção "em linha" do critério 2.5.8 da WCAG 2.2 a link no meio do texto de `.conteudo-artigo`.
+7. **Migalhas do artigo** começam pelo nome do portal, como as demais telas do portal, em vez de "Início".
+
+### Fora do e2e (declarado)
+
+A sugestão limitada pelo Postgres (CT-O04 e CT-O05 cobrem a falha fechada nos testes unitários), a REQ já encerrada no diálogo do pedido e os estados de carregamento da busca e da base (o título fixo está nos `loading.tsx`, por `CarregandoComTitulo`, sem verificação própria).
+
+### A verificar
+
+CT-O11 (num projeto), o PostgREST real com as RPCs novas e os grants, o `statement_timeout` do papel `authenticated` (PEND-391), o escape do `<title>` montado por `generateMetadata` e o corpo de `trg_tarefas_transicao_carimbos`.
 
 ## 14. Decisões (antes questões em aberto)
 

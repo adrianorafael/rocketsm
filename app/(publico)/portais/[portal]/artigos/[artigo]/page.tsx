@@ -33,7 +33,7 @@ export default async function ArtigoDoPortal({ params }: { params: Promise<{ por
   if (a.situacao !== 'publicado') {
     return (
       <>
-        <Migalhas itens={[{ rotulo: 'Início', href: inicio }, { rotulo: 'Base de conhecimento', href: base }]} />
+        <Migalhas itens={[{ rotulo: moldura.nomePortal, href: inicio }, { rotulo: 'Base de conhecimento', href: base }]} />
         <h1 className="t-titulo-1">Este artigo foi arquivado</h1>
         <EstadoVazio
           icone="book-open"
@@ -48,7 +48,7 @@ export default async function ArtigoDoPortal({ params }: { params: Promise<{ por
   const atualizado = dataNoFuso(a.revisadoEm ?? a.publicadoEm, FUSO_PADRAO);
   return (
     <>
-      <Migalhas itens={[{ rotulo: 'Início', href: inicio }, { rotulo: 'Base de conhecimento', href: base }, { rotulo: a.titulo }]} />
+      <Migalhas itens={[{ rotulo: moldura.nomePortal, href: inicio }, { rotulo: 'Base de conhecimento', href: base }, { rotulo: a.titulo }]} />
       <div className="flex flex-col lg:flex-row items-start gap-8">
         <article className="coluna-leitura flex flex-col gap-6" aria-labelledby="titulo-do-artigo">
           <div className="flex flex-col gap-2">
