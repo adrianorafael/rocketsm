@@ -108,6 +108,7 @@ Os prazos abaixo são o padrão de fábrica proposto e ficam em `instalacao` (co
 Regras de execução:
 
 - A rotina de retenção roda uma vez por dia às 03:15 no fuso da instalação, pela via 2 (servidor), em lotes de 500 linhas, e grava um evento `ACAO` (`retencao.executar`) com as contagens por tabela.
+- Desde a PEND-361 (spec 0021, RF-D12e), cada perfil inativo é relido sob trava antes da anonimização (a conta reativada no meio fica de fora), e a falha de um titular não desfaz a execução: ele fica adiado, com o sqlstate em `titulares_com_falha` e um evento `ACAO` `retencao.titular_falhou`.
 - Registro com vínculo a registro ainda aberto (INC ligado a PRB aberto) não é anonimizado até o vínculo fechar.
 - Bloqueio legal: o encarregado pode marcar um registro ou um titular com "retenção suspensa" (litígio). Implementação na Fase 2 (coluna nova em expansão); no MVP a suspensão é feita aumentando o prazo da instalação.
 - Backups: o dado anonimizado some do app na hora e dos backups no fim do prazo deles (7 dias no Pro, 30 dias nos dumps próprios). A tela de anonimização diz isso, como manda a skill.

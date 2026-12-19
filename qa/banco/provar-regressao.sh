@@ -1546,8 +1546,9 @@ prova89() {
 # `for key share` de quem a outra transação avisou ou registrou como
 # concedente: TAD22b a TAD22d; a TAD22a passa em série pela trava dos
 # administradores desde a PEND-358; desde a PEND-361, também a TAD23t: a
-# reativação espera o `for key share` que segura a retenção, não chega a
-# reativar no lock_timeout, e a retenção anonimiza a conta); 91: o teto
+# reativação espera o `for key share` que segura a retenção e cai no
+# lock_timeout, a conta fica desativada, e a retenção também cai nela no
+# lock_timeout e a conta como falha); 91: o teto
 # (TAD22c a TAD22e).
 prova90() {
   local arquivo="$1/$PERFIL_SEM_CHAVE"
