@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0023-console-do-atendimento` |
-| **Status** | proposta, aguardando aprovação (G1); questões abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14). Nenhum código antes do portão |
+| **Status** | aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0023.md`), emendada (seção "Emenda do G1"); questões abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14) |
 | **Autor** | squad da Fase 5 (analista e arquiteto) |
 | **Data** | 2026-12-19 |
 | **Versão alvo** | 0.22.0 |
@@ -319,7 +319,7 @@ A estimativa de quatro dias e meio foi aceita sem cortar a TELA-100, e a letra Q
 
 ## 15. Divisão: o que fica para a spec 0024 (proposta)
 
-**0024 Console do atendimento, segunda leva** (prefixo `RF-M` e `CT-M`; arquivo de ensaio e provas a partir da 107). Escopo proposto, com o servidor que cada parte pede (tabela da seção 6):
+**0024 Console do atendimento, segunda leva** (prefixo `RF-M` e `CT-M`; arquivo de ensaio próprio e provas a partir da primeira livre depois das desta spec; a 107 a 114 são da spec 0025). Escopo proposto, com o servidor que cada parte pede (tabela da seção 6):
 
 1. **TELA-112 e TELA-125** Registrar incidente (`/incidentes/registrar-incidente`, diálogo pelo botão "Novo incidente" e página aberta direto, P-051): RPC nova com canal e vínculo `causado_por` na mesma transação (o `registrar_incidente` atual fica para o código anterior, R10; sem sobrecarga do mesmo nome, que a Data API não desempata), o valor `presencial` no `check` de `canal_abertura` (aditivo), busca de pessoas do atendimento (`security invoker` sobre `perfis`, PEND-120 na forma do atendente), grupo pelo serviço (PEND-091), leitura da mudança recente no serviço (questão 2), prévia da prioridade e do SLA pela matriz e pelas definições (legíveis), atalho `N` com a preferência de desligar (RN-773).
 2. **TELA-115** Confirmar assumir (`/incidentes/[numero]/assumir`, SD-062): GET só lê, POST pela ação `assumir` desta spec.
@@ -332,6 +332,109 @@ A estimativa de quatro dias e meio foi aceita sem cortar a TELA-100, e a letra Q
 9. **TELA-106** abas Aprovações e Histórico; pessoas em cópia editáveis (RF-190); declarar grave (RF-087); atalhos de nota (RN-773) e a lista de atalhos.
 
 Ficam para depois da 0024 (uma spec por grupo, como na administração): detalhes de RITM, problema e mudança (TELA-105, 107, 108, 116, 117, 118, 122, 129, 130), kanban (TELA-102 a 104), calendário (TELA-110), central de aprovações (TELA-111), busca e notificações (TELA-113, 114) e conhecimento interno (TELA-126 a 128).
+
+## Emenda do G1 (parecer `docs/09-seguranca/revisao-spec-0023.md`)
+
+O portão G1 aprovou a spec com condições (G0023-01 a G0023-18). Esta seção cumpre as condições 1 a 6 e escreve o que os achados de implementação (G0023-09 a G0023-17) pedem. As decisões do orquestrador, por delegação do PO, estão marcadas. **Onde o texto acima diverge desta seção, vale esta seção.** As provas desta spec são a 101 a 106 e, as que sobram, de 115 em diante (a 107 a 114 são da spec 0025). Pendências novas a partir da PEND-378 e premissas a partir da P-362.
+
+### G0023-01: categoria sensível na reclassificação (alta)
+
+Decidido pelo orquestrador em 2026-12-19, por delegação do PO:
+
+- `classificar_registro` recusa categoria com `categorias_registro.sensivel` com `22023` e a mensagem do domínio "Esta categoria é sensível. Peça ao coordenador do grupo para reclassificar." (`MENSAGENS_DO_ATENDIMENTO.categoriaSensivel`).
+- A tela não oferece categoria sensível: a aba Detalhes e o diálogo de resolução listam só categorias ativas, do tipo do registro e com `sensivel` falso.
+- Caso ATD08b e a Prova 116, que tira a recusa e espera a ATD08b.
+- O furo anterior de `registrar_incidente` (spec 0004), que grava `p_categoria_id` sem olhar a marca, não se corrige nesta leva: a 0023 não cria função de registro de incidente, e corrigir exigiria cópia nova da função da spec 0004. Fica a PEND-380 (proposta). A reclassificação sensível de verdade (`security definer`, RN-030, com os grupos de acesso sensível) é a PEND-379 (proposta).
+
+### G0023-02: barreiras internas das leituras com prova (média)
+
+Cada barreira que mora só dentro de uma função nova tem verificação com linha devolvida (`count(*) > 0`, regra do LIM17c) e prova própria:
+
+| Barreira | Verificação | Prova | Linha de forma fixa (a prova troca ou tira) |
+| --- | --- | --- | --- |
+| Corte de `pode_ler_interno` em `ler_registro_do_atendimento` | ATD05: AGENTE que é só solicitante de um INC de outro grupo recebe a linha (`pode_ler_interno: false`) e nenhum campo interno | 117 | `  if not privado.pode_ler_interno(v_id) then` |
+| Corpo nulo da nota excluída ou oculta em `ler_atividade_do_registro` | ATD04c: quem lê o interno vê o marcador da nota excluída e da oculta com `corpo` nulo | 118 | `             case when n.excluida_em is null and n.oculta_em is null then n.corpo end as corpo,` |
+| `fora_do_grupo` da fila `grupo` | ATD02c: agente de grupo com nível `ler_todos` em incidente pede a fila de um grupo de que não é membro e recebe `fora_do_grupo` e zero linhas, embora a RLS lhe mostre as linhas | 119 | `  if p_fila = 'grupo' and not (p_grupo_id = any (privado.meus_grupos())) then` |
+| Guarda da primeira linha das quatro leituras | ATD02d: solicitante sem papel de atendimento, que vê o próprio INC pelo atalho 3, recebe `42501` nas quatro leituras | 120 | `  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then` (a mesma linha nas seis funções; a prova troca nas quatro leituras) |
+
+A ATD04 passa a usar o mesmo AGENTE só solicitante (a guarda `eh_atendente` deixa ele passar), com nota pública devolvida e nenhuma privada nem evento interno. A ATD05 é a do corte acima.
+
+### G0023-03: assumir pelo grupo pai (média)
+
+- ATD07: o membro do grupo PAI com o subgrupo `visivel_para_grupo_pai` (a fixture confere antes que `pode_atender_tarefa` é verdadeiro para ele) recebe `42501` de `assumir_registro`. A Prova 106 tira `pessoa_no_grupo` e espera a ATD07.
+- `ler_registro_do_atendimento` devolve `pode_assumir` (atendente, `pode_atender_tarefa`, `pessoa_no_grupo` do grupo atribuído, sem responsável, estado não terminal). O botão "Assumir" segue esse sinal (ATD07d). A recusa por grupo, se chegar, tem a mensagem do domínio "Só quem é do grupo <grupo> pode assumir este incidente. Nada mudou." (`MENSAGENS_DO_ATENDIMENTO.assumirForaDoGrupo`).
+
+### G0023-04: guarda no layout e 403 e 404 do console (média)
+
+- O layout `app/(atendimento)/layout.tsx` chama `sessaoDoAtendimento()` antes de ler qualquer dado; nome, papel e contagem da moldura vêm depois. O `Suspense` da contagem de "Do meu grupo" envolve só o número na navegação, nunca `{children}`.
+- O 403 de quem não atende sai do layout: vale `app/forbidden.tsx` (raiz, com `<main>` próprio), sem a moldura. O 404 do registro invisível e do número inexistente sai da página, pelo mesmo `notFound()` depois da mesma leitura nula: vale `app/(atendimento)/not-found.tsx`, sem `<main>` (a moldura já tem um), com "Voltar para a fila".
+- O título das páginas de registro vem de `generateMetadata`, que chama `sessaoDoAtendimento()` e a leitura do registro (a mesma, em `React.cache`) e só depois escreve o número.
+- CT-Q07 confere o layout. CT-Q15 compara status, cabeçalhos (fora nonce e correlação) e corpo do 404 do registro invisível com os do número inexistente, e confere o 403 de quem não atende com status 403.
+
+### G0023-05: trilha da tentativa sobre registro sensível (média)
+
+Não existe função de trilha que registre a tentativa sem tabela nova nem grant novo: `public.registrar_evento_de_acesso` tem lista fechada de ações e não recebe o registro, e saber se o número pedido é de registro sensível exige leitura `security definer`. **P-362**: a tentativa sobre registro sensível não vai para a trilha nesta leva; a resposta continua o 404 igual ao do número inexistente. **PEND-378** (proposta): trilha da tentativa (RN-030), com função `security definer` estreita que grave só a tentativa, sem devolver a quem chama se o registro existe.
+
+### G0023-06: quem lê sem o interno (média)
+
+- A página do registro sem leitura interna diz "Você pode ver este incidente, mas não o atendimento interno." e mostra o link "Ver no portal" só quando a pessoa é solicitante do registro (`eh_solicitante` na leitura).
+- A fila devolve, por linha, `pode_ler_interno`. Sem ele, a linha vem sem prioridade e sem relógio, e a tela mostra "SLA não disponível para você" no lugar do prazo e "Não disponível" na prioridade.
+- RF-Q05 (página em construção) mostra o grupo só com leitura interna.
+- **PEND-381** (proposta): a visão `tarefas_internas` filtra por `pode_ver_tarefa`, não por `pode_ler_interno`, e entrega prioridade e impacto a quem lê sem o interno (anterior à spec).
+
+### G0023-07: assumir de outra pessoa e registro sem grupo (média)
+
+Decidido pelo orquestrador em 2026-12-19, por delegação do PO: a RN-010 (tomar de outro responsável com confirmação e aviso ao anterior) não cabe em `assumir_registro`, porque o aviso ao responsável anterior exige chamar `privado.avisar_pessoas_com_tipo` (`security definer`, sem grant à sessão) ou mudar a lista fechada da PRV12d. Nesta leva, `ja_assumido` para e a faixa diz "Já assumido por <nome>.". **PEND-382** (proposta): a tomada com confirmação e aviso vai com a TELA-115 (0024). O RF-202 passa a "parcial" na rastreabilidade.
+
+Registro sem grupo: `assumir_registro` recusa com `22023` antes de conferir o grupo, e a tela diz "Atribua um grupo antes de assumir." com o botão "Atribuir" ao lado (ATD07b, CT-Q06).
+
+### G0023-08: faixa do conflito sem autor (média)
+
+A leitura do registro devolve `atualizado_em`, e a do último evento, o `criado_em`. Se o último evento é anterior a `atualizado_em` (a versão mudou por uma classificação, que não grava evento), a faixa diz "INC0004512 foi alterado às 10:47. Confira e tente de novo.", sem autor. Casos no CT-Q06 e no CT-Q14.
+
+### Achados de implementação (G0023-09 a G0023-17)
+
+- **G0023-09.** `classificar_registro` só aceita incidente (outros tipos, `22023`); registro em estado terminal, `23514`; parâmetro nulo apaga a coluna, salvo o título (obrigatório); serviço ou categoria inativos, de outro tipo ou sensível, `22023`. Casos na ATD08.
+- **G0023-10.** As seis funções têm `revoke execute ... from public, anon, service_role` explícito; a ATD09 confere por OID. As funções de `privado` que elas chamam, todas já executáveis por `authenticated`: `usuario_ativo`, `mfa_satisfeito`, `eh_atendente`, `meus_grupos`, `meus_grupos_diretos`, `pode_atender_tarefa`, `pode_ler_interno`, `pessoa_no_grupo` e `estado_terminal`.
+- **G0023-11.** ATD06: cada conexão do `dblink` grava os claims de uma pessoa com a sessão válida e troca para `authenticated`; a fixture exige antes que as duas sejam membros e possam atender; a espera vista é a da PRV11a. A Prova 104 tira só o `for update`; a 105, só a conferência do responsável.
+- **G0023-12.** Ordem e cursor (P-363, divergência 19): a chave de cada ordenação é uma tupla de textos ordenáveis em `collate "C"`, com nulos trocados por sentinela (prazo nulo vira o maior instante; prioridade nula vira a última). Em `desc`, a ordem é exatamente a inversa.
+
+  | `ordenar` | Chave (asc) |
+  | --- | --- |
+  | `prazo` (padrão) | prazo do relógio principal em curso, prioridade, `criado_em`, `id` |
+  | `prioridade` | prioridade, prazo, `criado_em`, `id` |
+  | `numero` | `numero`, `id` |
+  | `atualizado` | `atualizado_em`, `id` |
+  | `estado` | `estado`, `criado_em`, `id` |
+
+  O cursor é a chave da última linha (array de textos, do tamanho da chave); cursor, filtros ou ordem fora da forma: `22023`. A ATD01 percorre as cinco ordenações nos dois sentidos, sem repetir nem pular linha, com chaves nulas, e a fixture separa as leituras da RN-712 (P1 sem relógio contra P3 com relógio; mesmo prazo com prioridades diferentes).
+- **G0023-13.** "Do meu grupo" e "Sem responsável" usam `privado.meus_grupos_diretos()` (RN-712 separa "Do meu grupo e subgrupos"); P-364. **PEND-383** (proposta): a fila "Do meu grupo e subgrupos".
+- **G0023-14.** (a) A nota privada da ITASK não entra na linha do tempo do pai nesta leva; (b) o bloco "SLA em risco" usa só o relógio principal. As duas são divergência 20 e **PEND-384** (proposta). (c) A rastreabilidade ganha RF-170, RF-187, RF-088, RF-091, RF-182 e RF-227. (d) "Mover para" mostra `fechado` desabilitado com "Para fechar como duplicado, vincule o original (próxima versão)."; (e) a TELA-121 lista só motivos ativos do tipo com `uso` `agente` ou `ambos` e exige a observação quando `exige_texto`. Casos no CT-Q03 e no CT-Q13.
+- **G0023-15.** O falso do console tem pessoas próprias em `tests/e2e/atendimento-falso.mjs`, sem mexer nas da administração: Rafaela Costa (agente) e Joana Prado (coordenadora), as duas no grupo "Service Desk N1" do console; Otávio Lima (agente de outro grupo); a Carla Mendes do portal como solicitante.
+- **G0023-16.** O resolvedor `/registros/<numero>` fica atrás da guarda do console; e-mail ao solicitante continua com o link do portal (P-365). Se o controle adotar o link do resolvedor no e-mail do atendente (PEND-128), nada muda aqui.
+- **G0023-17.** O resumo da moldura e o da TELA-100 são uma chamada por requisição (`React.cache`). Orçamento da ATD10: fila e resumo com 1.000 registros num grupo abaixo de 2 s cada no ensaio local, registrado nas evidências; o teto real fica a verificar num projeto.
+
+### Divergências novas
+
+19. **Ordem padrão da fila** (P-363). A RN-712 diz "menor prazo primeiro, depois prioridade" e também "sem relógio vai para o fim do seu nível de prioridade", que só vale com a prioridade como primeira chave. Esta spec segue a primeira frase: sem relógio em curso, a linha vai para o fim da fila, ordenada por prioridade. **PEND-385** (proposta): o PO confirma a leitura.
+20. **Linha do tempo e "SLA em risco" sem as tarefas e sem os relógios de resposta** (G0023-14 a e b; PEND-384).
+
+### Premissas e pendências da emenda
+
+| Id | Texto |
+| --- | --- |
+| P-362 | A tentativa sobre registro sensível não vai para a trilha nesta leva (G0023-05). |
+| P-363 | Ordem padrão da fila: prazo em curso, depois prioridade; sem relógio, o fim da fila (divergência 19). |
+| P-364 | "Do meu grupo" e "Sem responsável" só com os grupos diretos da pessoa (G0023-13). |
+| P-365 | O e-mail ao solicitante continua com o link do portal; o resolvedor é só do console (G0023-16). |
+| PEND-378 | Trilha da tentativa sobre registro sensível (RN-030). |
+| PEND-379 | Reclassificação para categoria sensível pelo coordenador (`security definer`, RN-030). |
+| PEND-380 | `registrar_incidente` (spec 0004) grava categoria sensível sem tornar o incidente sensível. |
+| PEND-381 | `tarefas_internas` filtra por `pode_ver_tarefa`, não por `pode_ler_interno`. |
+| PEND-382 | Assumir de outro responsável com confirmação e aviso ao anterior (RN-010, TELA-115). |
+| PEND-383 | Fila "Do meu grupo e subgrupos" (RN-712, RN-523). |
+| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". |
+| PEND-385 | Leitura da ordem padrão da RN-712 (divergência 19). |
 
 ---
 
@@ -379,7 +482,9 @@ Tabela para a seção "Rastreabilidade com os requisitos de produto" da implemen
 | RF-Q07, RF-Q26 | RF-171 | parcial | Minhas tarefas na TELA-100 e na fila; o detalhe da tarefa é da 0024. |
 | RF-Q08 a RF-Q13, RF-Q26 | RF-200 | parcial | Filas prontas, ordem padrão, colunas, cursor; "Minhas aprovações" sem tela. |
 | RF-Q10, RF-Q11 | RF-201 | parcial | Filtros e ordenação; listas salvas na 0024. |
-| RF-Q22, RF-Q25 | RF-202 | total | Assumir com "Já assumido por". |
+| RF-Q22, RF-Q25 | RF-202 | parcial | Assumir com "Já assumido por"; a tomada de outro responsável com confirmação e aviso é da 0024 (PEND-382). |
+| RF-Q07 | RF-170, RF-187 | parcial | Visão geral do agente; o feed é de outra spec. |
+| RF-Q14 a RF-Q21 | RF-088, RF-091, RF-182, RF-227 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
 | RF-Q14 a RF-Q19 | RF-081 | parcial | Transições pela tela; o SLA de resposta na primeira nota não é desta spec. |
 | RF-Q21 | RF-083 | total | Atribuição com motivo na troca de grupo. |
 | RF-Q21 | RF-084 | parcial | Espera com motivo e Outro; a retomada automática (RN-315) não é desta spec. |
