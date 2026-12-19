@@ -419,6 +419,19 @@
 # 20261225100100 (esperam também a TAD23n), 50 tira a reautenticação também
 # de 20261225100100 e 20261225100300, e 87 a 89 trocam as linhas também em
 # 20261225100200.
+# Revisão da 0.21.3 (PEND-361 e PEND-362; spec 0021, nota da revisão na
+# emenda da PEND-358, RF-D12e):
+# - 101 (R0213-02): o gatilho do último administrador (20261225100000) com a
+#   condição antiga, sem a mudança (a): a remoção do papel conta o
+#   administrador de qualquer perfil existente, e a retenção de um
+#   administrador desativado, com a trava ocupada, falha nesse titular
+#   (TAD23s);
+# - 102 (R0213-01): a cópia vigente da retenção (20261226100000) sem a
+#   releitura do titular sob trava: a conta reativada enquanto a retenção
+#   esperava a linha sai anonimizada (TAD23t);
+# - 103: a mesma cópia sem o bloco de exceção por titular: a falha de um
+#   titular derruba a execução inteira (TAD23u).
+# A 90 espera também a TAD23t.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1532,7 +1545,11 @@ prova89() {
 # vigente. 90: privado.perfil_para_gravar (a troca de papéis espera o
 # `for key share` de quem a outra transação avisou ou registrou como
 # concedente: TAD22b a TAD22d; a TAD22a passa em série pela trava dos
-# administradores desde a PEND-358); 91: o teto (TAD22c a TAD22e).
+# administradores desde a PEND-358; desde a PEND-361, também a TAD23t: a
+# reativação espera o `for key share` que segura a retenção e cai no
+# lock_timeout, a conta fica desativada, e a retenção também cai nela no
+# lock_timeout e a conta como falha); 91: o teto
+# (TAD22c a TAD22e).
 prova90() {
   local arquivo="$1/$PERFIL_SEM_CHAVE"
   sed -i 's/^  select \* into v from public.perfis p where p.id = p_usuario for no key update;$/  select * into v from public.perfis p where p.id = p_usuario for update;/' "$arquivo"
@@ -1617,6 +1634,34 @@ SQL
   grep -q 'v := \$q\$--\$q\$; return privado.avisar_seguranca_da_conta' "$1/29991231235959_sabotagem_chama_aviso_antigo_dolar_comentario.sql"
 }
 
+
+# PEND-361 e PEND-362 (spec 0021, nota da revisão da 0.21.3 na emenda da
+# PEND-358; R0213-01 e R0213-02).
+RETENCAO_RELIDA="20261226100000_rele_titular_na_retencao.sql"
+# 101: o gatilho do último administrador sem a mudança (a): a remoção do
+# papel conta o administrador de qualquer perfil existente, também do já
+# desativado. A retenção de um administrador desativado toma a tentativa da
+# trava e, com a trava ocupada, falha nesse titular (TAD23s).
+prova101() {
+  local arquivo="$1/$TRAVA_ADMINISTRADORES"
+  sed -i 's/^                   where p.id = old.usuario_id and p.ativo and p.anonimizado_em is null);$/                   where p.id = old.usuario_id);/' "$arquivo"
+  ! grep -q 'old.usuario_id and p.ativo' "$arquivo" && grep -q '^                   where p.id = old.usuario_id);$' "$arquivo"
+}
+# 102: a retenção sem a releitura do titular sob trava (a linha vira um
+# perform que sempre acha): a conta reativada enquanto a retenção esperava
+# a linha sai anonimizada (TAD23t).
+prova102() {
+  local arquivo="$1/$RETENCAO_RELIDA"
+  sed -i 's/^      perform 1 from public.perfis p where p.id = r.id and not p.ativo and p.anonimizado_em is null and p.desativado_em < v_corte and p.lote_demo_id is null for update;$/      perform 1;/' "$arquivo"
+  ! grep -q 'p.id = r.id and not p.ativo' "$arquivo" && grep -q '^      perform 1;$' "$arquivo"
+}
+# 103: a retenção sem o bloco de exceção por titular (só pega divisão por
+# zero): a falha de um titular derruba a execução inteira (TAD23u).
+prova103() {
+  local arquivo="$1/$RETENCAO_RELIDA"
+  sed -i 's/^    exception when others then$/    exception when division_by_zero then/' "$arquivo"
+  ! grep -q '^    exception when others then$' "$arquivo" && grep -q '^    exception when division_by_zero then$' "$arquivo"
+}
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -1682,7 +1727,7 @@ provar_sem 86 "sem o aviso à administração no teto do dia" "AVS07a AVS07b AVS
 provar_sem 87 "sem a comparação dos papéis esperados" "TAD21b TAD21d" prova87
 provar_sem 88 "sem a trava da troca de papéis conferida" "TAD21d" prova88
 provar_sem 89 "sem a guarda da administração na troca de papéis conferida" "TAD21c" prova89
-provar_sem 90 "com a trava do perfil no modo exclusivo" "TAD22b TAD22c TAD22d" prova90
+provar_sem 90 "com a trava do perfil no modo exclusivo" "TAD22b TAD22c TAD22d TAD23t" prova90
 provar_sem 91 "com a trava do teto no modo exclusivo" "TAD22c TAD22d TAD22e" prova91
 provar_sem 92 "com uma função que chama o aviso antigo atrás de um -- /* de linha" "AVS05c" prova92
 provar_sem 93 "com uma função que chama o aviso antigo pelo nome em U&" "AVS05c" prova93
@@ -1693,3 +1738,6 @@ provar_sem 97 "sem o descarte do aviso no app para o perfil anonimizado" "TAD23p
 provar_sem 98 "sem a trava da linha no teto do segundo fator" "TAD22f" prova98
 provar_sem 99 "com uma função que chama o aviso antigo atrás de um \$q\$'\$q\$" "AVS05c" prova99
 provar_sem 100 "com uma função que chama o aviso antigo atrás de um \$q\$--\$q\$" "AVS05c" prova100
+provar_sem 101 "sem a mudança (a) do gatilho do último administrador" "TAD23s" prova101
+provar_sem 102 "sem a releitura do titular na retenção" "TAD23t" prova102
+provar_sem 103 "sem o bloco de exceção por titular na retenção" "TAD23u" prova103
