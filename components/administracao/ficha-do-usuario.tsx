@@ -28,7 +28,7 @@ import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 import { Selo } from '@/components/ui/selo';
 import { ComboboxDePessoa, exigirEscolha } from './combobox-de-pessoa';
-import { Dialogo } from './dialogo';
+import { Dialogo } from '@/components/ui/dialogo';
 import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from './mensagem-da-acao';
 import { useAcaoReautenticada } from './reautenticacao';
 

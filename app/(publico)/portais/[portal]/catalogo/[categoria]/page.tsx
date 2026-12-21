@@ -34,7 +34,13 @@ export default async function CatalogoPorCategoria({ params }: { params: Promise
           icone="inbox"
           titulo="Nenhum serviço desta categoria está disponível para você"
           texto={`Os serviços de ${c.nome} dependem da sua área. Veja as outras categorias ou relate o que você precisa.`}
-          acao={<BotaoLink tipo="secundario" href={`${inicio}#categorias`}>Ver todas as categorias</BotaoLink>}
+          acao={(
+            <div className="flex flex-wrap justify-center gap-3 pilha-estreita">
+              <BotaoLink tipo="secundario" href={`${inicio}#categorias`}>Ver todas as categorias</BotaoLink>
+              {/* Spec 0025, RF-O02: o vazio aponta para o relato. */}
+              <BotaoLink tipo="terciario" href={rota('portal.relatar-problema', { portal: moldura.slug })}>Relatar um problema</BotaoLink>
+            </div>
+          )}
         />
       ) : (
         <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-labelledby="servicos-categoria">

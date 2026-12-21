@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { cancelarConvite, reenviarConvite } from '@/app/_acoes/administracao';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
-import { Dialogo } from './dialogo';
+import { Dialogo } from '@/components/ui/dialogo';
 import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from './mensagem-da-acao';
 import { useMensagemDaLista } from './mensagem-da-lista';
 import { useAcaoReautenticada } from './reautenticacao';

@@ -86,7 +86,10 @@ describe('nada de estilo solto nas telas (CT-T02)', () => {
     ['script inline', /<script\b/],
     // Reconferência da 0019 (PEND-227): `--breakpoint-sm: initial` (seção A) apaga a quebra `sm`.
     ['variante `sm:`, que o tema não tem (classe morta)', /(?<![\w-])sm:[\w[]/],
-  ])('nenhum arquivo de app/ e components/ usa %s', (_nome, padrao) => {
-    expect(telas.filter((t) => padrao.test(t.codigo)).map((t) => t.f)).toEqual([]);
+  ])('nenhum arquivo de app/ e components/ usa %s', (nome, padrao) => {
+    // A única exceção: o HTML do artigo, que só entra por `ConteudoDoArtigo` com o
+    // tipo marcado do renderizador (spec 0025, RF-O13; o CT-O07 confere a fonte).
+    const excecoes = nome === 'HTML cru' ? ['components/portal/conteudo-do-artigo.tsx'] : [];
+    expect(telas.filter((t) => padrao.test(t.codigo) && !excecoes.includes(t.f)).map((t) => t.f)).toEqual([]);
   });
 });

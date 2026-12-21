@@ -36,7 +36,7 @@ import { comParametro, comVoltar, rota } from '@/lib/rotas';
 import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
-import { Dialogo } from './dialogo';
+import { Dialogo } from '@/components/ui/dialogo';
 
 export const NAO_FOI_POSSIVEL_CONFIRMAR = 'Não foi possível confirmar agora. Entre de novo para continuar.';
 

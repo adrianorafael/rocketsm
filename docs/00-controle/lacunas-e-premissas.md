@@ -303,6 +303,16 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-346 | O 429 da reserva barrada da integração diz o caso: `Retry-After: 300` quando as vagas com mais de 30 s enchem o teto (falhas), `Retry-After: 2` quando não (vagas em voo) ou quando a trava do limite cai em `55P03` (falha fechada). | Spec 0022, emenda (revisão da 0.21.0). |
 | P-347 | `ipDoCliente` recusa endereço com zona; o cabeçalho conta como sem IP. | Spec 0022, emenda (revisão da 0.21.0). |
 | P-348 | Invariante entre linhas diferentes (sempre um administrador ativo) tem trava consultiva própria, tomada no começo de toda função que pode quebrá-la, antes da guarda de quem age e de qualquer trava de linha; o gatilho só tenta a mesma trava e recusa sem esperar. | Spec 0021, emenda da PEND-358 (revisão da 0.21.2). |
+| P-355 | O INC do portal recebe o grupo de suporte do serviço escolhido e, sem serviço ou sem grupo ativo de atendimento, o grupo padrão de atendimento da instalação; sem os dois, nasce sem grupo (triagem). A sessão nunca escolhe o grupo: grava a `security definer` `relatar_problema`. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-356 | Toda leitura do portal que precisa de nome de outra pessoa ou de relógio de SLA é RPC `security definer` de forma fixa, que devolve `null` para qualquer recusa e é lida por esquema Zod estrito. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-357 | O motivo do cancelamento do pedido pelo solicitante é escolhido na lista de `motivos_cancelamento`, com detalhe livre; o motivo do cancelamento do INC pelo solicitante é escolhido pelo servidor. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-358 | Termo, tipo, página, categoria e o número de "Relatar de novo" vão na URL como estado de busca, conferidos por esquema, na linha da P-241. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-359 | Imagem externa do artigo vira link no portal enquanto a CSP só aceita imagem do próprio site e do Supabase. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-360 | O solicitante vê o prazo do INC só como previsão de atendimento ou pausa (RN-310); violação e atraso nunca saem da função de leitura. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-361 | O andamento do registro para o solicitante usa texto fixo por tipo de evento, numa lista fechada; o `resumo` livre dos eventos é interno. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-375 | O INC do portal só cai em grupo do mesmo lote de demonstração que ele (o real em grupo real, o do lote em grupo do lote) e de nível pelo menos `atender_atribuidos` em incidente; fora disso, nasce sem grupo. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-376 | O solicitante vê o nome de quem atende só quando a pessoa atende ESTE registro (responsável atual, membro do grupo atribuído ou já responsável); quem tem papel e não atende sai como "Atendimento", sem nome. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-377 | A URL do Markdown é classificada pela origem depois de resolvida; barra invertida, `%5C` e caractere de controle nunca viram atributo. | Spec 0025 (terceira leva do portal), 0.22.0. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

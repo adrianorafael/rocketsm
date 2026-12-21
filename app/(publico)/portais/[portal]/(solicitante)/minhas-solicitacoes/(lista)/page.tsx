@@ -28,6 +28,8 @@ export default async function MinhasSolicitacoes({ params, searchParams }: {
   const { contexto, moldura } = await sessaoDoPortal(portal);
   const filtro = filtroDe(busca.filtro);
   const s = await lerSolicitacoes(contexto, filtro, paginaDe(busca.pagina), moldura.portalId);
+  // Selo "Demonstração" (spec 0025, RF-O03), pela coluna `lote_demo_id`, já legível.
+  const demonstracao = await contexto.dados.portal.lerNumerosDeDemonstracao(s.cartoes.map((c) => c.numero));
   const base = rota('portal.solicitacoes', { portal: moldura.slug });
   return (
     <>
@@ -43,7 +45,7 @@ export default async function MinhasSolicitacoes({ params, searchParams }: {
       ) : (
         <>
           <ul className="flex flex-col gap-4">
-            {s.cartoes.map((c) => <CartaoSolicitacao key={c.numero} c={c} href={rota('portal.solicitacao', { portal: moldura.slug, numero: c.numero })} />)}
+            {s.cartoes.map((c) => <CartaoSolicitacao key={c.numero} c={c} demonstracao={demonstracao.has(c.numero)} href={rota('portal.solicitacao', { portal: moldura.slug, numero: c.numero })} />)}
           </ul>
           <Paginacao base={base} filtro={filtro} pagina={s.pagina} paginas={s.paginas} primeiro={s.primeiro} ultimo={s.ultimo} total={s.total} />
         </>

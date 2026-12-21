@@ -51,6 +51,11 @@ export const ROTAS = {
   'portal.carrinho': '/portais/[portal]/carrinho',
   'portal.solicitacoes': '/portais/[portal]/minhas-solicitacoes',
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
+  // Spec 0025: busca, relato e base de conhecimento no portal.
+  'portal.buscar': '/portais/[portal]/buscar',
+  'portal.relatar-problema': '/portais/[portal]/relatar-problema',
+  'portal.artigos': '/portais/[portal]/artigos',
+  'portal.artigo': '/portais/[portal]/artigos/[artigo]',
 } as const;
 
 /**

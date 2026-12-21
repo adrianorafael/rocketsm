@@ -1,6 +1,7 @@
 /**
- * TELA-010 Início do portal (Figma 38:813; spec 0015, RF-T05). Avisos,
- * busca, itens e artigos em destaque ficam fora (seção 3 da spec).
+ * TELA-010 Início do portal (Figma 38:813; spec 0015, RF-T05). Desde a spec
+ * 0025, a ação rápida "Relatar um problema" (RF-O02). Avisos, itens e
+ * artigos em destaque ficam fora.
  */
 import Link from 'next/link';
 import { lerInicio } from '@/lib/casos-de-uso/portal/telas';
@@ -20,16 +21,26 @@ export default async function InicioDoPortal({ params }: { params: Promise<{ por
     <>
       <section className="boas-vindas" aria-labelledby="ola">
         <h1 id="ola" className="t-titulo-1">{nome ? `Olá, ${nome}. Como podemos ajudar?` : 'Olá. Como podemos ajudar?'}</h1>
-        {/* Sem "Relatar um problema" nem Conhecimento na moldura (desvio 2), o subtítulo fala só do catálogo (achado 12). */}
-        <p className="t-corpo-g secundario">Peça um serviço do catálogo.</p>
+        <p className="t-corpo-g secundario">Peça um serviço do catálogo ou relate um problema.</p>
       </section>
-      <ul className="grid grid-cols-1 gap-4" aria-label="Ações rápidas">
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Ações rápidas">
         <li>
           <Link href="#categorias" className="cartao cartao-p flex items-center gap-4 no-underline text-texto-primario hover:bg-superficie-hover">
             <Icone nome="shopping-cart" tamanho={24} />
             <span className="flex flex-col gap-0.5 flex-1 min-w-0">
               <span className="t-titulo-4">Pedir um serviço</span>
               <span className="t-corpo-m text-texto-secundario">Acessos, equipamentos, programas e outros pedidos do catálogo.</span>
+            </span>
+            <Icone nome="chevron-right" />
+          </Link>
+        </li>
+        <li>
+          {/* Spec 0025, RF-O02: a ação rápida volta com a TELA-019. */}
+          <Link href={rota('portal.relatar-problema', { portal: moldura.slug })} className="cartao cartao-p flex items-center gap-4 no-underline text-texto-primario hover:bg-superficie-hover">
+            <Icone nome="triangle-alert" tamanho={24} />
+            <span className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <span className="t-titulo-4">Relatar um problema</span>
+              <span className="t-corpo-m text-texto-secundario">Algo parou de funcionar? Conte o que está acontecendo.</span>
             </span>
             <Icone nome="chevron-right" />
           </Link>
