@@ -187,7 +187,7 @@ Resposta nova nunca é chave nova em leitura existente (R10): leitura nova. Valo
 
 Comum a todas: `set search_path = ''`; `revoke execute ... from public, anon` (as `definer` também `service_role`); `grant execute ... to authenticated`. Guarda de sessão, na primeira instrução das `definer`: `auth.uid()` não nulo, `privado.usuario_ativo()`, `privado.mfa_satisfeito()`, senão `42501`; lote por `privado.perfil_demo_isolado()` e `privado.tarefa_do_lote`. Erros: `P0002` (não existe ou a pessoa não alcança, sem distinguir), `40001` (versão), `22023` (entrada), `23514` (estado). `p_id_correlacao` por `privado.marcar_correlacao`. Cada linha que uma prova troca fica sozinha numa linha e não se repete no cabeçalho.
 
-Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funções abaixo são `security definer`, `search_path = ''`, sem grant a ninguém. A condição de "é sessão" fica na cláusula `when (current_user = 'authenticated' ...)` do gatilho, que o Postgres avalia no papel de quem roda o comando; dentro da função ela diria o dono. Por isso toda função `security definer` que grava nessas tabelas fica fora das guardas (lista no fim).
+Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funções abaixo são `security definer`, `search_path = ''`, sem grant a ninguém. A condição de "é sessão" fica na cláusula `when (current_user = 'authenticated' ...)` do gatilho, que o Postgres avalia no papel de quem roda o comando; dentro da função ela diria o dono. O gatilho do vínculo é só de inclusão porque a sessão não tem `update` nem `delete` em `vinculos_tarefas` (grant conferido: só `insert (origem_id, destino_id, tipo)`, `20261205120900`); um grant de `update` futuro exige cobrir `update`. Por isso toda função `security definer` que grava nessas tabelas fica fora das guardas (lista no fim).
 
 | Guarda | Gatilho | O que faz | Sem sessão | Origem de integração |
 | --- | --- | --- | --- | --- |
@@ -205,15 +205,17 @@ Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funç�
 
 `resolver_incidente` (invoker) grava código, solução e autor ainda em `em_atendimento` e só depois o estado; nenhuma guarda recusa essa escrita, e o carimbo sobrescreve prazo e autor. `privado.motivo_incidente_pendente` passa a devolver `falhou` (motivo que já existe) para INC sem grupo, para `resolver_problema` marcar o INC como pendente e resolver os outros, em vez de a constraint adiada derrubar a chamada inteira.
 
-Os leitores de `codigo_resolucao` depois de uma reabertura foram procurados por `grep`: a leitura do webhook de saída (`20261214100200`) passa a mandar nulo e a anonimização já o apagava; a trilha guarda o valor anterior.
+Quem lê `codigo_resolucao` (procurado por `grep` na árvore de `33e964f`): a leitura do webhook de saída (`20261214100200`), a leitura do atendimento da 0023 (`20261226200000`, campo anulável no esquema) e a leitura do solicitante da 0025 (`20261227100300`), que passam a ver nulo depois da reabertura; a anonimização apaga notas, autor e chave, não o código. A trilha guarda o valor anterior.
 
-**Funções `security definer` que a sessão executa e gravam em `tarefas`, `incidentes` ou `vinculos_tarefas`** (consulta a `pg_proc` no protótipo): `cancelar_meu_incidente`, `cancelar_meu_item`, `cancelar_minha_requisicao`, `informar_nao_atendido`, `relatar_problema`, `responder_solucao_incidente`, `reverter_mudanca`, `submeter_carrinho`, `privado.cancelar_filhas_abertas` e a nova `desfazer_vinculo`. Nenhuma resolve, marca grave nem muda prioridade de INC existente; o fechamento delas é do próprio solicitante. Função `definer` nova que grave nessas tabelas é revista contra esta tabela.
+**Trilha de C5 e C8:** a linha genérica da auditoria de `tarefas` (ator, antes e depois, com `piso_de_prioridade`) e, no C8, o vínculo `duplicado_de`; não há evento próprio.
+
+**Funções `security definer` que a sessão executa e gravam em `tarefas`, `incidentes` ou `vinculos_tarefas`** (consulta a `pg_proc` no protótipo): `cancelar_meu_incidente`, `cancelar_meu_item`, `cancelar_minha_requisicao`, `informar_nao_atendido`, `relatar_problema`, `responder_solucao_incidente`, `reverter_mudanca`, `submeter_carrinho`, `privado.cancelar_filhas_abertas` e a nova `desfazer_vinculo`. Método e limite: a consulta acha só `insert`, `update` ou `delete` escrito no corpo da própria função; uma RPC que grave por um auxiliar de `privado` que a sessão não executa não aparece, e isso fica a verificar na implementação (fecho transitivo ou leitura). Nos corpos listados, a busca por escrita de `prioridade`, `incidente_grave` e estado `resolvido` ou `fechado` só achou o `fechado` de `responder_solucao_incidente`, que é do próprio solicitante. Função `definer` nova que grave nessas tabelas é revista contra esta tabela.
 
 Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `update` ou `insert` direto como `authenticated`, sem `returning` de coluna sem `select` (mascararia a falta da guarda), com o caminho legítimo ao lado.
 
 **`public.marcar_duplicado(p_tarefa_id bigint, p_versao integer, p_original_numero text, p_id_correlacao uuid) returns jsonb`**, `security invoker` (a RLS decide). Ordem: origem INC sob `pode_atender_tarefa` (`P0002`); versão (`40001`); estado aberto (`23514`); original lido por número sob a RLS, INC, outro registro, mesmo lote (`P0002`); insert do vínculo (o gatilho trava); relê o original e o exige não terminal (`23514`); `update` do estado. Forma: `{ "id", "numero", "estado", "versao", "original": { "numero" }, "tarefas_canceladas" }`.
 
-**`public.desfazer_vinculo(p_vinculo_id bigint, p_id_correlacao uuid)`**, `security definer` (não há grant de `delete`). Ordem: `auth.uid()`, `usuario_ativo()` e `mfa_satisfeito()`, senão `42501`; vínculo existe, `privado.pode_atender_tarefa(origem_id)` (linha da Prova 172), destino sob `privado.pode_ver_tarefa` e, para o perfil de demonstração isolado, origem do lote (Prova 295), senão `P0002`; trava as duas tarefas; tipo em `relacionado`, `pai_filho`, `causado_por`, `duplicado_de` (este só com a origem aberta, Prova 173); o último `causado_por` para PRB de INC grave `resolvido` ou `fechado` não sai (Prova 293), senão `23514`; `delete` e evento interno `vinculo` com `dados.acao = 'desfeito'`. Forma: `{ "id", "tipo" }`.
+**`public.desfazer_vinculo(p_vinculo_id bigint, p_id_correlacao uuid)`**, `security definer` (não há grant de `delete`). Ordem: `auth.uid()`, `usuario_ativo()` e `mfa_satisfeito()`, senão `42501`; vínculo existe, `privado.pode_atender_tarefa(origem_id)` (linha da Prova 172), destino sob `privado.pode_ver_tarefa` e, para o perfil de demonstração isolado, origem do lote (ver a Prova 295), senão `P0002`; trava as duas tarefas; tipo em `relacionado`, `pai_filho`, `causado_por`, `duplicado_de` (este só com a origem aberta, Prova 173); o último `causado_por` para PRB de INC grave `resolvido` ou `fechado` não sai (Prova 293), senão `23514`; `delete` e evento interno `vinculo` com `dados.acao = 'desfeito'`. Forma: `{ "id", "tipo" }`.
 
 **`public.ler_vinculos_do_registro(p_tarefa_id bigint)`**, `stable`, `security invoker`. Exige papel de atendimento e `pode_ler_interno`; a RLS esconde a ponta ilegível. Forma: `{ "vinculos": [{ "id", "tipo", "sentido", "numero", "titulo", "tipo_registro", "estado", "pode_desfazer" }] }`, até 200.
 
@@ -276,7 +278,7 @@ Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `up
 | 292 | reaberto só o coordenador fecha como duplicado | A1 |
 | 293 | o último `causado_por` de grave resolvido não sai | A1 |
 | 294 | resolvido não perde grupo nem categoria | A1 |
-| 295 | MFA e lote em `desfazer_vinculo` | A1 |
+| 295 | MFA em `desfazer_vinculo`; a linha do lote só leva prova se, pela regra C11, algum caso falhar sem ela (senão é redundante) | A1 |
 | 296 | alerta normalizado sem código | A1 |
 
 As Provas 280 a 283 completam a A2 (números dados pelo orquestrador). As Provas 250 a 269 são das levas B e C.
@@ -375,16 +377,16 @@ O falso do e2e é o `tests/e2e/atendimento-falso.mjs` da 0023, ampliado; o porta
 
 ## 12. Impacto em documentação e release
 
-README, `.env.example` (nada novo previsto), `AGENTS.md` (armadilhas: formato de nota, Histórico, gatilho de duplicado), CHANGELOG (inclui o fechamento de resolvidos antigos), `docs/provisionamento.md` e a conferência (função nova na conexão direta), runbook do tique (etapa `fechamento`). ADR nova para a formatação de nota. Os documentos em `docs/00-controle` e `docs/11-design` **não** se editam aqui: texto proposto para eles fica na seção 15. Migrações compatíveis (R10): coluna com padrão e gatilhos que não quebram o código anterior: ele só fecha duplicado por `mudarEstado` (`lib/casos-de-uso/registros/estado.ts`), e o domínio exige antes o vínculo (guarda `duplicado_de_aberto`); o gatilho acrescenta os efeitos que faltavam. As guardas da A1 recusam só o que o app da versão 0.22.0 já não deixa fazer (o domínio confere as mesmas regras). `resolver_incidente` e `classificar_registro` seguem iguais (o ensaio completo passou); `resolver_problema` marca como pendente o INC sem grupo em vez de resolvê-lo, o que muda o resultado desse caso. A coluna nova não entra em nenhuma leitura com esquema estrito.
+README, `.env.example` (nada novo previsto), `AGENTS.md` (armadilhas: formato de nota, Histórico, gatilho de duplicado), CHANGELOG (inclui o fechamento de resolvidos antigos), `docs/provisionamento.md` e a conferência (função nova na conexão direta), runbook do tique (etapa `fechamento`). ADR nova para a formatação de nota. Os documentos em `docs/00-controle` e `docs/11-design` **não** se editam aqui: texto proposto para eles fica na seção 15. Migrações compatíveis (R10): coluna com padrão e gatilhos que não quebram o código anterior: ele só fecha duplicado por `mudarEstado` (`lib/casos-de-uso/registros/estado.ts`), e o domínio exige antes o vínculo (guarda `duplicado_de_aberto`); o gatilho acrescenta os efeitos que faltavam. As guardas da A1 recusam só o que o app da versão 0.22.0 já não deixa fazer (o domínio confere as mesmas regras). `resolver_incidente` e `classificar_registro` seguem iguais (o ensaio completo passou); `resolver_problema` marca como pendente o INC sem grupo em vez de resolvê-lo, o que muda o resultado desse caso. Para a coluna nova, procurou-se `to_jsonb` e `row_to_json` da linha de `tarefas` nas migrações e `from('tarefas')` com `select` em `lib/` e não se achou leitura que a exponha; a trilha grava a linha inteira e passa a incluí-la (a verificar na exportação da LGPD).
 
 ## 13. A verificar
 
 1. Se a API ou o webhook têm caminho que fecha INC aberto sem vínculo (o app web não tem, seção 12).
-2. Quem grava `prioridade` hoje, antes de escrever a guarda da B.
-3. Se a leitura do INC do solicitante (0025) expõe o id das notas.
+2. Respondido no G1: SLA (`privado.escalonar_marco`), correlação do webhook, gatilho de inclusão e catálogo; a leva B soma a ação do coordenador, que apaga o piso.
+3. Respondido no G1: `ler_incidente_do_solicitante` devolve o id da nota.
 4. Se o código da versão anterior tolera um `tipo_evento` novo na linha do tempo, no andamento e no despacho.
 5. Se `referenciasDeArtigo` acha o número cercado por `**` e `_`.
-6. O formato do cancelamento de `privado.cancelar_filhas_abertas` chamado de dentro do gatilho.
+6. Se o gatilho deve usar `privado.cancelar_filhas_abertas` no lugar do `update` direto do protótipo (ela exige `pode_atender_tarefa` do pai).
 7. Gatilhos e `force row level security` sob o dono das migrações num projeto hospedado.
 8. APIs do Next só como já usadas no código; qualquer API nova é conferida em `node_modules/next/dist/docs/` na implementação.
 
@@ -413,7 +415,7 @@ Premissas:
 | Id | Premissa |
 | --- | --- |
 | P-500 | A spec 0023 é implementada antes e mantém os nomes de rota, de ação e de RPC aqui citados |
-| P-501 | O parâmetro `incidente_dias_confirmacao` conta dias úteis do calendário do SLA do registro; sem calendário, o padrão da instalação |
+| P-501 | O parâmetro `incidente_dias_confirmacao` conta dias úteis do calendário do grupo do registro; sem calendário, segunda a sexta no fuso da instalação |
 | P-502 | 15 minutos de edição são fixos (RN-364), sem parâmetro |
 | P-503 | O mesmo limitador de taxa vale para as escritas novas |
 | P-504 | Não há anexo até o antivírus existir |
@@ -487,9 +489,10 @@ Fonte: `docs/09-seguranca/revisao-spec-0024.md` (A1 reprovada, A2 aprovada com c
 
 SQL de protótipo (cinco migrações `20261229100000` a `100400` com as guardas, o `desfazer_vinculo`, a propagação e o job) e um roteiro de ataques, só no diretório temporário desta sessão, num Postgres 16 local sobre a árvore de `33e964f` (versão 0.22.0, 117 migrações antes das novas). Nada foi a projeto real. **O protótipo não está no repositório** e a implementação o reescreve.
 
-- Ataques, todos recusados: fechar sem duplicado (update e RPC); P1 por fora da matriz e lavagem em duas etapas; marcar grave e nascer grave ou P1; impacto e urgência sem recalcular; resolver sem código, com ITASK aberta; fechar resolvido por agente; apagar solução de resolvido; nascer com campos de resolução; reabrir e resolver sem código; duas originais, ciclo de três, origem resolvida como duplicada; reabrir e fechar como duplicado (agente); baixar prioridade elevada; categoria e grupo nulos em resolvido; desfazer o `causado_por` de grave; desfazer sem MFA e de perfil de demonstração fora do lote.
+- Ataques, todos recusados: fechar sem duplicado (update e RPC); P1 por fora da matriz e lavagem em duas etapas; marcar grave e nascer grave ou P1; impacto e urgência sem recalcular; resolver sem código, com ITASK aberta; fechar resolvido por agente; apagar solução de resolvido; nascer com campos de resolução; reabrir e resolver sem código; duas originais, ciclo de três, origem resolvida como duplicada; reabrir e fechar como duplicado (agente); baixar prioridade elevada; categoria e grupo nulos em resolvido; desfazer o `causado_por` de grave; desfazer sem MFA e de perfil de demonstração fora do lote (o `P0002` não diz qual condição barrou).
 - Caminhos legítimos, todos aceitos: resolver pela RPC; repetir o mesmo valor em prioridade elevada; urgência e prioridade da matriz juntas; subir pela matriz e voltar; vincular e fechar como duplicado; desfazer duplicado aberto e relacionado; prazo e autor enviados descartados; reabertura limpa; propagação (texto fixo, sensível não testado aqui); job fecha o vencido; coordenador baixa a prioridade à matriz, declara grave e fecha reaberto como duplicado; `resolver_problema` com INC sem grupo resolve o outro e marca `falhou`.
 - Prazo em dias úteis: calendário que só abre segunda-feira dá 20 dias corridos para 3 úteis.
+- Fechar como duplicado um INC com ITASK aberta cancela a ITASK com o motivo (rodado depois dos ataques, por `update` direto do gatilho, sem `cancelar_filhas_abertas`).
 - Concorrência, com duas sessões de `psql`: resolver o original enquanto se fecha o duplicado, nas duas ordens, entrega a solução; job durante a reabertura não fecha e não falha.
 - `qa/banco/rodar.sh` completo: **2714 de 2714** (mais 479 de 479 da bateria de ataques do próprio `rodar.sh`), com os desvios abaixo. `provar-regressao.sh` **não** rodou, e as Provas 170 a 296 ainda não existem.
 
