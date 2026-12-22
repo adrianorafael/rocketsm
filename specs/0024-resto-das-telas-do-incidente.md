@@ -12,7 +12,7 @@
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 | **Depende de** | spec 0023 **implementada** (0.23.0, `5666b00`: `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). Divergências com o código real na seção 16.4. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
-Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 (299 livre), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
+Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 e a 299 (lista fechada da C17), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
 ---
 

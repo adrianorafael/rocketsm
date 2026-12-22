@@ -19,6 +19,7 @@ Resto das telas do incidente, leva A1 (`specs/0024-resto-das-telas-do-incidente.
 - **Vínculos no console.** A aba do incidente mostra o sentido de cada vínculo, cria vínculo pelo número (relacionado, pai, causado por, duplicado) e desfaz os que saem deste registro.
 - **Duplicado.** "Marcar como duplicado" (no "Mais ações" e no destino "Fechado" do "Mover para") vincula, fecha, cancela as tarefas abertas e avisa o solicitante numa só gravação.
 - **Reincidente.** O cabeçalho mostra o selo quando o incidente já foi reaberto duas vezes.
+- **Fechamento automático.** O incidente resolvido cujo prazo de confirmação venceu é fechado pela etapa `fechamento` do tique.
 
 ### Segurança
 

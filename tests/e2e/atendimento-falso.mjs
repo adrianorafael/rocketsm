@@ -220,7 +220,10 @@ function registroCompleto(e, sub, r) {
     em_copia: r.em_copia.map((id) => ({ id, nome: NOMES[id] })),
     relogios: relogioDoRegistro(e, r),
     filhas: e.registros.filter((f) => f.pai_id === r.id).map((f) => ({ id: f.id, numero: f.numero, tipo: f.tipo, titulo: f.titulo, estado: f.estado, grupo_nome: nomeDoGrupo(f.grupo_id), terminal: terminal(f) })),
-    vinculos: [],
+    vinculos: (r.vinculos ?? []).map((v) => {
+      const outro = e.registros.find((x) => x.id === v.outro);
+      return { id: v.id, tipo: v.tipo, sentido: v.sentido, numero: outro.numero, titulo: outro.titulo, estado: outro.estado };
+    }),
     ultimo_evento: ultimo ? { criado_em: ultimo.criado_em, ator_nome: NOMES[ultimo.ator_id] ?? null } : null,
   };
 }
@@ -342,7 +345,8 @@ export function rpcsDoAtendimento(doEstado) {
         pode_atender: atende, coordena: sub === JOANA && atende, gestor_de_mudancas: false, eh_responsavel: r.responsavel_id === sub,
         pode_ler_interno: atende, pode_escrever_interno: atende, grupo_atribuido_id: r.grupo_id, responsavel_id: r.responsavel_id,
         filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length, incidente_grave: false,
-        tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false, duplicado_de_id: null,
+        tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false,
+        duplicado_de_id: (r.vinculos ?? []).find((v) => v.tipo === 'duplicado_de' && v.sentido === 'saida')?.outro ?? null,
       };
     },
     assumir_registro: ({ p_tarefa_id }, sub) => {
@@ -373,6 +377,7 @@ export function rpcsDoAtendimento(doEstado) {
       const r = doRegistro(m.p_tarefa_id, sub);
       conferirVersao(r, m.p_versao);
       if (terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      if (r.estado === 'resolvido' && m.p_estado === 'em_atendimento') r.reaberturas = (r.reaberturas ?? 0) + 1;
       r.estado = m.p_estado;
       r.motivo_espera = m.p_estado === 'em_espera' ? m.p_motivo_espera : null;
       r.pausado = m.p_estado === 'em_espera';
@@ -396,6 +401,8 @@ export function rpcsDoAtendimento(doEstado) {
       falhaSeMarcada('cancelar_registro');
       const r = doRegistro(m.p_tarefa_id, sub);
       conferirVersao(r, m.p_versao);
+      // RF-IN48: o reaberto é do coordenador (a Joana, neste falso).
+      if ((r.reaberturas ?? 0) > 0 && sub !== JOANA) throw ERRO(403, '42501', 'reaberto');
       r.estado = 'cancelado';
       for (const f of doEstado().registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
       tocar(r, sub, 'estado', 'Estado: cancelado');
@@ -433,12 +440,50 @@ export function rpcsDoAtendimento(doEstado) {
       r.atualizado_em = new Date().toISOString();
       return { id: r.id };
     },
+    vincular_registros: (v, sub) => {
+      falhaSeMarcada('vincular_registros');
+      const origem = doRegistro(v.p_origem_id, sub);
+      ligar(doEstado(), origem, doRegistro(v.p_destino_id, sub), v.p_tipo);
+      return { id: origem.id };
+    },
+    desfazer_vinculo: ({ p_vinculo_id }) => {
+      falhaSeMarcada('desfazer_vinculo');
+      let tipo = null;
+      for (const r of doEstado().registros) {
+        tipo = (r.vinculos ?? []).find((v) => v.id === p_vinculo_id)?.tipo ?? tipo;
+        r.vinculos = (r.vinculos ?? []).filter((v) => v.id !== p_vinculo_id);
+      }
+      if (tipo === null) throw ERRO(404, 'P0002', 'vinculo');
+      return { id: p_vinculo_id, tipo };
+    },
+    marcar_duplicado: (m, sub) => {
+      falhaSeMarcada('marcar_duplicado');
+      const e = doEstado();
+      const r = doRegistro(m.p_tarefa_id, sub);
+      const original = e.registros.find((x) => x.numero === m.p_original_numero && x.tipo === 'incidente');
+      if (!original || !visivel(sub, original)) throw ERRO(404, 'P0002', 'original');
+      conferirVersao(r, m.p_versao);
+      if (terminal(original) || terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      ligar(e, r, original, 'duplicado_de');
+      const filhas = e.registros.filter((f) => f.pai_id === r.id && !terminal(f));
+      for (const f of filhas) f.estado = 'cancelada';
+      r.estado = 'fechado';
+      r.codigo_resolucao = 'duplicado';
+      tocar(r, sub, 'estado', 'Estado: fechado');
+      return { id: r.id, numero: r.numero, estado: r.estado, versao: r.versao, original: { numero: original.numero }, tarefas_canceladas: filhas.length };
+    },
     artigos_ilegiveis_no_registro: () => [],
     minhas_aprovacoes: () => {
       leitura('minhas_aprovacoes');
       return [];
     },
   };
+}
+
+function ligar(e, origem, destino, tipo) {
+  const id = e.proximaNota++;
+  origem.vinculos = [...(origem.vinculos ?? []), { id, tipo, sentido: 'saida', outro: destino.id }];
+  destino.vinculos = [...(destino.vinculos ?? []), { id, tipo, sentido: 'entrada', outro: origem.id }];
 }
 
 /** As tabelas de referência pela Data API (os filtros `eq` e `in` do falso). */
