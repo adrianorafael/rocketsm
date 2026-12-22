@@ -597,15 +597,23 @@ insert into public.incidentes (id) select id from public.tarefas where titulo li
 commit;
 select teste.como(pg_temp.atd_id(1)::text, 'aal2');
 set role authenticated;
--- Três voltas intercaladas, e vale o menor tempo de cada medida: a carga de
--- fora (outro ensaio, o e2e) só soma tempo, e uma fatia perdida numa única
--- medição derrubava a ATD10a. Regra piorada encarece as três voltas.
+-- Medidas intercaladas, e vale o menor tempo de cada uma: a carga de fora
+-- (outros ensaios, o e2e) só soma tempo. São três voltas e, se ainda estiver
+-- acima do limite, até doze, com 2 s entre elas, para atravessar um pico.
+-- Sem paralelismo nem JIT: a calibração não usa nenhum dos dois, e a fila não
+-- pode depender de sobrar núcleo na hora. Regra piorada encarece toda volta.
+set jit = off;
+set max_parallel_workers_per_gather = 0;
 do $atd10$
 declare
   t0 timestamptz; t1 timestamptz; t2 timestamptz; t3 timestamptz;
   cal numeric; fila numeric; resumo numeric;
 begin
-  for volta in 1..3 loop
+  for volta in 1..12 loop
+    if volta > 3 then
+      exit when fila <= greatest(5 * cal, 0.5) and resumo <= greatest(3 * cal, 0.5);
+      perform pg_sleep(2);
+    end if;
     t0 := clock_timestamp();
     perform set_config('atd.cal', (select count(*) filter (where privado.pode_ler_interno(t.id))::text from public.tarefas t
                                     where t.grupo_atribuido_id = current_setting('atd.g_carga')::bigint), false);
@@ -623,6 +631,8 @@ begin
   perform set_config('atd.tempo_resumo', resumo::text, false);
 end
 $atd10$;
+reset jit;
+reset max_parallel_workers_per_gather;
 reset role;
 create temp table atd_tempos as
   select current_setting('atd.tempo_cal')::numeric as cal,

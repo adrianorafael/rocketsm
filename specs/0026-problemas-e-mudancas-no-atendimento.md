@@ -618,7 +618,7 @@ Parte das telas (TELA-117, TELA-108 e TELA-110).
 7. **"Registrar problema".** A tela de registrar problema (TELA-116) e a rota "em construção" dela não existem: no resultado `falha` ou `revertida` o diálogo orienta a registrar um problema e avisa que a tela chega depois, sem link (RF-MU28).
 8. **Vincular.** "Vincular incidente" e "Vincular problema" são um formulário só, com o tipo do vínculo e o número (RF-MU21).
 9. **Calendário.** O acesso do auditor (SD-055) não entra nesta leva: a guarda é a de quem atende.
-10. **ATD10a e ATD10b** (spec 0023) passaram a valer o menor tempo de três medições, por oscilarem sob carga.
+10. **ATD10a e ATD10b** (spec 0023) passaram a valer o menor tempo de cada medida em três voltas (até doze enquanto acima do limite), sem paralelismo nem JIT na sessão do ensaio, por oscilarem sob carga; os limites não mudaram.
 
 ## Premissas e pendências propostas
 

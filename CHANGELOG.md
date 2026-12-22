@@ -31,10 +31,11 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 103 arquivos, 2062 testes, 0 falha.
-- `npm run db:ensaio`: 2801 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
-- `npm run db:ensaio:regressao`: 156 provas, todas com o conjunto exato (novas: 140 a 169), rodadas em processos paralelos sobre cópias do `qa/banco/provar-regressao.sh`; a ATD10a, medição de tempo, oscilou sob a carga em quatro delas, que passaram rodadas de novo.
-- ATD10a e ATD10b menos sensíveis à carga da máquina: três medições intercaladas e vale o menor tempo de cada uma, com os mesmos limites (a carga só soma tempo; uma regra piorada encarece as três).
+- `npm run lint` e `npm run typecheck`: limpos. `npx vitest run`: 107 arquivos, 2177 testes, 0 falha.
+- `npm run db:ensaio`: 2878 verificações, 0 falha (87 desta spec, AMU00 a AMU15, em `qa/banco/atendimento-mudancas.sql`).
+- Provas desta spec (140 a 169), por cópia filtrada do `qa/banco/provar-regressao.sh`: as 30 com o conjunto exato.
+- e2e das áreas tocadas: mudanças (`E2E_SO_MUDANCAS=1`) 453 verificações e console do atendimento (`E2E_SO_ATENDIMENTO=1`) 474, 0 falha. O e2e completo e a regressão completa ficam para o ponto de controle.
+- ATD10a e ATD10b menos sensíveis à carga da máquina, com os mesmos limites: vale o menor tempo de cada medida em três voltas, até doze enquanto estiver acima do limite, sem paralelismo nem JIT na sessão. Sob seis ensaios em paralelo a fila chegava a 6,9 vezes a calibração (o limite é 5); sem carga, fica perto de 3.
 
 ### Documentação
 
