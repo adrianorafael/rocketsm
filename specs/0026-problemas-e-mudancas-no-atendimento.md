@@ -375,14 +375,14 @@ Em `tests/e2e/atendimento-falso.mjs` (módulo da 0023): as CHG0000409, CHG000041
 
 ## 13. Evidências
 
-Parte do banco e das camadas sem tela, medida na árvore já com o ramo principal (0.22.0, spec 0025) mesclado. Nada foi rodado contra Supabase ou Vercel reais.
+Parte do banco e das camadas sem tela, medida na árvore já com o ramo principal (0.23.0, specs 0025 e 0023) mesclado. Nada foi rodado contra Supabase ou Vercel reais.
 
 | Verificação | Resultado |
 | --- | --- |
 | `npm run lint -- --ignore-pattern '.claude/worktrees/**'` | limpo |
 | `npm run typecheck` | limpo |
-| `npx vitest run` | 98 arquivos, 1975 testes, 0 falha |
-| `npm run db:ensaio` | 2694 verificações, 0 falha (87 novas, AMU00 a AMU15) |
+| `npx vitest run` | 103 arquivos, 2062 testes, 0 falha |
+| `npm run db:ensaio` | 2801 verificações, 0 falha (87 novas, AMU00 a AMU15) |
 | Regressão do banco | 144 provas, todas passaram, inclusive as 30 novas (140 a 169) e as antigas sobre o ensaio com o arquivo AMU. Rodadas em quatro processos sobre cópias do `qa/banco/provar-regressao.sh` (um com as provas 1 a 20 e três com as chamadas de `provar_sem` divididas), e não pelo script em série |
 | `npm run scan` e busca por travessão | limpos |
 | e2e | não rodado: a leva não tem tela; CT-MU10 a CT-MU18 ficam com as telas |

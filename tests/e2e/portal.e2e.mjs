@@ -26,6 +26,7 @@
 //   NODE_PATH=<pasta com playwright> node tests/e2e/portal.e2e.mjs
 //   E2E_SEM_BUILD=1 reaproveita o build anterior (só se foi feito por este script).
 //   E2E_SO_ADMINISTRACAO=1 roda só as telas de pessoas da administração (spec 0021, tests/e2e/administracao.e2e.mjs).
+//   E2E_SO_ATENDIMENTO=1 roda só o console do atendimento (spec 0023, tests/e2e/atendimento.e2e.mjs).
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
@@ -40,6 +41,7 @@ import {
 } from './supabase-falso.mjs';
 import { RENATA } from './administracao-falso.mjs';
 import { percorrerAdministracao, sondaDoAdministracao404, sondaDoMatcher, sondaInversaDaReautenticacao } from './administracao.e2e.mjs';
+import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1077,9 +1079,18 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdministracao(navegador, supabase, variante, auxiliares, i === 0);
     };
+    // Spec 0023 (CT-Q10 a CT-Q15, CT-Q17, CT-Q18): o console do atendimento, em 1280 e 360, claro e escuro.
+    const atendimento = async () => {
+      await sondaDoAtendimento(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAtendimento(navegador, supabase, variante, auxiliares, i === 0);
+    };
     try {
       if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
+      } else if (process.env.E2E_SO_ATENDIMENTO) {
+        await atendimento();
       } else if (process.env.E2E_SO_PORTAL_0025) {
         await portal0025();
       } else {
@@ -1105,6 +1116,7 @@ async function principal() {
         }
         await portal0025();
         await administracao();
+        await atendimento();
         // Por último: o bloqueio do código dura 15 minutos para o Marcos.
         await limitesDeEntrada(navegador);
       }

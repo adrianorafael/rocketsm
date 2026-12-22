@@ -70,7 +70,7 @@ feedsm/
 │   │   ├── mudancas/…
 │   │   ├── conhecimento/…
 │   │   ├── paineis/…
-│   │   └── registros/[numero]/route.ts    # resolvedor: 308 para a rota canônica do tipo
+│   │   └── registros/[numero]/page.tsx    # resolvedor: 308 para a rota canônica do tipo
 │   ├── (administracao)/
 │   │   ├── layout.tsx                     # papel administrador ou auditor; MFA conforme instalação
 │   │   ├── configuracao-inicial/page.tsx
@@ -202,6 +202,8 @@ Como ficou na 0.20.0 (spec 0021): a administração mora em `app/administracao/`
 
 Como ficou na spec 0025 (terceira leva do portal): sob `app/(publico)/portais/[portal]/` entram `buscar/` (`page.tsx`, `loading.tsx` com o título fixo, `error.tsx`), `artigos/(lista)/` (lista com `loading.tsx` e `error.tsx` só dela), `artigos/[artigo]/page.tsx` e `(solicitante)/relatar-problema/page.tsx`; o detalhe `minhas-solicitacoes/[numero]` passa a desenhar o INC (TELA-037) e o cancelamento do pedido (TELA-038). Os componentes ficam em `components/portal/` (`relatar-problema.tsx`, `incidente.tsx`, `detalhe-do-incidente.tsx`, `cancelar-pedido.tsx`, `busca-e-base.tsx`, `conteudo-do-artigo.tsx`, `atalho-da-busca.tsx`), `Dialogo` e `Selecao` sobem para `components/ui/`, os casos de uso em `lib/casos-de-uso/portal/` (`busca.ts`, `solicitante.ts`, `telas.ts`), o acesso em `lib/dados/portal.ts` e o e2e em `tests/e2e/portal-solicitante.e2e.mjs`, com o falso em `tests/e2e/portal-solicitante-falso.mjs`.
 
+Como ficou na spec 0023 (console do atendimento, primeira leva): o grupo `app/(atendimento)/` tem `layout.tsx` (moldura), `_sessao.ts` (`sessaoDoAtendimento`, `React.cache`), `atendimento/`, `filas/`, `incidentes/[numero]/` (com `error.tsx` só dele), `registros/[numero]/page.tsx` (o resolvedor é uma página, depois da guarda) e as páginas "em construção" de `requisicoes/`, `tarefas/`, `problemas/` e `mudancas/`; nenhum `loading.tsx` no grupo nem acima. Os componentes ficam em `components/atendimento/`, as ações em `app/_acoes/atendimento.ts`, os casos de uso em `lib/casos-de-uso/atendimento/`, as regras puras em `lib/dominio/atendimento/`, o acesso em `lib/dados/atendimento.ts` e o e2e em `tests/e2e/atendimento.e2e.mjs`, com o falso em `tests/e2e/atendimento-falso.mjs`.
+
 Pastas `_privadas` (prefixo `_`) ao lado das páginas guardam componentes que só aquela rota usa, sem criar URL (skill `rotas-e-urls.md` §3). As Server Actions de cada rota ficam em `acoes.ts` ao lado da página (`app/(atendimento)/incidentes/[numero]/acoes.ts`) com `'use server'`, ou em `app/_acoes/<modulo>.ts` quando várias rotas as usam.
 
 ### SD-051: desvios do layout da skill (MVP)
@@ -298,9 +300,10 @@ Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha
 | Rota | Tela | Acesso | Fonte |
 | --- | --- | --- | --- |
 | `/atendimento` | Visão geral do atendente (TELA-100): o que vence primeiro, minhas filas e aprovações; ponto de entrada do console | Atendente | P-051 |
-| `/filas` | Lista de filas disponíveis | Atendente | RF-200 |
-| `/filas/do-meu-grupo?prioridade=P1,P2&sla=em-risco` | Fila dos grupos da pessoa, com filtros em query string | Atendente | RF-200 |
+| `/filas` | Redireciona para `/filas/do-meu-grupo` (spec 0023) | Atendente | RF-200 |
+| `/filas/do-meu-grupo?prioridade=P1,P2&sla=em-risco` | Fila dos grupos da pessoa, com filtros em query string; `?responsavel=nenhum` é "Sem responsável" (spec 0023) | Atendente | RF-200 |
 | `/filas/atribuidos-a-mim` | Registros e tarefas da pessoa | Atendente | RF-200 |
+| `/filas/minhas-tarefas` | Tarefas da pessoa (spec 0023) | Atendente | RF-171 |
 | `/filas/grupos/7` | Fila de um grupo (id numérico: `grupos` não tem slug) | Atendente | Nova |
 | `/kanban` | Quadro padrão da pessoa | Atendente | RF-205 |
 | `/kanban/visoes` | Visões do quadro: as pessoais de cada atendente e, para o coordenador, a configuração do quadro dos grupos que coordena (WIP, raia padrão, colunas exibidas), sem entrar na administração (RF-351, RN-717, P-049) | Atendente; configuração do grupo só Coordenador | RF-351 |
