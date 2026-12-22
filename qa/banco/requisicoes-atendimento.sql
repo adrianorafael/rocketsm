@@ -10,6 +10,8 @@
 --   ARA04: o que a leitura do aprovador traz (nunca nota privada nem id);
 --   ARA05: a mudança para o aprovador sem papel, e a RLS da delegada;
 --   ARA06: a página de 25;
+--   ARA07: a leitura do RITM no console (entrega B);
+--   ARA08 a ARA10: o cancelamento do pedido pelo agente;
 --   ARA11: o repasse na desativação e a delegação em registro sensível;
 --   ARA15: duas decisões ao mesmo tempo no mesmo nível, sem deadlock;
 --   ARA16: o lote de demonstração.
@@ -419,6 +421,237 @@ select teste.ok('ARA15 uma decisão grava e a outra recebe P0002, sem deadlock',
 select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
 
 -- ---------------------------------------------------------------------
+-- ARA07: a leitura do RITM no console (spec 0028, entrega B)
+--   R1 (grupo "ARA atende"): SCTASK 1 do grupo "ARA tarefa", SCTASK 2
+--   pendente; R2 (grupo "ARA outro") com uma SCTASK de "ARA atende"; R3
+--   (grupo "ARA outro"), que quem atende R1 não vê; R4 (grupo "ARA atende").
+--   O atendente de outro grupo (ag3) é o caso que a Prova 215 espera.
+-- ---------------------------------------------------------------------
+\set ag2 'c2900000-0000-0000-0000-000000000012'
+\set ag3 'c2900000-0000-0000-0000-000000000013'
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email)
+select u::uuid, teste.em('ara' || right(u, 2)) from unnest(array[:'ag2', :'ag3']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa ARA ' || right(u, 2), teste.em('ara' || right(u, 2)) from unnest(array[:'ag2', :'ag3']) u;
+insert into public.papeis_usuario (usuario_id, papel) values (:'ag2', 'agente'), (:'ag3', 'agente'), (:'demo', 'agente');
+insert into public.grupos (nome, finalidade, ativo)
+values ('ARA tarefa', 'atendimento', true), ('ARA outro', 'atendimento', true), ('ARA terceiro', 'atendimento', true);
+insert into public.membros_grupo (grupo_id, usuario_id)
+select id, :'ag2' from public.grupos where nome = 'ARA tarefa';
+insert into public.membros_grupo (grupo_id, usuario_id)
+select id, u::uuid from public.grupos, unnest(array[:'ag3']) u where nome = 'ARA outro';
+insert into public.membros_grupo (grupo_id, usuario_id)
+select id, :'demo' from public.grupos where nome = 'ARA atende';
+
+create function pg_temp.ara_grupo(p_nome text) returns bigint language sql as $$
+  select id from public.grupos where nome = 'ARA ' || p_nome
+$$;
+create function pg_temp.ara_req(p_nome text, p_sol uuid) returns bigint language plpgsql as $$
+declare
+  v bigint;
+begin
+  insert into public.tarefas (tipo, estado, titulo, solicitante_id)
+  values ('requisicao', 'aberta', 'ARA REQ ' || p_nome, p_sol) returning id into v;
+  insert into public.requisicoes (id) values (v);
+  return v;
+end;
+$$;
+create function pg_temp.ara_item(p_nome text, p_req bigint, p_grupo text, p_sol uuid) returns bigint
+language plpgsql as $$
+declare
+  v bigint;
+begin
+  insert into public.tarefas (tipo, pai_id, estado, titulo, solicitante_id, grupo_atribuido_id)
+  values ('item_requisicao', p_req, 'aberto', 'ARA ITEM ' || p_nome, p_sol, pg_temp.ara_grupo(p_grupo))
+  returning id into v;
+  insert into public.itens_requisicao (id, item_catalogo_id, versao_formulario_id, beneficiario_id, respostas, fluxo)
+  values (v, current_setting('ara.item')::bigint, current_setting('ara.versao')::bigint, p_sol,
+          '{"modulo":"Fiscal"}'::jsonb, '{"niveis":[]}'::jsonb);
+  perform set_config('ara.i_' || p_nome, v::text, false);
+  return v;
+end;
+$$;
+create function pg_temp.ara_sctask(p_nome text, p_ritm bigint, p_grupo text, p_estado text, p_ordem int)
+returns void language plpgsql as $$
+declare
+  v bigint;
+begin
+  insert into public.tarefas (tipo, pai_id, estado, titulo, grupo_atribuido_id)
+  values ('tarefa_catalogo', p_ritm, p_estado, 'ARA ETAPA ' || p_nome, pg_temp.ara_grupo(p_grupo)) returning id into v;
+  insert into public.tarefas_catalogo (id, ordem) values (v, p_ordem);
+end;
+$$;
+create function pg_temp.ara_num(p_nome text) returns text language sql as $$
+  select numero from public.tarefas where id = current_setting('ara.i_' || p_nome)::bigint
+$$;
+
+begin;
+select set_config('ara.req_b', pg_temp.ara_req('b', :'sol')::text, false);
+select pg_temp.ara_item(x.n, current_setting('ara.req_b')::bigint, x.g, :'sol')
+  from (values ('r1', 'atende'), ('r2', 'outro'), ('r3', 'outro'), ('r4', 'atende')) x (n, g);
+select pg_temp.ara_sctask('s1', current_setting('ara.i_r1')::bigint, 'tarefa', 'aberta', 1);
+select pg_temp.ara_sctask('s2', current_setting('ara.i_r1')::bigint, 'terceiro', 'pendente', 2);
+select pg_temp.ara_sctask('s3', current_setting('ara.i_r2')::bigint, 'atende', 'aberta', 1);
+select set_config('ara.req_p', pg_temp.ara_req('p', :'ag3')::text, false);
+select pg_temp.ara_item('proprio', current_setting('ara.req_p')::bigint, 'atende', :'ag3');
+select set_config('ara.req_f', pg_temp.ara_req('f', :'sol')::text, false);
+select pg_temp.ara_item('fim', current_setting('ara.req_f')::bigint, 'atende', :'sol');
+commit;
+set session_replication_role = replica;
+update public.tarefas set estado = 'cancelado' where id = current_setting('ara.i_fim')::bigint;
+set session_replication_role = origin;
+select pg_temp.ara_apr('b', current_setting('ara.i_r1')::bigint, :'t1');
+
+select set_config('ara.num_' || n, pg_temp.ara_num(n), false)
+  from unnest(array['r1', 'r2', 'r3', 'r4', 'proprio', 'fim']) n;
+create function teste.ara_ritm(p_uid text, p_nome text, p_aal text default 'aal1') returns jsonb
+language plpgsql as $$
+begin
+  perform teste.como(p_uid, p_aal);
+  return public.ler_ritm_do_atendimento(current_setting('ara.num_' || p_nome));
+end;
+$$;
+grant execute on function teste.ara_ritm(text, text, text) to public;
+
+set role authenticated;
+select set_config('ara.r1', coalesce(teste.ara_ritm(:'ag', 'r1')::text, 'null'), false);
+select set_config('ara.r1b', coalesce(teste.ara_ritm(:'ag2', 'r1')::text, 'null'), false);
+select teste.ok('ARA07a a forma fixa, sem o estado da REQ',
+  (select array_agg(k order by k) from jsonb_object_keys(current_setting('ara.r1')::jsonb) k)
+    = array['aprovacoes','beneficiario','id','item','itens_irmaos','numero','pode','requisicao','respostas',
+            'solicitante','tarefas','versao']
+  and (select array_agg(k order by k) from jsonb_object_keys(current_setting('ara.r1')::jsonb -> 'requisicao') k)
+    = array['criado_em','numero'], current_setting('ara.r1'));
+select teste.ok('ARA07b quem atende o RITM lê as tarefas inteiras, o irmão visível e nunca o invisível',
+  (current_setting('ara.r1')::jsonb -> 'tarefas' -> 0 ->> 'completa')::boolean
+  and (current_setting('ara.r1')::jsonb -> 'tarefas' -> 1 ->> 'completa')::boolean
+  and current_setting('ara.r1')::jsonb -> 'tarefas' -> 1 ->> 'aguarda'
+      = current_setting('ara.r1')::jsonb -> 'tarefas' -> 0 ->> 'numero'
+  and (select array_agg(i ->> 'numero') from jsonb_array_elements(current_setting('ara.r1')::jsonb -> 'itens_irmaos') i)
+      = array[current_setting('ara.num_r2'), current_setting('ara.num_r4')]
+  and current_setting('ara.r1') not like '%' || current_setting('ara.num_r3') || '%',
+  current_setting('ara.r1'));
+select teste.ok('ARA07c quem só tem a SCTASK: a irmã no resumo, sem irmãos do pedido e sem atender',
+  (select array_agg(k order by k) from jsonb_object_keys(current_setting('ara.r1b')::jsonb -> 'tarefas' -> 1) k)
+    = array['aguarda','completa','estado','etapa','grupo_nome','numero','titulo']
+  and (current_setting('ara.r1b')::jsonb -> 'tarefas' -> 0 ->> 'completa')::boolean
+  and current_setting('ara.r1b')::jsonb -> 'itens_irmaos' = '[]'::jsonb
+  and current_setting('ara.r1b')::jsonb -> 'pode'
+      = '{"atender": false, "assumir": false, "concluir": false, "cancelar": false, "nota": true}'::jsonb,
+  current_setting('ara.r1b'));
+select teste.ok('ARA07d o atendente de outro grupo recebe nulo', teste.ara_ritm(:'ag3', 'r1') is null);
+select teste.ok('ARA07e quem só pediu, mesmo com papel de atendimento, recebe nulo',
+  teste.ara_ritm(:'ag3', 'proprio') is null and teste.ara_ritm(:'sol', 'r1') is null);
+select teste.ok('ARA07f o perfil do lote recebe nulo fora do lote', teste.ara_ritm(:'demo', 'r1') is null);
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = array['solicitante', 'agente'];
+set role authenticated;
+select teste.como(:'ag');
+select teste.erro('ARA07g leitura do RITM: 42501 em aal1',
+  format('select public.ler_ritm_do_atendimento(%L)', current_setting('ara.num_r1')), '42501');
+
+-- ---------------------------------------------------------------------
+-- ARA08: quem cancela o pedido (ataques desfeitos)
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('ara.motivo', (select min(id)::text from public.motivos_cancelamento
+  where tipo = 'item_requisicao' and ativo and uso in ('agente', 'ambos') and not exige_texto), false);
+create function teste.ara_itens(p_nomes text[]) returns jsonb language sql security definer as $$
+  select jsonb_agg(jsonb_build_object('numero', t.numero, 'versao', t.versao))
+    from unnest(p_nomes) n join public.tarefas t on t.id = current_setting('ara.i_' || n)::bigint
+$$;
+create function teste.ara_cancelar(p_nome text, p_itens jsonb, p_resposta text default 'ARA resposta ao solicitante')
+returns text language sql as $$
+  select format('select public.cancelar_pedido_pelo_agente(%L, %L::jsonb, %s, %L)',
+    current_setting('ara.num_' || p_nome), p_itens, current_setting('ara.motivo'), p_resposta)
+$$;
+create function teste.ara_fazer(p_nome text, p_nomes text[]) returns jsonb language plpgsql as $$
+begin
+  return public.cancelar_pedido_pelo_agente(current_setting('ara.num_' || p_nome), teste.ara_itens(p_nomes),
+    current_setting('ara.motivo')::bigint, 'ARA resposta ao solicitante');
+exception when others then
+  return jsonb_build_object('erro', sqlstate);
+end;
+$$;
+grant execute on function teste.ara_itens(text[]), teste.ara_cancelar(text, jsonb, text),
+  teste.ara_fazer(text, text[]) to public;
+set role authenticated;
+select teste.como(:'ag');
+select teste.erro('ARA08a prévia: 42501 em aal1',
+  format('select public.previa_do_cancelamento_pelo_agente(%L)', current_setting('ara.num_r1')), '42501');
+select teste.ok('ARA08b cancelamento: 42501 em aal1',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1', 'r4'])), 8)) = '42501');
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
+set role authenticated;
+select teste.como(:'ag');
+select set_config('ara.previa', coalesce(public.previa_do_cancelamento_pelo_agente(current_setting('ara.num_r1'))::text, 'null'), false);
+select teste.ok('ARA08c a prévia traz só os itens atendidos e não terminais, com número, estado, pessoa e versão',
+  (select array_agg(i ->> 'numero') from jsonb_array_elements(current_setting('ara.previa')::jsonb -> 'itens') i)
+    = array[current_setting('ara.num_r1'), current_setting('ara.num_r4')]
+  and (select array_agg(k order by k) from jsonb_object_keys(current_setting('ara.previa')::jsonb -> 'itens' -> 0) k)
+    = array['beneficiario','estado','numero','versao'], current_setting('ara.previa'));
+select teste.ok('ARA08d item visível mas não atendido no conjunto: 40001',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1', 'r2', 'r4'])), 8)) = '40001');
+select teste.como(:'ag2');
+select set_config('ara.p2', (public.previa_do_cancelamento_pelo_agente(current_setting('ara.num_r1')) is null)::text, false);
+select set_config('ara.c2', teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1', 'r4'])), 8)), false);
+select teste.como(:'ag3');
+select set_config('ara.p3', (public.previa_do_cancelamento_pelo_agente(current_setting('ara.num_r1')) is null)::text, false);
+select set_config('ara.c3', teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1', 'r4'])), 8)), false);
+select teste.ok('ARA08e quem só tem a SCTASK ou é de outro grupo: nulo na prévia e P0002 no cancelamento',
+  current_setting('ara.p2')::boolean and current_setting('ara.p3')::boolean
+  and current_setting('ara.c2') = 'P0002' and current_setting('ara.c3') = 'P0002',
+  concat_ws(' ', current_setting('ara.p2'), current_setting('ara.c2'), current_setting('ara.p3'), current_setting('ara.c3')));
+select teste.como(:'ag');
+select teste.ok('ARA08f conjunto recalculado vazio: P0002',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('fim', teste.ara_itens(array['fim'])), 8)) = 'P0002');
+select teste.ok('ARA08g lista vazia: 22023',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1', '[]'::jsonb), 8)) = '22023');
+
+-- ---------------------------------------------------------------------
+-- ARA09: o conjunto informado precisa ser igual ao recalculado
+-- ---------------------------------------------------------------------
+select teste.ok('ARA09a faltando um item: 40001',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1'])), 8)) = '40001');
+select teste.ok('ARA09b com versão velha: 40001',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1',
+    jsonb_set(teste.ara_itens(array['r1', 'r4']), '{0,versao}', '99')), 8)) = '40001');
+
+-- ---------------------------------------------------------------------
+-- ARA10: o cancelamento
+-- ---------------------------------------------------------------------
+select teste.ok('ARA10a resposta curta: 22023',
+  teste.ataque('perform ' || substr(teste.ara_cancelar('r1', teste.ara_itens(array['r1', 'r4']), 'curta'), 8)) = '22023');
+-- A função engole a recusa: sob sabotagem o arquivo precisa ir até o fim.
+select set_config('ara.cancelado', teste.ara_fazer('r1', array['r1', 'r4'])::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ARA10b volta só o número do pedido e dos cancelados',
+  (select array_agg(k order by k) from jsonb_object_keys(current_setting('ara.cancelado')::jsonb) k)
+    = array['cancelados','requisicao']
+  and current_setting('ara.cancelado')::jsonb -> 'cancelados'
+    = to_jsonb(array[current_setting('ara.num_r1'), current_setting('ara.num_r4')]), current_setting('ara.cancelado'));
+select teste.ok('ARA10c os itens, as tarefas abertas e a aprovação pendente ficam cancelados; os outros não',
+  (select count(*) from public.tarefas where estado = 'cancelado'
+     and id in (current_setting('ara.i_r1')::bigint, current_setting('ara.i_r4')::bigint)) = 2
+  and (select count(*) from public.tarefas where pai_id = current_setting('ara.i_r1')::bigint
+         and estado = 'cancelada') = 2
+  and (select estado from public.aprovacoes where id = current_setting('ara.a_b')::bigint) = 'cancelada'
+  and (select count(*) from public.tarefas where estado = 'aberto'
+         and id in (current_setting('ara.i_r2')::bigint, current_setting('ara.i_r3')::bigint)) = 2);
+select teste.ok('ARA10d a resposta vira nota pública de quem cancelou em cada cancelado',
+  (select count(*) from public.notas_publicas where corpo = 'ARA resposta ao solicitante' and autor_id = :'ag'
+     and tarefa_id in (current_setting('ara.i_r1')::bigint, current_setting('ara.i_r4')::bigint)) = 2);
+select teste.ok('ARA10e os outros itens do pedido ganham a nota de texto fixo uma vez',
+  (select array_agg(tarefa_id order by tarefa_id) from public.notas_publicas
+    where corpo = 'Pedido de cancelamento registrado pela equipe de atendimento.' and autor_id = :'ag')
+  = array[current_setting('ara.i_r2')::bigint, current_setting('ara.i_r3')::bigint]);
+
+-- ---------------------------------------------------------------------
 -- ARA11: o repasse de registro sensível pula a delegação (PEND-555)
 -- ---------------------------------------------------------------------
 \set rt 'c2900000-0000-0000-0000-00000000000b'
@@ -460,3 +693,7 @@ update public.lotes_demo set estado = 'removido' where id = :'lote';
 drop function teste.ara_lista(text, text);
 drop function teste.ara_ler(text, text);
 drop function teste.ara_n(text);
+drop function teste.ara_ritm(text, text, text);
+drop function teste.ara_itens(text[]);
+drop function teste.ara_cancelar(text, jsonb, text);
+drop function teste.ara_fazer(text, text[]);

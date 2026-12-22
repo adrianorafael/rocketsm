@@ -2075,3 +2075,36 @@ provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k" prova227
 prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
 provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
+# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 230.
+LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
+CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
+prova215() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     or not (privado\.pode_ver_tarefa(v\.id) and privado\.pode_ler_interno(v\.id))$' '' \
+    'privado.pode_ler_interno' 'privado.eh_atendente()'
+}
+prova216() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if not privado\.mfa_satisfeito() then -- cancelamento$' '  if false then' \
+    'mfa_satisfeito' 'if false then'
+}
+prova217() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" "^  if v_atuais = '\[\]'::jsonb then\$" '  if false then' \
+    "if v_atuais = '[]'" 'if false then'
+}
+prova218() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^           and privado\.pode_ver_tarefa(i\.id) -- irmaos$' '' \
+    '-- irmaos' 'i.id <> v.id'
+}
+prova219() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if v_pedidos is distinct from v_atuais then$' '  if false then' \
+    'v_pedidos is distinct' 'if false then'
+}
+prova230() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     and privado\.pode_atender_tarefa(t\.id) -- cancelaveis$' \
+    '     and privado.pode_ver_tarefa(t.id)' '-- cancelaveis' 'privado.pode_ver_tarefa(t.id)'
+}
+provar_sem 215 "sem a guarda de quem lê o RITM no console" "ARA07d ARA07e" prova215
+provar_sem 216 "sem o segundo fator no cancelamento pelo agente" "ARA08a ARA08b" prova216
+provar_sem 217 "sem a recusa do conjunto recalculado vazio" "ARA08f" prova217
+provar_sem 218 "sem o filtro dos itens irmãos visíveis" "ARA07b ARA07c" prova218
+provar_sem 219 "sem a comparação do conjunto informado" "ARA08d ARA09a ARA09b" prova219
+provar_sem 230 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova230
