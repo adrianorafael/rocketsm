@@ -2110,7 +2110,7 @@ prova185() {
   ain_linha "$1/$AIN_LEITURAS" "           'texto', case when p.excluida_em is null and p.oculta_em is null then p.corpo end," "           'texto', p.corpo,"
 }
 prova186() { ain_linha "$1/$AIN_NOTA" '  if n.autor_id is distinct from auth.uid() then' '  if false then'; }
-prova187() { ain_linha "$1/$AIN_NOTA" "  if n.criado_em <= now() - interval '15 minutes' then" '  if false then'; }
+prova187() { ain_linha "$1/$AIN_NOTA" '  if n.criado_em <= now() - make_interval(mins => privado.janela_da_nota()) then' '  if false then'; }
 prova188() { ain_linha "$1/$AIN_NOTA" '  if not privado.pode_ver_tarefa(n.tarefa_id) then' '  if false then'; }
 prova189() {
   ain_linha "$1/$AIN_NOTA" "  with check (formato = 'texto' or privado.pode_escrever_interno(tarefa_id));" '  with check (true);'

@@ -111,7 +111,7 @@ begin
   if privado.estado_terminal(t.tipo, t.estado) then
     raise exception 'registro encerrado' using errcode = '23514';
   end if;
-  if n.criado_em <= now() - interval '15 minutes' then
+  if n.criado_em <= now() - make_interval(mins => privado.janela_da_nota()) then
     raise exception 'prazo de edição encerrado' using errcode = '23514';
   end if;
   if p_corpo is null or char_length(btrim(p_corpo)) < 1 or char_length(p_corpo) > 20000 then
@@ -174,7 +174,7 @@ begin
   if privado.estado_terminal(t.tipo, t.estado) then
     raise exception 'registro encerrado' using errcode = '23514';
   end if;
-  if n.criado_em <= now() - interval '15 minutes' then
+  if n.criado_em <= now() - make_interval(mins => privado.janela_da_nota()) then
     raise exception 'prazo de edição encerrado' using errcode = '23514';
   end if;
   if p_privada then
@@ -313,3 +313,17 @@ begin
 end;
 $$;
 revoke execute on function privado.recusar_nota_privada_na_saida() from public, anon, authenticated;
+-- ---------------------------------------------------------------------
+-- A janela do autor em minutos (RN-364, parâmetro
+-- nota_janela_edicao_minutos). A sessão não lê os parâmetros; a linha do
+-- tempo precisa do número para dizer o que ainda se altera.
+-- ---------------------------------------------------------------------
+create or replace function privado.janela_da_nota() returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select (p.valor #>> '{}')::integer
+                     from public.parametros p where p.chave = 'nota_janela_edicao_minutos'), 15);
+$$;
+revoke execute on function privado.janela_da_nota() from public, anon, service_role;
+grant execute on function privado.janela_da_nota() to authenticated;
+

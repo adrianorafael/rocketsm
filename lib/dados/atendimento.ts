@@ -544,7 +544,7 @@ const ItemDaLinha = z.strictObject({
   oculta_em: Instante.nullable(),
   tarefa_numero: z.string().nullable(),
   nota_id: z.number().int().nullable(),
-  minha: z.boolean(),
+  alteravel: z.boolean(),
 });
 export type ItemDaLinha = z.infer<typeof ItemDaLinha>;
 

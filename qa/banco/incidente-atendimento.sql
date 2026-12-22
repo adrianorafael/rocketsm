@@ -790,7 +790,14 @@ select teste.ok('AIN13b o corpo de nota excluída não sai, e o marcador sai',
     where e ->> 'texto' = 'apagada e secreta') = 0
   and (select count(*) from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), true) -> 'itens') e
         where (e ->> 'nota_id') = current_setting('ain.nx') and e ->> 'excluida_em' is not null and e ->> 'texto' is null
-          and (e ->> 'minha')::boolean) = 1);
+          and not (e ->> 'alteravel')::boolean) = 1);
+select teste.ok('AIN13f a linha do tempo só marca como alterável o que editar_nota aceitaria',
+  (select jsonb_object_agg(e ->> 'nota_id' || ':' || (e ->> 'tipo'), e -> 'alteravel')
+     from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), false, 'notas') -> 'itens') e
+    where e ->> 'nota_id' in (current_setting('ain.n3'), current_setting('ain.sol'), current_setting('ain.velha'), current_setting('ain.sis'))
+      and e ->> 'tipo' = 'nota_publica')
+  = jsonb_build_object(current_setting('ain.n3') || ':nota_publica', true, current_setting('ain.sol') || ':nota_publica', false,
+                       current_setting('ain.velha') || ':nota_publica', false, current_setting('ain.sis') || ':nota_publica', false));
 select teste.ok('AIN13c a paginação não repete nem pula',
   (with recursive p(itens, prox) as (
      select r -> 'itens', r -> 'proximo' from public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, null, 2) r

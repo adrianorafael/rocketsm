@@ -57,19 +57,19 @@ begin
 
   with itens as (
     select 'nota_publica'::text as tipo, n.id, n.criado_em, n.autor_id, n.corpo, n.formato,
-           n.editada_em, n.excluida_em, n.oculta_em, null::text as tarefa_numero
+           n.editada_em, n.excluida_em, n.oculta_em, null::text as tarefa_numero, n.tarefa_id, n.origem
       from public.notas_publicas n
      where n.tarefa_id = p_tarefa_id and p_filtro in ('tudo', 'notas')
     union all
     select 'nota_privada', n.id, n.criado_em, n.autor_id, n.corpo, n.formato,
-           n.editada_em, n.excluida_em, n.oculta_em, null
+           n.editada_em, n.excluida_em, n.oculta_em, null, n.tarefa_id, n.origem
       from public.notas_privadas n
      where n.tarefa_id = p_tarefa_id and p_filtro in ('tudo', 'notas')
     union all
     -- Notas privadas das ITASK (RN-366), cada uma só para quem lê o
     -- interno da própria tarefa.
     select 'nota_privada', n.id, n.criado_em, n.autor_id, n.corpo, n.formato,
-           n.editada_em, n.excluida_em, n.oculta_em, f.numero
+           n.editada_em, n.excluida_em, n.oculta_em, f.numero, n.tarefa_id, n.origem
       from public.tarefas f
       join public.notas_privadas n on n.tarefa_id = f.id
      where coalesce(p_notas_das_tarefas, false) and p_filtro in ('tudo', 'notas')
@@ -77,7 +77,7 @@ begin
        and privado.pode_ler_interno(f.id)
     union all
     select 'evento', e.id, e.criado_em, e.ator_id, e.resumo, 'texto',
-           null, null, null, null
+           null, null, null, null, e.tarefa_id, null
       from public.eventos_atividade e
      where e.tarefa_id = p_tarefa_id and p_filtro in ('tudo', 'mudancas')
        and e.tipo_evento not in ('nota_publica', 'nota_privada')
@@ -101,7 +101,13 @@ begin
            'formato', p.formato, 'privada', p.tipo = 'nota_privada',
            'editada_em', p.editada_em, 'excluida_em', p.excluida_em, 'oculta_em', p.oculta_em,
            'tarefa_numero', p.tarefa_numero, 'nota_id', case when p.tipo <> 'evento' then p.id end,
-           'minha', p.tipo <> 'evento' and coalesce(p.autor_id = auth.uid(), false)
+           -- O que editar_nota e excluir_nota aceitariam agora (RF-IN15).
+           'alteravel', p.tipo <> 'evento' and coalesce(
+              p.autor_id = auth.uid() and p.origem = 'app' and p.excluida_em is null and p.oculta_em is null
+              and p.criado_em > now() - make_interval(mins => privado.janela_da_nota())
+              and (select not privado.estado_terminal(t.tipo, t.estado)
+                          and not (p.tipo = 'nota_publica' and t.tipo = 'incidente' and p.corpo like 'Solução: %')
+                     from public.tarefas t where t.id = p.tarefa_id), false)
          ) order by p.ordem) filter (where p.ordem <= p_limite), '[]'::jsonb),
          (select to_jsonb(p2.k) from pagina p2 where p2.ordem = p_limite
              and exists (select 1 from pagina p3 where p3.ordem = p_limite + 1))

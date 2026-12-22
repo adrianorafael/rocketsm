@@ -7,7 +7,6 @@
  * (ADR 0006) antes de sair: a RLS já corta, o serializador corta de novo.
  */
 import type { CursorDaAtividade, FiltroDaAtividade, ItemDaLinha, RegistroCompleto } from '@/lib/dados/atendimento';
-import { podeAlterarNota } from '@/lib/dominio/atendimento/nota';
 import { textoDoRelogio, type TextoDoRelogio } from '@/lib/dominio/atendimento/relogio';
 import { sucesso, type Resultado } from '@/lib/dominio/erros';
 import { notaVisivel } from '@/lib/dominio/registros/serializador';
@@ -71,7 +70,7 @@ export type ItemApresentado = {
   formato: 'texto' | 'markdown_nota';
   /** Número da ITASK quando a nota é de uma tarefa do incidente (RN-366). */
   tarefaNumero: string | null;
-  /** A tela oferece editar e excluir (spec 0024, RF-IN15). */
+  /** O banco aceitaria editar e excluir agora (spec 0024, RF-IN15). */
   alteravel: boolean;
 };
 
@@ -94,13 +93,12 @@ function visivel(i: ItemDaLinha, podeLerInterno: boolean): boolean {
  */
 export async function lerLinhaDoTempo(
   contexto: ContextoDoAtendimento, tarefaId: number, filtro: FiltroDaAtividade, antes: CursorDaAtividade | null, podeLerInterno: boolean,
-  opcoes: { notasDasTarefas?: boolean; registroTerminal?: boolean } = {},
+  opcoes: { notasDasTarefas?: boolean } = {},
 ): Promise<Resultado<PaginaDaLinhaDoTempo>> {
   const r = await contexto.dados.atendimento.lerLinhaCompleta(
     tarefaId, filtro, opcoes.notasDasTarefas ?? false, antes, ITENS_POR_PAGINA_DA_ATIVIDADE);
   if (!r.ok) return r;
   if (r.valor === null) return sucesso({ itens: [], cursor: null });
-  const agora = contexto.agora();
   return sucesso({
     itens: r.valor.itens.filter((i) => visivel(i, podeLerInterno)).map((i) => {
       const marcada = i.excluida_em !== null || i.oculta_em !== null;
@@ -117,9 +115,7 @@ export async function lerLinhaDoTempo(
         resumo: evento ? i.texto : null,
         formato: i.formato,
         tarefaNumero: i.tarefa_numero,
-        alteravel: !evento && podeAlterarNota({
-          minha: i.minha, privada: i.privada, texto: i.texto, criadoEm: i.em, excluidaEm: i.excluida_em, ocultaEm: i.oculta_em,
-        }, agora, opcoes.registroTerminal ?? false),
+        alteravel: i.alteravel,
       };
     }),
     cursor: r.valor.proximo,
