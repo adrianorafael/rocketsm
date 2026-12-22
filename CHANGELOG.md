@@ -10,6 +10,35 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [0.23.0] - 2026-12-22
+
+### Adicionado
+
+Console do atendimento, primeira leva (`specs/0023-console-do-atendimento.md`, com a emenda do G1 em `docs/09-seguranca/revisao-spec-0023.md`), para agente, coordenador e gestor de mudanças. A página inicial leva quem tem um desses papéis ao console.
+
+- **Moldura e guarda.** Rotas no grupo `app/(atendimento)/`, com 403 para quem não atende e 404 para o registro que a pessoa não vê; o resolvedor `/registros/<numero>` e o número em minúsculas levam à rota canônica.
+- **Visão geral (TELA-100).** `/atendimento`, com os indicadores e os blocos de registros que vencem, filas e aprovações, cada bloco com o próprio erro.
+- **Filas (TELA-101).** Do meu grupo, sem responsável, atribuídos a mim, minhas tarefas e a fila de um grupo, com filtros na URL, ordenação por lista fechada e paginação por cursor.
+- **Incidente (TELA-106).** Abas Detalhes, Tarefas, Atividade (linha do tempo e nota privada ou resposta ao solicitante), Vínculos e SLA; assumir, atribuir, classificar, "Mover para" (espera, resolução, cancelamento, reabertura) e tarefa avulsa, com a faixa de conflito de versão e a resposta parcial das gravações em dois passos.
+- Os demais tipos (requisição, tarefa, problema e mudança) têm a página "Esta página chega na próxima versão."; o restante fica para a spec 0024.
+
+### Segurança
+
+- As quatro leituras e as duas gravações novas são `security invoker`: a RLS da pessoa decide as linhas. `classificar_registro` recusa categoria sensível.
+
+### Migrações
+
+- Migrações `20261226200000` e `20261226200100`: aditivas (só funções novas e grants), sem mudança de dados nem de esquema; o código da 0.22.0 roda sobre elas sem mudança (R10).
+
+### Verificação
+
+- `npm run lint`: 0 erro, 0 aviso. `npm run typecheck`: limpo.
+- `npm test`: 102 arquivos, 2048 testes, 0 falha; `lib/dominio/atendimento/` com 100% de cobertura.
+- `npm run db:ensaio`: 2714 verificações, 0 falha (novas: ATD01 a ATD10, 107 verificações).
+- `npm run db:ensaio:regressao`: cento e vinte e seis provas (novas: 104 a 106 e 115 a 123). Rodadas na integração com a 0.22.0: as doze novas, 107 a 114, 130 a 136, a 33 e a 77, cada uma com o conjunto esperado; a rodada completa fica para a revisão R19 da leva.
+- `npm run test:e2e`: 3783 verificações, 0 falha (474 só do console, com `E2E_SO_ATENDIMENTO=1`).
+- Desempenho (ATD10, não atendido o orçamento da G0023-17): com 200 registros num grupo, a fila leva 2,9 s e o resumo 1,0 s no ensaio local.
+
 ## [0.22.0] - 2026-12-21
 
 ### Adicionado
@@ -58,6 +87,7 @@ Revisão da 0.21.3 (`docs/09-seguranca/revisao-0.21.3.md`, PEND-361 e PEND-362),
 ### Documentação
 
 - Roteiro do preview de teste na Vercel e no Supabase, só com dados fictícios, em `docs/preview-de-teste.md`: a versão curta do runbook de provisionamento, com as variáveis de um teste e a lista do que conferir num projeto real (PEND-060, PEND-192, PEND-212, PEND-235).
+- Spec 0023 (proposta, aguardando o portão G1): primeira leva do console do atendimento, com a moldura e a guarda por papel, a visão geral do agente, as filas e o detalhe do incidente, quatro leituras e duas gravações novas no banco, e a divisão do resto para a spec 0024 (`specs/0023-console-do-atendimento.md`).
 
 ## [0.21.3] - 2026-12-18
 
