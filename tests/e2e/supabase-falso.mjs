@@ -27,6 +27,9 @@ import {
   assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import {
+  estadoDasMudancas, mudancaDoFalso, mudarMudancaPorOutraSessao, pessoasDasMudancas, rpcsDasMudancas, tabelasDasMudancas, tarefaDoFalso,
+} from './mudancas-falso.mjs';
+import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 
@@ -61,6 +64,8 @@ const PESSOAS = {
   ...pessoasDaAdministracao(),
   // Spec 0023: Rafaela e Joana (Service Desk N1) e Otávio (Infraestrutura), do console do atendimento.
   ...pessoasDoAtendimento(),
+  // Spec 0026: Juliana, gestora de mudanças sem grupo.
+  ...pessoasDasMudancas(),
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -139,6 +144,7 @@ const ESTADO_INICIAL = () => ({
   adm: estadoDaAdministracao(),
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
+  chg: estadoDasMudancas(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
   proximoFator: 1,
@@ -497,6 +503,9 @@ export async function subirSupabaseFalso(porta) {
     referenciasDoConsole[nome] = (f, corpo, sub) => (sub in pessoasDoAtendimento() ? doAtendimento : doPortal)(f, corpo, sub);
   }
   Object.assign(tabelas.GET, referenciasDoConsole);
+  // Spec 0026: as CHG vêm depois do console, e o que não é delas segue para ele.
+  Object.assign(rpcs, rpcsDasMudancas(() => estado.chg, () => estado.atd, { ...rpcs }));
+  Object.assign(tabelas.GET, tabelasDasMudancas(() => estado.chg, { ...tabelas.GET }, (sub) => sub in pessoasDoAtendimento() || sub in pessoasDasMudancas()));
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -652,6 +661,15 @@ export async function subirSupabaseFalso(porta) {
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
+    },
+    // Spec 0026: o que o e2e das mudanças lê e força.
+    mudancas: {
+      chg: (numero) => mudancaDoFalso(estado.chg, numero),
+      tarefa: (numero) => tarefaDoFalso(estado.chg, numero),
+      mudarPorOutraSessao: (numero) => mudarMudancaPorOutraSessao(estado.chg, numero),
+      desativarModelos: () => { estado.chg.modelos = []; },
+      falharGravacao: (nome, codigo) => estado.chg.falharGravacoes.set(nome, codigo),
+      chamadas: () => [...estado.chg.chamadas],
     },
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
     solicitante: () => estado.solicitante,
