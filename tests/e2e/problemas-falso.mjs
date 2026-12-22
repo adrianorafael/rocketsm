@@ -17,7 +17,7 @@ const iso = (ms) => new Date(ms).toISOString();
 function problema(o) {
   return {
     descricao: 'Falhas repetidas de impressão no terceiro andar.', estado: 'em_analise', versao: 2, grupo_id: N1, responsavel_id: RAFAELA,
-    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], coordena: false, artigo: null, artigo_id: null, ...o,
+    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], coordena: false, artigo: null, artigo_id: null, sensivel: false, rascunho_oculto: false, sem_categorias: false, ...o,
   };
 }
 
@@ -70,13 +70,13 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       const p = porNumero(p_numero);
       if (!p || !atende(sub)) return null;
       return {
-        id: p.id, numero: p.numero, estado: p.estado, versao: p.versao, pode_ler_interno: true, sensivel: false, pode_atender: true, coordena: p.coordena,
+        id: p.id, numero: p.numero, estado: p.estado, versao: p.versao, pode_ler_interno: true, sensivel: p.sensivel, pode_atender: true, coordena: p.coordena,
         analise: {
           causa_raiz: p.causa_raiz, metodo: p.metodo, contorno: p.contorno, solucao_definitiva: p.solucao_definitiva,
           justificativa_sem_mudanca: p.justificativa_sem_mudanca, artigo_id: p.artigo_id,
         },
         causa_identificada: null, incidentes: incidentes(p), incidentes_ocultos: 1, mudancas_causadoras: [], mudancas_que_resolvem: [],
-        tarefas: [], artigos: p.artigo ? [p.artigo] : [], tem_rascunho_oculto: false, categorias: [{ id: 1, nome: 'Acessos' }],
+        tarefas: [], artigos: p.artigo ? [p.artigo] : [], tem_rascunho_oculto: p.rascunho_oculto, categorias: p.sem_categorias ? [] : [{ id: 1, nome: 'Acessos' }],
       };
     },
     contexto_de_problema: ({ p_tarefa_id }) => {

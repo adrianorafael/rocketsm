@@ -384,9 +384,9 @@ Medido em 2026-12-22, no ramo com a base `1e0d78d` (PostgreSQL 16 local e Supaba
 
 - `npm run teste:entrega`: lint e tipos limpos, 2320 testes unitários com a cobertura do domínio em 100%, ensaio com 3113 de 3113 (e a bateria, 479 de 479).
 - `PROVAS=` 190 a 209, 270 a 279, 11, 12 e 299: todas pegam o ataque, com os nomes esperados (ajustados ao que o ensaio mediu). A regressão completa não foi rodada neste ramo.
-- e2e: `E2E_SO_PROBLEMAS=1` com 261 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, `E2E_SO_CONHECIMENTO=1` com 524 e `E2E_SO_APROVACOES=1` com 236, sem falha. O e2e completo não foi rodado.
-- Cobertura do e2e que falta, em relação à seção 11: CT-PB08 só tem resolver e a falta de "Cancelar" para quem não coordena (fechar e cancelar não são exercitados); CT-PB13 só confere que quem não coordena não vê "Publicar" (autor sem nível, rascunho de outro e PRB sensível não); CT-PB10 não exercita o administrador sem papel de atendimento; CT-PB11 não exercita conflito nem remover.
-- `PROVAS=` 1, 2, 5, 10, 13, 69, 73, 76, 77, 119, 124, 170, 171, 174, 181, 194, 232 e 297 (as antigas que tocam o que a mudança usa): 18 de 18 com os nomes esperados.
+- e2e: `E2E_SO_PROBLEMAS=1` com 265 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, `E2E_SO_CONHECIMENTO=1` com 524 e `E2E_SO_APROVACOES=1` com 236, sem falha. O e2e completo não foi rodado.
+- Cobertura do e2e que falta, em relação à seção 11: CT-PB08 só tem resolver e a falta de "Cancelar" para quem não coordena (fechar e cancelar não são exercitados); CT-PB05 não exercita o INC restrito na TELA-116 nem o texto mantido no erro; CT-PB06 não confere a ausência do item quando já há problema; CT-PB07 não exercita o conflito de versão nem os vínculos ocultos; CT-PB09 não exercita as recusas do falso (publicar sem categoria, categoria sem nível); o CT-PB14 unitário está em `tests/unit/problemas.test.ts` e nas ações; CT-PB10 não exercita o administrador sem papel de atendimento; CT-PB11 não exercita conflito nem remover.
+- `PROVAS=` 1, 2, 5, 10, 13, 69, 73, 76, 77, 119, 124, 170, 171, 174, 181, 194, 232 e 297, e depois 3, 4, 6, 7, 8 e 9: todas com os nomes esperados. Ao todo, 56 provas distintas das 271.
 
 ## 14. Decisões
 

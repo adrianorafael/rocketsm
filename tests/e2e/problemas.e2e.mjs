@@ -173,6 +173,19 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
           `CT-PB14: ${nome}, campo enviado (${JSON.stringify(supabase.problemas().resolucao?.p_incidentes)})`);
       }
     });
+    await fluxo(a, 'CT-PB13 restrito e rascunho alheio', async () => {
+      supabase.reiniciar();
+      Object.assign(supabase.problemas().problemas[0], { estado: 'causa_identificada', sensivel: true });
+      await ir(page, '/problemas/PRB0009100');
+      conferir(await visivel(page.getByRole('heading', { level: 1 })), 'CT-PB13: restrito aberto');
+      conferir(await page.getByRole('button', { name: /rascunho/i }).count() === 0, 'CT-PB13: restrito sem o bloco de erro conhecido');
+      supabase.reiniciar();
+      Object.assign(supabase.problemas().problemas[0], { estado: 'causa_identificada', rascunho_oculto: true, sem_categorias: true });
+      await ir(page, '/problemas/PRB0009100');
+      conferir(await visivel(page.getByText('Há um rascunho de outra pessoa que você não vê.')), 'CT-PB13: rascunho alheio invisível');
+      await page.getByRole('button', { name: 'Gerar meu rascunho' }).click();
+      conferir(await visivel(page.getByText('Você não pode escolher categoria de conhecimento.')), 'CT-PB13: autor sem nível não escolhe categoria');
+    });
     await fluxo(a, 'CT-PB09 erro conhecido', async () => {
       supabase.reiniciar();
       Object.assign(supabase.problemas().problemas[0], { estado: 'causa_identificada', contorno: 'Desligar e ligar a impressora.', causa_raiz: 'O fusor está gasto e esquenta demais em uso contínuo.' });
