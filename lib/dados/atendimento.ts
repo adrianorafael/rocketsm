@@ -44,7 +44,7 @@ export type ClienteAtendimento = {
   from(tabela: string): unknown;
 };
 
-type Tabela = 'calendarios' | 'horarios_expediente' | 'feriados' | 'motivos_espera' | 'codigos_resolucao'
+type Tabela = 'tarefas' | 'calendarios' | 'horarios_expediente' | 'feriados' | 'motivos_espera' | 'codigos_resolucao'
   | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis';
 
 function consulta(cliente: ClienteAtendimento, nome: Tabela, colunas: string): Consulta {
@@ -374,6 +374,63 @@ export function classificar(cliente: ClienteAtendimento, c: Classificacao, idCor
 }
 
 // ---------------------------------------------------------------------
+// Vínculos e duplicado (spec 0024, leva A1)
+// ---------------------------------------------------------------------
+
+/** Corrida entre o fechamento e outro vínculo do mesmo par: a pessoa tenta de novo. */
+const CONCORRENCIA: Traducao = { codigo: 'regra_violada', mensagem: A.tenteDeNovo };
+
+const Duplicado = z.strictObject({
+  id: z.number().int().positive(),
+  numero: z.string(),
+  estado: z.string(),
+  versao: z.number().int(),
+  original: z.strictObject({ numero: z.string() }),
+  tarefas_canceladas: z.number().int().nonnegative(),
+});
+export type ResultadoDoDuplicado = z.infer<typeof Duplicado>;
+
+/**
+ * Fecha o incidente como duplicado do original (`public.marcar_duplicado`):
+ * o vínculo, o estado e os efeitos numa transação.
+ *
+ * @returns 404 para o original que a pessoa não vê, 422 quando o banco recusa o par.
+ */
+export function marcarDuplicado(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, originalNumero: string, idCorrelacao: string,
+): Promise<Resultado<ResultadoDoDuplicado>> {
+  return chamar(cliente, 'marcar_duplicado', {
+    p_tarefa_id: tarefaId, p_versao: versao, p_original_numero: originalNumero, p_id_correlacao: idCorrelacao,
+  }, Duplicado, {
+    P0002: { codigo: 'nao_encontrado', mensagem: A.originalNaoEncontrado },
+    '23514': { codigo: 'regra_violada', mensagem: A.duplicadoRecusado },
+    '42501': { codigo: 'sem_permissao', mensagem: A.duplicadoSemPermissao },
+    '40P01': CONCORRENCIA,
+    '55P03': CONCORRENCIA,
+  });
+}
+
+const Desfeito = z.strictObject({ id: z.number().int().positive(), tipo: z.string() });
+
+/** Desfaz um vínculo de que o incidente é a origem (`public.desfazer_vinculo`). */
+export function desfazerVinculo(cliente: ClienteAtendimento, vinculoId: number, idCorrelacao: string): Promise<Resultado<{ id: number; tipo: string }>> {
+  return chamar(cliente, 'desfazer_vinculo', { p_vinculo_id: vinculoId, p_id_correlacao: idCorrelacao }, Desfeito, {
+    P0002: { codigo: 'nao_encontrado', mensagem: A.vinculoNaoEncontrado },
+    '23514': { codigo: 'regra_violada', mensagem: A.vinculoNaoSeDesfaz },
+    '40P01': CONCORRENCIA,
+    '55P03': CONCORRENCIA,
+  });
+}
+
+const Reaberturas = z.array(z.object({ reaberturas: z.number().int().nonnegative() }));
+
+/** Quantas vezes o incidente foi reaberto (RF-IN09); 0 quando a pessoa não o lê. */
+export async function lerReaberturas(cliente: ClienteAtendimento, tarefaId: number): Promise<number> {
+  const linhas = await ler(Reaberturas, () => consulta(cliente, 'tarefas', 'reaberturas').eq('id', tarefaId));
+  return linhas[0]?.reaberturas ?? 0;
+}
+
+// ---------------------------------------------------------------------
 // Referências das telas (Data API)
 // ---------------------------------------------------------------------
 
@@ -551,6 +608,6 @@ export function cancelarPedido(cliente: ClienteAtendimento, c: CancelamentoDoPed
     p_numero: c.numero, p_itens: c.itens, p_motivo_id: c.motivoId, p_resposta: c.resposta, p_id_correlacao: idCorrelacao,
   }, PedidoCancelado, {
     '40001': { codigo: 'conflito_de_versao', mensagem: A.pedidoMudou },
-    '40P01': { codigo: 'conflito_de_versao', mensagem: A.tenteDeNovo },
+    '40P01': { codigo: 'conflito_de_versao', mensagem: A.pedidoOcupado },
   });
 }

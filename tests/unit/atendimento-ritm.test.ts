@@ -56,7 +56,7 @@ describe('formato das RPCs do RITM', () => {
       nome: 'cancelar_pedido_pelo_agente',
       argumentos: { p_numero: pedido.numero, p_itens: pedido.itens, p_motivo_id: 4, p_resposta: pedido.resposta, p_id_correlacao: '00000000-0000-4000-8000-000000000001' },
     });
-    for (const [codigo, mensagem] of [['40001', A.pedidoMudou], ['40P01', A.tenteDeNovo]] as const) {
+    for (const [codigo, mensagem] of [['40001', A.pedidoMudou], ['40P01', A.pedidoOcupado]] as const) {
       const r = await dados.cancelarPedido(resposta({ error: { code: codigo } }).cliente, pedido, 'x');
       expect(r).toMatchObject({ ok: false, erro: { codigo: 'conflito_de_versao', message: mensagem } });
     }

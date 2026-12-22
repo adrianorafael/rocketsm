@@ -285,7 +285,8 @@ async function percorrerFluxos(page, a, atd, v) {
     await page.getByRole('tab', { name: 'Nota privada' }).click();
     conferir(await page.getByLabel('Texto da nota privada').inputValue() === 'Rascunho da nota privada.', `${v}: o texto de cada destino fica na troca`);
     await page.getByLabel('Texto da nota privada').press('Control+Enter');
-    await page.getByText('Rascunho da nota privada.').last().waitFor();
+    // O texto também está no editor até o envio voltar: espera a nota gravada.
+    for (let i = 0; i < 50 && !atd.registro('INC0004512').notas.some((n) => n.corpo === 'Rascunho da nota privada.'); i += 1) await page.waitForTimeout(200);
     conferir(atd.registro('INC0004512').notas.some((n) => n.corpo === 'Rascunho da nota privada.' && n.tipo === 'nota_privada'), `${v}: Ctrl + Enter envia a nota privada`);
     await page.getByRole('tab', { name: 'Resposta ao solicitante' }).click();
     conferir(await page.getByLabel('Texto da resposta').inputValue() === 'Carla, a peça chega amanhã.', `${v}: a resposta continua depois do envio da nota`);
@@ -412,6 +413,55 @@ async function percorrerFluxos(page, a, atd, v) {
     await page.waitForURL(/\/filas\/do-meu-grupo\?movido=INC0005002/, { timeout: 10000 });
     conferir(await visivel(page.getByText('INC0005002 foi para Infraestrutura.')), `${v}: a volta para a fila diz para onde foi`);
     conferir(atd.registro('INC0005002').responsavel_id === OTAVIO, `${v}: atribuído ao Otávio`);
+  });
+  // Spec 0024, leva A1: vínculos, duplicado, reincidente e o cancelamento do reaberto.
+  await fluxo(a, `${v}: vincular e desfazer`, async () => {
+    await ir('/incidentes/INC0004514?aba=vinculos');
+    await page.getByRole('button', { name: 'Vincular' }).click();
+    await dialogo().waitFor();
+    await dialogo().getByLabel('Número do registro').fill('inc0009999');
+    await dialogo().getByRole('button', { name: 'Criar vínculo' }).click();
+    conferir(await visivel(dialogo().getByText('Não encontramos um registro com esse número.')), `${v}: vínculo com número desconhecido`);
+    await inspecionarDialogo(a, page, 'atd-vincular', v);
+    await dialogo().getByLabel('Número do registro').fill('inc0004527');
+    await dialogo().getByRole('button', { name: 'Criar vínculo' }).click();
+    await dialogo().waitFor({ state: 'detached', timeout: 10000 });
+    conferir(await visivel(page.getByRole('link', { name: 'INC0004527' })), `${v}: o vínculo aparece na aba`);
+    await inspecionarDialogo(a, page, 'atd-aba-vinculos', v);
+    await page.getByRole('button', { name: 'Desfazer o vínculo com INC0004527' }).click();
+    await page.getByRole('link', { name: 'INC0004527' }).waitFor({ state: 'detached', timeout: 10000 });
+    conferir((atd.registro('INC0004514').vinculos ?? []).length === 0, `${v}: vínculo desfeito`);
+  });
+
+  await fluxo(a, `${v}: marcar como duplicado`, async () => {
+    await ir('/incidentes/INC0004527');
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('menuitem', { name: 'Marcar como duplicado' }).click();
+    await dialogo().waitFor();
+    await inspecionarDialogo(a, page, 'atd-duplicado', v);
+    await dialogo().getByLabel('Número do incidente original').fill('INC0009999');
+    await dialogo().getByRole('button', { name: 'Fechar como duplicado' }).click();
+    conferir(await visivel(dialogo().getByText('Não encontramos um incidente com esse número.')), `${v}: original desconhecido`);
+    await dialogo().getByLabel('Número do incidente original').fill('INC0004514');
+    await dialogo().getByRole('button', { name: 'Fechar como duplicado' }).click();
+    await dialogo().waitFor({ state: 'detached', timeout: 10000 });
+    conferir(atd.registro('INC0004527').estado === 'fechado', `${v}: fechado como duplicado`);
+    await ir('/incidentes/INC0004527?aba=vinculos');
+    conferir(await visivel(page.getByText('Duplicado de', { exact: true })), `${v}: o vínculo de duplicado na aba`);
+    conferir(await page.getByRole('button', { name: /^Desfazer/ }).count() === 0, `${v}: duplicado fechado não se desfaz`);
+  });
+
+  await fluxo(a, `${v}: reincidente e cancelar o reaberto`, async () => {
+    atd.registro('INC0004514').reaberturas = 2;
+    await ir('/incidentes/INC0004514');
+    conferir(await visivel(page.getByText('Reincidente')), `${v}: selo de reincidente`);
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('menuitem', { name: 'Cancelar incidente' }).click();
+    await dialogo().waitFor();
+    await dialogo().getByLabel('Motivo do cancelamento').selectOption({ label: 'Aberto por engano' });
+    await dialogo().getByRole('button', { name: 'Cancelar incidente' }).click();
+    conferir(await visivel(dialogo().getByText(/Incidente reaberto só o coordenador/)), `${v}: cancelar o reaberto é recusado ao agente`);
+    conferir(atd.registro('INC0004514').estado !== 'cancelado', `${v}: o reaberto continua`);
   });
   void JOANA;
 }

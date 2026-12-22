@@ -32,6 +32,25 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de re
 - `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
 - `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
 
+## [0.26.0] - 2026-12-22
+
+### Adicionado
+
+Resto das telas do incidente, leva A1 (`specs/0024-resto-das-telas-do-incidente.md`, com o G1 em `docs/09-seguranca/revisao-spec-0024.md`).
+
+- **Vínculos no console.** A aba do incidente mostra o sentido de cada vínculo, cria vínculo pelo número (relacionado, pai, causado por, duplicado) e desfaz os que saem deste registro.
+- **Duplicado.** "Marcar como duplicado" (no "Mais ações" e no destino "Fechado" do "Mover para") vincula, fecha, cancela as tarefas abertas e avisa o solicitante numa só gravação.
+- **Reincidente.** O cabeçalho mostra o selo quando o incidente já foi reaberto duas vezes.
+- **Fechamento automático.** O incidente resolvido cujo prazo de confirmação venceu é fechado pela etapa `fechamento` do tique.
+
+### Segurança
+
+- O banco passa a recusar pela sessão o que antes só o app recusava: fechar incidente aberto sem vínculo de duplicado, resolver sem código, solução, grupo, categoria ou com tarefas abertas, confirmar a solução por outra pessoa, mexer no prazo de confirmação, mudar prioridade fora da matriz, declarar incidente grave e cancelar incidente já reaberto sem ser o coordenador.
+
+### Migrações
+
+- `20261229100000` a `20261229100400`: guardas de vínculo, duplicado, resolução, prioridade e cancelamento; RPCs `marcar_duplicado` e `desfazer_vinculo`; cópia da solução aos duplicados; fechamento automático dos resolvidos sem resposta. A coluna `tarefas.piso_de_prioridade` é preenchida para os incidentes já acima da matriz, e a `versao` deles soma 1. No primeiro tique depois do deploy, os resolvidos com o prazo vencido fecham.
+
 ## [0.25.0] - 2026-12-22
 
 ### Adicionado
