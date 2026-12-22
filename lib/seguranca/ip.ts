@@ -53,10 +53,11 @@ export function ipDoCliente(cabecalhos: LeitorDeCabecalhos): string | null {
  * @returns A chave; texto que não é IP volta como veio, em minúsculas.
  */
 export function chaveDoIp(ip: string): string {
-  const semZona = ip.trim().split('%')[0] ?? '';
+  const semZona = ip.trim().split('%')[0]!;
   if (isIP(semZona) === 4) return semZona;
   if (isIP(semZona) !== 6) return semZona.toLowerCase();
   const grupos = gruposDoIpv6(semZona.toLowerCase());
+  /* v8 ignore next -- defesa: um IPv6 que passou no isIP sempre tem oito grupos */
   if (!grupos) return semZona.toLowerCase();
   // ::ffff:a.b.c.d (IPv4 mapeado): o IPv4.
   if (grupos.slice(0, 5).every((g) => g === 0) && grupos[5] === 0xffff) {
@@ -80,5 +81,6 @@ function gruposDoIpv6(ip: string): number[] | null {
   const fim = parte(cauda);
   const zeros = cauda === undefined ? 0 : 8 - inicio.length - fim.length;
   const grupos = [...inicio, ...Array<number>(Math.max(zeros, 0)).fill(0), ...fim];
+  /* v8 ignore next -- defesa: a entrada já passou no isIP */
   return grupos.length === 8 && grupos.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? grupos : null;
 }

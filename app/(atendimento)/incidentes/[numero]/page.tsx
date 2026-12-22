@@ -243,7 +243,7 @@ export default async function Incidente({ params, searchParams }: Props) {
           ) : (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
               <h2 id="titulo-aba" className="t-titulo-4">SLA</h2>
-              <AbaDoSla tela={lido} agora={agora} vazio="Os prazos de resposta e de resolução aparecem aqui quando uma definição de SLA vale para o incidente." />
+              <AbaDoSla tela={lido} agora={agora} termo="incidente" />
             </section>
           )}
         </div>

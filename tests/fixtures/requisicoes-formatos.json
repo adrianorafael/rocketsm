@@ -1,0 +1,166 @@
+{
+  "_origem": "Respostas reais do ensaio (qa/banco/requisicoes-atendimento.sql, ARA07, ARA08 e ARA10), entrega B da spec 0028. Lidas pelo teste dos esquemas.",
+  "ritm_de_quem_atende": {
+    "id": 523,
+    "item": {
+      "nome": "Acesso ao ERP",
+      "quantidade": 1
+    },
+    "pode": {
+      "nota": true,
+      "assumir": true,
+      "atender": true,
+      "cancelar": true,
+      "concluir": false
+    },
+    "numero": "RITM0000072",
+    "versao": 1,
+    "tarefas": [
+      {
+        "etapa": 1,
+        "estado": "aberta",
+        "numero": "SCTASK0000032",
+        "titulo": "ARA ETAPA s1",
+        "aguarda": null,
+        "completa": true,
+        "prazo_em": null,
+        "grupo_nome": "ARA tarefa",
+        "responsavel_nome": null
+      },
+      {
+        "etapa": 2,
+        "estado": "pendente",
+        "numero": "SCTASK0000033",
+        "titulo": "ARA ETAPA s2",
+        "aguarda": "SCTASK0000032",
+        "completa": true,
+        "prazo_em": null,
+        "grupo_nome": "ARA terceiro",
+        "responsavel_nome": null
+      }
+    ],
+    "respostas": [
+      {
+        "tipo": "texto",
+        "valor": "Fiscal",
+        "rotulo": "Modulo ARA"
+      }
+    ],
+    "aprovacoes": [
+      {
+        "canal": null,
+        "nivel": 1,
+        "estado": "pendente",
+        "numero": "APR0000098",
+        "aprovador": "Pessoa ARA 01",
+        "decidido_em": null,
+        "delegado_de": null
+      }
+    ],
+    "requisicao": {
+      "numero": "REQ0000060",
+      "criado_em": "2026-12-22T07:10:49.077164+00:00"
+    },
+    "solicitante": "Pessoa ARA 05",
+    "beneficiario": "Pessoa ARA 05",
+    "itens_irmaos": [
+      {
+        "estado": "aberto",
+        "numero": "RITM0000073",
+        "titulo": "ARA ITEM r2"
+      },
+      {
+        "estado": "aberto",
+        "numero": "RITM0000075",
+        "titulo": "ARA ITEM r4"
+      }
+    ]
+  },
+  "ritm_de_quem_so_tem_a_sctask": {
+    "id": 523,
+    "item": {
+      "nome": "Acesso ao ERP",
+      "quantidade": 1
+    },
+    "pode": {
+      "nota": true,
+      "assumir": false,
+      "atender": false,
+      "cancelar": false,
+      "concluir": false
+    },
+    "numero": "RITM0000072",
+    "versao": 1,
+    "tarefas": [
+      {
+        "etapa": 1,
+        "estado": "aberta",
+        "numero": "SCTASK0000032",
+        "titulo": "ARA ETAPA s1",
+        "aguarda": null,
+        "completa": true,
+        "prazo_em": null,
+        "grupo_nome": "ARA tarefa",
+        "responsavel_nome": null
+      },
+      {
+        "etapa": 2,
+        "estado": "pendente",
+        "numero": "SCTASK0000033",
+        "titulo": "ARA ETAPA s2",
+        "aguarda": "SCTASK0000032",
+        "completa": false,
+        "grupo_nome": "ARA terceiro"
+      }
+    ],
+    "respostas": [
+      {
+        "tipo": "texto",
+        "valor": "Fiscal",
+        "rotulo": "Modulo ARA"
+      }
+    ],
+    "aprovacoes": [
+      {
+        "canal": null,
+        "nivel": 1,
+        "estado": "pendente",
+        "numero": "APR0000098",
+        "aprovador": "Pessoa ARA 01",
+        "decidido_em": null,
+        "delegado_de": null
+      }
+    ],
+    "requisicao": {
+      "numero": "REQ0000060",
+      "criado_em": "2026-12-22T07:10:49.077164+00:00"
+    },
+    "solicitante": "Pessoa ARA 05",
+    "beneficiario": "Pessoa ARA 05",
+    "itens_irmaos": []
+  },
+  "previa": {
+    "itens": [
+      {
+        "estado": "aberto",
+        "numero": "RITM0000072",
+        "versao": 1,
+        "beneficiario": "Pessoa ARA 05"
+      },
+      {
+        "estado": "aberto",
+        "numero": "RITM0000075",
+        "versao": 1,
+        "beneficiario": "Pessoa ARA 05"
+      }
+    ],
+    "requisicao": "REQ0000060"
+  },
+  "cancelado": {
+    "cancelados": [
+      "RITM0000072",
+      "RITM0000075"
+    ],
+    "requisicao": "REQ0000060"
+  }
+}

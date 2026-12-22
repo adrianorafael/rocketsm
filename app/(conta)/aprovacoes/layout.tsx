@@ -1,11 +1,20 @@
-/** Moldura da central de aprovações (spec 0028): a do portal de entrada (ver `_sessao.ts`). */
+/** Moldura da central de aprovações (spec 0028): a do console para quem atende, a do portal para os demais (`_sessao.ts`). */
 import type { ReactNode } from 'react';
+import { MolduraDoAtendimento } from '@/components/atendimento/moldura';
 import { CabecalhoPortal, RodapePortal } from '@/components/portal/cabecalho-portal';
 import { FocoNoTitulo } from '@/components/portal/foco-no-titulo';
+import { ContagemDoGrupo } from '../../(atendimento)/_contagem';
 import { sessaoDasAprovacoes } from './_sessao';
 
 export default async function LayoutDasAprovacoes({ children }: { children: ReactNode }) {
-  const { moldura } = await sessaoDasAprovacoes();
+  const { moldura, console: doConsole } = await sessaoDasAprovacoes();
+  if (doConsole) {
+    return (
+      <MolduraDoAtendimento nomePessoa={doConsole.nomePessoa} portal={doConsole.portal} administrador={doConsole.administrador} contagemDoGrupo={<ContagemDoGrupo />}>
+        {children}
+      </MolduraDoAtendimento>
+    );
+  }
   return (
     <div className="min-h-screen flex flex-col">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>

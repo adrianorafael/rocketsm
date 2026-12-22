@@ -24,7 +24,7 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
-  assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
@@ -680,6 +680,7 @@ export async function subirSupabaseFalso(porta) {
       mudarPorOutraSessao: (numero, campos) => mudarPorOutraSessao(estado.atd, numero, campos),
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
+      mudarItemDoPedido: (numero) => mudarItemDoPedido(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
     },
     // Spec 0026: o que o e2e das mudanças lê e força.

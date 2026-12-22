@@ -41,6 +41,53 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
 
+## [0.27.0] - 2026-12-22
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de requisição no console.
+
+- **Detalhe do RITM (TELA-105).** `/requisicoes/RITMnnnnnnn` deixa de ser "em construção": abas Detalhes (beneficiário, solicitante, respostas do formulário, andamento das tarefas e os outros itens que a pessoa vê), Tarefas, Aprovações, Atividade e SLA, com Assumir, Concluir item, Não concluído, Colocar em espera, Retomar, Atribuir e Cancelar pedido, só quando o servidor permite. Quem não atende o item recebe 404.
+- **Cancelar o pedido (TELA-130).** O agente cancela, de uma vez, os itens do pedido que atende, com motivo e resposta ao solicitante (nota pública em cada item). Os itens de outros grupos continuam e recebem o registro do pedido de cancelamento. Se os itens mudaram com o diálogo aberto, nada muda e a lista recarrega.
+- **Central de aprovações no console.** Quem atende vê `/aprovacoes` na moldura do console, e o indicador "Aprovações pendentes" do atendimento leva a ela.
+
+### Segurança
+
+- Cancelar um item (ou o pedido) ao mesmo tempo em que a aprovação é decidida deixa de fazer deadlock: o cancelamento do item trava o pedido antes do item, e a decisão pelo chat, o pedido e o registro antes da aprovação (R0231-07, `20261231100360` e `20261231100370`). Se o cruzamento ainda ocorrer, o portal pede para tentar de novo em vez do erro genérico.
+- A conta desativada, o alcance do cursor e da aba "Decididas" e o envolvimento na lista de pendentes passam a ser conferidos pelo ensaio (R0231-06); o comportamento não muda.
+- Na desativação de quem aprova, a aprovação de um registro sensível deixa de ser repassada à pessoa delegada: vale o substituto, o gestor de mudanças ou o aviso de falta de substituto (PEND-555, `20261231100350`).
+
+### Migrações
+
+- `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
+- `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
+- `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
+
+### Alterado (testes)
+
+- Os pisos de cobertura passam a ser por grupo: o resto de `lib/` com 90/87/85/90, `scripts/` e `proxy.ts` com 82/87/68/80; as telas saem do piso (o e2e da área as prova). O piso único da 0.26.2 caía a cada leva de telas.
+
+## [0.26.2] - 2026-12-22
+
+Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.
+
+### Corrigido
+
+- Busca do portal: depois de uma falha do banco, "Tentar de novo" podia deixar o erro 419 do React no console (PEND-435 e PEND-554). A falha agora é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.busca_falhou`.
+
+### Alterado
+
+- A regressão do banco roda em paralelo (`PARALELO`) e aceita recorte (`PROVAS`, `PROVAS_DESDE`); não para mais na primeira prova que falha.
+- O e2e usa portas livres a cada execução.
+- `test:cobertura` passa a medir o projeto todo, com 100% no domínio e nos módulos de segurança e piso no resto.
+- Comandos novos: `teste:entrega` e `teste:ponto-de-controle`.
+- O lint ignora `.claude/` e `.e2e-capturas/` (cópias de trabalho e capturas locais).
+
+### Verificação
+
+- Ponto de controle sobre a 0.26.1 com esta entrega: e2e completo 4428 verificações sem falha (664 s); regressão completa 186 de 186 provas com 4 processos (2042 s); ensaio 2857 de 2857; 2148 testes unitários.
+
+
 ## [0.26.1] - 2026-12-22
 
 ### Correções

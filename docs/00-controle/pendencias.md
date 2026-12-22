@@ -330,8 +330,9 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-432 | R0220-03: o "Cancelar" do relato não apagava o rascunho | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
 | PEND-433 | R0220-04: `comParametros` omitia todo parâmetro igual a 1 | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
 | PEND-434 | `npm run test:cobertura` falha no limite global de 100% de linhas (98,1%) por módulos antigos | Correção da 0.23.1 | Média | Release |
-| PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Média | Release |
+| PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Fechada em 2026-12-22 pela 0.26.2 (a busca desenha a falha sem lançá-la; 0 erros em 120 tentativas) | Squad |
 | PEND-436 | ATD10a (tempo da fila do console) oscila com a máquina carregada; tornar a asserção menos sensível (em curso com a spec 0026) | Integração da spec 0026 | Baixa | Nada |
+| PEND-437 | `app/(consulta)/artigos/(lista)/page.tsx` lança a falha do banco durante o streaming, o mesmo padrão que causava o React #419 da busca (PEND-435) | Entrega de testes da 0.26.2 | Baixa | Nada |
 | PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-01 (aba Detalhes)); reconferência R19 pendente | Squad |
 | PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-02); reconferência R19 pendente | Squad |
 | PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-03); reconferência R19 pendente | Squad |
@@ -365,8 +366,9 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-551 | Acesso ao registro do titular cuja aprovação foi repassada ou cancelada (RN-403) | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-552 | Aviso aos grupos das SCTASK canceladas (RN-120): nenhum caminho avisa | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-553 | `contar_minhas_aprovacoes` roda em toda página do portal e cresce com o histórico da pessoa | Spec 0028 (0.24.0) | Média | Release para bases grandes |
-| PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Baixa | Nada |
-| PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Alta | Entrega B da spec 0028 |
+| PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Fechada em 2026-12-22 pela 0.26.2 (a busca desenha a falha sem lançá-la; 0 erros em 120 tentativas) | Squad |
+| PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Fechada em 2026-12-22 pela 0.27.0 (migração 20261231100350) | Squad |
+| PEND-556 | `cancelar_registro` e `mudar_estado_registro` num RITM ainda travam o item antes do pedido, ordem inversa da usada pelo cancelamento do pedido e pela decisão (R0231-07); conferir se cruzam e alinhar a ordem | Entrega B da spec 0028 (0.27.0) | Média | Release |
 | PEND-560 | Imagem no corpo do artigo (RF-280): anexo de artigo, origem permitida pela CSP e varredura do arquivo. | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-561 | Autor sem nível no grupo da categoria e fila de revisão pedida: avisar e listar (além do filtro da lista). | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-562 | `perfis_select` entrega telefone a qualquer atendente pela Data API, contra o espírito da RN-764. | Spec 0029 (0.25.0) | Média | Nada |
