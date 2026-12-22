@@ -31,8 +31,19 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   naoDisponivel: 'Não disponível',
   /** Divergência 15 (P-354). */
   notaDoEmRisco: 'Atualizado a cada passada do agendador; pode levar alguns minutos para aparecer.',
-  /** G0023-14 (d). */
-  fechadoComoDuplicado: 'Para fechar como duplicado, vincule o original (próxima versão).',
+  /** Spec 0024, leva A1 (RF-IN01 a RF-IN09). */
+  originalNaoEncontrado: 'Não encontramos um incidente com esse número.',
+  duplicadoRecusado: 'O banco recusou: o original precisa estar aberto ou resolvido, sem cadeia de duplicados, e este incidente precisa estar aberto.',
+  duplicadoSemPermissao: 'Incidente reaberto só o coordenador do grupo fecha como duplicado. Nada mudou.',
+  duplicadoFechado: (numero: string, original: string, tarefas: number) =>
+    `${numero} foi fechado como duplicado de ${original}.${tarefas === 0 ? '' : ` ${tarefas} tarefa(s) cancelada(s).`}`,
+  cancelarReaberto: 'Incidente reaberto só o coordenador do grupo ou o administrador cancela. Nada mudou.',
+  vinculoNaoEncontrado: 'O vínculo não existe mais. Atualize a página.',
+  vinculoNaoSeDesfaz: 'Este vínculo não se desfaz: o duplicado já foi fechado, ou o incidente grave precisa manter o problema.',
+  vinculoCriado: (numero: string) => `Vínculo com ${numero} criado.`,
+  vinculoDesfeito: 'Vínculo desfeito.',
+  destinoNaoEncontrado: 'Não encontramos um registro com esse número.',
+  tenteDeNovo: 'Outra gravação estava em andamento. Tente de novo.',
   /** RF-Q13. */
   foraDoGrupo: 'Você não faz parte deste grupo.',
   /** RF-Q05. */
