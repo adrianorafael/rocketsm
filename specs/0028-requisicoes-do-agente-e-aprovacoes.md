@@ -420,6 +420,17 @@ Entrega A, implementada em 2026-12-22:
 7. **Sensível por delegação fora da central (PEND-549, fechada).** A migração `20261231100160` copia `public.minhas_aprovacoes` e `public.decidir_aprovacao_pelo_chat` com a mesma regra de `decidir_aprovacao`: a pessoa delegada não lista nem decide APR de registro sensível; o titular continua listando e decidindo, também pelo chat. O papel de integração não chama `minhas_aprovacoes` (só `authenticated` a executa) e o chat decide pelo id, então não precisa ler nada a mais. ARA02i a ARA02m, Prova 227.
 8. **PEND-553.** `contar_minhas_aprovacoes` roda em toda página do portal e avalia cada APR já decidida pela pessoa: o custo cresce com o histórico.
 
+Entrega B, implementada em 2026-12-22 (além da emenda abaixo):
+
+1. **Concluir item.** O botão só aparece sem nenhuma SCTASK aberta: a spec 0004 recusa a conclusão com qualquer filha aberta, obrigatória ou não (RF-RA16 dizia "obrigatória").
+2. **Não concluído.** O motivo (mínimo de 10 caracteres) vai como resposta ao solicitante (nota pública), na mesma transação.
+3. **Sem link na aba Aprovações.** O número da APR é texto: `/aprovacoes/[numero]` dá 404 a quem não aprova.
+4. **Carregando.** A TELA-105 não tem esqueleto de página (nada acima de quem responde 404); só a linha do tempo usa `Suspense`.
+5. **Falso do e2e.** As funções do RITM entram em `tests/e2e/atendimento-falso.mjs` e não num falso próprio; o fluxo roda com `E2E_SO_ATENDIMENTO=1`. Ações por sinal são provadas no unitário e no ensaio.
+6. **CT-RA10.** O e2e prova a moldura do console e o link do indicador; o membro do CAB sem papel (critério 4) continua provado pelo ensaio (ARA05).
+
+Verificação da entrega B: ver o CHANGELOG e o relatório da entrega.
+
 ## Emenda da entrega B (antes do código)
 
 1. **PEND-555 (decisão do PO, alta).** O repasse de uma aprovação de registro sensível na desativação de quem aprova pula a delegação, como a RN-030: vale o substituto de `privado.substituto_aprovacao`, o gestor de mudanças ou o aviso de falta de substituto. Migração `20261231100350`, que copia `privado.repassar_aprovacoes` da cópia vigente (20261217100500) com a mesma assinatura e as mesmas chaves. Prova 228 (remove só essa migração); a Prova 25, que remove a 20261217100500, passa a remover também a 350.

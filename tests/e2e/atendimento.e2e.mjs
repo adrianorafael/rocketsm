@@ -113,6 +113,8 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
   const itemSemAcesso = await pedir('/requisicoes/RITM0001312');
   const itemInexistente = await pedir('/requisicoes/RITM0009999');
   conferir(itemSemAcesso.status() === 404 && itemInexistente.status() === 404, `404 do RITM não atendido e do inexistente (${itemSemAcesso.status()} ${itemInexistente.status()})`);
+  const corpoDoItem = await (await pedir('/requisicoes/RITM0001311')).text();
+  conferir(!corpoDoItem.includes('RITM0001312') && !corpoDoItem.includes('Celular corporativo'), 'o item de outro grupo não vai no HTML nem no payload do RITM (CT-RA12)');
   const minusculo = await pedir('/requisicoes/ritm0001311');
   conferir(minusculo.status() === 308 && minusculo.headers().location === '/requisicoes/RITM0001311', `RITM em minúsculas dá 308 (${minusculo.status()})`);
   await rafa.contexto.close();

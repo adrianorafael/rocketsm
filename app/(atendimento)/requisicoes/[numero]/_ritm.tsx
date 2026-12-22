@@ -111,7 +111,7 @@ function Aprovacoes({ ritm }: { ritm: Ritm }) {
           {ritm.aprovacoes.map((a) => (
             <li key={a.numero} className="atd-bloco">
               <p className="flex flex-wrap items-center gap-3">
-                <Link className="atd-link t-mono-m" href={rota('aprovacao', { numero: a.numero })}>{a.numero}</Link>
+                <span className="t-mono-m">{a.numero}</span>
                 <span className="t-rotulo-p text-texto-secundario">Nível {a.nivel}</span>
                 <span>{a.aprovador ?? 'Pessoa não encontrada'}</span>
                 <EtiquetaEstado codigo={a.estado} />
