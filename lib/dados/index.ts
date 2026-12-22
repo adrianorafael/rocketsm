@@ -336,6 +336,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         portal.listarArtigosDoPortal(cliente, portalId, termo, categoriaId, limite, deslocamento),
       relatarProblema: (r: portal.RelatoAGravar, idCorrelacao: string) => portal.relatarProblema(cliente, r, idCorrelacao),
       lerIncidente: (numero: string) => portal.lerIncidenteDoSolicitante(cliente, numero),
+      lerFormatosDasNotas: (numero: string) => portal.lerFormatosDasNotas(cliente, numero),
       previaDoCancelamento: (requisicaoId: number) => portal.previaDoCancelamento(cliente, requisicaoId),
       modoDemonstracaoAtivo: () => portal.modoDemonstracaoAtivo(cliente),
       lerServicosAtivos: () => portal.lerServicosAtivos(cliente),
@@ -387,6 +388,16 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerRegistro: (numero: string) => atendimento.lerRegistro(cliente, numero),
       lerAtividade: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, antes: atendimento.CursorDaAtividade | null, limite: number) =>
         atendimento.lerAtividade(cliente, tarefaId, filtro, antes, limite),
+      lerLinhaCompleta: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, notasDasTarefas: boolean,
+        antes: atendimento.CursorDaAtividade | null, limite: number) =>
+        atendimento.lerLinhaCompleta(cliente, tarefaId, filtro, notasDasTarefas, antes, limite),
+      lerHistorico: (tarefaId: number, antes: number | null, limite: number) => atendimento.lerHistorico(cliente, tarefaId, antes, limite),
+      lerTarefaDeIncidente: (numero: string) => atendimento.lerTarefaDeIncidente(cliente, numero),
+      adicionarNotaFormatada: (tarefaId: number, corpo: string, privada: boolean, idCorrelacao: string) =>
+        atendimento.adicionarNotaFormatada(cliente, tarefaId, corpo, privada, idCorrelacao),
+      editarNota: (notaId: number, privada: boolean, corpo: string, idCorrelacao: string) =>
+        atendimento.editarNota(cliente, notaId, privada, corpo, idCorrelacao),
+      excluirNota: (notaId: number, privada: boolean, idCorrelacao: string) => atendimento.excluirNota(cliente, notaId, privada, idCorrelacao),
       assumir: (tarefaId: number, idCorrelacao: string) => atendimento.assumir(cliente, tarefaId, idCorrelacao),
       classificar: (c: atendimento.Classificacao, idCorrelacao: string) => atendimento.classificar(cliente, c, idCorrelacao),
       marcarDuplicado: (tarefaId: number, versao: number, originalNumero: string, idCorrelacao: string) =>
@@ -394,7 +405,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       desfazerVinculo: (vinculoId: number, idCorrelacao: string) => atendimento.desfazerVinculo(cliente, vinculoId, idCorrelacao),
       lerReaberturas: (tarefaId: number) => atendimento.lerReaberturas(cliente, tarefaId),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
-      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
+      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao' | 'tarefa_incidente') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
       // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.
       lerRitm: (numero: string) => atendimento.lerRitm(cliente, numero),
       lerPreviaDoCancelamento: (numero: string) => atendimento.lerPreviaDoCancelamento(cliente, numero),

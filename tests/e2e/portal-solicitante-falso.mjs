@@ -52,7 +52,7 @@ function incidente(id, numero, estado, extra = {}) {
     prazo: { situacao: 'em_curso', previsto_em: new Date(agora + 5 * HORA).toISOString(), aguardando_voce: false },
     notas: [
       { id: id * 10 + 1, autor: 'voce', nome: null, criado_em: new Date(agora - 25 * HORA).toISOString(), editada: false, corpo: 'A impressora mostra a luz laranja.' },
-      { id: id * 10 + 2, autor: 'atendimento', nome: 'Rafael Souza', criado_em: new Date(agora - 24 * HORA).toISOString(), editada: false, corpo: 'Vou conferir o driver ainda hoje.' },
+      { id: id * 10 + 2, autor: 'atendimento', nome: 'Rafael Souza', criado_em: new Date(agora - 24 * HORA).toISOString(), editada: false, corpo: 'Vou conferir o **driver** ainda hoje.', formatada: true },
       { id: id * 10 + 3, autor: 'participante', nome: null, criado_em: new Date(agora - 23 * HORA).toISOString(), editada: true, corpo: 'Aqui também não imprime.' },
     ],
     andamento: [
@@ -219,7 +219,18 @@ export function rpcsDoPortalSolicitante(geral, apoio) {
       if (!daCarla(sub, inc)) return null;
       const resto = { ...inc };
       delete resto.dono;
+      // O formato vem pela leitura própria, como no banco.
+      resto.notas = resto.notas.map((n) => {
+        const nota = { ...n };
+        delete nota.formatada;
+        return nota;
+      });
       return resto;
+    },
+    formatos_das_notas_do_incidente: ({ p_numero }, sub) => {
+      const inc = s().incidentes[p_numero];
+      if (!daCarla(sub, inc)) return null;
+      return { ids: inc.notas.filter((n) => n.formatada).map((n) => n.id) };
     },
     contexto_de_acao: ({ p_tarefa_id }, sub) => {
       const inc = incPorId(p_tarefa_id);

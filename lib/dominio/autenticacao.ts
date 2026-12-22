@@ -257,6 +257,12 @@ export const LIMITES = {
   sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
   /** Spec 0029 (RF-CO05): prévia do artigo, 20 por minuto por pessoa; falha fechada. */
   previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
+  /**
+   * Spec 0024 (P-503, PEND-511): 60 escritas por minuto por pessoa no console,
+   * somando nota (nova, editada e excluída), vínculo e duplicado; falha
+   * fechada. Vale para as Server Actions: pela Data API quem segura é a RLS.
+   */
+  escritaDoConsole: { prefixo: 'console_escrita', maximo: 60, janelaSegundos: 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------

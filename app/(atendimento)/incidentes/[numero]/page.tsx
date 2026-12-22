@@ -17,6 +17,7 @@ import {
 } from '@/components/atendimento/acoes-do-incidente';
 import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incidente';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
+import { AbaDoHistorico, cursorDoHistorico } from '@/components/atendimento/historico';
 import { LinhaDoTempo } from '@/components/atendimento/linha-do-tempo';
 import { hrefsDosTipos } from '@/components/atendimento/pagina-da-fila';
 import { SemLeituraInterna } from '@/components/atendimento/sem-leitura-interna';
@@ -46,9 +47,9 @@ import { registroDoAtendimento, sessaoDoAtendimento } from '../../_sessao';
 type Parametros = Record<string, string | string[] | undefined>;
 type Props = { params: Promise<{ numero: string }>; searchParams: Promise<Parametros> };
 
-const ABAS = ['detalhes', 'tarefas', 'atividade', 'vinculos', 'sla'] as const;
+const ABAS = ['detalhes', 'tarefas', 'atividade', 'vinculos', 'sla', 'historico'] as const;
 type Aba = (typeof ABAS)[number];
-const ROTULOS_DAS_ABAS: Record<Aba, string> = { detalhes: 'Detalhes', tarefas: 'Tarefas', atividade: 'Atividade', vinculos: 'Vínculos', sla: 'SLA' };
+const ROTULOS_DAS_ABAS: Record<Aba, string> = { detalhes: 'Detalhes', tarefas: 'Tarefas', atividade: 'Atividade', vinculos: 'Vínculos', sla: 'SLA', historico: 'Histórico' };
 const FILTROS: Record<FiltroDaAtividade, string> = { tudo: 'Tudo', notas: 'Só notas', mudancas: 'Só mudanças' };
 
 function umDe<T extends string>(valor: string | string[] | undefined, lista: readonly T[], padrao: T): T {
@@ -72,20 +73,26 @@ function data(iso: string | null): string {
   return iso ? (dataEHora(iso) ?? 'Não informado') : 'Não informado';
 }
 
-async function AbaDaAtividade({ contexto, t, filtro, base }: { contexto: ContextoDoAtendimento; t: RegistroDaTela['registro']; filtro: FiltroDaAtividade; base: string }) {
+function enderecoDaAtividade(base: string, filtro: FiltroDaAtividade, tarefas: boolean): string {
+  return `${base}?aba=atividade&filtro=${filtro}${tarefas ? '&tarefas=1' : ''}`;
+}
+
+async function AbaDaAtividade({ contexto, t, filtro, tarefas, base }: {
+  contexto: ContextoDoAtendimento; t: RegistroDaTela['registro']; filtro: FiltroDaAtividade; tarefas: boolean; base: string;
+}) {
   let pagina: Awaited<ReturnType<typeof lerLinhaDoTempo>> | null = null;
   try {
-    pagina = await lerLinhaDoTempo(contexto, t.id, filtro, null, true);
+    pagina = await lerLinhaDoTempo(contexto, t.id, filtro, null, true, { notasDasTarefas: tarefas });
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro('atendimento.atividade_falhou', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
   }
   if (pagina === null || !pagina.ok) {
-    return <EstadoVazio erro icone="circle-alert" titulo="A linha do tempo não carregou" texto={A.falhaDaLeitura} acao={<BotaoLink href={`${base}?aba=atividade&filtro=${filtro}`}>Tentar de novo</BotaoLink>} />;
+    return <EstadoVazio erro icone="circle-alert" titulo="A linha do tempo não carregou" texto={A.falhaDaLeitura} acao={<BotaoLink href={enderecoDaAtividade(base, filtro, tarefas)}>Tentar de novo</BotaoLink>} />;
   }
   return (
     <LinhaDoTempo
-      key={filtro} tarefaId={t.id} numero={t.numero} filtro={filtro} itensIniciais={pagina.valor.itens} cursorInicial={pagina.valor.cursor}
+      key={`${filtro}-${tarefas}`} tarefaId={t.id} numero={t.numero} filtro={filtro} notasDasTarefas={tarefas} itensIniciais={pagina.valor.itens} cursorInicial={pagina.valor.cursor}
       vazio="As notas e as mudanças do incidente aparecem aqui, da mais nova para a mais antiga."
     />
   );
@@ -121,6 +128,7 @@ export default async function Incidente({ params, searchParams }: Props) {
   const aba = umDe(parametros.aba, ABAS, 'atividade');
   const filtro = umDe(parametros.filtro, ['tudo', 'notas', 'mudancas'] as const, 'tudo');
   const agora = contexto.agora();
+  const notasDasTarefas = parametros.tarefas === '1';
 
   const [acao, referencias, reaberturas] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
@@ -145,7 +153,7 @@ export default async function Incidente({ params, searchParams }: Props) {
   const contagens: Partial<Record<Aba, number>> = { tarefas: t.filhas.length, vinculos: t.vinculos.length, sla: t.relogios.length };
 
   return (
-    <ProvedorDoIncidente dados={dados}>
+    <ProvedorDoIncidente dados={dados} destinoInicial={parametros.responder === '1' && !t.terminal ? 'publica' : 'privada'}>
       <Migalhas itens={[{ rotulo: 'Filas', href: rota('filas.do-meu-grupo') }, { rotulo: t.numero, mono: true }]} />
       <div className="atd-cabecalho">
         <div className="flex flex-col gap-2 min-w-0">
@@ -177,11 +185,16 @@ export default async function Incidente({ params, searchParams }: Props) {
               {t.pode_atender ? <EditorDeNota solicitante={t.solicitante_nome} emCopia={t.em_copia.length} /> : null}
               <nav className="atd-fichas" aria-label="Filtro da linha do tempo">
                 {(Object.keys(FILTROS) as FiltroDaAtividade[]).map((f) => (
-                  <Link key={f} className="atd-ficha" href={`${base}?aba=atividade&filtro=${f}`} aria-current={f === filtro ? 'page' : undefined}>{FILTROS[f]}</Link>
+                  <Link key={f} className="atd-ficha" href={enderecoDaAtividade(base, f, notasDasTarefas)} aria-current={f === filtro ? 'page' : undefined}>{FILTROS[f]}</Link>
                 ))}
+                {t.filhas.length > 0 ? (
+                  <Link className="atd-ficha" href={enderecoDaAtividade(base, filtro, !notasDasTarefas)} aria-current={notasDasTarefas ? 'true' : undefined}>
+                    Mostrar notas das tarefas
+                  </Link>
+                ) : null}
               </nav>
               <Suspense fallback={<Esqueleto cartoes={3} rotulo="Carregando a linha do tempo" cabecalho={<></>} />}>
-                <AbaDaAtividade contexto={contexto} t={t} filtro={filtro} base={base} />
+                <AbaDaAtividade contexto={contexto} t={t} filtro={filtro} tarefas={notasDasTarefas} base={base} />
               </Suspense>
             </section>
           ) : aba === 'detalhes' ? (
@@ -239,6 +252,13 @@ export default async function Incidente({ params, searchParams }: Props) {
                   ))}
                 </ul>
               )}
+            </section>
+          ) : aba === 'historico' ? (
+            <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
+              <h2 id="titulo-aba" className="t-titulo-4">Histórico</h2>
+              <Suspense key={String(parametros.antes ?? '')} fallback={<Esqueleto cartoes={3} rotulo="Carregando o histórico" cabecalho={<></>} />}>
+                <AbaDoHistorico contexto={contexto} tarefaId={t.id} antes={cursorDoHistorico(parametros.antes)} base={base} />
+              </Suspense>
             </section>
           ) : (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">

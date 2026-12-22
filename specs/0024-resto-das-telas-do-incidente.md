@@ -561,3 +561,63 @@ Testes da 0023 que falham de modo intermitente com a máquina carregada: `ATD10a
 
 Divergências na construção: os três desvios das fixtures de `qa/banco/registros.sql` (categoria passada em `registrar_incidente`, mudança causadora levada a `em_implementacao` pela fixture e a guarda de prioridade no `insert` só para quem atende). Ficam para a leva A2 o anexo, a nota rica e a tela da tarefa.
 
+### 16.6. Implementação da leva A2 (2026-12-22)
+
+Divergências da construção:
+
+| Ponto | Como ficou |
+| --- | --- |
+| Chave "minha" na linha do tempo (6.3) | Chama-se `alteravel` e já considera autor, janela e nota "Solução"; a nota vem também com `oculta_em` |
+| Histórico e tarefa | Os itens do Histórico levam `id` e `objeto`; a leitura da ITASK traz o pai e `pode_atender`, `pode_assumir` e `terminal` |
+| Barreira de saída | `recusar_nota_privada_na_saida` foi recriada e compara o corpo com e sem as marcas do perfil de nota |
+| Prova 282 | Não usada: a RLS já cobre, e ficou a verificação AIN15e |
+| Limite de taxa (seção 9, P-503, PEND-511) | `LIMITES.escritaDoConsole`: 60 por minuto por pessoa, somando nota (nova, editada, excluída), vínculo e duplicado; falha fechada. Desfazer vínculo fica de fora. O limite vale nas Server Actions: pela Data API quem segura são a RLS e as guardas |
+| Motivo de cancelamento da ITASK (PEND-512) | Migração 20261229100700 com "Não é mais necessária", "Aberto em duplicidade" e "Outro" (exige texto), valores a confirmar pelo dono do produto |
+| Anexo | Fora (PEND-500) |
+| Telas de mudança (spec 0026, integradas depois) | A nota formatada vale também na TELA-108, que usa o mesmo editor e a mesma linha do tempo |
+
+Pendências propostas:
+
+| Id | Pendência |
+| --- | --- |
+| PEND-513 | A central de aprovações mostra o texto da nota pública sem converter: nota formatada em RITM aparece com as marcas. Os avisos por e-mail também levam o texto cru |
+| PEND-514 | Reabrir ITASK concluída pela tela (coordenador) |
+
+Verificação:
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm run teste:entrega` | sem erro de lint nem de tipos; 2322 testes em 120 arquivos; ensaio com 479 ataques e 3078 verificações, nenhuma falha |
+| `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"` | 24 de 24 passaram (1078 s) |
+| `E2E_SO_ATENDIMENTO=1` | 773 verificações, nenhuma falha |
+| `E2E_SO_PORTAL_0025=1` | 798 verificações, nenhuma falha |
+| `E2E_SO_MUDANCAS=1` | 453 verificações, nenhuma falha (o editor de nota e a linha do tempo são usados pela tela da mudança) |
+| `npm run scan` | segredos, SQL e linguagem limpos |
+
+Não rodaram, por regra do ponto de controle: o e2e completo e a regressão completa.
+
+### 16.7. Texto proposto para a ADR 0047 (formatação de nota)
+
+Para `docs/00-controle/registro-de-decisoes/0047-nota-com-markdown-restrito.md`, que só a integração cria.
+
+**Status:** Proposta. **Data:** 2026-12-22. **Relacionada a:** ADR 0035, spec 0024 (RF-IN12 a 15, condições C10 a C15).
+
+**Contexto.** A nota era texto puro. Quem atende precisa de negrito, listas, link e código (RF-182, RN-360), sem abrir caminho para HTML de terceiros, sem editor novo no navegador (a CSP proíbe estilo em linha e `eval`) e sem mudar o que o código anterior grava e lê (R10).
+
+**Decisão.**
+
+1. O corpo continua texto, em Markdown restrito. Uma coluna `formato` (`texto` por padrão, `markdown_nota`) diz como ler.
+2. O HTML sai só na leitura, por `renderizarNota`, com o mesmo escape e a mesma regra de link do artigo. Título, imagem, citação, tabela e HTML saem como texto.
+3. A sessão não muda o formato pela Data API; editar e excluir são RPCs que conferem autor e janela.
+4. A barreira de saída de nota privada compara também o texto sem as marcas.
+
+**Alternativas recusadas.** Gravar HTML saneado (o saneamento vira parte da segurança de todo leitor e do histórico); editor visual de terceiros (dependência, estilo em linha e superfície maior); formatar também as notas antigas (mudaria o que já foi escrito).
+
+**Consequências.** Todo lugar que mostra nota precisa saber o formato; onde não sabe, aparecem as marcas (PEND-513). Marca nova exige mudar o renderizador e `privado.sem_marcas_de_nota` juntos.
+
+### 16.8. Texto proposto para `docs/00-controle`
+
+- `pendencias.md`: PEND-511 (limite nas escritas novas do console) e PEND-512 (motivos de cancelamento da ITASK) como resolvidas na leva A2; PEND-513 e PEND-514 abertas, com o texto da seção 16.6. PEND-366 e PEND-384 (spec 0023) resolvidas.
+- `matriz-de-rastreabilidade.md`: RF-IN10 a 16 implementados (verificações AIN11 a AIN17; e2e do atendimento); RF-185 fora (PEND-500).
+- `registro-de-decisoes/README.md`: linha da ADR 0047, proposta.
+

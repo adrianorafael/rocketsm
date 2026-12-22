@@ -208,7 +208,7 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
         tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false, duplicado_de_id: null,
       };
     },
-    ler_atividade_do_registro: (p, sub) => (achar(p.p_tarefa_id) ? { itens: [], cursor: null } : rpcsAnteriores.ler_atividade_do_registro(p, sub)),
+    ler_linha_do_tempo: (p, sub) => (achar(p.p_tarefa_id) ? { itens: [], cursor: null } : rpcsAnteriores.ler_linha_do_tempo(p, sub)),
     conferir_janela_de_mudanca: ({ p_servicos, p_inicio, p_fim, p_mudanca_id }, sub) => {
       const e = doEstado();
       e.chamadas.push('conferir_janela_de_mudanca');

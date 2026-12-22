@@ -272,3 +272,85 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
   }
   return saida.join('\n') as HtmlSeguro;
 }
+
+// Perfil da nota (spec 0024): negrito, itálico, lista com `-` e com número,
+// link, código na linha e bloco de código. Título, imagem, tabela, citação e
+// linha horizontal saem como texto. Os limites do rótulo e do endereço
+// mantêm a varredura linear também com entrada hostil.
+const LINK_DA_NOTA = /\[([^[\]\n]{1,300})\]\(([^()\s]{1,2000})\)/y;
+const ITEM_DA_NOTA = /^- +(.*)$/;
+
+function linhaDaNota(texto: string, comLink: boolean): string {
+  const pedacos: string[] = [];
+  const guardar = (html: string) => `${MARCA}${pedacos.push(html) - 1}${MARCA}`;
+  const t = texto.replaceAll(MARCA, '');
+  let marcado = '';
+  let copiado = 0;
+  const trocar = (inicio: number, fim: number, html: string) => {
+    marcado += escaparHtml(t.slice(copiado, inicio)) + guardar(html);
+    copiado = fim;
+  };
+  for (let i = 0; i < t.length; i += 1) {
+    if (t[i] === '`') {
+      const fim = t.indexOf('`', i + 1);
+      if (fim > i + 1) {
+        trocar(i, fim + 1, `<code>${escaparHtml(t.slice(i + 1, fim))}</code>`);
+        i = fim;
+      }
+    } else if (comLink && t[i] === '[' && t[i - 1] !== '!') {
+      LINK_DA_NOTA.lastIndex = i;
+      const m = LINK_DA_NOTA.exec(t);
+      if (m === null) continue;
+      const rotulo = linhaDaNota(m[1] as string, false);
+      const segura = urlSegura(m[2] as string, false);
+      const rel = segura?.startsWith('/') ? '' : ' rel="noopener noreferrer nofollow"';
+      trocar(i, i + m[0].length, segura === null ? rotulo : `<a href="${escaparHtml(segura)}"${rel}>${rotulo}</a>`);
+      i += m[0].length - 1;
+    }
+  }
+  marcado += escaparHtml(t.slice(copiado));
+  return enfatizar(marcado).replace(new RegExp(`${MARCA}(\\d+)${MARCA}`, 'g'), (_, n: string) => pedacos[Number(n)] as string);
+}
+
+/**
+ * Markdown da nota para HTML seguro, com o mesmo escape e a mesma regra de
+ * link do artigo (spec 0024, perfil de nota).
+ */
+export function renderizarNota(markdown: string | null | undefined): HtmlSeguro {
+  const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const saida: string[] = [];
+  let i = 0;
+  const atual = () => linhas[i] ?? '';
+  const restam = () => i < linhas.length;
+  const lista = (etiqueta: 'ul' | 'ol', teste: RegExp) => {
+    const itens: string[] = [];
+    for (let m = teste.exec(atual()); restam() && m !== null; m = teste.exec(atual())) {
+      itens.push(`<li>${linhaDaNota(m[1] as string, true)}</li>`);
+      i += 1;
+    }
+    saida.push(`<${etiqueta}>${itens.join('')}</${etiqueta}>`);
+  };
+  const iniciaOutroBloco = (l: string) => CERCA.test(l) || ITEM_DA_NOTA.test(l) || ITEM_COM_ORDEM.test(l);
+  while (restam()) {
+    const texto = atual();
+    if (texto.trim() === '') {
+      i += 1;
+    } else if (CERCA.test(texto)) {
+      const codigo: string[] = [];
+      i += 1;
+      while (restam() && !CERCA.test(atual())) codigo.push(linhas[i++] as string);
+      i += 1;
+      saida.push(`<pre><code>${escaparHtml(codigo.join('\n'))}</code></pre>`);
+    } else if (ITEM_DA_NOTA.test(texto)) {
+      lista('ul', ITEM_DA_NOTA);
+    } else if (ITEM_COM_ORDEM.test(texto)) {
+      lista('ol', ITEM_COM_ORDEM);
+    } else {
+      const paragrafo: string[] = [texto];
+      i += 1;
+      while (restam() && atual().trim() !== '' && !iniciaOutroBloco(atual())) paragrafo.push(linhas[i++] as string);
+      saida.push(`<p>${paragrafo.map((l) => linhaDaNota(l, true)).join('<br>')}</p>`);
+    }
+  }
+  return saida.join('\n') as HtmlSeguro;
+}

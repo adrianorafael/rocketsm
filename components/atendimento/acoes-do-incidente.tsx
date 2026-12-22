@@ -32,6 +32,8 @@ import { Icone } from '@/components/ui/icone';
 
 /** O que o servidor decidiu sobre o registro, pronto para a tela. */
 export type DadosDasAcoes = {
+  /** A tela é de uma ITASK: sem pergunta ao solicitante e sem duplicado (spec 0024, RF-IN16). */
+  tarefaDeIncidente?: boolean;
   id: number;
   numero: string;
   versao: number;
@@ -44,7 +46,7 @@ export type DadosDasAcoes = {
   destinos: DestinoDoMover[];
   principal: 'assumir' | 'resolver' | null;
   /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
-  termo?: 'incidente' | 'item';
+  termo?: 'incidente' | 'item' | 'tarefa';
   podeCancelar: boolean;
   aceitaTarefa: boolean;
   referencias: ReferenciasDoIncidente;
@@ -91,10 +93,10 @@ function mensagemDe(r: EstadoDoAtendimento): Mensagem {
   return { tom: 'critico', texto: r.mensagem };
 }
 
-export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes; children: ReactNode }) {
+export function ProvedorDoIncidente({ dados, destinoInicial = 'privada', children }: { dados: DadosDasAcoes; destinoInicial?: Destino; children: ReactNode }) {
   const [dialogo, setDialogo] = useState<DialogoAberto>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
-  const [destino, setDestino] = useState<Destino>('privada');
+  const [destino, setDestino] = useState<Destino>(destinoInicial);
   const [rascunhos, setRascunhos] = useState<Record<Destino, string>>({ privada: '', publica: '' });
   const valor: ValorDoContexto = {
     dados,
@@ -120,6 +122,8 @@ export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes;
       <DialogoDeNovaTarefa aberto={dialogo === 'nova_tarefa'} aoFechar={fechar} />
       <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
+      <DialogoDeConclusao aberto={dialogo === 'concluir'} para="concluida" aoFechar={fechar} />
+      <DialogoDeConclusao aberto={dialogo === 'nao_concluir'} para="nao_concluida" aoFechar={fechar} />
       </ContextoDoEditor.Provider>
     </Contexto.Provider>
   );
@@ -226,15 +230,15 @@ export function AcoesDoCabecalho() {
           ))}
         </MenuSimples>
       ) : null}
-      {dados.podeCancelar || estaAberto(dados.estado) ? (
+      {dados.podeCancelar || (!dados.tarefaDeIncidente && estaAberto(dados.estado)) ? (
         <MenuSimples rotulo="Mais ações" icone="ellipsis">
           {(fechar) => (
             <>
-              {estaAberto(dados.estado) ? (
+              {!dados.tarefaDeIncidente && estaAberto(dados.estado) ? (
                 <button type="button" role="menuitem" onClick={() => { fechar(); abrir('duplicado'); }}>Marcar como duplicado</button>
               ) : null}
               {dados.podeCancelar ? (
-                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>Cancelar incidente</button>
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>{`Cancelar ${dados.termo ?? 'incidente'}`}</button>
               ) : null}
             </>
           )}
@@ -344,15 +348,48 @@ function DialogoDeEspera({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           </div>
         ) : null}
         {motivo ? (
-          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto o ${dados.termo ?? 'incidente'} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
+          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto ${dados.termo === 'tarefa' ? 'a tarefa' : `o ${dados.termo ?? 'incidente'}`} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
         ) : null}
-        <div className="campo">
-          <label className="campo-rotulo" htmlFor={`${id}-pergunta`}>Pergunta ao solicitante (opcional)</label>
-          <textarea id={`${id}-pergunta`} name="pergunta" className="controle" aria-describedby={`${id}-pergunta-ajuda`} />
-          <p className="ajuda" id={`${id}-pergunta-ajuda`}>Sai como resposta ao solicitante, depois da espera gravada.</p>
-          <ErroDoCampo id={`${id}-pergunta-erro`} texto={campos.pergunta} />
-        </div>
+        {dados.tarefaDeIncidente ? null : (
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-pergunta`}>Pergunta ao solicitante (opcional)</label>
+            <textarea id={`${id}-pergunta`} name="pergunta" className="controle" aria-describedby={`${id}-pergunta-ajuda`} />
+            <p className="ajuda" id={`${id}-pergunta-ajuda`}>Sai como resposta ao solicitante, depois da espera gravada.</p>
+            <ErroDoCampo id={`${id}-pergunta-erro`} texto={campos.pergunta} />
+          </div>
+        )}
         <Rodape pendente={pendente} rotulo="Colocar em espera" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+/** Concluir a tarefa (ou dá-la por não concluída) com o que foi feito (RN-160). */
+function DialogoDeConclusao({ aberto, para, aoFechar }: { aberto: boolean; para: 'concluida' | 'nao_concluida'; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const titulo = para === 'concluida' ? 'Concluir' : 'Marcar como não concluída';
+  return (
+    <Dialogo aberto={aberto} titulo={`${titulo}: ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, moverNoConsole, (fd) => {
+          fd.set('tarefaId', String(dados.id));
+          fd.set('numero', dados.numero);
+          fd.set('versao', String(dados.versao));
+          fd.set('para', para);
+          fd.set('notaPublica', 'false');
+        })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-nota`}>{para === 'concluida' ? 'O que foi feito' : 'Por que não foi concluída'}</label>
+          <textarea id={`${id}-nota`} name="nota" className="controle" aria-invalid={campos.nota ? true : undefined} aria-describedby={`${id}-nota-ajuda ${id}-nota-erro`} />
+          <p className="ajuda" id={`${id}-nota-ajuda`}>Vai como nota privada da tarefa.</p>
+          <ErroDoCampo id={`${id}-nota-erro`} texto={campos.nota} />
+        </div>
+        <Rodape pendente={pendente} rotulo={titulo} aoFechar={aoFechar} />
       </form>
     </Dialogo>
   );
@@ -431,7 +468,9 @@ function DialogoDeCancelar({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
         onSubmit={(e) => submeter(e, cancelarNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
       >
         {erro ? <Faixa tom="critico" viva={false}>{`${erro} Nada foi alterado.`}</Faixa> : null}
-        <Faixa tom="informacao" viva={false}>O solicitante recebe o motivo, e o relógio do SLA para.</Faixa>
+        <Faixa tom="informacao" viva={false}>
+          {dados.termo === 'tarefa' ? 'O motivo fica registrado na tarefa.' : 'O solicitante recebe o motivo, e o relógio do SLA para.'}
+        </Faixa>
         <div className="campo">
           <label className="campo-rotulo" htmlFor={`${id}-motivo`}>Motivo do cancelamento</label>
           <select
@@ -449,7 +488,7 @@ function DialogoDeCancelar({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
           <p className="ajuda" id={`${id}-obs-ajuda`}>Até 1.000 caracteres.</p>
           <ErroDoCampo id={`${id}-obs-erro`} texto={campos.observacao} />
         </div>
-        <Rodape pendente={pendente} rotulo="Cancelar incidente" aoFechar={aoFechar} critico />
+        <Rodape pendente={pendente} rotulo={`Cancelar ${dados.termo ?? 'incidente'}`} aoFechar={aoFechar} critico />
       </form>
     </Dialogo>
   );

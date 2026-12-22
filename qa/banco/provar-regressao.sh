@@ -2090,7 +2090,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2397,6 +2397,43 @@ provar_sem 296 "sem a recusa do alerta sem código" "AIN04f" prova296
 provar_sem 297 "com a guarda do vínculo antes da RLS" "AIN01g AIN01h" prova297
 provar_sem 298 "sem a restrição de cancelar reaberto" "AIN07b" prova298
 provar_sem 299 "com uma security definer fora da lista" "AIN10" prova299
+
+# Spec 0024, leva A2: Provas 183 a 189, 280, 281 e 283. A 282 não existe: a
+# RLS já esconde a nota da ITASK (C11).
+AIN_NOTA=20261229100500_adicionar_formato_de_nota.sql
+AIN_LEITURAS=20261229100600_criar_leituras_do_incidente.sql
+prova183() { ain_linha "$1/$AIN_LEITURAS" '  if not privado.pode_ler_interno(p_tarefa_id) then' '  if false then'; }
+prova184() {
+  sed -i "/^                and (l\.tabela <> 'tarefas' or k\.campo = any (/d" "$1/$AIN_LEITURAS" &&
+    ! grep -qF "l.tabela <> 'tarefas' or" "$1/$AIN_LEITURAS" && grep -qF "l.tabela <> 'incidentes' or" "$1/$AIN_LEITURAS"
+}
+prova185() {
+  ain_linha "$1/$AIN_LEITURAS" "           'texto', case when p.excluida_em is null and p.oculta_em is null then p.corpo end," "           'texto', p.corpo,"
+}
+prova186() { ain_linha "$1/$AIN_NOTA" '  if n.autor_id is distinct from auth.uid() then' '  if false then'; }
+prova187() { ain_linha "$1/$AIN_NOTA" '  if n.criado_em <= now() - make_interval(mins => privado.janela_da_nota()) then' '  if false then'; }
+prova188() { ain_linha "$1/$AIN_NOTA" '  if not privado.pode_ver_tarefa(n.tarefa_id) then' '  if false then'; }
+prova189() {
+  ain_linha "$1/$AIN_NOTA" "  with check (formato = 'texto' or privado.pode_escrever_interno(tarefa_id));" '  with check (true);'
+}
+prova280() {
+  trocar_linha "$1/$AIN_LEITURAS" 'privado\.mascarar_carga_auditoria(a\.tabela, a\.registro_id, a\.tarefa_id, \(a\.[a-z]*\))' '\1' \
+    'privado.mascarar_carga_auditoria' 'end as depois'
+}
+prova281() { ain_linha "$1/$AIN_LEITURAS" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+prova283() {
+  ain_linha "$1/$AIN_LEITURAS" '  if not privado.eh_atendente() then -- ler_tarefa_de_incidente' '  if false then'
+}
+provar_sem 183 "sem a leitura interna no histórico" "AIN14e" prova183
+provar_sem 184 "sem a lista de colunas do histórico" "AIN14b" prova184
+provar_sem 185 "com o corpo da nota excluída na linha do tempo" "AIN13b" prova185
+provar_sem 186 "sem a conferência do autor da nota" "AIN12e AIN12f" prova186
+provar_sem 187 "sem a janela de 15 minutos" "AIN12b" prova187
+provar_sem 188 "sem a leitura do registro ao editar a nota" "AIN12j" prova188
+provar_sem 189 "sem a restrição do formato da nota" "AIN11b" prova189
+provar_sem 280 "sem a máscara da LGPD no histórico" "AIN14j" prova280
+provar_sem 281 "sem o segundo fator no histórico" "AIN14h" prova281
+provar_sem 283 "sem o papel de atendimento na tarefa" "AIN15d" prova283
 
 # R0220-02 da revisão da 0.22.0 (Provas 300 a 309): as guardas da spec 0025
 # que o ensaio não conferia, uma verificação nova para cada uma.
