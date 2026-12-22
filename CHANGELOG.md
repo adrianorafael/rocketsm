@@ -10,6 +10,17 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Correções
+
+Da revisão de segurança da 0.22.0 (`docs/09-seguranca/revisao-0.22.0.md`):
+
+- **R0220-01.** Um link ou imagem de artigo como `/.//outro-site` saía como `//outro-site`, endereço de outro site disfarçado de caminho interno. O renderizador agora recusa o caminho que, já normalizado, começa por duas barras (o texto fica, sem link e sem imagem), no portal e na leitura do atendente.
+- **R0220-02.** Verificações novas no ensaio do banco para guardas que já existiam e não eram provadas (prévia do cancelamento, número de registro na busca, equipe, artigos e itens não publicados e prazo), cada uma com a sua prova de regressão (Provas 300 a 309).
+- **R0220-03.** "Cancelar" no relato de problema apaga o rascunho guardado no navegador.
+- **R0220-04.** A paginação da base de conhecimento não perde mais o filtro pelo assunto de id 1.
+
 ## [0.23.0] - 2026-12-22
 
 ### Adicionado
