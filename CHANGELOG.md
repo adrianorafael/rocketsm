@@ -10,7 +10,7 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [Não lançado]
+## [0.26.2] - 2026-12-22
 
 Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.
 
@@ -24,6 +24,11 @@ Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.m
 - O e2e usa portas livres a cada execução.
 - `test:cobertura` passa a medir o projeto todo, com 100% no domínio e nos módulos de segurança e piso no resto.
 - Comandos novos: `teste:entrega` e `teste:ponto-de-controle`.
+- O lint ignora `.claude/` e `.e2e-capturas/` (cópias de trabalho e capturas locais).
+
+### Verificação
+
+- Ponto de controle sobre a 0.26.1 com esta entrega: e2e completo 4428 verificações sem falha (664 s); regressão completa 186 de 186 provas com 4 processos (2042 s); ensaio 2857 de 2857; 2148 testes unitários.
 
 ## [0.26.1] - 2026-12-22
 
