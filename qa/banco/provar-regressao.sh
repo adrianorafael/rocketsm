@@ -1858,7 +1858,8 @@ prova123() {
   ! grep -q 'not privado.eh_atendente() then' "$arquivo" && [ "$(grep -c '^  if false then$' "$arquivo")" -eq 4 ]
 }
 
-# Spec 0026 (Emenda do G1, C6): Provas 140 a 169. Cada uma sabota uma
+# Spec 0026 (Emenda do G1, C6): Provas 140 a 169 (a 316 e a 317, da revisão,
+# estão junto das da busca: sensível e delegada, vínculo no Histórico). Cada uma sabota uma
 # linha de forma fixa (ou remove uma migração) e espera exatamente as
 # verificações AMU da tabela "Provas depois da emenda" da spec.
 MU_LEITURAS="20261228100000_cria_leituras_de_mudanca_do_atendimento.sql"

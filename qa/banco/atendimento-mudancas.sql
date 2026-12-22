@@ -745,7 +745,8 @@ select teste.ok('AMU15i mfa_obrigatorio_papeis de volta ao valor inicial',
   (select mfa_obrigatorio_papeis::text from public.instalacao) = current_setting('amu.mfa'));
 
 -- ---------------------------------------------------------------------
--- AMU16 registro sensível nunca à pessoa delegada (R0290-04). Fica no fim:
+-- AMU16 registro sensível nunca à pessoa delegada (R0290-04; Prova 316, e a
+-- AMU17 abaixo, Prova 317). Fica no fim:
 -- torna A1 sensível e devolve. Denise é delegada de Joana; A1 tem APR de
 -- Joana que a delegação cobre (AMU11d).
 -- ---------------------------------------------------------------------

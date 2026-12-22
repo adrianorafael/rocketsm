@@ -26,7 +26,9 @@
 -- lote e o alcance dos portais e serviços (ACO26 e ACO27). As Provas 13 e 77
 -- alcançam ACO01a a ACO01d.
 --
--- Fase B: a 230 soma a ACO02; 231 a 238 e 240 a 244 sabotam a busca.
+-- Fase B: a 230 soma a ACO02; 231 a 238 e 240 a 244 sabotam a busca. Da
+-- revisão: a 128 e a 129 tiram só o pré-filtro (ACO32) e a 282, o alcance
+-- com pode_ver_tarefa (ACO31).
 --
 -- Roda depois de portal-solicitante.sql e antes de configuracao.sql.
 -- Fixtures com o prefixo c3000000; devolve o MFA por papel como estava.
