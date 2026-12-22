@@ -146,6 +146,20 @@ export async function percorrerPortalSolicitante(navegador, supabase, variante, 
   await ir('/portais/ti/relatar-problema?de=INC0000999');
   conferir(await page.getByLabel('O que está acontecendo?').inputValue() === '', `${v}: número que não serve abre o formulário vazio`);
 
+  // "Cancelar" apaga o rascunho (R0220-03), também no "Relatar de novo".
+  const rascunhos = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('feedsm-relato:')).length);
+  for (const consulta of ['', '?de=INC0000460']) {
+    const caso = consulta || 'sem relacionado';
+    await ir(`/portais/ti/relatar-problema${consulta}`);
+    await page.getByLabel('Descreva o problema').fill('Texto que vai ser descartado.');
+    conferir(await rascunhos() === 1, `${v}: o rascunho é gravado ao digitar (${caso})`);
+    await page.getByRole('link', { name: 'Cancelar', exact: true }).click();
+    await page.waitForURL(`${APP}/portais/ti`);
+    conferir(await rascunhos() === 0, `${v}: "Cancelar" apaga o rascunho (${caso})`);
+    await ir(`/portais/ti/relatar-problema${consulta}`);
+    conferir(await page.getByLabel('Descreva o problema').inputValue() === '', `${v}: o texto descartado não volta (${caso})`);
+  }
+
   // TELA-020 Base de conhecimento (RF-O12).
   await ir('/portais/ti/artigos');
   conferir(await visivel(h1('Base de conhecimento')), `${v}: título da base`);
@@ -176,6 +190,11 @@ export async function percorrerPortalSolicitante(navegador, supabase, variante, 
   conferir(await page.evaluate(() => window.__hostil === undefined), `${v}: o corpo hostil não roda`);
   conferir(await page.locator('.conteudo-artigo img').count() === 0, `${v}: caminho com barra invertida não vira <img>`);
   conferir(await page.locator('.conteudo-artigo a[href^="javascript"]').count() === 0, `${v}: link javascript: não vira link`);
+  // R0220-01: o caminho que normaliza para `//host` vira texto; só o link de fora vira link, com rel.
+  conferir(await page.locator('.conteudo-artigo a[href^="//"], .conteudo-artigo img[src^="//"]').count() === 0, `${v}: nenhum endereço de outro site disfarçado de caminho`);
+  conferir(await visivel(page.locator('.conteudo-artigo').getByText('ponto pai codificado volta')), `${v}: os caminhos com duas barras ficam como texto`);
+  conferir(await page.locator('.conteudo-artigo a').count() === 1, `${v}: o único link do corpo hostil é o de fora`);
+  conferir(/nofollow/.test((await page.locator('.conteudo-artigo a[href="https://outro.example/fora"]').getAttribute('rel')) ?? ''), `${v}: link de fora com nofollow`);
   await inspecionar(page, '021-artigo-hostil', variante);
   await ir('/portais/ti/artigos/imagem-externa');
   const imagemComoLink = page.getByRole('link', { name: 'Imagem: Mapa do terceiro andar' });

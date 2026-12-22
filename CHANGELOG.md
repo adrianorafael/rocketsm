@@ -40,6 +40,45 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
 
+## [0.24.0] - 2026-12-22
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de aprovações (parecer do G1 em `docs/09-seguranca/revisao-spec-0028.md`).
+
+- **Minhas aprovações (TELA-022 e TELA-111).** `/aprovacoes` com as abas Pendentes, Decididas e Delegadas a mim, 25 por página, aprovar com um clique, rejeição com motivo, atalhos J, K, A, R e Enter com o foco na lista, delegação vigente e o link "Aprovações" no cabeçalho do portal quando há pendência ou decisão.
+- **Uma aprovação (TELA-042).** `/aprovacoes/APRnnnnnnn`: o que se aprova, respostas do formulário, notas públicas, histórico e, na mudança, justificativa e planos. Abrir nunca decide. Fora do alcance é 404.
+
+### Segurança
+
+- `public.cabecalho_requisicao` e `public.resumo_tarefas_irmas` passam a exigir conta ativa e o segundo fator: uma sessão sem ele lia o cabeçalho do pedido e as tarefas irmãs pela Data API (`20261231100000`).
+- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`). O mesmo vale em `public.minhas_aprovacoes`, que não a lista mais à delegada, e no canal de chat, que responde como para uma aprovação de outra pessoa (`20261231100160`, PEND-549). O titular não muda.
+- Duas decisões ao mesmo tempo no mesmo nível deixam de fazer deadlock: a decisão trava o pedido, o registro e só então a aprovação (`20261231100150`).
+
+### Migrações
+
+- `20261231100000`, `20261231100100`, `20261231100150` e `20261231100160`: compatíveis com o código anterior (R10): leituras novas e cópias de funções com a mesma assinatura. Muda só a recusa da delegação em registro sensível e a do segundo fator.
+
+### Verificação
+
+Depois da integração com a 0.23.0:
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 103 arquivos, 2062 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2755 verificações, 0 falha (41 da spec 0028: ARA01 a ARA06, ARA15 e ARA16).
+- `npm run db:ensaio:regressao`: cento e trinta e seis provas. As dez desta spec (210 a 214 e 223 a 227) rodaram depois da integração, cada uma com o conjunto esperado; a rodada completa fica para a revisão R19.
+- `npm run test:e2e`: 4019 verificações, 0 falha. O erro 419 do React na busca com falha simulada é intermitente e anterior a esta spec (PEND-554).
+
+## [0.23.1] - 2026-12-22
+
+### Correções
+
+Da revisão de segurança da 0.22.0 (`docs/09-seguranca/revisao-0.22.0.md`):
+
+- **R0220-01.** Um link ou imagem de artigo como `/.//outro-site` saía como `//outro-site`, endereço de outro site disfarçado de caminho interno. O renderizador agora recusa o caminho que, já normalizado, começa por duas barras (o texto fica, sem link e sem imagem), no portal e na leitura do atendente.
+- **R0220-02.** Verificações novas no ensaio do banco para guardas que já existiam e não eram provadas (prévia do cancelamento, número de registro na busca, equipe, artigos e itens não publicados e prazo), cada uma com a sua prova de regressão (Provas 300 a 309).
+- **R0220-03.** "Cancelar" no relato de problema apaga o rascunho guardado no navegador.
+- **R0220-04.** A paginação da base de conhecimento não perde mais o filtro pelo assunto de id 1.
+
 ## [0.23.0] - 2026-12-22
 
 ### Adicionado

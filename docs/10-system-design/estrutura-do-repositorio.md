@@ -206,6 +206,8 @@ Como ficou na spec 0023 (console do atendimento, primeira leva): o grupo `app/(a
 
 Como ficou na spec 0026 (telas de mudança, sobre o mesmo grupo): `mudancas/calendario/`, `mudancas/registrar-mudanca/` e `mudancas/[numero]/`; os componentes em `components/atendimento/mudancas/`, as regras puras das telas em `lib/dominio/mudancas/tela.ts`, as referências em `lib/dados/referencias-de-mudanca.ts`, as rotas `mudancas.registrar`, `mudancas.calendario` e `mudanca` em `lib/rotas.ts` e o e2e em `tests/e2e/mudancas.e2e.mjs`, com o falso em `tests/e2e/mudancas-falso.mjs`.
 
+Como ficou na spec 0028 (requisições do atendimento e central de aprovações, entrega A): as rotas ficam em `app/(conta)/aprovacoes/` (com `_sessao.ts`, `layout.tsx`, `error.tsx` e `[numero]/`), os componentes em `components/aprovacoes/`, a regra pura em `lib/dominio/aprovacoes/central.ts`, as leituras em `lib/dados/aprovacoes.ts`, o ensaio em `qa/banco/requisicoes-atendimento.sql` e o e2e em `tests/e2e/aprovacoes-falso.mjs` e `aprovacoes.e2e.mjs`.
+
 Pastas `_privadas` (prefixo `_`) ao lado das páginas guardam componentes que só aquela rota usa, sem criar URL (skill `rotas-e-urls.md` §3). As Server Actions de cada rota ficam em `acoes.ts` ao lado da página (`app/(atendimento)/incidentes/[numero]/acoes.ts`) com `'use server'`, ou em `app/_acoes/<modulo>.ts` quando várias rotas as usam.
 
 ### SD-051: desvios do layout da skill (MVP)

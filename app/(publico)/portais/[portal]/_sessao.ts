@@ -16,18 +16,33 @@ import { log } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { exigirSessao, type Sessao } from '@/lib/sessao';
 
-export type SessaoDoPortal = { sessao: Sessao; contexto: ContextoCatalogo; moldura: Moldura; demonstracao: boolean };
+export type SessaoDoPortal = { sessao: Sessao; contexto: ContextoCatalogo; moldura: Moldura; demonstracao: boolean; comAprovacoes: boolean };
 
 /**
  * Há lote de demonstração ativo (spec 0025, RF-O03, TELA-036). A faixa é só
  * informativa: a leitura que falha não derruba a página, vai ao log.
  */
-async function emDemonstracao(contexto: ContextoCatalogo): Promise<boolean> {
+export async function emDemonstracao(contexto: ContextoCatalogo): Promise<boolean> {
   try {
     return await contexto.dados.portal.modoDemonstracaoAtivo();
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.aviso('portal.demonstracao_indisponivel', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia' });
+    return false;
+  }
+}
+
+/**
+ * O link "Aprovações" do cabeçalho (spec 0028, RF-RA11): só com pendência ou
+ * decisão passada. Atalho: a leitura que falha o esconde e vai ao log.
+ */
+async function temAprovacoes(contexto: ContextoCatalogo): Promise<boolean> {
+  try {
+    const c = await contexto.dados.aprovacoes.contar();
+    return c.pendentes + c.decididas > 0;
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.aviso('portal.aprovacoes_indisponiveis', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia' });
     return false;
   }
 }
@@ -38,5 +53,6 @@ export const sessaoDoPortal = cache(async (slug: string): Promise<SessaoDoPortal
   const r = await lerMoldura(contexto, slug);
   if (!r.ok) notFound();
   if ('redirecionar' in r.valor) permanentRedirect(rota('portal', { portal: r.valor.redirecionar }));
-  return { sessao, contexto, moldura: r.valor, demonstracao: await emDemonstracao(contexto) };
+  const [demonstracao, comAprovacoes] = await Promise.all([emDemonstracao(contexto), temAprovacoes(contexto)]);
+  return { sessao, contexto, moldura: r.valor, demonstracao, comAprovacoes };
 });

@@ -233,7 +233,7 @@ describe('Markdown seguro (CT-K11, RF-K19)', () => {
   });
   // CT-O06 (spec 0025, G0025-05 e RF-O14)
   test.each([
-    '/\\host/x', '/%5Chost/x', '/%5chost/x', '/a\\b', '/a\tb', '/a\u0000b', 'https://exemplo.invalid/a\\b', '//host/x', '',
+    '/\\host/x', '/%5Chost/x', '/%5chost/x', '/a\\b', '/a\tb', '/a\u0000b', 'https://exemplo.invalid/a\\b', '//host/x', '', 'https://[',
   ])('urlSegura recusa %j em imagem e em link', (url) => {
     expect(urlSegura(url, true)).toBeNull();
     expect(urlSegura(url, false)).toBeNull();
@@ -242,6 +242,30 @@ describe('Markdown seguro (CT-K11, RF-K19)', () => {
     expect(urlSegura('/conhecimento/../portais/x?a=1#b', false)).toBe('/portais/x?a=1#b');
     expect(urlSegura('/a/./b', true)).toBe('/a/b');
     expect(urlSegura('https://interno.feedsm.invalid/a', false)).toBe('https://interno.feedsm.invalid/a');
+  });
+  // R0220-01: o caminho normalizado que começa por `//` é outro site.
+  const SAEM_DA_ORIGEM = [
+    '/.//evil.example/login', '/..//evil.example/p.png', '/%2e//evil.example/x', '/%2E%2E//evil.example/x',
+    '/a/..//evil.example/x', '/./..//evil.example/x', '//interno.feedsm.invalid//evil.example/x', '/.//',
+  ];
+  test.each(SAEM_DA_ORIGEM)('urlSegura recusa %j, que normaliza para duas barras', (url) => {
+    expect(urlSegura(url, true)).toBeNull();
+    expect(urlSegura(url, false)).toBeNull();
+  });
+  test.each([
+    ['o padrão do atendente', {}],
+    ['o do portal', { imagensExternas: 'link', origemDeImagens: 'https://projeto.supabase.invalid' } as const],
+  ])('caminho com duas barras vira texto no link e na imagem, com %s', (_, opcoes) => {
+    for (const url of SAEM_DA_ORIGEM) {
+      expect(renderizarMarkdown(`[a](${url})`, opcoes)).toBe('<p>a</p>');
+      expect(renderizarMarkdown(`![x](${url})`, opcoes)).toBe('<p>x</p>');
+      expect(renderizarMarkdown(`| t |\n| --- |\n| [a](${url}) ![x](${url}) |`, opcoes)).not.toMatch(/href=|src=/);
+    }
+  });
+  test('o link de fora continua com o rel, e a barra dupla no meio do caminho fica', () => {
+    expect(renderizarMarkdown('[a](https://exemplo.invalid/x)', { imagensExternas: 'link' }))
+      .toBe('<p><a href="https://exemplo.invalid/x" rel="noopener noreferrer nofollow">a</a></p>');
+    expect(urlSegura('/a//b?c=//d#//e', false)).toBe('/a//b?c=//d#//e');
   });
   test('barra invertida vira texto no link e na imagem', () => {
     expect(renderizarMarkdown('[x](/\\host/x)')).toBe('<p>x</p>');

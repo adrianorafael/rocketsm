@@ -40,9 +40,9 @@ export function Botao({
   );
 }
 
-export function BotaoLink({ tipo, icone, largo, children, className, href }: Comum & { href: string }) {
+export function BotaoLink({ tipo, icone, largo, children, className, href, onClick }: Comum & { href: string; onClick?: () => void }) {
   return (
-    <Link href={href} className={classes(tipo, largo, className)}>
+    <Link href={href} className={classes(tipo, largo, className)} onClick={onClick}>
       {icone ? <Icone nome={icone} /> : null}
       <span>{children}</span>
     </Link>

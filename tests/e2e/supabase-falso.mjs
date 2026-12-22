@@ -32,6 +32,7 @@ import {
 import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
+import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -147,6 +148,8 @@ const ESTADO_INICIAL = () => ({
   chg: estadoDasMudancas(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
+  // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
+  aprovacoes: estadoDasAprovacoes(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -341,6 +344,7 @@ export async function subirSupabaseFalso(porta) {
   }
 
   const rpcs = {
+    ...rpcsDasAprovacoes(() => estado.aprovacoes),
     minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
       ativo: true, papeis: PESSOAS[sub].papeis ?? ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
       troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
@@ -673,6 +677,8 @@ export async function subirSupabaseFalso(porta) {
     },
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
     solicitante: () => estado.solicitante,
+    /** Spec 0028: itens, delegações e as decisões gravadas. */
+    aprovacoes: () => estado.aprovacoes,
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };
 }
