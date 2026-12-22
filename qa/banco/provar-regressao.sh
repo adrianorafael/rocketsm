@@ -432,6 +432,34 @@
 # - 103: a mesma cópia sem o bloco de exceção por titular: a falha de um
 #   titular derruba a execução inteira (TAD23u).
 # A 90 espera também a TAD23t.
+# Spec 0025 (terceira leva do portal), as funções do solicitante
+# (qa/banco/portal-solicitante.sql, POR), cada prova uma linha de forma
+# fixa trocada por sed em 20261227100200 (relato) ou 20261227100300
+# (leituras):
+# - 107: a leitura do INC sem a posse (o atendente responsável lê: POR08b);
+# - 108: o relato sem o alcance do portal (POR02b);
+# - 109: o relato sem o limite RN-772 (a 31ª passa e a segunda conexão não
+#   espera: POR06c e POR07a);
+# - 110: a prévia com "será cancelado" sempre verdadeiro (POR13a e POR13d,
+#   a paridade com cancelar_minha_requisicao);
+# - 111: a leitura do INC sem o filtro das notas ocultas e excluídas
+#   (POR09a e POR09c);
+# - 112: o relato sem a conferência do relacionado fechado (POR05c);
+# - 113: o andamento com o resumo do evento no lugar do texto fixo (POR11a
+#   e POR11b);
+# - 114: o prazo sem a conferência da previsão no futuro (POR12c e POR12d);
+# - 130: privado.nome_de_quem_atende sem o papel (o membro do grupo sem
+#   papel sai com nome: POR10e);
+# - 131: a leitura do INC sem o lote do perfil isolado e sem pode_ver_tarefa, que também confere o lote (POR08f);
+# - 132: a prévia sem a posse (o administrador recebe a prévia: POR13b);
+# - 133: o relato sem a posse do relacionado (POR05a);
+# - 134: a leitura do INC sem o MFA (POR08g);
+# - 135: o relato sem o lote do grupo (POR04j e POR04n);
+# - 136: privado.nome_de_quem_atende sem a relação com o registro (o agente
+#   observador sai com nome: POR10f).
+# As provas antigas alcançam o arquivo novo: a 33 (a reserva do limite sem
+# a trava consultiva) espera também a POR07a, e a 77 (usuario_ativo sem a
+# conta ativa) também a POR01b, a POR08e e a POR16d.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1751,7 +1779,7 @@ provar_sem 29 "sem os eventos agrupados no reenvio" "LIM13e" prova29
 provar_sem 30 "sem a janela do aviso de segurança" "AVS01d AVS04a LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD23n" prova30
 provar_sem 31 "sem as guardas do convite e do aceite" "CNV02a CNV02b CNV05a CNV05b CNV05e" prova31
 provar_sem 32 "sem o aceite e o link na senha do convite" "CNV07a CNV07b CNV07c CNV07d CNV07e CNV07g CNV08a CNV10a" prova32
-provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b" prova33
+provar_sem 33 "sem a trava da reserva do limite" "ENT02a ENT02b POR07a" prova33
 provar_sem 34 "com o bootstrap por administrador convidado" "CNV08a CNV10a" prova34
 provar_sem 35 "sem o link recente no aceite" "CNV09a CNV09b CNV09c" prova35
 provar_sem 36 "sem o fator novo no registro do cadastro" "AVS01c AVS02b AVS05c ENT03e ENT03f ENT03g" prova36
@@ -1795,7 +1823,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -1830,3 +1858,94 @@ provar_sem 120 "sem o corte de quem não lê o interno no registro" "ATD05a" pro
 provar_sem 121 "com o corpo da nota excluída ou oculta na linha do tempo" "ATD04c" prova121
 provar_sem 122 "sem a recusa da fila de grupo de fora" "ATD02a ATD02c" prova122
 provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p" prova123
+
+# Spec 0025 (Provas 107 a 114 e 130 a 136): as linhas de forma fixa do
+# relato (20261227100200) e das leituras do solicitante (20261227100300).
+RELATO_PORTAL="20261227100200_cria_relato_de_problema_pelo_portal.sql"
+LEITURAS_SOLICITANTE="20261227100300_cria_leituras_do_solicitante.sql"
+# troca LINHA (regex de sed, ancorada) por NOVA no arquivo e confere que a
+# forma antiga sumiu e que FICOU continua.
+trocar_linha() {
+  local arquivo="$1" antiga="$2" nova="$3" sumiu="$4" ficou="$5"
+  sed -i "s/$antiga/$nova/" "$arquivo"
+  ! grep -qF -- "$sumiu" "$arquivo" && grep -qF -- "$ficou" "$arquivo"
+}
+prova107() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or v\.solicitante_id is distinct from v_uid$' '' \
+    'or v.solicitante_id is distinct from v_uid' 'or v_req.solicitante_id is distinct from v_uid'
+}
+prova108() {
+  trocar_linha "$1/$RELATO_PORTAL" '^     or not privado\.alcanca_portal(p_portal_id) then$' '     then' \
+    'not privado.alcanca_portal(p_portal_id)' 'p.lote_demo_id is not null'
+}
+prova109() {
+  trocar_linha "$1/$RELATO_PORTAL" "^  select l\.cabe into v_cabe from privado\.reservar_tentativa_de_limite('submissao:' || v_uid::text, 60, 30, false) l;\$" \
+    '  v_cabe := true;' "reservar_tentativa_de_limite('submissao:'" 'v_cabe := true;'
+}
+prova110() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^                                        'sera_cancelado', privado\.solicitante_cancela_item(t\.id))\$" \
+    "                                        'sera_cancelado', true)" 'solicitante_cancela_item(t.id)' "'sera_cancelado', true)"
+}
+prova111() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^             and n\.oculta_em is null and n\.excluida_em is null$' '' \
+    'n.oculta_em is null' 'where n.tarefa_id = v.id'
+}
+prova112() {
+  trocar_linha "$1/$RELATO_PORTAL" "^    if v_rel\.estado <> 'fechado' then\$" '    if false then' \
+    "v_rel.estado <> 'fechado'" '    if false then'
+}
+prova113() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^          select e\.id, e\.criado_em, k\.tipo, f\.texto$' \
+    '          select e.id, e.criado_em, k.tipo, e.resumo as texto' 'k.tipo, f.texto' 'e.resumo as texto'
+}
+prova114() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^      and v_rel\.prazo_em > now() then$' '      then' \
+    'prazo_em > now()' "'situacao', 'em_curso'"
+}
+prova130() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^     and exists (select 1 from public\.papeis_usuario pu where pu\.usuario_id = p\.id and pu\.papel in ('agente', 'coordenador', 'gestor_de_mudancas'))\$" '' \
+    'pu.usuario_id = p.id' 't.responsavel_id = p.id'
+}
+# O lote também passa por privado.pode_ver_tarefa (passa_trava_sensivel):
+# a prova tira as duas linhas, senão uma cobre a falta da outra.
+prova131() {
+  sed -i '/^     or not privado\.pode_ver_tarefa(v\.id)$/d' "$1/$LEITURAS_SOLICITANTE" &&
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or (privado\.perfil_demo_isolado() and not privado\.tarefa_do_lote(v\.id)) then$' '     then' \
+    'tarefa_do_lote(v.id)' 'tarefa_do_lote(v_req.id)' &&
+  ! grep -qF 'pode_ver_tarefa(v.id)' "$1/$LEITURAS_SOLICITANTE"
+}
+prova132() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or v_req\.solicitante_id is distinct from v_uid$' '' \
+    'v_req.solicitante_id is distinct from v_uid' 'or v.solicitante_id is distinct from v_uid'
+}
+prova133() {
+  trocar_linha "$1/$RELATO_PORTAL" '^       or v_rel\.solicitante_id is distinct from v_uid$' '' \
+    'v_rel.solicitante_id' 'privado.pode_ver_tarefa(v_rel.id)'
+}
+prova134() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or not privado\.mfa_satisfeito() then$' '     then' \
+    '     or not privado.mfa_satisfeito() then' 'or not privado.mfa_satisfeito() then'
+}
+prova135() {
+  trocar_linha "$1/$RELATO_PORTAL" '^     and g\.lote_demo_id is not distinct from privado\.meu_lote_demo()$' '' \
+    'g.lote_demo_id' "privado.nivel_grupo_tipo(g.id, 'incidente') >= 2"
+}
+prova136() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     and (t\.responsavel_id = p\.id or exists .*)$' '' \
+    't.responsavel_id = p.id' 'pu.usuario_id = p.id'
+}
+provar_sem 107 "sem a posse na leitura do INC do solicitante" "POR08b" prova107
+provar_sem 108 "sem o alcance do portal no relato" "POR02b" prova108
+provar_sem 109 "sem o limite de submissões no relato" "POR06c POR07a" prova109
+provar_sem 110 "com a prévia do cancelamento sempre verdadeira" "POR13a POR13d" prova110
+provar_sem 111 "sem o filtro das notas ocultas e excluídas" "POR09a POR09c" prova111
+provar_sem 112 "sem a conferência do relacionado fechado" "POR05c" prova112
+provar_sem 113 "com o resumo do evento no andamento" "POR11a POR11b" prova113
+provar_sem 114 "sem a conferência da previsão no futuro" "POR12c POR12d" prova114
+provar_sem 130 "sem o papel no nome de quem atende" "POR10e" prova130
+provar_sem 131 "sem o lote nem pode_ver_tarefa na leitura do INC do solicitante" "POR08f" prova131
+provar_sem 132 "sem a posse na prévia do cancelamento" "POR13b" prova132
+provar_sem 133 "sem a posse do relacionado no relato" "POR05a" prova133
+provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
+provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
+provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136

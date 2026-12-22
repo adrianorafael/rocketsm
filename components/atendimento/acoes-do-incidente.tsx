@@ -22,9 +22,9 @@ import {
 import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
-import { Dialogo } from '@/components/administracao/dialogo';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
 import { Botao } from '@/components/ui/botao';
+import { Dialogo } from '@/components/ui/dialogo';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 

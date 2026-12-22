@@ -8,6 +8,7 @@ import type { CartaoDeSolicitacao } from '@/lib/casos-de-uso/portal/telas';
 import type { FiltroDeSolicitacoes } from '@/lib/dominio/portal/apresentacao';
 import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
 import { Icone } from '@/components/ui/icone';
+import { Selo } from '@/components/ui/selo';
 
 /** Título e subtítulo fixos da TELA-017: na lista, no carregando (44:4190) e no erro (44:4465). */
 export function TituloDeSolicitacoes() {
@@ -42,12 +43,14 @@ export function AbasDeFiltro({ base, atual, contagem }: { base: string; atual: F
   );
 }
 
-export function CartaoSolicitacao({ c, href }: { c: CartaoDeSolicitacao; href: string }) {
+/** `demonstracao`: registro de lote de demonstração (spec 0025, RF-O03), com o selo. */
+export function CartaoSolicitacao({ c, href, demonstracao = false }: { c: CartaoDeSolicitacao; href: string; demonstracao?: boolean }) {
   return (
     <li className="cartao flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="t-mono-m">{c.numero}</span>
         <h2 className="t-titulo-4 flex-1 min-w-0">{c.titulo}</h2>
+        {demonstracao ? <Selo tom="informacao" icone="info">Demonstração</Selo> : null}
         <EtiquetaEstado codigo={c.estado} />
       </div>
       {c.resumo ? <p className="flex items-center gap-2 t-corpo-m text-texto-secundario"><Icone nome="ticket" tamanho={16} />{c.resumo}</p> : null}

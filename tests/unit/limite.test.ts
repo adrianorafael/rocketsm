@@ -193,6 +193,8 @@ describe('limitador', () => {
       apiEscrita: { prefixo: 'api_escrita', maximo: 60, janelaSegundos: 60 },
       integracaoFalhaIp: { prefixo: 'integracao_falha_ip', maximo: 20, janelaSegundos: 300 },
       webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },
+      // Spec 0025, RF-O08 (decisão 6): sugestão de artigos por pessoa.
+      sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
     });
   });
 

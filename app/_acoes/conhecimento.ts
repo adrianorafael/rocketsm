@@ -21,7 +21,7 @@ import {
 } from '@/lib/casos-de-uso/conhecimento/artigos';
 import {
   buscarNoPortal as casoBuscar, categoriasDoPortal as casoCategorias, compararVersoes as casoComparar,
-  lerArtigo as casoLer, lerArtigoDoPortal as casoLerDoPortal, listarArtigos as casoListar, sugerirArtigos as casoSugerir,
+  lerArtigo as casoLer, lerArtigoDoPortal as casoLerDoPortal, listarArtigos as casoListar,
   versoesDoArtigo as casoVersoes, vinculosDoArtigo as casoVinculos,
 } from '@/lib/casos-de-uso/conhecimento/leitura';
 import type { Papel } from '@/lib/dominio/autenticacao';
@@ -34,6 +34,7 @@ import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import { ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { contextoDaRequisicao, exigirPapel, exigirSessao } from '@/lib/sessao';
+import { sugerirComLimite } from '@/lib/casos-de-uso/portal/solicitante';
 
 /** Quem escreve na base (RF-327): o grupo da categoria decide no banco. */
 const ATENDIMENTO: readonly Papel[] = ['agente', 'coordenador', 'gestor_de_mudancas', 'administrador'];
@@ -51,12 +52,6 @@ type Porta = () => Promise<{ contexto: ContextoConhecimento }>;
 /** Com sessão e um dos papéis (403 sem ele, P-035). */
 const comPapel = (papeis: readonly Papel[]): Porta => async () => {
   const s = await exigirPapel(papeis);
-  return { contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } };
-};
-
-/** Com qualquer sessão (a sugestão serve ao solicitante no portal). */
-const comSessao: Porta = async () => {
-  const s = await exigirSessao();
   return { contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } };
 };
 
@@ -157,9 +152,17 @@ export async function vinculosDoArtigo(_anterior: unknown, formulario: FormData)
   return executar(comPapel(LEITURA_INTERNA), EsquemaNumeroDoArtigo, formulario, casoVinculos);
 }
 
-/** Sugestão ao abrir o chamado (RF-K16): qualquer pessoa com sessão. */
+/**
+ * Sugestão ao abrir o chamado (RF-K16): qualquer pessoa com sessão. Desde a
+ * spec 0025 (RF-O08), passa pelo limite `sugestao` (60 por minuto por
+ * pessoa) antes do banco; sem vaga ou com o limitador fora, lista vazia.
+ */
 export async function sugerirArtigos(_anterior: unknown, formulario: FormData) {
-  return executar(comSessao, EsquemaSugerirArtigos, formulario, casoSugerir);
+  const s = await exigirSessao();
+  const porta: Porta = async () => ({ contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } });
+  return executar(porta, EsquemaSugerirArtigos, formulario, (contexto, entrada) =>
+    sugerirComLimite({ ...contexto, usuarioId: s.usuarioId }, entrada, (evento) =>
+      log.aviso(evento, { id_correlacao: s.idCorrelacao, codigo_erro: evento === 'conhecimento.sugestao_limitada' ? 'limite_de_taxa' : 'limite_indisponivel' })));
 }
 
 /** O artigo no portal (RF-K06), com ou sem sessão. */

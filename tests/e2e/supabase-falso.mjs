@@ -26,6 +26,9 @@ import {
 import {
   assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
+import {
+  estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
+} from './portal-solicitante-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -136,6 +139,8 @@ const ESTADO_INICIAL = () => ({
   adm: estadoDaAdministracao(),
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
+  // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
+  solicitante: estadoDoPortalSolicitante(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -406,11 +411,14 @@ export async function subirSupabaseFalso(porta) {
 
   // Spec 0021: as RPCs da administração (e o contador de registrar_evento_de_acesso).
   Object.assign(rpcs, rpcsDaAdministracao(() => estado.adm, { fatoresDe: (sub) => estado.fatores[sub] ?? [], sessao: (sid) => sessoes.get(sid) }));
+  // Spec 0025: as RPCs da terceira leva do portal.
+  Object.assign(rpcs, rpcsDoPortalSolicitante(() => estado, { itens: ITENS, carla: USUARIO }));
 
   const tabelas = {
     GET: {
       // Spec 0023: `in.id` são os membros do diálogo de atribuição; sem ele, o nome de quem entrou.
-      perfis: (f, _corpo, sub) => (f.in.id ? perfisDoAtendimento(f.in.id) : [PESSOAS[sub]?.perfil ?? PERFIL]),
+      // Spec 0025 (RF-O22): o fuso da pessoa, nulo no falso (vale o da instalação).
+      perfis: (f, _corpo, sub) => (f.in.id ? perfisDoAtendimento(f.in.id) : [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)]),
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -429,6 +437,8 @@ export async function subirSupabaseFalso(porta) {
         : []),
       tarefas: (f, _corpo, sub) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
+        // Spec 0025 (RF-O03): o selo de demonstração da lista.
+        if (f.in.numero) return estado.tarefas.filter((t) => f.in.numero.includes(t.numero)).map((t) => ({ numero: t.numero, lote_demo_id: REGISTROS_DE_DEMONSTRACAO.has(t.numero) ? LOTE_DEMO_E2E : null }));
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
         // TELA-018: a REQ pelo número e pelo portal (a RLS do falso deixa a Carla ler também a
         // REQ0001060, como a de um atendente) e os itens dela.
@@ -447,6 +457,7 @@ export async function subirSupabaseFalso(porta) {
         const t = estado.tarefas.find((x) => String(x.id) === id);
         return { id: Number(id), beneficiario_id: t?.numero === 'RITM0002402' ? 'e2e00000-0000-4000-8000-000000000002' : USUARIO };
       }),
+      ...tabelasDoPortalSolicitante,
     },
     POST: {
       carrinhos: () => {
@@ -468,9 +479,24 @@ export async function subirSupabaseFalso(porta) {
     },
   };
 
-  // Spec 0023: as RPCs e as tabelas de referência do console.
-  Object.assign(rpcs, rpcsDoAtendimento(() => estado.atd));
-  Object.assign(tabelas.GET, tabelasDoAtendimento());
+  // Spec 0023: as RPCs e as tabelas de referência do console. Os nomes que o
+  // portal (spec 0025) também usa não se sobrescrevem: as RPCs de um registro
+  // vão ao console só quando o id é dele, e as tabelas, só para quem é do
+  // console; o resto segue com o falso do portal.
+  const doConsole = rpcsDoAtendimento(() => estado.atd);
+  for (const nome of ['contexto_de_acao', 'adicionar_nota']) {
+    const doPortal = rpcs[nome];
+    const doAtendimento = doConsole[nome];
+    doConsole[nome] = (corpo, ...resto) => (estado.atd.registros.some((r) => r.id === corpo.p_tarefa_id) ? doAtendimento : doPortal)(corpo, ...resto);
+  }
+  Object.assign(rpcs, doConsole);
+  const referenciasDoConsole = tabelasDoAtendimento();
+  for (const nome of ['servicos', 'motivos_cancelamento']) {
+    const doPortal = tabelas.GET[nome];
+    const doAtendimento = referenciasDoConsole[nome];
+    referenciasDoConsole[nome] = (f, corpo, sub) => (sub in pessoasDoAtendimento() ? doAtendimento : doPortal)(f, corpo, sub);
+  }
+  Object.assign(tabelas.GET, referenciasDoConsole);
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -627,6 +653,8 @@ export async function subirSupabaseFalso(porta) {
       registro: (numero) => registroDoFalso(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
     },
+    /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
+    solicitante: () => estado.solicitante,
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };
 }

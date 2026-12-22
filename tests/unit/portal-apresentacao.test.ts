@@ -226,3 +226,95 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
     expect(itensDoPedido(['em_atendimento', 'novo', 'em_atendimento'])).toBe('3 itens: 2 em atendimento, 1 novo.');
   });
 });
+
+// ---------------------------------------------------------------------
+// Spec 0025, CT-O02
+// ---------------------------------------------------------------------
+import {
+  autorDaMensagem, dataEHoraNoFuso, dataNoFuso, minutosDeLeitura, rotuloDaUrgencia, textoDeArtigos, textoDeResultados, textoDeSugestoes,
+  textoDoCancelamento, textoDoPrazo, tituloDeRelatarDeNovo, URGENCIAS_DO_RELATO,
+} from '@/lib/dominio/portal/apresentacao';
+import { numeroDeRelatarDeNovo, tipoDaBusca, categoriaDaBase, termoDaUrl } from '@/lib/dominio/portal/entradas';
+
+describe('prazo do solicitante (CT-O02, RF-O17)', () => {
+  const agora = new Date('2026-12-19T12:00:00Z');
+  test('só as três formas, nunca "Atrasado" nem "No prazo"', () => {
+    expect(textoDoPrazo({ situacao: 'em_curso', previstoEm: '2026-12-19T18:30:00Z', aguardandoVoce: false }, 'America/Sao_Paulo', agora))
+      .toBe('Previsão de atendimento: 19/12/2026 às 15:30.');
+    expect(textoDoPrazo({ situacao: 'pausado', previstoEm: null, aguardandoVoce: true }, null, agora)).toBe('Pausado: aguardando sua resposta');
+    expect(textoDoPrazo({ situacao: 'pausado', previstoEm: null, aguardandoVoce: false }, null, agora)).toBe('Pausado');
+    expect(textoDoPrazo(null, null, agora)).toBeNull();
+    expect(textoDoPrazo({ situacao: 'em_curso', previstoEm: '2026-12-19T11:59:00Z', aguardandoVoce: false }, null, agora)).toBeNull();
+    expect(textoDoPrazo({ situacao: 'em_curso', previstoEm: null, aguardandoVoce: false }, null, agora)).toBeNull();
+    expect(textoDoPrazo({ situacao: 'em_curso', previstoEm: 'x', aguardandoVoce: false }, null, agora)).toBeNull();
+    const todas = [
+      textoDoPrazo({ situacao: 'em_curso', previstoEm: '2027-01-01T00:00:00Z', aguardandoVoce: false }, 'Europe/Lisbon', agora),
+      textoDoPrazo({ situacao: 'pausado', previstoEm: '2026-01-01T00:00:00Z', aguardandoVoce: false }, null, agora),
+    ].join(' ');
+    expect(todas).not.toMatch(/Atrasad|No prazo|violad/i);
+  });
+  test('datas no fuso da pessoa, com o de Brasília de reserva', () => {
+    expect(dataEHoraNoFuso('2026-12-19T12:00:00Z', 'Europe/Lisbon')).toBe('19/12/2026 às 12:00');
+    expect(dataEHoraNoFuso('2026-12-19T12:00:00Z', 'Fuso/Inexistente')).toBe('19/12/2026 às 09:00');
+    expect(dataEHoraNoFuso('2026-12-19T12:00:00Z', null)).toBe('19/12/2026 às 09:00');
+    expect(dataEHoraNoFuso(null, null)).toBeNull();
+    expect(dataNoFuso('2026-12-20T01:00:00Z', 'America/Sao_Paulo')).toBe('19/12/2026');
+    expect(dataNoFuso('nada', null)).toBeNull();
+  });
+});
+
+describe('cancelamento, urgência e textos (CT-O02)', () => {
+  test('textoDoCancelamento: todos, parcial e nenhum', () => {
+    expect(textoDoCancelamento(['RITM1', 'RITM2', 'RITM3'], [])).toBe('3 itens cancelados.');
+    expect(textoDoCancelamento(['RITM1'], [])).toBe('1 item cancelado.');
+    expect(textoDoCancelamento(['A', 'B', 'C'], ['RITM0001311', 'RITM0001314'])).toBe(
+      '3 itens cancelados. Os itens RITM0001311 e RITM0001314 já estão em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado neles.');
+    expect(textoDoCancelamento(['A'], ['RITM9'])).toBe(
+      '1 item cancelado. O item RITM9 já está em atendimento e só o time pode cancelar; seu pedido de cancelamento foi registrado nele.');
+    expect(textoDoCancelamento([], ['X', 'Y'])).toBe('Nenhum item pôde ser cancelado agora. Seu pedido de cancelamento foi registrado em 2 itens.');
+    expect(textoDoCancelamento([], [])).toBe('Nenhum item foi cancelado.');
+  });
+  test('urgência da RN-301 e rótulo curto', () => {
+    expect(URGENCIAS_DO_RELATO.map((u) => u.valor)).toEqual(['alta', 'media', 'baixa']);
+    expect(URGENCIAS_DO_RELATO[0].rotulo).toBe('Sim, estou parado');
+    expect(rotuloDaUrgencia('media')).toBe('Média');
+    expect(rotuloDaUrgencia('x')).toBeNull();
+    expect(rotuloDaUrgencia(null)).toBeNull();
+  });
+  test('título de "Relatar de novo" cortado em 200', () => {
+    expect(tituloDeRelatarDeNovo('INC0004512', 'VPN cai')).toBe('Retorno de INC0004512: VPN cai');
+    expect(tituloDeRelatarDeNovo('INC0004512', 'x'.repeat(300))).toHaveLength(200);
+  });
+  test('contagens e tempo de leitura', () => {
+    expect(textoDeResultados(1)).toBe('1 resultado');
+    expect(textoDeResultados(12)).toBe('12 resultados');
+    expect(textoDeArtigos(48)).toBe('48 artigos');
+    expect(textoDeSugestoes(1)).toBe('1 artigo pode ajudar');
+    expect(textoDeSugestoes(3)).toBe('3 artigos podem ajudar');
+    expect(minutosDeLeitura(null)).toBe(1);
+    expect(minutosDeLeitura('palavra '.repeat(401))).toBe(3);
+  });
+  test('parâmetros da URL', () => {
+    expect(numeroDeRelatarDeNovo('inc0004512')).toBe('INC0004512');
+    expect(numeroDeRelatarDeNovo('REQ0000001')).toBeNull();
+    expect(numeroDeRelatarDeNovo(['INC0004512'])).toBeNull();
+    expect(tipoDaBusca('servicos')).toBe('servicos');
+    expect(tipoDaBusca('tudo')).toBeNull();
+    expect(categoriaDaBase('12')).toBe(12);
+    expect(categoriaDaBase('0')).toBeNull();
+    expect(categoriaDaBase('-1')).toBeNull();
+    expect(termoDaUrl('  vpn ')).toBe('vpn');
+    expect(termoDaUrl('   ')).toBeNull();
+    expect(termoDaUrl(undefined)).toBeNull();
+  });
+});
+
+describe('autor da mensagem do INC (CT-O02, RF-O15)', () => {
+  test('você, quem atende com o nome, outra pessoa sem nome e o sistema', () => {
+    expect(autorDaMensagem('voce', 'Carla')).toBe('Você');
+    expect(autorDaMensagem('atendimento', 'Rafael')).toBe('Rafael, Atendimento');
+    expect(autorDaMensagem('atendimento', null)).toBe('Atendimento');
+    expect(autorDaMensagem('participante', 'Nome que não pode sair')).toBe('Outra pessoa');
+    expect(autorDaMensagem('sistema', null)).toBe('Sistema');
+  });
+});

@@ -4,17 +4,33 @@
  * data with React.cache"): o layout e a página chamam e o banco é lido uma
  * vez. Começa por `exigirSessao` (spec 0015, divergência 2: o visitante fica
  * para depois); slug antigo vai para o atual com 308; portal fora do alcance
- * é 404.
+ * é 404. Desde a spec 0025, lê também se há lote de demonstração ativo.
  */
 import 'server-only';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { lerMoldura, type Moldura } from '@/lib/casos-de-uso/portal/telas';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { log } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { exigirSessao, type Sessao } from '@/lib/sessao';
 
-export type SessaoDoPortal = { sessao: Sessao; contexto: ContextoCatalogo; moldura: Moldura };
+export type SessaoDoPortal = { sessao: Sessao; contexto: ContextoCatalogo; moldura: Moldura; demonstracao: boolean };
+
+/**
+ * Há lote de demonstração ativo (spec 0025, RF-O03, TELA-036). A faixa é só
+ * informativa: a leitura que falha não derruba a página, vai ao log.
+ */
+async function emDemonstracao(contexto: ContextoCatalogo): Promise<boolean> {
+  try {
+    return await contexto.dados.portal.modoDemonstracaoAtivo();
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.aviso('portal.demonstracao_indisponivel', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia' });
+    return false;
+  }
+}
 
 export const sessaoDoPortal = cache(async (slug: string): Promise<SessaoDoPortal> => {
   const sessao = await exigirSessao();
@@ -22,5 +38,5 @@ export const sessaoDoPortal = cache(async (slug: string): Promise<SessaoDoPortal
   const r = await lerMoldura(contexto, slug);
   if (!r.ok) notFound();
   if ('redirecionar' in r.valor) permanentRedirect(rota('portal', { portal: r.valor.redirecionar }));
-  return { sessao, contexto, moldura: r.valor };
+  return { sessao, contexto, moldura: r.valor, demonstracao: await emDemonstracao(contexto) };
 });

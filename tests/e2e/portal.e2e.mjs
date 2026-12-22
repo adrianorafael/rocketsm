@@ -27,6 +27,7 @@
 //   E2E_SEM_BUILD=1 reaproveita o build anterior (só se foi feito por este script).
 //   E2E_SO_ADMINISTRACAO=1 roda só as telas de pessoas da administração (spec 0021, tests/e2e/administracao.e2e.mjs).
 //   E2E_SO_ATENDIMENTO=1 roda só o console do atendimento (spec 0023, tests/e2e/atendimento.e2e.mjs).
+//   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
 import { execFileSync, spawn } from 'node:child_process';
@@ -41,6 +42,7 @@ import {
 import { RENATA } from './administracao-falso.mjs';
 import { percorrerAdministracao, sondaDoAdministracao404, sondaDoMatcher, sondaInversaDaReautenticacao } from './administracao.e2e.mjs';
 import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs';
+import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -210,6 +212,8 @@ async function inspecionar(page, nome, variante) {
     const seletor = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])';
     return [...document.querySelectorAll(seletor)]
       .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+      // Link no meio do texto do artigo (spec 0025): a exceção "em linha" do critério 2.5.8 da WCAG 2.2.
+      .filter((el) => !(el.closest('.conteudo-artigo') && getComputedStyle(el).display === 'inline'))
       .map((el) => {
         // Rádio e caixa de seleção valem pelo rótulo que os envolve.
         const alvo = el.matches('input[type="radio"], input[type="checkbox"]') ? (el.closest('label') ?? el) : el;
@@ -265,7 +269,7 @@ async function percorrer(navegador, supabase, variante) {
   // TELA-010 início.
   await abrir(page, '/portais/ti');
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Olá, Carla. Como podemos ajudar?' })), `${variante.nome}: boas-vindas com o primeiro nome`);
-  conferir(await visivel(page.getByText('Peça um serviço do catálogo.')), `${variante.nome}: subtítulo do início sem o que a moldura não tem`);
+  conferir(await visivel(page.getByText('Peça um serviço do catálogo ou relate um problema.')), `${variante.nome}: subtítulo do início com o relato (spec 0025, RF-O02)`);
   conferir(await visivel(page.getByRole('link', { name: /Acessos e permissões/ })), `${variante.nome}: categoria no início`);
   conferir(!(await page.getByText('Sem itens').count()), `${variante.nome}: categoria sem item visível fica de fora`);
   conferir(await visivel(page.getByRole('contentinfo').getByRole('link', { name: 'Política de privacidade' })), `${variante.nome}: rodapé com a política de privacidade`);
@@ -388,9 +392,9 @@ async function percorrer(navegador, supabase, variante) {
   conferir(await visivel(page.getByText('Este navegador já está conectado a uma conta. Ao continuar, essa sessão é trocada pela do link.')), `${variante.nome}: aviso de troca da sessão aberta`);
   await inspecionar(page, '004-confirmar-acesso-com-sessao', variante);
 
-  // INC ainda sem tela: o aviso provisório continua.
-  await abrir(page, '/portais/ti/minhas-solicitacoes/INC0000456');
-  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'INC0000456' })), `${variante.nome}: incidente abre o aviso provisório`);
+  // RITM ainda sem tela: o aviso provisório continua (o INC tem a TELA-037 desde a spec 0025).
+  await abrir(page, '/portais/ti/minhas-solicitacoes/RITM0002401');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'RITM0002401' })), `${variante.nome}: item de pedido abre o aviso provisório`);
   await inspecionar(page, '018-em-construcao', variante);
   await abrir(page, '/portais/ti');
   await peloMenu(page, variante, 'Minhas solicitações');
@@ -1061,6 +1065,12 @@ async function principal() {
     const navegador = await chromium.launch();
     // Spec 0021 (CT-D10): as telas de pessoas da administração, em 1280, 360 e 320, claro e escuro.
     const auxiliares = { APP, conferir, visivel, inspecionar, escrever, focoNoTitulo };
+    // Spec 0025 (CT-O10): a terceira leva do portal, em 1280 e 360, claro e escuro.
+    const portal0025 = async () => {
+      for (const nome of ['1280-claro', '1280-escuro', '360-claro', '360-escuro']) {
+        await percorrerPortalSolicitante(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares);
+      }
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1081,6 +1091,8 @@ async function principal() {
         await administracao();
       } else if (process.env.E2E_SO_ATENDIMENTO) {
         await atendimento();
+      } else if (process.env.E2E_SO_PORTAL_0025) {
+        await portal0025();
       } else {
         await semSessao(navegador);
         await sondaDaVolta(navegador, supabase);
@@ -1102,6 +1114,7 @@ async function principal() {
         ]) {
           await percorrerConvite(navegador, supabase, variante);
         }
+        await portal0025();
         await administracao();
         await atendimento();
         // Por último: o bloqueio do código dura 15 minutos para o Marcos.
