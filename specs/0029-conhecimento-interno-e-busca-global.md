@@ -325,6 +325,29 @@ Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na mold
 8. **Barra de formatação.** Título e listas valem para as linhas inteiras da seleção.
 9. **e2e.** O falso não simula a falha no meio das três chamadas da publicação (CT-CO04 e CT-CO17) nem o duplo clique: a criação única é conferida salvando duas vezes. Falha no meio, limite da prévia e chamadas diretas das ações (CT-CO19) não têm teste de ponta a ponta.
 
+## Verificação
+
+Fase A, 2026-12-22, no worktree, contra Postgres 16 local e o Supabase falso. Nada foi conferido num projeto real do Supabase ou da Vercel.
+
+| O quê | Resultado |
+| --- | --- |
+| Commits | `37c64ce` (merge da 0.23.0), `7691c1b` (banco), `a20fe11` (casos de uso e moldura), `03a81d0` (telas) e os de testes e documentação que vêm depois |
+| Lint (sem `.claude/`), typecheck | sem falhas |
+| `npx vitest run` | 2068 testes, 103 arquivos, sem falhas |
+| `npm run db:ensaio` | 2740 verificações, 26 ACO, sem falhas |
+| Provas filtradas | 12, 13, 77, 230, 239 e 245 a 249: cada uma falhou exatamente no esperado |
+| `npm run test:e2e` completo | 4115 verificações, 2 falhas intermitentes, nenhuma na base |
+
+Falhas intermitentes vistas no e2e:
+
+- **Ctrl + Enter na nota privada** (console, 0023): também falha na 0.23.0 sem estas mudanças (commit `5666b00`).
+- **React #419 em `/portais/ti/buscar`** (0025): também falha no commit `5666b00`.
+- **Editor do atendimento sem resposta em 30 s** (0023): vista uma vez aqui e uma vez no commit `5666b00`.
+- **Corpo dos dois 404 do atendimento** (0023): vista duas vezes com estas mudanças e nenhuma em 4 rodadas do `5666b00`; não reapareceu em 12 rodadas seguidas aqui. A causa não foi confirmada.
+- **Base de conhecimento:** o corpo dos dois 404 falhou uma vez (a sonda passou a juntar os blocos do RSC antes de comparar) e "o conflito mantém o que foi digitado" falhou uma vez em cinco rodadas; não reapareceu nas rodadas seguintes e a causa não foi identificada.
+
+Não coberto: falha no meio das três chamadas da publicação, limite da prévia e chamada direta das ações no e2e; a regressão completa. No falso, o artigo invisível é apenas ausente: a igualdade dos dois 404 não prova a RLS (quem prova é o ensaio).
+
 ## Premissas e pendências propostas
 
 | Proposta | Texto |

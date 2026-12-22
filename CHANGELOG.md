@@ -29,6 +29,12 @@ Base de conhecimento para quem atende, fase A da `specs/0029-conhecimento-intern
 
 - Migração `20270101100000`: aditiva (duas funções novas e grants), sem mudança de dados nem de esquema, sem tempo de bloqueio relevante; o código da 0.23.0 roda sobre ela sem mudança (R10).
 
+### Verificação
+
+- `npm run lint` (sem `.claude/`), `npm run typecheck` e `npx vitest run` (2068 testes em 103 arquivos) sem falhas.
+- `npm run db:ensaio`: 2740 verificações, nenhuma falha (26 novas, ACO). Provas 12, 13, 77, 230, 239 e 245 a 249 rodadas por cópia filtrada, todas falhando no que deviam; a rodada completa da regressão não foi feita.
+- `npm run test:e2e`: 4115 verificações, 2 falhas intermitentes em testes de specs anteriores (ver a seção "Verificação" da spec 0029). Nada foi conferido num projeto real.
+
 ## [0.23.0] - 2026-12-22
 
 ### Adicionado
