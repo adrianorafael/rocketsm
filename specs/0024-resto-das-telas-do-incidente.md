@@ -12,7 +12,7 @@
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 | **Depende de** | spec 0023 **implementada** (0.23.0, `5666b00`: `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). Divergências com o código real na seção 16.4. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
-Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 e a 299 (lista fechada da C17), migrações a partir de 20261229100000; leva B (seção 17): P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270103100000, ensaio `qa/banco/incidente-registro.sql` (`AIB`, prefixo `c2a00000`); leva C: faixas próprias a definir, migrações a partir de 20270104100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
+Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 e a 299 (lista fechada da C17), migrações a partir de 20261229100000; leva B (seção 17): P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, 328 a 338, migrações a partir de 20270104100000, ensaio `qa/banco/incidente-registro.sql` (`AIB`, prefixo `c2a00000`); leva C: faixas próprias a definir, migrações a partir de 20270105100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
 ---
 
@@ -183,8 +183,8 @@ Resposta nova nunca é chave nova em leitura existente (R10): leitura nova. Valo
 | `20261229100400_fechar_incidentes_sem_resposta` | A1 | `privado.fechar_incidentes_confirmados`; aviso na segunda reabertura |
 | `20261229100500_adicionar_formato_de_nota` | A2 | Coluna `formato text not null default 'texto' check (formato in ('texto','markdown_nota'))` nas duas tabelas de nota; grant de `insert (formato)`; política restritiva nova em `notas_publicas`, `for insert to authenticated` (`formato = 'texto'` ou quem atende); `adicionar_nota_formatada`, `editar_nota`, `excluir_nota` |
 | `20261229100600_criar_leituras_do_incidente` | A2 | `ler_linha_do_tempo` (a da 0023 fica), `ler_historico_do_registro`, `ler_tarefa_de_incidente`, `formatos_das_notas_do_incidente` |
-| `20270103100000` a `100500` | B | Seis migrações (seção 17.3) |
-| `20270104100000` em diante | C | `mencoes_nota` (RLS e restritivas `_mfa` e `_demo_isolado` no mesmo arquivo), copiados, filhos, erro conhecido |
+| `20270104100000` a `100500` | B | Seis migrações (seção 17.3) |
+| `20270105100000` em diante | C | `mencoes_nota` (RLS e restritivas `_mfa` e `_demo_isolado` no mesmo arquivo), copiados, filhos, erro conhecido |
 
 ### 6.3. Contratos das levas A1 e A2
 
@@ -287,7 +287,7 @@ Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `up
 | 295 | MFA em `desfazer_vinculo`; a linha do lote só leva prova se, pela regra C11, algum caso falhar sem ela (senão é redundante) | A1 |
 | 296 | alerta normalizado sem código | A1 |
 
-As Provas 280 a 283 completam a A2 (números dados pelo orquestrador). As Provas 250 a 269 são da leva B (seção 17.6); a leva C pede faixa nova.
+As Provas 280 a 283 completam a A2 (números dados pelo orquestrador). As Provas 250 a 269 e 328 a 338 são da leva B (seção 17.6); a leva C pede faixa nova.
 
 ---
 
@@ -672,11 +672,11 @@ Status: G1 aprovado com condições (`docs/09-seguranca/revisao-spec-0024-leva-b
 
 ### 17.3. Migrações e contratos
 
-**`20270103100000_registrar_incidente_no_atendimento`**
+**`20270104100000_registrar_incidente_no_atendimento`**
 
 Amplia o `check` de `canal_abertura` com `presencial` (só aumenta, R10).
 
-Gatilho `trg_tarefas_registro_guardar`, **`after insert`** em `tarefas`, `when (current_user = 'authenticated' and new.tipo = 'incidente')`, função `privado.guardar_registro_de_incidente` (`definer`): categoria sensível com `not new.sensivel`, `23514`; fora da instalação de demonstração dedicada (`instalacao.demo_dedicada`), solicitante ou grupo com `lote_demo_id` diferente do do registro, `23514`. `after` porque o `with check` da RLS precisa responder primeiro (a mesma regra da C16): um `before` diria a quem nem pode inserir se a pessoa ou o grupo é do lote de demonstração, e troca o `42501` de `x029n` e `T029b` por `23514`. A função devolve `new`, para a sabotagem da Prova 271 ser uma linha só.
+Gatilho `trg_tarefas_registro_guardar`, **`after insert`** em `tarefas`, `when (current_user = 'authenticated' and new.tipo = 'incidente')`, função `privado.guardar_registro_de_incidente` (`definer`): categoria sensível com `not new.sensivel`, `23514`; fora da instalação de demonstração dedicada (`instalacao.demo_dedicada`), solicitante ou grupo com `lote_demo_id` diferente do do registro, `23514`. `after` porque o `with check` da RLS precisa responder primeiro (a mesma regra da C16): um `before` diria a quem nem pode inserir se a pessoa ou o grupo é do lote de demonstração, e troca o `42501` de `x029n` e `T029b` por `23514`. A função devolve `new`, para a sabotagem da Prova 329 ser uma linha só.
 
 Gatilho `trg_tarefas_grupo_no_lote`, `after update of grupo_atribuido_id`, `when (current_user = 'authenticated' and new.tipo = 'incidente' and new.grupo_atribuido_id is distinct from old.grupo_atribuido_id)`, função `privado.guardar_grupo_no_lote` (`definer`): fora da demonstração dedicada, grupo com lote diferente do do registro, `23514`. Cobre o `PATCH` e `atribuir_registro` (invoker). `causado_por` de outro lote não precisa de guarda nova: `privado.conferir_vinculo` já o recusa para qualquer papel.
 
@@ -687,15 +687,15 @@ Gatilho `trg_tarefas_grupo_no_lote`, `after update of grupo_atribuido_id`, `when
 - Com `mudanca_id`, o `insert` do `causado_por` roda num bloco próprio, cuja linha é `  exception when insufficient_privilege or check_violation or foreign_key_violation or no_data_found then`. Falhou: o incidente fica, `causa = 'falhou'`, sem motivo. Destino que não é CHG cai no mesmo caminho (as recusas de `conferir_vinculo` e `guardar_vinculo` são `23514`, e a da RLS, `42501`).
 - Retorno, lido depois dos gatilhos (a prioridade, pela visão `tarefas_internas`): `{ "id", "numero", "estado", "versao", "prioridade", "incidente_grave", "causa": null | "vinculada" | "falhou" }`.
 
-**`20270103100100_criar_leitura_de_mudanca_recente`**
+**`20270104100100_criar_leitura_de_mudanca_recente`**
 
 `public.ler_mudancas_recentes_do_servico(p_servico_id bigint) returns jsonb`, `stable`, **`security invoker`**, para que a RLS decida o que a pessoa lê (nunca `definer`, decisão da 0023). Guarda de sessão. CHG cujo serviço principal (`tarefas.servico_id`) ou afetado (`servicos_mudanca`) é o pedido, em `em_implementacao`, `em_revisao`, ou `fechada` há até 48 horas (`fechado_em`); do mesmo lote que o registro teria. O lote sai sem `privado.meu_lote_demo()`, que `authenticated` não executa (R0024B-01): `v_lote := (select p.lote_demo_id from public.perfis p where p.id = auth.uid() and privado.perfil_demo_isolado());` (a coluna e a função têm `grant`), comparado por `is not distinct from`. Não há exceção para a demonstração dedicada: lá o registro novo nasce sem lote e `conferir_vinculo` recusaria a CHG do lote de qualquer modo (e `instalacao.demo_dedicada` não tem `grant` à sessão). O filtro é necessário para o atendente real, que a RLS deixa ver CHG do lote. Forma: `{ "mudancas": [{ "id", "numero", "titulo", "estado", "fechada_em" }] }`, até 5. CHG ilegível não aparece e não é contada. Cabeçalho da função: `language plpgsql stable security invoker set search_path = '' -- ler_mudancas_recentes`.
 
-**`20270103100200_assumir_de_outro`**
+**`20270104100200_assumir_de_outro`**
 
 `public.tomar_registro(p_tarefa_id bigint, p_responsavel_esperado uuid, p_id_correlacao uuid default null)`, **`security invoker`**. Mesmas guardas e sqlstates de `assumir_registro` (que não muda), na mesma ordem, com `for no key update`; exige membro do grupo atribuído (`42501`). Responsável diferente do esperado (`is distinct from`, nos dois sentidos): devolve `ja_assumido`, sem gravar (a confirmação vale para uma pessoa). `ja_responsavel` é conferido antes. Forma: a de `assumir_registro`, com `responsavel_id` e `responsavel_nome` **anuláveis** no esquema Zod (registro que ficou sem responsável, ou nome que a pessoa não lê); com o identificador nulo, a tela diz "O responsável mudou: o registro está sem responsável. Confira e assuma de novo." Sem responsável e com `p_responsavel_esperado` nulo, assume. Gatilho `after update of responsavel_id`, função `privado.avisar_responsavel_substituido` (`definer`, no molde de `avisar_reincidencia`): quando o novo responsável é `auth.uid()` e havia outro, grava aviso **no app** ao anterior ativo, com número e nome de quem assumiu. Vale por qualquer caminho em que a pessoa toma para si.
 
-**`20270103100300_ajustar_prioridade`** (todas `definer`)
+**`20270104100300_ajustar_prioridade`** (todas `definer`)
 
 | Função | Quem | Regras além da ordem geral | Retorno |
 | --- | --- | --- | --- |
@@ -707,7 +707,7 @@ Gravação do ajuste: marca a transação (`set_config('feedsm.ajuste_prioridade
 
 Dois gatilhos novos, sem copiar função: (a) sessão, registro ajustado, `prioridade` mudando: `23514` (`'prioridade ajustada só muda pela função'`; o `guardar_prioridade` sozinho deixaria o `PATCH` de volta à matriz com a marca ligada); (b) fora da sessão e sem a marca (SLA, correlação, dono), prioridade de registro ajustado mudando apaga a marca e o motivo. Mudança só de impacto ou urgência em registro ajustado pela Data API continua recusada por `guardar_prioridade` (é o congelamento da RN-302); pela tela vai pela função.
 
-**`20270103100400_escalar_registro`**
+**`20270104100400_escalar_registro`**
 
 Tabela `public.escalonamentos`: `id` identidade, `tarefa_id` (FK com `on delete cascade`, indexada), `tipo` (`funcional`, `hierarquico`), `nivel` (`N2`, `N3` ou nulo, obrigatório só no funcional), `grupo_de_id`, `grupo_para_id`, `autor_id`, `lote_demo_id` (copiado da tarefa pela função, não de `meu_lote_demo()`, que é nulo para o atendente real), `criado_em`. Sem texto livre. No mesmo arquivo: RLS; `escalonamentos_select` por `privado.pode_ler_interno(tarefa_id)`; restritivas `escalonamentos_mfa` (`privado.mfa_satisfeito()`) e `escalonamentos_demo_isolado` (`not perfil_demo_isolado() or tarefa_do_lote(tarefa_id)`, `using` e `with check`); `grant select` a `authenticated`, nada a `anon`, sem `insert`, `update` ou `delete`; gatilho de auditoria.
 
@@ -720,7 +720,7 @@ Tabela `public.escalonamentos`: `id` identidade, `tarefa_id` (FK com `on delete 
 - Nos dois: linha em `escalonamentos`, evento `escalado` e nota privada "Escalado (...): motivo".
 - Retorno: `{ "id", "versao", "escalonamento_id", "avisados", "visivel" }`.
 
-**`20270103100500_tratar_incidente_grave`**
+**`20270104100500_tratar_incidente_grave`**
 
 - Colunas: `incidentes.sem_analise_de_causa boolean not null default false` (o `grant insert` é de tabela: por isso o gatilho abaixo).
 - **P1 não nasce grave** (D-B12, decidida em 2026-12-22): incidente grave é só o declarado por `definir_incidente_grave`. Não há gatilho sobre a prioridade, e criar, subir por urgência, SLA ou correlação não marca nada. Saem da emenda `marcar_grave_por_prioridade` e o gatilho de efeitos (o achado R0024B-04 deixa de existir, e a parte do P1 automático da C-B3 também).
@@ -832,121 +832,124 @@ Verificações citadas pelas provas:
 | AIB17c a AIB17h | sem MFA, recusada cada uma das seis `definer` |
 | AIB17i | perfil isolado, coordenador de grupo real, recebe `P0002` nas seis `definer` sobre registro real |
 
-**Linhas de forma fixa e sabotagens.** Cada bloco traz a linha da migração e, depois de `-- vira`, o que a prova põe no lugar (`ain_linha`, que troca todas as ocorrências da linha inteira). Nada disso existe no repositório: são as linhas que a implementação precisa escrever (a Prova 271 segue o molde da 297).
+**Linhas de forma fixa e sabotagens.** Cada bloco traz a linha da migração e, depois de `-- vira`, o que a prova põe no lugar (`ain_linha`, que troca todas as ocorrências da linha inteira). Nada disso existe no repositório: são as linhas que a implementação precisa escrever (a Prova 329 segue o molde da 297).
 
 ```sql
--- 250 (20270103100000)
+-- 250 (20270104100000)
     raise exception 'categoria sensível no registro' using errcode = '23514';
 -- vira:     null;
--- 251 (20270103100000)
+-- 251 (20270104100000)
     raise exception 'solicitante de outro lote no registro' using errcode = '23514';
 -- vira:     null;
--- 270 (20270103100000)
+-- 328 (20270104100000)
     raise exception 'grupo de outro lote no registro' using errcode = '23514';
 -- vira:     null;
--- 271 (20270103100000)
+-- 329 (20270104100000)
 create trigger trg_tarefas_registro_guardar after insert on public.tarefas
 -- vira: create trigger trg_tarefas_registro_guardar before insert on public.tarefas
--- 273 (20270103100000)
+-- 331 (20270104100000)
     raise exception 'grupo de outro lote no incidente' using errcode = '23514';
 -- vira:     null;
--- 252 (20270103100000)
+-- 252 (20270104100000)
   exception when insufficient_privilege or check_violation or foreign_key_violation or no_data_found then
 -- vira:   exception when division_by_zero then
--- 253 (20270103100100)
+-- 338 (20261205150000 e 20261230100300; R0024B-16, nenhuma migração da leva)
+    raise exception 'vínculo entre demonstração e registro real' using errcode = '23514';
+-- vira:     null;
+-- 253 (20270104100100)
 language plpgsql stable security invoker set search_path = '' -- ler_mudancas_recentes
 -- vira: language plpgsql stable security definer set search_path = '' -- ler_mudancas_recentes
--- 254 (20270103100100)
+-- 254 (20270104100100)
       or (t.estado = 'fechada' and t.fechado_em >= now() - interval '48 hours'))
 -- vira:       or t.estado = 'fechada')
--- 272 (20270103100100)
+-- 330 (20270104100100)
        and t.lote_demo_id is not distinct from v_lote -- lote da leitura
 -- vira:        and true
--- 255 (20270103100200)
+-- 255 (20270104100200)
    where p.id = old.responsavel_id and p.ativo; -- aviso ao substituído
 -- vira:    where false;
--- 256 (20270103100200)
+-- 256 (20270104100200)
   if v.responsavel_id is distinct from p_responsavel_esperado then -- tomar_registro
 -- vira:   if false then
--- 257 (20270103100200)
+-- 257 (20270104100200)
   if not privado.pessoa_no_grupo(v.grupo_atribuido_id, v_uid) then -- tomar_registro
 -- vira:   if false then
--- 258 (20270103100300; duas ocorrências)
+-- 258 (20270104100300; duas ocorrências)
   if not privado.coordena_grupo(v.grupo_atribuido_id) then -- prioridade
 -- vira:   if false then
--- 259 (20270103100300)
+-- 259 (20270104100300)
     raise exception 'prioridade ajustada só muda pela função' using errcode = '23514';
 -- vira:     null;
--- 260 (20270103100300)
+-- 260 (20270104100300)
     v_nova := least(v_matriz, coalesce(v.piso_de_prioridade, v_matriz)); -- piso
 -- vira:     v_nova := v_matriz;
--- 264 (20270103100300)
+-- 264 (20270104100300)
   update public.tarefas set piso_de_prioridade = v.piso_de_prioridade where id = v.id; -- repõe o piso
 -- vira:   null;
--- 324 (20270103100300)
+-- 324 (20270104100300)
     new.prioridade_ajustada := false; new.motivo_ajuste_prioridade := null; -- fora da sessão
 -- vira:     null;
--- 261 (20270103100400)
+-- 261 (20270104100400)
   if not (privado.pessoa_no_grupo(v.grupo_atribuido_id, v_uid) or privado.coordena_grupo(v.grupo_atribuido_id)) then -- escalar
 -- vira:   if false then
--- 262 (20270103100400)
+-- 262 (20270104100400)
   select l.cabe into v_cabe from privado.reservar_tentativa_de_limite('escalar:' || v_uid::text, 3600, 10, false) l;
 -- vira:   v_cabe := true;
--- 318 (20270103100400)
+-- 318 (20270104100400)
     if v.sensivel then -- funcional
 -- vira:     if false then
--- 279 (20270103100400)
+-- 337 (20270104100400)
          and (v_dedicada or g.lote_demo_id is not distinct from v.lote_demo_id) -- destino: lote
 -- vira:          and true
--- 278 (20270103100400)
+-- 336 (20270104100400)
          and g.finalidade = 'atendimento' -- destino: finalidade
 -- vira:          and true
--- 277 (20270103100400)
+-- 335 (20270104100400)
          and privado.nivel_grupo_tipo(g.id, 'incidente') >= 2 -- destino: atende
 -- vira:          and true
--- 325 (20270103100400)
+-- 325 (20270104100400)
        and p.id <> v_uid -- hierárquico: sem o autor
 -- vira:        and true
--- 326 (20270103100400)
+-- 326 (20270104100400)
        and p.lote_demo_id is not distinct from v.lote_demo_id -- hierárquico: lote
 -- vira:        and true
--- 320 (20270103100400)
+-- 320 (20270104100400)
   for select to authenticated using (privado.pode_ler_interno(tarefa_id)); -- escalonamentos_select
 -- vira:   for select to authenticated using (true);
--- 321 (20270103100400)
+-- 321 (20270104100400)
   as restrictive for all to authenticated using (privado.mfa_satisfeito()); -- escalonamentos_mfa
 -- vira:   as restrictive for all to authenticated using (privado.mfa_satisfeito() or true);
--- 263 (20270103100500)
+-- 263 (20270104100500)
       raise exception 'gravidade só pela função' using errcode = '42501';
 -- vira:       null;
--- 274 (20270103100500)
+-- 332 (20270104100500)
       raise exception 'justificativa só pela função' using errcode = '42501';
 -- vira:       null;
--- 265 (20270103100500; duas ocorrências)
+-- 265 (20270104100500; duas ocorrências)
   if not privado.coordena_grupo(v.grupo_atribuido_id) then -- grave
 -- vira:   if false then
--- 266 (20270103100500)
+-- 266 (20270104100500)
   if p_grave and v.prioridade not in ('P1', 'P2') then -- faixa para declarar
 -- vira:   if false then
--- 275 (20270103100500)
+-- 333 (20270104100500)
   if not p_grave and v.prioridade = 'P1' then -- faixa para retirar
 -- vira:   if false then
--- 268 (20270103100500)
+-- 268 (20270104100500)
   if i.incidente_grave = p_grave then -- mesmo valor
 -- vira:   if false then
--- 327 (20270103100500)
+-- 327 (20270104100500)
        and p.lote_demo_id is not distinct from v.lote_demo_id -- grave: lote
 -- vira:        and true
--- 323 (20270103100500)
+-- 323 (20270104100500)
     update public.incidentes set sem_analise_de_causa = false where id = new.id; -- reabertura
 -- vira:     null;
--- 267 (20270103100500, cópia de guardar_resolucao)
+-- 267 (20270104100500, cópia de guardar_resolucao)
   if i.incidente_grave and not i.sem_analise_de_causa and not exists (
 -- vira:   if false and not exists (
--- 276 (20270103100300 a 100500; seis ocorrências, uma por função da tabela da 17.2)
+-- 334 (20270104100300 a 100500; seis ocorrências, uma por função da tabela da 17.2)
   if v.estado not in ('novo', 'em_atendimento', 'em_espera') then -- estado
 -- vira:   if false then
--- 269 (20270103100300 a 100500; seis ocorrências; sai só o trecho do MFA)
+-- 269 (20270104100300 a 100500; seis ocorrências; sai só o trecho do MFA)
   if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then
 -- vira:   if auth.uid() is null or not privado.usuario_ativo() or not privado.eh_atendente() then
 ```
@@ -959,7 +962,8 @@ Conjuntos esperados (`provar_sem` exige o conjunto exato, em ordem `LC_ALL=C`):
 | --- | --- | --- |
 | 250 | AIB02a AIB02b | a categoria é ativa e do tipo: só a marca sensível a distingue |
 | 251 | AIB02c | grupo real e atendido; só o solicitante é do lote |
-| 252 | AIB05b | o mesmo caso com CHG legível vincula (AIB05a) |
+| 252 | AIB05b AIB05c AIB05d | o mesmo caso com CHG legível vincula (AIB05a) |
+| 338 | AIB05d AIB05e | a CHG do lote é legível e está em estado que causa: só o lote a barra |
 | 253 | AIB04c | como `definer` a RLS não vale e a CHG sensível aparece |
 | 254 | AIB04b | a de 47 horas continua na lista |
 | 255 | AIB06b | a tomada em si continua aceita |
@@ -977,14 +981,14 @@ Conjuntos esperados (`provar_sem` exige o conjunto exato, em ordem `LC_ALL=C`):
 | 267 | AIB16a AIB16d | o reaberto também depende da recusa; nenhuma verificação antiga cobre grave sem PRB (conferido) |
 | 268 | AIB15b | a primeira declaração avisou (`count(*) > 0`) |
 | 269 | AIB17c AIB17d AIB17e AIB17f AIB17g AIB17h | com MFA, as seis aceitam |
-| 270 | AIB02d | o solicitante é real; só o grupo é do lote |
-| 271 | AIB02e T029b x029n | o `before` responde antes da RLS |
-| 272 | AIB04d | a RLS deixa o atendente real ver a CHG do lote (conferido) |
-| 273 | AIB02f | o mesmo movimento para grupo real é aceito |
-| 274 | AIB16c | o `insert` de `incidentes` tem `grant` de tabela |
-| 275 | AIB14d | retirar de P2 é aceito |
-| 276 | AIB07d AIB07e AIB09e AIB10i AIB14e AIB16f | cada verificação chama uma função só, num registro que ela aceitaria aberto: cada guarda é provada pela sua |
-| 277, 278, 279 | AIB10e; AIB10d; AIB10c | o grupo difere do destino aceito num ponto só |
+| 328 | AIB02d | o solicitante é real; só o grupo é do lote |
+| 329 | AIB02e T029b x029n | o `before` responde antes da RLS |
+| 330 | AIB04d | a RLS deixa o atendente real ver a CHG do lote (conferido) |
+| 331 | AIB02f | o mesmo movimento para grupo real é aceito |
+| 332 | AIB16c | o `insert` de `incidentes` tem `grant` de tabela |
+| 333 | AIB14d | retirar de P2 é aceito |
+| 334 | AIB07d AIB07e AIB09e AIB10i AIB14e AIB16f | cada verificação chama uma função só, num registro que ela aceitaria aberto: cada guarda é provada pela sua |
+| 335, 336, 337 | AIB10e; AIB10d; AIB10c | o grupo difere do destino aceito num ponto só |
 | 318 | AIB10b | o autor é membro direto do grupo restrito e passa na trava sensível |
 | 320, 321 | AIB11c; AIB11d | há linha em `escalonamentos` que o agente lê |
 | 323 | AIB16d | antes de reabrir, a justificativa permitia resolver |
@@ -1030,7 +1034,7 @@ e2e: falso novo `tests/e2e/incidente-registro-falso.mjs` (ou ampliação do de a
 | D-B7 | Categoria sensível no registro: recusar ou tornar o registro sensível? | Recusar (como `classificar_registro`) | **Depois da leva não há caminho para abrir incidente sensível**: o relato do portal não pede categoria e nada no banco marca um incidente como sensível pela categoria (só o carrinho copia a lista sensível, para itens). Marcar no registro pede grupo restrito e a PEND-379 (PEND-587) |
 | D-B8 | Atalho `N` agora? | Sim, com desligar por cookie | Preferência por aparelho, não por pessoa; RF-431 é Fase 2 no mapa |
 | D-B9 | TELA-112 como diálogo sobre a tela atual? | Página agora | Perde o "voltar onde estava"; rota interceptada é superfície nova |
-| D-B10 | Entregar em duas (B1: registrar, mudança, assumir; B2: prioridade, escalonamento, grave)? | Sim | Dois portões; cada um menor. Provas de B1: 250 a 257 e 270 a 273; de B2: 258 a 269, 274 a 279, 318, 320, 321 e 323 a 327 |
+| D-B10 | Entregar em duas (B1: registrar, mudança, assumir; B2: prioridade, escalonamento, grave)? | Sim | Dois portões; cada um menor. Provas de B1: 250 a 257 e 328 a 331; de B2: 258 a 269, 332 a 337, 318, 320, 321 e 323 a 327 |
 | D-B11 | Marcar os P1 já abertos como graves na migração? | Não | Ficam sem a marca; marcar dispararia avisos ou travaria resoluções em andamento |
 | D-B12 | P1 nasce grave e passa a exigir PRB ou justificativa para resolver (RN-175 com RN-177)? | **Não: grave é só o declarado** | A RN-175 fica cumprida só para o grave declarado e o P1 não declarado resolve sem PRB (PEND-588). A alternativa isentaria todo P1 do limite de e-mail, mudaria a atribuição por violação de SLA e o `assumir`, e faria todo P1 depender do coordenador |
 
@@ -1080,21 +1084,21 @@ Dias de squad, com ensaio, provas, e2e e documentação, sem rodadas de revisão
 
 A verificar, além da seção 13: se `guardar_registro_de_incidente` muda fixtures do e2e (o ensaio antigo passou no protótipo, 17.6); o aviso ao administrador quando o grupo não tem coordenador; andamento da 0025, linha do tempo e canal com o tipo `escalado`; a AIB16e (alerta normalizado num grave declarado); os conjuntos esperados marcados como previstos na 17.6.
 
-**Confirmado pelo orquestrador em 2026-12-22, por delegação do PO:** declarar e retirar grave (P1 e P2) e justificar sem análise de causa são só do coordenador do grupo (D-B4); a D-B5 fica como reescrita. Provas da leva B: 250 a 269 e, a partir daí, 318 em diante (a 0027 usa 190 a 209 e 270 a 279; a correção da 0.30.1 usa 316 e 317).
+**Confirmado pelo orquestrador em 2026-12-22, por delegação do PO:** declarar e retirar grave (P1 e P2) e justificar sem análise de causa são só do coordenador do grupo (D-B4); a D-B5 fica como reescrita. Provas da leva B: 250 a 269 e, a partir daí, 318 em diante (R0024B-15: as que a emenda numerava 270 a 279 são as 328 a 337, e a do `causado_por` entre lotes, a 338) (a 0027 usa 190 a 209 e 270 a 279; a correção da 0.30.1 usa 316 e 317).
 
 ### 17.10. Resposta ao G1
 
 | Achado | O que mudou | Onde |
 | --- | --- | --- |
-| R0024B-01 (C-B1) | Leitura continua `invoker` e não chama `meu_lote_demo()`: lote por `perfis.lote_demo_id` sob `perfil_demo_isolado()`; verificação dos dois perfis (AIB04d, AIB04e) e Prova 272 | 17.3, 17.6 |
+| R0024B-01 (C-B1) | Leitura continua `invoker` e não chama `meu_lote_demo()`: lote por `perfis.lote_demo_id` sob `perfil_demo_isolado()`; verificação dos dois perfis (AIB04d, AIB04e) e Prova 330 | 17.3, 17.6 |
 | R0024B-02 (C-B2) | D-B12 mudada: P1 não nasce grave (também no RF-IN25 da 4.2). Limite de e-mail, atribuição por SLA, `assumir`, `REG58`, `a11` e `LIM13d` ficam como estão; trade-off escrito e PEND-588 | 17.3, 17.7, 17.8 |
-| R0024B-03 (C-B3) | Guarda do registro `after insert`; AIB02e (`42501` para quem não insere) e Prova 271 (volta a `before`; `x029n` e `T029b` falham) | 17.3, 17.6 |
+| R0024B-03 (C-B3) | Guarda do registro `after insert`; AIB02e (`42501` para quem não insere) e Prova 329 (volta a `before`; `x029n` e `T029b` falham) | 17.3, 17.6 |
 | R0024B-04 (C-B3) | Deixa de existir: o gatilho de P1 automático saiu da emenda | 17.3 |
-| R0024B-05 (C-B4) | Estados por função; destino do funcional atende incidente (`nivel_grupo_tipo >= 2`); lote dos coordenadores no hierárquico; AIB07d, AIB07e, AIB09e, AIB10e, AIB10h, AIB10i, AIB14e, AIB16f; Provas 276, 277 e 326 | 17.2, 17.3, 17.6 |
-| R0024B-06 (C-B5) | Provas refeitas com a linha literal de cada alvo; `AIB16c` pelo `insert`; 260 e 263 e 266 separadas (264, 274, 275); 179 ajustada | 17.6 |
-| R0024B-07 (C-B5) | Provas 272, 278, 279, 318, 320, 321 e 323 a 327 para os controles sem prova; lote nas `definer` e restritiva de demonstração declarados redundantes (C11); arquivo sob o `\if` das migrações da leva | 17.6 |
+| R0024B-05 (C-B4) | Estados por função; destino do funcional atende incidente (`nivel_grupo_tipo >= 2`); lote dos coordenadores no hierárquico; AIB07d, AIB07e, AIB09e, AIB10e, AIB10h, AIB10i, AIB14e, AIB16f; Provas 334, 335 e 326 | 17.2, 17.3, 17.6 |
+| R0024B-06 (C-B5) | Provas refeitas com a linha literal de cada alvo; `AIB16c` pelo `insert`; 260 e 263 e 266 separadas (264, 332, 333); 179 ajustada | 17.6 |
+| R0024B-07 (C-B5) | Provas 330, 336, 337, 318, 320, 321 e 323 a 327 para os controles sem prova; lote nas `definer` e restritiva de demonstração declarados redundantes (C11); arquivo sob o `\if` das migrações da leva | 17.6 |
 | R0024B-08 (C-B6) | Texto da D-B7 corrigido (não há caminho para incidente sensível) e PEND-587 | 17.7, 17.8 |
-| R0024B-09 (C-B7) | `guardar_grupo_no_lote` no `update` de grupo do incidente (AIB02f, Prova 273). `causado_por` entre lotes já é recusado por `conferir_vinculo` (correção ao achado, conferida no protótipo). Residual dos outros tipos aceito com o motivo, PEND-589 | 17.3, 17.5 |
+| R0024B-09 (C-B7) | `guardar_grupo_no_lote` no `update` de grupo do incidente (AIB02f, Prova 331). `causado_por` entre lotes já é recusado por `conferir_vinculo` (correção ao achado, conferida no protótipo). Residual dos outros tipos aceito com o motivo, PEND-589 | 17.3, 17.5 |
 | R0024B-10 (C-B6) | A regra do grave vale para a resolução por pessoa; efeito sobre o alerta normalizado descrito | 17.3 |
 | R0024B-11 (C-B8) | Permissão conferida antes e depois da trava; `55P03` e `25000` com mensagem; e-mail dos administradores junto da PEND-580 | 17.2, 17.4, 17.5 |
 | R0024B-12 (C-B8) | Retorno de `tomar_registro` com identificador e nome anuláveis, mensagem da tela e AIB06e | 17.3, 17.6 |

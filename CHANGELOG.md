@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+Spec 0024, leva B, entrega B1 (registrar incidente, mudança recente e assumir de outra pessoa):
+
+- Banco: `public.registrar_incidente_atendimento` (registro numa transação, com a causa opcional), o canal `presencial`, `public.ler_mudancas_recentes_do_servico` (mudanças em implementação ou revisão e as fechadas há até 48 horas) e `public.tomar_registro` (assumir o que está com outra pessoa, com aviso no app a quem estava).
+
+### Segurança
+
+- Pela Data API, o incidente inserido pela sessão deixa de aceitar categoria sensível, solicitante ou grupo de outro lote de demonstração, e a troca de grupo para outro lote também é recusada.
+- Verificação: ensaio AIB (39 verificações) e as provas 250 a 257, 328 a 331 e 338; nada foi conferido num projeto real.
+- Migrações `20270104100000` a `20270104100200`: aditivas (o `check` do canal só aumenta). O código anterior roda sobre elas e continua registrando por `registrar_incidente`.
+
 ## [0.31.0] - 2026-12-22
 
 ### Adicionado

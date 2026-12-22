@@ -867,7 +867,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -2102,7 +2102,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2840,3 +2840,55 @@ provar_sem 276 "sem a trilha das tabelas filhas" "APB10c APB10d" prova276
 provar_sem 277 "sem a versão do congelamento" "APB09d APB09d2" prova277
 provar_sem 278 "com nome de pessoa real no perfil isolado" "APB02b" prova278
 provar_sem 279 "sem o segundo fator" "APB01b APB01b2 APB08i APB08j APB08k APB08l" prova279
+
+# Spec 0024, leva B, entrega B1 (Provas 250 a 257, 328 a 331 e 338): as
+# linhas de forma fixa do registro (20270104100000), da leitura de mudança
+# recente (100100) e da tomada (100200). A 338 tira o vínculo entre lotes das
+# duas cópias de privado.conferir_vinculo (com a da spec 0027): sem isso ela
+# passaria no vazio.
+AIB_REGISTRO="20270104100000_registrar_incidente_no_atendimento.sql"
+AIB_MUDANCA="20270104100100_criar_leitura_de_mudanca_recente.sql"
+AIB_TOMADA="20270104100200_assumir_de_outro.sql"
+prova250() { ain_linha "$1/$AIB_REGISTRO" "    raise exception 'categoria sensível no registro' using errcode = '23514';" '    null;'; }
+prova251() { ain_linha "$1/$AIB_REGISTRO" "    raise exception 'solicitante de outro lote no registro' using errcode = '23514';" '    null;'; }
+prova252() {
+  ain_linha "$1/$AIB_REGISTRO" '  exception when insufficient_privilege or check_violation or foreign_key_violation or no_data_found then' \
+    '  exception when division_by_zero then'
+}
+prova253() {
+  ain_linha "$1/$AIB_MUDANCA" "language plpgsql stable security invoker set search_path = '' -- ler_mudancas_recentes" \
+    "language plpgsql stable security definer set search_path = '' -- ler_mudancas_recentes"
+}
+prova254() {
+  ain_linha "$1/$AIB_MUDANCA" "      or (t.estado = 'fechada' and t.fechado_em >= now() - interval '48 hours'))" \
+    "      or t.estado = 'fechada')"
+}
+prova255() { ain_linha "$1/$AIB_TOMADA" '   where p.id = old.responsavel_id and p.ativo; -- aviso ao substituído' '   where false;'; }
+prova256() { ain_linha "$1/$AIB_TOMADA" '  if v.responsavel_id is distinct from p_responsavel_esperado then -- tomar_registro' '  if false then'; }
+prova257() { ain_linha "$1/$AIB_TOMADA" '  if not privado.pessoa_no_grupo(v.grupo_atribuido_id, v_uid) then -- tomar_registro' '  if false then'; }
+prova328() { ain_linha "$1/$AIB_REGISTRO" "    raise exception 'grupo de outro lote no registro' using errcode = '23514';" '    null;'; }
+prova329() {
+  ain_linha "$1/$AIB_REGISTRO" 'create trigger trg_tarefas_registro_guardar after insert on public.tarefas' \
+    'create trigger trg_tarefas_registro_guardar before insert on public.tarefas'
+}
+prova330() { ain_linha "$1/$AIB_MUDANCA" '       and t.lote_demo_id is not distinct from v_lote -- lote da leitura' '        and true'; }
+prova331() { ain_linha "$1/$AIB_REGISTRO" "    raise exception 'grupo de outro lote no incidente' using errcode = '23514';" '    null;'; }
+prova338() {
+  local arquivo
+  for arquivo in 20261205150000_cria_transicoes_e_acoes_de_registro.sql 20261230100300_liga_problema_a_mudanca_causadora.sql; do
+    ain_linha "$1/$arquivo" "    raise exception 'vínculo entre demonstração e registro real' using errcode = '23514';" '    null;' || return 1
+  done
+}
+provar_sem 250 "sem a recusa da categoria sensível no registro" "AIB02a AIB02b" prova250
+provar_sem 251 "sem a recusa do solicitante de outro lote" "AIB02c" prova251
+provar_sem 252 "sem o bloco que preserva o incidente na causa" "AIB05b AIB05c AIB05d" prova252
+provar_sem 253 "com a leitura de mudança recente como definer" "AIB04c" prova253
+provar_sem 254 "sem a janela de 48 horas" "AIB04b" prova254
+provar_sem 255 "sem o aviso ao responsável substituído" "AIB06b" prova255
+provar_sem 256 "sem a conferência do responsável esperado" "AIB06a AIB06c AIB06e" prova256
+provar_sem 257 "sem a conferência do grupo na tomada" "AIB06d" prova257
+provar_sem 328 "sem a recusa do grupo de outro lote no registro" "AIB02d" prova328
+provar_sem 329 "com a guarda do registro antes da RLS" "AIB02e T029b x029n" prova329
+provar_sem 330 "sem o filtro de lote na mudança recente" "AIB04d" prova330
+provar_sem 331 "sem a guarda do grupo no lote" "AIB02f" prova331
+provar_sem 338 "sem o vínculo entre lotes recusado" "AIB05d AIB05e" prova338

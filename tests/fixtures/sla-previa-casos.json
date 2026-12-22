@@ -1,0 +1,16 @@
+{
+  "definicoes": [
+    { "nome": "AIB resposta geral", "metrica": "resposta", "prioridade": null, "duracao_minutos": 480, "ativo": true },
+    { "nome": "AIB resposta P1", "metrica": "resposta", "prioridade": "P1", "duracao_minutos": 15, "ativo": true },
+    { "nome": "AIB resposta P1 repetida", "metrica": "resposta", "prioridade": "P1", "duracao_minutos": 30, "ativo": true },
+    { "nome": "AIB resposta P2 inativa", "metrica": "resposta", "prioridade": "P2", "duracao_minutos": 60, "ativo": false },
+    { "nome": "AIB resolucao P3", "metrica": "resolucao", "prioridade": "P3", "duracao_minutos": 1440, "ativo": true }
+  ],
+  "casos": [
+    { "prioridade": "P1", "metrica": "resposta", "esperada": "AIB resposta P1" },
+    { "prioridade": "P2", "metrica": "resposta", "esperada": "AIB resposta geral" },
+    { "prioridade": "P4", "metrica": "resposta", "esperada": "AIB resposta geral" },
+    { "prioridade": "P3", "metrica": "resolucao", "esperada": "AIB resolucao P3" },
+    { "prioridade": "P1", "metrica": "resolucao", "esperada": null }
+  ]
+}
