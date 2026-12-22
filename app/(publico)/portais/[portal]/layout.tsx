@@ -13,13 +13,13 @@ import { sessaoDoPortal } from './_sessao';
 
 export default async function LayoutDoPortal({ children, params }: { children: ReactNode; params: Promise<{ portal: string }> }) {
   const { portal } = await params;
-  const { moldura, demonstracao } = await sessaoDoPortal(portal);
+  const { moldura, demonstracao, comAprovacoes } = await sessaoDoPortal(portal);
   return (
     <div className="min-h-screen flex flex-col">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
       {/* TELA-036 (spec 0025, RF-O03): fixa, sem fechar, empurra o conteúdo em vez de cobrir o foco. */}
       {demonstracao ? <div role="region" aria-label="Aviso da instalação"><p className="faixa-demo"><Icone nome="info" tamanho={16} />Instalação com dados de demonstração</p></div> : null}
-      <CabecalhoPortal slug={moldura.slug} nomePortal={moldura.nomePortal} nomePessoa={moldura.nomePessoa} linhasNoCarrinho={moldura.linhasNoCarrinho} />
+      <CabecalhoPortal slug={moldura.slug} nomePortal={moldura.nomePortal} nomePessoa={moldura.nomePessoa} linhasNoCarrinho={moldura.linhasNoCarrinho} comAprovacoes={comAprovacoes} />
       <main id="conteudo" className="conteudo-portal flex-1">
         {children}
       </main>

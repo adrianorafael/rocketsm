@@ -12,7 +12,9 @@
 --     cancelar_minha_requisicao);
 --   POR14 e POR15: public.buscar_no_portal e listar_artigos_do_portal;
 --   POR16: public.modo_demonstracao_ativo;
---   POR17: grants.
+--   POR17: grants;
+--   POR18 a POR22: as guardas que a revisão da 0.22.0 achou sem
+--     verificação (R0220-02).
 --
 -- As provas desta leva (qa/banco/provar-regressao.sh): a 107 tira a posse
 -- da leitura do INC (POR08b); a 108 o alcance do portal no relato
@@ -23,7 +25,8 @@
 -- privado.nome_de_quem_atende (POR10e); a 131 o lote e pode_ver_tarefa na leitura do INC
 -- (POR08f); a 132 a posse na prévia (POR13b); a 133 a posse do
 -- relacionado (POR05a); a 134 o MFA da leitura do INC (POR08g); a 135 o
--- lote do grupo (POR04j e POR04n); a 136 a relação em nome_de_quem_atende (POR10f).
+-- lote do grupo (POR04j e POR04n); a 136 a relação em nome_de_quem_atende (POR10f); as 300 a 309, uma
+-- guarda cada (POR18a a POR22b e POR18c).
 -- As provas antigas que alcançam este arquivo: a 33 (a reserva do limite
 -- sem a trava consultiva: POR07a) e a 77 (usuario_ativo sem a conta
 -- ativa: POR01b, POR08e e POR16d).
@@ -815,6 +818,134 @@ select set_config('request.jwt.claims', '', false);
 update public.lotes_demo set estado = 'carregando' where id = :'lote';
 update public.lotes_demo set estado = 'ativo'
  where current_setting('por.lotes_ativos') <> '' and id::text = any (string_to_array(current_setting('por.lotes_ativos'), ','));
+
+-- ---------------------------------------------------------------------
+-- POR18 a POR22 (R0220-02 da revisão da 0.22.0): uma verificação por
+-- guarda que estava sem prova, cada uma com um só fato. Ficam depois de
+-- POR14 a POR16, porque os artigos e itens novos entrariam nas contagens.
+-- ---------------------------------------------------------------------
+-- A REQ 3 da Carla (um RITM terminal e um aberto), a REQ real do perfil de
+-- demonstração e uma REQ dele no lote.
+begin;
+insert into public.tarefas (tipo, estado, titulo, solicitante_id, portal_id) values
+ ('requisicao', 'aberta', 'POR REQ 3', :'sol', :p_c), ('requisicao', 'aberta', 'POR REQ real do demo', :'demo', :p_c);
+insert into public.requisicoes (id) select id from public.tarefas where titulo in ('POR REQ 3', 'POR REQ real do demo');
+set local session_replication_role = replica;
+insert into public.tarefas (tipo, pai_id, numero, estado, titulo, solicitante_id)
+select 'item_requisicao', r.id, x.numero, x.estado, x.titulo, :'sol'
+  from public.tarefas r,
+       (values ('RITM9900001', 'concluido', 'POR RITM terminal'), ('RITM9900002', 'aberto', 'POR RITM vivo'))
+       x (numero, estado, titulo)
+ where r.titulo = 'POR REQ 3';
+set local session_replication_role = origin;
+insert into public.itens_requisicao (id, item_catalogo_id, versao_formulario_id, beneficiario_id)
+select t.id, current_setting('por.item')::bigint, current_setting('por.versao')::bigint, :'sol'
+  from public.tarefas t where t.titulo in ('POR RITM terminal', 'POR RITM vivo');
+commit;
+begin;
+select teste.como(:'demo');
+insert into public.tarefas (tipo, estado, titulo, solicitante_id, portal_id)
+values ('requisicao', 'aberta', 'POR REQ do lote', :'demo', :p_l);
+insert into public.requisicoes (id) select id from public.tarefas where titulo = 'POR REQ do lote';
+commit;
+select set_config('request.jwt.claims', '', false);
+select set_config('por.req3', (select id::text from public.tarefas where titulo = 'POR REQ 3'), false);
+select set_config('por.req_real_demo', (select id::text from public.tarefas where titulo = 'POR REQ real do demo'), false);
+select set_config('por.req_lote', (select id::text from public.tarefas where titulo = 'POR REQ do lote'), false);
+
+-- POR18: a prévia do cancelamento.
+update public.instalacao set mfa_obrigatorio_papeis = array['solicitante'];
+set role authenticated;
+select teste.como(:'sol');
+select set_config('por.pv_aal1', coalesce(public.previa_do_cancelamento_do_pedido(current_setting('por.req3')::bigint)::text, 'nulo'), false);
+select teste.como(:'sol', 'aal2');
+select teste.ok('POR18a a prévia sem o MFA exigido recebe nulo (em aal2 lê)',
+  current_setting('por.pv_aal1') = 'nulo'
+  and public.previa_do_cancelamento_do_pedido(current_setting('por.req3')::bigint) is not null,
+  current_setting('por.pv_aal1'));
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('por.mfa_antes')::text[];
+set role authenticated;
+select teste.como(:'demo');
+select teste.ok('POR18b o perfil isolado não vê a prévia do pedido real de que é solicitante (o do lote vê)',
+  public.previa_do_cancelamento_do_pedido(current_setting('por.req_real_demo')::bigint) is null
+  and public.previa_do_cancelamento_do_pedido(current_setting('por.req_lote')::bigint) is not null);
+select teste.como(:'sol');
+select teste.ok('POR18c a prévia não lista o item já terminado',
+  (select array_agg(i ->> 'titulo') from jsonb_array_elements(
+     public.previa_do_cancelamento_do_pedido(current_setting('por.req3')::bigint) -> 'itens') i) = array['POR RITM vivo']);
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- POR19: o número de registro de outra pessoa na busca, por quem o lê pela RLS.
+select teste.ok('POR19a o INC de outra pessoa não é devolvido pelo número (a solicitante dele o acha)',
+  pg_temp.por_busca(:'adm', :p_c, current_setting('por.fech_outro'))::jsonb -> 'registro' = 'null'::jsonb
+  and pg_temp.por_busca(:'outro', :p_c, current_setting('por.fech_outro'))::jsonb -> 'registro' ->> 'numero'
+      = current_setting('por.fech_outro'));
+select teste.ok('POR19b o RITM de outra pessoa não é devolvido pelo número (a solicitante dele o acha)',
+  pg_temp.por_busca(:'adm', :p_c, 'RITM9900002')::jsonb -> 'registro' = 'null'::jsonb
+  and pg_temp.por_busca(:'sol', :p_c, 'RITM9900002')::jsonb -> 'registro' ->> 'numero' = 'RITM9900002');
+
+-- POR20: a equipe real não aparece para o perfil isolado.
+begin;
+set local session_replication_role = replica;
+insert into public.tarefas (tipo, numero, estado, titulo, descricao, solicitante_id, grupo_atribuido_id, lote_demo_id, prioridade)
+values ('incidente', 'INC9900001', 'novo', 'POR INC do lote em grupo real', 'x', :'demo',
+        current_setting('por.g_ok')::bigint, :'lote', 'P3');
+insert into public.incidentes (id) select id from public.tarefas where numero = 'INC9900001';
+commit;
+set role authenticated;
+select teste.como(:'demo');
+select set_config('por.l_eq', coalesce(public.ler_incidente_do_solicitante('INC9900001')::text, 'nulo'), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('POR20a o perfil isolado lê o INC do lote sem o nome do grupo real',
+  current_setting('por.l_eq') <> 'nulo' and current_setting('por.l_eq')::jsonb -> 'equipe' = 'null'::jsonb
+  and position('POR atende' in current_setting('por.l_eq')) = 0, current_setting('por.l_eq'));
+
+-- POR21: rascunho e item não publicado fora da busca, também para quem os lê.
+insert into public.artigos (numero, titulo, corpo, resumo, estado, visibilidade, slug, revisado_em)
+select 'KB', x.titulo, 'Corpo POR', 'Resumo POR', x.estado, 'portal', x.slug, now()
+  from (values ('Quimera POR no ar', 'publicado', 'quimera-por-no-ar'),
+               ('Quimera POR rascunho', 'rascunho', 'quimera-por-rascunho')) x (titulo, estado, slug);
+insert into public.artigos_portais (artigo_id, portal_id)
+select a.id, :p_c from public.artigos a where a.titulo like 'Quimera POR %';
+insert into public.itens_catalogo (nome, descricao_curta, publicado) values
+ ('Grifo POR publicado', 'x', true), ('Grifo POR oculto', 'x', false);
+insert into public.itens_catalogo_portais (item_catalogo_id, portal_id)
+select i.id, :p_c from public.itens_catalogo i where i.nome like 'Grifo POR %';
+select set_config('por.b_quimera', pg_temp.por_busca(:'adm', :p_c, 'quimera', 'artigos'), false);
+select teste.ok('POR21a artigo em rascunho fora da busca, também para o administrador',
+  current_setting('por.b_quimera')::jsonb ->> 'total_artigos' = '1'
+  and position('rascunho' in current_setting('por.b_quimera')) = 0, current_setting('por.b_quimera'));
+select set_config('por.b_grifo', pg_temp.por_busca(:'adm', :p_c, 'grifo', 'servicos'), false);
+select teste.ok('POR21b item não publicado fora da busca, também para o administrador',
+  current_setting('por.b_grifo')::jsonb ->> 'total_servicos' = '1'
+  and position('oculto' in current_setting('por.b_grifo')) = 0, current_setting('por.b_grifo'));
+
+-- POR22: o prazo ignora o relógio concluído e o INC encerrado.
+select pg_temp.por_relogios(:inc_a);
+select pg_temp.por_relogio(:inc_a, 'POR pedido resolucao', 'em_curso', '2999-01-02 10:00+00', null, now() - interval '2 hours');
+select pg_temp.por_relogio(:inc_a, 'POR pedido resolucao 2', 'cumprido', '2999-07-08 10:00+00', null, now() - interval '1 hour');
+update public.relogios_sla set concluido_em = now() where tarefa_id = :inc_a and estado = 'cumprido';
+select set_config('por.pz7', pg_temp.por_prazo()::text, false);
+select teste.ok('POR22a o relógio concluído mais novo não vale: fica o aberto',
+  (current_setting('por.pz7')::jsonb -> 'prazo' ->> 'previsto_em')::timestamptz = '2999-01-02 10:00+00',
+  current_setting('por.pz7')::jsonb ->> 'prazo');
+select pg_temp.por_relogios(:inc_a);
+select set_config('por.fech_id', (select id::text from public.tarefas where numero = current_setting('por.fech_sol')), false);
+select pg_temp.por_relogios(current_setting('por.fech_id')::bigint);
+select pg_temp.por_relogio(current_setting('por.fech_id')::bigint, 'POR pedido resolucao', 'em_curso',
+                           '2999-01-02 10:00+00', null, now());
+set role authenticated;
+select teste.como(:'sol');
+select set_config('por.l_fech', public.ler_incidente_do_solicitante(current_setting('por.fech_sol'))::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('POR22b INC encerrado não mostra prazo, mesmo com relógio aberto',
+  current_setting('por.l_fech')::jsonb -> 'prazo' = 'null'::jsonb
+  and current_setting('por.l_fech')::jsonb ->> 'estado' = 'fechado', current_setting('por.l_fech')::jsonb ->> 'prazo');
+select pg_temp.por_relogios(current_setting('por.fech_id')::bigint);
 
 -- ---------------------------------------------------------------------
 -- POR17: grants

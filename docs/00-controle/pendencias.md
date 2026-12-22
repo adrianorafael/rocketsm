@@ -325,6 +325,36 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-392 | Apagar o rascunho do relato no "Sair" quando o menu do perfil (TELA-026) existir (G0025-12). | Spec 0025 (0.22.0) | Baixa | Nada |
 | PEND-420 | Detalhe do job da retenção: `somarContagens` guarda só a lista `titulares_com_falha` da última chamada, e o titular que falha sai de `restantes`, então o job pode terminar `ok` com falha dentro (a trilha `retencao.titular_falhou` sempre registra) | Correção da PEND-361 (0.21.4) | Baixa | Nada |
 | PEND-421 | Desempenho da fila e do resumo do console (G0023-17): 2,9 s e 1,0 s com 200 registros num grupo, contra menos de 2 s com 1.000; uma passada de `pode_ler_interno` custa 1,1 s. A ATD10 só faz asserção relativa | Spec 0023 (0.23.0) | Alta | Release para grupos grandes |
+| PEND-430 | R0220-01: `urlSegura` devolvia `//host` para `/.//host` (link do artigo para fora do site, regressão da 0.22.0) | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 (CT-O06 e e2e); reconferência R19 pendente | Squad |
+| PEND-431 | R0220-02: guardas da prévia do cancelamento, da busca e do prazo sem verificação no ensaio | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 (POR18a a POR22b, Provas 300 a 309) | Squad |
+| PEND-432 | R0220-03: o "Cancelar" do relato não apagava o rascunho | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
+| PEND-433 | R0220-04: `comParametros` omitia todo parâmetro igual a 1 | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
+| PEND-434 | `npm run test:cobertura` falha no limite global de 100% de linhas (98,1%) por módulos antigos | Correção da 0.23.1 | Média | Release |
+| PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Média | Release |
+| PEND-436 | ATD10a (tempo da fila do console) oscila com a máquina carregada; tornar a asserção menos sensível (em curso com a spec 0026) | Integração da spec 0026 | Baixa | Nada |
+| PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Alta | Release |
+| PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-443 | R0231-04: `PATCH` direto em `tarefas.categoria_id` grava categoria sensível sem tornar o registro sensível (junto da PEND-380) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-444 | R0231-05 e 06: guardas do console e `usuario_ativo()` da central sem verificação nem prova | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-543 | Aprovação avulsa (RN-410) e aprovação de artigo (RF-172) na central. | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-544 | Lembrete, expiração e rejeição automática de aprovação (RF-169). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-545 | Decisão em lote (RF-170). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-546 | Criar e revogar delegação em "Meu perfil" (RF-168). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-547 | Link assinado do e-mail e cartão do Teams com o canal correspondente (RF-167, RF-384). | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-548 | Conferir o segundo fator das demais funções `security definer` antigas que leem registro (o achado da migração 1 sugere uma varredura). | Spec 0028 (0.24.0) | Média | Nada |
+| PEND-549 | Delegada via `minhas_aprovacoes` e o chat com registro sensível | Spec 0028 (0.24.0) | Fechada em 2026-12-22 pela 0.24.0 (migração 20261231100160, ARA02i a ARA02m, Prova 227) | Squad |
+| PEND-550 | A leitura da aprovação pelo aprovador e pela delegada não grava trilha | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-551 | Acesso ao registro do titular cuja aprovação foi repassada ou cancelada (RN-403) | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-552 | Aviso aos grupos das SCTASK canceladas (RN-120): nenhum caminho avisa | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-553 | `contar_minhas_aprovacoes` roda em toda página do portal e cresce com o histórico da pessoa | Spec 0028 (0.24.0) | Média | Release para bases grandes |
+| PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Baixa | Nada |
+| PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Alta | Entrega B da spec 0028 |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
