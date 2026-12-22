@@ -2085,7 +2085,7 @@ provar_sem 293 "sem a recusa do último causado_por de grave" "AIN07e" prova293
 provar_sem 294 "sem a manutenção de grupo e categoria" "AIN05d" prova294
 provar_sem 295 "sem o segundo fator no desfazer" "AIN02e" prova295
 provar_sem 296 "sem a recusa do alerta sem código" "AIN04f" prova296
-provar_sem 297 "com a guarda do vínculo antes da RLS" "AIN01g" prova297
+provar_sem 297 "com a guarda do vínculo antes da RLS" "AIN01g AIN01h" prova297
 provar_sem 298 "sem a restrição de cancelar reaberto" "AIN07b" prova298
 provar_sem 299 "com uma security definer fora da lista" "AIN10" prova299
 

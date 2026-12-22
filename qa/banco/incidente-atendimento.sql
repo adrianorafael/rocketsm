@@ -185,9 +185,14 @@ commit;
 select pg_temp.ain_como(1);
 set role authenticated;
 select public.vincular_registros(current_setting('ain.h')::bigint, current_setting('ain.ho')::bigint, 'duplicado_de');
-select set_config('ain.resp', public.marcar_duplicado(current_setting('ain.h')::bigint,
-  (select versao from public.tarefas where id = current_setting('ain.h')::bigint),
-  (select numero from public.tarefas where id = current_setting('ain.ho')::bigint))::text, false);
+-- A recusa vira resposta vazia: o erro aqui abortaria o arquivo (Prova 297).
+do $h$ begin
+  perform set_config('ain.resp', public.marcar_duplicado(current_setting('ain.h')::bigint,
+    (select versao from public.tarefas where id = current_setting('ain.h')::bigint),
+    (select numero from public.tarefas where id = current_setting('ain.ho')::bigint))::text, false);
+exception when others then
+  perform set_config('ain.resp', '{}', false);
+end $h$;
 select teste.ok('AIN01h legítimo: vínculo já criado, marcar_duplicado com o mesmo original fecha e responde no formato do app',
   (select string_agg(k, ',' order by k) from jsonb_object_keys(current_setting('ain.resp')::jsonb) k)
     = 'estado,id,numero,original,tarefas_canceladas,versao'
