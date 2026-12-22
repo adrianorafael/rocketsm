@@ -26,7 +26,7 @@ import { DialogoDeCriarProblema } from '@/components/problemas/criar-do-incident
 import { ContextoDoEditor } from './contexto-do-editor';
 import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
-import { Botao } from '@/components/ui/botao';
+import { Botao, BotaoLink } from '@/components/ui/botao';
 import { Dialogo } from '@/components/ui/dialogo';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
@@ -46,6 +46,8 @@ export type DadosDasAcoes = {
   filhasAbertas: { numero: string; href: string }[];
   destinos: DestinoDoMover[];
   principal: 'assumir' | 'resolver' | null;
+  /** RN-010: com outro responsável, "Assumir" leva à confirmação da TELA-115 (só incidente). */
+  assumirDeOutro?: string | null;
   /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
   termo?: 'incidente' | 'item' | 'tarefa';
   podeCancelar: boolean;
@@ -220,6 +222,7 @@ export function AcoesDoCabecalho() {
       ) : dados.principal === 'resolver' ? (
         <Botao tipo="primario" icone="circle-check" onClick={() => abrir('resolucao')}>Resolver</Botao>
       ) : null}
+      {dados.assumirDeOutro ? <BotaoLink tipo="secundario" icone="user-check" href={dados.assumirDeOutro}>Assumir</BotaoLink> : null}
       {dados.destinos.length > 0 ? (
         <MenuSimples rotulo="Mover para" icone="chevron-down">
           {(fechar) => dados.destinos.map((d) => (

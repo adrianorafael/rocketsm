@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+### Corrigido
+
+- No console, o **Assumir** do detalhe passa pelo limite de escrita, e o incidente que está com outra pessoa mostra o botão **Assumir**, que leva à confirmação (`/incidentes/INC.../assumir`); antes, o detalhe não oferecia a tomada (PEND-601).
+
+### Segurança
+
+- Pela Data API, deixa de ser aceita a tarefa filha sob registro encerrado, como a tela e a RPC já recusavam (PEND-591). Quem não atende o registro continua recebendo a mesma recusa de antes.
+- As listas do detalhe do problema e a prévia de "Criar problema" deixam de mostrar ao perfil isolado de demonstração o título de registro e o nome de grupo de fora do lote (PEND-593).
+- As gravações de problema e de mudança recusam versão nula, que pulava a conferência de concorrência pela Data API (PEND-596).
+- Migrações `20270106100000` a `20270106100200`: aditivas, com as mesmas assinaturas e respostas; o código anterior roda sobre elas (ele sempre manda a versão).
+- Verificação: ensaio com 3264 de 3264 (C32, 24 verificações) e as Provas 370 a 378; nada foi conferido num projeto real.
+
 ## [0.32.0] - 2026-12-22
 
 ### Adicionado

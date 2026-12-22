@@ -144,6 +144,9 @@ export default async function Incidente({ params, searchParams }: Props) {
     id: t.id, numero: t.numero, versao: t.versao, estado: t.estado, terminal: t.terminal, grupoId: t.grupo_id, categoriaId: t.categoria_id,
     filhasAbertas, destinos,
     principal: t.pode_assumir && t.responsavel_id === null && !t.terminal ? 'assumir' : resolver ? 'resolver' : null,
+    // Quem não é do grupo é recusado na TELA-115, pelo banco.
+    assumirDeOutro: t.pode_atender && !t.terminal && t.grupo_id !== null && t.responsavel_id !== null && t.responsavel_id !== sessao.usuarioId
+      ? rota('incidente.assumir', { numero: t.numero }) : null,
     podeCancelar: destinos.some((d) => d.para === 'cancelado' && d.habilitado),
     aceitaTarefa: t.pode_atender && aceitaTarefaFilha('incidente', t.estado),
     // RF-PB09: aberto ou resolvido, atendido e sem problema ligado.

@@ -248,6 +248,8 @@ export async function assumir(_anterior: EstadoDoAtendimento | null, formulario:
   const sessao = await exigirPapel(ATENDENTES);
   const e = EsquemaAssumir.safeParse(camposDe(formulario));
   if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
   return proteger(sessao, 'atendimento.assumir_falhou', async () => {
     const r = await casoAssumir(contextoDe(sessao), e.data.tarefaId, e.data.numero);
     if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
