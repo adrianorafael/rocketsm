@@ -33,7 +33,8 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de
 
 - `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1975 testes.
 - `npm run db:ensaio`: 2643 verificações, 0 falha (novas: ARA01 a ARA06 e ARA15 a ARA16, 36 verificações).
-- `npm run db:ensaio:regressao`: provas 210 a 214 e 223 a 226 novas.
+- `npm run db:ensaio:regressao`: provas 210 a 214 e 223 a 226 novas, conferidas; as 114 anteriores passaram com o arquivo ARA no ensaio (rodada anterior às verificações ARA03h e ARA06).
+- `npm run test:e2e`: 3545 verificações; na sequência completa sobra o erro 419 do React na busca com falha simulada (2 e 3 falhas em duas rodadas), que o ramo principal (`3aa7b7e`) também mostra.
 
 ## [0.22.0] - 2026-12-21
 
