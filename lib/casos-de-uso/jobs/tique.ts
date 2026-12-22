@@ -30,10 +30,13 @@
  * fatores, consolida as trocas de senha e enfileira os e-mails de texto fixo
  * (lib/casos-de-uso/jobs/fatores.ts), também antes de `envios`; sem o
  * repositório, fica `desligada`.
+ * A etapa `fechamento` (spec 0024, RF-IN08) fecha os incidentes resolvidos
+ * cujo prazo de confirmação venceu; sem o repositório, fica `desligada`.
+ * Roda antes de `despacho`, para o aviso sair no mesmo tique.
  * As etapas de outras specs (entrada de e-mail e antivírus) ficam
  * registradas como `pendente_de_spec`.
  */
-import type { RepositorioFilas, RepositorioResumos, ResultadoDeExecucao } from '@/lib/dados/filas';
+import type { RepositorioFilas, RepositorioIncidentes, RepositorioResumos, ResultadoDeExecucao } from '@/lib/dados/filas';
 import type { CamposDoEvento } from '@/lib/observabilidade/log';
 import { processarContas, type DependenciasContas } from './contas';
 import { processarFatores, type DependenciasFatores } from './fatores';
@@ -61,6 +64,8 @@ export type DependenciasTique = DependenciasDespacho & DependenciasEnvio & {
   contas?: DependenciasContas;
   /** Spec 0021: relógio dos fatores e avisos de senha; ausente nos testes antigos. */
   fatores?: DependenciasFatores;
+  /** Spec 0024: fechamento automático dos incidentes; ausente nos testes antigos. */
+  incidentes?: RepositorioIncidentes;
   /** Spec 0014: entrega dos webhooks de saída; ausente nos testes antigos. */
   webhooksSaida?: DependenciasWebhooksSaida;
   /** Spec 0014: recifragem dos segredos; ausente nos testes antigos. */
@@ -80,6 +85,8 @@ export const CADENCIA_SEGUNDOS = { pro: 60, hobby: 900 } as const;
 /** Etapas de outras specs, registradas para o painel saber que ainda não rodam. */
 export const ETAPAS_PENDENTES = ['entradas', 'antivirus'] as const;
 const LOTES_DE_DESPACHO = 5;
+/** Incidentes fechados por tique, o mesmo padrão de `fechar_incidentes_confirmados`. */
+export const LOTE_DE_FECHAMENTO = 200;
 /**
  * Idade a partir da qual uma execução do tique ainda `em_execucao` é dada como
  * abandonada: 3 vezes o `maxDuration` de 120 s da rota (SD-107; PEND-029).
@@ -146,6 +153,15 @@ export async function executarTique(
     const n = (k: string) => (typeof c[k] === 'number' ? c[k] : 0);
     return { itens: n('recalculados') + n('alertas') + n('violacoes'), contagem: c };
   });
+  const incidentes = dep.incidentes;
+  if (incidentes) {
+    await etapa('fechamento', async () => {
+      const c = await incidentes.fecharConfirmados(LOTE_DE_FECHAMENTO);
+      return { itens: c.fechados, contagem: c };
+    });
+  } else {
+    etapas.fechamento = { resultado: 'desligada' };
+  }
   await etapa('despacho', async () => {
     const total: Record<string, number> = {};
     for (let i = 0; i < LOTES_DE_DESPACHO; i++) {
