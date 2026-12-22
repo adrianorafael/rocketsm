@@ -39,9 +39,9 @@ export function pessoasDoAtendimento() {
 }
 
 const GRUPOS = [
-  { id: N1, nome: 'Service Desk N1', ativo: true },
-  { id: INFRA, nome: 'Infraestrutura', ativo: true },
-  { id: LEGADO, nome: 'Legado', ativo: false },
+  { id: N1, nome: 'Service Desk N1', ativo: true, pai_id: null, visivel_para_grupo_pai: true },
+  { id: INFRA, nome: 'Infraestrutura', ativo: true, pai_id: null, visivel_para_grupo_pai: true },
+  { id: LEGADO, nome: 'Legado', ativo: false, pai_id: null, visivel_para_grupo_pai: true },
 ];
 const MEMBROS = { [N1]: [RAFAELA, JOANA], [INFRA]: [OTAVIO] };
 
@@ -267,7 +267,13 @@ function itensDoHistorico(r) {
 }
 
 const CATEGORIAS = [{ id: 1, nome: 'Impressão' }, { id: 2, nome: 'Rede e VPN' }, { id: 3, nome: 'Monitores' }];
-const SERVICOS = [{ id: 1, nome: 'Impressão corporativa' }, { id: 2, nome: 'Acesso remoto' }];
+const SERVICOS = [{ id: 1, nome: 'Impressão corporativa', grupo_suporte_id: N1 }, { id: 2, nome: 'Acesso remoto', grupo_suporte_id: null }];
+
+// Spec 0024, leva B1: as mudanças recentes do serviço 1. O vínculo com a segunda falha.
+const MUDANCAS_RECENTES = [
+  { id: 9, numero: 'CHG0000009', titulo: 'Troca do fusor das impressoras', estado: 'fechada', fechada_em: new Date().toISOString() },
+  { id: 10, numero: 'CHG0000010', titulo: 'Atualização do servidor de impressão', estado: 'em_implementacao', fechada_em: null },
+];
 
 /**
  * As RPCs do console.
@@ -603,6 +609,37 @@ export function rpcsDoAtendimento(doEstado) {
       return { id: r.id, numero: r.numero, estado: r.estado, versao: r.versao, original: { numero: original.numero }, tarefas_canceladas: filhas.length };
     },
     artigos_ilegiveis_no_registro: () => [],
+    ler_mudancas_recentes_do_servico: ({ p_servico_id }) => {
+      leitura('ler_mudancas_recentes_do_servico');
+      return { mudancas: p_servico_id === 1 ? MUDANCAS_RECENTES : [] };
+    },
+    registrar_incidente_atendimento: ({ p_dados }, sub) => {
+      falhaSeMarcada('registrar_incidente_atendimento');
+      const e = doEstado();
+      if (!membro(sub, p_dados.grupo_id)) throw ERRO(403, '42501', 'fora do grupo');
+      const n = e.proximaTarefa++;
+      const novo = registro(e.agora, {
+        id: n + 8000, numero: `INC0008${n}`, tipo: 'incidente', titulo: p_dados.titulo, descricao: p_dados.descricao, estado: 'novo',
+        impacto: p_dados.impacto, urgencia: p_dados.urgencia, grupo_id: p_dados.grupo_id, responsavel_id: p_dados.responsavel_id,
+        solicitante_id: p_dados.solicitante_id, servico_id: p_dados.servico_id, categoria_id: p_dados.categoria_id,
+        sistemas_afetados: p_dados.sistemas_afetados, canal_abertura: p_dados.canal,
+      });
+      e.registros.push(novo);
+      const causa = p_dados.mudanca_id === null ? null : p_dados.mudanca_id === 9 ? 'vinculada' : 'falhou';
+      return { id: novo.id, numero: novo.numero, estado: novo.estado, versao: novo.versao, prioridade: novo.prioridade, incidente_grave: false, causa };
+    },
+    tomar_registro: ({ p_tarefa_id, p_responsavel_esperado }, sub) => {
+      falhaSeMarcada('tomar_registro');
+      const r = doRegistro(p_tarefa_id, sub);
+      if (!membro(sub, r.grupo_id)) throw ERRO(403, '42501', 'fora do grupo');
+      if (r.responsavel_id === sub) return { resultado: 'ja_responsavel', id: r.id, numero: r.numero, versao: r.versao };
+      if (r.responsavel_id !== p_responsavel_esperado) {
+        return { resultado: 'ja_assumido', id: r.id, numero: r.numero, versao: r.versao, responsavel_id: r.responsavel_id, responsavel_nome: NOMES[r.responsavel_id] ?? null };
+      }
+      r.responsavel_id = sub;
+      tocar(r, sub, 'atribuicao', `Responsável: ${NOMES[sub]}`);
+      return { resultado: 'assumido', id: r.id, numero: r.numero, versao: r.versao, estado: r.estado };
+    },
     minhas_aprovacoes: () => {
       leitura('minhas_aprovacoes');
       return [];
@@ -656,11 +693,22 @@ export function tabelasDoAtendimento() {
       { id: 1, rotulo: 'Aberto por engano', uso: 'agente', exige_texto: false },
       { id: 2, rotulo: 'Outro motivo', uso: 'ambos', exige_texto: true },
     ],
+    definicoes_sla: () => [
+      { id: 1, nome: 'Resposta a incidentes', metrica: 'resposta', prioridade: null, duracao_minutos: 60, item_catalogo_id: null },
+      { id: 2, nome: 'Resolução de incidentes', metrica: 'resolucao', prioridade: null, duracao_minutos: 480, item_catalogo_id: null },
+    ],
     categorias_registro: () => CATEGORIAS,
     servicos: () => SERVICOS,
     grupos: (f) => porEq(GRUPOS, f),
     membros_grupo: (f) => (MEMBROS[Number(f.eq.grupo_id)] ?? []).map((usuario_id) => ({ usuario_id })),
   };
+}
+
+/** `perfis` por `ilike` no nome (o solicitante da TELA-112). */
+export function perfisPorNome(padrao) {
+  const trecho = padrao.replaceAll('%', '').replaceAll('\\', '').toLowerCase();
+  return Object.entries(NOMES).filter(([, nome]) => nome.toLowerCase().includes(trecho))
+    .map(([id, nome]) => ({ id, nome, email: null }));
 }
 
 /** `perfis` por `in.id` (os membros do diálogo de atribuição). */

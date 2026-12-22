@@ -8,6 +8,7 @@ import type { ContextoDoAtendimento } from '@/lib/casos-de-uso/atendimento/fila'
 import type { ResumoDoAtendimento } from '@/lib/dados/atendimento';
 import { lerConsultaDaFila, type Fila } from '@/lib/dominio/atendimento/fila';
 import { Esqueleto } from '@/components/ui/esqueleto';
+import { AtalhoDeRegistro } from './atalho-de-registro';
 import { CabecalhoDaFila, ConteudoDaFila, type AbaDaFila } from './pagina-da-fila';
 
 export type Parametros = Record<string, string | string[] | undefined>;
@@ -28,6 +29,7 @@ export function RotaDaFila({ contexto, resumo, parametros, fila, aba, titulo, ba
   return (
     <>
       {aviso}
+      <AtalhoDeRegistro />
       <CabecalhoDaFila titulo={titulo} aba={semResponsavel ? 'sem_responsavel' : aba} resumo={resumo} base={base} consulta={consulta} semResponsavel={semResponsavel} />
       <Suspense fallback={<Esqueleto cartoes={4} rotulo="Carregando a fila" cabecalho={<></>} />}>
         <ConteudoDaFila contexto={contexto} fila={fila} grupoId={grupoId} consulta={consulta} semResponsavel={semResponsavel} base={base} legenda={titulo} />

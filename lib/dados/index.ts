@@ -391,6 +391,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
     atendimento: {
+      registrar: (dados: atendimento.DadosDoRegistro, idCorrelacao: string) => atendimento.registrarNoAtendimento(cliente, dados, idCorrelacao),
+      lerMudancasRecentes: (servicoId: number) => atendimento.lerMudancasRecentes(cliente, servicoId),
+      tomar: (tarefaId: number, esperado: string, idCorrelacao: string) => atendimento.tomarRegistro(cliente, tarefaId, esperado, idCorrelacao),
+      buscarSolicitantes: (padrao: string) => atendimento.buscarSolicitantes(cliente, padrao),
+      lerReferenciasDoRegistro: (usuarioId: string) => atendimento.lerReferenciasDoRegistro(cliente, usuarioId),
       lerFila: (p: atendimento.PedidoDaFila) => atendimento.lerFila(cliente, p),
       lerResumo: () => atendimento.lerResumo(cliente),
       lerRegistro: (numero: string) => atendimento.lerRegistro(cliente, numero),

@@ -6,7 +6,8 @@
  * caracteres no mínimo, 300 ms depois da última tecla), até 20 nomes, e
  * anuncia "<n> pessoas encontradas". O valor enviado é o id escolhido;
  * texto sem escolha não vale. A própria pessoa não aparece (o servidor
- * recusa de novo).
+ * recusa de novo). Desde a spec 0024, `buscar` troca a busca (o solicitante
+ * da TELA-112 é buscado por quem atende, não pelo administrador).
  *
  * Texto sem escolha (revisão R020B-05): o campo fica marcado com
  * `data-sem-escolha`, e o formulário chama `exigirEscolha` antes de enviar:
@@ -18,6 +19,18 @@ import { listarUsuarios } from '@/app/_acoes/administracao';
 import { Icone } from '@/components/ui/icone';
 
 type Opcao = { id: string; nome: string; email: string | null };
+
+/** Devolve as pessoas do termo, ou `null` quando a busca falhou. */
+export type BuscaDePessoas = (termo: string) => Promise<Opcao[] | null>;
+
+const buscarPelaAdministracao: BuscaDePessoas = async (termo) => {
+  const fd = new FormData();
+  fd.set('termo', termo);
+  fd.set('estado', 'ativo');
+  const r = await listarUsuarios(null, fd);
+  if (!r?.ok) return null;
+  return r.valor.itens.filter((p): p is typeof p & { id: string } => p.id !== null).map((p) => ({ id: p.id, nome: p.nome, email: p.email }));
+};
 
 const SEM_ESCOLHA = 'feedsm:sem-escolha';
 export const BUSCA_FALHOU = 'Não foi possível buscar agora.';
@@ -36,9 +49,10 @@ export function exigirEscolha(formulario: HTMLFormElement | null): boolean {
   return true;
 }
 
-export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, aoMudar }: {
+export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, aoMudar, buscar = buscarPelaAdministracao }: {
   rotulo: string; nome: string; inicial: { id: string; nome: string } | null; excluir?: string; erroExterno?: string | null;
   aoMudar?: () => void;
+  buscar?: BuscaDePessoas;
 }) {
   const id = useId();
   const [texto, setTexto] = useState(inicial?.nome ?? '');
@@ -65,25 +79,22 @@ export function ComboboxDePessoa({ rotulo, nome, inicial, excluir, erroExterno, 
     if (termo.length < 2) return;
     const meu = ++pedido.current;
     const t = setTimeout(async () => {
-      const fd = new FormData();
-      fd.set('termo', termo);
-      fd.set('estado', 'ativo');
-      const r = await listarUsuarios(null, fd).catch(() => null);
+      const achados = await buscar(termo).catch(() => null);
       if (meu !== pedido.current) return;
-      if (!r?.ok) {
+      if (achados === null) {
         setOpcoes([]);
         setAberto(false);
         setAnuncio(BUSCA_FALHOU);
         return;
       }
-      const lista = r.valor.itens.filter((p): p is typeof p & { id: string } => p.id !== null && p.id !== excluir).slice(0, 20);
-      setOpcoes(lista.map((p) => ({ id: p.id, nome: p.nome, email: p.email })));
+      const lista = achados.filter((p) => p.id !== excluir).slice(0, 20);
+      setOpcoes(lista);
       setAberto(true);
       setAtivo(-1);
       setAnuncio(lista.length === 1 ? '1 pessoa encontrada' : `${lista.length} pessoas encontradas`);
     }, 300);
     return () => clearTimeout(t);
-  }, [texto, escolhido, excluir]);
+  }, [texto, escolhido, excluir, buscar]);
 
   function escolher(o: Opcao) {
     setEscolhido({ id: o.id, nome: o.nome });

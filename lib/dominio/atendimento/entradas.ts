@@ -4,9 +4,10 @@
  * importa (a CSP sem `unsafe-eval` recusa o Zod 4 no navegador).
  */
 import { z } from 'zod';
-import { Id, MENSAGENS_DE_ENTRADA as E, opcional, Texto, Titulo, Versao } from '@/lib/dominio/registros/entradas';
+import { EsquemaRegistrarIncidente, Id, MENSAGENS_DE_ENTRADA as E, opcional, Pessoa, Texto, Titulo, Versao } from '@/lib/dominio/registros/entradas';
 import { LIMITES_DE_TEXTO as L, MOTIVOS_DE_ESPERA } from '@/lib/dominio/registros/tipos';
 import { FILAS } from './fila';
+import { CANAIS_DO_REGISTRO } from './registrar';
 import { TIPOS_DE_VINCULO_DO_CONSOLE } from './vinculos';
 
 export const MENSAGENS_DAS_ENTRADAS = {
@@ -20,6 +21,7 @@ export const MENSAGENS_DAS_ENTRADAS = {
   motivoDoCancelamento: 'Escolha o motivo do cancelamento.',
   respostaAoSolicitante: 'Escreva a resposta ao solicitante, de 10 a 2.000 caracteres.',
   tipoDeVinculo: 'Escolha o tipo do vínculo.',
+  canal: 'Escolha o canal.',
 } as const;
 const M = MENSAGENS_DAS_ENTRADAS;
 
@@ -31,6 +33,16 @@ const Numero = z.string({ error: M.numero }).regex(/^[A-Z]{3,6}[0-9]{7,19}$/, M.
 const NumeroDigitado = z.string({ error: M.numero }).trim().toUpperCase().pipe(Numero);
 
 export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
+
+/** Assumir pela TELA-115: com `esperado`, é a tomada de quem está com o registro (RF-384). */
+export const EsquemaAssumirNaTela = EsquemaAssumir.extend({ esperado: opcional(Pessoa) });
+
+/** Registro de incidente pelo console (TELA-112): o da spec 0004 com o canal e a causa. */
+export const EsquemaRegistrarNoConsole = EsquemaRegistrarIncidente.extend({
+  canal: z.enum(CANAIS_DO_REGISTRO, { error: M.canal }),
+  mudancaId: opcional(Id(E.obrigatorio)),
+});
+export type EntradaRegistrarNoConsole = z.infer<typeof EsquemaRegistrarNoConsole>;
 
 /**
  * Um campo que o formulário pode não mandar: ausente quer dizer "não mudei"

@@ -18,6 +18,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JOANA, OTAVIO, RAFAELA } from './atendimento-falso.mjs';
 import { USUARIO } from './supabase-falso.mjs';
+import { percorrerRegistro } from './incidente-registro.e2e.mjs';
 
 const agoraS = () => Math.floor(Date.now() / 1000);
 
@@ -80,7 +81,7 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
   escrever('\n== atendimento: status (CT-Q15) ==');
   const variante = { largura: 1280, tema: 'light' };
   const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO);
-  for (const caminho of ['/atendimento', '/filas/do-meu-grupo', '/filas/atribuidos-a-mim', '/filas/grupos/31', '/incidentes/INC0004512', '/registros/INC0004512', '/requisicoes/RITM0001311']) {
+  for (const caminho of ['/atendimento', '/filas/do-meu-grupo', '/filas/atribuidos-a-mim', '/filas/grupos/31', '/incidentes/INC0004512', '/registros/INC0004512', '/requisicoes/RITM0001311', '/incidentes/registrar-incidente', '/incidentes/INC0004527/assumir']) {
     const r = await carla.contexto.request.get(`${APP}${caminho}`, { maxRedirects: 0 });
     conferir(r.status() === 403, `quem não atende recebe 403 em ${caminho} (${r.status()})`);
   }
@@ -299,6 +300,10 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
   await page.getByRole('dialog').waitFor();
   await inspecionar(page, 'atd-105-nao-concluido', variante);
   await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+
+  // Spec 0024, leva B1: registrar e assumir (CT-IN-B04, B06, B07 e B21).
+  await percorrerRegistro(page, a, supabase, variante, fluxos);
+  supabase.reiniciar();
 
   if (fluxos) await percorrerFluxos(page, a, atd, v);
   if (fluxos) await percorrerFluxosDoItem(page, a, atd, v);
