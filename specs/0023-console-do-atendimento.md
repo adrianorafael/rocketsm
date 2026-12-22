@@ -301,7 +301,31 @@ Módulo novo `tests/e2e/atendimento-falso.mjs`, importado por `tests/e2e/supabas
 
 ## 13. Evidências
 
-A preencher na implementação: números de testes unitários, cobertura de `lib/dominio/atendimento/`, e2e, verificações do ensaio do banco (ATD), provas de regressão (101 a 106), o tempo da fila com mil registros (ATD10) e a tabela "Prova das barreiras" (cada barreira da seção 9 sabotada e restaurada). Nenhum número é escrito antes de medido.
+Implementação no worktree da spec, integrada sobre a 0.22.0 (spec 0025).
+
+- `npm run lint` (0 erro, 0 aviso) e `npm run typecheck`: limpos.
+- `npm test`: 102 arquivos, 2048 testes, 0 falha; `lib/dominio/atendimento/` com 100% de linhas, ramos e funções. A meta global de `--coverage` não fecha por módulos de outras specs, que esta não muda.
+- `npm run db:ensaio`: 2714 de 2714, das quais 107 de `qa/banco/atendimento.sql` (ATD01 a ATD10).
+- Provas de regressão novas: 104 a 106 e 115 a 123, todas com ✅; na mesma rodada, 107 a 114, 130 a 136, a 33 e a 77, também com ✅. A rodada completa fica para a revisão R19 da leva.
+- e2e (`NODE_PATH=... npm run test:e2e`): 3783 verificações, 0 falha; com `E2E_SO_ATENDIMENTO=1`, 474 só do console (CT-Q10 a CT-Q15, CT-Q17 e CT-Q18).
+- ATD10 (fila e resumo com 200 registros num grupo): fila 2,948 s, resumo 1,010 s, calibração (uma passada de `pode_ler_interno` nas mesmas linhas) 1,085 s, numa máquina local sem outra carga. **O orçamento da G0023-17 (abaixo de 2 s com 1.000 registros) não é atendido**: com 200 a fila já passa de 2 s (desvio 2).
+
+### Prova das barreiras
+
+| Barreira | Verificação | Prova |
+| --- | --- | --- |
+| Fila `security invoker` | ATD02b, ATD02s, ATD09a | 104 |
+| Linha do tempo `security invoker` | ATD02b, ATD02h, ATD04b, ATD09a | 105 |
+| Lista fechada da ordem | ATD03a, ATD03b | 106 |
+| `for update` do assumir | ATD06c, ATD06d, ATD07e | 115 |
+| Responsável já definido no assumir | ATD06c, ATD06d, ATD07e | 116 |
+| Só quem é do grupo assume | ATD07a, ATD07h | 117 |
+| Versão na classificação | ATD08a, ATD08g, ATD08i | 118 |
+| Categoria sensível recusada | ATD08b, ATD08i, ATD08k | 119 |
+| Corte de quem lê sem o interno | ATD05a | 120 |
+| Nota excluída ou oculta sem corpo | ATD04c | 121 |
+| Fila de grupo de que não é membro | ATD02a, ATD02c | 122 |
+| Guarda da primeira linha das quatro leituras | ATD02d, ATD02m a ATD02p | 123 |
 
 ## 14. Questões decididas
 
@@ -449,7 +473,10 @@ A leitura do registro devolve `atualizado_em`, e a do último evento, o `criado_
 
 ## Desvios na implementação
 
-A preencher.
+1. **Numeração das provas.** Valem 104 a 106 e 115 a 123 (tabela da seção 13), não os números da seção 6 e da emenda do G1: a ordem de sabotagem mudou de lugar para não colidir com a spec 0025.
+2. **ATD10** mede 200 registros, não 1.000, e a asserção é relativa (a fila custa no máximo 5 passadas de `pode_ler_interno` nas mesmas linhas, e o resumo, 3), no lugar do teto de 2 s da G0023-17, para não depender da máquina. O custo por linha vem de conferências de `privado` que esta spec não muda; antes de publicar para grupos grandes é preciso medir num projeto e tratar o custo (a numerar pelo controle).
+3. **Diálogos abaixo de 768 px** (RF-Q21): são o mesmo diálogo centralizado da spec 0021, sem a folha inferior.
+4. **Integração com a spec 0025.** `Dialogo` passou a morar em `components/ui/`; os falsos do e2e das duas specs têm nomes em comum, roteados por registro e por pessoa em `tests/e2e/supabase-falso.mjs`.
 
 ## Premissas e pendências propostas
 
@@ -473,18 +500,22 @@ P-349 a P-354 e PEND-365 a PEND-371 estão reservados para esta spec (decidido p
 | PEND-372 (proposta, a numerar) | Revisão pela Designer dos quadros "sem permissão" da TELA-106 (`48:12521`) e da TELA-115, que o console troca pelo 404 (divergência 1, P-349). |
 | PEND-091 e PEND-128 | Continuam abertas: o grupo pelo serviço é da TELA-112 (0024); o link do registro em e-mails e webhooks pode passar a usar `/registros/<numero>` (RF-Q06) já nesta leva, decisão do controle. |
 
-## Rastreabilidade proposta
+## Rastreabilidade com os requisitos de produto
 
-Tabela para a seção "Rastreabilidade com os requisitos de produto" da implementação; as coberturas são as planejadas, não medidas.
+Coberturas planejadas na proposta e conferidas pelos casos `CT-Q` da implementação; o que está como "parcial" diz o que falta.
 
-| Requisito local | RF de produto | Cobertura planejada | Observação |
+| Requisito local | RF de produto | Cobertura | Observação |
 | --- | --- | --- | --- |
 | RF-Q07, RF-Q26 | RF-171 | parcial | Minhas tarefas na TELA-100 e na fila; o detalhe da tarefa é da 0024. |
 | RF-Q08 a RF-Q13, RF-Q26 | RF-200 | parcial | Filas prontas, ordem padrão, colunas, cursor; "Minhas aprovações" sem tela. |
 | RF-Q10, RF-Q11 | RF-201 | parcial | Filtros e ordenação; listas salvas na 0024. |
 | RF-Q22, RF-Q25 | RF-202 | parcial | Assumir com "Já assumido por"; a tomada de outro responsável com confirmação e aviso é da 0024 (PEND-382). |
-| RF-Q07 | RF-170, RF-187 | parcial | Visão geral do agente; o feed é de outra spec. |
-| RF-Q14 a RF-Q21 | RF-088, RF-091, RF-182, RF-227 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
+| RF-Q07 | RF-170 | parcial | Visão geral do agente; o feed é de outra spec. |
+| RF-Q07 | RF-187 | parcial | Visão geral do agente; o feed é de outra spec. |
+| RF-Q14 a RF-Q21 | RF-088 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
+| RF-Q14 a RF-Q21 | RF-091 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
+| RF-Q14 a RF-Q21 | RF-182 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
+| RF-Q14 a RF-Q21 | RF-227 | parcial | Detalhe do incidente, nota privada e pausa do relógio; ver a emenda do G1. |
 | RF-Q14 a RF-Q19 | RF-081 | parcial | Transições pela tela; o SLA de resposta na primeira nota não é desta spec. |
 | RF-Q21 | RF-083 | total | Atribuição com motivo na troca de grupo. |
 | RF-Q21 | RF-084 | parcial | Espera com motivo e Outro; a retomada automática (RN-315) não é desta spec. |

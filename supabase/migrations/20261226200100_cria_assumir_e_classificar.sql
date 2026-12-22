@@ -21,7 +21,7 @@
 -- categoria e serviço ativos e do tipo; categoria sensível recusada com
 -- 22023 (a reclassificação sensível é da PEND-379 proposta).
 --
--- As linhas que as Provas 104 a 106, 115 e 116 trocam têm forma fixa
+-- As linhas que as Provas 115 a 119 trocam têm forma fixa
 -- (AGENTS.md); este cabeçalho não as repete.
 -- =====================================================================
 

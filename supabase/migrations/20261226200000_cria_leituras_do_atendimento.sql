@@ -10,11 +10,11 @@
 --
 -- Barreiras que moram só aqui, cada uma com verificação e prova
 -- (qa/banco/atendimento.sql, ATD; qa/banco/provar-regressao.sh):
---   a guarda da primeira linha, igual nas quatro (ATD02d, Prova 120);
---   o membro da fila de um grupo (ATD02c, Prova 119);
---   a lista fechada da ordem (ATD03, Prova 103);
---   o corte de quem lê sem o interno (ATD05, Prova 117);
---   o corpo nulo da nota excluída ou oculta (ATD04c, Prova 118).
+--   a guarda da primeira linha, igual nas quatro (ATD02d, Prova 123);
+--   o membro da fila de um grupo (ATD02c, Prova 122);
+--   a lista fechada da ordem (ATD03, Prova 106);
+--   o corte de quem lê sem o interno (ATD05, Prova 120);
+--   o corpo nulo da nota excluída ou oculta (ATD04c, Prova 121).
 -- As linhas que as provas trocam têm forma fixa (AGENTS.md); este
 -- cabeçalho não as repete.
 --

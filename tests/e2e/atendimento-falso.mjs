@@ -119,7 +119,6 @@ const ERRO = (status, code, message = code) => ({ status, corpo: { code, message
 const FALHA_SIMULADA = ERRO(500, 'XX000', 'falha simulada');
 
 const membro = (sub, grupo) => (MEMBROS[grupo] ?? []).includes(sub);
-const meusGrupos = (sub) => Object.keys(MEMBROS).map(Number).filter((g) => membro(sub, g));
 const terminal = (r) => TERMINAIS.includes(r.estado);
 const nomeDoGrupo = (id) => GRUPOS.find((g) => g.id === id)?.nome ?? null;
 const prazoEm = (e, r) => (r.prazo === null ? null : iso(e.agora + r.prazo * MINUTO));
