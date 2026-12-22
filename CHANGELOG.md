@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+### Corrigido (revisão de segurança, `docs/09-seguranca/revisao-0.29.0.md`)
+
+- **Busca global não conta o que a pessoa não vê** (migração `20270102100000`, R0290-01): o registro sensível e a nota privada sem leitura interna saem já no pré-filtro; antes, `total` e `mais` mudavam conforme existissem registros ocultos com o termo.
+- **Delegado sem leitura de mudança sensível** (migração `20270102100100`, R0290-04): pela delegação, a linha de `public.mudancas` não sai mais quando o registro é sensível.
+- **Histórico da mudança sem id de registro invisível** (migração `20270102100200`, R0290-05): a linha de vínculo cuja outra ponta a pessoa não vê é omitida.
+- **Tabela do Markdown com teto** (R0260-01): até 20 colunas e 5.000 células por documento; acima disso o trecho sai como texto.
+- R10: as três migrações só recriam funções, com as mesmas assinaturas; o código anterior roda sobre elas.
+- Medido: ensaio do banco com 3047 verificações, 0 falha; Provas 13, 77, 128, 129, 140 a 169, 230 a 249, 282, 316 e 317 (57) com o conjunto exato; e2e da base (524) e das mudanças (453), 0 falha.
+- **Em aberto:** o p95 da busca no termo frequente, com 200 mil registros, ficou de 1,2 a 1,5 s nesta máquina, com a função anterior igual ou pior no mesmo banco; a meta de 1 s precisa ser remedida (spec 0029, seção 16).
+
 ### Adicionado
 
 Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.

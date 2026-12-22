@@ -265,3 +265,7 @@ Liga os requisitos locais desta spec aos RF de `docs/02-requisitos/requisitos-fu
 | RF-K15, RF-K16 | RF-285 | parcial (servidor; tela pendente) | Busca e sugestão sob a RLS, erro conhecido do mesmo serviço primeiro. A espera de 400 ms e o painel do INC são da tela. |
 | RF-K12, RF-K13 | RF-286 | parcial (servidor; tela pendente) | Vínculo com "usado na resolução", contagem só para quem atende, link em nota pública recusado quando o solicitante ou o beneficiário não abriria. |
 | RF-K07 | RF-287 | parcial (servidor; tela pendente) | Versões imutáveis, comparação linha a linha e restauração como versão nova. |
+
+## Emenda: teto das tabelas do Markdown (PEND-450 e PEND-508)
+
+Emenda de 2026-12-22 (R0260-01). Uma tabela vale como tabela com até **20 colunas** (`MAXIMO_DE_COLUNAS`) e enquanto couber em **5.000 células no documento** (`MAXIMO_DE_CELULAS`, contando o cabeçalho). Acima disso, as linhas dela saem como bloco de texto escapado, como foram escritas: nada some e a saída segue o tamanho da entrada. Vale para todos os usos de `renderizarMarkdown` (página do artigo, prévia, versões e portal). Testes em `tests/unit/conhecimento-markdown-desempenho.test.ts`.

@@ -743,3 +743,69 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('AMU15i mfa_obrigatorio_papeis de volta ao valor inicial',
   (select mfa_obrigatorio_papeis::text from public.instalacao) = current_setting('amu.mfa'));
+
+-- ---------------------------------------------------------------------
+-- AMU16 registro sensível nunca à pessoa delegada (R0290-04). Fica no fim:
+-- torna A1 sensível e devolve. Denise é delegada de Joana; A1 tem APR de
+-- Joana que a delegação cobre (AMU11d).
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.tarefas set sensivel = true, grupo_restrito_id = current_setting('amu.ga')::bigint
+ where id = current_setting('amu.a1')::bigint;
+select teste.ok('AMU16a a delegação de Denise cobre uma APR de Joana em A1 (controle)',
+  (select bool_or(privado.delegacao_cobre(:'den', a.aprovador_id, a.id)) from public.aprovacoes a
+    where a.tarefa_id = current_setting('amu.a1')::bigint and a.aprovador_id = :'joa'));
+select teste.como(:'den', 'aal2'); set role authenticated;
+select teste.ok('AMU16b a delegada não lê a linha de mudancas da CHG sensível, nem a visão do aprovador',
+  (select count(*) from public.mudancas where id = current_setting('amu.a1')::bigint) = 0
+  and coalesce(public.ler_mudanca_do_atendimento(current_setting('amu.a1')::bigint) ->> 'visao', 'resumo') = 'resumo');
+select teste.como(:'joa', 'aal2');
+select teste.ok('AMU16c a titular continua lendo a linha da CHG sensível',
+  (select count(*) from public.mudancas where id = current_setting('amu.a1')::bigint) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.tarefas set sensivel = false, grupo_restrito_id = null where id = current_setting('amu.a1')::bigint;
+select teste.como(:'den', 'aal2'); set role authenticated;
+select teste.ok('AMU16d sem o sensível a delegada volta a ler',
+  (select count(*) from public.mudancas where id = current_setting('amu.a1')::bigint) = 1);
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- AMU17 o Histórico não entrega o id de registro invisível (R0290-05)
+-- ---------------------------------------------------------------------
+begin;
+insert into public.tarefas (tipo, estado, titulo, descricao, grupo_atribuido_id, solicitante_id) values
+ ('incidente', 'novo', 'AMU INC oculto', 'Só o grupo B', current_setting('amu.gb')::bigint, :'sol');
+insert into public.incidentes (id) select id from public.tarefas where titulo = 'AMU INC oculto';
+commit;
+update public.tarefas set sensivel = true, grupo_restrito_id = current_setting('amu.gb')::bigint where titulo = 'AMU INC oculto';
+select set_config('amu.oculto', (select id::text from public.tarefas where titulo = 'AMU INC oculto'), false);
+select set_config('amu.visivel', (select id::text from public.tarefas where titulo = 'AMU INC do grupo A'), false);
+-- Nas duas pontas: a CHG como destino e como origem.
+insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values
+ (current_setting('amu.oculto')::bigint, current_setting('amu.a1')::bigint, 'relacionado'),
+ (current_setting('amu.a1')::bigint, current_setting('amu.oculto')::bigint, 'relacionado'),
+ (current_setting('amu.visivel')::bigint, current_setting('amu.a1')::bigint, 'relacionado');
+select teste.ok('AMU17a a trilha guarda os três vínculos (controle)',
+  (select count(*) from public.auditoria a where a.tabela = 'vinculos_tarefas' and a.operacao = 'INSERT'
+      and (a.depois ->> 'origem_id' in (current_setting('amu.oculto'), current_setting('amu.visivel'))
+           or a.depois ->> 'destino_id' = current_setting('amu.oculto'))) = 3);
+select teste.como(:'raf', 'aal2'); set role authenticated;
+select set_config('amu.h_vin', public.ler_historico_de_mudanca(current_setting('amu.a1')::bigint)::text, false);
+select teste.ok('AMU17b quem não vê o incidente não recebe o id dele no Histórico',
+  (select count(*) from public.tarefas where id = current_setting('amu.oculto')::bigint) = 0
+  and not exists (
+    select 1 from jsonb_array_elements(current_setting('amu.h_vin')::jsonb -> 'linhas') x
+     cross join jsonb_array_elements(x -> 'campos') c
+     where x ->> 'tabela' = 'vinculos_tarefas' and c ->> 'campo' in ('origem_id', 'destino_id')
+       and current_setting('amu.oculto') in (c ->> 'antes', c ->> 'depois')));
+select teste.ok('AMU17c o vínculo com o incidente visível continua na trilha',
+  exists (
+    select 1 from jsonb_array_elements(current_setting('amu.h_vin')::jsonb -> 'linhas') x
+     cross join jsonb_array_elements(x -> 'campos') c
+     where x ->> 'tabela' = 'vinculos_tarefas' and c ->> 'campo' = 'origem_id'
+       and c ->> 'depois' = current_setting('amu.visivel')));
+reset role;
+select set_config('request.jwt.claims', '', false);

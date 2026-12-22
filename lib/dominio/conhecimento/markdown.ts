@@ -10,7 +10,8 @@
  *   títulos `#` a `####` (viram h2 a h5: o h1 é o título do artigo),
  *   parágrafos (quebra simples vira <br>), listas `-`, `*` e `1.`,
  *   citação `>`, bloco de código com três crases, linha `---`, tabela com
- *   barra vertical e linha de separação, e no texto: `código`, **negrito**,
+ *   barra vertical e linha de separação (até 20 colunas e 5 mil células no
+ *   documento; acima disso sai como texto), e no texto: `código`, **negrito**,
  *   *itálico*, [link](url) e ![imagem](url).
  * Link: http, https, mailto ou caminho interno. Imagem: https ou caminho
  * interno. Fora disso, sai só o texto. Interno é o que, resolvido contra uma
@@ -191,18 +192,28 @@ function celulas(linha: string): string[] {
   return linha.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }
 
-// Células vazias com que o documento inteiro completa linhas curtas de
-// tabela. Sem teto, um cabeçalho largo com muitas linhas de um `|` só gera
-// saída do tamanho de colunas vezes linhas.
-const MAXIMO_DE_CELULAS_COMPLETADAS = 10_000;
+// Teto das tabelas (PEND-450 e PEND-508, R0260-01). Sem ele, a saída cresce
+// com colunas vezes linhas, além do tamanho da entrada: cada linha curta é
+// completada até as colunas do cabeçalho. O de células vale para o documento
+// inteiro e conta o cabeçalho.
+export const MAXIMO_DE_COLUNAS = 20;
+export const MAXIMO_DE_CELULAS = 5_000;
 
-function tabela(cabecalho: string, linhas: string[], opcoes: OpcoesDoMarkdown, sobra: { celulas: number }): string {
+/**
+ * Tabela em HTML. A que passa de `MAXIMO_DE_COLUNAS`, ou que não cabe no que
+ * resta de `MAXIMO_DE_CELULAS`, sai como bloco de texto escapado, com as
+ * linhas como foram escritas: nada some e a saída segue o tamanho da entrada.
+ */
+function tabela(cabecalho: string, separador: string, linhas: string[], opcoes: OpcoesDoMarkdown, sobra: { celulas: number }): string {
   const titulos = celulas(cabecalho);
+  const total = titulos.length * (linhas.length + 1);
+  if (titulos.length > MAXIMO_DE_COLUNAS || total > sobra.celulas) {
+    return `<pre><code>${escaparHtml([cabecalho, separador, ...linhas].join('\n'))}</code></pre>`;
+  }
+  sobra.celulas -= total;
   const corpo = linhas.map((l) => {
     const c = celulas(l);
-    const colunas = Math.min(titulos.length, c.length + sobra.celulas);
-    sobra.celulas -= Math.max(0, colunas - c.length);
-    return `<tr>${Array.from({ length: colunas }, (_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
+    return `<tr>${titulos.map((_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
   });
   return `<table><thead><tr>${titulos.map((t) => `<th>${emLinha(t, opcoes)}</th>`).join('')}</tr></thead>`
     + `<tbody>${corpo.join('')}</tbody></table>`;
@@ -219,7 +230,7 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
   const linha = (t: string) => emLinha(t, opcoes);
   const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
   const saida: string[] = [];
-  const sobra = { celulas: MAXIMO_DE_CELULAS_COMPLETADAS };
+  const sobra = { celulas: MAXIMO_DE_CELULAS };
   let i = 0;
   const atual = () => linhas[i] ?? '';
   const restam = () => i < linhas.length;
@@ -253,10 +264,11 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       saida.push('<hr>');
       i += 1;
     } else if (texto.includes('|') && SEPARADOR_DE_TABELA.test((linhas[i + 1] ?? '').trim())) {
+      const separador = linhas[i + 1] as string;
       i += 2;
       const corpo: string[] = [];
       while (restam() && atual().includes('|')) corpo.push(linhas[i++] as string);
-      saida.push(tabela(texto, corpo, opcoes, sobra));
+      saida.push(tabela(texto, separador, corpo, opcoes, sobra));
     } else if (ITEM_SEM_ORDEM.test(texto)) {
       saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ul>`);
     } else if (ITEM_COM_ORDEM.test(texto)) {

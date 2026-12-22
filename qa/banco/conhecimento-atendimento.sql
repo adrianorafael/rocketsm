@@ -11,7 +11,8 @@
 --   paridade com a RLS; ACO12 e ACO19 demonstração em pessoas e artigos;
 --   ACO13 número direto (tests/fixtures/busca-casos.json); ACO14 limite;
 --   ACO17 demonstração em registros; ACO18 e ACO28 nome do grupo; ACO29
---   termo com metacaracteres, teto e termo frequente; ACO31 o item irmão (RN-762).
+--   termo com metacaracteres, teto e termo frequente; ACO31 o item irmão (RN-762);
+--   ACO32 o invisível não gasta os tetos; ACO33 controles da trava e da nota.
 --   ACO01: sessão cortada e conta inativa; ACO15: grants; ACO16: nível nas
 --   categorias das opções; ACO20: MFA da lista; ACO21: papel da lista;
 --   ACO22: leitura interna por linha; ACO23: lote na lista; ACO24: MFA das
@@ -721,6 +722,110 @@ select set_config('acb.vo', public.buscar_global('volumex', 'registros')::text, 
 select teste.ok('ACO29e registro visível mais antigo que o teto de candidatos fica de fora, com "há mais"',
   current_setting('acb.vo')::jsonb -> 'registros' ->> 'mais' = 'true'
   and not 'INC9200001' = any (pg_temp.regs(current_setting('acb.vo')::jsonb)), current_setting('acb.vo'));
+reset role;
+select set_config('request.jwt.claims', '', false);
+delete from public.eventos_limite where chave like 'busca:%';
+
+-- ---------------------------------------------------------------------
+-- ACO32 e ACO33: o invisível não gasta os tetos (R0290-01). 99 iscas, sem
+-- grupo, que cada leitor vê só pela conferência por registro (99 das 100
+-- chamadas da busca): um candidato invisível que entrasse já mudaria "total"
+-- e "mais". blei as vê por ler todos os incidentes, bout como solicitante e
+-- bges (gestor de mudanças) como observador.
+-- ---------------------------------------------------------------------
+\set bges   'c3000000-0000-0000-0000-000000000110'
+insert into auth.users (id, email) values (:'bges', 'acob10@exemplo.invalid'); -- scan-secrets:allow (fixture fictícia)
+insert into public.perfis (id, nome, email) values (:'bges', 'Pessoa ACB 10', 'acob10@exemplo.invalid'); -- scan-secrets:allow (fixture fictícia)
+insert into public.papeis_usuario (usuario_id, papel) values (:'bges', 'agente'), (:'bges', 'gestor_de_mudancas');
+insert into public.grupos (nome) values ('ACB Trava');
+select set_config('acb.g_t', (select id::text from public.grupos where nome = 'ACB Trava'), false);
+insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador) values (current_setting('acb.g_t')::bigint, :'badm', false);
+
+set session_replication_role = replica;
+insert into public.tarefas (numero, tipo, estado, titulo, solicitante_id, atualizado_em)
+select 'INC94001' || lpad(n::text, 2, '0'), 'incidente', 'em_atendimento', 'quaxor vorpex zumvor plimor isca',
+       :'bout', now() - interval '2 hours'
+  from generate_series(1, 99) n;
+insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
+select id, :'bges'::uuid, 'observador' from public.tarefas where numero like 'INC94001%';
+-- Três ocultos mais novos e um mais antigo, todos sensíveis do grupo restrito.
+select pg_temp.reg('INC94002' || lpad(n::text, 2, '0'), 'quaxor', jsonb_build_object('sensivel', true,
+         'grupo', current_setting('acb.g_r'), 'restrito', current_setting('acb.g_r'),
+         'idade', case when n = 4 then '3 days' else '1 minute' end))
+  from generate_series(1, 4) n;
+-- Duas mudanças sensíveis de outro grupo, com o termo só na nota privada
+-- (com 99 iscas, uma só chamada a mais ainda caberia no teto).
+select pg_temp.reg(x.num, 'mudanca reservada', jsonb_build_object('tipo', 'mudanca', 'estado', 'agendada',
+  'sensivel', true, 'grupo', current_setting('acb.g_r'), 'restrito', current_setting('acb.g_r'), 'idade', '1 minute'))
+  from (values ('CHG9400001'), ('CHG9400002')) x (num);
+insert into public.notas_privadas (tarefa_id, corpo)
+select t.id, x.corpo from (values ('CHG9400001', 'zumvor reservado'), ('CHG9400002', 'zumvor reservado'), ('CHG9000001', 'vorpex interno'),
+                                  ('RITM9000001', 'gluvex do item'), ('INC9000005', 'gluvex do incidente')) x (numero, corpo)
+  join public.tarefas t on t.numero = x.numero;
+select pg_temp.reg('ITASK9400001', 'tarefa do incidente', jsonb_build_object('tipo', 'tarefa_incidente', 'estado', 'aberta',
+  'grupo', current_setting('acb.g_b'), 'pai', (select id::text from public.tarefas where numero = 'INC9000005')));
+-- Um sensível por ramo da trava, que o administrador só vê por aquele ramo.
+select pg_temp.reg(x.num, x.titulo, jsonb_build_object('sensivel', true, 'grupo', current_setting('acb.g_r'),
+         'restrito', current_setting('acb.g_r')) || x.extra)
+  from (values ('INC9400301', 'trelvux responsavel', jsonb_build_object('responsavel', :'badm')),
+               ('INC9400302', 'trelvux restrito', jsonb_build_object('restrito', current_setting('acb.g_t'))),
+               ('INC9400303', 'trelvux atribuido', jsonb_build_object('grupo', current_setting('acb.g_t'))),
+               ('INC9400304', 'trelvux participante', '{}'::jsonb),
+               ('INC9400305', 'trelvux liberado', '{}'::jsonb),
+               ('INC9400306', 'trelvux pela filha', '{}'::jsonb),
+               ('INC9400308', 'trelvux sem ramo', '{}'::jsonb)) x (num, titulo, extra);
+select pg_temp.reg('INC9400307', 'pai da tarefa', jsonb_build_object('grupo', current_setting('acb.g_t')));
+select pg_temp.reg('ITASK9400307', 'trelvux pelo pai', jsonb_build_object('tipo', 'tarefa_incidente', 'estado', 'aberta',
+  'sensivel', true, 'grupo', current_setting('acb.g_r'), 'restrito', current_setting('acb.g_r'),
+  'pai', (select id::text from public.tarefas where numero = 'INC9400307')));
+select pg_temp.reg('ITASK9400306', 'tarefa liberadora', jsonb_build_object('tipo', 'tarefa_incidente', 'estado', 'aberta',
+  'grupo', current_setting('acb.g_t'), 'pai', (select id::text from public.tarefas where numero = 'INC9400306')));
+insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
+select id, :'badm'::uuid, 'observador' from public.tarefas where numero = 'INC9400304';
+insert into public.grupos_sensiveis_tarefa (tarefa_id, grupo_id)
+select id, current_setting('acb.g_t')::bigint from public.tarefas where numero = 'INC9400305';
+set session_replication_role = origin;
+delete from public.eventos_limite where chave like 'busca:%';
+
+set role authenticated;
+select teste.como(:'blei');
+select set_config('acb.q', public.buscar_global('quaxor', 'registros')::text, false);
+select set_config('acb.pl', public.buscar_global('plimor', 'registros')::text, false);
+select teste.ok('ACO32a sensíveis ocultos candidatos não mudam o total nem marcam "mais"',
+  current_setting('acb.q')::jsonb -> 'registros' ->> 'total' = '99'
+  and current_setting('acb.q')::jsonb -> 'registros' ->> 'mais' = 'false'
+  and current_setting('acb.pl')::jsonb -> 'registros' ->> 'total' = '99'
+  and current_setting('acb.pl')::jsonb -> 'registros' ->> 'mais' = 'false',
+  ((current_setting('acb.q')::jsonb -> 'registros') - 'itens')::text);
+select teste.como(:'bout');
+select set_config('acb.vp', public.buscar_global('vorpex', 'registros')::text, false);
+select teste.ok('ACO32b nota privada de registro visível sem a leitura interna não muda o total nem marca "mais"',
+  current_setting('acb.vp')::jsonb -> 'registros' ->> 'total' = '99'
+  and current_setting('acb.vp')::jsonb -> 'registros' ->> 'mais' = 'false',
+  ((current_setting('acb.vp')::jsonb -> 'registros') - 'itens')::text);
+select teste.como(:'bges');
+select set_config('acb.zv', public.buscar_global('zumvor', 'registros')::text, false);
+select teste.ok('ACO32c gestor de mudanças: a nota privada da mudança sensível de outro grupo não conta',
+  current_setting('acb.zv')::jsonb -> 'registros' ->> 'total' = '99'
+  and current_setting('acb.zv')::jsonb -> 'registros' ->> 'mais' = 'false',
+  ((current_setting('acb.zv')::jsonb -> 'registros') - 'itens')::text);
+-- Controles positivos: o pré-filtro não ficou mais estreito que a leitura.
+select teste.como(:'bout');
+select set_config('acb.gl', public.buscar_global('gluvex', 'registros')::text, false);
+select teste.como(:'bag');
+select set_config('acb.vg', public.buscar_global('vorpex interno', 'registros')::text, false);
+select teste.ok('ACO33a a nota privada casa para quem lê o interno: grupo, SCTASK do item e ITASK do incidente',
+  pg_temp.regs(current_setting('acb.gl')::jsonb) = array['INC9000005', 'RITM9000001']
+  and pg_temp.item(current_setting('acb.vg')::jsonb, 'CHG9000001') ->> 'onde' = 'nota_privada',
+  current_setting('acb.gl') || current_setting('acb.vg'));
+select teste.como(:'badm');
+select set_config('acb.tr', public.buscar_global('trelvux', 'registros')::text, false);
+select teste.ok('ACO33b cada ramo da trava do sensível continua valendo, e o conjunto é o da RLS',
+  pg_temp.regs(current_setting('acb.tr')::jsonb) = array['INC9400301', 'INC9400302', 'INC9400303', 'INC9400304',
+    'INC9400305', 'INC9400306', 'ITASK9400307']
+  and pg_temp.regs(current_setting('acb.tr')::jsonb)
+      = (select array_agg(t.numero order by t.numero) from public.tarefas t where t.titulo like 'trelvux%'),
+  current_setting('acb.tr'));
 reset role;
 select set_config('request.jwt.claims', '', false);
 delete from public.eventos_limite where chave like 'busca:%';
