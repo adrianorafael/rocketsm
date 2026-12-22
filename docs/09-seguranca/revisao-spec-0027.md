@@ -96,3 +96,33 @@ Números pelo orquestrador.
 | Quem atende um PRB e coordena outro grupo pode transferi-lo e então decidir como coordenador. | G0027-04 |
 | Ids de CHG em `eventos_atividade.dados` e na trilha projetada para quem não vê a CHG. | G0027-11 |
 | `gerar_erro_conhecido` cria rascunho repetido, e o rascunho sem categoria não é visto por quem coordena (junta à PEND-525). | G0027-05 |
+
+## 7. Conferência da emenda
+
+Data: 2026-12-22. Objeto: a emenda da spec no commit `0d9c77d` (seção 16 e o que ela mudou desde `f80b84d`). Conferidos o texto de C1, C2 e C4, o cumprimento das demais condições e os residuais PEND-532 e PEND-534, contra `app/_acoes/executar.ts`, `lib/dominio/problemas/entradas.ts` e as migrações. O gatilho descrito em L20 e L21 foi simulado numa cópia das migrações (`qa/banco/rodar.sh` com `MIGRACOES`): falham exatamente `PRB07d`, `PRB11b`, `PRB11c`, `PRB12`, `PRB15b` e `PRB15c` (2708 de 2714), as seis que a emenda lista.
+
+**Veredito: condições cumpridas.** C1 a C9 estão no texto, e a implementação pode começar pela parte deste revisor. Ficam quatro observações, nenhuma delas bloqueante.
+
+| Condição | Situação | Conferência |
+| --- | --- | --- |
+| C1 | cumprida | `camposDe` mantém o campo vazio como texto, o pré-processamento o leva a `[]`, `[]` não é trocado por `null` no caso de uso (`e.incidentes ?? null`) nem em `executarAcao`, e `resolver_problema` com `'{}'` não itera nenhum incidente. O teto de 50 e o aviso dos demais estão escritos. |
+| C2 | cumprida | L23 fica no ramo de publicação de `conferir_artigo`, que alcança a primeira publicação e cada versão nova; L24 recusa a geração. Há controle com PRB não sensível e a Prova 274. |
+| C3 | cumprida | `motivo_incidente_pendente` testa `sem_permissao` antes de categoria e de tarefas abertas: o INC oculto e aberto sempre recebe a sugestão. A PRB10b está reescrita. |
+| C4 | cumprida | L20 e L21 usam `old.grupo_atribuido_id` com `coalesce`; o comando único está coberto pela APB07h e pela Prova 271; as seis verificações conferem. |
+| C5 a C7 | cumpridas | Passo 3 igual ao banco, lista de categorias, visibilidade e campos reenviados; diálogo só com `preparar_problema.copia`; trilha nas quatro tabelas, coluna `versao` e recusa do fim no passado. |
+| C8 e C9 | cumpridas | MFA em linha fixa com verificação, fixtures com o papel certo, `resultado` sob a regra da 0026 (a verificar quando ela entrar) e nomes do perfil isolado; baixos corrigidos ou declarados. |
+
+**Residuais.**
+
+- **PEND-532: aceitável.** Só o administrador que atende o PRB e coordena outro grupo faz os dois passos, e um administrador já pode se tornar coordenador pela administração de grupos. Os dois comandos ficam na trilha.
+- **PEND-534: aceitável.** A sessão não tem grant de update em `sensivel`, e um PRB não é tarefa filha: e as migrações não têm hoje RPC que marque um registro já criado (o comentário da política `tarefas_update` prevê uma função do administrador ou do coordenador, RN-030): marcar um PRB depois da publicação é ação do dono do banco. Quando essa função existir, ela precisa tratar o artigo já publicado; a PEND-534 deve dizer isso. O rascunho ligado por `salvar_artigo` só leva o que a pessoa digitou (a tela esconde o bloco e nada é copiado), e não se publica.
+- **PEND-533** (ids de CHG em evento e trilha): aceitável, pelo motivo escrito na seção 16.
+
+**Observações para a implementação** (cabem nos desvios, sem nova emenda):
+
+1. **L25** (`if v.versao <> p_versao then`) deixa passar `p_versao` nulo, que a Data API aceita: a conferência de concorrência é pulada por quem já pode gravar. Usar `is distinct from`, como na L17, e somar 1 a `versao` ao alterar. Severidade baixa.
+2. Na cópia de `resolver_problema`, a sugestão sai **só** do primeiro passo. Se o laço da lista mantiver a chamada de hoje, o INC visível e marcado que a pessoa não resolve recebe duas notas. A APB04c deve contar uma.
+3. O RF-PB10 diz que todos os valores do diálogo vêm de `preparar_problema.copia`, mas `copia` não tem o grupo: incluir `grupo_id` ou dizer de onde o grupo vem.
+4. Na **Prova 279**, sabotar a L27 trocando por `v_uid := auth.uid();`, e não apagando a linha: sem `v_uid`, caem gravações que não são do caso. A cópia de `definir_situacao_modelo` usa hoje `perform privado.exigir_sessao_ativa();`, sem atribuir: a forma fixa precisa caber nela também.
+
+A coluna `versao` não quebra o código anterior (R10): as leituras de congelamento de 20261209100000 e da 0026 montam o JSON chave a chave, e `lib/` não lê a tabela direto.

@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Spec** | 0027 |
-| **Status** | aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0027.md`); emendada na seção 16 para cumprir C1 a C9. C1, C2 e C4 voltam ao revisor. O código espera a 0023 e a 0026 no ramo principal |
+| **Status** | aprovada (G1), aguardando o console da 0023 para implementar |
 | **Autor** | Analista de produto e arquiteto (squad) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir pelo PO, depois da 0026 |
@@ -427,12 +427,17 @@ A 0026 previa 4,25 d para a 0027. A diferença vem das correções dos achados d
 | Papel | Situação |
 | --- | --- |
 | PO (decisões 1 a 7) | decidido em 2026-12-22 pelo orquestrador, como delegado |
-| Arquitetura e segurança (G1) | aprovada com condições em 2026-12-22 (commit `4f3392b` do revisor); C1, C2 e C4 voltam para conferir o texto |
+| Arquitetura e segurança (G1) | aprovada com condições em 2026-12-22 (commit `4f3392b` do revisor); C1, C2 e C4 conferidas na seção 7 do parecer (commit `8df14ba` do revisor): condições cumpridas |
 | Revisor humano (D-008) | pendente |
 
 ## Desvios na implementação
 
-A preencher.
+Registrados antes do código, a partir da conferência da emenda (seção 7 do parecer). Valem sobre o texto acima onde divergem.
+
+1. **L25** vira `  if v.versao is distinct from p_versao then`: com `<>`, um `p_versao` nulo, que a Data API aceita, pularia a conferência de concorrência. `alterar_congelamento` soma 1 a `versao`.
+2. Na cópia de `resolver_problema`, a sugestão sai **só** do primeiro passo; o laço da lista não chama mais `privado.sugerir_resolucao_incidente`. A APB04c conta **uma** nota no INC que a pessoa não resolve, inclusive no visível e marcado.
+3. O grupo do diálogo do RF-PB10 vem de `preparar_problema.copia`, que ganha a chave `grupo_id`: o `grupo_atribuido_id` do primeiro incidente visível, só para quem lê o interno dele (como impacto e urgência), e nulo nos demais casos. A pessoa pode trocar o grupo; quem decide se ela registra nele é a política `tarefas_insert`.
+4. A **Prova 279** troca a L27 por `  v_uid := auth.uid();`, sem apagar a linha. A cópia de `definir_situacao_modelo` passa de `perform privado.exigir_sessao_ativa();` para a forma fixa (ela já declara `v_uid`), como as demais funções de configuração.
 
 ## Premissas e pendências propostas
 
@@ -457,7 +462,7 @@ A preencher.
 | PEND-531 | `privado.incidentes_do_problema` devolve ids ocultos a quem a chamar; a configuração versionada só expõe `public` e `graphql_public` (conferido no G1; no projeto, a verificar). |
 | PEND-532 | Administrador que atende e coordena outro grupo pode transferir o PRB e, em outro comando, decidir como coordenador do novo (aceito pela decisão da C4: o administrador transfere). |
 | PEND-533 | Quem lê o interno do PRB e não vê a CHG recebe o id dela em `eventos_atividade.dados` e na trilha projetada da 0026. |
-| PEND-534 | PRB marcado como sensível DEPOIS de publicado o artigo não despublica; rascunho ligado a PRB sensível por `salvar_artigo` é lido por quem lê os bastidores. |
+| PEND-534 | PRB marcado como sensível DEPOIS de publicado o artigo não despublica. Hoje não há RPC que marque um registro já criado; a futura função de marcar sensível (RN-030) precisa tratar o artigo de erro conhecido já publicado. O rascunho ligado a PRB sensível por `salvar_artigo` é lido por quem lê os bastidores e não se publica. |
 
 ## Rastreabilidade proposta
 
@@ -492,11 +497,11 @@ Emenda de 2026-12-22, antes do primeiro commit de código, para cumprir C1 a C9.
 | G0027-08 (média) | C8 | Corrigido. MFA em linha fixa e verificação em toda função nova; fixture isolada com `gestor_de_mudancas` e controle com perfil real; APB03c com id visível; Prova 190 separada (papel) da 279 (MFA). | L1, L27; APB03c, APB08d a l; Provas 190, 279 |
 | G0027-10 (média) | C8 | Corrigido. `resultado` só para quem passa na política de `mudancas` da 0026. | RF-PB27; L28; APB03f; Prova 194 |
 | G0027-14 (média) | C8 | Corrigido. Nome de pessoa fora do lote sai nulo para o perfil isolado, em linha fixa. | RF-PB27; L29; APB02b; Prova 278 |
-| G0027-11 (baixa) | C9 | Contagem definida (corrigido). Ids de CHG em evento e trilha: **risco residual proposto ao orquestrador** (PEND-533). Motivo: só o id numérico, sem número, título nem estado, a quem já lê o interno do PRB; fechar exigiria recriar o gatilho de eventos e a trilha da 0026. | RF-PB11; PEND-533 |
+| G0027-11 (baixa) | C9 | Contagem definida (corrigido). Ids de CHG em evento e trilha: **risco residual aceito pelo orquestrador** (PEND-533). Motivo: só o id numérico, sem número, título nem estado, a quem já lê o interno do PRB; fechar exigiria recriar o gatilho de eventos e a trilha da 0026. | RF-PB11; PEND-533 |
 | G0027-12 (baixa) | C9 | Corrigido: divergência da RN-200, mensagem por causa no `23514`, `atualizado_em` como texto, `?mudanca=` invisível igual a inexistente, teste de vínculos muda junto. | divergência 17; RF-PB08, RF-PB08b; seção 6; CT-PB03 |
 | G0027-13 (baixa) | C9 | Corrigido: o falso recusa as duas, e o CT-PB09 as exercita. | seção 11 |
 
-Pendências do revisor na faixa desta spec: a da transferência vira PEND-532 (o que sobra depois da decisão), a dos ids de CHG é a PEND-533 e a do rascunho se junta à PEND-525. A PEND-534 é nova, desta emenda.
+PEND-532, PEND-533 e PEND-534 foram aceitas como residuais depois da conferência da emenda. Pendências do revisor na faixa desta spec: a da transferência vira PEND-532 (o que sobra depois da decisão), a dos ids de CHG é a PEND-533 e a do rascunho se junta à PEND-525. A PEND-534 é nova, desta emenda.
 
 **Texto proposto para a RN-200** (`docs/03-regras-de-negocio/problemas.md`, só a pedido): "O problema criado a partir de incidentes copia título, descrição e serviço do primeiro, salvo se ele for restrito; a categoria é escolhida entre as de problema."
 
