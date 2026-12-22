@@ -27,6 +27,7 @@ export default async function LayoutDaBase({ children }: { children: ReactNode }
       area={atendimento ? 'atendimento' : 'base de conhecimento'}
       titulo="Conhecimento"
       marca={atendimento ? rota('atendimento') : rota('conhecimento')}
+      busca={{ atendimento, administrador: sessao.autorizacao.papeis.includes('administrador') }}
       itens={itensDoConsole({
         atendimento, portal, administrador: sessao.autorizacao.papeis.includes('administrador'),
         contagemDoGrupo: atendimento ? <ContagemDoGrupo /> : null,

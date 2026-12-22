@@ -16,6 +16,7 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { sair } from '@/app/_acoes/autenticacao';
+import { BuscaGlobal } from '@/components/consulta/busca-global';
 import { iniciais } from '@/lib/dominio/portal/apresentacao';
 import { rota } from '@/lib/rotas';
 import { LinkDaSecao } from '@/components/administracao/link-da-secao';
@@ -76,8 +77,10 @@ export function itensDoConsole({ atendimento, portal, administrador, contagemDoG
   ];
 }
 
-export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, children }: {
-  nomePessoa: string; itens: readonly ItemDaMoldura[]; marca: string; area: string; titulo: string; children: ReactNode;
+export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, busca, children }: {
+  nomePessoa: string; itens: readonly ItemDaMoldura[]; marca: string; area: string; titulo: string;
+  /** Quem vê a busca global (spec 0029): abrir registro e abrir ficha mudam com o papel. */
+  busca: { atendimento: boolean; administrador: boolean }; children: ReactNode;
 }) {
   return (
     <div className="atd">
@@ -107,6 +110,7 @@ export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, child
             </nav>
           </details>
           <p className="t-titulo-4">{titulo}</p>
+          <BuscaGlobal {...busca} />
         </header>
         <main id="conteudo" className="atd-conteudo">{children}</main>
       </div>
@@ -122,6 +126,7 @@ export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contag
     <MolduraDoConsole
       nomePessoa={nomePessoa} area="atendimento" titulo="Atendimento" marca={rota('atendimento')}
       itens={itensDoConsole({ atendimento: true, portal, administrador, contagemDoGrupo })}
+      busca={{ atendimento: true, administrador }}
     >
       {children}
     </MolduraDoConsole>

@@ -36,8 +36,9 @@ function arquivos(pasta: string): string[] {
 const paginas = arquivos(grupo).filter((a) => a.endsWith('page.tsx'));
 
 describe('CT-CO15 guarda das páginas da base', () => {
-  test('o grupo tem as páginas da fase A', () => {
+  test('o grupo tem as páginas das duas fases', () => {
     expect(paginas.map((a) => relative(grupo, a)).sort()).toEqual([
+      'buscar/page.tsx',
       'conhecimento/[numero]/editar/page.tsx', 'conhecimento/[numero]/page.tsx',
       'conhecimento/escrever-artigo/page.tsx', 'conhecimento/page.tsx',
     ]);

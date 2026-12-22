@@ -62,6 +62,8 @@ export const ROTAS = {
   'conhecimento.escrever': '/conhecimento/escrever-artigo',
   'conhecimento.artigo': '/conhecimento/[numero]',
   'conhecimento.editar': '/conhecimento/[numero]/editar',
+  // Busca global de quem atende (spec 0029, TELA-113).
+  buscar: '/buscar',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',
