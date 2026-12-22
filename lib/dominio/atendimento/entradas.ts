@@ -1,0 +1,100 @@
+/**
+ * Entradas das Server Actions do console (spec 0023, RF-Q29): allowlist com
+ * Zod e mensagens em pt-BR. Este módulo importa o Zod: só o servidor o
+ * importa (a CSP sem `unsafe-eval` recusa o Zod 4 no navegador).
+ */
+import { z } from 'zod';
+import { Id, MENSAGENS_DE_ENTRADA as E, opcional, Texto, Titulo, Versao } from '@/lib/dominio/registros/entradas';
+import { LIMITES_DE_TEXTO as L, MOTIVOS_DE_ESPERA } from '@/lib/dominio/registros/tipos';
+import { FILAS } from './fila';
+
+export const MENSAGENS_DAS_ENTRADAS = {
+  numero: 'Registro inválido.',
+  outro: 'Descreva o motivo com pelo menos 10 caracteres.',
+  motivoDaReabertura: 'Escreva o motivo da reabertura com pelo menos 10 caracteres.',
+  pergunta: `A pergunta passa de ${L.notaMaxima} caracteres.`,
+  cursor: 'Atualize a página e tente de novo.',
+} as const;
+const M = MENSAGENS_DAS_ENTRADAS;
+
+/** Mínimo do texto do "Outro" e do motivo da reabertura (RF-Q21, divergência 10). */
+export const MINIMO_DO_MOTIVO = 10;
+
+const Numero = z.string({ error: M.numero }).regex(/^[A-Z]{3,6}[0-9]{7,19}$/, M.numero);
+
+export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
+
+export const EsquemaClassificar = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  titulo: Titulo,
+  descricao: opcional(Texto(L.descricaoMaxima, E.descricao)),
+  categoriaId: opcional(Id(E.obrigatorio)),
+  servicoId: opcional(Id(E.obrigatorio)),
+  sistemasAfetados: opcional(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
+});
+export type EntradaClassificar = z.infer<typeof EsquemaClassificar>;
+
+export const EsquemaEspera = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  motivoEspera: z.enum(MOTIVOS_DE_ESPERA, { error: E.motivoEspera }),
+  outro: opcional(Texto(L.notaMaxima, E.nota)),
+  pergunta: opcional(Texto(L.notaMaxima, M.pergunta)),
+}).superRefine((v, ctx) => {
+  if (v.motivoEspera === 'outro' && (v.outro ?? '').length < MINIMO_DO_MOTIVO) {
+    ctx.addIssue({ code: 'custom', path: ['outro'], message: M.outro });
+  }
+});
+export type EntradaEspera = z.infer<typeof EsquemaEspera>;
+
+export const EsquemaReabrir = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  motivo: Texto(L.notaMaxima, E.nota).min(MINIMO_DO_MOTIVO, M.motivoDaReabertura),
+});
+export type EntradaReabrir = z.infer<typeof EsquemaReabrir>;
+
+export const EsquemaResolucao = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  codigo: z.string({ error: E.codigo }).regex(/^[a-z][a-z0-9_]{2,59}$/, E.codigo),
+  solucao: z.string({ error: E.solucao }).trim().min(L.solucaoMinima, E.solucao).max(L.solucaoMaxima, E.solucao),
+  categoriaId: opcional(Id(E.obrigatorio)),
+});
+export type EntradaResolucao = z.infer<typeof EsquemaResolucao>;
+
+/** O número que acompanha as ações da spec 0004 chamadas pelo console (para reler no conflito). */
+export const EsquemaNumero = z.object({ numero: Numero });
+
+/** O cursor vem como JSON no formulário; fora da forma, a leitura é recusada. */
+function json(v: unknown): unknown {
+  if (typeof v !== 'string' || v === '') return null;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return undefined;
+  }
+}
+
+const CursorDaFila = z.preprocess(json, z.array(z.string().max(80)).length(4).nullable());
+
+export const EsquemaLerMaisDaFila = z.object({
+  fila: z.enum(FILAS),
+  grupoId: opcional(Id(E.grupo)),
+  /** A query string da página, lida pelo mesmo parse (`lerConsultaDaFila`). */
+  consulta: z.string().max(500),
+  cursor: CursorDaFila,
+});
+
+const CursorDaAtividade = z.preprocess(json, z.array(z.string().max(64)).length(3).nullable());
+
+export const EsquemaLerMaisAtividade = z.object({
+  tarefaId: Id(E.id),
+  filtro: z.enum(['tudo', 'notas', 'mudancas']),
+  cursor: CursorDaAtividade,
+});

@@ -300,15 +300,31 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-362 | R0213-02: a mudança (a) do gatilho `conferir_ultimo_administrador` (só conta o administrador que estava valendo) não tem verificação que caia sem ela: TAD da retenção de administrador desativado com a trava ocupada e prova que tira a mudança | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Fechada em 2026-12-19 pela 0.21.4 (migração 20261226100000, TAD23s a TAD23u, Provas 101 a 103); revisão R19 pendente | Squad |
 | PEND-363 | R0213-03 e R0213-04 (opcionais): guarda barata antes da trava dos administradores e mensagem própria para o 55P03 das ações de pessoas; AVS05c com o identificador inteiro antes do `$tag$`, com controle e prova | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Nada |
 | PEND-364 | R0213-05: o passo do dono no runbook (instalação sem administrador ativo) sem o ramo sem pessoa elegível e sem o caso da conta que só um convite pendente sustenta; papel dono hospedado a verificar | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Go-live |
+| PEND-365 | SD-028 no `proxy.ts` (308 de todo segmento com número em minúsculas); nesta leva só a página e o resolvedor fazem. | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-367 | Espera com "Outro" e pergunta ao solicitante numa transação só (divergência 11). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-368 | Posição da tarefa avulsa (RF-163, divergência 14). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-369 | "Em risco" para definição de SLA sem marco de 75% (divergência 15). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-370 | SD-055 (`/filas/minhas-tarefas`, `?responsavel=nenhum`, `/filas` redireciona) e seção 2.1 do mapa de telas desatualizada pela P-051 (divergências 16 e 17); o orquestrador registra no controle. | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-371 | "Por que esta definição" com a ordem de desempate (RF-225): a definição não guarda a ordem nem o grupo que o quadro cita. | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-373 | Desvio por artigo (RN-727): tabela, gravação pelo "Isso resolveu" e painel. | Spec 0025 (0.22.0) | Baixa | Nada |
 | PEND-374 | RN-772 no `submeter_carrinho` e nas notas públicas, no banco (decisão 4). | Spec 0025 (0.22.0) | Média | Nada |
 | PEND-375 | Palavras-chave e sinônimos do item (RF-013) e índice da busca de serviços se a medição pedir. | Spec 0025 (0.22.0) | Baixa | Nada |
 | PEND-376 | Restante da TELA-018 e detalhe do RITM com a leitura de forma fixa da seção 6.2 (atualiza a PEND-194). | Spec 0025 (0.22.0) | Baixa | Nada |
 | PEND-377 | Imagem externa do artigo na CSP (proxy de imagem ou lista de hosts), se o produto quiser a imagem na página. | Spec 0025 (0.22.0) | Baixa | Nada |
+| PEND-378 | Trilha da tentativa sobre registro sensível (RN-030). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-379 | Reclassificação para categoria sensível pelo coordenador (`security definer`, RN-030). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-380 | `registrar_incidente` (spec 0004) grava categoria sensível sem tornar o incidente sensível. | Spec 0023 (0.23.0) | Média | Nada |
+| PEND-381 | `tarefas_internas` filtra por `pode_ver_tarefa`, não por `pode_ler_interno`. | Spec 0023 (0.23.0) | Média | Nada |
+| PEND-382 | Assumir de outro responsável com confirmação e aviso ao anterior (RN-010, TELA-115). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-383 | Fila "Do meu grupo e subgrupos" (RN-712, RN-523). | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-385 | Leitura da ordem padrão da RN-712 (divergência 19). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-390 | Tirar `resumo`, `dados` e `ator_id` de `eventos_atividade` (e `autor_id` de `notas_publicas`) da leitura do solicitante pela Data API sem tirar do atendente: o grant por coluna vale para todo `authenticated`, e `public.meu_feed` (security invoker) e a leitura da atividade da spec 0023 leem as colunas (G0025-09). | Spec 0025 (0.22.0) | Média | Nada |
 | PEND-391 | Teto próprio pela Data API (ou medida de custo registrada) para `sugerir_artigos`, `buscar_no_portal` e `listar_artigos_do_portal`; o `statement_timeout` do papel `authenticated` no projeto, a verificar (G0025-08). | Spec 0025 (0.22.0) | Média | Nada |
 | PEND-392 | Apagar o rascunho do relato no "Sair" quando o menu do perfil (TELA-026) existir (G0025-12). | Spec 0025 (0.22.0) | Baixa | Nada |
 | PEND-420 | Detalhe do job da retenção: `somarContagens` guarda só a lista `titulares_com_falha` da última chamada, e o titular que falha sai de `restantes`, então o job pode terminar `ok` com falha dentro (a trilha `retencao.titular_falhou` sempre registra) | Correção da PEND-361 (0.21.4) | Baixa | Nada |
+| PEND-421 | Desempenho da fila e do resumo do console (G0023-17): 2,9 s e 1,0 s com 200 registros num grupo, contra menos de 2 s com 1.000; uma passada de `pode_ler_interno` custa 1,1 s. A ATD10 só faz asserção relativa | Spec 0023 (0.23.0) | Alta | Release para grupos grandes |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |

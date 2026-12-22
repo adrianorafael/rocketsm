@@ -18,6 +18,7 @@ import * as configuracao from './configuracao';
 import * as saida from './saida';
 import * as notificacoes from './notificacoes';
 import * as portal from './portal';
+import * as atendimento from './atendimento';
 import { limitador } from './limite';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
@@ -31,7 +32,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
-  & portal.ClientePortal;
+  & portal.ClientePortal & atendimento.ClienteAtendimento;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -348,6 +349,20 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       enviarTeste: (id: number, idCorrelacao: string) => notificacoes.enviarTesteModelo(cliente, id, idCorrelacao),
       reenviarEnvio: (id: number, idCorrelacao: string) => notificacoes.reenviarEnvio(cliente, id, idCorrelacao),
       lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
+    },
+    // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
+    atendimento: {
+      lerFila: (p: atendimento.PedidoDaFila) => atendimento.lerFila(cliente, p),
+      lerResumo: () => atendimento.lerResumo(cliente),
+      lerRegistro: (numero: string) => atendimento.lerRegistro(cliente, numero),
+      lerAtividade: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, antes: atendimento.CursorDaAtividade | null, limite: number) =>
+        atendimento.lerAtividade(cliente, tarefaId, filtro, antes, limite),
+      assumir: (tarefaId: number, idCorrelacao: string) => atendimento.assumir(cliente, tarefaId, idCorrelacao),
+      classificar: (c: atendimento.Classificacao, idCorrelacao: string) => atendimento.classificar(cliente, c, idCorrelacao),
+      lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
+      lerReferenciasDoIncidente: () => atendimento.lerReferenciasDoIncidente(cliente),
+      lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
+      lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {
