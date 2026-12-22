@@ -116,13 +116,14 @@ export async function CalendarioDeMudancas({ sessao, contexto, pedido }: { sessa
   const gestor = sessao.autorizacao.papeis.includes('gestor_de_mudancas');
   let cal: CalendarioDoAtendimento;
   let refs: ReferenciasDeMudanca;
+  let recusa: string | null = null;
   try {
     const [r, lidas] = await Promise.all([
       lerCalendarioDoAtendimento({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: contexto.agora }, pedido),
       sessao.dados.mudancas.lerReferencias(sessao.usuarioId, gestor),
     ]);
-    if (!r.ok) return <Faixa tom="critico">{r.erro.message}</Faixa>;
-    cal = r.valor;
+    if (!r.ok) recusa = r.erro.message;
+    cal = r.ok ? r.valor : { mudancas: [], pares: [], congelamentos: [] };
     refs = lidas;
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
@@ -132,6 +133,8 @@ export async function CalendarioDeMudancas({ sessao, contexto, pedido }: { sessa
         acao={<BotaoLink href={parametrosDe(pedido, {})}>Tentar de novo</BotaoLink>} />
     );
   }
+
+  if (recusa) return <Faixa tom="critico">{recusa}</Faixa>;
 
   const porId = new Map(cal.mudancas.map((m) => [m.id, m]));
   const ordenadas = [...cal.mudancas].sort((a, b) => a.janela_inicio.getTime() - b.janela_inicio.getTime() || a.id - b.id);
