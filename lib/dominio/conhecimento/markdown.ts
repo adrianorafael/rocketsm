@@ -106,17 +106,63 @@ function imagem(alt: string, segura: string, opcoes: OpcoesDoMarkdown, guardar: 
   return guardar(`<img src="${escaparHtml(segura)}" alt="${alt}" loading="lazy">`);
 }
 
+const FIM_DO_ENDERECO = /[)\s]/g;
+
+/**
+ * Troca cada `abre` + rótulo + `](` + endereço + `)` pelo que `trocar`
+ * devolve, numa passada só da esquerda para a direita (PEND-565). O rótulo
+ * vai até o primeiro `]` e o endereço até o primeiro `)` ou espaço, que
+ * precisa ser `)`. Os dois ponteiros (próximo `]`, próximo fim de endereço)
+ * só avançam, então o custo é linear: com expressões regulares, cada `[` sem
+ * par relia a linha inteira (100 mil `[` levavam 5 s).
+ *
+ * @param minimoDoRotulo 0 na imagem (o `alt` pode ser vazio), 1 no link.
+ */
+function trocarEnderecos(
+  texto: string,
+  abre: '![' | '[',
+  minimoDoRotulo: 0 | 1,
+  trocar: (rotulo: string, endereco: string) => string,
+): string {
+  const partes: string[] = [];
+  let copiado = 0;
+  let fecha = -1;
+  let fim = -1;
+  let inicio = texto.indexOf(abre);
+  while (inicio !== -1) {
+    const comeco = inicio + abre.length;
+    if (fecha < comeco) fecha = texto.indexOf(']', comeco);
+    if (fecha === -1) break;
+    const endereco = fecha + 2;
+    let proximo = inicio + 1;
+    if (fecha - comeco >= minimoDoRotulo && texto[fecha + 1] === '(') {
+      if (fim < endereco) {
+        FIM_DO_ENDERECO.lastIndex = endereco;
+        fim = FIM_DO_ENDERECO.exec(texto)?.index ?? texto.length;
+      }
+      if (fim > endereco && texto[fim] === ')') {
+        partes.push(texto.slice(copiado, inicio), trocar(texto.slice(comeco, fecha), texto.slice(endereco, fim)));
+        copiado = fim + 1;
+        proximo = copiado;
+      }
+    }
+    inicio = texto.indexOf(abre, proximo);
+  }
+  partes.push(texto.slice(copiado));
+  return partes.join('');
+}
+
 /** Converte o texto de uma linha (já sem a marca de bloco). */
 function emLinha(texto: string, opcoes: OpcoesDoMarkdown = {}): string {
   const pedacos: string[] = [];
   const guardar = (html: string) => `${MARCA}${pedacos.push(html) - 1}${MARCA}`;
   let t = texto.replaceAll(MARCA, '').replace(/`([^`]+)`/g, (_, c: string) => guardar(`<code>${escaparHtml(c)}</code>`));
   t = escaparHtml(t);
-  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) => {
+  t = trocarEnderecos(t, '![', 0, (alt, url) => {
     const segura = urlSegura(desescapar(url), true);
     return segura === null ? alt : imagem(alt, segura, opcoes, guardar);
   });
-  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, rotulo: string, url: string) => {
+  t = trocarEnderecos(t, '[', 1, (rotulo, url) => {
     const segura = urlSegura(desescapar(url), false);
     if (segura === null) return rotulo;
     const externo = !segura.startsWith('/');
@@ -125,23 +171,38 @@ function emLinha(texto: string, opcoes: OpcoesDoMarkdown = {}): string {
   return enfatizar(t).replace(new RegExp(`${MARCA}(\\d+)${MARCA}`, 'g'), (_, i: string) => pedacos[Number(i)] as string);
 }
 
-const TITULO = /^(#{1,4}) +(.+)$/;
-const ITEM_SEM_ORDEM = /^[-*] +(.*)$/;
-const ITEM_COM_ORDEM = /^\d{1,9}[.)] +(.*)$/;
+// Um espaço só na expressão: os demais saem depois, com `semMargem`. Com
+// ` +(.*)$`, uma linha de muitos espaços seguida de U+2028 (que o `.` não
+// casa) voltava espaço por espaço, em tempo quadrático (PEND-565).
+const TITULO = /^(#{1,4}) (.+)$/;
+const ITEM_SEM_ORDEM = /^[-*] (.*)$/;
+const ITEM_COM_ORDEM = /^\d{1,9}[.)] (.*)$/;
 const CITACAO = /^> ?(.*)$/;
 const CERCA = /^```/;
 const LINHA_HORIZONTAL = /^(?:-{3,}|\*{3,})$/;
 const SEPARADOR_DE_TABELA = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/;
 
+/** Tira os espaços do começo do conteúdo de um item. */
+function semMargem(texto: string): string {
+  return texto.replace(/^ +/, '');
+}
+
 function celulas(linha: string): string[] {
   return linha.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }
 
-function tabela(cabecalho: string, linhas: string[], opcoes: OpcoesDoMarkdown): string {
+// Células vazias com que o documento inteiro completa linhas curtas de
+// tabela. Sem teto, um cabeçalho largo com muitas linhas de um `|` só gera
+// saída do tamanho de colunas vezes linhas.
+const MAXIMO_DE_CELULAS_COMPLETADAS = 10_000;
+
+function tabela(cabecalho: string, linhas: string[], opcoes: OpcoesDoMarkdown, sobra: { celulas: number }): string {
   const titulos = celulas(cabecalho);
   const corpo = linhas.map((l) => {
     const c = celulas(l);
-    return `<tr>${titulos.map((_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
+    const colunas = Math.min(titulos.length, c.length + sobra.celulas);
+    sobra.celulas -= Math.max(0, colunas - c.length);
+    return `<tr>${Array.from({ length: colunas }, (_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
   });
   return `<table><thead><tr>${titulos.map((t) => `<th>${emLinha(t, opcoes)}</th>`).join('')}</tr></thead>`
     + `<tbody>${corpo.join('')}</tbody></table>`;
@@ -158,6 +219,7 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
   const linha = (t: string) => emLinha(t, opcoes);
   const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
   const saida: string[] = [];
+  const sobra = { celulas: MAXIMO_DE_CELULAS_COMPLETADAS };
   let i = 0;
   const atual = () => linhas[i] ?? '';
   const restam = () => i < linhas.length;
@@ -184,7 +246,8 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       saida.push(`<pre><code>${escaparHtml(codigo.join('\n'))}</code></pre>`);
     } else if (titulo !== null) {
       const nivel = (titulo[1] as string).length + 1;
-      saida.push(`<h${nivel}>${linha(titulo[2] as string)}</h${nivel}>`);
+      // O título de só espaços guarda um (`(?=.)`), como antes.
+      saida.push(`<h${nivel}>${linha((titulo[2] as string).replace(/^ +(?=.)/, ''))}</h${nivel}>`);
       i += 1;
     } else if (LINHA_HORIZONTAL.test(texto.trim())) {
       saida.push('<hr>');
@@ -193,11 +256,11 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       i += 2;
       const corpo: string[] = [];
       while (restam() && atual().includes('|')) corpo.push(linhas[i++] as string);
-      saida.push(tabela(texto, corpo, opcoes));
+      saida.push(tabela(texto, corpo, opcoes, sobra));
     } else if (ITEM_SEM_ORDEM.test(texto)) {
-      saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map((t) => `<li>${linha(t)}</li>`).join('')}</ul>`);
+      saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ul>`);
     } else if (ITEM_COM_ORDEM.test(texto)) {
-      saida.push(`<ol>${bloco(ITEM_COM_ORDEM).map((t) => `<li>${linha(t)}</li>`).join('')}</ol>`);
+      saida.push(`<ol>${bloco(ITEM_COM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ol>`);
     } else if (CITACAO.test(texto)) {
       saida.push(`<blockquote><p>${bloco(CITACAO).map(linha).join('<br>')}</p></blockquote>`);
     } else {
