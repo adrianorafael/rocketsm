@@ -10,6 +10,21 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.
+
+### Corrigido
+
+- Busca do portal: depois de uma falha do banco, "Tentar de novo" podia deixar o erro 419 do React no console (PEND-435 e PEND-554). A falha agora é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.busca_falhou`.
+
+### Alterado
+
+- A regressão do banco roda em paralelo (`PARALELO`) e aceita recorte (`PROVAS`, `PROVAS_DESDE`); não para mais na primeira prova que falha.
+- O e2e usa portas livres a cada execução.
+- `test:cobertura` passa a medir o projeto todo, com 100% no domínio e nos módulos de segurança e piso no resto.
+- Comandos novos: `teste:entrega` e `teste:ponto-de-controle`.
+
 ## [0.26.0] - 2026-12-22
 
 ### Adicionado
