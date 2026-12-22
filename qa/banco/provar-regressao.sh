@@ -2065,7 +2065,7 @@ prova226() {
 prova227() { remover "$1" "$FORA_DA_CENTRAL"; }
 provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
 provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
-provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA16a" prova212
+provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA11d ARA16a" prova212
 provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h" prova213
 provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a" prova214
 provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova223
