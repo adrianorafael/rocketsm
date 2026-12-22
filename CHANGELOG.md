@@ -16,26 +16,53 @@ tag do Git.
 
 Notas e tarefa do incidente, leva A2 da `specs/0024-resto-das-telas-do-incidente.md`.
 
-- **Nota formatada no console** (incidente, tarefa e item de requisição): negrito, itálico, listas, link e código, com botões, atalhos (Ctrl+B, Ctrl+I, Ctrl+K, Ctrl+Enter) e "Visualizar". A nota antiga continua texto puro. A resposta formatada também aparece formatada no portal do incidente.
+- **Nota formatada no console** (incidente, tarefa, item de requisição e mudança): negrito, itálico, listas, link e código, com botões, atalhos (Ctrl+B, Ctrl+I, Ctrl+K, Ctrl+Enter) e "Visualizar". A nota antiga continua texto puro. A resposta formatada também aparece formatada no portal do incidente.
 - **Editar e excluir a própria nota** por 15 minutos. A nota "Solução" não se edita.
 - **Aba Histórico** do incidente e opção "Mostrar notas das tarefas" na atividade.
 - **Tela da tarefa do incidente** (`/tarefas/ITASK...`): assumir, notas privadas, esperar, concluir, não concluir e cancelar, com motivos de cancelamento próprios.
 - **Limite de 60 escritas por minuto por pessoa** no console para nota (nova, editada ou excluída), vínculo e duplicado (PEND-511).
 
+Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
+
+- **Telas de mudança do atendimento**: **Registrar mudança** (`/mudancas/registrar-mudanca`: normal, padrão por modelo e emergencial, com o questionário de risco e a conferência da janela e dos conflitos enquanto se preenche), **a mudança** (`/mudancas/CHG...`: abas Detalhes, Tarefas, Atividade, Vínculos, Aprovações, SLA e Histórico, as ações que o servidor libera para cada pessoa, a decisão de aprovação pela aba e a visão reduzida do aprovador) e o **calendário** (`/mudancas/calendario`: semana e lista, filtros na URL, congelamentos e comparação de mudanças em conflito). A moldura ganhou a entrada "Mudanças".
+
+- **Leituras da CHG para o atendimento** (migração `20261228100000`): `public.ler_mudanca_do_atendimento` (invoker; visões `resumo`, `aprovador` e `completa`, com as CTASK por fase, as aprovações com `pode_decidir` e os conflitos visíveis mais a contagem dos ocultos), `conferir_janela_de_mudanca` (até 21 serviços e 72 horas, limite de 60 por minuto por pessoa no banco, `54000`), `calendario_de_mudancas_do_atendimento` (até 92 dias, filtros de lista fechada, `22023` fora dela; risco e conflito só para quem lê o interno; pares só entre CHG visíveis) e `ler_historico_de_mudanca` (trilha projetada: colunas de negócio por lista fechada, carga mascarada, sem `ip` nem `id_correlacao`, autor fora do lote nulo para o perfil isolado; exceção ao `auditoria_select`, PEND-413). As quatro com a guarda de sessão ativa, segundo fator e papel de atendimento. `privado.aprova_a_mudanca` (titular e delegado do conjunto, também depois da decisão).
+- **Registro numa transação só** (migração `20261228100100`): `public.registrar_mudanca_completa(p_dados, p_enviar, p_id_correlacao)` (invoker) encadeia o registro, os campos, os vínculos com o INC e o PRB pelo número e, na emergencial, o envio à aprovação; qualquer recusa desfaz tudo.
+- **Camadas**: `lib/dados/mudancas.ts` (`lerDoAtendimento`, `conferirJanela`, `calendarioDoAtendimento`, `historico`, `registrarCompleta`, com esquemas Zod estritos), `lib/casos-de-uso/mudancas/atendimento.ts`, `lib/dominio/mudancas/calendario.ts` (a query string do calendário, sem Zod), os esquemas `EsquemaRegistrarMudancaCompleta` e `EsquemaConferirJanela`, e as Server Actions `registrarMudancaCompleta` e `conferirJanela` em `app/_acoes/mudancas.ts`.
+
 ### Segurança
 
 - A escrita de nota formatada, a edição e a exclusão são conferidas no banco: autor, janela de 15 minutos, quem pode ver o registro e nota pública em registro encerrado. O formato da nota não se troca pela Data API.
 - A barreira que impede nota privada de sair por e-mail ou webhook compara o texto também sem as marcas de formatação.
+- **A linha de `mudancas` e de `problemas` só para quem lê o interno** (migração `20261228100200`, RF-MU38, G0026-04): `mudancas_select` abre também ao titular e ao delegado da aprovação e ao administrador que vê o registro; `problemas_select`, ao administrador. O participante comum e o agente da CTASK de outro grupo veem só a linha de `tarefas` (PEND-414).
+- **CHG que a pessoa não vê não sai por caminho nenhum** (migrações `20261228100300` e `20261228100500`, G0026-02 saída a): cópias de `conflitos_da_mudanca`, `calendario_mudancas`, `salvar_mudanca` e `contexto_de_mudanca` só com as CHG do predicado "quem vê"; a chave `conflitos` continua `number[]` (R10). Residual aceito: PEND-412.
+- **Conflito só dentro do mesmo lote** (migração `20261228100400`, emenda E1 da RN-262): cópia de `privado.conflitos_mudanca`.
+- Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.23.0 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
 
 ### Migrações
 
-Três, todas aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
+As da leva A2 da spec 0024, aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
 
 - `20261229100500_adicionar_formato_de_nota.sql`: coluna `formato` com padrão `texto` nas duas tabelas de nota e três RPCs.
 - `20261229100600_criar_leituras_do_incidente.sql`: quatro leituras novas.
 - `20261229100700_carrega_motivos_de_cancelamento_da_tarefa.sql`: três linhas em `motivos_cancelamento` (a administração edita).
 
-Medido nesta entrega: 2237 testes de unidade; ensaio do banco com 479 ataques e 2991 verificações.
+### Verificação
+
+Spec 0026, na entrega dela:
+
+Medido sobre a 0.27.0.
+
+- `npm run teste:entrega`: lint e typecheck limpos; 114 arquivos de teste unitário, 2249 testes, 0 falha, com os pisos de cobertura atingidos; ensaio do banco com 2983 verificações, 0 falha (87 desta spec, AMU00 a AMU15, em `qa/banco/atendimento-mudancas.sql`).
+- Provas desta spec (`PARALELO=2 PROVAS="140 ... 169" npm run db:ensaio:regressao`): 29 de 30 com o conjunto exato em 836 s; a 148 derrubou também a AIN10 da spec 0024 (função `security definer` nova que grava vínculos), passou a esperá-la e, rodada de novo sozinha, passou.
+- e2e das áreas tocadas: mudanças (`E2E_SO_MUDANCAS=1`) 453 verificações e console do atendimento (`E2E_SO_ATENDIMENTO=1`) 726, 0 falha. O e2e completo e a regressão completa ficam para o ponto de controle.
+- ATD10a e ATD10b menos sensíveis à carga da máquina, com os mesmos limites: vale o menor tempo de cada medida em três voltas, até doze enquanto estiver acima do limite, sem paralelismo nem JIT na sessão. Sob seis ensaios em paralelo a fila chegava a 6,9 vezes a calibração (o limite é 5); sem carga, fica perto de 3.
+
+Leva A2 da spec 0024, sobre a spec 0026: `npm run teste:entrega` com 120 arquivos e 2322 testes de unidade e ensaio do banco com 479 ataques e 3078 verificações, nenhuma falha; e2e do atendimento (773), do portal da spec 0025 (798) e das mudanças (453), nenhuma falha; `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"`, 24 de 24 passaram (1078 s).
+
+### Documentação
+
+- RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
 
 ## [0.28.0] - 2026-12-22
 
@@ -105,6 +132,7 @@ Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.m
 ### Verificação
 
 - Ponto de controle sobre a 0.26.1 com esta entrega: e2e completo 4428 verificações sem falha (664 s); regressão completa 186 de 186 provas com 4 processos (2042 s); ensaio 2857 de 2857; 2148 testes unitários.
+
 
 ## [0.26.1] - 2026-12-22
 

@@ -204,6 +204,8 @@ Como ficou na spec 0025 (terceira leva do portal): sob `app/(publico)/portais/[p
 
 Como ficou na spec 0023 (console do atendimento, primeira leva): o grupo `app/(atendimento)/` tem `layout.tsx` (moldura), `_sessao.ts` (`sessaoDoAtendimento`, `React.cache`), `atendimento/`, `filas/`, `incidentes/[numero]/` (com `error.tsx` só dele), `registros/[numero]/page.tsx` (o resolvedor é uma página, depois da guarda) e as páginas "em construção" de `requisicoes/`, `tarefas/`, `problemas/` e `mudancas/`; nenhum `loading.tsx` no grupo nem acima. Os componentes ficam em `components/atendimento/`, as ações em `app/_acoes/atendimento.ts`, os casos de uso em `lib/casos-de-uso/atendimento/`, as regras puras em `lib/dominio/atendimento/`, o acesso em `lib/dados/atendimento.ts` e o e2e em `tests/e2e/atendimento.e2e.mjs`, com o falso em `tests/e2e/atendimento-falso.mjs`.
 
+Como ficou na spec 0026 (telas de mudança, sobre o mesmo grupo): `mudancas/calendario/`, `mudancas/registrar-mudanca/` e `mudancas/[numero]/`; os componentes em `components/atendimento/mudancas/`, as regras puras das telas em `lib/dominio/mudancas/tela.ts`, as referências em `lib/dados/referencias-de-mudanca.ts`, as rotas `mudancas.registrar`, `mudancas.calendario` e `mudanca` em `lib/rotas.ts` e o e2e em `tests/e2e/mudancas.e2e.mjs`, com o falso em `tests/e2e/mudancas-falso.mjs`.
+
 Como ficou na spec 0028 (requisições do atendimento e central de aprovações, entrega A): as rotas ficam em `app/(conta)/aprovacoes/` (com `_sessao.ts`, `layout.tsx`, `error.tsx` e `[numero]/`), os componentes em `components/aprovacoes/`, a regra pura em `lib/dominio/aprovacoes/central.ts`, as leituras em `lib/dados/aprovacoes.ts`, o ensaio em `qa/banco/requisicoes-atendimento.sql` e o e2e em `tests/e2e/aprovacoes-falso.mjs` e `aprovacoes.e2e.mjs`.
 
 Pastas `_privadas` (prefixo `_`) ao lado das páginas guardam componentes que só aquela rota usa, sem criar URL (skill `rotas-e-urls.md` §3). As Server Actions de cada rota ficam em `acoes.ts` ao lado da página (`app/(atendimento)/incidentes/[numero]/acoes.ts`) com `'use server'`, ou em `app/_acoes/<modulo>.ts` quando várias rotas as usam.
@@ -318,8 +320,10 @@ Não existe rota `/primeiro-acesso`: ela responde 404 (RN-545); a troca de senha
 | `/incidentes/INC0004512` | Incidente | Atendente | RF |
 | `/incidentes/INC0004512/assumir` | Página de confirmação (Teams, link de e-mail); o efeito é Server Action | Atendente | SD-062 |
 | `/problemas`, `/problemas/registrar-problema`, `/problemas/PRB0000087` | Problemas | Atendente | RF-110 |
-| `/mudancas`, `/mudancas/registrar-mudanca`, `/mudancas/CHG0000412` | Mudanças | Atendente | RF-130 |
-| `/mudancas/calendario` | Calendário de mudanças com conflitos | Atendente, Auditor | RF-140 |
+| `/mudancas/registrar-mudanca` | Registrar mudança normal, padrão ou emergencial (TELA-117, spec 0026); aceita `?tipo=` e `?incidente=` | Atendente | RF-130 |
+| `/mudancas/CHG0000412` | Mudança (TELA-108, spec 0026): abas em `?aba=`, `?acao=reagendar` | Atendente | RF-130 |
+| `/mudancas` | Lista de mudanças (ainda sem página; use a fila filtrada por tipo) | Atendente | RF-130 |
+| `/mudancas/calendario` | Calendário de mudanças com conflitos (TELA-110, spec 0026): `?de=`, `?visao=lista` e filtros na query string; o acesso do auditor fica para depois | Atendente, Auditor | RF-140 |
 | `/mudancas/configuracao` | Janelas e regras do gestor de mudanças | `gestor_de_mudancas`, Admin | grupos-e-times |
 | `/aprovacoes`, `/aprovacoes/APR0003310` | Aprovações da pessoa (qualquer aprovador designado) | Sessão | RF-160 |
 | `/conhecimento`, `/conhecimento/escrever-artigo`, `/conhecimento/KB0000150` | Base de conhecimento interna | Atendente (leitura de público por portal) | RF-280 |

@@ -254,3 +254,125 @@ export const EsquemaCalendario = z
   .object({ de: Data, ate: Data })
   .refine((e) => intervaloDeCalendarioValido(e.de, e.ate), { message: MM.intervaloDoCalendario, path: ['ate'] });
 export type EntradaCalendario = z.infer<typeof EsquemaCalendario>;
+
+// ---------------------------------------------------------------------
+// Spec 0026 (RF-MU09, RF-MU36, Emenda do G1, G0026-08): registro completo
+// pela TELA-117, numa chamada só a `public.registrar_mudanca_completa`.
+// ---------------------------------------------------------------------
+
+/**
+ * As chaves de `p_dados` que `public.registrar_mudanca_completa` aceita
+ * (lista fechada da migração 20261228100100; outra chave dá 22023).
+ * `tests/unit/mudancas-atendimento.test.ts` compara com o texto da migração.
+ */
+export const CHAVES_DA_MUDANCA_COMPLETA = [
+  'variante', 'titulo', 'descricao', 'grupo_id', 'responsavel_id', 'servico_id', 'modelo_id',
+  'justificativa', 'plano_implementacao', 'plano_teste', 'plano_reversao', 'tempo_reversao_minutos',
+  'justificativa_sem_teste', 'justificativa_emergencia', 'janela_inicio', 'janela_fim', 'respostas_risco',
+  'servicos_afetados', 'justificativa_conflito', 'incidente', 'problema',
+] as const;
+export type ChaveDaMudancaCompleta = (typeof CHAVES_DA_MUDANCA_COMPLETA)[number];
+
+export const MENSAGENS_DA_MUDANCA_COMPLETA = {
+  incidente: 'Informe o número do incidente no formato INC0000123.',
+  problema: 'Informe o número do problema no formato PRB0000123.',
+  enviar: 'Só a mudança emergencial é enviada para aprovação no registro.',
+} as const;
+
+/** Número de registro digitado: aparado e em maiúsculas, com o prefixo do tipo. */
+const NumeroDe = (prefixo: 'INC' | 'PRB', mensagem: string) =>
+  opcional(z.string({ error: mensagem }).trim().toUpperCase().regex(new RegExp(`^${prefixo}[0-9]{7,19}$`), mensagem));
+
+const OpcionalCurto = opcional(Texto(T.justificativaCurtaMaxima, M.curtaOpcional));
+
+export const EsquemaRegistrarMudancaCompleta = z
+  .object({
+    variante: z.enum(VARIANTES_DE_MUDANCA, { error: M.variante }),
+    titulo: Titulo,
+    descricao: opcional(Texto(L.descricaoMaxima, R.descricao)),
+    grupoId: Id(R.grupo),
+    responsavelId: opcional(Pessoa),
+    servicoId: opcional(Id(R.obrigatorio)),
+    modeloId: opcional(Id(M.modelo)),
+    justificativa: opcional(Texto(T.justificativaMaxima, M.justificativa)),
+    planoImplementacao: opcional(Texto(T.planoMaximo, M.plano)),
+    planoTeste: opcional(Texto(T.planoMaximo, M.plano)),
+    planoReversao: opcional(Texto(T.planoMaximo, M.plano)),
+    tempoReversaoMinutos: opcional(z.coerce.number({ error: M.tempoReversao }).int(M.tempoReversao).min(1, M.tempoReversao).max(T.tempoReversaoMaximo, M.tempoReversao)),
+    justificativaSemTeste: OpcionalCurto,
+    justificativaEmergencia: OpcionalCurto,
+    janelaInicio: opcional(Data),
+    janelaFim: opcional(Data),
+    servicosAfetados: ListaDeIds(T.servicosAfetadosMaximo, M.servicos).optional(),
+    usuarios: z.enum(Object.keys(PONTOS_POR_RESPOSTA.usuarios) as [keyof typeof PONTOS_POR_RESPOSTA.usuarios], { error: M.resposta }).optional(),
+    indisponibilidade: Booleano.optional(),
+    historico: z.enum(Object.keys(PONTOS_POR_RESPOSTA.historico) as [keyof typeof PONTOS_POR_RESPOSTA.historico], { error: M.resposta }).optional(),
+    reversao: z.enum(Object.keys(PONTOS_POR_RESPOSTA.reversao) as [keyof typeof PONTOS_POR_RESPOSTA.reversao], { error: M.resposta }).optional(),
+    justificativaConflito: CurtaOpcional,
+    incidente: NumeroDe('INC', MENSAGENS_DA_MUDANCA_COMPLETA.incidente),
+    problema: NumeroDe('PRB', MENSAGENS_DA_MUDANCA_COMPLETA.problema),
+    enviar: Booleano.optional(),
+  })
+  .superRefine((e, ctx) => {
+    if ((e.variante === 'padrao') !== (e.modeloId !== null)) ctx.addIssue({ code: 'custom', message: M.modelo, path: ['modeloId'] });
+    const respostas = [e.usuarios, e.indisponibilidade, e.historico, e.reversao].filter((r) => r !== undefined).length;
+    if (respostas !== 0 && respostas !== 4) ctx.addIssue({ code: 'custom', message: M.resposta, path: ['usuarios'] });
+    janelaValida(e.janelaInicio, e.janelaFim, ctx);
+    if (e.enviar === true && e.variante !== 'emergencial') {
+      ctx.addIssue({ code: 'custom', message: MENSAGENS_DA_MUDANCA_COMPLETA.enviar, path: ['enviar'] });
+    }
+  });
+export type EntradaRegistrarMudancaCompleta = z.infer<typeof EsquemaRegistrarMudancaCompleta>;
+
+/**
+ * O `p_dados` de `public.registrar_mudanca_completa`: só as chaves da lista
+ * fechada, e só as que vieram preenchidas (no registro, vazio é ausente).
+ */
+export function dadosDaMudancaCompleta(e: EntradaRegistrarMudancaCompleta): Partial<Record<ChaveDaMudancaCompleta, unknown>> {
+  const dados: Partial<Record<ChaveDaMudancaCompleta, unknown>> = {};
+  const pares: [ChaveDaMudancaCompleta, unknown][] = [
+    ['variante', e.variante],
+    ['titulo', e.titulo],
+    ['descricao', e.descricao],
+    ['grupo_id', e.grupoId],
+    ['responsavel_id', e.responsavelId],
+    ['servico_id', e.servicoId],
+    ['modelo_id', e.modeloId],
+    ['justificativa', e.justificativa],
+    ['plano_implementacao', e.planoImplementacao],
+    ['plano_teste', e.planoTeste],
+    ['plano_reversao', e.planoReversao],
+    ['tempo_reversao_minutos', e.tempoReversaoMinutos],
+    ['justificativa_sem_teste', e.justificativaSemTeste],
+    ['justificativa_emergencia', e.justificativaEmergencia],
+    ['janela_inicio', e.janelaInicio instanceof Date ? e.janelaInicio.toISOString() : e.janelaInicio],
+    ['janela_fim', e.janelaFim instanceof Date ? e.janelaFim.toISOString() : e.janelaFim],
+    ['servicos_afetados', e.servicosAfetados],
+    ['justificativa_conflito', e.justificativaConflito],
+    ['incidente', e.incidente],
+    ['problema', e.problema],
+  ];
+  for (const [chave, valor] of pares) if (valor !== undefined && valor !== null) dados[chave] = valor;
+  if (e.usuarios !== undefined) {
+    dados.respostas_risco = { usuarios: e.usuarios, indisponibilidade: e.indisponibilidade, historico: e.historico, reversao: e.reversao };
+  }
+  return dados;
+}
+
+// ---------------------------------------------------------------------
+// Spec 0026 (RF-MU08, G0026-10): conferência da janela pela tela. O limite
+// de taxa é o do banco; aqui só a forma da entrada (21 serviços, 72 horas).
+// ---------------------------------------------------------------------
+
+/** O principal mais os 20 afetados (G0026-10). */
+export const SERVICOS_DA_CONFERENCIA_MAXIMO = T.servicosAfetadosMaximo + 1;
+
+export const EsquemaConferirJanela = z
+  .object({
+    servicos: ListaDeIds(SERVICOS_DA_CONFERENCIA_MAXIMO, M.servicos).refine((l) => l.length > 0, M.servicos),
+    inicio: Data,
+    fim: Data,
+    tarefaId: opcional(Id(R.id)),
+  })
+  .superRefine((e, ctx) => janelaValida(e.inicio, e.fim, ctx));
+export type EntradaConferirJanela = z.infer<typeof EsquemaConferirJanela>;

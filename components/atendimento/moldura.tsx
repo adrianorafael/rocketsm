@@ -69,6 +69,7 @@ export function itensDoConsole({ atendimento, portal, administrador, contagemDoG
       ? [
         { href: rota('atendimento'), rotulo: 'Atendimento', icone: 'inbox' as const },
         { href: rota('filas'), rotulo: 'Filas', icone: 'ticket' as const, contagem: <Suspense fallback={null}>{contagemDoGrupo}</Suspense> },
+        { href: rota('mudancas.calendario'), rotulo: 'Mudanças', icone: 'clock' as const },
       ]
       : []),
     { href: rota('conhecimento'), rotulo: 'Conhecimento', icone: 'book-open' },

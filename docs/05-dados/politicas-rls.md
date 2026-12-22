@@ -357,13 +357,27 @@ drop policy if exists tarefas_catalogo_select on public.tarefas_catalogo;
 create policy tarefas_catalogo_select on public.tarefas_catalogo
   for select to authenticated using (privado.pode_ver_tarefa(id));
 
+-- Desde a spec 0026 (RF-MU38, Emenda do G1, G0026-04; migração
+-- 20261228100200), a linha de problemas e de mudancas (plano, justificativa,
+-- risco, causa raiz) só sai para quem lê o interno do registro; o titular e o
+-- delegado do conjunto de aprovação leem a CHG que aprovam, também depois da
+-- decisão (privado.aprova_a_mudanca); o administrador lê o que vê. O
+-- participante comum e o agente da CTASK de outro grupo veem só a linha de
+-- tarefas (o resumo).
 drop policy if exists problemas_select on public.problemas;
 create policy problemas_select on public.problemas
-  for select to authenticated using (privado.pode_ver_tarefa(id));
+  for select to authenticated using (
+    privado.pode_ler_interno(id)
+    or (privado.tem_papel('administrador') and privado.pode_ver_tarefa(id))
+  );
 
 drop policy if exists mudancas_select on public.mudancas;
 create policy mudancas_select on public.mudancas
-  for select to authenticated using (privado.pode_ver_tarefa(id));
+  for select to authenticated using (
+    privado.pode_ler_interno(id)
+    or privado.aprova_a_mudanca(id)
+    or (privado.tem_papel('administrador') and privado.pode_ver_tarefa(id))
+  );
 
 drop policy if exists tarefas_mudanca_select on public.tarefas_mudanca;
 create policy tarefas_mudanca_select on public.tarefas_mudanca
@@ -675,6 +689,14 @@ create policy auditoria_select on public.auditoria
            and (tarefa_id is null or not privado.tarefa_sensivel(tarefa_id))) );
 -- A tela de auditoria esconde por padrão as linhas com lote_demo_id preenchido
 -- (P-029) e oferece o filtro "incluir demonstração"; as linhas nunca são apagadas.
+-- Exceção escrita (spec 0026, C7 da Emenda do G1, PEND-413): a trilha da CHG
+-- é lida, projetada, por quem lê o interno dela, só por
+-- public.ler_historico_de_mudanca (security definer): tarefas da CHG e das
+-- CTASK visíveis, mudancas, aprovacoes e vinculos_tarefas, colunas de negócio
+-- por lista fechada (privado.colunas_do_historico_de_mudanca), carga por
+-- privado.mascarar_carga_auditoria, sem ip nem id_correlacao, e o autor fora
+-- do lote nulo para o perfil isolado. A tabela continua só do auditor e do
+-- administrador.
 
 drop policy if exists execucoes_job_select on public.execucoes_job;
 create policy execucoes_job_select on public.execucoes_job
@@ -1067,7 +1089,7 @@ O `check (not publico_anonimo or (publicado and not sensivel))` de `itens_catalo
 | Caso | Regra | Onde está |
 | --- | --- | --- |
 | Agente da SCTASK (RN-115, RN-367, P-031) | Vê a SCTASK que atende e o RITM pai inteiro, com notas públicas e privadas, e escreve notas nos dois. Não altera o RITM pai. Não vê os outros RITMs da REQ nem a linha da REQ; vê o cabeçalho da REQ (número, solicitante, data) e o resumo das SCTASK irmãs (número, título, grupo, estado, etapa) só pelas funções da seção 5.13. Notas privadas e anexos internos das irmãs ficam fechados. | `pode_ver_tarefa` (ramo SCTASK), `atende_sctask_do_ritm`, `cabecalho_requisicao`, `resumo_tarefas_irmas` |
-| Agente da ITASK ou PTASK | Vê o INC ou PRB pai inteiro e lê as notas privadas dele; não altera o pai nem escreve nota privada nele. O agente da CTASK vê a CHG, sem as notas privadas dela. Os incidentes vinculados ao PRB, que a regra de PTASK também abre, ainda não têm ramo próprio na função (lacuna registrada). | `pode_ver_tarefa` (ramo das tarefas filhas), `atende_tarefa_filha` |
+| Agente da ITASK ou PTASK | Vê o INC ou PRB pai inteiro e lê as notas privadas dele; não altera o pai nem escreve nota privada nele. O agente da CTASK vê a linha de `tarefas` da CHG, sem as notas privadas dela; desde a spec 0026 (RF-MU38), a linha de `mudancas` (plano, justificativa, risco) só sai para quem lê o interno, e o agente da CTASK de outro grupo vê o resumo (PEND-414). Os incidentes vinculados ao PRB, que a regra de PTASK também abre, ainda não têm ramo próprio na função (lacuna registrada). | `pode_ver_tarefa` (ramo das tarefas filhas), `atende_tarefa_filha` |
 | Registro sensível (RN-030, RF-330) | Item ou categoria sensível exige `grupo_restrito_id`; o registro nasce com `tarefas.sensivel = true`, o grupo restrito e a cópia da lista `grupos_acesso_sensivel` em `grupos_sensiveis_tarefa`. A trava exige ser membro **direto** do grupo restrito, de um grupo da lista ou do grupo atribuído, participante, responsável ou auditor. Herança de grupo pai, `ler_todos` e o papel de administrador não passam. As linhas de auditoria do registro herdam `sensivel = true`. | `passa_trava_sensivel`, `auditoria_select`, `resumo_registros_sensiveis` |
 | Níveis por tipo (RF-327) | `nenhum` fecha o tipo para o grupo, `ler_atribuidos` lê sem atender, `atender_atribuidos` (padrão) lê e atende, `ler_todos` lê todos do tipo e atende os atribuídos. | `nivel_grupo_tipo`, `acessos_atribuidos`, `tipos_ler_todos` |
 | Beneficiário vê o RITM dele | O gatilho `trg_itens_requisicao_beneficiario` inclui o beneficiário em `participantes_tarefa`; ele vê o próprio RITM e o cabeçalho da REQ, não os RITMs de outros beneficiários da mesma REQ. | Ramo "participante", `cabecalho_requisicao` |

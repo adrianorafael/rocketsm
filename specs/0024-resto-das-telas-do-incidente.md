@@ -574,6 +574,7 @@ Divergências da construção:
 | Limite de taxa (seção 9, P-503, PEND-511) | `LIMITES.escritaDoConsole`: 60 por minuto por pessoa, somando nota (nova, editada, excluída), vínculo e duplicado; falha fechada. Desfazer vínculo fica de fora. O limite vale nas Server Actions: pela Data API quem segura são a RLS e as guardas |
 | Motivo de cancelamento da ITASK (PEND-512) | Migração 20261229100700 com "Não é mais necessária", "Aberto em duplicidade" e "Outro" (exige texto), valores a confirmar pelo dono do produto |
 | Anexo | Fora (PEND-500) |
+| Telas de mudança (spec 0026, integradas depois) | A nota formatada vale também na TELA-108, que usa o mesmo editor e a mesma linha do tempo |
 
 Pendências propostas:
 
@@ -586,10 +587,11 @@ Verificação:
 
 | Verificação | Resultado |
 | --- | --- |
-| `npm run teste:entrega` | sem erro de lint nem de tipos; 2237 testes em 118 arquivos; ensaio com 479 ataques e 2991 verificações, nenhuma falha |
-| `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"` | 24 de 24 passaram (874 s) |
+| `npm run teste:entrega` | sem erro de lint nem de tipos; 2322 testes em 120 arquivos; ensaio com 479 ataques e 3078 verificações, nenhuma falha |
+| `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"` | 24 de 24 passaram (1078 s) |
 | `E2E_SO_ATENDIMENTO=1` | 773 verificações, nenhuma falha |
 | `E2E_SO_PORTAL_0025=1` | 798 verificações, nenhuma falha |
+| `E2E_SO_MUDANCAS=1` | 453 verificações, nenhuma falha (o editor de nota e a linha do tempo são usados pela tela da mudança) |
 | `npm run scan` | segredos, SQL e linguagem limpos |
 
 Não rodaram, por regra do ponto de controle: o e2e completo e a regressão completa.

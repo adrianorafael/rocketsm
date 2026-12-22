@@ -28,6 +28,9 @@ import {
 } from './atendimento-falso.mjs';
 import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
+  estadoDasMudancas, mudancaDoFalso, mudarMudancaPorOutraSessao, pessoasDasMudancas, rpcsDasMudancas, tabelasDasMudancas, tarefaDoFalso,
+} from './mudancas-falso.mjs';
+import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
@@ -63,6 +66,8 @@ const PESSOAS = {
   ...pessoasDaAdministracao(),
   // Spec 0023: Rafaela e Joana (Service Desk N1) e Otávio (Infraestrutura), do console do atendimento.
   ...pessoasDoAtendimento(),
+  // Spec 0026: Juliana, gestora de mudanças sem grupo.
+  ...pessoasDasMudancas(),
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -143,6 +148,7 @@ const ESTADO_INICIAL = () => ({
   base: estadoDaBase(),
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
+  chg: estadoDasMudancas(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
   // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
@@ -517,6 +523,9 @@ export async function subirSupabaseFalso(porta) {
   tabelas.GET.tarefas = (f, corpo, sub) => (f.select.replaceAll(' ', '') === 'id,numero,titulo,tipo'
     ? ({ PRB0000041: [{ id: 2041, numero: 'PRB0000041', titulo: 'Login falha após a atualização', tipo: 'problema' }], INC0004514: [{ id: 4514, numero: 'INC0004514', titulo: 'Sem acesso à VPN', tipo: 'incidente' }] }[f.eq.numero] ?? [])
     : tarefasDosOutros(f, corpo, sub));
+  // Spec 0026: as CHG vêm depois do console, e o que não é delas segue para ele.
+  Object.assign(rpcs, rpcsDasMudancas(() => estado.chg, () => estado.atd, { ...rpcs }));
+  Object.assign(tabelas.GET, tabelasDasMudancas(() => estado.chg, { ...tabelas.GET }, (sub) => sub in pessoasDoAtendimento() || sub in pessoasDasMudancas()));
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -673,6 +682,15 @@ export async function subirSupabaseFalso(porta) {
       registro: (numero) => registroDoFalso(estado.atd, numero),
       mudarItemDoPedido: (numero) => mudarItemDoPedido(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
+    },
+    // Spec 0026: o que o e2e das mudanças lê e força.
+    mudancas: {
+      chg: (numero) => mudancaDoFalso(estado.chg, numero),
+      tarefa: (numero) => tarefaDoFalso(estado.chg, numero),
+      mudarPorOutraSessao: (numero) => mudarMudancaPorOutraSessao(estado.chg, numero),
+      desativarModelos: () => { estado.chg.modelos = []; },
+      falharGravacao: (nome, codigo) => estado.chg.falharGravacoes.set(nome, codigo),
+      chamadas: () => [...estado.chg.chamadas],
     },
     /** Spec 0029: o que o falso da base registrou. */
     base: () => estado.base,

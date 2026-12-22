@@ -43,6 +43,11 @@ export const MENSAGENS_DE_MUDANCA = {
   janelaLonga: 'A janela tem no máximo 72 horas.',
   riscoSoSobe: 'O risco só pode ser elevado para uma faixa acima da atual.',
   intervaloDoCalendario: 'Escolha um intervalo de até 92 dias.',
+  // Spec 0026 (G0026-14): a conferência da janela pela tela e o registro completo.
+  limiteDaConferencia: 'Muitas conferências seguidas. Espere um minuto e tente de novo.',
+  conferenciaIndisponivel: 'Não foi possível conferir a janela agora. Tente de novo.',
+  vinculoNaoEncontrado: 'Incidente ou problema não encontrado. Confira o número.',
+  filtroDoCalendario: 'Confira os filtros do calendário.',
   // Traduções dos SQLSTATE das RPCs.
   semPermissao: 'Você não tem permissão para esta ação na mudança.',
   naoEncontrada: 'Mudança não encontrada.',

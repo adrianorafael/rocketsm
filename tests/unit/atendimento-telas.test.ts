@@ -25,6 +25,7 @@ describe('CT-Q07 guarda das páginas do console', () => {
     expect(paginas.map((a) => relative(grupo, a)).sort()).toEqual([
       'atendimento/page.tsx', 'filas/atribuidos-a-mim/page.tsx', 'filas/do-meu-grupo/page.tsx', 'filas/grupos/[grupo]/page.tsx',
       'filas/minhas-tarefas/page.tsx', 'filas/page.tsx', 'incidentes/[numero]/page.tsx', 'mudancas/[numero]/page.tsx',
+      'mudancas/calendario/page.tsx', 'mudancas/registrar-mudanca/page.tsx',
       'problemas/[numero]/page.tsx', 'registros/[numero]/page.tsx', 'requisicoes/[numero]/page.tsx', 'tarefas/[numero]/page.tsx',
     ]);
   });
@@ -90,7 +91,8 @@ describe('CSP e Zod nos componentes do console', () => {
   });
 
   test('Client Component não importa valor de módulo com Zod', () => {
-    const comZod = new Set(['@/lib/dominio/atendimento/entradas', '@/lib/dominio/registros/entradas', '@/lib/dominio/autenticacao', '@/lib/dados/atendimento']);
+    const comZod = new Set(['@/lib/dominio/atendimento/entradas', '@/lib/dominio/registros/entradas', '@/lib/dominio/autenticacao', '@/lib/dados/atendimento',
+      '@/lib/dominio/mudancas/entradas', '@/lib/dados/mudancas', '@/lib/dados/referencias-de-mudanca']);
     for (const arquivo of componentes) {
       const fonte = readFileSync(arquivo, 'utf8');
       if (!fonte.startsWith("'use client'")) continue;

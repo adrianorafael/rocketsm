@@ -17,15 +17,15 @@ import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensage
 import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
-import { useAcoesDoIncidente } from './acoes-do-incidente';
 import { CampoDeNota } from './campo-de-nota';
+import { useContextoDoEditor } from './contexto-do-editor';
 
 export function EditorDeNota({ solicitante, emCopia, somentePrivada = false }: {
   solicitante: string | null; emCopia: number;
   /** Tarefa: só nota privada, sem as abas (RN-368). */
   somentePrivada?: boolean;
 }) {
-  const { dados, destino: destinoEscolhido, escolherDestino, rascunhos, escrever, avisar } = useAcoesDoIncidente();
+  const { dados, destino: destinoEscolhido, escolherDestino, rascunhos, escrever, avisar } = useContextoDoEditor();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();

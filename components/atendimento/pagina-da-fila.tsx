@@ -187,6 +187,9 @@ export function CabecalhoDaFila({ titulo, aba, resumo, base, consulta, semRespon
     <>
       <div className="atd-cabecalho">
         <h1 className="t-titulo-2" tabIndex={-1}>{titulo}</h1>
+        {consulta.tipos.includes('mudanca') ? (
+          <div className="acoes"><BotaoLink tipo="primario" href={rota('mudancas.registrar')}>Registrar mudança</BotaoLink></div>
+        ) : null}
       </div>
       <Abas atual={aba} resumo={resumo} />
       <Filtros base={base} consulta={consulta} semResponsavel={semResponsavel} />

@@ -14,6 +14,7 @@ import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
+import * as referenciasDeMudanca from './referencias-de-mudanca';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as saida from './saida';
@@ -188,6 +189,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0009: mudanças, modelos, congelamentos e calendário, só RPCs, como a pessoa da sessão.
     mudancas: {
+      lerReferencias: (usuarioId: string, gestor: boolean) =>
+        referenciasDeMudanca.lerReferenciasDeMudanca(cliente, usuarioId, gestor),
       lerContexto: (tarefaId: number) => mudancas.lerContexto(cliente, tarefaId),
       registrarMudanca: (m: mudancas.NovaMudanca, idCorrelacao: string) => mudancas.registrarMudanca(cliente, m, idCorrelacao),
       salvarMudanca: (tarefaId: number, versao: number, campos: Record<string, unknown>, idCorrelacao: string) =>
@@ -212,6 +215,14 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         mudancas.definirSituacaoModelo(cliente, id, situacao, justificativa),
       conflitos: (tarefaId: number) => mudancas.conflitos(cliente, tarefaId),
       calendario: (de: Date, ate: Date) => mudancas.calendario(cliente, de, ate),
+      // Spec 0026: as leituras e o registro completo das telas do atendimento.
+      lerDoAtendimento: (tarefaId: number) => mudancas.lerDoAtendimento(cliente, tarefaId),
+      conferirJanela: (p: mudancas.PedidoDeConferencia) => mudancas.conferirJanela(cliente, p),
+      calendarioDoAtendimento: (de: Date, ate: Date, filtros: Record<string, readonly (number | string)[]>) =>
+        mudancas.calendarioDoAtendimento(cliente, de, ate, filtros),
+      historico: (tarefaId: number, cursor: number | null) => mudancas.historico(cliente, tarefaId, cursor),
+      registrarCompleta: (dados: Record<string, unknown>, enviar: boolean, idCorrelacao: string) =>
+        mudancas.registrarCompleta(cliente, dados, enviar, idCorrelacao),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {
