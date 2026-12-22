@@ -20,6 +20,9 @@ import {
   registrarMudanca as casoRegistrar, registrarResultado as casoResultado, registrarRevisao as casoRevisao,
   reprogramarMudanca as casoReprogramar, reverterMudanca as casoReverter, salvarModelo as casoModelo, salvarMudanca as casoSalvar,
 } from '@/lib/casos-de-uso/mudancas/mudanca';
+import { vincular as casoVincular } from '@/lib/casos-de-uso/registros/vinculos';
+import { numeroCanonico, rotaDoNumero } from '@/lib/dominio/atendimento/numero';
+import { EsquemaVincular } from '@/lib/dominio/registros/entradas';
 import type { ConferenciaDaJanela, MudancaSalva } from '@/lib/dados/mudancas';
 import type { Gravacao } from '@/lib/dados/registros';
 import type { Papel } from '@/lib/dominio/autenticacao';
@@ -32,6 +35,7 @@ import {
 import {
   ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro,
 } from '@/lib/dominio/registros/estado-da-acao';
+import { MENSAGENS_DE_MUDANCA } from '@/lib/dominio/mudancas/mensagens';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { exigirPapel } from '@/lib/sessao';
 import { executarAcao } from './executar';
@@ -139,4 +143,33 @@ export async function conferirJanela(entrada: {
     log.erro('mudancas.conferir_janela', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return ESTADO_DE_FALHA;
   }
+}
+
+/**
+ * "Vincular incidente" e "Vincular problema" da aba Vínculos (spec 0026,
+ * RF-MU21): a pessoa escreve o número; o registro é achado pela leitura do
+ * atendimento (quem não o vê recebe a mesma mensagem de inexistente) e o
+ * vínculo é o da spec 0004, com as mesmas regras no domínio e no banco.
+ */
+export async function vincularNaMudanca(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const numero = numeroCanonico(String(formulario.get('numeroDoVinculo') ?? '').trim());
+  const rotaDoNumeroLido = numero === null ? null : rotaDoNumero(numero);
+  const invalido = { ok: false, codigo: 'entrada_invalida', mensagem: MENSAGENS_DE_MUDANCA.vinculoNaoEncontrado } as const;
+  if (numero === null || (rotaDoNumeroLido !== 'incidente' && rotaDoNumeroLido !== 'problema')) return invalido;
+  let destino: number;
+  try {
+    const lido = await sessao.dados.atendimento.lerRegistro(numero);
+    if (lido === null) return invalido;
+    destino = lido.id;
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('mudancas.vinculo', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return ESTADO_DE_FALHA;
+  }
+  const fd = new FormData();
+  fd.set('origemId', String(formulario.get('tarefaId') ?? ''));
+  fd.set('destinoId', String(destino));
+  fd.set('tipo', String(formulario.get('tipo') ?? ''));
+  return executarAcao(sessao, EsquemaVincular, fd, casoVincular, 'mudancas.vinculo');
 }
