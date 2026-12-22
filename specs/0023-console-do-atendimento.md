@@ -477,6 +477,10 @@ A leitura do registro devolve `atualizado_em`, e a do último evento, o `criado_
 2. **ATD10** mede 200 registros, não 1.000, e a asserção é relativa (a fila custa no máximo 5 passadas de `pode_ler_interno` nas mesmas linhas, e o resumo, 3), no lugar do teto de 2 s da G0023-17, para não depender da máquina. O custo por linha vem de conferências de `privado` que esta spec não muda; antes de publicar para grupos grandes é preciso medir num projeto e tratar o custo (a numerar pelo controle).
 3. **Diálogos abaixo de 768 px** (RF-Q21): são o mesmo diálogo centralizado da spec 0021, sem a folha inferior.
 4. **Integração com a spec 0025.** `Dialogo` passou a morar em `components/ui/`; os falsos do e2e das duas specs têm nomes em comum, roteados por registro e por pessoa em `tests/e2e/supabase-falso.mjs`.
+5. **Revisão da 0.24.0, aba Detalhes (R0231-01, CT-Q14).** A Server Action recebe só os campos que a pessoa mudou; no conflito, a tela mostra o que mudou, atualiza os não tocados e só então grava. A RPC não mudou.
+6. **Revisão da 0.24.0, categoria sensível (R0231-04).** A migração `20261226200200` recusa com `23514`, por gatilho, a categoria sensível por update em registro que não é sensível (ATD11, Prova 124; a Prova 119 passa a tirar também o gatilho). O insert continua na PEND-380.
+7. **Revisão da 0.24.0, quem lê sem o interno (R0231-02) e 404 (R0231-03).** "Ver no portal" só para o solicitante, como na G0023-06, e o `not-found.tsx` do grupo, como na G0023-04.
+8. **Revisão da 0.24.0, guardas (R0231-05).** ATD12 e ATD13 com as Provas 125 a 127. Sem prova própria, por serem redundantes: `usuario_ativo()` (já aplicada por `eh_atendente`), `pode_atender_tarefa` no assumir (o `for update` já passa pela política `tarefas_update`) e o `b.interno` do relógio (a RLS de `relogios_sla`).
 
 ## Premissas e pendências propostas
 
