@@ -1,0 +1,69 @@
+/**
+ * Textos do console do atendimento (spec 0023 e a emenda do G1), em pt-BR e
+ * sem travessão (R17). Nenhuma mensagem do banco chega à pessoa (CTRL-045):
+ * o caso de uso troca o SQLSTATE por uma destas. Domínio puro, sem Zod.
+ */
+
+/** Hora `HH:MM` no fuso da instalação. */
+function hora(instante: Date, fuso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(instante);
+}
+
+export const MENSAGENS_DO_ATENDIMENTO = {
+  /** G0023-01. */
+  categoriaSensivel: 'Esta categoria é sensível. Peça ao coordenador do grupo para reclassificar.',
+  /** G0023-03. */
+  assumirForaDoGrupo: (grupo: string, termo = 'incidente') => `Só quem é do grupo ${grupo} pode assumir este ${termo}. Nada mudou.`,
+  /** G0023-07. */
+  assumirSemGrupo: 'Atribua um grupo antes de assumir.',
+  /** RF-Q22. */
+  jaAssumido: (nome: string) => `Já assumido por ${nome}.`,
+  assumido: (numero: string) => `${numero} agora é seu.`,
+  jaResponsavel: 'Você já é o responsável por este registro.',
+  /** RF-Q23 e G0023-08: com autor quando o último evento explica a versão nova; senão, só a hora. */
+  conflito: (numero: string, quando: Date, autor: string | null, fuso: string) =>
+    autor
+      ? `${numero} foi alterado por ${autor} às ${hora(quando, fuso)}. Confira e tente de novo.`
+      : `${numero} foi alterado às ${hora(quando, fuso)}. Confira e tente de novo.`,
+  /** G0023-06. */
+  semLeituraInterna: 'Você pode ver este incidente, mas não o atendimento interno.',
+  slaIndisponivel: 'SLA não disponível para você',
+  naoDisponivel: 'Não disponível',
+  /** Divergência 15 (P-354). */
+  notaDoEmRisco: 'Atualizado a cada passada do agendador; pode levar alguns minutos para aparecer.',
+  /** Spec 0024, leva A1 (RF-IN01 a RF-IN09). */
+  originalNaoEncontrado: 'Não encontramos um incidente com esse número.',
+  duplicadoRecusado: 'O banco recusou: o original precisa estar aberto ou resolvido, sem cadeia de duplicados, e este incidente precisa estar aberto.',
+  duplicadoSemPermissao: 'Você não pode fechar este incidente como duplicado. Nada mudou.',
+  duplicadoReaberto: 'Incidente reaberto só o coordenador do grupo fecha como duplicado. Nada mudou.',
+  duplicadoFechado: (numero: string, original: string, tarefas: number) =>
+    `${numero} foi fechado como duplicado de ${original}.${tarefas === 0 ? '' : ` ${tarefas} tarefa(s) cancelada(s).`}`,
+  cancelarReaberto: 'Incidente reaberto só o coordenador do grupo ou o administrador cancela. Nada mudou.',
+  vinculoNaoEncontrado: 'O vínculo não existe mais. Atualize a página.',
+  vinculoNaoSeDesfaz: 'Este vínculo não se desfaz: o duplicado já foi fechado, ou o incidente grave precisa manter o problema.',
+  vinculoCriado: (numero: string) => `Vínculo com ${numero} criado.`,
+  vinculoDesfeito: 'Vínculo desfeito.',
+  destinoNaoEncontrado: 'Não encontramos um registro com esse número.',
+  tenteDeNovo: 'Outra gravação estava em andamento. Tente de novo.',
+  /** RF-Q13. */
+  foraDoGrupo: 'Você não faz parte deste grupo.',
+  /** Spec 0028, RF-RA26: o conjunto cancelável mudou desde que o diálogo abriu. */
+  pedidoMudou: 'Os itens deste pedido mudaram. Confira a lista e tente de novo. Nada mudou.',
+  /** Spec 0028, E2. */
+  pedidoOcupado: 'Outra pessoa estava gravando este pedido. Tente de novo.',
+  esperaSemPerguntaDoItem: 'O item está em espera. A pergunta ao solicitante não foi enviada; o texto continua abaixo para enviar de novo.',
+  respostaEmItemEncerrado: 'O item está encerrado: a resposta ao solicitante não está disponível.',
+  /** RF-Q05. */
+  emConstrucao: 'Esta página chega na próxima versão.',
+  /** Divergência 11 (CT-Q17). */
+  esperaSemPergunta: 'O incidente está em espera. A pergunta ao solicitante não foi enviada; o texto continua abaixo para enviar de novo.',
+  /** Divergência 12 (CT-Q17). */
+  categoriaSemResolucao: (motivo: string) => `A categoria foi gravada. O incidente não foi resolvido: ${motivo}`,
+  nadaMudou: 'Nada mudou.',
+  classificado: 'Alterações salvas.',
+  /** Divergência 13. */
+  foiParaOutroGrupo: (numero: string, grupo: string) => `${numero} foi para ${grupo}.`,
+  respostaEmEncerrado: 'O incidente está encerrado: a resposta ao solicitante não está disponível.',
+  falhaDaLeitura: 'Não foi possível carregar agora. Tente de novo em instantes.',
+  falhaDaFila: 'Não foi possível carregar a fila. Os filtros foram mantidos.',
+} as const;

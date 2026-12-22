@@ -100,6 +100,14 @@ export const EsquemaDecidirAprovacao = z.object({
 });
 export type EntradaDecidirAprovacao = z.infer<typeof EsquemaDecidirAprovacao>;
 
+/** A decisão da central (spec 0028): o número da APR; o resto o servidor relê. */
+export const EsquemaDecidirPeloNumero = z.object({
+  numero: z.string({ error: M.id }).regex(/^APR[0-9]{7,}$/, M.id),
+  decisao: z.enum(['aprovada', 'rejeitada'], { error: M.decisao }),
+  comentario: opcional(Texto(MAXIMO_DO_COMENTARIO, M.comentario)),
+});
+export type EntradaDecidirPeloNumero = z.infer<typeof EsquemaDecidirPeloNumero>;
+
 export const EsquemaCriarDelegacao = z.object({
   delegadoId: z.guid({ error: M.pessoa }),
   inicio: DataHora,

@@ -21,6 +21,8 @@
  */
 import 'server-only';
 import postgres from 'postgres';
+import { z } from 'zod';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import type { ModeloAtivo } from '@/lib/dominio/notificacoes/modelos';
 import type { DestinoDeCanal } from '@/lib/dominio/notificacoes/canal-teams';
 import { env } from '@/lib/env';
@@ -309,6 +311,32 @@ export function criarRepositorioResumos(sql: ExecutorSql): RepositorioResumos {
   };
 }
 
+/** Spec 0024, leva A1: o fechamento automático dos incidentes. */
+export type RepositorioIncidentes = {
+  /** `privado.fechar_incidentes_confirmados`: resposta lida por esquema estrito. */
+  fecharConfirmados(lote: number): Promise<{ fechados: number; falhas: number }>;
+};
+
+const Fechamento = z.strictObject({ fechados: z.number().int().nonnegative(), falhas: z.number().int().nonnegative() });
+
+/**
+ * Repositório dos incidentes para o tique (etapa `fechamento`), pela conexão
+ * direta dos jobs: chama `privado.fechar_incidentes_confirmados` e lê a
+ * resposta por esquema Zod estrito.
+ * @param sql executor da conexão dos jobs (`conexaoDosJobs()`).
+ * @returns o repositório com a operação de fechamento.
+ */
+export function criarRepositorioIncidentes(sql: ExecutorSql): RepositorioIncidentes {
+  return {
+    async fecharConfirmados(lote) {
+      const [l] = await sql<Linha<{ r: unknown }>>`select privado.fechar_incidentes_confirmados(${lote}) as r`;
+      const r = Fechamento.safeParse(l?.r);
+      if (!r.success) throw new FalhaDeDependencia('banco', r.error);
+      return r.data;
+    },
+  };
+}
+
 let conexao: ConexaoSql | undefined;
 function conexaoDosJobs(): ConexaoSql {
   conexao ??= postgres(env.POSTGRES_URL, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 5 }) as unknown as ConexaoSql;
@@ -332,6 +360,14 @@ let saida: RepositorioSaida | undefined;
 export function repositorioSaida(): RepositorioSaida {
   saida ??= criarRepositorioSaida(conexaoDosJobs());
   return saida;
+}
+
+let incidentes: RepositorioIncidentes | undefined;
+
+/** O repositório da spec 0024, sobre a mesma conexão dos jobs. */
+export function repositorioIncidentes(): RepositorioIncidentes {
+  incidentes ??= criarRepositorioIncidentes(conexaoDosJobs());
+  return incidentes;
 }
 
 let resumos: RepositorioResumos | undefined;

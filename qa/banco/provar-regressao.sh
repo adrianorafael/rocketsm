@@ -65,7 +65,8 @@
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
 # cuja linha do Auth sumiu continuam lendo); desde a revisão da 0.20.3, também a
-# TAD20e (a sessão anterior ao corte lê o modo de cadastro).
+# TAD20e (a sessão anterior ao corte lê o modo de cadastro) e, desde a spec
+# 0029, a ACO01a (a sessão anterior ao corte lista a base).
 #
 # Prova 14, spec 0012 (CT-V08, PEND-064): sem a migração 20261212100300, a
 # anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
@@ -117,7 +118,8 @@
 # - 25 (R0017-04): sem 20261217100500 e sem 20261217101300 (que recria
 #   definir_papeis_usuario), o aviso de segurança da conta e a aprovação
 #   repassada saem como conta.aviso e contam: falham as LIM15 e as LIM17
-#   (nenhum e-mail sai como conta.seguranca);
+#   (nenhum e-mail sai como conta.seguranca); a 20261231100350 recria a
+#   repassar_aprovacoes (PEND-555) e sai junto, e falham ARA11a e ARA11d;
 # - 26 (R0017-08): sem 20261217101100, o número não canônico não casa e
 #   falha só a LIM16a;
 # - 27 (R0017-05, R0017-13): sem 20261217101000, a retida gravada depois do
@@ -460,10 +462,51 @@
 # As provas antigas alcançam o arquivo novo: a 33 (a reserva do limite sem
 # a trava consultiva) espera também a POR07a, e a 77 (usuario_ativo sem a
 # conta ativa) também a POR01b, a POR08e e a POR16d.
+#
+# Provas 300 a 309 (R0220-02 da revisão da 0.22.0), no fim do arquivo: cada
+# uma tira uma guarda da spec 0025 e cai só na verificação nova dela:
+# - 300: a prévia sem o MFA (POR18a);
+# - 301: a prévia sem o lote do perfil isolado e sem pode_ver_tarefa (POR18b);
+# - 302 e 303: a busca sem a posse do INC e do RITM no número (POR19a, POR19b);
+# - 304: a leitura do INC sem o lote da equipe (POR20a);
+# - 305 e 306: a busca sem o filtro de publicado dos artigos e dos itens
+#   (POR21a, POR21b);
+# - 307 e 308: o prazo sem o filtro do relógio concluído e sem o corte do INC
+#   encerrado (POR22a, POR22b);
+# - 309: a prévia sem o corte do item terminado (POR18c).
+# Spec 0029, fase B (20270101100100, a busca global), cada uma com uma linha
+# de forma fixa: a 230 tira o MFA das três funções (ACO02, ACO20a e ACO24a);
+# 231 o papel (ACO03); 232 o pode_ver_tarefa (ACO05, ACO05b e ACO06; a ACO31 não cai, o pré-filtro já
+# deixa o item irmão de fora); 233 o
+# pode_ler_interno da nota privada (ACO07a); 234 o corte da nota oculta e
+# excluída (ACO08a a ACO08d); 235 o limite (ACO14); 236 o artigo publicado
+# (ACO09); 237 a anonimizada (ACO10a); 238 a demonstração nas pessoas
+# (ACO12); 240 a demonstração nos registros (ACO17); 241 a leitura interna no
+# nome do grupo (ACO06 e ACO18); 242 a inativa (ACO10b); 243 o lote dos
+# artigos (ACO19); 244 o "not sensivel" do atalho (ACO06).
+# Fase A (20270101100000): a 239
+# o nível das categorias das opções (ACO16); a 245 o papel da lista
+# (ACO21); a 246 a leitura interna por linha da lista (ACO22); a 247 o lote
+# da lista (ACO23); a 248 o papel das opções (ACO25a e ACO25b); a 249 o lote
+# e o alcance dos portais e o lote dos serviços das opções (ACO26a, ACO26b
+# e ACO27). A 13 espera também a ACO01a e a ACO01c e a
+# 77, a ACO01b e a ACO01d.
+#
+# Como rodar (a máquina está em regressao-selecao.sh e regressao-paralela.sh;
+# as provas continuam aqui):
+#   npm run db:ensaio:regressao          # todas, PARALELO processos
+#   PARALELO=4 npm run db:ensaio:regressao
+#   PROVAS="104 105 300" npm run db:ensaio:regressao
+#   PROVAS_DESDE=<commit> npm run db:ensaio:regressao
+# Prova nova: a função e a chamada provar_sem no fim, como sempre. Prova
+# escrita em linha precisa do `if executar N; then` ... `fi`.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
+# Seleção e execução em paralelo (PROVAS, PROVAS_DESDE, PARALELO).
+source "$AQUI/regressao-selecao.sh"
+if executar 1; then
 CORRECAO="20261205140000"
 # AUT42 também falha lá: a tabela privado.senhas_conhecidas nem existe.
 ESPERADAS="AUT31 AUT32 AUT33 AUT36 AUT37 AUT38 AUT39 AUT40 AUT42"
@@ -478,7 +521,7 @@ done
 chmod 644 "$PASTA"/*.sql
 
 set +e
-SAIDA="$(MIGRACOES="$PASTA" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA="$(MIGRACOES="$PASTA" bash "$RODAR" 2>&1)"
 CODIGO=$?
 set -e
 
@@ -493,8 +536,10 @@ if [ "$CODIGO" -eq 0 ] || [ "$FALHAS" != "$ESPERADAS" ] || [ -n "$OUTRAS" ]; the
   exit 1
 fi
 echo "✅ os ataques passam sem a correção e são barrados com ela"
+fi
 
 # Prova 2 (spec 0004).
+if executar 2; then
 GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
 ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
 PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
@@ -506,7 +551,7 @@ printf '\n%s\n%s\n' 'drop trigger if exists trg_tarefas_transicao on public.tare
 chmod 644 "$PASTA2"/*.sql
 
 set +e
-SAIDA2="$(MIGRACOES="$PASTA2" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA2="$(MIGRACOES="$PASTA2" bash "$RODAR" 2>&1)"
 CODIGO2=$?
 set -e
 
@@ -522,8 +567,10 @@ if [ "$CODIGO2" -eq 0 ] || [ "$FALHAS2" != "$ESPERADAS2" ] || [ -n "$OUTRAS2" ];
   exit 1
 fi
 echo "✅ o banco recusa a transição fora do grafo, e o ensaio prova"
+fi
 
 # Prova 3 (RN-021).
+if executar 3; then
 LIMITE="20261206100000_limita_problema_por_incidente.sql"
 ESPERADAS3="REG60 REG63 REG64"
 PASTA3="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao3.XXXXXX")"
@@ -534,7 +581,7 @@ rm "$PASTA3/$LIMITE"
 chmod 644 "$PASTA3"/*.sql
 
 set +e
-SAIDA3="$(MIGRACOES="$PASTA3" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA3="$(MIGRACOES="$PASTA3" bash "$RODAR" 2>&1)"
 CODIGO3=$?
 set -e
 
@@ -550,8 +597,10 @@ if [ "$CODIGO3" -eq 0 ] || [ "$FALHAS3" != "$ESPERADAS3" ] || [ -n "$OUTRAS3" ];
   exit 1
 fi
 echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"
+fi
 
 # Prova 4 (spec 0005, REV-031).
+if executar 4; then
 DESPACHO="20261206120000_cria_despacho_e_agenda_de_jobs.sql"
 ESPERADAS4="DSP12 DSP13 DSP15 DSP16"
 PASTA4="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao4.XXXXXX")"
@@ -562,7 +611,7 @@ sed -i "s/('pendente', 'falhou', 'enviando')/('pendente', 'falhou', 'enviando', 
 chmod 644 "$PASTA4"/*.sql
 
 set +e
-SAIDA4="$(MIGRACOES="$PASTA4" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA4="$(MIGRACOES="$PASTA4" bash "$RODAR" 2>&1)"
 CODIGO4=$?
 set -e
 
@@ -578,8 +627,10 @@ if [ "$CODIGO4" -eq 0 ] || [ "$FALHAS4" != "$ESPERADAS4" ] || [ -n "$OUTRAS4" ];
   exit 1
 fi
 echo "✅ a linha bloqueada por nota privada fica fora da reserva, e o ensaio prova"
+fi
 
 # Prova 5 (spec 0006, token cruzado).
+if executar 5; then
 API="20261206140000_cria_funcoes_da_api_e_dos_webhooks.sql"
 ESPERADAS5="INT02"
 PASTA5="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao5.XXXXXX")"
@@ -590,7 +641,7 @@ grep -q "and o.tipo = 'api_rest'" "$PASTA5/$API" && { echo "❌ a sabotagem da P
 chmod 644 "$PASTA5"/*.sql
 
 set +e
-SAIDA5="$(MIGRACOES="$PASTA5" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA5="$(MIGRACOES="$PASTA5" bash "$RODAR" 2>&1)"
 CODIGO5=$?
 set -e
 
@@ -606,8 +657,10 @@ if [ "$CODIGO5" -eq 0 ] || [ "$FALHAS5" != "$ESPERADAS5" ] || [ -n "$OUTRAS5" ];
   exit 1
 fi
 echo "✅ o token de webhook não autentica na API, e o ensaio prova"
+fi
 
 # Prova 6 (spec 0006, autenticação genérica removida).
+if executar 6; then
 REMOCAO="20261206150000_remove_autenticacao_generica_da_integracao.sql"
 ESPERADAS6="INT45"
 PASTA6="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao6.XXXXXX")"
@@ -618,7 +671,7 @@ rm "$PASTA6/$REMOCAO"
 chmod 644 "$PASTA6"/*.sql
 
 set +e
-SAIDA6="$(MIGRACOES="$PASTA6" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA6="$(MIGRACOES="$PASTA6" bash "$RODAR" 2>&1)"
 CODIGO6=$?
 set -e
 rm -rf "$PASTA6"
@@ -633,8 +686,10 @@ if [ "$CODIGO6" -eq 0 ] || [ "$FALHAS6" != "$ESPERADAS6" ]; then
   exit 1
 fi
 echo "✅ a autenticação genérica que aceitava token de webhook não existe mais, e o ensaio prova"
+fi
 
 # Prova 7 (spec 0007, limite do carrinho).
+if executar 7; then
 LIMITE7="20261207100100_limita_carrinho.sql"
 ESPERADAS7="CAT06a CAT06b CAT06c"
 PASTA7="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao7.XXXXXX")"
@@ -645,7 +700,7 @@ rm "$PASTA7/$LIMITE7"
 chmod 644 "$PASTA7"/*.sql
 
 set +e
-SAIDA7="$(MIGRACOES="$PASTA7" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA7="$(MIGRACOES="$PASTA7" bash "$RODAR" 2>&1)"
 CODIGO7=$?
 set -e
 rm -rf "$PASTA7"
@@ -660,8 +715,10 @@ if [ "$CODIGO7" -eq 0 ] || [ "$FALHAS7" != "$ESPERADAS7" ]; then
   exit 1
 fi
 echo "✅ o banco recusa o carrinho acima do limite gravado pela Data API, e o ensaio prova"
+fi
 
 # Prova 8 (spec 0007, autoaprovação).
+if executar 8; then
 FLUXO="20261207100000_cria_catalogo_carrinho_e_fluxo.sql"
 ESPERADAS8="CAT08a CAT08b R002b R002g v002d"
 PASTA8="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao8.XXXXXX")"
@@ -672,7 +729,7 @@ grep -q 'v_excluidos := array\[v_ritm.beneficiario_id\];' "$PASTA8/$FLUXO" || { 
 chmod 644 "$PASTA8"/*.sql
 
 set +e
-SAIDA8="$(MIGRACOES="$PASTA8" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA8="$(MIGRACOES="$PASTA8" bash "$RODAR" 2>&1)"
 CODIGO8=$?
 set -e
 rm -rf "$PASTA8"
@@ -687,8 +744,10 @@ if [ "$CODIGO8" -eq 0 ] || [ "$FALHAS8" != "$ESPERADAS8" ]; then
   exit 1
 fi
 echo "✅ solicitante e beneficiário nunca recebem a APR do próprio pedido, e o ensaio prova"
+fi
 
 # Prova 9 (spec 0008, exportação só do titular).
+if executar 9; then
 EXPORTACAO="20261208100300_cria_exportacao_do_titular.sql"
 ESPERADAS9="LGP12a LGP12b"
 PASTA9="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao9.XXXXXX")"
@@ -699,7 +758,7 @@ grep -q '^       and true$' "$PASTA9/$EXPORTACAO" || { echo "❌ a sabotagem da 
 chmod 644 "$PASTA9"/*.sql
 
 set +e
-SAIDA9="$(MIGRACOES="$PASTA9" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA9="$(MIGRACOES="$PASTA9" bash "$RODAR" 2>&1)"
 CODIGO9=$?
 set -e
 rm -rf "$PASTA9"
@@ -714,8 +773,10 @@ if [ "$CODIGO9" -eq 0 ] || [ "$FALHAS9" != "$ESPERADAS9" ]; then
   exit 1
 fi
 echo "✅ a exportação leva só os dados do titular, e o ensaio prova"
+fi
 
 # Prova 10 (spec 0008, trilha redigida).
+if executar 10; then
 REDACAO="20261208100100"
 ESPERADAS10="LGP05h LGP09l LGP09m LGP11a"
 PASTA10="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao10.XXXXXX")"
@@ -728,7 +789,7 @@ done
 chmod 644 "$PASTA10"/*.sql
 
 set +e
-SAIDA10="$(MIGRACOES="$PASTA10" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA10="$(MIGRACOES="$PASTA10" bash "$RODAR" 2>&1)"
 CODIGO10=$?
 set -e
 rm -rf "$PASTA10"
@@ -743,8 +804,10 @@ if [ "$CODIGO10" -eq 0 ] || [ "$FALHAS10" != "$ESPERADAS10" ]; then
   exit 1
 fi
 echo "✅ a trilha de perfil e registro anonimizados sai redigida, e o ensaio prova"
+fi
 
 # Prova 11 (spec 0009, agendada só com o conjunto aprovado).
+if executar 11; then
 GUARDAS="20261209100100_protege_avanco_de_problemas_e_mudancas.sql"
 ESPERADAS11="MUD13a MUD13b"
 PASTA11="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao11.XXXXXX")"
@@ -755,7 +818,7 @@ grep -q 'elsif false then' "$PASTA11/$GUARDAS" || { echo "❌ a sabotagem da Pro
 chmod 644 "$PASTA11"/*.sql
 
 set +e
-SAIDA11="$(MIGRACOES="$PASTA11" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA11="$(MIGRACOES="$PASTA11" bash "$RODAR" 2>&1)"
 CODIGO11=$?
 set -e
 rm -rf "$PASTA11"
@@ -770,8 +833,10 @@ if [ "$CODIGO11" -eq 0 ] || [ "$FALHAS11" != "$ESPERADAS11" ]; then
   exit 1
 fi
 echo "✅ a mudança só chega a agendada com o conjunto aprovado, e o ensaio prova"
+fi
 #
 # Prova 12 (spec 0010, leitura do artigo pela visibilidade e pelo portal).
+if executar 12; then
 LEITURA="20261210100100_protege_leitura_de_artigos.sql"
 ESPERADAS12="KB07a KB07d R005b S005a S005b w005a w005d"
 PASTA12="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao12.XXXXXX")"
@@ -782,7 +847,7 @@ grep -q "^    (estado = 'publicado')$" "$PASTA12/$LEITURA" || { echo "❌ a sabo
 chmod 644 "$PASTA12"/*.sql
 
 set +e
-SAIDA12="$(MIGRACOES="$PASTA12" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA12="$(MIGRACOES="$PASTA12" bash "$RODAR" 2>&1)"
 CODIGO12=$?
 set -e
 rm -rf "$PASTA12"
@@ -797,10 +862,12 @@ if [ "$CODIGO12" -eq 0 ] || [ "$FALHAS12" != "$ESPERADAS12" ]; then
   exit 1
 fi
 echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do portal, e o ensaio prova"
+fi
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
+if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ADM14a ADM14b ADM14c ADM14d TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -809,7 +876,7 @@ rm -f "$PASTA13/$CORTE"
 chmod 644 "$PASTA13"/*.sql
 
 set +e
-SAIDA13="$(MIGRACOES="$PASTA13" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA13="$(MIGRACOES="$PASTA13" bash "$RODAR" 2>&1)"
 CODIGO13=$?
 set -e
 rm -rf "$PASTA13"
@@ -824,8 +891,10 @@ if [ "$CODIGO13" -eq 0 ] || [ "$FALHAS13" != "$ESPERADAS13" ]; then
   exit 1
 fi
 echo "✅ a sessão anterior ao corte deixa de valer no banco, e o ensaio prova"
+fi
 
 # Prova 14 (spec 0012, anonimização completa).
+if executar 14; then
 ANON="20261212100300_completa_anonimizacao.sql"
 ESPERADAS14="CNT14a CNT14b CNT14c CNT14d CNT14e CNT14f"
 PASTA14="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao14.XXXXXX")"
@@ -836,7 +905,7 @@ rm -f "$PASTA14/$ANON"
 chmod 644 "$PASTA14"/*.sql
 
 set +e
-SAIDA14="$(MIGRACOES="$PASTA14" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA14="$(MIGRACOES="$PASTA14" bash "$RODAR" 2>&1)"
 CODIGO14=$?
 set -e
 rm -rf "$PASTA14"
@@ -851,8 +920,10 @@ if [ "$CODIGO14" -eq 0 ] || [ "$FALHAS14" != "$ESPERADAS14" ]; then
   exit 1
 fi
 echo "✅ a anonimização não deixa nome nem e-mail no convite, e o ensaio prova"
+fi
 
 # Prova 15 (spec 0013, guarda do valor do parâmetro).
+if executar 15; then
 GUARDA="20261213100200_protege_parametros.sql"
 ESPERADAS15="CFG03a CFG03b CFG03c CFG03d CFG03e CFG03f"
 PASTA15="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao15.XXXXXX")"
@@ -863,7 +934,7 @@ rm -f "$PASTA15/$GUARDA"
 chmod 644 "$PASTA15"/*.sql
 
 set +e
-SAIDA15="$(MIGRACOES="$PASTA15" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA15="$(MIGRACOES="$PASTA15" bash "$RODAR" 2>&1)"
 CODIGO15=$?
 set -e
 rm -rf "$PASTA15"
@@ -878,8 +949,10 @@ if [ "$CODIGO15" -eq 0 ] || [ "$FALHAS15" != "$ESPERADAS15" ]; then
   exit 1
 fi
 echo "✅ o valor do parâmetro é guardado pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 16 (spec 0013, a demonstração vem da instalação, não de quem chama).
+if executar 16; then
 LEITURA="20261213100400_le_permite_demo_do_banco.sql"
 ESPERADAS16="CFG12a CFG12b CFG12e"
 PASTA16="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao16.XXXXXX")"
@@ -890,7 +963,7 @@ rm -f "$PASTA16/$LEITURA"
 chmod 644 "$PASTA16"/*.sql
 
 set +e
-SAIDA16="$(MIGRACOES="$PASTA16" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA16="$(MIGRACOES="$PASTA16" bash "$RODAR" 2>&1)"
 CODIGO16=$?
 set -e
 rm -rf "$PASTA16"
@@ -905,8 +978,10 @@ if [ "$CODIGO16" -eq 0 ] || [ "$FALHAS16" != "$ESPERADAS16" ]; then
   exit 1
 fi
 echo "✅ a demonstração do checklist vem da instalação, não do parâmetro de quem chama, e o ensaio prova"
+fi
 
 # Prova 17 (spec 0014, o destino do webhook guardado pelo banco).
+if executar 17; then
 DESTINO="20261214100300_protege_destino_de_webhook.sql"
 ESPERADAS17="SAI05a SAI05b SAI05c SAI05d SAI05e SAI05f SAI05g SAI05h"
 PASTA17="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao17.XXXXXX")"
@@ -917,7 +992,7 @@ rm -f "$PASTA17/$DESTINO"
 chmod 644 "$PASTA17"/*.sql
 
 set +e
-SAIDA17="$(MIGRACOES="$PASTA17" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA17="$(MIGRACOES="$PASTA17" bash "$RODAR" 2>&1)"
 CODIGO17=$?
 set -e
 rm -rf "$PASTA17"
@@ -932,8 +1007,10 @@ if [ "$CODIGO17" -eq 0 ] || [ "$FALHAS17" != "$ESPERADAS17" ]; then
   exit 1
 fi
 echo "✅ o destino do webhook de saída é guardado pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 18 (spec 0016, a fila do canal do Teams guardada pelo banco).
+if executar 18; then
 GUARDA_CANAL="20261216100300_protege_saida_ao_canal.sql"
 ESPERADAS18="CAN08a CAN08b CAN08c CAN08d CAN08e CAN08f CAN08g"
 PASTA18="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao18.XXXXXX")"
@@ -944,7 +1021,7 @@ rm -f "$PASTA18/$GUARDA_CANAL"
 chmod 644 "$PASTA18"/*.sql
 
 set +e
-SAIDA18="$(MIGRACOES="$PASTA18" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA18="$(MIGRACOES="$PASTA18" bash "$RODAR" 2>&1)"
 CODIGO18=$?
 set -e
 rm -rf "$PASTA18"
@@ -959,8 +1036,10 @@ if [ "$CODIGO18" -eq 0 ] || [ "$FALHAS18" != "$ESPERADAS18" ]; then
   exit 1
 fi
 echo "✅ a fila do canal do Teams é guardada pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 19 (spec 0017, o limite de e-mails por hora guardado pelo banco).
+if executar 19; then
 LIMITE_EMAIL="20261217100200_limita_emails_por_hora.sql"
 LIMITE_EMAIL_REVISTO="20261217100800_ajusta_limite_de_email.sql"
 ESPERADAS19="LIM04a LIM04b LIM04c LIM04d LIM04e LIM14a LIM14b LIM14d"
@@ -973,7 +1052,7 @@ rm -f "$PASTA19/$LIMITE_EMAIL" "$PASTA19/$LIMITE_EMAIL_REVISTO"
 chmod 644 "$PASTA19"/*.sql
 
 set +e
-SAIDA19="$(MIGRACOES="$PASTA19" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA19="$(MIGRACOES="$PASTA19" bash "$RODAR" 2>&1)"
 CODIGO19=$?
 set -e
 rm -rf "$PASTA19"
@@ -988,8 +1067,10 @@ if [ "$CODIGO19" -eq 0 ] || [ "$FALHAS19" != "$ESPERADAS19" ]; then
   exit 1
 fi
 echo "✅ o limite de 20 e-mails por hora é do banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 20 (spec 0017, as condições da regra guardadas pelo banco).
+if executar 20; then
 GUARDA_CONDICOES="20261217100300_protege_condicoes_de_regra.sql"
 ESPERADAS20="LIM08a LIM08b LIM08c LIM08d LIM08e"
 PASTA20="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao20.XXXXXX")"
@@ -1000,7 +1081,7 @@ rm -f "$PASTA20/$GUARDA_CONDICOES"
 chmod 644 "$PASTA20"/*.sql
 
 set +e
-SAIDA20="$(MIGRACOES="$PASTA20" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA20="$(MIGRACOES="$PASTA20" bash "$RODAR" 2>&1)"
 CODIGO20=$?
 set -e
 rm -rf "$PASTA20"
@@ -1015,6 +1096,7 @@ if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
   exit 1
 fi
 echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Provas 21 a 33 (correções das revisões das specs 0017 e 0019). provar_sem N
 # "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
@@ -1022,6 +1104,8 @@ echo "✅ as condições da regra de notificação são guardadas pelo banco, ta
 # esperadas.
 CONFERENCIA_COPIA="conferir-instalacao.ts"
 provar_sem() {
+  executar "$1" || return 0
+  [ -z "${PROVA_MAPA:-}" ] || export PROVA_ESPERADAS="$3"
   local n="$1" descricao="$2" esperadas="$3" preparo="$4" pasta saida codigo falhas conferencia
   pasta="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao$n.XXXXXX")"
   chmod 755 "$pasta"
@@ -1033,7 +1117,7 @@ provar_sem() {
   conferencia="$RAIZ/scripts/provisionar/conferir-instalacao.ts"
   [ -f "$pasta/$CONFERENCIA_COPIA" ] && conferencia="$pasta/$CONFERENCIA_COPIA"
   set +e
-  saida="$(MIGRACOES="$pasta" CONFERENCIA_DA_INSTALACAO="$conferencia" bash "$AQUI/rodar.sh" 2>&1)"
+  saida="$(MIGRACOES="$pasta" CONFERENCIA_DA_INSTALACAO="$conferencia" bash "$RODAR" 2>&1)"
   codigo=$?
   set -e
   rm -rf "$pasta"
@@ -1105,7 +1189,8 @@ AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_
 # e a de privado.perfil_para_gravar (a 90).
 TETO_SEM_CHAVE="20261224100100_trava_teto_sem_a_chave.sql"
 PERFIL_SEM_CHAVE="20261224100000_trava_perfil_sem_a_chave.sql"
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS"; }
+REPASSE_SENSIVEL="20261231100350_repasse_pula_delegacao_no_registro_sensivel.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS" "$REPASSE_SENSIVEL"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -1425,6 +1510,8 @@ SQL
 # todas (Provas 74 e 75); uma invoker de privado de fora da lista concedida
 # à sessão (Prova 76); e privado.usuario_ativo sem a conta ativa (Prova 77,
 # a sabotagem S6, PEND-331), pela linha da cópia vigente em 20261211100200.
+# Desde a spec 0028 (entrega B), a Prova 77 espera também a ARA17 (a conta
+# desativada nas funções da central e do RITM).
 prova74() {
   cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_begin_atomic.sql" <<'SQL'
 create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
@@ -1690,11 +1777,268 @@ prova103() {
   sed -i 's/^    exception when others then$/    exception when division_by_zero then/' "$arquivo"
   ! grep -q '^    exception when others then$' "$arquivo" && grep -q '^    exception when division_by_zero then$' "$arquivo"
 }
+# Provas 104 a 106 e 115 a 123 (spec 0023, console do atendimento; a 107 a
+# 114 são da spec 0025). Cada uma tira ou troca uma linha de forma fixa das
+# duas migrações do console e espera as ATD que provam a barreira.
+LEITURAS_DO_ATENDIMENTO="20261226200000_cria_leituras_do_atendimento.sql"
+ASSUMIR_E_CLASSIFICAR="20261226200100_cria_assumir_e_classificar.sql"
+CATEGORIA_SENSIVEL="20261226200200_protege_categoria_sensivel.sql"
+# 104 e 105: a fila e a linha do tempo como security definer: a leitura
+# ignora a RLS de quem chama (o perfil de demonstração isolado vê o grupo, o
+# solicitante lê a nota privada) e a ATD09 acusa o modo.
+leitura_definer() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO" nome="$2"
+  sed -i "s/^language plpgsql stable security invoker set search_path = '' -- $nome\$/language plpgsql stable security definer set search_path = '' -- $nome/" "$arquivo"
+  grep -q "^language plpgsql stable security definer set search_path = '' -- $nome\$" "$arquivo"
+}
+prova104() { leitura_definer "$1" ler_fila_do_atendimento; }
+prova105() { leitura_definer "$1" ler_atividade_do_registro; }
+# 106: a fila sem a lista fechada da ordem: a ordem desconhecida cai no
+# padrão em vez de 22023.
+prova106() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i "s/^  if p_ordem is null or p_ordem not in ('prazo', 'prioridade', 'numero', 'atualizado', 'estado') then\$/  if false then/" "$arquivo"
+  ! grep -q "p_ordem not in" "$arquivo"
+}
+# 115: o assumir sem o for update: a segunda conexão lê a linha sem esperar
+# e grava por cima da primeira.
+prova115() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^   where t.id = p_tarefa_id for update; -- assumir_registro$/   where t.id = p_tarefa_id; -- assumir_registro/' "$arquivo"
+  grep -q '^   where t.id = p_tarefa_id; -- assumir_registro$' "$arquivo"
+}
+# 116: o assumir sem a conferência do responsável: a segunda grava por cima.
+prova116() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if v.responsavel_id is not null then -- assumir_registro$/  if false then -- assumir_registro/' "$arquivo"
+  ! grep -q 'if v.responsavel_id is not null' "$arquivo"
+}
+# 117: o assumir sem pessoa_no_grupo: o membro do grupo pai assume.
+prova117() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if not privado.pessoa_no_grupo(v.grupo_atribuido_id, auth.uid()) then$/  if false then/' "$arquivo"
+  ! grep -q 'pessoa_no_grupo(v.grupo_atribuido_id, auth.uid()) then' "$arquivo"
+}
+# 118: classificar sem a conferência da versão.
+prova118() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/^  if v.versao <> p_versao then -- classificar_registro$/  if false then -- classificar_registro/' "$arquivo"
+  ! grep -q 'v.versao <> p_versao' "$arquivo"
+}
+# 119: classificar sem a recusa da categoria sensível. Tira também o gatilho
+# da revisão da 0.24.0, que segura o mesmo update na tabela.
+prova119() {
+  local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  remover "$1" "$CATEGORIA_SENSIVEL" || return 1
+  sed -i 's/^    if v_categoria.sensivel then$/    if false then/' "$arquivo"
+  ! grep -q 'v_categoria.sensivel' "$arquivo"
+}
+# 120: o registro sem o corte de quem não lê o interno.
+prova120() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^  if not privado.pode_ler_interno(v_id) then$/  if false then/' "$arquivo"
+  ! grep -q 'pode_ler_interno(v_id) then' "$arquivo"
+}
+# 121: a linha do tempo com o corpo da nota excluída ou oculta.
+prova121() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^             case when n.excluida_em is null and n.oculta_em is null then n.corpo end as corpo,$/             n.corpo as corpo,/' "$arquivo"
+  ! grep -q 'then n.corpo end as corpo' "$arquivo" && [ "$(grep -c '^             n.corpo as corpo,$' "$arquivo")" -eq 2 ]
+}
+# 122: a fila de um grupo sem a conferência de membro.
+prova122() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i "s/^  if p_fila = 'grupo' and not (p_grupo_id = any (privado.meus_grupos())) then\$/  if false then/" "$arquivo"
+  ! grep -q 'any (privado.meus_grupos())) then' "$arquivo"
+}
+# 123: as quatro leituras sem a guarda da primeira linha.
+prova123() {
+  local arquivo="$1/$LEITURAS_DO_ATENDIMENTO"
+  sed -i 's/^  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then$/  if false then/' "$arquivo"
+  ! grep -q 'not privado.eh_atendente() then' "$arquivo" && [ "$(grep -c '^  if false then$' "$arquivo")" -eq 4 ]
+}
+
+# Spec 0026 (Emenda do G1, C6): Provas 140 a 169. Cada uma sabota uma
+# linha de forma fixa (ou remove uma migração) e espera exatamente as
+# verificações AMU da tabela "Provas depois da emenda" da spec.
+MU_LEITURAS="20261228100000_cria_leituras_de_mudanca_do_atendimento.sql"
+MU_REGISTRO="20261228100100_cria_registro_completo_de_mudanca.sql"
+MU_POLITICAS="20261228100200_restringe_leitura_de_mudancas_e_problemas.sql"
+MU_COPIAS="20261228100300_filtra_conflitos_e_calendario_de_mudancas.sql"
+MU_LOTE="20261228100400_isola_conflitos_por_lote.sql"
+MU_SALVAR="20261228100500_filtra_conflitos_de_salvar_e_contexto.sql"
+MU_GUARDA='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
+# 140: a leitura da CHG vira security definer (a RLS da pessoa deixa de valer).
+prova140() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^security invoker$/security definer/' "$arquivo"
+  ! grep -q '^security invoker$' "$arquivo"
+}
+# 141: a leitura sem o corte por pode_ler_interno.
+prova141() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  v_interno := privado.pode_ler_interno(t.id);$/  v_interno := true;/' "$arquivo"
+  grep -q '^  v_interno := true;$' "$arquivo"
+}
+# 142: a visão do aprovador sem a conferência da aprovação.
+prova142() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^    v_aprova := privado.aprova_a_mudanca(t.id);$/    v_aprova := true;/' "$arquivo"
+  grep -q '^    v_aprova := true;$' "$arquivo"
+}
+# 143: a linha da guarda (com o raise e o end if) some das quatro leituras.
+prova143() {
+  local arquivo="$1/$MU_LEITURAS"
+  [ "$(grep -cxF "$MU_GUARDA" "$arquivo")" -eq 4 ] || return 1
+  awk -v g="$MU_GUARDA" '$0 == g { pular = 3 } pular > 0 { pular--; next } { print }' "$arquivo" >"$arquivo.novo" \
+    && mv "$arquivo.novo" "$arquivo"
+  ! grep -qxF "$MU_GUARDA" "$arquivo" && ! grep -q "using errcode = '42501';\n  end if;\n  select x.id, x.numero" "$arquivo"
+}
+# 144: a conferência sem pode_ver_tarefa no detalhe.
+prova144() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^       and privado.pode_ver_tarefa(v.id) and (not privado.perfil_demo_isolado()/       and (not privado.perfil_demo_isolado()/' "$arquivo"
+  ! grep -q 'pode_ver_tarefa(v.id)' "$arquivo"
+}
+# 145: a conferência sem a guarda de p_mudanca_id.
+prova145() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^  if p_mudanca_id is not null and not privado.pode_ler_interno(p_mudanca_id) then$/,+2d' "$arquivo"
+  ! grep -q 'not privado.pode_ler_interno(p_mudanca_id)' "$arquivo"
+}
+# 146: a conferência sem a condição de estado.
+prova146() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^   where o.estado in ('avaliacao', 'aguardando_aprovacao', 'agendada', 'em_implementacao')\$/   where true/" "$arquivo"
+  grep -q '^   where true$' "$arquivo"
+}
+# 147: o avanço do registro completo dentro de um bloco que engole o erro.
+prova147() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i "s/^    perform public.avancar_mudanca(\(v_id, v_versao, 'aguardando_aprovacao', null, v_conflito, null, null, p_id_correlacao\));\$/    begin perform public.avancar_mudanca(\1); exception when others then null; end;/" "$arquivo"
+  grep -q 'exception when others then null; end;$' "$arquivo"
+}
+# 148: o registro completo vira security definer.
+prova148() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i 's/^security invoker$/security definer/' "$arquivo"
+  ! grep -q '^security invoker$' "$arquivo"
+}
+# 149: a conferência e o calendário novo mostram o congelamento ao perfil isolado.
+prova149() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^\( *\)and not privado.perfil_demo_isolado()), '\[\]'::jsonb)/\1and true), '[]'::jsonb)/" "$arquivo"
+  [ "$(grep -c "and true), '\[\]'::jsonb)" "$arquivo")" -eq 2 ]
+}
+# 150: o calendário novo devolve o risco sem pode_ler_interno.
+prova150() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^                 'risco', case when x.interno then x.risco end,\$/                 'risco', x.risco,/" "$arquivo"
+  grep -q "^                 'risco', x.risco,$" "$arquivo"
+}
+# 151: a contagem dos ocultos vira zero (leitura e conferência).
+prova151() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  v_ocultos := cardinality(v_ids) - jsonb_array_length(v_detalhe);$/  v_ocultos := 0;/' "$arquivo"
+  [ "$(grep -c '^  v_ocultos := 0;$' "$arquivo")" -eq 2 ]
+}
+# 152: o histórico sem o pode_ler_interno.
+prova152() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  if p_tarefa_id is null or not privado.pode_ler_interno(p_tarefa_id) then$/  if p_tarefa_id is null then/' "$arquivo"
+  grep -q '^  if p_tarefa_id is null then$' "$arquivo"
+}
+# 153: uma função nova executável por anon, numa migração a mais.
+prova153() {
+  cat >"$1/29991231235959_sabotagem_historico_de_mudanca_para_anon.sql" <<'SQL'
+grant execute on function public.ler_historico_de_mudanca(bigint, bigint) to anon;
+SQL
+  [ -f "$1/29991231235959_sabotagem_historico_de_mudanca_para_anon.sql" ]
+}
+# 154: a conferência sem o predicado "o que conflita" (o lote).
+prova154() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^     and o.lote_demo_id is not distinct from v_lote$/d' "$arquivo"
+  ! grep -q 'is not distinct from v_lote' "$arquivo"
+}
+# 155: o histórico sem a máscara do autor fora do lote.
+prova155() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^             when privado.perfil_demo_isolado() and not privado.perfil_do_lote(l.ator_id) then null$/d' "$arquivo"
+  ! grep -q 'perfil_do_lote(l.ator_id)' "$arquivo"
+}
+# 156: os pares do calendário sem exigir as duas CHG visíveis.
+prova156() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^         where c.outro in (select y.id from visiveis y)) p), /         where true) p), /' "$arquivo"
+  ! grep -q 'c.outro in (select y.id from visiveis y)' "$arquivo"
+}
+# 157 a 159: sem as políticas novas, sem as cópias de 100300 e sem o lote em privado.conflitos_mudanca.
+prova157() { remover "$1" "$MU_POLITICAS"; }
+prova158() { remover "$1" "$MU_COPIAS"; }
+prova159() { remover "$1" "$MU_LOTE"; }
+# 160: a conferência sem o limite por pessoa.
+prova160() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "/^  if not (select r.cabe from privado.reservar_tentativa_de_limite(/,+2d" "$arquivo"
+  ! grep -q 'reservar_tentativa_de_limite' "$arquivo"
+}
+# 161 e 162: as quatro guardas sem o segundo fator, e sem o papel de atendimento.
+prova161() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo()\) or not privado.mfa_satisfeito()\( or not privado.eh_atendente() then\)$/\1\2/' "$arquivo"
+  ! grep -q 'mfa_satisfeito' "$arquivo"
+}
+prova162() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito()\) or not privado.eh_atendente()\( then\)$/\1\2/' "$arquivo"
+  ! grep -q 'eh_atendente' "$arquivo"
+}
+# 163: a política de mudancas sem o ramo do titular e do delegado.
+prova163() {
+  local arquivo="$1/$MU_POLITICAS"
+  sed -i '/^    or privado.aprova_a_mudanca(id)$/d' "$arquivo"
+  ! grep -q 'aprova_a_mudanca(id)' "$arquivo"
+}
+# 164: pode_decidir sem a conferência do envolvido.
+prova164() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^         and not privado.envolvido_no_registro(t.id, v_uid)))$/         and true))/' "$arquivo"
+  ! grep -q 'envolvido_no_registro' "$arquivo"
+}
+# 165: o histórico sem a máscara da carga.
+prova165() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^           privado.mascarar_carga_auditoria(a.tabela, a.registro_id, a.tarefa_id, a.\(antes\|depois\)) as /           a.\1 as /' "$arquivo"
+  ! grep -q 'mascarar_carga_auditoria' "$arquivo"
+}
+# 166: o registro completo sem a lista fechada das chaves.
+prova166() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i 's/^  if exists (select 1 from jsonb_object_keys(p_dados) as k (chave) where k.chave not in ($/  if false and exists (select 1 from jsonb_object_keys(p_dados) as k (chave) where k.chave not in (/' "$arquivo"
+  grep -q '^  if false and exists' "$arquivo"
+}
+# 167 e 168: a cópia de salvar_mudanca (primeira) e a de contexto_de_mudanca
+# (segunda) sem o filtro dos ids visíveis.
+mu_sem_filtro() {
+  local arquivo="$1" qual="$2"
+  awk -v qual="$qual" '/^     where privado.pode_ver_tarefa\(cf.id\)$/ { n++; if (n == qual) { print "     where true"; next } } { print }' \
+    "$arquivo" >"$arquivo.novo" && mv "$arquivo.novo" "$arquivo"
+  [ "$(grep -c '^     where privado.pode_ver_tarefa(cf.id)$' "$arquivo")" -eq 1 ] && grep -q '^     where true$' "$arquivo"
+}
+prova167() { mu_sem_filtro "$1/$MU_SALVAR" 1; }
+prova168() { mu_sem_filtro "$1/$MU_SALVAR" 2; }
+# 169: as políticas sem o ramo do administrador.
+prova169() {
+  local arquivo="$1/$MU_POLITICAS"
+  sed -i "/^    or (privado.tem_papel('administrador') and privado.pode_ver_tarefa(id))\$/d" "$arquivo"
+  ! grep -q "tem_papel('administrador')" "$arquivo"
+}
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "ARA11a ARA11d AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
@@ -1746,7 +2090,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -1769,6 +2113,18 @@ provar_sem 100 "com uma função que chama o aviso antigo atrás de um \$q\$--\$
 provar_sem 101 "sem a mudança (a) do gatilho do último administrador" "TAD23s" prova101
 provar_sem 102 "sem a releitura do titular na retenção" "TAD23t" prova102
 provar_sem 103 "sem o bloco de exceção por titular na retenção" "TAD23u" prova103
+provar_sem 104 "com a fila do console como security definer" "ATD02b ATD02s ATD09a" prova104
+provar_sem 105 "com a linha do tempo como security definer" "ATD02b ATD02h ATD04b ATD09a" prova105
+provar_sem 106 "sem a lista fechada da ordem da fila" "ATD03a ATD03b" prova106
+provar_sem 115 "sem o for update do assumir" "ATD06c ATD06d ATD07e" prova115
+provar_sem 116 "sem a conferência do responsável no assumir" "ATD06c ATD06d ATD07e" prova116
+provar_sem 117 "sem a conferência do grupo no assumir" "ATD07a ATD07h" prova117
+provar_sem 118 "sem a conferência da versão na classificação" "ATD08a ATD08g ATD08i" prova118
+provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k ATD11a ATD11c" prova119
+provar_sem 120 "sem o corte de quem não lê o interno no registro" "ATD05a" prova120
+provar_sem 121 "com o corpo da nota excluída ou oculta na linha do tempo" "ATD04c" prova121
+provar_sem 122 "sem a recusa da fila de grupo de fora" "ATD02a ATD02c" prova122
+provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p ATD12a ATD12b ATD12c ATD12d" prova123
 
 # Spec 0025 (Provas 107 a 114 e 130 a 136): as linhas de forma fixa do
 # relato (20261227100200) e das leituras do solicitante (20261227100300).
@@ -1845,6 +2201,30 @@ prova136() {
   trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     and (t\.responsavel_id = p\.id or exists .*)$' '' \
     't.responsavel_id = p.id' 'pu.usuario_id = p.id'
 }
+# 124 a 127 (revisão da 0.24.0, R0231-04 e R0231-05).
+prova124() { remover "$1" "$CATEGORIA_SENSIVEL"; }
+# 125: as seis funções do console sem o segundo fator.
+prova125() {
+  local leituras="$1/$LEITURAS_DO_ATENDIMENTO" gravacoes="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/ or not privado\.mfa_satisfeito() or not privado\.eh_atendente() then$/ or not privado.eh_atendente() then/' "$leituras" "$gravacoes"
+  ! grep -q 'mfa_satisfeito() or' "$leituras" "$gravacoes" &&
+    [ "$(cat "$leituras" "$gravacoes" | grep -c 'usuario_ativo() or not privado\.eh_atendente() then$')" -eq 6 ]
+}
+# 126: a fila entrega a prioridade da visão sem conferir a leitura interna.
+prova126() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" '^           case when b\.interno then (select ti\.prioridade from public\.tarefas_internas ti where ti\.id = b\.id) end$' \
+    '           case when true then (select ti.prioridade from public.tarefas_internas ti where ti.id = b.id) end' \
+    'when b.interno then (select ti.prioridade' 'when true then (select ti.prioridade'
+}
+# 127: o filtro de SLA conta a linha sem leitura interna como sem prazo.
+prova127() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" "^            or (e\.interno and ((e\.relogio is null and 'sem_prazo' = any (v_sla))\$" \
+    "            or (true and ((e.relogio is null and 'sem_prazo' = any (v_sla))" 'e.interno and ((e.relogio' 'true and ((e.relogio'
+}
+provar_sem 124 "sem o gatilho da categoria sensível" "ATD11a ATD11c" prova124
+provar_sem 125 "sem o segundo fator nas seis funções do console" "ATD12a ATD12b ATD12c ATD12d ATD12e ATD12f" prova125
+provar_sem 126 "com a prioridade na fila sem leitura interna" "ATD13a ATD13b" prova126
+provar_sem 127 "com o filtro de SLA sobre linha sem leitura interna" "ATD13c" prova127
 provar_sem 107 "sem a posse na leitura do INC do solicitante" "POR08b" prova107
 provar_sem 108 "sem o alcance do portal no relato" "POR02b" prova108
 provar_sem 109 "sem o limite de submissões no relato" "POR06c POR07a" prova109
@@ -1860,3 +2240,414 @@ provar_sem 133 "sem a posse do relacionado no relato" "POR05a" prova133
 provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
 provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
 provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136
+provar_sem 140 "a leitura da CHG vira security definer (a RLS da pessoa deixa de valer)" "AMU01h AMU02a" prova140
+provar_sem 141 "a leitura sem o corte por pode_ler_interno" "AMU01d AMU01e" prova141
+provar_sem 142 "a visão do aprovador sem a conferência da aprovação" "AMU01d" prova142
+provar_sem 143 "a linha da guarda (com o raise e o end if) some das quatro leituras" "AMU01i AMU05a AMU15a AMU15b AMU15c AMU15d AMU15e AMU15f AMU15g" prova143
+provar_sem 144 "a conferência sem pode_ver_tarefa no detalhe" "AMU02b AMU03a" prova144
+provar_sem 145 "a conferência sem a guarda de p_mudanca_id" "AMU05b" prova145
+provar_sem 146 "a conferência sem a condição de estado" "AMU04a AMU04b AMU04c" prova146
+provar_sem 147 "o avanço do registro completo dentro de um bloco que engole o erro" "AMU07c AMU07j AMU07k" prova147
+provar_sem 148 "o registro completo vira security definer" "AIN10 AMU07f AMU07k" prova148
+provar_sem 149 "a conferência e o calendário novo mostram o congelamento ao perfil isolado" "AMU03c" prova149
+provar_sem 150 "o calendário novo devolve o risco sem pode_ler_interno" "AMU06a" prova150
+provar_sem 151 "a contagem dos ocultos vira zero (leitura e conferência)" "AMU02a AMU02b AMU03a AMU04a AMU04b" prova151
+provar_sem 152 "o histórico sem o pode_ler_interno" "AMU09d" prova152
+provar_sem 153 "uma função nova executável por anon, numa migração a mais" "AMU10a" prova153
+provar_sem 154 "a conferência sem o predicado do que conflita (o lote)" "AMU02b AMU03a AMU04a AMU04b" prova154
+provar_sem 155 "o histórico sem a máscara do autor fora do lote" "AMU03h" prova155
+provar_sem 156 "os pares do calendário sem exigir as duas CHG visíveis" "AMU02d" prova156
+provar_sem 157 "sem a restrição da leitura de mudancas e problemas" "AMU11a AMU11b AMU11d AMU11g" prova157
+provar_sem 158 "sem as cópias filtradas de conflitos e calendário" "AMU12a AMU12b" prova158
+provar_sem 159 "sem o lote em privado.conflitos_mudanca" "AMU02a AMU04a AMU04b AMU13a AMU13b" prova159
+provar_sem 160 "a conferência sem o limite por pessoa" "AMU14a" prova160
+provar_sem 161 "as quatro guardas sem o segundo fator" "AMU15a AMU15b AMU15c AMU15d" prova161
+provar_sem 162 "as quatro guardas sem o papel de atendimento" "AMU05a AMU15e AMU15f AMU15g" prova162
+provar_sem 163 "a política de mudancas sem o ramo do titular e do delegado" "AMU01e AMU11c AMU11d AMU11e" prova163
+provar_sem 164 "pode_decidir sem a conferência do envolvido" "AMU01g" prova164
+provar_sem 165 "o histórico sem a máscara da carga" "AMU09e" prova165
+provar_sem 166 "o registro completo sem a lista fechada das chaves" "AMU07g AMU07k" prova166
+provar_sem 167 "a cópia de salvar_mudanca sem o filtro dos ids visíveis" "AMU02e" prova167
+provar_sem 168 "a cópia de contexto_de_mudanca sem o filtro dos ids visíveis" "AMU02f" prova168
+provar_sem 169 "as políticas sem o ramo do administrador" "AMU11h" prova169
+
+# ---------------------------------------------------------------------
+# Spec 0024, leva A1: Provas 170 a 182, 284 a 298 e a 299 (C17). Cada uma
+# tira uma guarda de uma cópia das migrações e exige só as verificações
+# AIN daquela guarda.
+# ---------------------------------------------------------------------
+AIN_VINCULOS=20261229100000_proteger_vinculos_e_duplicado.sql
+AIN_GUARDAS=20261229100100_guardar_estado_e_campos_do_incidente.sql
+AIN_RPCS=20261229100200_criar_rpcs_de_vinculo.sql
+AIN_SOLUCAO=20261229100300_propagar_solucao_aos_duplicados.sql
+AIN_FECHAR=20261229100400_fechar_incidentes_sem_resposta.sql
+# Troca toda linha IGUAL à antiga (texto literal) pela nova; falha se não houver.
+ain_linha() {
+  awk -v a="$2" -v n="$3" '$0 == a { print n; c++; next } { print } END { exit c ? 0 : 1 }' "$1" >"$1.tmp" \
+    && mv "$1.tmp" "$1" && ! grep -qxF -- "$2" "$1"
+}
+prova170() { ain_linha "$1/$AIN_VINCULOS" '  if v_original is null then' '  if false then'; }
+prova171() {
+  ain_linha "$1/$AIN_VINCULOS" '      for no key update; -- trava do par' '      ;' &&
+  ain_linha "$1/$AIN_VINCULOS" '  select t.estado into v_estado from public.tarefas t where t.id = v_original for no key update;' \
+    '  select t.estado into v_estado from public.tarefas t where t.id = v_original;' &&
+  ain_linha "$1/$AIN_VINCULOS" '    for no key update; -- trava do original' '    ;'
+}
+prova172() { ain_linha "$1/$AIN_RPCS" '     or not privado.pode_atender_tarefa(v.origem_id)' '     or false'; }
+prova173() {
+  ain_linha "$1/$AIN_RPCS" "                                              and t.estado not in ('novo', 'em_atendimento', 'em_espera'))) then" \
+    '                                              and false)) then'
+}
+prova174() {
+  ain_linha "$1/$AIN_VINCULOS" "     and d.estado not in ('em_implementacao', 'em_revisao', 'fechada') then" '     and false then'
+}
+prova175() {
+  ain_linha "$1/$AIN_FECHAR" "     where t.tipo = 'incidente' and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- candidatos" \
+    "     where t.tipo = 'incidente' and t.estado = 'resolvido' -- candidatos" &&
+  ain_linha "$1/$AIN_FECHAR" "       where t.id = r.id and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- releitura" \
+    "       where t.id = r.id and t.estado = 'resolvido' -- releitura"
+}
+prova176() {
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem código válido' using errcode = '23514';" '    null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem solução' using errcode = '23514';" '    null;'
+}
+prova177() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'há tarefas abertas' using errcode = '23514';" '    null;'; }
+prova178() {
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade fora da matriz' using errcode = '23514';" '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade só muda pela matriz; a elevada só baixa pelo coordenador' using errcode = '23514';" '      null;'
+}
+prova179() {
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'só o coordenador declara incidente grave' using errcode = '42501';" '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o coordenador muda o incidente grave' using errcode = '42501';" '    null;'
+}
+prova180() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o solicitante confirma a solução' using errcode = '42501';" '    null;'; }
+prova181() {
+  ain_linha "$1/$AIN_GUARDAS" '  new.confirmacao_prazo_em := old.confirmacao_prazo_em;' '  null;' &&
+  ain_linha "$1/$AIN_GUARDAS" '  new.resolvido_por_id := old.resolvido_por_id;' '  null;'
+}
+prova182() { ain_linha "$1/$AIN_SOLUCAO" '          case when not o.sensivel' '          case when true'; }
+prova284() {
+  ain_linha "$1/$AIN_VINCULOS" "      raise exception 'o registro já é duplicado de outro' using errcode = '23514';" '      null;' &&
+  ain_linha "$1/$AIN_VINCULOS" "      raise exception 'duplicado em cadeia' using errcode = '23514';" '      null;'
+}
+prova285() { ain_linha "$1/$AIN_GUARDAS" "      raise exception 'incidente não nasce com campos de resolução' using errcode = '23514';" '      null;'; }
+prova286() { ain_linha "$1/$AIN_GUARDAS" "      raise exception 'a resolução não muda depois de resolvido' using errcode = '23514';" '      null;'; }
+prova287() { ain_linha "$1/$AIN_GUARDAS" "  elsif old.estado = 'resolvido' and new.estado = 'em_atendimento' then" '  elsif false then'; }
+prova288() {
+  ain_linha "$1/$AIN_GUARDAS" '      new.piso_de_prioridade := new.prioridade;' '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" '    new.piso_de_prioridade := new.prioridade;' '    null;'
+}
+prova289() {
+  ain_linha "$1/$AIN_FECHAR" "       where t.id = r.id and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- releitura" \
+    '       where t.id = r.id -- releitura'
+}
+prova290() {
+  ain_linha "$1/$AIN_SOLUCAO" "       and t.estado = 'fechado' and i.codigo_resolucao = 'duplicado'" '       and true' &&
+  ain_linha "$1/$AIN_SOLUCAO" "                and nullif(btrim(o.notas_resolucao), '') is not null" '                and true' &&
+  ain_linha "$1/$AIN_SOLUCAO" "               then left('Solução: ' || o.notas_resolucao, 20000)" \
+    "               then left('Solução: ' || coalesce(o.notas_resolucao, ''), 20000)"
+}
+prova291() {
+  ain_linha "$1/$AIN_GUARDAS" "    when t.grupo_atribuido_id is null then 'falhou'" "    when false then 'falhou'"
+}
+prova292() { ain_linha "$1/$AIN_VINCULOS" "    raise exception 'incidente reaberto: só o coordenador fecha como duplicado' using errcode = '42501';" '    null;'; }
+prova293() { ain_linha "$1/$AIN_RPCS" "    raise exception 'incidente grave resolvido mantém o problema' using errcode = '23514';" '    null;'; }
+prova294() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'incidente resolvido mantém grupo e categoria' using errcode = '23514';" '    null;'; }
+prova295() { ain_linha "$1/$AIN_RPCS" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+prova296() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem código' using errcode = '23514';" '    null;'; }
+prova297() {
+  ain_linha "$1/$AIN_VINCULOS" 'create trigger trg_vinculos_guardar after insert on public.vinculos_tarefas' \
+    'create trigger trg_vinculos_guardar before insert on public.vinculos_tarefas'
+}
+prova298() { ain_linha "$1/$AIN_VINCULOS" "    raise exception 'incidente reaberto: só o coordenador cancela' using errcode = '42501';" '    null;'; }
+prova299() {
+  cat >"$1/29991231235959_funcao_fora_da_lista.sql" <<'SQL'
+create or replace function privado.fora_da_lista_c17(p_id bigint) returns void
+language sql security definer set search_path = ''
+as $$ update public.tarefas set titulo = titulo where id = p_id; $$;
+revoke execute on function privado.fora_da_lista_c17(bigint) from public, anon, authenticated, service_role;
+SQL
+}
+provar_sem 170 "sem a recusa de fechar sem vínculo de duplicado" "AIN01a AIN01b" prova170
+provar_sem 171 "sem a trava do par e do original" "AIN09a AIN09b" prova171
+provar_sem 172 "sem a autoridade no desfazer" "AIN02d" prova172
+provar_sem 173 "sem a recusa de desfazer duplicado de origem fechada" "AIN02c" prova173
+provar_sem 174 "sem o estado da mudança em causado_por" "AIN03a" prova174
+provar_sem 175 "sem a condição de prazo no fechamento automático" "AIN08a" prova175
+provar_sem 176 "sem a exigência de código e solução" "AIN04a" prova176
+provar_sem 177 "sem a recusa de resolver com tarefa aberta" "AIN04b" prova177
+provar_sem 178 "sem a guarda de prioridade" "AIN06a AIN06b AIN06d" prova178
+provar_sem 179 "sem a guarda de incidente grave" "AIN07a" prova179
+provar_sem 180 "sem a recusa de fechar por quem não é o solicitante" "AIN05a" prova180
+provar_sem 181 "sem o descarte de prazo e autor da sessão" "AIN05b" prova181
+provar_sem 182 "com o texto de original sensível copiado" "AIN05j" prova182
+provar_sem 284 "sem o original único e a recusa de cadeia" "AIN01d AIN01e" prova284
+provar_sem 285 "sem a recusa de nascer com campos de resolução" "AIN04c" prova285
+provar_sem 286 "sem a resolução imutável" "AIN05c" prova286
+provar_sem 287 "sem a limpeza na reabertura" "AIN05g" prova287
+provar_sem 288 "sem o piso de prioridade" "AIN06b" prova288
+provar_sem 289 "sem a releitura no job" "AIN08b" prova289
+provar_sem 290 "com a propagação para qualquer vínculo" "AIN05i AIN05k" prova290
+provar_sem 291 "sem o grupo no motivo pendente" "AIN04e" prova291
+provar_sem 292 "sem a restrição do duplicado de reaberto" "AIN07b" prova292
+provar_sem 293 "sem a recusa do último causado_por de grave" "AIN07e" prova293
+provar_sem 294 "sem a manutenção de grupo e categoria" "AIN05d" prova294
+provar_sem 295 "sem o segundo fator no desfazer" "AIN02e" prova295
+provar_sem 296 "sem a recusa do alerta sem código" "AIN04f" prova296
+provar_sem 297 "com a guarda do vínculo antes da RLS" "AIN01g AIN01h" prova297
+provar_sem 298 "sem a restrição de cancelar reaberto" "AIN07b" prova298
+provar_sem 299 "com uma security definer fora da lista" "AIN10" prova299
+
+# R0220-02 da revisão da 0.22.0 (Provas 300 a 309): as guardas da spec 0025
+# que o ensaio não conferia, uma verificação nova para cada uma.
+BUSCA_DO_PORTAL="20261227100000_cria_busca_do_portal.sql"
+prova300() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^  if v_uid is null or not privado\.usuario_ativo() or not privado\.mfa_satisfeito() then$' \
+    '  if v_uid is null or not privado.usuario_ativo() then' \
+    'usuario_ativo() or not privado.mfa_satisfeito() then' '  if v_uid is null or not privado.usuario_ativo() then'
+}
+# Como na Prova 131: o lote também passa por privado.pode_ver_tarefa, então a
+# prova tira as duas linhas da prévia.
+prova301() {
+  sed -i '/^     or not privado\.pode_ver_tarefa(v_req\.id)$/d' "$1/$LEITURAS_SOLICITANTE" &&
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or (privado\.perfil_demo_isolado() and not privado\.tarefa_do_lote(v_req\.id)) then$' '     then' \
+    'tarefa_do_lote(v_req.id)' 'tarefa_do_lote(v.id)' &&
+  ! grep -qF 'pode_ver_tarefa(v_req.id)' "$1/$LEITURAS_SOLICITANTE"
+}
+prova302() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" "^            or (t\.tipo = 'incidente' and t\.solicitante_id = v_uid)\$" \
+    "            or (t.tipo = 'incidente')" "t.tipo = 'incidente' and t.solicitante_id = v_uid" "or (t.tipo = 'incidente')"
+}
+prova303() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" '^                and (t\.solicitante_id = v_uid$' \
+    '                and (true' 'and (t.solicitante_id = v_uid' 'i.beneficiario_id = v_uid'
+}
+prova304() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^                  and not (privado\.perfil_demo_isolado() and g\.lote_demo_id is distinct from v_lote)),$' \
+    '                  ),' 'g.lote_demo_id is distinct from v_lote' 'where g.id = v.grupo_atribuido_id'
+}
+prova305() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" "^         where a\.estado = 'publicado'\$" '         where true' \
+    "a.estado = 'publicado'" "a.visibilidade in ('portal', 'publico')"
+}
+prova306() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" '^         where i\.publicado$' '         where true' \
+    'where i.publicado' 'ip.item_catalogo_id = i.id'
+}
+prova307() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^   where r\.tarefa_id = v\.id and d\.nivel = 'pedido' and d\.metrica = 'resolucao' and r\.concluido_em is null\$" \
+    "   where r.tarefa_id = v.id and d.nivel = 'pedido' and d.metrica = 'resolucao'" \
+    'r.concluido_em is null' "d.metrica = 'resolucao'"
+}
+prova308() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^  if found and not privado\.estado_terminal('incidente', v\.estado) then\$" \
+    '  if found then' "estado_terminal('incidente', v.estado)" '  if found then'
+}
+prova309() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^       and not privado\.estado_terminal(t\.tipo, t\.estado)), '\[\]'::jsonb));\$" \
+    "       ), '[]'::jsonb));" 'estado_terminal(t.tipo, t.estado)' "       ), '[]'::jsonb));"
+}
+provar_sem 300 "sem o MFA na prévia do cancelamento" "POR18a" prova300
+provar_sem 301 "sem o lote nem pode_ver_tarefa na prévia do cancelamento" "POR18b" prova301
+provar_sem 302 "sem a posse do INC no número da busca" "POR19a" prova302
+provar_sem 303 "sem a posse do RITM no número da busca" "POR19b" prova303
+provar_sem 304 "sem o lote da equipe na leitura do INC do solicitante" "POR20a" prova304
+provar_sem 305 "sem o filtro de publicado dos artigos da busca" "POR21a" prova305
+provar_sem 306 "sem o filtro de publicado dos itens da busca" "POR21b" prova306
+provar_sem 307 "sem o filtro do relógio concluído no prazo" "POR22a" prova307
+provar_sem 308 "sem o corte do INC encerrado no prazo" "POR22b" prova308
+provar_sem 309 "sem o corte do item terminado na prévia" "POR18c" prova309
+# Spec 0028, entrega A (central de aprovações), provas 210 a 214 e 223 a 227.
+MFA_PEDIDO="20261231100000_fecha_segundo_fator_das_leituras_do_pedido.sql"
+LEITURAS_APROVACAO="20261231100100_cria_leituras_de_aprovacao.sql"
+TRAVAS_DECISAO="20261231100150_ordena_travas_da_decisao.sql"
+FORA_DA_CENTRAL="20261231100160_fecha_sensivel_por_delegacao_fora_da_central.sql"
+prova210() { remover "$1" "$MFA_PEDIDO"; }
+prova211() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" ' or not privado\.mfa_satisfeito() then$' ' then' \
+    'mfa_satisfeito' 'if v_uid is null or not privado.usuario_ativo() then'
+}
+prova212() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^  if v_papel is null then$' '  if false then' \
+    'if v_papel is null' 'if false then'
+}
+prova213() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" 'privado\.envolvido_no_registro([^)]*)' 'false' \
+    'privado.envolvido_no_registro' 'privado.nivel_corrente(a.id)'
+}
+prova214() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^          from public\.notas_publicas n$' \
+    '          from (select id, tarefa_id, autor_id, corpo, criado_em, oculta_em, excluida_em from public.notas_publicas union all select id, tarefa_id, autor_id, corpo, criado_em, null, null from public.notas_privadas) n' \
+    '          from public.notas_publicas n' 'public.notas_privadas'
+}
+prova223() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" "^    when a\.estado = 'pendente'$" '    when true' \
+    "    when a.estado = 'pendente'" 'when true'
+}
+prova224() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     and not t\.sensivel$' '' 'not t.sensivel' 'privado.delegacao_cobre' &&
+    trocar_linha "$1/$TRAVAS_DECISAO" 'not t\.sensivel and ' '' 'not t.sensivel and' 'privado.delegacao_cobre'
+}
+prova225() {
+  trocar_linha "$1/$TRAVAS_DECISAO" '^  perform 1 from public\.tarefas t where t\.id = v_[a-z]* for no key update;$' '' \
+    'for no key update;' 'for update of a'
+}
+prova226() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^    and (not privado\.perfil_demo_isolado() or privado\.tarefa_do_lote(t\.id));$' '    ;' \
+    'privado.tarefa_do_lote' 'privado.papel_na_aprovacao'
+}
+CHAT_EM_ORDEM="20261231100370_chat_trava_o_pedido_antes_da_aprovacao.sql"
+# A 100370 recopia a decisão pelo chat: sai junto, senão a prova passa sem a regra.
+prova227() { remover "$1" "$FORA_DA_CENTRAL" "$CHAT_EM_ORDEM"; }
+provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
+provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
+provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA11d ARA16a" prova212
+provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h" prova213
+provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a" prova214
+provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova223
+provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA03f" prova224
+provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
+provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a ARA18b" prova226
+provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k ARA21" prova227
+prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
+provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
+# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 310.
+LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
+CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
+prova215() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     or not (privado\.pode_ver_tarefa(v\.id) and privado\.pode_ler_interno(v\.id))$' '' \
+    'privado.pode_ler_interno' 'privado.eh_atendente()'
+}
+prova216() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if not privado\.mfa_satisfeito() then -- cancelamento$' '  if false then' \
+    'mfa_satisfeito' 'if false then'
+}
+prova217() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" "^  if v_atuais = '\[\]'::jsonb then\$" '  if false then' \
+    "if v_atuais = '[]'" 'if false then'
+}
+prova218() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^           and privado\.pode_ver_tarefa(i\.id) -- irmaos$' '' \
+    '-- irmaos' 'i.id <> v.id'
+}
+prova219() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if v_pedidos is distinct from v_atuais then$' '  if false then' \
+    'v_pedidos is distinct' 'if false then'
+}
+prova310() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     and privado\.pode_atender_tarefa(t\.id) -- cancelaveis$' \
+    '     and privado.pode_ver_tarefa(t.id)' '-- cancelaveis' 'privado.pode_ver_tarefa(t.id)'
+}
+provar_sem 215 "sem a guarda de quem lê o RITM no console" "ARA07d ARA07e" prova215
+provar_sem 216 "sem o segundo fator no cancelamento pelo agente" "ARA08a ARA08b" prova216
+provar_sem 217 "sem a recusa do conjunto recalculado vazio" "ARA08f" prova217
+provar_sem 218 "sem o filtro dos itens irmãos visíveis" "ARA07b ARA07c" prova218
+provar_sem 219 "sem a comparação do conjunto informado" "ARA08d ARA09a ARA09b" prova219
+provar_sem 310 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova310
+# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 311 a 315.
+ORDEM_DO_ITEM="20261231100360_cancelamento_do_item_trava_o_pedido_antes.sql"
+prova311() {
+  local f
+  for f in "$LEITURAS_APROVACAO" 20261231100150_ordena_travas_da_decisao.sql \
+    "$FORA_DA_CENTRAL" "$LEITURA_DO_RITM" "$CANCELAMENTO_DO_AGENTE"; do
+    trocar_linha "$1/$f" ' or not privado\.usuario_ativo()' '' 'not privado.usuario_ativo()' "'não autenticado'" || return 1
+  done
+}
+prova312() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     where a\.numero = p_cursor and privado\.papel_na_aprovacao(a\.id, v_uid) is not null;$' \
+    '     where a.numero = p_cursor;' 'papel_na_aprovacao(a.id, v_uid) is not null' 'where a.numero = p_cursor;' &&
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     and privado\.papel_na_aprovacao(a\.id, p_uid) is not null;$' \
+    '     and true;' 'papel_na_aprovacao(a.id, p_uid) is not null' '     and true;'
+}
+prova313() {
+  trocar_linha "$1/$FORA_DA_CENTRAL" '^       and not privado\.envolvido_no_registro(a\.tarefa_id, v_uid)$' '' \
+    'not privado.envolvido_no_registro(a.tarefa_id, v_uid)' 'public.minhas_aprovacoes'
+}
+prova314() { remover "$1" "$ORDEM_DO_ITEM"; }
+prova315() { remover "$1" "$CHAT_EM_ORDEM"; }
+provar_sem 311 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova311
+provar_sem 312 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova312
+provar_sem 313 "sem o envolvido em minhas_aprovacoes" "ARA19" prova313
+provar_sem 314 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova314
+provar_sem 315 "com o chat travando a aprovação antes do registro" "ARA21" prova315
+# Spec 0029, fase A: as linhas de forma fixa das leituras da base.
+LEITURAS_DA_BASE="20270101100000_cria_leituras_da_base_de_conhecimento.sql"
+# Troca (ou apaga, com nova vazia) cada linha igual a LINHA inteira e exige
+# que ela existisse e tenha sumido.
+sem_linha() {
+  local arquivo="$1" linha="$2" nova="${3:-}"
+  grep -qxF -- "$linha" "$arquivo" || return 1
+  python3 -I - "$arquivo" "$linha" "$nova" <<'PY'
+import sys
+arquivo, linha, nova = sys.argv[1:]
+linhas = open(arquivo, encoding='utf-8').read().split('\n')
+saida = [nova if l == linha else l for l in linhas if not (l == linha and not nova)]
+open(arquivo, 'w', encoding='utf-8').write('\n'.join(saida))
+PY
+  ! grep -qxF -- "$linha" "$arquivo"
+}
+BUSCA_GLOBAL="20270101100100_cria_busca_global.sql"
+prova230() {
+  sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then' &&
+    sem_linha "$1/$BUSCA_GLOBAL" '  if not privado.mfa_satisfeito() then' '  if false then'
+}
+prova231() {
+  sem_linha "$1/$BUSCA_GLOBAL" "  if not (v_papeis && array['agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor']::text[]) then" '  if false then'
+}
+prova232() { sem_linha "$1/$BUSCA_GLOBAL" '        v_ve := privado.pode_ver_tarefa(r.id);' '        v_ve := true;'; }
+prova233() { sem_linha "$1/$BUSCA_GLOBAL" '          v_interno := privado.pode_ler_interno(r.id);' '          v_interno := true;'; }
+prova234() {
+  sed -i 's/coalesce(n\.oculta_em, n\.excluida_em) is null/true/g' "$1/$BUSCA_GLOBAL" &&
+    ! grep -qF 'coalesce(n.oculta_em' "$1/$BUSCA_GLOBAL"
+}
+prova235() {
+  sem_linha "$1/$BUSCA_GLOBAL" "  select l.cabe into v_cabe from privado.reservar_tentativa_de_limite('busca:' || v_uid::text, 60, 60, false) l;" '  v_cabe := true;'
+}
+prova236() { sem_linha "$1/$BUSCA_GLOBAL" "         and a.estado = 'publicado'"; }
+prova237() { sem_linha "$1/$BUSCA_GLOBAL" '         where p.anonimizado_em is null' '         where true'; }
+prova238() { sem_linha "$1/$BUSCA_GLOBAL" '           and (not v_demo or p.lote_demo_id is not null or p.id = v_uid)'; }
+prova240() {
+  sem_linha "$1/$BUSCA_GLOBAL" '         and (not v_demo or (t.lote_demo_id is not null and (t.grupo_atribuido_id is null or privado.grupo_do_lote(t.grupo_atribuido_id)) and (t.solicitante_id is null or privado.perfil_do_lote(t.solicitante_id)) and (t.responsavel_id is null or privado.perfil_do_lote(t.responsavel_id))))'
+}
+prova241() { sem_linha "$1/$BUSCA_GLOBAL" '          if v_interno then' '          if true then'; }
+prova242() { sem_linha "$1/$BUSCA_GLOBAL" '           and (p.ativo or v_admin)'; }
+prova243() { sem_linha "$1/$BUSCA_GLOBAL" '         and (a.lote_demo_id is not null or not v_demo)'; }
+prova244() {
+  sed -i 's/^      v_ve := not r\.sensivel and (/      v_ve := (/' "$1/$BUSCA_GLOBAL" && ! grep -qF 'v_ve := not r.sensivel' "$1/$BUSCA_GLOBAL"
+}
+prova239() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "           and (privado.tem_papel('administrador') or privado.nivel_artigo_na_categoria(c.id) >= 2)"
+}
+prova245() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not (privado.papeis_atuais() && array['administrador', 'auditor']::text[]) then" '  if false then'
+}
+prova246() { sem_linha "$1/$LEITURAS_DA_BASE" '         and privado.pode_ler_artigo_interno(a.id)'; }
+prova247() { sem_linha "$1/$LEITURAS_DA_BASE" '         and (a.lote_demo_id is not null or not privado.perfil_demo_isolado())'; }
+prova248() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not privado.tem_papel('administrador') then" '  if false then'
+}
+prova249() {
+  sem_linha "$1/$LEITURAS_DA_BASE" '           and (p.lote_demo_id is not null or not privado.perfil_demo_isolado())' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and privado.alcanca_portal(p.id)' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and (not privado.perfil_demo_isolado() or s.dono_id is null or privado.perfil_do_lote(s.dono_id))'
+}
+provar_sem 230 "sem o MFA nas leituras da base e na busca" "ACO02 ACO20a ACO24a" prova230
+provar_sem 231 "sem o papel na busca" "ACO03" prova231
+provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06" prova232
+provar_sem 233 "sem pode_ler_interno na nota privada da busca" "ACO07a" prova233
+provar_sem 234 "com nota oculta ou excluída casando na busca" "ACO08a ACO08b ACO08c ACO08d" prova234
+provar_sem 235 "sem a reserva do limite da busca" "ACO14" prova235
+provar_sem 236 "sem o estado publicado nos artigos da busca" "ACO09" prova236
+provar_sem 237 "sem o corte da anonimizada na busca" "ACO10a" prova237
+provar_sem 238 "sem a demonstração nas pessoas da busca" "ACO12" prova238
+provar_sem 239 "sem o nível nas categorias das opções" "ACO16" prova239
+provar_sem 240 "sem a demonstração nos registros da busca" "ACO17" prova240
+provar_sem 241 "sem a leitura interna no nome do grupo" "ACO06 ACO18" prova241
+provar_sem 242 "sem o corte da inativa na busca" "ACO10b" prova242
+provar_sem 243 "sem o lote nos artigos da busca" "ACO19" prova243
+provar_sem 244 "sem o not sensivel do atalho da busca" "ACO06" prova244
+provar_sem 245 "sem o papel na lista da base" "ACO21" prova245
+provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
+provar_sem 247 "sem o lote na lista" "ACO23" prova247
+provar_sem 248 "sem o papel nas opções" "ACO25a ACO25b" prova248
+provar_sem 249 "sem o lote e o alcance nos portais e serviços das opções" "ACO26a ACO26b ACO27" prova249

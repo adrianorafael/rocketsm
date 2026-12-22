@@ -195,6 +195,8 @@ describe('limitador', () => {
       webhook: { prefixo: 'webhook', maximo: 600, janelaSegundos: 60 },
       // Spec 0025, RF-O08 (decisão 6): sugestão de artigos por pessoa.
       sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
+      // Spec 0029, C7: a prévia do artigo.
+      previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
     });
   });
 

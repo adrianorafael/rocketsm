@@ -303,6 +303,12 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-346 | O 429 da reserva barrada da integração diz o caso: `Retry-After: 300` quando as vagas com mais de 30 s enchem o teto (falhas), `Retry-After: 2` quando não (vagas em voo) ou quando a trava do limite cai em `55P03` (falha fechada). | Spec 0022, emenda (revisão da 0.21.0). |
 | P-347 | `ipDoCliente` recusa endereço com zona; o cabeçalho conta como sem IP. | Spec 0022, emenda (revisão da 0.21.0). |
 | P-348 | Invariante entre linhas diferentes (sempre um administrador ativo) tem trava consultiva própria, tomada no começo de toda função que pode quebrá-la, antes da guarda de quem age e de qualquer trava de linha; o gatilho só tenta a mesma trava e recusa sem esperar. | Spec 0021, emenda da PEND-358 (revisão da 0.21.2). |
+| P-349 | Quem não vê o registro recebe 404 no console, também onde o design desenha "sem permissão"; o estado "sem permissão" é só de quem vê e não pode agir (divergência 1). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-350 | A moldura do console mostra só o que existe na leva; busca, sino e "Novo incidente" entram com as telas deles (divergência 2). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-351 | `/` leva quem tem papel de atendimento a `/atendimento` até a página inicial escolhida (divergência 3). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-352 | Detalhes sem tela respondem com "Esta página chega na próxima versão." e o resumo do registro (divergência 4). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-353 | O rascunho do editor de nota fica só em memória da página (divergência 8). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-354 | "Em risco" no filtro e nas contagens pela marca do tique; o texto da tela pela porta TypeScript (divergência 15). | Spec 0023 (console do atendimento), 0.23.0. |
 | P-355 | O INC do portal recebe o grupo de suporte do serviço escolhido e, sem serviço ou sem grupo ativo de atendimento, o grupo padrão de atendimento da instalação; sem os dois, nasce sem grupo (triagem). A sessão nunca escolhe o grupo: grava a `security definer` `relatar_problema`. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-356 | Toda leitura do portal que precisa de nome de outra pessoa ou de relógio de SLA é RPC `security definer` de forma fixa, que devolve `null` para qualquer recusa e é lida por esquema Zod estrito. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-357 | O motivo do cancelamento do pedido pelo solicitante é escolhido na lista de `motivos_cancelamento`, com detalhe livre; o motivo do cancelamento do INC pelo solicitante é escolhido pelo servidor. | Spec 0025 (terceira leva do portal), 0.22.0. |
@@ -310,9 +316,30 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-359 | Imagem externa do artigo vira link no portal enquanto a CSP só aceita imagem do próprio site e do Supabase. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-360 | O solicitante vê o prazo do INC só como previsão de atendimento ou pausa (RN-310); violação e atraso nunca saem da função de leitura. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-361 | O andamento do registro para o solicitante usa texto fixo por tipo de evento, numa lista fechada; o `resumo` livre dos eventos é interno. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-362 | A tentativa sobre registro sensível não vai para a trilha nesta leva (G0023-05). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-363 | Ordem padrão da fila: prazo em curso, depois prioridade; sem relógio, o fim da fila (divergência 19). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-364 | "Do meu grupo" e "Sem responsável" só com os grupos diretos da pessoa (G0023-13). | Spec 0023 (console do atendimento), 0.23.0. |
+| P-365 | O e-mail ao solicitante continua com o link do portal; o resolvedor é só do console (G0023-16). | Spec 0023 (console do atendimento), 0.23.0. |
 | P-375 | O INC do portal só cai em grupo do mesmo lote de demonstração que ele (o real em grupo real, o do lote em grupo do lote) e de nível pelo menos `atender_atribuidos` em incidente; fora disso, nasce sem grupo. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-376 | O solicitante vê o nome de quem atende só quando a pessoa atende ESTE registro (responsável atual, membro do grupo atribuído ou já responsável); quem tem papel e não atende sai como "Atendimento", sem nome. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-377 | A URL do Markdown é classificada pela origem depois de resolvida; barra invertida, `%5C` e caractere de controle nunca viram atributo. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-500 | A spec 0023 é implementada antes e mantém os nomes de rota, de ação e de RPC aqui citados | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-501 | O parâmetro `incidente_dias_confirmacao` conta dias úteis do calendário do grupo do registro; sem calendário, segunda a sexta no fuso da instalação | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-502 | 15 minutos de edição são fixos (RN-364), sem parâmetro | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-503 | O mesmo limitador de taxa vale para as escritas novas | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-504 | Não há anexo até o antivírus existir | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-540 | A pessoa delegada lê o registro só pela função de forma fixa da aprovação. O aprovador titular é participante e mantém o que a RLS já dá, inclusive depois de a APR ser cancelada ou repassada; a tela dele é a mesma função. A RLS de `tarefas` não muda. | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-541 | A tela do atendimento nunca informa a quantidade nem a existência de itens do mesmo pedido que a pessoa não vê (RN-115, P-031). | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-542 | Canal de decisão é `app` enquanto não houver link assinado de e-mail ou cartão do Teams. | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-543 | Quem abre em nome de outra pessoa é envolvido no registro para fins de aprovação (D-7). | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-544 | O pedido em nome tem um item por envio; o solicitante, não o agente, define o que pode ser pedido. | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-545 | A pessoa delegada não lê nem decide aprovação de registro sensível (lista, leitura, decisão, `minhas_aprovacoes` e chat). | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-560 | A edição de artigo existente tem a rota `/conhecimento/<numero>/editar`. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-561 | O editor salva só por comando da pessoa; sem salvamento automático nesta leva. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-562 | O editor mostra as três visibilidades do servidor. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-563 | A contagem por grupo da busca para em 100 ("100+"). | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-564 | Resultado de busca não traz trecho de texto nenhum, só onde casou. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-565 | Quem não vê o artigo recebe 404. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

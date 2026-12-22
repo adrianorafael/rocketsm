@@ -3,12 +3,19 @@
  * publicados do portal pela RPC `listar_artigos_do_portal`, 20 por página,
  * com busca própria e o filtro "Assunto" num formulário GET. Termo fora do
  * tamanho mostra a orientação e lista sem ele.
+ *
+ * Banco indisponível não é lançado daqui: sob o `loading.tsx` (Suspense), um
+ * erro no render do servidor vira o erro 419 do React no navegador quando a
+ * pessoa tenta de novo (PEND-437). A página desenha o estado de erro.
  */
 import { listarArtigosDaBase, ORIENTACAO_DO_TERMO } from '@/lib/casos-de-uso/portal/busca';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { dataNoFuso, FUSO_PADRAO, paginaDe, textoDeArtigos } from '@/lib/dominio/portal/apresentacao';
 import { categoriaDaBase, termoDaUrl } from '@/lib/dominio/portal/entradas';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { comParametros, LinhaDeResultado, PaginacaoPorLink, TituloDaBase } from '@/components/portal/busca-e-base';
+import { FalhaDaBase } from '@/components/portal/falha-da-base';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { Icone } from '@/components/ui/icone';
@@ -22,13 +29,28 @@ export default async function BaseDoPortal({ params, searchParams }: Parametros)
   const { contexto, moldura } = await sessaoDoPortal(portal);
   const termo = termoDaUrl(sp.termo);
   const categoria = categoriaDaBase(sp.categoria);
-  const [r, categorias] = await Promise.all([
-    listarArtigosDaBase(contexto, moldura.portalId, termo, categoria, paginaDe(sp.pagina)),
-    contexto.dados.conhecimento.categoriasDoPortal(moldura.portalId),
-  ]);
+  const falhou = (erro?: unknown) => {
+    log.erro('portal.base_falhou', {
+      id_correlacao: contexto.idCorrelacao,
+      codigo_erro: 'falha_de_dependencia',
+      ...(erro === undefined ? {} : { pilha: pilhaSemMensagem(erro) }),
+    });
+    return <FalhaDaBase />;
+  };
+  let leituras;
+  try {
+    leituras = await Promise.all([
+      listarArtigosDaBase(contexto, moldura.portalId, termo, categoria, paginaDe(sp.pagina)),
+      contexto.dados.conhecimento.categoriasDoPortal(moldura.portalId),
+    ]);
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    return falhou(erro);
+  }
+  const [r, categorias] = leituras;
   const base = rota('portal.artigos', { portal: moldura.slug });
   const relatar = rota('portal.relatar-problema', { portal: moldura.slug });
-  if (!r.ok) throw new Error('falha ao listar os artigos do portal');
+  if (!r.ok) return falhou();
   const b = r.valor;
   const opcoes: [string, string][] = [['', 'Todos os assuntos'], ...(categorias.ok ? categorias.valor : []).map((c): [string, string] => [String(c.id), c.nome])];
 

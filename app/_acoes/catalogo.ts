@@ -17,7 +17,7 @@
  * CSRF: Server Actions têm a conferência de Origin do Next (CTRL-023).
  */
 import type { z } from 'zod';
-import { criarDelegacao as casoDelegacao, decidirAprovacao as casoDecidir } from '@/lib/casos-de-uso/catalogo/aprovacoes';
+import { criarDelegacao as casoDelegacao, decidirAprovacao as casoDecidir, decidirPeloNumero as casoPeloNumero } from '@/lib/casos-de-uso/catalogo/aprovacoes';
 import { acrescentarLinha as casoAcrescentar, alterarLinha as casoAlterar, removerLinha as casoRemover } from '@/lib/casos-de-uso/catalogo/carrinho';
 import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { enviarPedido as casoEnviar } from '@/lib/casos-de-uso/catalogo/pedido';
@@ -29,7 +29,7 @@ import {
 } from '@/lib/casos-de-uso/catalogo/requisicao';
 import {
   EsquemaAcrescentarLinha, EsquemaAlterarLinha, EsquemaCancelarItem, EsquemaCancelarRequisicao, EsquemaCriarDelegacao,
-  EsquemaDecidirAprovacao, EsquemaEnviarPedido, EsquemaInformarNaoAtendido, EsquemaPedirCancelamento, EsquemaRemoverLinha,
+  EsquemaDecidirAprovacao, EsquemaDecidirPeloNumero, EsquemaEnviarPedido, EsquemaInformarNaoAtendido, EsquemaPedirCancelamento, EsquemaRemoverLinha,
 } from '@/lib/dominio/catalogo/entradas';
 import { estadoDoResultadoDoCatalogo, type EstadoDaAcaoDoCatalogo } from '@/lib/dominio/catalogo/estado-da-acao';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
@@ -91,6 +91,11 @@ export async function enviarPedido(_anterior: unknown, formulario: FormData) {
 }
 
 /** Aprovar ou rejeitar (RF-C12). */
+/** Spec 0028 (TELA-022 e 042): decide pelo número; o id e a justificativa vêm da releitura no servidor. */
+export async function decidirPeloNumero(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaDecidirPeloNumero, formulario, casoPeloNumero, 'aprovacoes.decisao_falhou');
+}
+
 export async function decidirAprovacao(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaDecidirAprovacao, formulario, casoDecidir, 'aprovacoes.decisao_falhou');
 }

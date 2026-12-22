@@ -1,6 +1,6 @@
 # Estratégia de testes
 
-Este documento define como o FeedSM é testado do primeiro commit ao release: a pirâmide de testes, o que cada camada cobre, quem escreve cada tipo (R19 da skill: unitário pelo desenvolvedor, integração e ponta a ponta pelo QA, adversarial pela segurança), o que roda em cada push e em cada pull request, os testes de RLS por tabela e por papel, o isolamento de notas privadas em todos os canais (R-001), carga, acessibilidade, segurança, migração, dados de teste, o roteiro para o Claude Cowork (R11) e os critérios de saída de cada release. Itens usam a faixa **SD-150 a SD-199** (usados SD-150 a SD-194) e são todos **MVP**, salvo marca de fase na própria linha. Casos de teste concretos recebem `CT-nnn` na Fase 5; aqui ficam as obrigações e as metas.
+Este documento define como o FeedSM é testado do primeiro commit ao release: a pirâmide de testes, o que cada camada cobre, quem escreve cada tipo (R19 da skill: unitário pelo desenvolvedor, integração e ponta a ponta pelo QA, adversarial pela segurança), o que roda em cada push e em cada pull request, os testes de RLS por tabela e por papel, o isolamento de notas privadas em todos os canais (R-001), carga, acessibilidade, segurança, migração, dados de teste, o roteiro para o Claude Cowork (R11) e os critérios de saída de cada release. Itens usam a faixa **SD-150 a SD-199** (usados SD-150 a SD-197) e são todos **MVP**, salvo marca de fase na própria linha. Casos de teste concretos recebem `CT-nnn` na Fase 5; aqui ficam as obrigações e as metas.
 
 Base: skill `development-pattern-for-web-apps` (`roteiro-de-testes-cowork.md`, `squad-multiagente.md`, `assets/agents/qa.md`, `sql-e-acesso-a-dados.md` seção 7, `migracoes-e-rollback.md` seção 6, `linha-de-base-de-seguranca.md`, `interface-usavel-e-acessivel.md` seções 3 e 5), `02-requisitos/requisitos-nao-funcionais.md` (RNF-001 a RNF-014, RNF-022, RNF-026, RNF-039, RNF-058 a RNF-070, RNF-093 a RNF-105), `09-seguranca/controles-e-lgpd.md` seção 9, `08-processos/processos-de-atendimento.md` (PA-01 a PA-09), `01-produto/personas-e-jornadas.md` (J-01 a J-05) e [filas-jobs-e-sla.md](filas-jobs-e-sla.md).
 
@@ -283,7 +283,25 @@ INP e percentil 75 de Core Web Vitals (só depois do deploy), achados médios e 
 
 Cobertura de linhas na interface não tem meta própria: a interface é coberta pelo E2E e pela acessibilidade. Percentual não substitui caso de borda.
 
-## 17. Itens a verificar
+## 17. O que roda em cada momento (SD-195 a SD-197)
+
+Aprovado pelo Product Owner depois da 0.25.0: a regressão do banco já passava de 150 provas, cada uma um ensaio inteiro (60 a 100 s), e rodá-la toda em série a cada entrega custava horas sem achar nada que o recorte não achasse.
+
+| ID | Momento | O que roda | Comando |
+| --- | --- | --- | --- |
+| SD-195 | Cada entrega | Lint, tipos, unitários com a cobertura por camada, ensaio do banco, as provas novas ou ligadas ao que mudou e o e2e só da área | `npm run teste:entrega`; `PROVAS_DESDE=<commit> npm run db:ensaio:regressao`; `E2E_SO_<ÁREA>=1 npm run test:e2e` |
+| SD-196 | Ponto de controle (a cada duas ou três integrações) | E2e completo e regressão completa | `npm run teste:ponto-de-controle` |
+| SD-197 | Antes do release | Tudo: entrega, ponto de controle, build, scanners e audit, além dos critérios de SD-191 | os dois comandos acima e os de SD-183 |
+
+**O trade-off.** Entre dois pontos de controle, um defeito fora do recorte fica sem ser visto: o custo é procurá-lo em duas ou três integrações, não em uma. O ensaio completo do banco continua em toda entrega (o recorte é só das provas de regressão, que conferem se os testes ainda pegam o furo, e das telas de outras áreas). `PROVAS_DESDE` é uma heurística: escolhe as provas pelas migrações que elas tocam, pelas funções que uma migração nova recria e pelos arquivos de ensaio das verificações que elas esperam; no script das provas, escolhe as provas novas ou mudadas; mudança na máquina do ensaio, nas fixtures, numa migração que nenhuma prova cita ou no código comum às provas (função de apoio ou linha solta) roda tudo. O que ela deixar passar, o ponto de controle pega. A CI continua rodando a regressão inteira.
+
+**Regressão em paralelo.** Cada prova é um processo com o próprio Postgres e a própria pasta (`PARALELO`, padrão min(4, núcleos/2)). A verificação de desempenho ATD10a compara tempos e pode oscilar com a máquina carregada.
+
+**Tempos medidos** (4 núcleos, máquina livre, 2026-12-22, 186 provas e 2857 verificações): ensaio do banco 44 s; `teste:entrega` 75 s; e2e de uma área (aprovações) 32 s; e2e completo 11 min (664 s); regressão completa com 4 processos 34 min (2042 s); ponto de controle 45 min. Antes, a regressão em série levava cerca de 2 h 40 min (estimativa: 8 provas em 406 s; com a máquina nova, as mesmas 8 saem em 383 s com um processo, 187 s com dois e 90 s com quatro).
+
+**Cobertura por camada** (`vitest.config.ts`, `npm run test:cobertura`): 100% em `lib/dominio/**` e em `lib/seguranca/**`, `lib/sessao.ts`, `lib/cifragem.ts`, `lib/env.ts` e `lib/rotas.ts`; no resto de `lib/` (`casos-de-uso`, `dados`, `http`, `integracoes`, `observabilidade`, `supabase`), o piso é 90% de linhas, 87% de ramos, 85% de funções e 90% de instruções; em `scripts/` e `proxy.ts`, 82%, 87%, 68% e 80% (medidos na 0.27.0, arredondados para baixo). `app/` e `components/` aparecem no relatório, mas não têm piso: o piso único da adoção, que somava as telas, caía a cada leva de telas nova, que o e2e da área prova. A interface segue coberta pelo e2e. Estes pisos substituem, na prática de hoje, as metas de linha de SD-194, que ficam como mínimo do release.
+
+## 18. Itens a verificar
 
 | Item | Onde conferir |
 | --- | --- |

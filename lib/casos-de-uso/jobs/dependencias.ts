@@ -14,7 +14,7 @@ import 'server-only';
 import { cifrar, decifrar, versaoAtual } from '@/lib/cifragem';
 import { env } from '@/lib/env';
 import { repositorioContas, repositorioFatores } from '@/lib/dados/contas';
-import { repositorioFilas, repositorioResumos, repositorioSaida } from '@/lib/dados/filas';
+import { repositorioFilas, repositorioIncidentes, repositorioResumos, repositorioSaida } from '@/lib/dados/filas';
 import { limitador } from '@/lib/dados/limite';
 import { postarConferido } from '@/lib/integracoes/http/saida';
 import { assinarWebhook } from '@/lib/seguranca/assinatura-webhook';
@@ -64,6 +64,7 @@ export function dependenciasDosJobs(): DependenciasTique {
     },
     retencao: { retencao: repositorioRetencao(), porta: criarPortaLgpd(admin) },
     fatores: { fatores: repositorioFatores() },
+    incidentes: repositorioIncidentes(),
     contas: {
       contas,
       porta: criarPortaContas(admin, {

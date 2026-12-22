@@ -209,6 +209,7 @@ export function validarAmbiente(fonte: Record<string, string | undefined>): Resu
   const r = EsquemaServidor.safeParse(limpa);
   if (!r.success) {
     const linhas = r.error.issues.map((problema) => {
+      /* v8 ignore next -- defesa: todo problema do esquema de objeto tem o nome no caminho */
       const nome = String(problema.path[0] ?? '(desconhecida)');
       return limpa[nome] === undefined ? `  - ${nome}: não definida` : `  - ${nome}: ${problema.message}`;
     });

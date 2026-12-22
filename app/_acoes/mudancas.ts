@@ -12,20 +12,31 @@
  * (CTRL-023).
  */
 import {
+  conferirJanela as casoConferirJanela, registrarMudancaCompleta as casoRegistrarCompleta,
+} from '@/lib/casos-de-uso/mudancas/atendimento';
+import {
   avancarMudanca as casoAvancar, concederExcecao as casoExcecao, converterEmNormal as casoConverter,
   criarCongelamento as casoCongelamento, definirSituacaoModelo as casoSituacao, elevarRisco as casoElevar,
   registrarMudanca as casoRegistrar, registrarResultado as casoResultado, registrarRevisao as casoRevisao,
   reprogramarMudanca as casoReprogramar, reverterMudanca as casoReverter, salvarModelo as casoModelo, salvarMudanca as casoSalvar,
 } from '@/lib/casos-de-uso/mudancas/mudanca';
-import type { MudancaSalva } from '@/lib/dados/mudancas';
+import { vincular as casoVincular } from '@/lib/casos-de-uso/registros/vinculos';
+import { numeroCanonico, rotaDoNumero } from '@/lib/dominio/atendimento/numero';
+import { EsquemaVincular } from '@/lib/dominio/registros/entradas';
+import type { ConferenciaDaJanela, MudancaSalva } from '@/lib/dados/mudancas';
 import type { Gravacao } from '@/lib/dados/registros';
 import type { Papel } from '@/lib/dominio/autenticacao';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import {
-  EsquemaAvancarMudanca, EsquemaCriarCongelamento, EsquemaElevarRisco, EsquemaExcecaoCongelamento, EsquemaRegistrarMudanca,
+  EsquemaAvancarMudanca, EsquemaConferirJanela, EsquemaCriarCongelamento, EsquemaRegistrarMudancaCompleta, EsquemaElevarRisco, EsquemaExcecaoCongelamento, EsquemaRegistrarMudanca,
   EsquemaRegistroDeMudanca, EsquemaReprogramarMudanca, EsquemaResultadoMudanca, EsquemaReverterMudanca,
   EsquemaRevisaoPosImplementacao, EsquemaSalvarModelo, EsquemaSalvarMudanca, EsquemaSituacaoModelo,
 } from '@/lib/dominio/mudancas/entradas';
-import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
+import {
+  ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro,
+} from '@/lib/dominio/registros/estado-da-acao';
+import { MENSAGENS_DE_MUDANCA } from '@/lib/dominio/mudancas/mensagens';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { exigirPapel } from '@/lib/sessao';
 import { executarAcao } from './executar';
 
@@ -102,4 +113,63 @@ export async function salvarModeloMudanca(_anterior: Estado | null, formulario: 
 /** Ativar, suspender ou inativar o modelo (RF-132). */
 export async function definirSituacaoModelo(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
   return executarAcao(await exigirPapel(GESTOR), EsquemaSituacaoModelo, formulario, casoSituacao, 'mudancas.situacao_falhou', false);
+}
+
+/**
+ * Registrar a CHG com tudo da TELA-117 numa transação só (spec 0026,
+ * RF-MU09, G0026-08); a emergencial com `enviar` já vai para a aprovação.
+ */
+export async function registrarMudancaCompleta(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(
+    await exigirPapel(ATENDENTES), EsquemaRegistrarMudancaCompleta, formulario, casoRegistrarCompleta, 'mudancas.registrar_completa',
+  );
+}
+
+/**
+ * Conferir a janela enquanto a pessoa preenche (spec 0026, RF-MU08). Só
+ * leitura: nada a despachar. Sem limite próprio: o limite é o do banco
+ * (G0026-10), e a recusa volta traduzida (`limite_de_taxa`).
+ */
+export async function conferirJanela(entrada: {
+  servicos: readonly number[]; inicio: string; fim: string; tarefaId?: number | null;
+}): Promise<EstadoDaAcaoDeRegistro<ConferenciaDaJanela>> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const r = EsquemaConferirJanela.safeParse(entrada);
+  if (!r.success) return estadoDaValidacao(r.error);
+  try {
+    return estadoDoResultado(await casoConferirJanela({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() }, r.data));
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('mudancas.conferir_janela', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return ESTADO_DE_FALHA;
+  }
+}
+
+/**
+ * "Vincular incidente" e "Vincular problema" da aba Vínculos (spec 0026,
+ * RF-MU21): a pessoa escreve o número; o registro é achado pela leitura do
+ * atendimento (quem não o vê recebe a mesma mensagem de inexistente) e o
+ * vínculo é o da spec 0004, com as mesmas regras no domínio e no banco.
+ */
+export async function vincularNaMudanca(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const numero = numeroCanonico(String(formulario.get('numeroDoVinculo') ?? '').trim());
+  const rotaDoNumeroLido = numero === null ? null : rotaDoNumero(numero);
+  const invalido = { ok: false, codigo: 'entrada_invalida', mensagem: MENSAGENS_DE_MUDANCA.vinculoNaoEncontrado } as const;
+  if (numero === null || (rotaDoNumeroLido !== 'incidente' && rotaDoNumeroLido !== 'problema')) return invalido;
+  let destino: number;
+  try {
+    const lido = await sessao.dados.atendimento.lerRegistro(numero);
+    if (lido === null) return invalido;
+    destino = lido.id;
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('mudancas.vinculo', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return ESTADO_DE_FALHA;
+  }
+  const fd = new FormData();
+  fd.set('origemId', String(formulario.get('tarefaId') ?? ''));
+  fd.set('destinoId', String(destino));
+  fd.set('tipo', String(formulario.get('tipo') ?? ''));
+  return executarAcao(sessao, EsquemaVincular, fd, casoVincular, 'mudancas.vinculo');
 }

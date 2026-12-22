@@ -43,6 +43,30 @@ export const ROTAS = {
   'administracao.usuarios': '/administracao/usuarios',
   'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
   'administracao.usuario': '/administracao/usuarios/[usuario]',
+  // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
+  // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
+  atendimento: '/atendimento',
+  filas: '/filas',
+  'filas.do-meu-grupo': '/filas/do-meu-grupo',
+  'filas.atribuidos-a-mim': '/filas/atribuidos-a-mim',
+  'filas.minhas-tarefas': '/filas/minhas-tarefas',
+  'filas.grupo': '/filas/grupos/[grupo]',
+  incidente: '/incidentes/[numero]',
+  requisicao: '/requisicoes/[numero]',
+  tarefa: '/tarefas/[numero]',
+  problema: '/problemas/[numero]',
+  mudanca: '/mudancas/[numero]',
+  // Telas de mudança (spec 0026, TELA-117 e TELA-110). O detalhe é a `mudanca` acima.
+  'mudancas.registrar': '/mudancas/registrar-mudanca',
+  'mudancas.calendario': '/mudancas/calendario',
+  registro: '/registros/[numero]',
+  // Base de conhecimento para quem atende, administra ou audita (spec 0029, TELA-126 a TELA-128).
+  conhecimento: '/conhecimento',
+  'conhecimento.escrever': '/conhecimento/escrever-artigo',
+  'conhecimento.artigo': '/conhecimento/[numero]',
+  'conhecimento.editar': '/conhecimento/[numero]/editar',
+  // Busca global de quem atende (spec 0029, TELA-113).
+  buscar: '/buscar',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',
@@ -51,6 +75,8 @@ export const ROTAS = {
   'portal.carrinho': '/portais/[portal]/carrinho',
   'portal.solicitacoes': '/portais/[portal]/minhas-solicitacoes',
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
+  aprovacoes: '/aprovacoes',
+  aprovacao: '/aprovacoes/[numero]',
   // Spec 0025: busca, relato e base de conhecimento no portal.
   'portal.buscar': '/portais/[portal]/buscar',
   'portal.relatar-problema': '/portais/[portal]/relatar-problema',
@@ -103,10 +129,11 @@ function conferirUmaVez(valor: string): string | null {
   if (valor.length === 0 || valor.length > TAMANHO_MAXIMO_DA_VOLTA) return null;
   if (!valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return null;
   for (const caractere of valor) {
-    const codigo = caractere.codePointAt(0) ?? 0;
+    const codigo = caractere.codePointAt(0)!;
     if (codigo < 0x20 || (codigo >= 0x7f && codigo <= 0x9f)) return null;
   }
   const url = new URL(valor, ORIGEM_DE_CONFERENCIA);
+  /* v8 ignore next -- defesa: um valor que começa por uma barra só não troca de origem */
   if (url.origin !== ORIGEM_DE_CONFERENCIA) return null;
   // Barra codificada no caminho (`%2F`, `%5C`) não tem uso legítimo aqui e
   // vira barra em quem decodifica antes de resolver: recusada por defesa.

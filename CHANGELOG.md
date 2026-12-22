@@ -10,6 +10,244 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
+
+- **Telas de mudança do atendimento**: **Registrar mudança** (`/mudancas/registrar-mudanca`: normal, padrão por modelo e emergencial, com o questionário de risco e a conferência da janela e dos conflitos enquanto se preenche), **a mudança** (`/mudancas/CHG...`: abas Detalhes, Tarefas, Atividade, Vínculos, Aprovações, SLA e Histórico, as ações que o servidor libera para cada pessoa, a decisão de aprovação pela aba e a visão reduzida do aprovador) e o **calendário** (`/mudancas/calendario`: semana e lista, filtros na URL, congelamentos e comparação de mudanças em conflito). A moldura ganhou a entrada "Mudanças".
+
+- **Leituras da CHG para o atendimento** (migração `20261228100000`): `public.ler_mudanca_do_atendimento` (invoker; visões `resumo`, `aprovador` e `completa`, com as CTASK por fase, as aprovações com `pode_decidir` e os conflitos visíveis mais a contagem dos ocultos), `conferir_janela_de_mudanca` (até 21 serviços e 72 horas, limite de 60 por minuto por pessoa no banco, `54000`), `calendario_de_mudancas_do_atendimento` (até 92 dias, filtros de lista fechada, `22023` fora dela; risco e conflito só para quem lê o interno; pares só entre CHG visíveis) e `ler_historico_de_mudanca` (trilha projetada: colunas de negócio por lista fechada, carga mascarada, sem `ip` nem `id_correlacao`, autor fora do lote nulo para o perfil isolado; exceção ao `auditoria_select`, PEND-413). As quatro com a guarda de sessão ativa, segundo fator e papel de atendimento. `privado.aprova_a_mudanca` (titular e delegado do conjunto, também depois da decisão).
+- **Registro numa transação só** (migração `20261228100100`): `public.registrar_mudanca_completa(p_dados, p_enviar, p_id_correlacao)` (invoker) encadeia o registro, os campos, os vínculos com o INC e o PRB pelo número e, na emergencial, o envio à aprovação; qualquer recusa desfaz tudo.
+- **Camadas**: `lib/dados/mudancas.ts` (`lerDoAtendimento`, `conferirJanela`, `calendarioDoAtendimento`, `historico`, `registrarCompleta`, com esquemas Zod estritos), `lib/casos-de-uso/mudancas/atendimento.ts`, `lib/dominio/mudancas/calendario.ts` (a query string do calendário, sem Zod), os esquemas `EsquemaRegistrarMudancaCompleta` e `EsquemaConferirJanela`, e as Server Actions `registrarMudancaCompleta` e `conferirJanela` em `app/_acoes/mudancas.ts`.
+
+### Segurança
+
+- **A linha de `mudancas` e de `problemas` só para quem lê o interno** (migração `20261228100200`, RF-MU38, G0026-04): `mudancas_select` abre também ao titular e ao delegado da aprovação e ao administrador que vê o registro; `problemas_select`, ao administrador. O participante comum e o agente da CTASK de outro grupo veem só a linha de `tarefas` (PEND-414).
+- **CHG que a pessoa não vê não sai por caminho nenhum** (migrações `20261228100300` e `20261228100500`, G0026-02 saída a): cópias de `conflitos_da_mudanca`, `calendario_mudancas`, `salvar_mudanca` e `contexto_de_mudanca` só com as CHG do predicado "quem vê"; a chave `conflitos` continua `number[]` (R10). Residual aceito: PEND-412.
+- **Conflito só dentro do mesmo lote** (migração `20261228100400`, emenda E1 da RN-262): cópia de `privado.conflitos_mudanca`.
+- Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.23.0 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
+
+### Verificação
+
+Medido sobre a 0.27.0.
+
+- `npm run teste:entrega`: lint e typecheck limpos; 114 arquivos de teste unitário, 2249 testes, 0 falha, com os pisos de cobertura atingidos; ensaio do banco com 2983 verificações, 0 falha (87 desta spec, AMU00 a AMU15, em `qa/banco/atendimento-mudancas.sql`).
+- Provas desta spec (`PARALELO=2 PROVAS="140 ... 169" npm run db:ensaio:regressao`): 29 de 30 com o conjunto exato em 836 s; a 148 derrubou também a AIN10 da spec 0024 (função `security definer` nova que grava vínculos), passou a esperá-la e, rodada de novo sozinha, passou.
+- e2e das áreas tocadas: mudanças (`E2E_SO_MUDANCAS=1`) 453 verificações e console do atendimento (`E2E_SO_ATENDIMENTO=1`) 726, 0 falha. O e2e completo e a regressão completa ficam para o ponto de controle.
+- ATD10a e ATD10b menos sensíveis à carga da máquina, com os mesmos limites: vale o menor tempo de cada medida em três voltas, até doze enquanto estiver acima do limite, sem paralelismo nem JIT na sessão. Sob seis ensaios em paralelo a fila chegava a 6,9 vezes a calibração (o limite é 5); sem carga, fica perto de 3.
+
+### Documentação
+
+- RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
+
+## [0.28.0] - 2026-12-22
+
+### Adicionado
+
+Busca global de quem atende, fase B da `specs/0029-conhecimento-interno-e-busca-global.md`, para agente, coordenador, gestor de mudanças, administrador e auditor.
+
+- **Painel (TELA-113).** Campo na barra superior e Ctrl+K (Cmd+K): registros, artigos publicados e pessoas, até 10 por grupo, com contagem até "100+", abas por tipo, teclado e o número digitado (`inc4512`, `KB150`) abrindo direto. Nota privada nunca mostra trecho.
+- **Página `/buscar?termo=`.** Filtros de tipo, estado e período e "ver todos" paginado. `/busca` já redirecionava para ela.
+- **Barra superior do console** agora aparece em todas as larguras.
+
+### Segurança
+
+- `public.buscar_global` é `security definer`: confere sessão, segundo fator, papel, o limite de 60 buscas por minuto por pessoa (no banco), o que cada pessoa pode ver e o lote de demonstração. O termo não vai ao log.
+
+### Corrigido
+
+- O renderizador de Markdown dos artigos deixa de ter retrocesso quadrático com muitos `[`, `![` ou espaços (PEND-565); a tabela completa no máximo 10.000 células que faltam por documento.
+- Base de conhecimento do portal: a falha do banco na lista de artigos é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.base_falhou` (PEND-437).
+
+### Migrações
+
+- Migração `20270101100100`: aditiva (um índice em `tarefas`, duas funções auxiliares e `buscar_global`). O índice é criado sem `concurrently` e bloqueia a escrita em `tarefas` pelo tempo da criação (curto em instalação nova). O código da 0.27.0 roda sobre ela sem mudança (R10).
+
+## [0.27.0] - 2026-12-22
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de requisição no console.
+
+- **Detalhe do RITM (TELA-105).** `/requisicoes/RITMnnnnnnn` deixa de ser "em construção": abas Detalhes (beneficiário, solicitante, respostas do formulário, andamento das tarefas e os outros itens que a pessoa vê), Tarefas, Aprovações, Atividade e SLA, com Assumir, Concluir item, Não concluído, Colocar em espera, Retomar, Atribuir e Cancelar pedido, só quando o servidor permite. Quem não atende o item recebe 404.
+- **Cancelar o pedido (TELA-130).** O agente cancela, de uma vez, os itens do pedido que atende, com motivo e resposta ao solicitante (nota pública em cada item). Os itens de outros grupos continuam e recebem o registro do pedido de cancelamento. Se os itens mudaram com o diálogo aberto, nada muda e a lista recarrega.
+- **Central de aprovações no console.** Quem atende vê `/aprovacoes` na moldura do console, e o indicador "Aprovações pendentes" do atendimento leva a ela.
+
+### Segurança
+
+- Cancelar um item (ou o pedido) ao mesmo tempo em que a aprovação é decidida deixa de fazer deadlock: o cancelamento do item trava o pedido antes do item, e a decisão pelo chat, o pedido e o registro antes da aprovação (R0231-07, `20261231100360` e `20261231100370`). Se o cruzamento ainda ocorrer, o portal pede para tentar de novo em vez do erro genérico.
+- A conta desativada, o alcance do cursor e da aba "Decididas" e o envolvimento na lista de pendentes passam a ser conferidos pelo ensaio (R0231-06); o comportamento não muda.
+- Na desativação de quem aprova, a aprovação de um registro sensível deixa de ser repassada à pessoa delegada: vale o substituto, o gestor de mudanças ou o aviso de falta de substituto (PEND-555, `20261231100350`).
+
+### Migrações
+
+- `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
+- `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
+- `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
+
+### Alterado (testes)
+
+- Os pisos de cobertura passam a ser por grupo: o resto de `lib/` com 90/87/85/90, `scripts/` e `proxy.ts` com 82/87/68/80; as telas saem do piso (o e2e da área as prova). O piso único da 0.26.2 caía a cada leva de telas.
+
+## [0.26.2] - 2026-12-22
+
+Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.
+
+### Corrigido
+
+- Busca do portal: depois de uma falha do banco, "Tentar de novo" podia deixar o erro 419 do React no console (PEND-435 e PEND-554). A falha agora é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.busca_falhou`.
+
+### Alterado
+
+- A regressão do banco roda em paralelo (`PARALELO`) e aceita recorte (`PROVAS`, `PROVAS_DESDE`); não para mais na primeira prova que falha.
+- O e2e usa portas livres a cada execução.
+- `test:cobertura` passa a medir o projeto todo, com 100% no domínio e nos módulos de segurança e piso no resto.
+- Comandos novos: `teste:entrega` e `teste:ponto-de-controle`.
+- O lint ignora `.claude/` e `.e2e-capturas/` (cópias de trabalho e capturas locais).
+
+### Verificação
+
+- Ponto de controle sobre a 0.26.1 com esta entrega: e2e completo 4428 verificações sem falha (664 s); regressão completa 186 de 186 provas com 4 processos (2042 s); ensaio 2857 de 2857; 2148 testes unitários.
+
+
+## [0.26.1] - 2026-12-22
+
+### Correções
+
+Revisão R19 das 0.23.0 a 0.24.0 (`docs/09-seguranca/revisao-0.24.0.md`), achados do console (spec 0023).
+
+- **Conflito na aba Detalhes não apaga o que outra pessoa gravou (R0231-01, PEND-440).** O salvamento manda só os campos que a pessoa mudou. Depois do conflito, o formulário mostra o que mudou, atualiza os campos não tocados e só então grava de novo. Antes, o segundo "Salvar" devolvia título e descrição antigos.
+- **Quem vê o incidente sem o atendimento interno (R0231-02, PEND-441).** "Ver no portal" só para quem é solicitante, e leva ao portal de entrada, não mais de volta ao console.
+- **404 do console (R0231-03, PEND-442).** Página própria dentro da moldura, com um só `<main>` e "Voltar para a fila".
+- **Categoria sensível por update direto (R0231-04, PEND-443).** Um gatilho de `tarefas` recusa categoria sensível em registro que não é sensível, também pela Data API. O registro criado já com a categoria (`registrar_incidente`, PEND-380) continua pendente.
+- **Guardas do console provadas (R0231-05).** ATD12 (segundo fator nas seis funções) e ATD13 (prioridade e filtro de SLA de quem lê sem o interno), com as Provas 125 a 127.
+- **CT-Q15 deixa de falhar ao acaso (R0231-08, PEND-446).**
+
+### Migrações
+
+- `20261226200200`: aditiva (função e gatilho novos em `public.tarefas`), sem reescrever linha nem índice. Compatível com o código anterior (R10): nenhum caminho dele grava categoria sensível por update em registro que não é sensível.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npx vitest run`: 106 arquivos, 2090 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2780 verificações, 0 falha (122 da spec 0023).
+- Provas 104 a 106 e 115 a 127: cada uma com o conjunto esperado. A rodada completa de `db:ensaio:regressao` não foi feita.
+- e2e do console (`E2E_SO_ATENDIMENTO=1`): 485 verificações, 0 falha. "Ctrl + Enter envia a nota privada" falhou em duas rodadas feitas junto com o ensaio e passou sozinho: intermitente.
+
+## [0.26.0] - 2026-12-22
+
+### Adicionado
+
+Resto das telas do incidente, leva A1 (`specs/0024-resto-das-telas-do-incidente.md`, com o G1 em `docs/09-seguranca/revisao-spec-0024.md`).
+
+- **Vínculos no console.** A aba do incidente mostra o sentido de cada vínculo, cria vínculo pelo número (relacionado, pai, causado por, duplicado) e desfaz os que saem deste registro.
+- **Duplicado.** "Marcar como duplicado" (no "Mais ações" e no destino "Fechado" do "Mover para") vincula, fecha, cancela as tarefas abertas e avisa o solicitante numa só gravação.
+- **Reincidente.** O cabeçalho mostra o selo quando o incidente já foi reaberto duas vezes.
+- **Fechamento automático.** O incidente resolvido cujo prazo de confirmação venceu é fechado pela etapa `fechamento` do tique.
+
+### Segurança
+
+- O banco passa a recusar pela sessão o que antes só o app recusava: fechar incidente aberto sem vínculo de duplicado, resolver sem código, solução, grupo, categoria ou com tarefas abertas, confirmar a solução por outra pessoa, mexer no prazo de confirmação, mudar prioridade fora da matriz, declarar incidente grave e cancelar incidente já reaberto sem ser o coordenador.
+
+### Migrações
+
+- `20261229100000` a `20261229100400`: guardas de vínculo, duplicado, resolução, prioridade e cancelamento; RPCs `marcar_duplicado` e `desfazer_vinculo`; cópia da solução aos duplicados; fechamento automático dos resolvidos sem resposta. A coluna `tarefas.piso_de_prioridade` é preenchida para os incidentes já acima da matriz, e a `versao` deles soma 1. No primeiro tique depois do deploy, os resolvidos com o prazo vencido fecham.
+
+## [0.25.0] - 2026-12-22
+
+### Adicionado
+
+Base de conhecimento para quem atende, fase A da `specs/0029-conhecimento-interno-e-busca-global.md` (emendada pelo G1 em `docs/09-seguranca/revisao-spec-0029.md`), para agente, coordenador, gestor de mudanças, administrador e auditor. A busca global (fase B) ainda não existe.
+
+- **Lista (TELA-126).** `/conhecimento`, com busca, filtros de estado, categoria, público, erro conhecido e revisão pedida na URL, total e 25 por página.
+- **Editor (TELA-127).** `/conhecimento/escrever-artigo` e `/conhecimento/<numero>/editar`: barra de formatação, prévia (30.000 caracteres e 20 por minuto), "Quem pode ver" com ação própria, rascunho criado uma vez só, próxima versão aberta no lugar do publicado, conflito de versão sem perder o texto e confirmação ao sair com texto não salvo.
+- **Artigo (TELA-128).** `/conhecimento/<numero>`, com as abas Artigo, Vínculos e Versões: vincular a um registro pelo número, comparar e restaurar versões (com a confirmação do artigo público), duplicar e arquivar. Imagem de outro site vira link.
+- **Moldura.** O console ganha o item "Conhecimento"; quem não atende vê a moldura sem "Atendimento", "Filas" e a contagem.
+
+### Segurança
+
+- As duas leituras novas (`listar_base_de_conhecimento` e `opcoes_do_editor_de_artigo`) são `security definer` e conferem sessão ativa, MFA, papel, leitura interna por artigo e o lote de demonstração.
+
+### Migrações
+
+- Migração `20270101100000`: aditiva (duas funções novas e grants), sem mudança de dados nem de esquema, sem tempo de bloqueio relevante; o código da 0.23.0 roda sobre ela sem mudança (R10).
+
+### Verificação
+
+- `npm run lint` (sem `.claude/`), `npm run typecheck` e `npx vitest run` (2069 testes em 103 arquivos) sem falhas.
+- `npm run db:ensaio`: 2740 verificações, nenhuma falha (26 novas, ACO). Provas 12, 13, 77, 230, 239 e 245 a 249 rodadas por cópia filtrada, todas falhando no que deviam; a rodada completa da regressão não foi feita.
+- `npm run test:e2e`: completo com 4115 verificações e 2 falhas intermitentes em testes de specs anteriores; depois, só o da base (`E2E_SO_CONHECIMENTO=1`), com 333 e nenhuma falha (ver a seção "Verificação" da spec 0029). Nada foi conferido num projeto real.
+
+## [0.24.0] - 2026-12-22
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de aprovações (parecer do G1 em `docs/09-seguranca/revisao-spec-0028.md`).
+
+- **Minhas aprovações (TELA-022 e TELA-111).** `/aprovacoes` com as abas Pendentes, Decididas e Delegadas a mim, 25 por página, aprovar com um clique, rejeição com motivo, atalhos J, K, A, R e Enter com o foco na lista, delegação vigente e o link "Aprovações" no cabeçalho do portal quando há pendência ou decisão.
+- **Uma aprovação (TELA-042).** `/aprovacoes/APRnnnnnnn`: o que se aprova, respostas do formulário, notas públicas, histórico e, na mudança, justificativa e planos. Abrir nunca decide. Fora do alcance é 404.
+
+### Segurança
+
+- `public.cabecalho_requisicao` e `public.resumo_tarefas_irmas` passam a exigir conta ativa e o segundo fator: uma sessão sem ele lia o cabeçalho do pedido e as tarefas irmãs pela Data API (`20261231100000`).
+- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`). O mesmo vale em `public.minhas_aprovacoes`, que não a lista mais à delegada, e no canal de chat, que responde como para uma aprovação de outra pessoa (`20261231100160`, PEND-549). O titular não muda.
+- Duas decisões ao mesmo tempo no mesmo nível deixam de fazer deadlock: a decisão trava o pedido, o registro e só então a aprovação (`20261231100150`).
+
+### Migrações
+
+- `20261231100000`, `20261231100100`, `20261231100150` e `20261231100160`: compatíveis com o código anterior (R10): leituras novas e cópias de funções com a mesma assinatura. Muda só a recusa da delegação em registro sensível e a do segundo fator.
+
+### Verificação
+
+Depois da integração com a 0.23.0:
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 103 arquivos, 2062 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2755 verificações, 0 falha (41 da spec 0028: ARA01 a ARA06, ARA15 e ARA16).
+- `npm run db:ensaio:regressao`: cento e trinta e seis provas. As dez desta spec (210 a 214 e 223 a 227) rodaram depois da integração, cada uma com o conjunto esperado; a rodada completa fica para a revisão R19.
+- `npm run test:e2e`: 4019 verificações, 0 falha. O erro 419 do React na busca com falha simulada é intermitente e anterior a esta spec (PEND-554).
+
+## [0.23.1] - 2026-12-22
+
+### Correções
+
+Da revisão de segurança da 0.22.0 (`docs/09-seguranca/revisao-0.22.0.md`):
+
+- **R0220-01.** Um link ou imagem de artigo como `/.//outro-site` saía como `//outro-site`, endereço de outro site disfarçado de caminho interno. O renderizador agora recusa o caminho que, já normalizado, começa por duas barras (o texto fica, sem link e sem imagem), no portal e na leitura do atendente.
+- **R0220-02.** Verificações novas no ensaio do banco para guardas que já existiam e não eram provadas (prévia do cancelamento, número de registro na busca, equipe, artigos e itens não publicados e prazo), cada uma com a sua prova de regressão (Provas 300 a 309).
+- **R0220-03.** "Cancelar" no relato de problema apaga o rascunho guardado no navegador.
+- **R0220-04.** A paginação da base de conhecimento não perde mais o filtro pelo assunto de id 1.
+
+## [0.23.0] - 2026-12-22
+
+### Adicionado
+
+Console do atendimento, primeira leva (`specs/0023-console-do-atendimento.md`, com a emenda do G1 em `docs/09-seguranca/revisao-spec-0023.md`), para agente, coordenador e gestor de mudanças. A página inicial leva quem tem um desses papéis ao console.
+
+- **Moldura e guarda.** Rotas no grupo `app/(atendimento)/`, com 403 para quem não atende e 404 para o registro que a pessoa não vê; o resolvedor `/registros/<numero>` e o número em minúsculas levam à rota canônica.
+- **Visão geral (TELA-100).** `/atendimento`, com os indicadores e os blocos de registros que vencem, filas e aprovações, cada bloco com o próprio erro.
+- **Filas (TELA-101).** Do meu grupo, sem responsável, atribuídos a mim, minhas tarefas e a fila de um grupo, com filtros na URL, ordenação por lista fechada e paginação por cursor.
+- **Incidente (TELA-106).** Abas Detalhes, Tarefas, Atividade (linha do tempo e nota privada ou resposta ao solicitante), Vínculos e SLA; assumir, atribuir, classificar, "Mover para" (espera, resolução, cancelamento, reabertura) e tarefa avulsa, com a faixa de conflito de versão e a resposta parcial das gravações em dois passos.
+- Os demais tipos (requisição, tarefa, problema e mudança) têm a página "Esta página chega na próxima versão."; o restante fica para a spec 0024.
+
+### Segurança
+
+- As quatro leituras e as duas gravações novas são `security invoker`: a RLS da pessoa decide as linhas. `classificar_registro` recusa categoria sensível.
+
+### Migrações
+
+- Migrações `20261226200000` e `20261226200100`: aditivas (só funções novas e grants), sem mudança de dados nem de esquema; o código da 0.22.0 roda sobre elas sem mudança (R10).
+
+### Verificação
+
+- `npm run lint`: 0 erro, 0 aviso. `npm run typecheck`: limpo.
+- `npm test`: 102 arquivos, 2048 testes, 0 falha; `lib/dominio/atendimento/` com 100% de cobertura.
+- `npm run db:ensaio`: 2714 verificações, 0 falha (novas: ATD01 a ATD10, 107 verificações).
+- `npm run db:ensaio:regressao`: cento e vinte e seis provas (novas: 104 a 106 e 115 a 123). Rodadas na integração com a 0.22.0: as doze novas, 107 a 114, 130 a 136, a 33 e a 77, cada uma com o conjunto esperado; a rodada completa fica para a revisão R19 da leva.
+- `npm run test:e2e`: 3783 verificações, 0 falha (474 só do console, com `E2E_SO_ATENDIMENTO=1`).
+- Desempenho (ATD10, não atendido o orçamento da G0023-17): com 200 registros num grupo, a fila leva 2,9 s e o resumo 1,0 s no ensaio local.
+
 ## [0.22.0] - 2026-12-21
 
 ### Adicionado
@@ -58,6 +296,7 @@ Revisão da 0.21.3 (`docs/09-seguranca/revisao-0.21.3.md`, PEND-361 e PEND-362),
 ### Documentação
 
 - Roteiro do preview de teste na Vercel e no Supabase, só com dados fictícios, em `docs/preview-de-teste.md`: a versão curta do runbook de provisionamento, com as variáveis de um teste e a lista do que conferir num projeto real (PEND-060, PEND-192, PEND-212, PEND-235).
+- Spec 0023 (proposta, aguardando o portão G1): primeira leva do console do atendimento, com a moldura e a guarda por papel, a visão geral do agente, as filas e o detalhe do incidente, quatro leituras e duas gravações novas no banco, e a divisão do resto para a spec 0024 (`specs/0023-console-do-atendimento.md`).
 
 ## [0.21.3] - 2026-12-18
 

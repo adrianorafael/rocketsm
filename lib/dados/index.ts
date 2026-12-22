@@ -10,15 +10,20 @@ import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
+import * as referenciasDeMudanca from './referencias-de-mudanca';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as saida from './saida';
 import * as notificacoes from './notificacoes';
 import * as portal from './portal';
+import * as aprovacoes from './aprovacoes';
+import * as atendimento from './atendimento';
 import { limitador } from './limite';
+import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
@@ -30,8 +35,9 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
+  & busca.ClienteBusca
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
-  & portal.ClientePortal;
+  & portal.ClientePortal & aprovacoes.ClienteAprovacoes & atendimento.ClienteAtendimento;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -43,6 +49,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
   return {
     saude: {
       ler: (sinal: AbortSignal) => lerSaude(cliente, sinal),
+    },
+    aprovacoes: {
+      contar: () => aprovacoes.contarAprovacoes(cliente),
+      listar: (aba: AbaDeAprovacao, cursor: string | null) => aprovacoes.listarAprovacoes(cliente, aba, cursor),
+      ler: (numero: string) => aprovacoes.lerAprovacao(cliente, numero),
+      lerDelegacoes: () => aprovacoes.lerDelegacoes(cliente),
     },
     autenticacao: {
       lerIdentidade: () => autenticacao.lerIdentidade(cliente),
@@ -127,6 +139,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       registrarBaseLegal: (codigo: string, baseLegal: string, motivo: string, idCorrelacao: string) =>
         lgpd.registrarBaseLegal(cliente, codigo, baseLegal, motivo, idCorrelacao),
     },
+    // Spec 0029, fase B: a busca global, só a RPC, como a pessoa da sessão.
+    busca: {
+      buscar: (p: busca.ParametrosDaBusca) => busca.buscar(cliente, p),
+    },
     // Spec 0010: base de conhecimento, só RPCs, como a pessoa da sessão (ou anônimo no portal público).
     conhecimento: {
       lerArtigo: (numero: string) => conhecimento.lerArtigo(cliente, numero),
@@ -154,6 +170,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerVersao: (id: number, numeroVersao: number) => conhecimento.lerVersao(cliente, id, numeroVersao),
       vinculosDoArtigo: (id: number) => conhecimento.vinculosDoArtigo(cliente, id),
       categoriasDoPortal: (portalId: number) => conhecimento.categoriasDoPortal(cliente, portalId),
+      // Telas da base (spec 0029, fase A).
+      listarBase: (f: conhecimento.FiltrosDaBase) => conhecimento.listarBase(cliente, f),
+      opcoesDoEditor: () => conhecimento.opcoesDoEditor(cliente),
+      acharRegistroPorNumero: (numero: string) => conhecimento.acharRegistroPorNumero(cliente, numero),
+      categoriasAtivas: () => conhecimento.categoriasAtivas(cliente),
     },
     // Spec 0009: problemas, só RPCs, como a pessoa da sessão (avanços genéricos em `registros`).
     problemas: {
@@ -168,6 +189,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0009: mudanças, modelos, congelamentos e calendário, só RPCs, como a pessoa da sessão.
     mudancas: {
+      lerReferencias: (usuarioId: string, gestor: boolean) =>
+        referenciasDeMudanca.lerReferenciasDeMudanca(cliente, usuarioId, gestor),
       lerContexto: (tarefaId: number) => mudancas.lerContexto(cliente, tarefaId),
       registrarMudanca: (m: mudancas.NovaMudanca, idCorrelacao: string) => mudancas.registrarMudanca(cliente, m, idCorrelacao),
       salvarMudanca: (tarefaId: number, versao: number, campos: Record<string, unknown>, idCorrelacao: string) =>
@@ -192,6 +215,14 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         mudancas.definirSituacaoModelo(cliente, id, situacao, justificativa),
       conflitos: (tarefaId: number) => mudancas.conflitos(cliente, tarefaId),
       calendario: (de: Date, ate: Date) => mudancas.calendario(cliente, de, ate),
+      // Spec 0026: as leituras e o registro completo das telas do atendimento.
+      lerDoAtendimento: (tarefaId: number) => mudancas.lerDoAtendimento(cliente, tarefaId),
+      conferirJanela: (p: mudancas.PedidoDeConferencia) => mudancas.conferirJanela(cliente, p),
+      calendarioDoAtendimento: (de: Date, ate: Date, filtros: Record<string, readonly (number | string)[]>) =>
+        mudancas.calendarioDoAtendimento(cliente, de, ate, filtros),
+      historico: (tarefaId: number, cursor: number | null) => mudancas.historico(cliente, tarefaId, cursor),
+      registrarCompleta: (dados: Record<string, unknown>, enviar: boolean, idCorrelacao: string) =>
+        mudancas.registrarCompleta(cliente, dados, enviar, idCorrelacao),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {
@@ -348,6 +379,28 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       enviarTeste: (id: number, idCorrelacao: string) => notificacoes.enviarTesteModelo(cliente, id, idCorrelacao),
       reenviarEnvio: (id: number, idCorrelacao: string) => notificacoes.reenviarEnvio(cliente, id, idCorrelacao),
       lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
+    },
+    // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
+    atendimento: {
+      lerFila: (p: atendimento.PedidoDaFila) => atendimento.lerFila(cliente, p),
+      lerResumo: () => atendimento.lerResumo(cliente),
+      lerRegistro: (numero: string) => atendimento.lerRegistro(cliente, numero),
+      lerAtividade: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, antes: atendimento.CursorDaAtividade | null, limite: number) =>
+        atendimento.lerAtividade(cliente, tarefaId, filtro, antes, limite),
+      assumir: (tarefaId: number, idCorrelacao: string) => atendimento.assumir(cliente, tarefaId, idCorrelacao),
+      classificar: (c: atendimento.Classificacao, idCorrelacao: string) => atendimento.classificar(cliente, c, idCorrelacao),
+      marcarDuplicado: (tarefaId: number, versao: number, originalNumero: string, idCorrelacao: string) =>
+        atendimento.marcarDuplicado(cliente, tarefaId, versao, originalNumero, idCorrelacao),
+      desfazerVinculo: (vinculoId: number, idCorrelacao: string) => atendimento.desfazerVinculo(cliente, vinculoId, idCorrelacao),
+      lerReaberturas: (tarefaId: number) => atendimento.lerReaberturas(cliente, tarefaId),
+      lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
+      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
+      // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.
+      lerRitm: (numero: string) => atendimento.lerRitm(cliente, numero),
+      lerPreviaDoCancelamento: (numero: string) => atendimento.lerPreviaDoCancelamento(cliente, numero),
+      cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
+      lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
+      lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

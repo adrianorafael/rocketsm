@@ -98,9 +98,9 @@ jobs:
   banco:
     name: Ensaio do banco (migrações, RLS e ataques)
     runs-on: ubuntu-24.04
-    # O ensaio e as noventa e nove provas rodam o ensaio inteiro 100 vezes
-    # (cerca de 44 min numa máquina local com 4 núcleos depois da PEND-361;
-    # folga para o runner).
+    # O ensaio e a regressão completa, um ensaio inteiro por prova (186 na
+    # 0.26.1; 34 min com quatro processos numa máquina local de 4 núcleos,
+    # folga para o runner, a verificar no GitHub).
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
@@ -113,4 +113,4 @@ jobs:
           sudo apt-get install -y postgresql-16 postgresql-contrib-16 || sudo apt-get install -y postgresql-16
       - run: PG_BIN=/usr/lib/postgresql/16/bin bash qa/banco/rodar.sh
       # Os testes de ataque da spec 0003 precisam falhar sem a migração que os corrige.
-      - run: PG_BIN=/usr/lib/postgresql/16/bin bash qa/banco/provar-regressao.sh
+      - run: PG_BIN=/usr/lib/postgresql/16/bin PARALELO=4 bash qa/banco/provar-regressao.sh

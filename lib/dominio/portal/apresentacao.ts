@@ -316,6 +316,7 @@ export function textoDoPrazo(prazo: PrazoDoSolicitante | null, fuso: string | nu
   const previsto = new Date(prazo.previstoEm);
   if (Number.isNaN(previsto.getTime()) || previsto.getTime() <= agora.getTime()) return null;
   const quando = dataEHoraNoFuso(prazo.previstoEm, fuso);
+  /* v8 ignore next -- defesa: a data acabou de ser lida logo acima */
   return quando === null ? null : `Previsão de atendimento: ${quando}.`;
 }
 

@@ -110,6 +110,8 @@ O tipo só muda de padrão para normal (RN-253), nunca nos outros sentidos depoi
 
 **Regra.** Duas CHG estão em conflito quando compartilham pelo menos um serviço (principal ou afetado) e suas janelas se sobrepõem (início de uma antes do fim da outra e vice-versa), considerando as CHG em `avaliacao`, `aguardando_aprovacao`, `agendada` e `em_implementacao`. O conflito é calculado ao salvar a janela ou os serviços e mostrado nas duas CHG e no calendário. Conflito não bloqueia: para avançar de estado com conflito, quem avança marca "Ciente do conflito com CHG0000415" e escreve a justificativa, que o comitê vê na aprovação.
 
+**Emenda E1 (spec 0026, questão decidida 8).** Duas CHG só estão em conflito quando são do mesmo lote: a CHG do lote de demonstração nunca conflita com CHG real, nem a real com a de demonstração, nem as de lotes de demonstração diferentes. Os lotes são isolados, e o conflito entre eles vazaria a existência da CHG de um lado para o outro. Quem vê o conflito vê só as CHG que pode ver; as outras aparecem como contagem, sem número nem título ("Há mais 1 mudança em conflito que você não pode ver."), e a ciência do conflito é pedida também quando só há conflito oculto.
+
 **Aceite.** **Dado** a CHG0000415 agendada para 15/12/2026 das 22h00 às 23h30 no serviço "ERP Protheus", **Quando** a CHG0000412 é salva com janela das 23h00 às 01h00 de 16/12 e serviço afetado "ERP Protheus", **Então** as duas recebem a marca "Conflito" e o envio da CHG0000412 para avaliação pede a justificativa.
 
 ### RN-263. Janela de congelamento (MVP)

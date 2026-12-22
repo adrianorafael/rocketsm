@@ -701,6 +701,122 @@
   .lista-combobox [role="option"] { display: flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border-radius: var(--radius-p); cursor: pointer; font-size: var(--text-sm); }
   .lista-combobox [role="option"][aria-selected="true"] { background: var(--color-superficie-selecionada); }
 
+  /* Console do atendimento (spec 0023, RF-Q04 e as TELA-100, 101 e 106): NavLateral expandida de 248 px, recolhida de 1024 a 1279 px, folha por <details> abaixo de 1024 px. */
+  .atd { display: grid; grid-template-columns: var(--layout-navegacao-expandida) minmax(0, 1fr); min-height: 100vh; background: var(--color-superficie-base); }
+  .atd-nav { display: flex; flex-direction: column; gap: --spacing(2); padding: --spacing(3); background: var(--color-superficie-elevada); border-right: 1px solid var(--color-borda-padrao); }
+  .atd-nav .marca { display: flex; align-items: center; gap: --spacing(3); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); color: var(--color-texto-primario); text-decoration: none; }
+  .atd-nav ul, .atd-folha ul { display: flex; flex-direction: column; gap: --spacing(1); }
+  .atd-nav .item, .atd-folha .item { display: flex; align-items: center; gap: --spacing(3); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border-radius: var(--radius-m); color: var(--color-texto-secundario); text-decoration: none; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); }
+  .atd-nav .item .contagem, .atd-folha .item .contagem { margin-left: auto; }
+  .atd-nav .item[aria-current="page"], .atd-nav .item[aria-current="true"], .atd-folha .item[aria-current="page"], .atd-folha .item[aria-current="true"] { background: var(--color-superficie-selecionada); color: var(--color-texto-primario); }
+  .atd-nav .item:hover, .atd-folha .item:hover { background: var(--color-superficie-hover); }
+  .atd-nav .pe, .atd-folha .pe { margin-top: auto; display: flex; align-items: center; gap: --spacing(2); padding: --spacing(2) --spacing(1); }
+  .atd-nav .pe .rotulo-nav, .atd-folha .pe .rotulo-nav { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .atd-area { display: flex; flex-direction: column; min-width: 0; }
+  /* A barra superior aparece em todas as larguras desde a spec 0029 (RF-CO15: o campo de busca); o menu e o título só abaixo de 1024 px, onde a navegação lateral some. */
+  .atd-topo { display: flex; align-items: center; gap: --spacing(2); min-height: --spacing(14); padding: 0 --spacing(8); background: var(--color-superficie-elevada); border-bottom: 1px solid var(--color-borda-padrao); position: relative; }
+  .atd-topo > .atd-menu, .atd-topo > p { display: none; }
+  .busca-topo { display: flex; align-items: center; gap: --spacing(2); margin-left: auto; width: min(var(--layout-modal-largura-media), 100%); min-height: var(--layout-alvo-toque-minimo); text-align: left; color: var(--color-texto-terciario); cursor: pointer; }
+  .busca-topo kbd { margin-left: auto; font-family: inherit; }
+  .painel-de-busca { display: flex; flex-direction: column; gap: --spacing(3); min-width: 0; }
+  .painel-de-busca .resultados { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: --spacing(3); }
+  .painel-de-busca .opcao { display: flex; align-items: center; justify-content: space-between; gap: --spacing(3); min-height: var(--layout-alvo-toque-minimo); padding: --spacing(2) --spacing(3); border-radius: var(--radius-p); cursor: pointer; }
+  .painel-de-busca .opcao[aria-selected="true"] { background: var(--color-superficie-selecionada); }
+  .resultado { display: flex; flex-direction: column; gap: --spacing(1); min-width: 0; }
+  .resultado-meta { display: flex; align-items: center; flex-wrap: wrap; gap: --spacing(2); }
+  .resultado-titulo { overflow-wrap: anywhere; }
+  .atd-conteudo { display: flex; flex-direction: column; gap: --spacing(6); padding: --spacing(8); min-width: 0; }
+  .atd-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: --spacing(4); flex-wrap: wrap; }
+  .atd-cabecalho .acoes { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; }
+  .atd-indicadores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: --spacing(4); }
+  .atd-indicador { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-g); background: var(--color-superficie-elevada); color: var(--color-texto-primario); text-decoration: none; }
+  a.atd-indicador:hover { background: var(--color-superficie-hover); }
+  .atd-indicador .numero { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); font-weight: var(--font-weight-seminegrito); }
+  .atd-blocos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: --spacing(4); }
+  .atd-bloco { display: flex; flex-direction: column; gap: --spacing(3); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-g); background: var(--color-superficie-elevada); min-width: 0; }
+  .atd-bloco ul { display: flex; flex-direction: column; }
+  .atd-bloco li { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(2) 0; border-bottom: 1px solid var(--color-borda-sutil); }
+  .atd-link { color: var(--color-texto-link); font-weight: var(--font-weight-medio); display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); }
+  /* Migalha curta ("Filas") também com o alvo mínimo de 44 px. */
+  .atd .migalhas a { min-width: var(--layout-alvo-toque-minimo); }
+  .atd-fichas { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; }
+  .atd-ficha { display: inline-flex; align-items: center; gap: --spacing(1); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-total); color: var(--color-texto-primario); text-decoration: none; font-size: var(--text-sm); }
+  .atd-filtros { display: flex; flex-wrap: wrap; gap: --spacing(3); align-items: flex-end; }
+  .atd-filtros fieldset { display: flex; flex-wrap: wrap; gap: --spacing(1) --spacing(3); border: 0; padding: 0; margin: 0; }
+  .atd-filtros legend { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
+  .atd-tabela { width: 100%; border-collapse: collapse; }
+  .atd-tabela th { text-align: left; padding: --spacing(2) --spacing(3); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medio); color: var(--color-texto-secundario); border-bottom: 1px solid var(--color-borda-padrao); white-space: nowrap; }
+  .atd-tabela th a { display: inline-flex; align-items: center; gap: --spacing(1); min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); color: inherit; text-decoration: none; }
+  .atd-tabela td { padding: --spacing(2) --spacing(3); border-bottom: 1px solid var(--color-borda-sutil); vertical-align: middle; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  .atd-tabela .numero a { font-family: var(--font-mono); color: var(--color-texto-link); font-weight: var(--font-weight-medio); display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); }
+  .atd-tabela .rotulo-celula { display: none; }
+  .atd-tabela .selos { display: flex; flex-wrap: wrap; gap: --spacing(1); margin-top: --spacing(1); }
+  .atd-detalhe { display: grid; grid-template-columns: minmax(0, 1fr) --spacing(80); gap: --spacing(6); align-items: start; }
+  .atd-resumo { display: flex; flex-direction: column; gap: --spacing(4); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-g); background: var(--color-superficie-elevada); }
+  .atd-resumo dl { display: flex; flex-direction: column; gap: --spacing(3); }
+  .atd-resumo dt { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
+  .atd-resumo dd { margin: 0; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  .atd-tempo { display: flex; flex-direction: column; gap: --spacing(3); }
+  .atd-evento { display: flex; gap: --spacing(2); align-items: flex-start; padding: --spacing(1) --spacing(2); color: var(--color-texto-secundario); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  /* Os cinco sinais da nota (RF-Q18): rótulo escrito, ícone, faixa lateral, borda contínua ou tracejada e fundo. */
+  .atd-nota { display: flex; flex-direction: column; gap: --spacing(2); padding: --spacing(3) --spacing(4); border-radius: var(--radius-m); border-width: 1px; border-left-width: 4px; }
+  .atd-nota--publica { border-style: solid; border-color: var(--color-borda-padrao); border-left-color: var(--color-estado-informacao-solido); background: var(--color-superficie-elevada); }
+  .atd-nota--privada { border-style: dashed; border-color: var(--color-estado-alerta-borda); border-left-style: solid; border-left-color: var(--color-estado-alerta-solido); background: var(--color-estado-alerta-fundo); }
+  .atd-nota .cabeca { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
+  .atd-nota .corpo-nota { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--text-sm--line-height); color: var(--color-texto-primario); }
+  .atd-editor { display: flex; flex-direction: column; gap: --spacing(3); padding: --spacing(4); border-radius: var(--radius-g); border-width: 1px; }
+  .atd-editor--privada { border-style: dashed; border-color: var(--color-estado-alerta-borda); background: var(--color-estado-alerta-fundo); }
+  .atd-editor--publica { border-style: solid; border-color: var(--color-borda-padrao); background: var(--color-superficie-elevada); }
+  .atd-editor [role="tablist"] { display: flex; gap: --spacing(1); }
+  .atd-editor [role="tab"] { display: inline-flex; align-items: center; gap: --spacing(2); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-m); background: var(--color-superficie-elevada); color: var(--color-texto-secundario); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+  .atd-editor [role="tab"][aria-selected="true"] { color: var(--color-texto-primario); border-color: var(--color-borda-foco); font-weight: var(--font-weight-medio); }
+  .atd-editor [role="tab"][aria-disabled="true"] { color: var(--color-texto-desabilitado); cursor: not-allowed; }
+  .definicoes > .largo { grid-column: 1 / -1; }
+  .atd-resumo { min-height: var(--layout-alvo-toque-minimo); line-height: var(--layout-alvo-toque-minimo); cursor: pointer; }
+  .atd-menu > summary { list-style: none; }
+  .atd-menu > summary::-webkit-details-marker { display: none; }
+  .atd-folha { display: none; }
+  /* Base de conhecimento (spec 0029, TELA-126 a TELA-128). */
+  .base-busca { flex: 1 1 --spacing(64); }
+  .base-editor { display: grid; grid-template-columns: minmax(0, 1fr) --spacing(80); gap: --spacing(6); align-items: start; }
+  .base-barra { display: flex; flex-wrap: wrap; gap: --spacing(1); }
+  .base-barra button { flex: none; min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); }
+  textarea.base-corpo { min-height: --spacing(96); padding: --spacing(3); font-family: var(--font-mono); }
+  textarea.base-texto { padding: --spacing(2) --spacing(3); }
+  .base-previa { min-height: --spacing(96); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-m); background: var(--color-superficie-elevada); }
+  .base-painel { display: flex; flex-direction: column; gap: --spacing(3); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-g); background: var(--color-superficie-elevada); }
+  .base-painel fieldset { display: flex; flex-direction: column; gap: --spacing(1); border: 0; padding: 0; margin: 0; }
+  .base-menu { position: relative; }
+  .base-menu > div { position: absolute; right: 0; top: 100%; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: --spacing(1); min-width: --spacing(64); padding: --spacing(2); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-m); background: var(--color-superficie-elevada); box-shadow: var(--shadow-2); }
+  .base-comparacao { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4); }
+  .base-comparacao ol { display: flex; flex-direction: column; list-style: none; padding: 0; margin: 0; font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
+  .base-comparacao li { display: flex; gap: --spacing(2); padding: --spacing(0.5) --spacing(2); white-space: pre-wrap; overflow-wrap: anywhere; min-height: --spacing(5); }
+  .base-comparacao li.removida { background: var(--color-estado-critico-fundo); color: var(--color-estado-critico-texto); text-decoration: line-through; }
+  .base-comparacao li.incluida { background: var(--color-estado-sucesso-fundo); color: var(--color-estado-sucesso-texto); }
+  .base-comparacao li .marca { flex: none; width: --spacing(3); }
+
+  @media (max-width: 1279px) {
+    .atd { grid-template-columns: var(--layout-navegacao-recolhida) minmax(0, 1fr); }
+    .atd-nav { align-items: center; padding: --spacing(3) 0; }
+    .atd-nav .marca, .atd-nav .item { justify-content: center; width: var(--layout-alvo-toque-minimo); padding: 0; }
+    .atd-nav .rotulo-nav, .atd-nav .item .contagem { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .atd-nav .pe { flex-direction: column; }
+    .atd-indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .atd-blocos { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 1023px) {
+    .base-editor { grid-template-columns: minmax(0, 1fr); }
+    .atd { grid-template-columns: minmax(0, 1fr); }
+    .atd-nav { display: none; }
+    .atd-topo { padding: 0 --spacing(2); }
+    .atd-topo > .atd-menu { display: block; }
+    .atd-topo > p { display: block; }
+    .busca-topo { width: auto; }
+    .busca-topo kbd { display: none; }
+    .atd-menu[open] .atd-folha { display: flex; flex-direction: column; gap: --spacing(2); position: absolute; top: 100%; left: 0; z-index: 40; width: min(var(--layout-navegacao-expandida), 100vw); min-height: 70vh; padding: --spacing(3); background: var(--color-superficie-elevada); border-right: 1px solid var(--color-borda-padrao); border-bottom: 1px solid var(--color-borda-padrao); box-shadow: var(--shadow-2); }
+    .atd-detalhe { grid-template-columns: minmax(0, 1fr); }
+    .atd-detalhe > .atd-resumo { order: -1; }
+  }
   /* Spec 0025: busca no cabeçalho, faixa de demonstração, leitura do artigo, conversa e folha. */
   .faixa-demo { display: flex; align-items: center; justify-content: center; gap: --spacing(2); padding: --spacing(2) --spacing(4); background: var(--color-estado-alerta-fundo); color: var(--color-estado-alerta-texto); font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medio); text-align: center; }
   .link-resultado { display: flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); }
@@ -727,6 +843,8 @@
 
   /* 360 px (quadros estreitos do Figma; handoff, seção 3). */
   @media (max-width: 767px) {
+    .base-comparacao { grid-template-columns: minmax(0, 1fr); }
+    .base-menu > div { position: static; }
     .conteudo-portal { padding: --spacing(6) --spacing(4); gap: --spacing(6); }
     .boas-vindas { padding: --spacing(6); }
     .cabecalho-portal { gap: --spacing(1); padding: 0 --spacing(2); position: relative; }
@@ -759,6 +877,12 @@
     .tabela-adm td { display: flex; gap: --spacing(2); padding: 0; border: 0; }
     .tabela-adm .rotulo-celula { display: inline; color: var(--color-texto-secundario); }
     .grade-campos, .definicoes { grid-template-columns: minmax(0, 1fr); }
+    .atd-conteudo { padding: --spacing(6) --spacing(4); }
+    .atd-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .atd-tabela thead { display: none; }
+    .atd-tabela tr { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(3) 0; border-bottom: 1px solid var(--color-borda-sutil); }
+    .atd-tabela td { display: flex; flex-wrap: wrap; gap: --spacing(2); padding: 0; border: 0; }
+    .atd-tabela .rotulo-celula { display: inline; color: var(--color-texto-secundario); }
     .dialogo.folha { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
     .paginacao-larga { display: none; }
     .paginacao-estreita { display: flex; }

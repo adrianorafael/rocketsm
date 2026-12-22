@@ -98,6 +98,18 @@ export type EntradaGerarErroConhecido = z.infer<typeof EsquemaGerarErroConhecido
 export const EsquemaVincularArtigo = z.object({ numero: NumeroDeArtigo, tarefaId: Id(E.id), usadoNaResolucao: Booleano });
 export type EntradaVincularArtigo = z.infer<typeof EsquemaVincularArtigo>;
 
+/** Prévia do texto em edição (spec 0029, RF-CO05); o teto de 30.000 é conferido no caso de uso. */
+export const EsquemaPreviaDoArtigo = z.object({ corpo: Bruto(L.corpoMaximo, M.corpo) });
+
+/** Número digitado de um registro (o problema do erro conhecido). */
+export const EsquemaNumeroDeRegistro = z.object({ registro: z.string({ error: M.registroNaoEncontrado }).max(40, M.registroNaoEncontrado) });
+
+export const EsquemaVincularPorNumero = z.object({
+  numero: NumeroDeArtigo,
+  registro: z.string({ error: M.registroNaoEncontrado }).max(40, M.registroNaoEncontrado),
+  usadoNaResolucao: Booleano,
+});
+
 export const EsquemaSalvarCategoria = z.object({
   id: opcional(Id(E.id)),
   nome: z.string({ error: M.categoria }).trim().min(1, M.categoria).max(L.categoriaNomeMaximo, M.categoria),

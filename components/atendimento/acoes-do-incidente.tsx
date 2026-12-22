@@ -1,0 +1,659 @@
+'use client';
+/**
+ * Ações da TELA-106 (spec 0023, RF-Q15, RF-Q19 a RF-Q23): o provedor que
+ * guarda o diálogo aberto, a mensagem da última ação e o rascunho do editor
+ * (só em memória da página, divergência 8), os botões do cabeçalho
+ * ("Assumir" ou "Resolver", "Mover para", "Mais ações") e os diálogos
+ * (espera, resolução, cancelar, reabrir, atribuir, nova tarefa).
+ *
+ * Os diálogos ficam FORA de qualquer formulário da tela (AGENTS.md: `<form>`
+ * aninhado). Cada formulário usa `onSubmit` com `preventDefault` e
+ * `startTransition`, para manter o que a pessoa digitou quando o servidor
+ * recusa. Depois de toda gravação, `router.refresh()` relê o registro (a
+ * versão nova vem do servidor). Nenhum valor de módulo com Zod é importado
+ * aqui (AGENTS.md).
+ */
+import { useRouter } from 'next/navigation';
+import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import {
+  assumir, atribuirNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
+  moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularNoConsole,
+} from '@/app/_acoes/atendimento';
+import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
+import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
+import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
+import { ContextoDoEditor } from './contexto-do-editor';
+import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
+import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
+import { Botao } from '@/components/ui/botao';
+import { Dialogo } from '@/components/ui/dialogo';
+import { Faixa } from '@/components/ui/faixa';
+import { Icone } from '@/components/ui/icone';
+
+/** O que o servidor decidiu sobre o registro, pronto para a tela. */
+export type DadosDasAcoes = {
+  id: number;
+  numero: string;
+  versao: number;
+  estado: string;
+  terminal: boolean;
+  grupoId: number | null;
+  /** Null: o diálogo de resolução pede a categoria (divergência 12). */
+  categoriaId: number | null;
+  filhasAbertas: { numero: string; href: string }[];
+  destinos: DestinoDoMover[];
+  principal: 'assumir' | 'resolver' | null;
+  /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
+  termo?: 'incidente' | 'item';
+  podeCancelar: boolean;
+  aceitaTarefa: boolean;
+  referencias: ReferenciasDoIncidente;
+  /** Para onde a página volta quando o registro sai do alcance (divergência 13). */
+  fila: string;
+  /** A rota desta página (a volta do cadastro do fator na mensagem). */
+  aqui: string;
+};
+
+type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | null;
+type Destino = 'privada' | 'publica';
+
+type ValorDoContexto = {
+  dados: DadosDasAcoes;
+  abrir: (d: DialogoAberto) => void;
+  mensagem: Mensagem | null;
+  avisar: (m: Mensagem | null) => void;
+  /** O editor (RF-Q20): destino e rascunho de cada destino. */
+  destino: Destino;
+  escolherDestino: (d: Destino) => void;
+  rascunhos: Record<Destino, string>;
+  escrever: (d: Destino, texto: string) => void;
+};
+
+const Contexto = createContext<ValorDoContexto | null>(null);
+
+export function useAcoesDoIncidente(): ValorDoContexto {
+  const v = useContext(Contexto);
+  if (!v) throw new Error('useAcoesDoIncidente fora de ProvedorDoIncidente');
+  return v;
+}
+
+function base(dados: DadosDasAcoes): FormData {
+  const fd = new FormData();
+  fd.set('tarefaId', String(dados.id));
+  fd.set('numero', dados.numero);
+  fd.set('versao', String(dados.versao));
+  return fd;
+}
+
+function mensagemDe(r: EstadoDoAtendimento): Mensagem {
+  if (r.ok) return { tom: 'sucesso', texto: r.mensagem };
+  if (r.parcial) return { tom: 'alerta', texto: r.mensagem };
+  return { tom: 'critico', texto: r.mensagem };
+}
+
+export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes; children: ReactNode }) {
+  const [dialogo, setDialogo] = useState<DialogoAberto>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  const [destino, setDestino] = useState<Destino>('privada');
+  const [rascunhos, setRascunhos] = useState<Record<Destino, string>>({ privada: '', publica: '' });
+  const valor: ValorDoContexto = {
+    dados,
+    abrir: setDialogo,
+    mensagem,
+    avisar: setMensagem,
+    destino,
+    escolherDestino: setDestino,
+    rascunhos,
+    escrever: (d, texto) => setRascunhos((r) => ({ ...r, [d]: texto })),
+  };
+  const fechar = () => setDialogo(null);
+  return (
+    <Contexto.Provider value={valor}>
+      <ContextoDoEditor.Provider value={valor}>
+      <MensagemDaAcao mensagem={mensagem} volta={dados.aqui} />
+      {children}
+      <DialogoDeEspera aberto={dialogo === 'espera'} aoFechar={fechar} />
+      <DialogoDeResolucao aberto={dialogo === 'resolucao'} aoFechar={fechar} />
+      <DialogoDeCancelar aberto={dialogo === 'cancelar'} aoFechar={fechar} />
+      <DialogoDeReabrir aberto={dialogo === 'reabrir'} aoFechar={fechar} />
+      <DialogoDeAtribuir aberto={dialogo === 'atribuir'} aoFechar={fechar} />
+      <DialogoDeNovaTarefa aberto={dialogo === 'nova_tarefa'} aoFechar={fechar} />
+      <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
+      <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
+      </ContextoDoEditor.Provider>
+    </Contexto.Provider>
+  );
+}
+
+/** Envia, avisa e relê; devolve o estado para o diálogo decidir o resto. */
+export function useEnvio() {
+  const router = useRouter();
+  const { avisar, dados } = useAcoesDoIncidente();
+  const [pendente, iniciar] = useTransition();
+  function enviar(acao: (a: EstadoDoAtendimento | null, fd: FormData) => Promise<EstadoDoAtendimento>, fd: FormData, depois: (r: EstadoDoAtendimento) => void) {
+    if (pendente) return;
+    iniciar(async () => {
+      const r = await acao(null, fd);
+      if (r.ok && r.saiuDoAlcance) {
+        const grupo = fd.get('grupoId');
+        router.push(`${dados.fila}?movido=${encodeURIComponent(dados.numero)}${typeof grupo === 'string' ? `&para=${encodeURIComponent(grupo)}` : ''}`);
+        return;
+      }
+      avisar(mensagemDe(r));
+      depois(r);
+      if (r.ok || r.parcial || r.reler) router.refresh();
+    });
+  }
+  return { pendente, enviar };
+}
+
+// ---------------------------------------------------------------------
+// Cabeçalho: ação principal, Mover para e Mais ações
+// ---------------------------------------------------------------------
+
+function MenuSimples({ rotulo, icone, children }: { rotulo: string; icone: 'chevron-down' | 'ellipsis'; children: (fechar: () => void) => ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    function fora(e: MouseEvent) {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false);
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAberto(false);
+    }
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [aberto]);
+  return (
+    <div className="menu-linha" ref={raiz}>
+      <button type="button" className="botao botao--secundario" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto((a) => !a)}>
+        <span>{rotulo}</span>
+        <Icone nome={icone} />
+      </button>
+      {aberto ? <div id={id} role="menu">{children(() => setAberto(false))}</div> : null}
+    </div>
+  );
+}
+
+export function AcoesDoCabecalho() {
+  const { dados, abrir } = useAcoesDoIncidente();
+  const { pendente, enviar } = useEnvio();
+
+  function assumirAgora() {
+    const fd = new FormData();
+    fd.set('tarefaId', String(dados.id));
+    fd.set('numero', dados.numero);
+    enviar(assumir, fd, () => {});
+  }
+
+  function mover(d: DestinoDoMover) {
+    if (d.dialogo !== 'nenhum') {
+      abrir(d.dialogo);
+      return;
+    }
+    const fd = base(dados);
+    fd.set('para', d.para);
+    fd.set('notaPublica', 'false');
+    enviar(moverNoConsole, fd, () => {});
+  }
+
+  return (
+    <div className="acoes">
+      {dados.principal === 'assumir' ? (
+        <Botao tipo="primario" icone="user-check" carregando={pendente} onClick={assumirAgora}>Assumir</Botao>
+      ) : dados.principal === 'resolver' ? (
+        <Botao tipo="primario" icone="circle-check" onClick={() => abrir('resolucao')}>Resolver</Botao>
+      ) : null}
+      {dados.destinos.length > 0 ? (
+        <MenuSimples rotulo="Mover para" icone="chevron-down">
+          {(fechar) => dados.destinos.map((d) => (
+            <button
+              key={d.para} type="button" role="menuitem" aria-disabled={!d.habilitado || undefined}
+              aria-describedby={d.motivo ? `motivo-${d.para}` : undefined}
+              onClick={() => { if (!d.habilitado) return; fechar(); mover(d); }}
+            >
+              <span className="flex flex-col items-start">
+                <span>{d.rotulo}</span>
+                {d.motivo ? <span id={`motivo-${d.para}`} className="ajuda">{d.motivo}</span> : null}
+              </span>
+            </button>
+          ))}
+        </MenuSimples>
+      ) : null}
+      {dados.podeCancelar || estaAberto(dados.estado) ? (
+        <MenuSimples rotulo="Mais ações" icone="ellipsis">
+          {(fechar) => (
+            <>
+              {estaAberto(dados.estado) ? (
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('duplicado'); }}>Marcar como duplicado</button>
+              ) : null}
+              {dados.podeCancelar ? (
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>Cancelar incidente</button>
+              ) : null}
+            </>
+          )}
+        </MenuSimples>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Atribuir" do resumo lateral (RF-Q16). */
+export function BotaoAtribuir() {
+  const { abrir, dados } = useAcoesDoIncidente();
+  if (dados.terminal) return null;
+  return <button type="button" className="link-acesso" onClick={() => abrir('atribuir')}>Atribuir</button>;
+}
+
+/** "Nova tarefa" da aba Tarefas (TELA-123). */
+export function BotaoNovaTarefa() {
+  const { abrir, dados } = useAcoesDoIncidente();
+  if (!dados.aceitaTarefa) return null;
+  return <Botao icone="check" onClick={() => abrir('nova_tarefa')}>Nova tarefa</Botao>;
+}
+
+// ---------------------------------------------------------------------
+// Diálogos
+// ---------------------------------------------------------------------
+
+function ErroDoCampo({ id, texto }: { id: string; texto: string | undefined }) {
+  if (!texto) return null;
+  return <p className="erro-campo" id={id}><Icone nome="circle-alert" tamanho={16} />{texto}</p>;
+}
+
+/** O formulário de um diálogo: erro geral numa faixa e os erros dos campos. */
+function useFormularioDoDialogo(aoFechar: () => void) {
+  const [erro, setErro] = useState<string | null>(null);
+  const [campos, setCampos] = useState<Partial<Record<string, string>>>({});
+  const { pendente, enviar } = useEnvio();
+  function submeter(e: FormEvent<HTMLFormElement>, acao: Parameters<typeof enviar>[0], extra: (fd: FormData) => void, aoParcial?: (r: EstadoDoAtendimento & { ok: false }) => void) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    extra(fd);
+    enviar(acao, fd, (r) => {
+      if (r.ok) {
+        setErro(null);
+        setCampos({});
+        aoFechar();
+        return;
+      }
+      if (r.parcial && aoParcial) {
+        aoParcial(r);
+        return;
+      }
+      setErro(r.mensagem);
+      setCampos(r.campos ?? {});
+    });
+  }
+  return { erro, campos, pendente, submeter };
+}
+
+function Rodape({ pendente, rotulo, aoFechar, critico }: { pendente: boolean; rotulo: string; aoFechar: () => void; critico?: boolean }) {
+  return (
+    <div className="botoes">
+      <Botao tipo="terciario" onClick={aoFechar}>Voltar</Botao>
+      <Botao type="submit" tipo={critico ? 'critico' : 'primario'} carregando={pendente}>{rotulo}</Botao>
+    </div>
+  );
+}
+
+function DialogoDeEspera({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados, escolherDestino, escrever } = useAcoesDoIncidente();
+  const [motivo, setMotivo] = useState('');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const pausa = dados.referencias.motivosDeEspera.find((m) => m.codigo === motivo)?.pausaSla;
+  return (
+    <Dialogo aberto={aberto} titulo={`Colocar ${dados.numero} em espera`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => {
+          const pergunta = String(new FormData(e.currentTarget).get('pergunta') ?? '');
+          submeter(e, colocarEmEspera, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); }, () => {
+            // Resposta parcial (divergência 11): a espera ficou; a pergunta vai ao editor como resposta.
+            escrever('publica', pergunta);
+            escolherDestino('publica');
+            aoFechar();
+          });
+        }}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="campo-rotulo">Motivo da espera</legend>
+          {dados.referencias.motivosDeEspera.map((m) => (
+            <label key={m.codigo} className="opcao">
+              <input type="radio" name="motivoEspera" value={m.codigo} checked={motivo === m.codigo} onChange={() => setMotivo(m.codigo)} />
+              {m.rotulo}
+              <span className="ajuda">{m.pausaSla ? '(pausa o SLA)' : '(o SLA continua correndo)'}</span>
+            </label>
+          ))}
+          <ErroDoCampo id={`${id}-motivo`} texto={campos.motivoEspera} />
+        </fieldset>
+        {motivo === 'outro' ? (
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-outro`}>Descreva o motivo</label>
+            <textarea id={`${id}-outro`} name="outro" className="controle" aria-invalid={campos.outro ? true : undefined} aria-describedby={`${id}-outro-ajuda ${id}-outro-erro`} />
+            <p className="ajuda" id={`${id}-outro-ajuda`}>Pelo menos 10 caracteres. Vai como nota privada.</p>
+            <ErroDoCampo id={`${id}-outro-erro`} texto={campos.outro} />
+          </div>
+        ) : null}
+        {motivo ? (
+          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto o ${dados.termo ?? 'incidente'} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
+        ) : null}
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-pergunta`}>Pergunta ao solicitante (opcional)</label>
+          <textarea id={`${id}-pergunta`} name="pergunta" className="controle" aria-describedby={`${id}-pergunta-ajuda`} />
+          <p className="ajuda" id={`${id}-pergunta-ajuda`}>Sai como resposta ao solicitante, depois da espera gravada.</p>
+          <ErroDoCampo id={`${id}-pergunta-erro`} texto={campos.pergunta} />
+        </div>
+        <Rodape pendente={pendente} rotulo="Colocar em espera" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeResolucao({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [solucao, setSolucao] = useState('');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const bloqueio = dados.filhasAbertas[0];
+  return (
+    <Dialogo aberto={aberto} titulo={`Resolver ${dados.numero}`} aoFechar={aoFechar}>
+      {bloqueio ? (
+        <div className="flex flex-col gap-4">
+          <Faixa tom="alerta" viva={false} acao={<a className="atd-link" href={bloqueio.href}>Abrir a {bloqueio.numero}</a>}>
+            {dados.filhasAbertas.length === 1
+              ? `A tarefa ${bloqueio.numero} está aberta. Conclua ou cancele a tarefa antes de resolver.`
+              : `${dados.filhasAbertas.length} tarefas estão abertas, entre elas ${bloqueio.numero}. Conclua ou cancele as tarefas antes de resolver.`}
+          </Faixa>
+          <div className="botoes"><Botao tipo="terciario" onClick={aoFechar}>Voltar</Botao></div>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-4" noValidate
+          onSubmit={(e) => submeter(e, resolverNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); }, () => {
+            // Resposta parcial (divergência 12): a categoria ficou; o diálogo fica aberto com o código e a solução.
+          })}
+        >
+          {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-codigo`}>Código de resolução</label>
+            <select id={`${id}-codigo`} name="codigo" className="controle" defaultValue="" aria-invalid={campos.codigo ? true : undefined} aria-describedby={`${id}-codigo-erro`}>
+              <option value="" disabled>Escolha o código</option>
+              {dados.referencias.codigosDeResolucao.map((c) => <option key={c.codigo} value={c.codigo}>{c.rotulo}</option>)}
+            </select>
+            <ErroDoCampo id={`${id}-codigo-erro`} texto={campos.codigo} />
+          </div>
+          {dados.categoriaId === null ? (
+            <div className="campo">
+              <label className="campo-rotulo" htmlFor={`${id}-categoria`}>Categoria</label>
+              <select id={`${id}-categoria`} name="categoriaId" className="controle" defaultValue="" aria-describedby={`${id}-categoria-ajuda ${id}-categoria-erro`}>
+                <option value="" disabled>Escolha a categoria</option>
+                {dados.referencias.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+              <p className="ajuda" id={`${id}-categoria-ajuda`}>O incidente ainda não tem categoria; ela é gravada antes da resolução.</p>
+              <ErroDoCampo id={`${id}-categoria-erro`} texto={campos.categoriaId} />
+            </div>
+          ) : null}
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-solucao`}>Solução</label>
+            <textarea
+              id={`${id}-solucao`} name="solucao" className="controle" value={solucao} onChange={(e) => setSolucao(e.target.value)}
+              aria-invalid={campos.solucao ? true : undefined} aria-describedby={`${id}-solucao-ajuda ${id}-solucao-erro`}
+            />
+            <p className="ajuda" id={`${id}-solucao-ajuda`}>De 20 a 5.000 caracteres ({solucao.length.toLocaleString('pt-BR')} de 5.000). Vai como resposta ao solicitante.</p>
+            <ErroDoCampo id={`${id}-solucao-erro`} texto={campos.solucao} />
+          </div>
+          <Rodape pendente={pendente} rotulo="Resolver" aoFechar={aoFechar} />
+        </form>
+      )}
+    </Dialogo>
+  );
+}
+
+function DialogoDeCancelar({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [motivoId, setMotivoId] = useState('');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const exige = dados.referencias.motivosDeCancelamento.find((m) => String(m.id) === motivoId)?.exigeTexto ?? false;
+  return (
+    <Dialogo aberto={aberto} titulo={`Cancelar ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, cancelarNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{`${erro} Nada foi alterado.`}</Faixa> : null}
+        <Faixa tom="informacao" viva={false}>O solicitante recebe o motivo, e o relógio do SLA para.</Faixa>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-motivo`}>Motivo do cancelamento</label>
+          <select
+            id={`${id}-motivo`} name="motivoId" className="controle" value={motivoId} onChange={(e) => setMotivoId(e.target.value)}
+            aria-invalid={campos.motivoId ? true : undefined} aria-describedby={`${id}-motivo-erro`}
+          >
+            <option value="" disabled>Escolha o motivo</option>
+            {dados.referencias.motivosDeCancelamento.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+          </select>
+          <ErroDoCampo id={`${id}-motivo-erro`} texto={campos.motivoId} />
+        </div>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-obs`}>{exige ? 'Observação' : 'Observação (opcional)'}</label>
+          <textarea id={`${id}-obs`} name="observacao" className="controle" required={exige} aria-describedby={`${id}-obs-ajuda ${id}-obs-erro`} />
+          <p className="ajuda" id={`${id}-obs-ajuda`}>Até 1.000 caracteres.</p>
+          <ErroDoCampo id={`${id}-obs-erro`} texto={campos.observacao} />
+        </div>
+        <Rodape pendente={pendente} rotulo="Cancelar incidente" aoFechar={aoFechar} critico />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeReabrir({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Reabrir ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, reabrirNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-motivo`}>Motivo da reabertura</label>
+          <textarea id={`${id}-motivo`} name="motivo" className="controle" aria-invalid={campos.motivo ? true : undefined} aria-describedby={`${id}-ajuda ${id}-erro`} />
+          <p className="ajuda" id={`${id}-ajuda`}>Pelo menos 10 caracteres. Vai como nota privada.</p>
+          <ErroDoCampo id={`${id}-erro`} texto={campos.motivo} />
+        </div>
+        <Rodape pendente={pendente} rotulo="Reabrir" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+/** Membros ativos do grupo escolhido (o responsável é opcional). */
+function useMembros(grupoId: string) {
+  const [membros, setMembros] = useState<{ id: string; nome: string }[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    const id = Number(grupoId);
+    const pedido = Number.isSafeInteger(id) && id > 0 ? lerMembrosDoGrupo(id) : Promise.resolve([]);
+    pedido.then((m) => { if (vivo) setMembros(m); }, () => { if (vivo) setMembros([]); });
+    return () => { vivo = false; };
+  }, [grupoId]);
+  return membros;
+}
+
+function CamposDeGrupo({ id, grupoId, setGrupoId, campos }: { id: string; grupoId: string; setGrupoId: (g: string) => void; campos: Partial<Record<string, string>> }) {
+  const { dados } = useAcoesDoIncidente();
+  const membros = useMembros(grupoId);
+  return (
+    <>
+      <div className="campo">
+        <label className="campo-rotulo" htmlFor={`${id}-grupo`}>Grupo</label>
+        <select
+          id={`${id}-grupo`} name="grupoId" className="controle" value={grupoId} onChange={(e) => setGrupoId(e.target.value)}
+          aria-invalid={campos.grupoId ? true : undefined} aria-describedby={`${id}-grupo-erro`}
+        >
+          <option value="" disabled>Escolha o grupo</option>
+          {dados.referencias.grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+        </select>
+        <ErroDoCampo id={`${id}-grupo-erro`} texto={campos.grupoId} />
+      </div>
+      <div className="campo">
+        <label className="campo-rotulo" htmlFor={`${id}-responsavel`}>Responsável (opcional)</label>
+        <select id={`${id}-responsavel`} name="responsavelId" className="controle" defaultValue="" aria-describedby={`${id}-responsavel-erro`}>
+          <option value="">Sem responsável</option>
+          {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+        </select>
+        <ErroDoCampo id={`${id}-responsavel-erro`} texto={campos.responsavelId} />
+      </div>
+    </>
+  );
+}
+
+function DialogoDeAtribuir({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [grupoId, setGrupoId] = useState(dados.grupoId === null ? '' : String(dados.grupoId));
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const mudouGrupo = grupoId !== (dados.grupoId === null ? '' : String(dados.grupoId));
+  return (
+    <Dialogo aberto={aberto} titulo={`Atribuir ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, atribuirNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <CamposDeGrupo id={id} grupoId={grupoId} setGrupoId={setGrupoId} campos={campos} />
+        {mudouGrupo ? (
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-motivo`}>Motivo da troca de grupo</label>
+            <textarea id={`${id}-motivo`} name="motivo" className="controle" aria-invalid={campos.motivo ? true : undefined} aria-describedby={`${id}-motivo-erro`} />
+            <ErroDoCampo id={`${id}-motivo-erro`} texto={campos.motivo} />
+          </div>
+        ) : null}
+        <Rodape pendente={pendente} rotulo="Atribuir" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeNovaTarefa({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [grupoId, setGrupoId] = useState('');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Nova tarefa em ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, novaTarefaNoConsole, (fd) => { fd.set('paiId', String(dados.id)); fd.set('numero', dados.numero); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m text-texto-secundario">A tarefa vale só para este incidente e não altera nenhum modelo.</p>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-titulo`}>Título</label>
+          <input id={`${id}-titulo`} name="titulo" className="controle" aria-invalid={campos.titulo ? true : undefined} aria-describedby={`${id}-titulo-erro`} />
+          <ErroDoCampo id={`${id}-titulo-erro`} texto={campos.titulo} />
+        </div>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-descricao`}>Descrição (opcional)</label>
+          <textarea id={`${id}-descricao`} name="descricao" className="controle" aria-describedby={`${id}-descricao-erro`} />
+          <ErroDoCampo id={`${id}-descricao-erro`} texto={campos.descricao} />
+        </div>
+        <CamposDeGrupo id={id} grupoId={grupoId} setGrupoId={setGrupoId} campos={campos.grupoId ? { ...campos, grupoId: 'Escolha o grupo que vai fazer a tarefa.' } : campos} />
+        <Rodape pendente={pendente} rotulo="Criar tarefa" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+/** "Vincular" da aba Vínculos (spec 0024, RF-IN02). */
+export function BotaoVincular() {
+  const { abrir } = useAcoesDoIncidente();
+  return <Botao icone="check" onClick={() => abrir('vincular')}>Vincular</Botao>;
+}
+
+/** "Desfazer" de um vínculo de saída; a recusa do banco vai para a faixa da página. */
+export function BotaoDesfazerVinculo({ vinculoId, numero }: { vinculoId: number; numero: string }) {
+  const { dados } = useAcoesDoIncidente();
+  const { pendente, enviar } = useEnvio();
+  function desfazer() {
+    const fd = new FormData();
+    fd.set('tarefaId', String(dados.id));
+    fd.set('numero', dados.numero);
+    fd.set('vinculoId', String(vinculoId));
+    enviar(desfazerVinculoNoConsole, fd, () => {});
+  }
+  return (
+    <Botao tipo="terciario" carregando={pendente} onClick={desfazer} aria-label={`Desfazer o vínculo com ${numero}`}>Desfazer</Botao>
+  );
+}
+
+function CampoDeNumero({ id, nome, rotulo, ajuda, erro }: { id: string; nome: string; rotulo: string; ajuda: string; erro: string | undefined }) {
+  return (
+    <div className="campo">
+      <label className="campo-rotulo" htmlFor={id}>{rotulo}</label>
+      <input id={id} name={nome} className="controle" autoComplete="off" aria-invalid={erro ? true : undefined} aria-describedby={`${id}-ajuda ${id}-erro`} />
+      <p className="ajuda" id={`${id}-ajuda`}>{ajuda}</p>
+      <ErroDoCampo id={`${id}-erro`} texto={erro} />
+    </div>
+  );
+}
+
+function DialogoDeDuplicado({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Marcar ${dados.numero} como duplicado`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, marcarDuplicadoNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <CampoDeNumero id={`${id}-original`} nome="original" rotulo="Número do incidente original" ajuda="Por exemplo, INC0000123." erro={campos.original} />
+        <Faixa tom="informacao" viva={false}>
+          Este incidente é fechado, as tarefas abertas são canceladas e o solicitante é avisado. A solução do original chega aqui quando ele for resolvido.
+        </Faixa>
+        <Rodape pendente={pendente} rotulo="Fechar como duplicado" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeVincular({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [tipo, setTipo] = useState<TipoDeVinculoDoConsole>('relacionado');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  // Duplicado só enquanto este incidente está aberto.
+  const tipos = TIPOS_DE_VINCULO_DO_CONSOLE.filter((t) => t !== 'duplicado_de' || estaAberto(dados.estado));
+  return (
+    <Dialogo aberto={aberto} titulo={`Vincular a ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, vincularNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-tipo`}>Tipo do vínculo</label>
+          <select id={`${id}-tipo`} name="tipo" className="controle" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDeVinculoDoConsole)}>
+            {tipos.map((t) => <option key={t} value={t}>{ROTULOS_DOS_TIPOS_DE_VINCULO[t]}</option>)}
+          </select>
+          <ErroDoCampo id={`${id}-tipo-erro`} texto={campos.tipo} />
+        </div>
+        <CampoDeNumero id={`${id}-destino`} nome="destino" rotulo="Número do registro" ajuda="Incidente, problema ou mudança." erro={campos.destino} />
+        <Rodape pendente={pendente} rotulo="Criar vínculo" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}

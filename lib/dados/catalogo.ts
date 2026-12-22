@@ -431,6 +431,8 @@ function traducoesDaDecisao(decisao: 'aprovada' | 'rejeitada'): Traducoes {
   return {
     P0002: { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
     '42501': { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
+    // Decidir e cancelar o último item ao mesmo tempo (spec 0028, emenda, E2).
+    '40P01': { codigo: 'conflito_de_versao', mensagem: MENSAGENS_DE_APROVACAO.simultanea },
     '22023': { codigo: 'entrada_invalida', mensagem: decisao === 'rejeitada' ? MENSAGENS_DE_APROVACAO.motivoCurto : MENSAGENS_DE_APROVACAO.justificativa },
   };
 }
@@ -489,11 +491,15 @@ export async function minhasAprovacoes(cliente: ClienteCatalogo): Promise<Result
 const GravacaoDoItem = z.object({ id: z.number().int(), estado: z.string(), versao: z.number().int() });
 const MOTIVO_INVALIDO: Traducao = { codigo: 'entrada_invalida', mensagem: 'Escolha o motivo do cancelamento.' };
 
+/** O cancelamento que cruzou com uma decisão (R0231-07): pede tentar de novo. */
+const CRUZOU_COM_OUTRA_GRAVACAO: Traducao = { codigo: 'conflito_de_versao', mensagem: MENSAGENS_DE_APROVACAO.simultanea };
+
 /** Cancela o próprio RITM (`public.cancelar_meu_item`, RN-118, RN-119). */
 export async function cancelarMeuItem(cliente: ClienteCatalogo, tarefaId: number, versao: number, motivoId: number, observacao: string | null, idCorrelacao: string) {
   const r = await chamar(cliente, 'cancelar_meu_item', { p_tarefa_id: tarefaId, p_versao: versao, p_motivo_id: motivoId, p_observacao: observacao, p_id_correlacao: idCorrelacao }, {
     '23514': { codigo: 'regra_violada', mensagem: MENSAGENS_DE_REQUISICAO.naoCancelaSozinho },
     '22023': MOTIVO_INVALIDO,
+    '40P01': CRUZOU_COM_OUTRA_GRAVACAO,
   });
   return r.ok ? sucesso(formato(GravacaoDoItem, r.valor)) : r;
 }
@@ -506,6 +512,7 @@ export async function cancelarMinhaRequisicao(cliente: ClienteCatalogo, requisic
   const r = await chamar(cliente, 'cancelar_minha_requisicao', { p_requisicao_id: requisicaoId, p_motivo_id: motivoId, p_observacao: observacao, p_id_correlacao: idCorrelacao }, {
     '23514': { codigo: 'regra_violada', mensagem: MENSAGENS_DE_REQUISICAO.requisicaoEncerrada },
     '22023': MOTIVO_INVALIDO,
+    '40P01': CRUZOU_COM_OUTRA_GRAVACAO,
   });
   return r.ok ? sucesso(formato(CancelamentoDaRequisicao, r.valor)) : r;
 }

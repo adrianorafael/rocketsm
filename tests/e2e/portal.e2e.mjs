@@ -26,7 +26,12 @@
 //   NODE_PATH=<pasta com playwright> node tests/e2e/portal.e2e.mjs
 //   E2E_SEM_BUILD=1 reaproveita o build anterior (só se foi feito por este script).
 //   E2E_SO_ADMINISTRACAO=1 roda só as telas de pessoas da administração (spec 0021, tests/e2e/administracao.e2e.mjs).
+//   E2E_SO_ATENDIMENTO=1 roda só o console do atendimento (spec 0023, tests/e2e/atendimento.e2e.mjs).
+//   E2E_SO_MUDANCAS=1 roda só as telas de mudança do atendimento (spec 0026, tests/e2e/mudancas.e2e.mjs).
+//   E2E_SO_CONHECIMENTO=1 roda só a base de conhecimento (spec 0029, tests/e2e/conhecimento.e2e.mjs).
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
+//   E2E_SO_APROVACOES=1 roda só a central de aprovações (spec 0028, tests/e2e/aprovacoes.e2e.mjs).
+//   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
 import { execFileSync, spawn } from 'node:child_process';
@@ -40,15 +45,21 @@ import {
 } from './supabase-falso.mjs';
 import { RENATA } from './administracao-falso.mjs';
 import { percorrerAdministracao, sondaDoAdministracao404, sondaDoMatcher, sondaInversaDaReautenticacao } from './administracao.e2e.mjs';
+import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs';
+import { percorrerMudancas, sondaDasMudancas } from './mudancas.e2e.mjs';
+import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
+import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
+import { escolherPortas, guardarPortasDoBuild } from './portas.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-const PORTA_SUPABASE = 54399;
-const PORTA_POSTGRES = 54398;
-const PORTA_APP = 3999;
+const PORTAS = await escolherPortas();
+const PORTA_SUPABASE = PORTAS.supabase;
+const PORTA_POSTGRES = PORTAS.postgres;
+const PORTA_APP = PORTAS.app;
 const APP = `http://127.0.0.1:${PORTA_APP}`;
 const CAPTURAS = process.env.E2E_CAPTURAS ?? '.e2e-capturas';
 
@@ -1051,7 +1062,10 @@ async function principal() {
   const supabase = await subirSupabaseFalso(PORTA_SUPABASE);
   let app;
   try {
-    if (!process.env.E2E_SEM_BUILD) await rodar('npx', ['next', 'build']);
+    if (!process.env.E2E_SEM_BUILD) {
+      await rodar('npx', ['next', 'build']);
+      guardarPortasDoBuild(PORTAS);
+    }
     // O log do servidor (inclusive os erros simulados) vai para um arquivo ao lado das capturas.
     const log = openSync(join(CAPTURAS, 'next-start.log'), 'w');
     // `-H localhost`, não 127.0.0.1: o NextURL do proxy troca 127.0.0.1 por
@@ -1069,6 +1083,12 @@ async function principal() {
         await percorrerPortalSolicitante(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares);
       }
     };
+    // Spec 0028 (CT-RA09 e CT-RA15): a central de aprovações, em 1280 e 360, claro e escuro.
+    const aprovacoes = async () => {
+      for (const nome of ['1280-claro', '1280-escuro', '360-claro', '360-escuro']) {
+        await percorrerAprovacoes(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares);
+      }
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1077,11 +1097,40 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdministracao(navegador, supabase, variante, auxiliares, i === 0);
     };
+    // Spec 0023 (CT-Q10 a CT-Q15, CT-Q17, CT-Q18): o console do atendimento, em 1280 e 360, claro e escuro.
+    const atendimento = async () => {
+      await sondaDoAtendimento(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAtendimento(navegador, supabase, variante, auxiliares, i === 0);
+    };
+    // Spec 0026 (CT-MU10 a CT-MU18): as telas de mudança, em 1280, 360 e 320, claro e escuro.
+    const mudancas = async () => {
+      await sondaDasMudancas(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerMudancas(navegador, supabase, variante, auxiliares, i === 0);
+    };
+    // Spec 0029 (fase A): a base de conhecimento, em 1280, 360 e 320, claro e escuro.
+    const conhecimento = async () => {
+      await sondaDaBase(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerBase(navegador, supabase, variante, auxiliares, i === 0);
+    };
     try {
       if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
+      } else if (process.env.E2E_SO_ATENDIMENTO) {
+        await atendimento();
+      } else if (process.env.E2E_SO_MUDANCAS) {
+        await mudancas();
+      } else if (process.env.E2E_SO_CONHECIMENTO) {
+        await conhecimento();
       } else if (process.env.E2E_SO_PORTAL_0025) {
         await portal0025();
+      } else if (process.env.E2E_SO_APROVACOES) {
+        await aprovacoes();
       } else {
         await semSessao(navegador);
         await sondaDaVolta(navegador, supabase);
@@ -1104,7 +1153,11 @@ async function principal() {
           await percorrerConvite(navegador, supabase, variante);
         }
         await portal0025();
+        await aprovacoes();
         await administracao();
+        await atendimento();
+        await mudancas();
+        await conhecimento();
         // Por último: o bloqueio do código dura 15 minutos para o Marcos.
         await limitesDeEntrada(navegador);
       }

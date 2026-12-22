@@ -234,7 +234,7 @@ select teste.ok('PRV12c nada de privado executável por anon ou service_role for
     where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')));
 -- PRV12d (PEND-337, R0204-05): o mesmo para authenticated, só das funções
 -- security definer (as invoker rodam com o privilégio de quem chama). A
--- lista fechada tem as 49 de hoje, por nome e tipos dos argumentos
+-- lista fechada tem as 50 de hoje (a 50ª, aprova_a_mudanca, da spec 0026), por nome e tipos dos argumentos
 -- (oidvectortypes, sem nomes de parâmetro nem search_path): função security
 -- definer nova de privado executável pela sessão exige a linha aqui no mesmo
 -- commit. Só num sentido (nada fora da lista, com alguma dentro): as provas
@@ -246,7 +246,7 @@ select set_config('prv.definer_da_sessao', coalesce((
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'privado' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
      and p.proname || '(' || oidvectortypes(p.proargtypes) || ')' not in (
-         'acessos_atribuidos(text)', 'alcanca_portal(bigint)', 'artigo_alcanca_portal(bigint)',
+         'acessos_atribuidos(text)', 'alcanca_portal(bigint)', 'aprova_a_mudanca(bigint)', 'artigo_alcanca_portal(bigint)',
          'artigo_do_lote(bigint)', 'artigo_erro_conhecido(bigint, bigint)', 'artigo_vitrine_anonima(bigint)',
          'atende_sctask_do_ritm(bigint)', 'atende_tarefa_filha(bigint)', 'cancelar_filhas_abertas(bigint)',
          'conflitos_mudanca(bigint)', 'coordena_grupo(bigint)', 'dias_confirmacao_incidente()', 'eh_atendente()',
