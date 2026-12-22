@@ -65,7 +65,8 @@
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
 # cuja linha do Auth sumiu continuam lendo); desde a revisão da 0.20.3, também a
-# TAD20e (a sessão anterior ao corte lê o modo de cadastro).
+# TAD20e (a sessão anterior ao corte lê o modo de cadastro) e, desde a spec
+# 0029, a ACO01a (a sessão anterior ao corte lista a base).
 #
 # Prova 14, spec 0012 (CT-V08, PEND-064): sem a migração 20261212100300, a
 # anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
@@ -472,6 +473,13 @@
 # - 307 e 308: o prazo sem o filtro do relógio concluído e sem o corte do INC
 #   encerrado (POR22a, POR22b);
 # - 309: a prévia sem o corte do item terminado (POR18c).
+# Spec 0029, fase A (20270101100000; 231 a 238 e 240 a 244 ficam para a
+# busca, fase B): a 230 tira o MFA das duas funções (ACO20a e ACO24a); a 239
+# o nível das categorias das opções (ACO16); a 245 o papel da lista
+# (ACO21); a 246 a leitura interna por linha da lista (ACO22); a 247 o lote
+# da lista (ACO23); a 248 o papel das opções (ACO25a e ACO25b); a 249 o lote
+# e o alcance dos portais e o lote dos serviços das opções (ACO26a, ACO26b
+# e ACO27). A 13 espera também a ACO01a e a 77, a ACO01b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -812,7 +820,7 @@ echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do po
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ADM14a ADM14b ADM14c ADM14d TAD20e"
+ESPERADAS13="ACO01a ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -1835,7 +1843,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2071,3 +2079,43 @@ provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA0
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
 provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k" prova227
+# Spec 0029, fase A: as linhas de forma fixa das leituras da base.
+LEITURAS_DA_BASE="20270101100000_cria_leituras_da_base_de_conhecimento.sql"
+# Troca (ou apaga, com nova vazia) cada linha igual a LINHA inteira e exige
+# que ela existisse e tenha sumido.
+sem_linha() {
+  local arquivo="$1" linha="$2" nova="${3:-}"
+  grep -qxF -- "$linha" "$arquivo" || return 1
+  python3 -I - "$arquivo" "$linha" "$nova" <<'PY'
+import sys
+arquivo, linha, nova = sys.argv[1:]
+linhas = open(arquivo, encoding='utf-8').read().split('\n')
+saida = [nova if l == linha else l for l in linhas if not (l == linha and not nova)]
+open(arquivo, 'w', encoding='utf-8').write('\n'.join(saida))
+PY
+  ! grep -qxF -- "$linha" "$arquivo"
+}
+prova230() { sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+prova239() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "           and (privado.tem_papel('administrador') or privado.nivel_artigo_na_categoria(c.id) >= 2)"
+}
+prova245() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not (privado.papeis_atuais() && array['administrador', 'auditor']::text[]) then" '  if false then'
+}
+prova246() { sem_linha "$1/$LEITURAS_DA_BASE" '         and privado.pode_ler_artigo_interno(a.id)'; }
+prova247() { sem_linha "$1/$LEITURAS_DA_BASE" '         and (a.lote_demo_id is not null or not privado.perfil_demo_isolado())'; }
+prova248() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not privado.tem_papel('administrador') then" '  if false then'
+}
+prova249() {
+  sem_linha "$1/$LEITURAS_DA_BASE" '           and (p.lote_demo_id is not null or not privado.perfil_demo_isolado())' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and privado.alcanca_portal(p.id)' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and (not privado.perfil_demo_isolado() or s.dono_id is null or privado.perfil_do_lote(s.dono_id))'
+}
+provar_sem 230 "sem o MFA nas leituras da base" "ACO20a ACO24a" prova230
+provar_sem 239 "sem o nível nas categorias das opções" "ACO16" prova239
+provar_sem 245 "sem o papel na lista da base" "ACO21" prova245
+provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
+provar_sem 247 "sem o lote na lista" "ACO23" prova247
+provar_sem 248 "sem o papel nas opções" "ACO25a ACO25b" prova248
+provar_sem 249 "sem o lote e o alcance nos portais e serviços das opções" "ACO26a ACO26b ACO27" prova249

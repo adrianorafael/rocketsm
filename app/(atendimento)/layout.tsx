@@ -7,21 +7,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { MolduraDoAtendimento } from '@/components/atendimento/moldura';
 import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
-import { resumoDoAtendimento, sessaoDoAtendimento } from './_sessao';
+import { ContagemDoGrupo } from './_contagem';
+import { sessaoDoAtendimento } from './_sessao';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
-
-async function ContagemDoGrupo() {
-  const resumo = await resumoDoAtendimento();
-  if (!resumo || resumo.do_meu_grupo === 0) return null;
-  const n = resumo.do_meu_grupo > 1000 ? '1000+' : String(resumo.do_meu_grupo);
-  return (
-    <span className="contagem">
-      {n}
-      <span className="visualmente-oculto"> registros do meu grupo</span>
-    </span>
-  );
-}
 
 export default async function LayoutDoAtendimento({ children }: { children: ReactNode }) {
   const { sessao, nomePessoa } = await sessaoDoAtendimento();
