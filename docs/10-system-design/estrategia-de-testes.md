@@ -297,7 +297,9 @@ Aprovado pelo Product Owner depois da 0.25.0: a regressão do banco já passava 
 
 **Regressão em paralelo.** Cada prova é um processo com o próprio Postgres e a própria pasta (`PARALELO`, padrão min(4, núcleos/2)). A verificação de desempenho ATD10a compara tempos e pode oscilar com a máquina carregada.
 
-**Cobertura por camada** (`vitest.config.ts`, `npm run test:cobertura`): 100% em `lib/dominio/**` e em `lib/seguranca/**`, `lib/sessao.ts`, `lib/cifragem.ts`, `lib/env.ts` e `lib/rotas.ts`; no resto de `lib/`, `app/`, `components/`, `scripts/` e `proxy.ts`, o piso é o valor medido na adoção, arredondado para baixo (58% de linhas, 47% de ramos, 56% de funções), e o piso do conjunto pega pasta nova. A interface segue coberta pelo e2e. Estes pisos substituem, na prática de hoje, as metas de linha de SD-194, que ficam como mínimo do release.
+**Tempos medidos** (4 núcleos, máquina livre, 2026-12-22, 186 provas e 2857 verificações): ensaio do banco 44 s; `teste:entrega` 75 s; e2e de uma área (aprovações) 32 s; e2e completo 11 min (664 s); regressão completa com 4 processos 34 min (2042 s); ponto de controle 45 min. Antes, a regressão em série levava cerca de 2 h 40 min (estimativa: 8 provas em 406 s; com a máquina nova, as mesmas 8 saem em 383 s com um processo, 187 s com dois e 90 s com quatro).
+
+**Cobertura por camada** (`vitest.config.ts`, `npm run test:cobertura`): 100% em `lib/dominio/**` e em `lib/seguranca/**`, `lib/sessao.ts`, `lib/cifragem.ts`, `lib/env.ts` e `lib/rotas.ts`; no resto de `lib/`, `app/`, `components/`, `scripts/` e `proxy.ts`, o piso é o valor medido na adoção, arredondado para baixo (58% de linhas, 47% de ramos, 56% de funções, 57% de instruções), e o piso do conjunto pega pasta nova. A interface segue coberta pelo e2e. Estes pisos substituem, na prática de hoje, as metas de linha de SD-194, que ficam como mínimo do release.
 
 ## 17. Itens a verificar
 
