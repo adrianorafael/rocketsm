@@ -368,7 +368,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       assumir: (tarefaId: number, idCorrelacao: string) => atendimento.assumir(cliente, tarefaId, idCorrelacao),
       classificar: (c: atendimento.Classificacao, idCorrelacao: string) => atendimento.classificar(cliente, c, idCorrelacao),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
-      lerReferenciasDoIncidente: () => atendimento.lerReferenciasDoIncidente(cliente),
+      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
+      // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.
+      lerRitm: (numero: string) => atendimento.lerRitm(cliente, numero),
+      lerPreviaDoCancelamento: (numero: string) => atendimento.lerPreviaDoCancelamento(cliente, numero),
+      cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
       lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
       lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
     },

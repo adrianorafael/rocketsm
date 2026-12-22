@@ -80,7 +80,7 @@ export function EditorDeNota({ solicitante, emCopia }: { solicitante: string | n
           </button>
         ))}
       </div>
-      {!resposta ? <p id={`${id}-motivo`} className="ajuda">{A.respostaEmEncerrado}</p> : null}
+      {!resposta ? <p id={`${id}-motivo`} className="ajuda">{dados.termo === 'item' ? A.respostaEmItemEncerrado : A.respostaEmEncerrado}</p> : null}
       <div role="tabpanel" id={`${id}-painel`} aria-labelledby={`${id}-aba-${destino}`} className="flex flex-col gap-3">
         <p className="t-rotulo-p flex items-center gap-2">
           <Icone nome={destino === 'privada' ? 'lock' : 'users'} tamanho={16} />

@@ -13,7 +13,7 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   /** G0023-01. */
   categoriaSensivel: 'Esta categoria é sensível. Peça ao coordenador do grupo para reclassificar.',
   /** G0023-03. */
-  assumirForaDoGrupo: (grupo: string) => `Só quem é do grupo ${grupo} pode assumir este incidente. Nada mudou.`,
+  assumirForaDoGrupo: (grupo: string, termo = 'incidente') => `Só quem é do grupo ${grupo} pode assumir este ${termo}. Nada mudou.`,
   /** G0023-07. */
   assumirSemGrupo: 'Atribua um grupo antes de assumir.',
   /** RF-Q22. */
@@ -35,6 +35,12 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   fechadoComoDuplicado: 'Para fechar como duplicado, vincule o original (próxima versão).',
   /** RF-Q13. */
   foraDoGrupo: 'Você não faz parte deste grupo.',
+  /** Spec 0028, RF-RA26: o conjunto cancelável mudou desde que o diálogo abriu. */
+  pedidoMudou: 'Os itens deste pedido mudaram. Confira a lista e tente de novo. Nada mudou.',
+  /** Spec 0028, E2. */
+  tenteDeNovo: 'Outra pessoa estava gravando este pedido. Tente de novo.',
+  esperaSemPerguntaDoItem: 'O item está em espera. A pergunta ao solicitante não foi enviada; o texto continua abaixo para enviar de novo.',
+  respostaEmItemEncerrado: 'O item está encerrado: a resposta ao solicitante não está disponível.',
   /** RF-Q05. */
   emConstrucao: 'Esta página chega na próxima versão.',
   /** Divergência 11 (CT-Q17). */

@@ -25,6 +25,12 @@ import {
   type ResultadoComParcial,
 } from '@/lib/casos-de-uso/atendimento/gravacoes';
 import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
+import {
+  cancelarPedido as casoCancelarPedido,
+  naoConcluir as casoNaoConcluir,
+  previaDoPedido,
+  type Previa,
+} from '@/lib/casos-de-uso/atendimento/ritm';
 import { despacharAposCommit } from '@/lib/casos-de-uso/jobs/tique';
 import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
@@ -34,10 +40,12 @@ import { adicionarNota as casoNota } from '@/lib/casos-de-uso/registros/notas';
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAssumir,
+  EsquemaCancelarPedido,
   EsquemaClassificar,
   EsquemaEspera,
   EsquemaLerMaisAtividade,
   EsquemaLerMaisDaFila,
+  EsquemaNaoConcluir,
   EsquemaNumero,
   EsquemaReabrir,
   EsquemaResolucao,
@@ -240,6 +248,51 @@ export async function novaTarefaNoConsole(_anterior: EstadoDoAtendimento | null,
 export async function notaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   return daSpec0004(formulario, EsquemaAdicionarNota, 'atendimento.nota_falhou',
     () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'), casoNota);
+}
+
+/** "Não concluído" do RITM (spec 0028, RF-RA16): o motivo é a resposta ao solicitante. */
+export async function naoConcluirNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaNaoConcluir.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.nao_concluir_falhou', async () => {
+    const r = await casoNaoConcluir(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r, `${e.data.numero} não foi concluído.`);
+  });
+}
+
+export type LeituraDaPrevia = { ok: true; previa: Previa } | { ok: false; mensagem: string };
+
+/** O que o diálogo "Cancelar o pedido" mostra (spec 0028, TELA-130); leitura por POST. */
+export async function lerPreviaDoPedido(numero: string): Promise<LeituraDaPrevia> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const n = EsquemaNumero.safeParse({ numero });
+  if (!n.success) return { ok: false, mensagem: A.falhaDaLeitura };
+  try {
+    const r = await previaDoPedido(contextoDe(sessao), n.data.numero);
+    return r.ok ? { ok: true, previa: r.valor } : { ok: false, mensagem: r.erro.message };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.previa_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, mensagem: A.falhaDaLeitura };
+  }
+}
+
+/** Cancelar o pedido (spec 0028, TELA-130): tudo ou nada, com o conjunto que o diálogo mostrou. */
+export async function cancelarPedidoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaCancelarPedido.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.cancelamento_do_pedido_falhou', async () => {
+    const contexto = contextoDe(sessao);
+    const ritm = await sessao.dados.atendimento.lerRitm(e.data.numero);
+    const r = await casoCancelarPedido(contexto, e.data);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, ...(r.erro.codigo === 'conflito_de_versao' && { reler: true }) };
+    if (ritm) despacharDepois(ritm.id, sessao.idCorrelacao);
+    const n = r.valor.cancelados.length;
+    return { ok: true, mensagem: `${n === 1 ? 'Item cancelado' : 'Itens cancelados'}: ${r.valor.cancelados.join(', ')}.` };
+  });
 }
 
 export type MaisDaFila = { ok: true; pagina: PaginaApresentada } | { ok: false; mensagem: string };

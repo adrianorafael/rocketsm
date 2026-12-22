@@ -18,6 +18,9 @@ import type { ContextoDoAtendimento } from './fila';
 
 const naoEncontrado = () => falha(new ErroDeDominio('nao_encontrado', R.naoEncontrado));
 
+/** O console escreve "item" no lugar de "incidente" para o RITM (spec 0028). */
+const ehItem = (numero: string) => numero.startsWith('RITM');
+
 /**
  * Troca a recusa por versão pela faixa com o autor e a hora (RF-Q23,
  * G0023-08), relendo o registro. As outras recusas passam como vieram.
@@ -42,7 +45,7 @@ export async function assumir(contexto: ContextoDoAtendimento, tarefaId: number,
   const r = await contexto.dados.atendimento.assumir(tarefaId, contexto.idCorrelacao);
   if (!r.ok) {
     if (r.erro.codigo === 'sem_permissao' && lido.pode_ler_interno && lido.grupo_nome) {
-      return falha(new ErroDeDominio('sem_permissao', A.assumirForaDoGrupo(lido.grupo_nome)));
+      return falha(new ErroDeDominio('sem_permissao', A.assumirForaDoGrupo(lido.grupo_nome, ehItem(numero) ? 'item' : 'incidente')));
     }
     return r;
   }
@@ -136,7 +139,7 @@ export async function colocarEmEspera(contexto: ContextoDoAtendimento, e: Entrad
   if (pergunta.ok) return { ok: true, gravacao: espera.valor };
   return {
     ok: false,
-    erro: new ErroDeDominio(pergunta.erro.codigo, A.esperaSemPergunta),
+    erro: new ErroDeDominio(pergunta.erro.codigo, ehItem(e.numero) ? A.esperaSemPerguntaDoItem : A.esperaSemPergunta),
     parcial: { gravado: 'espera', versao: espera.valor.versao ?? null, faltou: pergunta.erro.message, ...(falhaDoBanco && { falhaDoBanco }) },
   };
 }

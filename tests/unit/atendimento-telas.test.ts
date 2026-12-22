@@ -63,7 +63,8 @@ describe('CT-Q07 guarda das páginas do console', () => {
     expect(exportadas.map((m) => m[1]).sort()).toEqual([
       'assumir', 'atribuirNoConsole', 'cancelarNoConsole', 'classificarRegistro', 'colocarEmEspera', 'lerMaisAtividade', 'lerMaisDaFila',
       'lerMembrosDoGrupo', 'moverNoConsole', 'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'resolverNoConsole',
-    ]);
+      'cancelarPedidoNoConsole', 'lerPreviaDoPedido', 'naoConcluirNoConsole',
+    ].sort());
     for (const m of exportadas) {
       const primeira = m[2] ?? '';
       // As da spec 0004 delegam a `daSpec0004`, que começa pela mesma guarda.
