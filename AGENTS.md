@@ -207,7 +207,7 @@ git config core.hooksPath .githooks
 npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
-NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal, de entrada e da administração contra um Supabase falso (specs 0015, 0018, 0019, 0021, 0023, 0025, 0026, 0028 e 0029)
+NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal, de entrada e da administração contra um Supabase falso (specs 0015, 0018, 0019, 0021, 0023, 0025, 0026, 0027, 0028 e 0029)
 npm run db:ensaio                # migrações + 3035 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # duzentas e quarenta e uma provas: cada ataque falha sem a correção que testa
 PARALELO=4 npm run db:ensaio:regressao                  # processos (padrão min(4, núcleos/2))
