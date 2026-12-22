@@ -126,6 +126,19 @@ const argumentos = (nome: string) => chamadasDe(cliente, `rpc:${nome}`)[0]?.[0] 
 const recusa = (r: { ok: boolean; erro?: { codigo: string; message: string } }) => (r.ok ? ['ok'] : [r.erro!.codigo, r.erro!.message]);
 const REG = { tarefaId: 7, versao: 3 };
 
+/** `ler_problema_do_atendimento` com um rascunho interno do próprio autor (spec 0027). */
+const telaDoProblema = () => ({
+  id: 7, numero: 'PRB0000007', estado: 'causa_identificada', versao: 3, pode_ler_interno: true, sensivel: false, pode_atender: true, coordena: true,
+  analise: { causa_raiz: 'c', metodo: null, contorno: 'reiniciar', solucao_definitiva: null, justificativa_sem_mudanca: null, artigo_id: null },
+  causa_identificada: null, incidentes: [], incidentes_ocultos: 0, mudancas_causadoras: [], mudancas_que_resolvem: [], tarefas: [],
+  artigos: [{
+    id: 3, numero: 'KB0000003', titulo: 'Erro conhecido: lentidão', estado: 'rascunho', versao: 1, visibilidade: 'interno', categoria_id: 4,
+    servico_id: null, resumo: null, palavras_chave: [], corpo: 'Texto', sintomas: null, causa: null, contorno: null, proprio: true,
+    pode_editar: true, pode_publicar: true,
+  }],
+  tem_rascunho_oculto: false, categorias: [],
+});
+
 describe('acesso a dados (CT-P16)', () => {
   test('contexto do PRB e da CHG convertidos; nulo e erro viram null; formato errado lança', async () => {
     let c = contexto({ contexto_de_problema: ok(prbJson()), contexto_de_mudanca: ok(chgJson({ congelamento: { nome: 'Fim de ano', inicio: em(0), fim: em(9) } })) });
@@ -141,7 +154,8 @@ describe('acesso a dados (CT-P16)', () => {
   });
 
   test('SQLSTATE vira código e mensagem do domínio; desconhecido e exceção lançam', async () => {
-    let c = contexto({ registrar_problema: erroDb('23514') });
+    // A causa do 23514 é lida da mensagem do banco, que não sai no retorno (spec 0027).
+    let c = contexto({ registrar_problema: { data: null, error: { code: '23514', message: 'o incidente já está vinculado a um problema' } } });
     const novo = { titulo: null, descricao: null, impacto: 'alto', urgencia: 'alta', grupoId: 1, servicoId: null, categoriaId: null, sistemasAfetados: null, responsavelId: null, incidentes: [1] };
     expect(recusa(await c.dados.problemas.registrarProblema(novo, CORRELACAO))).toEqual(['regra_violada', MP.incidenteJaVinculado]);
     c = contexto({ vincular_erro_conhecido: erroDb('22023') });
@@ -230,12 +244,12 @@ describe('casos de uso do problema (CT-P17)', () => {
   test('resolver: guarda com a solução que veio, RPC devolve resolvidos e pendentes (RF-P07)', async () => {
     const em = acao({ estado: 'causa_identificada' });
     let c = contexto({ contexto_de_acao: ok(em), contexto_de_problema: ok(prbJson({ solucao_definitiva_tamanho: 0, mudanca_resolveu: false })) });
-    const e = { ...REG, solucao: 'x'.repeat(30), justificativaSemMudanca: null, texto: null };
+    const e = { ...REG, solucao: 'x'.repeat(30), justificativaSemMudanca: null, texto: null, incidentes: [] };
     expect(recusa(await m.prb.resolverProblema(c, e))).toEqual(['regra_violada', MP.semEvidencia]);
     const resposta = { id: 7, estado: 'resolvido', versao: 4, resolvidos: [11], pendentes: [{ id: 12, motivo: 'sem_permissao' }] };
     c = contexto({ contexto_de_acao: ok(em), contexto_de_problema: ok(prbJson()), resolver_problema: ok(resposta) });
     expect(await m.prb.resolverProblema(c, e)).toEqual({ ok: true, valor: resposta });
-    expect(argumentos('resolver_problema')).toMatchObject({ p_incidentes: null, p_solucao: 'x'.repeat(30) });
+    expect(argumentos('resolver_problema')).toMatchObject({ p_incidentes: [], p_solucao: 'x'.repeat(30) });
     c = contexto({ contexto_de_acao: ok(em), contexto_de_problema: ok(prbJson()), resolver_problema: erroDb('23514') });
     expect(recusa(await m.prb.resolverProblema(c, { ...e, incidentes: [11] }))).toEqual(['regra_violada', MP.regraViolada]);
     expect(recusa(await m.prb.resolverProblema(contexto(), e))).toEqual(['nao_encontrado', MR.naoEncontrado]);
@@ -397,7 +411,7 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
       contexto_de_acao: ok(acao({ estado: 'causa_identificada' })), contexto_de_problema: ok(prbJson()),
       resolver_problema: ok({ id: 7, estado: 'resolvido', versao: 4, resolvidos: [11, 13], pendentes: [] }),
     });
-    expect((await m.acoesPrb.resolverProblema(null, formulario({ tarefaId: '7', versao: '3' }))).ok).toBe(true);
+    expect((await m.acoesPrb.resolverProblema(null, formulario({ tarefaId: '7', versao: '3', incidentes: '' }))).ok).toBe(true);
     await posCommit.tarefas[0]!();
     expect(posCommit.despachados).toEqual([7, 11, 13]);
   });
@@ -421,7 +435,7 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
       [m.acoesPrb.registrarAnalise, { ...reg, causaRaiz: 'x'.repeat(30) }, prb],
       [m.acoesPrb.vincularErroConhecido, { ...reg, artigoId: '3' }, prb],
       [m.acoesPrb.avancarProblema, { ...reg, para: 'erro_conhecido' }, { ...prb, contexto_de_acao: ok(acao({ estado: 'causa_identificada', coordena: true })) }],
-      [m.acoesPrb.resolverProblema, { ...reg, solucao: 'x'.repeat(30) }, { ...prb, resolver_problema: ok({ id: 7, resolvidos: [], pendentes: [] }) }],
+      [m.acoesPrb.resolverProblema, { ...reg, solucao: 'x'.repeat(30), incidentes: '' }, { ...prb, resolver_problema: ok({ id: 7, resolvidos: [], pendentes: [] }) }],
       [m.acoesPrb.fecharProblema, { ...reg, justificativa: 'Confirmado pelos usuários' }, { contexto_de_acao: ok(acao({ estado: 'resolvido', coordena: true })), contexto_de_problema: ok(prbJson()) }],
       [m.acoesChg.registrarMudanca, { variante: 'normal', titulo: 'Trocar certificado', grupoId: '1' }, {}],
       [m.acoesChg.salvarMudanca, { ...reg, planoTeste: 'Teste' }, { ...chg, salvar_mudanca: ok({ id: 7, conflitos: [] }) }],
@@ -443,12 +457,33 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
         get contexto_de_acao() { pontas += 1; return ok(chgAcao({ id: pontas % 2 === 1 ? 7 : 9, tipo: pontas % 2 === 1 ? 'mudanca' : 'incidente', gestor_de_mudancas: true })); },
         ler_registro_do_atendimento: ok({ pode_ler_interno: false, id: 9, numero: 'INC0000009', tipo: 'incidente', titulo: 'Falha', estado: 'novo', eh_solicitante: false }),
       }],
+      [m.acoesPrb.registrarProblemaNaTela, { titulo: 'Lentidão no ERP', impacto: 'medio', urgencia: 'alta', grupoId: '1' }, {}],
+      [m.acoesPrb.vincularNoProblema, { tarefaId: '7', numeroDoVinculo: 'CHG0000009', papel: 'causadora' }, {
+        get contexto_de_acao() {
+          pontas += 1;
+          return ok(chgAcao({ id: pontas % 2 === 1 ? 7 : 9, tipo: pontas % 2 === 1 ? 'problema' : 'mudanca', estado: 'em_implementacao', gestor_de_mudancas: true }));
+        },
+        ler_registro_do_atendimento: ok({ pode_ler_interno: false, id: 9, numero: 'CHG0000009', tipo: 'mudanca', titulo: 'Troca', estado: 'em_implementacao', eh_solicitante: false }),
+      }],
+      [m.acoesPrb.completarErroConhecido, { numero: 'PRB0000007', artigoId: '3', artigoVersao: '1', categoriaId: '4' }, {
+        ler_problema_do_atendimento: ok(telaDoProblema()), salvar_artigo: ok({ id: 3, versao: 2, proxima_versao: null }),
+      }],
+      [m.acoesPrb.publicarErroConhecido, { numero: 'PRB0000007', artigoId: '3', artigoVersao: '1', ...reg }, {
+        ...prb, contexto_de_acao: ok(acao({ estado: 'causa_identificada', coordena: true })), ler_problema_do_atendimento: ok(telaDoProblema()),
+        publicar_artigo: ok({ id: 3, numero: 'KB0000003', slug: 'x', versao: 2, versao_publicada: 1 }), vincular_erro_conhecido: ok({ id: 7, versao: 3 }),
+        mudar_estado_registro: ok({ id: 7, estado: 'erro_conhecido', versao: 4 }),
+      }],
+      [m.acoesChg.alterarCongelamento, { id: '1', versao: '1', nome: 'Fim de ano', inicio: em(0), fim: em(9), motivo: 'Fechamento' }, { alterar_congelamento: ok({ id: 1, versao: 2 }) }],
+      [m.acoesChg.removerCongelamento, { id: '1', versao: '1' }, { remover_congelamento: ok({ id: 1 }) }],
+      [m.acoesChg.salvarModeloConferido, { nome: 'Certificado', planoImplementacao: 'a', planoTeste: 'b', planoReversao: 'c', tempoReversaoMinutos: '30', janelaMaximaMinutos: '120' }, {
+        salvar_modelo_conferido: ok({ id: 3, atualizado_em: '2026-12-20 10:00:00.123456+00' }),
+      }],
     ];
     for (const [acaoDoServidor, campos, respostas] of casos) {
       como(['agente', 'coordenador', 'gestor_de_mudancas'], respostas);
       expect([acaoDoServidor.name, (await acaoDoServidor(null, formulario(campos))).ok]).toEqual([acaoDoServidor.name, true]);
     }
-    // conferirJanela (spec 0026) recebe um objeto, não o FormData: provada em tests/unit/mudancas-atendimento.test.ts.
-    expect(casos).toHaveLength(Object.keys(m.acoesPrb).length + Object.keys(m.acoesChg).length - 1);
+    // conferirJanela (spec 0026) e prepararProblema (spec 0027) recebem objeto, não o FormData.
+    expect(casos).toHaveLength(Object.keys(m.acoesPrb).length + Object.keys(m.acoesChg).length - 2);
   });
 });

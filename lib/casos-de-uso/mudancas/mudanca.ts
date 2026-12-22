@@ -13,7 +13,7 @@ import type { Calendario, MudancaEmConflito, MudancaSalva } from '@/lib/dados/mu
 import type { Gravacao } from '@/lib/dados/registros';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import {
-  camposDaMudanca, type EntradaAvancarMudanca, type EntradaCalendario, type EntradaCriarCongelamento, type EntradaElevarRisco,
+  camposDaMudanca, type EntradaAvancarMudanca, type EntradaCalendario, type EntradaAlterarCongelamento, EntradaCriarCongelamento, EntradaRemoverCongelamento, EntradaSalvarModeloConferido, type EntradaElevarRisco,
   type EntradaExcecaoCongelamento, type EntradaRegistrarMudanca, type EntradaRegistroDeMudanca, type EntradaReprogramarMudanca,
   type EntradaResultadoMudanca, type EntradaReverterMudanca, type EntradaRevisaoPosImplementacao, type EntradaSalvarMudanca,
   type EntradaSalvarModelo, type EntradaSituacaoModelo,
@@ -154,13 +154,37 @@ export function criarCongelamento(contexto: ContextoRegistros, e: EntradaCriarCo
 
 /** Cria ou altera o modelo de mudança padrão (RF-P23); nasce inativo. */
 export function salvarModelo(contexto: ContextoRegistros, e: EntradaSalvarModelo): Promise<Resultado<Gravacao>> {
-  const dados = {
+  return contexto.dados.mudancas.salvarModelo(e.id, dadosDoModelo(e), tarefasDoModelo(e));
+}
+
+function dadosDoModelo(e: EntradaSalvarModelo) {
+  return {
     nome: e.nome, descricao: e.descricao, servico_id: e.servicoId, grupo_id: e.grupoId, plano_implementacao: e.planoImplementacao,
     plano_teste: e.planoTeste, plano_reversao: e.planoReversao, tempo_reversao_minutos: e.tempoReversaoMinutos,
     janela_maxima_minutos: e.janelaMaximaMinutos,
   };
-  const tarefas = e.tarefas?.map((t) => ({ titulo: t.titulo, fase: t.fase, grupo_id: t.grupoId })) ?? null;
-  return contexto.dados.mudancas.salvarModelo(e.id, dados, tarefas);
+}
+
+function tarefasDoModelo(e: EntradaSalvarModelo) {
+  return e.tarefas?.map((t) => ({ titulo: t.titulo, fase: t.fase, grupo_id: t.grupoId })) ?? null;
+}
+
+/** Altera o congelamento, conferindo a versão (spec 0027, RF-PB26). */
+export function alterarCongelamento(contexto: ContextoRegistros, e: EntradaAlterarCongelamento): Promise<Resultado<Gravacao>> {
+  return contexto.dados.mudancas.alterarCongelamento(e.id, e.versao, e);
+}
+
+/** Remove o congelamento que ainda não encerrou (RF-PB26). */
+export function removerCongelamento(contexto: ContextoRegistros, e: EntradaRemoverCongelamento): Promise<Resultado<Gravacao>> {
+  return contexto.dados.mudancas.removerCongelamento(e.id, e.versao);
+}
+
+/** Cria ou altera o modelo e a situação numa gravação conferida (RF-PB25). */
+export function salvarModeloConferido(contexto: ContextoRegistros, e: EntradaSalvarModeloConferido): Promise<Resultado<Gravacao>> {
+  return contexto.dados.mudancas.salvarModeloConferido({
+    id: e.id, atualizadoEm: e.atualizadoEm, dados: dadosDoModelo(e), tarefas: tarefasDoModelo(e),
+    situacao: e.situacao, justificativa: e.justificativa,
+  });
 }
 
 /** Ativa (a pré-aprovação), suspende ou inativa o modelo (RF-P23). */

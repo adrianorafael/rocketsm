@@ -19,6 +19,8 @@ import {
   criarCongelamento as casoCongelamento, definirSituacaoModelo as casoSituacao, elevarRisco as casoElevar,
   registrarMudanca as casoRegistrar, registrarResultado as casoResultado, registrarRevisao as casoRevisao,
   reprogramarMudanca as casoReprogramar, reverterMudanca as casoReverter, salvarModelo as casoModelo, salvarMudanca as casoSalvar,
+  alterarCongelamento as casoAlterarCongelamento, removerCongelamento as casoRemoverCongelamento,
+  salvarModeloConferido as casoModeloConferido,
 } from '@/lib/casos-de-uso/mudancas/mudanca';
 import { vincular as casoVincular } from '@/lib/casos-de-uso/registros/vinculos';
 import { numeroCanonico, rotaDoNumero } from '@/lib/dominio/atendimento/numero';
@@ -31,6 +33,7 @@ import {
   EsquemaAvancarMudanca, EsquemaConferirJanela, EsquemaCriarCongelamento, EsquemaRegistrarMudancaCompleta, EsquemaElevarRisco, EsquemaExcecaoCongelamento, EsquemaRegistrarMudanca,
   EsquemaRegistroDeMudanca, EsquemaReprogramarMudanca, EsquemaResultadoMudanca, EsquemaReverterMudanca,
   EsquemaRevisaoPosImplementacao, EsquemaSalvarModelo, EsquemaSalvarMudanca, EsquemaSituacaoModelo,
+  EsquemaAlterarCongelamento, EsquemaRemoverCongelamento, EsquemaSalvarModeloConferido,
 } from '@/lib/dominio/mudancas/entradas';
 import {
   ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro,
@@ -103,6 +106,21 @@ export async function registrarRevisaoPosImplementacao(_anterior: Estado | null,
 /** Cadastrar congelamento (RF-139). */
 export async function criarCongelamento(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
   return executarAcao(await exigirPapel(CONGELAMENTO), EsquemaCriarCongelamento, formulario, casoCongelamento, 'mudancas.congelamento_falhou', false);
+}
+
+/** Alterar o congelamento (spec 0027, RF-PB26). */
+export async function alterarCongelamento(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(await exigirPapel(CONGELAMENTO), EsquemaAlterarCongelamento, formulario, casoAlterarCongelamento, 'mudancas.congelamento_falhou', false);
+}
+
+/** Remover o congelamento (RF-PB26). */
+export async function removerCongelamento(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(await exigirPapel(CONGELAMENTO), EsquemaRemoverCongelamento, formulario, casoRemoverCongelamento, 'mudancas.congelamento_falhou', false);
+}
+
+/** Criar ou editar o modelo pela TELA-129, com a conferência de concorrência (RF-PB25). */
+export async function salvarModeloConferido(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(await exigirPapel(GESTOR), EsquemaSalvarModeloConferido, formulario, casoModeloConferido, 'mudancas.modelo_falhou', false);
 }
 
 /** Criar ou alterar o modelo de mudança padrão (RF-132). */

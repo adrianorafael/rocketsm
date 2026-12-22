@@ -7,7 +7,7 @@
 import 'server-only';
 import { z } from 'zod';
 import type { Resultado } from '@/lib/dominio/erros';
-import { sucesso } from '@/lib/dominio/erros';
+import { ErroDeDominio, falha, sucesso } from '@/lib/dominio/erros';
 import type { ContextoDeProblema } from '@/lib/dominio/problemas/guardas';
 import { MOTIVOS_PENDENTES, type MotivoPendente } from '@/lib/dominio/problemas/guardas';
 import { MENSAGENS_DE_PROBLEMA as M } from '@/lib/dominio/problemas/mensagens';
@@ -57,13 +57,112 @@ export type NovoProblema = {
   categoriaId: number | null; sistemasAfetados: string | null; responsavelId: string | null; incidentes: number[] | null;
 };
 
+/**
+ * A causa do 23514 do registro, lida da mensagem do banco SÓ para escolher a
+ * do domínio (RF-PB08): incidente já vinculado, demonstração com real, ou a
+ * regra genérica. A mensagem do banco nunca sai daqui.
+ */
+function causaDaRegra(mensagem: unknown): string {
+  const texto = typeof mensagem === 'string' ? mensagem : '';
+  if (texto.includes('vinculado a um problema')) return M.incidenteJaVinculado;
+  if (texto.includes('demonstração')) return M.misturaDeDemonstracao;
+  return M.regraViolada;
+}
+
 /** Registra o PRB, proativo ou a partir de incidentes (`public.registrar_problema`). */
 export async function registrarProblema(cliente: ClienteProblemas, p: NovoProblema, idCorrelacao: string): Promise<Resultado<Gravacao>> {
-  return comoGravacao(await chamarRpc(cliente, 'registrar_problema', {
+  let mensagemDoBanco: unknown;
+  const observado: ClienteProblemas = {
+    rpc: async (nome, argumentos) => {
+      const r = await cliente.rpc(nome, argumentos);
+      mensagemDoBanco = (r.error as { message?: unknown } | null | undefined)?.message;
+      return r;
+    },
+  };
+  const r = await chamarRpc(observado, 'registrar_problema', {
     p_titulo: p.titulo, p_descricao: p.descricao, p_impacto: p.impacto, p_urgencia: p.urgencia, p_grupo_id: p.grupoId,
     p_servico_id: p.servicoId, p_categoria_id: p.categoriaId, p_sistemas_afetados: p.sistemasAfetados,
     p_responsavel_id: p.responsavelId, p_incidentes: p.incidentes, p_id_correlacao: idCorrelacao,
-  }, PADRAO, { '23514': { codigo: 'regra_violada', mensagem: M.incidenteJaVinculado } }));
+  }, PADRAO);
+  if (!r.ok && r.erro.codigo === 'regra_violada') {
+    return falha(new ErroDeDominio('regra_violada', causaDaRegra(mensagemDoBanco)));
+  }
+  // Só com incidente o título pode faltar aqui: o primeiro é restrito e não é copiado (RF-PB06).
+  if (!r.ok && r.erro.codigo === 'entrada_invalida' && String(mensagemDoBanco).includes('título obrigatório')) {
+    return falha(new ErroDeDominio('entrada_invalida', M.tituloDoRestrito));
+  }
+  return comoGravacao(r);
+}
+
+// ---------------------------------------------------------------------
+// Leituras das telas (spec 0027, RF-PB27, RF-PB28)
+// ---------------------------------------------------------------------
+
+const Texto = z.string().nullable();
+const Vinculada = z.strictObject({ id: z.number().int(), numero: z.string(), titulo: z.string(), estado: z.string(), resultado: Texto });
+
+const Artigo = z.strictObject({
+  id: z.number().int(), numero: z.string(), titulo: z.string(), estado: z.string(), versao: z.number().int(), visibilidade: z.string(),
+  categoria_id: z.number().int().nullable(), servico_id: z.number().int().nullable(), resumo: Texto, palavras_chave: z.array(z.string()),
+  corpo: z.string(), sintomas: Texto, causa: Texto, contorno: Texto, proprio: z.boolean(), pode_editar: z.boolean(), pode_publicar: z.boolean(),
+});
+export type ArtigoDoProblema = z.infer<typeof Artigo>;
+
+const Identificacao = {
+  id: z.number().int(), numero: z.string(), estado: z.string(), versao: z.number().int(),
+};
+
+const SemInterno = z.strictObject({ ...Identificacao, pode_ler_interno: z.literal(false) });
+const Completo = z.strictObject({
+  ...Identificacao,
+  pode_ler_interno: z.literal(true),
+  sensivel: z.boolean(),
+  pode_atender: z.boolean(),
+  coordena: z.boolean(),
+  analise: z.strictObject({
+    causa_raiz: Texto, metodo: Texto, contorno: Texto, solucao_definitiva: Texto, justificativa_sem_mudanca: Texto,
+    artigo_id: z.number().int().nullable(),
+  }),
+  causa_identificada: z.strictObject({ em: z.string(), por: Texto }).nullable(),
+  incidentes: z.array(z.strictObject({
+    id: z.number().int(), numero: z.string(), titulo: z.string(), estado: z.string(), aberto_por: Texto, aberto_em: z.string(),
+  })),
+  incidentes_ocultos: z.number().int().nonnegative(),
+  mudancas_causadoras: z.array(Vinculada),
+  mudancas_que_resolvem: z.array(Vinculada),
+  tarefas: z.array(z.strictObject({
+    id: z.number().int(), numero: z.string(), titulo: z.string(), estado: z.string(), grupo: Texto, responsavel: Texto,
+  })),
+  artigos: z.array(Artigo),
+  tem_rascunho_oculto: z.boolean(),
+  categorias: z.array(z.strictObject({ id: z.number().int(), nome: z.string() })),
+});
+const Leitura = z.discriminatedUnion('pode_ler_interno', [SemInterno, Completo]).nullable();
+export type ProblemaDoAtendimento = z.infer<typeof Completo>;
+export type LeituraDoProblema = z.infer<typeof Leitura>;
+
+/** A TELA-107 (`public.ler_problema_do_atendimento`). Nulo: inexistente ou invisível (404). */
+export async function lerDoAtendimento(cliente: ClienteProblemas, numero: string): Promise<LeituraDoProblema> {
+  const r = await chamarRpc(cliente, 'ler_problema_do_atendimento', { p_numero: numero }, PADRAO);
+  return r.ok ? formato(Leitura, r.valor) : null;
+}
+
+const Preparacao = z.strictObject({
+  itens: z.array(z.strictObject({
+    numero: z.string(), id: z.number().int().nullable(), encontrado: z.boolean(), estado: Texto,
+    ja_tem_problema: z.boolean(), pode_vincular: z.boolean(), sensivel: z.boolean(),
+  })),
+  copia: z.strictObject({
+    titulo: Texto, descricao: Texto, servico_id: z.number().int().nullable(), impacto: Texto, urgencia: Texto,
+    grupo_id: z.number().int().nullable(),
+  }).nullable(),
+});
+export type PreparacaoDeProblema = z.infer<typeof Preparacao>;
+
+/** A prévia dos incidentes de onde o problema nasce (`public.preparar_problema`). */
+export async function preparar(cliente: ClienteProblemas, numeros: readonly string[]): Promise<Resultado<PreparacaoDeProblema>> {
+  const r = await chamarRpc(cliente, 'preparar_problema', { p_numeros: numeros }, PADRAO);
+  return r.ok ? sucesso(formato(Preparacao, r.valor)) : r;
 }
 
 export type Analise = {

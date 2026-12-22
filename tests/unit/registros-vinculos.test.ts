@@ -21,10 +21,14 @@ describe('vínculos (CT-N08)', () => {
     expect(mensagem(validarVinculo('relacionado', a, ponta('incidente', { loteDemoId: 'lote' })))).toBe(M.demonstracaoComReal);
   });
 
-  test('causado_por: INC para CHG ou PRB, nada mais', () => {
+  test('causado_por: INC para CHG ou PRB e PRB para CHG, nada mais (CT-PB03)', () => {
     expect(validarVinculo('causado_por', ponta('incidente'), ponta('mudanca')).ok).toBe(true);
     expect(validarVinculo('causado_por', ponta('incidente'), ponta('problema')).ok).toBe(true);
-    expect(mensagem(validarVinculo('causado_por', ponta('problema'), ponta('mudanca')))).toBe(M.causadoPor);
+    expect(validarVinculo('causado_por', ponta('problema'), ponta('mudanca')).ok).toBe(true);
+    expect(mensagem(validarVinculo('causado_por', ponta('mudanca'), ponta('problema')))).toBe(M.causadoPor);
+    expect(mensagem(validarVinculo('causado_por', ponta('problema'), ponta('problema')))).toBe(M.causadoPor);
+    expect(mensagem(validarVinculo('causado_por', ponta('problema'), ponta('incidente')))).toBe(M.causadoPor);
+    expect(mensagem(validarVinculo('causado_por', ponta('problema'), ponta('mudanca', { estado: 'rascunho' })))).toBe(M.mudancaNaoCausa);
     expect(mensagem(validarVinculo('causado_por', ponta('incidente'), ponta('incidente')))).toBe(M.causadoPor);
   });
 

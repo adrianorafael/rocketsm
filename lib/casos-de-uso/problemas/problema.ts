@@ -79,7 +79,7 @@ export async function resolverProblema(contexto: ContextoRegistros, e: EntradaRe
   if (!c.ok) return c;
   const decisao = await decidirAvanco(contexto, c.valor, 'resolvido', null, { solucao: e.solucao, justificativaSemMudanca: e.justificativaSemMudanca });
   if (!decisao.ok) return decisao;
-  return contexto.dados.problemas.resolverProblema({ ...e, incidentes: e.incidentes ?? null }, contexto.idCorrelacao);
+  return contexto.dados.problemas.resolverProblema(e, contexto.idCorrelacao);
 }
 
 /** Fecha o PRB resolvido, com justificativa antes dos 10 dias úteis (RF-P08). */
