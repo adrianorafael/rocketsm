@@ -386,7 +386,7 @@ Parte do banco e das camadas sem tela, medida na árvore já com o ramo principa
 | Regressão do banco | 156 provas (20 em linha e 136 por `provar_sem`), todas com o conjunto exato, inclusive as 30 novas (140 a 169). Rodadas em quatro processos sobre cópias do `qa/banco/provar-regressao.sh`, e não pelo script em série; as Provas 38, 64, 85 e 133 acusaram a mais só a ATD10a (medição de tempo da spec 0023) sob a carga paralela e passaram rodadas de novo sem os outros processos |
 | `npm run scan` e busca por travessão | limpos |
 | Forma das respostas | as cinco RPCs chamadas no banco do ensaio (três visões, conferência, calendário, histórico, registro completo) e o JSON real passado pelas funções de `lib/dados/mudancas.ts` passam nos esquemas Zod (sonda manual, fora da suíte) |
-| e2e | não rodado: a leva não tem tela; CT-MU10 a CT-MU18 ficam com as telas |
+| e2e (leva das telas) | CT-MU10 a CT-MU18 em `tests/e2e/mudancas.e2e.mjs`, em 1280, 360 e 320, claro e escuro (`E2E_SO_MUDANCAS=1`); CT-MU01, 03, 04, 08 e 09 em `tests/unit/mudancas-telas.test.ts` |
 
 ## 14. Questões decididas
 
@@ -611,6 +611,14 @@ Parte do banco e das camadas TypeScript, sem telas (as telas ficam para a leva s
 3. **Conjuntos das provas.** Os conjuntos reais (tabela "Provas depois da emenda") são maiores que os planejados onde uma mesma sabotagem alcança mais de uma verificação: a contagem de ocultos e o lote dos conflitos aparecem também na leitura, na conferência e no calendário (AMU02a, AMU03a, AMU04a e AMU04b); a AMU07k (nada gravado depois das recusas) cai junto com as recusas do registro completo (147, 148 e 166); a AMU05a (o solicitante sem papel de atendimento) cai com a guarda (143 e 162). Encolheram: a 158 não derruba a AMU03e nem a AMU12c (o `calendario_mudancas` de 20261209100000 já filtra por `privado.pode_ver_tarefa`, que barra o lote por `passa_trava_sensivel`: a cópia de 100300 acrescenta o risco nulo e o conflito falso sem o interno, provados pelas AMU12a e AMU12b) e a 162 não derruba a AMU15h (o histórico recusa também pelo `pode_ler_interno`, que quem não atende não tem). A guarda continua nas quatro leituras.
 4. **Delegado do conjunto de aprovação.** A política nova e `privado.aprova_a_mudanca` deixam o delegado ler a linha de `mudancas`, mas `ler_mudanca_do_atendimento` é `security invoker` e lê `tarefas` pela RLS: a linha da CHG só é visível ao participante `aprovador`, gravado na criação da aprovação para o titular, e o delegado recebe nulo (o 404 da tela). A decisão pela aba continua só do titular, e o delegado decide pela fila de aprovações (PEND-403).
 5. **Camadas TypeScript (RF-MU37).** `lib/dados/mudancas.ts` lê a linha de `mudancas` que a RPC devolve por `to_jsonb(m)` com um objeto que ignora coluna desconhecida (o resto da resposta é estrito): uma coluna nova da tabela, aditiva (R10), não derruba a tela. `55P03` e `25000` da conferência viram o código `limite_de_taxa` com a mensagem "Não foi possível conferir a janela agora. Tente de novo." (nenhum código de erro novo). A query string do calendário é lida por `lib/dominio/mudancas/calendario.ts`, módulo sem Zod (CT-MU07). CT-MU02, CT-MU05, CT-MU06 e CT-MU07 em `tests/unit/mudancas-atendimento.test.ts`; CT-MU01, CT-MU03, CT-MU04, CT-MU08 e CT-MU09 ficam com as telas.
+
+Parte das telas (TELA-117, TELA-108 e TELA-110).
+
+6. **Rota do detalhe.** A chave em `lib/rotas.ts` continua `mudanca` (`rota('mudanca', { numero })`), que já existia, em vez de `mudancas.detalhe` (RF-MU03 e CT-MU01).
+7. **"Registrar problema".** A tela de registrar problema (TELA-116) e a rota "em construção" dela não existem: no resultado `falha` ou `revertida` o diálogo orienta a registrar um problema e avisa que a tela chega depois, sem link (RF-MU28).
+8. **Vincular.** "Vincular incidente" e "Vincular problema" são um formulário só, com o tipo do vínculo e o número (RF-MU21).
+9. **Calendário.** O acesso do auditor (SD-055) não entra nesta leva: a guarda é a de quem atende.
+10. **ATD10a e ATD10b** (spec 0023) passaram a valer o menor tempo de três medições, por oscilarem sob carga.
 
 ## Premissas e pendências propostas
 

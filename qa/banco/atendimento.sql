@@ -597,19 +597,37 @@ insert into public.incidentes (id) select id from public.tarefas where titulo li
 commit;
 select teste.como(pg_temp.atd_id(1)::text, 'aal2');
 set role authenticated;
-select set_config('atd.t0', clock_timestamp()::text, false);
-select set_config('atd.cal', (select count(*) filter (where privado.pode_ler_interno(t.id))::text from public.tarefas t
-                               where t.grupo_atribuido_id = current_setting('atd.g_carga')::bigint), false);
-select set_config('atd.t1c', clock_timestamp()::text, false);
-select set_config('atd.carga', teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 50, null, '{}')::text, false);
-select set_config('atd.t1f', clock_timestamp()::text, false);
-select set_config('atd.carga_resumo', public.resumo_do_atendimento()::text, false);
-select set_config('atd.t2', clock_timestamp()::text, false);
+-- Três voltas intercaladas, e vale o menor tempo de cada medida: a carga de
+-- fora (outro ensaio, o e2e) só soma tempo, e uma fatia perdida numa única
+-- medição derrubava a ATD10a. Regra piorada encarece as três voltas.
+do $atd10$
+declare
+  t0 timestamptz; t1 timestamptz; t2 timestamptz; t3 timestamptz;
+  cal numeric; fila numeric; resumo numeric;
+begin
+  for volta in 1..3 loop
+    t0 := clock_timestamp();
+    perform set_config('atd.cal', (select count(*) filter (where privado.pode_ler_interno(t.id))::text from public.tarefas t
+                                    where t.grupo_atribuido_id = current_setting('atd.g_carga')::bigint), false);
+    t1 := clock_timestamp();
+    perform set_config('atd.carga', teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 50, null, '{}')::text, false);
+    t2 := clock_timestamp();
+    perform set_config('atd.carga_resumo', public.resumo_do_atendimento()::text, false);
+    t3 := clock_timestamp();
+    cal := least(cal, extract(epoch from t1 - t0));
+    fila := least(fila, extract(epoch from t2 - t1));
+    resumo := least(resumo, extract(epoch from t3 - t2));
+  end loop;
+  perform set_config('atd.tempo_cal', cal::text, false);
+  perform set_config('atd.tempo_fila', fila::text, false);
+  perform set_config('atd.tempo_resumo', resumo::text, false);
+end
+$atd10$;
 reset role;
 create temp table atd_tempos as
-  select extract(epoch from current_setting('atd.t1c')::timestamptz - current_setting('atd.t0')::timestamptz) as cal,
-         extract(epoch from current_setting('atd.t1f')::timestamptz - current_setting('atd.t1c')::timestamptz) as fila,
-         extract(epoch from current_setting('atd.t2')::timestamptz - current_setting('atd.t1f')::timestamptz) as resumo;
+  select current_setting('atd.tempo_cal')::numeric as cal,
+         current_setting('atd.tempo_fila')::numeric as fila,
+         current_setting('atd.tempo_resumo')::numeric as resumo;
 select teste.ok('ATD10a a fila com 200 registros custa até 5 passadas da conferência interna',
   (select fila <= greatest(5 * cal, 0.5) from atd_tempos)
   and current_setting('atd.cal') = '200'

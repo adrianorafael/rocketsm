@@ -14,7 +14,9 @@ tag do Git.
 
 ### Adicionado
 
-Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Esta leva traz o banco e as camadas TypeScript; as telas TELA-117, TELA-108 e TELA-110 ficam para a leva seguinte, sobre o console da spec 0023.
+Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
+
+- **Telas de mudança do atendimento**: **Registrar mudança** (`/mudancas/registrar-mudanca`: normal, padrão por modelo e emergencial, com o questionário de risco e a conferência da janela e dos conflitos enquanto se preenche), **a mudança** (`/mudancas/CHG...`: abas Detalhes, Tarefas, Atividade, Vínculos, Aprovações, SLA e Histórico, as ações que o servidor libera para cada pessoa, a decisão de aprovação pela aba e a visão reduzida do aprovador) e o **calendário** (`/mudancas/calendario`: semana e lista, filtros na URL, congelamentos e comparação de mudanças em conflito). A moldura ganhou a entrada "Mudanças".
 
 - **Leituras da CHG para o atendimento** (migração `20261228100000`): `public.ler_mudanca_do_atendimento` (invoker; visões `resumo`, `aprovador` e `completa`, com as CTASK por fase, as aprovações com `pode_decidir` e os conflitos visíveis mais a contagem dos ocultos), `conferir_janela_de_mudanca` (até 21 serviços e 72 horas, limite de 60 por minuto por pessoa no banco, `54000`), `calendario_de_mudancas_do_atendimento` (até 92 dias, filtros de lista fechada, `22023` fora dela; risco e conflito só para quem lê o interno; pares só entre CHG visíveis) e `ler_historico_de_mudanca` (trilha projetada: colunas de negócio por lista fechada, carga mascarada, sem `ip` nem `id_correlacao`, autor fora do lote nulo para o perfil isolado; exceção ao `auditoria_select`, PEND-413). As quatro com a guarda de sessão ativa, segundo fator e papel de atendimento. `privado.aprova_a_mudanca` (titular e delegado do conjunto, também depois da decisão).
 - **Registro numa transação só** (migração `20261228100100`): `public.registrar_mudanca_completa(p_dados, p_enviar, p_id_correlacao)` (invoker) encadeia o registro, os campos, os vínculos com o INC e o PRB pelo número e, na emergencial, o envio à aprovação; qualquer recusa desfaz tudo.
@@ -32,6 +34,7 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 - `npm run lint` e `npm run typecheck`: limpos. `npm test`: 103 arquivos, 2062 testes, 0 falha.
 - `npm run db:ensaio`: 2801 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
 - `npm run db:ensaio:regressao`: 156 provas, todas com o conjunto exato (novas: 140 a 169), rodadas em processos paralelos sobre cópias do `qa/banco/provar-regressao.sh`; a ATD10a, medição de tempo, oscilou sob a carga em quatro delas, que passaram rodadas de novo.
+- ATD10a e ATD10b menos sensíveis à carga da máquina: três medições intercaladas e vale o menor tempo de cada uma, com os mesmos limites (a carga só soma tempo; uma regra piorada encarece as três).
 
 ### Documentação
 
