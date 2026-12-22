@@ -6,7 +6,7 @@
 | **Status** | aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0023.md`), emendada (seção "Emenda do G1"); questões abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14) |
 | **Autor** | squad da Fase 5 (analista e arquiteto) |
 | **Data** | 2026-12-19 |
-| **Versão alvo** | 0.22.0 |
+| **Versão alvo** | 0.23.0 |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7, lucide-react (já no projeto). Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004). A Designer dá o parecer das divergências da seção 8 antes do portão |
@@ -294,7 +294,7 @@ Módulo novo `tests/e2e/atendimento-falso.mjs`, importado por `tests/e2e/supabas
 
 ## 12. Impacto na documentação e no release
 
-- Versão 0.22.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
+- Versão 0.23.0 no `package.json`, no `package-lock.json` e no CHANGELOG.
 - `README.md` (telas do console), `AGENTS.md` (armadilhas: a guarda do console antes de `params`, sem `loading.tsx` acima do 403 e do 404; as leituras `security invoker` e a lista fechada de ordenação; o "em risco" pela marca do tique; as linhas de forma fixa das Provas 101 a 106; o falso do atendimento; o prefixo `c2400000`), `docs/10-system-design/estrutura-do-repositorio.md` (SD-055: `/filas/minhas-tarefas`, `?responsavel=nenhum`, `/filas` redireciona; SD-061 resolvido na página; SD-028 na página), `qa/banco/README.md` (o arquivo novo, contagem do ensaio e das provas), `.env.example` (sem mudança).
 - `docs/00-controle` e `docs/11-design` não são editados por esta spec: as premissas P-349 a P-354 e as pendências propostas (seção "Premissas e pendências propostas") vão para o controle; a seção 2.1 do mapa de telas vai para a Designer.
 - O gerador de `docs/00-controle/matriz-de-rastreabilidade.md` lê a seção "Rastreabilidade com os requisitos de produto" das specs; esta spec traz a tabela com o título "Rastreabilidade proposta", que o gerador não lê, e a implementação renomeia a seção quando as coberturas forem medidas.
