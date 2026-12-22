@@ -473,7 +473,7 @@ A leitura do registro devolve `atualizado_em`, e a do último evento, o `criado_
 
 ## Desvios na implementação
 
-1. **Numeração das provas.** Valem 104 a 106 e 115 a 123 (tabela da seção 13), não os números da seção 6 e da emenda do G1: a ordem de sabotagem mudou de lugar para não colidir com a spec 0025.
+1. **Numeração das provas.** Valem 104 a 106 e 115 a 123 (tabela da seção 13), não os números da seção 6 e da emenda do G1: 101 a 103 já estavam em uso no ramo principal, e 107 a 114 são da spec 0025.
 2. **ATD10** mede 200 registros, não 1.000, e a asserção é relativa (a fila custa no máximo 5 passadas de `pode_ler_interno` nas mesmas linhas, e o resumo, 3), no lugar do teto de 2 s da G0023-17, para não depender da máquina. O custo por linha vem de conferências de `privado` que esta spec não muda; antes de publicar para grupos grandes é preciso medir num projeto e tratar o custo (a numerar pelo controle).
 3. **Diálogos abaixo de 768 px** (RF-Q21): são o mesmo diálogo centralizado da spec 0021, sem a folha inferior.
 4. **Integração com a spec 0025.** `Dialogo` passou a morar em `components/ui/`; os falsos do e2e das duas specs têm nomes em comum, roteados por registro e por pessoa em `tests/e2e/supabase-falso.mjs`.
@@ -502,7 +502,7 @@ P-349 a P-354 e PEND-365 a PEND-371 estão reservados para esta spec (decidido p
 
 ## Rastreabilidade com os requisitos de produto
 
-Coberturas planejadas na proposta e conferidas pelos casos `CT-Q` da implementação; o que está como "parcial" diz o que falta.
+Coberturas declaradas na proposta, não remedidas requisito a requisito na implementação; o que está como "parcial" diz o que falta.
 
 | Requisito local | RF de produto | Cobertura | Observação |
 | --- | --- | --- | --- |
