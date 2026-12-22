@@ -539,40 +539,40 @@ Fixtures (prefixo `c2600000`): Rafaela e Lara (agentes do grupo A), Bruno (agent
 
 ### Provas depois da emenda
 
-Cada prova espera exatamente as verificações da coluna (conferidas na implementação; mudança vai a "Desvios na implementação").
+Cada prova espera exatamente as verificações da coluna, conferidas na implementação (`qa/banco/provar-regressao.sh`); a coluna "Planejado" é a da emenda, e a diferença está em "Desvios na implementação", item 3.
 
-| Prova | Sabotagem | Espera falhar |
-| --- | --- | --- |
-| 140 | `ler_mudanca_do_atendimento` vira `security definer` | AMU01h |
-| 141 | a leitura sem o corte por `pode_ler_interno` | AMU01d |
-| 142 | a visão do aprovador sem a conferência da aprovação | AMU01d |
-| 143 | a linha da guarda some das quatro leituras | AMU01i AMU15a a AMU15h |
-| 144 | a conferência sem o filtro "quem vê" no detalhe | AMU02b |
-| 145 | a conferência sem a guarda de `p_mudanca_id` | AMU05b |
-| 146 | a conferência sem a condição de estado | AMU04c |
-| 147 | `exception when others then null` em volta do avanço do registro completo | AMU07c AMU07j |
-| 148 | o registro completo vira `security definer` | AMU07f |
-| 149 | o calendário novo sem o predicado "quem vê" do lote | AMU03b |
-| 150 | o calendário novo devolve o risco sem `pode_ler_interno` | AMU06a |
-| 151 | a contagem de ocultos vira zero | AMU02a AMU02b |
-| 152 | o histórico sem o `pode_ler_interno` | AMU09d |
-| 153 | `grant execute` de uma função nova a `anon` numa migração a mais | AMU10a |
-| 154 | a conferência sem o predicado "o que conflita" | AMU03a |
-| 155 | o histórico sem a máscara do autor fora do lote para o perfil isolado | AMU03h |
-| 156 | pares do calendário sem exigir as duas CHG visíveis | AMU02d |
-| 157 | remove a migração 20261228100200 | AMU11a AMU11b AMU11g |
-| 158 | remove a migração 20261228100300 | AMU03e AMU12a AMU12b AMU12c |
-| 159 | remove a migração 20261228100400 | AMU13a AMU13b |
-| 160 | tira a linha do limite da conferência | AMU14a |
-| 161 | tira `or not privado.mfa_satisfeito()` das quatro guardas | AMU15a a AMU15d |
-| 162 | tira `or not privado.eh_atendente()` das quatro guardas | AMU15e a AMU15h |
-| 163 | tira o ramo `privado.aprova_a_mudanca` da política | AMU11c AMU11d AMU11e |
-| 164 | `pode_decidir` sem a conferência do envolvido | AMU01g |
-| 165 | o histórico sem `privado.mascarar_carga_auditoria` | AMU09e |
-| 166 | o registro completo sem a lista fechada de chaves | AMU07g |
-| 167 | a cópia de `salvar_mudanca` sem o filtro dos ids | AMU02e |
-| 168 | a cópia de `contexto_de_mudanca` sem o filtro dos ids | AMU02f |
-| 169 | tira o ramo do administrador da política | AMU11h |
+| Prova | Sabotagem | Espera falhar | Planejado |
+| --- | --- | --- | --- |
+| 140 | `ler_mudanca_do_atendimento` vira `security definer` | AMU01h AMU02a | AMU01h |
+| 141 | a leitura sem o corte por `pode_ler_interno` | AMU01d AMU01e | AMU01d |
+| 142 | a visão do aprovador sem a conferência da aprovação | AMU01d | AMU01d |
+| 143 | a linha da guarda some das quatro leituras | AMU01i AMU05a AMU15a a AMU15g | AMU01i AMU15a a AMU15h |
+| 144 | a conferência sem o filtro "quem vê" no detalhe | AMU02b AMU03a | AMU02b |
+| 145 | a conferência sem a guarda de `p_mudanca_id` | AMU05b | AMU05b |
+| 146 | a conferência sem a condição de estado | AMU04a AMU04b AMU04c | AMU04c |
+| 147 | `exception when others then null` em volta do avanço do registro completo | AMU07c AMU07j AMU07k | AMU07c AMU07j |
+| 148 | o registro completo vira `security definer` | AMU07f AMU07k | AMU07f |
+| 149 | a conferência e o calendário novo mostram o congelamento ao perfil isolado (desvio 2) | AMU03c | AMU03b |
+| 150 | o calendário novo devolve o risco sem `pode_ler_interno` | AMU06a | AMU06a |
+| 151 | a contagem de ocultos vira zero | AMU02a AMU02b AMU03a AMU04a AMU04b | AMU02a AMU02b |
+| 152 | o histórico sem o `pode_ler_interno` | AMU09d | AMU09d |
+| 153 | `grant execute` de uma função nova a `anon` numa migração a mais | AMU10a | AMU10a |
+| 154 | a conferência sem o predicado "o que conflita" | AMU02b AMU03a AMU04a AMU04b | AMU03a |
+| 155 | o histórico sem a máscara do autor fora do lote para o perfil isolado | AMU03h | AMU03h |
+| 156 | pares do calendário sem exigir as duas CHG visíveis | AMU02d | AMU02d |
+| 157 | remove a migração 20261228100200 | AMU11a AMU11b AMU11d AMU11g | AMU11a AMU11b AMU11g |
+| 158 | remove a migração 20261228100300 | AMU12a AMU12b | AMU03e AMU12a AMU12b AMU12c |
+| 159 | remove a migração 20261228100400 | AMU02a AMU04a AMU04b AMU13a AMU13b | AMU13a AMU13b |
+| 160 | tira a linha do limite da conferência | AMU14a | AMU14a |
+| 161 | tira `or not privado.mfa_satisfeito()` das quatro guardas | AMU15a a AMU15d | AMU15a a AMU15d |
+| 162 | tira `or not privado.eh_atendente()` das quatro guardas | AMU05a AMU15e AMU15f AMU15g | AMU15e a AMU15h |
+| 163 | tira o ramo `privado.aprova_a_mudanca` da política | AMU01e AMU11c AMU11d AMU11e | AMU11c AMU11d AMU11e |
+| 164 | `pode_decidir` sem a conferência do envolvido | AMU01g | AMU01g |
+| 165 | o histórico sem `privado.mascarar_carga_auditoria` | AMU09e | AMU09e |
+| 166 | o registro completo sem a lista fechada de chaves | AMU07g AMU07k | AMU07g |
+| 167 | a cópia de `salvar_mudanca` sem o filtro dos ids | AMU02e | AMU02e |
+| 168 | a cópia de `contexto_de_mudanca` sem o filtro dos ids | AMU02f | AMU02f |
+| 169 | tira o ramo do administrador da política | AMU11h | AMU11h |
 
 ### Pendências do parecer
 
@@ -593,7 +593,13 @@ Cada prova espera exatamente as verificações da coluna (conferidas na implemen
 
 ## Desvios na implementação
 
-A preencher.
+Parte do banco e das camadas TypeScript, sem telas (as telas esperam a spec 0023 no branch base).
+
+1. **`privado.aprova_a_mudanca` mora na migração 20261228100000, não na 100200.** A leitura `ler_mudanca_do_atendimento` (100000) chama a função; com ela na 100200, a Prova 157 (que remove a 100200) derrubaria a leitura com erro de SQL em vez de mostrar o furo da política. A 100200 ficou só com as duas políticas. A função é `security definer`, executável por `authenticated` e entra na lista fechada da PRV12d (agora 50).
+2. **A Prova 149 mudou de alvo.** O filtro do lote do predicado "quem vê" (`not privado.perfil_demo_isolado() or lote_demo_id is not null`) repete o que `privado.pode_ver_tarefa` já aplica por `privado.passa_trava_sensivel` (20261205120500): tirar só a linha explícita não muda nenhum resultado, e a prova passaria no vazio. A linha continua nas funções (defesa em profundidade, pedida pelo C3), sem prova própria; a Prova 149 passou a tirar o filtro do congelamento para o perfil isolado na conferência e no calendário novo (`and not privado.perfil_demo_isolado()`, as duas linhas de forma `         and not privado.perfil_demo_isolado()), '[]'::jsonb),` e `           and not privado.perfil_demo_isolado()), '[]'::jsonb)));`), que nenhuma outra prova cobria, e espera a AMU03c.
+3. **Conjuntos das provas.** Os conjuntos reais (tabela "Provas depois da emenda") são maiores que os planejados onde uma mesma sabotagem alcança mais de uma verificação: a contagem de ocultos e o lote dos conflitos aparecem também na leitura, na conferência e no calendário (AMU02a, AMU03a, AMU04a e AMU04b); a AMU07k (nada gravado depois das recusas) cai junto com as recusas do registro completo (147, 148 e 166); a AMU05a (o solicitante sem papel de atendimento) cai com a guarda (143 e 162). Encolheram: a 158 não derruba a AMU03e nem a AMU12c (o `calendario_mudancas` de 20261209100000 já filtra por `privado.pode_ver_tarefa`, que barra o lote por `passa_trava_sensivel`: a cópia de 100300 acrescenta o risco nulo e o conflito falso sem o interno, provados pelas AMU12a e AMU12b) e a 162 não derruba a AMU15h (o histórico recusa também pelo `pode_ler_interno`, que quem não atende não tem). A guarda continua nas quatro leituras.
+4. **Delegado do conjunto de aprovação.** A política nova e `privado.aprova_a_mudanca` deixam o delegado ler a linha de `mudancas`, mas `ler_mudanca_do_atendimento` é `security invoker` e lê `tarefas` pela RLS: a linha da CHG só é visível ao participante `aprovador`, gravado na criação da aprovação para o titular, e o delegado recebe nulo (o 404 da tela). A decisão pela aba continua só do titular, e o delegado decide pela fila de aprovações (PEND-403).
+5. **Camadas TypeScript (RF-MU37).** `lib/dados/mudancas.ts` lê a linha de `mudancas` que a RPC devolve por `to_jsonb(m)` com um objeto que ignora coluna desconhecida (o resto da resposta é estrito): uma coluna nova da tabela, aditiva (R10), não derruba a tela. `55P03` e `25000` da conferência viram o código `limite_de_taxa` com a mensagem "Não foi possível conferir a janela agora. Tente de novo." (nenhum código de erro novo). A query string do calendário é lida por `lib/dominio/mudancas/calendario.ts`, módulo sem Zod (CT-MU07). CT-MU02, CT-MU05, CT-MU06 e CT-MU07 em `tests/unit/mudancas-atendimento.test.ts`; CT-MU01, CT-MU03, CT-MU04, CT-MU08 e CT-MU09 ficam com as telas.
 
 ## Premissas e pendências propostas
 

@@ -192,6 +192,14 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         mudancas.definirSituacaoModelo(cliente, id, situacao, justificativa),
       conflitos: (tarefaId: number) => mudancas.conflitos(cliente, tarefaId),
       calendario: (de: Date, ate: Date) => mudancas.calendario(cliente, de, ate),
+      // Spec 0026: as leituras e o registro completo das telas do atendimento.
+      lerDoAtendimento: (tarefaId: number) => mudancas.lerDoAtendimento(cliente, tarefaId),
+      conferirJanela: (p: mudancas.PedidoDeConferencia) => mudancas.conferirJanela(cliente, p),
+      calendarioDoAtendimento: (de: Date, ate: Date, filtros: Record<string, readonly (number | string)[]>) =>
+        mudancas.calendarioDoAtendimento(cliente, de, ate, filtros),
+      historico: (tarefaId: number, cursor: number | null) => mudancas.historico(cliente, tarefaId, cursor),
+      registrarCompleta: (dados: Record<string, unknown>, enviar: boolean, idCorrelacao: string) =>
+        mudancas.registrarCompleta(cliente, dados, enviar, idCorrelacao),
     },
     // Spec 0006 RF-I21: criação de origem pelo administrador com MFA (RPC definer).
     integracoes: {

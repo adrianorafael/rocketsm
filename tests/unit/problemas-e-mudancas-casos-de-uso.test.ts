@@ -435,11 +435,13 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
       [m.acoesChg.criarCongelamento, { nome: 'Fim de ano', inicio: em(0), fim: em(9), motivo: 'Fechamento' }, {}],
       [m.acoesChg.salvarModeloMudanca, { nome: 'Certificado', planoImplementacao: 'a', planoTeste: 'b', planoReversao: 'c', tempoReversaoMinutos: '30', janelaMaximaMinutos: '120' }, {}],
       [m.acoesChg.definirSituacaoModelo, { id: '3', situacao: 'ativo' }, {}],
+      [m.acoesChg.registrarMudancaCompleta, { variante: 'normal', titulo: 'Trocar certificado', grupoId: '1' }, {}],
     ];
     for (const [acaoDoServidor, campos, respostas] of casos) {
       como(['agente', 'coordenador', 'gestor_de_mudancas'], respostas);
       expect([acaoDoServidor.name, (await acaoDoServidor(null, formulario(campos))).ok]).toEqual([acaoDoServidor.name, true]);
     }
-    expect(casos).toHaveLength(Object.keys(m.acoesPrb).length + Object.keys(m.acoesChg).length);
+    // conferirJanela (spec 0026) recebe um objeto, não o FormData: provada em tests/unit/mudancas-atendimento.test.ts.
+    expect(casos).toHaveLength(Object.keys(m.acoesPrb).length + Object.keys(m.acoesChg).length - 1);
   });
 });

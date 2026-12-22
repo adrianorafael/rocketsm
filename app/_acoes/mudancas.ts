@@ -12,20 +12,27 @@
  * (CTRL-023).
  */
 import {
+  conferirJanela as casoConferirJanela, registrarMudancaCompleta as casoRegistrarCompleta,
+} from '@/lib/casos-de-uso/mudancas/atendimento';
+import {
   avancarMudanca as casoAvancar, concederExcecao as casoExcecao, converterEmNormal as casoConverter,
   criarCongelamento as casoCongelamento, definirSituacaoModelo as casoSituacao, elevarRisco as casoElevar,
   registrarMudanca as casoRegistrar, registrarResultado as casoResultado, registrarRevisao as casoRevisao,
   reprogramarMudanca as casoReprogramar, reverterMudanca as casoReverter, salvarModelo as casoModelo, salvarMudanca as casoSalvar,
 } from '@/lib/casos-de-uso/mudancas/mudanca';
-import type { MudancaSalva } from '@/lib/dados/mudancas';
+import type { ConferenciaDaJanela, MudancaSalva } from '@/lib/dados/mudancas';
 import type { Gravacao } from '@/lib/dados/registros';
 import type { Papel } from '@/lib/dominio/autenticacao';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import {
-  EsquemaAvancarMudanca, EsquemaCriarCongelamento, EsquemaElevarRisco, EsquemaExcecaoCongelamento, EsquemaRegistrarMudanca,
+  EsquemaAvancarMudanca, EsquemaConferirJanela, EsquemaCriarCongelamento, EsquemaRegistrarMudancaCompleta, EsquemaElevarRisco, EsquemaExcecaoCongelamento, EsquemaRegistrarMudanca,
   EsquemaRegistroDeMudanca, EsquemaReprogramarMudanca, EsquemaResultadoMudanca, EsquemaReverterMudanca,
   EsquemaRevisaoPosImplementacao, EsquemaSalvarModelo, EsquemaSalvarMudanca, EsquemaSituacaoModelo,
 } from '@/lib/dominio/mudancas/entradas';
-import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
+import {
+  ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro,
+} from '@/lib/dominio/registros/estado-da-acao';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { exigirPapel } from '@/lib/sessao';
 import { executarAcao } from './executar';
 
@@ -102,4 +109,34 @@ export async function salvarModeloMudanca(_anterior: Estado | null, formulario: 
 /** Ativar, suspender ou inativar o modelo (RF-132). */
 export async function definirSituacaoModelo(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
   return executarAcao(await exigirPapel(GESTOR), EsquemaSituacaoModelo, formulario, casoSituacao, 'mudancas.situacao_falhou', false);
+}
+
+/**
+ * Registrar a CHG com tudo da TELA-117 numa transação só (spec 0026,
+ * RF-MU09, G0026-08); a emergencial com `enviar` já vai para a aprovação.
+ */
+export async function registrarMudancaCompleta(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(
+    await exigirPapel(ATENDENTES), EsquemaRegistrarMudancaCompleta, formulario, casoRegistrarCompleta, 'mudancas.registrar_completa',
+  );
+}
+
+/**
+ * Conferir a janela enquanto a pessoa preenche (spec 0026, RF-MU08). Só
+ * leitura: nada a despachar. Sem limite próprio: o limite é o do banco
+ * (G0026-10), e a recusa volta traduzida (`limite_de_taxa`).
+ */
+export async function conferirJanela(entrada: {
+  servicos: readonly number[]; inicio: string; fim: string; tarefaId?: number | null;
+}): Promise<EstadoDaAcaoDeRegistro<ConferenciaDaJanela>> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const r = EsquemaConferirJanela.safeParse(entrada);
+  if (!r.success) return estadoDaValidacao(r.error);
+  try {
+    return estadoDoResultado(await casoConferirJanela({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() }, r.data));
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('mudancas.conferir_janela', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return ESTADO_DE_FALHA;
+  }
 }

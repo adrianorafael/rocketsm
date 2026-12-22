@@ -10,6 +10,33 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Esta leva traz o banco e as camadas TypeScript; as telas TELA-117, TELA-108 e TELA-110 esperam a spec 0023 no branch base.
+
+- **Leituras da CHG para o atendimento** (migração `20261228100000`): `public.ler_mudanca_do_atendimento` (invoker; visões `resumo`, `aprovador` e `completa`, com as CTASK por fase, as aprovações com `pode_decidir` e os conflitos visíveis mais a contagem dos ocultos), `conferir_janela_de_mudanca` (até 21 serviços e 72 horas, limite de 60 por minuto por pessoa no banco, `54000`), `calendario_de_mudancas_do_atendimento` (até 92 dias, filtros de lista fechada, `22023` fora dela; risco e conflito só para quem lê o interno; pares só entre CHG visíveis) e `ler_historico_de_mudanca` (trilha projetada: colunas de negócio por lista fechada, carga mascarada, sem `ip` nem `id_correlacao`, autor fora do lote nulo para o perfil isolado; exceção ao `auditoria_select`, PEND-413). As quatro com a guarda de sessão ativa, segundo fator e papel de atendimento. `privado.aprova_a_mudanca` (titular e delegado do conjunto, também depois da decisão).
+- **Registro numa transação só** (migração `20261228100100`): `public.registrar_mudanca_completa(p_dados, p_enviar, p_id_correlacao)` (invoker) encadeia o registro, os campos, os vínculos com o INC e o PRB pelo número e, na emergencial, o envio à aprovação; qualquer recusa desfaz tudo.
+- **Camadas**: `lib/dados/mudancas.ts` (`lerDoAtendimento`, `conferirJanela`, `calendarioDoAtendimento`, `historico`, `registrarCompleta`, com esquemas Zod estritos), `lib/casos-de-uso/mudancas/atendimento.ts`, `lib/dominio/mudancas/calendario.ts` (a query string do calendário, sem Zod), os esquemas `EsquemaRegistrarMudancaCompleta` e `EsquemaConferirJanela`, e as Server Actions `registrarMudancaCompleta` e `conferirJanela` em `app/_acoes/mudancas.ts`.
+
+### Segurança
+
+- **A linha de `mudancas` e de `problemas` só para quem lê o interno** (migração `20261228100200`, RF-MU38, G0026-04): `mudancas_select` abre também ao titular e ao delegado da aprovação e ao administrador que vê o registro; `problemas_select`, ao administrador. O participante comum e o agente da CTASK de outro grupo veem só a linha de `tarefas` (PEND-414).
+- **CHG que a pessoa não vê não sai por caminho nenhum** (migrações `20261228100300` e `20261228100500`, G0026-02 saída a): cópias de `conflitos_da_mudanca`, `calendario_mudancas`, `salvar_mudanca` e `contexto_de_mudanca` só com as CHG do predicado "quem vê"; a chave `conflitos` continua `number[]` (R10). Residual aceito: PEND-412.
+- **Conflito só dentro do mesmo lote** (migração `20261228100400`, emenda E1 da RN-262): cópia de `privado.conflitos_mudanca`.
+- Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.21.4 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: VERIF_TESTES.
+- `npm run db:ensaio`: 2600 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
+- `npm run db:ensaio:regressao`: VERIF_REGRESSAO
+
+### Documentação
+
+- RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
+
 ## [0.21.4] - 2026-12-19
 
 ### Correções
