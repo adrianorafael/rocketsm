@@ -480,10 +480,22 @@
 # da lista (ACO23); a 248 o papel das opções (ACO25a e ACO25b); a 249 o lote
 # e o alcance dos portais e o lote dos serviços das opções (ACO26a, ACO26b
 # e ACO27). A 13 espera também a ACO01a e a 77, a ACO01b.
+#
+# Como rodar (a máquina está em regressao-selecao.sh e regressao-paralela.sh;
+# as provas continuam aqui):
+#   npm run db:ensaio:regressao          # todas, PARALELO processos
+#   PARALELO=4 npm run db:ensaio:regressao
+#   PROVAS="104 105 300" npm run db:ensaio:regressao
+#   PROVAS_DESDE=<commit> npm run db:ensaio:regressao
+# Prova nova: a função e a chamada provar_sem no fim, como sempre. Prova
+# escrita em linha precisa do `if executar N; then` ... `fi`.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
+# Seleção e execução em paralelo (PROVAS, PROVAS_DESDE, PARALELO).
+source "$AQUI/regressao-selecao.sh"
+if executar 1; then
 CORRECAO="20261205140000"
 # AUT42 também falha lá: a tabela privado.senhas_conhecidas nem existe.
 ESPERADAS="AUT31 AUT32 AUT33 AUT36 AUT37 AUT38 AUT39 AUT40 AUT42"
@@ -498,7 +510,7 @@ done
 chmod 644 "$PASTA"/*.sql
 
 set +e
-SAIDA="$(MIGRACOES="$PASTA" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA="$(MIGRACOES="$PASTA" bash "$RODAR" 2>&1)"
 CODIGO=$?
 set -e
 
@@ -513,8 +525,10 @@ if [ "$CODIGO" -eq 0 ] || [ "$FALHAS" != "$ESPERADAS" ] || [ -n "$OUTRAS" ]; the
   exit 1
 fi
 echo "✅ os ataques passam sem a correção e são barrados com ela"
+fi
 
 # Prova 2 (spec 0004).
+if executar 2; then
 GRAFO="20261205150000_cria_transicoes_e_acoes_de_registro.sql"
 ESPERADAS2="REG01 REG02 REG06 REG26 REG54"
 PASTA2="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao2.XXXXXX")"
@@ -526,7 +540,7 @@ printf '\n%s\n%s\n' 'drop trigger if exists trg_tarefas_transicao on public.tare
 chmod 644 "$PASTA2"/*.sql
 
 set +e
-SAIDA2="$(MIGRACOES="$PASTA2" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA2="$(MIGRACOES="$PASTA2" bash "$RODAR" 2>&1)"
 CODIGO2=$?
 set -e
 
@@ -542,8 +556,10 @@ if [ "$CODIGO2" -eq 0 ] || [ "$FALHAS2" != "$ESPERADAS2" ] || [ -n "$OUTRAS2" ];
   exit 1
 fi
 echo "✅ o banco recusa a transição fora do grafo, e o ensaio prova"
+fi
 
 # Prova 3 (RN-021).
+if executar 3; then
 LIMITE="20261206100000_limita_problema_por_incidente.sql"
 ESPERADAS3="REG60 REG63 REG64"
 PASTA3="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao3.XXXXXX")"
@@ -554,7 +570,7 @@ rm "$PASTA3/$LIMITE"
 chmod 644 "$PASTA3"/*.sql
 
 set +e
-SAIDA3="$(MIGRACOES="$PASTA3" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA3="$(MIGRACOES="$PASTA3" bash "$RODAR" 2>&1)"
 CODIGO3=$?
 set -e
 
@@ -570,8 +586,10 @@ if [ "$CODIGO3" -eq 0 ] || [ "$FALHAS3" != "$ESPERADAS3" ] || [ -n "$OUTRAS3" ];
   exit 1
 fi
 echo "✅ o banco recusa o segundo problema do incidente, e o ensaio prova"
+fi
 
 # Prova 4 (spec 0005, REV-031).
+if executar 4; then
 DESPACHO="20261206120000_cria_despacho_e_agenda_de_jobs.sql"
 ESPERADAS4="DSP12 DSP13 DSP15 DSP16"
 PASTA4="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao4.XXXXXX")"
@@ -582,7 +600,7 @@ sed -i "s/('pendente', 'falhou', 'enviando')/('pendente', 'falhou', 'enviando', 
 chmod 644 "$PASTA4"/*.sql
 
 set +e
-SAIDA4="$(MIGRACOES="$PASTA4" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA4="$(MIGRACOES="$PASTA4" bash "$RODAR" 2>&1)"
 CODIGO4=$?
 set -e
 
@@ -598,8 +616,10 @@ if [ "$CODIGO4" -eq 0 ] || [ "$FALHAS4" != "$ESPERADAS4" ] || [ -n "$OUTRAS4" ];
   exit 1
 fi
 echo "✅ a linha bloqueada por nota privada fica fora da reserva, e o ensaio prova"
+fi
 
 # Prova 5 (spec 0006, token cruzado).
+if executar 5; then
 API="20261206140000_cria_funcoes_da_api_e_dos_webhooks.sql"
 ESPERADAS5="INT02"
 PASTA5="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao5.XXXXXX")"
@@ -610,7 +630,7 @@ grep -q "and o.tipo = 'api_rest'" "$PASTA5/$API" && { echo "❌ a sabotagem da P
 chmod 644 "$PASTA5"/*.sql
 
 set +e
-SAIDA5="$(MIGRACOES="$PASTA5" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA5="$(MIGRACOES="$PASTA5" bash "$RODAR" 2>&1)"
 CODIGO5=$?
 set -e
 
@@ -626,8 +646,10 @@ if [ "$CODIGO5" -eq 0 ] || [ "$FALHAS5" != "$ESPERADAS5" ] || [ -n "$OUTRAS5" ];
   exit 1
 fi
 echo "✅ o token de webhook não autentica na API, e o ensaio prova"
+fi
 
 # Prova 6 (spec 0006, autenticação genérica removida).
+if executar 6; then
 REMOCAO="20261206150000_remove_autenticacao_generica_da_integracao.sql"
 ESPERADAS6="INT45"
 PASTA6="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao6.XXXXXX")"
@@ -638,7 +660,7 @@ rm "$PASTA6/$REMOCAO"
 chmod 644 "$PASTA6"/*.sql
 
 set +e
-SAIDA6="$(MIGRACOES="$PASTA6" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA6="$(MIGRACOES="$PASTA6" bash "$RODAR" 2>&1)"
 CODIGO6=$?
 set -e
 rm -rf "$PASTA6"
@@ -653,8 +675,10 @@ if [ "$CODIGO6" -eq 0 ] || [ "$FALHAS6" != "$ESPERADAS6" ]; then
   exit 1
 fi
 echo "✅ a autenticação genérica que aceitava token de webhook não existe mais, e o ensaio prova"
+fi
 
 # Prova 7 (spec 0007, limite do carrinho).
+if executar 7; then
 LIMITE7="20261207100100_limita_carrinho.sql"
 ESPERADAS7="CAT06a CAT06b CAT06c"
 PASTA7="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao7.XXXXXX")"
@@ -665,7 +689,7 @@ rm "$PASTA7/$LIMITE7"
 chmod 644 "$PASTA7"/*.sql
 
 set +e
-SAIDA7="$(MIGRACOES="$PASTA7" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA7="$(MIGRACOES="$PASTA7" bash "$RODAR" 2>&1)"
 CODIGO7=$?
 set -e
 rm -rf "$PASTA7"
@@ -680,8 +704,10 @@ if [ "$CODIGO7" -eq 0 ] || [ "$FALHAS7" != "$ESPERADAS7" ]; then
   exit 1
 fi
 echo "✅ o banco recusa o carrinho acima do limite gravado pela Data API, e o ensaio prova"
+fi
 
 # Prova 8 (spec 0007, autoaprovação).
+if executar 8; then
 FLUXO="20261207100000_cria_catalogo_carrinho_e_fluxo.sql"
 ESPERADAS8="CAT08a CAT08b R002b R002g v002d"
 PASTA8="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao8.XXXXXX")"
@@ -692,7 +718,7 @@ grep -q 'v_excluidos := array\[v_ritm.beneficiario_id\];' "$PASTA8/$FLUXO" || { 
 chmod 644 "$PASTA8"/*.sql
 
 set +e
-SAIDA8="$(MIGRACOES="$PASTA8" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA8="$(MIGRACOES="$PASTA8" bash "$RODAR" 2>&1)"
 CODIGO8=$?
 set -e
 rm -rf "$PASTA8"
@@ -707,8 +733,10 @@ if [ "$CODIGO8" -eq 0 ] || [ "$FALHAS8" != "$ESPERADAS8" ]; then
   exit 1
 fi
 echo "✅ solicitante e beneficiário nunca recebem a APR do próprio pedido, e o ensaio prova"
+fi
 
 # Prova 9 (spec 0008, exportação só do titular).
+if executar 9; then
 EXPORTACAO="20261208100300_cria_exportacao_do_titular.sql"
 ESPERADAS9="LGP12a LGP12b"
 PASTA9="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao9.XXXXXX")"
@@ -719,7 +747,7 @@ grep -q '^       and true$' "$PASTA9/$EXPORTACAO" || { echo "❌ a sabotagem da 
 chmod 644 "$PASTA9"/*.sql
 
 set +e
-SAIDA9="$(MIGRACOES="$PASTA9" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA9="$(MIGRACOES="$PASTA9" bash "$RODAR" 2>&1)"
 CODIGO9=$?
 set -e
 rm -rf "$PASTA9"
@@ -734,8 +762,10 @@ if [ "$CODIGO9" -eq 0 ] || [ "$FALHAS9" != "$ESPERADAS9" ]; then
   exit 1
 fi
 echo "✅ a exportação leva só os dados do titular, e o ensaio prova"
+fi
 
 # Prova 10 (spec 0008, trilha redigida).
+if executar 10; then
 REDACAO="20261208100100"
 ESPERADAS10="LGP05h LGP09l LGP09m LGP11a"
 PASTA10="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao10.XXXXXX")"
@@ -748,7 +778,7 @@ done
 chmod 644 "$PASTA10"/*.sql
 
 set +e
-SAIDA10="$(MIGRACOES="$PASTA10" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA10="$(MIGRACOES="$PASTA10" bash "$RODAR" 2>&1)"
 CODIGO10=$?
 set -e
 rm -rf "$PASTA10"
@@ -763,8 +793,10 @@ if [ "$CODIGO10" -eq 0 ] || [ "$FALHAS10" != "$ESPERADAS10" ]; then
   exit 1
 fi
 echo "✅ a trilha de perfil e registro anonimizados sai redigida, e o ensaio prova"
+fi
 
 # Prova 11 (spec 0009, agendada só com o conjunto aprovado).
+if executar 11; then
 GUARDAS="20261209100100_protege_avanco_de_problemas_e_mudancas.sql"
 ESPERADAS11="MUD13a MUD13b"
 PASTA11="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao11.XXXXXX")"
@@ -775,7 +807,7 @@ grep -q 'elsif false then' "$PASTA11/$GUARDAS" || { echo "❌ a sabotagem da Pro
 chmod 644 "$PASTA11"/*.sql
 
 set +e
-SAIDA11="$(MIGRACOES="$PASTA11" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA11="$(MIGRACOES="$PASTA11" bash "$RODAR" 2>&1)"
 CODIGO11=$?
 set -e
 rm -rf "$PASTA11"
@@ -790,8 +822,10 @@ if [ "$CODIGO11" -eq 0 ] || [ "$FALHAS11" != "$ESPERADAS11" ]; then
   exit 1
 fi
 echo "✅ a mudança só chega a agendada com o conjunto aprovado, e o ensaio prova"
+fi
 #
 # Prova 12 (spec 0010, leitura do artigo pela visibilidade e pelo portal).
+if executar 12; then
 LEITURA="20261210100100_protege_leitura_de_artigos.sql"
 ESPERADAS12="KB07a KB07d R005b S005a S005b w005a w005d"
 PASTA12="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao12.XXXXXX")"
@@ -802,7 +836,7 @@ grep -q "^    (estado = 'publicado')$" "$PASTA12/$LEITURA" || { echo "❌ a sabo
 chmod 644 "$PASTA12"/*.sql
 
 set +e
-SAIDA12="$(MIGRACOES="$PASTA12" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA12="$(MIGRACOES="$PASTA12" bash "$RODAR" 2>&1)"
 CODIGO12=$?
 set -e
 rm -rf "$PASTA12"
@@ -817,8 +851,10 @@ if [ "$CODIGO12" -eq 0 ] || [ "$FALHAS12" != "$ESPERADAS12" ]; then
   exit 1
 fi
 echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do portal, e o ensaio prova"
+fi
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
+if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
 ESPERADAS13="ACO01a ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
@@ -829,7 +865,7 @@ rm -f "$PASTA13/$CORTE"
 chmod 644 "$PASTA13"/*.sql
 
 set +e
-SAIDA13="$(MIGRACOES="$PASTA13" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA13="$(MIGRACOES="$PASTA13" bash "$RODAR" 2>&1)"
 CODIGO13=$?
 set -e
 rm -rf "$PASTA13"
@@ -844,8 +880,10 @@ if [ "$CODIGO13" -eq 0 ] || [ "$FALHAS13" != "$ESPERADAS13" ]; then
   exit 1
 fi
 echo "✅ a sessão anterior ao corte deixa de valer no banco, e o ensaio prova"
+fi
 
 # Prova 14 (spec 0012, anonimização completa).
+if executar 14; then
 ANON="20261212100300_completa_anonimizacao.sql"
 ESPERADAS14="CNT14a CNT14b CNT14c CNT14d CNT14e CNT14f"
 PASTA14="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao14.XXXXXX")"
@@ -856,7 +894,7 @@ rm -f "$PASTA14/$ANON"
 chmod 644 "$PASTA14"/*.sql
 
 set +e
-SAIDA14="$(MIGRACOES="$PASTA14" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA14="$(MIGRACOES="$PASTA14" bash "$RODAR" 2>&1)"
 CODIGO14=$?
 set -e
 rm -rf "$PASTA14"
@@ -871,8 +909,10 @@ if [ "$CODIGO14" -eq 0 ] || [ "$FALHAS14" != "$ESPERADAS14" ]; then
   exit 1
 fi
 echo "✅ a anonimização não deixa nome nem e-mail no convite, e o ensaio prova"
+fi
 
 # Prova 15 (spec 0013, guarda do valor do parâmetro).
+if executar 15; then
 GUARDA="20261213100200_protege_parametros.sql"
 ESPERADAS15="CFG03a CFG03b CFG03c CFG03d CFG03e CFG03f"
 PASTA15="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao15.XXXXXX")"
@@ -883,7 +923,7 @@ rm -f "$PASTA15/$GUARDA"
 chmod 644 "$PASTA15"/*.sql
 
 set +e
-SAIDA15="$(MIGRACOES="$PASTA15" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA15="$(MIGRACOES="$PASTA15" bash "$RODAR" 2>&1)"
 CODIGO15=$?
 set -e
 rm -rf "$PASTA15"
@@ -898,8 +938,10 @@ if [ "$CODIGO15" -eq 0 ] || [ "$FALHAS15" != "$ESPERADAS15" ]; then
   exit 1
 fi
 echo "✅ o valor do parâmetro é guardado pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 16 (spec 0013, a demonstração vem da instalação, não de quem chama).
+if executar 16; then
 LEITURA="20261213100400_le_permite_demo_do_banco.sql"
 ESPERADAS16="CFG12a CFG12b CFG12e"
 PASTA16="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao16.XXXXXX")"
@@ -910,7 +952,7 @@ rm -f "$PASTA16/$LEITURA"
 chmod 644 "$PASTA16"/*.sql
 
 set +e
-SAIDA16="$(MIGRACOES="$PASTA16" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA16="$(MIGRACOES="$PASTA16" bash "$RODAR" 2>&1)"
 CODIGO16=$?
 set -e
 rm -rf "$PASTA16"
@@ -925,8 +967,10 @@ if [ "$CODIGO16" -eq 0 ] || [ "$FALHAS16" != "$ESPERADAS16" ]; then
   exit 1
 fi
 echo "✅ a demonstração do checklist vem da instalação, não do parâmetro de quem chama, e o ensaio prova"
+fi
 
 # Prova 17 (spec 0014, o destino do webhook guardado pelo banco).
+if executar 17; then
 DESTINO="20261214100300_protege_destino_de_webhook.sql"
 ESPERADAS17="SAI05a SAI05b SAI05c SAI05d SAI05e SAI05f SAI05g SAI05h"
 PASTA17="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao17.XXXXXX")"
@@ -937,7 +981,7 @@ rm -f "$PASTA17/$DESTINO"
 chmod 644 "$PASTA17"/*.sql
 
 set +e
-SAIDA17="$(MIGRACOES="$PASTA17" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA17="$(MIGRACOES="$PASTA17" bash "$RODAR" 2>&1)"
 CODIGO17=$?
 set -e
 rm -rf "$PASTA17"
@@ -952,8 +996,10 @@ if [ "$CODIGO17" -eq 0 ] || [ "$FALHAS17" != "$ESPERADAS17" ]; then
   exit 1
 fi
 echo "✅ o destino do webhook de saída é guardado pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 18 (spec 0016, a fila do canal do Teams guardada pelo banco).
+if executar 18; then
 GUARDA_CANAL="20261216100300_protege_saida_ao_canal.sql"
 ESPERADAS18="CAN08a CAN08b CAN08c CAN08d CAN08e CAN08f CAN08g"
 PASTA18="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao18.XXXXXX")"
@@ -964,7 +1010,7 @@ rm -f "$PASTA18/$GUARDA_CANAL"
 chmod 644 "$PASTA18"/*.sql
 
 set +e
-SAIDA18="$(MIGRACOES="$PASTA18" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA18="$(MIGRACOES="$PASTA18" bash "$RODAR" 2>&1)"
 CODIGO18=$?
 set -e
 rm -rf "$PASTA18"
@@ -979,8 +1025,10 @@ if [ "$CODIGO18" -eq 0 ] || [ "$FALHAS18" != "$ESPERADAS18" ]; then
   exit 1
 fi
 echo "✅ a fila do canal do Teams é guardada pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 19 (spec 0017, o limite de e-mails por hora guardado pelo banco).
+if executar 19; then
 LIMITE_EMAIL="20261217100200_limita_emails_por_hora.sql"
 LIMITE_EMAIL_REVISTO="20261217100800_ajusta_limite_de_email.sql"
 ESPERADAS19="LIM04a LIM04b LIM04c LIM04d LIM04e LIM14a LIM14b LIM14d"
@@ -993,7 +1041,7 @@ rm -f "$PASTA19/$LIMITE_EMAIL" "$PASTA19/$LIMITE_EMAIL_REVISTO"
 chmod 644 "$PASTA19"/*.sql
 
 set +e
-SAIDA19="$(MIGRACOES="$PASTA19" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA19="$(MIGRACOES="$PASTA19" bash "$RODAR" 2>&1)"
 CODIGO19=$?
 set -e
 rm -rf "$PASTA19"
@@ -1008,8 +1056,10 @@ if [ "$CODIGO19" -eq 0 ] || [ "$FALHAS19" != "$ESPERADAS19" ]; then
   exit 1
 fi
 echo "✅ o limite de 20 e-mails por hora é do banco, também para o dono, e o ensaio prova"
+fi
 
 # Prova 20 (spec 0017, as condições da regra guardadas pelo banco).
+if executar 20; then
 GUARDA_CONDICOES="20261217100300_protege_condicoes_de_regra.sql"
 ESPERADAS20="LIM08a LIM08b LIM08c LIM08d LIM08e"
 PASTA20="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao20.XXXXXX")"
@@ -1020,7 +1070,7 @@ rm -f "$PASTA20/$GUARDA_CONDICOES"
 chmod 644 "$PASTA20"/*.sql
 
 set +e
-SAIDA20="$(MIGRACOES="$PASTA20" bash "$AQUI/rodar.sh" 2>&1)"
+SAIDA20="$(MIGRACOES="$PASTA20" bash "$RODAR" 2>&1)"
 CODIGO20=$?
 set -e
 rm -rf "$PASTA20"
@@ -1035,6 +1085,7 @@ if [ "$CODIGO20" -eq 0 ] || [ "$FALHAS20" != "$ESPERADAS20" ]; then
   exit 1
 fi
 echo "✅ as condições da regra de notificação são guardadas pelo banco, também para o dono, e o ensaio prova"
+fi
 
 # Provas 21 a 33 (correções das revisões das specs 0017 e 0019). provar_sem N
 # "descrição" "esperadas" PREPARO: copia as migrações, roda PREPARO na
@@ -1042,6 +1093,8 @@ echo "✅ as condições da regra de notificação são guardadas pelo banco, ta
 # esperadas.
 CONFERENCIA_COPIA="conferir-instalacao.ts"
 provar_sem() {
+  executar "$1" || return 0
+  [ -z "${PROVA_MAPA:-}" ] || export PROVA_ESPERADAS="$3"
   local n="$1" descricao="$2" esperadas="$3" preparo="$4" pasta saida codigo falhas conferencia
   pasta="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao$n.XXXXXX")"
   chmod 755 "$pasta"
@@ -1053,7 +1106,7 @@ provar_sem() {
   conferencia="$RAIZ/scripts/provisionar/conferir-instalacao.ts"
   [ -f "$pasta/$CONFERENCIA_COPIA" ] && conferencia="$pasta/$CONFERENCIA_COPIA"
   set +e
-  saida="$(MIGRACOES="$pasta" CONFERENCIA_DA_INSTALACAO="$conferencia" bash "$AQUI/rodar.sh" 2>&1)"
+  saida="$(MIGRACOES="$pasta" CONFERENCIA_DA_INSTALACAO="$conferencia" bash "$RODAR" 2>&1)"
   codigo=$?
   set -e
   rm -rf "$pasta"
