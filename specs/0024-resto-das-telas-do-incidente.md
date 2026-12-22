@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0024-resto-das-telas-do-incidente` |
-| **Status** | levas A1 e A2: decisões tomadas, aguardando G1. Levas B e C: recorte, exigem emenda própria |
+| **Status** | levas A1 e A2: emendadas depois do G1 (seção 16), aguardando nova passada do portão. Levas B e C: recorte, exigem emenda própria |
 | **Autor** | squad da Fase 5 (analista de produto e arquiteto) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir pelo orquestrador no merge (quatro entregas: A1, A2, B e C) |
@@ -12,7 +12,7 @@
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 | **Depende de** | spec 0023 **implementada** (moldura do atendimento, `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). A 0023 não está neste ramo: onde esta spec cita a 0023, cita pelo nome, nunca por número de migração. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
-Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
+Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 296 da emenda do G1 (297 a 299 livres), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
 ---
 
@@ -26,7 +26,7 @@ Não cabe numa entrega (teto da 0023: três a quatro dias por leva). Cada entreg
 
 | Leva | Conteúdo | Telas | Estimativa |
 | --- | --- | --- | --- |
-| **A1, guardas e ciclo** | Guardas do incidente no banco (RF-IN40 a 45), vínculos (criar e desfazer), duplicado, fechamento automático, reabertura | TELA-106 (aba Vínculos e ações) | 4 dias |
+| **A1, guardas e ciclo** | Guardas do incidente no banco (RF-IN40 a 47), vínculos (criar e desfazer), duplicado, fechamento automático, reabertura | TELA-106 (aba Vínculos e ações) | 4 dias |
 | **A2, o que se lê e escreve** | Notas com formatação, editar e excluir nota, linha do tempo completa, aba Histórico, ITASK | TELA-106 (Atividade e Histórico), TELA-109 (só ITASK), TELA-124 (edição e exclusão) | 3,5 dias |
 | **B, registro e exceções** | Registrar incidente com mudança recente, confirmar assumir, ajustar prioridade, escalar, incidente grave | TELA-112, 115, 119, 120, 125 | 4 dias |
 | **C, comunicação** | Menção, filhos, pessoas em cópia, erro conhecido sugerido, criar problema, aba Aprovações | TELA-124 (menção e pai), 131, 122 (só a entrada no detalhe), TELA-106 (Aprovações) | 4 dias |
@@ -96,32 +96,34 @@ Toda ação é Server Action que começa por `exigirPapel` (`agente`, `coordenad
 | RF-IN01 | A aba Vínculos agrupa por relação (incidentes, causa, problema, mudança, duplicado, pai e filhos), com número, título, relação e estado, e a contagem no rótulo. Vínculo cuja outra ponta a pessoa não lê **não aparece** (decisão 2) | TELA-106, RF-088, RN-026 |
 | RF-IN02 | "Vincular registro": diálogo com número, tipo de relação (só as que RN-020 permite para o par) e confirmação. Tipos: `relacionado` (qualquer), `pai_filho` (este é o pai ou o filho), `causado_por` com CHG em `em_implementacao`, `em_revisao` ou `fechada` (RN-023, conferido no banco) ou com PRB (um só, RN-021). `resolve` não se cria a partir do incidente | RN-020 a 027 |
 | RF-IN03 | O gatilho `trg_vinculos_mudanca_causadora` (spec 0009) já grava a nota privada na CHG (em implementação, sugere a reversão). Falta o aviso no app ao responsável da CHG e ao gestor de mudanças, só com os dois números, nunca título | RN-023 |
-| RF-IN04 | "Desfazer vínculo" em `relacionado`, `pai_filho` e `causado_por`, por quem atende a origem, com confirmação. `duplicado_de` não se desfaz (o registro já fechou) e `resolve` não se mexe daqui. Desfazer não apaga as notas e avisos que o vínculo gerou; fica na trilha e gera evento | Heurísticas H3 |
+| RF-IN04 | "Desfazer vínculo" em `relacionado`, `pai_filho`, `causado_por` e `duplicado_de` (este só enquanto a origem está aberta), por quem atende a origem, com confirmação. `resolve` não se mexe daqui, e o último `causado_por` para PRB de um INC grave já `resolvido` ou `fechado` não se desfaz. Desfazer não apaga as notas e avisos que o vínculo gerou; fica na trilha e gera evento | Heurísticas H3 |
 | RF-IN05 | "Marcar como duplicado": número do original (mesmo tipo, não terminal), resumo do que acontece e confirmação. Numa transação: vínculo `duplicado_de`, estado `fechado` com código `duplicado`, ITASK abertas canceladas com motivo "duplicada de INC...", nota pública no duplicado ("Seu registro foi unificado ao INC..., que já trata o mesmo assunto.") e nota privada no original. Só em `novo`, `em_atendimento` ou `em_espera` | RN-024, RF-088 |
-| RF-IN06 | Quando o original é resolvido, cada duplicado recebe uma nota pública com o código e o texto de solução, sem mudar de estado, também quando o resolvedor não lê o duplicado. O solicitante do duplicado **não** ganha leitura do original nem é posto em cópia dele (decisão 3) | RN-024 |
+| RF-IN06 | Quando o original é resolvido, recebem a nota pública com a solução só os duplicados que **fecharam** como duplicado (código `duplicado`), sem mudar de estado, também quando o resolvedor não lê o duplicado. Original sem texto de solução (alerta normalizado) ou sensível manda só o aviso fixo de que o assunto foi resolvido. O solicitante do duplicado **não** ganha leitura do original nem é posto em cópia dele (decisão 3) | RN-024 |
 | RF-IN07 | O banco recusa o fechamento de um incidente aberto sem vínculo `duplicado_de`, por qualquer caminho, e preenche o código `duplicado` | brecha da seção 2 |
-| RF-IN08 | Incidente `resolvido` sem resposta do solicitante fecha sozinho quando `confirmacao_prazo_em` vence, contado em **dias úteis** (parâmetro `incidente_dias_confirmacao`), por etapa do tique. O prazo já gravado em dias corridos vale como está | RN-170 |
-| RF-IN09 | Reabertura de `resolvido` pelo atendente (diálogo da 0023, motivo obrigatório em nota privada). Na segunda reabertura o coordenador do grupo é avisado no app e o cabeçalho mostra o selo **Reincidente**. `fechado` nunca reabre: a tela não oferece | RN-163, RN-166, RN-167, RN-171 |
+| RF-IN08 | Ao passar a `resolvido`, por qualquer caminho, o **banco** grava `confirmacao_prazo_em` (parâmetro `incidente_dias_confirmacao`, em **dias úteis** do calendário do grupo) e `resolvido_por_id`; o que a sessão mandar nesses campos é descartado. Vencido o prazo sem resposta, o incidente fecha por etapa do tique | RN-170 |
+| RF-IN09 | Reabertura de `resolvido` pelo atendente (diálogo da 0023, motivo obrigatório em nota privada). A reabertura, por qualquer caminho, limpa prazo, código, solução e autor (a trilha guarda o que havia). Na segunda reabertura o coordenador do grupo é avisado no app e o cabeçalho mostra o selo **Reincidente**. `fechado` nunca reabre | RN-163, RN-166, RN-167, RN-171 |
 | RF-IN10 | Linha do tempo completa: notas, estado, prioridade, grupo, responsável, vínculo criado e desfeito, aprovações, SLA, e as **notas privadas das ITASK** com o número da tarefa, com o filtro "Mostrar notas das tarefas". Paginada por cursor, como na 0023 | RF-183, RN-366, PEND-384 (da 0023) |
 | RF-IN11 | Aba **Histórico**: mudanças de campos e de estado, quem, quando, de e para, com nomes no lugar de ids, sem IP, canal nem correlação, e **sem corpo de nota**. Só para quem lê o interno do registro | RN-003, RN-004 |
-| RF-IN12 | Nota com formatação: negrito, itálico, listas, link e código. Barra de botões e atalhos, área de texto comum com o Markdown visível e botão "Visualizar". Até 20.000 caracteres. Sem título, imagem, tabela nem citação. Vale para a resposta e a nota privada de quem atende; a resposta do solicitante continua texto puro, e o banco recusa `markdown_nota` de quem não atende | RN-369, RF-180 |
+| RF-IN12 | Nota com formatação: negrito, itálico, lista, link e código, e **mais nada**: título, imagem, tabela e citação não são interpretados pelo parser do perfil `nota` (saem como texto). Barra de botões e atalhos, área de texto comum com o Markdown visível e botão "Visualizar". Até 20.000 caracteres. A resposta do solicitante continua texto puro, e o banco recusa `markdown_nota` de quem não atende | RN-369, RF-180 |
 | RF-IN13 | A nota grava o **texto** e o formato (`texto` ou `markdown_nota`). O HTML só nasce na leitura, por `renderizarMarkdown` com o perfil `nota` (decisão 4). Nota antiga, de e-mail, de integração e de sistema é `texto` e sai como hoje, com quebras de linha | RN-369 |
 | RF-IN14 | Portal (TELA-037) mostra a resposta formatada pelo mesmo componente e tipo `HtmlSeguro` (o perfil `nota` não tem imagem). API, webhook e exportação LGPD devolvem o texto cru, como hoje | RF-182, spec 0025 |
-| RF-IN15 | O autor edita ou exclui a própria nota em até 15 minutos, em registro não terminal. Nota editada mostra "editada às HH:MM"; excluída mostra "Nota excluída por Nome às HH:MM" no atendimento e some do portal. Nota de sistema, de e-mail ou de integração não se edita. Exclusão é lógica | RN-364, RN-370, RN-371, RF-191 |
+| RF-IN15 | O autor edita ou exclui a própria nota em até 15 minutos, em registro não terminal. A nota "Solução: ..." do incidente não se edita nem se exclui (corrige-se com nota nova), e a nota do solicitante só o próprio solicitante edita, nunca o agente. Nota editada mostra "editada às HH:MM"; excluída mostra "Nota excluída por Nome às HH:MM" no atendimento e some do portal. Nota de sistema, de e-mail ou de integração não se edita. Exclusão é lógica | RN-364, RN-370, RN-371, RF-191 |
 | RF-IN16 | Detalhe da tarefa de incidente: cartão do pai (número, título, estado), campos, nota privada (só privada, RN-368, com o atalho "Responder ao solicitante no INC..."), assumir, mover de estado e concluir com as notas. Sem isto a ITASK criada na 0023 não se conclui e trava a resolução do incidente | TELA-109, RF-162, RN-160 |
 
 RF-IN01 a 09 são da A1; RF-IN10 a 16, da A2.
 
-Guardas do incidente (A1). Valem para a sessão (`auth.uid()` não nulo), também pelo caminho direto da Data API; o dono, os jobs e o papel de integração ficam como hoje.
+Guardas do incidente (A1). "Sessão" é a gravação com `current_user = 'authenticated'` (também pela Data API). O dono, os jobs, o papel de integração e as funções `security definer` não são a sessão (seção 6.3 diz o que vale para cada um).
 
 | Id | Requisito | Origem |
 | --- | --- | --- |
-| RF-IN40 | INC só chega a `resolvido` com código ativo do incidente que não seja de sistema, solução de 20 a 5.000 caracteres, grupo, categoria, nenhuma ITASK aberta e, no grave, o problema vinculado (a guarda `problema_vinculado` do domínio como é hoje). Sem sessão (normalização de alerta), exige só o código | RF-085, RN-162 |
-| RF-IN41 | Prioridade do INC diferente da matriz (impacto e urgência) é recusada na inclusão e na alteração. A exceção com motivo, do coordenador, chega com a ação da leva B; até lá ninguém da sessão a grava | RF-221, RN-300, RN-302 |
+| RF-IN40 | INC só chega a `resolvido` pela sessão com código ativo do incidente que não seja de sistema, solução de 20 a 5.000 caracteres, grupo, categoria, nenhuma ITASK aberta e, no grave, o problema vinculado. O alerta normalizado (origem de integração) exige só o código | RF-085, RN-162 |
+| RF-IN41 | Prioridade do INC é a da matriz (impacto e urgência); só se confere quando um dos três muda de valor. Prioridade elevada pelo SLA, pela correlação ou pelo dono vira **piso**: a sessão não baixa dele, só o coordenador do grupo (ou administrador), para o valor da matriz. A exceção com motivo chega na leva B | RF-221, RN-300, RN-302 |
 | RF-IN42 | `incidente_grave` só muda, ou nasce verdadeiro, por coordenador do grupo do registro | RF-087 |
 | RF-IN43 | `resolvido` para `fechado` pela sessão só pelo próprio solicitante; o resto é do fechamento automático | workflows, RN-170 |
-| RF-IN44 | `confirmacao_prazo_em`, quando preenchido pela sessão, é futuro e não se apaga enquanto resolvido; código e solução de INC `fechado` não mudam; código de sistema não se grava à mão | RN-170, RN-171 |
+| RF-IN44 | INC não nasce com código, solução, autor ou prazo. Em INC `resolvido`, `fechado` ou `cancelado` a sessão não muda código nem solução e não grava código de sistema. Prazo e autor são do banco (RF-IN08) | RN-170, RN-171 |
 | RF-IN45 | Fechamento de INC aberto só como duplicado (é a RF-IN07) | RN-024 |
+| RF-IN46 | INC `resolvido` ou `fechado` não perde grupo nem categoria pela sessão | RF-085 |
+| RF-IN47 | Um INC tem no máximo um `duplicado_de`, sem cadeia; só registro aberto vira duplicado; quem já foi reaberto só o coordenador fecha como duplicado, com trilha | RN-024, decisão C8 |
 
 ### 4.2. Leva B: registro e exceções
 
@@ -171,12 +173,12 @@ Resposta nova nunca é chave nova em leitura existente (R10): leitura nova. Valo
 
 | Migração | Leva | Conteúdo |
 | --- | --- | --- |
-| `20261229100000_proteger_vinculos_e_duplicado` | A1 | Trava do par e estado da CHG (`before insert` em `vinculos_tarefas`); efeitos do duplicado (gatilho em `tarefas`) |
-| `20261229100100_guardar_estado_e_campos_do_incidente` | A1 | As guardas das RF-IN40 a 44 |
+| `20261229100000_proteger_vinculos_e_duplicado` | A1 | `privado.guardar_vinculo`, `guardar_duplicado`, `efeitos_do_duplicado` |
+| `20261229100100_guardar_estado_e_campos_do_incidente` | A1 | Coluna `tarefas.piso_de_prioridade` (sem grant de coluna à sessão) e o preenchimento das linhas já elevadas; guardas das RF-IN40 a 46; carimbo de prazo e autor; `privado.motivo_incidente_pendente` passa a cobrir grupo |
 | `20261229100200_criar_rpcs_de_vinculo` | A1 | `marcar_duplicado`, `desfazer_vinculo`, `ler_vinculos_do_registro`, aviso no app da CHG causadora |
 | `20261229100300_propagar_solucao_aos_duplicados` | A1 | Constraint trigger adiado em `tarefas` |
-| `20261229100400_fechar_incidentes_sem_resposta` | A1 | Prazo em dias úteis; `privado.fechar_incidentes_confirmados`; aviso na segunda reabertura |
-| `20261229100500_adicionar_formato_de_nota` | A2 | Coluna `formato text not null default 'texto' check (formato in ('texto','markdown_nota'))` nas duas tabelas de nota; grant de `insert (formato)`; política restritiva nova em `notas_publicas` (`formato = 'texto'` ou quem atende); `adicionar_nota_formatada`, `editar_nota`, `excluir_nota` |
+| `20261229100400_fechar_incidentes_sem_resposta` | A1 | `privado.fechar_incidentes_confirmados`; aviso na segunda reabertura |
+| `20261229100500_adicionar_formato_de_nota` | A2 | Coluna `formato text not null default 'texto' check (formato in ('texto','markdown_nota'))` nas duas tabelas de nota; grant de `insert (formato)`; política restritiva nova em `notas_publicas`, `for insert to authenticated` (`formato = 'texto'` ou quem atende); `adicionar_nota_formatada`, `editar_nota`, `excluir_nota` |
 | `20261229100600_criar_leituras_do_incidente` | A2 | `ler_linha_do_tempo` (a da 0023 fica), `ler_historico_do_registro`, `ler_tarefa_de_incidente`, `formatos_das_notas_do_incidente` |
 | `20270102100000` em diante | B | Registrar, busca de pessoas, mudança recente, canal `presencial`, ajuste de prioridade, escalonamento, gravidade |
 | `20270102120000` em diante | C | `mencoes_nota` (RLS e restritivas `_mfa` e `_demo_isolado` no mesmo arquivo), copiados, filhos, erro conhecido |
@@ -185,60 +187,72 @@ Resposta nova nunca é chave nova em leitura existente (R10): leitura nova. Valo
 
 Comum a todas: `set search_path = ''`; `revoke execute ... from public, anon` (as `definer` também `service_role`); `grant execute ... to authenticated`. Guarda de sessão, na primeira instrução das `definer`: `auth.uid()` não nulo, `privado.usuario_ativo()`, `privado.mfa_satisfeito()`, senão `42501`; lote por `privado.perfil_demo_isolado()` e `privado.tarefa_do_lote`. Erros: `P0002` (não existe ou a pessoa não alcança, sem distinguir), `40001` (versão), `22023` (entrada), `23514` (estado). `p_id_correlacao` por `privado.marcar_correlacao`. Cada linha que uma prova troca fica sozinha numa linha e não se repete no cabeçalho.
 
-**Gatilho `privado.travar_par_do_vinculo`** (`before insert` em `vinculos_tarefas`, definer: trava linhas que quem vincula só lê). `duplicado_de` e `pai_filho`: `for no key update` nas duas tarefas em ordem de id (linha da Prova 171); nunca `for update` (as chaves estrangeiras tomam `for key share`). `causado_por` com destino CHG fora de `em_implementacao`, `em_revisao`, `fechada`: `23514` (linha da Prova 174). Ciclo de três em `duplicado_de` não se forma porque o original precisa estar aberto e o duplicado fecha.
+Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funções abaixo são `security definer`, `search_path = ''`, sem grant a ninguém. A condição de "é sessão" fica na cláusula `when (current_user = 'authenticated' ...)` do gatilho, que o Postgres avalia no papel de quem roda o comando; dentro da função ela diria o dono. Por isso toda função `security definer` que grava nessas tabelas fica fora das guardas (lista no fim).
 
-**Gatilho `privado.efeitos_do_duplicado`** (`after update of estado` em `tarefas`, definer: cancela ITASK e escreve no original, que quem age pode não alcançar para gravar). Só INC que vai de `novo`, `em_atendimento` ou `em_espera` a `fechado`. Sem vínculo `duplicado_de` de origem nele: `23514` (linha da Prova 170). Depois: código `duplicado`, `privado.cancelar_filhas_abertas`, nota pública de sistema no duplicado e nota privada no original. Os efeitos moram no gatilho para valerem em todo caminho (RPC nova, `mudar_estado_registro`, Data API).
+| Guarda | Gatilho | O que faz | Sem sessão | Origem de integração |
+| --- | --- | --- | --- | --- |
+| `guardar_vinculo` | `before insert` em `vinculos_tarefas` (sessão) | `for no key update` nas duas pontas em ordem de id (`duplicado_de`, `pai_filho`); `causado_por` para CHG só em `em_implementacao`, `em_revisao`, `fechada`; `duplicado_de`: origem não terminal nem `resolvido`, um só original, nenhum dos dois lados já numa cadeia. `23514` | dono não passa | não passa |
+| `guardar_duplicado` | `after update of estado` (sessão), INC aberto para `fechado` | sem vínculo: `23514`; original travado e não terminal; `old.reaberturas > 0` exige `privado.coordena_grupo(old.grupo_atribuido_id)`: `42501` | dono não passa | não passa |
+| `efeitos_do_duplicado` | `after update of estado`, qualquer papel | trava o original **antes** de ler o estado dele; código `duplicado`; cancela ITASK; nota pública no duplicado e privada no original; original já `resolvido` manda a solução | vale | vale |
+| `guardar_resolucao` | **constraint trigger adiado** `after update` (sessão), passagem a `resolvido` | código ativo do incidente e não de sistema, solução 20 a 5.000, grupo, **categoria (obrigatória no banco)**, nenhuma ITASK aberta, grave com `causado_por` para PRB. `23514` | não vale | não vale |
+| `guardar_resolucao_da_origem` | adiado, qualquer papel | com `privado.origem_atual()` não nulo, `resolvido` sem código: `23514` | não vale | exige só o código |
+| `guardar_prioridade` | `before insert or update of prioridade, impacto, urgencia` (sessão) | na inclusão, quem atende grava a matriz (quem não atende é barrado pela RLS, com o mesmo SQLSTATE de hoje); na alteração, compara só se um dos três muda (`is distinct from`): permitida = `least(matriz, coalesce(old.piso_de_prioridade, matriz))`; fora dela só o coordenador ou o administrador, para a matriz, e o piso é apagado | não vale | não vale |
+| `marcar_piso_de_prioridade` | `before insert or update of prioridade`, `current_user <> 'authenticated'` | prioridade que sobe (ou nasce acima da matriz) grava o piso | vale: SLA, correlação, dono | vale |
+| `guardar_resolvido` | `before update of grupo_atribuido_id, categoria_id` (sessão), INC `resolvido` ou `fechado` | grupo ou categoria passando a nulo: `23514` | não vale | não vale |
+| `guardar_confirmacao` | `after update of estado` (sessão), `resolvido` para `fechado` | só `auth.uid() = solicitante_id`: `42501` | não vale | não vale |
+| `guardar_incidente` | `before insert or update` em `incidentes` (sessão) | inclusão com código, solução, autor ou prazo: `23514`; inclusão ou mudança de `incidente_grave` só pelo coordenador: `42501`; prazo e autor enviados são **descartados**; código ou solução não mudam com a tarefa `resolvido`, `fechado` ou `cancelado`; código de sistema: `22023` | não vale | não vale |
+| `carimbar_resolucao` | `after update of estado`, qualquer papel | em `resolvido`: prazo = o primeiro dia em que `privado.dias_uteis_entre(calendário do grupo, agora, dia)` alcança o parâmetro, e autor = `auth.uid()` (nulo sem sessão); de `resolvido` para `em_atendimento`: limpa prazo, código, solução e autor | vale | vale |
 
-**Guardas do incidente** (A1; funções `security definer` em `privado`, sem grant a ninguém; todas começam por sair quando `auth.uid()` é nulo, salvo a exigência de código na resolução; recusa `23514`, e `42501` na gravidade):
+`resolver_incidente` (invoker) grava código, solução e autor ainda em `em_atendimento` e só depois o estado; nenhuma guarda recusa essa escrita, e o carimbo sobrescreve prazo e autor. `privado.motivo_incidente_pendente` passa a devolver `falhou` (motivo que já existe) para INC sem grupo, para `resolver_problema` marcar o INC como pendente e resolver os outros, em vez de a constraint adiada derrubar a chamada inteira.
 
-- `privado.guardar_resolucao`: **constraint trigger adiado** em `tarefas`, INC que passa a `resolvido`. Precisa ser adiado porque a normalização de alerta (`20261206140000`) grava o estado antes do código. Lê código e solução no fim da transação (Provas 176, código e solução; 177, ITASK aberta).
-- `privado.guardar_prioridade`: `before insert or update of prioridade, impacto, urgencia` em `tarefas` do tipo `incidente`, depois de `trg_tarefas_antes_inserir` na ordem alfabética. Exige `prioridade = privado.prioridade_matriz(coalesce(impacto,'baixo'), coalesce(urgencia,'media'))`, salvo `prioridade_ajustada` com motivo e coordenador do grupo (colunas sem grant: só a função da leva B as grava). Recusa em vez de recalcular: o gatilho de SLA é `after update of ... prioridade` e não veria um valor trocado por `before` (Prova 178).
-- `privado.guardar_gravidade`: `before insert or update of incidente_grave` em `incidentes`; mudança só por coordenador do grupo (Prova 179).
-- `privado.guardar_fechamento`: `before update of estado` em `tarefas`, `resolvido` para `fechado` só com `auth.uid() = solicitante_id` (Prova 180). `responder_solucao_incidente` roda com o solicitante e segue passando.
-- `privado.guardar_campos_de_resolucao`: `before update` em `incidentes`, as regras da RF-IN44 (Prova 181). O gatilho do duplicado preenche o código `duplicado` com o vínculo já existente, e essa é a única escrita de código de sistema aceita.
+Os leitores de `codigo_resolucao` depois de uma reabertura foram procurados por `grep`: a leitura do webhook de saída (`20261214100200`) passa a mandar nulo e a anonimização já o apagava; a trilha guarda o valor anterior.
 
-Cada ataque da seção 2.1 vira verificação `AIN` que o reproduz pelo `update` ou `insert` direto como `authenticated` (sem `returning` de coluna sem `select`, que mascararia a falta da guarda), com o caminho legítimo ao lado (resolver pela RPC, solicitante confirmar, alerta normalizado resolver). Antes de escrever, a implementação roda o ensaio inteiro com as guardas e ajusta as fixtures que resolviam sem categoria ou código.
+**Funções `security definer` que a sessão executa e gravam em `tarefas`, `incidentes` ou `vinculos_tarefas`** (consulta a `pg_proc` no protótipo): `cancelar_meu_incidente`, `cancelar_meu_item`, `cancelar_minha_requisicao`, `informar_nao_atendido`, `relatar_problema`, `responder_solucao_incidente`, `reverter_mudanca`, `submeter_carrinho`, `privado.cancelar_filhas_abertas` e a nova `desfazer_vinculo`. Nenhuma resolve, marca grave nem muda prioridade de INC existente; o fechamento delas é do próprio solicitante. Função `definer` nova que grave nessas tabelas é revista contra esta tabela.
+
+Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `update` ou `insert` direto como `authenticated`, sem `returning` de coluna sem `select` (mascararia a falta da guarda), com o caminho legítimo ao lado.
 
 **`public.marcar_duplicado(p_tarefa_id bigint, p_versao integer, p_original_numero text, p_id_correlacao uuid) returns jsonb`**, `security invoker` (a RLS decide). Ordem: origem INC sob `pode_atender_tarefa` (`P0002`); versão (`40001`); estado aberto (`23514`); original lido por número sob a RLS, INC, outro registro, mesmo lote (`P0002`); insert do vínculo (o gatilho trava); relê o original e o exige não terminal (`23514`); `update` do estado. Forma: `{ "id", "numero", "estado", "versao", "original": { "numero" }, "tarefas_canceladas" }`.
 
-**`public.desfazer_vinculo(p_vinculo_id bigint, p_id_correlacao uuid)`**, `security definer` (não há grant de `delete`). Ordem: guarda de sessão; vínculo existe e `privado.pode_atender_tarefa(origem_id)` (linha da Prova 172), senão `P0002`; destino sob `privado.pode_ver_tarefa`, senão `P0002`; tipo em `relacionado`, `pai_filho`, `causado_por` (linha da Prova 173), senão `23514`; `delete` e evento interno `vinculo` com `dados.acao = 'desfeito'`. Forma: `{ "id", "tipo" }`.
+**`public.desfazer_vinculo(p_vinculo_id bigint, p_id_correlacao uuid)`**, `security definer` (não há grant de `delete`). Ordem: `auth.uid()`, `usuario_ativo()` e `mfa_satisfeito()`, senão `42501`; vínculo existe, `privado.pode_atender_tarefa(origem_id)` (linha da Prova 172), destino sob `privado.pode_ver_tarefa` e, para o perfil de demonstração isolado, origem do lote (Prova 295), senão `P0002`; trava as duas tarefas; tipo em `relacionado`, `pai_filho`, `causado_por`, `duplicado_de` (este só com a origem aberta, Prova 173); o último `causado_por` para PRB de INC grave `resolvido` ou `fechado` não sai (Prova 293), senão `23514`; `delete` e evento interno `vinculo` com `dados.acao = 'desfeito'`. Forma: `{ "id", "tipo" }`.
 
 **`public.ler_vinculos_do_registro(p_tarefa_id bigint)`**, `stable`, `security invoker`. Exige papel de atendimento e `pode_ler_interno`; a RLS esconde a ponta ilegível. Forma: `{ "vinculos": [{ "id", "tipo", "sentido", "numero", "titulo", "tipo_registro", "estado", "pode_desfazer" }] }`, até 200.
 
-**Propagação da solução** (constraint trigger adiado, definer: o resolvedor pode não ler o duplicado). INC que termina a transação em `resolvido` com duplicados: nota pública de `origem = 'sistema'` em cada um (até 100), com código e solução. `if not o.sensivel then` decide se o texto vai (linha da Prova 182); sensível leva só o aviso de que o original foi resolvido. Não devolve nada.
+**Propagação da solução** (constraint trigger adiado, definer: o resolvedor pode não ler o duplicado). INC que termina a transação em `resolvido` ou `fechado`: cada origem de `duplicado_de` (até 100) que esteja `fechado` com código `duplicado` recebe uma nota pública de `origem = 'sistema'`. O texto é `Solução: ` mais as notas do original só quando ele não é sensível e elas não são vazias; senão, o aviso fixo de que o assunto foi resolvido (linha da Prova 182). Não devolve nada. Vínculo de origem ainda aberta não recebe nada (Prova 290).
 
-**`public.adicionar_nota_formatada(p_tarefa_id bigint, p_corpo text, p_privada boolean, p_id_correlacao uuid)`**, `security invoker`: as regras de `adicionar_nota` (pública recusada em registro terminal) mais `formato = 'markdown_nota'` e `eh_atendente`. Forma: a de `adicionar_nota`.
+**`public.adicionar_nota_formatada(p_tarefa_id bigint, p_corpo text, p_privada boolean, p_id_correlacao uuid)`**, `security invoker`: as regras de `adicionar_nota` (pública recusada em registro terminal) mais `formato = 'markdown_nota'` e `eh_atendente`. A Data API grava `markdown_nota` direto, então quem segura é a política restritiva `for insert to authenticated` e o parser. Forma: a de `adicionar_nota`.
 
-**`public.editar_nota(p_nota_id bigint, p_privada boolean, p_corpo text, p_id_correlacao uuid)`** e **`excluir_nota(p_nota_id, p_privada, p_id_correlacao)`**, `security definer` (a sessão não tem `update`). Ordem: guarda; nota por id com `for no key update`; `autor_id = auth.uid()` (Prova 186), senão `P0002`; `pode_ver_tarefa`, e na privada `pode_escrever_interno` (Prova 188), senão `P0002`; `origem = 'app'`, sem `oculta_em` nem `excluida_em`; registro não terminal (`23514`); `criado_em > now() - interval '15 minutes'` (Prova 187), senão `23514`; corpo de 1 a 20.000 (`22023`). O formato não muda. Forma: `{ "id", "editada_em" }` ou `{ "id", "excluida_em" }`. A versão anterior vai para `versoes_notas_privadas` (gatilho existente) ou para a trilha (pública). O caso de uso repete a conferência de artigo interno citado (`referenciasDeArtigo` e `artigos_ilegiveis_no_registro`) na edição de nota pública, como em `lib/casos-de-uso/registros/notas.ts`; o teste prova que as marcas de formatação em volta do número não o escondem (paridade de `conhecimento-casos.json`). O portão de nota privada em saída (REV-031) é testado com texto formatado.
+**Perfil `nota` do renderizador** (`renderizarMarkdown`, hoje sem ele): lista fechada **no parser**, só negrito, itálico, lista, link e código; o que for título, imagem, tabela ou citação não é reconhecido e sai como texto escapado. Código dentro do texto de um link se resolve (hoje sai `0`). Orçamentos, com teste de tempo e tamanho nas entradas hostis de 20.000 caracteres da revisão (20 mil `[`, 10 mil `![`, tabelas de 500 e de 2.000 colunas, cerca de código) e numa página de 50 notas: **20 ms por nota de 20.000, 1 s para 50, saída até 10 vezes a entrada** (valores sugeridos pelo revisor; folga de 3 vezes no teste para a máquina da CI).
+
+**`public.editar_nota(p_nota_id bigint, p_privada boolean, p_corpo text, p_id_correlacao uuid)`** e **`excluir_nota(p_nota_id, p_privada, p_id_correlacao)`**, `security definer` (a sessão não tem `update`). Ordem: guarda; nota por id com `for no key update`; `autor_id = auth.uid()` (Prova 186), senão `P0002`; `pode_ver_tarefa`, e na privada `pode_escrever_interno` (Prova 188), senão `P0002`; `origem = 'app'`, sem `oculta_em` nem `excluida_em`; nota pública de INC cujo corpo começa por `Solução: ` recusada com `23514` (o texto fixo que `resolver_incidente` grava; verificação AIN com o caminho legítimo de outra nota do mesmo autor); registro não terminal (`23514`); `criado_em > now() - interval '15 minutes'` (Prova 187), senão `23514`; corpo de 1 a 20.000 (`22023`). O formato não muda. Forma: `{ "id", "editada_em" }` ou `{ "id", "excluida_em" }`. A versão anterior vai para `versoes_notas_privadas` (gatilho existente) ou para a trilha (pública). A RPC só alcança nota cujo `autor_id` é quem chama, então o agente nunca edita a nota do solicitante, e o solicitante só a própria. O caso de uso repete a conferência de artigo interno citado (`referenciasDeArtigo` e `artigos_ilegiveis_no_registro`) na edição de nota pública, como em `lib/casos-de-uso/registros/notas.ts`; o teste prova que as marcas de formatação em volta do número não o escondem (paridade de `conhecimento-casos.json`). O portão de nota privada em saída (REV-031) é testado com texto formatado. O aviso já enviado não muda com a edição, e a conferência de artigo citado, como a da inclusão pela Data API hoje, só existe no caso de uso: as duas ficam registradas como risco aceito (seção 16).
 
 **`public.ler_linha_do_tempo(p_tarefa_id bigint, p_filtro text, p_notas_das_tarefas boolean, p_antes jsonb, p_limite integer)`**, `stable`, `security invoker`; limite de 1 a 50; exige papel de atendimento e `pode_ler_interno(p_tarefa_id)`. Nota de ITASK só com `pode_ler_interno` DA TAREFA (Prova 282). Corpo de nota excluída ou oculta nunca sai (Prova 185). Forma: `{ "itens": [{ "id", "tipo", "em", "autor", "texto", "formato", "privada", "editada_em", "excluida_em", "tarefa_numero", "nota_id", "minha" }], "proximo" }`.
 
-**`public.ler_historico_do_registro(p_tarefa_id bigint, p_antes bigint, p_limite integer)`**, `stable`, `security definer` (a trilha só é lida por auditor e administrador pela RLS). Ordem: guarda (MFA, Prova 281); papel de atendimento; `privado.pode_ler_interno(p_tarefa_id)` (Prova 183), senão `P0002`; limite de 1 a 50. **Lista fechada** de tabelas (`tarefas`, `incidentes`, `vinculos_tarefas`, operação das notas) e de colunas (Prova 184); nunca `ip`, `canal`, `id_correlacao`, `ator_id` cru, `lote_demo_id` nem corpo de nota; `privado.mascarar_carga_auditoria` antes de responder (Prova 280). Forma: `{ "itens": [{ "em", "quem", "tipo_de_ator", "operacao", "mudancas": [{ "campo", "de", "para" }] }], "proximo" }`. É a maior superfície de ataque desta spec: as provas dela vêm primeiro.
+**`public.ler_historico_do_registro(p_tarefa_id bigint, p_antes bigint, p_limite integer)`**, `stable`, `security definer` (a trilha só é lida por auditor e administrador pela RLS). Ordem: guarda (MFA, Prova 281); papel de atendimento; `privado.pode_ler_interno(p_tarefa_id)` (Prova 183), senão `P0002`; limite de 1 a 50. Para o perfil de demonstração isolado, o registro precisa ser do lote, senão `P0002`. A linha de `vinculos_tarefas` só entra se a outra ponta é legível pela pessoa (`privado.pode_ver_tarefa` e, no perfil isolado, o lote); nome de pessoa de fora do lote não é resolvido (sai sem nome); linha sem nenhuma coluna da lista é pulada sem gastar o limite, e o cursor é o `id` da trilha, para a paginação não repetir nem pular com linhas filtradas. **Lista fechada** de tabelas (`tarefas`, `incidentes`, `vinculos_tarefas`, operação das notas) e de colunas (Prova 184); nunca `ip`, `canal`, `id_correlacao`, `ator_id` cru, `lote_demo_id` nem corpo de nota; `privado.mascarar_carga_auditoria` antes de responder (Prova 280). Forma: `{ "itens": [{ "em", "quem", "tipo_de_ator", "operacao", "mudancas": [{ "campo", "de", "para" }] }], "proximo" }`. É a maior superfície de ataque desta spec: as provas dela vêm primeiro.
 
 **`public.ler_tarefa_de_incidente(p_numero text)`**, `stable`, `security invoker`: exige papel de atendimento, tipo `tarefa_incidente` e `pode_ler_interno` (Prova 283). Forma: `{ "id", "numero", "versao", "estado", "titulo", "descricao", "grupo", "responsavel", "pai": { "numero", "titulo", "estado" } | null }`, com `pai` nulo se a pessoa não o lê.
 
-**`public.formatos_das_notas_do_incidente(p_numero text)`**, `stable`, `security definer`: a mesma posse de `ler_incidente_do_solicitante` (spec 0025) e só os ids das notas públicas visíveis com `markdown_nota`. Se a leitura da 0025 não expuser o id da nota, vira uma versão nova dela inteira (seção 13, item 3).
+**`public.formatos_das_notas_do_incidente(p_numero text)`**, `stable`, `security definer`: devolve `null` nas mesmas recusas de `ler_incidente_do_solicitante` (sem sessão, inativo, sem MFA, número que não é INC, pedido de outra pessoa, não visível, demonstração cruzada), com verificação AIN por recusa e a do caminho legítimo; devolve só os ids das notas públicas visíveis com `markdown_nota`. A leitura da 0025 já devolve o id da nota.
 
-**`privado.fechar_incidentes_confirmados(p_lote integer)`**: sem grant; chamada pelo tique (etapa `fechamento`) pela conexão direta, em lotes, `for update skip locked`, listada em `FUNCOES_DA_CONEXAO_DIRETA`. `and i.confirmacao_prazo_em <= now()` é a linha da Prova 175. Devolve `{ "fechados" }`. No primeiro tique depois do deploy, os resolvidos antigos vencidos fecham (RN-170; o CHANGELOG avisa).
+**`privado.fechar_incidentes_confirmados(p_lote integer)`**: sem grant; chamada pelo tique (etapa `fechamento`) pela conexão direta. Lê os candidatos sem trava e, para cada um, num bloco `begin ... exception when others` próprio (uma falha não derruba o lote), trava a tarefa com `for no key update ... skip locked` **relendo** `estado = 'resolvido'` e `confirmacao_prazo_em <= now()` sob a trava (linhas das Provas 175 e 289), e só então fecha. Listada em `FUNCOES_DA_CONEXAO_DIRETA`. Devolve `{ "fechados", "falhas" }`; chave numérica nova entra na soma do tique. No primeiro tique depois do deploy, os resolvidos antigos vencidos fecham (RN-170; o CHANGELOG avisa).
 
 ### 6.4. Ensaio e provas
 
-`qa/banco/incidente-atendimento.sql`, antes do `configuracao.sql` (a A2 acrescenta ao mesmo arquivo), prefixo `c2700000`; verificações `AIN`, cada uma que confere "nenhuma linha indevida" exige `count(*) > 0` na linha devida. Concorrência por `dblink` com `lock_timeout`, sem `pg_sleep` fixo.
+`qa/banco/incidente-atendimento.sql`, antes do `configuracao.sql` (a A2 acrescenta ao mesmo arquivo), prefixo `c2700000`; verificações `AIN`, cada uma que confere "nenhuma linha indevida" exige `count(*) > 0` na linha devida. Concorrência por `dblink` com `lock_timeout`, sem `pg_sleep` fixo. Toda prova confere também o caminho legítimo. **C11:** cada prova da A2 é rodada sem a correção e precisa falhar; onde a RLS já cobre, o caso vira o que só a função cobre (por exemplo, o auditor, que lê e não atende) ou a prova é declarada redundante e não se escreve. A 282 é redundante (a RLS esconde a nota de ITASK) e fica como verificação sem prova; a 283 usa o auditor (a verificar na implementação que ele lê a ITASK e não é `eh_atendente`; se a prova não falhar, sai). Os casos `AIN` de prazo em dias úteis usam um calendário que só abre um dia da semana, para não passarem com dias corridos.
 
 | Prova | Sem a correção | Leva |
 | --- | --- | --- |
 | 170 | a recusa de fechar sem vínculo de duplicado | A1 |
-| 171 | a trava do par: dois `duplicado_de` cruzados passam | A1 |
+| 171 | a trava do par e do original: cruzados passam; fechar o duplicado durante a resolução do original perde a nota | A1 |
 | 172 | a autoridade em `desfazer_vinculo` | A1 |
-| 173 | a recusa de desfazer `duplicado_de` | A1 |
+| 173 | a recusa de desfazer `duplicado_de` de origem fechada | A1 |
 | 174 | o estado da CHG em `causado_por` | A1 |
 | 175 | a condição de prazo vencido no fechamento automático | A1 |
 | 176 | a exigência de código e solução ao resolver | A1 |
 | 177 | a recusa de resolver com ITASK aberta | A1 |
-| 178 | a guarda de prioridade | A1 |
+| 178 | a guarda de prioridade (matriz e comparação só quando muda) | A1 |
 | 179 | a guarda de incidente grave | A1 |
 | 180 | a recusa de fechar resolvido por quem não é o solicitante | A1 |
-| 181 | a guarda de prazo, código e solução | A1 |
+| 181 | o descarte de prazo e autor enviados pela sessão | A1 |
 | 182 | o texto de original sensível copiado ao duplicado | A1 |
 | 183 | o `pode_ler_interno` do Histórico | A2 |
 | 184 | a lista de colunas do Histórico (aparece `ip`) | A2 |
@@ -249,8 +263,21 @@ Cada ataque da seção 2.1 vira verificação `AIN` que o reproduz pelo `update`
 | 189 | a política restritiva do `formato` | A2 |
 | 280 | a máscara da LGPD no Histórico | A2 |
 | 281 | o MFA no Histórico | A2 |
-| 282 | o `pode_ler_interno` da ITASK na linha do tempo do pai | A2 |
-| 283 | o `pode_ler_interno` em `ler_tarefa_de_incidente` | A2 |
+| 282 | redundante (RLS): verificação sem prova | A2 |
+| 283 | o papel de atendimento em `ler_tarefa_de_incidente` (auditor) | A2 |
+| 284 | um só original e sem cadeia (`guardar_vinculo`) | A1 |
+| 285 | INC que nasce com código, solução, autor ou prazo | A1 |
+| 286 | código e solução imutáveis em INC resolvido | A1 |
+| 287 | a reabertura limpa prazo, código, solução e autor (por `responder_solucao_incidente`, `mudar_estado_registro` e direto) | A1 |
+| 288 | o piso de prioridade (dono, SLA, correlação; a lavagem em duas etapas) | A1 |
+| 289 | o job relê estado e prazo sob a trava (reabertura concorrente) | A1 |
+| 290 | a propagação só a quem fechou como duplicado; original sem solução usa o texto fixo | A1 |
+| 291 | `motivo_incidente_pendente` cobre grupo (`resolver_problema` resolve os outros) | A1 |
+| 292 | reaberto só o coordenador fecha como duplicado | A1 |
+| 293 | o último `causado_por` de grave resolvido não sai | A1 |
+| 294 | resolvido não perde grupo nem categoria | A1 |
+| 295 | MFA e lote em `desfazer_vinculo` | A1 |
+| 296 | alerta normalizado sem código | A1 |
 
 As Provas 280 a 283 completam a A2 (números dados pelo orquestrador). As Provas 250 a 269 são das levas B e C.
 
@@ -295,7 +322,7 @@ Todas sob `app/(atendimento)/`, guarda `sessaoDoAtendimento()` da 0023 antes de 
 | Propagação escrever onde o resolvedor não alcança | Definer só escreve nota de sistema, sem devolver nada do alvo; original sensível sem texto | 182, CT-IN06 |
 | Demonstração cruzar com real | Conferência de lote em cada RPC e gatilho | CT-IN04 |
 | Trava que faz deadlock | `for no key update`, ordem por id; `eventos_atividade` toma `for key share` na tarefa | 171 |
-| Burlar resolução, prioridade, gravidade e fechamento pela Data API (seção 2.1) | Guardas das RF-IN40 a 45 | 170, 176 a 181, CT-IN30 |
+| Burlar resolução, prioridade, gravidade e fechamento pela Data API (seção 2.1) | Guardas das RF-IN40 a 47 | 170, 176 a 181, 284 a 296, CT-IN30 |
 
 Toda RPC nova entra no teste de `anon`, de solicitante comum, de agente de outro grupo, de registro sensível e de demonstração. Limite de taxa: vincular, duplicado e nota pelo mesmo limitador (`lib/dados/limite.ts`), 60 por minuto por pessoa (valor a confirmar). Log por `lib/observabilidade`, sem texto de nota nem de solução.
 
@@ -339,7 +366,7 @@ Toda RPC nova entra no teste de `anon`, de solicitante comum, de agente de outro
 | CT-IN19 | Assumir: GET sem efeito (contar chamadas); tomada com confirmação e aviso | e2e e banco | faixa nova (B) |
 | CT-IN20 | Prioridade, escalonamento e grave: papéis, motivos, selos, SLA recalculado, recusa pela Data API | banco | faixa nova (B) |
 | CT-IN21 | Menção, filhos, copiados, erro conhecido | banco e e2e | faixa nova (C) |
-| CT-IN30 | Cada ataque da seção 2.1 recusado pelo caminho direto e pelas RPCs; caminhos legítimos (RPC, solicitante, alerta normalizado, dono) seguem passando | banco | AIN, 176 a 181 |
+| CT-IN30 | Cada ataque da seção 2.1 e da revisão do G1 recusado pelo caminho direto e pelas RPCs; caminhos legítimos (RPC, solicitante, alerta normalizado, dono) seguem passando | banco | AIN, 176 a 181 e 284 a 296 |
 | CT-IN22 | axe e teclado nos estados novos, 360 e 1280, claro e escuro; zero violação de CSP | e2e | `test:e2e` |
 
 O falso do e2e é o `tests/e2e/atendimento-falso.mjs` da 0023, ampliado; o portal usa o da 0025. Formato novo de RPC entra no falso no mesmo commit.
@@ -348,7 +375,7 @@ O falso do e2e é o `tests/e2e/atendimento-falso.mjs` da 0023, ampliado; o porta
 
 ## 12. Impacto em documentação e release
 
-README, `.env.example` (nada novo previsto), `AGENTS.md` (armadilhas: formato de nota, Histórico, gatilho de duplicado), CHANGELOG (inclui o fechamento de resolvidos antigos), `docs/provisionamento.md` e a conferência (função nova na conexão direta), runbook do tique (etapa `fechamento`). ADR nova para a formatação de nota. Os documentos em `docs/00-controle` e `docs/11-design` **não** se editam aqui: texto proposto para eles fica na seção 15. Migrações compatíveis (R10): coluna com padrão e gatilhos que não quebram o código anterior: ele só fecha duplicado por `mudarEstado` (`lib/casos-de-uso/registros/estado.ts`), e o domínio exige antes o vínculo (guarda `duplicado_de_aberto`); o gatilho acrescenta os efeitos que faltavam. As guardas da A1 recusam só o que o app da versão 0.22.0 já não deixa fazer (o domínio confere as mesmas regras); a diferença possível é o `mudarEstado` para `resolvido` sem código, que o domínio já barra.
+README, `.env.example` (nada novo previsto), `AGENTS.md` (armadilhas: formato de nota, Histórico, gatilho de duplicado), CHANGELOG (inclui o fechamento de resolvidos antigos), `docs/provisionamento.md` e a conferência (função nova na conexão direta), runbook do tique (etapa `fechamento`). ADR nova para a formatação de nota. Os documentos em `docs/00-controle` e `docs/11-design` **não** se editam aqui: texto proposto para eles fica na seção 15. Migrações compatíveis (R10): coluna com padrão e gatilhos que não quebram o código anterior: ele só fecha duplicado por `mudarEstado` (`lib/casos-de-uso/registros/estado.ts`), e o domínio exige antes o vínculo (guarda `duplicado_de_aberto`); o gatilho acrescenta os efeitos que faltavam. As guardas da A1 recusam só o que o app da versão 0.22.0 já não deixa fazer (o domínio confere as mesmas regras). `resolver_incidente` e `classificar_registro` seguem iguais (o ensaio completo passou); `resolver_problema` marca como pendente o INC sem grupo em vez de resolvê-lo, o que muda o resultado desse caso. A coluna nova não entra em nenhuma leitura com esquema estrito.
 
 ## 13. A verificar
 
@@ -403,6 +430,8 @@ Pendências:
 | PEND-505 | Quadros do design para vincular, desfazer, duplicado e Histórico |
 | PEND-506 | Atraso de 60 segundos do aviso de nota (RN-365): o despacho não o faz hoje |
 | PEND-507 | Evento de atividade para mudança de campos de classificação |
+| PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) |
+| PEND-509 | Quem coordena outro grupo move o INC para o próprio grupo e então marca grave, baixa prioridade elevada ou fecha reaberto como duplicado |
 
 As levas B e C usam P-580 a P-589 e PEND-580 a PEND-589 nas emendas delas.
 
@@ -413,7 +442,7 @@ Pendências da 0023 que esta spec resolve: PEND-366 (formatação), PEND-382 (to
 | Requisito | Fonte | Cobertura |
 | --- | --- | --- |
 | RF-IN01 a 07 | RF-088, RN-020 a 027 | leva A1 |
-| RF-IN40 a 45 | RF-085, RF-087, RF-221, RN-170 | leva A1 |
+| RF-IN40 a 47 | RF-085, RF-087, RF-221, RN-170 | leva A1 |
 | RF-IN08, 09 | RF-086, RN-163 a 171 | leva A1 (o lado do solicitante é da 0025) |
 | RF-IN10, 11 | RF-183, RN-003, RN-004, RN-366 | leva A2 |
 | RF-IN12 a 15 | RF-180 a 182, RF-191, RN-350 a 373 | leva A2; RF-185 fora (PEND-500) |
@@ -424,7 +453,59 @@ Pendências da 0023 que esta spec resolve: PEND-366 (formatação), PEND-382 (to
 ## Aprovação
 
 - [ ] Analista e arquiteto (autor, não aprova)
-- [ ] Revisor de código e segurança (G1)
+- [ ] Revisor de código e segurança (G1: A1 reprovada e A2 com condições em 33e964f; emendada na seção 16, nova passada pendente)
 - [ ] QA
 - [ ] Designer (telas sem quadro, divergência 1)
 - [x] PO, por delegação ao orquestrador (seção 14, 2026-12-22)
+
+## 16. Emenda do G1 (2026-12-22)
+
+Fonte: `docs/09-seguranca/revisao-spec-0024.md` (A1 reprovada, A2 aprovada com condições). Decisões do orquestrador, por delegação do PO, em 2026-12-22: C1 (o banco calcula e limpa o prazo; a sessão nunca o grava); C5 (compara só quando muda; prioridade elevada só baixa pelo coordenador ou administrador, com trilha); C8 (reaberto fecha como duplicado só pelo coordenador, com trilha; a RN-024 não é reaberta); C14 (nota "Solução: ..." não se edita; nota do solicitante só o próprio solicitante).
+
+| Achado | Condição | Como ficou |
+| --- | --- | --- |
+| G0024-01 | C1 | Prazo e autor do banco; o enviado pela sessão é descartado (RF-IN08, `guardar_incidente`, `carimbar_resolucao`) |
+| G0024-02 | C1, C2 | Reabertura limpa os quatro campos por qualquer caminho; o job relê sob a trava, com bloco próprio por incidente (Prova 289) |
+| G0024-03 | C3 | Inclusão sem os campos; resolvido não muda código nem solução; autor do banco; a sobra da resolução anterior não satisfaz a próxima |
+| G0024-04 | C4 | `motivo_incidente_pendente` cobre grupo (Prova 291) |
+| G0024-05 | C6 | Um original, sem cadeia, só origem aberta; desfaz-se enquanto aberto; propagação só a quem fechou como duplicado |
+| G0024-06 | C5 | Coluna `piso_de_prioridade` (o primeiro protótipo inferia a elevação comparando com a matriz, o que deixaria lavar em duas etapas; essa versão foi trocada antes de o ataque ser rodado contra ela) |
+| G0024-07 | C7 | Tabela por guarda (seção 6.3); categoria obrigatória no banco |
+| G0024-08 | C8 | Coordenador, com trilha (Prova 292) |
+| G0024-09 | C6 | Texto fixo quando o original não tem solução |
+| G0024-10 | C9 | Provas 284 a 296, cada uma com o caminho legítimo |
+| G0024-11 | C9 | Último `causado_por` de grave não sai; mover o INC para grupo próprio fica como risco aceito (PEND-509) |
+| G0024-12 | C9 | Lote e MFA dentro de `desfazer_vinculo` (Prova 295) |
+| G0024-13 e 18 | C10 | Perfil `nota` com lista fechada no parser, orçamentos e código dentro de link |
+| G0024-14 | C11 | Regra de prova falhar; 282 redundante; 283 pelo auditor |
+| G0024-15 | C12 | Lote, outra ponta ilegível omitida, nome fora do lote, paginação (seção 6.3) |
+| G0024-16 | C13 | Política `for insert to authenticated` |
+| G0024-17 | C14 | Solução não editável; autor único; aviso já enviado e artigo citado pela Data API ficam como risco aceito |
+| G0024-19 | C15 | `null` nas mesmas recusas, com verificações |
+
+### 16.1. O que rodou no protótipo
+
+SQL de protótipo (cinco migrações `20261229100000` a `100400` com as guardas, o `desfazer_vinculo`, a propagação e o job) e um roteiro de ataques, só no diretório temporário desta sessão, num Postgres 16 local sobre a árvore de `33e964f` (versão 0.22.0, 117 migrações antes das novas). Nada foi a projeto real. **O protótipo não está no repositório** e a implementação o reescreve.
+
+- Ataques, todos recusados: fechar sem duplicado (update e RPC); P1 por fora da matriz e lavagem em duas etapas; marcar grave e nascer grave ou P1; impacto e urgência sem recalcular; resolver sem código, com ITASK aberta; fechar resolvido por agente; apagar solução de resolvido; nascer com campos de resolução; reabrir e resolver sem código; duas originais, ciclo de três, origem resolvida como duplicada; reabrir e fechar como duplicado (agente); baixar prioridade elevada; categoria e grupo nulos em resolvido; desfazer o `causado_por` de grave; desfazer sem MFA e de perfil de demonstração fora do lote.
+- Caminhos legítimos, todos aceitos: resolver pela RPC; repetir o mesmo valor em prioridade elevada; urgência e prioridade da matriz juntas; subir pela matriz e voltar; vincular e fechar como duplicado; desfazer duplicado aberto e relacionado; prazo e autor enviados descartados; reabertura limpa; propagação (texto fixo, sensível não testado aqui); job fecha o vencido; coordenador baixa a prioridade à matriz, declara grave e fecha reaberto como duplicado; `resolver_problema` com INC sem grupo resolve o outro e marca `falhou`.
+- Prazo em dias úteis: calendário que só abre segunda-feira dá 20 dias corridos para 3 úteis.
+- Concorrência, com duas sessões de `psql`: resolver o original enquanto se fecha o duplicado, nas duas ordens, entrega a solução; job durante a reabertura não fecha e não falha.
+- `qa/banco/rodar.sh` completo: **2714 de 2714** (mais 479 de 479 da bateria de ataques do próprio `rodar.sh`), com os desvios abaixo. `provar-regressao.sh` **não** rodou, e as Provas 170 a 296 ainda não existem.
+
+Desvios, todos registrados:
+
+1. `qa/banco/registros.sql`: a fixture REG04 passa a informar categoria (categoria obrigatória ao resolver).
+2. `qa/banco/registros.sql`: a CHG causadora da REG61 passa a `em_implementacao` por `session_replication_role = replica` (RN-023).
+3. A inclusão pela sessão só confere a prioridade para quem atende: assim v010a e v010b, do solicitante, continuam recusadas pela RLS com o SQLSTATE de hoje, sem mudar fixture.
+
+Não rodou no protótipo: `marcar_duplicado`, `ler_vinculos_do_registro` e o aviso da CHG causadora (a regra ficou provada por `vincular_registros` e `update`), o aviso da segunda reabertura, o piso gravado pelo SLA ou pela correlação de verdade (provado pela escrita do dono, mesma condição do gatilho), o alerta normalizado com o código depois do estado fora do `integracoes.sql`, o original sensível e nada da A2.
+
+### 16.2. Riscos aceitos e o que fica de fora
+
+- PEND-509: quem coordena outro grupo move o INC e passa pelas exigências de coordenador (grave, baixar prioridade, fechar reaberto).
+- Função `security definer` fica fora das guardas: a lista está na seção 6.3 e precisa de revisão a cada função nova.
+- A nota já avisada não muda quando editada; a conferência de artigo citado na nota é só do caso de uso.
+- Uma nota qualquer de INC começando por `Solução: ` também não se edita.
+- Na leva B, a função que ajusta prioridade com motivo precisa apagar o piso.
+- PEND-508.
