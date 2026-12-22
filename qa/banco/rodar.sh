@@ -17,6 +17,11 @@
 # scripts/provisionar/conferir-instalacao.ts, de onde sai a consulta da
 # leitura sob RLS que a PRV13 roda; a Prova 72 passa uma cópia sabotada).
 set -euo pipefail
+# C17 (spec 0024): as security definer que gravam em tarefas, incidentes ou
+# vínculos. Função nova que grave entra aqui no mesmo commit, com o motivo.
+# public.cancelar_pedido_pelo_agente (spec 0028): cancela itens de requisição
+# que a pessoa atende (nunca incidente, nem vínculo).
+LISTA_C17="public.submeter_carrinho,privado.registrar_violacao_sla,privado.escalonar_marco,privado.avancar_item_requisicao,public.cancelar_meu_item,privado.efeitos_avanco_mudanca,privado.aplicar_decisao_aprovacao_mudanca,public.relatar_problema,privado.efeitos_do_duplicado,privado.sincronizar_sensivel_filhas,privado.recalcular_estado_requisicao,public.assumir_pelo_chat,privado.cancelar_filhas_abertas,public.responder_solucao_incidente,public.cancelar_meu_incidente,privado.criar_tarefas_item,privado.aplicar_decisao_aprovacao,privado.encerrar_abaixo_do_item,public.cancelar_minha_requisicao,public.informar_nao_atendido,privado.anonimizar_registro,public.reverter_mudanca,privado.carimbar_resolucao,public.desfazer_vinculo,privado.fechar_incidentes_confirmados,public.cancelar_pedido_pelo_agente"
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
@@ -332,6 +337,14 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/portal-solicitante.sql" >"$TMP/portal-solicitante.log" 2>&1 \
       || { echo "erro de SQL em portal-solicitante.sql:" >&2; tail -20 "$TMP/portal-solicitante.log" >&2; exit 1; }
   fi
+  # Spec 0024, leva A1: guardas do incidente, duplicado e fechamento (AIN,
+  # prefixo c2700000). Depois do portal-solicitante.sql e antes da
+  # configuração; usa teste.em e as origens do integracoes.sql.
+  if [ -f "$MIGRACOES/20261229100400_fechar_incidentes_sem_resposta.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t -v lista_c17="{$LISTA_C17}" \
+      -f "$AQUI/incidente-atendimento.sql" >"$TMP/incidente-atendimento.log" 2>&1 \
+      || { echo "erro de SQL em incidente-atendimento.sql:" >&2; tail -20 "$TMP/incidente-atendimento.log" >&2; exit 1; }
+  fi
   # Spec 0028, entrega A: as leituras da central de aprovações e a decisão
   # (ARA, prefixo c2900000). Depois do portal-solicitante.sql e antes da
   # configuração; usa teste.estado, teste.ataque e teste.em e abre três
@@ -363,7 +376,7 @@ fi
 
 RESUMO="$("${PSQL[@]}" -d t -At -c "select count(*) || ' ' || count(*) filter (where ok) || ' ' || count(*) filter (where not ok) from teste.r")"
 read -r TOTAL PASSOU FALHOU <<<"$RESUMO"
-POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' when nome ~ '^(PRB|MUD)[0-9]' then 'problemas_e_mudancas' when nome ~ '^KB[0-9]' then 'conhecimento' when nome ~ '^ADM[0-9]' then 'administracao' when nome ~ '^CNT[0-9]' then 'contas' when nome ~ '^CFG[0-9]' then 'configuracao' when nome ~ '^SAI[0-9]' then 'saida' when nome ~ '^CAN[0-9]' then 'canais' when nome ~ '^LIM[0-9]' then 'limites_e_regras' when nome ~ '^CNV[0-9]' then 'convite' when nome ~ '^ENT[0-9]' then 'entrada' when nome ~ '^PRV[0-9]' then 'provisionamento' when nome ~ '^TAD[0-9]' then 'administracao_telas' when nome ~ '^AVS[0-9]' then 'avisos' when nome ~ '^ATD[0-9]' then 'atendimento' when nome ~ '^POR[0-9]' then 'portal_solicitante' when nome ~ '^ARA[0-9]' then 'requisicoes_atendimento' when nome ~ '^ACO[0-9]' then 'conhecimento_atendimento' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
+POR_PREFIXO="$("${PSQL[@]}" -d t -At -F ' ' -c "select case when nome ~ '^[RST][0-9]' then 'ataques' when nome like 'AUT%' then 'autenticacao' when nome like 'REG%' then 'registros' when nome ~ '^(SLA|DSP)[0-9]' then 'sla' when nome ~ '^INT[0-9]' then 'integracoes' when nome ~ '^CAT[0-9]' then 'catalogo' when nome ~ '^LGP[0-9]' then 'lgpd' when nome ~ '^(PRB|MUD)[0-9]' then 'problemas_e_mudancas' when nome ~ '^KB[0-9]' then 'conhecimento' when nome ~ '^ADM[0-9]' then 'administracao' when nome ~ '^CNT[0-9]' then 'contas' when nome ~ '^CFG[0-9]' then 'configuracao' when nome ~ '^SAI[0-9]' then 'saida' when nome ~ '^CAN[0-9]' then 'canais' when nome ~ '^LIM[0-9]' then 'limites_e_regras' when nome ~ '^CNV[0-9]' then 'convite' when nome ~ '^ENT[0-9]' then 'entrada' when nome ~ '^PRV[0-9]' then 'provisionamento' when nome ~ '^TAD[0-9]' then 'administracao_telas' when nome ~ '^AVS[0-9]' then 'avisos' when nome ~ '^ATD[0-9]' then 'atendimento' when nome ~ '^POR[0-9]' then 'portal_solicitante' when nome ~ '^ARA[0-9]' then 'requisicoes_atendimento' when nome ~ '^ACO[0-9]' then 'conhecimento_atendimento' when nome ~ '^AIN[0-9]' then 'incidente_atendimento' else 'bateria' end, count(*), count(*) filter (where ok) from teste.r group by 1 order by 1")"
 echo "$POR_PREFIXO" | while read -r g t p; do echo "  $g: $p de $t"; done
 "${PSQL[@]}" -d t -At -c "select 'FALHOU: ' || nome || ' | ' || coalesce(obs, '') from teste.r where not ok order by n"
 echo "TOTAL=$TOTAL PASSOU=$PASSOU FALHOU=$FALHOU"

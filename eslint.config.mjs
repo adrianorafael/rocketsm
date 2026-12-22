@@ -21,7 +21,7 @@ const clienteAdmin = {
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'node_modules/**', 'types/banco.ts']),
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'node_modules/**', 'types/banco.ts', '.claude/**', '.e2e-capturas/**']),
   {
     rules: {
       // Log só por lib/observabilidade (SD-080).

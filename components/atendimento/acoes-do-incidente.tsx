@@ -16,12 +16,13 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import {
-  assumir, atribuirNoConsole, cancelarNoConsole, colocarEmEspera, lerMembrosDoGrupo, moverNoConsole, novaTarefaNoConsole, reabrirNoConsole,
-  resolverNoConsole,
+  assumir, atribuirNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
+  moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularNoConsole,
 } from '@/app/_acoes/atendimento';
 import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
+import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
 import { Botao } from '@/components/ui/botao';
 import { Dialogo } from '@/components/ui/dialogo';
@@ -41,6 +42,8 @@ export type DadosDasAcoes = {
   filhasAbertas: { numero: string; href: string }[];
   destinos: DestinoDoMover[];
   principal: 'assumir' | 'resolver' | null;
+  /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
+  termo?: 'incidente' | 'item';
   podeCancelar: boolean;
   aceitaTarefa: boolean;
   referencias: ReferenciasDoIncidente;
@@ -50,7 +53,7 @@ export type DadosDasAcoes = {
   aqui: string;
 };
 
-type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | null;
+type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | null;
 type Destino = 'privada' | 'publica';
 
 type ValorDoContexto = {
@@ -113,12 +116,14 @@ export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes;
       <DialogoDeReabrir aberto={dialogo === 'reabrir'} aoFechar={fechar} />
       <DialogoDeAtribuir aberto={dialogo === 'atribuir'} aoFechar={fechar} />
       <DialogoDeNovaTarefa aberto={dialogo === 'nova_tarefa'} aoFechar={fechar} />
+      <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
+      <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
     </Contexto.Provider>
   );
 }
 
 /** Envia, avisa e relê; devolve o estado para o diálogo decidir o resto. */
-function useEnvio() {
+export function useEnvio() {
   const router = useRouter();
   const { avisar, dados } = useAcoesDoIncidente();
   const [pendente, iniciar] = useTransition();
@@ -218,10 +223,17 @@ export function AcoesDoCabecalho() {
           ))}
         </MenuSimples>
       ) : null}
-      {dados.podeCancelar ? (
+      {dados.podeCancelar || estaAberto(dados.estado) ? (
         <MenuSimples rotulo="Mais ações" icone="ellipsis">
           {(fechar) => (
-            <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>Cancelar incidente</button>
+            <>
+              {estaAberto(dados.estado) ? (
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('duplicado'); }}>Marcar como duplicado</button>
+              ) : null}
+              {dados.podeCancelar ? (
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>Cancelar incidente</button>
+              ) : null}
+            </>
           )}
         </MenuSimples>
       ) : null}
@@ -329,7 +341,7 @@ function DialogoDeEspera({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           </div>
         ) : null}
         {motivo ? (
-          <Faixa tom="informacao" viva={false}>{pausa ? 'O relógio do SLA para enquanto o incidente estiver em espera.' : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
+          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto o ${dados.termo ?? 'incidente'} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
         ) : null}
         <div className="campo">
           <label className="campo-rotulo" htmlFor={`${id}-pergunta`}>Pergunta ao solicitante (opcional)</label>
@@ -556,6 +568,88 @@ function DialogoDeNovaTarefa({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         </div>
         <CamposDeGrupo id={id} grupoId={grupoId} setGrupoId={setGrupoId} campos={campos.grupoId ? { ...campos, grupoId: 'Escolha o grupo que vai fazer a tarefa.' } : campos} />
         <Rodape pendente={pendente} rotulo="Criar tarefa" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+/** "Vincular" da aba Vínculos (spec 0024, RF-IN02). */
+export function BotaoVincular() {
+  const { abrir } = useAcoesDoIncidente();
+  return <Botao icone="check" onClick={() => abrir('vincular')}>Vincular</Botao>;
+}
+
+/** "Desfazer" de um vínculo de saída; a recusa do banco vai para a faixa da página. */
+export function BotaoDesfazerVinculo({ vinculoId, numero }: { vinculoId: number; numero: string }) {
+  const { dados } = useAcoesDoIncidente();
+  const { pendente, enviar } = useEnvio();
+  function desfazer() {
+    const fd = new FormData();
+    fd.set('tarefaId', String(dados.id));
+    fd.set('numero', dados.numero);
+    fd.set('vinculoId', String(vinculoId));
+    enviar(desfazerVinculoNoConsole, fd, () => {});
+  }
+  return (
+    <Botao tipo="terciario" carregando={pendente} onClick={desfazer} aria-label={`Desfazer o vínculo com ${numero}`}>Desfazer</Botao>
+  );
+}
+
+function CampoDeNumero({ id, nome, rotulo, ajuda, erro }: { id: string; nome: string; rotulo: string; ajuda: string; erro: string | undefined }) {
+  return (
+    <div className="campo">
+      <label className="campo-rotulo" htmlFor={id}>{rotulo}</label>
+      <input id={id} name={nome} className="controle" autoComplete="off" aria-invalid={erro ? true : undefined} aria-describedby={`${id}-ajuda ${id}-erro`} />
+      <p className="ajuda" id={`${id}-ajuda`}>{ajuda}</p>
+      <ErroDoCampo id={`${id}-erro`} texto={erro} />
+    </div>
+  );
+}
+
+function DialogoDeDuplicado({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Marcar ${dados.numero} como duplicado`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, marcarDuplicadoNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <CampoDeNumero id={`${id}-original`} nome="original" rotulo="Número do incidente original" ajuda="Por exemplo, INC0000123." erro={campos.original} />
+        <Faixa tom="informacao" viva={false}>
+          Este incidente é fechado, as tarefas abertas são canceladas e o solicitante é avisado. A solução do original chega aqui quando ele for resolvido.
+        </Faixa>
+        <Rodape pendente={pendente} rotulo="Fechar como duplicado" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeVincular({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const [tipo, setTipo] = useState<TipoDeVinculoDoConsole>('relacionado');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  // Duplicado só enquanto este incidente está aberto.
+  const tipos = TIPOS_DE_VINCULO_DO_CONSOLE.filter((t) => t !== 'duplicado_de' || estaAberto(dados.estado));
+  return (
+    <Dialogo aberto={aberto} titulo={`Vincular a ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, vincularNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-tipo`}>Tipo do vínculo</label>
+          <select id={`${id}-tipo`} name="tipo" className="controle" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDeVinculoDoConsole)}>
+            {tipos.map((t) => <option key={t} value={t}>{ROTULOS_DOS_TIPOS_DE_VINCULO[t]}</option>)}
+          </select>
+          <ErroDoCampo id={`${id}-tipo-erro`} texto={campos.tipo} />
+        </div>
+        <CampoDeNumero id={`${id}-destino`} nome="destino" rotulo="Número do registro" ajuda="Incidente, problema ou mudança." erro={campos.destino} />
+        <Rodape pendente={pendente} rotulo="Criar vínculo" aoFechar={aoFechar} />
       </form>
     </Dialogo>
   );

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Id, MENSAGENS_DE_ENTRADA as E, opcional, Texto, Titulo, Versao } from '@/lib/dominio/registros/entradas';
 import { LIMITES_DE_TEXTO as L, MOTIVOS_DE_ESPERA } from '@/lib/dominio/registros/tipos';
 import { FILAS } from './fila';
+import { TIPOS_DE_VINCULO_DO_CONSOLE } from './vinculos';
 
 export const MENSAGENS_DAS_ENTRADAS = {
   numero: 'Registro inválido.',
@@ -14,6 +15,11 @@ export const MENSAGENS_DAS_ENTRADAS = {
   motivoDaReabertura: 'Escreva o motivo da reabertura com pelo menos 10 caracteres.',
   pergunta: `A pergunta passa de ${L.notaMaxima} caracteres.`,
   cursor: 'Atualize a página e tente de novo.',
+  motivoDoNaoConcluido: 'Escreva por que o item não foi concluído, com pelo menos 10 caracteres.',
+  itens: 'Atualize a lista de itens e tente de novo.',
+  motivoDoCancelamento: 'Escolha o motivo do cancelamento.',
+  respostaAoSolicitante: 'Escreva a resposta ao solicitante, de 10 a 2.000 caracteres.',
+  tipoDeVinculo: 'Escolha o tipo do vínculo.',
 } as const;
 const M = MENSAGENS_DAS_ENTRADAS;
 
@@ -21,18 +27,31 @@ const M = MENSAGENS_DAS_ENTRADAS;
 export const MINIMO_DO_MOTIVO = 10;
 
 const Numero = z.string({ error: M.numero }).regex(/^[A-Z]{3,6}[0-9]{7,19}$/, M.numero);
+/** O número que a pessoa digita: aparado e em maiúsculas. */
+const NumeroDigitado = z.string({ error: M.numero }).trim().toUpperCase().pipe(Numero);
 
 export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
 
+/**
+ * Um campo que o formulário pode não mandar: ausente quer dizer "não mudei"
+ * (fica o valor gravado); vazio quer dizer "apagar".
+ */
+const soSeMudou = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (v === '' ? null : v), esquema.nullable()).optional();
+
+/**
+ * Título, descrição, categoria, serviço e sistema afetado (RF-Q24). Só vêm
+ * os campos que a pessoa mudou (R0231-01).
+ */
 export const EsquemaClassificar = z.object({
   tarefaId: Id(E.id),
   numero: Numero,
   versao: Versao,
-  titulo: Titulo,
-  descricao: opcional(Texto(L.descricaoMaxima, E.descricao)),
-  categoriaId: opcional(Id(E.obrigatorio)),
-  servicoId: opcional(Id(E.obrigatorio)),
-  sistemasAfetados: opcional(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
+  titulo: Titulo.optional(),
+  descricao: soSeMudou(Texto(L.descricaoMaxima, E.descricao)),
+  categoriaId: soSeMudou(Id(E.obrigatorio)),
+  servicoId: soSeMudou(Id(E.obrigatorio)),
+  sistemasAfetados: soSeMudou(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
 });
 export type EntradaClassificar = z.infer<typeof EsquemaClassificar>;
 
@@ -68,6 +87,20 @@ export const EsquemaResolucao = z.object({
 });
 export type EntradaResolucao = z.infer<typeof EsquemaResolucao>;
 
+/** Vínculo criado pelo console (RF-IN02): o destino vem pelo número. */
+export const EsquemaVincularPorNumero = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  tipo: z.enum(TIPOS_DE_VINCULO_DO_CONSOLE, { error: M.tipoDeVinculo }),
+  destino: NumeroDigitado,
+});
+export type EntradaVincularPorNumero = z.infer<typeof EsquemaVincularPorNumero>;
+
+export const EsquemaDesfazerVinculo = z.object({ tarefaId: Id(E.id), numero: Numero, vinculoId: Id(E.id) });
+
+export const EsquemaDuplicado = z.object({ tarefaId: Id(E.id), numero: Numero, versao: Versao, original: NumeroDigitado });
+export type EntradaDuplicado = z.infer<typeof EsquemaDuplicado>;
+
 /** O número que acompanha as ações da spec 0004 chamadas pelo console (para reler no conflito). */
 export const EsquemaNumero = z.object({ numero: Numero });
 
@@ -98,3 +131,28 @@ export const EsquemaLerMaisAtividade = z.object({
   filtro: z.enum(['tudo', 'notas', 'mudancas']),
   cursor: CursorDaAtividade,
 });
+
+/** Limites da resposta ao solicitante no cancelamento do pedido (spec 0028, RF-RA24). */
+export const RESPOSTA_DO_CANCELAMENTO = { minimo: 10, maximo: 2000 } as const;
+
+const ItensDoPedido = z.preprocess(json, z.array(z.object({
+  numero: z.string().regex(/^RITM[0-9]{7,19}$/),
+  versao: z.number().int().positive(),
+})).min(1, M.itens).max(100, M.itens));
+
+export const EsquemaCancelarPedido = z.object({
+  numero: Numero,
+  itens: ItensDoPedido,
+  motivoId: Id(M.motivoDoCancelamento),
+  resposta: z.string({ error: M.respostaAoSolicitante }).trim()
+    .min(RESPOSTA_DO_CANCELAMENTO.minimo, M.respostaAoSolicitante).max(RESPOSTA_DO_CANCELAMENTO.maximo, M.respostaAoSolicitante),
+});
+export type EntradaCancelarPedido = z.infer<typeof EsquemaCancelarPedido>;
+
+export const EsquemaNaoConcluir = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  motivo: Texto(L.notaMaxima, E.nota).min(MINIMO_DO_MOTIVO, M.motivoDoNaoConcluido),
+});
+export type EntradaNaoConcluir = z.infer<typeof EsquemaNaoConcluir>;

@@ -13,7 +13,7 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   /** G0023-01. */
   categoriaSensivel: 'Esta categoria é sensível. Peça ao coordenador do grupo para reclassificar.',
   /** G0023-03. */
-  assumirForaDoGrupo: (grupo: string) => `Só quem é do grupo ${grupo} pode assumir este incidente. Nada mudou.`,
+  assumirForaDoGrupo: (grupo: string, termo = 'incidente') => `Só quem é do grupo ${grupo} pode assumir este ${termo}. Nada mudou.`,
   /** G0023-07. */
   assumirSemGrupo: 'Atribua um grupo antes de assumir.',
   /** RF-Q22. */
@@ -31,10 +31,28 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   naoDisponivel: 'Não disponível',
   /** Divergência 15 (P-354). */
   notaDoEmRisco: 'Atualizado a cada passada do agendador; pode levar alguns minutos para aparecer.',
-  /** G0023-14 (d). */
-  fechadoComoDuplicado: 'Para fechar como duplicado, vincule o original (próxima versão).',
+  /** Spec 0024, leva A1 (RF-IN01 a RF-IN09). */
+  originalNaoEncontrado: 'Não encontramos um incidente com esse número.',
+  duplicadoRecusado: 'O banco recusou: o original precisa estar aberto ou resolvido, sem cadeia de duplicados, e este incidente precisa estar aberto.',
+  duplicadoSemPermissao: 'Você não pode fechar este incidente como duplicado. Nada mudou.',
+  duplicadoReaberto: 'Incidente reaberto só o coordenador do grupo fecha como duplicado. Nada mudou.',
+  duplicadoFechado: (numero: string, original: string, tarefas: number) =>
+    `${numero} foi fechado como duplicado de ${original}.${tarefas === 0 ? '' : ` ${tarefas} tarefa(s) cancelada(s).`}`,
+  cancelarReaberto: 'Incidente reaberto só o coordenador do grupo ou o administrador cancela. Nada mudou.',
+  vinculoNaoEncontrado: 'O vínculo não existe mais. Atualize a página.',
+  vinculoNaoSeDesfaz: 'Este vínculo não se desfaz: o duplicado já foi fechado, ou o incidente grave precisa manter o problema.',
+  vinculoCriado: (numero: string) => `Vínculo com ${numero} criado.`,
+  vinculoDesfeito: 'Vínculo desfeito.',
+  destinoNaoEncontrado: 'Não encontramos um registro com esse número.',
+  tenteDeNovo: 'Outra gravação estava em andamento. Tente de novo.',
   /** RF-Q13. */
   foraDoGrupo: 'Você não faz parte deste grupo.',
+  /** Spec 0028, RF-RA26: o conjunto cancelável mudou desde que o diálogo abriu. */
+  pedidoMudou: 'Os itens deste pedido mudaram. Confira a lista e tente de novo. Nada mudou.',
+  /** Spec 0028, E2. */
+  pedidoOcupado: 'Outra pessoa estava gravando este pedido. Tente de novo.',
+  esperaSemPerguntaDoItem: 'O item está em espera. A pergunta ao solicitante não foi enviada; o texto continua abaixo para enviar de novo.',
+  respostaEmItemEncerrado: 'O item está encerrado: a resposta ao solicitante não está disponível.',
   /** RF-Q05. */
   emConstrucao: 'Esta página chega na próxima versão.',
   /** Divergência 11 (CT-Q17). */

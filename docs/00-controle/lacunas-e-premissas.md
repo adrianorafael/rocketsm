@@ -323,6 +323,11 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-375 | O INC do portal só cai em grupo do mesmo lote de demonstração que ele (o real em grupo real, o do lote em grupo do lote) e de nível pelo menos `atender_atribuidos` em incidente; fora disso, nasce sem grupo. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-376 | O solicitante vê o nome de quem atende só quando a pessoa atende ESTE registro (responsável atual, membro do grupo atribuído ou já responsável); quem tem papel e não atende sai como "Atendimento", sem nome. | Spec 0025 (terceira leva do portal), 0.22.0. |
 | P-377 | A URL do Markdown é classificada pela origem depois de resolvida; barra invertida, `%5C` e caractere de controle nunca viram atributo. | Spec 0025 (terceira leva do portal), 0.22.0. |
+| P-500 | A spec 0023 é implementada antes e mantém os nomes de rota, de ação e de RPC aqui citados | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-501 | O parâmetro `incidente_dias_confirmacao` conta dias úteis do calendário do grupo do registro; sem calendário, segunda a sexta no fuso da instalação | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-502 | 15 minutos de edição são fixos (RN-364), sem parâmetro | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-503 | O mesmo limitador de taxa vale para as escritas novas | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
+| P-504 | Não há anexo até o antivírus existir | Spec 0024 (resto do incidente, leva A1), 0.26.0. |
 | P-540 | A pessoa delegada lê o registro só pela função de forma fixa da aprovação. O aprovador titular é participante e mantém o que a RLS já dá, inclusive depois de a APR ser cancelada ou repassada; a tela dele é a mesma função. A RLS de `tarefas` não muda. | Spec 0028 (requisições e aprovações), 0.24.0. |
 | P-541 | A tela do atendimento nunca informa a quantidade nem a existência de itens do mesmo pedido que a pessoa não vê (RN-115, P-031). | Spec 0028 (requisições e aprovações), 0.24.0. |
 | P-542 | Canal de decisão é `app` enquanto não houver link assinado de e-mail ou cartão do Teams. | Spec 0028 (requisições e aprovações), 0.24.0. |

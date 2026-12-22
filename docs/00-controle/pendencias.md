@@ -330,15 +330,28 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-432 | R0220-03: o "Cancelar" do relato não apagava o rascunho | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
 | PEND-433 | R0220-04: `comParametros` omitia todo parâmetro igual a 1 | Revisão da 0.22.0 (`09-seguranca/revisao-0.22.0.md`) | Fechada em 2026-12-22 pela 0.23.1 | Squad |
 | PEND-434 | `npm run test:cobertura` falha no limite global de 100% de linhas (98,1%) por módulos antigos | Correção da 0.23.1 | Média | Release |
-| PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Média | Release |
+| PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Fechada em 2026-12-22 pela 0.26.2 (a busca desenha a falha sem lançá-la; 0 erros em 120 tentativas) | Squad |
 | PEND-436 | ATD10a (tempo da fila do console) oscila com a máquina carregada; tornar a asserção menos sensível (em curso com a spec 0026) | Integração da spec 0026 | Baixa | Nada |
-| PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Alta | Release |
-| PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
-| PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
-| PEND-443 | R0231-04: `PATCH` direto em `tarefas.categoria_id` grava categoria sensível sem tornar o registro sensível (junto da PEND-380) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
-| PEND-444 | R0231-05 e 06: guardas do console e `usuario_ativo()` da central sem verificação nem prova | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-437 | `app/(consulta)/artigos/(lista)/page.tsx` lança a falha do banco durante o streaming, o mesmo padrão que causava o React #419 da busca (PEND-435) | Entrega de testes da 0.26.2 | Baixa | Nada |
+| PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-01 (aba Detalhes)); reconferência R19 pendente | Squad |
+| PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-02); reconferência R19 pendente | Squad |
+| PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-03); reconferência R19 pendente | Squad |
+| PEND-443 | R0231-04: `PATCH` direto em `tarefas.categoria_id` grava categoria sensível sem tornar o registro sensível (junto da PEND-380) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-04 (update; o insert segue na PEND-447)); reconferência R19 pendente | Squad |
+| PEND-444 | R0231-05 e 06: guardas do console e `usuario_ativo()` da central sem verificação nem prova | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-05 e 06 (ATD11 a ATD13, Provas 124 a 127; a parte da central entra com a entrega B da spec 0028)); reconferência R19 pendente | Squad |
 | PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
-| PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-08); reconferência R19 pendente | Squad |
+| PEND-447 | Categoria sensível pelo insert direto em `tarefas` pela Data API (o grant cobre `categoria_id`) e por `registrar_incidente` (PEND-380): o registro nasce não sensível | Correção da 0.26.1 | Média | Nada |
+| PEND-500 | Anexos em nota e no incidente, e imagem colada (depende do antivírus) | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-501 | Ações em lote na fila e "Salvar visão" | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-502 | Ocultar nota e consultar versões anteriores pela tela | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-503 | Guardas de estado que sobram: reabrir sem nota, cancelar sem motivo; RITM, problema e mudança | Spec 0024 (0.26.0) | Média | Nada |
+| PEND-504 | Lembrete de 30 minutos do incidente grave e painel "Incidentes graves" | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-505 | Quadros do design para vincular, desfazer, duplicado e Histórico | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-506 | Atraso de 60 segundos do aviso de nota (RN-365): o despacho não o faz hoje | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-507 | Evento de atividade para mudança de campos de classificação | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) | Spec 0024 (0.26.0) | Média | Nada |
+| PEND-509 | Quem coordena outro grupo move o INC para o próprio grupo e então marca grave, baixa prioridade elevada ou fecha reaberto como duplicado | Spec 0024 (0.26.0) | Média | Nada |
+| PEND-510 | O teste do 404 do console (CT-Q15, spec 0023) compara as respostas sem juntar os blocos do RSC e falha com a máquina carregada | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |
@@ -353,8 +366,9 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-551 | Acesso ao registro do titular cuja aprovação foi repassada ou cancelada (RN-403) | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-552 | Aviso aos grupos das SCTASK canceladas (RN-120): nenhum caminho avisa | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-553 | `contar_minhas_aprovacoes` roda em toda página do portal e cresce com o histórico da pessoa | Spec 0028 (0.24.0) | Média | Release para bases grandes |
-| PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Baixa | Nada |
-| PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Alta | Entrega B da spec 0028 |
+| PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Fechada em 2026-12-22 pela 0.26.2 (a busca desenha a falha sem lançá-la; 0 erros em 120 tentativas) | Squad |
+| PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Fechada em 2026-12-22 pela 0.27.0 (migração 20261231100350) | Squad |
+| PEND-556 | `cancelar_registro` e `mudar_estado_registro` num RITM ainda travam o item antes do pedido, ordem inversa da usada pelo cancelamento do pedido e pela decisão (R0231-07); conferir se cruzam e alinhar a ordem | Entrega B da spec 0028 (0.27.0) | Média | Release |
 | PEND-560 | Imagem no corpo do artigo (RF-280): anexo de artigo, origem permitida pela CSP e varredura do arquivo. | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-561 | Autor sem nível no grupo da categoria e fila de revisão pedida: avisar e listar (além do filtro da lista). | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-562 | `perfis_select` entrega telefone a qualquer atendente pela Data API, contra o espírito da RN-764. | Spec 0029 (0.25.0) | Média | Nada |

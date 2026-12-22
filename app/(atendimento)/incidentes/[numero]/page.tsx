@@ -11,17 +11,22 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { AcoesDoCabecalho, BotaoAtribuir, BotaoNovaTarefa, ProvedorDoIncidente, type DadosDasAcoes } from '@/components/atendimento/acoes-do-incidente';
+import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
+import {
+  AcoesDoCabecalho, BotaoAtribuir, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, ProvedorDoIncidente, type DadosDasAcoes,
+} from '@/components/atendimento/acoes-do-incidente';
 import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incidente';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
 import { LinhaDoTempo } from '@/components/atendimento/linha-do-tempo';
 import { hrefsDosTipos } from '@/components/atendimento/pagina-da-fila';
+import { SemLeituraInterna } from '@/components/atendimento/sem-leitura-interna';
 import { lerLinhaDoTempo, relogioPrincipal, type RegistroDaTela } from '@/lib/casos-de-uso/atendimento/registro';
 import type { ContextoDoAtendimento } from '@/lib/casos-de-uso/atendimento/fila';
+import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
 import type { FiltroDaAtividade, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { destinosDoMover } from '@/lib/dominio/atendimento/mover';
-import { textoDoRelogio } from '@/lib/dominio/atendimento/relogio';
+import { podeOferecerDesfazer, rotuloDoVinculo } from '@/lib/dominio/atendimento/vinculos';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { dataEHora } from '@/lib/dominio/portal/apresentacao';
 import { aceitaTarefaFilha } from '@/lib/dominio/registros/maquina';
@@ -29,6 +34,7 @@ import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { rota } from '@/lib/rotas';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
+import { Faixa } from '@/components/ui/faixa';
 import { Esqueleto } from '@/components/ui/esqueleto';
 import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
 import { Icone } from '@/components/ui/icone';
@@ -85,33 +91,6 @@ async function AbaDaAtividade({ contexto, t, filtro, base }: { contexto: Context
   );
 }
 
-function AbaDoSla({ tela, agora }: { tela: RegistroDaTela; agora: Date }) {
-  const rs = tela.registro.relogios;
-  if (rs.length === 0) return <EstadoVazio icone="clock" titulo="Nenhum SLA aplicado" texto="Os prazos de resposta e de resolução aparecem aqui quando uma definição de SLA vale para o incidente." />;
-  return (
-    <ul className="flex flex-col gap-4">
-      {rs.map((r) => {
-        const cal = r.calendario_id === null ? null : (tela.calendarios.get(r.calendario_id) ?? null);
-        const texto = textoDoRelogio(r, cal, agora, r.estado === 'pausado' ? tela.registro.motivo_espera : null);
-        const criterios = [`tipo ${r.definicao_tipo}`, r.definicao_prioridade ? `prioridade ${r.definicao_prioridade}` : null, r.definicao_item ? 'item do catálogo' : null].filter(Boolean).join(', ');
-        return (
-          <li key={r.id} className="atd-bloco">
-            <h3 className="t-titulo-4">{r.metrica === 'resposta' ? 'Resposta' : 'Resolução'}: {r.definicao_nome}</h3>
-            <span className={`etiqueta tom-${texto.tom}`}><Icone nome={texto.icone} tamanho={16} />{texto.texto}</span>
-            <dl className="definicoes">
-              <div><dt>Início</dt><dd>{data(r.iniciado_em)}</dd></div>
-              <div><dt>Vencimento</dt><dd>{data(r.prazo_em)}</dd></div>
-              <div><dt>Consumido</dt><dd>{`${r.consumido_minutos} de ${r.meta_minutos} min da meta`}</dd></div>
-              <div><dt>Pausas</dt><dd>{r.pausado_desde ? `Pausado desde ${data(r.pausado_desde)}` : `${r.minutos_pausados} min pausados`}</dd></div>
-              <div className="largo"><dt>Por que esta definição</dt><dd>{`Casou pelos critérios: ${criterios}.`}</dd></div>
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export default async function Incidente({ params, searchParams }: Props) {
   const { sessao, contexto } = await sessaoDoAtendimento();
   const texto = (await params).numero;
@@ -120,6 +99,10 @@ export default async function Incidente({ params, searchParams }: Props) {
   const parametros = await searchParams;
 
   if (!lido.podeLerInterno) {
+    // Sem portal (ou com a leitura dele falha), a tela sai sem o link.
+    const portal = lido.ehSolicitante
+      ? await lerPortalDeEntrada({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId }).catch(() => null)
+      : null;
     return (
       <>
         <Migalhas itens={[{ rotulo: 'Filas', href: rota('filas.do-meu-grupo') }, { rotulo: lido.numero, mono: true }]} />
@@ -128,11 +111,7 @@ export default async function Incidente({ params, searchParams }: Props) {
           <h1 className="t-titulo-2" tabIndex={-1}>{lido.titulo}</h1>
           <EtiquetaEstado codigo={lido.estado} />
         </div>
-        <EstadoVazio
-          icone="lock" titulo={lido.ehSolicitante ? 'Você vê este incidente como solicitante.' : A.semLeituraInterna}
-          texto="O atendimento interno é do grupo responsável. Acompanhe o seu pedido pelo portal."
-          acao={<BotaoLink href={rota('inicio')}>Ir para o portal</BotaoLink>}
-        />
+        <SemLeituraInterna ehSolicitante={lido.ehSolicitante} portal={portal} />
       </>
     );
   }
@@ -143,9 +122,10 @@ export default async function Incidente({ params, searchParams }: Props) {
   const filtro = umDe(parametros.filtro, ['tudo', 'notas', 'mudancas'] as const, 'tudo');
   const agora = contexto.agora();
 
-  const [acao, referencias] = await Promise.all([
+  const [acao, referencias, reaberturas] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
     sessao.dados.atendimento.lerReferenciasDoIncidente(),
+    sessao.dados.atendimento.lerReaberturas(t.id),
   ]);
   const destinos = acao ? destinosDoMover(acao, agora) : [];
   const h = hrefsDosTipos();
@@ -175,6 +155,7 @@ export default async function Incidente({ params, searchParams }: Props) {
             <EtiquetaEstado codigo={t.estado} />
             {t.prioridade ? <Selo tom="neutro" icone="circle-dot">{t.prioridade_ajustada ? `${t.prioridade} (ajustada)` : t.prioridade}</Selo> : null}
             {t.incidente_grave ? <Selo tom="critico" icone="triangle-alert">Incidente grave</Selo> : null}
+            {reaberturas >= 2 ? <Selo tom="alerta" icone="triangle-alert">Reincidente</Selo> : null}
             <span className={`etiqueta tom-${relogio.tom}`}><Icone nome={relogio.icone} tamanho={16} />{relogio.texto}</span>
           </div>
         </div>
@@ -209,7 +190,7 @@ export default async function Incidente({ params, searchParams }: Props) {
               <DetalhesDoIncidente
                 podeEditar={t.pode_atender && !t.terminal}
                 campos={{
-                  titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
+                  versao: t.versao, titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
                   categoria: t.categoria_id === null ? null : { id: t.categoria_id, nome: t.categoria_nome ?? 'Categoria' },
                   servico: t.servico_id === null ? null : { id: t.servico_id, nome: t.servico_nome ?? 'Serviço' },
                 }}
@@ -236,15 +217,24 @@ export default async function Incidente({ params, searchParams }: Props) {
             </section>
           ) : aba === 'vinculos' ? (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
-              <h2 id="titulo-aba" className="t-titulo-4">Vínculos</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="titulo-aba" className="t-titulo-4">Vínculos</h2>
+                {t.pode_atender ? <BotaoVincular /> : null}
+              </div>
+              {t.vinculos.some((v) => v.tipo === 'causado_por' && v.sentido === 'saida' && ['em_implementacao', 'em_revisao'].includes(v.estado)) ? (
+                <Faixa tom="informacao" viva={false}>
+                  Uma mudança em andamento causou este incidente. O responsável pela mudança e o gestor de mudanças foram avisados.
+                </Faixa>
+              ) : null}
               {t.vinculos.length === 0 ? <p className="t-corpo-m text-texto-secundario">Os problemas, mudanças e incidentes ligados a este aparecem aqui.</p> : (
                 <ul className="flex flex-col gap-2">
                   {t.vinculos.map((v) => (
                     <li key={v.id} className="flex flex-wrap items-center gap-3">
-                      <span className="t-rotulo-p text-texto-secundario">{v.tipo}</span>
+                      <span className="t-rotulo-p text-texto-secundario">{rotuloDoVinculo(v.tipo, v.sentido)}</span>
                       <Link className="atd-link t-mono-m" href={rota('registro', { numero: v.numero })}>{v.numero}</Link>
                       <span>{v.titulo}</span>
                       <EtiquetaEstado codigo={v.estado} />
+                      {t.pode_atender && podeOferecerDesfazer(v, t.estado) ? <BotaoDesfazerVinculo vinculoId={v.id} numero={v.numero} /> : null}
                     </li>
                   ))}
                 </ul>
@@ -253,7 +243,7 @@ export default async function Incidente({ params, searchParams }: Props) {
           ) : (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
               <h2 id="titulo-aba" className="t-titulo-4">SLA</h2>
-              <AbaDoSla tela={lido} agora={agora} />
+              <AbaDoSla tela={lido} agora={agora} termo="incidente" />
             </section>
           )}
         </div>

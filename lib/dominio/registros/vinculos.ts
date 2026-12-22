@@ -19,6 +19,9 @@ import { ErroDeDominio, falha, sucesso, type Resultado } from '@/lib/dominio/err
 import { MENSAGENS_DE_VINCULO as M } from './mensagens';
 import { ehTerminal, type TipoDeRegistro, type TipoDeVinculo } from './tipos';
 
+/** Estados em que a mudança pode ter causado um incidente (RN-023). */
+const CHG_QUE_CAUSA: readonly string[] = ['em_implementacao', 'em_revisao', 'fechada'];
+
 /** O que a regra precisa saber de cada ponta, lido pela porta de entrada no banco. */
 export type PontaDoVinculo = {
   id: number;
@@ -47,12 +50,16 @@ export function validarVinculo(tipo: TipoDeVinculo, origem: PontaDoVinculo, dest
     case 'causado_por':
       if (origem.tipo !== 'incidente' || (destino.tipo !== 'mudanca' && destino.tipo !== 'problema')) return recusa(M.causadoPor);
       if (destino.tipo === 'problema' && origem.temProblemaCausador) return recusa(M.umProblemaPorIncidente);
+      if (destino.tipo === 'mudanca' && !CHG_QUE_CAUSA.includes(destino.estado)) return recusa(M.mudancaNaoCausa);
       return sucesso(true);
     case 'resolve':
       return origem.tipo === 'mudanca' && destino.tipo === 'problema' ? sucesso(true) : recusa(M.resolve);
     case 'duplicado_de':
       if (origem.tipo !== destino.tipo) return recusa(M.mesmoTipo);
       if (destino.duplicadoDeId === origem.id) return recusa(M.ciclo);
+      if (ehTerminal(origem.tipo, origem.estado) || origem.estado === 'resolvido') return recusa(M.duplicadoSoAberto);
+      if (origem.duplicadoDeId !== null) return recusa(M.jaDuplicado);
+      if (destino.duplicadoDeId !== null) return recusa(M.semCadeia);
       if (ehTerminal(destino.tipo, destino.estado)) return recusa(M.originalEncerrado);
       return sucesso(true);
     case 'pai_filho':

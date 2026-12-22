@@ -10,10 +10,9 @@
 import { quemDe, sinaisDoRegistro, type ContextoDeAcao } from '@/lib/dominio/registros/contexto';
 import { decidirTransicao, destinosPossiveis } from '@/lib/dominio/registros/maquina';
 import { estadoDe } from '@/lib/dominio/portal/apresentacao';
-import { MENSAGENS_DO_ATENDIMENTO } from './mensagens';
 
 /** O diálogo que o destino abre antes de gravar; `nenhum` grava direto por `mudarEstado`. */
-export type DialogoDoDestino = 'espera' | 'resolucao' | 'cancelar' | 'reabrir' | 'nenhum';
+export type DialogoDoDestino = 'espera' | 'resolucao' | 'cancelar' | 'reabrir' | 'duplicado' | 'nenhum';
 
 export type DestinoDoMover = {
   para: string;
@@ -34,8 +33,8 @@ function dialogoDe(de: string, para: string): DialogoDoDestino {
 
 /**
  * Os destinos do "Mover para" para quem atende, na ordem do grafo.
- * `fechado` (só como duplicado, RN-024) aparece desabilitado com o texto da
- * próxima versão.
+ * `fechado` de incidente aberto (só como duplicado, RN-024) abre o diálogo
+ * que pede o original (spec 0024, RF-IN04).
  */
 export function destinosDoMover(c: ContextoDeAcao, agora: Date): DestinoDoMover[] {
   const quem = quemDe(c, true);
@@ -43,8 +42,8 @@ export function destinosDoMover(c: ContextoDeAcao, agora: Date): DestinoDoMover[
   return destinosPossiveis(c.tipo, c.variante, c.estado).map((para): DestinoDoMover => {
     const rotulo = estadoDe(para).rotulo;
     const dialogo = dialogoDe(c.estado, para);
-    if (para === 'fechado' && c.tipo === 'incidente' && c.estado !== 'resolvido') {
-      return { para, rotulo, habilitado: false, motivo: MENSAGENS_DO_ATENDIMENTO.fechadoComoDuplicado, dialogo: 'nenhum' };
+    if (para === 'fechado' && c.tipo === 'incidente' && c.estado !== 'resolvido' && c.podeAtender) {
+      return { para, rotulo, habilitado: true, motivo: null, dialogo: 'duplicado' };
     }
     const decisao = decidirTransicao({
       ...sinais,

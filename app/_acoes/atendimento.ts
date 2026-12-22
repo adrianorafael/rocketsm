@@ -25,6 +25,17 @@ import {
   type ResultadoComParcial,
 } from '@/lib/casos-de-uso/atendimento/gravacoes';
 import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
+import {
+  cancelarPedido as casoCancelarPedido,
+  naoConcluir as casoNaoConcluir,
+  previaDoPedido,
+  type Previa,
+} from '@/lib/casos-de-uso/atendimento/ritm';
+import {
+  desfazerVinculo as casoDesfazer,
+  marcarDuplicado as casoDuplicado,
+  vincularPorNumero as casoVincular,
+} from '@/lib/casos-de-uso/atendimento/vinculos';
 import { despacharAposCommit } from '@/lib/casos-de-uso/jobs/tique';
 import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
@@ -34,20 +45,25 @@ import { adicionarNota as casoNota } from '@/lib/casos-de-uso/registros/notas';
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAssumir,
+  EsquemaCancelarPedido,
   EsquemaClassificar,
+  EsquemaDesfazerVinculo,
+  EsquemaDuplicado,
   EsquemaEspera,
   EsquemaLerMaisAtividade,
   EsquemaLerMaisDaFila,
+  EsquemaNaoConcluir,
   EsquemaNumero,
   EsquemaReabrir,
   EsquemaResolucao,
+  EsquemaVincularPorNumero,
 } from '@/lib/dominio/atendimento/entradas';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import { lerConsultaDaFila } from '@/lib/dominio/atendimento/fila';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import type { Gravacao } from '@/lib/dados/registros';
-import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
+import { ErroDeDominio, falha, FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import {
   EsquemaAdicionarNota,
   EsquemaAtribuir,
@@ -228,7 +244,50 @@ export async function atribuirNoConsole(_anterior: EstadoDoAtendimento | null, f
 
 /** Cancelar (TELA-121). */
 export async function cancelarNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
-  return daSpec0004(formulario, EsquemaCancelar, 'atendimento.cancelamento_falhou', (n) => `${n} foi cancelado.`, casoCancelar);
+  return daSpec0004(formulario, EsquemaCancelar, 'atendimento.cancelamento_falhou', (n) => `${n} foi cancelado.`, async (contexto, e) => {
+    const r = await casoCancelar(contexto, e);
+    // Spec 0024, RF-IN48: o banco recusa o reaberto a quem não coordena o grupo.
+    if (!r.ok && r.erro.codigo === 'sem_permissao' && (await contexto.dados.atendimento.lerReaberturas(e.tarefaId)) > 0) {
+      return falha(new ErroDeDominio('sem_permissao', A.cancelarReaberto));
+    }
+    return r;
+  });
+}
+
+/** Vincular pelo número (spec 0024, RF-IN02). */
+export async function vincularNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaVincularPorNumero.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.vinculo_falhou', async () => {
+    const r = await casoVincular(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r, A.vinculoCriado(e.data.destino));
+  });
+}
+
+/** Desfazer um vínculo (spec 0024, RF-IN04). */
+export async function desfazerVinculoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaDesfazerVinculo.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.desfazer_falhou', async () => {
+    const r = await casoDesfazer(contextoDe(sessao), e.data.vinculoId);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r.ok ? { ok: true as const, valor: {} } : r, A.vinculoDesfeito);
+  });
+}
+
+/** Fechar como duplicado (spec 0024, RF-IN05). */
+export async function marcarDuplicadoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaDuplicado.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.duplicado_falhou', async () => {
+    const r = await casoDuplicado(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r, r.ok ? A.duplicadoFechado(e.data.numero, r.valor.original.numero, r.valor.tarefas_canceladas) : '');
+  });
 }
 
 /** Nova tarefa (TELA-123). */
@@ -240,6 +299,51 @@ export async function novaTarefaNoConsole(_anterior: EstadoDoAtendimento | null,
 export async function notaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   return daSpec0004(formulario, EsquemaAdicionarNota, 'atendimento.nota_falhou',
     () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'), casoNota);
+}
+
+/** "Não concluído" do RITM (spec 0028, RF-RA16): o motivo é a resposta ao solicitante. */
+export async function naoConcluirNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaNaoConcluir.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.nao_concluir_falhou', async () => {
+    const r = await casoNaoConcluir(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r, `${e.data.numero} não foi concluído.`);
+  });
+}
+
+export type LeituraDaPrevia = { ok: true; previa: Previa } | { ok: false; mensagem: string };
+
+/** O que o diálogo "Cancelar o pedido" mostra (spec 0028, TELA-130); leitura por POST. */
+export async function lerPreviaDoPedido(numero: string): Promise<LeituraDaPrevia> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const n = EsquemaNumero.safeParse({ numero });
+  if (!n.success) return { ok: false, mensagem: A.falhaDaLeitura };
+  try {
+    const r = await previaDoPedido(contextoDe(sessao), n.data.numero);
+    return r.ok ? { ok: true, previa: r.valor } : { ok: false, mensagem: r.erro.message };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.previa_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, mensagem: A.falhaDaLeitura };
+  }
+}
+
+/** Cancelar o pedido (spec 0028, TELA-130): tudo ou nada, com o conjunto que o diálogo mostrou. */
+export async function cancelarPedidoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaCancelarPedido.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.cancelamento_do_pedido_falhou', async () => {
+    const contexto = contextoDe(sessao);
+    const ritm = await sessao.dados.atendimento.lerRitm(e.data.numero);
+    const r = await casoCancelarPedido(contexto, e.data);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message, ...(r.erro.codigo === 'conflito_de_versao' && { reler: true }) };
+    if (ritm) despacharDepois(ritm.id, sessao.idCorrelacao);
+    const n = r.valor.cancelados.length;
+    return { ok: true, mensagem: `${n === 1 ? 'Item cancelado' : 'Itens cancelados'}: ${r.valor.cancelados.join(', ')}.` };
+  });
 }
 
 export type MaisDaFila = { ok: true; pagina: PaginaApresentada } | { ok: false; mensagem: string };

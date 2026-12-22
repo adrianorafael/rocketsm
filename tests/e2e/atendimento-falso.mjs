@@ -112,6 +112,13 @@ export function estadoDoAtendimento(agora = Date.now()) {
     falharLeituras: new Set(),
     falharGravacoes: new Map(),
     chamadas: [],
+    // Spec 0028, entrega B: os outros itens do pedido do RITM0001311 ficam fora de `registros`
+    // para não mudar as filas e as contagens. O RITM0001312 é de outro grupo: a Rafaela não o vê.
+    irmaos: [
+      { numero: 'RITM0001312', titulo: 'Celular corporativo', estado: 'aberto', versao: 1, grupo_id: INFRA },
+      { numero: 'RITM0001313', titulo: 'Monitor adicional', estado: 'aberto', versao: 1, grupo_id: N1 },
+    ],
+    respostaPublica: [],
   };
 }
 
@@ -220,7 +227,10 @@ function registroCompleto(e, sub, r) {
     em_copia: r.em_copia.map((id) => ({ id, nome: NOMES[id] })),
     relogios: relogioDoRegistro(e, r),
     filhas: e.registros.filter((f) => f.pai_id === r.id).map((f) => ({ id: f.id, numero: f.numero, tipo: f.tipo, titulo: f.titulo, estado: f.estado, grupo_nome: nomeDoGrupo(f.grupo_id), terminal: terminal(f) })),
-    vinculos: [],
+    vinculos: (r.vinculos ?? []).map((v) => {
+      const outro = e.registros.find((x) => x.id === v.outro);
+      return { id: v.id, tipo: v.tipo, sentido: v.sentido, numero: outro.numero, titulo: outro.titulo, estado: outro.estado };
+    }),
     ultimo_evento: ultimo ? { criado_em: ultimo.criado_em, ator_nome: NOMES[ultimo.ator_id] ?? null } : null,
   };
 }
@@ -342,7 +352,8 @@ export function rpcsDoAtendimento(doEstado) {
         pode_atender: atende, coordena: sub === JOANA && atende, gestor_de_mudancas: false, eh_responsavel: r.responsavel_id === sub,
         pode_ler_interno: atende, pode_escrever_interno: atende, grupo_atribuido_id: r.grupo_id, responsavel_id: r.responsavel_id,
         filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length, incidente_grave: false,
-        tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false, duplicado_de_id: null,
+        tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false,
+        duplicado_de_id: (r.vinculos ?? []).find((v) => v.tipo === 'duplicado_de' && v.sentido === 'saida')?.outro ?? null,
       };
     },
     assumir_registro: ({ p_tarefa_id }, sub) => {
@@ -373,6 +384,7 @@ export function rpcsDoAtendimento(doEstado) {
       const r = doRegistro(m.p_tarefa_id, sub);
       conferirVersao(r, m.p_versao);
       if (terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      if (r.estado === 'resolvido' && m.p_estado === 'em_atendimento') r.reaberturas = (r.reaberturas ?? 0) + 1;
       r.estado = m.p_estado;
       r.motivo_espera = m.p_estado === 'em_espera' ? m.p_motivo_espera : null;
       r.pausado = m.p_estado === 'em_espera';
@@ -396,6 +408,8 @@ export function rpcsDoAtendimento(doEstado) {
       falhaSeMarcada('cancelar_registro');
       const r = doRegistro(m.p_tarefa_id, sub);
       conferirVersao(r, m.p_versao);
+      // RF-IN48: o reaberto é do coordenador (a Joana, neste falso).
+      if ((r.reaberturas ?? 0) > 0 && sub !== JOANA) throw ERRO(403, '42501', 'reaberto');
       r.estado = 'cancelado';
       for (const f of doEstado().registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
       tocar(r, sub, 'estado', 'Estado: cancelado');
@@ -433,12 +447,119 @@ export function rpcsDoAtendimento(doEstado) {
       r.atualizado_em = new Date().toISOString();
       return { id: r.id };
     },
+    ler_ritm_do_atendimento: ({ p_numero }, sub) => {
+      leitura('ler_ritm_do_atendimento');
+      const e = doEstado();
+      const r = ritmDe(e, sub, p_numero);
+      if (!r) return null;
+      const filha = e.registros.find((x) => x.pai_id === r.id && x.tipo === 'tarefa_catalogo');
+      const aberta = filha && !terminal(filha);
+      return {
+        id: r.id, numero: r.numero, versao: r.versao,
+        item: { nome: 'Notebook padrão', quantidade: 1 },
+        solicitante: NOMES[r.solicitante_id] ?? null, beneficiario: 'Marcos Lima',
+        requisicao: { numero: 'REQ0000901', criado_em: r.criado_em },
+        respostas: [{ rotulo: 'Modelo', tipo: 'texto', valor: '14 polegadas' }, { rotulo: 'Precisa de dock', tipo: 'booleano', valor: 'Sim' }],
+        itens_irmaos: e.irmaos.filter((i) => membro(sub, i.grupo_id)).map(({ numero, titulo, estado }) => ({ numero, titulo, estado })),
+        tarefas: [
+          { completa: true, numero: filha.numero, titulo: filha.titulo, estado: filha.estado, etapa: 1, grupo_nome: nomeDoGrupo(filha.grupo_id), aguarda: null, responsavel_nome: NOMES[filha.responsavel_id] ?? null, prazo_em: null },
+          { completa: false, numero: 'SCTASK0002048', titulo: 'Entregar ao solicitante', estado: aberta ? 'pendente' : 'cancelada', etapa: 2, grupo_nome: 'Infraestrutura', aguarda: aberta ? filha.numero : null },
+        ],
+        aprovacoes: [{ numero: 'APR0000301', nivel: 1, estado: 'aprovada', aprovador: 'Joana Prado', delegado_de: null, decidido_em: r.criado_em, canal: 'app' }],
+        pode: {
+          atender: !terminal(r), assumir: !terminal(r) && r.responsavel_id !== sub,
+          concluir: !terminal(r) && !aberta, cancelar: !terminal(r), nota: true,
+        },
+      };
+    },
+    previa_do_cancelamento_pelo_agente: ({ p_numero }, sub) => {
+      leitura('previa_do_cancelamento_pelo_agente');
+      const e = doEstado();
+      const r = ritmDe(e, sub, p_numero);
+      return r ? { requisicao: 'REQ0000901', itens: cancelaveis(e, sub, r) } : null;
+    },
+    cancelar_pedido_pelo_agente: ({ p_numero, p_itens, p_motivo_id, p_resposta }, sub) => {
+      falhaSeMarcada('cancelar_pedido_pelo_agente');
+      const e = doEstado();
+      const r = ritmDe(e, sub, p_numero);
+      if (!r) throw ERRO(404, 'P0002', 'registro');
+      const atuais = cancelaveis(e, sub, r);
+      if (atuais.length === 0) throw ERRO(404, 'P0002', 'sem itens');
+      const chave = (l) => l.map((i) => `${i.numero}:${i.versao}`).sort().join();
+      if (chave(p_itens) !== chave(atuais)) throw ERRO(409, '40001', 'conjunto');
+      if (![1, 2].includes(Number(p_motivo_id)) || p_resposta.trim().length < 10) throw ERRO(400, '22023', 'motivo');
+      for (const i of atuais) {
+        const item = i.numero === r.numero ? r : e.irmaos.find((x) => x.numero === i.numero);
+        item.estado = 'cancelado';
+        item.versao += 1;
+      }
+      for (const f of e.registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
+      e.respostaPublica.push(p_resposta);
+      notaNova(r, sub, p_resposta, false);
+      return { requisicao: 'REQ0000901', cancelados: atuais.map((i) => i.numero) };
+    },
+    vincular_registros: (v, sub) => {
+      falhaSeMarcada('vincular_registros');
+      const origem = doRegistro(v.p_origem_id, sub);
+      ligar(doEstado(), origem, doRegistro(v.p_destino_id, sub), v.p_tipo);
+      return { id: origem.id };
+    },
+    desfazer_vinculo: ({ p_vinculo_id }) => {
+      falhaSeMarcada('desfazer_vinculo');
+      let tipo = null;
+      for (const r of doEstado().registros) {
+        tipo = (r.vinculos ?? []).find((v) => v.id === p_vinculo_id)?.tipo ?? tipo;
+        r.vinculos = (r.vinculos ?? []).filter((v) => v.id !== p_vinculo_id);
+      }
+      if (tipo === null) throw ERRO(404, 'P0002', 'vinculo');
+      return { id: p_vinculo_id, tipo };
+    },
+    marcar_duplicado: (m, sub) => {
+      falhaSeMarcada('marcar_duplicado');
+      const e = doEstado();
+      const r = doRegistro(m.p_tarefa_id, sub);
+      const original = e.registros.find((x) => x.numero === m.p_original_numero && x.tipo === 'incidente');
+      if (!original || !visivel(sub, original)) throw ERRO(404, 'P0002', 'original');
+      conferirVersao(r, m.p_versao);
+      if (terminal(original) || terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      ligar(e, r, original, 'duplicado_de');
+      const filhas = e.registros.filter((f) => f.pai_id === r.id && !terminal(f));
+      for (const f of filhas) f.estado = 'cancelada';
+      r.estado = 'fechado';
+      r.codigo_resolucao = 'duplicado';
+      tocar(r, sub, 'estado', 'Estado: fechado');
+      return { id: r.id, numero: r.numero, estado: r.estado, versao: r.versao, original: { numero: original.numero }, tarefas_canceladas: filhas.length };
+    },
     artigos_ilegiveis_no_registro: () => [],
     minhas_aprovacoes: () => {
       leitura('minhas_aprovacoes');
       return [];
     },
   };
+}
+
+/** O RITM que a pessoa atende (a regra de `ler_ritm_do_atendimento` no falso). */
+function ritmDe(e, sub, numero) {
+  const r = e.registros.find((x) => x.numero === numero && x.tipo === 'item_requisicao');
+  return r && podeAtender(sub, r) ? r : null;
+}
+
+/** Os itens que o cancelamento pegaria: o próprio e os irmãos que a pessoa atende, fora os encerrados. */
+function cancelaveis(e, sub, r) {
+  return [r, ...e.irmaos.filter((i) => membro(sub, i.grupo_id))]
+    .filter((i) => !TERMINAIS.includes(i.estado))
+    .map((i) => ({ numero: i.numero, estado: i.estado, versao: i.versao, beneficiario: 'Marcos Lima' }));
+}
+
+/** Outra pessoa muda um item do pedido com o diálogo aberto (conflito, CT-RA13). */
+export function mudarItemDoPedido(estado, numero) {
+  estado.irmaos.find((i) => i.numero === numero).versao += 1;
+}
+
+function ligar(e, origem, destino, tipo) {
+  const id = e.proximaNota++;
+  origem.vinculos = [...(origem.vinculos ?? []), { id, tipo, sentido: 'saida', outro: destino.id }];
+  destino.vinculos = [...(destino.vinculos ?? []), { id, tipo, sentido: 'entrada', outro: origem.id }];
 }
 
 /** As tabelas de referência pela Data API (os filtros `eq` e `in` do falso). */
@@ -476,8 +597,9 @@ export function perfisDoAtendimento(ids) {
 }
 
 /** Outra sessão muda o registro: sobe a versão com um evento da Joana (o conflito, CT-Q14). */
-export function mudarPorOutraSessao(estado, numero) {
+export function mudarPorOutraSessao(estado, numero, campos = {}) {
   const r = estado.registros.find((x) => x.numero === numero);
+  Object.assign(r, campos);
   r.versao += 1;
   r.atualizado_em = new Date().toISOString();
   r.eventos.push({ id: estado.proximaNota++, criado_em: r.atualizado_em, ator_id: JOANA, tipo_evento: 'campo', resumo: 'Urgência alterada' });
