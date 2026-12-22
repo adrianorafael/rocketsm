@@ -9,11 +9,12 @@ import { LIMITES } from '@/lib/dominio/autenticacao';
 import * as portal from '@/lib/dados/portal';
 import { buscarNoPortalCompleto, listarArtigosDaBase, POR_PAGINA_DA_BUSCA } from '@/lib/casos-de-uso/portal/busca';
 import {
-  cancelarMeuIncidenteDoPortal, enviarMensagemDoPortal, lerIncidenteParaTela, lerRelatarDeNovo, previaDoCancelamento,
+  cancelarMeuIncidenteDoPortal, enviarMensagemDoPortal, lerIncidenteParaTela, lerNotasFormatadas, lerRelatarDeNovo, previaDoCancelamento,
   relatarProblema, sugerirComLimite,
 } from '@/lib/casos-de-uso/portal/solicitante';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/observabilidade', () => ({ log: { info: vi.fn(), erro: vi.fn(), aviso: vi.fn() }, pilhaSemMensagem: () => '' }));
 
 type Resposta = { data: unknown; error: unknown };
 const ok = (data: unknown): Resposta => ({ data, error: null });
@@ -117,6 +118,12 @@ describe('casos de uso do portal (CT-O04)', () => {
     expect(relatar).toHaveBeenCalledWith(expect.objectContaining({ portalId: 3 }), 'c');
     expect(await relatarProblema(ctx, { ...entrada, portal: 'outro' })).toMatchObject({ ok: false, erro: { codigo: 'nao_encontrado' } });
     expect(relatar).toHaveBeenCalledTimes(1);
+  });
+  test('notas formatadas: sem a leitura, a conversa sai como texto', async () => {
+    const lerFormatosDasNotas = vi.fn(async () => [7]);
+    expect(await lerNotasFormatadas(contexto({ lerFormatosDasNotas }), 'INC0004512')).toEqual([7]);
+    const falhou = vi.fn(async (): Promise<number[]> => { throw new FalhaDeDependencia('banco', new Error('fora')); });
+    expect(await lerNotasFormatadas(contexto({ lerFormatosDasNotas: falhou }), 'INC0004512')).toEqual([]);
   });
   test('leitura do INC: número fora do formato não vai ao banco; null vira não encontrado na página', async () => {
     const ler = vi.fn(async () => null);

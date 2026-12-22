@@ -7,7 +7,7 @@
 import { referenciasDeArtigo } from '@/lib/dominio/conhecimento/busca';
 import { MENSAGENS_DE_CONHECIMENTO } from '@/lib/dominio/conhecimento/mensagens';
 import { LIMITES_DO_ARTIGO } from '@/lib/dominio/conhecimento/tipos';
-import { ErroDeDominio, falha, type Resultado } from '@/lib/dominio/erros';
+import { ErroDeDominio, falha, sucesso, type Resultado } from '@/lib/dominio/erros';
 import type { EntradaAdicionarNota } from '@/lib/dominio/registros/entradas';
 import { decidirNota } from '@/lib/dominio/registros/regras';
 import type { Gravacao } from '@/lib/dados/registros';
@@ -28,17 +28,28 @@ export async function adicionarNota(contexto: ContextoRegistros, entrada: Entrad
   const decisao = decidirNota(c, entrada.privada);
   if (!decisao.ok) return decisao;
   if (!entrada.privada) {
-    const referencias = referenciasDeArtigo(entrada.corpo);
-    if (referencias.length > LIMITES_DO_ARTIGO.referenciasMaximo) {
-      return falha(new ErroDeDominio('entrada_invalida', MENSAGENS_DE_CONHECIMENTO.referenciasDemais));
-    }
-    if (referencias.length > 0) {
-      const ilegiveis = await dados.conhecimento.artigosIlegiveis(c.id, referencias);
-      if (!ilegiveis.ok) return ilegiveis;
-      if (ilegiveis.valor.length > 0) {
-        return falha(new ErroDeDominio('regra_violada', MENSAGENS_DE_CONHECIMENTO.artigoIlegivelNaNota(ilegiveis.valor)));
-      }
-    }
+    const artigos = await conferirArtigosDaNota(dados, c.id, entrada.corpo);
+    if (!artigos.ok) return artigos;
   }
   return dados.registros.adicionarNota(c.id, entrada.corpo, entrada.privada, idCorrelacao);
+}
+
+/**
+ * RN-728 para o texto de uma nota pública. Com formatação, o número escrito
+ * entre marcas (`KB**000**1`) conta também como aparece na tela.
+ */
+export async function conferirArtigosDaNota(
+  dados: Pick<ContextoRegistros['dados'], 'conhecimento'>, tarefaId: number, corpo: string,
+): Promise<Resultado<null>> {
+  const referencias = [...new Set([...referenciasDeArtigo(corpo), ...referenciasDeArtigo(corpo.replace(/[*`]/g, ''))])];
+  if (referencias.length > LIMITES_DO_ARTIGO.referenciasMaximo) {
+    return falha(new ErroDeDominio('entrada_invalida', MENSAGENS_DE_CONHECIMENTO.referenciasDemais));
+  }
+  if (referencias.length === 0) return sucesso(null);
+  const ilegiveis = await dados.conhecimento.artigosIlegiveis(tarefaId, referencias);
+  if (!ilegiveis.ok) return ilegiveis;
+  if (ilegiveis.valor.length > 0) {
+    return falha(new ErroDeDominio('regra_violada', MENSAGENS_DE_CONHECIMENTO.artigoIlegivelNaNota(ilegiveis.valor)));
+  }
+  return sucesso(null);
 }

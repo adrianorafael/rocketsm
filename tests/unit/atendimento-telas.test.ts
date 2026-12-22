@@ -70,9 +70,9 @@ describe('CT-Q07 guarda das páginas do console', () => {
     const exportadas = [...fonte.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n([^\n]*)/g)];
     expect(exportadas.map((m) => m[1]).sort()).toEqual([
       'assumir', 'atribuirNoConsole', 'cancelarNoConsole', 'cancelarPedidoNoConsole', 'classificarRegistro', 'colocarEmEspera',
-      'desfazerVinculoNoConsole', 'lerMaisAtividade', 'lerMaisDaFila', 'lerMembrosDoGrupo', 'lerPreviaDoPedido',
-      'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole', 'notaNoConsole', 'novaTarefaNoConsole',
-      'reabrirNoConsole', 'resolverNoConsole', 'vincularNoConsole',
+      'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'excluirNotaNoConsole', 'lerMaisAtividade', 'lerMaisDaFila',
+      'lerMembrosDoGrupo', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole',
+      'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'resolverNoConsole', 'vincularNoConsole',
     ]);
     for (const m of exportadas) {
       const primeira = m[2] ?? '';

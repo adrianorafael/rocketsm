@@ -22,8 +22,56 @@ Spec 0027 (problemas no atendimento e configuração de mudanças), com a Emenda
 ### Segurança
 
 - Só o coordenador do grupo decide o problema (também na Data API), a transferência de grupo exige coordenar o antigo ou ser administrador, incidentes que a pessoa não vê saem do contexto e da resolução, texto de incidente restrito não é copiado para o problema, o erro conhecido de problema sensível é recusado, e modelos e congelamentos ganharam trilha e a recusa do perfil de demonstração.
-- Verificação: ensaio com 3113 de 3113, os testes unitários, as provas 190 a 209 e 270 a 279 e o e2e de problemas, atendimento, mudanças, conhecimento e aprovações; nada foi conferido num projeto real.
+- Verificação: ensaio com 3168 de 3168, os testes unitários, as provas 190 a 209 e 270 a 279 e o e2e de problemas, atendimento, mudanças, conhecimento e aprovações; nada foi conferido num projeto real.
 - Migrações `20261230100000` a `20261230100600`: aditivas (funções e gatilhos novos, cópias inteiras com as mesmas assinaturas e uma coluna `versao` em `congelamentos`). Os `delete` delas são dentro de funções (remover congelamento, repor as tarefas do modelo), sem mudança de dados na migração. O código anterior roda sobre elas.
+
+## [0.30.1] - 2026-12-22
+
+### Corrigido (revisão de segurança, `docs/09-seguranca/revisao-0.29.0.md`)
+
+- **Busca global não conta o que a pessoa não vê** (migração `20270102100000`, R0290-01): o registro sensível e a nota privada sem leitura interna saem já no pré-filtro; antes, `total` e `mais` mudavam conforme existissem registros ocultos com o termo.
+- **Delegado sem leitura de mudança sensível** (migração `20270102100100`, R0290-04): pela delegação, a linha de `public.mudancas` não sai mais quando o registro é sensível.
+- **Histórico da mudança sem id de registro invisível** (migração `20270102100200`, R0290-05): a linha de vínculo cuja outra ponta a pessoa não vê é omitida.
+- **Tabela do Markdown com teto** (R0260-01): até 20 colunas e 5.000 células por documento; acima disso o trecho sai como texto.
+- R10: as três migrações só recriam funções, com as mesmas assinaturas; o código anterior roda sobre elas.
+- Medido: ensaio do banco com 3047 verificações, 0 falha; Provas 13, 77, 128, 129, 140 a 169, 230 a 249, 282, 316 e 317 (57) com o conjunto exato; e2e da base (524) e das mudanças (453), 0 falha.
+- **Em aberto:** o p95 da busca no termo frequente, com 200 mil registros, ficou de 1,2 a 1,5 s nesta máquina, com a função anterior igual ou pior no mesmo banco; a meta de 1 s precisa ser remedida (spec 0029, seção 16).
+- Integração sobre a 0.30.0: `npm run teste:entrega` sem falha (2330 testes, 479 ataques, 3090 verificações); 256 provas na regressão; Provas 128, 129, 157, 163, 232, 233, 244, 282, 316 e 317 rodadas de novo sobre o merge. PEND-450, 457, 458 e 508 tratadas; PEND-572 (p95 a remedir) e 573 (decisões do PO).
+
+## [0.30.0] - 2026-12-22
+
+### Adicionado
+
+Notas e tarefa do incidente, leva A2 da `specs/0024-resto-das-telas-do-incidente.md`.
+
+- **Nota formatada no console** (incidente, tarefa, item de requisição e mudança): negrito, itálico, listas, link e código, com botões, atalhos (Ctrl+B, Ctrl+I, Ctrl+K, Ctrl+Enter) e "Visualizar". A nota antiga continua texto puro. A resposta formatada também aparece formatada no portal do incidente.
+- **Editar e excluir a própria nota** por 15 minutos. A nota "Solução" não se edita.
+- **Aba Histórico** do incidente e opção "Mostrar notas das tarefas" na atividade.
+- **Tela da tarefa do incidente** (`/tarefas/ITASK...`): assumir, notas privadas, esperar, concluir, não concluir e cancelar, com motivos de cancelamento próprios.
+- **Limite de 60 escritas por minuto por pessoa** no console para nota (nova, editada ou excluída), vínculo e duplicado (PEND-511).
+
+### Segurança
+
+- A escrita de nota formatada, a edição e a exclusão são conferidas no banco: autor, janela de 15 minutos, quem pode ver o registro e nota pública em registro encerrado. O formato da nota não se troca pela Data API.
+- A barreira que impede nota privada de sair por e-mail ou webhook compara o texto também sem as marcas de formatação.
+
+### Migrações
+
+As da leva A2 da spec 0024, aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
+
+- `20261229100500_adicionar_formato_de_nota.sql`: coluna `formato` com padrão `texto` nas duas tabelas de nota e três RPCs.
+- `20261229100600_criar_leituras_do_incidente.sql`: quatro leituras novas.
+- `20261229100700_carrega_motivos_de_cancelamento_da_tarefa.sql`: três linhas em `motivos_cancelamento` (a administração edita).
+
+### Verificação
+
+Leva A2 da spec 0024, sobre a spec 0026: `npm run teste:entrega` com 120 arquivos e 2322 testes de unidade e ensaio do banco com 479 ataques e 3078 verificações, nenhuma falha; e2e do atendimento (773), do portal da spec 0025 (798) e das mudanças (453), nenhuma falha; `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"`, 24 de 24 passaram (1078 s).
+
+- Integração sobre a 0.29.0: `teste:entrega` sem falha (2322 testes, 3078 verificações); e2e do atendimento 773 verificações sem falha; provas da leva conferidas no ramo (24 de 24) e na revisão R19 (10 de 10).
+
+## [0.29.0] - 2026-12-22
+
+### Adicionado
 
 Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
 
@@ -42,6 +90,8 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 ### Verificação
 
+Spec 0026, na entrega dela:
+
 Medido sobre a 0.27.0.
 
 - `npm run teste:entrega`: lint e typecheck limpos; 114 arquivos de teste unitário, 2249 testes, 0 falha, com os pisos de cobertura atingidos; ensaio do banco com 2983 verificações, 0 falha (87 desta spec, AMU00 a AMU15, em `qa/banco/atendimento-mudancas.sql`).
@@ -49,9 +99,14 @@ Medido sobre a 0.27.0.
 - e2e das áreas tocadas: mudanças (`E2E_SO_MUDANCAS=1`) 453 verificações e console do atendimento (`E2E_SO_ATENDIMENTO=1`) 726, 0 falha. O e2e completo e a regressão completa ficam para o ponto de controle.
 - ATD10a e ATD10b menos sensíveis à carga da máquina, com os mesmos limites: vale o menor tempo de cada medida em três voltas, até doze enquanto estiver acima do limite, sem paralelismo nem JIT na sessão. Sob seis ensaios em paralelo a fila chegava a 6,9 vezes a calibração (o limite é 5); sem carga, fica perto de 3.
 
+
 ### Documentação
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
+
+### Verificação (ponto de controle)
+
+- Na main com as telas de mudança: e2e completo 5292 verificações sem falha; regressão completa 241 de 241 provas (146 numa rodada interrompida pelo limite de tempo do comando e as 95 restantes em 2473 s, 3 processos); ensaio 3035 de 3035.
 
 ## [0.28.0] - 2026-12-22
 

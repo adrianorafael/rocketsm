@@ -222,6 +222,7 @@ export async function percorrerPortalSolicitante(navegador, supabase, variante, 
   conferir(await visivel(page.getByText(/^Outra pessoa/)), `${v}: outra pessoa sem o nome`);
   conferir(await visivel(page.getByText('Demonstração', { exact: true })), `${v}: selo de demonstração no detalhe`);
   conferir(await page.getByText(/Atrasad|No prazo/).count() === 0, `${v}: nada de "Atrasado" nem "No prazo"`);
+  conferir(await page.locator('.mensagem-da-conversa strong', { hasText: 'driver' }).count() === 1, `${v}: resposta formatada em negrito, sem as marcas`);
   await inspecionar(page, '037-incidente', variante);
   await page.getByRole('textbox', { name: 'Mensagem' }).fill('Continua sem imprimir.');
   await page.getByRole('textbox', { name: 'Mensagem' }).press('Control+Enter');

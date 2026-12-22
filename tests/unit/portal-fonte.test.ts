@@ -18,6 +18,8 @@ function arquivos(pasta: string): string[] {
 const PORTAL = [...arquivos('app/(publico)/portais'), ...arquivos('components/portal')];
 // A base de quem atende (spec 0029, C6) usa o mesmo componente.
 const BASE = [...arquivos('app/(consulta)'), ...arquivos('components/consulta')];
+// O console mostra a nota formatada pelo mesmo arquivo (spec 0024).
+const CONSOLE = [...arquivos('app/(atendimento)'), ...arquivos('components/atendimento')];
 const CODIGO = [...arquivos('app'), ...arquivos('components'), ...arquivos('lib')];
 const fonte = (arquivo: string) => readFileSync(arquivo, 'utf8');
 /** A fonte sem comentários de bloco e de linha (o comentário pode citar o que o código não faz). */
@@ -25,7 +27,7 @@ const codigo = (arquivo: string) => fonte(arquivo).replace(/\/\*[\s\S]*?\*\//g, 
 
 describe('HTML do artigo no portal (CT-O07)', () => {
   test('dangerouslySetInnerHTML só em ConteudoDoArtigo', () => {
-    const com = [...PORTAL, ...BASE].filter((a) => fonte(a).includes('dangerouslySetInnerHTML'));
+    const com = [...PORTAL, ...BASE, ...CONSOLE].filter((a) => fonte(a).includes('dangerouslySetInnerHTML'));
     expect(com).toEqual([join('components', 'portal', 'conteudo-do-artigo.tsx')]);
   });
 

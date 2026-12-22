@@ -24,6 +24,11 @@ import {
   resolverComCategoria as casoResolver,
   type ResultadoComParcial,
 } from '@/lib/casos-de-uso/atendimento/gravacoes';
+import {
+  adicionarNotaFormatada as casoNotaFormatada,
+  editarNota as casoEditarNota,
+  excluirNota as casoExcluirNota,
+} from '@/lib/casos-de-uso/atendimento/notas';
 import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
 import {
   cancelarPedido as casoCancelarPedido,
@@ -41,7 +46,6 @@ import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
 import { atribuir as casoAtribuir } from '@/lib/casos-de-uso/registros/atribuicao';
 import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/casos-de-uso/registros/estado';
-import { adicionarNota as casoNota } from '@/lib/casos-de-uso/registros/notas';
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAssumir,
@@ -49,6 +53,8 @@ import {
   EsquemaClassificar,
   EsquemaDesfazerVinculo,
   EsquemaDuplicado,
+  EsquemaEditarNota,
+  EsquemaExcluirNota,
   EsquemaEspera,
   EsquemaLerMaisAtividade,
   EsquemaLerMaisDaFila,
@@ -61,7 +67,7 @@ import {
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import { lerConsultaDaFila } from '@/lib/dominio/atendimento/fila';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
-import type { Papel } from '@/lib/dominio/autenticacao';
+import { LIMITES, type Papel } from '@/lib/dominio/autenticacao';
 import type { Gravacao } from '@/lib/dados/registros';
 import { ErroDeDominio, falha, FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import {
@@ -94,6 +100,20 @@ function invalido(erro: z.ZodError): EstadoDoAtendimento {
 
 function contextoDe(sessao: Sessao) {
   return { dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date() };
+}
+
+/**
+ * A vaga da pessoa no limite das escritas novas do console (spec 0024,
+ * P-503): `null` quando cabe; senão a recusa. Com o limitador fora, recusa.
+ */
+async function semVaga(sessao: Sessao): Promise<EstadoDoAtendimento | null> {
+  try {
+    if ((await sessao.dados.limite.reservar(LIMITES.escritaDoConsole, sessao.usuarioId)).cabe) return null;
+    return { ok: false, codigo: 'limite_de_taxa', mensagem: A.escritasDemais };
+  } catch (erro) {
+    log.erro('atendimento.limite_indisponivel', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, codigo: 'falha_de_dependencia', mensagem: A.limiteIndisponivel };
+  }
 }
 
 /** Despacho pós-commit dos registros tocados (RF-S12). Nunca lança. */
@@ -216,6 +236,7 @@ export async function reabrirNoConsole(_anterior: EstadoDoAtendimento | null, fo
 async function daSpec0004<S extends z.ZodType>(
   formulario: FormData, esquema: S, evento: string, mensagem: (numero: string) => string,
   caso: (contexto: ReturnType<typeof contextoDe>, entrada: z.infer<S>) => Promise<Resultado<Gravacao>>,
+  limitada = false,
 ): Promise<EstadoDoAtendimento> {
   const sessao = await exigirPapel(ATENDENTES);
   const campos = camposDe(formulario);
@@ -223,6 +244,8 @@ async function daSpec0004<S extends z.ZodType>(
   if (!n.success) return invalido(n.error);
   const e = esquema.safeParse(campos);
   if (!e.success) return invalido(e.error);
+  const recusa = limitada ? await semVaga(sessao) : null;
+  if (recusa) return recusa;
   return proteger(sessao, evento, async () => {
     const contexto = contextoDe(sessao);
     const r = await explicarConflito(contexto, n.data.numero, await caso(contexto, e.data));
@@ -244,7 +267,7 @@ export async function atribuirNoConsole(_anterior: EstadoDoAtendimento | null, f
 
 /** Cancelar (TELA-121). */
 export async function cancelarNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
-  return daSpec0004(formulario, EsquemaCancelar, 'atendimento.cancelamento_falhou', (n) => `${n} foi cancelado.`, async (contexto, e) => {
+  return daSpec0004(formulario, EsquemaCancelar, 'atendimento.cancelamento_falhou', (n) => `${n} foi cancelad${n.startsWith('ITASK') ? 'a' : 'o'}.`, async (contexto, e) => {
     const r = await casoCancelar(contexto, e);
     // Spec 0024, RF-IN48: o banco recusa o reaberto a quem não coordena o grupo.
     if (!r.ok && r.erro.codigo === 'sem_permissao' && (await contexto.dados.atendimento.lerReaberturas(e.tarefaId)) > 0) {
@@ -259,6 +282,8 @@ export async function vincularNoConsole(_anterior: EstadoDoAtendimento | null, f
   const sessao = await exigirPapel(ATENDENTES);
   const e = EsquemaVincularPorNumero.safeParse(camposDe(formulario));
   if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
   return proteger(sessao, 'atendimento.vinculo_falhou', async () => {
     const r = await casoVincular(contextoDe(sessao), e.data);
     if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
@@ -283,6 +308,8 @@ export async function marcarDuplicadoNoConsole(_anterior: EstadoDoAtendimento | 
   const sessao = await exigirPapel(ATENDENTES);
   const e = EsquemaDuplicado.safeParse(camposDe(formulario));
   if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
   return proteger(sessao, 'atendimento.duplicado_falhou', async () => {
     const r = await casoDuplicado(contextoDe(sessao), e.data);
     if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
@@ -298,7 +325,35 @@ export async function novaTarefaNoConsole(_anterior: EstadoDoAtendimento | null,
 /** Nota privada ou resposta ao solicitante (RF-Q20). */
 export async function notaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   return daSpec0004(formulario, EsquemaAdicionarNota, 'atendimento.nota_falhou',
-    () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'), casoNota);
+    () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'),
+    // Spec 0024: a nota do console é gravada com o formato `markdown_nota`.
+    (contexto, e) => casoNotaFormatada(contexto, e), true);
+}
+
+/** Editar a própria nota (spec 0024, RF-IN15). */
+export async function editarNotaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaEditarNota.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, 'atendimento.nota_edicao_falhou', async () => {
+    const r = await casoEditarNota(contextoDe(sessao), e.data);
+    return deResultado(r.ok ? { ok: true as const, valor: {} } : r, A.notaEditada);
+  });
+}
+
+/** Excluir a própria nota (spec 0024, RF-IN15). */
+export async function excluirNotaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaExcluirNota.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, 'atendimento.nota_exclusao_falhou', async () => {
+    const r = await casoExcluirNota(contextoDe(sessao), e.data);
+    return deResultado(r.ok ? { ok: true as const, valor: {} } : r, A.notaExcluida);
+  });
 }
 
 /** "Não concluído" do RITM (spec 0028, RF-RA16): o motivo é a resposta ao solicitante. */
@@ -380,7 +435,8 @@ export async function lerMaisAtividade(formulario: FormData): Promise<MaisAtivid
   try {
     const lido = await sessao.dados.atendimento.lerRegistro(n.data.numero);
     if (lido === null || lido.id !== e.data.tarefaId) return { ok: false, mensagem: A.falhaDaLeitura };
-    const r = await lerLinhaDoTempo(contextoDe(sessao), e.data.tarefaId, e.data.filtro, e.data.cursor, lido.pode_ler_interno);
+    const r = await lerLinhaDoTempo(contextoDe(sessao), e.data.tarefaId, e.data.filtro, e.data.cursor, lido.pode_ler_interno,
+      { notasDasTarefas: e.data.tarefas === '1' });
     return r.ok ? { ok: true, pagina: r.valor } : { ok: false, mensagem: A.falhaDaLeitura };
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;

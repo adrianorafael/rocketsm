@@ -301,7 +301,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-363 | R0213-03 e R0213-04 (opcionais): guarda barata antes da trava dos administradores e mensagem própria para o 55P03 das ações de pessoas; AVS05c com o identificador inteiro antes do `$tag$`, com controle e prova | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Nada |
 | PEND-364 | R0213-05: o passo do dono no runbook (instalação sem administrador ativo) sem o ramo sem pessoa elegível e sem o caso da conta que só um convite pendente sustenta; papel dono hospedado a verificar | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Go-live |
 | PEND-365 | SD-028 no `proxy.ts` (308 de todo segmento com número em minúsculas); nesta leva só a página e o resolvedor fazem. | Spec 0023 (0.23.0) | Baixa | Nada |
-| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. | Spec 0023 (0.23.0) | Fechada em 2026-12-22 pela 0.30.0 (nota com Markdown restrito, ADR 0047) | Squad |
 | PEND-367 | Espera com "Outro" e pergunta ao solicitante numa transação só (divergência 11). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-368 | Posição da tarefa avulsa (RF-163, divergência 14). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-369 | "Em risco" para definição de SLA sem marco de 75% (divergência 15). | Spec 0023 (0.23.0) | Baixa | Nada |
@@ -318,7 +318,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-381 | `tarefas_internas` filtra por `pode_ver_tarefa`, não por `pode_ler_interno`. | Spec 0023 (0.23.0) | Média | Nada |
 | PEND-382 | Assumir de outro responsável com confirmação e aviso ao anterior (RN-010, TELA-115). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-383 | Fila "Do meu grupo e subgrupos" (RN-712, RN-523). | Spec 0023 (0.23.0) | Baixa | Nada |
-| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". | Spec 0023 (0.23.0) | Fechada em 2026-12-22 pela 0.30.0 (notas das tarefas na atividade do pai) | Squad |
 | PEND-385 | Leitura da ordem padrão da RN-712 (divergência 19). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-390 | Tirar `resumo`, `dados` e `ator_id` de `eventos_atividade` (e `autor_id` de `notas_publicas`) da leitura do solicitante pela Data API sem tirar do atendente: o grant por coluna vale para todo `authenticated`, e `public.meu_feed` (security invoker) e a leitura da atividade da spec 0023 leem as colunas (G0025-09). | Spec 0025 (0.22.0) | Média | Nada |
 | PEND-391 | Teto próprio pela Data API (ou medida de custo registrada) para `sugerir_artigos`, `buscar_no_portal` e `listar_artigos_do_portal`; o `statement_timeout` do papel `authenticated` no projeto, a verificar (G0025-08). | Spec 0025 (0.22.0) | Média | Nada |
@@ -341,6 +341,16 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
 | PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-08); reconferência R19 pendente | Squad |
 | PEND-447 | Categoria sensível pelo insert direto em `tarefas` pela Data API (o grant cobre `categoria_id`) e por `registrar_incidente` (PEND-380): o registro nasce não sensível | Correção da 0.26.1 | Média | Nada |
+| PEND-450 | Limite de colunas e de células em `renderizarMarkdown` (junto da PEND-508), antes de instalação real | Revisão R19 da 0.29.0 (R0260-01) | Fechada em 2026-12-22 pela 0.30.1 (Tratada: tabela do Markdown limitada a 20 colunas e 5.000 células por documento (`lib/dominio/conhecimento/markdown.ts`); entrada de 100 mil caracteres em 19 ms. Aguarda reconferência R19.) | Squad |
+| PEND-451 | Ver a próxima versão de outra pessoa sem perder o texto digitado | Revisão R19 da 0.29.0 (R0260-02) | Baixa | Nada |
+| PEND-452 | O que acontece com os duplicados quando o original é cancelado | Revisão R19 da 0.29.0 (R0260-03) | Baixa | Nada |
+| PEND-453 | Verificações e provas das guardas de resolução e de `desfazer_vinculo` | Revisão R19 da 0.29.0 (R0260-04) | Baixa | Nada |
+| PEND-454 | `MERGE`, assinatura e `begin atomic` na lista fechada da C17 | Revisão R19 da 0.29.0 (R0260-05) | Baixa | Nada |
+| PEND-455 | Ordem das migrações para o `db push` (migrações da 0.26.0 com data anterior às já publicadas) | Revisão R19 da 0.29.0 (R0260-06) | Baixa | Release |
+| PEND-456 | `ATD10a` instável na regressão inteira sob carga (fechar se o ponto de controle não a repetir) | Revisão R19 da 0.29.0 (Revisão da 0.29.0, seção 2) | Baixa | Nada |
+| PEND-457 | Busca global: o teto de 100 chamadas deixa contar registros sensíveis que a pessoa não vê; tirar os sensíveis no pré-filtro, com verificação de ocultos candidatos | Revisão R19 da 0.29.0 (R0290-01) | Fechada em 2026-12-22 pela 0.30.1 (Tratada pela migração 20270102100000: pré-filtro igual a `pode_ver_tarefa`, `passa_trava_sensivel` e `pode_ler_interno` (ACO32 e ACO33, Provas 128 e 129). Aguarda reconferência R19; p95 a remedir (PEND-572).) | Squad |
+| PEND-458 | Delegado lê justificativa e planos de mudança sensível em `public.mudancas` pela Data API (vale a regra da PEND-549: sensível nunca ao delegado); o Histórico da mudança entrega o id de registro invisível ligado por vínculo | Revisão R19 da 0.29.0 (R0290-04 e R0290-05) | Fechada em 2026-12-22 pela 0.30.1 (Tratada pelas migrações 20270102100100 e 100200 (AMU16 e AMU17, Provas 316 e 317). Aguarda reconferência R19.) | Squad |
+| PEND-459 | Prova que tira as duas guardas da ACO31 (feita pela Prova 282 na 0.30.1); limite de 60 por minuto e log da recusa também nas notas públicas e na pergunta da espera | Revisão R19 da 0.29.0 (R0290-02 e R0290-03) | Baixa | Nada |
 | PEND-500 | Anexos em nota e no incidente, e imagem colada (depende do antivírus) | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-501 | Ações em lote na fila e "Salvar visão" | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-502 | Ocultar nota e consultar versões anteriores pela tela | Spec 0024 (0.26.0) | Baixa | Nada |
@@ -349,9 +359,13 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-505 | Quadros do design para vincular, desfazer, duplicado e Histórico | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-506 | Atraso de 60 segundos do aviso de nota (RN-365): o despacho não o faz hoje | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-507 | Evento de atividade para mudança de campos de classificação | Spec 0024 (0.26.0) | Baixa | Nada |
-| PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) | Spec 0024 (0.26.0) | Média | Nada |
+| PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) | Spec 0024 (0.26.0) | Fechada em 2026-12-22 pela 0.30.1 (Coberta pelo teto de tabelas da PEND-450 (vale para artigo e nota, a mesma função).) | Squad |
 | PEND-509 | Quem coordena outro grupo move o INC para o próprio grupo e então marca grave, baixa prioridade elevada ou fecha reaberto como duplicado | Spec 0024 (0.26.0) | Média | Nada |
 | PEND-510 | O teste do 404 do console (CT-Q15, spec 0023) compara as respostas sem juntar os blocos do RSC e falha com a máquina carregada | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-511 | Sem limite de taxa em nota, vínculo e duplicado no console | Spec 0024, leva A1 | Fechada em 2026-12-22 pela 0.30.0 (60 escritas por minuto por pessoa; o que ficou fora está na PEND-459) | Squad |
+| PEND-512 | ITASK sem motivo de cancelamento | Spec 0024, leva A1 | Fechada em 2026-12-22 pela 0.30.0 (migração 20261229100700, três motivos) | Squad |
+| PEND-513 | A resposta formatada chega com as marcas cruas (`**`) ao e-mail e à central de aprovações, também no item de requisição | Leva A2 da spec 0024 (0.30.0) | Média | Release |
+| PEND-514 | A tela ainda não reabre uma ITASK concluída | Leva A2 da spec 0024 (0.30.0) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |
@@ -378,9 +392,11 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-566 | `tarefas_select` e as leituras que caem em `pode_ver_tarefa` linha a linha custam milissegundos por registro invisível: medir filas e listas com volume. | Spec 0029 (0.25.0) | Média | Nada |
 | PEND-567 | Editar erro conhecido cujo PRB a pessoa não vê. | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-568 | `definir_visibilidade_artigo` aceita pela chamada direta qualquer portal ativo, inclusive o que a pessoa não alcança. | Spec 0029 (0.25.0) | Média | Nada |
-| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto.. Também sem prova que os derrube: a condição de demonstração do nome do grupo e da nota (Prova 241) e o item irmão (ACO31, RN-762) | Spec 0029 (0.25.0) | Baixa | Nada |
+| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto.. Também sem prova que os derrube: a condição de demonstração do nome do grupo e da nota (Prova 241) e o item irmão (ACO31, RN-762; a Prova 282 da 0.30.1 cobre o item irmão) | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-570 | Busca global: termo frequente só em registros antigos passa de 1 s para quem vê tudo (p95 1186 ms com 200 mil registros); o termo frequente não usa o GIN de `tarefas` no percurso | Spec 0029 fase B (0.28.0) | Baixa | Nada |
 | PEND-571 | `renderizarMarkdown` deixa marcadores sem restaurar em rótulo de link aninhado | Spec 0029 fase B (0.28.0) | Baixa | Nada |
+| PEND-572 | Remedir o p95 da busca global no termo frequente com 200 mil registros numa máquina ociosa: nesta máquina, sob carga, ficou de 1,2 a 1,5 s antes e depois da 0.30.1 (meta de 1 s da spec 0029, seção 16); a medida de 901 ms da 0.28.0 não se repetiu | Integração da 0.30.1 | Média | Release |
+| PEND-573 | Decisão do PO: tetos de 20 colunas e 5.000 células por documento Markdown (tabela maior em artigo já publicado passa a sair como texto) e delegado que já decidiu continuar lendo a mudança que virou sensível depois | Integração da 0.30.1 | Baixa | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |

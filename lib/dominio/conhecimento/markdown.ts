@@ -10,7 +10,8 @@
  *   títulos `#` a `####` (viram h2 a h5: o h1 é o título do artigo),
  *   parágrafos (quebra simples vira <br>), listas `-`, `*` e `1.`,
  *   citação `>`, bloco de código com três crases, linha `---`, tabela com
- *   barra vertical e linha de separação, e no texto: `código`, **negrito**,
+ *   barra vertical e linha de separação (até 20 colunas e 5 mil células no
+ *   documento; acima disso sai como texto), e no texto: `código`, **negrito**,
  *   *itálico*, [link](url) e ![imagem](url).
  * Link: http, https, mailto ou caminho interno. Imagem: https ou caminho
  * interno. Fora disso, sai só o texto. Interno é o que, resolvido contra uma
@@ -191,18 +192,28 @@ function celulas(linha: string): string[] {
   return linha.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }
 
-// Células vazias com que o documento inteiro completa linhas curtas de
-// tabela. Sem teto, um cabeçalho largo com muitas linhas de um `|` só gera
-// saída do tamanho de colunas vezes linhas.
-const MAXIMO_DE_CELULAS_COMPLETADAS = 10_000;
+// Teto das tabelas (PEND-450 e PEND-508, R0260-01). Sem ele, a saída cresce
+// com colunas vezes linhas, além do tamanho da entrada: cada linha curta é
+// completada até as colunas do cabeçalho. O de células vale para o documento
+// inteiro e conta o cabeçalho.
+export const MAXIMO_DE_COLUNAS = 20;
+export const MAXIMO_DE_CELULAS = 5_000;
 
-function tabela(cabecalho: string, linhas: string[], opcoes: OpcoesDoMarkdown, sobra: { celulas: number }): string {
+/**
+ * Tabela em HTML. A que passa de `MAXIMO_DE_COLUNAS`, ou que não cabe no que
+ * resta de `MAXIMO_DE_CELULAS`, sai como bloco de texto escapado, com as
+ * linhas como foram escritas: nada some e a saída segue o tamanho da entrada.
+ */
+function tabela(cabecalho: string, separador: string, linhas: string[], opcoes: OpcoesDoMarkdown, sobra: { celulas: number }): string {
   const titulos = celulas(cabecalho);
+  const total = titulos.length * (linhas.length + 1);
+  if (titulos.length > MAXIMO_DE_COLUNAS || total > sobra.celulas) {
+    return `<pre><code>${escaparHtml([cabecalho, separador, ...linhas].join('\n'))}</code></pre>`;
+  }
+  sobra.celulas -= total;
   const corpo = linhas.map((l) => {
     const c = celulas(l);
-    const colunas = Math.min(titulos.length, c.length + sobra.celulas);
-    sobra.celulas -= Math.max(0, colunas - c.length);
-    return `<tr>${Array.from({ length: colunas }, (_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
+    return `<tr>${titulos.map((_, i) => `<td>${emLinha(c[i] ?? '', opcoes)}</td>`).join('')}</tr>`;
   });
   return `<table><thead><tr>${titulos.map((t) => `<th>${emLinha(t, opcoes)}</th>`).join('')}</tr></thead>`
     + `<tbody>${corpo.join('')}</tbody></table>`;
@@ -219,7 +230,7 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
   const linha = (t: string) => emLinha(t, opcoes);
   const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
   const saida: string[] = [];
-  const sobra = { celulas: MAXIMO_DE_CELULAS_COMPLETADAS };
+  const sobra = { celulas: MAXIMO_DE_CELULAS };
   let i = 0;
   const atual = () => linhas[i] ?? '';
   const restam = () => i < linhas.length;
@@ -253,10 +264,11 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       saida.push('<hr>');
       i += 1;
     } else if (texto.includes('|') && SEPARADOR_DE_TABELA.test((linhas[i + 1] ?? '').trim())) {
+      const separador = linhas[i + 1] as string;
       i += 2;
       const corpo: string[] = [];
       while (restam() && atual().includes('|')) corpo.push(linhas[i++] as string);
-      saida.push(tabela(texto, corpo, opcoes, sobra));
+      saida.push(tabela(texto, separador, corpo, opcoes, sobra));
     } else if (ITEM_SEM_ORDEM.test(texto)) {
       saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ul>`);
     } else if (ITEM_COM_ORDEM.test(texto)) {
@@ -268,6 +280,88 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       i += 1;
       while (restam() && atual().trim() !== '' && !iniciaOutroBloco(atual())) paragrafo.push(linhas[i++] as string);
       saida.push(`<p>${paragrafo.map(linha).join('<br>')}</p>`);
+    }
+  }
+  return saida.join('\n') as HtmlSeguro;
+}
+
+// Perfil da nota (spec 0024): negrito, itálico, lista com `-` e com número,
+// link, código na linha e bloco de código. Título, imagem, tabela, citação e
+// linha horizontal saem como texto. Os limites do rótulo e do endereço
+// mantêm a varredura linear também com entrada hostil.
+const LINK_DA_NOTA = /\[([^[\]\n]{1,300})\]\(([^()\s]{1,2000})\)/y;
+const ITEM_DA_NOTA = /^- +(.*)$/;
+
+function linhaDaNota(texto: string, comLink: boolean): string {
+  const pedacos: string[] = [];
+  const guardar = (html: string) => `${MARCA}${pedacos.push(html) - 1}${MARCA}`;
+  const t = texto.replaceAll(MARCA, '');
+  let marcado = '';
+  let copiado = 0;
+  const trocar = (inicio: number, fim: number, html: string) => {
+    marcado += escaparHtml(t.slice(copiado, inicio)) + guardar(html);
+    copiado = fim;
+  };
+  for (let i = 0; i < t.length; i += 1) {
+    if (t[i] === '`') {
+      const fim = t.indexOf('`', i + 1);
+      if (fim > i + 1) {
+        trocar(i, fim + 1, `<code>${escaparHtml(t.slice(i + 1, fim))}</code>`);
+        i = fim;
+      }
+    } else if (comLink && t[i] === '[' && t[i - 1] !== '!') {
+      LINK_DA_NOTA.lastIndex = i;
+      const m = LINK_DA_NOTA.exec(t);
+      if (m === null) continue;
+      const rotulo = linhaDaNota(m[1] as string, false);
+      const segura = urlSegura(m[2] as string, false);
+      const rel = segura?.startsWith('/') ? '' : ' rel="noopener noreferrer nofollow"';
+      trocar(i, i + m[0].length, segura === null ? rotulo : `<a href="${escaparHtml(segura)}"${rel}>${rotulo}</a>`);
+      i += m[0].length - 1;
+    }
+  }
+  marcado += escaparHtml(t.slice(copiado));
+  return enfatizar(marcado).replace(new RegExp(`${MARCA}(\\d+)${MARCA}`, 'g'), (_, n: string) => pedacos[Number(n)] as string);
+}
+
+/**
+ * Markdown da nota para HTML seguro, com o mesmo escape e a mesma regra de
+ * link do artigo (spec 0024, perfil de nota).
+ */
+export function renderizarNota(markdown: string | null | undefined): HtmlSeguro {
+  const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const saida: string[] = [];
+  let i = 0;
+  const atual = () => linhas[i] ?? '';
+  const restam = () => i < linhas.length;
+  const lista = (etiqueta: 'ul' | 'ol', teste: RegExp) => {
+    const itens: string[] = [];
+    for (let m = teste.exec(atual()); restam() && m !== null; m = teste.exec(atual())) {
+      itens.push(`<li>${linhaDaNota(m[1] as string, true)}</li>`);
+      i += 1;
+    }
+    saida.push(`<${etiqueta}>${itens.join('')}</${etiqueta}>`);
+  };
+  const iniciaOutroBloco = (l: string) => CERCA.test(l) || ITEM_DA_NOTA.test(l) || ITEM_COM_ORDEM.test(l);
+  while (restam()) {
+    const texto = atual();
+    if (texto.trim() === '') {
+      i += 1;
+    } else if (CERCA.test(texto)) {
+      const codigo: string[] = [];
+      i += 1;
+      while (restam() && !CERCA.test(atual())) codigo.push(linhas[i++] as string);
+      i += 1;
+      saida.push(`<pre><code>${escaparHtml(codigo.join('\n'))}</code></pre>`);
+    } else if (ITEM_DA_NOTA.test(texto)) {
+      lista('ul', ITEM_DA_NOTA);
+    } else if (ITEM_COM_ORDEM.test(texto)) {
+      lista('ol', ITEM_COM_ORDEM);
+    } else {
+      const paragrafo: string[] = [texto];
+      i += 1;
+      while (restam() && atual().trim() !== '' && !iniciaOutroBloco(atual())) paragrafo.push(linhas[i++] as string);
+      saida.push(`<p>${paragrafo.map((l) => linhaDaNota(l, true)).join('<br>')}</p>`);
     }
   }
   return saida.join('\n') as HtmlSeguro;

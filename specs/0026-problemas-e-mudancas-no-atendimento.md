@@ -6,7 +6,7 @@
 | **Status** | proposta (aguarda o G1 e o portão de aprovação, R3); perguntas abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14) |
 | **Autor** | squad da Fase 5 (analista e arquiteto) |
 | **Data** | 2026-12-19 |
-| **Versão alvo** | a definir pelo orquestrador, depois da versão da spec 0023 (0.22.0) e das propostas 0024 e 0025 |
+| **Versão alvo** | 0.29.0 |
 | **Depende de** | spec 0023 (moldura `app/(atendimento)/`, `sessaoDoAtendimento()`, leituras do registro, padrões de diálogo e de resposta parcial), tratada aqui como contrato porque o código dela ainda não está na base; spec 0009 (servidor de problema e mudança); spec 0007 (`decidir_aprovacao`) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7, lucide-react (já no projeto). Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |
@@ -667,3 +667,11 @@ Tabela para a seção "Rastreabilidade com os requisitos de produto" da implemen
 | RF-MU08, RF-MU15, RF-MU17 | RF-139 | parcial | Congelamento e exceção; o cadastro é da 0027. |
 | RF-MU28 | RF-140 | total | Resultado e revisão pós-implementação. |
 | RF-MU21 | RF-141 | parcial | Vínculo com o incidente pela aba; o `causado_por` nasce no INC (0023 e 0024). |
+
+## Emenda da revisão de segurança: sensível e Histórico (R0290-04 e R0290-05)
+
+Emenda de 2026-12-22, depois de `docs/09-seguranca/revisao-0.29.0.md` (PEND-458).
+
+- **Decisão do dono do produto (R0290-04):** vale para a linha de `public.mudancas` a regra da PEND-549 (spec 0028): registro sensível nunca à pessoa delegada. A decisão 2 da seção 14 (o delegado lê a linha) fica restrita a registro não sensível. `privado.aprova_a_mudanca` (migração `20270102100100`) só vale pela delegação quando o registro não é sensível. O titular e a pessoa substituída (`delegado_de_id`) continuam lendo. Quem **já decidiu** como delegado é o `aprovador_id` da linha e continua lendo, como em `privado.papel_na_aprovacao`, mesmo que o registro vire sensível depois (desde a PEND-549 a delegada não decide registro sensível).
+- **Histórico (R0290-05):** `public.ler_historico_de_mudanca` (migração `20270102100200`) omite a linha de vínculo em que a pessoa não vê uma das pontas, antes do limite da página. Ponta sem id na trilha também omite a linha.
+- **Verificações e provas:** AMU16a a AMU16d (Prova 316) e AMU17a a AMU17c (Prova 317). As Provas 143, 152, 155, 161, 162 e 165 passam a sabotar também a cópia nova do Histórico, a 157 passa a esperar também a AMU16d e a 163, a AMU16c e a AMU16d.

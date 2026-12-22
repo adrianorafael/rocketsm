@@ -234,7 +234,8 @@ select teste.ok('PRV12c nada de privado executável por anon ou service_role for
     where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')));
 -- PRV12d (PEND-337, R0204-05): o mesmo para authenticated, só das funções
 -- security definer (as invoker rodam com o privilégio de quem chama). A
--- lista fechada tem as 50 de hoje (a 50ª, aprova_a_mudanca, da spec 0026), por nome e tipos dos argumentos
+-- lista fechada tem as 51 de hoje (entre elas aprova_a_mudanca, da spec 0026, e
+-- janela_da_nota, da 0024), por nome e tipos dos argumentos
 -- (oidvectortypes, sem nomes de parâmetro nem search_path): função security
 -- definer nova de privado executável pela sessão exige a linha aqui no mesmo
 -- commit. Só num sentido (nada fora da lista, com alguma dentro): as provas
@@ -252,7 +253,7 @@ select set_config('prv.definer_da_sessao', coalesce((
          'conflitos_mudanca(bigint)', 'coordena_grupo(bigint)', 'dias_confirmacao_incidente()', 'eh_atendente()',
          'eh_delegado_de(uuid)', 'eh_membro_do_grupo(bigint)', 'envolvido_no_registro(bigint, uuid)',
          'estado_terminal(text, text)', 'grupo_do_lote(bigint)', 'incidentes_do_problema(bigint)',
-         'inicio_da_sessao()', 'item_vitrine_anonima(bigint)', 'le_bastidores_artigo(bigint)', 'meus_grupos()',
+         'inicio_da_sessao()', 'item_vitrine_anonima(bigint)', 'janela_da_nota()', 'le_bastidores_artigo(bigint)', 'meus_grupos()',
          'meus_grupos_diretos()', 'mfa_satisfeito()', 'motivo_cancelamento_valido(bigint, text, text, text)',
          'motivo_incidente_pendente(bigint)', 'nivel_grupo_tipo(bigint, text)', 'papeis_atuais()',
          'passa_trava_sensivel(bigint)', 'perfil_demo_isolado()', 'perfil_do_lote(uuid)',

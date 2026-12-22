@@ -235,17 +235,35 @@ export function registroCompleto(e, sub, r) {
   };
 }
 
-function itensDaAtividade(r, filtro) {
-  const notas = r.notas.map((n) => ({
-    tipo: n.tipo, id: n.id, criado_em: n.criado_em, ator_id: n.ator_id, ator_nome: NOMES[n.ator_id] ?? null,
-    corpo: n.excluida_em || n.oculta_em ? null : n.corpo, editada_em: n.editada_em, excluida_em: n.excluida_em, oculta_em: n.oculta_em, resumo: null, tipo_evento: null,
+/** O que `editar_nota` aceitaria: a própria nota, viva, na janela e com o registro aberto. */
+function alteravel(sub, r, n) {
+  return n.ator_id === sub && !n.excluida_em && !n.oculta_em && !terminal(r) && Date.now() - Date.parse(n.criado_em) < 15 * MINUTO;
+}
+
+/** Os itens de `ler_linha_do_tempo`, com as notas das ITASK quando pedidas. */
+function itensDaLinha(e, sub, r, filtro, notasDasTarefas) {
+  const notasDe = (dono) => dono.notas.map((n) => ({
+    tipo: n.tipo, id: n.id, em: n.criado_em, autor: NOMES[n.ator_id] ?? null,
+    texto: n.excluida_em || n.oculta_em ? null : n.corpo, formato: n.formato ?? 'texto', privada: n.tipo === 'nota_privada',
+    editada_em: n.editada_em, excluida_em: n.excluida_em, oculta_em: n.oculta_em,
+    tarefa_numero: dono === r ? null : dono.numero, nota_id: n.id, alteravel: alteravel(sub, dono, n),
   }));
+  const filhas = notasDasTarefas ? e.registros.filter((f) => f.pai_id === r.id) : [];
+  const notas = [r, ...filhas].flatMap(notasDe);
   const eventos = r.eventos.map((v) => ({
-    tipo: 'evento', id: v.id, criado_em: v.criado_em, ator_id: v.ator_id, ator_nome: NOMES[v.ator_id] ?? null,
-    corpo: null, editada_em: null, excluida_em: null, oculta_em: null, resumo: v.resumo, tipo_evento: v.tipo_evento,
+    tipo: 'evento', id: v.id, em: v.criado_em, autor: NOMES[v.ator_id] ?? null, texto: v.resumo, formato: 'texto', privada: false,
+    editada_em: null, excluida_em: null, oculta_em: null, tarefa_numero: null, nota_id: null, alteravel: false,
   }));
   const todos = filtro === 'notas' ? notas : filtro === 'mudancas' ? eventos : [...notas, ...eventos];
-  return todos.sort((a, b) => (a.criado_em === b.criado_em ? b.id - a.id : a.criado_em < b.criado_em ? 1 : -1));
+  return todos.sort((a, b) => (a.em === b.em ? b.id - a.id : a.em < b.em ? 1 : -1));
+}
+
+/** O histórico de campos, derivado dos eventos do falso: basta para a aba. */
+function itensDoHistorico(r) {
+  return r.eventos.map((v) => ({
+    id: v.id, em: v.criado_em, quem: NOMES[v.ator_id] ?? null, tipo_de_ator: v.ator_id ? 'usuario' : 'sistema',
+    operacao: 'alteracao', objeto: 'registro', mudancas: [{ campo: 'titulo', de: `antes de ${v.resumo}`, para: v.resumo }],
+  })).sort((a, b) => b.id - a.id);
 }
 
 const CATEGORIAS = [{ id: 1, nome: 'Impressão' }, { id: 2, nome: 'Rede e VPN' }, { id: 3, nome: 'Monitores' }];
@@ -286,6 +304,14 @@ export function rpcsDoAtendimento(doEstado) {
   const notaNova = (r, sub, corpo, privada) => {
     const e = doEstado();
     r.notas.push({ id: e.proximaNota++, tipo: privada ? 'nota_privada' : 'nota_publica', criado_em: new Date().toISOString(), ator_id: sub, corpo, editada_em: null, excluida_em: null, oculta_em: null });
+  };
+
+  const daNota = ({ p_nota_id, p_privada }, sub) => {
+    for (const r of doEstado().registros) {
+      const nota = r.notas.find((x) => x.id === p_nota_id && (x.tipo === 'nota_privada') === p_privada);
+      if (nota && nota.ator_id === sub && visivel(sub, r)) return { r, nota };
+    }
+    throw ERRO(404, 'P0002', 'nota');
   };
 
   return {
@@ -329,15 +355,36 @@ export function rpcsDoAtendimento(doEstado) {
       }
       return registroCompleto(e, sub, r);
     },
-    ler_atividade_do_registro: ({ p_tarefa_id, p_filtro, p_antes, p_limite }, sub) => {
-      leitura('ler_atividade_do_registro');
-      const r = doEstado().registros.find((x) => x.id === p_tarefa_id);
+    ler_linha_do_tempo: ({ p_tarefa_id, p_filtro, p_notas_das_tarefas, p_antes, p_limite }, sub) => {
+      leitura('ler_linha_do_tempo');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.id === p_tarefa_id);
       if (!r || !visivel(sub, r)) return null;
-      const todos = itensDaAtividade(r, p_filtro);
+      const todos = itensDaLinha(e, sub, r, p_filtro, p_notas_das_tarefas);
       const inicio = p_antes ? Number(p_antes[2]) : 0;
       const itens = todos.slice(inicio, inicio + p_limite);
       const fim = inicio + itens.length;
-      return { itens, cursor: fim < todos.length ? ['', '', String(fim)] : null };
+      return { itens, proximo: fim < todos.length ? ['', '', String(fim)] : null };
+    },
+    ler_historico_do_registro: ({ p_tarefa_id, p_antes, p_limite }, sub) => {
+      leitura('ler_historico_do_registro');
+      const todos = itensDoHistorico(doRegistro(p_tarefa_id, sub)).filter((i) => p_antes === null || i.id < p_antes);
+      const itens = todos.slice(0, p_limite);
+      return { itens, proximo: todos.length > p_limite ? itens.at(-1).id : null };
+    },
+    ler_tarefa_de_incidente: ({ p_numero }, sub) => {
+      leitura('ler_tarefa_de_incidente');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.numero === p_numero && x.tipo === 'tarefa_incidente');
+      if (!r || !podeAtender(sub, r)) return null;
+      const pai = e.registros.find((p) => p.id === r.pai_id);
+      return {
+        id: r.id, numero: r.numero, versao: r.versao, estado: r.estado, titulo: r.titulo, descricao: r.descricao,
+        motivo_espera: r.motivo_espera, terminal: terminal(r), grupo: nomeDoGrupo(r.grupo_id), grupo_id: r.grupo_id,
+        responsavel: NOMES[r.responsavel_id] ?? null, responsavel_id: r.responsavel_id, pode_atender: true,
+        pode_assumir: !terminal(r) && r.responsavel_id === null && membro(sub, r.grupo_id),
+        pai: pai ? { numero: pai.numero, titulo: pai.titulo, estado: pai.estado } : null,
+      };
     },
     contexto_de_acao: ({ p_tarefa_id }, sub) => {
       const e = doEstado();
@@ -410,9 +457,9 @@ export function rpcsDoAtendimento(doEstado) {
       conferirVersao(r, m.p_versao);
       // RF-IN48: o reaberto é do coordenador (a Joana, neste falso).
       if ((r.reaberturas ?? 0) > 0 && sub !== JOANA) throw ERRO(403, '42501', 'reaberto');
-      r.estado = 'cancelado';
+      r.estado = r.tipo === 'tarefa_incidente' ? 'cancelada' : 'cancelado';
       for (const f of doEstado().registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
-      tocar(r, sub, 'estado', 'Estado: cancelado');
+      tocar(r, sub, 'estado', `Estado: ${r.estado}`);
       return resposta(r, sub);
     },
     atribuir_registro: (m, sub) => {
@@ -446,6 +493,31 @@ export function rpcsDoAtendimento(doEstado) {
       notaNova(r, sub, n.p_corpo, n.p_privada);
       r.atualizado_em = new Date().toISOString();
       return { id: r.id };
+    },
+    adicionar_nota_formatada: (n, sub) => {
+      falhaSeMarcada('adicionar_nota_formatada');
+      const r = doRegistro(n.p_tarefa_id, sub);
+      if (!n.p_privada && (terminal(r) || r.tipo === 'tarefa_incidente')) throw ERRO(400, '23514', 'encerrado');
+      notaNova(r, sub, n.p_corpo, n.p_privada);
+      r.notas.at(-1).formato = 'markdown_nota';
+      r.atualizado_em = new Date().toISOString();
+      return { id: r.notas.at(-1).id, tarefa_id: r.id, privada: n.p_privada };
+    },
+    editar_nota: (n, sub) => {
+      falhaSeMarcada('editar_nota');
+      const { r, nota } = daNota(n, sub);
+      if (!alteravel(sub, r, nota)) throw ERRO(400, '23514', 'nota');
+      nota.corpo = n.p_corpo;
+      nota.formato = 'markdown_nota';
+      nota.editada_em = new Date().toISOString();
+      return { id: nota.id, editada_em: nota.editada_em };
+    },
+    excluir_nota: (n, sub) => {
+      falhaSeMarcada('excluir_nota');
+      const { r, nota } = daNota(n, sub);
+      if (!alteravel(sub, r, nota)) throw ERRO(400, '23514', 'nota');
+      nota.excluida_em = new Date().toISOString();
+      return { id: nota.id, excluida_em: nota.excluida_em };
     },
     ler_ritm_do_atendimento: ({ p_numero }, sub) => {
       leitura('ler_ritm_do_atendimento');
@@ -580,7 +652,7 @@ export function tabelasDoAtendimento() {
       { codigo: 'contorno', rotulo: 'Solução de contorno', de_sistema: false },
       { codigo: 'duplicado', rotulo: 'Duplicado', de_sistema: true },
     ],
-    motivos_cancelamento: () => [
+    motivos_cancelamento: (f) => f.eq.tipo === 'tarefa_incidente' ? [{ id: 11, rotulo: 'Não é mais necessária', uso: 'agente', exige_texto: false }] : [
       { id: 1, rotulo: 'Aberto por engano', uso: 'agente', exige_texto: false },
       { id: 2, rotulo: 'Outro motivo', uso: 'ambos', exige_texto: true },
     ],

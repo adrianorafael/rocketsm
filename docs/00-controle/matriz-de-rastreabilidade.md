@@ -81,21 +81,21 @@ Total: 256 requisitos, 218 no MVP.
 | RF-117 | Resolver o problema propõe resolver os incidentes | MVP | RN-164, RN-215 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
 | RF-118 | Sugestão de problema por recorrência | Fase 2 | RN-201 | EP-07 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-119 | Revisão de problema grave | Fase 2 | RN-177, RN-200 | EP-07 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-130 | Registrar mudança por tipo | MVP | RN-250, RN-251, RN-255, RN-257 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial) | TELA-117 | CT da spec 0009 |
-| RF-131 | Estados e transições da mudança | MVP | RN-250, RN-268, RN-273, RN-280 | EP-08 | PA-05, PA-06, PA-07 | spec 0004 (parcial), spec 0009 (parcial) | TELA-108 | CT da spec 0004, CT da spec 0009 |
-| RF-132 | Mudança padrão a partir de modelo pré-aprovado | MVP | RN-252, RN-253 | EP-08 | PA-06 | spec 0009 (parcial) | TELA-117, TELA-129 | CT da spec 0009 |
-| RF-133 | Avaliação de risco e impacto | MVP | RN-258, RN-259, RN-260 | EP-08 | PA-05 | spec 0009 (parcial) | TELA-108 | CT da spec 0009 |
-| RF-134 | Aprovação da mudança normal e comitê de mudanças | MVP | RN-265, RN-266, RN-267, RN-270, RN-271, RN-405, RN-415, RN-416 | EP-08 | PA-05 | spec 0009 (parcial) | TELA-108 | CT da spec 0009 |
-| RF-135 | Mudança emergencial | MVP | RN-268, RN-269 | EP-08 | PA-07 | spec 0009 (parcial) | TELA-117 | CT da spec 0009 |
-| RF-136 | Tarefas de mudança | MVP | RN-276, RN-277 | EP-08 | PA-05 | spec 0004 (parcial), spec 0009 (parcial) | TELA-104, TELA-108 | CT da spec 0004, CT da spec 0009 |
-| RF-137 | Calendário de mudanças | MVP | RN-261 | EP-08 | PA-05 | spec 0009 (parcial) | TELA-110 | CT da spec 0009 |
-| RF-138 | Detecção de conflito | MVP | RN-261, RN-262 | EP-08 | PA-05, PA-06 | spec 0009 (parcial) | TELA-108, TELA-110 | CT da spec 0009 |
-| RF-139 | Janelas de congelamento e exceção | MVP | RN-263, RN-264 | EP-08 | não se aplica | spec 0009 (parcial) | TELA-108, TELA-110 | CT da spec 0009 |
-| RF-140 | Resultado e revisão pós-implementação | MVP | RN-278, RN-279, RN-283 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial) | TELA-108 | CT da spec 0009 |
-| RF-141 | Incidente causado por mudança | MVP | RN-023, RN-179, RN-282 | EP-08 | não se aplica | spec 0004 (parcial), spec 0009 (parcial), spec 0024 | TELA-125 | CT da spec 0004, CT da spec 0009, CT da spec 0024 |
-| RF-142 | Aviso de mudança agendada aos interessados | Fase 2 | RN-261, RN-450 | EP-08 | não se aplica | Fase 5 | TELA-108 | Fase 5 |
-| RF-143 | Pauta do comitê de mudanças | Fase 2 | RN-266, RN-527 | EP-08 | não se aplica | Fase 5 | TELA-110 | Fase 5 |
-| RF-144 | Mudança aberta e fechada por CI/CD | Fase 2 | RN-284 | EP-08 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
+| RF-130 | Registrar mudança por tipo | MVP | RN-250, RN-251, RN-255, RN-257 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial), spec 0026 | TELA-117 | CT da spec 0009, CT da spec 0026 |
+| RF-131 | Estados e transições da mudança | MVP | RN-250, RN-268, RN-273, RN-280 | EP-08 | PA-05, PA-06, PA-07 | spec 0004 (parcial), spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0004, CT da spec 0009, CT da spec 0026 |
+| RF-132 | Mudança padrão a partir de modelo pré-aprovado | MVP | RN-252, RN-253 | EP-08 | PA-06 | spec 0009 (parcial), spec 0026 | TELA-117, TELA-129 | CT da spec 0009, CT da spec 0026 |
+| RF-133 | Avaliação de risco e impacto | MVP | RN-258, RN-259, RN-260 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
+| RF-134 | Aprovação da mudança normal e comitê de mudanças | MVP | RN-265, RN-266, RN-267, RN-270, RN-271, RN-405, RN-415, RN-416 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
+| RF-135 | Mudança emergencial | MVP | RN-268, RN-269 | EP-08 | PA-07 | spec 0009 (parcial), spec 0026 | TELA-117 | CT da spec 0009, CT da spec 0026 |
+| RF-136 | Tarefas de mudança | MVP | RN-276, RN-277 | EP-08 | PA-05 | spec 0004 (parcial), spec 0009 (parcial), spec 0026 | TELA-104, TELA-108 | CT da spec 0004, CT da spec 0009, CT da spec 0026 |
+| RF-137 | Calendário de mudanças | MVP | RN-261 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-110 | CT da spec 0009, CT da spec 0026 |
+| RF-138 | Detecção de conflito | MVP | RN-261, RN-262 | EP-08 | PA-05, PA-06 | spec 0009 (parcial), spec 0026 | TELA-108, TELA-110 | CT da spec 0009, CT da spec 0026 |
+| RF-139 | Janelas de congelamento e exceção | MVP | RN-263, RN-264 | EP-08 | não se aplica | spec 0009 (parcial), spec 0026 | TELA-108, TELA-110 | CT da spec 0009, CT da spec 0026 |
+| RF-140 | Resultado e revisão pós-implementação | MVP | RN-278, RN-279, RN-283 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
+| RF-141 | Incidente causado por mudança | MVP | RN-023, RN-179, RN-282 | EP-08 | não se aplica | spec 0004 (parcial), spec 0009 (parcial), spec 0024, spec 0026 | TELA-125 | CT da spec 0004, CT da spec 0009, CT da spec 0024, CT da spec 0026 |
+| RF-142 | Aviso de mudança agendada aos interessados | Fase 2 | RN-261, RN-450 | EP-08 | não se aplica | spec 0026 | TELA-108 | CT da spec 0026 |
+| RF-143 | Pauta do comitê de mudanças | Fase 2 | RN-266, RN-527 | EP-08 | não se aplica | spec 0026 | TELA-110 | CT da spec 0026 |
+| RF-144 | Mudança aberta e fechada por CI/CD | Fase 2 | RN-284 | EP-08 | não se aplica | spec 0026 | Fase 3 | CT da spec 0026 |
 | RF-160 | Modelo de tarefas sequencial e paralelo | MVP | RN-090, RN-091, RN-094, RN-097, RN-107, RN-108, RN-113 | EP-09 | PA-01 | spec 0007 (parcial) | TELA-104 | CT da spec 0007 |
 | RF-161 | Condição simples em tarefa do modelo | MVP | RN-092, RN-107 | EP-09 | não se aplica | spec 0007 (parcial) | TELA-213 | CT da spec 0007 |
 | RF-162 | Ciclo de vida comum das tarefas | MVP | RN-108, RN-110, RN-112, RN-113, RN-114, RN-123, RN-329 | EP-09 | não se aplica | spec 0004 (parcial), spec 0024 | TELA-104, TELA-109 | CT da spec 0004, CT da spec 0024 |
@@ -114,7 +114,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-182 | Privacidade da nota privada em toda saída | MVP | RN-355, RN-356, RN-357, RN-358, RN-359, RN-373, RN-580, RN-761 | EP-10 | PA-02 | spec 0004 (parcial), spec 0023 (parcial), spec 0024 | TELA-018, TELA-023, TELA-106, TELA-114 | CT da spec 0004, CT da spec 0023, CT da spec 0024 |
 | RF-183 | Linha do tempo de atividade | MVP | RN-003, RN-015, RN-366, RN-370 | EP-10 | não se aplica | spec 0004 (parcial), spec 0023 (parcial), spec 0024 | TELA-018, TELA-106 | CT da spec 0004, CT da spec 0023, CT da spec 0024 |
 | RF-184 | Menção a colegas | MVP | RN-362, RN-363, RN-456 | EP-10 | não se aplica | spec 0024 | TELA-124 | CT da spec 0024 |
-| RF-185 | Anexos em notas e registros | MVP | RN-013, RN-360 | EP-10 | não se aplica | spec 0024 | TELA-106 | CT da spec 0024 |
+| RF-185 | Anexos em notas e registros | MVP | RN-013, RN-360 | EP-10 | não se aplica | spec 0024, spec 0026 | TELA-106 | CT da spec 0024, CT da spec 0026 |
 | RF-186 | Resposta do solicitante pelo portal e por e-mail | MVP | RN-011, RN-353, RN-354, RN-577, RN-578 | EP-10 | PA-02 | Fase 5 | TELA-018 | Fase 5 |
 | RF-187 | Feed pessoal | MVP | RN-037, RN-038, RN-355 | EP-10 | não se aplica | spec 0023 (parcial) | TELA-023, TELA-100 | CT da spec 0023 |
 | RF-188 | Filtros do feed | MVP | RN-039 | EP-10 | não se aplica | Fase 5 | TELA-023 | Fase 5 |

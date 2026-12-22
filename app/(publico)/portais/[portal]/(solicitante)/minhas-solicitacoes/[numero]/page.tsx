@@ -7,7 +7,7 @@
  * 0015 deixou (divergência 9), sem consultar nada.
  */
 import { notFound } from 'next/navigation';
-import { lerIncidenteParaTela } from '@/lib/casos-de-uso/portal/solicitante';
+import { lerIncidenteParaTela, lerNotasFormatadas } from '@/lib/casos-de-uso/portal/solicitante';
 import { lerPedidoParaTela } from '@/lib/casos-de-uso/portal/telas';
 import { rota } from '@/lib/rotas';
 import { AreaDoCancelamento, CancelarPedido, FaixaDoCancelamento } from '@/components/portal/cancelar-pedido';
@@ -37,10 +37,11 @@ export default async function DetalheDaSolicitacao({ params }: Parametros) {
       contexto.dados.portal.lerFusoDaPessoa(contexto.usuarioId),
     ]);
     if (inc === null) notFound();
+    const formatadas = await lerNotasFormatadas(contexto, inc.numero);
     return (
       <>
         {migalhaDe(inc.numero)}
-        <DetalheDoIncidente inc={inc} fuso={fuso} slug={moldura.slug} agora={contexto.agora()} />
+        <DetalheDoIncidente inc={inc} fuso={fuso} slug={moldura.slug} agora={contexto.agora()} formatadas={formatadas} />
       </>
     );
   }
