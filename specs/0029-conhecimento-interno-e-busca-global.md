@@ -429,3 +429,24 @@ Emenda de 2026-12-22, antes de qualquer código, para cumprir as condições C1 
 | G0029-13 (baixa) | C11 | Corrigido. `not-found.tsx` sem `<main>`, título só depois da guarda, 404 igual; `search_path`, `revoke` e conferência por OID; paginação coerente com o "100+"; forma canônica do número e efeito da D-08 sobre a RF-422; RN-760 e RN-761 seguem na lista da seção 12. | RF-CO10, RF-CO18; 6; 12 |
 
 Nenhum achado foi registrado como risco aceito. Ficam a verificar, como no parecer: o tempo limite do papel `authenticated` e o plano da busca num projeto real.
+
+## 16. Emenda da revisão de segurança: invisíveis fora já no pré-filtro (R0290-01)
+
+Emenda de 2026-12-22, depois de `docs/09-seguranca/revisao-0.29.0.md` (PEND-457). Substitui a frase da seção 6.2 que descreve o pré-filtro como superconjunto.
+
+- **Problema:** o candidato invisível gastava o teto de 100 chamadas (e o de 500 candidatos), e a diferença em `total` e `mais` contava registro sensível, ou nota privada, que a pessoa não lê.
+- **Correção (migração `20270102100000`, cópia inteira de `public.buscar_global`):** o pré-filtro passa a ser **igual** a `privado.pode_ver_tarefa`, com a trava do sensível de `privado.passa_trava_sensivel`, e o ramo da nota privada igual a `privado.pode_ler_interno`. As chamadas por registro continuam, como segunda conferência. Mudar uma dessas três funções exige mudar o pré-filtro.
+- **Verificações:** ACO32a a ACO32c (ocultos candidatos com 99 iscas: `total` 99 e sem `mais`), ACO33a e ACO33b (controles positivos da nota privada e de cada ramo da trava, com o conjunto igual ao da RLS). Provas 128 e 129 (só o pré-filtro) e 282 (alcance e `pode_ver_tarefa`, que derruba a ACO31: R0290-02). As Provas 232, 233 e 244 passam a tirar as duas camadas, porque tirar só a segunda deixou de mudar resposta.
+- **Fora desta emenda:** os artigos mantêm o teto de 500 candidatos antes de `pode_ler_artigo_interno`; quem atende lê todo artigo publicado, então não há invisível a contar.
+
+**Remedição do p95** (2026-12-22, `qa/banco/carga-busca.sql`, mesmo volume; Postgres 16.15 local, 4 núcleos, `shared_buffers` de 256 MB, carga de 1,5 a 3 no `uptime`, com outros agentes na máquina). Termo frequente (`conexao`), função antiga e nova alternadas no **mesmo banco**, 4 rodadas, 80 execuções por célula, em ms:
+
+| Persona | antiga p50 / p95 | nova p50 / p95 |
+| --- | --- | --- |
+| sem alcance | 1001 / 1248 | 898 / 1175 |
+| vê tudo | 1110 / 1477 | 1070 / 1209 |
+| auditor | 307 / 383 | 279 / 325 |
+| solicitante com papel de agente | 1205 / 1549 | 1134 / 1474 |
+
+A correção não piorou a busca. **Mas a meta de p95 abaixo de 1 s não se confirmou nesta máquina**, nem com a função anterior (que a seção 14 media em até 901 ms): três das quatro personas passam de 1 s nas duas versões. Uma terceira passada completa só da função nova, num banco refeito, com a carga entre 1,2 e 1,9, deu no termo frequente 1357 ms (sem alcance), 1481 ms (vê tudo), 320 ms (auditor) e 1529 ms (solicitante com papel de agente), com mínimos de 691 a 850 ms. Os outros termos do critério ficaram abaixo de 1 s nas passadas completas (raro até 417 ms, só em invisíveis até 540 ms na função nova e 606 ms na antiga); o caso extra, só em antigos, deu até 1759 ms para quem vê tudo (PEND-570). Fica em aberto remedir numa máquina ociosa antes de instalação real. De passagem, a carga mostrou o defeito corrigido: quem vê tudo recebia 86 registros no termo frequente, e agora recebe 90.
+

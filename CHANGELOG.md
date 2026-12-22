@@ -10,6 +10,19 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [0.30.1] - 2026-12-22
+
+### Corrigido (revisão de segurança, `docs/09-seguranca/revisao-0.29.0.md`)
+
+- **Busca global não conta o que a pessoa não vê** (migração `20270102100000`, R0290-01): o registro sensível e a nota privada sem leitura interna saem já no pré-filtro; antes, `total` e `mais` mudavam conforme existissem registros ocultos com o termo.
+- **Delegado sem leitura de mudança sensível** (migração `20270102100100`, R0290-04): pela delegação, a linha de `public.mudancas` não sai mais quando o registro é sensível.
+- **Histórico da mudança sem id de registro invisível** (migração `20270102100200`, R0290-05): a linha de vínculo cuja outra ponta a pessoa não vê é omitida.
+- **Tabela do Markdown com teto** (R0260-01): até 20 colunas e 5.000 células por documento; acima disso o trecho sai como texto.
+- R10: as três migrações só recriam funções, com as mesmas assinaturas; o código anterior roda sobre elas.
+- Medido: ensaio do banco com 3047 verificações, 0 falha; Provas 13, 77, 128, 129, 140 a 169, 230 a 249, 282, 316 e 317 (57) com o conjunto exato; e2e da base (524) e das mudanças (453), 0 falha.
+- **Em aberto:** o p95 da busca no termo frequente, com 200 mil registros, ficou de 1,2 a 1,5 s nesta máquina, com a função anterior igual ou pior no mesmo banco; a meta de 1 s precisa ser remedida (spec 0029, seção 16).
+- Integração sobre a 0.30.0: `npm run teste:entrega` sem falha (2330 testes, 479 ataques, 3090 verificações); 256 provas na regressão; Provas 128, 129, 157, 163, 232, 233, 244, 282, 316 e 317 rodadas de novo sobre o merge. PEND-450, 457, 458 e 508 tratadas; PEND-572 (p95 a remedir) e 573 (decisões do PO).
+
 ## [0.30.0] - 2026-12-22
 
 ### Adicionado

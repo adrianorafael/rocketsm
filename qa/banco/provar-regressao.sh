@@ -1858,7 +1858,8 @@ prova123() {
   ! grep -q 'not privado.eh_atendente() then' "$arquivo" && [ "$(grep -c '^  if false then$' "$arquivo")" -eq 4 ]
 }
 
-# Spec 0026 (Emenda do G1, C6): Provas 140 a 169. Cada uma sabota uma
+# Spec 0026 (Emenda do G1, C6): Provas 140 a 169 (a 316 e a 317, da revisão,
+# estão junto das da busca: sensível e delegada, vínculo no Histórico). Cada uma sabota uma
 # linha de forma fixa (ou remove uma migração) e espera exatamente as
 # verificações AMU da tabela "Provas depois da emenda" da spec.
 MU_LEITURAS="20261228100000_cria_leituras_de_mudanca_do_atendimento.sql"
@@ -1867,6 +1868,9 @@ MU_POLITICAS="20261228100200_restringe_leitura_de_mudancas_e_problemas.sql"
 MU_COPIAS="20261228100300_filtra_conflitos_e_calendario_de_mudancas.sql"
 MU_LOTE="20261228100400_isola_conflitos_por_lote.sql"
 MU_SALVAR="20261228100500_filtra_conflitos_de_salvar_e_contexto.sql"
+# Cópia vigente de public.ler_historico_de_mudanca (R0290-05): as provas do
+# Histórico alcançam esta.
+MU_HISTORICO="20270102100200_omite_vinculo_invisivel_no_historico_da_mudanca.sql"
 MU_GUARDA='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
 # 140: a leitura da CHG vira security definer (a RLS da pessoa deixa de valer).
 prova140() {
@@ -1888,8 +1892,12 @@ prova142() {
 }
 # 143: a linha da guarda (com o raise e o end if) some das quatro leituras.
 prova143() {
-  local arquivo="$1/$MU_LEITURAS"
+  local arquivo="$1/$MU_LEITURAS" historico="$1/$MU_HISTORICO"
   [ "$(grep -cxF "$MU_GUARDA" "$arquivo")" -eq 4 ] || return 1
+  [ "$(grep -cxF "$MU_GUARDA" "$historico")" -eq 1 ] || return 1
+  awk -v g="$MU_GUARDA" '$0 == g { pular = 3 } pular > 0 { pular--; next } { print }' "$historico" >"$historico.novo" \
+    && mv "$historico.novo" "$historico"
+  ! grep -qxF "$MU_GUARDA" "$historico" || return 1
   awk -v g="$MU_GUARDA" '$0 == g { pular = 3 } pular > 0 { pular--; next } { print }' "$arquivo" >"$arquivo.novo" \
     && mv "$arquivo.novo" "$arquivo"
   ! grep -qxF "$MU_GUARDA" "$arquivo" && ! grep -q "using errcode = '42501';\n  end if;\n  select x.id, x.numero" "$arquivo"
@@ -1944,7 +1952,7 @@ prova151() {
 }
 # 152: o histórico sem o pode_ler_interno.
 prova152() {
-  local arquivo="$1/$MU_LEITURAS"
+  local arquivo="$1/$MU_HISTORICO"
   sed -i 's/^  if p_tarefa_id is null or not privado.pode_ler_interno(p_tarefa_id) then$/  if p_tarefa_id is null then/' "$arquivo"
   grep -q '^  if p_tarefa_id is null then$' "$arquivo"
 }
@@ -1963,7 +1971,7 @@ prova154() {
 }
 # 155: o histórico sem a máscara do autor fora do lote.
 prova155() {
-  local arquivo="$1/$MU_LEITURAS"
+  local arquivo="$1/$MU_HISTORICO"
   sed -i '/^             when privado.perfil_demo_isolado() and not privado.perfil_do_lote(l.ator_id) then null$/d' "$arquivo"
   ! grep -q 'perfil_do_lote(l.ator_id)' "$arquivo"
 }
@@ -1985,14 +1993,18 @@ prova160() {
 }
 # 161 e 162: as quatro guardas sem o segundo fator, e sem o papel de atendimento.
 prova161() {
-  local arquivo="$1/$MU_LEITURAS"
-  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo()\) or not privado.mfa_satisfeito()\( or not privado.eh_atendente() then\)$/\1\2/' "$arquivo"
-  ! grep -q 'mfa_satisfeito' "$arquivo"
+  local f
+  for f in "$1/$MU_LEITURAS" "$1/$MU_HISTORICO"; do
+    sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo()\) or not privado.mfa_satisfeito()\( or not privado.eh_atendente() then\)$/\1\2/' "$f"
+    ! grep -q 'mfa_satisfeito' "$f" || return 1
+  done
 }
 prova162() {
-  local arquivo="$1/$MU_LEITURAS"
-  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito()\) or not privado.eh_atendente()\( then\)$/\1\2/' "$arquivo"
-  ! grep -q 'eh_atendente' "$arquivo"
+  local f
+  for f in "$1/$MU_LEITURAS" "$1/$MU_HISTORICO"; do
+    sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito()\) or not privado.eh_atendente()\( then\)$/\1\2/' "$f"
+    ! grep -q 'eh_atendente' "$f" || return 1
+  done
 }
 # 163: a política de mudancas sem o ramo do titular e do delegado.
 prova163() {
@@ -2008,7 +2020,7 @@ prova164() {
 }
 # 165: o histórico sem a máscara da carga.
 prova165() {
-  local arquivo="$1/$MU_LEITURAS"
+  local arquivo="$1/$MU_HISTORICO"
   sed -i 's/^           privado.mascarar_carga_auditoria(a.tabela, a.registro_id, a.tarefa_id, a.\(antes\|depois\)) as /           a.\1 as /' "$arquivo"
   ! grep -q 'mascarar_carga_auditoria' "$arquivo"
 }
@@ -2257,13 +2269,13 @@ provar_sem 153 "uma função nova executável por anon, numa migração a mais" 
 provar_sem 154 "a conferência sem o predicado do que conflita (o lote)" "AMU02b AMU03a AMU04a AMU04b" prova154
 provar_sem 155 "o histórico sem a máscara do autor fora do lote" "AMU03h" prova155
 provar_sem 156 "os pares do calendário sem exigir as duas CHG visíveis" "AMU02d" prova156
-provar_sem 157 "sem a restrição da leitura de mudancas e problemas" "AMU11a AMU11b AMU11d AMU11g" prova157
+provar_sem 157 "sem a restrição da leitura de mudancas e problemas" "AMU11a AMU11b AMU11d AMU11g AMU16d" prova157
 provar_sem 158 "sem as cópias filtradas de conflitos e calendário" "AMU12a AMU12b" prova158
 provar_sem 159 "sem o lote em privado.conflitos_mudanca" "AMU02a AMU04a AMU04b AMU13a AMU13b" prova159
 provar_sem 160 "a conferência sem o limite por pessoa" "AMU14a" prova160
 provar_sem 161 "as quatro guardas sem o segundo fator" "AMU15a AMU15b AMU15c AMU15d" prova161
 provar_sem 162 "as quatro guardas sem o papel de atendimento" "AMU05a AMU15e AMU15f AMU15g" prova162
-provar_sem 163 "a política de mudancas sem o ramo do titular e do delegado" "AMU01e AMU11c AMU11d AMU11e" prova163
+provar_sem 163 "a política de mudancas sem o ramo do titular e do delegado" "AMU01e AMU11c AMU11d AMU11e AMU16c AMU16d" prova163
 provar_sem 164 "pode_decidir sem a conferência do envolvido" "AMU01g" prova164
 provar_sem 165 "o histórico sem a máscara da carga" "AMU09e" prova165
 provar_sem 166 "o registro completo sem a lista fechada das chaves" "AMU07g AMU07k" prova166
@@ -2623,7 +2635,11 @@ open(arquivo, 'w', encoding='utf-8').write('\n'.join(saida))
 PY
   ! grep -qxF -- "$linha" "$arquivo"
 }
-BUSCA_GLOBAL="20270101100100_cria_busca_global.sql"
+# Cópia vigente de public.buscar_global (R0290-01).
+BUSCA_GLOBAL="20270102100000_filtra_invisiveis_no_prefiltro_da_busca.sql"
+# As duas camadas da visibilidade: o pré-filtro (trava do sensível, alcance e
+# nota privada) e a conferência por registro. Tirar só a segunda não muda nada.
+sem_trava_no_prefiltro() { sem_linha "$1/$BUSCA_GLOBAL" '         and (not t.sensivel' '         and (true'; }
 prova230() {
   sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then' &&
     sem_linha "$1/$BUSCA_GLOBAL" '  if not privado.mfa_satisfeito() then' '  if false then'
@@ -2631,8 +2647,30 @@ prova230() {
 prova231() {
   sem_linha "$1/$BUSCA_GLOBAL" "  if not (v_papeis && array['agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor']::text[]) then" '  if false then'
 }
-prova232() { sem_linha "$1/$BUSCA_GLOBAL" '        v_ve := privado.pode_ver_tarefa(r.id);' '        v_ve := true;'; }
-prova233() { sem_linha "$1/$BUSCA_GLOBAL" '          v_interno := privado.pode_ler_interno(r.id);' '          v_interno := true;'; }
+prova232() {
+  sem_linha "$1/$BUSCA_GLOBAL" '        v_ve := privado.pode_ver_tarefa(r.id);' '        v_ve := true;' &&
+    sem_trava_no_prefiltro "$1"
+}
+prova233() {
+  sem_linha "$1/$BUSCA_GLOBAL" '          v_interno := privado.pode_ler_interno(r.id);' '          v_interno := true;' &&
+    sem_linha "$1/$BUSCA_GLOBAL" '              or ((v_auditor' '              or ((true'
+}
+# 128 e 129 (R0290-01): só o pré-filtro; a conferência por registro fica.
+prova128() { sem_trava_no_prefiltro "$1"; }
+prova129() { sem_linha "$1/$BUSCA_GLOBAL" '              or ((v_auditor' '              or ((true'; }
+# 282 (R0290-02): sem o alcance no pré-filtro e sem pode_ver_tarefa.
+prova282() {
+  sem_linha "$1/$BUSCA_GLOBAL" '        v_ve := privado.pode_ver_tarefa(r.id);' '        v_ve := true;' &&
+    sem_linha "$1/$BUSCA_GLOBAL" '         and (v_total_ve' '         and (true'
+}
+# 316 e 317 (R0290-04 e R0290-05).
+DELEGADO_SENSIVEL="20270102100100_fecha_sensivel_ao_delegado_nas_linhas_da_mudanca.sql"
+prova316() {
+  sem_linha "$1/$DELEGADO_SENSIVEL" '                 and not exists (select 1 from public.tarefas s where s.id = a.tarefa_id and s.sensivel))));' '                 and true)));'
+}
+prova317() {
+  sem_linha "$1/$MU_HISTORICO" "       and (a.tabela <> 'vinculos_tarefas' or (privado.pode_ver_tarefa((coalesce(a.depois, a.antes) ->> 'origem_id')::bigint) and privado.pode_ver_tarefa((coalesce(a.depois, a.antes) ->> 'destino_id')::bigint)))"
+}
 prova234() {
   sed -i 's/coalesce(n\.oculta_em, n\.excluida_em) is null/true/g' "$1/$BUSCA_GLOBAL" &&
     ! grep -qF 'coalesce(n.oculta_em' "$1/$BUSCA_GLOBAL"
@@ -2650,7 +2688,8 @@ prova241() { sem_linha "$1/$BUSCA_GLOBAL" '          if v_interno then' '       
 prova242() { sem_linha "$1/$BUSCA_GLOBAL" '           and (p.ativo or v_admin)'; }
 prova243() { sem_linha "$1/$BUSCA_GLOBAL" '         and (a.lote_demo_id is not null or not v_demo)'; }
 prova244() {
-  sed -i 's/^      v_ve := not r\.sensivel and (/      v_ve := (/' "$1/$BUSCA_GLOBAL" && ! grep -qF 'v_ve := not r.sensivel' "$1/$BUSCA_GLOBAL"
+  sed -i 's/^      v_ve := not r\.sensivel and (/      v_ve := (/' "$1/$BUSCA_GLOBAL" && ! grep -qF 'v_ve := not r.sensivel' "$1/$BUSCA_GLOBAL" &&
+    sem_linha "$1/$BUSCA_GLOBAL" '              or v_auditor' '              or v_total_ve'
 }
 prova239() {
   sem_linha "$1/$LEITURAS_DA_BASE" "           and (privado.tem_papel('administrador') or privado.nivel_artigo_na_categoria(c.id) >= 2)"
@@ -2670,8 +2709,8 @@ prova249() {
 }
 provar_sem 230 "sem o MFA nas leituras da base e na busca" "ACO02 ACO20a ACO24a" prova230
 provar_sem 231 "sem o papel na busca" "ACO03" prova231
-provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06" prova232
-provar_sem 233 "sem pode_ler_interno na nota privada da busca" "ACO07a" prova233
+provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06 ACO32a ACO32c ACO33b" prova232
+provar_sem 233 "sem pode_ler_interno na nota privada da busca" "ACO05b ACO07a ACO07b ACO32b" prova233
 provar_sem 234 "com nota oculta ou excluída casando na busca" "ACO08a ACO08b ACO08c ACO08d" prova234
 provar_sem 235 "sem a reserva do limite da busca" "ACO14" prova235
 provar_sem 236 "sem o estado publicado nos artigos da busca" "ACO09" prova236
@@ -2682,9 +2721,14 @@ provar_sem 240 "sem a demonstração nos registros da busca" "ACO17" prova240
 provar_sem 241 "sem a leitura interna no nome do grupo" "ACO06 ACO18" prova241
 provar_sem 242 "sem o corte da inativa na busca" "ACO10b" prova242
 provar_sem 243 "sem o lote nos artigos da busca" "ACO19" prova243
-provar_sem 244 "sem o not sensivel do atalho da busca" "ACO06" prova244
+provar_sem 244 "sem o not sensivel do atalho da busca" "ACO06 ACO33b" prova244
 provar_sem 245 "sem o papel na lista da base" "ACO21" prova245
 provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
 provar_sem 247 "sem o lote na lista" "ACO23" prova247
 provar_sem 248 "sem o papel nas opções" "ACO25a ACO25b" prova248
 provar_sem 249 "sem o lote e o alcance nos portais e serviços das opções" "ACO26a ACO26b ACO27" prova249
+provar_sem 128 "sem a trava do sensível no pré-filtro da busca" "ACO32a ACO32c" prova128
+provar_sem 129 "com a nota privada sem a leitura interna no pré-filtro da busca" "ACO32b" prova129
+provar_sem 282 "sem o alcance no pré-filtro nem pode_ver_tarefa na busca" "ACO04a ACO04c ACO04d ACO04k ACO11a ACO29d ACO31a ACO31b" prova282
+provar_sem 316 "com a delegada lendo a linha da mudança sensível" "AMU16b" prova316
+provar_sem 317 "com o vínculo invisível no Histórico da mudança" "AMU17b" prova317

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { escaparHtml, renderizarMarkdown, urlSegura } from '@/lib/dominio/conhecimento/markdown';
+import { escaparHtml, MAXIMO_DE_CELULAS, MAXIMO_DE_COLUNAS, renderizarMarkdown, urlSegura } from '@/lib/dominio/conhecimento/markdown';
 
 // PEND-565: `renderizarMarkdown` roda no servidor a cada leitura do artigo,
 // então uma entrada patológica não pode custar tempo nem memória quadráticos.
@@ -51,6 +51,51 @@ describe('PEND-565: custo do renderizador', () => {
     expect(renderizarMarkdown('#    ')).toBe('<h2> </h2>');
     expect(renderizarMarkdown('-    um\n-    ')).toBe('<ul><li>um</li><li></li></ul>');
     expect(renderizarMarkdown('1.    um')).toBe('<ol><li>um</li></ol>');
+  });
+});
+
+// PEND-450 e PEND-508 (R0260-01): teto de colunas e de células. A saída é o
+// que interessa medir: não depende da máquina. O tempo tem folga larga.
+describe('PEND-450: teto das tabelas', () => {
+  const tabela = (colunas: number, linhas: number, celula = '') =>
+    [`${'a|'.repeat(colunas)}`, `${'---|'.repeat(colunas)}`, ...Array.from({ length: linhas }, () => `${celula}|`)].join('\n');
+  const ate = (tamanho: number, colunas: number) => {
+    const cabecalho = `${'a|'.repeat(colunas)}\n---|---\n`;
+    return `${cabecalho}${'|\n'.repeat(Math.floor((tamanho - cabecalho.length) / 2))}`;
+  };
+
+  it.each([
+    [30_000, 500],
+    [30_000, 2_500],
+    [30_000, MAXIMO_DE_COLUNAS],
+    [100_000, 2],
+    [100_000, MAXIMO_DE_COLUNAS],
+    [100_000, 5_000],
+  ])('%i caracteres com %i colunas: saída proporcional à entrada', (tamanho, colunas) => {
+    const texto = ate(tamanho, colunas);
+    const inicio = performance.now();
+    const html = renderizarMarkdown(texto);
+    expect(performance.now() - inicio).toBeLessThan(TETO_MS);
+    expect(html.length).toBeLessThan(2 * texto.length);
+  });
+
+  it('muitas tabelas pequenas somam no mesmo teto de células do documento', () => {
+    const texto = `${tabela(MAXIMO_DE_COLUNAS, 2)}\n\n`.repeat(400);
+    const html = renderizarMarkdown(texto);
+    expect(html.match(/<t[dh]>/g)!.length).toBeLessThanOrEqual(MAXIMO_DE_CELULAS);
+    expect(html).toContain('<pre><code>');
+    expect(html.length).toBeLessThan(10 * texto.length);
+  });
+
+  it('no limite de colunas e de células ainda é tabela; um a mais vira texto escapado, sem perder nada', () => {
+    expect(renderizarMarkdown(tabela(MAXIMO_DE_COLUNAS, 1))).toMatch(/^<table>/);
+    const larga = renderizarMarkdown(tabela(MAXIMO_DE_COLUNAS + 1, 1, '<b>'));
+    expect(larga).toMatch(/^<pre><code>a\|a\|/);
+    expect(larga).toContain('---|---|');
+    expect(larga).toContain('&lt;b&gt;|</code></pre>');
+    const linhas = MAXIMO_DE_CELULAS / MAXIMO_DE_COLUNAS - 1;
+    expect(renderizarMarkdown(tabela(MAXIMO_DE_COLUNAS, linhas))).toMatch(/^<table>/);
+    expect(renderizarMarkdown(tabela(MAXIMO_DE_COLUNAS, linhas + 1))).toMatch(/^<pre>/);
   });
 });
 
