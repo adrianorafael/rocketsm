@@ -26,11 +26,11 @@ Total: 256 requisitos, 218 no MVP.
 | RF-010 | Variáveis condicionais | MVP | RN-062, RN-063, RN-065 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 | TELA-014 | CT da spec 0007, CT da spec 0015 |
 | RF-011 | Validação das respostas no servidor | MVP | RN-064, RN-065 | EP-04 | PA-01 | spec 0007 (parcial), spec 0015 (parcial) | TELA-014 | CT da spec 0007, CT da spec 0015 |
 | RF-012 | Versão do formulário preservada no pedido | MVP | RN-067, RN-537 | EP-04 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-013 | Busca no catálogo do portal | MVP | RN-057, RN-722, RN-760 | EP-04 | não se aplica | Fase 5 | TELA-010, TELA-012, TELA-030 | Fase 5 |
-| RF-014 | Relatar um problema pelo portal | MVP | RN-150, RN-151, RN-726, RN-727 | EP-04 | não se aplica | Fase 5 | TELA-019 | Fase 5 |
-| RF-015 | Minhas solicitações no portal | MVP | RN-033, RN-034, RN-035, RN-127, RN-351 | EP-04 | não se aplica | spec 0015 (parcial) | TELA-017, TELA-030 | CT da spec 0015 |
+| RF-013 | Busca no catálogo do portal | MVP | RN-057, RN-722, RN-760 | EP-04 | não se aplica | spec 0025 (parcial) | TELA-010, TELA-012, TELA-030 | CT da spec 0025 |
+| RF-014 | Relatar um problema pelo portal | MVP | RN-150, RN-151, RN-726, RN-727 | EP-04 | não se aplica | spec 0025 (parcial) | TELA-019 | CT da spec 0025 |
+| RF-015 | Minhas solicitações no portal | MVP | RN-033, RN-034, RN-035, RN-127, RN-351 | EP-04 | não se aplica | spec 0015 (parcial), spec 0025 (parcial) | TELA-017, TELA-030 | CT da spec 0015, CT da spec 0025 |
 | RF-016 | Página inicial do portal e avisos | MVP | RN-050, RN-053, RN-176 | EP-04 | PA-03 | spec 0015 (parcial) | TELA-010 | CT da spec 0015 |
-| RF-017 | Artigos de conhecimento no portal | MVP | RN-053, RN-054, RN-722, RN-729 | EP-04 | não se aplica | spec 0010 (parcial) | TELA-010, TELA-020, TELA-021 | CT da spec 0010 |
+| RF-017 | Artigos de conhecimento no portal | MVP | RN-053, RN-054, RN-722, RN-729 | EP-04 | não se aplica | spec 0010 (parcial), spec 0025 (parcial) | TELA-010, TELA-020, TELA-021 | CT da spec 0010, CT da spec 0025 |
 | RF-018 | Anexos no pedido | MVP | RN-013, RN-061 | EP-04 | não se aplica | Fase 5 | TELA-014, TELA-019 | Fase 5 |
 | RF-019 | Itens favoritos e mais pedidos | Fase 2 | RN-057 | EP-04 | não se aplica | Fase 5 | TELA-010 | Fase 5 |
 | RF-020 | Domínio próprio por portal | Fase 2 | RN-536 | EP-04 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -45,7 +45,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-057 | Estados e transições do RITM | MVP | RN-103, RN-104, RN-105, RN-106, RN-109, RN-110, RN-111 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
 | RF-058 | Solicitante e beneficiário distintos | MVP | RN-034, RN-059, RN-071, RN-127, RN-351 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
 | RF-059 | Cancelar um item | MVP | RN-118, RN-120, RN-121 | EP-05 | não se aplica | spec 0007 (parcial) | TELA-018 | CT da spec 0007 |
-| RF-060 | Cancelamento da REQ em cascata | MVP | RN-118, RN-119, RN-120, RN-121 | EP-05 | não se aplica | spec 0007 (parcial) | TELA-038, TELA-130 | CT da spec 0007 |
+| RF-060 | Cancelamento da REQ em cascata | MVP | RN-118, RN-119, RN-120, RN-121 | EP-05 | não se aplica | spec 0007 (parcial), spec 0025 (parcial) | TELA-038, TELA-130 | CT da spec 0007, CT da spec 0025 |
 | RF-061 | Visão consolidada da REQ para o solicitante | MVP | RN-033, RN-035, RN-127 | EP-05 | não se aplica | spec 0015 (parcial) | TELA-016, TELA-017, TELA-018 | CT da spec 0015 |
 | RF-062 | Agente vê a SCTASK de um RITM sem ver os demais itens da REQ | MVP | RN-115, RN-367, RN-524 | EP-05 | PA-01 | spec 0007 (parcial) | TELA-105, TELA-109 | CT da spec 0007 |
 | RF-063 | Variáveis do RITM para o agente | MVP | RN-125 | EP-05 | não se aplica | Fase 5 | TELA-105 | Fase 5 |
@@ -61,14 +61,14 @@ Total: 256 requisitos, 218 no MVP.
 | RF-083 | Atribuição e reatribuição | MVP | RN-006, RN-007, RN-008, RN-009, RN-157, RN-529 | EP-06 | PA-02 | spec 0004 (parcial) | TELA-106 | CT da spec 0004 |
 | RF-084 | Colocar em espera com motivo | MVP | RN-158, RN-314, RN-315 | EP-06 | PA-02 | spec 0004 (parcial) | TELA-106, TELA-132 | CT da spec 0004 |
 | RF-085 | Resolução, confirmação e fechamento automático | MVP | RN-162, RN-163, RN-165, RN-170 | EP-06 | PA-02 | spec 0004 (parcial) | TELA-106, TELA-132 | CT da spec 0004 |
-| RF-086 | Reabertura pelo solicitante | MVP | RN-012, RN-166, RN-167, RN-171, RN-316 | EP-06 | não se aplica | spec 0004 (parcial) | TELA-037 | CT da spec 0004 |
+| RF-086 | Reabertura pelo solicitante | MVP | RN-012, RN-166, RN-167, RN-171, RN-316 | EP-06 | não se aplica | spec 0004 (parcial), spec 0025 (parcial) | TELA-037 | CT da spec 0004, CT da spec 0025 |
 | RF-087 | Incidente grave | MVP | RN-175, RN-176, RN-177 | EP-06 | PA-03 | Fase 5 | TELA-106 | Fase 5 |
 | RF-088 | Vínculos do incidente | MVP | RN-020, RN-021, RN-023, RN-024, RN-025, RN-027, RN-178, RN-179, RN-282 | EP-06 | PA-03 | spec 0004 (parcial) | TELA-106 | CT da spec 0004 |
 | RF-089 | Incidente pai propaga resolução aos filhos | MVP | RN-025, RN-175, RN-176 | EP-06 | não se aplica | Fase 5 | TELA-124 | Fase 5 |
 | RF-090 | Criar problema a partir de incidentes | MVP | RN-021, RN-200, RN-210 | EP-06 | PA-03 | spec 0009 (parcial) | TELA-116, TELA-122 | CT da spec 0009 |
 | RF-091 | Artigos e erros conhecidos sugeridos | MVP | RN-208, RN-725, RN-726, RN-728 | EP-06 | PA-04 | Fase 5 | TELA-106 | Fase 5 |
 | RF-092 | Incidentes criados por integração | MVP | RN-154, RN-180, RN-181, RN-550, RN-571, RN-573 | EP-06 | PA-03 | spec 0006 (parcial) | Fase 3 | CT da spec 0006 |
-| RF-093 | Cancelamento de incidente | MVP | RN-161 | EP-06 | não se aplica | spec 0004 (parcial) | TELA-037, TELA-121 | CT da spec 0004 |
+| RF-093 | Cancelamento de incidente | MVP | RN-161 | EP-06 | não se aplica | spec 0004 (parcial), spec 0025 (parcial) | TELA-037, TELA-121 | CT da spec 0004, CT da spec 0025 |
 | RF-094 | Pesquisa de satisfação | Fase 2 | RN-165 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-095 | Modelos de incidente | Fase 2 | RN-152, RN-155 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-110 | Registrar problema | MVP | RN-200, RN-201, RN-202, RN-203 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-116 | CT da spec 0009 |
@@ -144,7 +144,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-225 | Seleção do SLA aplicável | MVP | RN-306, RN-307 | EP-12 | não se aplica | Fase 5 | TELA-106 | Fase 5 |
 | RF-226 | Calendários de expediente e feriados | MVP | RN-318, RN-319, RN-320 | EP-12 | não se aplica | spec 0005 (parcial) | TELA-220 | CT da spec 0005 |
 | RF-227 | Pausa do relógio | MVP | RN-314, RN-315, RN-329 | EP-12 | PA-02 | spec 0005 (parcial) | TELA-106 | CT da spec 0005 |
-| RF-228 | Usuário vê o SLA do pedido | MVP | RN-309, RN-310 | EP-12 | PA-01 | spec 0007 (parcial) | TELA-017, TELA-018, TELA-037 | CT da spec 0007 |
+| RF-228 | Usuário vê o SLA do pedido | MVP | RN-309, RN-310 | EP-12 | PA-01 | spec 0007 (parcial), spec 0025 (parcial) | TELA-017, TELA-018, TELA-037 | CT da spec 0007, CT da spec 0025 |
 | RF-229 | Time vê o SLA da tarefa | MVP | RN-309 | EP-12 | PA-01, PA-02 | Fase 5 | TELA-100, TELA-101, TELA-105, TELA-109 | Fase 5 |
 | RF-230 | Recalcular SLA ao mudar prioridade | MVP | RN-321, RN-322 | EP-12 | não se aplica | spec 0005 (parcial) | Fase 3 | CT da spec 0005 |
 | RF-231 | Alertas de limiar | MVP | RN-323, RN-324, RN-325, RN-450, RN-453 | EP-12 | PA-03 | spec 0005 (parcial) | TELA-114 | CT da spec 0005 |
@@ -172,10 +172,10 @@ Total: 256 requisitos, 218 no MVP.
 | RF-266 | WhatsApp e SMS | Fase 3 | RN-451 | EP-13 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-280 | Criar e editar artigo | MVP | RN-720, RN-721 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-127 | CT da spec 0010 |
 | RF-281 | Publicar e arquivar artigo | MVP | RN-012, RN-720, RN-729 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-126, TELA-128 | CT da spec 0010 |
-| RF-282 | Categorias de conhecimento | MVP | RN-720, RN-722 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-020 | CT da spec 0010 |
-| RF-283 | Visibilidade por portal e público | MVP | RN-053, RN-722, RN-723, RN-724 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-020 | CT da spec 0010 |
+| RF-282 | Categorias de conhecimento | MVP | RN-720, RN-722 | EP-14 | não se aplica | spec 0010 (parcial), spec 0025 (parcial) | TELA-020 | CT da spec 0010, CT da spec 0025 |
+| RF-283 | Visibilidade por portal e público | MVP | RN-053, RN-722, RN-723, RN-724 | EP-14 | não se aplica | spec 0010 (parcial), spec 0025 (parcial) | TELA-020 | CT da spec 0010, CT da spec 0025 |
 | RF-284 | Erro conhecido ligado a problema | MVP | RN-207, RN-208, RN-218, RN-725 | EP-14 | PA-04 | spec 0010 (parcial) | TELA-126, TELA-127, TELA-128, TELA-131 | CT da spec 0010 |
-| RF-285 | Busca e sugestão de artigos | MVP | RN-722, RN-726, RN-760 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-012, TELA-019, TELA-020 | CT da spec 0010 |
+| RF-285 | Busca e sugestão de artigos | MVP | RN-722, RN-726, RN-760 | EP-14 | não se aplica | spec 0010 (parcial), spec 0025 (parcial) | TELA-012, TELA-019, TELA-020 | CT da spec 0010, CT da spec 0025 |
 | RF-286 | Vincular artigo a registro | MVP | RN-724, RN-728 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-124, TELA-128 | CT da spec 0010 |
 | RF-287 | Histórico de versões do artigo | MVP | RN-721 | EP-14 | não se aplica | spec 0010 (parcial) | TELA-128 | CT da spec 0010 |
 | RF-288 | Fluxo de revisão e aprovação de artigo | Fase 2 | RN-410, RN-415, RN-730 | EP-14 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
@@ -253,7 +253,7 @@ Total: 256 requisitos, 218 no MVP.
 | RF-401 | Ativar e desativar o modo demonstração | MVP | RN-650, RN-651, RN-652 | EP-19 | PA-09 | Fase 5 | TELA-238 | Fase 5 |
 | RF-402 | Carregar lote de dados fictícios | MVP | RN-652, RN-653, RN-654, RN-655, RN-656, RN-657 | EP-19 | PA-09 | Fase 5 | TELA-238 | Fase 5 |
 | RF-403 | Remover lote completo | MVP | RN-004, RN-016, RN-661, RN-662 | EP-19 | PA-09 | Fase 5 | TELA-238 | Fase 5 |
-| RF-404 | Marcação visual de dados fictícios | MVP | RN-660 | EP-19 | PA-09 | Fase 5 | TELA-036 | Fase 5 |
+| RF-404 | Marcação visual de dados fictícios | MVP | RN-660 | EP-19 | PA-09 | spec 0025 (parcial) | TELA-036 | CT da spec 0025 |
 | RF-405 | Instalação dedicada com reset agendado | MVP | RN-655, RN-663 | EP-19 | PA-09 | Fase 5 | Fase 3 | Fase 5 |
 | RF-406 | Cenários do lote | MVP | RN-654 | EP-19 | PA-09 | Fase 5 | Fase 3 | Fase 5 |
 | RF-407 | Nenhuma saída externa real com dados fictícios | MVP | RN-658 | EP-19 | PA-09 | Fase 5 | TELA-246 | Fase 5 |

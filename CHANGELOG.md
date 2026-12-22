@@ -25,17 +25,44 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 - **A linha de `mudancas` e de `problemas` só para quem lê o interno** (migração `20261228100200`, RF-MU38, G0026-04): `mudancas_select` abre também ao titular e ao delegado da aprovação e ao administrador que vê o registro; `problemas_select`, ao administrador. O participante comum e o agente da CTASK de outro grupo veem só a linha de `tarefas` (PEND-414).
 - **CHG que a pessoa não vê não sai por caminho nenhum** (migrações `20261228100300` e `20261228100500`, G0026-02 saída a): cópias de `conflitos_da_mudanca`, `calendario_mudancas`, `salvar_mudanca` e `contexto_de_mudanca` só com as CHG do predicado "quem vê"; a chave `conflitos` continua `number[]` (R10). Residual aceito: PEND-412.
 - **Conflito só dentro do mesmo lote** (migração `20261228100400`, emenda E1 da RN-262): cópia de `privado.conflitos_mudanca`.
-- Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.21.4 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
+- Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.22.0 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm test`: VERIF_TESTES.
-- `npm run db:ensaio`: 2600 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1975 testes, 0 falha.
+- `npm run db:ensaio`: 2694 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
 - `npm run db:ensaio:regressao`: VERIF_REGRESSAO
 
 ### Documentação
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
+
+## [0.22.0] - 2026-12-21
+
+### Adicionado
+
+Terceira leva do portal do solicitante (`specs/0025-terceira-leva-do-portal.md`, com a emenda do G1 em `docs/09-seguranca/revisao-spec-0025.md`).
+
+- **Busca no portal (TELA-012).** Campo "Buscar no portal" no cabeçalho (e na gaveta abaixo de 768 px, com a tecla `/`), página `/portais/<portal>/buscar` com abas por tipo, 10 por página e o número de registro levando direto ao detalhe, pela RPC `public.buscar_no_portal` (`security invoker`, migração `20261227100000`).
+- **Relatar um problema (TELA-019).** `/portais/<portal>/relatar-problema`: título, descrição, urgência pela frase e serviço; sugestões de artigos enquanto a pessoa digita (limite próprio de 60 por minuto, falha fechada só para a sugestão); rascunho no `sessionStorage` da própria pessoa; "Relatar de novo" a partir de um INC fechado (`?de=`). O INC nasce por `public.relatar_problema` (`20261227100200`), com o grupo do serviço ou o padrão da instalação, só se elegível e do mesmo lote, impacto nulo e o limite de 30 relatos por minuto.
+- **Base de conhecimento no portal (TELA-020 e TELA-021).** `/portais/<portal>/artigos` com filtro por assunto e paginação (`public.listar_artigos_do_portal`, `20261227100100`) e o artigo com o corpo renderizado só por `ConteudoDoArtigo`; imagem de outro site vira link.
+- **Incidente na visão do solicitante (TELA-037) e cancelamento do pedido (TELA-038).** Conversa com o nome só de quem atende o registro, andamento em texto fixo, previsão sem atraso nem violação, mensagem, "Sim, resolveu" e "Não, continua", cancelamento do INC e do pedido inteiro com a prévia por item (`public.ler_incidente_do_solicitante` e `public.previa_do_cancelamento_do_pedido`, `20261227100300`).
+- **Faixa "Instalação com dados de demonstração" (TELA-036)** e o selo "Demonstração" nos registros do lote, por `public.modo_demonstracao_ativo`.
+
+### Segurança
+
+- O link de Markdown classifica a URL pela origem resolvida e recusa barra invertida, `%5C` e caractere de controle, também na tela do atendente (G0025-05).
+
+### Migrações
+
+- Migrações `20261227100000` a `20261227100300`: aditivas (só funções novas e grants), sem mudança de dados nem de esquema; o código da 0.21.3 roda sobre elas sem mudança (R10). Ensaio `qa/banco/portal-solicitante.sql` (94 verificações POR) e Provas 107 a 114 e 130 a 136; a 33 e a 77 esperam também verificações do arquivo novo.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos.
+- `npm test`: 97 arquivos, 1961 testes, 0 falha.
+- `npm run db:ensaio`: 2607 verificações, 0 falha (novas: POR01 a POR17, 94 verificações).
+- `npm run db:ensaio:regressao`: cento e catorze provas (novas: 107 a 114 e 130 a 136); a rodada completa fica para a revisão R19 da leva.
 
 ## [0.21.4] - 2026-12-19
 

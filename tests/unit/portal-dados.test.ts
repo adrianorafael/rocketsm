@@ -28,6 +28,17 @@ const registro = (id: number, numero: string, tipo: string, estado: string, cria
 });
 
 describe('lib/dados/portal (CT-T03)', () => {
+  test('números do lote de demonstração: lote_demo_id é uuid, só os com lote entram (CT-O03)', async () => {
+    const lote = 'c2500000-0000-4000-8000-000000000001';
+    const c = clientePor((op) => (op.tabela === 'tarefas' ? ok([{ numero: 'INC0000456', lote_demo_id: lote }, { numero: 'REQ0001200', lote_demo_id: null }]) : undefined));
+    expect([...(await portal.lerNumerosDeDemonstracao(c, ['INC0000456', 'REQ0001200']))]).toEqual(['INC0000456']);
+    const [op] = operacoes(c);
+    expect(op).toMatchObject({ filtros: { 'in:numero': ['INC0000456', 'REQ0001200'] }, limite: portal.TETO_DA_LISTA });
+    expect(op!.colunas).toBe('numero, lote_demo_id');
+    expect((await portal.lerNumerosDeDemonstracao(clientePor(() => undefined), [])).size).toBe(0);
+    await expect(portal.lerNumerosDeDemonstracao(clientePor(() => ok([{ numero: 'INC1', lote_demo_id: 7 }])), ['INC1'])).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('portal de entrada: ativo, o padrão primeiro, depois por nome; sem portal dá null', async () => {
     const c = clientePor((op) => (op.tabela === 'portais' ? ok([{ slug: 'ti', padrao: true }]) : undefined));
     expect(await portal.lerPortalDeEntrada(c)).toBe('ti');
@@ -331,7 +342,7 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
     expect(lerPedido).toHaveBeenCalledWith('REQ0000011', 7);
     const r = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes', 7);
     expect(r.ok && r.valor).toEqual({
-      numero: 'REQ0000009', estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
+      id: 9, numero: 'REQ0000009', souSolicitante: true, estado: 'aberta', pedidoPor: 'Carla Mendes (você)', enviadoEm: '30/11/2026 às 10:12',
       itens: [
         { numero: 'RITM1', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Carla Mendes (você)' },
         { numero: 'RITM2', titulo: 'Notebook', estado: 'aguardando_aprovacao', paraQuem: 'Outra pessoa' },
@@ -341,6 +352,9 @@ describe('detalhe do pedido, TELA-018 (spec 0018, CT-E07)', () => {
     });
     // Beneficiária de um item do pedido de outra pessoa: vê o pedido.
     const outro = await lerPedidoParaTela(ctx, 'REQ0000010', 'Carla', 7);
-    expect(outro.ok && outro.valor).toMatchObject({ pedidoPor: 'Outra pessoa', enviadoEm: null, resumoDosItens: '1 item: 1 novo.' });
+    expect(outro.ok && outro.valor).toMatchObject({ souSolicitante: false, pedidoPor: 'Outra pessoa', enviadoEm: null, resumoDosItens: '1 item: 1 novo.' });
+    // Com o fuso da pessoa (spec 0025, RF-O22).
+    const noFuso = await lerPedidoParaTela(ctx, 'REQ0000009', 'Carla Mendes', 7, 'America/Manaus');
+    expect(noFuso.ok && noFuso.valor.enviadoEm).toBe('30/11/2026 às 09:12');
   });
 });

@@ -23,6 +23,9 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
+import {
+  estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
+} from './portal-solicitante-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -129,6 +132,8 @@ const ESTADO_INICIAL = () => ({
   fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: p.fatorDesde ?? '2026-12-01T00:00:00Z' }] : []])),
   // Spec 0021: a lista de pessoas da administração e o relógio dos fatores.
   adm: estadoDaAdministracao(),
+  // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
+  solicitante: estadoDoPortalSolicitante(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -399,10 +404,13 @@ export async function subirSupabaseFalso(porta) {
 
   // Spec 0021: as RPCs da administração (e o contador de registrar_evento_de_acesso).
   Object.assign(rpcs, rpcsDaAdministracao(() => estado.adm, { fatoresDe: (sub) => estado.fatores[sub] ?? [], sessao: (sid) => sessoes.get(sid) }));
+  // Spec 0025: as RPCs da terceira leva do portal.
+  Object.assign(rpcs, rpcsDoPortalSolicitante(() => estado, { itens: ITENS, carla: USUARIO }));
 
   const tabelas = {
     GET: {
-      perfis: (_f, _corpo, sub) => [PESSOAS[sub]?.perfil ?? PERFIL],
+      // Spec 0025 (RF-O22): o fuso da pessoa, nulo no falso (vale o da instalação).
+      perfis: (f, _corpo, sub) => [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)],
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -421,6 +429,8 @@ export async function subirSupabaseFalso(porta) {
         : []),
       tarefas: (f, _corpo, sub) => {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
+        // Spec 0025 (RF-O03): o selo de demonstração da lista.
+        if (f.in.numero) return estado.tarefas.filter((t) => f.in.numero.includes(t.numero)).map((t) => ({ numero: t.numero, lote_demo_id: REGISTROS_DE_DEMONSTRACAO.has(t.numero) ? LOTE_DEMO_E2E : null }));
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
         // TELA-018: a REQ pelo número e pelo portal (a RLS do falso deixa a Carla ler também a
         // REQ0001060, como a de um atendente) e os itens dela.
@@ -439,6 +449,7 @@ export async function subirSupabaseFalso(porta) {
         const t = estado.tarefas.find((x) => String(x.id) === id);
         return { id: Number(id), beneficiario_id: t?.numero === 'RITM0002402' ? 'e2e00000-0000-4000-8000-000000000002' : USUARIO };
       }),
+      ...tabelasDoPortalSolicitante,
     },
     POST: {
       carrinhos: () => {
@@ -604,6 +615,8 @@ export async function subirSupabaseFalso(porta) {
     naoRenovarTotp(ligado) {
       naoRenovarTotp = ligado;
     },
+    /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
+    solicitante: () => estado.solicitante,
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };
 }

@@ -131,3 +131,17 @@ describe('endereço de volta depois de entrar (RF-004; spec 0018, RF-E06, CT-E01
     expect(comVoltar('/entrar', null)).toBe('/entrar');
   });
 });
+
+describe('rotas do portal da spec 0025 (CT-O01)', () => {
+  test('busca, relato, base e artigo: com pasta, fora de ROTAS_SEM_TELA, valor codificado', () => {
+    const caminhos = caminhosDoApp();
+    for (const nome of ['portal.buscar', 'portal.relatar-problema', 'portal.artigos', 'portal.artigo'] as const) {
+      expect(caminhos.has(ROTAS[nome]), nome).toBe(true);
+      expect(ROTAS_SEM_TELA.has(nome), nome).toBe(false);
+    }
+    expect(rota('portal.buscar', { portal: 'ti' })).toBe('/portais/ti/buscar');
+    expect(rota('portal.relatar-problema', { portal: 'ti' })).toBe('/portais/ti/relatar-problema');
+    expect(rota('portal.artigos', { portal: 'ti' })).toBe('/portais/ti/artigos');
+    expect(rota('portal.artigo', { portal: 'ti', artigo: 'vpn/../x' })).toBe('/portais/ti/artigos/vpn%2F..%2Fx');
+  });
+});

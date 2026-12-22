@@ -13,11 +13,12 @@ import type {
   EntradaNumeroDoArtigo, EntradaSugerirArtigos,
 } from '@/lib/dominio/conhecimento/entradas';
 import { termoValido } from '@/lib/dominio/conhecimento/busca';
-import { renderizarMarkdown } from '@/lib/dominio/conhecimento/markdown';
+import { type HtmlSeguro, type OpcoesDoMarkdown, renderizarMarkdown } from '@/lib/dominio/conhecimento/markdown';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
 import { LIMITES_DO_ARTIGO as L } from '@/lib/dominio/conhecimento/tipos';
 import { type Comparacao, compararTextos } from '@/lib/dominio/conhecimento/versoes';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
+import { minutosDeLeitura } from '@/lib/dominio/portal/apresentacao';
 import type { ContextoConhecimento } from './artigos';
 
 /** Por página na busca do portal (RF-K15) e na lista interna (RF-K17). */
@@ -25,12 +26,19 @@ export const POR_PAGINA = { busca: 10, lista: 20 } as const;
 
 type TextosDoErro = { sintomas: string | null; causa: string | null; contorno: string | null };
 
-/** O conteúdo convertido: corpo e os três campos do erro conhecido. */
-export type ConteudoEmHtml = { corpoHtml: string; sintomasHtml: string | null; causaHtml: string | null; contornoHtml: string | null };
+/**
+ * O conteúdo convertido: corpo e os três campos do erro conhecido, no tipo
+ * marcado que só `renderizarMarkdown` cria (spec 0025, RF-O13).
+ */
+export type ConteudoEmHtml = {
+  corpoHtml: HtmlSeguro; sintomasHtml: HtmlSeguro | null; causaHtml: HtmlSeguro | null; contornoHtml: HtmlSeguro | null;
+};
 
-function emHtml(corpo: string, t: TextosDoErro): ConteudoEmHtml {
-  const ou = (x: string | null) => (x === null ? null : renderizarMarkdown(x));
-  return { corpoHtml: renderizarMarkdown(corpo), sintomasHtml: ou(t.sintomas), causaHtml: ou(t.causa), contornoHtml: ou(t.contorno) };
+function emHtml(corpo: string, t: TextosDoErro, opcoes: OpcoesDoMarkdown = {}): ConteudoEmHtml {
+  const ou = (x: string | null) => (x === null ? null : renderizarMarkdown(x, opcoes));
+  return {
+    corpoHtml: renderizarMarkdown(corpo, opcoes), sintomasHtml: ou(t.sintomas), causaHtml: ou(t.causa), contornoHtml: ou(t.contorno),
+  };
 }
 
 export type ArtigoParaAtendente = ArtigoDoAtendente & ConteudoEmHtml & { proximaVersaoHtml: ConteudoEmHtml | null };
@@ -52,7 +60,9 @@ export async function lerArtigo(contexto: ContextoConhecimento, entrada: Entrada
 
 export type ArtigoNoPortal =
   | ({ situacao: 'publicado'; numero: string; slug: string; titulo: string; resumo: string | null; palavrasChave: string[];
-      erroConhecido: boolean; categoriaId: number | null; publicadoEm: string | null; revisadoEm: string | null } & ConteudoEmHtml)
+      erroConhecido: boolean; categoriaId: number | null; publicadoEm: string | null; revisadoEm: string | null;
+      /** Tempo de leitura pelo corpo (spec 0025, RF-O13), para o corpo cru não sair daqui. */
+      minutosDeLeitura: number } & ConteudoEmHtml)
   | { situacao: 'arquivado' | 'exige_login' };
 
 /**
@@ -60,8 +70,13 @@ export type ArtigoNoPortal =
  * de outro portal: 404. Visitante diante de artigo só de portal:
  * `exige_login` (a página manda para o login, RN-722). Arquivado: a página
  * diz "Este artigo foi arquivado" (RN-729).
+ *
+ * @param opcoes As do renderizador; as páginas do portal passam
+ *   `imagensExternas: 'link'` e a origem do Supabase (spec 0025, RF-O14).
  */
-export async function lerArtigoDoPortal(contexto: ContextoConhecimento, entrada: EntradaArtigoDoPortal): Promise<Resultado<ArtigoNoPortal>> {
+export async function lerArtigoDoPortal(
+  contexto: ContextoConhecimento, entrada: EntradaArtigoDoPortal, opcoes: OpcoesDoMarkdown = {},
+): Promise<Resultado<ArtigoNoPortal>> {
   const r = await contexto.dados.conhecimento.lerArtigoDoPortal(entrada.portal, entrada.artigo);
   if (!r.ok) return r;
   const a = r.valor;
@@ -70,7 +85,8 @@ export async function lerArtigoDoPortal(contexto: ContextoConhecimento, entrada:
   return sucesso({
     situacao: 'publicado', numero: a.numero, slug: a.slug, titulo: a.titulo, resumo: a.resumo, palavrasChave: a.palavras_chave,
     erroConhecido: a.erro_conhecido, categoriaId: a.categoria_id, publicadoEm: a.publicado_em, revisadoEm: a.revisado_em,
-    ...emHtml(a.corpo, a),
+    minutosDeLeitura: minutosDeLeitura(a.corpo),
+    ...emHtml(a.corpo, a, opcoes),
   });
 }
 
