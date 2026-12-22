@@ -18,7 +18,9 @@ import * as configuracao from './configuracao';
 import * as saida from './saida';
 import * as notificacoes from './notificacoes';
 import * as portal from './portal';
+import * as aprovacoes from './aprovacoes';
 import { limitador } from './limite';
+import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
@@ -31,7 +33,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
-  & portal.ClientePortal;
+  & portal.ClientePortal & aprovacoes.ClienteAprovacoes;
 
 /**
  * Liga as funções de dados a um cliente.
@@ -43,6 +45,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
   return {
     saude: {
       ler: (sinal: AbortSignal) => lerSaude(cliente, sinal),
+    },
+    aprovacoes: {
+      contar: () => aprovacoes.contarAprovacoes(cliente),
+      listar: (aba: AbaDeAprovacao, cursor: string | null) => aprovacoes.listarAprovacoes(cliente, aba, cursor),
+      ler: (numero: string) => aprovacoes.lerAprovacao(cliente, numero),
+      lerDelegacoes: () => aprovacoes.lerDelegacoes(cliente),
     },
     autenticacao: {
       lerIdentidade: () => autenticacao.lerIdentidade(cliente),

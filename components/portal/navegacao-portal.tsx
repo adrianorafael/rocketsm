@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { rota } from '@/lib/rotas';
 
-export function NavegacaoPortal({ slug }: { slug: string }) {
+export function NavegacaoPortal({ slug, comAprovacoes = false }: { slug: string; comAprovacoes?: boolean }) {
   const caminho = usePathname();
   const solicitacoes = rota('portal.solicitacoes', { portal: slug });
   const naSolicitacao = caminho === solicitacoes || caminho.startsWith(`${solicitacoes}/`);
@@ -19,6 +19,7 @@ export function NavegacaoPortal({ slug }: { slug: string }) {
       <li><Link href={`${rota('portal', { portal: slug })}#categorias`} aria-current={noCatalogo ? 'page' : undefined}>Catálogo</Link></li>
       <li><Link href={solicitacoes} aria-current={naSolicitacao ? 'page' : undefined}>Minhas solicitações</Link></li>
       <li><Link href={artigos} aria-current={naBase ? 'page' : undefined}>Conhecimento</Link></li>
+      {comAprovacoes ? <li><Link href={rota('aprovacoes')} aria-current={caminho.startsWith(rota('aprovacoes')) ? 'page' : undefined}>Aprovações</Link></li> : null}
     </ul>
   );
 }

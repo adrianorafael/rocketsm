@@ -431,6 +431,8 @@ function traducoesDaDecisao(decisao: 'aprovada' | 'rejeitada'): Traducoes {
   return {
     P0002: { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
     '42501': { codigo: 'nao_encontrado', mensagem: MENSAGENS_DE_APROVACAO.naoEncontrada },
+    // Decidir e cancelar o último item ao mesmo tempo (spec 0028, emenda, E2).
+    '40P01': { codigo: 'conflito_de_versao', mensagem: MENSAGENS_DE_APROVACAO.simultanea },
     '22023': { codigo: 'entrada_invalida', mensagem: decisao === 'rejeitada' ? MENSAGENS_DE_APROVACAO.motivoCurto : MENSAGENS_DE_APROVACAO.justificativa },
   };
 }
