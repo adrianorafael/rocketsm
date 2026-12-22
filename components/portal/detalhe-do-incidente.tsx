@@ -5,6 +5,7 @@
  * forma fixa; as ações são as ilhas de `./incidente.tsx`. Texto do banco
  * sai como texto (o React escapa), nunca como HTML.
  */
+import { NotaFormatada } from '@/components/portal/conteudo-do-artigo';
 import type { IncidenteDoSolicitante } from '@/lib/dados/portal';
 import { autorDaMensagem, dataEHoraNoFuso, rotuloDaUrgencia, textoDoPrazo } from '@/lib/dominio/portal/apresentacao';
 import { rota } from '@/lib/rotas';
@@ -21,7 +22,11 @@ function Linha({ termo, valor }: { termo: string; valor: string | null }) {
   return <div className="flex flex-col gap-1"><dt className="text-texto-secundario">{termo}</dt><dd>{valor}</dd></div>;
 }
 
-export function DetalheDoIncidente({ inc, fuso, slug, agora }: { inc: IncidenteDoSolicitante; fuso: string | null; slug: string; agora: Date }) {
+export function DetalheDoIncidente({ inc, fuso, slug, agora, formatadas }: {
+  inc: IncidenteDoSolicitante; fuso: string | null; slug: string; agora: Date;
+  /** Ids das notas escritas com formatação (spec 0024, RF-IN14). */
+  formatadas: readonly number[];
+}) {
   const noFuso = fuso ?? inc.fuso;
   const quando = (iso: string | null) => dataEHoraNoFuso(iso, noFuso);
   const prazo = textoDoPrazo(
@@ -86,7 +91,7 @@ export function DetalheDoIncidente({ inc, fuso, slug, agora }: { inc: IncidenteD
                     <span className="t-legenda text-texto-secundario">
                       {[autorDaMensagem(n.autor, n.nome), quando(n.criado_em), n.editada ? 'editada' : null].filter(Boolean).join(' · ')}
                     </span>
-                    <span className="t-corpo-m">{n.corpo}</span>
+                    {formatadas.includes(n.id) ? <div className="corpo-nota--formatado"><NotaFormatada texto={n.corpo} /></div> : <span className="t-corpo-m">{n.corpo}</span>}
                   </li>
                 ))}
               </ol>

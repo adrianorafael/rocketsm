@@ -17,6 +17,7 @@ import { tituloDeRelatarDeNovo } from '@/lib/dominio/portal/apresentacao';
 import { MENSAGENS_DO_RELATO as M } from '@/lib/dominio/portal/relato';
 import type { ContextoCatalogo } from '@/lib/casos-de-uso/catalogo/contexto';
 import { sugerirArtigos as sugerirSemLimite } from '@/lib/casos-de-uso/conhecimento/leitura';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { cancelarMeuIncidente } from '@/lib/casos-de-uso/registros/incidente';
 import { adicionarNota } from '@/lib/casos-de-uso/registros/notas';
 
@@ -54,6 +55,20 @@ export async function lerRelatarDeNovo(contexto: ContextoCatalogo, numero: strin
 export async function lerIncidenteParaTela(contexto: ContextoCatalogo, numero: string): Promise<IncidenteDoSolicitante | null> {
   if (!NUMERO_DE_INCIDENTE.test(numero)) return null;
   return contexto.dados.portal.lerIncidente(numero);
+}
+
+/**
+ * As notas que a TELA-037 desenha formatadas (spec 0024, RF-IN14). Se a
+ * leitura falhar, a conversa sai como texto: a página não cai por isso.
+ */
+export async function lerNotasFormatadas(contexto: ContextoCatalogo, numero: string): Promise<number[]> {
+  try {
+    return await contexto.dados.portal.lerFormatosDasNotas(numero);
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('portal.formatos_das_notas_falhou', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return [];
+  }
 }
 
 /** RF-O18: nota pública do solicitante; `privada` é sempre falso, nunca do formulário. */

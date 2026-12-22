@@ -462,6 +462,16 @@ export async function lerIncidenteDoSolicitante(cliente: ClienteRpc, numero: str
   return formato(IncidenteLido.nullable(), r.valor);
 }
 
+/**
+ * Spec 0024 (RF-IN14): os ids das notas do INC gravadas com formatação, com
+ * as mesmas recusas da leitura do INC (`null` para qualquer uma).
+ */
+export async function lerFormatosDasNotas(cliente: ClienteRpc, numero: string): Promise<number[]> {
+  const r = await chamarRpc(cliente, 'formatos_das_notas_do_incidente', { p_numero: numero }, {});
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return formato(z.strictObject({ ids: z.array(Numero) }).nullable(), r.valor)?.ids ?? [];
+}
+
 /** TELA-038 (M4): o que o cancelamento faria em cada item; `null` para qualquer recusa. */
 export async function previaDoCancelamento(cliente: ClienteRpc, requisicaoId: number): Promise<PreviaDoCancelamento | null> {
   const r = await chamarRpc(cliente, 'previa_do_cancelamento_do_pedido', { p_requisicao_id: requisicaoId }, {});

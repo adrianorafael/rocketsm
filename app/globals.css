@@ -753,7 +753,7 @@
   .atd-nota--privada { border-style: dashed; border-color: var(--color-estado-alerta-borda); border-left-style: solid; border-left-color: var(--color-estado-alerta-solido); background: var(--color-estado-alerta-fundo); }
   .atd-nota .cabeca { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
   .atd-nota .corpo-nota { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--text-sm--line-height); color: var(--color-texto-primario); }
-  .atd-nota .corpo-nota--formatado { white-space: normal; }
+  .corpo-nota--formatado { white-space: normal; }
   .corpo-nota--formatado .conteudo-artigo { gap: --spacing(2); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
   .atd-quebra { overflow-wrap: anywhere; white-space: pre-wrap; }
   .atd-barra { display: flex; flex-wrap: wrap; gap: --spacing(1); }

@@ -319,6 +319,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         portal.listarArtigosDoPortal(cliente, portalId, termo, categoriaId, limite, deslocamento),
       relatarProblema: (r: portal.RelatoAGravar, idCorrelacao: string) => portal.relatarProblema(cliente, r, idCorrelacao),
       lerIncidente: (numero: string) => portal.lerIncidenteDoSolicitante(cliente, numero),
+      lerFormatosDasNotas: (numero: string) => portal.lerFormatosDasNotas(cliente, numero),
       previaDoCancelamento: (requisicaoId: number) => portal.previaDoCancelamento(cliente, requisicaoId),
       modoDemonstracaoAtivo: () => portal.modoDemonstracaoAtivo(cliente),
       lerServicosAtivos: () => portal.lerServicosAtivos(cliente),
