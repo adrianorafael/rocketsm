@@ -2666,14 +2666,14 @@ prova191() {
   sem_linha "$1/$PRB_LEITURAS" "  if not found or v.tipo <> 'problema' or not privado.pode_ver_tarefa(v.id) then" "  if not found or v.tipo <> 'problema' then"
 }
 prova192() { sem_linha "$1/$PRB_LEITURAS" '  if not privado.pode_ler_interno(v.id) then' '  if false then'; }
-prova193() { sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(i.id)'; }
+prova193() { sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(i.id);' '       and true;'; }
 prova194() {
-  sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(f.id)' &&
-    sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(c.id)' &&
+  sem_linha "$1/$PRB_LEITURAS" "       and privado.pode_ver_tarefa(f.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
+    sem_linha "$1/$PRB_LEITURAS" "       and privado.pode_ver_tarefa(c.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
     sem_linha "$1/$PRB_LEITURAS" "             'resultado', case when privado.pode_ler_interno(m.id) or privado.aprova_a_mudanca(m.id) or privado.tem_papel('administrador') then m.resultado end)" \
       "             'resultado', m.resultado)"
 }
-prova195() { sem_linha "$1/$PRB_FILTRO" '        and privado.pode_ver_tarefa(x.id)'; }
+prova195() { sem_linha "$1/$PRB_FILTRO" "        and privado.pode_ver_tarefa(x.id)), '[]'::jsonb)" "        and true), '[]'::jsonb)"; }
 prova196() { sem_linha "$1/$PRB_LEITURAS" '      if not v_sensivel then' '      if true then'; }
 prova197() { sem_linha "$1/$PRB_FILTRO" '    if not privado.pode_ver_tarefa(v_i) then' '    if false then'; }
 prova198() { sem_linha "$1/$PRB_REGISTRO" '  if not v_sensivel then' '  if true then'; }
@@ -2736,14 +2736,14 @@ provar_sem 193 "com os incidentes ocultos na leitura" "APB03a" prova193
 provar_sem 194 "com tarefa, mudança e resultado ocultos" "APB03b APB03f" prova194
 provar_sem 195 "com o oculto no contexto do problema" "APB03c" prova195
 provar_sem 196 "com texto restrito na prévia" "APB03e" prova196
-provar_sem 197 "com o oculto na resolução" "APB04a APB04b" prova197
+provar_sem 197 "com o oculto na resolução" "APB04a APB04b PRB10b" prova197
 provar_sem 198 "copiando o texto restrito no registro" "APB05a APB05b" prova198
 provar_sem 199 "com categoria restrita no problema" "APB05c" prova199
 provar_sem 200 "com mudança causada por problema" "APB06b" prova200
 provar_sem 201 "sem o coordenador no banco" "APB07a APB07b APB07c APB07d APB07g APB07g2 APB07h" prova201
 provar_sem 202 "sem o papel na leitura da configuração" "APB08a" prova202
 provar_sem 203 "sem a demonstração na leitura da configuração" "APB08c" prova203
-provar_sem 204 "sem o papel no congelamento" "APB09a" prova204
+provar_sem 204 "sem o papel no congelamento" "APB09a MUD24" prova204
 provar_sem 205 "com o perfil de demonstração configurando" "APB08d APB08e APB08f APB08g APB08h" prova205
 provar_sem 206 "com congelamento encerrado alterável" "APB09c APB09c2" prova206
 provar_sem 207 "sem a conferência de concorrência do modelo" "APB10a" prova207
@@ -2752,7 +2752,7 @@ provar_sem 209 "somando os serviços do congelamento" "APB09b2" prova209
 provar_sem 270 "publicando artigo sem categoria" "APB12a" prova270
 provar_sem 271 "decidindo pelo grupo novo" "APB07h" prova271
 provar_sem 272 "sem o coordenador na transferência" "APB07g" prova272
-provar_sem 273 "sem a sugestão ao incidente alheio" "APB04c" prova273
+provar_sem 273 "sem a sugestão ao incidente alheio" "APB04c PRB10b" prova273
 provar_sem 274 "com problema restrito virando artigo" "APB13a APB13b" prova274
 provar_sem 275 "com fim do congelamento no passado" "APB09e" prova275
 provar_sem 276 "sem a trilha das tabelas filhas" "APB10c APB10d" prova276
