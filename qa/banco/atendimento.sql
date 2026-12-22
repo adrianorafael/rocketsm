@@ -26,11 +26,18 @@
 --   ATD08: classificar (versão, tipo, encerrado, título, categoria, serviço,
 --     nada mudou, nulo apaga); ATD08b: categoria sensível, 22023;
 --   ATD09: as seis funções são invoker e só `authenticated` as executa;
+--   ATD11: a categoria sensível não entra por update direto em registro que
+--     não é sensível, nem pelo dono (20261226200200, R0231-04);
+--   ATD12: as seis funções recusam a sessão em aal1 com o segundo fator
+--     exigido (R0231-05);
+--   ATD13: na fila, quem lê sem o interno não recebe prioridade nem entra no
+--     filtro de SLA (R0231-05);
 --   ATD10: a fila e o resumo com 200 registros num grupo custam até 5 e 3
 --     passadas de pode_ler_interno nas mesmas linhas (tempos na observação).
 -- Provas (qa/banco/provar-regressao.sh): 104 e 105 (definer), 106 (ordem),
 -- 115 e 116 (assumir), 117 (grupo), 118 (versão), 119 (sensível), 120
--- (corte), 121 (corpo), 122 (fila do grupo) e 123 (guarda).
+-- (corte), 121 (corpo), 122 (fila do grupo), 123 (guarda), 124 (categoria
+-- sensível), 125 (segundo fator), 126 (prioridade) e 127 (filtro de SLA).
 -- =====================================================================
 
 reset role;
@@ -559,6 +566,94 @@ select teste.ok('ATD08i classificar grava, apaga a descrição nula e sobe a ver
          from public.tarefas where id = current_setting('atd.a1')::bigint), current_setting('atd.cl1'));
 select teste.ok('ATD08k a categoria sensível não ficou gravada',
   not exists (select 1 from public.tarefas where categoria_id = current_setting('atd.c_sens')::bigint));
+
+-- ---------------------------------------------------------------------
+-- ATD11: categoria sensível pelo update direto (R0231-04)
+-- ---------------------------------------------------------------------
+-- O ataque que passasse mudaria o estado: vai num do com raise no fim.
+create function teste.atd_patch(p_id text, p_categoria text) returns text language sql as $fn$
+  select format($f$do $x$ begin update public.tarefas set categoria_id = %s where id = %s;
+    raise exception 'gravou' using errcode = 'P0001'; end $x$$f$, p_categoria, p_id);
+$fn$;
+grant execute on function teste.atd_patch(text, text) to public;
+select teste.como(pg_temp.atd_id(1)::text, 'aal2');
+set role authenticated;
+select teste.erro('ATD11a o PATCH da atendente com categoria sensível é recusado',
+  teste.atd_patch(current_setting('atd.a1'), current_setting('atd.c_sens')), '23514');
+select teste.erro('ATD11b o mesmo PATCH sem categoria grava (controle)',
+  teste.atd_patch(current_setting('atd.a1'), 'null'), 'P0001');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.erro('ATD11c nem o dono grava categoria sensível em registro comum',
+  teste.atd_patch(current_setting('atd.a1'), current_setting('atd.c_sens')), '23514');
+select teste.erro('ATD11d o registro sensível recebe a categoria sensível',
+  teste.atd_patch(current_setting('atd.f2'), current_setting('atd.c_sens')), 'P0001');
+
+-- ---------------------------------------------------------------------
+-- ATD12: segundo fator em cada uma das seis funções (R0231-05)
+-- ---------------------------------------------------------------------
+select set_config('atd.mfa_antes', (select mfa_obrigatorio_papeis::text from public.instalacao), false);
+update public.instalacao set mfa_obrigatorio_papeis = array['agente'];
+select teste.como(pg_temp.atd_id(1)::text, 'aal1');
+set role authenticated;
+select teste.erro('ATD12a fila em aal1',
+  $q$select public.ler_fila_do_atendimento('do_meu_grupo', null, '{}', 'prazo', 'asc', null, 10)$q$, '42501');
+select teste.erro('ATD12b resumo em aal1', 'select public.resumo_do_atendimento()', '42501');
+select teste.erro('ATD12c registro em aal1',
+  format('select public.ler_registro_do_atendimento(%L)', current_setting('atd.n_a3')), '42501');
+select teste.erro('ATD12d atividade em aal1',
+  format($q$select public.ler_atividade_do_registro(%s, 'tudo', null, 10)$q$, current_setting('atd.a3')), '42501');
+select teste.erro('ATD12e assumir em aal1', format('select public.assumir_registro(%s)', current_setting('atd.a3')), '42501');
+select teste.erro('ATD12f classificar em aal1', teste.atd_classificar(current_setting('atd.a3'), '1',
+  'ATD a3 em aal1', null, null, null, null), '42501');
+reset role;
+select teste.como(pg_temp.atd_id(1)::text, 'aal2');
+set role authenticated;
+select teste.ok('ATD12g em aal2 a mesma sessão lê a fila, o resumo e o registro (controle)',
+  (teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 10) ->> 'total')::int > 0
+  and (public.resumo_do_atendimento() ->> 'do_meu_grupo')::int > 0
+  and public.ler_registro_do_atendimento(current_setting('atd.n_a3')) is not null
+  and public.ler_atividade_do_registro(current_setting('atd.a3')::bigint, 'tudo', null, 10) is not null);
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('atd.mfa_antes')::text[];
+
+-- ---------------------------------------------------------------------
+-- ATD13: na fila, quem lê sem o interno não recebe prioridade nem entra
+-- no filtro de SLA (R0231-05). O grupo S só lê o incidente atribuído a ele
+-- (ler_atribuidos), e o Luís é membro; a visão tarefas_internas entrega a
+-- prioridade a ele (PEND-381), e quem corta é a fila.
+-- ---------------------------------------------------------------------
+insert into public.grupos (nome) values ('ATD S');
+select set_config('atd.g_s', (select id::text from public.grupos where nome = 'ATD S'), false);
+insert into public.membros_grupo (grupo_id, usuario_id) values (current_setting('atd.g_s')::bigint, pg_temp.atd_id(6));
+insert into public.acessos_grupo_tipo (grupo_id, tipo, nivel)
+values (current_setting('atd.g_s')::bigint, 'incidente', 'ler_atribuidos')
+on conflict (grupo_id, tipo) do update set nivel = excluded.nivel;
+begin;
+insert into public.tarefas (tipo, estado, titulo, descricao, prioridade, solicitante_id, grupo_atribuido_id)
+values ('incidente', 'novo', 'ATD s1', 'Só leitura', 'P2', pg_temp.atd_id(5), current_setting('atd.g_s')::bigint);
+insert into public.incidentes (id) select id from public.tarefas where titulo = 'ATD s1';
+commit;
+select set_config('atd.s1', (select id::text from public.tarefas where titulo = 'ATD s1'), false);
+select set_config('atd.n_s1', (select numero from public.tarefas where titulo = 'ATD s1'), false);
+select teste.como(pg_temp.atd_id(6)::text, 'aal2');
+set role authenticated;
+select teste.ok('ATD13z o Luís não lê o interno, e a visão entrega a prioridade',
+  not privado.pode_ler_interno(current_setting('atd.s1')::bigint)
+  and (select prioridade from public.tarefas_internas where id = current_setting('atd.s1')::bigint) = 'P2');
+select teste.ok('ATD13a a linha sai sem prioridade e sem relógio',
+  (select not (l ->> 'pode_ler_interno')::boolean and l -> 'prioridade' = 'null'::jsonb and l -> 'relogio' = 'null'::jsonb
+     from jsonb_array_elements(teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 100) -> 'linhas') l
+    where l ->> 'numero' = current_setting('atd.n_s1')));
+select teste.ok('ATD13b o filtro de prioridade não a revela',
+  not current_setting('atd.n_s1') = any (teste.atd_numeros(teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 100,
+    null, '{"prioridades": ["P2"]}'))));
+select teste.ok('ATD13c o filtro de SLA não a traz como sem prazo',
+  not current_setting('atd.n_s1') = any (teste.atd_numeros(teste.atd_fila('do_meu_grupo', null, 'prazo', 'asc', 100,
+    null, '{"sla": ["sem_prazo"]}'))));
+reset role;
+select set_config('request.jwt.claims', '', false);
 
 -- ---------------------------------------------------------------------
 -- ATD09: grants e modo das seis funções

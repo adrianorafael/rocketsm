@@ -1715,6 +1715,7 @@ prova103() {
 # duas migrações do console e espera as ATD que provam a barreira.
 LEITURAS_DO_ATENDIMENTO="20261226200000_cria_leituras_do_atendimento.sql"
 ASSUMIR_E_CLASSIFICAR="20261226200100_cria_assumir_e_classificar.sql"
+CATEGORIA_SENSIVEL="20261226200200_protege_categoria_sensivel.sql"
 # 104 e 105: a fila e a linha do tempo como security definer: a leitura
 # ignora a RLS de quem chama (o perfil de demonstração isolado vê o grupo, o
 # solicitante lê a nota privada) e a ATD09 acusa o modo.
@@ -1757,9 +1758,11 @@ prova118() {
   sed -i 's/^  if v.versao <> p_versao then -- classificar_registro$/  if false then -- classificar_registro/' "$arquivo"
   ! grep -q 'v.versao <> p_versao' "$arquivo"
 }
-# 119: classificar sem a recusa da categoria sensível.
+# 119: classificar sem a recusa da categoria sensível. Tira também o gatilho
+# da revisão da 0.24.0, que segura o mesmo update na tabela.
 prova119() {
   local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  remover "$1" "$CATEGORIA_SENSIVEL" || return 1
   sed -i 's/^    if v_categoria.sensivel then$/    if false then/' "$arquivo"
   ! grep -q 'v_categoria.sensivel' "$arquivo"
 }
@@ -2050,11 +2053,11 @@ provar_sem 115 "sem o for update do assumir" "ATD06c ATD06d ATD07e" prova115
 provar_sem 116 "sem a conferência do responsável no assumir" "ATD06c ATD06d ATD07e" prova116
 provar_sem 117 "sem a conferência do grupo no assumir" "ATD07a ATD07h" prova117
 provar_sem 118 "sem a conferência da versão na classificação" "ATD08a ATD08g ATD08i" prova118
-provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k" prova119
+provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k ATD11a ATD11c" prova119
 provar_sem 120 "sem o corte de quem não lê o interno no registro" "ATD05a" prova120
 provar_sem 121 "com o corpo da nota excluída ou oculta na linha do tempo" "ATD04c" prova121
 provar_sem 122 "sem a recusa da fila de grupo de fora" "ATD02a ATD02c" prova122
-provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p" prova123
+provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p ATD12a ATD12b ATD12c ATD12d" prova123
 
 # Spec 0025 (Provas 107 a 114 e 130 a 136): as linhas de forma fixa do
 # relato (20261227100200) e das leituras do solicitante (20261227100300).
@@ -2131,6 +2134,30 @@ prova136() {
   trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     and (t\.responsavel_id = p\.id or exists .*)$' '' \
     't.responsavel_id = p.id' 'pu.usuario_id = p.id'
 }
+# 124 a 127 (revisão da 0.24.0, R0231-04 e R0231-05).
+prova124() { remover "$1" "$CATEGORIA_SENSIVEL"; }
+# 125: as seis funções do console sem o segundo fator.
+prova125() {
+  local leituras="$1/$LEITURAS_DO_ATENDIMENTO" gravacoes="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/ or not privado\.mfa_satisfeito() or not privado\.eh_atendente() then$/ or not privado.eh_atendente() then/' "$leituras" "$gravacoes"
+  ! grep -q 'mfa_satisfeito() or' "$leituras" "$gravacoes" &&
+    [ "$(cat "$leituras" "$gravacoes" | grep -c 'usuario_ativo() or not privado\.eh_atendente() then$')" -eq 6 ]
+}
+# 126: a fila entrega a prioridade da visão sem conferir a leitura interna.
+prova126() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" '^           case when b\.interno then (select ti\.prioridade from public\.tarefas_internas ti where ti\.id = b\.id) end$' \
+    '           case when true then (select ti.prioridade from public.tarefas_internas ti where ti.id = b.id) end' \
+    'when b.interno then (select ti.prioridade' 'when true then (select ti.prioridade'
+}
+# 127: o filtro de SLA conta a linha sem leitura interna como sem prazo.
+prova127() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" "^            or (e\.interno and ((e\.relogio is null and 'sem_prazo' = any (v_sla))\$" \
+    "            or (true and ((e.relogio is null and 'sem_prazo' = any (v_sla))" 'e.interno and ((e.relogio' 'true and ((e.relogio'
+}
+provar_sem 124 "sem o gatilho da categoria sensível" "ATD11a ATD11c" prova124
+provar_sem 125 "sem o segundo fator nas seis funções do console" "ATD12a ATD12b ATD12c ATD12d ATD12e ATD12f" prova125
+provar_sem 126 "com a prioridade na fila sem leitura interna" "ATD13a ATD13b" prova126
+provar_sem 127 "com o filtro de SLA sobre linha sem leitura interna" "ATD13c" prova127
 provar_sem 107 "sem a posse na leitura do INC do solicitante" "POR08b" prova107
 provar_sem 108 "sem o alcance do portal no relato" "POR02b" prova108
 provar_sem 109 "sem o limite de submissões no relato" "POR06c POR07a" prova109
@@ -2176,6 +2203,133 @@ provar_sem 166 "o registro completo sem a lista fechada das chaves" "AMU07g AMU0
 provar_sem 167 "a cópia de salvar_mudanca sem o filtro dos ids visíveis" "AMU02e" prova167
 provar_sem 168 "a cópia de contexto_de_mudanca sem o filtro dos ids visíveis" "AMU02f" prova168
 provar_sem 169 "as políticas sem o ramo do administrador" "AMU11h" prova169
+
+# ---------------------------------------------------------------------
+# Spec 0024, leva A1: Provas 170 a 182, 284 a 298 e a 299 (C17). Cada uma
+# tira uma guarda de uma cópia das migrações e exige só as verificações
+# AIN daquela guarda.
+# ---------------------------------------------------------------------
+AIN_VINCULOS=20261229100000_proteger_vinculos_e_duplicado.sql
+AIN_GUARDAS=20261229100100_guardar_estado_e_campos_do_incidente.sql
+AIN_RPCS=20261229100200_criar_rpcs_de_vinculo.sql
+AIN_SOLUCAO=20261229100300_propagar_solucao_aos_duplicados.sql
+AIN_FECHAR=20261229100400_fechar_incidentes_sem_resposta.sql
+# Troca toda linha IGUAL à antiga (texto literal) pela nova; falha se não houver.
+ain_linha() {
+  awk -v a="$2" -v n="$3" '$0 == a { print n; c++; next } { print } END { exit c ? 0 : 1 }' "$1" >"$1.tmp" \
+    && mv "$1.tmp" "$1" && ! grep -qxF -- "$2" "$1"
+}
+prova170() { ain_linha "$1/$AIN_VINCULOS" '  if v_original is null then' '  if false then'; }
+prova171() {
+  ain_linha "$1/$AIN_VINCULOS" '      for no key update; -- trava do par' '      ;' &&
+  ain_linha "$1/$AIN_VINCULOS" '  select t.estado into v_estado from public.tarefas t where t.id = v_original for no key update;' \
+    '  select t.estado into v_estado from public.tarefas t where t.id = v_original;' &&
+  ain_linha "$1/$AIN_VINCULOS" '    for no key update; -- trava do original' '    ;'
+}
+prova172() { ain_linha "$1/$AIN_RPCS" '     or not privado.pode_atender_tarefa(v.origem_id)' '     or false'; }
+prova173() {
+  ain_linha "$1/$AIN_RPCS" "                                              and t.estado not in ('novo', 'em_atendimento', 'em_espera'))) then" \
+    '                                              and false)) then'
+}
+prova174() {
+  ain_linha "$1/$AIN_VINCULOS" "     and d.estado not in ('em_implementacao', 'em_revisao', 'fechada') then" '     and false then'
+}
+prova175() {
+  ain_linha "$1/$AIN_FECHAR" "     where t.tipo = 'incidente' and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- candidatos" \
+    "     where t.tipo = 'incidente' and t.estado = 'resolvido' -- candidatos" &&
+  ain_linha "$1/$AIN_FECHAR" "       where t.id = r.id and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- releitura" \
+    "       where t.id = r.id and t.estado = 'resolvido' -- releitura"
+}
+prova176() {
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem código válido' using errcode = '23514';" '    null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem solução' using errcode = '23514';" '    null;'
+}
+prova177() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'há tarefas abertas' using errcode = '23514';" '    null;'; }
+prova178() {
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade fora da matriz' using errcode = '23514';" '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade só muda pela matriz; a elevada só baixa pelo coordenador' using errcode = '23514';" '      null;'
+}
+prova179() {
+  ain_linha "$1/$AIN_GUARDAS" "      raise exception 'só o coordenador declara incidente grave' using errcode = '42501';" '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o coordenador muda o incidente grave' using errcode = '42501';" '    null;'
+}
+prova180() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o solicitante confirma a solução' using errcode = '42501';" '    null;'; }
+prova181() {
+  ain_linha "$1/$AIN_GUARDAS" '  new.confirmacao_prazo_em := old.confirmacao_prazo_em;' '  null;' &&
+  ain_linha "$1/$AIN_GUARDAS" '  new.resolvido_por_id := old.resolvido_por_id;' '  null;'
+}
+prova182() { ain_linha "$1/$AIN_SOLUCAO" '          case when not o.sensivel' '          case when true'; }
+prova284() {
+  ain_linha "$1/$AIN_VINCULOS" "      raise exception 'o registro já é duplicado de outro' using errcode = '23514';" '      null;' &&
+  ain_linha "$1/$AIN_VINCULOS" "      raise exception 'duplicado em cadeia' using errcode = '23514';" '      null;'
+}
+prova285() { ain_linha "$1/$AIN_GUARDAS" "      raise exception 'incidente não nasce com campos de resolução' using errcode = '23514';" '      null;'; }
+prova286() { ain_linha "$1/$AIN_GUARDAS" "      raise exception 'a resolução não muda depois de resolvido' using errcode = '23514';" '      null;'; }
+prova287() { ain_linha "$1/$AIN_GUARDAS" "  elsif old.estado = 'resolvido' and new.estado = 'em_atendimento' then" '  elsif false then'; }
+prova288() {
+  ain_linha "$1/$AIN_GUARDAS" '      new.piso_de_prioridade := new.prioridade;' '      null;' &&
+  ain_linha "$1/$AIN_GUARDAS" '    new.piso_de_prioridade := new.prioridade;' '    null;'
+}
+prova289() {
+  ain_linha "$1/$AIN_FECHAR" "       where t.id = r.id and t.estado = 'resolvido' and i.confirmacao_prazo_em <= now() -- releitura" \
+    '       where t.id = r.id -- releitura'
+}
+prova290() {
+  ain_linha "$1/$AIN_SOLUCAO" "       and t.estado = 'fechado' and i.codigo_resolucao = 'duplicado'" '       and true' &&
+  ain_linha "$1/$AIN_SOLUCAO" "                and nullif(btrim(o.notas_resolucao), '') is not null" '                and true' &&
+  ain_linha "$1/$AIN_SOLUCAO" "               then left('Solução: ' || o.notas_resolucao, 20000)" \
+    "               then left('Solução: ' || coalesce(o.notas_resolucao, ''), 20000)"
+}
+prova291() {
+  ain_linha "$1/$AIN_GUARDAS" "    when t.grupo_atribuido_id is null then 'falhou'" "    when false then 'falhou'"
+}
+prova292() { ain_linha "$1/$AIN_VINCULOS" "    raise exception 'incidente reaberto: só o coordenador fecha como duplicado' using errcode = '42501';" '    null;'; }
+prova293() { ain_linha "$1/$AIN_RPCS" "    raise exception 'incidente grave resolvido mantém o problema' using errcode = '23514';" '    null;'; }
+prova294() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'incidente resolvido mantém grupo e categoria' using errcode = '23514';" '    null;'; }
+prova295() { ain_linha "$1/$AIN_RPCS" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+prova296() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem código' using errcode = '23514';" '    null;'; }
+prova297() {
+  ain_linha "$1/$AIN_VINCULOS" 'create trigger trg_vinculos_guardar after insert on public.vinculos_tarefas' \
+    'create trigger trg_vinculos_guardar before insert on public.vinculos_tarefas'
+}
+prova298() { ain_linha "$1/$AIN_VINCULOS" "    raise exception 'incidente reaberto: só o coordenador cancela' using errcode = '42501';" '    null;'; }
+prova299() {
+  cat >"$1/29991231235959_funcao_fora_da_lista.sql" <<'SQL'
+create or replace function privado.fora_da_lista_c17(p_id bigint) returns void
+language sql security definer set search_path = ''
+as $$ update public.tarefas set titulo = titulo where id = p_id; $$;
+revoke execute on function privado.fora_da_lista_c17(bigint) from public, anon, authenticated, service_role;
+SQL
+}
+provar_sem 170 "sem a recusa de fechar sem vínculo de duplicado" "AIN01a AIN01b" prova170
+provar_sem 171 "sem a trava do par e do original" "AIN09a AIN09b" prova171
+provar_sem 172 "sem a autoridade no desfazer" "AIN02d" prova172
+provar_sem 173 "sem a recusa de desfazer duplicado de origem fechada" "AIN02c" prova173
+provar_sem 174 "sem o estado da mudança em causado_por" "AIN03a" prova174
+provar_sem 175 "sem a condição de prazo no fechamento automático" "AIN08a" prova175
+provar_sem 176 "sem a exigência de código e solução" "AIN04a" prova176
+provar_sem 177 "sem a recusa de resolver com tarefa aberta" "AIN04b" prova177
+provar_sem 178 "sem a guarda de prioridade" "AIN06a AIN06b AIN06d" prova178
+provar_sem 179 "sem a guarda de incidente grave" "AIN07a" prova179
+provar_sem 180 "sem a recusa de fechar por quem não é o solicitante" "AIN05a" prova180
+provar_sem 181 "sem o descarte de prazo e autor da sessão" "AIN05b" prova181
+provar_sem 182 "com o texto de original sensível copiado" "AIN05j" prova182
+provar_sem 284 "sem o original único e a recusa de cadeia" "AIN01d AIN01e" prova284
+provar_sem 285 "sem a recusa de nascer com campos de resolução" "AIN04c" prova285
+provar_sem 286 "sem a resolução imutável" "AIN05c" prova286
+provar_sem 287 "sem a limpeza na reabertura" "AIN05g" prova287
+provar_sem 288 "sem o piso de prioridade" "AIN06b" prova288
+provar_sem 289 "sem a releitura no job" "AIN08b" prova289
+provar_sem 290 "com a propagação para qualquer vínculo" "AIN05i AIN05k" prova290
+provar_sem 291 "sem o grupo no motivo pendente" "AIN04e" prova291
+provar_sem 292 "sem a restrição do duplicado de reaberto" "AIN07b" prova292
+provar_sem 293 "sem a recusa do último causado_por de grave" "AIN07e" prova293
+provar_sem 294 "sem a manutenção de grupo e categoria" "AIN05d" prova294
+provar_sem 295 "sem o segundo fator no desfazer" "AIN02e" prova295
+provar_sem 296 "sem a recusa do alerta sem código" "AIN04f" prova296
+provar_sem 297 "com a guarda do vínculo antes da RLS" "AIN01g AIN01h" prova297
+provar_sem 298 "sem a restrição de cancelar reaberto" "AIN07b" prova298
+provar_sem 299 "com uma security definer fora da lista" "AIN10" prova299
 
 # R0220-02 da revisão da 0.22.0 (Provas 300 a 309): as guardas da spec 0025
 # que o ensaio não conferia, uma verificação nova para cada uma.

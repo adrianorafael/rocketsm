@@ -50,6 +50,13 @@ describe('CT-Q07 guarda das páginas do console', () => {
     expect(arquivos(grupo).filter((a) => /loading\.(t|j)sx?$/.test(a)).map((a) => relative(raiz, a))).toEqual([]);
   });
 
+  test('o 404 do grupo existe e não põe um segundo <main> na moldura (R0231-03)', () => {
+    const fonte = readFileSync(join(grupo, 'not-found.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(fonte).not.toContain('<main');
+    expect(fonte).toContain('Voltar para a fila');
+    expect(fonte).toContain('nivel={1}');
+  });
+
   test('o layout confere o papel pela mesma sessão em cache', () => {
     const layout = readFileSync(join(grupo, 'layout.tsx'), 'utf8');
     expect(layout).toContain('await sessaoDoAtendimento()');
@@ -62,8 +69,9 @@ describe('CT-Q07 guarda das páginas do console', () => {
     const fonte = readFileSync(join(raiz, 'app', '_acoes', 'atendimento.ts'), 'utf8');
     const exportadas = [...fonte.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n([^\n]*)/g)];
     expect(exportadas.map((m) => m[1]).sort()).toEqual([
-      'assumir', 'atribuirNoConsole', 'cancelarNoConsole', 'classificarRegistro', 'colocarEmEspera', 'lerMaisAtividade', 'lerMaisDaFila',
-      'lerMembrosDoGrupo', 'moverNoConsole', 'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'resolverNoConsole',
+      'assumir', 'atribuirNoConsole', 'cancelarNoConsole', 'classificarRegistro', 'colocarEmEspera', 'desfazerVinculoNoConsole',
+      'lerMaisAtividade', 'lerMaisDaFila', 'lerMembrosDoGrupo', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'notaNoConsole',
+      'novaTarefaNoConsole', 'reabrirNoConsole', 'resolverNoConsole', 'vincularNoConsole',
     ]);
     for (const m of exportadas) {
       const primeira = m[2] ?? '';

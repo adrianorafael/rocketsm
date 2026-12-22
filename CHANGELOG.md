@@ -41,6 +41,49 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
 
+## [0.26.1] - 2026-12-22
+
+### Correções
+
+Revisão R19 das 0.23.0 a 0.24.0 (`docs/09-seguranca/revisao-0.24.0.md`), achados do console (spec 0023).
+
+- **Conflito na aba Detalhes não apaga o que outra pessoa gravou (R0231-01, PEND-440).** O salvamento manda só os campos que a pessoa mudou. Depois do conflito, o formulário mostra o que mudou, atualiza os campos não tocados e só então grava de novo. Antes, o segundo "Salvar" devolvia título e descrição antigos.
+- **Quem vê o incidente sem o atendimento interno (R0231-02, PEND-441).** "Ver no portal" só para quem é solicitante, e leva ao portal de entrada, não mais de volta ao console.
+- **404 do console (R0231-03, PEND-442).** Página própria dentro da moldura, com um só `<main>` e "Voltar para a fila".
+- **Categoria sensível por update direto (R0231-04, PEND-443).** Um gatilho de `tarefas` recusa categoria sensível em registro que não é sensível, também pela Data API. O registro criado já com a categoria (`registrar_incidente`, PEND-380) continua pendente.
+- **Guardas do console provadas (R0231-05).** ATD12 (segundo fator nas seis funções) e ATD13 (prioridade e filtro de SLA de quem lê sem o interno), com as Provas 125 a 127.
+- **CT-Q15 deixa de falhar ao acaso (R0231-08, PEND-446).**
+
+### Migrações
+
+- `20261226200200`: aditiva (função e gatilho novos em `public.tarefas`), sem reescrever linha nem índice. Compatível com o código anterior (R10): nenhum caminho dele grava categoria sensível por update em registro que não é sensível.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npx vitest run`: 106 arquivos, 2090 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2780 verificações, 0 falha (122 da spec 0023).
+- Provas 104 a 106 e 115 a 127: cada uma com o conjunto esperado. A rodada completa de `db:ensaio:regressao` não foi feita.
+- e2e do console (`E2E_SO_ATENDIMENTO=1`): 485 verificações, 0 falha. "Ctrl + Enter envia a nota privada" falhou em duas rodadas feitas junto com o ensaio e passou sozinho: intermitente.
+
+## [0.26.0] - 2026-12-22
+
+### Adicionado
+
+Resto das telas do incidente, leva A1 (`specs/0024-resto-das-telas-do-incidente.md`, com o G1 em `docs/09-seguranca/revisao-spec-0024.md`).
+
+- **Vínculos no console.** A aba do incidente mostra o sentido de cada vínculo, cria vínculo pelo número (relacionado, pai, causado por, duplicado) e desfaz os que saem deste registro.
+- **Duplicado.** "Marcar como duplicado" (no "Mais ações" e no destino "Fechado" do "Mover para") vincula, fecha, cancela as tarefas abertas e avisa o solicitante numa só gravação.
+- **Reincidente.** O cabeçalho mostra o selo quando o incidente já foi reaberto duas vezes.
+- **Fechamento automático.** O incidente resolvido cujo prazo de confirmação venceu é fechado pela etapa `fechamento` do tique.
+
+### Segurança
+
+- O banco passa a recusar pela sessão o que antes só o app recusava: fechar incidente aberto sem vínculo de duplicado, resolver sem código, solução, grupo, categoria ou com tarefas abertas, confirmar a solução por outra pessoa, mexer no prazo de confirmação, mudar prioridade fora da matriz, declarar incidente grave e cancelar incidente já reaberto sem ser o coordenador.
+
+### Migrações
+
+- `20261229100000` a `20261229100400`: guardas de vínculo, duplicado, resolução, prioridade e cancelamento; RPCs `marcar_duplicado` e `desfazer_vinculo`; cópia da solução aos duplicados; fechamento automático dos resolvidos sem resposta. A coluna `tarefas.piso_de_prioridade` é preenchida para os incidentes já acima da matriz, e a `versao` deles soma 1. No primeiro tique depois do deploy, os resolvidos com o prazo vencido fecham.
+
 ## [0.25.0] - 2026-12-22
 
 ### Adicionado

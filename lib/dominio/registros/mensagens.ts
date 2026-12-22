@@ -71,6 +71,11 @@ export const MENSAGENS_DE_VINCULO = {
   resolve: 'O vínculo Resolve só liga uma mudança a um problema.',
   mesmoTipo: 'Este vínculo só liga registros do mesmo tipo.',
   originalEncerrado: 'O registro original está encerrado.',
+  /** Spec 0024, RF-IN05 e RF-IN02: as mesmas recusas do banco. */
+  duplicadoSoAberto: 'Só um registro aberto vira duplicado.',
+  jaDuplicado: 'Este registro já é duplicado de outro.',
+  semCadeia: 'O original não pode ser ele mesmo um duplicado.',
+  mudancaNaoCausa: 'Só uma mudança em implementação, em revisão ou fechada pode ter causado o incidente.',
   /** RN-027. */
   ciclo: 'Este vínculo criaria um ciclo entre os registros.',
   jaTemPai: 'Este registro já tem um registro pai.',

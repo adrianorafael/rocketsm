@@ -75,6 +75,7 @@ export const FUNCOES_DA_CONEXAO_DIRETA = [
   // lib/dados/filas.ts
   'avaliar_slas', 'canal_teams_para_envio', 'concluir_entrega_webhook', 'concluir_envio', 'concluir_execucao',
   'dados_a_recifrar', 'destinos_de_canal', 'enfileirar_webhooks', 'fechar_entregas_presas', 'fechar_execucoes_presas',
+  'fechar_incidentes_confirmados',
   'gerar_resumos_email', 'gravar_despacho', 'iniciar_execucao', 'marcar_canal_com_problema', 'modelo_de_conta',
   'modelos_ativos', 'regravar_dado_cifrado', 'regravar_segredo', 'reservar_entregas_webhook', 'reservar_envios',
   'reservar_eventos', 'segredos_a_recifrar',
