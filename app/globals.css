@@ -761,6 +761,7 @@
   .atd-editor [role="tab"][aria-selected="true"] { color: var(--color-texto-primario); border-color: var(--color-borda-foco); font-weight: var(--font-weight-medio); }
   .atd-editor [role="tab"][aria-disabled="true"] { color: var(--color-texto-desabilitado); cursor: not-allowed; }
   .definicoes > .largo { grid-column: 1 / -1; }
+  .atd-resumo { min-height: var(--layout-alvo-toque-minimo); line-height: var(--layout-alvo-toque-minimo); cursor: pointer; }
   .atd-menu > summary { list-style: none; }
   .atd-menu > summary::-webkit-details-marker { display: none; }
   .atd-folha { display: none; }

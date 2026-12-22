@@ -54,6 +54,9 @@ export function estadoDasMudancas(agora = Date.now()) {
     mudancas: [
       mudanca(agora, { id: 8409, numero: 'CHG0000409', titulo: 'Troca de nobreak', estado: 'agendada', grupo_id: INFRA, responsavel_id: OTAVIO, solicitante_id: OTAVIO, inicio: base, aberta: true }),
       mudanca(agora, { id: 8410, numero: 'CHG0000410', titulo: 'Manutenção reservada do armazenamento', estado: 'agendada', grupo_id: INFRA, responsavel_id: OTAVIO, solicitante_id: OTAVIO, inicio: base + HORA / 2 }),
+      // Par só com conflito oculto (CT-MU13): vinte dias depois, longe da semana das outras.
+      mudanca(agora, { id: 8418, numero: 'CHG0000418', titulo: 'Trocar o servidor de digitalização', estado: 'rascunho', inicio: base + 20 * DIA }),
+      mudanca(agora, { id: 8419, numero: 'CHG0000419', titulo: 'Janela reservada da infraestrutura', estado: 'agendada', grupo_id: INFRA, responsavel_id: OTAVIO, solicitante_id: OTAVIO, inicio: base + 20 * DIA }),
       mudanca(agora, { id: 8412, numero: 'CHG0000412', titulo: 'Atualizar o servidor de impressão', estado: 'rascunho', inicio: base + HORA }),
       mudanca(agora, {
         id: 8413, numero: 'CHG0000413', titulo: 'Atualizar o banco do ERP', estado: 'aguardando_aprovacao', grupo_id: DADOS, responsavel_id: null,
@@ -222,7 +225,7 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
         && (!p_filtros?.grupos?.length || p_filtros.grupos.includes(r.grupo_id))
         && (!p_filtros?.servicos?.length || servicosDe(r).some((s) => p_filtros.servicos.includes(s))));
       const pares = [];
-      for (const a of linhas) for (const b of linhas) if (a.id < b.id && interno(sub, a) && conflitos(e, a).includes(b)) pares.push({ a: a.id, b: b.id });
+      for (const a of linhas) for (const b of linhas) if (a.id < b.id && (interno(sub, a) || interno(sub, b)) && conflitos(e, a).includes(b)) pares.push({ a: a.id, b: b.id });
       return {
         mudancas: linhas.map((r) => ({
           id: r.id, numero: r.numero, titulo: r.titulo, estado: r.estado, variante: r.tipo_mudanca, grupo_id: r.grupo_id, janela_inicio: iso(r.inicio), janela_fim: iso(fim(r)),
@@ -239,6 +242,7 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
     registrar_mudanca_completa: ({ p_dados, p_enviar }, sub) => {
       gravar('registrar_mudanca_completa');
       const e = doEstado();
+      if (p_enviar && !p_dados.respostas_risco) throw ERRO(400, '23514', 'campos');
       const id = e.proximaId++;
       const inicio = p_dados.janela_inicio ? Date.parse(p_dados.janela_inicio) : e.agora + 20 * DIA;
       const r = mudanca(e.agora, {
@@ -249,7 +253,6 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
         justificativa_conflito: p_dados.justificativa_conflito ?? null, emergencia: p_dados.justificativa_emergencia ?? null,
         vinculos: p_dados.incidente ? [{ id: 1, tipo: 'relacionado', sentido: 'saida', numero: p_dados.incidente, titulo: 'Incidente vinculado', estado: 'em_atendimento' }] : [],
       });
-      if (p_enviar && !r.respostas) throw ERRO(400, '23514', 'campos');
       e.mudancas.push(r);
       return gravado(r);
     },
@@ -310,8 +313,8 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
       gravar('criar_tarefa_filha');
       const e = doEstado();
       const id = e.proximaTarefa++;
-      e.tarefas.push({ id, numero: `CTASK0000${id}`, pai: p.p_pai_id, titulo: p.p_titulo, estado: 'aberta', versao: 1, fase: p.p_fase, grupo_id: p.p_grupo_id, responsavel_id: p.p_responsavel_id ?? null });
-      return { id, numero: `CTASK0000${id}`, estado: 'aberta', versao: 1 };
+      e.tarefas.push({ id, numero: `CTASK000${id}`, pai: p.p_pai_id, titulo: p.p_titulo, estado: 'aberta', versao: 1, fase: p.p_fase, grupo_id: p.p_grupo_id, responsavel_id: p.p_responsavel_id ?? null });
+      return { id, numero: `CTASK000${id}`, estado: 'aberta', versao: 1 };
     },
     vincular_registros: (p, sub) => {
       const r = achar(p.p_origem_id);

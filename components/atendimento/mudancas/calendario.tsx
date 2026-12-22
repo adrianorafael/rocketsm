@@ -96,7 +96,7 @@ function Filtros({ pedido, refs }: { pedido: PedidoDoCalendario; refs: Referenci
   );
   return (
     <details className="atd-bloco" open={ativos > 0}>
-      <summary className="t-rotulo-m">{ativos > 0 ? `Filtros (${ativos} em uso)` : 'Filtros'}</summary>
+      <summary className="atd-resumo t-rotulo-m">{ativos > 0 ? `Filtros (${ativos} em uso)` : 'Filtros'}</summary>
       <form action={rota('mudancas.calendario')} method="get" className="atd-filtros">
         <input type="hidden" name="de" value={chaveDoDia(pedido.de)} />
         {pedido.visao === 'lista' ? <input type="hidden" name="visao" value="lista" /> : null}

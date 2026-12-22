@@ -28,8 +28,6 @@ async function abrirComo(navegador, supabase, variante, APP, sub) {
   page.on('pageerror', (e) => erros.push(`${page.url()} ${String(e).slice(0, 200)}`));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(`${page.url()} console: ${m.text().slice(0, 200)}`); });
   if (process.env.E2E_DEPURAR) {
-    page.on('console', (m) => process.stdout.write(`  console: ${m.type()} ${m.text().slice(0, 300)}\n`));
-    page.on('response', (r) => { if (r.request().method() === 'POST') process.stdout.write(`  <- ${r.status()} ${r.url()}\n`); });
   }
   return { contexto, page, erros };
 }
@@ -38,7 +36,7 @@ async function fluxo(a, nome, f) {
   try {
     await f();
   } catch (e) {
-    a.conferir(false, `${nome}: ${String(e?.message ?? e).split('\n')[0]}`);
+    a.conferir(false, `${nome}: ${String(e?.message ?? e).split('\n').slice(0, 6).join(' | ')}`);
   }
 }
 
@@ -185,14 +183,28 @@ async function percorrerFluxos(navegador, supabase, variante, page, a, mu, base)
     mu.mudarPorOutraSessao('CHG0000412');
     await dialogo(page).getByRole('button', { name: 'Enviar para avaliação' }).click();
     conferir(await visivel(dialogo(page).getByText('A mudança foi alterada por outra pessoa. Atualize a página e tente de novo.')), 'CT-MU13: conflito de versão');
+    // O diálogo fecha na hora e a releitura chega depois: sem esperar por ela, o novo envio levaria a versão antiga.
+    const releitura = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/mudancas/CHG0000412'));
     await dialogo(page).getByRole('button', { name: 'Atualizar' }).click();
+    await (await releitura).finished();
     await dialogo(page).waitFor({ state: 'detached', timeout: 10000 });
+    await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Enviar para avaliação' }).click();
     await dialogo(page).getByLabel('Ciente do conflito: justifique').fill('Janela combinada com a Infraestrutura.');
     await dialogo(page).getByRole('button', { name: 'Enviar para avaliação' }).click();
     await dialogo(page).waitFor({ state: 'detached', timeout: 10000 });
     conferir(mu.chg('CHG0000412').estado === 'avaliacao', 'CT-MU13: avançou com a justificativa');
     conferir(mu.chg('CHG0000412').justificativa_conflito === 'Janela combinada com a Infraestrutura.', 'CT-MU13: justificativa gravada');
+  });
+
+  await fluxo(a, 'CT-MU13 só conflito oculto', async () => {
+    await ir(page, '/mudancas/CHG0000418');
+    await page.getByRole('button', { name: 'Enviar para avaliação' }).click();
+    await dialogo(page).getByLabel('Ciente do conflito: justifique').fill('Janela combinada com a Infraestrutura.');
+    conferir(await page.getByText('CHG0000419').count() === 0, 'CT-MU13: o número oculto não aparece');
+    await dialogo(page).getByRole('button', { name: 'Enviar para avaliação' }).click();
+    await dialogo(page).waitFor({ state: 'detached', timeout: 10000 });
+    conferir(mu.chg('CHG0000418').estado === 'avaliacao', 'CT-MU13: avançou só com o conflito oculto');
   });
 
   await fluxo(a, 'CT-MU13 quem vê cada botão', async () => {
@@ -270,7 +282,8 @@ async function percorrerFluxos(navegador, supabase, variante, page, a, mu, base)
     await dialogo(page).getByLabel('Fase').selectOption({ label: 'Teste' });
     await dialogo(page).getByRole('button', { name: 'Criar tarefa' }).click();
     await dialogo(page).waitFor({ state: 'detached', timeout: 10000 });
-    conferir(await visivel(page.getByRole('link', { name: 'CTASK00008520' })) || mu.tarefa('CTASK00008520')?.fase === 'teste', 'CT-MU15: tarefa nova com a fase');
+    conferir(await visivel(page.getByRole('link', { name: 'CTASK0008520' })), 'CT-MU15: tarefa nova na aba');
+    conferir(mu.tarefa('CTASK0008520')?.fase === 'teste', 'CT-MU15: com a fase escolhida');
   });
 
   await fluxo(a, 'CT-MU16 resultado', async () => {
@@ -281,7 +294,7 @@ async function percorrerFluxos(navegador, supabase, variante, page, a, mu, base)
     await page.getByRole('button', { name: 'Registrar resultado' }).click();
     await dialogo(page).getByLabel('Resultado').selectOption({ value: 'revertida' });
     await dialogo(page).getByRole('button', { name: 'Registrar resultado' }).click();
-    conferir(await visivel(dialogo(page).getByRole('status').or(dialogo(page).locator('.faixa'))), 'CT-MU16: revertida sem observação é recusada');
+    conferir(await visivel(dialogo(page).getByText(/^Descreva o que aconteceu e o que aprendemos/).first()), 'CT-MU16: revertida sem observação é recusada');
     conferir(mu.chg('CHG0000416').resultado === null, 'CT-MU16: nada gravado');
     await dialogo(page).getByLabel('Observações').fill('A impressora parou de responder e voltamos o firmware anterior.');
     await dialogo(page).getByRole('button', { name: 'Registrar resultado' }).click();
