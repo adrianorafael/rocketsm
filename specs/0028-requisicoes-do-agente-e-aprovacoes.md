@@ -321,7 +321,7 @@ Texto proposto para a emenda da RN-415 (D-7), a aplicar em `docs/03-regras-de-ne
 
 ## 15. Divisão em entregas
 
-- **0028-A** (não depende da 0023, salvo o link da moldura): migrações 1 e 2, `lib/dados/aprovacoes.ts`, `/aprovacoes` e `/aprovacoes/[numero]`, moldura do portal, ARA01 a ARA06, ARA15 e ARA16, Provas 210 a 214 e 223 a 226, CT-RA01 a 05, 09, 11 e 15 (CT-RA10, a moldura do console, vai com a B).
+- **0028-A** (não depende da 0023, salvo o link da moldura): migrações 1 e 2, `lib/dados/aprovacoes.ts`, `/aprovacoes` e `/aprovacoes/[numero]`, moldura do portal, ARA01 a ARA06, ARA15 e ARA16, Provas 210 a 214 e 223 a 227 (a terceira migração e a do sensível fora da central, `20261231100160`, entraram pela emenda), CT-RA01 a 05, 09, 11 e 15 (CT-RA10, a moldura do console, vai com a B).
 - **0028-B** (depois da 0023): migrações 3 e 4, TELA-105 e 130, ARA06 a ARA10, Provas 215 a 219, CT-RA06, 07, 12, 13.
 - **0028-C** (depois da B): migração 5, TELA-118, ARA11 a ARA14, Provas 220 a 222, CT-RA08, 14.
 
@@ -350,8 +350,8 @@ Parecer: `docs/09-seguranca/revisao-spec-0028.md` (aprovada com condições). On
 
 - A delegada lê, lista e decide pela central só APR `pendente`, do nível corrente e coberta pela delegação vigente. APR decidida: só se ela mesma a decidiu (é o `aprovador_id`). Cancelada ou de nível futuro: nunca pela delegação.
 - O titular (`aprovador_id`) e o titular substituído (`delegado_de_id`) continuam lendo as suas em qualquer estado. Para eles, a cancelada sai com o estado e um motivo de lista fechada (decisão do nível já tomada, registro encerrado, outro), sem botões; a de nível futuro sai com `pode_decidir` falso.
-- **Registro sensível: a delegada não lê nem decide** (a RN-030 não é emendada). A recusa vale na leitura, na lista e em `decidir_aprovacao` (mesmo `P0002`). Fica fora: `decidir_aprovacao_pelo_chat` e `minhas_aprovacoes`, sem tela, registrados como PEND-549.
-- Verificações: ARA02 (lista e decisão), ARA03 (decidida antiga, cancelada, nível futuro, período, escopo, sensível e envolvido, com controle positivo). Provas 223 (tira o estado da condição da delegação) e 224 (tira o sensível).
+- **Registro sensível: a delegada não lê nem decide** (a RN-030 não é emendada). A recusa vale na leitura, na lista e em `decidir_aprovacao` (mesmo `P0002`). O mesmo vale em `minhas_aprovacoes` e em `decidir_aprovacao_pelo_chat` (`20261231100160`, PEND-549 fechada).
+- Verificações: ARA02 (lista e decisão), ARA03 (decidida antiga, cancelada, nível futuro, período, escopo, sensível e envolvido, com controle positivo). Provas 223 (tira o estado da condição da delegação), 224 (tira o sensível) e 227 (tira a migração `20261231100160`; ARA02i e ARA02k).
 
 ### E2. Ordem de travas (C2)
 
@@ -360,7 +360,7 @@ Parecer: `docs/09-seguranca/revisao-spec-0028.md` (aprovada com condições). On
 ### E3. Segundo fator, provas, foco e contratos (C3)
 
 - Uma verificação de segundo fator por função (ARA01a a ARA01f), cada uma com `mfa_obrigatorio_papeis` preenchido, sessão `aal1` recusada e controle positivo em `aal2`.
-- Provas da entrega A: 210 a 214, 223 a 226 (226 tira o lote de demonstração). Entrega B: 215 a 219. Entrega C: 220 a 222 e 227 a 229. Prova 214: a fixture tem nota privada, e a sabotagem a inclui na leitura.
+- Provas da entrega A: 210 a 214, 223 a 226 (226 tira o lote de demonstração). A 227, antes da entrega C, passou à A (PEND-549). Entrega B: 215 a 219. Entrega C: 220 a 222, 228 e 229. Prova 214: a fixture tem nota privada, e a sabotagem a inclui na leitura.
 - Depois de decidir, o foco vai ao **título** do próximo item, nunca a um botão; os botões ficam desabilitados enquanto a ação roda; atalhos e botões ignoram `event.repeat` (CT-RA02, CT-RA09).
 - APR cancelada na TELA-042: "Esta aprovação foi cancelada." mais o motivo da lista fechada.
 - O id interno da APR sai nas duas leituras (a Server Action recebe o **número** e relê antes de decidir; o `pode_decidir` e a justificativa vêm sempre do servidor, nunca do formulário).
@@ -396,7 +396,7 @@ O titular é gravado como participante `aprovador` e lê o registro pela Data AP
 - O **estado** da REQ não sai de `ler_ritm_do_atendimento` nem do retorno do cancelamento.
 - `ler_ritm_do_atendimento` segue a página: só papéis de atendimento (sem `administrador` e `auditor` avulsos).
 
-Premissas e pendências novas da emenda: P-545 (pessoa delegada não lê nem decide registro sensível); PEND-549 (chat e `minhas_aprovacoes` com sensível por delegação), PEND-550 (trilha da leitura do aprovador), PEND-551 (acesso do titular repassado), PEND-552 (aviso das SCTASK canceladas).
+Premissas e pendências novas da emenda: P-545 (pessoa delegada não lê nem decide registro sensível); PEND-549 (chat e `minhas_aprovacoes` com sensível por delegação, fechada na entrega A), PEND-550 (trilha da leitura do aprovador), PEND-551 (acesso do titular repassado), PEND-552 (aviso das SCTASK canceladas).
 
 ## Aprovação
 
@@ -411,16 +411,18 @@ Premissas e pendências novas da emenda: P-545 (pessoa delegada não lê nem dec
 
 Entrega A, implementada em 2026-12-22:
 
-1. **Moldura.** Sem a moldura do console (spec 0023, fora do ramo principal), `/aprovacoes` usa a do portal para todos; quem não alcança portal vê só o conteúdo. A moldura do console e o link do indicador (RF-RA11) passam para a entrega B.
+1. **Moldura.** Sem a moldura do console (spec 0023, fora do ramo principal), `/aprovacoes` usa a do portal para todos; quem não alcança portal vê só o conteúdo. A moldura do console e o link do indicador (RF-RA11) passam para a entrega B (a 0023, versão 0.23.0, já está integrada neste ramo).
 2. **Funções a mais.** `public.contar_minhas_aprovacoes` (abas e link do cabeçalho) e a migração `20261231100150` (decisão: ordem de travas e sensível por delegação).
 3. **Sem `loading.tsx`.** O estado "carregando" da TELA-022 não tem esqueleto próprio (seção 5: nada acima de página que responde 404).
 4. **Abas sem lista própria para o vencido.** O prazo vencido aparece em texto e ícone no item.
 5. **Segunda página.** Só "Próxima página" (cursor); voltar é o botão do navegador.
 6. **Testes.** CT-RA10 passa para a B (o aprovador do CAB sem papel, critério 4, fica provado só pelo ensaio, ARA05). O e2e não percorre a justificativa obrigatória, o prazo vencido, a segunda página nem a aprovação cancelada. Os efeitos no banco dos critérios 2 e 3 (RITM rejeitado, APR em delegação) são do ensaio do catálogo.
-7. **Sensível por delegação fora da central (PEND-549, aberto).** `public.minhas_aprovacoes` continua executável pela sessão e lista à pessoa delegada a APR de registro sensível (número e título); decidir por `decidir_aprovacao` é recusado. `decidir_aprovacao_pelo_chat` (só o papel de integração) ainda decide.
+7. **Sensível por delegação fora da central (PEND-549, fechada).** A migração `20261231100160` copia `public.minhas_aprovacoes` e `public.decidir_aprovacao_pelo_chat` com a mesma regra de `decidir_aprovacao`: a pessoa delegada não lista nem decide APR de registro sensível; o titular continua listando e decidindo, também pelo chat. O papel de integração não chama `minhas_aprovacoes` (só `authenticated` a executa) e o chat decide pelo id, então não precisa ler nada a mais. ARA02i a ARA02m, Prova 227.
 8. **PEND-553.** `contar_minhas_aprovacoes` roda em toda página do portal e avalia cada APR já decidida pela pessoa: o custo cresce com o histórico.
 
 ## Premissas e pendências propostas
+
+- **PEND-554 (proposta, anterior a esta spec).** No e2e completo, a busca do portal com falha simulada (`/portais/ti/buscar?termo=vpn`, spec 0025) às vezes acusa o erro 419 do React no console do navegador. Aparece também na base `3aa7b7e`, sem as mudanças desta spec. Investigar na spec 0025; não corrigido aqui.
 
 P-540 a P-559 e PEND-540 a PEND-559 estão reservados para esta spec; o controle os registra.
 

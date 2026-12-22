@@ -22,19 +22,21 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de
 ### Segurança
 
 - `public.cabecalho_requisicao` e `public.resumo_tarefas_irmas` passam a exigir conta ativa e o segundo fator: uma sessão sem ele lia o cabeçalho do pedido e as tarefas irmãs pela Data API (`20261231100000`).
-- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`). Ficam fora (PEND-549): `public.minhas_aprovacoes` ainda lista essa aprovação à delegada e o canal de chat ainda a decide.
+- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`). O mesmo vale em `public.minhas_aprovacoes`, que não a lista mais à delegada, e no canal de chat, que responde como para uma aprovação de outra pessoa (`20261231100160`, PEND-549). O titular não muda.
 - Duas decisões ao mesmo tempo no mesmo nível deixam de fazer deadlock: a decisão trava o pedido, o registro e só então a aprovação (`20261231100150`).
 
 ### Migrações
 
-- `20261231100000`, `20261231100100` e `20261231100150`: compatíveis com o código anterior (R10): leituras novas e cópias de funções com a mesma assinatura. Muda só a recusa da delegação em registro sensível e a do segundo fator.
+- `20261231100000`, `20261231100100`, `20261231100150` e `20261231100160`: compatíveis com o código anterior (R10): leituras novas e cópias de funções com a mesma assinatura. Muda só a recusa da delegação em registro sensível e a do segundo fator.
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1975 testes.
-- `npm run db:ensaio`: 2643 verificações, 0 falha (novas: ARA01 a ARA06 e ARA15 a ARA16, 36 verificações).
-- `npm run db:ensaio:regressao`: provas 210 a 214 e 223 a 226 novas, conferidas; as 114 anteriores passaram com o arquivo ARA no ensaio (rodada anterior às verificações ARA03h e ARA06).
-- `npm run test:e2e`: 3545 verificações; na sequência completa sobra o erro 419 do React na busca com falha simulada (2 e 3 falhas em duas rodadas), que o ramo principal (`3aa7b7e`) também mostra.
+Depois da integração com a 0.23.0:
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 103 arquivos, 2062 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2755 verificações, 0 falha (41 da spec 0028: ARA01 a ARA06, ARA15 e ARA16).
+- `npm run db:ensaio:regressao`: cento e trinta e seis provas. As dez desta spec (210 a 214 e 223 a 227) rodaram depois da integração, cada uma com o conjunto esperado; a rodada completa fica para a revisão R19.
+- `npm run test:e2e`: 4019 verificações, 0 falha. O erro 419 do React na busca com falha simulada é intermitente e anterior a esta spec (PEND-554).
 
 ## [0.23.0] - 2026-12-22
 
