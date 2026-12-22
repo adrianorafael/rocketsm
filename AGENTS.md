@@ -196,7 +196,7 @@ npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
 NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal, de entrada e da administração contra um Supabase falso (specs 0015, 0018, 0019, 0021, 0023 e 0025)
-npm run db:ensaio                # migrações + 2763 verificações num Postgres 16 local
+npm run db:ensaio                # migrações + 2765 verificações num Postgres 16 local
 npm run db:ensaio:regressao      # cento e cinquenta e cinco provas: cada ataque falha sem a correção que testa
 npm run instalacao:conferir -- --projeto <ref>   # só leitura, pelo .env.local; numa instalação, pelo conferir.env (docs/provisionamento.md, passo 7)
 npm run db:seed -- --projeto <ref> --link-em <arquivo fora do repositório>   # primeiro administrador (docs/provisionamento.md)

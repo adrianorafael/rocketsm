@@ -258,7 +258,7 @@ export async function vincularNoConsole(_anterior: EstadoDoAtendimento | null, f
   });
 }
 
-/** Desfazer um vínculo (spec 0024, RF-IN02). */
+/** Desfazer um vínculo (spec 0024, RF-IN04). */
 export async function desfazerVinculoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   const sessao = await exigirPapel(ATENDENTES);
   const e = EsquemaDesfazerVinculo.safeParse(camposDe(formulario));
@@ -270,7 +270,7 @@ export async function desfazerVinculoNoConsole(_anterior: EstadoDoAtendimento | 
   });
 }
 
-/** Fechar como duplicado (spec 0024, RF-IN04 e RF-IN05). */
+/** Fechar como duplicado (spec 0024, RF-IN05). */
 export async function marcarDuplicadoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   const sessao = await exigirPapel(ATENDENTES);
   const e = EsquemaDuplicado.safeParse(camposDe(formulario));

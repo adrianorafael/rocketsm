@@ -34,7 +34,8 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   /** Spec 0024, leva A1 (RF-IN01 a RF-IN09). */
   originalNaoEncontrado: 'Não encontramos um incidente com esse número.',
   duplicadoRecusado: 'O banco recusou: o original precisa estar aberto ou resolvido, sem cadeia de duplicados, e este incidente precisa estar aberto.',
-  duplicadoSemPermissao: 'Incidente reaberto só o coordenador do grupo fecha como duplicado. Nada mudou.',
+  duplicadoSemPermissao: 'Você não pode fechar este incidente como duplicado. Nada mudou.',
+  duplicadoReaberto: 'Incidente reaberto só o coordenador do grupo fecha como duplicado. Nada mudou.',
   duplicadoFechado: (numero: string, original: string, tarefas: number) =>
     `${numero} foi fechado como duplicado de ${original}.${tarefas === 0 ? '' : ` ${tarefas} tarefa(s) cancelada(s).`}`,
   cancelarReaberto: 'Incidente reaberto só o coordenador do grupo ou o administrador cancela. Nada mudou.',

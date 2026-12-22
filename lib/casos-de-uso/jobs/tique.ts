@@ -30,7 +30,7 @@
  * fatores, consolida as trocas de senha e enfileira os e-mails de texto fixo
  * (lib/casos-de-uso/jobs/fatores.ts), também antes de `envios`; sem o
  * repositório, fica `desligada`.
- * A etapa `fechamento` (spec 0024, RF-IN38) fecha os incidentes resolvidos
+ * A etapa `fechamento` (spec 0024, RF-IN08) fecha os incidentes resolvidos
  * cujo prazo de confirmação venceu; sem o repositório, fica `desligada`.
  * Roda antes de `despacho`, para o aviso sair no mesmo tique.
  * As etapas de outras specs (entrada de e-mail e antivírus) ficam

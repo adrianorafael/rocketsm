@@ -1,4 +1,4 @@
-// Spec 0024, leva A1 (CT-IN01 a CT-IN08): vínculos e duplicado no console.
+// Spec 0024, leva A1 (RF-IN01 a RF-IN05): vínculos e duplicado no console.
 // Domínio, entradas, acesso a dados (formato e tradução dos SQLSTATE) e os
 // casos de uso, com o banco falso.
 import { describe, expect, test, vi } from 'vitest';
@@ -40,7 +40,7 @@ function ponta(extra: Partial<PontaDoVinculo> = {}): PontaDoVinculo {
 }
 const recusa = (r: ReturnType<typeof validarVinculo>) => (r.ok ? null : r.erro.message);
 
-describe('domínio (CT-IN01)', () => {
+describe('domínio', () => {
   test('duplicado: só de registro aberto, um original e sem cadeia, como o banco', () => {
     expect(recusa(validarVinculo('duplicado_de', ponta({ estado: 'resolvido' }), ponta()))).toBe(M.duplicadoSoAberto);
     expect(recusa(validarVinculo('duplicado_de', ponta({ estado: 'fechado' }), ponta()))).toBe(M.duplicadoSoAberto);
@@ -69,7 +69,7 @@ describe('domínio (CT-IN01)', () => {
   });
 });
 
-describe('entradas (CT-IN02)', () => {
+describe('entradas', () => {
   test('o número digitado é aparado e passa a maiúsculas; tipo fora da lista é recusado', () => {
     const e = EsquemaVincularPorNumero.parse({ tarefaId: '1', numero: 'INC0004512', tipo: 'relacionado', destino: ' inc0004514 ' });
     expect(e.destino).toBe('INC0004514');
@@ -79,7 +79,7 @@ describe('entradas (CT-IN02)', () => {
   });
 });
 
-describe('dados (CT-IN03)', () => {
+describe('dados', () => {
   test('marcar_duplicado passa pelo esquema estrito; chave a mais é FalhaDeDependencia', async () => {
     const f = cliente({ data: DUPLICADO, error: null });
     const r = await dados.marcarDuplicado(f.c, 1, 6, 'INC0004514', 'c');
@@ -107,7 +107,7 @@ describe('dados (CT-IN03)', () => {
   });
 });
 
-describe('casos de uso (CT-IN04)', () => {
+describe('casos de uso', () => {
   const contexto = (atendimento: Record<string, unknown>) =>
     ({ dados: { atendimento, registros: {} }, idCorrelacao: 'c', agora: () => new Date() }) as unknown as Parameters<typeof vincularPorNumero>[0];
 
@@ -121,6 +121,15 @@ describe('casos de uso (CT-IN04)', () => {
     const r = await marcarDuplicado(contexto({ marcarDuplicado: marcar }), { tarefaId: 1, numero: 'INC0004512', versao: 1, original: 'INC0004512' });
     expect(r.ok).toBe(false);
     expect(marcar).not.toHaveBeenCalled();
+  });
+
+  test('sem permissão: o texto do coordenador só quando o incidente é reaberto', async () => {
+    const recusa = () => Promise.resolve(falha(new ErroDeDominio('sem_permissao', A.duplicadoSemPermissao)));
+    for (const [reaberturas, mensagem] of [[0, A.duplicadoSemPermissao], [1, A.duplicadoReaberto]] as const) {
+      const r = await marcarDuplicado(contexto({ marcarDuplicado: recusa, lerReaberturas: () => Promise.resolve(reaberturas) }),
+        { tarefaId: 1, numero: 'INC0004512', versao: 1, original: 'INC0004514' });
+      expect(!r.ok && r.erro.message).toBe(mensagem);
+    }
   });
 
   test('original que não existe continua com o registro atual visível', async () => {

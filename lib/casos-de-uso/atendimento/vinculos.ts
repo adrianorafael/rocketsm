@@ -34,5 +34,9 @@ export async function marcarDuplicado(contexto: ContextoDoAtendimento, e: Entrad
     const lido = await contexto.dados.atendimento.lerRegistro(e.numero);
     if (lido === null) return falha(new ErroDeDominio('nao_encontrado', R.naoEncontrado));
   }
+  // O 42501 também cobre sessão sem permissão: só o reaberto ganha o texto do coordenador (RF-IN47).
+  if (!r.ok && r.erro.codigo === 'sem_permissao' && (await contexto.dados.atendimento.lerReaberturas(e.tarefaId)) > 0) {
+    return falha(new ErroDeDominio('sem_permissao', A.duplicadoReaberto));
+  }
   return explicarConflito(contexto, e.numero, r);
 }

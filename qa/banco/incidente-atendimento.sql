@@ -175,6 +175,26 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('AIN01i sem o segundo fator exigido, 42501 também com o alvo fechado (C16)', :'mfa' = '42501', :'mfa');
 
+-- O vínculo já criado pela aba Vínculos não impede o fechamento, e a
+-- resposta tem as chaves que o esquema estrito do app lê.
+select set_config('request.jwt.claims', '', false);
+begin;
+select set_config('ain.h', pg_temp.ain_novo('AIN h')::text, false),
+       set_config('ain.ho', pg_temp.ain_novo('AIN ho')::text, false);
+commit;
+select pg_temp.ain_como(1);
+set role authenticated;
+select public.vincular_registros(current_setting('ain.h')::bigint, current_setting('ain.ho')::bigint, 'duplicado_de');
+select set_config('ain.resp', public.marcar_duplicado(current_setting('ain.h')::bigint,
+  (select versao from public.tarefas where id = current_setting('ain.h')::bigint),
+  (select numero from public.tarefas where id = current_setting('ain.ho')::bigint))::text, false);
+select teste.ok('AIN01h legítimo: vínculo já criado, marcar_duplicado com o mesmo original fecha e responde no formato do app',
+  (select string_agg(k, ',' order by k) from jsonb_object_keys(current_setting('ain.resp')::jsonb) k)
+    = 'estado,id,numero,original,tarefas_canceladas,versao'
+  and (select estado from public.tarefas where id = current_setting('ain.h')::bigint) = 'fechado'
+  and (select count(*) from public.vinculos_tarefas where origem_id = current_setting('ain.h')::bigint) = 1);
+reset role;
+
 -- =====================================================================
 -- AIN02 (171, 295, 172, 173, 293): duplicado e desfazer
 -- =====================================================================
@@ -460,6 +480,18 @@ select teste.ok('AIN07d legítimo: o coordenador declara grave, fecha o reaberto
                        current_setting('ain.rb'), current_setting('ain.rbo'), current_setting('ain.rb'), current_setting('ain.rb'))) = 'aceito'
   and teste.ain(format('update public.tarefas set estado = ''cancelado'' where id = %s', current_setting('ain.rb'))) = 'aceito');
 reset role;
+begin;
+select set_config('ain.tr', pg_temp.ain_resolvido('AIN trilha')::text, false);
+update public.tarefas set estado = 'em_atendimento' where id = current_setting('ain.tr')::bigint;
+commit;
+select pg_temp.ain_como(2);
+set role authenticated;
+update public.tarefas set estado = 'cancelado' where id = current_setting('ain.tr')::bigint;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN07f o coordenador cancela o reaberto e a gravação fica na trilha, com o autor',
+  exists (select 1 from public.auditoria a where a.tabela = 'tarefas' and a.registro_id = current_setting('ain.tr')
+           and a.depois ->> 'estado' = 'cancelado' and a.ator_id = pg_temp.ain_id(2)));
 select set_config('request.jwt.claims', '', false);
 set session_replication_role = replica;
 update public.incidentes set incidente_grave = true where id = current_setting('ain.gres')::bigint;

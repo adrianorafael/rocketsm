@@ -1,4 +1,4 @@
-// Etapa `fechamento` do tique (spec 0024, RF-IN38; CT-IN38).
+// Etapa `fechamento` do tique (spec 0024, RF-IN08).
 import { describe, expect, test, vi } from 'vitest';
 import { executarTique, LOTE_DE_FECHAMENTO, type DependenciasTique } from '@/lib/casos-de-uso/jobs/tique';
 import { criarRepositorioIncidentes } from '@/lib/dados/filas';
@@ -16,7 +16,7 @@ function tique(incidentes?: DependenciasTique['incidentes']): DependenciasTique 
   };
 }
 
-describe('etapa fechamento (CT-IN38)', () => {
+describe('etapa fechamento', () => {
   test('roda antes do despacho, com o lote, e soma os fechados como itens', async () => {
     const fecharConfirmados = vi.fn(() => Promise.resolve({ fechados: 3, falhas: 1 }));
     const r = await executarTique(tique({ fecharConfirmados }));
