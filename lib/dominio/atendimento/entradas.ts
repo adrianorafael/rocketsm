@@ -24,15 +24,26 @@ const Numero = z.string({ error: M.numero }).regex(/^[A-Z]{3,6}[0-9]{7,19}$/, M.
 
 export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
 
+/**
+ * Um campo que o formulário pode não mandar: ausente quer dizer "não mudei"
+ * (fica o valor gravado); vazio quer dizer "apagar".
+ */
+const soSeMudou = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (v === '' ? null : v), esquema.nullable()).optional();
+
+/**
+ * Título, descrição, categoria, serviço e sistema afetado (RF-Q24). Só vêm
+ * os campos que a pessoa mudou (R0231-01).
+ */
 export const EsquemaClassificar = z.object({
   tarefaId: Id(E.id),
   numero: Numero,
   versao: Versao,
-  titulo: Titulo,
-  descricao: opcional(Texto(L.descricaoMaxima, E.descricao)),
-  categoriaId: opcional(Id(E.obrigatorio)),
-  servicoId: opcional(Id(E.obrigatorio)),
-  sistemasAfetados: opcional(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
+  titulo: Titulo.optional(),
+  descricao: soSeMudou(Texto(L.descricaoMaxima, E.descricao)),
+  categoriaId: soSeMudou(Id(E.obrigatorio)),
+  servicoId: soSeMudou(Id(E.obrigatorio)),
+  sistemasAfetados: soSeMudou(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
 });
 export type EntradaClassificar = z.infer<typeof EsquemaClassificar>;
 

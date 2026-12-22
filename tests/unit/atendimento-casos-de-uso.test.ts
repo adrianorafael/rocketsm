@@ -145,6 +145,29 @@ describe('classificar', () => {
     const sumiu = await classificar(contexto({ lerRegistro: async () => formatos.registro_sem_interno }), entrada);
     expect(!sumiu.ok && sumiu.erro.codigo).toBe('nao_encontrado');
   });
+
+  // R0231-01: a entrada traz só o que a pessoa mudou.
+  const soSistema = { tarefaId: COMPLETO.id, numero: COMPLETO.numero, versao: COMPLETO.versao, sistemasAfetados: 'Impressora do financeiro' };
+
+  test('os campos não mandados vão com o valor relido, nunca com o antigo', async () => {
+    const classificarDados = vi.fn(async () => sucesso({ id: COMPLETO.id, versao: COMPLETO.versao + 1 }));
+    const relido = { ...COMPLETO, titulo: 'Titulo corrigido pela Joana', descricao: 'Descrição nova' };
+    const r = await classificar(contexto({ lerRegistro: async () => relido, classificar: classificarDados }), soSistema as never);
+    expect(r.ok).toBe(true);
+    expect((classificarDados.mock.calls[0] as unknown[])[0]).toEqual({
+      tarefaId: COMPLETO.id, versao: COMPLETO.versao, titulo: 'Titulo corrigido pela Joana', descricao: 'Descrição nova',
+      categoriaId: COMPLETO.categoria_id, servicoId: COMPLETO.servico_id, sistemasAfetados: 'Impressora do financeiro',
+    });
+  });
+
+  test('versão diferente da que a pessoa viu é conflito, sem gravar', async () => {
+    const classificarDados = vi.fn();
+    const ctx = contexto({ lerRegistro: async () => ({ ...COMPLETO, versao: COMPLETO.versao + 1 }), classificar: classificarDados });
+    const r = await classificar(ctx, soSistema as never);
+    expect(!r.ok && r.erro.codigo).toBe('conflito_de_versao');
+    expect(!r.ok && r.erro.message).toMatch(/foi alterado/);
+    expect(classificarDados).not.toHaveBeenCalled();
+  });
 });
 
 describe('respostas parciais (CT-Q17)', () => {

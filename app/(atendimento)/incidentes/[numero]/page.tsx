@@ -209,7 +209,7 @@ export default async function Incidente({ params, searchParams }: Props) {
               <DetalhesDoIncidente
                 podeEditar={t.pode_atender && !t.terminal}
                 campos={{
-                  titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
+                  versao: t.versao, titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
                   categoria: t.categoria_id === null ? null : { id: t.categoria_id, nome: t.categoria_nome ?? 'Categoria' },
                   servico: t.servico_id === null ? null : { id: t.servico_id, nome: t.servico_nome ?? 'Serviço' },
                 }}

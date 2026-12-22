@@ -652,7 +652,7 @@ export async function subirSupabaseFalso(porta) {
       falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
       /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */
       falharGravacao: (nome, codigo = 'XX000') => estado.atd.falharGravacoes.set(nome, codigo),
-      mudarPorOutraSessao: (numero) => mudarPorOutraSessao(estado.atd, numero),
+      mudarPorOutraSessao: (numero, campos) => mudarPorOutraSessao(estado.atd, numero, campos),
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],

@@ -269,10 +269,20 @@ async function percorrerFluxos(page, a, atd, v) {
     // CT-Q14: outra sessão muda antes do envio; a faixa diz quem e quando, e o texto fica.
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel('Sistema afetado').fill('Impressora do financeiro');
-    atd.mudarPorOutraSessao('INC0004512');
+    atd.mudarPorOutraSessao('INC0004512', { titulo: 'Titulo corrigido pela Joana', descricao: 'Descrição corrigida pela Joana.' });
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
     conferir(await visivel(page.getByText(/INC0004512 foi alterado por Joana Prado às [0-9]{2}:[0-9]{2}/)), `${v}: conflito com o autor e a hora`);
     conferir(await page.getByLabel('Sistema afetado').inputValue().catch(() => '') === 'Impressora do financeiro', `${v}: conflito mantém o texto`);
+    // R0231-01: a tela mostra o que mudou e o segundo "Salvar" não devolve o que a outra pessoa gravou.
+    conferir(await visivel(page.getByText('O que mudou desde que você começou a editar:')), `${v}: conflito mostra o que mudou`);
+    conferir(await page.getByRole('textbox', { name: 'Título', exact: true }).inputValue() === 'Titulo corrigido pela Joana', `${v}: o título não tocado mostra o valor novo`);
+    conferir(await page.getByRole('textbox', { name: 'Descrição', exact: true }).inputValue() === 'Descrição corrigida pela Joana.', `${v}: a descrição não tocada mostra o valor novo`);
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await page.getByRole('button', { name: 'Editar' }).waitFor({ timeout: 5000 }).catch(() => {});
+    const gravado = atd.registro('INC0004512');
+    conferir(gravado.sistemas_afetados === 'Impressora do financeiro', `${v}: o segundo "Salvar" grava o que a pessoa mudou`);
+    conferir(gravado.titulo === 'Titulo corrigido pela Joana', `${v}: o título da outra sessão continua (${gravado.titulo})`);
+    conferir(gravado.descricao === 'Descrição corrigida pela Joana.', `${v}: a descrição da outra sessão continua`);
   });
 
   await fluxo(a, `${v}: espera com a pergunta que não saiu`, async () => {

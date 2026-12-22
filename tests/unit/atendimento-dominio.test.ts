@@ -208,7 +208,7 @@ describe('entradas das ações do console', () => {
     expect(EsquemaReabrir.safeParse({ ...base, motivo: 'curto' }).success).toBe(false);
     expect(EsquemaReabrir.safeParse({ ...base, motivo: 'voltou a falhar hoje' }).success).toBe(true);
     expect(EsquemaResolucao.safeParse({ ...base, codigo: 'resolvido_definitivo', solucao: 'Troquei o toner da impressora.', categoriaId: '' }).data?.categoriaId).toBeNull();
-    expect(EsquemaClassificar.safeParse({ ...base, titulo: 'Impressora parada', servicoId: '3' }).data).toMatchObject({ servicoId: 3, categoriaId: null });
+    expect(EsquemaClassificar.safeParse({ ...base, titulo: 'Impressora parada', servicoId: '3', categoriaId: '' }).data).toMatchObject({ servicoId: 3, categoriaId: null });
   });
 
   test('leituras por POST: cursor como JSON da forma certa', () => {
