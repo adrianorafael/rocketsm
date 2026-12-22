@@ -407,9 +407,15 @@ Premissas e pendências novas da emenda: P-545 (pessoa delegada não lê nem dec
 | **Forma** | aprovada com condições (C1 a C8) |
 | **Alterações pedidas** | as da emenda do G1 |
 
-## Desvios na implementação
+## Desvios
 
-A preencher.
+Entrega A, implementada em 2026-12-22:
+
+1. **Moldura.** Sem a moldura do console (spec 0023, fora do ramo principal), `/aprovacoes` usa a do portal para todos; quem não alcança portal vê só o conteúdo. A moldura do console e o link do indicador (RF-RA11) passam para a entrega B.
+2. **Funções a mais.** `public.contar_minhas_aprovacoes` (abas e link do cabeçalho) e a migração `20261231100150` (decisão: ordem de travas e sensível por delegação).
+3. **Sem `loading.tsx`.** O estado "carregando" da TELA-022 não tem esqueleto próprio (seção 5: nada acima de página que responde 404).
+4. **Abas sem lista própria para o vencido.** O prazo vencido aparece em texto e ícone no item.
+5. **Segunda página.** Só "Próxima página" (cursor); voltar é o botão do navegador.
 
 ## Premissas e pendências propostas
 

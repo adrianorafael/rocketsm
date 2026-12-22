@@ -10,6 +10,31 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de aprovações (parecer do G1 em `docs/09-seguranca/revisao-spec-0028.md`).
+
+- **Minhas aprovações (TELA-022 e TELA-111).** `/aprovacoes` com as abas Pendentes, Decididas e Delegadas a mim, 25 por página, aprovar com um clique, rejeição com motivo, atalhos J, K, A, R e Enter com o foco na lista, delegação vigente e o link "Aprovações" no cabeçalho do portal quando há pendência ou decisão.
+- **Uma aprovação (TELA-042).** `/aprovacoes/APRnnnnnnn`: o que se aprova, respostas do formulário, notas públicas, histórico e, na mudança, justificativa e planos. Abrir nunca decide. Fora do alcance é 404.
+
+### Segurança
+
+- `public.cabecalho_requisicao` e `public.resumo_tarefas_irmas` passam a exigir conta ativa e o segundo fator: uma sessão sem ele lia o cabeçalho do pedido e as tarefas irmãs pela Data API (`20261231100000`).
+- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`).
+- Duas decisões ao mesmo tempo no mesmo nível deixam de fazer deadlock: a decisão trava o pedido, o registro e só então a aprovação (`20261231100150`).
+
+### Migrações
+
+- `20261231100000`, `20261231100100` e `20261231100150`: compatíveis com o código anterior (R10): leituras novas e cópias de funções com a mesma assinatura. Muda só a recusa da delegação em registro sensível e a do segundo fator.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1974 testes.
+- `npm run db:ensaio`: 2643 verificações, 0 falha (novas: ARA01 a ARA06 e ARA15 a ARA16, 36 verificações).
+- `npm run db:ensaio:regressao`: provas 210 a 214 e 223 a 226 novas.
+
 ## [0.22.0] - 2026-12-21
 
 ### Adicionado
