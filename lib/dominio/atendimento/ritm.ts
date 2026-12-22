@@ -14,6 +14,7 @@ export type AcoesDeEstadoDoRitm = {
   retomar: boolean;
 };
 
+/** As ações de estado que a spec 0004 aceita para o atendente agora; nenhuma sem permissão. */
 export function acoesDoRitm(c: ContextoDeAcao, agora: Date): AcoesDeEstadoDoRitm {
   const quem = quemDe(c, true);
   const sinais = sinaisDoRegistro(c);

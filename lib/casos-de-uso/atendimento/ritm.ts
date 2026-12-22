@@ -20,6 +20,7 @@ export async function naoConcluir(contexto: ContextoDoAtendimento, e: EntradaNao
   }));
 }
 
+/** A prévia mais os motivos de `item_requisicao` que o agente pode escolher. */
 export type Previa = { requisicao: string; itens: PreviaDoCancelamento['itens']; motivos: { id: number; rotulo: string; exigeTexto: boolean }[] };
 
 /** O que o diálogo da TELA-130 mostra; recusa quando a pessoa não atende o RITM. */
@@ -31,6 +32,7 @@ export async function previaDoPedido(contexto: ContextoDoAtendimento, numero: st
   return sucesso({ requisicao: r.valor.requisicao, itens: r.valor.itens, motivos: referencias.motivosDeCancelamento });
 }
 
+/** Cancela o conjunto que o diálogo mostrou (RF-RA26); o conflito volta como `conflito_de_versao`. */
 export function cancelarPedido(contexto: ContextoDoAtendimento, e: EntradaCancelarPedido): Promise<Resultado<PedidoCancelado>> {
   return contexto.dados.atendimento.cancelarPedido(
     { numero: e.numero, itens: e.itens, motivoId: e.motivoId, resposta: e.resposta }, contexto.idCorrelacao,
