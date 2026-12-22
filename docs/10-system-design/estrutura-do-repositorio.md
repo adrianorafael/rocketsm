@@ -204,6 +204,8 @@ Como ficou na spec 0025 (terceira leva do portal): sob `app/(publico)/portais/[p
 
 Como ficou na spec 0023 (console do atendimento, primeira leva): o grupo `app/(atendimento)/` tem `layout.tsx` (moldura), `_sessao.ts` (`sessaoDoAtendimento`, `React.cache`), `atendimento/`, `filas/`, `incidentes/[numero]/` (com `error.tsx` só dele), `registros/[numero]/page.tsx` (o resolvedor é uma página, depois da guarda) e as páginas "em construção" de `requisicoes/`, `tarefas/`, `problemas/` e `mudancas/`; nenhum `loading.tsx` no grupo nem acima. Os componentes ficam em `components/atendimento/`, as ações em `app/_acoes/atendimento.ts`, os casos de uso em `lib/casos-de-uso/atendimento/`, as regras puras em `lib/dominio/atendimento/`, o acesso em `lib/dados/atendimento.ts` e o e2e em `tests/e2e/atendimento.e2e.mjs`, com o falso em `tests/e2e/atendimento-falso.mjs`.
 
+Como ficou na spec 0028 (requisições do atendimento e central de aprovações, entrega A): as rotas ficam em `app/(conta)/aprovacoes/` (com `_sessao.ts`, `layout.tsx`, `error.tsx` e `[numero]/`), os componentes em `components/aprovacoes/`, a regra pura em `lib/dominio/aprovacoes/central.ts`, as leituras em `lib/dados/aprovacoes.ts`, o ensaio em `qa/banco/requisicoes-atendimento.sql` e o e2e em `tests/e2e/aprovacoes-falso.mjs` e `aprovacoes.e2e.mjs`.
+
 Pastas `_privadas` (prefixo `_`) ao lado das páginas guardam componentes que só aquela rota usa, sem criar URL (skill `rotas-e-urls.md` §3). As Server Actions de cada rota ficam em `acoes.ts` ao lado da página (`app/(atendimento)/incidentes/[numero]/acoes.ts`) com `'use server'`, ou em `app/_acoes/<modulo>.ts` quando várias rotas as usam.
 
 ### SD-051: desvios do layout da skill (MVP)

@@ -424,6 +424,8 @@ Entrega A, implementada em 2026-12-22:
 
 - **PEND-554 (proposta, anterior a esta spec).** No e2e completo, a busca do portal com falha simulada (`/portais/ti/buscar?termo=vpn`, spec 0025) às vezes acusa o erro 419 do React no console do navegador. Aparece também na base `3aa7b7e`, sem as mudanças desta spec. Investigar na spec 0025; não corrigido aqui.
 
+- **PEND-555 (proposta, questão aberta).** Na desativação de quem aprova, `privado.repassar_aprovacoes` (spec 0012) escolhe primeiro a pessoa delegada vigente por `delegacao_cobre`, sem olhar se o registro é sensível, e ela passa a ser a titular da aprovação repassada: lê e decide. A regra da delegação desta spec não cobre o repasse. Decidir se o repasse de registro sensível pula a delegação.
+
 P-540 a P-559 e PEND-540 a PEND-559 estão reservados para esta spec; o controle os registra.
 
 | Proposta | Texto |
