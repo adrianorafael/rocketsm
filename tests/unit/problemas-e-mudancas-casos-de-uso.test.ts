@@ -415,6 +415,7 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
     const chg = { contexto_de_acao: ok(chgAcao({ gestor_de_mudancas: true, eh_responsavel: true })), contexto_de_mudanca: ok(chgJson()) };
     const prb = { contexto_de_acao: ok(acao({ estado: 'causa_identificada' })), contexto_de_problema: ok(prbJson()) };
     const reg = { tarefaId: '7', versao: '3' };
+    let pontas = 0;
     const casos: [(a: null, f: FormData) => Promise<{ ok: boolean }>, Record<string, string>, Respostas][] = [
       [m.acoesPrb.registrarProblema, { titulo: 'Lentidão no ERP', impacto: 'medio', urgencia: 'alta', grupoId: '1' }, {}],
       [m.acoesPrb.registrarAnalise, { ...reg, causaRaiz: 'x'.repeat(30) }, prb],
@@ -436,6 +437,12 @@ describe('Server Actions (CT-P18; RF-P27)', () => {
       [m.acoesChg.salvarModeloMudanca, { nome: 'Certificado', planoImplementacao: 'a', planoTeste: 'b', planoReversao: 'c', tempoReversaoMinutos: '30', janelaMaximaMinutos: '120' }, {}],
       [m.acoesChg.definirSituacaoModelo, { id: '3', situacao: 'ativo' }, {}],
       [m.acoesChg.registrarMudancaCompleta, { variante: 'normal', titulo: 'Trocar certificado', grupoId: '1' }, {}],
+      [m.acoesChg.vincularNaMudanca, { tarefaId: '7', numeroDoVinculo: 'INC0000009', tipo: 'relacionado' }, {
+        ...chg,
+        // O vínculo lê o contexto das duas pontas: a CHG e, depois, o incidente.
+        get contexto_de_acao() { pontas += 1; return ok(chgAcao({ id: pontas % 2 === 1 ? 7 : 9, tipo: pontas % 2 === 1 ? 'mudanca' : 'incidente', gestor_de_mudancas: true })); },
+        ler_registro_do_atendimento: ok({ pode_ler_interno: false, id: 9, numero: 'INC0000009', tipo: 'incidente', titulo: 'Falha', estado: 'novo', eh_solicitante: false }),
+      }],
     ];
     for (const [acaoDoServidor, campos, respostas] of casos) {
       como(['agente', 'coordenador', 'gestor_de_mudancas'], respostas);
