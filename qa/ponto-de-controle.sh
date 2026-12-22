@@ -8,8 +8,9 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 # Aqui roda sempre tudo: os recortes do ambiente não valem.
-unset E2E_SEM_BUILD E2E_SO_ADMINISTRACAO E2E_SO_ATENDIMENTO E2E_SO_CONHECIMENTO E2E_SO_PORTAL_0025 E2E_SO_APROVACOES
-unset PROVAS PROVAS_DESDE
+# Por prefixo, para a área nova não encolher o e2e "completo" sem aviso.
+for v in E2E_SEM_BUILD $(compgen -v E2E_SO_); do unset "$v"; done
+unset PROVAS PROVAS_DESDE SO_LISTAR
 # A máquina é só deste comando: quatro processos, se houver quatro núcleos.
 export PARALELO="${PARALELO:-$(( $(nproc) < 4 ? $(nproc) : 4 ))}"
 

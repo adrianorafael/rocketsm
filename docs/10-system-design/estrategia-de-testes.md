@@ -301,7 +301,7 @@ Aprovado pelo Product Owner depois da 0.25.0: a regressão do banco já passava 
 
 **Cobertura por camada** (`vitest.config.ts`, `npm run test:cobertura`): 100% em `lib/dominio/**` e em `lib/seguranca/**`, `lib/sessao.ts`, `lib/cifragem.ts`, `lib/env.ts` e `lib/rotas.ts`; no resto de `lib/`, `app/`, `components/`, `scripts/` e `proxy.ts`, o piso é o valor medido na adoção, arredondado para baixo (58% de linhas, 47% de ramos, 56% de funções, 57% de instruções), e o piso do conjunto pega pasta nova. A interface segue coberta pelo e2e. Estes pisos substituem, na prática de hoje, as metas de linha de SD-194, que ficam como mínimo do release.
 
-## 17. Itens a verificar
+## 18. Itens a verificar
 
 | Item | Onde conferir |
 | --- | --- |
