@@ -12,7 +12,7 @@
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 | **Depende de** | spec 0023 **implementada** (moldura do atendimento, `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). A 0023 não está neste ramo: onde esta spec cita a 0023, cita pelo nome, nunca por número de migração. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
-Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189, migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
+Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
 ---
 
@@ -211,11 +211,11 @@ Cada ataque da seção 2.1 vira verificação `AIN` que o reproduz pelo `update`
 
 **`public.editar_nota(p_nota_id bigint, p_privada boolean, p_corpo text, p_id_correlacao uuid)`** e **`excluir_nota(p_nota_id, p_privada, p_id_correlacao)`**, `security definer` (a sessão não tem `update`). Ordem: guarda; nota por id com `for no key update`; `autor_id = auth.uid()` (Prova 186), senão `P0002`; `pode_ver_tarefa`, e na privada `pode_escrever_interno` (Prova 188), senão `P0002`; `origem = 'app'`, sem `oculta_em` nem `excluida_em`; registro não terminal (`23514`); `criado_em > now() - interval '15 minutes'` (Prova 187), senão `23514`; corpo de 1 a 20.000 (`22023`). O formato não muda. Forma: `{ "id", "editada_em" }` ou `{ "id", "excluida_em" }`. A versão anterior vai para `versoes_notas_privadas` (gatilho existente) ou para a trilha (pública). O caso de uso repete a conferência de artigo interno citado (`referenciasDeArtigo` e `artigos_ilegiveis_no_registro`) na edição de nota pública, como em `lib/casos-de-uso/registros/notas.ts`; o teste prova que as marcas de formatação em volta do número não o escondem (paridade de `conhecimento-casos.json`). O portão de nota privada em saída (REV-031) é testado com texto formatado.
 
-**`public.ler_linha_do_tempo(p_tarefa_id bigint, p_filtro text, p_notas_das_tarefas boolean, p_antes jsonb, p_limite integer)`**, `stable`, `security invoker`; limite de 1 a 50; exige papel de atendimento e `pode_ler_interno(p_tarefa_id)`. Nota de ITASK só com `pode_ler_interno` DA TAREFA (prova a numerar, A2). Corpo de nota excluída ou oculta nunca sai (Prova 185). Forma: `{ "itens": [{ "id", "tipo", "em", "autor", "texto", "formato", "privada", "editada_em", "excluida_em", "tarefa_numero", "nota_id", "minha" }], "proximo" }`.
+**`public.ler_linha_do_tempo(p_tarefa_id bigint, p_filtro text, p_notas_das_tarefas boolean, p_antes jsonb, p_limite integer)`**, `stable`, `security invoker`; limite de 1 a 50; exige papel de atendimento e `pode_ler_interno(p_tarefa_id)`. Nota de ITASK só com `pode_ler_interno` DA TAREFA (Prova 282). Corpo de nota excluída ou oculta nunca sai (Prova 185). Forma: `{ "itens": [{ "id", "tipo", "em", "autor", "texto", "formato", "privada", "editada_em", "excluida_em", "tarefa_numero", "nota_id", "minha" }], "proximo" }`.
 
-**`public.ler_historico_do_registro(p_tarefa_id bigint, p_antes bigint, p_limite integer)`**, `stable`, `security definer` (a trilha só é lida por auditor e administrador pela RLS). Ordem: guarda; papel de atendimento; `privado.pode_ler_interno(p_tarefa_id)` (Prova 183), senão `P0002`; limite de 1 a 50. **Lista fechada** de tabelas (`tarefas`, `incidentes`, `vinculos_tarefas`, operação das notas) e de colunas (Prova 184); nunca `ip`, `canal`, `id_correlacao`, `ator_id` cru, `lote_demo_id` nem corpo de nota; `privado.mascarar_carga_auditoria` antes de responder (prova a numerar, A2). Forma: `{ "itens": [{ "em", "quem", "tipo_de_ator", "operacao", "mudancas": [{ "campo", "de", "para" }] }], "proximo" }`. É a maior superfície de ataque desta spec: as provas dela vêm primeiro.
+**`public.ler_historico_do_registro(p_tarefa_id bigint, p_antes bigint, p_limite integer)`**, `stable`, `security definer` (a trilha só é lida por auditor e administrador pela RLS). Ordem: guarda (MFA, Prova 281); papel de atendimento; `privado.pode_ler_interno(p_tarefa_id)` (Prova 183), senão `P0002`; limite de 1 a 50. **Lista fechada** de tabelas (`tarefas`, `incidentes`, `vinculos_tarefas`, operação das notas) e de colunas (Prova 184); nunca `ip`, `canal`, `id_correlacao`, `ator_id` cru, `lote_demo_id` nem corpo de nota; `privado.mascarar_carga_auditoria` antes de responder (Prova 280). Forma: `{ "itens": [{ "em", "quem", "tipo_de_ator", "operacao", "mudancas": [{ "campo", "de", "para" }] }], "proximo" }`. É a maior superfície de ataque desta spec: as provas dela vêm primeiro.
 
-**`public.ler_tarefa_de_incidente(p_numero text)`**, `stable`, `security invoker`: exige papel de atendimento, tipo `tarefa_incidente` e `pode_ler_interno` (prova a numerar, A2). Forma: `{ "id", "numero", "versao", "estado", "titulo", "descricao", "grupo", "responsavel", "pai": { "numero", "titulo", "estado" } | null }`, com `pai` nulo se a pessoa não o lê.
+**`public.ler_tarefa_de_incidente(p_numero text)`**, `stable`, `security invoker`: exige papel de atendimento, tipo `tarefa_incidente` e `pode_ler_interno` (Prova 283). Forma: `{ "id", "numero", "versao", "estado", "titulo", "descricao", "grupo", "responsavel", "pai": { "numero", "titulo", "estado" } | null }`, com `pai` nulo se a pessoa não o lê.
 
 **`public.formatos_das_notas_do_incidente(p_numero text)`**, `stable`, `security definer`: a mesma posse de `ler_incidente_do_solicitante` (spec 0025) e só os ids das notas públicas visíveis com `markdown_nota`. Se a leitura da 0025 não expuser o id da nota, vira uma versão nova dela inteira (seção 13, item 3).
 
@@ -247,8 +247,12 @@ Cada ataque da seção 2.1 vira verificação `AIN` que o reproduz pelo `update`
 | 187 | a janela de 15 minutos | A2 |
 | 188 | o `pode_ver_tarefa` em `editar_nota` e `excluir_nota` | A2 |
 | 189 | a política restritiva do `formato` | A2 |
+| 280 | a máscara da LGPD no Histórico | A2 |
+| 281 | o MFA no Histórico | A2 |
+| 282 | o `pode_ler_interno` da ITASK na linha do tempo do pai | A2 |
+| 283 | o `pode_ler_interno` em `ler_tarefa_de_incidente` | A2 |
 
-**Faltam quatro números para a A2**, a pedir ao orquestrador antes do G1 dela: a máscara da LGPD no Histórico, o MFA do Histórico, o `pode_ler_interno` da ITASK na linha do tempo do pai e o de `ler_tarefa_de_incidente`. As Provas 250 a 269 são das levas B e C.
+As Provas 280 a 283 completam a A2 (números dados pelo orquestrador). As Provas 250 a 269 são das levas B e C.
 
 ---
 
@@ -283,7 +287,7 @@ Todas sob `app/(atendimento)/`, guarda `sessaoDoAtendimento()` da 0023 antes de 
 | Ameaça | Controle | Prova |
 | --- | --- | --- |
 | Fechar ou desfazer o que não se deve pela Data API (brechas da seção 2) | Gatilhos valem para todo caminho; `vinculos_tarefas` segue sem grant de `delete` | 170 a 173 |
-| Histórico vazar IP, identificador, corpo de nota privada ou dado anonimizado | Lista de colunas, `pode_ler_interno`, máscara da LGPD | 183 a 185 |
+| Histórico vazar IP, identificador, corpo de nota privada ou dado anonimizado | Lista de colunas, `pode_ler_interno`, máscara da LGPD | 183 a 185, 280 a 283 |
 | Editar nota alheia, velha ou de registro que já não se lê (RN-364) | Autor, prazo, visibilidade, estado terminal | 186 a 188 |
 | Nota privada ao solicitante (RF-182) | Sem caminho novo de saída; portão REV-031 testado contra a marcação; menção em privada só no app | CT-IN12; menção com faixa nova (C) |
 | XSS por Markdown | Um só renderizador, escape completo, `urlSegura`; corpus hostil do CT da base reaproveitado em nota | CT-IN13 |
@@ -329,7 +333,7 @@ Toda RPC nova entra no teste de `anon`, de solicitante comum, de agente de outro
 | CT-IN13 | Perfil `nota` do renderizador: o que vira HTML, o que fica texto, corpus hostil, link `javascript:` | unit (100% de cobertura do módulo) | `tests/unit/` |
 | CT-IN14 | Nota antiga e de integração saem como texto; portal mostra formatada | unit e e2e | falso do portal |
 | CT-IN15 | Editar e excluir: autor, 15 minutos, origem, terminal, versões guardadas | banco e e2e | 186 a 188 |
-| CT-IN16 | Histórico: colunas, sem IP, sem corpo, mascarado, sensível, solicitante recusado | banco | 183, 184 |
+| CT-IN16 | Histórico: colunas, sem IP, sem corpo, mascarado, sensível, solicitante recusado | banco | 183, 184, 280, 281 |
 | CT-IN17 | ITASK: assumir, mover, concluir; só nota privada; pai libera a resolução | e2e | falso |
 | CT-IN18 | Registrar: prioridade e prazos da prévia iguais aos gravados; canal; transação com o vínculo | banco e e2e | AIN (B) |
 | CT-IN19 | Assumir: GET sem efeito (contar chamadas); tomada com confirmação e aviso | e2e e banco | faixa nova (B) |
