@@ -58,6 +58,11 @@ export type AprovacaoLida = ResumoDaAprovacao & {
 export type Delegacoes = { concedida: { pessoa: string; fimEm: string }[]; recebida: { pessoa: string; fimEm: string }[] };
 
 const RISCOS: Record<string, string> = { alto: 'Alto', medio: 'Médio', baixo: 'Baixo' };
+/**
+ * Rótulo do risco da mudança para a tela da aprovação.
+ * @param risco valor gravado (`alto`, `medio`, `baixo`) ou nulo fora de mudança.
+ * @returns o rótulo em português, o próprio valor se desconhecido, ou nulo.
+ */
 export function rotuloDoRisco(risco: string | null): string | null {
   return risco === null ? null : (RISCOS[risco] ?? risco);
 }
@@ -77,6 +82,12 @@ export function textoDoNivel(nivel: number, total: number | null): string {
   return total === null ? `Nível ${nivel}` : `Nível ${nivel} de ${total}`;
 }
 
+/**
+ * Diz se o prazo da aprovação já passou.
+ * @param prazoEm instante ISO do prazo, ou nulo sem prazo.
+ * @param agora instante de referência.
+ * @returns verdadeiro só quando há prazo e ele é anterior a `agora`.
+ */
 export function venceu(prazoEm: string | null, agora: Date): boolean {
   return prazoEm !== null && new Date(prazoEm).getTime() < agora.getTime();
 }

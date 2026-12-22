@@ -62,6 +62,13 @@ function resumo(a: z.infer<typeof Resumo>): ResumoDaAprovacao {
   };
 }
 
+/**
+ * Conta as aprovações da pessoa da sessão por `public.contar_minhas_aprovacoes`
+ * (pendentes, decididas e delegadas a ela), lida por esquema Zod estrito.
+ * @param cliente cliente do Supabase com a sessão da pessoa.
+ * @returns a contagem por aba.
+ * @throws FalhaDeDependencia quando a RPC falha ou a resposta foge do esquema.
+ */
 export async function contarAprovacoes(cliente: ClienteAprovacoes): Promise<Contagem> {
   return chamar(cliente, 'contar_minhas_aprovacoes', EsquemaContagem);
 }
@@ -104,6 +111,13 @@ export async function lerAprovacao(cliente: ClienteAprovacoes, numero: string): 
   };
 }
 
+/**
+ * Lê as delegações vigentes da pessoa da sessão por `public.ler_minha_delegacao`:
+ * a que ela concedeu e as que recebeu, com o nome e o fim de cada uma.
+ * @param cliente cliente do Supabase com a sessão da pessoa.
+ * @returns as delegações concedidas e recebidas.
+ * @throws FalhaDeDependencia quando a RPC falha ou a resposta foge do esquema.
+ */
 export async function lerDelegacoes(cliente: ClienteAprovacoes): Promise<Delegacoes> {
   const d = await chamar(cliente, 'ler_minha_delegacao', EsquemaDelegacoes);
   const um = (x: z.infer<typeof Vigente>) => ({ pessoa: x.pessoa, fimEm: x.fim_em });
