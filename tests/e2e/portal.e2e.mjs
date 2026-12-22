@@ -30,6 +30,7 @@
 //   E2E_SO_MUDANCAS=1 roda só as telas de mudança do atendimento (spec 0026, tests/e2e/mudancas.e2e.mjs).
 //   E2E_SO_CONHECIMENTO=1 roda só a base de conhecimento (spec 0029, tests/e2e/conhecimento.e2e.mjs).
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
+//   E2E_SO_PROBLEMAS=1 roda só os problemas e a configuração de mudanças (spec 0027, tests/e2e/problemas.e2e.mjs).
 //   E2E_SO_APROVACOES=1 roda só a central de aprovações (spec 0028, tests/e2e/aprovacoes.e2e.mjs).
 //   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
@@ -50,6 +51,7 @@ import { percorrerMudancas, sondaDasMudancas } from './mudancas.e2e.mjs';
 import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
+import { percorrerProblemas, sondaDosProblemas } from './problemas.e2e.mjs';
 import { escolherPortas, guardarPortasDoBuild } from './portas.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1118,6 +1120,13 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerBase(navegador, supabase, variante, auxiliares, i === 0);
     };
+    // Spec 0027: problemas e configuração de mudanças, em 1280 e 360, claro e escuro.
+    const problemas = async () => {
+      await sondaDosProblemas(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerProblemas(navegador, supabase, variante, auxiliares, i === 0);
+    };
     try {
       if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
@@ -1129,6 +1138,8 @@ async function principal() {
         await conhecimento();
       } else if (process.env.E2E_SO_PORTAL_0025) {
         await portal0025();
+      } else if (process.env.E2E_SO_PROBLEMAS) {
+        await problemas();
       } else if (process.env.E2E_SO_APROVACOES) {
         await aprovacoes();
       } else {
@@ -1158,6 +1169,7 @@ async function principal() {
         await atendimento();
         await mudancas();
         await conhecimento();
+        await problemas();
         // Por último: o bloqueio do código dura 15 minutos para o Marcos.
         await limitesDeEntrada(navegador);
       }

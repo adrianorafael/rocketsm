@@ -5,6 +5,7 @@
  * formulário da tela. Botão desabilitado fica visível com o motivo ligado
  * por `aria-describedby`, e o clique não envia nada.
  */
+import Link from 'next/link';
 import { createContext, useContext, useState, type FormEvent, type ReactNode } from 'react';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
 import {
@@ -16,6 +17,7 @@ import { ContextoDoEditor } from '@/components/atendimento/contexto-do-editor';
 import type { DestinoDaNota } from '@/lib/dominio/atendimento/editor';
 import { MENSAGENS_DE_MUDANCA as M } from '@/lib/dominio/mudancas/mensagens';
 import { instanteDeBrasilia, JUSTIFICATIVA_DA_TELA, ROTULOS_DO_RESULTADO, ROTULOS_DO_RISCO, type AcaoDaMudanca, type IdDaAcao, type JustificativasPedidas } from '@/lib/dominio/mudancas/tela';
+import { rota } from '@/lib/rotas';
 import { Botao } from '@/components/ui/botao';
 import { Dialogo } from '@/components/ui/dialogo';
 import { CampoDeEscolha, CampoDeTexto, CampoLongo } from './campos';
@@ -291,7 +293,12 @@ function DialogoDeResultado({ fechar }: { fechar: () => void }) {
       <CampoDeTexto id="d-fim-real" tipo="datetime-local" rotulo="Fim real" ajuda="Horário de Brasília." valor={fim} aoMudar={setFim} erro={envio.recusa?.campos.fimReal} />
       <CampoLongo id="d-licoes" rotulo="Observações" valor={licoes} aoMudar={setLicoes} erro={envio.recusa?.campos.licoes}
         ajuda={revertida ? 'Descreva o que levou à reversão (30 caracteres ou mais).' : resultado === 'sucesso' ? 'Opcional.' : 'Descreva o que aconteceu e o que aprendemos (30 caracteres ou mais).'} />
-      {revertida ? <p className="t-corpo-m">Registre um problema para investigar a causa. A tela de registrar problema chega numa próxima versão.</p> : null}
+      {revertida ? (
+        <p className="t-corpo-m">
+          <Link className="atd-link" href={`${rota('problemas.registrar')}?mudanca=${dados.numero}`} target="_blank">Registrar problema</Link>
+          {' para investigar a causa. Abre em outra aba, e esta revisão continua aqui.'}
+        </p>
+      ) : null}
     </Formulario>
   );
 }

@@ -22,6 +22,17 @@ const PADRAO = traducoesPadrao({
   regraViolada: M.regraViolada, entradaInvalida: M.entradaInvalida,
 });
 const MODELO: Traducoes = { P0002: { codigo: 'nao_encontrado', mensagem: M.modeloNaoEncontrado } };
+/** As recusas próprias da configuração (spec 0027, RF-PB23 e RF-PB25). */
+const MODELO_DA_CONFIGURACAO: Traducoes = {
+  ...MODELO,
+  '40001': { codigo: 'conflito_de_versao', mensagem: M.modeloAlterado },
+};
+const CONGELAMENTO_DA_TELA: Traducoes = {
+  P0002: { codigo: 'nao_encontrado', mensagem: M.congelamentoNaoEncontrado },
+  '40001': { codigo: 'conflito_de_versao', mensagem: M.congelamentoAlterado },
+  '23514': { codigo: 'regra_violada', mensagem: M.congelamentoEncerrado },
+  '22023': { codigo: 'entrada_invalida', mensagem: M.congelamentoPeriodo },
+};
 
 const Risco = z.enum(RISCOS);
 const Data = z.string().transform((s) => new Date(s));
@@ -406,4 +417,62 @@ export async function registrarCompleta(
   return comoGravacao(await chamarRpc(cliente, 'registrar_mudanca_completa', {
     p_dados: dados, p_enviar: enviar, p_id_correlacao: idCorrelacao,
   }, PADRAO, COMPLETA));
+}
+
+// ---------------------------------------------------------------------
+// Configuração de mudanças (spec 0027, RF-PB22 a RF-PB26, RF-PB32)
+// ---------------------------------------------------------------------
+
+const Nomeado = z.strictObject({ id: z.number().int(), nome: z.string() });
+const ModeloDaConfiguracao = z.strictObject({
+  id: z.number().int(), nome: z.string(), descricao: z.string().nullable(), servico_id: z.number().int().nullable(), servico: z.string().nullable(),
+  grupo_id: z.number().int().nullable(), grupo: z.string().nullable(), plano_implementacao: z.string(), plano_teste: z.string(),
+  plano_reversao: z.string(), tempo_reversao_minutos: z.number().int(), janela_maxima_minutos: z.number().int(), situacao: z.string(),
+  justificativa_situacao: z.string().nullable(), ativado_por: z.string().nullable(), ativado_em: z.string().nullable(),
+  // Texto com microssegundos: volta igual na gravação (nunca como Date).
+  atualizado_em: z.string(), usos: z.number().int(),
+  tarefas: z.array(z.strictObject({ ordem: z.number().int(), titulo: z.string(), fase: z.string(), grupo_id: z.number().int() })),
+});
+export type ModeloDaConfiguracao = z.infer<typeof ModeloDaConfiguracao>;
+const CongelamentoDaConfiguracao = z.strictObject({
+  id: z.number().int(), nome: z.string(), inicio: z.string(), fim: z.string(), todos_servicos: z.boolean(), motivo: z.string(),
+  versao: z.number().int(), criado_por: z.string().nullable(), servicos: z.array(Nomeado),
+});
+export type CongelamentoDaConfiguracao = z.infer<typeof CongelamentoDaConfiguracao>;
+const Configuracao = z.strictObject({
+  pode_editar_modelos: z.boolean(), pode_gerir_congelamentos: z.boolean(), modelos: z.array(ModeloDaConfiguracao),
+  congelamentos: z.array(CongelamentoDaConfiguracao), servicos: z.array(Nomeado), grupos: z.array(Nomeado),
+});
+export type ConfiguracaoDeMudancas = z.infer<typeof Configuracao>;
+
+/** Modelos e congelamentos da TELA-129 (`public.ler_configuracao_de_mudancas`). */
+export async function lerConfiguracao(cliente: ClienteMudancas): Promise<Resultado<ConfiguracaoDeMudancas>> {
+  const r = await chamarRpc(cliente, 'ler_configuracao_de_mudancas', {}, PADRAO);
+  return r.ok ? sucesso(formato(Configuracao, r.valor)) : r;
+}
+
+export type ModeloConferido = {
+  id: number | null; atualizadoEm: string | null; dados: Record<string, unknown>; tarefas: unknown[] | null; situacao: string | null;
+  justificativa: string | null;
+};
+
+/** Grava o modelo conferindo `atualizado_em` (`public.salvar_modelo_conferido`). */
+export async function salvarModeloConferido(cliente: ClienteMudancas, m: ModeloConferido): Promise<Resultado<Gravacao>> {
+  return comoGravacao(await chamarRpc(cliente, 'salvar_modelo_conferido', {
+    p_id: m.id, p_atualizado_em: m.atualizadoEm, p_dados: m.dados, p_tarefas: m.tarefas, p_situacao: m.situacao,
+    p_justificativa: m.justificativa,
+  }, PADRAO, MODELO_DA_CONFIGURACAO));
+}
+
+/** Altera o congelamento conferindo a versão (`public.alterar_congelamento`). */
+export async function alterarCongelamento(cliente: ClienteMudancas, id: number, versao: number, c: Congelamento): Promise<Resultado<Gravacao>> {
+  return comoGravacao(await chamarRpc(cliente, 'alterar_congelamento', {
+    p_id: id, p_versao: versao, p_nome: c.nome, p_inicio: c.inicio.toISOString(), p_fim: c.fim.toISOString(), p_servicos: c.servicos,
+    p_motivo: c.motivo,
+  }, PADRAO, CONGELAMENTO_DA_TELA));
+}
+
+/** Remove o congelamento conferindo a versão (`public.remover_congelamento`). */
+export async function removerCongelamento(cliente: ClienteMudancas, id: number, versao: number): Promise<Resultado<Gravacao>> {
+  return comoGravacao(await chamarRpc(cliente, 'remover_congelamento', { p_id: id, p_versao: versao }, PADRAO, CONGELAMENTO_DA_TELA));
 }

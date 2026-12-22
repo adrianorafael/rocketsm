@@ -4,7 +4,8 @@
  * gatilho `privado.conferir_vinculo` (migração 20261205150000).
  *
  * Sentido: `origem` faz o vínculo com `destino`.
- *   causado_por  INC é causado por CHG ou por PRB (o vínculo INC para PRB do
+ *   causado_por  INC é causado por CHG ou por PRB, e PRB por CHG (spec 0027;
+ *                o vínculo INC para PRB do
  *                glossário; `incidentes.problema_id` de RN-020 não existe).
  *                Um INC aponta no máximo um PRB (RN-021); CHG fora do limite.
  *                O banco repete em `privado.conferir_problema_unico`
@@ -48,7 +49,9 @@ export function validarVinculo(tipo: TipoDeVinculo, origem: PontaDoVinculo, dest
   if (origem.loteDemoId !== destino.loteDemoId) return recusa(M.demonstracaoComReal);
   switch (tipo) {
     case 'causado_por':
-      if (origem.tipo !== 'incidente' || (destino.tipo !== 'mudanca' && destino.tipo !== 'problema')) return recusa(M.causadoPor);
+      // INC causado por CHG ou PRB; PRB causado por CHG (spec 0027, RF-PB21).
+      if (!(origem.tipo === 'incidente' && (destino.tipo === 'mudanca' || destino.tipo === 'problema')) &&
+          !(origem.tipo === 'problema' && destino.tipo === 'mudanca')) return recusa(M.causadoPor);
       if (destino.tipo === 'problema' && origem.temProblemaCausador) return recusa(M.umProblemaPorIncidente);
       if (destino.tipo === 'mudanca' && !CHG_QUE_CAUSA.includes(destino.estado)) return recusa(M.mudancaNaoCausa);
       return sucesso(true);

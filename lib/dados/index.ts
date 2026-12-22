@@ -15,6 +15,7 @@ import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
 import * as referenciasDeMudanca from './referencias-de-mudanca';
+import * as referenciasDeProblema from './referencias-de-problema';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as saida from './saida';
@@ -179,6 +180,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     // Spec 0009: problemas, só RPCs, como a pessoa da sessão (avanços genéricos em `registros`).
     problemas: {
       lerContexto: (tarefaId: number) => problemas.lerContexto(cliente, tarefaId),
+      lerDoAtendimento: (numero: string) => problemas.lerDoAtendimento(cliente, numero),
+      preparar: (numeros: readonly string[]) => problemas.preparar(cliente, numeros),
+      lerReferencias: (usuarioId: string) => referenciasDeProblema.lerReferenciasDeProblema(cliente, usuarioId),
       registrarProblema: (p: problemas.NovoProblema, idCorrelacao: string) => problemas.registrarProblema(cliente, p, idCorrelacao),
       registrarAnalise: (a: problemas.Analise, idCorrelacao: string) => problemas.registrarAnalise(cliente, a, idCorrelacao),
       vincularErroConhecido: (tarefaId: number, versao: number, artigoId: number, idCorrelacao: string) =>
@@ -214,6 +218,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       definirSituacaoModelo: (id: number, situacao: string, justificativa: string | null) =>
         mudancas.definirSituacaoModelo(cliente, id, situacao, justificativa),
       conflitos: (tarefaId: number) => mudancas.conflitos(cliente, tarefaId),
+      lerConfiguracao: () => mudancas.lerConfiguracao(cliente),
+      salvarModeloConferido: (m: mudancas.ModeloConferido) => mudancas.salvarModeloConferido(cliente, m),
+      alterarCongelamento: (id: number, versao: number, c: mudancas.Congelamento) => mudancas.alterarCongelamento(cliente, id, versao, c),
+      removerCongelamento: (id: number, versao: number) => mudancas.removerCongelamento(cliente, id, versao),
       calendario: (de: Date, ate: Date) => mudancas.calendario(cliente, de, ate),
       // Spec 0026: as leituras e o registro completo das telas do atendimento.
       lerDoAtendimento: (tarefaId: number) => mudancas.lerDoAtendimento(cliente, tarefaId),

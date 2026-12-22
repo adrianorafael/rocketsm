@@ -61,8 +61,10 @@ function Pe({ nomePessoa }: { nomePessoa: string }) {
  * "Filas" e a contagem; a contagem, em `Suspense`, não faz a moldura esperar
  * a leitura.
  */
-export function itensDoConsole({ atendimento, portal, administrador, contagemDoGrupo }: {
+export function itensDoConsole({ atendimento, portal, administrador, contagemDoGrupo, configuracaoDeMudancas = false }: {
   atendimento: boolean; portal: string | null; administrador: boolean; contagemDoGrupo?: ReactNode;
+  /** Gestor de mudanças e administrador (spec 0027). */
+  configuracaoDeMudancas?: boolean;
 }): ItemDaMoldura[] {
   return [
     ...(atendimento
@@ -71,6 +73,9 @@ export function itensDoConsole({ atendimento, portal, administrador, contagemDoG
         { href: rota('filas'), rotulo: 'Filas', icone: 'ticket' as const, contagem: <Suspense fallback={null}>{contagemDoGrupo}</Suspense> },
         { href: rota('mudancas.calendario'), rotulo: 'Mudanças', icone: 'clock' as const },
       ]
+      : []),
+    ...(configuracaoDeMudancas
+      ? [{ href: rota('mudancas.configuracao'), rotulo: 'Configuração de mudanças', icone: 'settings' as const }]
       : []),
     { href: rota('conhecimento'), rotulo: 'Conhecimento', icone: 'book-open' },
     ...(portal ? [{ href: rota('portal', { portal }), rotulo: 'Portal', icone: 'folder-open' as const }] : []),
@@ -120,13 +125,13 @@ export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, busca
   );
 }
 
-export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contagemDoGrupo, children }: {
-  nomePessoa: string; portal: string | null; administrador: boolean; contagemDoGrupo: ReactNode; children: ReactNode;
+export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contagemDoGrupo, configuracaoDeMudancas, children }: {
+  nomePessoa: string; portal: string | null; administrador: boolean; contagemDoGrupo: ReactNode; configuracaoDeMudancas: boolean; children: ReactNode;
 }) {
   return (
     <MolduraDoConsole
       nomePessoa={nomePessoa} area="atendimento" titulo="Atendimento" marca={rota('atendimento')}
-      itens={itensDoConsole({ atendimento: true, portal, administrador, contagemDoGrupo })}
+      itens={itensDoConsole({ atendimento: true, portal, administrador, contagemDoGrupo, configuracaoDeMudancas })}
       busca={{ atendimento: true, administrador }}
     >
       {children}

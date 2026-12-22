@@ -376,3 +376,23 @@ export const EsquemaConferirJanela = z
   })
   .superRefine((e, ctx) => janelaValida(e.inicio, e.fim, ctx));
 export type EntradaConferirJanela = z.infer<typeof EsquemaConferirJanela>;
+
+// ---------------------------------------------------------------------
+// Spec 0027: a tela de configuração de mudanças
+// ---------------------------------------------------------------------
+
+/** O modelo com a conferência de quem gravou depois (RF-PB25); `atualizadoEm` volta como veio. */
+export const EsquemaSalvarModeloConferido = EsquemaSalvarModelo.extend({
+  atualizadoEm: opcional(z.string().max(50)),
+  situacao: opcional(z.enum(['ativo', 'suspenso', 'inativo'], { error: M.situacao })),
+  justificativa: opcional(Texto(T.justificativaRiscoMaxima, M.justificativaRisco)),
+});
+export type EntradaSalvarModeloConferido = z.infer<typeof EsquemaSalvarModeloConferido>;
+
+const Congelamento = { id: Id(MM.congelamentoNaoEncontrado), versao: Versao };
+
+export const EsquemaAlterarCongelamento = z.intersection(EsquemaCriarCongelamento, z.object(Congelamento));
+export type EntradaAlterarCongelamento = z.infer<typeof EsquemaAlterarCongelamento>;
+
+export const EsquemaRemoverCongelamento = z.object(Congelamento);
+export type EntradaRemoverCongelamento = z.infer<typeof EsquemaRemoverCongelamento>;

@@ -22,7 +22,7 @@ import { useContextoDoEditor } from './contexto-do-editor';
 
 export function EditorDeNota({ solicitante, emCopia, somentePrivada = false }: {
   solicitante: string | null; emCopia: number;
-  /** Tarefa: só nota privada, sem as abas (RN-368). */
+  /** Tarefa (RN-368) e problema (spec 0027): só nota privada, sem as abas. */
   somentePrivada?: boolean;
 }) {
   const { dados, destino: destinoEscolhido, escolherDestino, rascunhos, escrever, avisar } = useContextoDoEditor();

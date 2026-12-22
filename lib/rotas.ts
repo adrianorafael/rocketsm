@@ -55,6 +55,8 @@ export const ROTAS = {
   requisicao: '/requisicoes/[numero]',
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',
+  'problemas.registrar': '/problemas/registrar-problema',
+  'mudancas.configuracao': '/mudancas/configuracao',
   mudanca: '/mudancas/[numero]',
   // Telas de mudança (spec 0026, TELA-117 e TELA-110). O detalhe é a `mudanca` acima.
   'mudancas.registrar': '/mudancas/registrar-mudanca',

@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { MolduraDoAtendimento } from '@/components/atendimento/moldura';
 import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
+import { leAConfiguracao } from '@/lib/dominio/mudancas/papeis';
 import { ContagemDoGrupo } from './_contagem';
 import { sessaoDoAtendimento } from './_sessao';
 
@@ -22,6 +23,7 @@ export default async function LayoutDoAtendimento({ children }: { children: Reac
       portal={portal}
       administrador={sessao.autorizacao.papeis.includes('administrador')}
       contagemDoGrupo={<ContagemDoGrupo />}
+      configuracaoDeMudancas={leAConfiguracao(sessao.autorizacao.papeis)}
     >
       {children}
     </MolduraDoAtendimento>

@@ -10,7 +10,7 @@ export default async function LayoutDasAprovacoes({ children }: { children: Reac
   const { moldura, console: doConsole } = await sessaoDasAprovacoes();
   if (doConsole) {
     return (
-      <MolduraDoAtendimento nomePessoa={doConsole.nomePessoa} portal={doConsole.portal} administrador={doConsole.administrador} contagemDoGrupo={<ContagemDoGrupo />}>
+      <MolduraDoAtendimento nomePessoa={doConsole.nomePessoa} portal={doConsole.portal} administrador={doConsole.administrador} configuracaoDeMudancas={doConsole.configuracaoDeMudancas} contagemDoGrupo={<ContagemDoGrupo />}>
         {children}
       </MolduraDoAtendimento>
     );

@@ -22,6 +22,7 @@ import {
 import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
+import { DialogoDeCriarProblema } from '@/components/problemas/criar-do-incidente';
 import { ContextoDoEditor } from './contexto-do-editor';
 import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
@@ -48,6 +49,8 @@ export type DadosDasAcoes = {
   /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
   termo?: 'incidente' | 'item' | 'tarefa';
   podeCancelar: boolean;
+  /** "Criar problema" no menu (spec 0027, RF-PB09). */
+  podeCriarProblema?: boolean;
   aceitaTarefa: boolean;
   referencias: ReferenciasDoIncidente;
   /** Para onde a página volta quando o registro sai do alcance (divergência 13). */
@@ -56,7 +59,7 @@ export type DadosDasAcoes = {
   aqui: string;
 };
 
-type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | null;
+type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | 'problema' | null;
 type Destino = 'privada' | 'publica';
 
 type ValorDoContexto = {
@@ -120,6 +123,9 @@ export function ProvedorDoIncidente({ dados, destinoInicial = 'privada', childre
       <DialogoDeReabrir aberto={dialogo === 'reabrir'} aoFechar={fechar} />
       <DialogoDeAtribuir aberto={dialogo === 'atribuir'} aoFechar={fechar} />
       <DialogoDeNovaTarefa aberto={dialogo === 'nova_tarefa'} aoFechar={fechar} />
+      <DialogoDeCriarProblema
+        numero={dados.numero} aberto={dialogo === 'problema'} aoFechar={fechar} servicos={dados.referencias.servicos} grupos={dados.referencias.grupos}
+      />
       <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
       <DialogoDeConclusao aberto={dialogo === 'concluir'} para="concluida" aoFechar={fechar} />
@@ -230,10 +236,13 @@ export function AcoesDoCabecalho() {
           ))}
         </MenuSimples>
       ) : null}
-      {dados.podeCancelar || (!dados.tarefaDeIncidente && estaAberto(dados.estado)) ? (
+      {dados.podeCancelar || dados.podeCriarProblema || (!dados.tarefaDeIncidente && estaAberto(dados.estado)) ? (
         <MenuSimples rotulo="Mais ações" icone="ellipsis">
           {(fechar) => (
             <>
+              {dados.podeCriarProblema ? (
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('problema'); }}>Criar problema</button>
+              ) : null}
               {!dados.tarefaDeIncidente && estaAberto(dados.estado) ? (
                 <button type="button" role="menuitem" onClick={() => { fechar(); abrir('duplicado'); }}>Marcar como duplicado</button>
               ) : null}

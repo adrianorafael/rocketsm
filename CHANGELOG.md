@@ -10,6 +10,21 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Spec 0027 (problemas no atendimento e configuração de mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0027.md`).
+
+- **Telas de problema**: **Registrar problema** (`/problemas/registrar-problema`, também a partir de incidentes e de uma mudança) e o **detalhe do problema** (`/problemas/PRB...`: Detalhes, Atividade, Tarefas, Vínculos e SLA, com a análise de causa, o erro conhecido e as decisões do coordenador). O menu do incidente ganhou "Criar problema", e a revisão de uma mudança revertida oferece "Registrar problema".
+- **Configuração de mudanças** (`/mudancas/configuracao`): modelos padrão (criar e editar, do gestor) e congelamentos (criar, alterar e remover, do gestor e do administrador), com conferência de quem gravou antes.
+
+### Segurança
+
+- Só o coordenador do grupo decide o problema (também na Data API), a transferência de grupo exige coordenar o antigo ou ser administrador, incidentes que a pessoa não vê saem do contexto e da resolução, texto de incidente restrito não é copiado para o problema, o erro conhecido de problema sensível é recusado, e modelos e congelamentos ganharam trilha e a recusa do perfil de demonstração.
+- Verificação: ensaio com 3168 de 3168, os testes unitários, as provas 190 a 209 e 270 a 279 e o e2e de problemas, atendimento, mudanças, conhecimento e aprovações; nada foi conferido num projeto real.
+- Migrações `20261230100000` a `20261230100600`: aditivas (funções e gatilhos novos, cópias inteiras com as mesmas assinaturas e uma coluna `versao` em `congelamentos`). Os `delete` delas são dentro de funções (remover congelamento, repor as tarefas do modelo), sem mudança de dados na migração. O código anterior roda sobre elas.
+
 ## [0.30.1] - 2026-12-22
 
 ### Corrigido (revisão de segurança, `docs/09-seguranca/revisao-0.29.0.md`)

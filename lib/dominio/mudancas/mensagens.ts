@@ -56,4 +56,10 @@ export const MENSAGENS_DE_MUDANCA = {
   entradaInvalida: 'Confira os campos destacados.',
   semAprovadores: 'Um nível da aprovação ficou sem aprovador. Confira o dono do serviço e o grupo do CAB.',
   modeloNaoEncontrado: 'Modelo de mudança não encontrado.',
+  // Spec 0027: a tela de configuração de mudanças.
+  modeloAlterado: 'O modelo foi alterado por outra pessoa. Atualize a página e tente de novo.',
+  congelamentoNaoEncontrado: 'Congelamento não encontrado. Ele pode ter sido removido.',
+  congelamentoAlterado: 'O congelamento foi alterado por outra pessoa. Atualize a página e tente de novo.',
+  congelamentoEncerrado: 'Congelamento encerrado não muda nem se remove.',
+  congelamentoPeriodo: 'Confira o período: o fim precisa ser depois do início e estar no futuro.',
 } as const;

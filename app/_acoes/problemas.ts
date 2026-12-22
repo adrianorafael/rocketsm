@@ -14,14 +14,25 @@ import {
   avancarProblema as casoAvancar, fecharProblema as casoFechar, registrarAnalise as casoAnalise,
   registrarProblema as casoRegistrar, resolverProblema as casoResolver, vincularErroConhecido as casoErroConhecido,
 } from '@/lib/casos-de-uso/problemas/problema';
+import {
+  completarErroConhecido as casoCompletar, type ProblemaRegistrado, publicarErroConhecido as casoPublicar,
+  registrarProblemaDaTela as casoRegistrarDaTela, vincularNoProblema as casoVincular,
+} from '@/lib/casos-de-uso/problemas/telas';
+import type { PreparacaoDeProblema } from '@/lib/dados/problemas';
+import { numeroCanonico } from '@/lib/dominio/atendimento/numero';
+import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import type { ResolucaoGravada } from '@/lib/dados/problemas';
 import type { Gravacao } from '@/lib/dados/registros';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import {
   EsquemaAnaliseProblema, EsquemaAvancarProblema, EsquemaFecharProblema, EsquemaRegistrarProblema, EsquemaResolverProblema,
-  EsquemaVincularErroConhecido,
+  EsquemaVincularErroConhecido, EsquemaCompletarErroConhecido, EsquemaPublicarErroConhecido, EsquemaRegistrarProblemaDaTela,
+  EsquemaVincularNoProblema, LIMITES_DE_PROBLEMA,
 } from '@/lib/dominio/problemas/entradas';
-import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
+import {
+  ESTADO_DE_FALHA, estadoDoResultado, type EstadoDaAcaoDeRegistro,
+} from '@/lib/dominio/registros/estado-da-acao';
 import { exigirPapel } from '@/lib/sessao';
 import { executarAcao } from './executar';
 
@@ -60,4 +71,51 @@ export async function resolverProblema(
 /** Fechar o PRB resolvido (RN-217). */
 export async function fecharProblema(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
   return executarAcao(await exigirPapel(ATENDENTES), EsquemaFecharProblema, formulario, casoFechar, 'problemas.fechamento_falhou');
+}
+
+// ---------------------------------------------------------------------
+// Spec 0027: as telas do atendimento
+// ---------------------------------------------------------------------
+
+/** A TELA-116: registra e, com `mudanca`, liga a causadora (RF-PB08, RF-PB08b). */
+export async function registrarProblemaNaTela(
+  _anterior: EstadoDaAcaoDeRegistro<ProblemaRegistrado> | null, formulario: FormData,
+): Promise<EstadoDaAcaoDeRegistro<ProblemaRegistrado>> {
+  return executarAcao(
+    await exigirPapel(ATENDENTES), EsquemaRegistrarProblemaDaTela, formulario, casoRegistrarDaTela, 'problemas.registrar_falhou',
+  );
+}
+
+/** A prévia dos incidentes pelos números (RF-PB05); só leitura. */
+export async function prepararProblema(numeros: readonly string[]): Promise<EstadoDaAcaoDeRegistro<PreparacaoDeProblema>> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const lista = Array.isArray(numeros)
+    ? numeros.map((n) => numeroCanonico(String(n))).filter((n): n is string => n !== null).slice(0, LIMITES_DE_PROBLEMA.incidentesMaximo)
+    : [];
+  try {
+    return estadoDoResultado(await sessao.dados.problemas.preparar(lista));
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('problemas.preparar_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return ESTADO_DE_FALHA;
+  }
+}
+
+/** Vincular incidente, causadora ou mudança que resolve pelo número (RF-PB15). */
+export async function vincularNoProblema(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(await exigirPapel(ATENDENTES), EsquemaVincularNoProblema, formulario, casoVincular, 'problemas.vinculo_falhou');
+}
+
+/** Completar o rascunho do erro conhecido (RF-PB20). */
+export async function completarErroConhecido(
+  _anterior: EstadoDaAcaoDeRegistro<Gravacao & { corpoMantido: boolean }> | null, formulario: FormData,
+): Promise<EstadoDaAcaoDeRegistro<Gravacao & { corpoMantido: boolean }>> {
+  return executarAcao(
+    await exigirPapel(ATENDENTES), EsquemaCompletarErroConhecido, formulario, casoCompletar, 'problemas.artigo_falhou', false,
+  );
+}
+
+/** Publicar o artigo e registrar o erro conhecido (RF-PB20). */
+export async function publicarErroConhecido(_anterior: Estado | null, formulario: FormData): Promise<Estado> {
+  return executarAcao(await exigirPapel(ATENDENTES), EsquemaPublicarErroConhecido, formulario, casoPublicar, 'problemas.publicacao_falhou');
 }

@@ -64,7 +64,7 @@ export const MENSAGENS_DE_REGISTRO = {
 export const MENSAGENS_DE_VINCULO = {
   consigoMesmo: 'Um registro não se vincula a ele mesmo.',
   demonstracaoComReal: 'Registro de demonstração não se vincula a registro real.',
-  causadoPor: 'O vínculo Causado por liga um incidente a uma mudança ou a um problema.',
+  causadoPor: 'O vínculo Causado por liga um incidente a uma mudança ou a um problema, e um problema a uma mudança.',
   /** RN-021. */
   umProblemaPorIncidente: 'Este incidente já está vinculado a um problema. Desfaça o vínculo atual antes de vincular outro problema.',
   /** RN-020. */

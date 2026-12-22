@@ -145,6 +145,9 @@ export default async function Incidente({ params, searchParams }: Props) {
     principal: t.pode_assumir && t.responsavel_id === null && !t.terminal ? 'assumir' : resolver ? 'resolver' : null,
     podeCancelar: destinos.some((d) => d.para === 'cancelado' && d.habilitado),
     aceitaTarefa: t.pode_atender && aceitaTarefaFilha('incidente', t.estado),
+    // RF-PB09: aberto ou resolvido, atendido e sem problema ligado.
+    podeCriarProblema: t.pode_atender && !['fechado', 'cancelado'].includes(t.estado)
+      && !t.vinculos.some((v) => v.tipo === 'causado_por' && v.sentido === 'saida' && v.numero.startsWith('PRB')),
     referencias: referencias satisfies ReferenciasDoIncidente,
     fila: rota('filas.do-meu-grupo'),
     aqui: base,

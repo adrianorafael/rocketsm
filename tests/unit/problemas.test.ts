@@ -80,10 +80,14 @@ describe('entradas (CT-P05)', () => {
   });
   test('avançar só pelos estados da análise; resolver com texto de 20 a 5000', () => {
     expect(EsquemaAvancarProblema.safeParse({ tarefaId: '5', versao: '1', para: 'resolvido' }).success).toBe(false);
-    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', texto: 'curto' }).success).toBe(false);
-    expect(EsquemaResolverProblema.parse({ tarefaId: '5', versao: '1' }).incidentes).toBeUndefined();
-    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', solucao: 'curta' }).success).toBe(false);
-    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', justificativaSemMudanca: 'curta' }).success).toBe(false);
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', incidentes: '', texto: 'curto' }).success).toBe(false);
+    // CT-PB14: o campo é obrigatório; vazio é nenhum incidente, nunca "todos".
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1' }).success).toBe(false);
+    expect(EsquemaResolverProblema.parse({ tarefaId: '5', versao: '1', incidentes: '' }).incidentes).toEqual([]);
+    expect(EsquemaResolverProblema.parse({ tarefaId: '5', versao: '1', incidentes: '11, 12' }).incidentes).toEqual([11, 12]);
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', incidentes: Array.from({ length: 51 }, (_, i) => i + 1).join() }).success).toBe(false);
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', incidentes: '', solucao: 'curta' }).success).toBe(false);
+    expect(EsquemaResolverProblema.safeParse({ tarefaId: '5', versao: '1', incidentes: '', justificativaSemMudanca: 'curta' }).success).toBe(false);
     expect(EsquemaFecharProblema.safeParse({ tarefaId: '5', versao: '1', justificativa: 'curta' }).success).toBe(false);
     expect(EsquemaFecharProblema.parse({ tarefaId: '5', versao: '1', justificativa: '' }).justificativa).toBeNull();
   });

@@ -33,12 +33,24 @@ export const MENSAGENS_DE_ENTRADA_DE_PROBLEMA = {
   artigo: 'Escolha o artigo de erro conhecido.',
   estado: 'Escolha entre em análise, causa identificada e erro conhecido.',
   textoDosIncidentes: `O texto para os incidentes tem de ${T.textoDosIncidentesMinimo} a ${T.textoDosIncidentesMaximo} caracteres.`,
+  numero: 'Número de problema inválido.',
+  numeroDoVinculo: 'Informe o número do registro.',
+  categoria: 'Escolha a categoria de conhecimento.',
 } as const;
 const M = MENSAGENS_DE_ENTRADA_DE_PROBLEMA;
 
+const separados = (v: unknown) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter((x) => x !== '') : v);
 const ListaDeIncidentes = z.preprocess(
-  (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter((x) => x !== '') : v),
+  separados,
   z.array(Id(M.incidentes), { error: M.incidentes }).min(1, M.incidentes).max(T.incidentesMaximo, M.incidentes),
+);
+/**
+ * A escolha da resolução (spec 0027, RF-PB18): o campo vem SEMPRE; vazio é
+ * nenhum incidente, nunca "todos".
+ */
+const EscolhaDeIncidentes = z.preprocess(
+  separados,
+  z.array(Id(M.incidentes), { error: M.incidentes }).max(T.incidentesMaximo, M.incidentes),
 );
 /** Ausente vira null (mantém); vazio fica vazio (limpa). */
 const daAnalise = <S extends z.ZodType>(esquema: S) => z.preprocess((v) => (v === undefined ? null : v), esquema.nullable());
@@ -87,8 +99,7 @@ export const EsquemaResolverProblema = z.object({
   // Preenchidas, com o mínimo da guarda (RN-213), para a mensagem certa sair aqui e não do banco.
   solucao: opcional(Texto(T.analiseMaxima, M.solucao).min(30, M.solucao)),
   justificativaSemMudanca: opcional(Texto(T.justificativaMaxima, M.justificativaCurta).min(10, M.justificativaCurta)),
-  // Ausente: todos os vinculados (RN-215).
-  incidentes: ListaDeIncidentes.optional(),
+  incidentes: EscolhaDeIncidentes,
   texto: opcional(Texto(T.textoDosIncidentesMaximo, M.textoDosIncidentes).min(T.textoDosIncidentesMinimo, M.textoDosIncidentes)),
 });
 export type EntradaResolverProblema = z.infer<typeof EsquemaResolverProblema>;
@@ -98,3 +109,40 @@ export const EsquemaFecharProblema = z.object({
   justificativa: opcional(Texto(T.justificativaMaxima, M.justificativaCurta).min(10, M.justificativaCurta)),
 });
 export type EntradaFecharProblema = z.infer<typeof EsquemaFecharProblema>;
+
+// ---------------------------------------------------------------------
+// Spec 0027: as telas do atendimento
+// ---------------------------------------------------------------------
+
+const Numero = z.string({ error: M.numero }).trim().toUpperCase().regex(/^PRB[0-9]{7,}$/, M.numero);
+
+/** O registro com a mudança causadora pelo número (RF-PB08b); vazio não liga. */
+export const EsquemaRegistrarProblemaDaTela = z.intersection(
+  EsquemaRegistrarProblema,
+  z.object({ mudanca: opcional(z.string().trim().toUpperCase().max(20)) }),
+);
+export type EntradaRegistrarProblemaDaTela = z.infer<typeof EsquemaRegistrarProblemaDaTela>;
+
+/** Os três vínculos pelo número da aba Vínculos (RF-PB15). */
+export const PAPEIS_DO_VINCULO = ['incidente', 'causadora', 'resolve'] as const;
+export const EsquemaVincularNoProblema = z.object({
+  tarefaId: Id(R.id),
+  numeroDoVinculo: z.string({ error: M.numeroDoVinculo }).trim().toUpperCase().min(1, M.numeroDoVinculo).max(20, M.numeroDoVinculo),
+  papel: z.enum(PAPEIS_DO_VINCULO),
+});
+export type EntradaVincularNoProblema = z.infer<typeof EsquemaVincularNoProblema>;
+
+/** "Completar" o rascunho do erro conhecido (RF-PB20). */
+export const EsquemaCompletarErroConhecido = z.object({
+  numero: Numero,
+  artigoId: Id(M.artigo),
+  artigoVersao: Versao,
+  categoriaId: Id(M.categoria),
+  sintomas: opcional(Texto(T.analiseMaxima, M.analise)),
+  causa: opcional(Texto(T.analiseMaxima, M.analise)),
+  contorno: opcional(Texto(T.analiseMaxima, M.analise)),
+});
+export type EntradaCompletarErroConhecido = z.infer<typeof EsquemaCompletarErroConhecido>;
+
+export const EsquemaPublicarErroConhecido = z.object({ numero: Numero, artigoId: Id(M.artigo), artigoVersao: Versao, ...Registro });
+export type EntradaPublicarErroConhecido = z.infer<typeof EsquemaPublicarErroConhecido>;
