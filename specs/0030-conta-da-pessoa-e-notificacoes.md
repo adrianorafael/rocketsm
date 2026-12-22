@@ -90,7 +90,7 @@ Nas telas de `app/` e `components/` não há perfil, preferências, segurança, 
 
 ### 4.4 Meus dados (TELA-041, RF-428, RN-771, RN-753)
 
-- **RF-CP16** Texto do que vem e do que não vem no arquivo (notas privadas ficam fora, P-028). O contador usa `public.minhas_exportacoes()`: "Exportações nas últimas 24 horas: 1 de 3" (o banco conta 24 horas corridas; o design diz "hoje"). No limite, botão desabilitado e a hora em que libera.
+- **RF-CP16** Texto do que vem e do que não vem no arquivo (notas privadas ficam fora, P-028). O contador usa `public.minhas_exportacoes()`: "Exportações nas últimas 24 horas: 1 de 3" (o banco conta 24 horas corridas; o design diz "hoje"). No limite, botão desabilitado e a hora em que libera. O texto cita também os acessos dos últimos 30 dias (E7).
 - **RF-CP17** "Exportar meus dados" chama a ação existente, mostra "gerando" e, pronto, um link de download de um `Blob` com o nome devolvido. O conteúdo não vai à URL, ao `localStorage` nem ao log. Erro não conta no limite.
 - **RF-CP18** O arquivo passa a trazer as preferências de notificação: o caso de uso junta ao JSON a resposta de `minhas_preferencias_de_notificacao()` na chave `preferencias_de_notificacao`. `exportar_meus_dados` não é recriada (R10: o esquema da exportação é estrito no código anterior). O arquivo também traz os acessos dos últimos 30 dias, na chave `acessos`, pela resposta de `exportar_meus_acessos()`; as duas leituras rodam ANTES de `exportar_meus_dados`, para a falha delas não gastar o limite (Emenda do G1, E7).
 
@@ -319,12 +319,11 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 5. `mfa.enroll` com fator verificado existente (nível exigido, `friendlyName` único) e o que `unenroll` do antigo faz com o `aal` e o `factor_id` da sessão.
 6. O claim `session_id` depois do login, da renovação e do `verifyOtp`.
 7. Se o Auth aceita repassar o navegador e o IP (não usado aqui).
-8. Suporte a `Intl.supportedValuesOf('timeZone')` no Node das versões aceitas e a paridade dos nomes com `pg_timezone_names` do projeto.
+8. Quais nomes de `pg_timezone_names` o projeto tem (depende do `tzdata`) e se o `Intl.DateTimeFormat` do Node das versões aceitas os aceita.
 9. A leitura de `auth.sessions` pelo dono das migrações (já pendente para a spec 0021).
 10. A ordem de `listFactors().all` e o carimbo `created_at` dos fatores no Auth (o código ordena por `created_at` no servidor e não depende da ordem da resposta).
 11. Que sessões o Auth encerra ao verificar um fator: o TSDoc fala em todas as outras num trecho e, noutro, nas de `aal1`.
 12. O limite do Auth para `challengeAndVerify` quando o login tenta dois fatores.
-13. Route Handler `GET` com cookies no Next 16.5 (dinâmico, sem cache): conferir em `node_modules/next/dist/docs/` na implementação.
 
 ## 14. Evidências esperadas
 
@@ -349,7 +348,7 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 
 **Decididas em 2026-12-22** pelo orquestrador, como delegado do PO: as oito seguem a recomendação da coluna à direita (DA-01 com a rede truncada por 30 dias e sem cidade; DA-05 aceita com o aviso na tela). O PO pode rever antes do release.
 
-## 16. Pendências propostas (sem número)
+## 16. Pendências
 
 - Spec do feed pessoal (TELA-023) e da página inicial "Meu feed" e "Painéis".
 - Foto do perfil com bucket, política e verificação.
@@ -362,6 +361,7 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 - PEND-597: confirmação de criação a quem abriu o próprio registro (RN-454).
 - PEND-598: a administração não altera nem limpa o nome de exibição.
 - PEND-599: avisos sem `tarefa_id` ou que citam um segundo registro não são reconferidos na leitura.
+- Sem número: telas de requisição e de tarefa de catálogo, de problema e de mudança, hoje "em construção", para os avisos delas terem destino (E5).
 - Exportação do titular com as preferências dentro da RPC, numa versão seguinte (R10).
 
 ## 17. Estimativa
@@ -437,9 +437,11 @@ Responde às condições C1 a C9 e aos achados G0030-01 a G0030-14 de `docs/09-s
 | Solicitante | só invisíveis | 7,2 / 15,1 ms | 6,5 / 6,8 ms |
 | Solicitante | só visíveis | 10,7 / 17,9 ms | 9,3 / 11,7 ms |
 
-A referência anterior era de 0,4 a 1,6 s por 200 chamadas de `pode_ver_tarefa` (E2 e E2b do parecer). Com janela de 500, o pior caso do agente subiu para 233 ms de mediana na contagem e 258 ms na lista; com 1.000, para 359 e 346 ms: por isso a janela fica em 200. "Marcar todas" de 5.000 linhas, com 20.000 não lidas: 145 ms. Paridade do protótipo com `pode_ver_tarefa` e `pode_ler_interno`: nenhuma diferença em 16 pessoas sobre uma amostra de até 1.400 registros (sensíveis, filhas e sorteados) e em 10 pessoas (lote de demonstração, gestor de mudanças e aprovadores) sobre 488 registros.
+Na tabela, "agente, só visíveis" são 14 registros distintos repetidos, e "agente, ao acaso" deu 0 visíveis na janela; os casos com cerca de 200 registros distintos visíveis são os do auditor e do solicitante.
 
-**Transporte.** A consulta periódica **não** é Server Action (que entra na fila das ações do cliente) e **não** roda no render de moldura nenhuma, então nenhuma página paga por ela:
+A referência anterior era de 0,4 a 1,6 s por 200 chamadas de `pode_ver_tarefa` (E2 e E2b do parecer). Com janela de 500, o pior caso do agente subiu para 233 ms de mediana na contagem e 258 ms na lista; com 1.000, para 359 e 346 ms: por isso a janela fica em 200. O salto de 200 para 500 não é linear, o que sugere mudança de plano: a medição da fase C traz o `EXPLAIN (ANALYZE)` das duas leituras. "Marcar todas" de 5.000 linhas, com 20.000 não lidas: 145 ms. Paridade do protótipo com `pode_ver_tarefa` e `pode_ler_interno`: nenhuma diferença em 16 pessoas sobre uma amostra de até 1.400 registros (sensíveis, filhas e sorteados) e em 10 pessoas (lote de demonstração, gestor de mudanças e aprovadores) sobre 488 registros. Foi por amostra (a rodada com todos os registros não coube no tempo): a paridade que vale é a da CDP23.
+
+**Transporte.** A consulta periódica **não** é Server Action (o Next 16.5 despacha as ações do cliente uma por vez: `node_modules/next/dist/docs/app/guides/server-actions.md`, "Sequential dispatch on the client"; Route Handler não tem cache por padrão: `getting-started/route-handlers.md`) e **não** roda no render de moldura nenhuma, então nenhuma página paga por ela:
 
 | Rota (`lib/rotas.ts`) | Método | Resposta |
 | --- | --- | --- |
@@ -450,9 +452,9 @@ Só leitura, `Cache-Control: private, no-store`, sem redirecionamento (401 sem s
 
 ### E2. Dois fatores TOTP verificados (C2, G0030-02)
 
-**Qual se usa para conferir.** Todos os TOTP verificados, um por vez, **do mais novo para o mais antigo** por `created_at`, ordenados no servidor, no máximo 3; o primeiro que aceitar o código vence. Vale em `verificarCodigoTotp`, que é o caminho do login (TELA-002), da reconfirmação (diálogo "Confirme que é você") e da conta. Conta **uma** tentativa nos limites `segundo_fator` e `segundo_fator_dia`. A lista é `listFactors().all` filtrada por `factor_type = 'totp'` e `status = 'verified'`; com a lista falhando, nada é conferido. A ordem da resposta do Auth fica a verificar (seção 13, item 10) e o código não depende dela. Hoje o código usa `data.totp[0]`: essa linha muda na fase B.
+**Qual se usa para conferir.** Todos os TOTP verificados, um por vez, **do mais novo para o mais antigo** por `created_at`, ordenados no servidor, no máximo 3; o primeiro que aceitar o código vence. Vale para o login (TELA-002), a reconfirmação (diálogo "Confirme que é você") e a conta, que passam pelo mesmo caso de uso. **Cada fator tentado conta uma tentativa** em `segundo_fator` e em `segundo_fator_dia`, contada antes da chamada ao Auth; se o limite barra, o laço para. Assim a chance de acertar um código por tentativa é a mesma de hoje (com um fator nada muda; com dois, quem digita o código do mais antigo gasta duas). A lista é `listFactors().all` filtrada por `factor_type = 'totp'` e `status = 'verified'`; com a lista falhando, nada é conferido. A ordem da resposta do Auth fica a verificar (seção 13, item 10) e o código não depende dela. Hoje `verificarCodigoTotp` usa `data.totp[0]`: na fase B o laço vai para o caso de uso, que chama `verificarCodigoDoFator`.
 
-Por que todos, e não só o mais novo: os dois já são fatores verificados, que o próprio Auth aceita; tentar os dois não dá nada a mais a quem ataca e não deixa de fora quem apagou a entrada antiga nem quem não terminou de configurar a nova.
+Por que todos, e não só o mais novo: os dois já são fatores verificados, que o próprio Auth aceita; e não fica de fora quem apagou a entrada antiga nem quem não terminou de configurar a nova.
 
 **A TELA-026 com dois fatores**, em qualquer abertura (não só logo depois de uma falha): título "Há dois aplicativos", as duas datas, marcados "Mais antigo" e "Mais novo" (o antigo é o de `created_at` menor, escolhido no servidor), e duas ações, cada uma com um campo de código:
 
@@ -506,15 +508,21 @@ A regra de "código recente" é do domínio da conta (`lib/dominio/conta/guarda.
 | # | Quem | Registro | Destino |
 | --- | --- | --- | --- |
 | 1 | qualquer um | aviso sem `tarefa_id` | sem link |
-| 2 | atende e lê o interno do registro | qualquer tipo | `/registros/[numero]` |
-| 3 | atende, não é o solicitante | qualquer tipo, menos item de requisição e problema | `/registros/[numero]` |
+| 2 | atende e lê o interno do registro | incidente, tarefa de incidente, item de requisição, problema, mudança | `/registros/[numero]` |
+| 3 | atende e não é o solicitante | incidente ou mudança (a tela abre sem o interno) | `/registros/[numero]` |
 | 4 | participante `aprovador` do registro | qualquer tipo | `/aprovacoes` |
 | 5 | solicitante do incidente | incidente | `/portais/[portal]/minhas-solicitacoes/[numero]`, no portal do registro se alcançável; com `portal_id` nulo, no portal de entrada (a tela do incidente não filtra por portal) |
-| 6 | solicitante do pedido ou beneficiária de um item dele | requisição, ou item de requisição (abre a requisição pai) | a mesma tela, no `portal_id` da requisição, se alcançável |
-| 7 | os casos 5 e 6 sem portal alcançável, ou a linha 6 com `portal_id` nulo | | sem link: "Este pedido não está em nenhum portal que você alcança" |
-| 8 | qualquer outro (observador, participante, beneficiário de incidente, administrador ou auditor sem papel de atendimento, tarefa filha para quem não atende) | | sem link: "Não há uma tela para este aviso no seu perfil" |
+| 6 | solicitante do pedido | requisição, ou item de requisição (abre a requisição pai) | a mesma tela, no `portal_id` da requisição, se alcançável |
+| 7 | os casos 5 e 6 sem portal alcançável, ou o caso 6 com `portal_id` nulo | | sem link: "Este pedido não está em nenhum portal que você alcança" |
+| 8 | qualquer outro (observador, participante, beneficiário que não é o solicitante, administrador ou auditor sem papel de atendimento, as demais tarefas filhas) | | sem link: "Não há uma tela para este aviso no seu perfil" |
 
-Sem portal nenhum, a linha 5 cai na 7. A linha 3 existe porque as telas de incidente, tarefa e mudança abrem com a leitura do registro, e as de item de requisição (spec 0028) e de problema (spec 0026) exigem o interno. O CT-CP07 cobre a tabela, e o e2e abre cada destino (se uma tela der 404 a quem a tabela manda, a tabela se corrige para "sem link", nunca se afrouxa a tela).
+Sem portal nenhum, a linha 5 cai na 7. Conferido nas páginas e leituras de hoje:
+
+- `/incidentes/[numero]` e `/mudancas/[numero]` desenham o cabeçalho para quem vê o registro sem ler o interno; `/problemas/[numero]` depende de uma leitura que pode recusar (spec 0026), e o item de requisição exige o interno (spec 0028).
+- `/tarefas/[numero]` só tem tela para a tarefa de incidente, e só com o interno; `/requisicoes/[numero]` só para o item. A requisição e as tarefas de catálogo, de problema e de mudança caem em "em construção", por isso ficam fora das linhas 2 e 3 (pendência da seção 16).
+- A beneficiária que não é a solicitante não lê a linha da requisição pela RLS ("A REQ inteira só para quem a pediu", `pode_ver_tarefa`), e a TELA-018 lê por ela: fica sem link, mesmo o caso de uso aceitando beneficiária.
+
+O CT-CP07 cobre a tabela e o e2e abre cada destino.
 
 ### E6. Fusos e valores já gravados (C6, G0030-07 e G0030-08)
 
@@ -527,7 +535,7 @@ Sem portal nenhum, a linha 5 cai na 7. A linha 3 existe porque as telas de incid
 ### E7. Acessos e LGPD (C7, G0030-09)
 
 - **Exportação:** chave `acessos` no arquivo, por `exportar_meus_acessos()` (RF-CP18), sem recriar `exportar_meus_dados` (R10). Entra na fase B, com a tabela; o texto da TELA-041 (RF-CP16) passa a citar os acessos.
-- **Máscara no banco:** `check (rede is null or (family(rede) = 4 and masklen(rede) = 24) or (family(rede) = 6 and masklen(rede) = 48 and not rede <<= '2002::/16' and rede <> '::/48'))`. A aplicação trata como IPv4 o IPv6 que embute IPv4 (`::ffff:0:0/96`, `::/96`, `64:ff9b::/96` e `2002::/16`) antes de truncar (CT-CP03, CDP14).
+- **Máscara no banco:** `check (rede is null or (family(rede) = 4 and masklen(rede) = 24) or (family(rede) = 6 and masklen(rede) = 48 and not rede <<= '2002::/16' and rede <> '::/48' and rede <> '64:ff9b::/48'))`. A aplicação trata como IPv4 o IPv6 que embute IPv4 (`::ffff:0:0/96`, `::/96`, `64:ff9b::/96` e `2002::/16`) antes de truncar (CT-CP03, CDP14).
 - **30 dias:** `listar_meus_acessos` e `exportar_meus_acessos` filtram por `criado_em`, e a etapa `retencao` do tique, uma vez por dia, chama `privado.limpar_acessos_vencidos()` (apaga por lote; a resposta é o número de linhas e entra no esquema da etapa). `privado.executar_retencao` não é recriada. Sem a limpeza oportunista no login. A documentação de retenção (runbook) diz: até 31 dias no banco, 30 à vista.
 
 ### E8. Provas e verificações (C8, G0030-10)
@@ -574,4 +582,4 @@ As verificações de sessão cortada e conta inativa também falham sob as Prova
 
 ### E10. A verificar e estimativa
 
-Itens novos na seção 13 (10 a 13). Conferido nos tipos do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas e o de MFA sobre encerrar sessões; `Factor` tem `created_at`. Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8).
+Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8).
