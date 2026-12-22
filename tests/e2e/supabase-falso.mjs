@@ -23,6 +23,9 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
+import {
+  assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+} from './atendimento-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -53,6 +56,8 @@ const PESSOAS = {
   'e2e00000-0000-4000-8000-000000000006': { email: 'rita\u0040e2e.invalid', perfil: { nome: 'Rita Alves', nome_exibicao: null }, mfa: true, fator: false, origem: 'manual' },
   // Spec 0021: Renata e Bruno (administradores, fator de 30 dias e de 1 hora), Rafael (agente) e Patrícia (auditora).
   ...pessoasDaAdministracao(),
+  // Spec 0023: Rafaela e Joana (Service Desk N1) e Otávio (Infraestrutura), do console do atendimento.
+  ...pessoasDoAtendimento(),
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -129,6 +134,8 @@ const ESTADO_INICIAL = () => ({
   fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: p.fatorDesde ?? '2026-12-01T00:00:00Z' }] : []])),
   // Spec 0021: a lista de pessoas da administração e o relógio dos fatores.
   adm: estadoDaAdministracao(),
+  // Spec 0023: os registros do console.
+  atd: estadoDoAtendimento(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -402,7 +409,8 @@ export async function subirSupabaseFalso(porta) {
 
   const tabelas = {
     GET: {
-      perfis: (_f, _corpo, sub) => [PESSOAS[sub]?.perfil ?? PERFIL],
+      // Spec 0023: `in.id` são os membros do diálogo de atribuição; sem ele, o nome de quem entrou.
+      perfis: (f, _corpo, sub) => (f.in.id ? perfisDoAtendimento(f.in.id) : [PESSOAS[sub]?.perfil ?? PERFIL]),
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -459,6 +467,10 @@ export async function subirSupabaseFalso(porta) {
       },
     },
   };
+
+  // Spec 0023: as RPCs e as tabelas de referência do console.
+  Object.assign(rpcs, rpcsDoAtendimento(() => estado.atd));
+  Object.assign(tabelas.GET, tabelasDoAtendimento());
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -603,6 +615,17 @@ export async function subirSupabaseFalso(porta) {
     /** A chave do plano B: o `verify` em aal2 não renova o horário do `totp`. */
     naoRenovarTotp(ligado) {
       naoRenovarTotp = ligado;
+    },
+    // Spec 0023: o que o e2e do console lê e força.
+    atendimento: {
+      /** A leitura falhando (`ler_fila_do_atendimento`, `fila:<fila>`, `resumo_do_atendimento`, `minhas_aprovacoes`...). */
+      falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
+      /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */
+      falharGravacao: (nome, codigo = 'XX000') => estado.atd.falharGravacoes.set(nome, codigo),
+      mudarPorOutraSessao: (numero) => mudarPorOutraSessao(estado.atd, numero),
+      assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
+      registro: (numero) => registroDoFalso(estado.atd, numero),
+      chamadas: () => [...estado.atd.chamadas],
     },
     fechar: () => new Promise((r) => servidor.close(() => r())),
   };

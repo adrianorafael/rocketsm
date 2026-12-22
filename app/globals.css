@@ -725,7 +725,9 @@
   .atd-bloco { display: flex; flex-direction: column; gap: --spacing(3); padding: --spacing(4); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-g); background: var(--color-superficie-elevada); min-width: 0; }
   .atd-bloco ul { display: flex; flex-direction: column; }
   .atd-bloco li { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(2) 0; border-bottom: 1px solid var(--color-borda-sutil); }
-  .atd-link { color: var(--color-texto-link); font-weight: var(--font-weight-medio); display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); }
+  .atd-link { color: var(--color-texto-link); font-weight: var(--font-weight-medio); display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); }
+  /* Migalha curta ("Filas") também com o alvo mínimo de 44 px. */
+  .atd .migalhas a { min-width: var(--layout-alvo-toque-minimo); }
   .atd-fichas { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; }
   .atd-ficha { display: inline-flex; align-items: center; gap: --spacing(1); min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-total); color: var(--color-texto-primario); text-decoration: none; font-size: var(--text-sm); }
   .atd-filtros { display: flex; flex-wrap: wrap; gap: --spacing(3); align-items: flex-end; }
@@ -733,7 +735,7 @@
   .atd-filtros legend { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
   .atd-tabela { width: 100%; border-collapse: collapse; }
   .atd-tabela th { text-align: left; padding: --spacing(2) --spacing(3); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medio); color: var(--color-texto-secundario); border-bottom: 1px solid var(--color-borda-padrao); white-space: nowrap; }
-  .atd-tabela th a { display: inline-flex; align-items: center; gap: --spacing(1); min-height: var(--layout-alvo-toque-minimo); color: inherit; text-decoration: none; }
+  .atd-tabela th a { display: inline-flex; align-items: center; gap: --spacing(1); min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); color: inherit; text-decoration: none; }
   .atd-tabela td { padding: --spacing(2) --spacing(3); border-bottom: 1px solid var(--color-borda-sutil); vertical-align: middle; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
   .atd-tabela .numero a { font-family: var(--font-mono); color: var(--color-texto-link); font-weight: var(--font-weight-medio); display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); }
   .atd-tabela .rotulo-celula { display: none; }

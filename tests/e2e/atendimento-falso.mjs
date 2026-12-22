@@ -1,0 +1,497 @@
+// O console do atendimento no Supabase falso (spec 0023, seção 11, "O que o
+// Supabase falso ganha", e G0023-15). Importado por tests/e2e/supabase-falso.mjs,
+// como o da administração: as pessoas do console (Rafaela Costa e Joana Prado
+// no "Service Desk N1", Otávio Lima em outro grupo), os registros (o
+// INC0004512 com notas, eventos, a ITASK0000733 aberta e uma pessoa em
+// cópia; o INC0004514 com o SLA violado; o INC0004527 sem responsável e sem
+// categoria; o RITM0001311; a SCTASK0002047; o INC0004600 de outro grupo e
+// mais de 130 incidentes gerados para a paginação), as quatro leituras, as
+// gravações que as telas chamam e as tabelas de referência pela Data API.
+// Toda linha sai da forma real de tests/fixtures/atendimento-formatos.json
+// (os esquemas de lib/dados/atendimento.ts são estritos: chave a mais ou
+// faltando derruba a página). Não é o banco: as regras reais estão no ensaio
+// (qa/banco/atendimento.sql).
+import { readFileSync } from 'node:fs';
+
+const FORMATOS = JSON.parse(readFileSync(new URL('../fixtures/atendimento-formatos.json', import.meta.url), 'utf8'));
+
+export const RAFAELA = 'e2e00000-0000-4000-8000-000000000030';
+export const JOANA = 'e2e00000-0000-4000-8000-000000000031';
+export const OTAVIO = 'e2e00000-0000-4000-8000-000000000032';
+/** A Carla do portal (USUARIO de supabase-falso.mjs), a solicitante. */
+const CARLA = 'e2e00000-0000-4000-8000-000000000001';
+
+const N1 = 31;
+const INFRA = 32;
+const LEGADO = 33;
+const CALENDARIO = 10;
+
+const MINUTO = 60 * 1000;
+const NOMES = { [RAFAELA]: 'Rafaela Costa', [JOANA]: 'Joana Prado', [OTAVIO]: 'Otávio Lima', [CARLA]: 'Carla Mendes' };
+
+/** As pessoas que entram no console (o formato de PESSOAS do falso). */
+export function pessoasDoAtendimento() {
+  return {
+    [RAFAELA]: { email: 'rafaela\u0040e2e.invalid', perfil: { nome: 'Rafaela Costa', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', papeis: ['solicitante', 'agente'] },
+    [JOANA]: { email: 'joana\u0040e2e.invalid', perfil: { nome: 'Joana Prado', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', papeis: ['solicitante', 'agente', 'coordenador'] },
+    [OTAVIO]: { email: 'otavio\u0040e2e.invalid', perfil: { nome: 'Otávio Lima', nome_exibicao: null }, mfa: false, fator: false, origem: 'manual', papeis: ['solicitante', 'agente'] },
+  };
+}
+
+const GRUPOS = [
+  { id: N1, nome: 'Service Desk N1', ativo: true },
+  { id: INFRA, nome: 'Infraestrutura', ativo: true },
+  { id: LEGADO, nome: 'Legado', ativo: false },
+];
+const MEMBROS = { [N1]: [RAFAELA, JOANA], [INFRA]: [OTAVIO] };
+
+const TERMINAIS = ['fechado', 'cancelado', 'concluido', 'concluida', 'cancelada', 'nao_concluido', 'nao_concluida', 'rejeitado'];
+const ENCERRADOS = [...TERMINAIS, 'resolvido'];
+const TIPOS_DA_FILA = { incidente: ['incidente'], item: ['item_requisicao'], problema: ['problema'], mudanca: ['mudanca'] };
+
+const iso = (ms) => new Date(ms).toISOString();
+
+/** Um registro do falso; `prazo` em minutos a partir de agora (null: sem relógio). */
+function registro(agora, r) {
+  return {
+    descricao: null, motivo_espera: null, versao: 1, impacto: 'medio', urgencia: 'media', prioridade: 'P3',
+    grupo_id: N1, responsavel_id: null, solicitante_id: CARLA, categoria_id: null, servico_id: null, sistemas_afetados: null,
+    canal_abertura: 'portal', pai_id: null, em_copia: [], codigo_resolucao: null, resolvido_em: null,
+    criado_em: iso(agora - 120 * MINUTO), atualizado_em: iso(agora - 60 * MINUTO),
+    prazo: 240, alerta: 0, pausado: false, notas: [], eventos: [],
+    ...r,
+  };
+}
+
+function gerarRegistros(agora) {
+  const lista = [
+    registro(agora, {
+      id: 4512, numero: 'INC0004512', tipo: 'incidente', titulo: 'Impressora do 3º andar não imprime', descricao: 'A impressora mostra papel atolado, mas não há papel preso.',
+      estado: 'em_atendimento', versao: 6, prioridade: 'P2', impacto: 'alto', urgencia: 'media', responsavel_id: RAFAELA, categoria_id: 1, servico_id: 1,
+      prazo: 180, alerta: 50, em_copia: [OTAVIO], criado_em: iso(agora - 300 * MINUTO), atualizado_em: iso(agora - 30 * MINUTO),
+    }),
+    registro(agora, { id: 4514, numero: 'INC0004514', tipo: 'incidente', titulo: 'Sem acesso à VPN', estado: 'em_atendimento', versao: 2, prioridade: 'P1', responsavel_id: RAFAELA, categoria_id: 2, prazo: -20, alerta: 100 }),
+    registro(agora, { id: 4527, numero: 'INC0004527', tipo: 'incidente', titulo: 'Monitor piscando', descricao: 'Monitor da recepção pisca a cada minuto.', estado: 'novo', prazo: 40, alerta: 75 }),
+    registro(agora, { id: 1311, numero: 'RITM0001311', tipo: 'item_requisicao', titulo: 'Notebook para a nova analista', estado: 'em_atendimento', responsavel_id: RAFAELA, prioridade: null, prazo: 2000, alerta: 0 }),
+    registro(agora, { id: 2047, numero: 'SCTASK0002047', tipo: 'tarefa_catalogo', titulo: 'Configurar o notebook', estado: 'aberta', responsavel_id: RAFAELA, prioridade: null, prazo: null, pai_id: 1311 }),
+    registro(agora, { id: 733, numero: 'ITASK0000733', tipo: 'tarefa_incidente', titulo: 'Trocar o fusor da impressora', estado: 'aberta', grupo_id: INFRA, prioridade: null, prazo: null, pai_id: 4512 }),
+    registro(agora, { id: 4600, numero: 'INC0004600', tipo: 'incidente', titulo: 'Servidor de arquivos lento', estado: 'novo', grupo_id: INFRA }),
+  ];
+  for (let i = 0; i < 132; i += 1) {
+    lista.push(registro(agora, {
+      id: 5000 + i, numero: `INC000${5000 + i}`, tipo: 'incidente', titulo: `Chamado gerado ${i + 1}`,
+      estado: i % 3 === 0 ? 'em_atendimento' : 'novo', prioridade: i % 2 === 0 ? 'P3' : 'P4', responsavel_id: i % 3 === 0 ? JOANA : null,
+      prazo: i % 10 === 0 ? null : 300 + i * 7, criado_em: iso(agora - (500 + i) * MINUTO), atualizado_em: iso(agora - (200 + i) * MINUTO),
+    }));
+  }
+  // INC0004512: os cinco sinais da linha do tempo (nota pública, privada, excluída, evento de estado e de atribuição)
+  // e mais de uma página (30 itens) para o "Carregar anteriores".
+  const inc = lista[0];
+  let id = 1;
+  const nota = (minutos, tipo, ator, corpo, extra = {}) => inc.notas.push({ id: id++, tipo, criado_em: iso(agora - minutos * MINUTO), ator_id: ator, corpo, editada_em: null, excluida_em: null, oculta_em: null, ...extra });
+  const evento = (minutos, tipo_evento, resumo, ator = RAFAELA) => inc.eventos.push({ id: id++, criado_em: iso(agora - minutos * MINUTO), ator_id: ator, tipo_evento, resumo });
+  evento(290, 'estado', 'Registrado pelo portal');
+  evento(280, 'atribuicao', 'Atribuído a Service Desk N1', null);
+  for (let i = 0; i < 30; i += 1) evento(270 - i, 'campo', `Campo atualizado ${i + 1}`);
+  evento(200, 'estado', 'Novo para Em atendimento');
+  nota(120, 'nota_publica', RAFAELA, 'Olá, Carla. Estamos olhando a impressora.');
+  nota(90, 'nota_privada', RAFAELA, 'Fusor com defeito; abri a ITASK para a Infraestrutura.');
+  nota(60, 'nota_publica', RAFAELA, null, { excluida_em: iso(agora - 50 * MINUTO) });
+  evento(30, 'atribuicao', 'Responsável: Rafaela Costa');
+  inc.versao = 6;
+  return lista;
+}
+
+/** O estado do console no falso (reiniciado com o resto). */
+export function estadoDoAtendimento(agora = Date.now()) {
+  return {
+    agora,
+    registros: gerarRegistros(agora),
+    proximaTarefa: 800,
+    proximaNota: 1000,
+    falharLeituras: new Set(),
+    falharGravacoes: new Map(),
+    chamadas: [],
+  };
+}
+
+const ERRO = (status, code, message = code) => ({ status, corpo: { code, message, details: null, hint: null } });
+const FALHA_SIMULADA = ERRO(500, 'XX000', 'falha simulada');
+
+const membro = (sub, grupo) => (MEMBROS[grupo] ?? []).includes(sub);
+const meusGrupos = (sub) => Object.keys(MEMBROS).map(Number).filter((g) => membro(sub, g));
+const terminal = (r) => TERMINAIS.includes(r.estado);
+const nomeDoGrupo = (id) => GRUPOS.find((g) => g.id === id)?.nome ?? null;
+const prazoEm = (e, r) => (r.prazo === null ? null : iso(e.agora + r.prazo * MINUTO));
+const podeAtender = (sub, r) => (r.grupo_id !== null && membro(sub, r.grupo_id)) || r.responsavel_id === sub;
+/** A RLS do falso: quem atende vê o do grupo e o que é dele; o solicitante vê o próprio sem o interno. */
+const visivel = (sub, r) => podeAtender(sub, r) || r.solicitante_id === sub;
+
+function relogioDaFila(e, r) {
+  if (r.prazo === null) return null;
+  return {
+    ...FORMATOS.fila.linhas[0].relogio,
+    estado: r.pausado ? 'pausado' : 'em_curso', prazo_em: prazoEm(e, r), pausado_desde: r.pausado ? iso(e.agora - 5 * MINUTO) : null,
+    iniciado_em: r.criado_em, concluido_em: null, consumido_minutos: 0, meta_minutos: 240, ultimo_alerta_percentual: r.alerta, calendario_id: CALENDARIO,
+  };
+}
+
+function linhaDaFila(e, sub, r) {
+  return {
+    ...FORMATOS.fila.linhas[0],
+    id: r.id, numero: r.numero, tipo: r.tipo, titulo: r.titulo, estado: r.estado, prioridade: r.prioridade, pode_ler_interno: podeAtender(sub, r),
+    grupo_id: r.grupo_id, grupo_nome: nomeDoGrupo(r.grupo_id), responsavel_id: r.responsavel_id, responsavel_nome: NOMES[r.responsavel_id] ?? null,
+    incidente_grave: false, filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length,
+    criado_em: r.criado_em, atualizado_em: r.atualizado_em, relogio: relogioDaFila(e, r),
+  };
+}
+
+function sla(e, r) {
+  if (r.prazo === null) return 'sem_prazo';
+  if (r.pausado) return 'pausado';
+  if (r.prazo < 0) return 'violado';
+  return r.alerta >= 75 ? 'em_risco' : 'em_dia';
+}
+
+function daFila(e, sub, fila, grupoId, filtros) {
+  const tarefa = (r) => r.tipo.startsWith('tarefa_');
+  return e.registros.filter((r) => {
+    if (!visivel(sub, r)) return false;
+    if (fila === 'do_meu_grupo' && !(r.grupo_id !== null && membro(sub, r.grupo_id))) return false;
+    if (fila === 'sem_responsavel' && !(r.grupo_id !== null && membro(sub, r.grupo_id) && r.responsavel_id === null)) return false;
+    if (fila === 'atribuidos_a_mim' && !(r.responsavel_id === sub && !tarefa(r))) return false;
+    if (fila === 'minhas_tarefas' && !(r.responsavel_id === sub && tarefa(r))) return false;
+    if (fila === 'grupo' && r.grupo_id !== grupoId) return false;
+    const encerrado = ENCERRADOS.includes(r.estado);
+    if (filtros.estado === 'abertos' && encerrado) return false;
+    if (filtros.estado === 'encerrados' && !encerrado) return false;
+    if (filtros.tipos && !filtros.tipos.some((t) => (t === 'tarefa' ? tarefa(r) : TIPOS_DA_FILA[t]?.includes(r.tipo)))) return false;
+    if (filtros.prioridades && !filtros.prioridades.includes(r.prioridade)) return false;
+    if (filtros.sla && !filtros.sla.includes(sla(e, r))) return false;
+    return true;
+  });
+}
+
+const PESO = { P1: 1, P2: 2, P3: 3, P4: 4 };
+function ordenar(lista, ordem, sentido) {
+  const chave = {
+    // Sem relógio vai para o fim, por prioridade (divergência 19).
+    prazo: (r) => [r.prazo === null ? 1 : 0, r.prazo ?? 0, PESO[r.prioridade] ?? 9, r.id],
+    prioridade: (r) => [PESO[r.prioridade] ?? 9, r.prazo ?? 1e9, r.id],
+    numero: (r) => [r.numero, r.id],
+    atualizado: (r) => [r.atualizado_em, r.id],
+    estado: (r) => [r.estado, r.criado_em, r.id],
+  }[ordem];
+  const comparar = (a, b) => {
+    const ka = chave(a);
+    const kb = chave(b);
+    for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+    return 0;
+  };
+  const copia = [...lista].sort(comparar);
+  return sentido === 'desc' ? copia.reverse() : copia;
+}
+
+function relogioDoRegistro(e, r) {
+  if (r.prazo === null) return [];
+  const base = FORMATOS.registro_completo.relogios[0];
+  return [{
+    ...base, id: r.id * 10, estado: r.pausado ? 'pausado' : 'em_curso', iniciado_em: r.criado_em, prazo_em: prazoEm(e, r),
+    pausado_desde: r.pausado ? iso(e.agora - 5 * MINUTO) : null, minutos_pausados: 0, concluido_em: null,
+    violado_em: r.prazo < 0 ? prazoEm(e, r) : null, consumido_minutos: 0, meta_minutos: 240, ultimo_alerta_percentual: r.alerta,
+    definicao_nome: `Incidentes ${r.prioridade ?? ''}`.trim(), metrica: 'resolucao', nivel: 'pedido',
+    definicao_prioridade: r.prioridade, definicao_tipo: r.tipo, definicao_item: false, calendario_id: CALENDARIO,
+  }];
+}
+
+function registroCompleto(e, sub, r) {
+  const ultimo = [...r.eventos, ...r.notas].sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1))[0];
+  return {
+    ...FORMATOS.registro_completo,
+    pode_ler_interno: true, id: r.id, numero: r.numero, tipo: r.tipo, titulo: r.titulo, descricao: r.descricao, estado: r.estado,
+    motivo_espera: r.motivo_espera, versao: r.versao, terminal: terminal(r), impacto: r.impacto, urgencia: r.urgencia, prioridade: r.prioridade,
+    prioridade_ajustada: false, motivo_ajuste_prioridade: null, solicitante_id: r.solicitante_id, solicitante_nome: NOMES[r.solicitante_id] ?? null,
+    aberto_por_nome: null, grupo_id: r.grupo_id, grupo_nome: nomeDoGrupo(r.grupo_id), responsavel_id: r.responsavel_id,
+    responsavel_nome: NOMES[r.responsavel_id] ?? null, categoria_id: r.categoria_id, categoria_nome: CATEGORIAS.find((c) => c.id === r.categoria_id)?.nome ?? null,
+    servico_id: r.servico_id, servico_nome: SERVICOS.find((s) => s.id === r.servico_id)?.nome ?? null, sistemas_afetados: r.sistemas_afetados,
+    canal_abertura: r.canal_abertura, pai_numero: e.registros.find((p) => p.id === r.pai_id)?.numero ?? null,
+    criado_em: r.criado_em, atualizado_em: r.atualizado_em, resolvido_em: r.resolvido_em, fechado_em: null, incidente_grave: false,
+    codigo_resolucao: r.codigo_resolucao, eh_solicitante: r.solicitante_id === sub, pode_atender: true,
+    pode_assumir: !terminal(r) && r.grupo_id !== null && membro(sub, r.grupo_id) && r.responsavel_id !== sub,
+    em_copia: r.em_copia.map((id) => ({ id, nome: NOMES[id] })),
+    relogios: relogioDoRegistro(e, r),
+    filhas: e.registros.filter((f) => f.pai_id === r.id).map((f) => ({ id: f.id, numero: f.numero, tipo: f.tipo, titulo: f.titulo, estado: f.estado, grupo_nome: nomeDoGrupo(f.grupo_id), terminal: terminal(f) })),
+    vinculos: [],
+    ultimo_evento: ultimo ? { criado_em: ultimo.criado_em, ator_nome: NOMES[ultimo.ator_id] ?? null } : null,
+  };
+}
+
+function itensDaAtividade(r, filtro) {
+  const notas = r.notas.map((n) => ({
+    tipo: n.tipo, id: n.id, criado_em: n.criado_em, ator_id: n.ator_id, ator_nome: NOMES[n.ator_id] ?? null,
+    corpo: n.excluida_em || n.oculta_em ? null : n.corpo, editada_em: n.editada_em, excluida_em: n.excluida_em, oculta_em: n.oculta_em, resumo: null, tipo_evento: null,
+  }));
+  const eventos = r.eventos.map((v) => ({
+    tipo: 'evento', id: v.id, criado_em: v.criado_em, ator_id: v.ator_id, ator_nome: NOMES[v.ator_id] ?? null,
+    corpo: null, editada_em: null, excluida_em: null, oculta_em: null, resumo: v.resumo, tipo_evento: v.tipo_evento,
+  }));
+  const todos = filtro === 'notas' ? notas : filtro === 'mudancas' ? eventos : [...notas, ...eventos];
+  return todos.sort((a, b) => (a.criado_em === b.criado_em ? b.id - a.id : a.criado_em < b.criado_em ? 1 : -1));
+}
+
+const CATEGORIAS = [{ id: 1, nome: 'Impressão' }, { id: 2, nome: 'Rede e VPN' }, { id: 3, nome: 'Monitores' }];
+const SERVICOS = [{ id: 1, nome: 'Impressão corporativa' }, { id: 2, nome: 'Acesso remoto' }];
+
+/**
+ * As RPCs do console.
+ *
+ * @param {() => any} doEstado
+ */
+export function rpcsDoAtendimento(doEstado) {
+  const doRegistro = (id, sub) => {
+    const r = doEstado().registros.find((x) => x.id === id);
+    if (!r || !visivel(sub, r)) throw ERRO(404, 'P0002', 'registro');
+    return r;
+  };
+  const falhaSeMarcada = (nome) => {
+    const e = doEstado();
+    e.chamadas.push(nome);
+    const codigo = e.falharGravacoes.get(nome);
+    if (codigo === undefined) return;
+    e.falharGravacoes.delete(nome);
+    throw codigo === 'XX000' ? FALHA_SIMULADA : ERRO(400, codigo, 'falha simulada');
+  };
+  const leitura = (nome) => {
+    if (doEstado().falharLeituras.has(nome)) throw FALHA_SIMULADA;
+  };
+  const conferirVersao = (r, versao) => {
+    if (versao !== r.versao) throw ERRO(409, '40001', 'versao');
+  };
+  const tocar = (r, sub, tipo_evento, resumo) => {
+    const e = doEstado();
+    r.versao += 1;
+    r.atualizado_em = new Date().toISOString();
+    if (resumo) r.eventos.push({ id: e.proximaNota++, criado_em: r.atualizado_em, ator_id: sub, tipo_evento, resumo });
+  };
+  const resposta = (r, sub) => ({ id: r.id, numero: r.numero, estado: r.estado, versao: r.versao, visivel: visivel(sub, r) });
+  const notaNova = (r, sub, corpo, privada) => {
+    const e = doEstado();
+    r.notas.push({ id: e.proximaNota++, tipo: privada ? 'nota_privada' : 'nota_publica', criado_em: new Date().toISOString(), ator_id: sub, corpo, editada_em: null, excluida_em: null, oculta_em: null });
+  };
+
+  return {
+    ler_fila_do_atendimento: ({ p_fila, p_grupo_id, p_filtros, p_ordem, p_sentido, p_cursor, p_limite }, sub) => {
+      leitura('ler_fila_do_atendimento');
+      leitura(`fila:${p_fila}`);
+      const e = doEstado();
+      const todas = ordenar(daFila(e, sub, p_fila, p_grupo_id, p_filtros ?? {}), p_ordem, p_sentido);
+      const inicio = p_cursor ? Number(p_cursor[0]) : 0;
+      const pagina = todas.slice(inicio, inicio + p_limite);
+      const fim = inicio + pagina.length;
+      return {
+        linhas: pagina.map((r) => linhaDaFila(e, sub, r)),
+        total: todas.length,
+        total_limitado: false,
+        cursor: fim < todas.length ? [String(fim), '', '', ''] : null,
+        fora_do_grupo: p_fila === 'grupo' && !membro(sub, p_grupo_id),
+      };
+    },
+    resumo_do_atendimento: (_c, sub) => {
+      leitura('resumo_do_atendimento');
+      const e = doEstado();
+      const abertos = { estado: 'abertos' };
+      const conta = (fila, f = abertos) => daFila(e, sub, fila, null, f).length;
+      return {
+        do_meu_grupo: conta('do_meu_grupo'),
+        sem_responsavel: conta('sem_responsavel'),
+        atribuidos_a_mim: conta('atribuidos_a_mim'),
+        minhas_tarefas: conta('minhas_tarefas'),
+        vencem_na_proxima_hora: daFila(e, sub, 'do_meu_grupo', null, abertos).filter((r) => r.prazo !== null && r.prazo >= 0 && r.prazo <= 60).length,
+        sla_violado: conta('do_meu_grupo', { estado: 'abertos', sla: ['violado'] }),
+      };
+    },
+    ler_registro_do_atendimento: ({ p_numero }, sub) => {
+      leitura('ler_registro_do_atendimento');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.numero === p_numero);
+      if (!r || !visivel(sub, r)) return null;
+      if (!podeAtender(sub, r)) {
+        return { pode_ler_interno: false, id: r.id, numero: r.numero, tipo: r.tipo, titulo: r.titulo, estado: r.estado, eh_solicitante: r.solicitante_id === sub };
+      }
+      return registroCompleto(e, sub, r);
+    },
+    ler_atividade_do_registro: ({ p_tarefa_id, p_filtro, p_antes, p_limite }, sub) => {
+      leitura('ler_atividade_do_registro');
+      const r = doEstado().registros.find((x) => x.id === p_tarefa_id);
+      if (!r || !visivel(sub, r)) return null;
+      const todos = itensDaAtividade(r, p_filtro);
+      const inicio = p_antes ? Number(p_antes[2]) : 0;
+      const itens = todos.slice(inicio, inicio + p_limite);
+      const fim = inicio + itens.length;
+      return { itens, cursor: fim < todos.length ? ['', '', String(fim)] : null };
+    },
+    contexto_de_acao: ({ p_tarefa_id }, sub) => {
+      const e = doEstado();
+      const r = e.registros.find((x) => x.id === p_tarefa_id);
+      if (!r || !visivel(sub, r)) return null;
+      const pai = e.registros.find((p) => p.id === r.pai_id);
+      const atende = podeAtender(sub, r);
+      return {
+        id: r.id, numero: r.numero, tipo: r.tipo, estado: r.estado, versao: r.versao, motivo_espera: r.motivo_espera, variante: null,
+        pai_id: r.pai_id, pai_terminal: pai ? terminal(pai) : null, lote_demo_id: null, categoria_preenchida: r.categoria_id !== null,
+        termino_em: null, dias_uteis_desde_termino: null, eh_solicitante: r.solicitante_id === sub, eh_beneficiario: false,
+        pode_atender: atende, coordena: sub === JOANA && atende, gestor_de_mudancas: false, eh_responsavel: r.responsavel_id === sub,
+        pode_ler_interno: atende, pode_escrever_interno: atende, grupo_atribuido_id: r.grupo_id, responsavel_id: r.responsavel_id,
+        filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length, incidente_grave: false,
+        tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false, duplicado_de_id: null,
+      };
+    },
+    assumir_registro: ({ p_tarefa_id }, sub) => {
+      falhaSeMarcada('assumir_registro');
+      const r = doRegistro(p_tarefa_id, sub);
+      if (r.grupo_id === null) throw ERRO(400, '22023', 'sem grupo');
+      if (!membro(sub, r.grupo_id)) throw ERRO(403, '42501', 'fora do grupo');
+      if (r.responsavel_id === sub) return { resultado: 'ja_responsavel', id: r.id, numero: r.numero, versao: r.versao };
+      if (r.responsavel_id !== null) {
+        return { resultado: 'ja_assumido', id: r.id, numero: r.numero, versao: r.versao, responsavel_id: r.responsavel_id, responsavel_nome: NOMES[r.responsavel_id] ?? null };
+      }
+      r.responsavel_id = sub;
+      if (r.estado === 'novo') r.estado = 'em_atendimento';
+      tocar(r, sub, 'atribuicao', `Responsável: ${NOMES[sub]}`);
+      return { resultado: 'assumido', id: r.id, numero: r.numero, versao: r.versao, estado: r.estado };
+    },
+    classificar_registro: (c, sub) => {
+      falhaSeMarcada('classificar_registro');
+      const r = doRegistro(c.p_tarefa_id, sub);
+      conferirVersao(r, c.p_versao);
+      Object.assign(r, { titulo: c.p_titulo, descricao: c.p_descricao, categoria_id: c.p_categoria_id, servico_id: c.p_servico_id, sistemas_afetados: c.p_sistemas_afetados });
+      // A classificação não grava evento (a faixa do conflito diz só a hora).
+      tocar(r, sub, null, null);
+      return { id: r.id, versao: r.versao };
+    },
+    mudar_estado_registro: (m, sub) => {
+      falhaSeMarcada('mudar_estado_registro');
+      const r = doRegistro(m.p_tarefa_id, sub);
+      conferirVersao(r, m.p_versao);
+      if (terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      r.estado = m.p_estado;
+      r.motivo_espera = m.p_estado === 'em_espera' ? m.p_motivo_espera : null;
+      r.pausado = m.p_estado === 'em_espera';
+      if (m.p_nota) notaNova(r, sub, m.p_nota, !m.p_nota_publica);
+      tocar(r, sub, 'estado', `Estado: ${m.p_estado}`);
+      return resposta(r, sub);
+    },
+    resolver_incidente: (m, sub) => {
+      falhaSeMarcada('resolver_incidente');
+      const r = doRegistro(m.p_tarefa_id, sub);
+      conferirVersao(r, m.p_versao);
+      if (r.categoria_id === null) throw ERRO(400, '23514', 'categoria');
+      r.estado = 'resolvido';
+      r.codigo_resolucao = m.p_codigo;
+      r.resolvido_em = new Date().toISOString();
+      notaNova(r, sub, m.p_solucao, false);
+      tocar(r, sub, 'estado', 'Estado: resolvido');
+      return resposta(r, sub);
+    },
+    cancelar_registro: (m, sub) => {
+      falhaSeMarcada('cancelar_registro');
+      const r = doRegistro(m.p_tarefa_id, sub);
+      conferirVersao(r, m.p_versao);
+      r.estado = 'cancelado';
+      for (const f of doEstado().registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
+      tocar(r, sub, 'estado', 'Estado: cancelado');
+      return resposta(r, sub);
+    },
+    atribuir_registro: (m, sub) => {
+      falhaSeMarcada('atribuir_registro');
+      const r = doRegistro(m.p_tarefa_id, sub);
+      conferirVersao(r, m.p_versao);
+      if (m.p_responsavel_id && !membro(m.p_responsavel_id, m.p_grupo_id)) throw ERRO(400, '22023', 'fora do grupo');
+      r.grupo_id = m.p_grupo_id;
+      r.responsavel_id = m.p_responsavel_id ?? null;
+      tocar(r, sub, 'atribuicao', `Atribuído a ${nomeDoGrupo(m.p_grupo_id)}`);
+      return resposta(r, sub);
+    },
+    criar_tarefa_filha: (t, sub) => {
+      falhaSeMarcada('criar_tarefa_filha');
+      const e = doEstado();
+      const pai = doRegistro(t.p_pai_id, sub);
+      const id = e.proximaTarefa++;
+      const nova = registro(e.agora, {
+        id, numero: `ITASK0000${id}`, tipo: 'tarefa_incidente', titulo: t.p_titulo, descricao: t.p_descricao, estado: 'aberta',
+        grupo_id: t.p_grupo_id, responsavel_id: t.p_responsavel_id ?? null, prioridade: null, prazo: null, pai_id: pai.id,
+        criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(),
+      });
+      e.registros.push(nova);
+      tocar(pai, sub, 'tarefa', `Tarefa ${nova.numero} criada`);
+      return { id, numero: nova.numero, estado: 'aberta', versao: 1 };
+    },
+    adicionar_nota: (n, sub) => {
+      falhaSeMarcada('adicionar_nota');
+      const r = doRegistro(n.p_tarefa_id, sub);
+      if (!n.p_privada && terminal(r)) throw ERRO(400, '23514', 'encerrado');
+      notaNova(r, sub, n.p_corpo, n.p_privada);
+      r.atualizado_em = new Date().toISOString();
+      return { id: r.id };
+    },
+    artigos_ilegiveis_no_registro: () => [],
+    minhas_aprovacoes: () => {
+      leitura('minhas_aprovacoes');
+      return [];
+    },
+  };
+}
+
+/** As tabelas de referência pela Data API (os filtros `eq` e `in` do falso). */
+export function tabelasDoAtendimento() {
+  const calendario = { id: CALENDARIO, fuso: 'America/Sao_Paulo', vinte_quatro_sete: true };
+  const porEq = (linhas, f) => linhas.filter((l) => Object.entries(f.eq).every(([k, v]) => !(k in l) || String(l[k]) === v));
+  return {
+    calendarios: (f) => ((f.in.id ?? []).includes(String(CALENDARIO)) ? [calendario] : []),
+    horarios_expediente: () => [],
+    feriados: () => [],
+    motivos_espera: () => [
+      { codigo: 'aguardando_usuario', rotulo: 'Aguardando o solicitante', pausa_sla: true },
+      { codigo: 'aguardando_fornecedor', rotulo: 'Aguardando o fornecedor', pausa_sla: false },
+      { codigo: 'outro', rotulo: 'Outro', pausa_sla: true },
+    ],
+    codigos_resolucao: () => [
+      { codigo: 'resolvido_definitivo', rotulo: 'Resolvido definitivamente', de_sistema: false },
+      { codigo: 'contorno', rotulo: 'Solução de contorno', de_sistema: false },
+      { codigo: 'duplicado', rotulo: 'Duplicado', de_sistema: true },
+    ],
+    motivos_cancelamento: () => [
+      { id: 1, rotulo: 'Aberto por engano', uso: 'agente', exige_texto: false },
+      { id: 2, rotulo: 'Outro motivo', uso: 'ambos', exige_texto: true },
+    ],
+    categorias_registro: () => CATEGORIAS,
+    servicos: () => SERVICOS,
+    grupos: (f) => porEq(GRUPOS, f),
+    membros_grupo: (f) => (MEMBROS[Number(f.eq.grupo_id)] ?? []).map((usuario_id) => ({ usuario_id })),
+  };
+}
+
+/** `perfis` por `in.id` (os membros do diálogo de atribuição). */
+export function perfisDoAtendimento(ids) {
+  return ids.filter((id) => NOMES[id]).map((id) => ({ id, nome: NOMES[id], ativo: true }));
+}
+
+/** Outra sessão muda o registro: sobe a versão com um evento da Joana (o conflito, CT-Q14). */
+export function mudarPorOutraSessao(estado, numero) {
+  const r = estado.registros.find((x) => x.numero === numero);
+  r.versao += 1;
+  r.atualizado_em = new Date().toISOString();
+  r.eventos.push({ id: estado.proximaNota++, criado_em: r.atualizado_em, ator_id: JOANA, tipo_evento: 'campo', resumo: 'Urgência alterada' });
+}
+
+/** Outra pessoa assume antes (a corrida do "Assumir", CT-Q12). */
+export function assumirPorOutraSessao(estado, numero, quem = JOANA) {
+  const r = estado.registros.find((x) => x.numero === numero);
+  r.responsavel_id = quem;
+  r.versao += 1;
+}
+
+/** O registro como o falso o guarda (para o e2e conferir o efeito). */
+export function registroDoFalso(estado, numero) {
+  return estado.registros.find((x) => x.numero === numero);
+}
