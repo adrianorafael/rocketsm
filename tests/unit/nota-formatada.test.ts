@@ -11,6 +11,19 @@ describe('perfil de nota do Markdown (spec 0024)', () => {
     expect(renderizarNota('`[a](https://a.example)`')).toBe('<p><code>[a](https://a.example)</code></p>');
   });
 
+  it('nota vazia, cerca sem fechamento e lista no fim do texto', () => {
+    expect(renderizarNota(null)).toBe('');
+    expect(renderizarNota(undefined)).toBe('');
+    expect(renderizarNota('```\nsem fim')).toBe('<pre><code>sem fim</code></pre>');
+    expect(renderizarNota('```')).toBe('<pre><code></code></pre>');
+    expect(renderizarNota('a\n1. b')).toBe('<p>a</p>\n<ol><li>b</li></ol>');
+  });
+
+  it('crase sozinha fica como texto, e o link interno não leva rel', () => {
+    expect(renderizarNota('``')).toBe('<p>``</p>');
+    expect(renderizarNota('[a](/portais/ti)')).toBe('<p><a href="/portais/ti">a</a></p>');
+  });
+
   it('título, imagem, citação, tabela e linha saem como texto', () => {
     const html = renderizarNota('# t\n![i](https://a.example/i.png)\n> c\n|a|\n|---|\n---');
     expect(html).not.toMatch(/<(h\d|img|a |blockquote|table|hr)/);

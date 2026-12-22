@@ -17,4 +17,10 @@ describe('botões de formatação da nota (spec 0024)', () => {
     expect(aplicarMarca(em('um\ndois', 0, 7), 'numerada').texto).toBe('1. um\n2. dois');
     expect(aplicarMarca(em('', 0), 'lista')).toEqual(em('- ', 2, 2));
   });
+
+  it('o cursor no meio de uma linha do começo ou do meio prefixa só ela', () => {
+    expect(aplicarMarca(em('um\ndois\ntrês', 1), 'lista').texto).toBe('- um\ndois\ntrês');
+    expect(aplicarMarca(em('um\ndois\ntrês', 5), 'lista').texto).toBe('um\n- dois\ntrês');
+    expect(aplicarMarca(em('\nx', 0), 'lista').texto).toBe('- \nx');
+  });
 });

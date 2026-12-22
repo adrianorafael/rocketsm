@@ -197,6 +197,8 @@ describe('limitador', () => {
       sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
       // Spec 0029, C7: a prévia do artigo.
       previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
+      // Spec 0024, P-503 (PEND-511): as escritas novas do console.
+      escritaDoConsole: { prefixo: 'console_escrita', maximo: 60, janelaSegundos: 60 },
     });
   });
 
