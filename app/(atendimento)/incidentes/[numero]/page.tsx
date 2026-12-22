@@ -18,8 +18,10 @@ import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incide
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
 import { LinhaDoTempo } from '@/components/atendimento/linha-do-tempo';
 import { hrefsDosTipos } from '@/components/atendimento/pagina-da-fila';
+import { SemLeituraInterna } from '@/components/atendimento/sem-leitura-interna';
 import { lerLinhaDoTempo, relogioPrincipal, type RegistroDaTela } from '@/lib/casos-de-uso/atendimento/registro';
 import type { ContextoDoAtendimento } from '@/lib/casos-de-uso/atendimento/fila';
+import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
 import type { FiltroDaAtividade, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { destinosDoMover } from '@/lib/dominio/atendimento/mover';
@@ -124,6 +126,10 @@ export default async function Incidente({ params, searchParams }: Props) {
   const parametros = await searchParams;
 
   if (!lido.podeLerInterno) {
+    // Sem portal (ou com a leitura dele falha), a tela sai sem o link.
+    const portal = lido.ehSolicitante
+      ? await lerPortalDeEntrada({ dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId }).catch(() => null)
+      : null;
     return (
       <>
         <Migalhas itens={[{ rotulo: 'Filas', href: rota('filas.do-meu-grupo') }, { rotulo: lido.numero, mono: true }]} />
@@ -132,11 +138,7 @@ export default async function Incidente({ params, searchParams }: Props) {
           <h1 className="t-titulo-2" tabIndex={-1}>{lido.titulo}</h1>
           <EtiquetaEstado codigo={lido.estado} />
         </div>
-        <EstadoVazio
-          icone="lock" titulo={lido.ehSolicitante ? 'Você vê este incidente como solicitante.' : A.semLeituraInterna}
-          texto="O atendimento interno é do grupo responsável. Acompanhe o seu pedido pelo portal."
-          acao={<BotaoLink href={rota('inicio')}>Ir para o portal</BotaoLink>}
-        />
+        <SemLeituraInterna ehSolicitante={lido.ehSolicitante} portal={portal} />
       </>
     );
   }
@@ -215,7 +217,7 @@ export default async function Incidente({ params, searchParams }: Props) {
               <DetalhesDoIncidente
                 podeEditar={t.pode_atender && !t.terminal}
                 campos={{
-                  titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
+                  versao: t.versao, titulo: t.titulo, descricao: t.descricao, sistemasAfetados: t.sistemas_afetados, impacto: t.impacto, urgencia: t.urgencia,
                   categoria: t.categoria_id === null ? null : { id: t.categoria_id, nome: t.categoria_nome ?? 'Categoria' },
                   servico: t.servico_id === null ? null : { id: t.servico_id, nome: t.servico_nome ?? 'Serviço' },
                 }}
