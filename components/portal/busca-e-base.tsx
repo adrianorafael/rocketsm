@@ -8,10 +8,10 @@ import type { ReactNode } from 'react';
 import { Icone } from '@/components/ui/icone';
 import { Esqueleto } from '@/components/ui/esqueleto';
 
-/** URL com os parâmetros não vazios, na ordem dada. */
+/** URL com os parâmetros não vazios, na ordem dada; só a `pagina` 1 é omitida (o assunto de id 1 fica). */
 export function comParametros(base: string, parametros: Record<string, string | number | null | undefined>): string {
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(parametros)) if (v !== null && v !== undefined && v !== '' && v !== 1) q.set(k, String(v));
+  for (const [k, v] of Object.entries(parametros)) if (v !== null && v !== undefined && v !== '' && !(k === 'pagina' && v === 1)) q.set(k, String(v));
   const s = q.toString();
   return s ? `${base}?${s}` : base;
 }

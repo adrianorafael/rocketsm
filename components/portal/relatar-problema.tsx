@@ -52,6 +52,15 @@ function lerRascunho(chave: string): Rascunho | null {
   }
 }
 
+/** Apaga o rascunho da própria pessoa: depois do envio aceito e no "Cancelar" (seção 9 da spec 0025). */
+function apagarRascunho(chave: string): void {
+  try {
+    window.sessionStorage.removeItem(chave);
+  } catch {
+    // sessionStorage indisponível: não há rascunho.
+  }
+}
+
 /** Apaga o rascunho de qualquer outra pessoa que usou este navegador (G0025-12). */
 function descartarRascunhosDeOutros(chave: string): void {
   try {
@@ -124,7 +133,7 @@ export function RelatarProblema({ slug, portalId, usuarioId, servicos, deNovo, f
   useEffect(() => {
     if (!estado) return;
     if (estado.ok) {
-      try { window.sessionStorage.removeItem(chave); } catch { /* sem rascunho */ }
+      apagarRascunho(chave);
       return;
     }
     faixaRef.current?.focus();
@@ -292,7 +301,7 @@ export function RelatarProblema({ slug, portalId, usuarioId, servicos, deNovo, f
           </fieldset>
           <div className="flex flex-wrap gap-3 pilha-estreita">
             <Botao tipo="primario" type="submit" carregando={pendente}>{pendente ? 'Enviando' : 'Enviar'}</Botao>
-            <BotaoLink tipo="secundario" href={rota('portal', { portal: slug })}>Cancelar</BotaoLink>
+            <BotaoLink tipo="secundario" href={rota('portal', { portal: slug })} onClick={() => apagarRascunho(chave)}>Cancelar</BotaoLink>
           </div>
         </form>
       </div>
