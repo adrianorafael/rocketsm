@@ -173,6 +173,7 @@ Reabrir exige nota com o motivo (pública quando quem reabre é o solicitante; p
 | Vínculo | De | Para | Cardinalidade | Efeito automático |
 | --- | --- | --- | --- | --- |
 | `causado_por` | INC | CHG ou PRB | vários INC para uma CHG ou um PRB | Com CHG, notifica o responsável da CHG (RN-023); com PRB, ver RN-021 |
+| `causado_por` | PRB | CHG | vários PRB para uma CHG | Nenhum (spec 0027: origem é o problema, destino é a mudança) |
 | `resolve` | CHG | PRB | uma CHG resolve vários PRB; um PRB pode ter várias CHG | Propõe resolver o PRB (RN-022) |
 | `duplicado_de` | registro | registro do mesmo tipo | vários para um | Encerra o duplicado (RN-024) |
 | `relacionado` | qualquer | qualquer | muitos para muitos | Nenhum |

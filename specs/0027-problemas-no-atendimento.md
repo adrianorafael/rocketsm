@@ -6,7 +6,7 @@
 | **Status** | aprovada (G1), implementada, em verificação |
 | **Autor** | Analista de produto e arquiteto (squad) |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | a definir pelo PO, depois da 0026 |
+| **Versão alvo** | 0.31.0 |
 | **Depende de** | 0004 (registros e vínculos), 0009 (regras de problema e mudança), 0010 (conhecimento), 0023 (console do atendimento), 0026 (mudanças no atendimento) |
 | **Stack** | Next.js 16.5, React 19.3, Tailwind 4.3, Supabase |
 | **Nível** | N3 (P-001) |

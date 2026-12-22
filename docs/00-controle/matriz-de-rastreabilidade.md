@@ -65,32 +65,32 @@ Total: 256 requisitos, 218 no MVP.
 | RF-087 | Incidente grave | MVP | RN-175, RN-176, RN-177 | EP-06 | PA-03 | spec 0024 | TELA-106 | CT da spec 0024 |
 | RF-088 | Vínculos do incidente | MVP | RN-020, RN-021, RN-023, RN-024, RN-025, RN-027, RN-178, RN-179, RN-282 | EP-06 | PA-03 | spec 0004 (parcial), spec 0023 (parcial), spec 0024 | TELA-106 | CT da spec 0004, CT da spec 0023, CT da spec 0024 |
 | RF-089 | Incidente pai propaga resolução aos filhos | MVP | RN-025, RN-175, RN-176 | EP-06 | não se aplica | spec 0024 | TELA-124 | CT da spec 0024 |
-| RF-090 | Criar problema a partir de incidentes | MVP | RN-021, RN-200, RN-210 | EP-06 | PA-03 | spec 0009 (parcial), spec 0024 | TELA-116, TELA-122 | CT da spec 0009, CT da spec 0024 |
+| RF-090 | Criar problema a partir de incidentes | MVP | RN-021, RN-200, RN-210 | EP-06 | PA-03 | spec 0009 (parcial), spec 0024, spec 0027 | TELA-116, TELA-122 | CT da spec 0009, CT da spec 0024, CT da spec 0027 |
 | RF-091 | Artigos e erros conhecidos sugeridos | MVP | RN-208, RN-725, RN-726, RN-728 | EP-06 | PA-04 | spec 0023 (parcial), spec 0024 | TELA-106 | CT da spec 0023, CT da spec 0024 |
 | RF-092 | Incidentes criados por integração | MVP | RN-154, RN-180, RN-181, RN-550, RN-571, RN-573 | EP-06 | PA-03 | spec 0006 (parcial) | Fase 3 | CT da spec 0006 |
 | RF-093 | Cancelamento de incidente | MVP | RN-161 | EP-06 | não se aplica | spec 0004 (parcial), spec 0023, spec 0025 (parcial) | TELA-037, TELA-121 | CT da spec 0004, CT da spec 0023, CT da spec 0025 |
 | RF-094 | Pesquisa de satisfação | Fase 2 | RN-165 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-095 | Modelos de incidente | Fase 2 | RN-152, RN-155 | EP-06 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
-| RF-110 | Registrar problema | MVP | RN-200, RN-201, RN-202, RN-203 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-116 | CT da spec 0009 |
-| RF-111 | Estados e transições do problema | MVP | RN-204, RN-205, RN-207, RN-213, RN-217, RN-219, RN-220 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
-| RF-112 | Vincular vários incidentes a um problema | MVP | RN-021, RN-210 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
-| RF-113 | Análise de causa raiz | MVP | RN-202, RN-205 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
-| RF-114 | Solução de contorno e erro conhecido | MVP | RN-206, RN-207, RN-208, RN-209, RN-725 | EP-07 | PA-04 | spec 0009 (parcial), spec 0010 (parcial) | TELA-107 | CT da spec 0009, CT da spec 0010 |
-| RF-115 | Tarefas de problema | MVP | RN-211, RN-212, RN-303 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
-| RF-116 | Mudança que resolve o problema | MVP | RN-022, RN-214, RN-216 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial) | TELA-107 | CT da spec 0004, CT da spec 0009 |
-| RF-117 | Resolver o problema propõe resolver os incidentes | MVP | RN-164, RN-215 | EP-07 | PA-04 | spec 0009 (parcial) | TELA-107 | CT da spec 0009 |
+| RF-110 | Registrar problema | MVP | RN-200, RN-201, RN-202, RN-203 | EP-07 | PA-04 | spec 0009 (parcial), spec 0027 | TELA-116 | CT da spec 0009, CT da spec 0027 |
+| RF-111 | Estados e transições do problema | MVP | RN-204, RN-205, RN-207, RN-213, RN-217, RN-219, RN-220 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0004, CT da spec 0009, CT da spec 0027 |
+| RF-112 | Vincular vários incidentes a um problema | MVP | RN-021, RN-210 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0004, CT da spec 0009, CT da spec 0027 |
+| RF-113 | Análise de causa raiz | MVP | RN-202, RN-205 | EP-07 | PA-04 | spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0009, CT da spec 0027 |
+| RF-114 | Solução de contorno e erro conhecido | MVP | RN-206, RN-207, RN-208, RN-209, RN-725 | EP-07 | PA-04 | spec 0009 (parcial), spec 0010 (parcial), spec 0027 | TELA-107 | CT da spec 0009, CT da spec 0010, CT da spec 0027 |
+| RF-115 | Tarefas de problema | MVP | RN-211, RN-212, RN-303 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0004, CT da spec 0009, CT da spec 0027 |
+| RF-116 | Mudança que resolve o problema | MVP | RN-022, RN-214, RN-216 | EP-07 | PA-04 | spec 0004 (parcial), spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0004, CT da spec 0009, CT da spec 0027 |
+| RF-117 | Resolver o problema propõe resolver os incidentes | MVP | RN-164, RN-215 | EP-07 | PA-04 | spec 0009 (parcial), spec 0027 | TELA-107 | CT da spec 0009, CT da spec 0027 |
 | RF-118 | Sugestão de problema por recorrência | Fase 2 | RN-201 | EP-07 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-119 | Revisão de problema grave | Fase 2 | RN-177, RN-200 | EP-07 | não se aplica | Fase 5 | Fase 3 | Fase 5 |
 | RF-130 | Registrar mudança por tipo | MVP | RN-250, RN-251, RN-255, RN-257 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial), spec 0026 | TELA-117 | CT da spec 0009, CT da spec 0026 |
 | RF-131 | Estados e transições da mudança | MVP | RN-250, RN-268, RN-273, RN-280 | EP-08 | PA-05, PA-06, PA-07 | spec 0004 (parcial), spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0004, CT da spec 0009, CT da spec 0026 |
-| RF-132 | Mudança padrão a partir de modelo pré-aprovado | MVP | RN-252, RN-253 | EP-08 | PA-06 | spec 0009 (parcial), spec 0026 | TELA-117, TELA-129 | CT da spec 0009, CT da spec 0026 |
+| RF-132 | Mudança padrão a partir de modelo pré-aprovado | MVP | RN-252, RN-253 | EP-08 | PA-06 | spec 0009 (parcial), spec 0026, spec 0027 | TELA-117, TELA-129 | CT da spec 0009, CT da spec 0026, CT da spec 0027 |
 | RF-133 | Avaliação de risco e impacto | MVP | RN-258, RN-259, RN-260 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
 | RF-134 | Aprovação da mudança normal e comitê de mudanças | MVP | RN-265, RN-266, RN-267, RN-270, RN-271, RN-405, RN-415, RN-416 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
 | RF-135 | Mudança emergencial | MVP | RN-268, RN-269 | EP-08 | PA-07 | spec 0009 (parcial), spec 0026 | TELA-117 | CT da spec 0009, CT da spec 0026 |
 | RF-136 | Tarefas de mudança | MVP | RN-276, RN-277 | EP-08 | PA-05 | spec 0004 (parcial), spec 0009 (parcial), spec 0026 | TELA-104, TELA-108 | CT da spec 0004, CT da spec 0009, CT da spec 0026 |
 | RF-137 | Calendário de mudanças | MVP | RN-261 | EP-08 | PA-05 | spec 0009 (parcial), spec 0026 | TELA-110 | CT da spec 0009, CT da spec 0026 |
 | RF-138 | Detecção de conflito | MVP | RN-261, RN-262 | EP-08 | PA-05, PA-06 | spec 0009 (parcial), spec 0026 | TELA-108, TELA-110 | CT da spec 0009, CT da spec 0026 |
-| RF-139 | Janelas de congelamento e exceção | MVP | RN-263, RN-264 | EP-08 | não se aplica | spec 0009 (parcial), spec 0026 | TELA-108, TELA-110 | CT da spec 0009, CT da spec 0026 |
+| RF-139 | Janelas de congelamento e exceção | MVP | RN-263, RN-264 | EP-08 | não se aplica | spec 0009 (parcial), spec 0026, spec 0027 | TELA-108, TELA-110 | CT da spec 0009, CT da spec 0026, CT da spec 0027 |
 | RF-140 | Resultado e revisão pós-implementação | MVP | RN-278, RN-279, RN-283 | EP-08 | PA-05, PA-06, PA-07 | spec 0009 (parcial), spec 0026 | TELA-108 | CT da spec 0009, CT da spec 0026 |
 | RF-141 | Incidente causado por mudança | MVP | RN-023, RN-179, RN-282 | EP-08 | não se aplica | spec 0004 (parcial), spec 0009 (parcial), spec 0024, spec 0026 | TELA-125 | CT da spec 0004, CT da spec 0009, CT da spec 0024, CT da spec 0026 |
 | RF-142 | Aviso de mudança agendada aos interessados | Fase 2 | RN-261, RN-450 | EP-08 | não se aplica | spec 0026 | TELA-108 | CT da spec 0026 |
@@ -269,4 +269,4 @@ Total: 256 requisitos, 218 no MVP.
 | RF-428 | Exportar meus dados | MVP | RN-611, RN-753, RN-771 | EP-18 | não se aplica | spec 0008 (parcial) | TELA-041 | CT da spec 0008 |
 | RF-429 | Sessões e segurança da conta | MVP | RN-504, RN-510 | EP-18 | não se aplica | spec 0003 (parcial) | TELA-026 | CT da spec 0003 |
 | RF-430 | Fuso e formato pessoais | MVP | RN-014, RN-768 | EP-18 | não se aplica | Fase 5 | TELA-025 | Fase 5 |
-| RF-431 | Atalhos de teclado | Fase 2 | RN-773 | EP-18 | não se aplica | spec 0029 | TELA-112, TELA-113 | CT da spec 0029 |
+| RF-431 | Atalhos de teclado | Fase 2 | RN-773 | EP-18 | não se aplica | spec 0024, spec 0029 | TELA-112, TELA-113 | CT da spec 0024, CT da spec 0029 |

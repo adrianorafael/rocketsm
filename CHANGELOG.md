@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.31.0] - 2026-12-22
+
 ### Adicionado
 
 Spec 0027 (problemas no atendimento e configuração de mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0027.md`).
@@ -23,6 +25,7 @@ Spec 0027 (problemas no atendimento e configuração de mudanças), com a Emenda
 
 - Só o coordenador do grupo decide o problema (também na Data API), a transferência de grupo exige coordenar o antigo ou ser administrador, incidentes que a pessoa não vê saem do contexto e da resolução, texto de incidente restrito não é copiado para o problema, o erro conhecido de problema sensível é recusado, e modelos e congelamentos ganharam trilha e a recusa do perfil de demonstração.
 - Verificação: ensaio com 3168 de 3168, os testes unitários, as provas 190 a 209 e 270 a 279 e o e2e de problemas, atendimento, mudanças, conhecimento e aprovações; nada foi conferido num projeto real.
+- Integração: regressão completa com 286 de 286 provas e o e2e de problemas (295) e de atendimento (773) depois do merge da 0.30.1; RN-020 ganhou a linha `causado_por` de problema para mudança, e as PEND-520 a 534 entraram na lista de pendências.
 - Migrações `20261230100000` a `20261230100600`: aditivas (funções e gatilhos novos, cópias inteiras com as mesmas assinaturas e uma coluna `versao` em `congelamentos`). Os `delete` delas são dentro de funções (remover congelamento, repor as tarefas do modelo), sem mudança de dados na migração. O código anterior roda sobre elas.
 
 ## [0.30.1] - 2026-12-22

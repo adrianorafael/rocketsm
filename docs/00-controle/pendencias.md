@@ -398,6 +398,21 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-572 | Remedir o p95 da busca global no termo frequente com 200 mil registros numa máquina ociosa: nesta máquina, sob carga, ficou de 1,2 a 1,5 s antes e depois da 0.30.1 (meta de 1 s da spec 0029, seção 16); a medida de 901 ms da 0.28.0 não se repetiu | Integração da 0.30.1 | Média | Release |
 | PEND-573 | Decisão do PO: tetos de 20 colunas e 5.000 células por documento Markdown (tabela maior em artigo já publicado passa a sair como texto) e delegado que já decidiu continuar lendo a mudança que virou sensível depois | Integração da 0.30.1 | Baixa | Nada |
 | PEND-590 | Tarefa filha (ITASK, PTASK) criada pela Data API por agente de outro grupo sob registro não sensível alheio: lê notas privadas e Histórico e trava a resolução. Decisão do orquestrador por delegação do PO: só cria filha quem pode atender o registro pai (responsável ou membro do grupo do pai), o coordenador desse grupo ou o administrador; a filha pode ir a outro grupo | Conferência do G1 da leva B da spec 0024 (R0024B-13) | Alta | Release |
+| PEND-520 | TELA-122 em lote, depois da seleção na fila (RN-714) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-521 | Painel de contorno no incidente (RN-206) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-522 | Aba Histórico do PRB, como `ler_historico_de_mudanca` | Spec 0027, integração da 0.31.0 | Média | Nada |
+| PEND-523 | Prazo de PTASK (RF-115) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-524 | Sintomas, fatores contribuintes e evidências como campos próprios do PRB (RF-113) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-525 | `gerar_erro_conhecido` cria rascunho repetido, e o rascunho sem categoria não é visto por quem coordena (a tela deixa gerar outro) | Spec 0027, integração da 0.31.0 | Média | Nada |
+| PEND-526 | RF-117 contra o grafo: quem resolve o PRB (fica o grafo da spec 0004, o agente também resolve) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-527 | Quadro da aba "Janelas e regras" e protótipos HTML das TELA-107, 116, 122 e 129 | Spec 0027, integração da 0.31.0 | Média | Release |
+| PEND-528 | Reautenticação para ativar modelo de mudança (pré-aprovação) | Spec 0027, integração da 0.31.0 | Média | Nada |
+| PEND-529 | Anonimização não limpa os textos novos do PRB (residual da 0009) | Spec 0027, integração da 0.31.0 | Média | Release |
+| PEND-530 | `descricao`, serviço e grupo do modelo não podem ser esvaziados (`coalesce` em `salvar_modelo_mudanca`) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-531 | `privado.incidentes_do_problema` devolve ids ocultos a quem a chamar; só `public` e `graphql_public` expostos na configuração versionada (a verificar no projeto) | Spec 0027, integração da 0.31.0 | Média | Release |
+| PEND-532 | Administrador que atende e coordena outro grupo transfere o PRB e decide como coordenador do novo (aceito pela decisão da C4) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-533 | Quem lê o interno do PRB e não vê a CHG recebe o id dela em `eventos_atividade.dados` e na trilha projetada da 0026 (residual aceito) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
+| PEND-534 | PRB marcado sensível depois de publicado o artigo de erro conhecido não despublica; a futura RPC de marcar sensível (RN-030) precisa tratar | Spec 0027, integração da 0.31.0 | Média | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
