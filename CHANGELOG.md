@@ -27,6 +27,13 @@ Revisão R19 das 0.23.0 a 0.24.0 (`docs/09-seguranca/revisao-0.24.0.md`), achado
 
 - `20261226200200`: aditiva (função e gatilho novos em `public.tarefas`), sem reescrever linha nem índice. Compatível com o código anterior (R10): nenhum caminho dele grava categoria sensível por update em registro que não é sensível.
 
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npx vitest run`: 106 arquivos, 2090 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2780 verificações, 0 falha (122 da spec 0023).
+- Provas 104 a 106 e 115 a 127: cada uma com o conjunto esperado. A rodada completa de `db:ensaio:regressao` não foi feita.
+- e2e do console (`E2E_SO_ATENDIMENTO=1`): 485 verificações, 0 falha. "Ctrl + Enter envia a nota privada" falhou em duas rodadas feitas junto com o ensaio e passou sozinho: intermitente.
+
 ## [0.24.0] - 2026-12-22
 
 ### Adicionado
