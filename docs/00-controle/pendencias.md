@@ -341,6 +341,16 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
 | PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Fechada em 2026-12-22 pela 0.26.1 (R0231-08); reconferência R19 pendente | Squad |
 | PEND-447 | Categoria sensível pelo insert direto em `tarefas` pela Data API (o grant cobre `categoria_id`) e por `registrar_incidente` (PEND-380): o registro nasce não sensível | Correção da 0.26.1 | Média | Nada |
+| PEND-450 | Limite de colunas e de células em `renderizarMarkdown` (junto da PEND-508), antes de instalação real | Revisão R19 da 0.29.0 (R0260-01) | Média | Release |
+| PEND-451 | Ver a próxima versão de outra pessoa sem perder o texto digitado | Revisão R19 da 0.29.0 (R0260-02) | Baixa | Nada |
+| PEND-452 | O que acontece com os duplicados quando o original é cancelado | Revisão R19 da 0.29.0 (R0260-03) | Baixa | Nada |
+| PEND-453 | Verificações e provas das guardas de resolução e de `desfazer_vinculo` | Revisão R19 da 0.29.0 (R0260-04) | Baixa | Nada |
+| PEND-454 | `MERGE`, assinatura e `begin atomic` na lista fechada da C17 | Revisão R19 da 0.29.0 (R0260-05) | Baixa | Nada |
+| PEND-455 | Ordem das migrações para o `db push` (migrações da 0.26.0 com data anterior às já publicadas) | Revisão R19 da 0.29.0 (R0260-06) | Baixa | Release |
+| PEND-456 | `ATD10a` instável na regressão inteira sob carga (fechar se o ponto de controle não a repetir) | Revisão R19 da 0.29.0 (Revisão da 0.29.0, seção 2) | Baixa | Nada |
+| PEND-457 | Busca global: o teto de 100 chamadas deixa contar registros sensíveis que a pessoa não vê; tirar os sensíveis no pré-filtro, com verificação de ocultos candidatos | Revisão R19 da 0.29.0 (R0290-01) | Média | Release |
+| PEND-458 | Delegado lê justificativa e planos de mudança sensível em `public.mudancas` pela Data API (vale a regra da PEND-549: sensível nunca ao delegado); o Histórico da mudança entrega o id de registro invisível ligado por vínculo | Revisão R19 da 0.29.0 (R0290-04 e R0290-05) | Média | Release |
+| PEND-459 | Prova que tira as duas guardas da ACO31; limite de 60 por minuto e log da recusa também nas notas públicas e na pergunta da espera | Revisão R19 da 0.29.0 (R0290-02 e R0290-03) | Baixa | Nada |
 | PEND-500 | Anexos em nota e no incidente, e imagem colada (depende do antivírus) | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-501 | Ações em lote na fila e "Salvar visão" | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-502 | Ocultar nota e consultar versões anteriores pela tela | Spec 0024 (0.26.0) | Baixa | Nada |
