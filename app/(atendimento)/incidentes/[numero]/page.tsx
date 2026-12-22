@@ -43,6 +43,7 @@ import { Migalhas } from '@/components/ui/migalhas';
 import { Selo } from '@/components/ui/selo';
 import { numeroDaRota } from '../../_numero';
 import { registroDoAtendimento, sessaoDoAtendimento } from '../../_sessao';
+import { rotuloDoCanal } from '@/lib/dominio/atendimento/registrar';
 
 type Parametros = Record<string, string | string[] | undefined>;
 type Props = { params: Promise<{ numero: string }>; searchParams: Promise<Parametros> };
@@ -172,6 +173,7 @@ export default async function Incidente({ params, searchParams }: Props) {
         </div>
         {t.pode_atender ? <AcoesDoCabecalho /> : null}
       </div>
+      {parametros.causa === 'falhou' ? <Faixa tom="alerta" viva={false}>{A.causaFalhou}</Faixa> : null}
       <div className="atd-detalhe">
         <div className="flex flex-col gap-4 min-w-0">
           <nav className="abas" aria-label="Seções do incidente">
@@ -280,7 +282,7 @@ export default async function Incidente({ params, searchParams }: Props) {
               <dt>Responsável</dt>
               <dd className="flex flex-wrap items-center gap-2">{t.responsavel_nome ?? 'Sem responsável'}{t.pode_atender ? <BotaoAtribuir /> : null}</dd>
             </div>
-            <div><dt>Canal</dt><dd>{t.canal_abertura ?? 'Não informado'}</dd></div>
+            <div><dt>Canal</dt><dd>{rotuloDoCanal(t.canal_abertura)}</dd></div>
             <div><dt>Categoria</dt><dd>{t.categoria_nome ?? 'Sem categoria'}</dd></div>
             <div><dt>Serviço</dt><dd>{t.servico_nome ?? 'Sem serviço'}</dd></div>
             <div><dt>Sistema afetado</dt><dd>{t.sistemas_afetados ?? 'Não informado'}</dd></div>

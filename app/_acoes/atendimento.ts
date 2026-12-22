@@ -37,6 +37,11 @@ import {
   type Previa,
 } from '@/lib/casos-de-uso/atendimento/ritm';
 import {
+  assumirNaTela as casoAssumirNaTela,
+  buscarSolicitantes as casoBuscar,
+  registrarIncidente as casoRegistrar,
+} from '@/lib/casos-de-uso/atendimento/registrar';
+import {
   desfazerVinculo as casoDesfazer,
   marcarDuplicado as casoDuplicado,
   vincularPorNumero as casoVincular,
@@ -49,6 +54,7 @@ import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAssumir,
+  EsquemaAssumirNaTela,
   EsquemaCancelarPedido,
   EsquemaClassificar,
   EsquemaDesfazerVinculo,
@@ -61,6 +67,7 @@ import {
   EsquemaNaoConcluir,
   EsquemaNumero,
   EsquemaReabrir,
+  EsquemaRegistrarNoConsole,
   EsquemaResolucao,
   EsquemaVincularPorNumero,
 } from '@/lib/dominio/atendimento/entradas';
@@ -165,6 +172,75 @@ function deParcial(r: ResultadoComParcial, mensagem: string): EstadoDoAtendiment
     ...(r.parcial && { parcial: { gravado: r.parcial.gravado, versao: r.parcial.versao } }),
     ...((r.erro.codigo === 'conflito_de_versao' || r.parcial) && { reler: true }),
   };
+}
+
+/** A resposta do registro: o número e, com a causa que não entrou, o aviso. */
+export type EstadoDoRegistro =
+  | { ok: true; numero: string; causaFalhou: boolean }
+  | { ok: false; mensagem: string; campos?: Partial<Record<string, string>> };
+
+/** Registrar incidente pelo console (TELA-112). A recusa não apaga o que foi escrito. */
+export async function registrarIncidenteNoConsole(_anterior: EstadoDoRegistro | null, formulario: FormData): Promise<EstadoDoRegistro> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaRegistrarNoConsole.safeParse(camposDe(formulario));
+  if (!e.success) {
+    const r = invalido(e.error) as Extract<EstadoDoAtendimento, { ok: false }>;
+    return { ok: false, mensagem: r.mensagem, campos: r.campos };
+  }
+  const recusa = await semVaga(sessao);
+  if (recusa && !recusa.ok) return { ok: false, mensagem: recusa.mensagem };
+  try {
+    const r = await casoRegistrar(contextoDe(sessao), e.data);
+    if (!r.ok) return { ok: false, mensagem: r.erro.message };
+    despacharDepois(r.valor.id, sessao.idCorrelacao);
+    return { ok: true, numero: r.valor.numero, causaFalhou: r.valor.causa === 'falhou' };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.registro_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { ok: false, mensagem: R.falhaDoBanco };
+  }
+}
+
+/** Solicitantes pelo nome (combobox da TELA-112). Null quando a busca falha. */
+export async function buscarSolicitantes(termo: string): Promise<{ id: string; nome: string; email: string | null }[] | null> {
+  const sessao = await exigirPapel(ATENDENTES);
+  try {
+    return await casoBuscar(contextoDe(sessao), String(termo));
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.busca_de_pessoa_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return null;
+  }
+}
+
+/** Mudanças recentes do serviço escolhido (TELA-125). Falha vira lista vazia: a faixa é só ajuda. */
+export async function lerMudancasDoServico(servicoId: number): Promise<{ id: number; numero: string; titulo: string }[]> {
+  const sessao = await exigirPapel(ATENDENTES);
+  if (!Number.isSafeInteger(servicoId) || servicoId <= 0) return [];
+  try {
+    const r = await sessao.dados.atendimento.lerMudancasRecentes(servicoId);
+    return r.ok ? r.valor.mudancas.map((m) => ({ id: m.id, numero: m.numero, titulo: m.titulo })) : [];
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDependencia)) throw erro;
+    log.erro('atendimento.mudancas_recentes_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return [];
+  }
+}
+
+/** Assumir pela TELA-115, com a tomada confirmada quando há outro responsável. */
+export async function assumirPelaTela(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaAssumirNaTela.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, 'atendimento.assumir_falhou', async () => {
+    const r = await casoAssumirNaTela(contextoDe(sessao), e.data.tarefaId, e.data.numero, e.data.esperado);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
+    if (r.valor.tipo === 'mudou') return { ok: false, codigo: 'conflito_de_versao', mensagem: r.valor.mensagem, reler: true };
+    despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return { ok: true, mensagem: r.valor.mensagem };
+  });
 }
 
 /** Assumir (RF-Q22): "Já assumido por" é sucesso com releitura. */

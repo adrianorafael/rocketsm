@@ -52,6 +52,9 @@ export const ROTAS = {
   'filas.minhas-tarefas': '/filas/minhas-tarefas',
   'filas.grupo': '/filas/grupos/[grupo]',
   incidente: '/incidentes/[numero]',
+  // Spec 0024, leva B1: registrar e assumir (TELA-112 e TELA-115).
+  'incidentes.registrar': '/incidentes/registrar-incidente',
+  'incidente.assumir': '/incidentes/[numero]/assumir',
   requisicao: '/requisicoes/[numero]',
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',

@@ -27,6 +27,8 @@ import { MENSAGENS_DE_REGISTRO as R } from '@/lib/dominio/registros/mensagens';
 import type { Calendario } from '@/lib/dominio/sla/calendario';
 import { FILAS, ORDENS, SENTIDOS, type Fila, type Ordem, type Sentido } from '@/lib/dominio/atendimento/fila';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
+import type { DefinicaoDeSla } from '@/lib/dominio/atendimento/registrar';
+import { IMPACTOS, MATRIZ_PADRAO, URGENCIAS, type Impacto, type MatrizDePrioridade, type Prioridade as PrioridadeDaMatriz, type Urgencia } from '@/lib/dominio/registros/prioridade';
 
 type Resposta = { data: unknown; error: unknown };
 
@@ -36,6 +38,7 @@ type Consulta = PromiseLike<Resposta> & {
   in(coluna: string, valores: readonly unknown[]): Consulta;
   order(coluna: string, opcoes: { ascending: boolean }): Consulta;
   limit(n: number): Consulta;
+  ilike(coluna: string, padrao: string): Consulta;
 };
 
 /** O cliente visto por este módulo; `from` devolve `unknown` (TS2589, como lib/dados/catalogo.ts). */
@@ -45,7 +48,7 @@ export type ClienteAtendimento = {
 };
 
 type Tabela = 'tarefas' | 'calendarios' | 'horarios_expediente' | 'feriados' | 'motivos_espera' | 'codigos_resolucao'
-  | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis';
+  | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis' | 'acessos_grupo_tipo' | 'matriz_prioridade' | 'definicoes_sla';
 
 function consulta(cliente: ClienteAtendimento, nome: Tabela, colunas: string): Consulta {
   return (cliente.from(nome) as { select(c: string): Consulta }).select(colunas);
@@ -721,4 +724,135 @@ export function cancelarPedido(cliente: ClienteAtendimento, c: CancelamentoDoPed
     '40001': { codigo: 'conflito_de_versao', mensagem: A.pedidoMudou },
     '40P01': { codigo: 'conflito_de_versao', mensagem: A.pedidoOcupado },
   });
+}
+
+// ---------------------------------------------------------------------
+// Registro no console e tomada de outra pessoa (spec 0024, leva B1)
+// ---------------------------------------------------------------------
+
+const Registrado = z.strictObject({
+  id: z.number().int().positive(),
+  numero: z.string(),
+  estado: z.string(),
+  versao: z.number().int(),
+  prioridade: Prioridade.nullable(),
+  incidente_grave: z.boolean(),
+  causa: z.enum(['vinculada', 'falhou']).nullable(),
+});
+export type IncidenteRegistrado = z.infer<typeof Registrado>;
+
+/** As chaves de `p_dados`, a lista fechada de `registrar_incidente_atendimento`. */
+export type DadosDoRegistro = {
+  solicitante_id: string;
+  canal: string;
+  titulo: string;
+  descricao: string;
+  impacto: string;
+  urgencia: string;
+  grupo_id: number;
+  servico_id: number | null;
+  categoria_id: number | null;
+  responsavel_id: string | null;
+  sistemas_afetados: string | null;
+  mudanca_id: number | null;
+};
+
+/** Registra o incidente numa transação (`public.registrar_incidente_atendimento`). */
+export function registrarNoAtendimento(cliente: ClienteAtendimento, dados: DadosDoRegistro, idCorrelacao: string): Promise<Resultado<IncidenteRegistrado>> {
+  return chamar(cliente, 'registrar_incidente_atendimento', { p_dados: dados, p_id_correlacao: idCorrelacao }, Registrado, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.registroSemPermissao },
+    '23503': { codigo: 'entrada_invalida', mensagem: R.entradaInvalida },
+  });
+}
+
+const MudancasRecentes = z.strictObject({
+  mudancas: z.array(z.strictObject({
+    id: z.number().int().positive(), numero: z.string(), titulo: z.string(), estado: z.string(), fechada_em: Instante.nullable(),
+  })),
+});
+export type MudancaRecente = z.infer<typeof MudancasRecentes>['mudancas'][number];
+
+/** As mudanças recentes do serviço que a pessoa lê (`public.ler_mudancas_recentes_do_servico`). */
+export function lerMudancasRecentes(cliente: ClienteAtendimento, servicoId: number): Promise<Resultado<{ mudancas: MudancaRecente[] }>> {
+  return chamar(cliente, 'ler_mudancas_recentes_do_servico', { p_servico_id: servicoId }, MudancasRecentes);
+}
+
+const Tomado = z.discriminatedUnion('resultado', [
+  z.strictObject({ resultado: z.literal('assumido'), id: z.number().int(), numero: z.string(), versao: z.number().int(), estado: z.string() }),
+  z.strictObject({ resultado: z.literal('ja_responsavel'), id: z.number().int(), numero: z.string(), versao: z.number().int() }),
+  z.strictObject({
+    resultado: z.literal('ja_assumido'), id: z.number().int(), numero: z.string(), versao: z.number().int(),
+    responsavel_id: z.string().nullable(), responsavel_nome: z.string().nullable(),
+  }),
+]);
+export type ResultadoDaTomada = z.infer<typeof Tomado>;
+
+/** Assume o que está com a pessoa esperada (`public.tomar_registro`). */
+export function tomarRegistro(cliente: ClienteAtendimento, tarefaId: number, esperado: string, idCorrelacao: string): Promise<Resultado<ResultadoDaTomada>> {
+  return chamar(cliente, 'tomar_registro', { p_tarefa_id: tarefaId, p_responsavel_esperado: esperado, p_id_correlacao: idCorrelacao }, Tomado, {
+    '22023': { codigo: 'entrada_invalida', mensagem: A.assumirSemGrupo },
+  });
+}
+
+const PessoasDaBusca = z.array(z.object({ id: z.string(), nome: z.string(), email: z.string().nullable() }));
+export type PessoaDaBusca = z.infer<typeof PessoasDaBusca>[number];
+
+/** Pessoas ativas pelo nome, só as que a RLS deixa ler (perfil isolado vê o lote). */
+export function buscarSolicitantes(cliente: ClienteAtendimento, padrao: string): Promise<PessoaDaBusca[]> {
+  return ler(PessoasDaBusca, () => consulta(cliente, 'perfis', 'id, nome, email').ilike('nome', padrao).eq('ativo', true)
+    .order('nome', { ascending: true }).limit(20));
+}
+
+const Servicos = z.array(z.object({ id: z.number().int(), nome: z.string(), grupo_suporte_id: z.number().int().nullable() }));
+const Matriz = z.array(z.object({ impacto: z.enum(IMPACTOS), urgencia: z.enum(URGENCIAS), prioridade: Prioridade }));
+const Definicoes = z.array(z.object({
+  id: z.number().int(), nome: z.string(), metrica: z.enum(['resposta', 'resolucao']), prioridade: Prioridade.nullable(),
+  duracao_minutos: z.number().int(), item_catalogo_id: z.number().int().nullable(),
+}));
+const MeusGrupos = z.array(z.object({ grupo_id: z.number().int() }));
+const Acessos = z.array(z.object({ grupo_id: z.number().int(), nivel: z.string() }));
+
+export type ReferenciasDoRegistro = {
+  categorias: Opcao[];
+  servicos: { id: number; nome: string; grupoSuporteId: number | null }[];
+  /** Os grupos em que a pessoa atende incidente. */
+  grupos: Opcao[];
+  matriz: MatrizDePrioridade;
+  definicoes: DefinicaoDeSla[];
+};
+
+const GruposComPai = z.array(z.object({
+  id: z.number().int(), nome: z.string(), pai_id: z.number().int().nullable(), visivel_para_grupo_pai: z.boolean(),
+}));
+
+/** As listas e a base da prévia da TELA-112. */
+export async function lerReferenciasDoRegistro(cliente: ClienteAtendimento, usuarioId: string): Promise<ReferenciasDoRegistro> {
+  const [categorias, servicos, grupos, membros, celulas, definicoes] = await Promise.all([
+    ler(z.array(Opcao), () => consulta(cliente, 'categorias_registro', 'id, nome').eq('ativo', true).eq('tipo', 'incidente').eq('sensivel', false)
+      .order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(Servicos, () => consulta(cliente, 'servicos', 'id, nome, grupo_suporte_id').eq('ativo', true).order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(GruposComPai, () => consulta(cliente, 'grupos', 'id, nome, pai_id, visivel_para_grupo_pai').eq('ativo', true)
+      .order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(MeusGrupos, () => consulta(cliente, 'membros_grupo', 'grupo_id').eq('usuario_id', usuarioId).limit(TETO_DAS_LISTAS)),
+    ler(Matriz, () => consulta(cliente, 'matriz_prioridade', 'impacto, urgencia, prioridade').limit(20)),
+    ler(Definicoes, () => consulta(cliente, 'definicoes_sla', 'id, nome, metrica, prioridade, duracao_minutos, item_catalogo_id')
+      .eq('ativo', true).eq('tipo_registro', 'incidente').limit(TETO_DAS_LISTAS)),
+  ]);
+  // A regra de privado.meus_grupos: os grupos em que a pessoa está e os filhos visíveis para o pai.
+  const diretos = membros.map((m) => m.grupo_id);
+  const meus = grupos.filter((g) => diretos.includes(g.id) || (g.visivel_para_grupo_pai && g.pai_id !== null && diretos.includes(g.pai_id)))
+    .map((g) => g.id);
+  const acessos = meus.length === 0 ? [] : await ler(Acessos,
+    () => consulta(cliente, 'acessos_grupo_tipo', 'grupo_id, nivel').eq('tipo', 'incidente').in('grupo_id', meus).limit(TETO_DAS_LISTAS));
+  const semAtender = new Set(acessos.filter((a) => a.nivel === 'nenhum' || a.nivel === 'ler_atribuidos').map((a) => a.grupo_id));
+  const matriz = structuredClone(MATRIZ_PADRAO) as Record<Impacto, Record<Urgencia, PrioridadeDaMatriz>>;
+  for (const c of celulas) matriz[c.impacto][c.urgencia] = c.prioridade;
+  return {
+    categorias,
+    servicos: servicos.map((s) => ({ id: s.id, nome: s.nome, grupoSuporteId: s.grupo_suporte_id })),
+    grupos: grupos.filter((g) => meus.includes(g.id) && !semAtender.has(g.id)).map((g) => ({ id: g.id, nome: g.nome })),
+    matriz,
+    definicoes: definicoes.filter((d) => d.item_catalogo_id === null)
+      .map((d) => ({ id: d.id, nome: d.nome, metrica: d.metrica, prioridade: d.prioridade, duracaoMinutos: d.duracao_minutos })),
+  };
 }

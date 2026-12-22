@@ -476,3 +476,25 @@ set role authenticated;
 select teste.ok('AIB17d e com a sessão válida as três respondem', pg_temp.aib_tres() = 'aceito aceito aceito', pg_temp.aib_tres());
 reset role;
 select set_config('request.jwt.claims', '', false);
+
+-- AIB18: a forma das respostas que lib/dados/atendimento.ts lê com esquema
+-- estrito. Chave nova ou a menos aqui exige o esquema e a fixture.
+create function pg_temp.aib_chaves(p jsonb) returns text language sql immutable as $$
+  select string_agg(k, ',' order by k) from jsonb_object_keys(p) k;
+$$;
+grant execute on function pg_temp.aib_chaves(jsonb) to public;
+select set_config('aib.forma', pg_temp.aib_incidente('AIB forma', 2)::text, false);
+select pg_temp.aib_como(1);
+set role authenticated;
+begin;
+select pg_temp.aib_chaves(public.registrar_incidente_atendimento(pg_temp.aib_dados())) as f_registrar,
+       pg_temp.aib_chaves(public.ler_mudancas_recentes_do_servico(current_setting('aib.s1')::bigint) -> 'mudancas' -> 0) as f_mudanca,
+       pg_temp.aib_chaves(public.tomar_registro(current_setting('aib.forma')::bigint, pg_temp.aib_id(5))) as f_ja,
+       pg_temp.aib_chaves(public.tomar_registro(current_setting('aib.forma')::bigint, pg_temp.aib_id(2))) as f_assumido \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIB18a a resposta do registro', :'f_registrar' = 'causa,estado,id,incidente_grave,numero,prioridade,versao', :'f_registrar');
+select teste.ok('AIB18b cada mudança recente', :'f_mudanca' = 'estado,fechada_em,id,numero,titulo', :'f_mudanca');
+select teste.ok('AIB18c a tomada que mudou de mãos', :'f_ja' = 'id,numero,responsavel_id,responsavel_nome,resultado,versao', :'f_ja');
+select teste.ok('AIB18d a tomada que grava', :'f_assumido' = 'estado,id,numero,resultado,versao', :'f_assumido');

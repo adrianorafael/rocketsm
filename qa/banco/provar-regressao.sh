@@ -2885,7 +2885,7 @@ provar_sem 252 "sem o bloco que preserva o incidente na causa" "AIB05b AIB05c AI
 provar_sem 253 "com a leitura de mudança recente como definer" "AIB04c" prova253
 provar_sem 254 "sem a janela de 48 horas" "AIB04b" prova254
 provar_sem 255 "sem o aviso ao responsável substituído" "AIB06b" prova255
-provar_sem 256 "sem a conferência do responsável esperado" "AIB06a AIB06c AIB06e" prova256
+provar_sem 256 "sem a conferência do responsável esperado" "AIB06a AIB06c AIB06e AIB18c AIB18d" prova256
 provar_sem 257 "sem a conferência do grupo na tomada" "AIB06d" prova257
 provar_sem 328 "sem a recusa do grupo de outro lote no registro" "AIB02d" prova328
 provar_sem 329 "com a guarda do registro antes da RLS" "AIB02e T029b x029n" prova329

@@ -31,6 +31,13 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   naoDisponivel: 'Não disponível',
   /** Divergência 15 (P-354). */
   notaDoEmRisco: 'Atualizado a cada passada do agendador; pode levar alguns minutos para aparecer.',
+  /** Spec 0024, leva B1. */
+  registroSemPermissao: 'Você só registra incidente para um grupo que atende. Nada foi gravado.',
+  causaFalhou: 'Incidente registrado, mas a mudança não foi vinculada.',
+  assumirNaoMembro: (grupo: string) => `Você não faz parte do grupo ${grupo} e não pode assumir este incidente. Nada mudou.`,
+  assumirEncerrado: 'Este incidente está encerrado e não pode ser assumido.',
+  semResponsavel: 'O responsável mudou: o registro está sem responsável. Confira e assuma de novo.',
+  confirmarTomada: (nome: string) => `Este registro está com ${nome}. Assumir mesmo assim?`,
   /** Spec 0024, leva A1 (RF-IN01 a RF-IN09). */
   originalNaoEncontrado: 'Não encontramos um incidente com esse número.',
   duplicadoRecusado: 'O banco recusou: o original precisa estar aberto ou resolvido, sem cadeia de duplicados, e este incidente precisa estar aberto.',

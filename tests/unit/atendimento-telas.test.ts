@@ -24,7 +24,8 @@ describe('CT-Q07 guarda das páginas do console', () => {
   test('o grupo tem as páginas da spec', () => {
     expect(paginas.map((a) => relative(grupo, a)).sort()).toEqual([
       'atendimento/page.tsx', 'filas/atribuidos-a-mim/page.tsx', 'filas/do-meu-grupo/page.tsx', 'filas/grupos/[grupo]/page.tsx',
-      'filas/minhas-tarefas/page.tsx', 'filas/page.tsx', 'incidentes/[numero]/page.tsx', 'mudancas/[numero]/page.tsx',
+      'filas/minhas-tarefas/page.tsx', 'filas/page.tsx', 'incidentes/[numero]/assumir/page.tsx', 'incidentes/[numero]/page.tsx',
+      'incidentes/registrar-incidente/page.tsx', 'mudancas/[numero]/page.tsx',
       'mudancas/calendario/page.tsx', 'mudancas/registrar-mudanca/page.tsx',
       'problemas/[numero]/page.tsx', 'problemas/registrar-problema/page.tsx', 'registros/[numero]/page.tsx', 'requisicoes/[numero]/page.tsx', 'tarefas/[numero]/page.tsx',
     ]);
@@ -69,10 +70,10 @@ describe('CT-Q07 guarda das páginas do console', () => {
     const fonte = readFileSync(join(raiz, 'app', '_acoes', 'atendimento.ts'), 'utf8');
     const exportadas = [...fonte.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n([^\n]*)/g)];
     expect(exportadas.map((m) => m[1]).sort()).toEqual([
-      'assumir', 'atribuirNoConsole', 'cancelarNoConsole', 'cancelarPedidoNoConsole', 'classificarRegistro', 'colocarEmEspera',
+      'assumir', 'assumirPelaTela', 'atribuirNoConsole', 'buscarSolicitantes', 'cancelarNoConsole', 'cancelarPedidoNoConsole', 'classificarRegistro', 'colocarEmEspera',
       'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'excluirNotaNoConsole', 'lerMaisAtividade', 'lerMaisDaFila',
-      'lerMembrosDoGrupo', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole',
-      'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'resolverNoConsole', 'vincularNoConsole',
+      'lerMembrosDoGrupo', 'lerMudancasDoServico', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole',
+      'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'registrarIncidenteNoConsole', 'resolverNoConsole', 'vincularNoConsole',
     ]);
     for (const m of exportadas) {
       const primeira = m[2] ?? '';

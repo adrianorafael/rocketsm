@@ -24,7 +24,7 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
-  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, perfisPorNome, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
@@ -184,11 +184,12 @@ const ESTADO_INICIAL = () => ({
 
 /** Interpreta os filtros do PostgREST que as telas usam: eq, in, order e limit. */
 function filtros(url) {
-  const f = { eq: {}, in: {}, limit: null, select: url.searchParams.get('select') ?? '*' };
+  const f = { eq: {}, in: {}, ilike: {}, limit: null, select: url.searchParams.get('select') ?? '*' };
   for (const [chave, valor] of url.searchParams) {
     if (['select', 'order', 'limit'].includes(chave)) continue;
     if (valor.startsWith('eq.')) f.eq[chave] = valor.slice(3);
     else if (valor.startsWith('in.(')) f.in[chave] = valor.slice(4, -1).split(',');
+    else if (valor.startsWith('ilike.')) f.ilike[chave] = valor.slice(6);
   }
   if (url.searchParams.get('limit')) f.limit = Number(url.searchParams.get('limit'));
   return f;
@@ -433,7 +434,9 @@ export async function subirSupabaseFalso(porta) {
     GET: {
       // Spec 0023: `in.id` são os membros do diálogo de atribuição; sem ele, o nome de quem entrou.
       // Spec 0025 (RF-O22): o fuso da pessoa, nulo no falso (vale o da instalação).
-      perfis: (f, _corpo, sub) => (f.in.id ? perfisDoAtendimento(f.in.id) : [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)]),
+      // Spec 0024, leva B1: `ilike` é a busca de solicitante.
+      perfis: (f, _corpo, sub) => (f.ilike.nome ? perfisPorNome(f.ilike.nome)
+        : f.in.id ? perfisDoAtendimento(f.in.id) : [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)]),
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -685,6 +688,9 @@ export async function subirSupabaseFalso(porta) {
       mudarPorOutraSessao: (numero, campos) => mudarPorOutraSessao(estado.atd, numero, campos),
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
+      /** Todos os registros e os nomes das gravações chamadas (spec 0024, B1). */
+      registros: () => estado.atd.registros,
+      chamadas: () => estado.atd.chamadas,
       mudarItemDoPedido: (numero) => mudarItemDoPedido(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
     },

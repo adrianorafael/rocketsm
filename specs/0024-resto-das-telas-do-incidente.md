@@ -133,7 +133,7 @@ Contratos, casos e provas na seção 17, que prevalece onde ajusta o texto desta
 | Id | Requisito | Origem |
 | --- | --- | --- |
 | RF-IN20 | "Registrar incidente" (botão e atalho N): solicitante por busca de pessoas do atendente, canal (`telefone`, `email`, `chat`, `presencial`, `agente`), serviço, categoria, título, descrição, impacto, urgência, grupo sugerido pelo serviço, prévia de prioridade e de prazos. RPC nova numa transação, com `causado_por` opcional. Atalho só fora de campo e desligável (RN-773) | RF-083, TELA-112, PEND-091, PEND-120 |
-| RF-IN21 | "Mudança recente neste serviço": ao escolher o serviço, as CHG dos últimos 7 dias **que a pessoa já pode ler** (decidido na 0023), com "Marcar como causa". Nada é marcado sem clique. Se o vínculo falhar, o incidente é registrado mesmo assim e a tela diz | RF-141, TELA-125 |
+| RF-IN21 | "Mudança recente neste serviço": ao escolher o serviço, as CHG em implementação, em revisão ou fechadas há até 48 horas **que a pessoa já pode ler** (decidido na 0023; prazo e estados em 17.3, D-B1), com "Marcar como causa". Nada é marcado sem clique. Se o vínculo falhar, o incidente é registrado mesmo assim e a tela diz | RF-141, TELA-125 |
 | RF-IN22 | `/incidentes/[numero]/assumir`: o GET só lê e mostra; o POST chama `assumir_registro`. Se há outro responsável, pede confirmação e avisa o responsável anterior | RF-384, RN-010, SD-062, TELA-115 |
 | RF-IN23 | Ajustar prioridade: só o coordenador do grupo (RF-221), motivo de 10 a 500, mostra calculada e escolhida, recalcula o SLA (RF-230), evento `prioridade_alterada` e "P1, ajustada por Nome" com "Voltar à calculada". O banco recusa a prioridade diferente da matriz para quem não pode, por qualquer caminho. Impacto e urgência passam a ser editáveis, com recálculo | RF-221, RN-302, TELA-119 |
 | RF-IN24 | Escalar: **funcional** (outro grupo, nível N2 ou N3, motivo, muda o grupo) ou **hierárquico** (avisa coordenador e gestor, não muda o grupo). Selo "Escalado", mensagem com quem será avisado, registro separado da reatribuição | RF-233, TELA-120 |
@@ -967,7 +967,7 @@ Conjuntos esperados (`provar_sem` exige o conjunto exato, em ordem `LC_ALL=C`):
 | 253 | AIB04c | como `definer` a RLS não vale e a CHG sensível aparece |
 | 254 | AIB04b | a de 47 horas continua na lista |
 | 255 | AIB06b | a tomada em si continua aceita |
-| 256 | AIB06a AIB06c AIB06e | o responsável e o esperado diferem nos três (na AIB06a, a segunda conexão lê o responsável novo depois da trava) |
+| 256 | AIB06a AIB06c AIB06e AIB18c AIB18d | o responsável e o esperado diferem nos três (na AIB06a, a segunda conexão lê o responsável novo depois da trava); a AIB18c e a AIB18d leem as chaves das mesmas tomadas |
 | 257 | AIB06d | a pessoa atende pelo grupo pai: nenhuma outra camada recusa |
 | 258 | AIB07b AIB07c | o agente atende o registro e é do grupo |
 | 259 | AIB08a | `guardar_prioridade` aceita a volta à matriz |
@@ -1102,3 +1102,30 @@ A verificar, além da seção 13: se `guardar_registro_de_incidente` muda fixtur
 | R0024B-10 (C-B6) | A regra do grave vale para a resolução por pessoa; efeito sobre o alerta normalizado descrito | 17.3 |
 | R0024B-11 (C-B8) | Permissão conferida antes e depois da trava; `55P03` e `25000` com mensagem; e-mail dos administradores junto da PEND-580 | 17.2, 17.4, 17.5 |
 | R0024B-12 (C-B8) | Retorno de `tomar_registro` com identificador e nome anuláveis, mensagem da tela e AIB06e | 17.3, 17.6 |
+
+### 17.11. Evidências e desvios da entrega B1
+
+Medidas neste ramo (Postgres 16 local, Supabase e Auth falsos; nada foi conferido num projeto real):
+
+| Conferência | Resultado |
+| --- | --- |
+| `npm run db:ensaio` | 3211 de 3211 (dentro de `npm run teste:entrega`, saída 0); `incidente_registro` com 43 verificações |
+| Provas 250 a 257, 328 a 331, 338, mais 13, 77, 174, 297 e 299 | cada uma falhou exatamente nas verificações esperadas (a 256 foi repetida depois de somar AIB18c e AIB18d ao esperado); a regressão completa e `PROVAS_DESDE` não rodaram |
+| `npm run test:cobertura` | 2395 testes, 123 arquivos, pisos cumpridos |
+| e2e `E2E_SO_ATENDIMENTO=1` | 851 verificações, 0 falhas (TELA-112 e TELA-115 com axe e CSP em 1280 e 360, claro e escuro) |
+| e2e `E2E_SO_ADMINISTRACAO=1` | 717 verificações, 0 falhas; a primeira execução teve 1 falha intermitente ("aviso da edição não salva"), que não se repetiu |
+
+Desvios:
+
+- AIB18a a AIB18d, a mais que a 17.6, fixam as chaves das respostas lidas por esquema estrito; AIB17c prova o segundo fator nas três funções, sem prova de regressão própria.
+- `mudanca_id` que não é CHG é recusado por conferência do tipo dentro do bloco da causa e sai como `causa = 'falhou'`.
+- `privado.avisar_responsavel_substituido` confere `new.responsavel_id = auth.uid()` no corpo; o `when` do gatilho exige só os dois responsáveis preenchidos e diferentes.
+- "Registrar incidente" e a tecla N ficam nas páginas da fila, não na moldura: a tecla vale só nelas.
+- A prévia mostra durações (metas), e a falha na leitura de mudança recente esconde a faixa sem aviso.
+- As duas escritas das telas novas passam por `LIMITES.escritaDoConsole`. O "Assumir" que já existia no detalhe continua sem esse limite.
+- A TELA-115 sem leitura interna não leva ao portal.
+
+Textos para `docs/00-controle` (só propostos): RF-IN20 a RF-IN22 implementados na entrega B1.
+
+Pendências propostas (sem número, para quem integra): atalho N fora das filas; o "Assumir" do detalhe no limite de escrita e com confirmação de tomada; a faixa de mudança recente com aviso quando a leitura falha.
+
