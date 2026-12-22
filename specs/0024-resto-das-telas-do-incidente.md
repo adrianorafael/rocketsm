@@ -1110,9 +1110,9 @@ Medidas neste ramo (Postgres 16 local, Supabase e Auth falsos; nada foi conferid
 | Conferência | Resultado |
 | --- | --- |
 | `npm run db:ensaio` | 3211 de 3211 (dentro de `npm run teste:entrega`, saída 0); `incidente_registro` com 43 verificações |
-| Provas 250 a 257, 328 a 331, 338, mais 13, 77, 174, 297 e 299 | cada uma falhou exatamente nas verificações esperadas (a 256 foi repetida depois de somar AIB18c e AIB18d ao esperado); a regressão completa e `PROVAS_DESDE` não rodaram |
+| Provas 250 a 257, 328 a 331, 338, mais 13, 77, 174, 297 e 299 | cada uma falhou exatamente nas verificações esperadas (a 256 foi repetida depois de somar AIB18c e AIB18d ao esperado); depois, mais 59 (19 a 30, 47, 48, 64, 115 a 117, 119, 123, 125, 170 a 182, 270 a 279 e 284 a 298, as da lista que existem) passaram. `PROVAS_DESDE` escolheria as 299 porque `rodar.sh` mudou: a regressão completa não rodou |
 | `npm run test:cobertura` | 2395 testes, 123 arquivos, pisos cumpridos |
-| e2e `E2E_SO_ATENDIMENTO=1` | 851 verificações, 0 falhas (TELA-112 e TELA-115 com axe e CSP em 1280 e 360, claro e escuro) |
+| e2e `E2E_SO_ATENDIMENTO=1` | 856 verificações, 0 falhas (TELA-112 e TELA-115 com axe e CSP em 1280 e 360, claro e escuro) |
 | e2e `E2E_SO_ADMINISTRACAO=1` | 717 verificações, 0 falhas; a primeira execução teve 1 falha intermitente ("aviso da edição não salva"), que não se repetiu |
 
 Desvios:
@@ -1124,6 +1124,8 @@ Desvios:
 - A prévia mostra durações (metas), e a falha na leitura de mudança recente esconde a faixa sem aviso.
 - As duas escritas das telas novas passam por `LIMITES.escritaDoConsole`. O "Assumir" que já existia no detalhe continua sem esse limite.
 - A TELA-115 sem leitura interna não leva ao portal.
+- O e2e não cobre a TELA-115 de registro sem grupo nem a recusa de quem não é do grupo ao clicar (a recusa do banco é a AIB06d); a AIB18 não fixa as chaves da resposta `ja_responsavel`.
+- A lista da busca de solicitante e as leituras de referência novas foram conferidas só contra os `grant` e as políticas das migrações e o falso; num projeto, a verificar.
 
 Textos para `docs/00-controle` (só propostos): RF-IN20 a RF-IN22 implementados na entrega B1.
 

@@ -81,7 +81,7 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
   escrever('\n== atendimento: status (CT-Q15) ==');
   const variante = { largura: 1280, tema: 'light' };
   const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO);
-  for (const caminho of ['/atendimento', '/filas/do-meu-grupo', '/filas/atribuidos-a-mim', '/filas/grupos/31', '/incidentes/INC0004512', '/registros/INC0004512', '/requisicoes/RITM0001311']) {
+  for (const caminho of ['/atendimento', '/filas/do-meu-grupo', '/filas/atribuidos-a-mim', '/filas/grupos/31', '/incidentes/INC0004512', '/registros/INC0004512', '/requisicoes/RITM0001311', '/incidentes/registrar-incidente', '/incidentes/INC0004527/assumir']) {
     const r = await carla.contexto.request.get(`${APP}${caminho}`, { maxRedirects: 0 });
     conferir(r.status() === 403, `quem não atende recebe 403 em ${caminho} (${r.status()})`);
   }

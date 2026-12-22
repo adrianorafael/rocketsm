@@ -45,12 +45,30 @@ export async function percorrerRegistro(page, a, supabase, variante, fluxos) {
   conferir(await visivel(page.getByText('INC0004527 agora é seu.')), `${v}: tomada confirmada`);
   conferir(atd.registro('INC0004527').responsavel_id === RAFAELA, `${v}: tomado da Joana`);
 
+  // Estados da TELA-115: já é seu, encerrado, e outra pessoa que passa na frente.
+  await ir('/incidentes/INC0004527/assumir');
+  conferir(await visivel(page.getByText('Você já é o responsável por este registro.')) && await page.getByRole('button', { name: 'Assumir' }).count() === 0, `${v}: já responsável não oferece Assumir`);
+  const alvo = atd.registro('INC0004527');
+  const estadoAntes = alvo.estado;
+  alvo.estado = 'fechado';
+  await ir('/incidentes/INC0004527/assumir');
+  conferir(await visivel(page.getByRole('heading', { level: 1 })) && await page.getByRole('button', { name: 'Assumir' }).count() === 0, `${v}: encerrado não oferece Assumir`);
+  alvo.estado = estadoAntes;
+  alvo.responsavel_id = JOANA;
+  await ir('/incidentes/INC0004527/assumir');
+  await page.getByRole('button', { name: 'Assumir' }).click();
+  alvo.responsavel_id = null;
+  await page.getByRole('dialog').getByRole('button', { name: 'Assumir mesmo assim' }).click();
+  await page.waitForTimeout(1500);
+  conferir(alvo.responsavel_id === null && !(await page.getByText('INC0004527 agora é seu.').isVisible()), `${v}: quem mudou de mãos não é tomado`);
+
   const invisivel = await page.context().request.get(`${APP}/incidentes/INC0004600/assumir`, { maxRedirects: 0 });
   conferir(invisivel.status() === 404, `${v}: invisível é 404 (${invisivel.status()})`);
 
   // CT-IN-B04: erro sem perder o texto, atalho fora de campo e desligado, Ctrl + Enter.
   await ir('/filas/do-meu-grupo');
   await page.getByRole('heading', { level: 1 }).first().waitFor();
+  await page.waitForLoadState('networkidle');
   await page.keyboard.press('n');
   await page.waitForURL('**/incidentes/registrar-incidente', { timeout: 5000 }).catch(() => {});
   conferir(page.url().endsWith('/incidentes/registrar-incidente'), `${v}: a tecla N abre o registro`);
