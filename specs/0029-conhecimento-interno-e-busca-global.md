@@ -3,10 +3,10 @@
 | | |
 | --- | --- |
 | **Spec** | `specs/0029-conhecimento-interno-e-busca-global.md` |
-| **Status** | Proposta, aguardando o G1. Nenhum código nem migração |
+| **Status** | Decisões tomadas, aguardando G1. Nenhum código nem migração |
 | **Autor** | Analista de produto e arquiteto (IA) |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | A definir pelo orquestrador (a 0.22.0 já é da spec 0025) |
+| **Versão alvo** | A definir na integração (provavelmente 0.25.0 ou depois) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7 (versões declaradas na spec 0023) |
 | **Nível de segurança (R7)** | N3 (P-001) |
 | **Squad** | Os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
@@ -48,7 +48,7 @@ Tempo de trabalho de agente, a calibrar pela spec 0023: fase A de 2 a 3 horas, f
 - Desvincular artigo de registro: não há RPC e o design não desenha.
 - Link de artigo interno dentro de nota (TELA-124) e erro conhecido sugerido no incidente (TELA-131): spec 0024.
 - Atalhos além de Ctrl+K e Cmd+K (RF-431, Fase 2). Sino, "Novo incidente" e feed.
-- Ficha da pessoa para quem não é administrador (decisão aberta D-07).
+- Ficha da pessoa para quem não é administrador (decisão D-07).
 
 ## 4. Requisitos funcionais
 
@@ -233,9 +233,11 @@ Texto proposto para os documentos que esta spec não edita (só com pedido expl�
 
 Saída de lint, typecheck, testes, build, scanners, `db:ensaio` (com as ACO), `db:ensaio:regressao` (com as Provas novas) e e2e; capturas em 1280 e 360; `EXPLAIN ANALYZE` da busca com volume. Num projeto real, a verificar: PostgREST executando função `volatile` em transação de escrita, o limite e o plano da consulta.
 
-## 14. Questões decididas e abertas para o Product Owner
+## 14. Decisões
 
-| Nº | Decisão | Recomendação |
+Tomadas em 2026-12-22 pelo orquestrador, por delegação do PO: as onze recomendações foram aceitas como escritas.
+
+| Nº | Questão | Decisão |
 | --- | --- | --- |
 | D-01 | Administrador e auditor entram em `/conhecimento` e na busca sem papel de atendimento? | Sim, por grupo de rotas próprio, sem alargar a guarda da spec 0023 |
 | D-02 | Papéis da busca: três (mapa) ou cinco (RF-420)? | Cinco |
