@@ -220,7 +220,7 @@ Camadas (ADR 0025): `app/(consulta)/` (com `not-found.tsx`), `app/_acoes/{conhec
 - **Autorização:** guarda na página e na ação, e o banco repete (CTRL-001). O auditor não grava: as ações de escrita já o excluem e as RPCs recusam.
 - **Sem oráculo:** artigo, registro ou problema que a pessoa não vê responde como inexistente; contagens só do que é visível; itens sensíveis ficam fora (CTRL-046, RN-762).
 - **Guarda das ações novas:** prévia (quem escreve) e busca (os cinco papéis) começam por `exigirPapel`. Toda página de `app/(consulta)/` chama `sessaoDaBase()` antes de `params` e `searchParams`, sem `loading.tsx` acima.
-- **Prévia:** `renderizarMarkdown` tem retrocesso quadrático em `[` e `![` (PEND-565); o teto de 30.000 caracteres e o limite do RF-CO05 impedem a segunda porta sem controle.
+- **Prévia:** o teto de 30.000 caracteres e o limite do RF-CO05 impedem a segunda porta sem controle. O retrocesso quadrático de `renderizarMarkdown` em `[` e `![` (PEND-565) foi corrigido na fase B, com varredura linear.
 - **XSS:** HTML de artigo só por `lib/dominio/conhecimento/markdown.ts`; título, nome e rótulos são texto do React. Nada de destacar o termo com HTML montado à mão. O teste de fonte CT-O07 passa a cobrir `components/consulta/` e `app/(consulta)/`.
 - **Imagens externas:** viram link (CSP e rastreio de leitor), como no portal.
 - **Dados pessoais:** o termo pode conter nome ou e-mail. Nunca vai ao log; o limite usa só o id. O termo aparece na URL de `/buscar` e, portanto, no histórico do navegador e nos logs de acesso da hospedagem (a verificar; PEND-564).
@@ -358,21 +358,22 @@ Falhas intermitentes vistas no e2e:
 
 Não coberto: o desvio 9 e a regressão completa. Das provas antigas, só as que sabotam diretamente um auxiliar usado pelas duas leituras foram conferidas (13 e 77, e a 12). No falso, o artigo invisível é apenas ausente: a igualdade dos dois 404 não prova a RLS (quem prova é o ensaio).
 
-### Fase B (2026-12-22, em andamento)
+### Fase B (2026-12-22)
 
-**Critério da 6.2 não cumprido na medição; a fase B não está fechada.** Carga de 200 mil registros e 1 milhão de notas, com a máquina de 4 núcleos em carga entre 12 e 15 (outros processos), 20 execuções por célula. O tempo de relógio está inflado; o de CPU do processo do banco é a referência menos ruim.
+**Medição da seção 6.2** (`qa/banco/carga-busca.sql`: 200 mil registros, 1 milhão de notas, 5 mil pessoas, 2 mil artigos; 20 execuções por célula; Postgres 16 local, 4 núcleos, carga de 1,3 a 2,7 no `uptime`, com outro agente rodando ao lado; sem processos paralelos). p95 de relógio, em ms:
 
-| Persona e termo | p95 relógio (ms) | mínimo (ms) | p95 CPU (ms) |
-| --- | --- | --- | --- |
-| vê tudo, termo só em registros antigos | 3311 | 1580 | 1475 |
-| solicitante com papel de agente, termo frequente | 3548 | 1980 | 1170 |
-| vê tudo, termo frequente | 1910 | 1122 | 1086 |
-| sem alcance, termo frequente | 1616 | 871 | 960 |
-| auditor, termo só em registros antigos | 1784 | 980 | 800 |
+| Persona | frequente | raro | só em invisíveis | número | pessoa | só em antigos (extra) |
+| --- | --- | --- | --- | --- | --- | --- |
+| sem alcance | 726 | 54 | 327 | 48 | 118 | 212 |
+| vê tudo | 805 | 230 | 335 | 67 | 89 | **1186** |
+| auditor | 206 | 46 | 69 | 48 | 94 | 610 |
+| solicitante com papel de agente | 901 | 46 | 334 | 49 | 88 | 312 |
 
-As demais células ficaram abaixo de 500 ms de CPU. Falta repetir numa máquina ociosa (`qa/banco/carga-busca.sql`, mais um termo gravado só nos registros antigos) e, se continuar acima de 1 s, mudar o teto de chamadas (suspeita: custo por chamada de `pode_ver_tarefa`, PEND-566) ou o desenho do percurso, antes do merge. O termo frequente (mais de 5.000 casamentos) não usa o GIN no percurso, que vai por `idx_tarefas_atualizado`; o caminho até 5.000 usa o GIN.
+O tempo de CPU do processo do banco ficou a menos de 15 ms do de relógio em cada célula. Nos três termos do critério (frequente, raro, só em invisíveis), as quatro personas ficam abaixo de 1 s, e os índices GIN (`idx_tarefas_busca`, `idx_notas_publicas_busca`, `idx_notas_privadas_busca`) aparecem no plano. **Fora do critério**, o caso extra, um termo frequente que só existe nos registros mais antigos, passa de 1 s para quem vê tudo (1186 ms, mínimo 1010 ms): o percurso por `idx_tarefas_atualizado` atravessa os 200 mil registros. O termo frequente (mais de 5.000 casamentos) não usa o GIN de `tarefas` no percurso. Fica como pendência proposta. Uma medição anterior com a máquina em carga 12 a 15 dava até 3,5 s e não vale. Nada foi medido num projeto real.
 
-Conferido: `npm run db:ensaio` com 2843 verificações sem falhas; lint, typecheck e `npx vitest run` (2143 testes); e2e só da base, 524 verificações sem falhas. Provas 12, 13, 33, 77 e 230 a 249 falharam no esperado antes dos últimos ajustes do ensaio (controles positivos e ACO31). **Falta:** repetir as Provas 13, 77 e 230 a 244 (a 232 deve passar a esperar também a ACO31a ou ACO31b, a conferir), o e2e do portal (`E2E_SO_PORTAL_0025=1`) e o do atendimento (a barra superior mudou), e trazer o ramo principal.
+**A demonstração do nome do grupo e da nota não tem prova própria** (PEND-569): a condição é redundante com a restritiva do registro, que já exige grupo, solicitante e responsável do lote; tirar só ela não muda resposta nenhuma.
+
+Conferido: @VERIF@
 
 ## Premissas e pendências propostas
 
@@ -389,7 +390,7 @@ Conferido: `npm run db:ensaio` com 2843 verificações sem falhas; lint, typeche
 | PEND-562 | `perfis_select` entrega telefone a qualquer atendente pela Data API, contra o espírito da RN-764. |
 | PEND-563 | Teste de carga da busca (RNF-004), condição de fechamento da fase B; a busca do portal (spec 0025) e `listar_artigos` são `invoker` e não usam o índice GIN sob RLS, pela mesma razão da seção 6.2: medir. |
 | PEND-564 | O termo na URL de `/buscar` fica nos logs de acesso e no histórico (a verificar na hospedagem). |
-| PEND-565 | `renderizarMarkdown` com retrocesso quadrático em `[` e `![`: corrigir ou limitar; vale já para o portal. |
+| PEND-565 | Fechada na fase B: `renderizarMarkdown` sem retrocesso quadrático em `[`, `![` e espaços (`tests/unit/conhecimento-markdown-desempenho.test.ts`). |
 | PEND-566 | `tarefas_select` e as leituras que caem em `pode_ver_tarefa` linha a linha custam milissegundos por registro invisível: medir filas e listas com volume. |
 | PEND-567 | Editar erro conhecido cujo PRB a pessoa não vê. |
 | PEND-568 | `definir_visibilidade_artigo` aceita pela chamada direta qualquer portal ativo, inclusive o que a pessoa não alcança. |

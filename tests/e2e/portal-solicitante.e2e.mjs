@@ -179,6 +179,9 @@ export async function percorrerPortalSolicitante(navegador, supabase, variante, 
   await ir('/portais/ti/artigos');
   conferir(await visivel(page.getByRole('heading', { name: 'Não foi possível carregar os artigos' })), `${v}: erro da base`);
   await inspecionar(page, '020-base-erro', variante);
+  // PEND-437: a página desenha a falha; "Tentar de novo" relê sem erro no console.
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  conferir(await visivel(page.getByText('25 artigos')), `${v}: "Tentar de novo" recarrega a base`);
 
   // TELA-021 Artigo (RF-O13, RF-O14; G0025-05).
   await ir('/portais/ti/artigos/como-configurar-a-vpn');

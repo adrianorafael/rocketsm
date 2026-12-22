@@ -27,6 +27,7 @@ Busca global de quem atende, fase B da `specs/0029-conhecimento-interno-e-busca-
 ### Corrigido
 
 - O renderizador de Markdown dos artigos deixa de ter retrocesso quadrático com muitos `[`, `![` ou espaços (PEND-565); a tabela completa no máximo 10.000 células que faltam por documento.
+- Base de conhecimento do portal: a falha do banco na lista de artigos é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.base_falhou` (PEND-437).
 
 ### Migrações
 

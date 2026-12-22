@@ -6,7 +6,9 @@
 -- Grava como dono, sem gatilhos (session_replication_role = replica), e
 -- mede o EXPLAIN ANALYZE e o p95 de public.buscar_global para quatro
 -- personas (sem alcance, vê tudo, auditor, solicitante com papel de agente)
--- e três termos (frequente, raro, só em invisíveis). Nunca num projeto real.
+-- e os termos frequente, raro, só em invisíveis, número, pessoa e só em
+-- antigos, com o tempo de relógio e o de CPU (pg_read_file, superusuário, em
+-- Linux). Nunca num projeto real.
 -- ---------------------------------------------------------------------
 \set ON_ERROR_STOP 1
 \pset pager off
@@ -67,8 +69,14 @@ select 'KB' || lpad(n::text, 7, '0'), 'Artigo ' || n || case when n % 3 = 0 then
        to_tsvector('public.feedsm_portugues', 'Artigo ' || n || case when n % 3 = 0 then ' de conexao' else '' end)
   from generate_series(1, 2000) n cross join public.categorias_conhecimento c where c.nome = 'Carga';
 
+-- Termo gravado só nas notas dos registros mais antigos: o pior caso do
+-- percurso por atualização.
+insert into public.notas_publicas (tarefa_id, corpo)
+select id, 'assunto arcaico' from public.tarefas order by atualizado_em asc limit 6000;
 reset session_replication_role;
 vacuum analyze;
+-- Sem processos paralelos, para o tempo de CPU do processo valer pela busca.
+set max_parallel_workers_per_gather = 0;
 
 create or replace function pg_temp.como(n int) returns void language sql as $$
   select set_config('request.jwt.claims', jsonb_build_object('sub',
@@ -77,19 +85,21 @@ $$;
 update public.instalacao set mfa_obrigatorio_papeis = '{}';
 
 -- Cada persona e termo: 20 execuções, com o limite zerado entre elas.
-create temp table medidas (persona text, termo text, ms numeric, registros int, mais boolean);
+create temp table medidas (persona text, termo text, ms numeric, cpu numeric, registros int, mais boolean);
 do $$
 declare
-  p record; termo text; i int; inicio timestamptz; r jsonb;
+  p record; termo text; i int; inicio timestamptz; r jsonb; c0 numeric;
 begin
   for p in select * from (values (1, 'sem alcance'), (2, 've tudo'), (3, 'auditor'), (4, 'solicitante agente')) v (n, nome) loop
     perform pg_temp.como(p.n);
-    foreach termo in array array['conexao', 'zumbido', 'oculto', 'pessoa carga', 'INC0000007'] loop
+    foreach termo in array array['conexao', 'zumbido', 'oculto', 'pessoa carga', 'INC0000007', 'arcaico'] loop
       for i in 1..20 loop
         delete from public.eventos_limite;
         inicio := clock_timestamp();
+        c0 := split_part(pg_read_file('/proc/self/schedstat'), ' ', 1)::numeric;
         r := public.buscar_global(termo);
         insert into medidas values (p.nome, termo, extract(epoch from clock_timestamp() - inicio) * 1000,
+          (split_part(pg_read_file('/proc/self/schedstat'), ' ', 1)::numeric - c0) / 1e6,
           (r -> 'registros' ->> 'total')::int, (r -> 'registros' ->> 'mais')::boolean);
       end loop;
     end loop;
@@ -97,7 +107,8 @@ begin
 end;
 $$;
 select persona, termo, round(percentile_cont(0.95) within group (order by ms)::numeric, 1) as p95_ms,
-       round(max(ms), 1) as max_ms, max(registros) as registros, bool_or(mais) as mais
+       round(min(ms), 1) as min_ms, round(percentile_cont(0.95) within group (order by cpu)::numeric, 1) as p95_cpu_ms,
+       max(registros) as registros, bool_or(mais) as mais
   from medidas group by 1, 2 order by 1, 2;
 
 -- O plano das fontes de texto usa os índices GIN.
