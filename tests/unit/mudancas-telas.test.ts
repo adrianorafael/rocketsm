@@ -42,7 +42,7 @@ const contexto = (o: Partial<ContextoDeMudanca> = {}): ContextoDeMudanca => ({
   licoesTamanho: 0, revisaoPreenchida: false, incidentesCausados: 0, ...o,
 });
 const NINGUEM: QuemNaMudanca = { atende: false, gestor: false, responsavel: false, solicitante: false };
-const pedido = (o: Partial<PedidoDeAcoes> & { quem?: Partial<QuemNaMudanca> }): PedidoDeAcoes => ({
+const pedido = (o: Omit<Partial<PedidoDeAcoes>, 'quem'> & { quem?: Partial<QuemNaMudanca> }): PedidoDeAcoes => ({
   estado: 'rascunho', variante: 'normal', contexto: contexto(), agora: AGORA, ...o, quem: { ...NINGUEM, ...o.quem },
 });
 const ids = (p: PedidoDeAcoes) => acoesDaMudanca(p).map((a) => a.id);
