@@ -11,7 +11,7 @@
 --   paridade com a RLS; ACO12 e ACO19 demonstração em pessoas e artigos;
 --   ACO13 número direto (tests/fixtures/busca-casos.json); ACO14 limite;
 --   ACO17 demonstração em registros; ACO18 e ACO28 nome do grupo; ACO29
---   termo com metacaracteres, teto e termo frequente.
+--   termo com metacaracteres, teto e termo frequente; ACO31 o item irmão (RN-762).
 --   ACO01: sessão cortada e conta inativa; ACO15: grants; ACO16: nível nas
 --   categorias das opções; ACO20: MFA da lista; ACO21: papel da lista;
 --   ACO22: leitura interna por linha; ACO23: lote na lista; ACO24: MFA das
@@ -325,7 +325,7 @@ select pg_temp.reg('INC9000006', 'nota publica excluida');
 select pg_temp.reg('INC9000007', 'nota privada oculta');
 select pg_temp.reg('INC9000008', 'nota privada excluida');
 select pg_temp.reg('CHG9000001', 'mudanca sem o termo', jsonb_build_object('tipo', 'mudanca', 'estado', 'agendada'));
-select pg_temp.reg('CTASK9000001', 'tarefa da mudanca', jsonb_build_object('tipo', 'tarefa_mudanca', 'estado', 'aberta',
+select pg_temp.reg('CTASK9000001', 'tarefa da mudanca privex', jsonb_build_object('tipo', 'tarefa_mudanca', 'estado', 'aberta',
   'grupo', current_setting('acb.g_b'), 'pai', (select id::text from public.tarefas where numero = 'CHG9000001')));
 select pg_temp.reg('INC9000009', 'zarvox encerrado', jsonb_build_object('estado', 'fechado', 'idade', '40 days'));
 -- Demonstração: o do lote inteiro e o misto (do lote, mas com grupo e
@@ -333,6 +333,20 @@ select pg_temp.reg('INC9000009', 'zarvox encerrado', jsonb_build_object('estado'
 select pg_temp.reg('INC9000010', 'zarvox do lote', jsonb_build_object('lote', :'lote',
   'grupo', current_setting('acb.g_d'), 'solicitante', :'bdlot'));
 select pg_temp.reg('INC9000011', 'zarvox misto', jsonb_build_object('lote', :'lote', 'solicitante', :'bag'));
+-- Controle das notas ocultas e excluídas: os quatro termos num título visível.
+select pg_temp.reg('INC9000013', 'ocultex excluex ocultpv excluipv controle');
+-- Frequente só no grupo do outro agente, mais antigo que os 5.100 (ACO29d).
+select pg_temp.reg('INC9200002', 'frequentex do outro grupo', jsonb_build_object('grupo', current_setting('acb.g_b'), 'idade', '200 days'));
+-- RN-762: o agente da SCTASK não acha o item irmão.
+select pg_temp.reg('REQ9000001', 'pedido', jsonb_build_object('tipo', 'requisicao', 'estado', 'aberta'));
+select pg_temp.reg(x.num, x.titulo, jsonb_build_object('tipo', 'item_requisicao', 'estado', 'aberto',
+  'pai', (select id::text from public.tarefas where numero = 'REQ9000001')))
+  from (values ('RITM9000001', 'deborex item um'), ('RITM9000002', 'deborex item dois')) x (num, titulo);
+select pg_temp.reg('SCTASK9000001', 'deborex tarefa', jsonb_build_object('tipo', 'tarefa_catalogo', 'estado', 'aberta',
+  'grupo', current_setting('acb.g_b'), 'pai', (select id::text from public.tarefas where numero = 'RITM9000001')));
+insert into public.notas_publicas (tarefa_id, corpo)
+select t.id, x.corpo from (values ('SCTASK9000001', 'irmao ritm9000002'), ('INC9000001', 'ver tambem inc9000002')) x (numero, corpo)
+  join public.tarefas t on t.numero = x.numero;
 insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
 select id, :'bobs'::uuid, 'observador' from public.tarefas where numero in ('INC9000001', 'INC9000003', 'INC9000004');
 insert into public.notas_publicas (tarefa_id, corpo, oculta_em, excluida_em)
@@ -464,6 +478,19 @@ select teste.ok('ACO05b quem lê todos os incidentes não acha o sensível de ou
        or exists (select 1 from public.notas_privadas n where n.tarefa_id = t.id and n.corpo ilike '%zarvox%'))),
   current_setting('acb.lei'));
 
+select teste.como(:'bout');
+select set_config('acb.deb', public.buscar_global('deborex')::text, false);
+select set_config('acb.deb2', public.buscar_global('ritm9000002')::text, false);
+select teste.ok('ACO31a o agente da SCTASK não acha o item irmão, e o conjunto é o da RLS',
+  'SCTASK9000001' = any (pg_temp.regs(current_setting('acb.deb')::jsonb))
+  and not 'RITM9000002' = any (pg_temp.regs(current_setting('acb.deb')::jsonb))
+  and pg_temp.regs(current_setting('acb.deb')::jsonb)
+      = (select array_agg(t.numero order by t.numero) from public.tarefas t where t.titulo ilike '%deborex%')
+  and not current_setting('acb.deb')::jsonb ? 'limitado', current_setting('acb.deb'));
+select teste.ok('ACO31b nem pelo número: aparece só a tarefa que o cita',
+  pg_temp.regs(current_setting('acb.deb2')::jsonb) = array['SCTASK9000001']
+  and not current_setting('acb.deb2')::jsonb ? 'limitado', current_setting('acb.deb2'));
+
 -- ---------------------------------------------------------------------
 -- ACO07: nota privada sem leitura interna
 -- ---------------------------------------------------------------------
@@ -473,8 +500,9 @@ select teste.como(:'bout');
 select set_config('acb.ch', public.buscar_global('privex')::text, false);
 select set_config('acb.cht', public.buscar_global('mudanca')::text, false);
 select teste.ok('ACO07a nota privada da CHG não casa para quem só atende a CTASK; o título casa',
-  pg_temp.regs(current_setting('acb.ch')::jsonb) = '{}'
-  and current_setting('acb.ch')::jsonb -> 'registros' ->> 'total' = '0'
+  pg_temp.regs(current_setting('acb.ch')::jsonb) = array['CTASK9000001']
+  and current_setting('acb.ch')::jsonb -> 'registros' ->> 'total' = '1'
+  and not current_setting('acb.ch')::jsonb ? 'limitado'
   and pg_temp.regs(current_setting('acb.cht')::jsonb) @> array['CHG9000001'], current_setting('acb.ch') || current_setting('acb.cht'));
 select teste.como(:'bobs');
 select set_config('acb.obs', public.buscar_global('zarvox')::text, false);
@@ -493,19 +521,24 @@ select set_config('acb.n3', public.buscar_global('ocultpv')::text, false);
 select set_config('acb.n4', public.buscar_global('excluipv')::text, false);
 select set_config('acb.nt', public.buscar_global('nota publica oculta')::text, false);
 select teste.ok('ACO08a nota pública oculta não casa (o título do mesmo registro casa)',
-  pg_temp.regs(current_setting('acb.n1')::jsonb) = '{}' and pg_temp.regs(current_setting('acb.nt')::jsonb) = array['INC9000005'],
+  pg_temp.regs(current_setting('acb.n1')::jsonb) = array['INC9000013'] and not current_setting('acb.n1')::jsonb ? 'limitado' and pg_temp.regs(current_setting('acb.nt')::jsonb) = array['INC9000005'],
   current_setting('acb.n1'));
-select teste.ok('ACO08b nota pública excluída não casa', pg_temp.regs(current_setting('acb.n2')::jsonb) = '{}', current_setting('acb.n2'));
-select teste.ok('ACO08c nota privada oculta não casa', pg_temp.regs(current_setting('acb.n3')::jsonb) = '{}', current_setting('acb.n3'));
-select teste.ok('ACO08d nota privada excluída não casa', pg_temp.regs(current_setting('acb.n4')::jsonb) = '{}', current_setting('acb.n4'));
+select teste.ok('ACO08b nota pública excluída não casa',
+  pg_temp.regs(current_setting('acb.n2')::jsonb) = array['INC9000013'] and not current_setting('acb.n2')::jsonb ? 'limitado', current_setting('acb.n2'));
+select teste.ok('ACO08c nota privada oculta não casa',
+  pg_temp.regs(current_setting('acb.n3')::jsonb) = array['INC9000013'] and not current_setting('acb.n3')::jsonb ? 'limitado', current_setting('acb.n3'));
+select teste.ok('ACO08d nota privada excluída não casa',
+  pg_temp.regs(current_setting('acb.n4')::jsonb) = array['INC9000013'] and not current_setting('acb.n4')::jsonb ? 'limitado', current_setting('acb.n4'));
 
 -- ---------------------------------------------------------------------
 -- ACO09: só artigo publicado
 -- ---------------------------------------------------------------------
+select set_config('acb.k2', public.buscar_global('kb9000002')::text, false);
+select set_config('acb.k1', public.buscar_global('kb9000001')::text, false);
 select teste.ok('ACO09 a autora não acha o próprio rascunho nem o arquivado, nem pelo número',
   pg_temp.arts(current_setting('acb.ag')::jsonb) = array['KB9000001', 'KB9000004']
-  and public.buscar_global('kb9000002') -> 'artigos' ->> 'total' = '0'
-  and public.buscar_global('kb9000001') -> 'artigos' -> 'itens' -> 0 ->> 'exato' = 'true', current_setting('acb.ag'));
+  and current_setting('acb.k2')::jsonb -> 'artigos' ->> 'total' = '0' and not current_setting('acb.k2')::jsonb ? 'limitado'
+  and current_setting('acb.k1')::jsonb -> 'artigos' -> 'itens' -> 0 ->> 'exato' = 'true', current_setting('acb.ag'));
 
 -- ---------------------------------------------------------------------
 -- ACO10: pessoas anonimizada e inativa, e a comparação
@@ -617,8 +650,10 @@ select teste.ok('ACO13b o número abre o registro como primeiro resultado, exato
   current_setting('acb.num')::jsonb -> 'registros' -> 'itens' -> 0 ->> 'numero' = 'INC9000009'
   and current_setting('acb.num')::jsonb -> 'registros' -> 'itens' -> 0 ->> 'exato' = 'true', current_setting('acb.num'));
 select set_config('acb.num2', public.buscar_global('inc9000002')::text, false);
-select teste.ok('ACO13c número que a pessoa não vê não gera linha',
-  current_setting('acb.num2')::jsonb -> 'registros' ->> 'total' = '0'
+select teste.ok('ACO13c número que a pessoa não vê não gera linha (o registro que o cita aparece, sem ser exato)',
+  pg_temp.regs(current_setting('acb.num2')::jsonb) = array['INC9000001']
+  and pg_temp.item(current_setting('acb.num2')::jsonb, 'INC9000001') ->> 'exato' = 'false'
+  and not current_setting('acb.num2')::jsonb ? 'limitado'
   and current_setting('acb.num2')::jsonb -> 'registros' ->> 'mais' = 'false', current_setting('acb.num2'));
 
 -- ---------------------------------------------------------------------
@@ -644,7 +679,8 @@ select set_config('acb.meta2', public.buscar_global('%%')::text, false);
 select teste.ok('ACO29a metacaracteres de tsquery e de like não quebram nem casam tudo',
   'INC9000001' = any (pg_temp.regs(current_setting('acb.meta')::jsonb))
   and current_setting('acb.meta2')::jsonb -> 'registros' ->> 'total' = '0'
-  and current_setting('acb.meta2')::jsonb -> 'pessoas' ->> 'total' = '0', current_setting('acb.meta2'));
+  and current_setting('acb.meta2')::jsonb -> 'pessoas' ->> 'total' = '0'
+  and not current_setting('acb.meta2')::jsonb ? 'limitado', current_setting('acb.meta2'));
 reset role;
 select set_config('request.jwt.claims', '', false);
 set session_replication_role = replica;
@@ -676,8 +712,9 @@ select teste.ok('ACO29c termo frequente: os mais recentes, "100+" e "há mais"',
   current_setting('acb.fq'));
 select teste.como(:'bobs');
 select set_config('acb.fo', public.buscar_global('frequentex', 'registros')::text, false);
-select teste.ok('ACO29d termo frequente só em invisíveis: vazio, sem "mais"',
-  current_setting('acb.fo')::jsonb -> 'registros' ->> 'total' = '0'
+select teste.ok('ACO29d termo frequente: os invisíveis não contam nem marcam "mais"; só o do próprio grupo, o mais antigo',
+  pg_temp.regs(current_setting('acb.fo')::jsonb) = array['INC9200002']
+  and not current_setting('acb.fo')::jsonb ? 'limitado'
   and current_setting('acb.fo')::jsonb -> 'registros' ->> 'mais' = 'false', current_setting('acb.fo'));
 select teste.como(:'baud');
 select set_config('acb.vo', public.buscar_global('volumex', 'registros')::text, false);

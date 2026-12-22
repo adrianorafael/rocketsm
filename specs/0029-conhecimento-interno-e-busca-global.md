@@ -358,6 +358,22 @@ Falhas intermitentes vistas no e2e:
 
 Não coberto: o desvio 9 e a regressão completa. Das provas antigas, só as que sabotam diretamente um auxiliar usado pelas duas leituras foram conferidas (13 e 77, e a 12). No falso, o artigo invisível é apenas ausente: a igualdade dos dois 404 não prova a RLS (quem prova é o ensaio).
 
+### Fase B (2026-12-22, em andamento)
+
+**Critério da 6.2 não cumprido na medição; a fase B não está fechada.** Carga de 200 mil registros e 1 milhão de notas, com a máquina de 4 núcleos em carga entre 12 e 15 (outros processos), 20 execuções por célula. O tempo de relógio está inflado; o de CPU do processo do banco é a referência menos ruim.
+
+| Persona e termo | p95 relógio (ms) | mínimo (ms) | p95 CPU (ms) |
+| --- | --- | --- | --- |
+| vê tudo, termo só em registros antigos | 3311 | 1580 | 1475 |
+| solicitante com papel de agente, termo frequente | 3548 | 1980 | 1170 |
+| vê tudo, termo frequente | 1910 | 1122 | 1086 |
+| sem alcance, termo frequente | 1616 | 871 | 960 |
+| auditor, termo só em registros antigos | 1784 | 980 | 800 |
+
+As demais células ficaram abaixo de 500 ms de CPU. Falta repetir numa máquina ociosa (`qa/banco/carga-busca.sql`, mais um termo gravado só nos registros antigos) e, se continuar acima de 1 s, mudar o teto de chamadas (suspeita: custo por chamada de `pode_ver_tarefa`, PEND-566) ou o desenho do percurso, antes do merge. O termo frequente (mais de 5.000 casamentos) não usa o GIN no percurso, que vai por `idx_tarefas_atualizado`; o caminho até 5.000 usa o GIN.
+
+Conferido: `npm run db:ensaio` com 2843 verificações sem falhas; lint, typecheck e `npx vitest run` (2143 testes); e2e só da base, 524 verificações sem falhas. Provas 12, 13, 33, 77 e 230 a 249 falharam no esperado antes dos últimos ajustes do ensaio (controles positivos e ACO31). **Falta:** repetir as Provas 13, 77 e 230 a 244 (a 232 deve passar a esperar também a ACO31a ou ACO31b, a conferir), o e2e do portal (`E2E_SO_PORTAL_0025=1`) e o do atendimento (a barra superior mudou), e trazer o ramo principal.
+
 ## Premissas e pendências propostas
 
 | Proposta | Texto |
