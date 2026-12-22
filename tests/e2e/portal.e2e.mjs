@@ -1088,10 +1088,10 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAtendimento(navegador, supabase, variante, auxiliares, i === 0);
     };
-    // Spec 0029 (fase A): a base de conhecimento, em 1280 e 360, claro e escuro.
+    // Spec 0029 (fase A): a base de conhecimento, em 1280, 360 e 320, claro e escuro.
     const conhecimento = async () => {
       await sondaDaBase(navegador, supabase, auxiliares);
-      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro']
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerBase(navegador, supabase, variante, auxiliares, i === 0);
     };

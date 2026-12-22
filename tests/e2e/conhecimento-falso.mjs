@@ -148,6 +148,21 @@ export function rpcsDaBase(doEstado, papeisDe) {
       Object.assign(a, { estado: 'arquivado', arquivado_em: AGORA, versao: a.versao + 1 });
       return { id: a.id, versao: a.versao };
     },
+    duplicar_artigo: (c, sub) => {
+      const origem = escrever(sub, c.p_artigo_id);
+      registrar('duplicar_artigo');
+      const n = doEstado().proximo++;
+      const a = artigo(n, { titulo: origem.titulo, corpo: origem.corpo, estado: 'rascunho', versao: 1, versao_publicada: null, publicado_em: null, duplicado_de: origem.numero });
+      doEstado().artigos.push(a);
+      return { id: a.id, numero: a.numero, versao: a.versao };
+    },
+    restaurar_versao_artigo: (c, sub) => {
+      const a = escrever(sub, c.p_artigo_id, c.p_versao);
+      registrar('restaurar_versao_artigo');
+      const v = doEstado().versoes[a.id].find((x) => x.numero_versao === c.p_numero_versao);
+      Object.assign(a, { titulo: v.titulo, corpo: v.corpo, versao: a.versao + 1, versao_publicada: a.versao_publicada + 1 });
+      return { id: a.id, versao: a.versao, versao_publicada: a.versao_publicada, restaurada_de: c.p_numero_versao };
+    },
     versoes_do_artigo: ({ p_artigo_id }, sub) => {
       const a = ver(sub, p_artigo_id);
       return (doEstado().versoes[a.id] ?? []).map(({ numero_versao, titulo, autor, publicado_em, restaurada_de }) => ({ numero_versao, titulo, autor, publicado_em, restaurada_de }));

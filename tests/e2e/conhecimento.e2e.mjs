@@ -4,7 +4,7 @@
 // Chamado por tests/e2e/portal.e2e.mjs, que sobe o Supabase falso, o build e
 // o navegador e passa os auxiliares (este arquivo não roda sozinho). A sonda
 // confere o 403, o 404 igual do artigo invisível e do inexistente, o 308 e a
-// recusa do auditor nas telas de escrita. Em cada variante (1280 e 360, claro
+// recusa do auditor nas telas de escrita. Em cada variante (1280, 360 e 320, claro
 // e escuro): a lista, o artigo com as três abas, o editor e o diálogo de
 // publicar, com axe, alvos, rolagem e CSP. Só na primeira variante, os
 // fluxos: criar o rascunho (a URL passa a editar), prévia, publicar, o erro
@@ -201,7 +201,15 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
       conferir(await visivel(dialogo.getByText('Visibilidade que a versão 1 tinha: Só quem atende.')), 'restaurar em público diz a visibilidade da versão');
       conferir(await visivel(dialogo.getByText('Portal de TI')), 'e o nome dos portais');
       conferir(await dialogo.getByRole('button', { name: 'Restaurar' }).getAttribute('aria-disabled') !== null || await dialogo.getByRole('button', { name: 'Restaurar' }).isDisabled(), 'sem marcar, não restaura');
-      await dialogo.getByRole('button', { name: 'Voltar' }).click();
+      await dialogo.getByRole('checkbox').check();
+      await dialogo.getByRole('button', { name: 'Restaurar' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000006$/);
+      conferir(await visivel(texto('Das 9 às 17.')), 'a versão restaurada passa a valer');
+      await page.getByText('Mais ações').click();
+      await page.getByRole('button', { name: 'Duplicar como rascunho' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000101\/editar$/);
+      conferir(true, 'duplicar abre o rascunho novo no editor');
+      await page.goto(`${APP}/conhecimento/KB0000006`);
       await page.getByText('Mais ações').click();
       await page.getByRole('button', { name: 'Arquivar' }).click();
       conferir(await visivel(page.getByRole('dialog').getByText('Arquivar não pode ser desfeito')), 'arquivar avisa que é definitivo');
@@ -226,6 +234,14 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
       conferir(await visivel(renata.page.getByRole('heading', { level: 1, name: 'Base de conhecimento' })), 'a administradora abre a base');
       conferir(await renata.page.locator('a[href="/atendimento"], a[href^="/filas"]').count() === 0, 'sem atendimento, a moldura não mostra o console');
       conferir(renata.erros.length === 0, `sem erro na página da administradora: ${renata.erros[0] ?? ''}`);
+      await renata.page.goto(`${APP}/conhecimento/escrever-artigo`);
+      await renata.page.getByLabel('Título', { exact: true }).fill('Artigo da administradora');
+      await renata.page.getByRole('textbox', { name: 'Texto do artigo' }).fill('# Seção\n\nTexto.');
+      await renata.page.getByRole('tab', { name: 'Prévia' }).click();
+      conferir(await visivel(renata.page.locator('#painel-previa').getByText('Texto.')), 'a administradora vê a prévia');
+      await renata.page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      await renata.page.waitForURL(/\/conhecimento\/KB\d+\/editar$/);
+      conferir(await visivel(renata.page.getByText('Rascunho salvo.')), 'a administradora salva o rascunho');
       await renata.contexto.close();
     });
   }
