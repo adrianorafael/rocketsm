@@ -753,6 +753,14 @@
   .atd-nota--privada { border-style: dashed; border-color: var(--color-estado-alerta-borda); border-left-style: solid; border-left-color: var(--color-estado-alerta-solido); background: var(--color-estado-alerta-fundo); }
   .atd-nota .cabeca { display: flex; align-items: center; gap: --spacing(2); flex-wrap: wrap; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
   .atd-nota .corpo-nota { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--text-sm--line-height); color: var(--color-texto-primario); }
+  .atd-nota .corpo-nota--formatado { white-space: normal; }
+  .corpo-nota--formatado .conteudo-artigo { gap: --spacing(2); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  .atd-quebra { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .atd-barra { display: flex; flex-wrap: wrap; gap: --spacing(1); }
+  .atd-barra button { min-height: var(--layout-alvo-toque-minimo); padding: 0 --spacing(3); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-m); background: var(--color-superficie-elevada); color: var(--color-texto-primario); font: inherit; font-size: var(--text-xs); cursor: pointer; }
+  .atd-barra button[aria-pressed="true"] { border-color: var(--color-borda-foco); font-weight: var(--font-weight-medio); }
+  .atd-barra button:disabled { color: var(--color-texto-desabilitado); cursor: not-allowed; }
+  .atd-previa { min-height: --spacing(28); padding: --spacing(3); border: 1px dashed var(--color-borda-padrao); border-radius: var(--radius-m); background: var(--color-superficie-elevada); overflow-wrap: anywhere; }
   .atd-editor { display: flex; flex-direction: column; gap: --spacing(3); padding: --spacing(4); border-radius: var(--radius-g); border-width: 1px; }
   .atd-editor--privada { border-style: dashed; border-color: var(--color-estado-alerta-borda); background: var(--color-estado-alerta-fundo); }
   .atd-editor--publica { border-style: solid; border-color: var(--color-borda-padrao); background: var(--color-superficie-elevada); }

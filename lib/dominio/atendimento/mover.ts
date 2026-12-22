@@ -12,7 +12,7 @@ import { decidirTransicao, destinosPossiveis } from '@/lib/dominio/registros/maq
 import { estadoDe } from '@/lib/dominio/portal/apresentacao';
 
 /** O diálogo que o destino abre antes de gravar; `nenhum` grava direto por `mudarEstado`. */
-export type DialogoDoDestino = 'espera' | 'resolucao' | 'cancelar' | 'reabrir' | 'duplicado' | 'nenhum';
+export type DialogoDoDestino = 'espera' | 'resolucao' | 'cancelar' | 'reabrir' | 'duplicado' | 'concluir' | 'nao_concluir' | 'nenhum';
 
 export type DestinoDoMover = {
   para: string;
@@ -26,6 +26,8 @@ export type DestinoDoMover = {
 function dialogoDe(de: string, para: string): DialogoDoDestino {
   if (para === 'em_espera') return 'espera';
   if (para === 'resolvido') return 'resolucao';
+  if (para === 'concluida') return 'concluir';
+  if (para === 'nao_concluida') return 'nao_concluir';
   if (para === 'cancelado' || para === 'cancelada') return 'cancelar';
   if (de === 'resolvido' && para === 'em_atendimento') return 'reabrir';
   return 'nenhum';
@@ -53,6 +55,7 @@ export function destinosDoMover(c: ContextoDeAcao, agora: Date): DestinoDoMover[
       // O diálogo pede estes dados antes de gravar.
       ...(dialogo === 'espera' && { motivoEspera: 'outro' }),
       ...(dialogo === 'reabrir' && { nota: 'motivo da reabertura' }),
+      ...((dialogo === 'concluir' || dialogo === 'nao_concluir') && { nota: 'o que foi feito' }),
       ...(dialogo === 'cancelar' && { motivoCancelamentoId: 1 }),
       ...(dialogo === 'resolucao' && {
         codigoResolucao: 'resolvido_definitivo',
