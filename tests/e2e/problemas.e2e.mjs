@@ -2,12 +2,13 @@
 // CT-PB05 a CT-PB15). Chamado por tests/e2e/portal.e2e.mjs, que sobe o
 // Supabase falso, o build e o navegador (este arquivo não roda sozinho).
 import { RAFAELA } from './atendimento-falso.mjs';
+import { RENATA } from './administracao-falso.mjs';
 import { JULIANA } from './mudancas-falso.mjs';
 import { USUARIO } from './supabase-falso.mjs';
 
-async function abrirComo(navegador, supabase, variante, APP, sub) {
+async function abrirComo(navegador, supabase, variante, APP, sub, aal = 'aal1', metodo = 'password') {
   const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-  await contexto.addCookies([{ ...supabase.cookiePara(sub, 'aal1', 'password', Math.floor(Date.now() / 1000)), url: APP }]);
+  await contexto.addCookies([{ ...supabase.cookiePara(sub, aal, metodo, Math.floor(Date.now() / 1000)), url: APP }]);
   await contexto.addInitScript(() => {
     window.__violacoesCsp = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
@@ -207,8 +208,126 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
     });
   }
 
+  if (fluxos) await casosRestantes(navegador, supabase, variante, a, page, juliana.page);
+
   conferir(rafaela.erros.length === 0, `${v}: nenhum erro da página (${rafaela.erros.slice(0, 3).join(' | ')})`);
   conferir(juliana.erros.length === 0, `${v}: nenhum erro na configuração (${juliana.erros.slice(0, 3).join(' | ')})`);
   await rafaela.contexto.close();
   await juliana.contexto.close();
+}
+
+/** O que completa os CT-PB05 a CT-PB11: recusas, conflitos, coordenador e administrador. */
+async function casosRestantes(navegador, supabase, variante, a, page, pagina) {
+  const { APP, conferir, visivel } = a;
+  const ir = (p, caminho) => p.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+  const problema = () => supabase.problemas().problemas[0];
+
+  await fluxo(a, 'CT-PB05 restrito e erro na TELA-116', async () => {
+    supabase.reiniciar();
+    supabase.problemas().restritos.push('INC0004512');
+    await ir(page, '/problemas/registrar-problema?incidentes=INC0004512');
+    conferir(await visivel(page.getByText('O INC é restrito')), 'CT-PB05: aviso do restrito');
+    conferir(await page.getByLabel('Título').inputValue() === '', 'CT-PB05: sem prefill do restrito');
+    await page.getByLabel('Descrição').fill('Texto que precisa continuar depois do erro.');
+    await page.getByRole('button', { name: 'Registrar problema' }).click();
+    conferir(await visivel(page.getByText(/antes de registrar o problema/)), 'CT-PB05: resumo dos erros');
+    conferir(await page.getByLabel('Descrição').inputValue() === 'Texto que precisa continuar depois do erro.', 'CT-PB05: texto mantido');
+    conferir(!supabase.problemas().chamadas.includes('registrar_problema'), 'CT-PB05: nada gravado');
+  });
+  await fluxo(a, 'CT-PB06 item ausente com problema', async () => {
+    supabase.reiniciar();
+    const registro = supabase.atendimento.registro('INC0004512');
+    const ligado = supabase.atendimento.registro('INC0004514');
+    registro.vinculos = [{ id: 990, tipo: 'causado_por', sentido: 'saida', outro: ligado.id }];
+    const antes = { numero: ligado.numero };
+    ligado.numero = 'PRB0009100';
+    await ir(page, '/registros/INC0004512');
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    conferir(await visivel(page.getByRole('menuitem', { name: 'Marcar como duplicado' })), 'CT-PB06: menu aberto');
+    conferir(await page.getByRole('menuitem', { name: 'Criar problema' }).count() === 0, 'CT-PB06: item ausente com problema ligado');
+    ligado.numero = antes.numero;
+  });
+  await fluxo(a, 'CT-PB07 ocultos e conflito de versão', async () => {
+    supabase.reiniciar();
+    await ir(page, '/problemas/PRB0009100?aba=vinculos');
+    conferir(await visivel(page.getByText('1 incidente que você não vê.')), 'CT-PB07: ocultos só na contagem');
+    await ir(page, '/problemas/PRB0009100');
+    await page.getByLabel('Causa raiz').fill('Texto que o conflito não pode apagar.');
+    problema().versao += 1;
+    await page.getByRole('button', { name: 'Salvar análise' }).click();
+    conferir(await visivel(page.getByRole('button', { name: 'Atualizar' })), 'CT-PB07: conflito com Atualizar');
+    conferir(await page.getByLabel('Causa raiz').inputValue() === 'Texto que o conflito não pode apagar.', 'CT-PB07: texto mantido no conflito');
+  });
+  await fluxo(a, 'CT-PB08 agente, fechar e cancelar', async () => {
+    supabase.reiniciar();
+    Object.assign(problema(), { estado: 'resolvido' });
+    await ir(page, '/problemas/PRB0009100');
+    conferir(await visivel(page.getByRole('heading', { level: 1 })), 'CT-PB08: resolvido aberto');
+    conferir(await page.getByRole('button', { name: /^(Fechar|Reabrir)$/ }).count() === 0, 'CT-PB08: agente sem fechar nem reabrir');
+    Object.assign(problema(), { coordena: true });
+    await ir(page, '/problemas/PRB0009100');
+    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+    const dialogo = page.getByRole('dialog');
+    if (await dialogo.count() > 0) {
+      await dialogo.getByLabel('Justificativa do fechamento antecipado').fill('Correção já confirmada com os usuários afetados.');
+      await dialogo.getByRole('button', { name: 'Fechar problema' }).click();
+    }
+    conferir(await visivel(page.getByText('Problema fechado.')), 'CT-PB08: fechado pelo coordenador');
+    conferir(supabase.problemas().chamadas.includes('fechar_problema'), 'CT-PB08: pela RPC de fechar');
+    supabase.reiniciar();
+    Object.assign(problema(), { coordena: true });
+    await ir(page, '/problemas/PRB0009100');
+    await page.getByRole('button', { name: 'Cancelar problema' }).click();
+    await page.getByRole('dialog').getByLabel('Motivo').selectOption('31');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancelar problema' }).click();
+    conferir(await visivel(page.getByText('Problema cancelado.')), 'CT-PB08: cancelado pelo coordenador');
+    conferir(problema().estado === 'cancelado', 'CT-PB08: estado cancelado');
+  });
+  await fluxo(a, 'CT-PB09 recusas do erro conhecido', async () => {
+    supabase.reiniciar();
+    Object.assign(problema(), { estado: 'causa_identificada', coordena: true, categoria_extra: true, contorno: 'Desligar e ligar a impressora.', causa_raiz: 'O fusor está gasto e esquenta demais em uso contínuo.' });
+    await ir(page, '/problemas/PRB0009100');
+    await page.getByRole('button', { name: 'Gerar rascunho de erro conhecido' }).click();
+    await page.getByRole('button', { name: 'Publicar e registrar erro conhecido' }).click();
+    for (let i = 0; i < 50 && !supabase.problemas().chamadas.includes('publicar_artigo'); i += 1) await page.waitForTimeout(100);
+    conferir(await visivel(page.locator('.tom-critico').first()), 'CT-PB09: publicar sem categoria é recusado na tela');
+    conferir(problema().artigo.estado === 'rascunho' && problema().estado === 'causa_identificada', 'CT-PB09: nada mudou sem categoria');
+    await ir(page, '/problemas/PRB0009100');
+    const formulario = page.getByRole('form', { name: 'Completar o erro conhecido' });
+    await formulario.getByLabel('Categoria de conhecimento').selectOption('2');
+    await formulario.getByLabel('Sintomas').fill('A impressora para e mostra papel atolado.');
+    await formulario.getByRole('button', { name: 'Completar o rascunho' }).click();
+    for (let i = 0; i < 50 && !supabase.problemas().chamadas.includes('salvar_artigo'); i += 1) await page.waitForTimeout(100);
+    conferir(await visivel(formulario.locator('.tom-critico').first()), 'CT-PB09: categoria sem nível é recusada na tela');
+    conferir(await formulario.getByLabel('Sintomas').inputValue() === 'A impressora para e mostra papel atolado.', 'CT-PB09: texto mantido');
+    conferir(problema().artigo.categoria_id === null, 'CT-PB09: categoria não gravada');
+  });
+  await fluxo(a, 'CT-PB11 conflito e remover', async () => {
+    supabase.reiniciar();
+    await ir(pagina, '/mudancas/configuracao?aba=janelas');
+    await pagina.getByRole('button', { name: 'Alterar o congelamento Fechamento do mês' }).click();
+    const dialogo = pagina.getByRole('dialog');
+    await dialogo.getByLabel('Nome').fill('Fechamento trimestral');
+    supabase.problemas().congelamentos[0].versao += 1;
+    await dialogo.getByRole('button', { name: 'Salvar congelamento' }).click();
+    conferir(await visivel(dialogo.locator('.tom-critico')), 'CT-PB11: conflito avisado');
+    conferir(await dialogo.getByLabel('Nome').inputValue() === 'Fechamento trimestral', 'CT-PB11: texto mantido no conflito');
+    conferir(supabase.problemas().congelamentos[0].nome === 'Fechamento do mês', 'CT-PB11: nada gravado no conflito');
+    await ir(pagina, '/mudancas/configuracao?aba=janelas');
+    await pagina.getByRole('button', { name: 'Remover o congelamento Fechamento do mês' }).click();
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Remover', exact: true }).click();
+    conferir(await visivel(pagina.getByText('Congelamento removido.')), 'CT-PB11: removido');
+    conferir(supabase.problemas().congelamentos.length === 0, 'CT-PB11: fora do falso');
+  });
+  await fluxo(a, 'CT-PB10 administrador sem atendimento', async () => {
+    supabase.reiniciar();
+    const renata = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp');
+    await ir(renata.page, '/mudancas/configuracao');
+    conferir(await visivel(renata.page.getByRole('heading', { level: 1, name: 'Configuração de mudanças' })), 'CT-PB10: administrador entra');
+    conferir(await renata.page.getByRole('button', { name: 'Novo modelo' }).count() === 0, 'CT-PB10: administrador não edita modelos');
+    await ir(renata.page, '/mudancas/configuracao?aba=janelas');
+    conferir(await visivel(renata.page.getByRole('button', { name: 'Novo congelamento' })), 'CT-PB10: administrador gere congelamentos');
+    conferir(renata.erros.length === 0, `CT-PB10: nenhum erro (${renata.erros.slice(0, 2).join(' | ')})`);
+    await renata.contexto.close();
+  });
 }

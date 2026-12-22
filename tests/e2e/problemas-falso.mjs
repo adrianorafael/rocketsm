@@ -5,6 +5,7 @@
 // e lib/dados/mudancas.ts. Não é o banco: as regras reais estão no ensaio
 // (qa/banco/problemas-atendimento.sql).
 import { RAFAELA, registroCompleto } from './atendimento-falso.mjs';
+import { RENATA } from './administracao-falso.mjs';
 import { JULIANA } from './mudancas-falso.mjs';
 
 const N1 = 31;
@@ -17,7 +18,7 @@ const iso = (ms) => new Date(ms).toISOString();
 function problema(o) {
   return {
     descricao: 'Falhas repetidas de impressão no terceiro andar.', estado: 'em_analise', versao: 2, grupo_id: N1, responsavel_id: RAFAELA,
-    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], coordena: false, artigo: null, artigo_id: null, sensivel: false, rascunho_oculto: false, sem_categorias: false, ...o,
+    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], coordena: false, artigo: null, artigo_id: null, sensivel: false, rascunho_oculto: false, sem_categorias: false, categoria_extra: false, ...o,
   };
 }
 
@@ -76,7 +77,8 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
           justificativa_sem_mudanca: p.justificativa_sem_mudanca, artigo_id: p.artigo_id,
         },
         causa_identificada: null, incidentes: incidentes(p), incidentes_ocultos: 1, mudancas_causadoras: [], mudancas_que_resolvem: [],
-        tarefas: [], artigos: p.artigo ? [p.artigo] : [], tem_rascunho_oculto: p.rascunho_oculto, categorias: p.sem_categorias ? [] : [{ id: 1, nome: 'Acessos' }],
+        tarefas: [], artigos: p.artigo ? [p.artigo] : [], tem_rascunho_oculto: p.rascunho_oculto, // A categoria extra é a que a tela lista e o banco recusa (sem nível).
+        categorias: p.sem_categorias ? [] : [{ id: 1, nome: 'Acessos' }, ...(p.categoria_extra ? [{ id: 2, nome: 'Redes' }] : [])],
       };
     },
     contexto_de_problema: ({ p_tarefa_id }) => {
@@ -166,6 +168,20 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       Object.assign(p, { estado: corpo.p_estado, versao: p.versao + 1 });
       return gravado(p);
     },
+    fechar_problema: (corpo) => {
+      chamada('fechar_problema');
+      const p = achar(corpo.p_tarefa_id);
+      Object.assign(p, { estado: 'fechado', versao: p.versao + 1 });
+      return gravado(p);
+    },
+    cancelar_registro: (corpo, sub, claims) => {
+      const p = achar(corpo.p_tarefa_id);
+      if (!p) return rpcsAnteriores.cancelar_registro(corpo, sub, claims);
+      chamada('cancelar_registro');
+      if (!p.coordena) throw ERRO(403, '42501');
+      Object.assign(p, { estado: 'cancelado', versao: p.versao + 1 });
+      return gravado(p);
+    },
     registrar_problema: (corpo) => {
       chamada('registrar_problema');
       const e = doEstado();
@@ -180,7 +196,7 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
     ler_configuracao_de_mudancas: (_c, sub) => {
       const e = doEstado();
       return {
-        pode_editar_modelos: sub === JULIANA, pode_gerir_congelamentos: sub === JULIANA, modelos: e.modelos, congelamentos: e.congelamentos,
+        pode_editar_modelos: sub === JULIANA, pode_gerir_congelamentos: sub === JULIANA || sub === RENATA, modelos: e.modelos, congelamentos: e.congelamentos,
         servicos: SERVICOS, grupos: GRUPOS,
       };
     },
@@ -194,6 +210,21 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       });
       return { id };
     },
+    alterar_congelamento: (corpo) => {
+      chamada('alterar_congelamento');
+      const c = doEstado().congelamentos.find((x) => x.id === corpo.p_id);
+      if (!c || c.versao !== corpo.p_versao) throw ERRO(409, '40001');
+      Object.assign(c, { nome: corpo.p_nome, inicio: corpo.p_inicio, fim: corpo.p_fim, motivo: corpo.p_motivo, versao: c.versao + 1 });
+      return { id: c.id };
+    },
+    remover_congelamento: (corpo) => {
+      chamada('remover_congelamento');
+      const e = doEstado();
+      const c = e.congelamentos.find((x) => x.id === corpo.p_id);
+      if (!c || c.versao !== corpo.p_versao) throw ERRO(409, '40001');
+      e.congelamentos = e.congelamentos.filter((x) => x !== c);
+      return { id: c.id };
+    },
     salvar_modelo_conferido: (corpo) => {
       chamada('salvar_modelo_conferido');
       const m = doEstado().modelos.find((x) => x.id === corpo.p_id);
@@ -205,9 +236,11 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
 }
 
 /** As tabelas de referência que o falso anterior não tem. */
-export function tabelasDosProblemas() {
+export function tabelasDosProblemas(anteriores) {
   const valores = ['alto', 'medio', 'baixo'];
+  const motivos = anteriores.motivos_cancelamento;
   return {
+    motivos_cancelamento: (f, ...resto) => (f.eq.tipo === 'problema' ? [{ id: 31, rotulo: 'Aberto por engano', uso: 'agente', exige_texto: false }] : motivos(f, ...resto)),
     matriz_prioridade: () => valores.flatMap((impacto) => ['alta', 'media', 'baixa'].map((urgencia) => ({ impacto, urgencia, prioridade: 'P3' }))),
   };
 }

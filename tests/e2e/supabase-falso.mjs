@@ -530,7 +530,7 @@ export async function subirSupabaseFalso(porta) {
   Object.assign(tabelas.GET, tabelasDasMudancas(() => estado.chg, { ...tabelas.GET }, (sub) => sub in pessoasDoAtendimento() || sub in pessoasDasMudancas()));
   // Spec 0027: os problemas e a configuração de mudanças vêm por último.
   Object.assign(rpcs, rpcsDosProblemas(() => estado.prb, { ...rpcs }));
-  Object.assign(tabelas.GET, tabelasDosProblemas());
+  Object.assign(tabelas.GET, tabelasDosProblemas({ ...tabelas.GET }));
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
