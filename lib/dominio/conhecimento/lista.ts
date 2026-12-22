@@ -13,6 +13,7 @@ export type ConsultaDaBase = {
 /** A última página que o teto de deslocamento do banco (10.000) alcança. */
 const ULTIMA_PAGINA = 401;
 
+/** Os filtros da URL da TELA-126; valor desconhecido ou fora da faixa é ignorado. */
 export function consultaDaLista(p: Record<string, string | string[] | undefined>): ConsultaDaBase {
   const um = (n: string) => (typeof p[n] === 'string' ? (p[n] as string) : '');
   const termo = um('termo').trim().slice(0, 400);

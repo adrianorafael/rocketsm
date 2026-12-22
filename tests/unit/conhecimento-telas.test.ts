@@ -1,12 +1,22 @@
-// Spec 0029, fase A (CT-CO15 e a parte de unidade de CT-CO04, CT-CO05,
-// CT-CO09 e CT-CO13): a guarda das páginas da base pela fonte, a barra de
-// formatação, os números, os filtros da URL, o teto e o limite da prévia e a
-// resolução de registro por número.
+// Spec 0029, fase A (CT-CO15 e a parte de unidade de CT-CO02, CT-CO03,
+// CT-CO05, CT-CO07 e CT-CO19): a guarda das páginas da base pela fonte, a barra
+// de formatação, os números, os filtros da URL, o teto e o limite da prévia, a
+// resolução de registro por número e a recusa das ações por papel.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/env', () => ({ env: {} }));
+const sessao = vi.hoisted(() => ({ papeis: [] as string[] }));
+vi.mock('@/lib/sessao', () => ({
+  contextoDaRequisicao: vi.fn(),
+  exigirSessao: vi.fn(),
+  exigirPapel: async (papeis: string[]) => {
+    if (!sessao.papeis.some((p) => papeis.includes(p))) throw new Error('403');
+    throw new Error('passou da guarda');
+  },
+}));
 
 const { acharProblema, acharRegistroVinculavel, previaDoTexto } = await import('@/lib/casos-de-uso/conhecimento/telas');
 const { consultaDaLista, queryDaLista } = await import('@/lib/dominio/conhecimento/lista');
@@ -78,7 +88,7 @@ describe('CT-CO15 guarda das páginas da base', () => {
   });
 });
 
-describe('barra de formatação (CT-CO05)', () => {
+describe('barra de formatação (CT-CO03)', () => {
   test('o título entra como "# " no começo da linha', () => {
     expect(formatar('abc\ndef', 5, 5, 'titulo').texto).toBe('abc\n# def');
   });
@@ -91,7 +101,7 @@ describe('barra de formatação (CT-CO05)', () => {
   });
 });
 
-describe('número e filtros (CT-CO04)', () => {
+describe('número e filtros (CT-CO02)', () => {
   test('só o número do artigo, em maiúsculas', () => {
     expect(numeroDeArtigoCanonico('kb0000001')).toBe('KB0000001');
     expect(numeroDeArtigoCanonico('INC0000001')).toBeNull();
@@ -112,7 +122,7 @@ function contexto(reservar: () => Promise<{ cabe: boolean }>, achado: unknown = 
   } as unknown as Parameters<typeof previaDoTexto>[0];
 }
 
-describe('prévia (CT-CO05, C7)', () => {
+describe('prévia (CT-CO19, C7)', () => {
   test('acima do teto não gasta o limite nem renderiza', async () => {
     const reservar = vi.fn(async () => ({ cabe: true }));
     const r = await previaDoTexto(contexto(reservar), 'a'.repeat(TETO_DA_PREVIA + 1), null, () => undefined);
@@ -133,7 +143,7 @@ describe('prévia (CT-CO05, C7)', () => {
   });
 });
 
-describe('registro pelo número (CT-CO09, CT-CO13)', () => {
+describe('registro pelo número (CT-CO05, CT-CO07)', () => {
   const cabe = async () => ({ cabe: true });
   test('invisível, inexistente e outro tipo respondem igual para o problema', async () => {
     const nada = await acharProblema(contexto(cabe, null), 'PRB0000001');
@@ -146,5 +156,23 @@ describe('registro pelo número (CT-CO09, CT-CO13)', () => {
     expect(nada.ok ? '' : nada.erro.message).toBe(M.registroNaoEncontrado);
     const tipo = await acharRegistroVinculavel(contexto(cabe, { id: 1, numero: 'CHG0000001', titulo: 't', tipo: 'mudanca' }), 'chg0000001');
     expect(tipo.ok ? '' : tipo.erro.message).toBe(M.tipoNaoVincula);
+  });
+});
+
+describe('chamada direta das ações (CT-CO19)', () => {
+  const escritas = [
+    'previaDoArtigo', 'conferirProblemaDoArtigo', 'vincularArtigoPorNumero', 'criarArtigo', 'salvarArtigo',
+    'definirVisibilidadeDoArtigo', 'publicarArtigo', 'arquivarArtigo', 'duplicarArtigo', 'restaurarVersaoDoArtigo',
+  ] as const;
+  test('solicitante e auditora são recusados em toda escrita; quem escreve passa da guarda', async () => {
+    const acoes = await import('@/app/_acoes/conhecimento');
+    for (const nome of escritas) {
+      for (const papeis of [[], ['auditor']]) {
+        sessao.papeis = papeis;
+        await expect(acoes[nome](null, new FormData()), nome).rejects.toThrow('403');
+      }
+      sessao.papeis = ['administrador'];
+      await expect(acoes[nome](null, new FormData()), nome).rejects.toThrow('passou da guarda');
+    }
   });
 });

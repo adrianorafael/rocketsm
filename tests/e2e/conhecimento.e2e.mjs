@@ -1,5 +1,5 @@
-// e2e da base de conhecimento (spec 0029, fase A: CT-CO04, CT-CO05, CT-CO09,
-// CT-CO10 e CT-CO15).
+// e2e da base de conhecimento (spec 0029, fase A: CT-CO01 a CT-CO08, CT-CO14,
+// CT-CO16, CT-CO18 e CT-CO21; a seção 11 da spec diz o que cada um pede).
 //
 // Chamado por tests/e2e/portal.e2e.mjs, que sobe o Supabase falso, o build e
 // o navegador e passa os auxiliares (este arquivo não roda sozinho). A sonda
@@ -42,7 +42,7 @@ async function fluxo(a, nome, f) {
 /** O corpo sem o nonce, o número e a ordem das linhas do payload, que mudam a cada resposta. */
 function normalizar(texto, numero) {
   return texto.replaceAll(numero, 'KBXXXXXXX').replaceAll(numero.toLowerCase(), 'kbxxxxxxx')
-    // Onde um bloco do RSC acaba e o outro começa muda com o tempo de cada resposta.
+    // Onde um bloco do RSC acaba e o outro começa pode mudar com o tempo de cada resposta.
     .replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, '')
     .replace(/nonce="[^"]*"|\\"nonce\\":\\"[^"\\]*\\"|nonce-[A-Za-z0-9+/=_-]+/g, 'NONCE')
     .replace(/\$L[0-9a-f]+/g, '$L').split(/\\n|\n/).map((l) => l.replace(/^[0-9a-f]+:/, '')).filter((l) => !l.includes('NONCE')).sort().join('\n');
@@ -197,6 +197,8 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
     });
 
     await fluxo(a, 'restaurar em artigo público e arquivar', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000006?aba=versoes&de=1&para=2`);
+      conferir(await visivel(texto('Das 9 às 17.')) && await visivel(texto('Das 8 às 18.')), 'a comparação mostra as duas versões');
       await page.goto(`${APP}/conhecimento/KB0000006?aba=versoes&v=1`);
       await page.getByRole('button', { name: 'Restaurar versão 1' }).click();
       const dialogo = page.getByRole('dialog');

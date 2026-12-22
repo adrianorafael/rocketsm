@@ -13,6 +13,7 @@ export const PAPEIS_DA_BASE: readonly Papel[] = [...PAPEIS_DO_ATENDIMENTO, 'admi
 /** Quem escreve (RF-327): o auditor só lê. O grupo da categoria decide no banco. */
 export const PAPEIS_QUE_ESCREVEM: readonly Papel[] = [...PAPEIS_DO_ATENDIMENTO, 'administrador'];
 
+/** Decide o que a tela mostra; quem autoriza a escrita é a guarda da ação e o banco. */
 export function podeEscreverNaBase(papeis: readonly string[]): boolean {
   return PAPEIS_QUE_ESCREVEM.some((p) => papeis.includes(p));
 }

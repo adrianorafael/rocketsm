@@ -31,9 +31,9 @@ Base de conhecimento para quem atende, fase A da `specs/0029-conhecimento-intern
 
 ### Verificação
 
-- `npm run lint` (sem `.claude/`), `npm run typecheck` e `npx vitest run` (2068 testes em 103 arquivos) sem falhas.
+- `npm run lint` (sem `.claude/`), `npm run typecheck` e `npx vitest run` (2069 testes em 103 arquivos) sem falhas.
 - `npm run db:ensaio`: 2740 verificações, nenhuma falha (26 novas, ACO). Provas 12, 13, 77, 230, 239 e 245 a 249 rodadas por cópia filtrada, todas falhando no que deviam; a rodada completa da regressão não foi feita.
-- `npm run test:e2e`: 4115 verificações, 2 falhas intermitentes em testes de specs anteriores (ver a seção "Verificação" da spec 0029). Nada foi conferido num projeto real.
+- `npm run test:e2e`: completo com 4115 verificações e 2 falhas intermitentes em testes de specs anteriores; depois, só o da base (`E2E_SO_CONHECIMENTO=1`), com 333 e nenhuma falha (ver a seção "Verificação" da spec 0029). Nada foi conferido num projeto real.
 
 ## [0.23.0] - 2026-12-22
 
