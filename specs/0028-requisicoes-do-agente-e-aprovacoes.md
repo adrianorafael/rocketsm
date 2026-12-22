@@ -6,7 +6,7 @@
 | **Status** | aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0028.md`), emendada (seção "Emenda do G1"); decisões na seção 14 |
 | **Autor** | analista de produto e arquiteto |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | a definir no portão; depende da spec 0023 (console) já integrada |
+| **Versão alvo** | 0.24.0 (entrega A) e 0.27.0 (entrega B) |
 | **Stack** | a mesma da spec 0023 (Next.js 16.5.0 App Router, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7). Nenhuma dependência nova. Nenhuma API nova de Next.js ou do Supabase além das que o projeto já usa |
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |

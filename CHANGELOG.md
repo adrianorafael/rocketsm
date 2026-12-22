@@ -10,7 +10,7 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [Não lançado]
+## [0.27.0] - 2026-12-22
 
 ### Adicionado
 
@@ -31,6 +31,10 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de re
 - `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
 - `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
 - `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
+
+### Alterado (testes)
+
+- Os pisos de cobertura passam a ser por grupo: o resto de `lib/` com 90/87/85/90, `scripts/` e `proxy.ts` com 82/87/68/80; as telas saem do piso (o e2e da área as prova). O piso único da 0.26.2 caía a cada leva de telas.
 
 ## [0.26.2] - 2026-12-22
 
