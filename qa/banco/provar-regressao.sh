@@ -1447,6 +1447,8 @@ SQL
 # todas (Provas 74 e 75); uma invoker de privado de fora da lista concedida
 # à sessão (Prova 76); e privado.usuario_ativo sem a conta ativa (Prova 77,
 # a sabotagem S6, PEND-331), pela linha da cópia vigente em 20261211100200.
+# Desde a spec 0028 (entrega B), a Prova 77 espera também a ARA17 (a conta
+# desativada nas funções da central e do RITM).
 prova74() {
   cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_begin_atomic.sql" <<'SQL'
 create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
