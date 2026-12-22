@@ -22,12 +22,15 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de re
 
 ### Segurança
 
+- Cancelar um item (ou o pedido) ao mesmo tempo em que a aprovação é decidida deixa de fazer deadlock: o cancelamento do item trava o pedido antes do item, e a decisão pelo chat, o pedido e o registro antes da aprovação (R0231-07, `20261231100360` e `20261231100370`). Se o cruzamento ainda ocorrer, o portal pede para tentar de novo em vez do erro genérico.
+- A conta desativada, o alcance do cursor e da aba "Decididas" e o envolvimento na lista de pendentes passam a ser conferidos pelo ensaio (R0231-06); o comportamento não muda.
 - Na desativação de quem aprova, a aprovação de um registro sensível deixa de ser repassada à pessoa delegada: vale o substituto, o gestor de mudanças ou o aviso de falta de substituto (PEND-555, `20261231100350`).
 
 ### Migrações
 
 - `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
 - `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
+- `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
 
 ## [0.24.0] - 2026-12-22
 

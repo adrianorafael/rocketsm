@@ -14,7 +14,11 @@
 --   ARA08 a ARA10: o cancelamento do pedido pelo agente;
 --   ARA11: o repasse na desativação e a delegação em registro sensível;
 --   ARA15: duas decisões ao mesmo tempo no mesmo nível, sem deadlock;
---   ARA16: o lote de demonstração.
+--   ARA16: o lote de demonstração;
+--   ARA17: a conta desativada em cada função (R0231-06);
+--   ARA18 e ARA19: o alcance do cursor, da aba "Decididas" e de
+--     minhas_aprovacoes;
+--   ARA20 e ARA21: cancelar e decidir o mesmo item ao mesmo tempo (R0231-07).
 --
 -- As provas desta entrega (qa/banco/provar-regressao.sh, 210 a 214 e 223 a
 -- 227) tiram uma guarda de cada vez; a lista do que cada uma derruba está
@@ -687,6 +691,143 @@ select teste.ok('ARA11d a delegada não lê a aprovação sensível repassada',
   teste.ara_ler(:'rd', 'rep_novo') is null);
 reset role;
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- ARA17: a conta desativada com token ainda válido (R0231-06, PEND-444)
+-- ---------------------------------------------------------------------
+update public.perfis set ativo = false where id in (:'t1', :'ag');
+set role authenticated;
+select teste.como(:'t1');
+select teste.erro('ARA17a contar: 42501 com a conta desativada', 'select public.contar_minhas_aprovacoes()', '42501');
+-- A aba inválida separa a guarda desta função da guarda da contagem que ela chama.
+select teste.erro('ARA17b listar: 42501 antes de olhar a aba', 'select public.listar_minhas_aprovacoes(''todas'')', '42501');
+select teste.erro('ARA17c ler: 42501 com a conta desativada',
+  format('select public.ler_aprovacao_para_decidir(%L)', teste.ara_n('main')), '42501');
+select teste.erro('ARA17d delegação: 42501 com a conta desativada', 'select public.ler_minha_delegacao()', '42501');
+select teste.ok('ARA17e decidir: 42501 com a conta desativada (desfeito)',
+  teste.ataque(format('perform public.decidir_aprovacao(%s, ''aprovada'', ''ARA de acordo'')', current_setting('ara.a_main'))) = '42501');
+select teste.erro('ARA17f minhas_aprovacoes: 42501 com a conta desativada', 'select public.minhas_aprovacoes()', '42501');
+select teste.como(:'ag');
+select teste.erro('ARA17g leitura do RITM: 42501 com a conta desativada',
+  format('select public.ler_ritm_do_atendimento(%L)', current_setting('ara.num_r2')), '42501');
+select teste.erro('ARA17h prévia do cancelamento: 42501 com a conta desativada',
+  format('select public.previa_do_cancelamento_pelo_agente(%L)', current_setting('ara.num_r2')), '42501');
+select teste.erro('ARA17i cancelamento: 42501 com a conta desativada',
+  format('select public.cancelar_pedido_pelo_agente(%L, ''[]''::jsonb, 1, ''ARA resposta ao solicitante'')', current_setting('ara.num_r2')), '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.perfis set ativo = true where id in (:'t1', :'ag');
+
+-- ---------------------------------------------------------------------
+-- ARA18 e ARA19: o alcance do cursor, da aba "Decididas" e de
+-- minhas_aprovacoes (R0231-06)
+-- ---------------------------------------------------------------------
+select pg_temp.ara_apr('lote_decidida', current_setting('ara.t3')::bigint, :'demo', 1, 'todos', 3);
+set session_replication_role = replica;
+update public.aprovacoes set estado = 'aprovada', decidido_em = now(), canal_decisao = 'app'
+ where id = current_setting('ara.a_lote_decidida')::bigint;
+set session_replication_role = origin;
+set role authenticated;
+select teste.como(:'outro');
+select teste.erro('ARA18a o cursor de APR alheia é 22023, como o que não existe',
+  format('select public.listar_minhas_aprovacoes(''pendentes'', %L)', teste.ara_n('main')), '22023');
+select teste.ok('ARA18b o perfil do lote não lista decisão sobre registro fora do lote',
+  not (teste.ara_n('lote_decidida') = any (teste.ara_lista(:'demo', 'decididas'))));
+select teste.como(:'t1');
+select teste.ok('ARA19 minhas_aprovacoes não traz a de registro em que o titular está envolvido',
+  not public.minhas_aprovacoes() @> jsonb_build_array(jsonb_build_object('numero', teste.ara_n('env'))));
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- ARA20 e ARA21: decidir e cancelar o último item ao mesmo tempo (R0231-07).
+-- A terceira conexão segura uma linha até as outras duas estarem esperando.
+-- ---------------------------------------------------------------------
+begin;
+select set_config('ara.' || x.k, pg_temp.ara_pedido(x.k, :'sol', :'ben')::text, false)
+  from (values ('dl_app'), ('dl_chat')) x (k);
+commit;
+select pg_temp.ara_apr('dl_app', current_setting('ara.dl_app')::bigint, :'t1');
+select pg_temp.ara_apr('dl_chat', current_setting('ara.dl_chat')::bigint, :'t1');
+select set_config('ara.motivo_sol', (select min(id)::text from public.motivos_cancelamento
+  where ativo and tipo = 'item_requisicao' and uso in ('solicitante', 'ambos') and not exige_texto), false);
+select dblink_connect(c, current_setting('ara.conexao')) from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
+select dblink_exec(c, 'set lock_timeout = ''10s''') from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
+select set_config('ara.pid_' || c, (select pid::text from dblink(c, 'select pg_backend_pid()') as t (pid int)), false)
+  from unnest(array['ara_c1', 'ara_c2']) c;
+do $d$
+begin
+  perform dblink_exec('ara_c1', 'do $x$ begin perform teste.como(''c2900000-0000-0000-0000-000000000005''); end $x$');
+  perform dblink_exec('ara_c1', 'set role authenticated');
+  perform dblink_exec('ara_c2', 'do $x$ begin perform teste.como(''c2900000-0000-0000-0000-000000000001''); end $x$');
+  perform dblink_exec('ara_c2', 'set role authenticated');
+end $d$;
+create function pg_temp.ara_esperando(p_quantas int) returns void language plpgsql as $$
+declare
+  v_ate timestamptz := clock_timestamp() + interval '6 seconds';
+begin
+  loop
+    perform pg_stat_clear_snapshot();
+    exit when (select count(*) from pg_stat_activity a
+                where a.pid in (current_setting('ara.pid_ara_c1')::int, current_setting('ara.pid_ara_c2')::int)
+                  and a.wait_event_type = 'Lock') >= p_quantas;
+    if clock_timestamp() > v_ate then
+      raise exception 'as conexões não chegaram a esperar';
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+create function pg_temp.ara_cancelar_item(p_nome text) returns text language sql as $$
+  select format('select teste.estado(%L)', format('select public.cancelar_meu_item(%s, %s, %s)',
+    t.id, t.versao, current_setting('ara.motivo_sol')))
+    from public.tarefas t where t.id = current_setting('ara.' || p_nome)::bigint
+$$;
+
+select dblink_exec('ara_c3', 'begin');
+select * from dblink('ara_c3', format('select id from public.aprovacoes where id = %s for update',
+  current_setting('ara.a_dl_app'))) as t (id bigint) \gset ara_trava_app_
+select dblink_send_query('ara_c1', pg_temp.ara_cancelar_item('dl_app'));
+select pg_temp.ara_esperando(1);
+select dblink_send_query('ara_c2', format('select teste.estado(%L)',
+  format('select public.decidir_aprovacao(%s, ''aprovada'', ''ARA de acordo'')', current_setting('ara.a_dl_app'))));
+select pg_temp.ara_esperando(2);
+select dblink_exec('ara_c3', 'commit');
+truncate ara_r;
+insert into ara_r select 'cancelar:' || t.r from dblink_get_result('ara_c1', false) as t (r text);
+insert into ara_r select 'decidir:' || t.r from dblink_get_result('ara_c2', false) as t (r text);
+select teste.ok('ARA20 cancelar e decidir o último item: o cancelamento grava e a decisão recebe P0002, sem deadlock',
+  (select array_agg(r order by r) from ara_r) = array['cancelar:ok', 'decidir:P0002'],
+  (select string_agg(r, ',' order by r) from ara_r));
+select t.r from dblink_get_result('ara_c1', false) as t (r text);
+select t.r from dblink_get_result('ara_c2', false) as t (r text);
+
+-- O chat: a segunda conexão vira o papel de integração, numa transação.
+select dblink_exec('ara_c2', 'reset role');
+select dblink_exec('ara_c2', 'begin');
+do $d$
+begin
+  perform dblink_exec('ara_c2', format('do $x$ begin perform teste.origem(%L, ''segredo-ara''); end $x$', current_setting('ara.origem')));
+  perform dblink_exec('ara_c2', 'set local role feedsm_integracao');
+end $d$;
+select dblink_exec('ara_c3', 'begin');
+select * from dblink('ara_c3', format('select id from public.tarefas where id = %s for update',
+  current_setting('ara.dl_chat'))) as t (id bigint) \gset ara_trava_chat_
+select dblink_send_query('ara_c1', pg_temp.ara_cancelar_item('dl_chat'));
+select pg_temp.ara_esperando(1);
+select dblink_send_query('ara_c2', format('select teste.estado(%L)',
+  format('select public.decidir_aprovacao_pelo_chat(%s, ''T0ARA0001'', ''U0ARATITULAR'', ''aprovada'')', current_setting('ara.a_dl_chat'))));
+select pg_temp.ara_esperando(2);
+select dblink_exec('ara_c3', 'commit');
+truncate ara_r;
+insert into ara_r select 'cancelar:' || t.r from dblink_get_result('ara_c1', false) as t (r text);
+insert into ara_r select 'chat:' || t.r from dblink_get_result('ara_c2', false) as t (r text);
+select teste.ok('ARA21 cancelar e decidir pelo chat ao mesmo tempo, sem deadlock, e o cancelamento vale',
+  (select array_agg(r order by r) from ara_r) = array['cancelar:ok', 'chat:ok']
+  and (select estado from public.aprovacoes where id = current_setting('ara.a_dl_chat')::bigint) = 'cancelada',
+  (select string_agg(r, ',' order by r) from ara_r));
+select t.r from dblink_get_result('ara_c2', false) as t (r text);
+select dblink_exec('ara_c2', 'commit');
+select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
 
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 update public.lotes_demo set estado = 'removido' where id = :'lote';

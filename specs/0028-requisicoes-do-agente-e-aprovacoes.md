@@ -429,6 +429,8 @@ Entrega B, implementada em 2026-12-22 (além da emenda abaixo):
 5. **Falso do e2e.** As funções do RITM entram em `tests/e2e/atendimento-falso.mjs` e não num falso próprio; o fluxo roda com `E2E_SO_ATENDIMENTO=1`. Ações por sinal são provadas no unitário e no ensaio.
 6. **CT-RA10.** O e2e prova a moldura do console e o link do indicador; o membro do CAB sem papel (critério 4) continua provado pelo ensaio (ARA05).
 
+7. **Achados da revisão da 0.24.0, incluídos nesta entrega.** R0231-06 (PEND-444): ARA17 a ARA19, Provas 231 a 233. R0231-07 (PEND-445): `20261231100360` (o cancelamento do item trava o pedido antes), `20261231100370` (o chat na ordem da decisão), `40P01` traduzido nos cancelamentos do portal, ARA20 e ARA21, Provas 234 e 235; a Prova 227 passa a remover também a 370. Ficam `cancelar_registro` e `mudar_estado_registro` de um RITM, que travam o item antes do pedido (nenhuma tela os usa num item aguardando aprovação).
+
 Verificação da entrega B: ver o CHANGELOG e o relatório da entrega.
 
 ## Emenda da entrega B (antes do código)

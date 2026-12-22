@@ -8,6 +8,8 @@ import * as dados from '@/lib/dados/atendimento';
 import { EsquemaCancelarPedido, EsquemaNaoConcluir, MENSAGENS_DAS_ENTRADAS as M } from '@/lib/dominio/atendimento/entradas';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { acoesDoRitm, aguardando, rotuloDoCancelamento } from '@/lib/dominio/atendimento/ritm';
+import { cancelarMeuItem, cancelarMinhaRequisicao } from '@/lib/dados/catalogo';
+import { MENSAGENS_DE_APROVACAO } from '@/lib/dominio/aprovacoes/decisao';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import type { ContextoDeAcao } from '@/lib/dominio/registros/contexto';
 
@@ -121,5 +123,15 @@ describe('entradas do cancelamento e do não concluído (CT-RA04)', () => {
     const e = { tarefaId: '1', numero: 'RITM0000072', versao: '1' };
     expect(EsquemaNaoConcluir.safeParse({ ...e, motivo: 'curto' }).success).toBe(false);
     expect(EsquemaNaoConcluir.safeParse({ ...e, motivo: 'O item saiu de linha.' }).success).toBe(true);
+  });
+});
+
+describe('cancelamento que cruzou com uma decisão (R0231-07)', () => {
+  test('o 40P01 do cancelamento do solicitante pede para tentar de novo', async () => {
+    const rpc = () => Promise.resolve({ data: null, error: { code: '40P01' } });
+    const cliente = { rpc } as unknown as Parameters<typeof cancelarMeuItem>[0];
+    const esperado = { ok: false, erro: { codigo: 'conflito_de_versao', message: MENSAGENS_DE_APROVACAO.simultanea } };
+    await expect(cancelarMeuItem(cliente, 1, 1, 1, null, 'x')).resolves.toMatchObject(esperado);
+    await expect(cancelarMinhaRequisicao(cliente, 1, 1, null, 'x')).resolves.toMatchObject(esperado);
   });
 });
