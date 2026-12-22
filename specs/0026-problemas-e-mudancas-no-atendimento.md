@@ -385,6 +385,7 @@ Parte do banco e das camadas sem tela, medida na árvore já com o ramo principa
 | `npm run db:ensaio` | 2801 verificações, 0 falha (87 novas, AMU00 a AMU15) |
 | Regressão do banco | 156 provas (20 em linha e 136 por `provar_sem`), todas com o conjunto exato, inclusive as 30 novas (140 a 169). Rodadas em quatro processos sobre cópias do `qa/banco/provar-regressao.sh`, e não pelo script em série; as Provas 38, 64, 85 e 133 acusaram a mais só a ATD10a (medição de tempo da spec 0023) sob a carga paralela e passaram rodadas de novo sem os outros processos |
 | `npm run scan` e busca por travessão | limpos |
+| Forma das respostas | as cinco RPCs chamadas no banco do ensaio (três visões, conferência, calendário, histórico, registro completo) e o JSON real passado pelas funções de `lib/dados/mudancas.ts` passam nos esquemas Zod (sonda manual, fora da suíte) |
 | e2e | não rodado: a leva não tem tela; CT-MU10 a CT-MU18 ficam com as telas |
 
 ## 14. Questões decididas
@@ -603,7 +604,7 @@ Cada prova espera exatamente as verificações da coluna, conferidas na implemen
 
 ## Desvios na implementação
 
-Parte do banco e das camadas TypeScript, sem telas (as telas esperam a spec 0023 no branch base).
+Parte do banco e das camadas TypeScript, sem telas (as telas ficam para a leva seguinte, sobre o console da spec 0023).
 
 1. **`privado.aprova_a_mudanca` mora na migração 20261228100000, não na 100200.** A leitura `ler_mudanca_do_atendimento` (100000) chama a função; com ela na 100200, a Prova 157 (que remove a 100200) derrubaria a leitura com erro de SQL em vez de mostrar o furo da política. A 100200 ficou só com as duas políticas. A função é `security definer`, executável por `authenticated` e entra na lista fechada da PRV12d (agora 50).
 2. **A Prova 149 mudou de alvo.** O filtro do lote do predicado "quem vê" (`not privado.perfil_demo_isolado() or lote_demo_id is not null`) repete o que `privado.pode_ver_tarefa` já aplica por `privado.passa_trava_sensivel` (20261205120500): tirar só a linha explícita não muda nenhum resultado, e a prova passaria no vazio. A linha continua nas funções (defesa em profundidade, pedida pelo C3), sem prova própria; a Prova 149 passou a tirar o filtro do congelamento para o perfil isolado na conferência e no calendário novo (`and not privado.perfil_demo_isolado()`, as duas linhas de forma `         and not privado.perfil_demo_isolado()), '[]'::jsonb),` e `           and not privado.perfil_demo_isolado()), '[]'::jsonb)));`), que nenhuma outra prova cobria, e espera a AMU03c.
