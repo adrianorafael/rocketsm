@@ -58,6 +58,7 @@ export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contag
   const itens: ItemDaMoldura[] = [
     { href: rota('atendimento'), rotulo: 'Atendimento', icone: 'inbox' },
     { href: rota('filas'), rotulo: 'Filas', icone: 'ticket', contagem: <Suspense fallback={null}>{contagemDoGrupo}</Suspense> },
+    { href: rota('mudancas.calendario'), rotulo: 'Mudanças', icone: 'clock' },
     ...(portal ? [{ href: rota('portal', { portal }), rotulo: 'Portal', icone: 'folder-open' as const }] : []),
     ...(administrador ? [{ href: rota('administracao.usuarios'), rotulo: 'Administração', icone: 'settings' as const }] : []),
   ];

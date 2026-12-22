@@ -56,6 +56,9 @@ export const ROTAS = {
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',
   mudanca: '/mudancas/[numero]',
+  // Telas de mudança (spec 0026, TELA-117 e TELA-110). O detalhe é a `mudanca` acima.
+  'mudancas.registrar': '/mudancas/registrar-mudanca',
+  'mudancas.calendario': '/mudancas/calendario',
   registro: '/registros/[numero]',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).

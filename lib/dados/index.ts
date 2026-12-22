@@ -13,6 +13,7 @@ import * as lgpd from './lgpd';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
+import * as referenciasDeMudanca from './referencias-de-mudanca';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as saida from './saida';
@@ -169,6 +170,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0009: mudanças, modelos, congelamentos e calendário, só RPCs, como a pessoa da sessão.
     mudancas: {
+      lerReferencias: (usuarioId: string, gestor: boolean) =>
+        referenciasDeMudanca.lerReferenciasDeMudanca(cliente, usuarioId, gestor),
       lerContexto: (tarefaId: number) => mudancas.lerContexto(cliente, tarefaId),
       registrarMudanca: (m: mudancas.NovaMudanca, idCorrelacao: string) => mudancas.registrarMudanca(cliente, m, idCorrelacao),
       salvarMudanca: (tarefaId: number, versao: number, campos: Record<string, unknown>, idCorrelacao: string) =>
