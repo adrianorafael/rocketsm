@@ -12,7 +12,9 @@
 --     cancelar_minha_requisicao);
 --   POR14 e POR15: public.buscar_no_portal e listar_artigos_do_portal;
 --   POR16: public.modo_demonstracao_ativo;
---   POR17: grants.
+--   POR17: grants;
+--   POR18 a POR22: as guardas que a revisão da 0.22.0 achou sem
+--     verificação (R0220-02).
 --
 -- As provas desta leva (qa/banco/provar-regressao.sh): a 107 tira a posse
 -- da leitura do INC (POR08b); a 108 o alcance do portal no relato
@@ -23,7 +25,8 @@
 -- privado.nome_de_quem_atende (POR10e); a 131 o lote e pode_ver_tarefa na leitura do INC
 -- (POR08f); a 132 a posse na prévia (POR13b); a 133 a posse do
 -- relacionado (POR05a); a 134 o MFA da leitura do INC (POR08g); a 135 o
--- lote do grupo (POR04j e POR04n); a 136 a relação em nome_de_quem_atende (POR10f).
+-- lote do grupo (POR04j e POR04n); a 136 a relação em nome_de_quem_atende (POR10f); as 300 a 309, uma
+-- guarda cada (POR18a a POR22b e POR18c).
 -- As provas antigas que alcançam este arquivo: a 33 (a reserva do limite
 -- sem a trava consultiva: POR07a) e a 77 (usuario_ativo sem a conta
 -- ativa: POR01b, POR08e e POR16d).
@@ -817,7 +820,7 @@ update public.lotes_demo set estado = 'ativo'
  where current_setting('por.lotes_ativos') <> '' and id::text = any (string_to_array(current_setting('por.lotes_ativos'), ','));
 
 -- ---------------------------------------------------------------------
--- POR18 a POR23 (R0220-02 da revisão da 0.22.0): uma verificação por
+-- POR18 a POR22 (R0220-02 da revisão da 0.22.0): uma verificação por
 -- guarda que estava sem prova, cada uma com um só fato. Ficam depois de
 -- POR14 a POR16, porque os artigos e itens novos entrariam nas contagens.
 -- ---------------------------------------------------------------------

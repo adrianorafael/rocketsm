@@ -233,7 +233,7 @@ describe('Markdown seguro (CT-K11, RF-K19)', () => {
   });
   // CT-O06 (spec 0025, G0025-05 e RF-O14)
   test.each([
-    '/\\host/x', '/%5Chost/x', '/%5chost/x', '/a\\b', '/a\tb', '/a\u0000b', 'https://exemplo.invalid/a\\b', '//host/x', '',
+    '/\\host/x', '/%5Chost/x', '/%5chost/x', '/a\\b', '/a\tb', '/a\u0000b', 'https://exemplo.invalid/a\\b', '//host/x', '', 'https://[',
   ])('urlSegura recusa %j em imagem e em link', (url) => {
     expect(urlSegura(url, true)).toBeNull();
     expect(urlSegura(url, false)).toBeNull();

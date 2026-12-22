@@ -55,15 +55,13 @@ const BASE_INTERNA = 'https://interno.feedsm.invalid';
 const INSEGURA = /[\\\u0000-\u001f\u007f]|%5c/i;
 
 /**
- * Caminho interno já normalizado, ou nulo se, escrito num atributo, ele
- * sairia da origem: começa por `//` (endereço relativo ao protocolo) ou não
- * resolve para ele mesmo na base fixa (ponto fixo, como `destinoDeVolta`).
+ * Caminho interno já normalizado, ou nulo se começa por `//`: escrito num
+ * atributo, seria um endereço relativo ao protocolo, de outro site. A
+ * conferência é na SAÍDA do `URL` (a barra invertida já foi recusada).
  */
 function caminhoInterno(u: URL): string | null {
   const caminho = `${u.pathname}${u.search}${u.hash}`;
-  if (caminho.startsWith('//')) return null;
-  const outra = new URL(caminho, BASE_INTERNA);
-  return outra.origin === BASE_INTERNA && `${outra.pathname}${outra.search}${outra.hash}` === caminho ? caminho : null;
+  return caminho.startsWith('//') ? null : caminho;
 }
 
 /**
