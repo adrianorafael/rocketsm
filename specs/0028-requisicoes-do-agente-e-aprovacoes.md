@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0028-requisicoes-do-agente-e-aprovacoes` |
-| **Status** | decisões tomadas, aguardando G1 (seção 14) |
+| **Status** | aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0028.md`), emendada (seção "Emenda do G1"); decisões na seção 14 |
 | **Autor** | analista de produto e arquiteto |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir no portão; depende da spec 0023 (console) já integrada |
@@ -89,7 +89,7 @@ Numeração local `RF-RA`. A coluna de rastreio com os RF de produto está no fi
 
 - **RF-RA12.** `/aprovacoes/APRnnnnnnn` mostra o que se aprova, para quem, quem pediu, quando, a justificativa e as respostas do formulário (RN-403), com o campo de comentário e os dois botões. **Abrir nunca decide** (o GET só lê; a decisão é Server Action por POST). O texto "Abrir esta página não decide nada: a decisão só vale quando você confirma." aparece em toda abertura, sem citar o Teams (divergência 5).
 - **RF-RA13.** Depois de decidir: estado final, "Decisão: Aprovada por você agora" e "Ver minhas aprovações". Já decidida: "Esta aprovação já foi decidida em <data> por <nome>." sem botões (RN-411, RN-421). APR que a pessoa não pode ler: 404.
-- **RF-RA14.** O aprovador lê, e só ele, número, título, item, solicitante, beneficiário, respostas do formulário, notas públicas e o histórico das outras aprovações do registro. Nunca nota privada nem tarefa (RN-403). Aprovador de CHG sem papel de atendimento (CAB) lê título, descrição, justificativa, tipo, risco, janela, planos de implementação, teste e reversão e o histórico das aprovações; nunca nota, CTASK nem vínculo (decisão D-4).
+- **RF-RA14.** A tela e a função de leitura mostram ao aprovador número, título, item, solicitante, beneficiário, respostas do formulário, notas públicas e o histórico das outras aprovações do registro, nunca nota privada nem tarefa (RN-403). Na CHG: título, descrição, justificativa, tipo, risco, janela, planos de implementação, teste e reversão e o histórico (D-4). Esse limite é da tela e da pessoa delegada: o aprovador **titular** é participante do registro e lê pela RLS o que ela já dá (emenda, E4). Anexos do formulário: o servidor não os grava hoje (nada a mostrar).
 
 ### Detalhe do RITM (TELA-105)
 
@@ -238,7 +238,7 @@ A rota estática `registrar-pedido` vence a dinâmica `[numero]` no App Router (
 | 8 | TELA-111 mostra um item de artigo (KB) | Fora (PEND-543) |
 | 9 | RF-065 diz "solicitante e beneficiário" na nota de rejeição; o banco já grava a nota pública | Sem mudança; a central só mostra o efeito |
 | 10 | TELA-022 e TELA-111 têm abas diferentes ("Decididas" e "Decididas por mim") | Três abas na mesma rota; a moldura muda, o conteúdo não |
-| 11 | RF-164 diz que o aprovador "passa a ver o registro"; o delegado não é participante e não vê o RITM nem a CHG pela RLS | Leitura só pela função de forma fixa, sem mudar a RLS |
+| 11 | RF-164 diz que o aprovador "passa a ver o registro"; o titular vê pela RLS (é participante), mas a pessoa delegada não é participante e não vê o RITM nem a CHG | A delegada lê só pela função de forma fixa; a RLS não muda |
 
 Texto proposto para `docs/11-design/mapa-de-telas.md` (não editado aqui): na TELA-105, "Outros itens do pedido aparecem só para quem pode vê-los"; na TELA-130, o campo "Motivo (lista)" e "Resposta ao solicitante", e sem contagem de itens de outros grupos.
 
@@ -307,7 +307,7 @@ Decididas em 2026-12-22 pelo orquestrador por delegação do PO: as dez recomend
 | D-1 | Uma spec em três entregas (A aprovações, B RITM e cancelamento, C pedido em nome), ou três specs | Uma spec, três entregas; A primeiro, pois destrava o delegado e o CAB (PEND-403) sem depender da 0023 inteira |
 | D-2 | Canal da decisão no link do Teams: gravar `app` agora ou criar parâmetro | Gravar `app`; o canal só vira `teams` ou `email` com o link assinado e de uso único (PEND-547). Parâmetro do cliente não é prova |
 | D-3 | Outros itens do mesmo pedido no RITM e no diálogo | Só o que a pessoa vê, texto genérico, sem contagem (RN-115) |
-| D-4 | O que o aprovador do CAB sem papel de atendimento lê | Título, descrição, justificativa, tipo, risco, janela, três planos e histórico de aprovações; sem notas, CTASK nem vínculos |
+| D-4 | O que o aprovador do CAB sem papel de atendimento lê | Na tela e na função: título, descrição, justificativa, tipo, risco, janela, três planos e histórico de aprovações, sem notas, CTASK nem vínculos. O titular segue também a RLS (ajuste do G1, G0028-09) |
 | D-5 | Os itens de outros grupos recebem o pedido de cancelamento do agente? | Sim (RF-060), com texto fixo, nunca a resposta livre do agente, e sem informar ao agente que existem |
 | D-6 | Variáveis do RITM, SCTASK avulsa e quadro | Fora (PEND-540 a 542) |
 | D-7 | Quem abriu em nome pode aprovar o próprio pedido? | Não: acrescentar `aberto_por_id` ao envolvido quando difere do solicitante, e emendar a RN-415 |
@@ -325,14 +325,87 @@ Texto proposto para a emenda da RN-415 (D-7), a aplicar em `docs/03-regras-de-ne
 - **0028-B** (depois da 0023): migrações 3 e 4, TELA-105 e 130, ARA06 a ARA10, Provas 215 a 219, CT-RA06, 07, 12, 13.
 - **0028-C** (depois da B): migração 5, TELA-118, ARA11 a ARA14, Provas 220 a 222, CT-RA08, 14.
 
+## Emenda do G1
+
+Parecer: `docs/09-seguranca/revisao-spec-0028.md` (aprovada com condições). Onde esta seção diverge do texto acima, vale esta seção. As decisões D-1 a D-10 não mudam; a D-4 só teve o texto ajustado (G0028-09).
+
+| Achado | Condição | Como ficou |
+| --- | --- | --- |
+| G0028-01 | C6 (entrega C) | E6 |
+| G0028-02 | C5 (entrega B) | E5 |
+| G0028-03 | C1 (entrega A) | E1 |
+| G0028-04 | C7 (entrega C) | E7 |
+| G0028-05 | C2 (entrega A) | E2 |
+| G0028-06 | C3 (entrega A) | E3 |
+| G0028-07 | C7 (entrega C) | E7: beneficiário igual a quem abre é recusado |
+| G0028-08 | C7 (entrega C) | E7: item fora do público só aparece a quem o agente vê |
+| G0028-09 | C4 (entrega A) | E4 |
+| G0028-10 | C7 (entrega C) | E7: teto no banco |
+| G0028-11 | C3 (entrega A) | E3 |
+| G0028-12 | C8 (B e C) | E8 |
+| G0028-13 | C8 (B e C) | E8 |
+| G0028-14 | C3 (entrega A) | E3 |
+
+### E1. O que a pessoa delegada lê e decide (C1)
+
+- A delegada lê, lista e decide pela central só APR `pendente`, do nível corrente e coberta pela delegação vigente. APR decidida: só se ela mesma a decidiu (é o `aprovador_id`). Cancelada ou de nível futuro: nunca pela delegação.
+- O titular (`aprovador_id`) e o titular substituído (`delegado_de_id`) continuam lendo as suas em qualquer estado. Para eles, a cancelada sai com o estado e um motivo de lista fechada (decisão do nível já tomada, registro encerrado, outro), sem botões; a de nível futuro sai com `pode_decidir` falso.
+- **Registro sensível: a delegada não lê nem decide** (a RN-030 não é emendada). A recusa vale na leitura, na lista e em `decidir_aprovacao` (mesmo `P0002`). Fica fora: `decidir_aprovacao_pelo_chat` e `minhas_aprovacoes`, sem tela, registrados como PEND-549.
+- Verificações: ARA02 (nível futuro, sensível, fora do período, escopo, envolvido), ARA03 (decidida antiga, cancelada, nível futuro, com controle positivo). Provas 223 (tira o estado da condição da delegação) e 224 (tira o sensível).
+
+### E2. Ordem de travas (C2)
+
+`decidir_aprovacao` (cópia nova na migração `20261231100150`) confere sem travar, trava a REQ (quando o registro é um RITM), depois o RITM ou o registro, ambos `for no key update`, e só então a APR, relida com as mesmas condições. Duas decisões no mesmo nível deixam de fazer deadlock. `cancelar_registro` continua travando o RITM antes de a derivação atualizar a REQ: o cruzamento que sobra (decidir e cancelar o último item aberto ao mesmo tempo) devolve `40P01`, que a camada de dados traduz para "tente de novo" nas decisões. O cancelamento pelo agente (entrega B) trava a REQ primeiro. Verificação ARA15 com três conexões pelo `dblink`; Prova 225 (tira as duas travas).
+
+### E3. Segundo fator, provas, foco e contratos (C3)
+
+- Uma verificação de segundo fator por função (ARA01a a ARA01f), cada uma com `mfa_obrigatorio_papeis` preenchido, sessão `aal1` recusada e controle positivo em `aal2`.
+- Provas da entrega A: 210 a 214, 223 a 226 (226 tira o lote de demonstração). Entrega B: 215 a 219. Entrega C: 220 a 222 e 227 a 229. Prova 214: a fixture tem nota privada, e a sabotagem a inclui na leitura.
+- Depois de decidir, o foco vai ao **título** do próximo item, nunca a um botão; os botões ficam desabilitados enquanto a ação roda; atalhos e botões ignoram `event.repeat` (CT-RA02, CT-RA09).
+- APR cancelada na TELA-042: "Esta aprovação foi cancelada." mais o motivo da lista fechada.
+- O id interno da APR sai nas duas leituras (a Server Action recebe o **número** e relê antes de decidir; o `pode_decidir` e a justificativa vêm sempre do servidor, nunca do formulário).
+- Anexos do formulário não existem no servidor (ver RF-RA14). O par da chave idempotente do pedido em nome vem de `tarefas.aberto_por_id` e `solicitante_id` da REQ, com o mesmo `P0002` para os demais (entrega C).
+- A leitura do aprovador e da delegada **não grava trilha** (como a 0023 decidiu para a tentativa); registrado na PEND-550.
+
+### E4. O titular e a RLS (C4)
+
+O titular é gravado como participante `aprovador` e lê o registro pela Data API, inclusive depois de a APR ser cancelada ou repassada (RN-403: "o acesso dura enquanto a APR existir"). P-540, divergência 11, RF-RA14 e D-4 foram ajustados. Se o titular repassado deve perder o acesso fica na PEND-551.
+
+### E5. Guardas do cancelamento pelo agente (C5, entrega B)
+
+`p_numero` é o número do **RITM** nas duas funções. Ordem de `cancelar_pedido_pelo_agente`: usuário ativo; segundo fator; o RITM existe e a pessoa o atende (a REQ sai dele); lote; trava a REQ e depois os RITM; o conjunto recalculado vazio dá `P0002` antes de qualquer gravação; `p_itens` vazio dá `22023`; todas as recusas de alcance dão o mesmo `P0002`. A nota de texto fixo sai no máximo uma vez por chamada que cancelou algo. A Prova 217 passa a ser duas: tirar a recusa do conjunto vazio (217) e tirar o segundo fator (216, no lugar da sabotagem de itens irmãos, que vai para a 218), com o ataque dentro de um bloco desfeito. A ARA da leitura anota qual caso a Prova 215 espera (atendente de outro grupo) e tem um irmão visível não atendido e outro invisível.
+
+### E6. Quem abriu em nome e a aprovação (C6, entrega C)
+
+`aberto_por_id` (quando difere do solicitante) é excluído também em `criar_aprovacoes_nivel` e em `privado.repassar_aprovacoes`, não só em `envolvido_no_registro`. A cópia de `criar_aprovacoes_nivel` faz a Prova 8 trocar a linha nas duas cópias; a de `repassar_aprovacoes` vai em migração própria, que a Prova 25 passa a remover também. `informar_nao_atendido` mantém o alcance atual (solicitante ou beneficiário): quem abriu em nome não reabre. ARA14 vira três: nasce para o substituto; quem abriu não decide por delegação; o repasse não devolve a ele.
+
+### E7. Pedido em nome (C7, entrega C)
+
+- `p_portal_id` nas três funções de lista, formulário e submissão: o solicitante alcança o portal e o item está nele; `tarefas.portal_id` recebe o mesmo.
+- Cada conferência de `submeter_carrinho` vale para o solicitante: portal ativo e público, item publicado, visível e solicitável, versão do formulário, respostas, quantidade, beneficiário ativo, repetido e RN-059, limite RN-070, modo maioria, e lote de agente, solicitante, beneficiário, item e portal (todos no mesmo ou nenhum), com prova própria.
+- A paridade (ARA12) compara a lista e a **submissão** com o que a própria pessoa consegue por `submeter_carrinho`.
+- `p_beneficiario = auth.uid()` é recusado.
+- Item indisponível só aparece se o **agente** o vê (`pode_ver_item`); item sensível visível só ao solicitante entra na lista e no formulário só se o agente também o vê.
+- Teto no banco: RN-772, 30 submissões por minuto, chave `submissao:<agente>`, por `privado.reservar_tentativa_de_limite`. As duas leituras ganham o mesmo mecanismo (60 por minuto) e viram `volatile`; o limite não é barreira contra enumeração (`perfis_select` já abre a lista a todo atendente).
+
+### E8. Ajustes baixos (C8, entregas B e C)
+
+- Aviso aos grupos das SCTASK canceladas (RN-120): fica registrado como PEND-552 (hoje nenhum caminho avisa).
+- "O solicitante foi avisado." só entra na TELA-118 depois de o ensaio provar a notificação; sem isso, a frase vira "O pedido aparece em Minhas solicitações de <nome>.".
+- O autor da nota de texto fixo é quem cancelou (o gatilho preenche); é o desejado, para o outro grupo saber com quem falar.
+- O **estado** da REQ não sai de `ler_ritm_do_atendimento` nem do retorno do cancelamento.
+- `ler_ritm_do_atendimento` segue a página: só papéis de atendimento (sem `administrador` e `auditor` avulsos).
+
+Premissas e pendências novas da emenda: P-545 (pessoa delegada não lê nem decide registro sensível); PEND-549 (chat e `minhas_aprovacoes` com sensível por delegação), PEND-550 (trilha da leitura do aprovador), PEND-551 (acesso do titular repassado), PEND-552 (aviso das SCTASK canceladas).
+
 ## Aprovação
 
 | | |
 | --- | --- |
-| **Aprovada em** | pendente |
-| **Por** | pendente |
-| **Forma** | pendente (G1) |
-| **Alterações pedidas** | pendente |
+| **Aprovada em** | 2026-12-22 |
+| **Por** | revisor de segurança e arquitetura (G1), com o orquestrador por delegação do PO |
+| **Forma** | aprovada com condições (C1 a C8) |
+| **Alterações pedidas** | as da emenda do G1 |
 
 ## Desvios na implementação
 
@@ -344,7 +417,7 @@ P-540 a P-559 e PEND-540 a PEND-559 estão reservados para esta spec; o controle
 
 | Proposta | Texto |
 | --- | --- |
-| P-540 | Aprovador, delegado e membro do CAB sem papel de atendimento leem o registro só pela função de forma fixa da aprovação; a RLS de `tarefas` não muda. |
+| P-540 | A pessoa delegada lê o registro só pela função de forma fixa da aprovação. O aprovador titular é participante e mantém o que a RLS já dá, inclusive depois de a APR ser cancelada ou repassada; a tela dele é a mesma função. A RLS de `tarefas` não muda. |
 | P-541 | A tela do atendimento nunca informa a quantidade nem a existência de itens do mesmo pedido que a pessoa não vê (RN-115, P-031). |
 | P-542 | Canal de decisão é `app` enquanto não houver link assinado de e-mail ou cartão do Teams. |
 | P-543 | Quem abre em nome de outra pessoa é envolvido no registro para fins de aprovação (D-7). |
