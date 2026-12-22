@@ -140,6 +140,8 @@ export function rpcsDasMudancas(doEstado, doAtendimento, rpcsAnteriores) {
     ...r, tipo, descricao: r.descricao ?? null, prioridade: null, impacto: null, urgencia: null, motivo_espera: null, categoria_id: null,
     sistemas_afetados: null, canal_abertura: 'agente', pai_id: null, em_copia: [], codigo_resolucao: null, resolvido_em: null,
     criado_em: iso(e.agora - DIA), atualizado_em: iso(e.agora - HORA), prazo: null, alerta: 0, pausado: false, notas: [], eventos: [],
+    // Os vínculos das CHG já vêm no formato da resposta: o console não os remonta.
+    vinculos: [],
   });
 
   const nova = {
