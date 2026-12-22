@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Spec** | 0027 |
-| **Status** | Proposta, aguardando o portão (R3) e as decisões da seção 14 |
+| **Status** | decisões tomadas, aguardando G1 |
 | **Autor** | Analista de produto e arquiteto (squad) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir pelo PO, depois da 0026 |
@@ -55,7 +55,7 @@ Os itens 1 e 3 são a PEND-409 e a PEND-404 da 0026, que esta spec fecha.
 
 - Ação em lote da fila (PEND-520) e painel "Aplicar contorno e resolver" no incidente (RN-206, PEND-521).
 - Editor e telas da base de conhecimento (TELA-126 a TELA-128).
-- Visão de mês do calendário e janelas de manutenção (PEND-406 da 0026): não são tela de problema (questão 7).
+- Visão de mês do calendário e janelas de manutenção (PEND-406 da 0026): não são tela de problema (decisão 7).
 - Aba Histórico do PRB (PEND-522), prazo de PTASK (RF-115, PEND-523), sintomas, fatores contribuintes e evidências como campos próprios (RF-113, PEND-524).
 - Desfazer vínculo: não há política de delete em `vinculos_tarefas` (PEND-407 da 0026).
 
@@ -110,7 +110,7 @@ A guarda que falta aparece como texto junto do botão (mensagens de `lib/dominio
 
 - **RF-PB18** Resolver: diálogo com solução (30 caracteres ou mais), justificativa quando não há mudança fechada com sucesso, a lista dos INC abertos que a pessoa vê com caixa de seleção e o texto para eles (20 a 5.000, preenchido com "Resolvido pela correção do PRB...", RF-117). O resultado mostra quantos foram resolvidos e, por INC pendente, o motivo.
 - **RF-PB19** CHG `resolve` fechada com sucesso e PRB não resolvido: faixa "A mudança CHG... foi concluída. Resolver o problema?" (RN-216).
-- **RF-PB20** Erro conhecido (questão 3). Três passos na aba Detalhes, sem o editor de artigos:
+- **RF-PB20** Erro conhecido (decisão 3). Três passos na aba Detalhes, sem o editor de artigos:
   1. Sem artigo: "Gerar artigo de erro conhecido" (`gerar_erro_conhecido`). Quem gera é o autor.
   2. Com rascunho: formulário curto com **categoria de conhecimento** (obrigatória), sintomas, causa e contorno, gravado por `salvar_artigo` com a versão; o título, o resumo, as palavras-chave e o serviço vão como estavam, e o corpo é remontado com as três seções. Sem categoria, só o autor ou o administrador edita.
   3. "Publicar e registrar erro conhecido": só o coordenador do grupo do PRB que também tenha nível 2 ou mais no grupo da categoria (ou o administrador que também seja atendente). Faz `publicar_artigo`, `vincular_erro_conhecido` e a transição. Quem não passa vê o motivo em texto.
@@ -118,15 +118,15 @@ A guarda que falta aparece como texto junto do botão (mensagens de `lib/dominio
 
 ### 4.5 Vínculo `causado_por` de problema para mudança
 
-- **RF-PB21** `causado_por` passa a aceitar origem `problema` e destino `mudanca`, no gatilho `privado.conferir_vinculo` (cópia inteira) e em `lib/dominio/registros/vinculos.ts`, no mesmo commit (questão 1). O sentido é o mesmo de sempre: a origem é causada pelo destino. Lido no código: os consumidores atuais (`campos_faltando_mudanca`, `incidentes_causados`, `avisar_mudanca_causadora`, `incidentes_do_problema`) filtram origem `incidente` e não passam a contar o PRB.
+- **RF-PB21** `causado_por` passa a aceitar origem `problema` e destino `mudanca`, no gatilho `privado.conferir_vinculo` (cópia inteira) e em `lib/dominio/registros/vinculos.ts`, no mesmo commit (decisão 1). O sentido é o mesmo de sempre: a origem é causada pelo destino. Lido no código: os consumidores atuais (`campos_faltando_mudanca`, `incidentes_causados`, `avisar_mudanca_causadora`, `incidentes_do_problema`) filtram origem `incidente` e não passam a contar o PRB.
 
 ### 4.6 TELA-129, configuração de mudanças
 
 - **RF-PB22** Grupo de rotas próprio, `app/(configuracao-de-mudancas)/mudancas/configuracao/`, porque o layout do atendimento barra quem não é atendente. O layout escolhe a moldura (a do atendimento para atendente; a reduzida, sem leitura de fila, para o administrador sem esses papéis). A página faz a própria guarda (os layouts não se redesenham na navegação do cliente, `node_modules/next/dist/docs/app/guides/authentication.md`). Sem nenhum dos quatro papéis: 403.
 - **RF-PB23** Agente e coordenador sem o papel de gestor ou administrador veem o estado "Só o gestor de mudanças configura os modelos", com "Registrar mudança", sem citar o nome de ninguém (divergência 9).
 - **RF-PB24** Aba "Modelos padrão": grupo, nome, serviço, situação, janela máxima, usos (contagem de CHG com o modelo), pré-aprovado em; busca por nome, serviço ou grupo. Cartões abaixo de 768 px.
-- **RF-PB25** Gestor: "Novo modelo" e "Editar modelo", com nome, descrição, serviço, grupo, janela máxima, tempo de reversão, planos de implementação, teste e reversão (três campos), tarefas (título, fase, grupo), situação e justificativa quando reativa um suspenso. Gravação conferida por `atualizado_em`: quem gravou depois de outra pessoa recebe o conflito. Administrador: os mesmos dados em leitura (questão 4). O aviso de pré-aprovação diz o que o servidor faz: a CHG padrão nasce em rascunho e é agendada sem aprovação (divergência 7).
-- **RF-PB26** Aba "Janelas e regras" (questão 5): lista de congelamentos (nome, início, fim, serviços, motivo, quem criou), "Novo congelamento", "Alterar" e "Remover" para gestor e administrador. Janela encerrada não se altera nem se remove. Remover pede confirmação com o nome.
+- **RF-PB25** Gestor: "Novo modelo" e "Editar modelo", com nome, descrição, serviço, grupo, janela máxima, tempo de reversão, planos de implementação, teste e reversão (três campos), tarefas (título, fase, grupo), situação e justificativa quando reativa um suspenso. Gravação conferida por `atualizado_em`: quem gravou depois de outra pessoa recebe o conflito. Administrador: os mesmos dados em leitura (decisão 4). O aviso de pré-aprovação diz o que o servidor faz: a CHG padrão nasce em rascunho e é agendada sem aprovação (divergência 7).
+- **RF-PB26** Aba "Janelas e regras" (decisão 5): lista de congelamentos (nome, início, fim, serviços, motivo, quem criou), "Novo congelamento", "Alterar" e "Remover" para gestor e administrador. Janela encerrada não se altera nem se remove. Remover pede confirmação com o nome.
 
 ### 4.7 Servidor
 
@@ -134,7 +134,7 @@ A guarda que falta aparece como texto junto do botão (mensagens de `lib/dominio
 - **RF-PB28** `public.preparar_problema(p_numeros text[])` (RF-PB05), mesmas regras.
 - **RF-PB29** Cópias de `contexto_de_problema` e `resolver_problema` com o filtro de `privado.pode_ver_tarefa`, mesma forma de resposta (R10). Na resolução, INC oculto pedido pelo id responde `nao_vinculado`; na lista implícita, não aparece (a sugestão de resolução ao grupo dele continua).
 - **RF-PB30** Cópia de `registrar_problema`: não copia título nem descrição de INC sensível (exige os digitados), nunca copia a categoria do INC, recusa categoria sensível (22023).
-- **RF-PB31** Gatilho `privado.conferir_decisao_do_problema`, `before update of estado` em `tarefas` para PRB: com sessão, `erro_conhecido`, `fechado`, `cancelado` e a volta de `resolvido` para `em_analise` exigem `privado.coordena_grupo` do grupo (42501). Sistema e dono passam (questão 2).
+- **RF-PB31** Gatilho `privado.conferir_decisao_do_problema`, `before update of estado` em `tarefas` para PRB: com sessão, `erro_conhecido`, `fechado`, `cancelado` e a volta de `resolvido` para `em_analise` exigem `privado.coordena_grupo` do grupo (42501). Sistema e dono passam (decisão 2).
 - **RF-PB32** Configuração: `public.ler_configuracao_de_mudancas()` (gestor ou administrador), `public.salvar_modelo_conferido` (compara `atualizado_em` sob trava, 40001, e delega), `public.alterar_congelamento`, `public.remover_congelamento`; cópias de `criar_congelamento`, `salvar_modelo_mudanca` e `definir_situacao_modelo` que recusam o perfil isolado; gatilhos de auditoria em `modelos_mudanca` e `congelamentos_mudanca`, chamando `privado.registrar_auditoria` sem recriá-la.
 
 ## 5. Requisitos não funcionais
@@ -204,6 +204,8 @@ Itens das listas: `incidentes {id, numero, titulo, estado, aberto_por, aberto_em
 | L15 | `  if privado.perfil_demo_isolado() then` (escritas) |
 | L16 | `  if v.fim < now() then` |
 | L17 | `  if v_atual is distinct from p_atualizado_em then` |
+| L18 | `  delete from public.servicos_congelamento where congelamento_id = p_id;` (`alterar_congelamento`) |
+| L19 | `    if new.categoria_id is null or btrim(new.titulo) = '' or btrim(new.corpo) = '' then` (existente) |
 
 Não há linha separada de demonstração nas leituras de registro, que `pode_ver_tarefa` já cobre (desvio 2 da 0026).
 
@@ -225,10 +227,13 @@ Não há linha separada de demonstração nas leituras de registro, que `pode_ve
 | APB07a a d | agente não registra erro conhecido, fecha, cancela nem reabre |
 | APB07e, f | coordenador faz; o dono também |
 | APB08a, b | configuração: agente recebe 42501; administrador lê |
-| APB08c, d | perfil isolado não lê nem grava |
-| APB09a, b, c | agente não grava congelamento; administrador altera e remove; encerrado, 23514 |
+| APB08c | perfil isolado não lê a configuração |
+| APB08d a h | perfil isolado recebe 42501 em `criar_congelamento`, `salvar_modelo_mudanca`, `definir_situacao_modelo`, `alterar_congelamento` e `remover_congelamento` |
+| APB09a, b, c | agente não grava congelamento; administrador altera (os serviços são trocados, não somados) e remove; encerrado, 23514 |
 | APB10a, b | segundo gravador do modelo recebe 40001; há linha na trilha de modelo e de congelamento |
 | APB11a | INC só de leitura: `pode_vincular` falso; o registro com ele é recusado e nenhum PRB fica |
+| APB12a | rascunho gerado, sem categoria, não publica nem por administrador atendente (23514) |
+| APB12b | autor grava categoria e textos por `salvar_artigo`; o coordenador publica, vincula e o PRB vai a `erro_conhecido` |
 
 | Prova | Sabotagem | Espera |
 | --- | --- | --- |
@@ -247,12 +252,14 @@ Não há linha separada de demonstração nas leituras de registro, que `pode_ve
 | 202 | L12 nunca recusa | APB08a |
 | 203 | L13 nunca recusa | APB08c |
 | 204 | L14 nunca recusa | APB09a |
-| 205 | L15 nunca recusa | APB08d |
+| 205 | L15 nunca recusa | APB08d a APB08h |
 | 206 | L16 nunca recusa | APB09c |
 | 207 | L17 nunca recusa | APB10a |
 | 208 | sem os gatilhos de auditoria | APB10b |
+| 209 | sem L18 | APB09b |
+| 270 | L19 nunca recusa | APB12a |
 
-A 209 fica reservada. Se a implementação mostrar outra verificação caindo junto de uma prova, a lista da prova se ajusta com o motivo nos desvios.
+As provas 271 a 279 ficam reservadas. A L19 é uma linha que já existe em `privado.conferir_artigo` (migração 20261210100000): a prova 270 guarda a premissa do formulário do erro conhecido, e verificações do `conhecimento.sql` podem cair junto. Se a implementação mostrar outra verificação caindo junto de uma prova, a lista da prova se ajusta com o motivo nos desvios.
 
 Pela busca em `qa/banco/provar-regressao.sh`, nenhuma prova atual sabota `registrar_problema`, `resolver_problema`, `contexto_de_problema`, `conferir_vinculo` nem as RPCs de mudança recriadas (a conferir de novo depois da 0023 e da 0026, cujas migrações não podem passar a recriar as mesmas funções sem acordo). Função `security definer` nova em `privado` com grant à sessão entraria na lista da PRV12d; a do gatilho não recebe grant. O `qa/banco/problemas-e-mudancas.sql` precisa ser conferido contra o gatilho do coordenador: fixture que fecha PRB com sessão de agente muda para coordenador.
 
@@ -272,10 +279,11 @@ Pela busca em `qa/banco/provar-regressao.sh`, nenhuma prova atual sabota `regist
 8. O design tem um campo "Plano de teste e de reversão" e não desenha descrição, tempo de reversão, fase da tarefa nem a justificativa de reativação. Valem os campos do banco.
 9. O estado "sem permissão" cita a gestora pelo nome. A tela não lê quem tem o papel.
 10. O design permite desfazer vínculo; não há política de delete.
-11. O diálogo da TELA-122 não tem impacto nem urgência, que o servidor exige (questão 6).
+11. O diálogo da TELA-122 não tem impacto nem urgência, que o servidor exige (decisão 6).
 12. A TELA-107 tem abas Aprovações e Histórico. PRB não tem aprovação (a aba não entra); o Histórico fica para depois.
 13. Não há quadro da aba "Janelas e regras" nem protótipo HTML das quatro telas (PEND-527).
 14. RF-114 leva o PRB a `erro_conhecido` ao publicar o artigo; o servidor faz a transição à parte (spec 0009). A tela faz os dois passos na mesma ação, e a falha do segundo deixa o artigo publicado e o botão "Registrar erro conhecido".
+15. A 0026 descreve o vínculo da mudança causadora como "CHG para PRB". Pela decisão 1, a origem é o problema e o destino é a mudança; o texto da 0026 precisa ser corrigido.
 
 ## 9. Segurança
 
@@ -313,7 +321,7 @@ Pela busca em `qa/banco/provar-regressao.sh`, nenhuma prova atual sabota `regist
 | CT-PB10 | TELA-129 por gestor, administrador, agente (sem permissão) e solicitante (403) | e2e | idem |
 | CT-PB11 | modelo e congelamento: criar, editar, conflito, remover | e2e | idem |
 | CT-PB12 | axe sem violação, zero violação de CSP, 320 e 360 px | e2e | idem |
-| APB01a a APB11a | seção 6 | Banco | `qa/banco/problemas-atendimento.sql` |
+| APB01a a APB12b | seção 6 | Banco | `qa/banco/problemas-atendimento.sql` |
 
 **O Supabase falso ganha** (`tests/e2e/problemas-falso.mjs`, sobre o `atendimento-falso.mjs` da 0023): PRB em cada estado, INC visíveis, oculto e sensível, as RPCs novas e as existentes com os formatos dos esquemas, um administrador sem papel de atendimento, modelos e congelamentos.
 
@@ -328,15 +336,29 @@ README (telas novas e contagem do ensaio), CHANGELOG, `package.json`, `AGENTS.md
 
 A preencher na implementação.
 
-## 14. Questões abertas para o PO
+## 14. Decisões
 
-1. **Sentido do vínculo da mudança causadora.** Recomendo origem = PRB, destino = CHG: quem atende o problema vincula uma mudança que só precisa enxergar, e o sentido é o mesmo do incidente. A 0026 escreveu "CHG para PRB"; ao contrário, o vínculo exigiria atender a mudança e diria que ela foi causada pelo problema.
-2. **"Só o coordenador" no banco.** Recomendo sim (RF-PB31, +0,25 d). Sem isso, a RN-203 vale só na tela.
-3. **Erro conhecido sem as telas de conhecimento.** Recomendo gerar, completar e publicar pela TELA-107, com um formulário curto (categoria, sintomas, causa e contorno), porque o rascunho gerado não tem categoria e não publica como nasce (RF-PB20, +0,25 d). Alternativa: só mostrar o artigo já publicado; o estado `erro_conhecido` fica inalcançável pela tela até a base ter tela.
-4. **O que o administrador faz na TELA-129.** A abertura já está decidida. Recomendo ler os modelos e gerenciar os congelamentos, como o servidor de hoje; criar e ativar modelo continua do gestor.
-5. **Aba "Janelas e regras" sem quadro.** Recomendo entregar lista e diálogo de congelamento com os componentes existentes e registrar a pendência de design. Deixar para depois tira 0,5 d e a alteração e remoção (provas 204 e 206).
-6. **Impacto e urgência no diálogo da TELA-122.** Recomendo dois campos preenchidos com os do incidente, em vez de o servidor herdar calado.
-7. **Visão de mês (PEND-406).** Recomendo ficar fora e ir com as janelas de manutenção numa spec do calendário (cerca de 0,5 d).
+Tomadas em 2026-12-22 pelo orquestrador, como delegado do PO. As sete seguem a recomendação da proposta.
+
+1. **Sentido do vínculo da mudança causadora:** origem = problema, destino = mudança. A 0026 escreveu o contrário e precisa ser corrigida (divergência 15).
+2. **"Só o coordenador":** conferido também no banco (RF-PB31).
+3. **Erro conhecido sem as telas de conhecimento:** gerado, completado e publicado pela TELA-107 (RF-PB20).
+4. **Administrador na TELA-129:** lê os modelos e gerencia os congelamentos; criar e ativar modelo continua do gestor.
+5. **Aba "Janelas e regras":** lista e diálogo com os componentes existentes, com a pendência de design (PEND-527).
+6. **Diálogo da TELA-122:** impacto e urgência em campos, preenchidos com os do incidente.
+7. **Visão de mês:** fora desta spec (PEND-406 continua aberta).
+
+### Correções de servidor que entram nesta spec
+
+| Achado (seção 2) | Correção | Verificação | Prova |
+| --- | --- | --- | --- |
+| 1 e 2, ids de incidentes ocultos no contexto e na resolução | RF-PB29 | APB03c, APB04a, APB04b | 195, 197 |
+| 3, texto sensível copiado para problema não sensível | RF-PB30 | APB05a a APB05c, APB03e | 196, 198, 199 |
+| 4, "só o coordenador" fora do banco | RF-PB31 | APB07a a APB07f | 201 |
+| 5, modelos e congelamentos sem trilha | RF-PB32 | APB10b | 208 |
+| 6, perfil de demonstração gravando configuração | RF-PB32 | APB08d a APB08h | 205 |
+| 7, sem alterar nem remover congelamento | RF-PB32 | APB09a a APB09c | 204, 206, 209 |
+| 10, rascunho de erro conhecido sem categoria | RF-PB20 (formulário; sem mudança no servidor) | APB12a, APB12b e CT-PB09 | 270 |
 
 ## 15. Estimativa
 
@@ -357,9 +379,9 @@ A 0026 previa 4,25 d para a 0027. A diferença vem das correções dos achados d
 
 | Papel | Situação |
 | --- | --- |
-| PO (questões 1 a 7) | pendente |
+| PO (decisões 1 a 7) | decidido em 2026-12-22 pelo orquestrador, como delegado |
 | Segurança | pendente |
-| Arquitetura | pendente |
+| Arquitetura (G1) | pendente |
 | Revisor humano (D-008) | pendente |
 
 ## Desvios na implementação
