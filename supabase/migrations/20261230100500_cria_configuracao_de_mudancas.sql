@@ -72,7 +72,7 @@ begin
          order by c.inicio desc, c.id desc limit 200) x), '[]'::jsonb),
     'servicos', coalesce((
       select jsonb_agg(jsonb_build_object('id', s.id, 'nome', s.nome) order by s.nome, s.id)
-        from public.servicos s where s.lote_demo_id is null), '[]'::jsonb),
+        from public.servicos s where s.ativo), '[]'::jsonb),
     'grupos', coalesce((
       select jsonb_agg(jsonb_build_object('id', g.id, 'nome', g.nome) order by g.nome, g.id)
         from public.grupos g where g.ativo and g.lote_demo_id is null), '[]'::jsonb)

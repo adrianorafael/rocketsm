@@ -27,6 +27,8 @@ begin
 end;
 $$;
 revoke execute on function privado.conferir_decisao_do_problema() from public, anon, authenticated, service_role;
-drop trigger if exists trg_tarefas_decisao_problema on public.tarefas;
-create trigger trg_tarefas_decisao_problema before update of estado, grupo_atribuido_id on public.tarefas
+-- O nome põe este gatilho antes das guardas de dados (ordem alfabética): quem
+-- não pode decidir recebe 42501 sem saber o que falta no problema.
+drop trigger if exists trg_tarefas_a_decisao_problema on public.tarefas;
+create trigger trg_tarefas_a_decisao_problema before update of estado, grupo_atribuido_id on public.tarefas
   for each row when (new.tipo = 'problema') execute function privado.conferir_decisao_do_problema();

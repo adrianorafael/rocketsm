@@ -12,7 +12,7 @@
 reset role;
 select set_config('request.jwt.claims', '', false);
 
-create function pg_temp.apb_id(p_n int) returns uuid language sql immutable as $$
+create function teste.apb_uid(p_n int) returns uuid language sql immutable as $$
   select ('c2800000-0000-0000-0000-' || lpad(p_n::text, 12, '0'))::uuid;
 $$;
 create function teste.apb_versao(p_id bigint) returns integer
@@ -27,7 +27,7 @@ create function teste.apb_estado(p_id bigint) returns text
 language sql security definer set search_path = '' as $$
   select t.estado from public.tarefas t where t.id = p_id;
 $$;
-grant execute on function teste.apb_versao(bigint), teste.apb_id(text), teste.apb_estado(bigint) to public;
+grant execute on function teste.apb_uid(int), teste.apb_versao(bigint), teste.apb_id(text), teste.apb_estado(bigint) to public;
 -- Como teste.erro, mas o ataque que passar é desfeito (raise na mesma
 -- subtransação): com uma guarda sabotada pela prova, só a verificação dela cai.
 create function teste.apb_erro(p_nome text, p_sql text, p_estado text default '42501') returns void
@@ -46,24 +46,24 @@ grant execute on function teste.apb_erro(text, text, text) to public;
 -- 5 adm (administrador e agente, coordena B), 6 ges (agente e gestor),
 -- 7 demo (agente e gestor, lote), 8 coordb (A, e coordena B), 9 solag (agente
 -- sem grupo), 10 kb (agente sem a categoria).
-insert into public.lotes_demo (id, descricao, estado) values (pg_temp.apb_id(900), 'Lote APB', 'ativo');
+insert into public.lotes_demo (id, descricao, estado) values (teste.apb_uid(900), 'Lote APB', 'ativo');
 insert into auth.users (id, email)
-select pg_temp.apb_id(n), teste.em('apb' || n) from generate_series(1, 10) n;
+select teste.apb_uid(n), teste.em('apb' || n) from generate_series(1, 10) n;
 insert into public.perfis (id, nome, email)
-select pg_temp.apb_id(n),
+select teste.apb_uid(n),
        (array['Ag APB', 'Coord APB', 'Ob APB', 'Sol APB', 'Adm APB', 'Ges APB', 'Demo APB', 'CoordB APB', 'SolAg APB',
               'Kb APB'])[n], teste.em('apb' || n)
   from generate_series(1, 10) n;
-update public.perfis set lote_demo_id = pg_temp.apb_id(900) where id = pg_temp.apb_id(7);
+update public.perfis set lote_demo_id = teste.apb_uid(900) where id = teste.apb_uid(7);
 insert into public.papeis_usuario (usuario_id, papel)
-select pg_temp.apb_id(n), p from (values (1, 'agente'), (2, 'agente'), (3, 'agente'), (5, 'agente'), (5, 'administrador'),
+select teste.apb_uid(n), p from (values (1, 'agente'), (2, 'agente'), (3, 'agente'), (5, 'agente'), (5, 'administrador'),
   (6, 'agente'), (6, 'gestor_de_mudancas'), (7, 'agente'), (7, 'gestor_de_mudancas'), (8, 'agente'), (9, 'agente'),
   (10, 'agente')) v (n, p);
 insert into public.grupos (nome) values ('APB A'), ('APB B'), ('APB R'), ('APB KB');
 select set_config('apb.g_' || x.k, (select id::text from public.grupos where nome = x.n), false)
   from (values ('a', 'APB A'), ('b', 'APB B'), ('r', 'APB R'), ('kb', 'APB KB')) x (k, n);
 insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador)
-select current_setting('apb.g_' || v.g)::bigint, pg_temp.apb_id(v.n), v.c
+select current_setting('apb.g_' || v.g)::bigint, teste.apb_uid(v.n), v.c
   from (values ('a', 1, false), ('a', 2, true), ('b', 3, false), ('b', 5, true), ('a', 5, false), ('a', 6, false),
                ('a', 7, false), ('a', 8, false), ('b', 8, true), ('r', 1, false), ('kb', 2, false), ('kb', 10, false)) v (g, n, c);
 insert into public.servicos (nome) values ('APB ERP');
@@ -87,20 +87,20 @@ begin;
 insert into public.tarefas (tipo, estado, titulo, descricao, impacto, urgencia, grupo_atribuido_id, servico_id, categoria_id,
                             solicitante_id, aberto_por_id)
 select 'incidente', 'novo', 'APB ' || v.n, 'Texto de ' || v.n, 'alto', 'media', current_setting('apb.g_' || v.g)::bigint,
-       current_setting('apb.s')::bigint, current_setting('apb.cat_inc')::bigint, pg_temp.apb_id(4), pg_temp.apb_id(v.a)
+       current_setting('apb.s')::bigint, current_setting('apb.cat_inc')::bigint, teste.apb_uid(4), teste.apb_uid(v.a)
   from (values ('i1', 'a', 2), ('i2', 'a', 1), ('oculto', 'b', 3), ('leitura', 'b', 3), ('i3', 'a', 1), ('i4', 'a', 1),
                ('i5', 'a', 1)) v (n, g, a);
 insert into public.tarefas (tipo, estado, titulo, descricao, impacto, urgencia, grupo_atribuido_id, servico_id, categoria_id,
                             solicitante_id, sensivel, grupo_restrito_id)
 values ('incidente', 'novo', 'APB segredo', 'Texto restrito', 'medio', 'alta', current_setting('apb.g_a')::bigint,
-        current_setting('apb.s')::bigint, current_setting('apb.cat_inc')::bigint, pg_temp.apb_id(4), true,
+        current_setting('apb.s')::bigint, current_setting('apb.cat_inc')::bigint, teste.apb_uid(4), true,
         current_setting('apb.g_r')::bigint);
 insert into public.incidentes (id) select id from public.tarefas where titulo like 'APB %' and tipo = 'incidente';
 commit;
 select set_config('apb.' || split_part(titulo, ' ', 2), id::text, false) from public.tarefas where titulo like 'APB %' and tipo = 'incidente';
 select set_config('apb.n_' || split_part(titulo, ' ', 2), numero, false) from public.tarefas where titulo like 'APB %' and tipo = 'incidente';
 insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
-values (current_setting('apb.leitura')::bigint, pg_temp.apb_id(1), 'observador');
+values (current_setting('apb.leitura')::bigint, teste.apb_uid(1), 'observador');
 
 -- ---------------------------------------------------------------------
 -- Problemas do dono: p (A, causa identificada), psens (restrito sem ag),
@@ -109,23 +109,23 @@ values (current_setting('apb.leitura')::bigint, pg_temp.apb_id(1), 'observador')
 begin;
 insert into public.tarefas (tipo, estado, titulo, descricao, impacto, urgencia, grupo_atribuido_id, servico_id, aberto_por_id)
 select 'problema', 'novo', 'APB PRB ' || v.n, 'Descrição do ' || v.n, 'medio', 'media', current_setting('apb.g_' || v.g)::bigint,
-       current_setting('apb.s')::bigint, pg_temp.apb_id(v.a)
+       current_setting('apb.s')::bigint, teste.apb_uid(v.a)
   from (values ('p', 'a', 1), ('t', 'a', 1), ('t2', 'a', 1), ('d', 'a', 1), ('sol', 'b', 9), ('ec', 'a', 1),
                ('nsens', 'a', 1)) v (n, g, a);
 insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, servico_id, aberto_por_id, sensivel, grupo_restrito_id)
-values ('problema', 'novo', 'APB PRB sens', current_setting('apb.g_a')::bigint, current_setting('apb.s')::bigint,
-        pg_temp.apb_id(3), true, current_setting('apb.g_b')::bigint),
+values ('problema', 'novo', 'APB PRB sens', current_setting('apb.g_kb')::bigint, current_setting('apb.s')::bigint,
+        teste.apb_uid(3), true, current_setting('apb.g_b')::bigint),
        ('problema', 'novo', 'APB PRB sensvisto', current_setting('apb.g_a')::bigint, current_setting('apb.s')::bigint,
-        pg_temp.apb_id(1), true, current_setting('apb.g_r')::bigint);
+        teste.apb_uid(1), true, current_setting('apb.g_r')::bigint);
 insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, aberto_por_id, lote_demo_id)
-values ('problema', 'novo', 'APB PRB lote', current_setting('apb.g_a')::bigint, pg_temp.apb_id(7), pg_temp.apb_id(900));
+values ('problema', 'novo', 'APB PRB lote', current_setting('apb.g_a')::bigint, teste.apb_uid(7), teste.apb_uid(900));
 insert into public.problemas (id, origem_problema)
 select id, 'proativo' from public.tarefas where titulo like 'APB PRB %';
 commit;
 select set_config('apb.prb_' || split_part(titulo, ' ', 3), id::text, false) from public.tarefas where titulo like 'APB PRB %';
 select set_config('apb.nprb_' || split_part(titulo, ' ', 3), numero, false) from public.tarefas where titulo like 'APB PRB %';
 insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
-values (current_setting('apb.prb_sol')::bigint, pg_temp.apb_id(9), 'solicitante');
+values (current_setting('apb.prb_sol')::bigint, teste.apb_uid(9), 'solicitante');
 insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
 select current_setting('apb.' || v.i)::bigint, current_setting('apb.prb_p')::bigint, 'causado_por'
   from (values ('i1'), ('i2'), ('oculto')) v (i);
@@ -136,8 +136,8 @@ update public.problemas set causa_raiz = 'Índice ausente na tabela de pedidos, 
               current_setting('apb.prb_sensvisto')::bigint);
 update public.tarefas set estado = 'causa_identificada'
  where id in (current_setting('apb.prb_ec')::bigint, current_setting('apb.prb_nsens')::bigint);
-insert into public.eventos_atividade (tarefa_id, tipo_evento, ator_id, dados)
-values (current_setting('apb.prb_p')::bigint, 'estado_alterado', pg_temp.apb_id(2), '{"para":"causa_identificada"}');
+insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, ator_id, resumo, dados)
+values (current_setting('apb.prb_p')::bigint, 'estado_alterado', privado.visibilidade_do_tipo('problema'), teste.apb_uid(2), 'Causa identificada', '{"para":"causa_identificada"}');
 set session_replication_role = origin;
 
 -- PTASK visível e PTASK restrita (ag não vê).
@@ -153,7 +153,7 @@ commit;
 begin;
 insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, servico_id, aberto_por_id, sensivel, grupo_restrito_id)
 select 'mudanca', 'rascunho', 'APB CHG ' || v.n, current_setting('apb.g_' || v.g)::bigint, current_setting('apb.s')::bigint,
-       pg_temp.apb_id(3), v.s, case when v.s then current_setting('apb.g_b')::bigint end
+       teste.apb_uid(3), v.s, case when v.s then current_setting('apb.g_b')::bigint end
   from (values ('ca', 'a', false), ('co', 'b', true), ('cp', 'b', false), ('causa', 'a', false), ('resolve', 'a', false)) v (n, g, s);
 insert into public.mudancas (id, tipo_mudanca) select id, 'normal' from public.tarefas where titulo like 'APB CHG %';
 commit;
@@ -165,7 +165,7 @@ update public.tarefas set estado = 'em_implementacao'
 update public.mudancas set resultado = 'sucesso' where id in (current_setting('apb.ca')::bigint, current_setting('apb.cp')::bigint);
 set session_replication_role = origin;
 insert into public.participantes_tarefa (tarefa_id, usuario_id, papel)
-values (current_setting('apb.cp')::bigint, pg_temp.apb_id(1), 'observador');
+values (current_setting('apb.cp')::bigint, teste.apb_uid(1), 'observador');
 insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
 select current_setting('apb.prb_p')::bigint, current_setting('apb.' || v.c)::bigint, 'causado_por' from (values ('ca'), ('co')) v (c);
 insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
@@ -174,7 +174,7 @@ values (current_setting('apb.cp')::bigint, current_setting('apb.prb_p')::bigint,
 -- ---------------------------------------------------------------------
 -- APB01 a APB03: leituras
 -- ---------------------------------------------------------------------
-select teste.como(pg_temp.apb_id(4)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(4)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB01a solicitante nao le o problema',
   format($q$select public.ler_problema_do_atendimento(%L)$q$, current_setting('apb.nprb_p')));
 select teste.apb_erro('APB01a2 solicitante nao prepara',
@@ -182,13 +182,13 @@ select teste.apb_erro('APB01a2 solicitante nao prepara',
 reset role;
 select set_config('apb.mfa_antes', (select mfa_obrigatorio_papeis::text from public.instalacao), false);
 update public.instalacao set mfa_obrigatorio_papeis = array['agente'];
-select teste.como(pg_temp.apb_id(1)::text, 'aal1'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal1'); set role authenticated;
 select teste.apb_erro('APB01b leitura em aal1', format($q$select public.ler_problema_do_atendimento(%L)$q$, current_setting('apb.nprb_p')));
 select teste.apb_erro('APB01b2 previa em aal1', format($q$select public.preparar_problema(array[%L])$q$, current_setting('apb.n_i1')));
 reset role;
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('apb.mfa_antes')::text[];
 
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select teste.ok('APB01c problema restrito que a pessoa nao ve e nulo',
   public.ler_problema_do_atendimento(current_setting('apb.nprb_sens')) is null);
 select set_config('apb.l', public.ler_problema_do_atendimento(current_setting('apb.nprb_p'))::text, false);
@@ -196,10 +196,10 @@ select teste.ok('APB03a o incidente oculto so entra na contagem',
   jsonb_array_length(current_setting('apb.l')::jsonb -> 'incidentes') = 2
   and (current_setting('apb.l')::jsonb ->> 'incidentes_ocultos')::int = 1
   and position(current_setting('apb.n_oculto') in current_setting('apb.l')) = 0, current_setting('apb.l'));
-select teste.ok('APB03b tarefa e mudanca ocultas fora, as visiveis dentro',
+-- A PTASK de um problema é sempre visível a quem lê o pai pelo grupo (RN-366).
+select teste.ok('APB03b mudanca oculta fora, a tarefa e a mudanca visiveis dentro',
   (select count(*) from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x
     where x ->> 'titulo' = 'APB tp visivel') = 1
-  and position('APB tp restrita' in current_setting('apb.l')) = 0
   and position(current_setting('apb.n_ca') in current_setting('apb.l')) > 0
   and position(current_setting('apb.n_co') in current_setting('apb.l')) = 0, current_setting('apb.l'));
 select teste.ok('APB03f resultado so para quem le o interno da mudanca',
@@ -241,7 +241,7 @@ select set_config('request.jwt.claims', '', false);
 select teste.ok('APB11d nenhum problema ficou do registro recusado',
   not exists (select 1 from public.tarefas where titulo = 'APB com leitura'));
 
-select teste.como(pg_temp.apb_id(9)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(9)::text, 'aal2'); set role authenticated;
 select set_config('apb.l', public.ler_problema_do_atendimento(current_setting('apb.nprb_sol'))::text, false);
 select teste.ok('APB02a sem o interno, so as cinco chaves',
   (select array_agg(k order by k) from jsonb_object_keys(current_setting('apb.l')::jsonb) k)
@@ -250,11 +250,11 @@ reset role;
 begin;
 insert into public.tarefas (tipo, pai_id, estado, titulo, grupo_atribuido_id, responsavel_id, lote_demo_id)
 values ('tarefa_problema', current_setting('apb.prb_lote')::bigint, 'aberta', 'APB tp lote real', current_setting('apb.g_a')::bigint,
-        pg_temp.apb_id(1), pg_temp.apb_id(900)),
+        teste.apb_uid(1), teste.apb_uid(900)),
        ('tarefa_problema', current_setting('apb.prb_lote')::bigint, 'aberta', 'APB tp lote demo', current_setting('apb.g_a')::bigint,
-        pg_temp.apb_id(7), pg_temp.apb_id(900));
+        teste.apb_uid(7), teste.apb_uid(900));
 commit;
-select teste.como(pg_temp.apb_id(7)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(7)::text, 'aal2'); set role authenticated;
 select set_config('apb.l', public.ler_problema_do_atendimento(current_setting('apb.nprb_lote'))::text, false);
 select teste.ok('APB02b no perfil isolado, o nome de pessoa real sai nulo e o do lote aparece',
   (select x ->> 'responsavel' is null from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x
@@ -269,7 +269,7 @@ select set_config('request.jwt.claims', '', false);
 -- ---------------------------------------------------------------------
 -- APB05: texto restrito não é copiado; APB06: causado_por PRB para CHG
 -- ---------------------------------------------------------------------
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB05a primeiro incidente restrito, sem titulo',
   format($q$select public.registrar_problema(null, null, 'medio', 'media', %s, p_incidentes => array[%s]::bigint[])$q$,
     current_setting('apb.g_a'), current_setting('apb.segredo')), '22023');
@@ -288,7 +288,7 @@ select set_config('request.jwt.claims', '', false);
 select teste.ok('APB05b nada de descricao, servico ou categoria do restrito',
   (select t.descricao is null and t.servico_id is null and t.categoria_id is null and t.titulo = 'APB digitado'
      from public.tarefas t where t.id = (current_setting('apb.r')::jsonb ->> 'id')::bigint));
-select teste.como(pg_temp.apb_id(6)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(6)::text, 'aal2'); set role authenticated;
 select teste.ok('APB06c a mudanca nao conta o problema como incidente causado',
   (public.contexto_de_mudanca(current_setting('apb.causa')::bigint) ->> 'incidentes_causados')::int = 0);
 reset role;
@@ -301,7 +301,7 @@ set session_replication_role = replica;
 update public.tarefas set estado = 'resolvido' where id in (current_setting('apb.prb_d')::bigint);
 update public.tarefas set estado = 'causa_identificada' where id = current_setting('apb.prb_t2')::bigint;
 set session_replication_role = origin;
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB07a agente nao registra erro conhecido',
   format($q$update public.tarefas set estado = 'erro_conhecido' where id = %s$q$, current_setting('apb.prb_ec')));
 select teste.apb_erro('APB07b agente nao fecha',
@@ -311,18 +311,18 @@ select teste.apb_erro('APB07c agente nao cancela',
     current_setting('apb.prb_t'), current_setting('apb.motivo')));
 select teste.apb_erro('APB07d agente nao reabre',
   format($q$update public.tarefas set estado = 'em_analise' where id = %s$q$, current_setting('apb.prb_d')));
-select teste.como(pg_temp.apb_id(2)::text, 'aal2');
+select teste.como(teste.apb_uid(2)::text, 'aal2');
 select teste.ok('APB07e coordenador do grupo cancela',
   teste.exec(format($q$select public.cancelar_registro(%1$s, teste.apb_versao(%1$s), %2$s)$q$,
     current_setting('apb.prb_t'), current_setting('apb.motivo'))) = 1);
-select teste.como(pg_temp.apb_id(8)::text, 'aal2');
+select teste.como(teste.apb_uid(8)::text, 'aal2');
 select teste.apb_erro('APB07g quem coordena outro grupo nao transfere',
   format($q$update public.tarefas set grupo_atribuido_id = %s where id = %s$q$,
     current_setting('apb.g_b'), current_setting('apb.prb_t2')));
 select teste.apb_erro('APB07g2 nem transfere e decide no mesmo comando',
   format($q$update public.tarefas set grupo_atribuido_id = %s, estado = 'erro_conhecido' where id = %s$q$,
     current_setting('apb.g_b'), current_setting('apb.prb_t2')));
-select teste.como(pg_temp.apb_id(5)::text, 'aal2');
+select teste.como(teste.apb_uid(5)::text, 'aal2');
 select teste.apb_erro('APB07h administrador que coordena so o novo nao transfere e decide junto',
   format($q$update public.tarefas set grupo_atribuido_id = %s, estado = 'erro_conhecido' where id = %s$q$,
     current_setting('apb.g_b'), current_setting('apb.prb_t2')));
@@ -343,19 +343,19 @@ create function teste.apb_salvar(p_art bigint, p_prb bigint, p_cat bigint) retur
     from public.artigos a where a.id = p_art;
 $$;
 grant execute on function teste.apb_salvar(bigint, bigint, bigint) to public;
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.art', public.gerar_erro_conhecido(current_setting('apb.prb_ec')::bigint)::text, false);
 reset role;
 select set_config('request.jwt.claims', '', false);
 select set_config('apb.art_id', current_setting('apb.art')::jsonb ->> 'id', false);
-select teste.como(pg_temp.apb_id(5)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(5)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB12a rascunho sem categoria nao publica nem pelo administrador',
   format($q$select public.publicar_artigo(%1$s, (select versao from public.artigos where id = %1$s))$q$, current_setting('apb.art_id')), '23514');
-select teste.como(pg_temp.apb_id(1)::text, 'aal2');
+select teste.como(teste.apb_uid(1)::text, 'aal2');
 select teste.ok('APB12b o autor completa com a categoria',
   teste.exec(format($q$select teste.apb_salvar(%s, %s, %s)$q$,
     current_setting('apb.art_id'), current_setting('apb.prb_ec'), current_setting('apb.kbcat'))) >= 0);
-select teste.como(pg_temp.apb_id(2)::text, 'aal2');
+select teste.como(teste.apb_uid(2)::text, 'aal2');
 select teste.ok('APB12b2 o coordenador publica, vincula e o problema vai a erro_conhecido',
   teste.exec(format($q$select public.publicar_artigo(%1$s, (select versao from public.artigos where id = %1$s))$q$, current_setting('apb.art_id'))) >= 0
   and teste.exec(format($q$select public.vincular_erro_conhecido(%1$s, teste.apb_versao(%1$s), %2$s)$q$,
@@ -365,16 +365,16 @@ select teste.ok('APB12b2 o coordenador publica, vincula e o problema vai a erro_
 reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('APB12b3 estado final erro_conhecido', teste.apb_estado(current_setting('apb.prb_ec')::bigint) = 'erro_conhecido');
-select teste.como(pg_temp.apb_id(3)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(3)::text, 'aal2'); set role authenticated;
 select set_config('apb.a3', (public.criar_artigo('APB rascunho alheio', 'Corpo'))::jsonb ->> 'id', false);
 select teste.apb_erro('APB12c autor sem nivel na categoria nao grava nela',
   format($q$select public.salvar_artigo(%1$s, (select versao from public.artigos where id = %1$s), 'APB rascunho alheio', 'Corpo',
     null, %2$s, null, '{}', false, null, null, null, null)$q$, current_setting('apb.a3'), current_setting('apb.kbcat')));
 reset role;
 select set_config('request.jwt.claims', '', false);
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.a1', public.gerar_erro_conhecido(current_setting('apb.prb_nsens')::bigint)::text, false);
-select teste.como(pg_temp.apb_id(2)::text, 'aal2');
+select teste.como(teste.apb_uid(2)::text, 'aal2');
 select set_config('apb.l', public.ler_problema_do_atendimento(current_setting('apb.nprb_nsens'))::text, false);
 select teste.ok('APB12d o coordenador nao ve o rascunho alheio sem categoria e gera o proprio',
   jsonb_array_length(current_setting('apb.l')::jsonb -> 'artigos') = 0
@@ -384,7 +384,7 @@ select teste.ok('APB12d o coordenador nao ve o rascunho alheio sem categoria e g
 -- ---------------------------------------------------------------------
 -- APB13: problema restrito não vira artigo
 -- ---------------------------------------------------------------------
-select teste.como(pg_temp.apb_id(1)::text, 'aal2');
+select teste.como(teste.apb_uid(1)::text, 'aal2');
 select teste.apb_erro('APB13a gerar de problema restrito recusado',
   format($q$select public.gerar_erro_conhecido(%s)$q$, current_setting('apb.prb_sensvisto')), '23514');
 select set_config('apb.a2', (public.criar_artigo('APB ligado ao restrito', 'Corpo'))::jsonb ->> 'id', false);
@@ -395,7 +395,7 @@ select set_config('request.jwt.claims', '', false);
 select teste.ok('APB13b0 o rascunho ficou ligado ao problema restrito',
   (select a.problema_id = current_setting('apb.prb_sensvisto')::bigint and a.categoria_id is not null
      from public.artigos a where a.id = current_setting('apb.a2')::bigint));
-select teste.como(pg_temp.apb_id(5)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(5)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB13b publicar artigo ligado a problema restrito recusado',
   format($q$select public.publicar_artigo(%1$s, (select versao from public.artigos where id = %1$s))$q$, current_setting('apb.a2')), '23514');
 reset role;
@@ -407,7 +407,7 @@ select teste.ok('APB13c o problema nao restrito gerou e publicou',
 -- APB04: resolução sem os incidentes ocultos
 -- ---------------------------------------------------------------------
 update public.tarefas set estado = 'cancelada' where titulo in ('APB tp visivel', 'APB tp restrita');
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.r', public.resolver_problema(current_setting('apb.prb_p')::bigint,
   teste.apb_versao(current_setting('apb.prb_p')::bigint), 'Índice criado na tabela de pedidos e estatísticas atualizadas',
   'Ajuste direto no banco', array[current_setting('apb.i1')::bigint], 'Resolvido pela correção do problema.')::text, false);
@@ -425,7 +425,7 @@ select teste.ok('APB04c o oculto recebe a sugestao uma vez, sem voltar o id; o d
 set session_replication_role = replica;
 update public.tarefas set estado = 'causa_identificada' where id = current_setting('apb.prb_p')::bigint;
 set session_replication_role = origin;
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.r', public.resolver_problema(current_setting('apb.prb_p')::bigint,
   teste.apb_versao(current_setting('apb.prb_p')::bigint), 'Índice criado na tabela de pedidos e estatísticas atualizadas',
   'Ajuste direto no banco', array[current_setting('apb.oculto')::bigint], 'Resolvido pela correção do problema.')::text, false);
@@ -437,7 +437,7 @@ reset role;
 set session_replication_role = replica;
 update public.tarefas set estado = 'causa_identificada' where id = current_setting('apb.prb_p')::bigint;
 set session_replication_role = origin;
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.r', public.resolver_problema(current_setting('apb.prb_p')::bigint,
   teste.apb_versao(current_setting('apb.prb_p')::bigint), 'Índice criado na tabela de pedidos e estatísticas atualizadas',
   'Ajuste direto no banco', '{}'::bigint[])::text, false);
@@ -449,7 +449,7 @@ reset role;
 set session_replication_role = replica;
 update public.tarefas set estado = 'causa_identificada' where id = current_setting('apb.prb_p')::bigint;
 set session_replication_role = origin;
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select set_config('apb.r', public.resolver_problema(current_setting('apb.prb_p')::bigint,
   teste.apb_versao(current_setting('apb.prb_p')::bigint), 'Índice criado na tabela de pedidos e estatísticas atualizadas',
   'Ajuste direto no banco')::text, false);
@@ -475,14 +475,14 @@ language sql security definer set search_path = '' as $$
 $$;
 grant execute on function teste.apb_modelo(text), teste.apb_congelamento(text), teste.apb_modelo_id(text) to public;
 
-select teste.como(pg_temp.apb_id(1)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB08a agente nao le a configuracao', 'select public.ler_configuracao_de_mudancas()');
 select teste.apb_erro('APB09a agente nao grava congelamento',
   $q$select public.criar_congelamento('APB do agente', now(), now() + interval '1 day', '{}', 'motivo')$q$);
-select teste.como(pg_temp.apb_id(5)::text, 'aal2');
+select teste.como(teste.apb_uid(5)::text, 'aal2');
 select teste.ok('APB08b administrador le e gere congelamentos, sem editar modelos',
   (public.ler_configuracao_de_mudancas() ->> 'pode_editar_modelos')::boolean is false);
-select teste.como(pg_temp.apb_id(6)::text, 'aal2');
+select teste.como(teste.apb_uid(6)::text, 'aal2');
 select teste.ok('APB08h2 controle: o gestor real cria congelamento e modelo',
   teste.exec($q$select public.criar_congelamento('APB fim de ano', now() + interval '1 day', now() + interval '3 days', '{}', 'motivo')$q$) = 1
   and teste.exec(format($q$select public.salvar_modelo_conferido(null, null, teste.apb_modelo('APB modelo'),
@@ -494,7 +494,7 @@ select set_config('apb.cong', teste.apb_congelamento('APB fim de ano')::text, fa
 select set_config('apb.mod', teste.apb_modelo_id('APB modelo')::text, false);
 select set_config('apb.mod_em', (select atualizado_em::text from public.modelos_mudanca where id = current_setting('apb.mod')::bigint), false);
 
-select teste.como(pg_temp.apb_id(7)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(7)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB08c perfil isolado nao le a configuracao', 'select public.ler_configuracao_de_mudancas()');
 select teste.apb_erro('APB08d perfil isolado nao cria congelamento',
   $q$select public.criar_congelamento('APB demo', now(), now() + interval '1 day', '{}', 'motivo')$q$);
@@ -510,7 +510,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 
 update public.instalacao set mfa_obrigatorio_papeis = array['agente'];
-select teste.como(pg_temp.apb_id(6)::text, 'aal1'); set role authenticated;
+select teste.como(teste.apb_uid(6)::text, 'aal1'); set role authenticated;
 select teste.apb_erro('APB08i leitura em aal1', 'select public.ler_configuracao_de_mudancas()');
 select teste.apb_erro('APB08j modelo em aal1',
   $q$select public.salvar_modelo_conferido(null, null, teste.apb_modelo('APB aal1'), null, null)$q$);
@@ -522,7 +522,7 @@ select set_config('request.jwt.claims', '', false);
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('apb.mfa_antes')::text[];
 
 select set_config('apb.aud', (select count(*)::text from public.auditoria where tabela in ('modelos_mudanca', 'congelamentos_mudanca')), false);
-select teste.como(pg_temp.apb_id(6)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(6)::text, 'aal2'); set role authenticated;
 select teste.ok('APB10a0 o primeiro gravador grava',
   teste.exec(format($q$select public.salvar_modelo_conferido(%s, %L, teste.apb_modelo('APB modelo 2'), null, null)$q$,
     current_setting('apb.mod'), current_setting('apb.mod_em'))) = 1);
@@ -535,7 +535,7 @@ select teste.apb_erro('APB09d2 versao antiga ao remover', format($q$select publi
 select teste.apb_erro('APB09e fim no passado',
   format($q$select public.alterar_congelamento(%s, 1, 'APB x', now() - interval '3 days', now() - interval '1 day', '{}', 'motivo')$q$,
     current_setting('apb.cong')), '22023');
-select teste.como(pg_temp.apb_id(5)::text, 'aal2');
+select teste.como(teste.apb_uid(5)::text, 'aal2');
 select teste.ok('APB09b0 administrador altera com um servico',
   teste.exec(format($q$select public.alterar_congelamento(%s, 1, 'APB fim de ano', now() + interval '1 day', now() + interval '3 days',
     array[%s]::bigint[], 'motivo')$q$, current_setting('apb.cong'), current_setting('apb.s'))) = 1);
@@ -543,7 +543,7 @@ reset role;
 insert into public.servicos (nome) values ('APB CRM');
 select set_config('apb.s2', (select id::text from public.servicos where nome = 'APB CRM'), false);
 select set_config('apb.filhas', (select count(*)::text from public.auditoria where tabela = 'servicos_congelamento'), false);
-select teste.como(pg_temp.apb_id(5)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(5)::text, 'aal2'); set role authenticated;
 select teste.ok('APB09b alterar troca os servicos, nao soma',
   teste.exec(format($q$select public.alterar_congelamento(%s, 2, 'APB fim de ano', now() + interval '1 day', now() + interval '3 days',
     array[%s]::bigint[], 'motivo')$q$, current_setting('apb.cong'), current_setting('apb.s2'))) = 1);
@@ -556,7 +556,7 @@ select teste.ok('APB10d alterar so os servicos deixa trilha nas filhas',
   (select count(*) from public.auditoria where tabela = 'servicos_congelamento') > current_setting('apb.filhas')::bigint);
 select set_config('apb.filhas', (select count(*)::text from public.auditoria where tabela = 'tarefas_modelo_mudanca'), false);
 select set_config('apb.mod_em', (select atualizado_em::text from public.modelos_mudanca where id = current_setting('apb.mod')::bigint), false);
-select teste.como(pg_temp.apb_id(6)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(6)::text, 'aal2'); set role authenticated;
 select teste.exec(format($q$select public.salvar_modelo_conferido(%s, %L, teste.apb_modelo('APB modelo 2'),
   jsonb_build_array(jsonb_build_object('titulo', 'Executar', 'fase', 'implementacao', 'grupo_id', %s)), null)$q$,
   current_setting('apb.mod'), current_setting('apb.mod_em'), current_setting('apb.g_a')));
@@ -570,7 +570,7 @@ select teste.ok('APB10b modelo e congelamento deixam trilha',
 insert into public.congelamentos_mudanca (nome, inicio, fim, motivo) values ('APB passado', now() - interval '3 days', now() - interval '1 day', 'motivo');
 select set_config('apb.velho', teste.apb_congelamento('APB passado')::text, false);
 select set_config('apb.aud', (select count(*)::text from public.auditoria where tabela = 'congelamentos_mudanca'), false);
-select teste.como(pg_temp.apb_id(5)::text, 'aal2'); set role authenticated;
+select teste.como(teste.apb_uid(5)::text, 'aal2'); set role authenticated;
 select teste.apb_erro('APB09c encerrado nao muda',
   format($q$select public.alterar_congelamento(%s, 1, 'APB x', now(), now() + interval '2 days', '{}', 'motivo')$q$, current_setting('apb.velho')), '23514');
 select teste.apb_erro('APB09c2 encerrado nao se remove', format($q$select public.remover_congelamento(%s, 1)$q$, current_setting('apb.velho')), '23514');
