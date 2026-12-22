@@ -17,13 +17,13 @@ const iso = (ms) => new Date(ms).toISOString();
 function problema(o) {
   return {
     descricao: 'Falhas repetidas de impressão no terceiro andar.', estado: 'em_analise', versao: 2, grupo_id: N1, responsavel_id: RAFAELA,
-    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], ...o,
+    causa_raiz: null, metodo: null, contorno: null, solucao_definitiva: null, justificativa_sem_mudanca: null, incidentes: ['INC0004512'], coordena: false, artigo: null, artigo_id: null, ...o,
   };
 }
 
 export function estadoDosProblemas(agora = Date.now()) {
   return {
-    agora, chamadas: [], proximo: 9150,
+    agora, chamadas: [], proximo: 9150, restritos: [], resolucao: null,
     problemas: [problema({ id: 9100, numero: 'PRB0009100', titulo: 'Impressora do 3º andar falha com frequência' })],
     congelamentos: [{
       id: 1, nome: 'Fechamento do mês', inicio: iso(agora + 20 * 24 * HORA), fim: iso(agora + 22 * 24 * HORA), todos_servicos: true,
@@ -70,13 +70,13 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       const p = porNumero(p_numero);
       if (!p || !atende(sub)) return null;
       return {
-        id: p.id, numero: p.numero, estado: p.estado, versao: p.versao, pode_ler_interno: true, sensivel: false, pode_atender: true, coordena: false,
+        id: p.id, numero: p.numero, estado: p.estado, versao: p.versao, pode_ler_interno: true, sensivel: false, pode_atender: true, coordena: p.coordena,
         analise: {
           causa_raiz: p.causa_raiz, metodo: p.metodo, contorno: p.contorno, solucao_definitiva: p.solucao_definitiva,
-          justificativa_sem_mudanca: p.justificativa_sem_mudanca, artigo_id: null,
+          justificativa_sem_mudanca: p.justificativa_sem_mudanca, artigo_id: p.artigo_id,
         },
         causa_identificada: null, incidentes: incidentes(p), incidentes_ocultos: 1, mudancas_causadoras: [], mudancas_que_resolvem: [],
-        tarefas: [], artigos: [], tem_rascunho_oculto: false, categorias: [{ id: 1, nome: 'Acessos' }],
+        tarefas: [], artigos: p.artigo ? [p.artigo] : [], tem_rascunho_oculto: false, categorias: [{ id: 1, nome: 'Acessos' }],
       };
     },
     contexto_de_problema: ({ p_tarefa_id }) => {
@@ -84,8 +84,8 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       if (!p) return null;
       return {
         id: p.id, servico_preenchido: true, causa_raiz_tamanho: (p.causa_raiz ?? '').length, contorno_preenchido: Boolean(p.contorno),
-        solucao_definitiva_tamanho: (p.solucao_definitiva ?? '').length, justificativa_sem_mudanca: Boolean(p.justificativa_sem_mudanca), artigo_id: null,
-        artigo_estado: null, mudanca_resolveu: false, ptask_abertas: 0, dias_uteis_desde_resolucao: null,
+        solucao_definitiva_tamanho: (p.solucao_definitiva ?? '').length, justificativa_sem_mudanca: Boolean(p.justificativa_sem_mudanca), artigo_id: p.artigo_id,
+        artigo_estado: p.artigo_id ? p.artigo.estado : null, mudanca_resolveu: false, ptask_abertas: 0, dias_uteis_desde_resolucao: null,
         incidentes: p.incidentes.map((numero) => ({ id: Number(numero.slice(3)), numero, estado: 'em_atendimento', motivo_pendente: null })),
       };
     },
@@ -94,7 +94,7 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       if (!p) return rpcsAnteriores.contexto_de_acao(corpo, sub, claims);
       // O mesmo formato do falso do console, com o tipo e a versão do problema.
       const base = rpcsAnteriores.contexto_de_acao({ ...corpo, p_tarefa_id: 4512 }, sub, claims);
-      return { ...base, id: p.id, tipo: 'problema', estado: p.estado, versao: p.versao };
+      return { ...base, id: p.id, tipo: 'problema', estado: p.estado, versao: p.versao, filhas_abertas: 0, coordena: p.coordena };
     },
     registrar_analise_problema: (corpo) => {
       chamada('registrar_analise_problema');
@@ -110,12 +110,62 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
     },
     preparar_problema: ({ p_numeros }) => ({
       itens: p_numeros.map((numero) => ({
-        numero, id: Number(numero.slice(3)), encontrado: true, estado: 'em_atendimento', ja_tem_problema: false, pode_vincular: true, sensivel: false,
+        numero, id: Number(numero.slice(3)), encontrado: true, estado: 'em_atendimento', ja_tem_problema: false, pode_vincular: true,
+        sensivel: doEstado().restritos.includes(numero),
       })),
-      copia: {
+      // Do incidente restrito o banco não copia nada.
+      copia: p_numeros.some((n) => doEstado().restritos.includes(n)) ? null : {
         titulo: 'Impressora do 3º andar não imprime', descricao: 'A impressora mostra papel atolado.', servico_id: 1, impacto: 'alto', urgencia: 'media', grupo_id: N1,
       },
     }),
+    resolver_problema: (corpo) => {
+      chamada('resolver_problema');
+      const p = achar(corpo.p_tarefa_id);
+      doEstado().resolucao = corpo;
+      Object.assign(p, { estado: 'resolvido', versao: p.versao + 1, solucao_definitiva: corpo.p_solucao });
+      return { ...gravado(p), resolvidos: corpo.p_incidentes ?? [], pendentes: [] };
+    },
+    gerar_erro_conhecido: (corpo) => {
+      chamada('gerar_erro_conhecido');
+      const p = achar(corpo.p_tarefa_id ?? corpo.p_problema_id);
+      p.artigo = {
+        id: 9901, numero: 'KB0009901', titulo: p.titulo, estado: 'rascunho', versao: 1, visibilidade: 'interno', categoria_id: null, servico_id: 1,
+        resumo: null, palavras_chave: [], corpo: 'Rascunho.', sintomas: null, causa: null, contorno: null, proprio: true, pode_editar: true, pode_publicar: true,
+      };
+      return { id: 9901, numero: 'KB0009901', versao: 1 };
+    },
+    salvar_artigo: (corpo, sub, claims) => {
+      const p = doEstado().problemas.find((x) => x.artigo?.id === corpo.p_artigo_id);
+      if (!p) return rpcsAnteriores.salvar_artigo(corpo, sub, claims);
+      chamada('salvar_artigo');
+      // O falso recusa categoria sem nível, como o banco.
+      if (corpo.p_categoria_id !== 1) throw ERRO(403, '42501');
+      Object.assign(p.artigo, {
+        categoria_id: corpo.p_categoria_id, sintomas: corpo.p_sintomas, causa: corpo.p_causa, contorno: corpo.p_contorno, versao: p.artigo.versao + 1,
+      });
+      return { id: p.artigo.id, versao: p.artigo.versao, proxima_versao: null };
+    },
+    publicar_artigo: (corpo, sub, claims) => {
+      const p = doEstado().problemas.find((x) => x.artigo?.id === corpo.p_artigo_id);
+      if (!p) return rpcsAnteriores.publicar_artigo(corpo, sub, claims);
+      chamada('publicar_artigo');
+      if (p.artigo.categoria_id === null) throw ERRO(400, '23514');
+      Object.assign(p.artigo, { estado: 'publicado', versao: p.artigo.versao + 1 });
+      return { id: p.artigo.id, numero: p.artigo.numero, slug: 'erro-conhecido', versao: p.artigo.versao, versao_publicada: 1 };
+    },
+    vincular_erro_conhecido: (corpo) => {
+      chamada('vincular_erro_conhecido');
+      const p = achar(corpo.p_tarefa_id);
+      Object.assign(p, { artigo_id: corpo.p_artigo_id, versao: p.versao + 1 });
+      return gravado(p);
+    },
+    mudar_estado_registro: (corpo, sub, claims) => {
+      const p = achar(corpo.p_tarefa_id);
+      if (!p) return rpcsAnteriores.mudar_estado_registro(corpo, sub, claims);
+      chamada('mudar_estado_registro');
+      Object.assign(p, { estado: corpo.p_estado, versao: p.versao + 1 });
+      return gravado(p);
+    },
     registrar_problema: (corpo) => {
       chamada('registrar_problema');
       const e = doEstado();

@@ -1,5 +1,5 @@
 // e2e das telas de problema e da configuração de mudanças (spec 0027,
-// CT-PB11 a CT-PB14). Chamado por tests/e2e/portal.e2e.mjs, que sobe o
+// CT-PB05 a CT-PB15). Chamado por tests/e2e/portal.e2e.mjs, que sobe o
 // Supabase falso, o build e o navegador (este arquivo não roda sozinho).
 import { RAFAELA } from './atendimento-falso.mjs';
 import { JULIANA } from './mudancas-falso.mjs';
@@ -25,6 +25,12 @@ async function fluxo(a, nome, f) {
   } catch (e) {
     a.conferir(false, `${nome}: ${String(e?.message ?? e).split('\n').slice(0, 6).join(' | ')}`);
   }
+}
+
+async function abrirCriarProblema(page, APP) {
+  await page.goto(`${APP}/registros/INC0004512`, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  await page.getByRole('menuitem', { name: 'Criar problema' }).click();
 }
 
 /** A guarda pelo status: 403 de quem não atende, 404 do que não se vê e 308 das minúsculas. */
@@ -81,24 +87,35 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
   await ir(juliana.page, '/mudancas/configuracao?aba=janelas');
   await inspecionar(juliana.page, 'pb-129-janelas', variante);
 
+  // CT-PB12: sem rolagem lateral também a 320 px.
+  if (v === '360-claro') {
+    for (const [p, caminho, nome] of [[page, '/problemas/registrar-problema', 'pb-116'], [page, '/problemas/PRB0009100', 'pb-107'],
+      [juliana.page, '/mudancas/configuracao', 'pb-129']]) {
+      await p.setViewportSize({ width: 320, height: 900 });
+      await ir(p, caminho);
+      await inspecionar(p, `${nome}-320`, { ...variante, largura: 320 });
+      await p.setViewportSize({ width: variante.largura, height: 900 });
+    }
+  }
+
   if (fluxos) {
-    await fluxo(a, 'CT-PB11 registrar pelo incidente', async () => {
+    await fluxo(a, 'CT-PB05 registrar pelo incidente', async () => {
       await ir(page, '/problemas/registrar-problema?incidentes=INC0004512');
       await page.getByRole('button', { name: 'Registrar problema' }).click();
       await page.waitForURL(/\/problemas\/PRB0009150\?registrado=1/, { timeout: 10000 });
-      conferir(await visivel(page.getByText('PRB0009150 registrado.')), 'CT-PB11: mensagem no detalhe');
-      conferir(supabase.problemas().chamadas.includes('registrar_problema'), 'CT-PB11: gravado pela RPC');
+      conferir(await visivel(page.getByText('PRB0009150 registrado.')), 'CT-PB05: mensagem no detalhe');
+      conferir(supabase.problemas().chamadas.includes('registrar_problema'), 'CT-PB05: gravado pela RPC');
     });
-    await fluxo(a, 'CT-PB12 análise', async () => {
+    await fluxo(a, 'CT-PB07 análise', async () => {
       await ir(page, '/problemas/PRB0009100');
       await page.getByLabel('Causa raiz').fill('O fusor está gasto e esquenta demais em uso contínuo.');
       await page.getByRole('button', { name: 'Salvar análise' }).click();
       await page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/problemas/PRB0009100'), { timeout: 10000 }).catch(() => null);
       for (let i = 0; i < 50 && !supabase.problemas().problemas[0].causa_raiz; i += 1) await page.waitForTimeout(100);
-      conferir(supabase.problemas().problemas[0].causa_raiz?.startsWith('O fusor'), 'CT-PB12: causa gravada');
-      conferir(supabase.problemas().problemas[0].metodo === null, 'CT-PB12: só o campo editado vai');
+      conferir(supabase.problemas().problemas[0].causa_raiz?.startsWith('O fusor'), 'CT-PB07: causa gravada');
+      conferir(supabase.problemas().problemas[0].metodo === null, 'CT-PB07: só o campo editado vai');
     });
-    await fluxo(a, 'CT-PB13 congelamento e modelo', async () => {
+    await fluxo(a, 'CT-PB11 congelamento e modelo', async () => {
       const p = juliana.page;
       await ir(p, '/mudancas/configuracao?aba=janelas');
       await p.getByRole('button', { name: 'Novo congelamento' }).click();
@@ -108,13 +125,72 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
       await p.getByRole('dialog').getByLabel('Motivo').fill('Período de festas.');
       await inspecionar(p, 'pb-129-dialogo', variante);
       await p.getByRole('dialog').getByRole('button', { name: 'Salvar congelamento' }).click();
-      conferir(await visivel(p.getByText('Congelamento salvo.')), 'CT-PB13: congelamento salvo');
-      conferir(await visivel(p.getByRole('heading', { name: 'Natal' })), 'CT-PB13: aparece na lista');
+      conferir(await visivel(p.getByText('Congelamento salvo.')), 'CT-PB11: congelamento salvo');
+      conferir(await visivel(p.getByRole('heading', { name: 'Natal' })), 'CT-PB11: aparece na lista');
       await ir(p, '/mudancas/configuracao');
       await p.getByRole('button', { name: 'Editar modelo: Trocar o toner da impressora central' }).click();
       await p.getByRole('dialog').getByLabel('Nome', { exact: true }).fill('Trocar o toner da impressora do térreo');
       await p.getByRole('dialog').getByRole('button', { name: 'Salvar modelo' }).click();
-      conferir(await visivel(p.getByText('Modelo salvo.')), 'CT-PB13: modelo salvo');
+      conferir(await visivel(p.getByText('Modelo salvo.')), 'CT-PB11: modelo salvo');
+    });
+    await fluxo(a, 'CT-PB06 criar pelo incidente', async () => {
+      supabase.reiniciar();
+      await abrirCriarProblema(page, APP);
+      const dialogo = page.getByRole('dialog');
+      conferir(await visivel(dialogo.getByLabel('Título')), 'CT-PB06: diálogo com o formulário');
+      conferir(await dialogo.getByLabel('Título').inputValue() === 'Impressora do 3º andar não imprime', 'CT-PB06: título copiado');
+      await inspecionar(page, 'pb-122', variante);
+      await dialogo.getByRole('button', { name: 'Criar problema' }).click();
+      conferir(await visivel(dialogo.getByRole('link', { name: 'Abrir PRB0009150' })), 'CT-PB06: sucesso com link');
+    });
+    await fluxo(a, 'CT-PB15 incidente restrito', async () => {
+      supabase.reiniciar();
+      supabase.problemas().restritos.push('INC0004512');
+      await abrirCriarProblema(page, APP);
+      const dialogo = page.getByRole('dialog');
+      conferir(await visivel(dialogo.getByText('O INC é restrito')), 'CT-PB15: aviso do restrito');
+      conferir(await dialogo.getByLabel('Título').inputValue() === '', 'CT-PB15: título vazio');
+      const html = await dialogo.innerHTML();
+      conferir(!html.includes('Impressora do 3º andar não imprime') && !html.includes('papel atolado'), 'CT-PB15: nada do incidente no diálogo');
+    });
+    await fluxo(a, 'CT-PB14 resolver', async () => {
+      await ir(page, '/problemas/PRB0009100');
+      conferir(await page.getByRole('button', { name: 'Cancelar problema' }).count() === 0, 'CT-PB08: quem não coordena não cancela');
+      for (const [nome, desmarcar, esperado] of [['um de três', 1, [4512, 4527]], ['todos', 3, []]]) {
+        supabase.reiniciar();
+        Object.assign(supabase.problemas().problemas[0], { estado: 'causa_identificada', incidentes: ['INC0004512', 'INC0004514', 'INC0004527'] });
+        await ir(page, '/problemas/PRB0009100');
+        await page.getByRole('button', { name: 'Resolver problema' }).click();
+        const dialogo = page.getByRole('dialog');
+        await dialogo.getByLabel('Solução definitiva').fill('Fusor trocado e firmware da impressora atualizado.');
+        await dialogo.getByLabel('Justificativa da correção sem mudança').fill('Troca de peça prevista no contrato.');
+        const caixas = dialogo.getByRole('checkbox');
+        if (desmarcar === 1) await caixas.nth(1).uncheck();
+        else for (let i = 0; i < 3; i += 1) await caixas.nth(i).uncheck();
+        await dialogo.getByRole('button', { name: 'Resolver', exact: true }).click();
+        conferir(await visivel(page.getByText('Problema resolvido,')), `CT-PB14: resolvido desmarcando ${nome}`);
+        conferir(JSON.stringify(supabase.problemas().resolucao?.p_incidentes) === JSON.stringify(esperado),
+          `CT-PB14: ${nome}, campo enviado (${JSON.stringify(supabase.problemas().resolucao?.p_incidentes)})`);
+      }
+    });
+    await fluxo(a, 'CT-PB09 erro conhecido', async () => {
+      supabase.reiniciar();
+      Object.assign(supabase.problemas().problemas[0], { estado: 'causa_identificada', contorno: 'Desligar e ligar a impressora.', causa_raiz: 'O fusor está gasto e esquenta demais em uso contínuo.' });
+      await ir(page, '/problemas/PRB0009100');
+      await page.getByRole('button', { name: 'Gerar rascunho de erro conhecido' }).click();
+      conferir(await visivel(page.getByRole('button', { name: 'Completar o rascunho' })), 'CT-PB09: rascunho gerado');
+      conferir(await page.getByRole('button', { name: 'Publicar e registrar erro conhecido' }).count() === 0, 'CT-PB13: quem não coordena não vê publicar');
+      const formulario = page.getByRole('form', { name: 'Completar o erro conhecido' });
+      await formulario.getByLabel('Categoria de conhecimento').selectOption('1');
+      await formulario.getByLabel('Sintomas').fill('A impressora para e mostra papel atolado.');
+      await formulario.getByLabel('Causa', { exact: true }).fill('Fusor gasto.');
+      await formulario.getByRole('button', { name: 'Completar o rascunho' }).click();
+      conferir(await visivel(page.getByText('Rascunho salvo.')), 'CT-PB09: rascunho completado');
+      supabase.problemas().problemas[0].coordena = true;
+      await ir(page, '/problemas/PRB0009100');
+      await page.getByRole('button', { name: 'Publicar e registrar erro conhecido' }).click();
+      conferir(await visivel(page.getByText('Erro conhecido registrado.')), 'CT-PB09: publicado e registrado');
+      conferir(supabase.problemas().problemas[0].estado === 'erro_conhecido', 'CT-PB09: problema em erro conhecido');
     });
   }
 
