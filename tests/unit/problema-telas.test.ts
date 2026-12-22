@@ -1,7 +1,8 @@
 // Regras puras das telas de problema (spec 0027: CT-PB01, CT-PB09 e CT-PB15
 // na parte do corpo do artigo).
 import { describe, expect, test } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { MENSAGENS_DE_PROBLEMA as M } from '@/lib/dominio/problemas/mensagens';
 import {
   acoesDoProblema, analiseEditavel, corpoAoCompletar, corpoDoErroConhecido, motivoParaNaoPublicar, resumoDosIncidentes,
@@ -70,5 +71,32 @@ describe('erro conhecido (RF-PB20)', () => {
     expect(motivoParaNaoPublicar({ ...ok, contornoPreenchido: false })).toBe(M.publicarSemContorno);
     expect(motivoParaNaoPublicar({ ...ok, visibilidade: 'publico' })).toBe(M.publicarVisibilidade);
     expect(motivoParaNaoPublicar({ ...ok, podePublicar: false })).toBe(M.publicarSemPermissao);
+  });
+});
+
+describe('CT-PB04 guardas das páginas da spec 0027', () => {
+  const paginas = [
+    ['app/(atendimento)/problemas/[numero]/page.tsx', 'sessaoDoAtendimento'],
+    ['app/(atendimento)/problemas/registrar-problema/page.tsx', 'sessaoDoAtendimento'],
+    ['app/(configuracao-de-mudancas)/mudancas/configuracao/page.tsx', 'sessaoDaConfiguracao'],
+  ] as const;
+
+  test.each(paginas)('%s chama a guarda antes de params e searchParams', (arquivo, guarda) => {
+    const fonte = readFileSync(join(process.cwd(), arquivo), 'utf8');
+    for (const corpo of fonte.split(/export (?:default )?async function /).slice(1)) {
+      const chamada = corpo.indexOf(`await ${guarda}()`);
+      expect(chamada).toBeGreaterThan(-1);
+      const leitura = corpo.search(/await (params|searchParams)|\(await params\)/);
+      if (leitura > -1) expect(chamada).toBeLessThan(leitura);
+    }
+  });
+
+  test('não há loading.tsx no grupo da configuração nem acima das páginas', () => {
+    for (const pasta of [
+      'app', 'app/(configuracao-de-mudancas)', 'app/(configuracao-de-mudancas)/mudancas',
+      'app/(configuracao-de-mudancas)/mudancas/configuracao', 'app/(atendimento)/problemas',
+    ]) {
+      expect(existsSync(join(process.cwd(), pasta, 'loading.tsx'))).toBe(false);
+    }
   });
 });

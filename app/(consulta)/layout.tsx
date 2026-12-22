@@ -11,6 +11,7 @@ import { ContagemDoGrupo } from '@/app/(atendimento)/_contagem';
 import { itensDoConsole, MolduraDoConsole } from '@/components/atendimento/moldura';
 import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
 import { temPapelDeAtendimento } from '@/lib/dominio/atendimento/papeis';
+import { leAConfiguracao } from '@/lib/dominio/mudancas/papeis';
 import { rota } from '@/lib/rotas';
 import { sessaoDaBase } from './_sessao';
 
@@ -30,6 +31,7 @@ export default async function LayoutDaBase({ children }: { children: ReactNode }
       busca={{ atendimento, administrador: sessao.autorizacao.papeis.includes('administrador') }}
       itens={itensDoConsole({
         atendimento, portal, administrador: sessao.autorizacao.papeis.includes('administrador'),
+        configuracaoDeMudancas: leAConfiguracao(sessao.autorizacao.papeis),
         contagemDoGrupo: atendimento ? <ContagemDoGrupo /> : null,
       })}
     >

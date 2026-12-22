@@ -19,7 +19,11 @@ import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
 import { useContextoDoEditor } from './contexto-do-editor';
 
-export function EditorDeNota({ solicitante, emCopia }: { solicitante: string | null; emCopia: number }) {
+export function EditorDeNota({ solicitante, emCopia, somentePrivada = false }: {
+  solicitante: string | null; emCopia: number;
+  /** Registro sem solicitante a responder (o problema, spec 0027). */
+  somentePrivada?: boolean;
+}) {
   const { dados, destino, escolherDestino, rascunhos, escrever, avisar } = useContextoDoEditor();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
@@ -69,7 +73,7 @@ export function EditorDeNota({ solicitante, emCopia }: { solicitante: string | n
     <form className={`atd-editor atd-editor--${destino}`} onSubmit={aoEnviar} aria-labelledby={`${id}-titulo`}>
       <h2 id={`${id}-titulo`} className="visualmente-oculto">Escrever no registro</h2>
       <div role="tablist" aria-label="Destino da nota">
-        {abas.map((a) => (
+        {abas.filter((a) => !somentePrivada || a.d === 'privada').map((a) => (
           <button
             key={a.d} type="button" role="tab" id={`${id}-aba-${a.d}`} aria-selected={destino === a.d} aria-controls={`${id}-painel`}
             aria-disabled={a.desabilitada || undefined} aria-describedby={a.desabilitada ? `${id}-motivo` : undefined}
@@ -80,7 +84,7 @@ export function EditorDeNota({ solicitante, emCopia }: { solicitante: string | n
           </button>
         ))}
       </div>
-      {!resposta ? <p id={`${id}-motivo`} className="ajuda">{dados.termo === 'item' ? A.respostaEmItemEncerrado : A.respostaEmEncerrado}</p> : null}
+      {!resposta && !somentePrivada ? <p id={`${id}-motivo`} className="ajuda">{dados.termo === 'item' ? A.respostaEmItemEncerrado : A.respostaEmEncerrado}</p> : null}
       <div role="tabpanel" id={`${id}-painel`} aria-labelledby={`${id}-aba-${destino}`} className="flex flex-col gap-3">
         <p className="t-rotulo-p flex items-center gap-2">
           <Icone nome={destino === 'privada' ? 'lock' : 'users'} tamanho={16} />
