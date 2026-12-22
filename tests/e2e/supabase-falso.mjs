@@ -446,6 +446,9 @@ export async function subirSupabaseFalso(porta) {
         if (estado.falharSolicitacoes) throw { status: 500, corpo: { code: 'XX000', message: 'falha simulada', details: null, hint: null } };
         // Spec 0025 (RF-O03): o selo de demonstração da lista.
         if (f.in.numero) return estado.tarefas.filter((t) => f.in.numero.includes(t.numero)).map((t) => ({ numero: t.numero, lote_demo_id: REGISTROS_DE_DEMONSTRACAO.has(t.numero) ? LOTE_DEMO_E2E : null }));
+        // Spec 0024: as reaberturas do incidente no console.
+        const doConsole = f.eq.id === undefined ? undefined : estado.atd.registros.find((t) => String(t.id) === f.eq.id);
+        if (doConsole) return [{ reaberturas: doConsole.reaberturas ?? 0 }];
         if (f.in.pai_id) return estado.tarefas.filter((t) => t.pai_id !== null && f.in.pai_id.includes(String(t.pai_id))).map((t) => ({ pai_id: t.pai_id, estado: t.estado }));
         // TELA-018: a REQ pelo número e pelo portal (a RLS do falso deixa a Carla ler também a
         // REQ0001060, como a de um atendente) e os itens dela.
