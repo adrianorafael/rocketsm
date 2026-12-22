@@ -198,9 +198,9 @@ Itens das listas: `incidentes {id, numero, titulo, estado, aberto_por, aberto_em
 | L1 | `  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then` |
 | L2 | `  if not found or v.tipo <> 'problema' or not privado.pode_ver_tarefa(v.id) then` |
 | L3 | `  if not privado.pode_ler_interno(v.id) then` |
-| L4 | `       and privado.pode_ver_tarefa(i.id)` (incidentes da leitura nova) |
-| L5 | `       and privado.pode_ver_tarefa(f.id)` e `       and privado.pode_ver_tarefa(c.id)` (PTASK e CHG) |
-| L6 | `        and privado.pode_ver_tarefa(x.id)` (cópia de `contexto_de_problema`) |
+| L4 | `       and privado.pode_ver_tarefa(i.id);` (incidentes da leitura nova) |
+| L5 | `       and privado.pode_ver_tarefa(f.id)), '[]'::jsonb),` e `       and privado.pode_ver_tarefa(c.id)), '[]'::jsonb),` (PTASK e CHG) |
+| L6 | `        and privado.pode_ver_tarefa(x.id)), '[]'::jsonb)` (cópia de `contexto_de_problema`) |
 | L7 | `  if not v_sensivel then` (texto e serviço da `copia` em `preparar_problema`) |
 | L8 | `    if not privado.pode_ver_tarefa(v_i) then` (`resolver_problema`) |
 | L9 | `  if not v_sensivel then` (`registrar_problema`, outra migração) |
@@ -384,7 +384,9 @@ Medido em 2026-12-22, no ramo com a base `1e0d78d` (PostgreSQL 16 local e Supaba
 
 - `npm run teste:entrega`: lint e tipos limpos, 2320 testes unitários com a cobertura do domínio em 100%, ensaio com 3113 de 3113 (e a bateria, 479 de 479).
 - `PROVAS=` 190 a 209, 270 a 279, 11, 12 e 299: todas pegam o ataque, com os nomes esperados (ajustados ao que o ensaio mediu). A regressão completa não foi rodada neste ramo.
-- e2e: `E2E_SO_PROBLEMAS=1` com 225 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, sem falha. O e2e completo, o da base de conhecimento e o das aprovações não foram rodados.
+- e2e: `E2E_SO_PROBLEMAS=1` com 261 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, `E2E_SO_CONHECIMENTO=1` com 524 e `E2E_SO_APROVACOES=1` com 236, sem falha. O e2e completo não foi rodado.
+- Cobertura do e2e que falta, em relação à seção 11: CT-PB08 só tem resolver e a falta de "Cancelar" para quem não coordena (fechar e cancelar não são exercitados); CT-PB13 só confere que quem não coordena não vê "Publicar" (autor sem nível, rascunho de outro e PRB sensível não); CT-PB10 não exercita o administrador sem papel de atendimento; CT-PB11 não exercita conflito nem remover.
+- `PROVAS=` 1, 2, 5, 10, 13, 69, 73, 76, 77, 119, 124, 170, 171, 174, 181, 194, 232 e 297 (as antigas que tocam o que a mudança usa): 18 de 18 com os nomes esperados.
 
 ## 14. Decisões
 
