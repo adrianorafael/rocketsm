@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Spec** | 0027 |
-| **Status** | aprovada (G1), aguardando o console da 0023 para implementar |
+| **Status** | aprovada (G1), implementada, em verificação |
 | **Autor** | Analista de produto e arquiteto (squad) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir pelo PO, depois da 0026 |
@@ -12,7 +12,7 @@
 | **Nível** | N3 (P-001) |
 | **Squad (R19)** | oito papéis mais revisor humano (D-008; risco aceito R-004) |
 
-A 0023 e a 0026 ainda não estão neste ramo. Tudo o que esta spec toma delas (moldura `app/(atendimento)/`, `sessaoDoAtendimento()`, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, abas, `?problema=` da TELA-117, restrição de `problemas_select` da RF-MU38) é **a verificar** contra o código que entrar.
+Na implementação a 0023 e a 0026 já estavam na linha principal; o que esta spec toma delas foi usado como está (ver "Desvios na implementação").
 
 ## 1. Objetivo
 
@@ -438,6 +438,15 @@ Registrados antes do código, a partir da conferência da emenda (seção 7 do p
 2. Na cópia de `resolver_problema`, a sugestão sai **só** do primeiro passo; o laço da lista não chama mais `privado.sugerir_resolucao_incidente`. A APB04c conta **uma** nota no INC que a pessoa não resolve, inclusive no visível e marcado.
 3. O grupo do diálogo do RF-PB10 vem de `preparar_problema.copia`, que ganha a chave `grupo_id`: o `grupo_atribuido_id` do primeiro incidente visível, só para quem lê o interno dele (como impacto e urgência), e nulo nos demais casos. A pessoa pode trocar o grupo; quem decide se ela registra nele é a política `tarefas_insert`.
 4. A **Prova 279** troca a L27 por `  v_uid := auth.uid();`, sem apagar a linha. A cópia de `definir_situacao_modelo` passa de `perform privado.exigir_sessao_ativa();` para a forma fixa (ela já declara `v_uid`), como as demais funções de configuração.
+
+Encontrados na implementação:
+
+5. A linha L7 tem 6 espaços de recuo na migração, não os 2 da tabela da seção 6; as Provas usam o texto exato da migração.
+6. O editor de nota do PRB grava só nota privada (`somentePrivada`): o problema não tem solicitante para a resposta pública.
+7. O diálogo da TELA-122 oferece só título, serviço, grupo, impacto e urgência; os demais campos ficam na TELA-116.
+8. O link "Registrar problema" da revisão da mudança revertida abre em outra aba.
+9. "Gerar rascunho de erro conhecido" aparece para quem atende quando não há rascunho próprio editável nem artigo publicado.
+10. A entrada "Configuração de mudanças" da moldura é só do gestor de mudanças e do administrador; quem atende chega pelo endereço e lê o aviso do RF-PB23.
 
 ## Premissas e pendências propostas
 

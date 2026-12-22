@@ -14,6 +14,16 @@ tag do Git.
 
 ### Adicionado
 
+Spec 0027 (problemas no atendimento e configuração de mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0027.md`).
+
+- **Telas de problema**: **Registrar problema** (`/problemas/registrar-problema`, também a partir de incidentes e de uma mudança) e o **detalhe do problema** (`/problemas/PRB...`: Detalhes, Atividade, Tarefas, Vínculos e SLA, com a análise de causa, o erro conhecido e as decisões do coordenador). O menu do incidente ganhou "Criar problema", e a revisão de uma mudança revertida oferece "Registrar problema".
+- **Configuração de mudanças** (`/mudancas/configuracao`): modelos padrão (criar e editar, do gestor) e congelamentos (criar, alterar e remover, do gestor e do administrador), com conferência de quem gravou antes.
+
+### Segurança
+
+- Só o coordenador do grupo decide o problema (também na Data API), a transferência de grupo exige coordenar o antigo ou ser administrador, incidentes que a pessoa não vê saem do contexto e da resolução, texto de incidente restrito não é copiado para o problema, o erro conhecido de problema sensível é recusado, e modelos e congelamentos ganharam trilha e a recusa do perfil de demonstração.
+- Migrações `20261230100000` a `20261230100600`: aditivas (funções e gatilhos novos, cópias inteiras com as mesmas assinaturas e uma coluna `versao` em `congelamentos`). Os `delete` delas são dentro de funções (remover congelamento, repor as tarefas do modelo), sem mudança de dados na migração. O código anterior roda sobre elas.
+
 Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
 
 - **Telas de mudança do atendimento**: **Registrar mudança** (`/mudancas/registrar-mudanca`: normal, padrão por modelo e emergencial, com o questionário de risco e a conferência da janela e dos conflitos enquanto se preenche), **a mudança** (`/mudancas/CHG...`: abas Detalhes, Tarefas, Atividade, Vínculos, Aprovações, SLA e Histórico, as ações que o servidor libera para cada pessoa, a decisão de aprovação pela aba e a visão reduzida do aprovador) e o **calendário** (`/mudancas/calendario`: semana e lista, filtros na URL, congelamentos e comparação de mudanças em conflito). A moldura ganhou a entrada "Mudanças".
