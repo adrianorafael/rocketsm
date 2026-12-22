@@ -24,6 +24,11 @@ import {
   resolverComCategoria as casoResolver,
   type ResultadoComParcial,
 } from '@/lib/casos-de-uso/atendimento/gravacoes';
+import {
+  adicionarNotaFormatada as casoNotaFormatada,
+  editarNota as casoEditarNota,
+  excluirNota as casoExcluirNota,
+} from '@/lib/casos-de-uso/atendimento/notas';
 import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
 import {
   desfazerVinculo as casoDesfazer,
@@ -35,13 +40,14 @@ import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
 import { atribuir as casoAtribuir } from '@/lib/casos-de-uso/registros/atribuicao';
 import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/casos-de-uso/registros/estado';
-import { adicionarNota as casoNota } from '@/lib/casos-de-uso/registros/notas';
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAssumir,
   EsquemaClassificar,
   EsquemaDesfazerVinculo,
   EsquemaDuplicado,
+  EsquemaEditarNota,
+  EsquemaExcluirNota,
   EsquemaEspera,
   EsquemaLerMaisAtividade,
   EsquemaLerMaisDaFila,
@@ -290,7 +296,31 @@ export async function novaTarefaNoConsole(_anterior: EstadoDoAtendimento | null,
 /** Nota privada ou resposta ao solicitante (RF-Q20). */
 export async function notaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
   return daSpec0004(formulario, EsquemaAdicionarNota, 'atendimento.nota_falhou',
-    () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'), casoNota);
+    () => (formulario.get('privada') === 'true' ? 'Nota privada salva.' : 'Resposta enviada.'),
+    // Spec 0024: a nota do console é gravada com o formato `markdown_nota`.
+    (contexto, e) => casoNotaFormatada(contexto, e));
+}
+
+/** Editar a própria nota (spec 0024, RF-IN15). */
+export async function editarNotaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaEditarNota.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.nota_edicao_falhou', async () => {
+    const r = await casoEditarNota(contextoDe(sessao), e.data);
+    return deResultado(r.ok ? { ok: true as const, valor: {} } : r, A.notaEditada);
+  });
+}
+
+/** Excluir a própria nota (spec 0024, RF-IN15). */
+export async function excluirNotaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaExcluirNota.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  return proteger(sessao, 'atendimento.nota_exclusao_falhou', async () => {
+    const r = await casoExcluirNota(contextoDe(sessao), e.data);
+    return deResultado(r.ok ? { ok: true as const, valor: {} } : r, A.notaExcluida);
+  });
 }
 
 export type MaisDaFila = { ok: true; pagina: PaginaApresentada } | { ok: false; mensagem: string };
@@ -327,7 +357,8 @@ export async function lerMaisAtividade(formulario: FormData): Promise<MaisAtivid
   try {
     const lido = await sessao.dados.atendimento.lerRegistro(n.data.numero);
     if (lido === null || lido.id !== e.data.tarefaId) return { ok: false, mensagem: A.falhaDaLeitura };
-    const r = await lerLinhaDoTempo(contextoDe(sessao), e.data.tarefaId, e.data.filtro, e.data.cursor, lido.pode_ler_interno);
+    const r = await lerLinhaDoTempo(contextoDe(sessao), e.data.tarefaId, e.data.filtro, e.data.cursor, lido.pode_ler_interno,
+      { notasDasTarefas: e.data.tarefas === '1' });
     return r.ok ? { ok: true, pagina: r.valor } : { ok: false, mensagem: A.falhaDaLeitura };
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;

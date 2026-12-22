@@ -71,6 +71,18 @@ describe('formatos reais das RPCs (CT-Q05)', () => {
     expect(semRegistro.ok && semRegistro.valor).toBeNull();
   });
 
+  test('a linha completa, o histórico e a tarefa passam (spec 0024)', async () => {
+    const linha = await dados.lerLinhaCompleta(cliente({ ler_linha_do_tempo: ok(formatos.linha) }).c, 1, 'tudo', true, null, 3);
+    expect(linha.ok && linha.valor?.itens).toHaveLength(formatos.linha.itens.length);
+    const h = await dados.lerHistorico(cliente({ ler_historico_do_registro: ok(formatos.historico) }).c, 1, null, 4);
+    expect(h.ok && h.valor.itens).toHaveLength(formatos.historico.itens.length);
+    const t = await dados.lerTarefaDeIncidente(cliente({ ler_tarefa_de_incidente: ok(formatos.tarefa) }).c, 'ITASK0000011');
+    expect(t?.pai?.numero).toBe(formatos.tarefa.pai.numero);
+    expect(await dados.lerTarefaDeIncidente(cliente({ ler_tarefa_de_incidente: ok(null) }).c, 'ITASK0000011')).toBeNull();
+    await expect(dados.lerHistorico(cliente({ ler_historico_do_registro: ok({ ...formatos.historico, ip: 'x' }) }).c, 1, null, 4))
+      .rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
   test('o registro: completo, de tarefa sem solicitante, sem leitura interna e inexistente', async () => {
     for (const chave of ['registro_completo', 'registro_tarefa_sem_solicitante', 'registro_sem_interno'] as const) {
       const r = await dados.lerRegistro(cliente({ ler_registro_do_atendimento: ok(formatos[chave]) }).c, 'INC10000074');

@@ -39,6 +39,10 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   duplicadoFechado: (numero: string, original: string, tarefas: number) =>
     `${numero} foi fechado como duplicado de ${original}.${tarefas === 0 ? '' : ` ${tarefas} tarefa(s) cancelada(s).`}`,
   cancelarReaberto: 'Incidente reaberto só o coordenador do grupo ou o administrador cancela. Nada mudou.',
+  notaNaoSeAltera: 'Esta nota não pode mais ser alterada: o autor tem 15 minutos, em registro aberto, e a nota de solução não muda. Escreva uma nota nova.',
+  notaNaoEncontrada: 'A nota não existe mais ou não é sua. Atualize a página.',
+  notaEditada: 'Nota editada.',
+  notaExcluida: 'Nota excluída.',
   vinculoNaoEncontrado: 'O vínculo não existe mais. Atualize a página.',
   vinculoNaoSeDesfaz: 'Este vínculo não se desfaz: o duplicado já foi fechado, ou o incidente grave precisa manter o problema.',
   vinculoCriado: (numero: string) => `Vínculo com ${numero} criado.`,

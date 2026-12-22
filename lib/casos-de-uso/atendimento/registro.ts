@@ -6,7 +6,8 @@
  * Cada item da linha do tempo passa por `notaVisivel` do serializador único
  * (ADR 0006) antes de sair: a RLS já corta, o serializador corta de novo.
  */
-import type { CursorDaAtividade, FiltroDaAtividade, ItemDaAtividade, RegistroCompleto } from '@/lib/dados/atendimento';
+import type { CursorDaAtividade, FiltroDaAtividade, ItemDaLinha, RegistroCompleto } from '@/lib/dados/atendimento';
+import { podeAlterarNota } from '@/lib/dominio/atendimento/nota';
 import { textoDoRelogio, type TextoDoRelogio } from '@/lib/dominio/atendimento/relogio';
 import { sucesso, type Resultado } from '@/lib/dominio/erros';
 import { notaVisivel } from '@/lib/dominio/registros/serializador';
@@ -67,6 +68,11 @@ export type ItemApresentado = {
   excluidaEm: string | null;
   ocultaEm: string | null;
   resumo: string | null;
+  formato: 'texto' | 'markdown_nota';
+  /** Número da ITASK quando a nota é de uma tarefa do incidente (RN-366). */
+  tarefaNumero: string | null;
+  /** A tela oferece editar e excluir (spec 0024, RF-IN15). */
+  alteravel: boolean;
 };
 
 export type PaginaDaLinhaDoTempo = { itens: ItemApresentado[]; cursor: CursorDaAtividade | null };
@@ -74,11 +80,11 @@ export type PaginaDaLinhaDoTempo = { itens: ItemApresentado[]; cursor: CursorDaA
 /** Quantos itens cada "Carregar anteriores" traz (RF-Q18). */
 export const ITENS_POR_PAGINA_DA_ATIVIDADE = 30;
 
-function visivel(i: ItemDaAtividade, podeLerInterno: boolean): boolean {
+function visivel(i: ItemDaLinha, podeLerInterno: boolean): boolean {
   if (i.tipo === 'evento') return true;
   return notaVisivel({
-    id: i.id, privada: i.tipo === 'nota_privada', autorId: i.ator_id, corpo: i.corpo ?? '',
-    criadoEm: i.criado_em, editadaEm: i.editada_em, excluidaEm: i.excluida_em, ocultaEm: i.oculta_em,
+    id: i.id, privada: i.privada, autorId: null, corpo: i.texto ?? '',
+    criadoEm: i.em, editadaEm: i.editada_em, excluidaEm: i.excluida_em, ocultaEm: i.oculta_em,
   }, { podeLerInterno });
 }
 
@@ -88,22 +94,34 @@ function visivel(i: ItemDaAtividade, podeLerInterno: boolean): boolean {
  */
 export async function lerLinhaDoTempo(
   contexto: ContextoDoAtendimento, tarefaId: number, filtro: FiltroDaAtividade, antes: CursorDaAtividade | null, podeLerInterno: boolean,
+  opcoes: { notasDasTarefas?: boolean; registroTerminal?: boolean } = {},
 ): Promise<Resultado<PaginaDaLinhaDoTempo>> {
-  const r = await contexto.dados.atendimento.lerAtividade(tarefaId, filtro, antes, ITENS_POR_PAGINA_DA_ATIVIDADE);
+  const r = await contexto.dados.atendimento.lerLinhaCompleta(
+    tarefaId, filtro, opcoes.notasDasTarefas ?? false, antes, ITENS_POR_PAGINA_DA_ATIVIDADE);
   if (!r.ok) return r;
   if (r.valor === null) return sucesso({ itens: [], cursor: null });
+  const agora = contexto.agora();
   return sucesso({
-    itens: r.valor.itens.filter((i) => visivel(i, podeLerInterno)).map((i) => ({
-      tipo: i.tipo,
-      id: i.id,
-      criadoEm: i.criado_em,
-      atorNome: i.ator_nome,
-      corpo: i.excluida_em !== null || i.oculta_em !== null ? null : i.corpo,
-      editadaEm: i.editada_em,
-      excluidaEm: i.excluida_em,
-      ocultaEm: i.oculta_em,
-      resumo: i.resumo,
-    })),
-    cursor: r.valor.cursor,
+    itens: r.valor.itens.filter((i) => visivel(i, podeLerInterno)).map((i) => {
+      const marcada = i.excluida_em !== null || i.oculta_em !== null;
+      const evento = i.tipo === 'evento';
+      return {
+        tipo: i.tipo,
+        id: i.id,
+        criadoEm: i.em,
+        atorNome: i.autor,
+        corpo: evento || marcada ? null : i.texto,
+        editadaEm: i.editada_em,
+        excluidaEm: i.excluida_em,
+        ocultaEm: i.oculta_em,
+        resumo: evento ? i.texto : null,
+        formato: i.formato,
+        tarefaNumero: i.tarefa_numero,
+        alteravel: !evento && podeAlterarNota({
+          minha: i.minha, privada: i.privada, texto: i.texto, criadoEm: i.em, excluidaEm: i.excluida_em, ocultaEm: i.oculta_em,
+        }, agora, opcoes.registroTerminal ?? false),
+      };
+    }),
+    cursor: r.valor.proximo,
   });
 }

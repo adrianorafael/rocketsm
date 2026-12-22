@@ -115,4 +115,18 @@ export const EsquemaLerMaisAtividade = z.object({
   tarefaId: Id(E.id),
   filtro: z.enum(['tudo', 'notas', 'mudancas']),
   cursor: CursorDaAtividade,
+  /** "Mostrar notas das tarefas" (RN-366). */
+  tarefas: opcional(z.enum(['1'])),
 });
+
+const Sim = z.preprocess((v) => v === 'true', z.boolean());
+
+/** Edição de nota (spec 0024, RF-IN15); `tarefaId` é o registro da tela. */
+export const EsquemaEditarNota = z.object({
+  tarefaId: Id(E.id),
+  notaId: Id(E.id),
+  privada: Sim,
+  corpo: Texto(L.notaMaxima, E.nota).min(1, E.notaVazia),
+});
+
+export const EsquemaExcluirNota = z.object({ tarefaId: Id(E.id), notaId: Id(E.id), privada: Sim });

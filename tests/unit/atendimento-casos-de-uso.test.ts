@@ -59,20 +59,25 @@ describe('leituras (CT-Q06)', () => {
   });
 
   test('a linha do tempo passa por notaVisivel: sem o interno, a nota privada e a excluída não saem; o marcador vem sem corpo', async () => {
+    const base = formatos.linha.itens[0]!;
     const itens = [
-      { ...formatos.atividade.itens[0], tipo: 'nota_privada', corpo: 'segredo', oculta_em: null },
-      { ...formatos.atividade.itens[0], id: 2, tipo: 'nota_publica', corpo: 'oi', oculta_em: null, excluida_em: '2026-12-19T12:00:00Z' },
-      { ...formatos.atividade.itens[0], id: 3, oculta_em: null, tipo: 'evento', corpo: null, resumo: 'Estado: Novo para Em atendimento' },
+      { ...base, tipo: 'nota_privada', privada: true, texto: 'segredo', tarefa_numero: 'ITASK0000011' },
+      { ...base, id: 2, texto: 'oi', excluida_em: '2026-12-19T12:00:00Z' },
+      { ...base, id: 3, tipo: 'evento', nota_id: null, minha: false, formato: 'texto', texto: 'Estado: Novo para Em atendimento' },
     ];
-    const lerAtividade = async () => sucesso({ itens, cursor: null });
-    const sem = await lerLinhaDoTempo(contexto({ lerAtividade }), 1, 'tudo', null, false);
+    const lerLinhaCompleta = vi.fn(async () => sucesso({ itens, proximo: null }));
+    const sem = await lerLinhaDoTempo(contexto({ lerLinhaCompleta }), 1, 'tudo', null, false);
     // Sem o interno, a privada e a excluída não saem (o marcador é só de quem lê o interno).
     expect(sem.ok && sem.valor.itens.map((i) => i.tipo)).toEqual(['evento']);
-    const com = await lerLinhaDoTempo(contexto({ lerAtividade }), 1, 'tudo', null, true);
+    expect(lerLinhaCompleta).toHaveBeenLastCalledWith(1, 'tudo', false, null, 30);
+    const com = await lerLinhaDoTempo(contexto({ lerLinhaCompleta }), 1, 'tudo', null, true, { notasDasTarefas: true });
     expect(com.ok && com.valor.itens.map((i) => i.corpo)).toEqual(['segredo', null, null]);
-    const vazio = await lerLinhaDoTempo(contexto({ lerAtividade: async () => sucesso(null) }), 1, 'tudo', null, true);
+    expect(com.ok && com.valor.itens.map((i) => i.resumo)).toEqual([null, null, 'Estado: Novo para Em atendimento']);
+    expect(com.ok && com.valor.itens[0]!.tarefaNumero).toBe('ITASK0000011');
+    expect(lerLinhaCompleta).toHaveBeenLastCalledWith(1, 'tudo', true, null, 30);
+    const vazio = await lerLinhaDoTempo(contexto({ lerLinhaCompleta: async () => sucesso(null) }), 1, 'tudo', null, true);
     expect(vazio.ok && vazio.valor).toEqual({ itens: [], cursor: null });
-    const erro = await lerLinhaDoTempo(contexto({ lerAtividade: async () => recusa('sem_permissao') }), 1, 'tudo', null, true);
+    const erro = await lerLinhaDoTempo(contexto({ lerLinhaCompleta: async () => recusa('sem_permissao') }), 1, 'tudo', null, true);
     expect(erro.ok).toBe(false);
   });
 

@@ -370,6 +370,16 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerRegistro: (numero: string) => atendimento.lerRegistro(cliente, numero),
       lerAtividade: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, antes: atendimento.CursorDaAtividade | null, limite: number) =>
         atendimento.lerAtividade(cliente, tarefaId, filtro, antes, limite),
+      lerLinhaCompleta: (tarefaId: number, filtro: atendimento.FiltroDaAtividade, notasDasTarefas: boolean,
+        antes: atendimento.CursorDaAtividade | null, limite: number) =>
+        atendimento.lerLinhaCompleta(cliente, tarefaId, filtro, notasDasTarefas, antes, limite),
+      lerHistorico: (tarefaId: number, antes: number | null, limite: number) => atendimento.lerHistorico(cliente, tarefaId, antes, limite),
+      lerTarefaDeIncidente: (numero: string) => atendimento.lerTarefaDeIncidente(cliente, numero),
+      adicionarNotaFormatada: (tarefaId: number, corpo: string, privada: boolean, idCorrelacao: string) =>
+        atendimento.adicionarNotaFormatada(cliente, tarefaId, corpo, privada, idCorrelacao),
+      editarNota: (notaId: number, privada: boolean, corpo: string, idCorrelacao: string) =>
+        atendimento.editarNota(cliente, notaId, privada, corpo, idCorrelacao),
+      excluirNota: (notaId: number, privada: boolean, idCorrelacao: string) => atendimento.excluirNota(cliente, notaId, privada, idCorrelacao),
       assumir: (tarefaId: number, idCorrelacao: string) => atendimento.assumir(cliente, tarefaId, idCorrelacao),
       classificar: (c: atendimento.Classificacao, idCorrelacao: string) => atendimento.classificar(cliente, c, idCorrelacao),
       marcarDuplicado: (tarefaId: number, versao: number, originalNumero: string, idCorrelacao: string) =>

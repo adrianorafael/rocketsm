@@ -524,3 +524,113 @@ export async function lerGrupo(cliente: ClienteAtendimento, grupoId: number): Pr
   const g = linhas[0];
   return g && g.ativo ? { id: g.id, nome: g.nome } : null;
 }
+
+// ---------------------------------------------------------------------
+// Notas, linha do tempo completa, histórico e tarefa (spec 0024, leva A2)
+// ---------------------------------------------------------------------
+
+export const FORMATOS_DE_NOTA = ['texto', 'markdown_nota'] as const;
+
+const ItemDaLinha = z.strictObject({
+  id: z.number().int(),
+  tipo: z.enum(['nota_publica', 'nota_privada', 'evento']),
+  em: Instante,
+  autor: z.string().nullable(),
+  texto: z.string().nullable(),
+  formato: z.enum(FORMATOS_DE_NOTA),
+  privada: z.boolean(),
+  editada_em: Instante.nullable(),
+  excluida_em: Instante.nullable(),
+  oculta_em: Instante.nullable(),
+  tarefa_numero: z.string().nullable(),
+  nota_id: z.number().int().nullable(),
+  minha: z.boolean(),
+});
+export type ItemDaLinha = z.infer<typeof ItemDaLinha>;
+
+/** Null quando o registro não existe ou a pessoa não lê o interno dele. */
+const PaginaDaLinha = z.strictObject({ itens: z.array(ItemDaLinha), proximo: CursorDaAtividade.nullable() }).nullable();
+
+/** Uma página da linha do tempo, com as notas das ITASK quando pedidas (`public.ler_linha_do_tempo`). */
+export function lerLinhaCompleta(
+  cliente: ClienteAtendimento, tarefaId: number, filtro: FiltroDaAtividade, notasDasTarefas: boolean,
+  antes: CursorDaAtividade | null, limite: number,
+): Promise<Resultado<z.infer<typeof PaginaDaLinha>>> {
+  return chamar(cliente, 'ler_linha_do_tempo', {
+    p_tarefa_id: tarefaId, p_filtro: filtro, p_notas_das_tarefas: notasDasTarefas, p_antes: antes, p_limite: limite,
+  }, PaginaDaLinha);
+}
+
+const ItemDoHistorico = z.strictObject({
+  id: z.number().int(),
+  em: Instante,
+  quem: z.string().nullable(),
+  tipo_de_ator: z.string(),
+  operacao: z.enum(['inclusao', 'alteracao', 'exclusao']),
+  objeto: z.enum(['registro', 'vinculo', 'nota_publica', 'nota_privada']),
+  mudancas: z.array(z.strictObject({ campo: z.string(), de: z.string().nullable(), para: z.string().nullable() })),
+});
+export type ItemDoHistorico = z.infer<typeof ItemDoHistorico>;
+
+const PaginaDoHistorico = z.strictObject({ itens: z.array(ItemDoHistorico), proximo: z.number().int().nullable() });
+export type PaginaDoHistorico = z.infer<typeof PaginaDoHistorico>;
+
+/** O histórico de campos (`public.ler_historico_do_registro`). */
+export function lerHistorico(cliente: ClienteAtendimento, tarefaId: number, antes: number | null, limite: number): Promise<Resultado<PaginaDoHistorico>> {
+  return chamar(cliente, 'ler_historico_do_registro', { p_tarefa_id: tarefaId, p_antes: antes, p_limite: limite }, PaginaDoHistorico);
+}
+
+const TarefaDeIncidente = z.strictObject({
+  id: z.number().int().positive(),
+  numero: z.string(),
+  versao: z.number().int(),
+  estado: z.string(),
+  titulo: z.string(),
+  descricao: z.string().nullable(),
+  motivo_espera: z.string().nullable(),
+  terminal: z.boolean(),
+  grupo: z.string().nullable(),
+  grupo_id: z.number().int().nullable(),
+  responsavel: z.string().nullable(),
+  responsavel_id: z.string().nullable(),
+  pode_atender: z.boolean(),
+  pode_assumir: z.boolean(),
+  pai: z.strictObject({ numero: z.string(), titulo: z.string(), estado: z.string() }).nullable(),
+}).nullable();
+export type TarefaDeIncidente = NonNullable<z.infer<typeof TarefaDeIncidente>>;
+
+/** A ITASK pelo número; null quando não é tarefa de incidente que a pessoa lê. */
+export async function lerTarefaDeIncidente(cliente: ClienteAtendimento, numero: string): Promise<TarefaDeIncidente | null> {
+  const r = await chamar(cliente, 'ler_tarefa_de_incidente', { p_numero: numero }, TarefaDeIncidente);
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return r.valor;
+}
+
+const NotaGravada = z.strictObject({ id: z.number().int(), tarefa_id: z.number().int(), privada: z.boolean() });
+
+/** Nota de quem atende, com formatação (`public.adicionar_nota_formatada`). */
+export async function adicionarNotaFormatada(
+  cliente: ClienteAtendimento, tarefaId: number, corpo: string, privada: boolean, idCorrelacao: string,
+): Promise<Resultado<{ id: number }>> {
+  const r = await chamar(cliente, 'adicionar_nota_formatada', {
+    p_tarefa_id: tarefaId, p_corpo: corpo, p_privada: privada, p_id_correlacao: idCorrelacao,
+  }, NotaGravada);
+  return r.ok ? sucesso({ id: r.valor.id }) : r;
+}
+
+const DA_NOTA: Partial<Record<string, Traducao>> = {
+  '23514': { codigo: 'regra_violada', mensagem: A.notaNaoSeAltera },
+  P0002: { codigo: 'nao_encontrado', mensagem: A.notaNaoEncontrada },
+};
+
+/** Edição da própria nota (`public.editar_nota`). */
+export function editarNota(cliente: ClienteAtendimento, notaId: number, privada: boolean, corpo: string, idCorrelacao: string): Promise<Resultado<unknown>> {
+  return chamar(cliente, 'editar_nota', { p_nota_id: notaId, p_privada: privada, p_corpo: corpo, p_id_correlacao: idCorrelacao },
+    z.strictObject({ id: z.number().int(), editada_em: Instante }), DA_NOTA);
+}
+
+/** Exclusão lógica da própria nota (`public.excluir_nota`). */
+export function excluirNota(cliente: ClienteAtendimento, notaId: number, privada: boolean, idCorrelacao: string): Promise<Resultado<unknown>> {
+  return chamar(cliente, 'excluir_nota', { p_nota_id: notaId, p_privada: privada, p_id_correlacao: idCorrelacao },
+    z.strictObject({ id: z.number().int(), excluida_em: Instante }), DA_NOTA);
+}

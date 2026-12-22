@@ -7,7 +7,7 @@
 -- restrições adiadas cobradas antes).
 --
 -- Provas (qa/banco/provar-regressao.sh): 170 a 182, 284 a 298 e 299 (a
--- lista fechada da C17).
+-- lista fechada da C17); leva A2: 183 a 189, 280, 281 e 283.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 \pset format unaligned
@@ -635,3 +635,395 @@ select teste.ok('AIN10 só as funções da lista gravam em tarefas, incidentes o
       and regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', ' ', 'g'), '--[^\n]*', ' ', 'g')
           ~* '(update|insert\s+into|delete\s+from)\s+(only\s+)?("?public"?\.)?"?(tarefas|incidentes|vinculos_tarefas)\M'
       and n.nspname || '.' || p.proname <> all (:'lista_c17'::text[])));
+
+-- =====================================================================
+-- Leva A2. AIN11 (189): o formato da nota
+-- =====================================================================
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+select set_config('ain.n', pg_temp.ain_novo('AIN notas', true)::text, false),
+       set_config('ain.no', pg_temp.ain_novo('AIN notas outra')::text, false);
+commit;
+select set_config('ain.it', (select id::text from public.tarefas where pai_id = current_setting('ain.n')::bigint), false);
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.n1', public.adicionar_nota_formatada(current_setting('ain.n')::bigint, '**resposta** ao solicitante', false)->>'id', false),
+       set_config('ain.n2', public.adicionar_nota_formatada(current_setting('ain.n')::bigint, 'interna *formatada*', true)->>'id', false),
+       set_config('ain.n3', public.adicionar_nota(current_setting('ain.n')::bigint, 'nota de texto', false)->>'id', false);
+select teste.ok('AIN11a o atendente grava nota formatada, e a RPC antiga grava texto',
+  (select formato from public.notas_publicas where id = current_setting('ain.n1')::bigint) = 'markdown_nota'
+  and (select formato from public.notas_privadas where id = current_setting('ain.n2')::bigint) = 'markdown_nota'
+  and (select formato from public.notas_publicas where id = current_setting('ain.n3')::bigint) = 'texto');
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN11b o solicitante não grava markdown_nota direto (política restritiva)',
+  teste.ain(format('insert into public.notas_publicas (tarefa_id, corpo, formato) values (%s, ''x'', ''markdown_nota'')', current_setting('ain.n'))) = '42501');
+select teste.ok('AIN11c legítimo: o solicitante continua respondendo em texto',
+  teste.ain(format('insert into public.notas_publicas (tarefa_id, corpo, formato) values (%s, ''resposta'', ''texto'')', current_setting('ain.n'))) = 'aceito'
+  and teste.ain(format('perform public.adicionar_nota(%s, ''resposta'', false)', current_setting('ain.n'))) = 'aceito');
+select teste.ok('AIN11d o solicitante não chama a nota formatada',
+  teste.ain(format('perform public.adicionar_nota_formatada(%s, ''x'', false)', current_setting('ain.n'))) = '42501');
+reset role;
+select pg_temp.ain_como(1);
+set role authenticated;
+select teste.ok('AIN11e formato fora da lista é recusado',
+  teste.ain(format('insert into public.notas_publicas (tarefa_id, corpo, formato) values (%s, ''x'', ''html'')', current_setting('ain.n'))) = '23514');
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- AIN12 (186, 187, 188): editar e excluir
+-- ---------------------------------------------------------------------
+select pg_temp.ain_como(4);
+set role authenticated;
+select set_config('ain.ns', public.adicionar_nota(current_setting('ain.n')::bigint, 'pergunta do solicitante', false)->>'id', false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+insert into public.notas_publicas (tarefa_id, autor_id, corpo) values
+  (current_setting('ain.n')::bigint, pg_temp.ain_id(1), 'Solução: texto da solução'),
+  (current_setting('ain.n')::bigint, pg_temp.ain_id(1), 'nota velha do agente'),
+  (current_setting('ain.n')::bigint, pg_temp.ain_id(6), 'nota do perfil de demonstração no real');
+insert into public.notas_publicas (tarefa_id, autor_id, origem, corpo) values
+  (current_setting('ain.n')::bigint, pg_temp.ain_id(1), 'sistema', 'nota do sistema');
+update public.notas_publicas set criado_em = now() - interval '16 minutes' where corpo = 'nota velha do agente';
+commit;
+select set_config('ain.sol', (select id::text from public.notas_publicas where corpo = 'Solução: texto da solução'), false),
+       set_config('ain.velha', (select id::text from public.notas_publicas where corpo = 'nota velha do agente'), false),
+       set_config('ain.demo', (select id::text from public.notas_publicas where corpo = 'nota do perfil de demonstração no real'), false),
+       set_config('ain.sis', (select id::text from public.notas_publicas where corpo = 'nota do sistema'), false);
+create function pg_temp.ain_edit(p_nota text, p_privada boolean default false) returns text language sql as $$
+  select teste.ain(format('perform public.editar_nota(%s, %L, %L)', p_nota, p_privada, 'texto corrigido'));
+$$;
+create function pg_temp.ain_excl(p_nota text, p_privada boolean default false) returns text language sql as $$
+  select teste.ain(format('perform public.excluir_nota(%s, %L)', p_nota, p_privada));
+$$;
+grant execute on function pg_temp.ain_edit(text, boolean), pg_temp.ain_excl(text, boolean) to public;
+select pg_temp.ain_como(1);
+set role authenticated;
+select teste.ok('AIN12a legítimo: o autor edita e exclui a própria nota dentro do prazo, pública e privada',
+  pg_temp.ain_edit(current_setting('ain.n1')) = 'aceito' and pg_temp.ain_excl(current_setting('ain.n1')) = 'aceito'
+  and pg_temp.ain_edit(current_setting('ain.n2'), true) = 'aceito' and pg_temp.ain_excl(current_setting('ain.n2'), true) = 'aceito');
+select teste.ok('AIN12b depois de 15 minutos não edita nem exclui',
+  pg_temp.ain_edit(current_setting('ain.velha')) = '23514' and pg_temp.ain_excl(current_setting('ain.velha')) = '23514',
+  concat_ws(' ', pg_temp.ain_edit(current_setting('ain.velha')), pg_temp.ain_excl(current_setting('ain.velha'))));
+select teste.ok('AIN12c a nota Solução do incidente não se edita nem se exclui (C14)',
+  pg_temp.ain_edit(current_setting('ain.sol')) = '23514' and pg_temp.ain_excl(current_setting('ain.sol')) = '23514');
+select teste.ok('AIN12d nota de sistema não se edita nem se exclui',
+  pg_temp.ain_edit(current_setting('ain.sis')) = '23514' and pg_temp.ain_excl(current_setting('ain.sis')) = '23514');
+select teste.ok('AIN12e o agente não edita a nota do solicitante (C14)',
+  pg_temp.ain_edit(current_setting('ain.ns')) = 'P0002' and pg_temp.ain_excl(current_setting('ain.ns')) = 'P0002');
+reset role;
+select pg_temp.ain_como(7);
+set role authenticated;
+select teste.ok('AIN12f outro agente do mesmo grupo não edita a nota alheia',
+  pg_temp.ain_edit(current_setting('ain.n3')) = 'P0002' and pg_temp.ain_excl(current_setting('ain.n3')) = 'P0002',
+  concat_ws(' ', pg_temp.ain_edit(current_setting('ain.n3')), pg_temp.ain_excl(current_setting('ain.n3'))));
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN12g legítimo: o solicitante edita e exclui a própria nota',
+  pg_temp.ain_edit(current_setting('ain.ns')) = 'aceito' and pg_temp.ain_excl(current_setting('ain.ns')) = 'aceito');
+reset role;
+select pg_temp.ain_como(6);
+set role authenticated;
+select teste.ok('AIN12h o perfil de demonstração isolado não edita nota sobre registro real',
+  pg_temp.ain_edit(current_setting('ain.demo')) = 'P0002' and pg_temp.ain_excl(current_setting('ain.demo')) = 'P0002',
+  concat_ws(' ', pg_temp.ain_edit(current_setting('ain.demo')), pg_temp.ain_excl(current_setting('ain.demo'))));
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.instalacao set mfa_obrigatorio_papeis = array['agente'] where id;
+select teste.como(pg_temp.ain_id(1)::text, 'aal1');
+set local role authenticated;
+select pg_temp.ain_edit(current_setting('ain.n3')) as mfa \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN12i sem o segundo fator exigido, 42501', :'mfa' = '42501', :'mfa');
+-- Quem perde a leitura do registro não edita mais o que escreveu.
+-- (num incidente sem ITASK: a tarefa do grupo dá leitura do pai)
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.no1', public.adicionar_nota(current_setting('ain.no')::bigint, 'nota antes de mudar de grupo', false)->>'id', false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.tarefas set grupo_atribuido_id = current_setting('ain.gb')::bigint where id = current_setting('ain.no')::bigint;
+select teste.como(pg_temp.ain_id(1)::text, 'aal2');
+set local role authenticated;
+select concat_ws(' ', pg_temp.ain_edit(current_setting('ain.no1')), pg_temp.ain_excl(current_setting('ain.no1'))) as cego \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN12j sem ler mais o registro, o autor não edita nem exclui', :'cego' = 'P0002 P0002', :'cego');
+begin;
+update public.tarefas set estado = 'cancelado' where id = current_setting('ain.n')::bigint;
+select teste.como(pg_temp.ain_id(1)::text, 'aal2');
+set local role authenticated;
+select pg_temp.ain_edit(current_setting('ain.n3')) as enc \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN12k registro encerrado não se edita', :'enc' = '23514', :'enc');
+
+-- ---------------------------------------------------------------------
+-- AIN13 (185): a linha do tempo completa
+-- ---------------------------------------------------------------------
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.ni', public.adicionar_nota(current_setting('ain.it')::bigint, 'nota da tarefa', true)->>'id', false),
+       set_config('ain.nx', public.adicionar_nota_formatada(current_setting('ain.n')::bigint, 'apagada e secreta', false)->>'id', false);
+select public.excluir_nota(current_setting('ain.nx')::bigint, false) \g /dev/null
+create function pg_temp.ain_lt(p_id text, p_tarefas boolean, p_filtro text default 'tudo') returns jsonb language sql as $$
+  select public.ler_linha_do_tempo(p_id::bigint, p_filtro, p_tarefas, null, 50);
+$$;
+select teste.ok('AIN13a a nota da ITASK só entra com o filtro, com o número da tarefa',
+  (select count(*) from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), true) -> 'itens') e
+    where e ->> 'texto' = 'nota da tarefa' and e ->> 'tarefa_numero' = (select numero from public.tarefas where id = current_setting('ain.it')::bigint)) = 1
+  and (select count(*) from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), false) -> 'itens') e
+    where e ->> 'texto' = 'nota da tarefa') = 0);
+select teste.ok('AIN13b o corpo de nota excluída não sai, e o marcador sai',
+  (select count(*) from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), true) -> 'itens') e
+    where e ->> 'texto' = 'apagada e secreta') = 0
+  and (select count(*) from jsonb_array_elements(pg_temp.ain_lt(current_setting('ain.n'), true) -> 'itens') e
+        where (e ->> 'nota_id') = current_setting('ain.nx') and e ->> 'excluida_em' is not null and e ->> 'texto' is null
+          and (e ->> 'minha')::boolean) = 1);
+select teste.ok('AIN13c a paginação não repete nem pula',
+  (with recursive p(itens, prox) as (
+     select r -> 'itens', r -> 'proximo' from public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, null, 2) r
+     union all
+     select r.v -> 'itens', r.v -> 'proximo' from p
+       cross join lateral (select public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, p.prox, 2) as v) r
+      where jsonb_typeof(p.prox) = 'array')
+   select count(*) = count(distinct (e ->> 'tipo') || ':' || (e ->> 'id'))
+          and count(*) = jsonb_array_length(pg_temp.ain_lt(current_setting('ain.n'), true) -> 'itens')
+     from p, jsonb_array_elements(p.itens) e));
+reset role;
+select pg_temp.ain_como(3);
+set role authenticated;
+select teste.ok('AIN13d quem não lê o interno não recebe a linha do tempo',
+  public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, null, 30) is null);
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN13e o solicitante recebe 42501',
+  teste.ain(format('perform public.ler_linha_do_tempo(%s, ''tudo'', true, null, 30)', current_setting('ain.n'))) = '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- AIN14 (183, 184, 280, 281): o histórico de campos
+-- ---------------------------------------------------------------------
+begin;
+select set_config('ain.h1', pg_temp.ain_novo('AIN histórico antigo')::text, false),
+       set_config('ain.h2', pg_temp.ain_novo('AIN histórico vizinho')::text, false),
+       set_config('ain.h3', pg_temp.ain_novo('AIN histórico escondido', false, current_setting('ain.gb')::bigint)::text, false),
+       set_config('ain.h4', pg_temp.ain_novo('AIN histórico anonimizar')::text, false);
+update public.tarefas set sensivel = true, grupo_restrito_id = current_setting('ain.gb')::bigint where id = current_setting('ain.h3')::bigint;
+commit;
+begin;
+select set_config('request.jwt.claims', '', false);
+select teste.como(pg_temp.ain_id(2)::text, 'aal2');
+update public.tarefas set titulo = 'AIN histórico novo', grupo_atribuido_id = current_setting('ain.gb')::bigint where id = current_setting('ain.h1')::bigint;
+update public.tarefas set grupo_atribuido_id = current_setting('ain.ga')::bigint where id = current_setting('ain.h1')::bigint;
+update public.tarefas set titulo = 'AIN segredo antes do apagamento' where id = current_setting('ain.h4')::bigint;
+update public.tarefas set titulo = 'AIN título final' where id = current_setting('ain.h4')::bigint;
+insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values
+  (current_setting('ain.h1')::bigint, current_setting('ain.h2')::bigint, 'relacionado'),
+  (current_setting('ain.h3')::bigint, current_setting('ain.h1')::bigint, 'relacionado');
+insert into public.notas_privadas (tarefa_id, autor_id, corpo) values (current_setting('ain.h1')::bigint, pg_temp.ain_id(2), 'corpo que não vai à trilha');
+select set_config('request.jwt.claims', '', false);
+commit;
+create function pg_temp.ain_hist(p_id text) returns jsonb language sql as $$
+  select public.ler_historico_do_registro(p_id::bigint, null, 50);
+$$;
+grant execute on function pg_temp.ain_hist(text) to public;
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.hist', pg_temp.ain_hist(current_setting('ain.h1'))::text, false);
+select teste.ok('AIN14a o histórico traz o campo, de e para, com o nome do grupo e quem mudou',
+  exists (select 1 from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i, jsonb_array_elements(i -> 'mudancas') m
+           where m ->> 'campo' = 'grupo_atribuido_id' and m ->> 'de' = 'AIN A' and m ->> 'para' = 'AIN B' and i ->> 'quem' = 'Joana AIN'
+             and i ->> 'tipo_de_ator' = 'usuario'));
+select teste.ok('AIN14b só os campos da lista, sem ip, canal, correlação, lote nem piso',
+  not exists (select 1 from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i, jsonb_array_elements(i -> 'mudancas') m
+           where i ->> 'objeto' = 'registro' and m ->> 'campo' not in ('estado', 'motivo_espera', 'prioridade', 'impacto', 'urgencia',
+             'grupo_atribuido_id', 'responsavel_id', 'categoria_id', 'servico_id', 'titulo', 'descricao', 'sistemas_afetados',
+             'solicitante_id', 'motivo_cancelamento_id', 'incidente_grave', 'codigo_resolucao'))
+  and (select count(*) from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i where i ->> 'objeto' = 'registro') > 0
+  and current_setting('ain.hist') !~ '"(ip|canal|id_correlacao|ator_id|lote_demo_id|corpo)"'
+  and current_setting('ain.hist') not like '%corpo que não vai à trilha%',
+  current_setting('ain.hist'));
+select teste.ok('AIN14c o vínculo com registro legível sai, o do sensível que a pessoa não lê não sai, a nota só diz a operação',
+  exists (select 1 from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i
+           where i ->> 'objeto' = 'vinculo' and i -> 'mudancas' -> 0 ->> 'para' = (select numero from public.tarefas where id = current_setting('ain.h2')::bigint))
+  and (select count(*) from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i where i ->> 'objeto' = 'vinculo') = 1
+  and exists (select 1 from jsonb_array_elements(current_setting('ain.hist')::jsonb -> 'itens') i
+           where i ->> 'objeto' = 'nota_privada' and i -> 'mudancas' = '[]'::jsonb),
+  current_setting('ain.hist'));
+select teste.ok('AIN14d a paginação de um em um cobre tudo, sem repetir, apesar das linhas filtradas',
+  (with recursive p(itens, prox) as (
+     select r -> 'itens', r -> 'proximo' from public.ler_historico_do_registro(current_setting('ain.h1')::bigint, null, 1) r
+     union all
+     select r.v -> 'itens', r.v -> 'proximo' from p
+       cross join lateral (select public.ler_historico_do_registro(current_setting('ain.h1')::bigint, (p.prox #>> '{}')::bigint, 1) as v) r
+      where jsonb_typeof(p.prox) = 'number')
+   select count(*) = count(distinct e ->> 'id') and count(*) = jsonb_array_length(current_setting('ain.hist')::jsonb -> 'itens')
+          and min(jsonb_array_length(p.itens)) = 1
+     from p, jsonb_array_elements(p.itens) e));
+reset role;
+select pg_temp.ain_como(3);
+set role authenticated;
+select teste.ok('AIN14e quem não lê o interno do registro recebe P0002',
+  teste.ain(format('perform public.ler_historico_do_registro(%s, null, 10)', current_setting('ain.h2'))) = 'P0002');
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN14f o solicitante recebe 42501',
+  teste.ain(format('perform public.ler_historico_do_registro(%s, null, 10)', current_setting('ain.h1'))) = '42501');
+reset role;
+select pg_temp.ain_como(6);
+set role authenticated;
+select teste.ok('AIN14g o perfil de demonstração isolado não lê o histórico de registro real',
+  teste.ain(format('perform public.ler_historico_do_registro(%s, null, 10)', current_setting('ain.h1'))) = 'P0002');
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.instalacao set mfa_obrigatorio_papeis = array['agente'] where id;
+select teste.como(pg_temp.ain_id(1)::text, 'aal1');
+set local role authenticated;
+select teste.ain(format('perform public.ler_historico_do_registro(%s, null, 10)', current_setting('ain.h1'))) as mfa \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN14h sem o segundo fator exigido, 42501', :'mfa' = '42501', :'mfa');
+-- A linha escrita antes da anonimização guarda o título; a leitura mascara.
+begin;
+set local session_replication_role = replica;
+update public.tarefas set anonimizado_em = now() where id = current_setting('ain.h4')::bigint;
+commit;
+select teste.ok('AIN14i a trilha ainda guarda o texto anterior (a máscara é da leitura)',
+  exists (select 1 from public.auditoria a where a.tarefa_id = current_setting('ain.h4')::bigint
+            and a.depois ->> 'titulo' = 'AIN segredo antes do apagamento'));
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.histm', pg_temp.ain_hist(current_setting('ain.h4'))::text, false);
+select teste.ok('AIN14j registro anonimizado não devolve o que a anonimização apaga',
+  current_setting('ain.histm') not like '%AIN segredo antes do apagamento%' and current_setting('ain.histm') not like '%AIN histórico anonimizar%',
+  current_setting('ain.histm'));
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- AIN15 (283, e a 282 como verificação): a tarefa de incidente
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email) values (pg_temp.ain_id(8), teste.em('ain8'));
+insert into public.perfis (id, nome, email) values (pg_temp.ain_id(8), 'Auditora AIN', teste.em('ain8'));
+insert into public.papeis_usuario (usuario_id, papel) values (pg_temp.ain_id(8), 'auditor');
+select set_config('ain.itn', (select numero from public.tarefas where id = current_setting('ain.it')::bigint), false),
+       set_config('ain.nn', (select numero from public.tarefas where id = current_setting('ain.n')::bigint), false);
+select pg_temp.ain_como(1);
+set role authenticated;
+select teste.ok('AIN15a o atendente lê a ITASK com o pai',
+  (select r ->> 'numero' = current_setting('ain.itn') and r -> 'pai' ->> 'numero' = current_setting('ain.nn') and (r ->> 'pode_atender')::boolean
+     from public.ler_tarefa_de_incidente(current_setting('ain.itn')) r));
+select teste.ok('AIN15b incidente e número inexistente não são tarefa',
+  public.ler_tarefa_de_incidente(current_setting('ain.nn')) is null and public.ler_tarefa_de_incidente('ITASK9999999') is null);
+select teste.ok('AIN15c a ITASK só aceita nota privada (RN-368)',
+  teste.ain(format('perform public.adicionar_nota_formatada(%s, ''x'', false)', current_setting('ain.it'))) = '42501'
+  and teste.ain(format('perform public.adicionar_nota_formatada(%s, ''x'', true)', current_setting('ain.it'))) = 'aceito');
+reset role;
+select pg_temp.ain_como(8);
+set role authenticated;
+select teste.ok('AIN15d o auditor lê mas não atende: a tela da tarefa não abre para ele',
+  teste.ain(format('perform public.ler_tarefa_de_incidente(%L)', current_setting('ain.itn'))) = '42501');
+reset role;
+select pg_temp.ain_como(3);
+set role authenticated;
+select teste.ok('AIN15e agente de outro grupo não lê a ITASK, e a linha do tempo do pai não traz a nota dela (RLS, 282)',
+  public.ler_tarefa_de_incidente(current_setting('ain.itn')) is null
+  and public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, null, 30) is null
+  and (select count(*) from public.notas_privadas where tarefa_id = current_setting('ain.it')::bigint) = 0);
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- AIN16 (C15): formatos das notas do solicitante
+-- ---------------------------------------------------------------------
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.nf', public.adicionar_nota_formatada(current_setting('ain.n')::bigint, 'resposta *formatada* viva', false)->>'id', false);
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN16a o solicitante recebe só os ids das notas formatadas visíveis',
+  public.formatos_das_notas_do_incidente(current_setting('ain.nn'))
+    = jsonb_build_object('ids', jsonb_build_array(current_setting('ain.n1')::bigint, current_setting('ain.nf')::bigint)),
+  public.formatos_das_notas_do_incidente(current_setting('ain.nn'))::text);
+select teste.ok('AIN16b número que não é incidente recebe nulo',
+  public.formatos_das_notas_do_incidente(current_setting('ain.itn')) is null
+  and public.formatos_das_notas_do_incidente('INC9999999') is null
+  and public.formatos_das_notas_do_incidente(null) is null);
+reset role;
+select pg_temp.ain_como(1);
+set role authenticated;
+select teste.ok('AIN16c o pedido de outra pessoa recebe nulo, também a quem atende',
+  public.formatos_das_notas_do_incidente(current_setting('ain.nn')) is null);
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.instalacao set mfa_obrigatorio_papeis = array['agente'] where id;
+insert into public.papeis_usuario (usuario_id, papel) values (pg_temp.ain_id(4), 'agente');
+select teste.como(pg_temp.ain_id(4)::text, 'aal1');
+set local role authenticated;
+select coalesce(public.formatos_das_notas_do_incidente(current_setting('ain.nn'))::text, 'nulo') as mfa \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.perfis set ativo = false where id = pg_temp.ain_id(4);
+select teste.como(pg_temp.ain_id(4)::text, 'aal2');
+set local role authenticated;
+select coalesce(public.formatos_das_notas_do_incidente(current_setting('ain.nn'))::text, 'nulo') as inat \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+update public.perfis set lote_demo_id = pg_temp.ain_id(900) where id = pg_temp.ain_id(4);
+select teste.como(pg_temp.ain_id(4)::text, 'aal2');
+set local role authenticated;
+select coalesce(public.formatos_das_notas_do_incidente(current_setting('ain.nn'))::text, 'nulo') as demo \gset
+rollback;
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIN16d sem segundo fator e em demonstração cruzada recebe nulo',
+  :'mfa' = 'nulo' and :'demo' = 'nulo', concat_ws(' ', :'mfa', :'demo'));
+-- Separada: a Prova 77 tira a conta ativa de privado.usuario_ativo.
+select teste.ok('AIN16e conta inativa recebe nulo', :'inat' = 'nulo', :'inat');
+
+-- ---------------------------------------------------------------------
+-- AIN17 (CT-IN12): o portão de nota privada em saída e a formatação
+-- ---------------------------------------------------------------------
+begin;
+select set_config('ain.p', pg_temp.ain_novo('AIN portão')::text, false);
+insert into public.notas_privadas (tarefa_id, autor_id, corpo, formato) values
+  (current_setting('ain.p')::bigint, pg_temp.ain_id(1), E'**Senha** do `cofre` é [zebra azul](https://a.example)\n- trocar amanhã', 'markdown_nota');
+commit;
+create function pg_temp.ain_saida(p_corpo text) returns text language plpgsql as $$
+declare v text;
+begin
+  insert into public.fila_envios (canal, destino, tarefa_id, corpo)
+  values ('email', 'm' || chr(64) || 'ex.com', current_setting('ain.p')::bigint, p_corpo) returning estado into v;
+  return v;
+end $$;
+begin;
+select teste.ok('AIN17a a saída com o texto formatado literal é bloqueada',
+  pg_temp.ain_saida(E'**Senha** do `cofre` é [zebra azul](https://a.example)\n- trocar amanhã') = 'bloqueada_nota_privada');
+select teste.ok('AIN17b e também o texto como a tela mostra, sem as marcas',
+  pg_temp.ain_saida(E'Senha do cofre é zebra azul\ntrocar amanhã') = 'bloqueada_nota_privada');
+select teste.ok('AIN17c legítimo: texto sem relação segue pendente',
+  pg_temp.ain_saida('Seu registro foi atualizado.') = 'pendente');
+rollback;
