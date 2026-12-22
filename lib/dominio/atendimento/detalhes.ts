@@ -24,6 +24,7 @@ export type Edicao = {
 /** O `textarea` devolve só `\n`; o texto gravado pode ter `\r\n`. */
 const linhas = (texto: string) => texto.replace(/\r\n?/g, '\n');
 
+/** Do registro lido para o texto do formulário. */
 export function valoresDosDetalhes(campos: {
   titulo: string; descricao: string | null; categoria: { id: number } | null; servico: { id: number } | null; sistemasAfetados: string | null;
 }): ValoresDosDetalhes {
@@ -36,6 +37,7 @@ export function valoresDosDetalhes(campos: {
   };
 }
 
+/** A edição sobre a versão que a tela mostrou, ainda sem campo tocado. */
 export function iniciarEdicao(versao: number, atual: ValoresDosDetalhes): Edicao {
   return { versao, base: atual, valores: atual, mudados: [] };
 }

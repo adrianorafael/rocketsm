@@ -1868,11 +1868,11 @@ provar_sem 115 "sem o for update do assumir" "ATD06c ATD06d ATD07e" prova115
 provar_sem 116 "sem a conferência do responsável no assumir" "ATD06c ATD06d ATD07e" prova116
 provar_sem 117 "sem a conferência do grupo no assumir" "ATD07a ATD07h" prova117
 provar_sem 118 "sem a conferência da versão na classificação" "ATD08a ATD08g ATD08i" prova118
-provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k" prova119
+provar_sem 119 "sem a recusa da categoria sensível na classificação" "ATD08b ATD08i ATD08k ATD11a ATD11c" prova119
 provar_sem 120 "sem o corte de quem não lê o interno no registro" "ATD05a" prova120
 provar_sem 121 "com o corpo da nota excluída ou oculta na linha do tempo" "ATD04c" prova121
 provar_sem 122 "sem a recusa da fila de grupo de fora" "ATD02a ATD02c" prova122
-provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p" prova123
+provar_sem 123 "sem a guarda da primeira linha das leituras do console" "ATD02d ATD02m ATD02n ATD02o ATD02p ATD12a ATD12b ATD12c ATD12d" prova123
 
 # Spec 0025 (Provas 107 a 114 e 130 a 136): as linhas de forma fixa do
 # relato (20261227100200) e das leituras do solicitante (20261227100300).
