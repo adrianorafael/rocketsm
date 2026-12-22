@@ -453,7 +453,7 @@ Encontrados na implementação:
 10. A entrada "Configuração de mudanças" da moldura é só do gestor de mudanças e do administrador; quem atende chega pelo endereço e lê o aviso do RF-PB23.
 
 11. O gatilho do coordenador chama-se `trg_tarefas_a_decisao_problema`, para rodar antes das guardas de dados (ordem alfabética): quem não pode decidir recebe 42501 sem saber o que falta no problema.
-12. APB03b confere só a mudança oculta: a PTASK de um problema é sempre visível a quem lê o pai pelo grupo (RN-366), então não há PTASK oculta para quem lê a tela; o filtro por linha continua na leitura, sem prova própria.
+12. APB03b prova a PTASK oculta com quem lê o problema só pela própria PTASK: quem o lê pelo grupo vê todas (RN-366).
 13. A lista de serviços da configuração traz os ativos (`servicos` não tem lote de demonstração).
 14. A Prova 197 derruba também a PRB10b; a 204, a MUD24; a 273, a PRB10b.
 

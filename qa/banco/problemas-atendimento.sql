@@ -196,10 +196,18 @@ select teste.ok('APB03a o incidente oculto so entra na contagem',
   jsonb_array_length(current_setting('apb.l')::jsonb -> 'incidentes') = 2
   and (current_setting('apb.l')::jsonb ->> 'incidentes_ocultos')::int = 1
   and position(current_setting('apb.n_oculto') in current_setting('apb.l')) = 0, current_setting('apb.l'));
--- A PTASK de um problema é sempre visível a quem lê o pai pelo grupo (RN-366).
-select teste.ok('APB03b mudanca oculta fora, a tarefa e a mudanca visiveis dentro',
+-- Quem lê o pai pelo grupo vê toda PTASK (RN-366); quem o lê só pela própria
+-- PTASK (pessoa 3, grupo B) não vê a do grupo A.
+reset role;
+select teste.como(teste.apb_uid(3)::text, 'aal2'); set role authenticated;
+select set_config('apb.l3', public.ler_problema_do_atendimento(current_setting('apb.nprb_p'))::text, false);
+reset role;
+select teste.como(teste.apb_uid(1)::text, 'aal2'); set role authenticated;
+select teste.ok('APB03b tarefa e mudanca ocultas fora, as visiveis dentro',
   (select count(*) from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x
     where x ->> 'titulo' = 'APB tp visivel') = 1
+  and position('APB tp restrita' in current_setting('apb.l3')) > 0
+  and position('APB tp visivel' in current_setting('apb.l3')) = 0
   and position(current_setting('apb.n_ca') in current_setting('apb.l')) > 0
   and position(current_setting('apb.n_co') in current_setting('apb.l')) = 0, current_setting('apb.l'));
 select teste.ok('APB03f resultado so para quem le o interno da mudanca',
