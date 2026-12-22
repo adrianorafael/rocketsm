@@ -2238,7 +2238,7 @@ provar_sem 144 "a conferência sem pode_ver_tarefa no detalhe" "AMU02b AMU03a" p
 provar_sem 145 "a conferência sem a guarda de p_mudanca_id" "AMU05b" prova145
 provar_sem 146 "a conferência sem a condição de estado" "AMU04a AMU04b AMU04c" prova146
 provar_sem 147 "o avanço do registro completo dentro de um bloco que engole o erro" "AMU07c AMU07j AMU07k" prova147
-provar_sem 148 "o registro completo vira security definer" "AMU07f AMU07k" prova148
+provar_sem 148 "o registro completo vira security definer" "AIN10 AMU07f AMU07k" prova148
 provar_sem 149 "a conferência e o calendário novo mostram o congelamento ao perfil isolado" "AMU03c" prova149
 provar_sem 150 "o calendário novo devolve o risco sem pode_ler_interno" "AMU06a" prova150
 provar_sem 151 "a contagem dos ocultos vira zero (leitura e conferência)" "AMU02a AMU02b AMU03a AMU04a AMU04b" prova151
