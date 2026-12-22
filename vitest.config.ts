@@ -10,12 +10,20 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Specs 0004 a 0023: o domínio (registros, SLA, filas, notificações, integrações, catálogo, LGPD, problemas, mudanças, conhecimento, administração, configuração, a classificação de endereços, o portal, o link de acesso e o console do atendimento) fica a 100% (npm run test:cobertura).
+    // Cobertura por camada (docs/10-system-design/estrategia-de-testes.md,
+    // SD-195): 100% no domínio puro e nos módulos de segurança; no resto, o
+    // valor medido na adoção, arredondado para baixo. O piso global pega a
+    // pasta nova que nenhum padrão cita. `npm run test:cobertura`.
     coverage: {
       provider: 'v8',
-      include: ['lib/dominio/registros/**/*.ts', 'lib/dominio/integracoes/**/*.ts', 'lib/dominio/sla/**/*.ts', 'lib/dominio/filas/**/*.ts', 'lib/dominio/notificacoes/**/*.ts', 'lib/dominio/catalogo/**/*.ts', 'lib/dominio/requisicoes/**/*.ts', 'lib/dominio/aprovacoes/**/*.ts', 'lib/dominio/lgpd/**/*.ts', 'lib/dominio/problemas/**/*.ts', 'lib/dominio/mudancas/**/*.ts', 'lib/dominio/conhecimento/**/*.ts', 'lib/dominio/administracao/**/*.ts', 'lib/dominio/configuracao/**/*.ts', 'lib/dominio/enderecos.ts', 'lib/dominio/link-de-acesso.ts', 'lib/dominio/portal/**/*.ts', 'lib/dominio/atendimento/**/*.ts'],
+      include: ['lib/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'scripts/**/*.ts', 'proxy.ts'],
       reporter: ['text'],
-      thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
+      thresholds: {
+        lines: 70, branches: 64, functions: 67, statements: 70,
+        'lib/dominio/**/*.ts': { lines: 100, branches: 100, functions: 100, statements: 100 },
+        '{lib/seguranca/**/*.ts,lib/sessao.ts,lib/cifragem.ts,lib/env.ts,lib/rotas.ts}': { lines: 100, branches: 100, functions: 100, statements: 100 },
+        '{app/**/*.{ts,tsx},components/**/*.{ts,tsx},scripts/**/*.ts,proxy.ts,lib/{casos-de-uso,dados,http,integracoes,observabilidade,supabase}/**/*.ts}': { lines: 58, branches: 47, functions: 56, statements: 58 },
+      },
     },
   },
 });
