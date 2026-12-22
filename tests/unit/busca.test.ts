@@ -28,7 +28,7 @@ vi.mock('@/lib/sessao', () => ({
   },
 }));
 
-const { numeroDaBusca, lerConsultaDaBusca, queryDaBusca, termoValido, textoDaContagem, MENSAGENS_DA_BUSCA: M } =
+const { numeroDaBusca, rotaDoItem, lerConsultaDaBusca, queryDaBusca, termoValido, textoDaContagem, MENSAGENS_DA_BUSCA: M } =
   await import('@/lib/dominio/busca/busca');
 const { ESTADOS } = await import('@/lib/dominio/registros/tipos');
 const { buscar, RespostaDoBanco } = await import('@/lib/dados/busca');
@@ -60,6 +60,22 @@ describe('termo, contagem e URL', () => {
     const d = lerConsultaDaBusca({ termo: 'vpn', tipo: 'incidente', estado: 'agendada', dias: '30', pagina: '99' }, (t) => ESTADOS[t]);
     expect(d).toEqual({ termo: 'vpn', grupo: 'registros', tipo: 'incidente', estado: null, dias: 30, pagina: 4 });
     expect(queryDaBusca(d)).toBe('?termo=vpn&tipo=incidente&dias=30&pagina=4');
+  });
+});
+
+describe('rota do registro e valores da URL', () => {
+  test('a rota sai do prefixo do número; sem rota conhecida, nulo', () => {
+    expect(rotaDoItem('INC0000001')).not.toBeNull();
+    expect(rotaDoItem('XYZ1')).toBeNull();
+  });
+  test('sem parâmetro, repetido e todos os filtros de ida e volta', () => {
+    const estados = (t: keyof typeof ESTADOS) => ESTADOS[t];
+    expect(queryDaBusca(lerConsultaDaBusca({}, estados))).toBe('');
+    expect(lerConsultaDaBusca({ termo: ['vpn', 'outro'], grupo: 'pessoas', pagina: '2' }, estados))
+      .toEqual({ termo: 'vpn', grupo: 'pessoas', tipo: null, estado: null, dias: null, pagina: 2 });
+    const c = lerConsultaDaBusca({ termo: 'vpn', tipo: 'incidente', estado: 'novo', pagina: '1.5' }, estados);
+    expect(queryDaBusca(c)).toBe('?termo=vpn&tipo=incidente&estado=novo');
+    expect(queryDaBusca({ ...c, tipo: null, estado: null, grupo: 'artigos' })).toBe('?termo=vpn&grupo=artigos');
   });
 });
 
