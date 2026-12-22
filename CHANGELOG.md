@@ -31,7 +31,7 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 - `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1975 testes, 0 falha.
 - `npm run db:ensaio`: 2694 verificações, 0 falha (novas: AMU00 a AMU15, 87, em `qa/banco/atendimento-mudancas.sql`). A PRV12d passa a 50 funções.
-- `npm run db:ensaio:regressao`: VERIF_REGRESSAO
+- `npm run db:ensaio:regressao`: 144 provas, todas passaram (novas: 140 a 169), rodadas em processos paralelos sobre cópias do `qa/banco/provar-regressao.sh`.
 
 ### Documentação
 
