@@ -61,6 +61,44 @@ export function estadoDaBase() {
   };
 }
 
+// Spec 0029, fase B: o que a busca do falso acha. A RPC real é provada no
+// ensaio; aqui valem o formato estrito e o que a tela faz com ele.
+const registroDaBusca = (numero, titulo, extra = {}) => ({
+  numero, titulo, tipo: 'incidente', estado: 'em_atendimento', grupo: 'Suporte', atualizado_em: AGORA, onde: 'registro', exato: false, ...extra,
+});
+const REGISTROS = [
+  registroDaBusca('INC0004512', 'VPN caindo a cada hora'),
+  registroDaBusca('INC0004513', 'Lentidão na VPN da filial', { grupo: null, onde: 'nota_privada' }),
+  registroDaBusca('CHG0000009', 'Trocar o concentrador de VPN', { tipo: 'mudanca', estado: 'agendada', onde: 'nota_publica' }),
+];
+const GENTE = [
+  { id: 'a9000000-0000-0000-0000-000000000009', nome: 'Vera Pinto Neves', email: 'vera@exemplo.invalid', departamento: 'Redes VPN', cargo: 'Analista', inativa: false }, // scan-secrets:allow (fixture fictícia)
+];
+
+function buscarNoFalso(estado, c, administrador) {
+  if (estado.falhaDaBusca === 'limitado') return { limitado: true };
+  if (estado.falhaDaBusca) throw erro(estado.falhaDaBusca);
+  const t = c.p_termo.toLowerCase();
+  const numero = /^(sctask|ctask|itask|ptask|ritm|req|inc|prb|chg|kb)(\d+)$/.exec(t);
+  const canonico = numero ? `${numero[1].toUpperCase()}${numero[2].padStart(7, '0')}` : null;
+  const casa = (texto, n) => (canonico ? n === canonico : texto.toLowerCase().includes(t));
+  const grupo = (itens, total = itens.length, mais = false) => ({
+    total, mais, itens: itens.slice(c.p_deslocamento, c.p_deslocamento + c.p_limite),
+  });
+  const registros = (c.p_grupo ?? 'registros') === 'registros'
+    ? REGISTROS.filter((r) => casa(r.titulo, r.numero) && (!c.p_tipo || r.tipo === c.p_tipo) && (!c.p_estado || r.estado === c.p_estado))
+      .map((r) => ({ ...r, exato: r.numero === canonico }))
+    : [];
+  const artigos = (c.p_grupo ?? 'artigos') === 'artigos' && !c.p_tipo
+    ? estado.artigos.filter((a) => a.estado === 'publicado' && casa(a.titulo, a.numero))
+      .map((a) => ({ numero: a.numero, titulo: a.titulo, atualizado_em: a.atualizado_em, exato: a.numero === canonico }))
+    : [];
+  const pessoas = (c.p_grupo ?? 'pessoas') === 'pessoas' && !c.p_tipo && !c.p_dias
+    ? GENTE.filter((p) => `${p.nome} ${p.departamento}`.toLowerCase().includes(t)).map((p) => ({ ...p, id: administrador ? p.id : null }))
+    : [];
+  return { registros: grupo(registros, t === 'vpn' ? 101 : registros.length, t === 'vpn'), artigos: grupo(artigos), pessoas: grupo(pessoas) };
+}
+
 const erro = (code) => ({ status: code === '42501' ? 403 : 400, corpo: { code, message: 'recusado pelo falso', details: null, hint: null } });
 const QUEM_VE = ['agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor'];
 const QUEM_ESCREVE = ['agente', 'coordenador', 'gestor_de_mudancas', 'administrador'];
@@ -85,6 +123,11 @@ export function rpcsDaBase(doEstado, papeisDe) {
     sintomas: c.p_sintomas, causa: c.p_causa, contorno: c.p_contorno,
   });
   return {
+    buscar_global: (c, sub) => {
+      exigir(sub, QUEM_VE);
+      registrar('buscar_global');
+      return buscarNoFalso(doEstado(), c, papeisDe(sub).includes('administrador'));
+    },
     listar_base_de_conhecimento: (c, sub) => {
       exigir(sub, QUEM_VE);
       const itens = doEstado().artigos

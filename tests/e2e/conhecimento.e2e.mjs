@@ -96,6 +96,133 @@ export async function sondaDaBase(navegador, supabase, a) {
   await rafa.contexto.close();
 }
 
+/** O painel (Ctrl+K) e a página /buscar (spec 0029, CT-CO09, CT-CO11, CT-CO14, CT-CO20, CT-CO21). */
+async function buscaDaVariante(supabase, variante, a, page) {
+  const { APP, conferir, visivel, inspecionar } = a;
+  await page.goto(`${APP}/conhecimento`);
+  await page.waitForLoadState('networkidle');
+  const botao = page.getByRole('button', { name: /^Buscar/ }).first();
+  await botao.focus();
+  await page.keyboard.press('Control+k');
+  const campo = page.getByRole('combobox', { name: 'Buscar registros, artigos e pessoas' });
+  conferir(await visivel(campo), 'Ctrl+K abre o painel');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', null, { timeout: 3000 }).catch(() => {});
+  conferir(await campo.evaluate((e) => e === document.activeElement), 'o foco vai para o campo');
+  await campo.fill('vpn');
+  const opcoes = page.getByRole('option');
+  conferir(await visivel(opcoes.first()), 'os resultados aparecem');
+  conferir(await visivel(page.getByText('Registros (100+)')), 'a contagem passa de 100 como "100+"');
+  conferir(await visivel(page.getByText('Há mais resultados. Use um termo mais específico.')), 'o aviso de que há mais');
+  conferir(await visivel(page.getByText('encontrado em nota privada')), 'nota privada sem trecho, só o aviso');
+  const ativo = () => campo.getAttribute('aria-activedescendant');
+  const primeiro = await ativo();
+  await page.keyboard.press('ArrowDown');
+  const segundo = await ativo();
+  await page.keyboard.press('ArrowUp');
+  conferir(primeiro !== null && segundo !== primeiro && (await ativo()) === primeiro, `as setas mudam o item ativo (${primeiro} ${segundo})`);
+  await inspecionar(page, 'busca: painel', variante);
+  await page.keyboard.press('Tab');
+  conferir(await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab'), 'Tab chega às abas');
+  await page.keyboard.press('ArrowRight');
+  conferir(await visivel(page.getByRole('tab', { name: /^Registros/, selected: true })), 'as setas trocam a aba');
+  await page.keyboard.press('Escape');
+  await campo.waitFor({ state: 'hidden' }).catch(() => {});
+  conferir(!(await campo.isVisible()), 'Esc fecha o painel');
+  conferir(await botao.evaluate((e) => e === document.activeElement), 'o foco volta ao campo da barra');
+
+  await page.goto(`${APP}/buscar?termo=vpn`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Buscar' })), 'a página /buscar abre');
+  conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Registros (100+)' })), 'com os grupos e as contagens');
+  await inspecionar(page, 'busca: página', variante);
+  await page.goto(`${APP}/buscar?termo=nadaassim`);
+  conferir(await visivel(page.getByText('Nenhum resultado para “nadaassim”')), 'o vazio repete o termo');
+  await inspecionar(page, 'busca: vazio', variante);
+}
+
+async function fluxosDaBusca(navegador, supabase, variante, a, page) {
+  const { APP, conferir, visivel } = a;
+  const campo = page.getByRole('combobox', { name: 'Buscar registros, artigos e pessoas' });
+  const abrir = async () => {
+    await page.goto(`${APP}/conhecimento`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /^Buscar/ }).first().click();
+    await campo.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', null, { timeout: 3000 }).catch(() => {});
+  };
+
+  await abrir();
+  await campo.fill('inc4512');
+  await page.keyboard.press('Enter'); // antes dos 300 ms: abre quando a resposta chega
+  await page.waitForURL(/\/incidentes\/INC0004512$/, { timeout: 5000 }).catch(() => {});
+  conferir(page.url().endsWith('/incidentes/INC0004512'), `o número digitado abre o registro (${page.url()})`);
+  await abrir();
+  await campo.fill('kb1');
+  await visivel(page.getByRole('option').first());
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/\/conhecimento\/KB0000001$/, { timeout: 5000 }).catch(() => {});
+  conferir(page.url().endsWith('/conhecimento/KB0000001'), `o número do artigo abre o artigo (${page.url()})`);
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: APP });
+  await abrir();
+  await campo.fill('vera');
+  await visivel(page.getByRole('option').first());
+  await page.keyboard.press('Enter');
+  conferir(await visivel(page.getByRole('dialog').getByText('E-mail copiado.')), 'quem não é administrador copia o e-mail');
+  conferir(await page.evaluate(() => navigator.clipboard.readText()) === 'vera@exemplo.invalid', 'o e-mail vai para a área de transferência'); // scan-secrets:allow (fixture fictícia)
+
+  const antes = supabase.base().chamadas.filter((c) => c === 'buscar_global').length;
+  await campo.fill('');
+  await campo.pressSequentially('lentidão', { delay: 30 });
+  await visivel(page.getByRole('option').first());
+  const depois = supabase.base().chamadas.filter((c) => c === 'buscar_global').length;
+  conferir(depois - antes === 1, `a digitação espera e chama uma vez (${depois - antes})`);
+
+  supabase.base().falhaDaBusca = 'limitado';
+  await campo.fill('impressora');
+  conferir(await visivel(page.getByText('Muitas buscas em pouco tempo.')), 'o limite avisa no painel');
+  supabase.base().falhaDaBusca = '55P03';
+  await campo.fill('impressoras');
+  conferir(await visivel(page.getByText('Não foi possível buscar agora.')), 'a trava ocupada vira a faixa');
+  await page.goto(`${APP}/buscar?termo=vpn`);
+  conferir(await visivel(page.getByText('Não foi possível buscar agora.')), 'e na página também');
+  supabase.base().falhaDaBusca = null;
+
+  await page.goto(`${APP}/buscar?termo=vpn&grupo=registros`);
+  conferir(await visivel(page.getByRole('link', { name: /INC0004512/ })), '"ver todos" mostra o grupo, com a linha em link');
+  await page.getByLabel('Tipo de registro').selectOption('mudanca');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).last().click();
+  await page.waitForURL(/tipo=mudanca/);
+  conferir(await visivel(page.getByRole('link', { name: /CHG0000009/ })) && await page.getByRole('link', { name: /INC0004512/ }).count() === 0, 'o filtro de tipo vale');
+  const r = await page.context().request.get(`${APP}/busca?termo=vpn`, { maxRedirects: 0 });
+  conferir(r.status() === 308 || r.status() === 301, `/busca redireciona para /buscar (${r.status()} ${r.headers().location})`);
+
+  const renata = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2');
+  await renata.page.goto(`${APP}/buscar?termo=vpn`);
+  conferir(await visivel(renata.page.getByText('Abrir o registro exige um papel de atendimento.').first()), 'a administradora lê o motivo');
+  conferir(await renata.page.locator('a[href^="/incidentes/"]').count() === 0, 'sem link para o registro, nenhum 403');
+  await renata.page.goto(`${APP}/conhecimento`);
+  await renata.page.waitForLoadState('networkidle');
+  await renata.page.keyboard.press('Control+k');
+  const dela = renata.page.getByRole('combobox', { name: 'Buscar registros, artigos e pessoas' });
+  await dela.waitFor();
+  await dela.fill('inc4512');
+  await visivel(renata.page.getByRole('option').first());
+  await renata.page.keyboard.press('Enter');
+  conferir(await visivel(renata.page.getByRole('dialog').getByRole('status').filter({ hasText: 'exige um papel de atendimento' })), 'Enter só anuncia');
+  conferir(renata.page.url().endsWith('/conhecimento'), 'e não navega');
+  await dela.fill('vera');
+  await visivel(renata.page.getByRole('option').first());
+  await renata.page.keyboard.press('Enter');
+  await renata.page.waitForURL(/\/administracao\/usuarios\//, { timeout: 5000 }).catch(() => {});
+  conferir(renata.page.url().includes('/administracao/usuarios/'), `o administrador abre a ficha (${renata.page.url()})`);
+  await renata.contexto.close();
+
+  const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO);
+  const negado = await carla.contexto.request.get(`${APP}/buscar?termo=vpn`, { maxRedirects: 0 });
+  conferir(negado.status() === 403, `o solicitante recebe 403 em /buscar (${negado.status()})`);
+  await carla.contexto.close();
+}
+
 export async function percorrerBase(navegador, supabase, variante, a, comFluxos) {
   const { APP, conferir, visivel, inspecionar, escrever } = a;
   supabase.reiniciar();
@@ -134,7 +261,12 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
     await inspecionar(page, 'base: editor', variante);
   });
 
+  await fluxo(a, `busca ${variante.nome}`, () => buscaDaVariante(supabase, variante, a, page));
+
   if (comFluxos) {
+    await fluxo(a, 'fluxos da busca', () => fluxosDaBusca(navegador, supabase, variante, a, page));
+    supabase.reiniciar();
+
     await fluxo(a, 'criar e publicar', async () => {
       await page.goto(`${APP}/conhecimento/escrever-artigo`);
       await page.getByLabel('Título', { exact: true }).fill('Impressora sem toner');

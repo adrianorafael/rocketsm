@@ -473,13 +473,22 @@
 # - 307 e 308: o prazo sem o filtro do relógio concluído e sem o corte do INC
 #   encerrado (POR22a, POR22b);
 # - 309: a prévia sem o corte do item terminado (POR18c).
-# Spec 0029, fase A (20270101100000; 231 a 238 e 240 a 244 ficam para a
-# busca, fase B): a 230 tira o MFA das duas funções (ACO20a e ACO24a); a 239
+# Spec 0029, fase B (20270101100100, a busca global), cada uma com uma linha
+# de forma fixa: a 230 tira o MFA das três funções (ACO02, ACO20a e ACO24a);
+# 231 o papel (ACO03); 232 o pode_ver_tarefa (ACO05, ACO05b e ACO06); 233 o
+# pode_ler_interno da nota privada (ACO07a); 234 o corte da nota oculta e
+# excluída (ACO08a a ACO08d); 235 o limite (ACO14); 236 o artigo publicado
+# (ACO09); 237 a anonimizada (ACO10a); 238 a demonstração nas pessoas
+# (ACO12); 240 a demonstração nos registros (ACO17); 241 a leitura interna no
+# nome do grupo (ACO06 e ACO18); 242 a inativa (ACO10b); 243 o lote dos
+# artigos (ACO19); 244 o "not sensivel" do atalho (ACO06).
+# Fase A (20270101100000): a 239
 # o nível das categorias das opções (ACO16); a 245 o papel da lista
 # (ACO21); a 246 a leitura interna por linha da lista (ACO22); a 247 o lote
 # da lista (ACO23); a 248 o papel das opções (ACO25a e ACO25b); a 249 o lote
 # e o alcance dos portais e o lote dos serviços das opções (ACO26a, ACO26b
-# e ACO27). A 13 espera também a ACO01a e a 77, a ACO01b.
+# e ACO27). A 13 espera também a ACO01a e a ACO01c e a
+# 77, a ACO01b e a ACO01d.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -820,7 +829,7 @@ echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do po
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ADM14a ADM14b ADM14c ADM14d TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -1843,7 +1852,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2095,7 +2104,35 @@ open(arquivo, 'w', encoding='utf-8').write('\n'.join(saida))
 PY
   ! grep -qxF -- "$linha" "$arquivo"
 }
-prova230() { sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+BUSCA_GLOBAL="20270101100100_cria_busca_global.sql"
+prova230() {
+  sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then' &&
+    sem_linha "$1/$BUSCA_GLOBAL" '  if not privado.mfa_satisfeito() then' '  if false then'
+}
+prova231() {
+  sem_linha "$1/$BUSCA_GLOBAL" "  if not (v_papeis && array['agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor']::text[]) then" '  if false then'
+}
+prova232() { sem_linha "$1/$BUSCA_GLOBAL" '        v_ve := privado.pode_ver_tarefa(r.id);' '        v_ve := true;'; }
+prova233() { sem_linha "$1/$BUSCA_GLOBAL" '          v_interno := privado.pode_ler_interno(r.id);' '          v_interno := true;'; }
+prova234() {
+  sed -i 's/coalesce(n\.oculta_em, n\.excluida_em) is null/true/g' "$1/$BUSCA_GLOBAL" &&
+    ! grep -qF 'coalesce(n.oculta_em' "$1/$BUSCA_GLOBAL"
+}
+prova235() {
+  sem_linha "$1/$BUSCA_GLOBAL" "  select l.cabe into v_cabe from privado.reservar_tentativa_de_limite('busca:' || v_uid::text, 60, 60, false) l;" '  v_cabe := true;'
+}
+prova236() { sem_linha "$1/$BUSCA_GLOBAL" "         and a.estado = 'publicado'"; }
+prova237() { sem_linha "$1/$BUSCA_GLOBAL" '         where p.anonimizado_em is null' '         where true'; }
+prova238() { sem_linha "$1/$BUSCA_GLOBAL" '           and (not v_demo or p.lote_demo_id is not null or p.id = v_uid)'; }
+prova240() {
+  sem_linha "$1/$BUSCA_GLOBAL" '         and (not v_demo or (t.lote_demo_id is not null and (t.grupo_atribuido_id is null or privado.grupo_do_lote(t.grupo_atribuido_id)) and (t.solicitante_id is null or privado.perfil_do_lote(t.solicitante_id)) and (t.responsavel_id is null or privado.perfil_do_lote(t.responsavel_id))))'
+}
+prova241() { sem_linha "$1/$BUSCA_GLOBAL" '          if v_interno then' '          if true then'; }
+prova242() { sem_linha "$1/$BUSCA_GLOBAL" '           and (p.ativo or v_admin)'; }
+prova243() { sem_linha "$1/$BUSCA_GLOBAL" '         and (a.lote_demo_id is not null or not v_demo)'; }
+prova244() {
+  sed -i 's/^      v_ve := not r\.sensivel and (/      v_ve := (/' "$1/$BUSCA_GLOBAL" && ! grep -qF 'v_ve := not r.sensivel' "$1/$BUSCA_GLOBAL"
+}
 prova239() {
   sem_linha "$1/$LEITURAS_DA_BASE" "           and (privado.tem_papel('administrador') or privado.nivel_artigo_na_categoria(c.id) >= 2)"
 }
@@ -2112,8 +2149,21 @@ prova249() {
     sem_linha "$1/$LEITURAS_DA_BASE" '           and privado.alcanca_portal(p.id)' &&
     sem_linha "$1/$LEITURAS_DA_BASE" '           and (not privado.perfil_demo_isolado() or s.dono_id is null or privado.perfil_do_lote(s.dono_id))'
 }
-provar_sem 230 "sem o MFA nas leituras da base" "ACO20a ACO24a" prova230
+provar_sem 230 "sem o MFA nas leituras da base e na busca" "ACO02 ACO20a ACO24a" prova230
+provar_sem 231 "sem o papel na busca" "ACO03" prova231
+provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06" prova232
+provar_sem 233 "sem pode_ler_interno na nota privada da busca" "ACO07a" prova233
+provar_sem 234 "com nota oculta ou excluída casando na busca" "ACO08a ACO08b ACO08c ACO08d" prova234
+provar_sem 235 "sem a reserva do limite da busca" "ACO14" prova235
+provar_sem 236 "sem o estado publicado nos artigos da busca" "ACO09" prova236
+provar_sem 237 "sem o corte da anonimizada na busca" "ACO10a" prova237
+provar_sem 238 "sem a demonstração nas pessoas da busca" "ACO12" prova238
 provar_sem 239 "sem o nível nas categorias das opções" "ACO16" prova239
+provar_sem 240 "sem a demonstração nos registros da busca" "ACO17" prova240
+provar_sem 241 "sem a leitura interna no nome do grupo" "ACO06 ACO18" prova241
+provar_sem 242 "sem o corte da inativa na busca" "ACO10b" prova242
+provar_sem 243 "sem o lote nos artigos da busca" "ACO19" prova243
+provar_sem 244 "sem o not sensivel do atalho da busca" "ACO06" prova244
 provar_sem 245 "sem o papel na lista da base" "ACO21" prova245
 provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
 provar_sem 247 "sem o lote na lista" "ACO23" prova247

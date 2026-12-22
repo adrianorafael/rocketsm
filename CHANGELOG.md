@@ -10,6 +10,28 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Busca global de quem atende, fase B da `specs/0029-conhecimento-interno-e-busca-global.md`, para agente, coordenador, gestor de mudanças, administrador e auditor.
+
+- **Painel (TELA-113).** Campo na barra superior e Ctrl+K (Cmd+K): registros, artigos publicados e pessoas, até 10 por grupo, com contagem até "100+", abas por tipo, teclado e o número digitado (`inc4512`, `KB150`) abrindo direto. Nota privada nunca mostra trecho.
+- **Página `/buscar?termo=`.** Filtros de tipo, estado e período e "ver todos" paginado. `/busca` já redirecionava para ela.
+- **Barra superior do console** agora aparece em todas as larguras.
+
+### Segurança
+
+- `public.buscar_global` é `security definer`: confere sessão, segundo fator, papel, o limite de 60 buscas por minuto por pessoa (no banco), o que cada pessoa pode ver e o lote de demonstração. O termo não vai ao log.
+
+### Corrigido
+
+- O renderizador de Markdown dos artigos deixa de ter retrocesso quadrático com muitos `[`, `![` ou espaços (PEND-565); a tabela completa no máximo 10.000 células que faltam por documento.
+
+### Migrações
+
+- Migração `20270101100100`: aditiva (um índice em `tarefas`, duas funções auxiliares e `buscar_global`). O índice é criado sem `concurrently` e bloqueia a escrita em `tarefas` pelo tempo da criação (curto em instalação nova). O código da 0.25.0 roda sobre ela sem mudança (R10).
+
 ## [0.25.0] - 2026-12-22
 
 ### Adicionado

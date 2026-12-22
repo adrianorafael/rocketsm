@@ -46,6 +46,12 @@ const PADRAO = traducoesPadrao({
 /** Trava da chave ocupada (55P03) ou isolamento (25000): a mesma faixa, sem resultado parcial. */
 const OCUPADA = { codigo: 'limite_de_taxa', mensagem: MENSAGENS_DA_BUSCA.falha } as const;
 
+/**
+ * Chama `buscar_global` com os filtros já conferidos.
+ *
+ * @returns A resposta (ou `limitado`), ou o erro de domínio: trava ocupada e isolamento pedem nova tentativa.
+ * @throws FalhaDeDependencia quando o banco falha ou o JSON sai do formato.
+ */
 export async function buscar(cliente: ClienteBusca, p: ParametrosDaBusca): Promise<Resultado<RespostaDaBusca>> {
   const r = await chamarRpc(cliente, 'buscar_global', {
     p_termo: p.termo, p_grupo: p.grupo, p_tipo: p.tipo, p_estado: p.estado, p_dias: p.dias,

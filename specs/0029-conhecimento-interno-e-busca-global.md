@@ -313,7 +313,7 @@ Tomadas em 2026-12-22 pelo orquestrador, por delegação do PO: as onze recomend
 
 ## Desvios na implementação
 
-Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na moldura e sem migração de busca.
+Fase A (2026-12-22). A fase B tem os desvios próprios, abaixo dos da fase A.
 
 1. **Moldura.** A spec 0023 entregou `MolduraDoAtendimento` com itens fixos. Ela passou a embrulhar `MolduraDoConsole`, e os itens saem de `itensDoConsole`; a contagem do grupo foi movida para `app/(atendimento)/_contagem.tsx`.
 2. **Guarda.** O nome no código é `sessaoDoAtendimento` (não muda). A base usa `sessaoDaBase()`, como na RF-CO01.
@@ -324,6 +324,16 @@ Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na mold
 7. **Sair com texto não salvo.** `beforeunload` mais a confirmação no clique em link. O botão voltar do navegador dentro da aplicação não pede confirmação.
 8. **Barra de formatação.** Título e listas valem para as linhas inteiras da seleção.
 9. **Testes.** Parte dos casos que a seção 11 pede como "unitário e e2e" (CT-CO03, CT-CO04, CT-CO06, CT-CO08, CT-CO16 a CT-CO18) está só no e2e. O CT-CO19 é unitário: teto antes de renderizar, limite e recusa de solicitante e auditora pela chamada direta. Sem teste nenhum: falha no meio das três chamadas da publicação e duplo clique (CT-CO04 e CT-CO17; a criação única é conferida salvando duas vezes), o editor de próxima versão sem `conteudo` (CT-CO16) e "Ver no portal" (CT-CO07).
+
+Fase B (2026-12-22):
+
+10. **Candidatos.** Em vez de três fontes com teto de 500 cada, uma consulta só reúne o que casa e passa na demonstração e no pré-filtro, com um teto de 500 para os registros. Até 5.000 casamentos, ela parte dos casamentos; acima disso, percorre as tarefas da mais recente para a mais antiga. O teto de 100 chamadas continua.
+11. **Índice novo.** `idx_tarefas_atualizado` (`atualizado_em desc, id desc`) serve o percurso do termo frequente.
+12. **Provas.** Cada uma fechada com a lista que o ensaio mostrou: 232 cai em ACO05, ACO05b (a paridade dos totais de quem lê todos) e ACO06; 241 em ACO06 e ACO18; 244 em ACO06. A condição de demonstração do nome do grupo e da nota é redundante com a restritiva do registro (um registro que passa é do lote, com grupo do lote) e não tem prova própria; a 241 sabota a leitura interna.
+13. **Abas.** "Tudo", "Registros", "Artigos" e "Pessoas". "Copiar e-mail" no painel é o que Enter e o clique na linha da pessoa fazem (opção de lista não pode ter botão dentro).
+14. **Rótulos de estado.** Problema, mudança e tarefa não têm rótulo em `estadoDe` (as filas mostram o código); o filtro de estado de `/buscar` troca o sublinhado por espaço. Pendência para as filas e a busca juntas.
+15. **PEND-569** continua aberta: sem uma segunda transação, a consulta cancelada desfaz a reserva.
+16. **Barra superior.** Ela aparece em todas as larguras (antes, só abaixo de 1024 px); no desktop só tem o campo de busca.
 
 ## Verificação
 
