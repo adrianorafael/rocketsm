@@ -54,7 +54,7 @@ Os ids são R0231-nn (também os da 0.24.0). Nada rodou contra Supabase ou Verce
 | C3 (segundo fator, foco, contratos) | Cumprida (ARA01 por função, Prova 211; o foco vai ao título, lido). Ver R0231-06 |
 | C4 (texto sobre o que o titular lê) | Cumprida (P-540) |
 | C5 a C7 | Não se aplicam (entregas B e C) |
-| C8 (ajustes baixos) | Registrados em pendência (PEND-550 e PEND-552) |
+| C8 (ajustes baixos) | É das entregas B e C; PEND-550 e PEND-552 já registram parte |
 
 ## 2. O que foi rodado
 
@@ -65,6 +65,7 @@ Os ids são R0231-nn (também os da 0.24.0). Nada rodou contra Supabase ou Verce
 | `npm run db:ensaio` em `6773f18` | 2765 de 2765 |
 | Provas 104 a 106, 115 a 123, 210 a 214, 223 a 227 e 300 a 309, na árvore `6773f18` | 32 de 32 pegaram o furo |
 | `npm run db:ensaio:regressao` inteira | **não rodada** |
+| 404 do console no navegador (`6773f18`) | dois `<main>` (R0231-03) |
 | e2e só do console (`dba59a6`) | 475 verificações; a falha da primeira execução era do seletor que eu mesmo acrescentei, e a segunda teve a instabilidade do R0231-08 |
 | e2e só das aprovações (`6773f18`) | 236 verificações, 0 falha |
 | e2e só da spec 0025 (`6773f18`) | 790 verificações, 1 falha: o erro 419 do React na busca, já registrado (PEND-435 e PEND-554) |
@@ -74,7 +75,7 @@ Os ids são R0231-nn (também os da 0.24.0). Nada rodou contra Supabase ou Verce
 
 As execuções do e2e em `6773f18` rodaram numa cópia do commit, com as portas trocadas, porque as portas fixas estavam ocupadas por outras execuções.
 
-Nenhuma migração existente foi editada ou apagada entre `3aa7b7e` e `6773f18`. Nenhuma prova antiga sabota ou remove os arquivos com as cópias anteriores das cinco funções que a 0.24.0 recria (`cabecalho_requisicao`, `resumo_tarefas_irmas`, `decidir_aprovacao`, `minhas_aprovacoes` e `decidir_aprovacao_pelo_chat`), então nenhuma prova antiga passa a mentir por causa das cópias novas.
+Nenhuma migração existente foi editada ou apagada entre `3aa7b7e` e `6773f18`. Pela busca dos nomes de arquivo no `provar-regressao.sh`, nenhuma prova antiga sabota ou remove os arquivos com as cópias anteriores das cinco funções que a 0.24.0 recria (`cabecalho_requisicao`, `resumo_tarefas_irmas`, `decidir_aprovacao`, `minhas_aprovacoes` e `decidir_aprovacao_pelo_chat`), então nenhuma prova antiga passa a mentir por causa das cópias novas.
 
 ## 3. Achados
 
@@ -103,11 +104,13 @@ A emenda (G0023-06) pede o link "Ver no portal" só quando a pessoa é solicitan
 
 **Correção proposta:** mostrar o link só com `ehSolicitante`, apontando para o portal de entrada (`lerPortalDeEntrada`), e tirar a frase para os demais.
 
-### R0231-03 (baixa, 0.23.0): falta o `not-found.tsx` do console
+### R0231-03 (baixa, 0.23.0): falta o `not-found.tsx` do console, e o 404 tem dois `<main>`
 
-A emenda G0023-04 diz que o 404 do registro invisível vale `app/(atendimento)/not-found.tsx`, sem `<main>`, com "Voltar para a fila". O arquivo não existe. O 404 sai pela página da raiz, sem a moldura, com "Ir para o início" (o corpo gravado pelo e2e confirma o texto). Não há vazamento: o invisível e o inexistente saem iguais. Não está nos "Desvios", e o CT-Q15 não confere o texto.
+A emenda G0023-04 diz que o 404 do registro invisível vale `app/(atendimento)/not-found.tsx`, sem `<main>` (a moldura já tem um), com "Voltar para a fila". O arquivo não existe.
 
-**Correção proposta:** criar o arquivo e conferir o texto no CT-Q15, ou registrar o desvio.
+Executado no navegador, em `/incidentes/INC9999999`: a moldura do console é desenhada, e dentro dela sai a página da raiz, com "Ir para o início". O documento fica com **dois elementos `<main>`**, um dentro do outro, o que a emenda queria evitar (marcos duplicados para leitor de tela). Não há vazamento: o invisível e o inexistente saem iguais. Não está nos "Desvios", e o CT-Q15 não confere o texto nem os marcos.
+
+**Correção proposta:** criar o arquivo e conferir no e2e o texto e que há um só `<main>`.
 
 ### R0231-04 (baixa, 0.23.0): a categoria sensível entra pelo `PATCH` direto
 
@@ -126,7 +129,7 @@ A concessão de coluna é anterior (`update (..., categoria_id, ...) on public.t
 
 Tiradas uma de cada vez, o ensaio passa inteiro: `mfa_satisfeito()` das seis funções novas, `usuario_ativo()` das mesmas, `pode_atender_tarefa` de `assumir_registro`, `b.interno` (prioridade e relógio da fila) e `e.interno` (filtro de SLA).
 
-São funções `security invoker`, e a RLS barra por baixo. Sonda em `aal1` com MFA exigido: `tarefas`, `relogios_sla` e `tarefas_internas` devolvem 0 linhas e o `update` atinge 0. Não há consequência hoje; falta a prova de que a guarda continua lá.
+São funções `security invoker`, com a RLS por baixo. **Executado** só para o segundo fator: em `aal1` com MFA exigido, `tarefas`, `relogios_sla` e `tarefas_internas` devolvem 0 linhas e o `update` atinge 0. **Pela leitura**, sem sonda: `relogios_sla_select` e a visão `tarefas_internas` usam `pode_ler_interno`, o que cobre `b.interno` e `e.interno`; a conta inativa e o `for update` do assumir sem `pode_atender_tarefa` dependem das políticas de `tarefas` (a verificar). O que falta é a prova de que cada guarda continua lá.
 
 **Correção proposta:** uma verificação `42501` em `aal1` para cada função, com o controle em `aal2`.
 
@@ -136,7 +139,7 @@ Sem `privado.usuario_ativo()` nas migrações `20261231100100`, `100150` e `1001
 
 Passam também, na mesma linha:
 
-- as duas chamadas de `papel_na_aprovacao` fora da leitura por número: a do cursor de `listar_minhas_aprovacoes` (sem ela, o `22023` diz se um número de APR existe e é alcançável) e a da aba "Decididas" (sem ela, o perfil de demonstração isolado lista decisão sobre registro real);
+- as duas chamadas de `papel_na_aprovacao` fora da leitura por número: a do cursor de `listar_minhas_aprovacoes` (sem ela, a resposta diz se um número de APR existe) e a da aba "Decididas" (sem ela, o perfil de demonstração isolado lista decisão sobre registro real);
 - `envolvido_no_registro` em `minhas_aprovacoes` (condição anterior a esta versão, numa cópia nova).
 
 **Correção proposta:** no `requisicoes-atendimento.sql`, `contar`, `listar`, `ler`, `ler_minha_delegacao` e `decidir` com o perfil inativo (`42501`), e o cursor de APR alheia (`22023`), com a sua prova.
@@ -206,7 +209,16 @@ Rodaram as 32 provas das três entregas, na árvore `6773f18`, em três séries:
 - `cabecalho_requisicao` e `resumo_tarefas_irmas` passaram a exigir conta ativa e segundo fator.
 - R10: assinaturas, formatos e erros das funções recopiadas continuam os mesmos.
 
-Fora dos achados: a tabela "Aprovação" da spec 0023 continua "pendente", embora o registro de aprovações traga o G1 (R3, documentação). E `?movido=&para=` na fila mostra a faixa de "foi para o grupo" para quem montar o endereço com um número válido; não grava nada.
+Fora dos achados: o `CHANGELOG.md` da 0.24.0 diz 2755 verificações no ensaio, e o medido são 2765, como dizem o `AGENTS.md` e o `README.md` (R13). A tabela "Aprovação" da spec 0023 continua "pendente", embora o registro de aprovações traga o G1 (R3, documentação). E `?movido=&para=` na fila mostra a faixa de "foi para o grupo" para quem montar o endereço com um número válido; não grava nada.
+
+### Focos pedidos que não viraram achado
+
+| Foco | Como foi conferido |
+| --- | --- |
+| Gravação em dois passos (CT-Q17) | Executado: e2e do console e testes unitários. A resposta parcial diz o que gravou |
+| Concorrência do "mudar estado" | Lido: usa `mudar_estado_registro` da spec 0004, com a versão. Sem cenário de duas sessões nesta revisão |
+| Lote e registro sensível na fila | Executado pelo ensaio (ATD02, com o perfil de demonstração isolado); as quatro leituras são `invoker`, sob a RLS (Provas 104 e 105) |
+| Desempenho (PEND-421) | Não medido de novo. Não é o que barra este parecer, mas continua condição para grupos grandes. O efeito do `statement_timeout` do projeto hospedado sobre a fila lenta está **a verificar** |
 
 ## 7. Pendências propostas
 
