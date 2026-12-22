@@ -1,0 +1,469 @@
+/**
+ * Acesso a dados do console do atendimento (spec 0023, RF-Q24 a RF-Q27):
+ * as quatro leituras e as duas gravações novas, por RPC `security invoker`
+ * (a RLS da pessoa decide as linhas), e as tabelas de referência das telas
+ * pela Data API (calendários, motivos, códigos, categorias, serviços,
+ * grupos e membros), todas já legíveis pela sessão
+ * (20261205120900_cria_politicas_rls.sql).
+ *
+ * Toda resposta passa por esquema Zod estrito: chave a mais ou faltando é
+ * defeito do banco (`FalhaDeDependencia`), nunca dado mostrado pela metade.
+ * O SQLSTATE vira código de domínio; a mensagem do banco nunca sai
+ * (CTRL-045):
+ *   P0002  nao_encontrado (404, SD-010)
+ *   42501  sem_permissao
+ *   40001  conflito_de_versao (RN-018)
+ *   23514  regra_violada (registro encerrado)
+ *   22023  entrada_invalida (ou a mensagem que a operação der)
+ *
+ * Conferido em @supabase/postgrest-js (dentro de supabase-js 2.120.0,
+ * dist/index.d.mts): `rpc(nome, argumentos)` com `{ data, error }` e
+ * `error.code`; `from(t).select(c).eq().in().order().limit()`. 2026-12-19.
+ */
+import 'server-only';
+import { z } from 'zod';
+import { type CodigoDeErro, ErroDeDominio, falha, FalhaDeDependencia, type Resultado, sucesso } from '@/lib/dominio/erros';
+import { MENSAGENS_DE_REGISTRO as R } from '@/lib/dominio/registros/mensagens';
+import type { Calendario } from '@/lib/dominio/sla/calendario';
+import { FILAS, ORDENS, SENTIDOS, type Fila, type Ordem, type Sentido } from '@/lib/dominio/atendimento/fila';
+import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
+
+type Resposta = { data: unknown; error: unknown };
+
+/** O mínimo do construtor de consulta que este módulo usa. */
+type Consulta = PromiseLike<Resposta> & {
+  eq(coluna: string, valor: unknown): Consulta;
+  in(coluna: string, valores: readonly unknown[]): Consulta;
+  order(coluna: string, opcoes: { ascending: boolean }): Consulta;
+  limit(n: number): Consulta;
+};
+
+/** O cliente visto por este módulo; `from` devolve `unknown` (TS2589, como lib/dados/catalogo.ts). */
+export type ClienteAtendimento = {
+  rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta>;
+  from(tabela: string): unknown;
+};
+
+type Tabela = 'calendarios' | 'horarios_expediente' | 'feriados' | 'motivos_espera' | 'codigos_resolucao'
+  | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis';
+
+function consulta(cliente: ClienteAtendimento, nome: Tabela, colunas: string): Consulta {
+  return (cliente.from(nome) as { select(c: string): Consulta }).select(colunas);
+}
+
+/** Teto das listas de referência (motivos, categorias, serviços, grupos, membros). */
+export const TETO_DAS_LISTAS = 500;
+
+async function ler<S extends z.ZodType>(esquema: S, p: () => PromiseLike<Resposta>): Promise<z.infer<S>> {
+  let r: Resposta;
+  try {
+    r = await p();
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (r.error) throw new FalhaDeDependencia('banco', r.error);
+  const v = esquema.safeParse(r.data);
+  if (!v.success) throw new FalhaDeDependencia('banco', v.error);
+  return v.data;
+}
+
+type Traducao = { codigo: CodigoDeErro; mensagem: string };
+const PADRAO: Record<string, Traducao> = {
+  P0002: { codigo: 'nao_encontrado', mensagem: R.naoEncontrado },
+  '42501': { codigo: 'sem_permissao', mensagem: R.naoEncontrado },
+  '40001': { codigo: 'conflito_de_versao', mensagem: R.conflitoDeVersao },
+  '23514': { codigo: 'regra_violada', mensagem: R.recusadoPeloBanco },
+  '22023': { codigo: 'entrada_invalida', mensagem: R.entradaInvalida },
+};
+
+async function chamar<S extends z.ZodType>(
+  cliente: ClienteAtendimento, nome: string, argumentos: Record<string, unknown>, esquema: S,
+  traducoes: Partial<Record<string, Traducao>> = {},
+): Promise<Resultado<z.infer<S>>> {
+  let r: Resposta;
+  try {
+    r = await cliente.rpc(nome, argumentos);
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (r.error) {
+    const codigo = (r.error as { code?: unknown }).code;
+    const t = typeof codigo === 'string' ? (traducoes[codigo] ?? PADRAO[codigo]) : undefined;
+    if (!t) throw new FalhaDeDependencia('banco', r.error);
+    return falha(new ErroDeDominio(t.codigo, t.mensagem));
+  }
+  const v = esquema.safeParse(r.data);
+  if (!v.success) throw new FalhaDeDependencia('banco', v.error);
+  return sucesso(v.data);
+}
+
+const Instante = z.string().min(1);
+const Prioridade = z.enum(['P1', 'P2', 'P3', 'P4']);
+
+// ---------------------------------------------------------------------
+// Fila (RF-Q08 a RF-Q12)
+// ---------------------------------------------------------------------
+
+const RelogioDaFila = z.strictObject({
+  estado: z.string(),
+  prazo_em: Instante.nullable(),
+  pausado_desde: Instante.nullable(),
+  iniciado_em: Instante.nullable(),
+  concluido_em: Instante.nullable(),
+  consumido_minutos: z.number().int(),
+  meta_minutos: z.number().int(),
+  ultimo_alerta_percentual: z.number().int().nullable(),
+  calendario_id: z.number().int().nullable(),
+  metrica: z.string(),
+});
+
+const LinhaDaFila = z.strictObject({
+  id: z.number().int().positive(),
+  numero: z.string(),
+  tipo: z.string(),
+  titulo: z.string(),
+  estado: z.string(),
+  prioridade: Prioridade.nullable(),
+  pode_ler_interno: z.boolean(),
+  grupo_id: z.number().int().nullable(),
+  grupo_nome: z.string().nullable(),
+  responsavel_id: z.string().nullable(),
+  responsavel_nome: z.string().nullable(),
+  incidente_grave: z.boolean(),
+  filhas_abertas: z.number().int().nonnegative(),
+  criado_em: Instante,
+  atualizado_em: Instante,
+  relogio: RelogioDaFila.nullable(),
+});
+export type LinhaDaFila = z.infer<typeof LinhaDaFila>;
+
+/** A chave da última linha: quatro textos, completados com vazio (G0023-12). */
+const Cursor = z.array(z.string()).length(4);
+export type CursorDaFila = z.infer<typeof Cursor>;
+
+const PaginaDaFila = z.strictObject({
+  linhas: z.array(LinhaDaFila),
+  total: z.number().int().nonnegative(),
+  total_limitado: z.boolean(),
+  cursor: Cursor.nullable(),
+  fora_do_grupo: z.boolean(),
+});
+export type PaginaDaFila = z.infer<typeof PaginaDaFila>;
+
+export type PedidoDaFila = {
+  fila: Fila;
+  grupoId: number | null;
+  filtros: Record<string, unknown>;
+  ordem: Ordem;
+  sentido: Sentido;
+  cursor: CursorDaFila | null;
+  limite: number;
+};
+
+/** Uma página da fila (`public.ler_fila_do_atendimento`). */
+export function lerFila(cliente: ClienteAtendimento, p: PedidoDaFila): Promise<Resultado<PaginaDaFila>> {
+  // A lista fechada também aqui: nada fora dela chega ao banco (RF-Q11).
+  if (!FILAS.includes(p.fila) || !ORDENS.includes(p.ordem) || !SENTIDOS.includes(p.sentido)) {
+    return Promise.resolve(falha(new ErroDeDominio('entrada_invalida', R.entradaInvalida)));
+  }
+  return chamar(cliente, 'ler_fila_do_atendimento', {
+    p_fila: p.fila, p_grupo_id: p.grupoId, p_filtros: p.filtros, p_ordem: p.ordem, p_sentido: p.sentido,
+    p_cursor: p.cursor, p_limite: p.limite,
+  }, PaginaDaFila);
+}
+
+// ---------------------------------------------------------------------
+// Resumo (TELA-100 e a moldura)
+// ---------------------------------------------------------------------
+
+const Contagem = z.number().int().nonnegative();
+const Resumo = z.strictObject({
+  do_meu_grupo: Contagem,
+  sem_responsavel: Contagem,
+  atribuidos_a_mim: Contagem,
+  minhas_tarefas: Contagem,
+  vencem_na_proxima_hora: Contagem,
+  sla_violado: Contagem,
+});
+export type ResumoDoAtendimento = z.infer<typeof Resumo>;
+
+/** As contagens do console (`public.resumo_do_atendimento`), cada uma até 1.001. */
+export function lerResumo(cliente: ClienteAtendimento): Promise<Resultado<ResumoDoAtendimento>> {
+  return chamar(cliente, 'resumo_do_atendimento', {}, Resumo);
+}
+
+// ---------------------------------------------------------------------
+// Registro (TELA-106)
+// ---------------------------------------------------------------------
+
+const RelogioDoRegistro = z.strictObject({
+  id: z.number().int(),
+  estado: z.string(),
+  iniciado_em: Instante.nullable(),
+  prazo_em: Instante.nullable(),
+  pausado_desde: Instante.nullable(),
+  minutos_pausados: z.number().int(),
+  concluido_em: Instante.nullable(),
+  violado_em: Instante.nullable(),
+  consumido_minutos: z.number().int(),
+  meta_minutos: z.number().int(),
+  ultimo_alerta_percentual: z.number().int().nullable(),
+  definicao_nome: z.string(),
+  metrica: z.string(),
+  nivel: z.string(),
+  definicao_prioridade: z.string().nullable(),
+  definicao_tipo: z.string(),
+  definicao_item: z.boolean(),
+  calendario_id: z.number().int().nullable(),
+});
+export type RelogioDoRegistro = z.infer<typeof RelogioDoRegistro>;
+
+const RegistroSemInterno = z.strictObject({
+  pode_ler_interno: z.literal(false),
+  id: z.number().int().positive(),
+  numero: z.string(),
+  tipo: z.string(),
+  titulo: z.string(),
+  estado: z.string(),
+  eh_solicitante: z.boolean(),
+});
+
+const RegistroCompleto = z.strictObject({
+  pode_ler_interno: z.literal(true),
+  id: z.number().int().positive(),
+  numero: z.string(),
+  tipo: z.string(),
+  titulo: z.string(),
+  descricao: z.string().nullable(),
+  estado: z.string(),
+  motivo_espera: z.string().nullable(),
+  versao: z.number().int(),
+  terminal: z.boolean(),
+  impacto: z.string().nullable(),
+  urgencia: z.string().nullable(),
+  prioridade: Prioridade.nullable(),
+  prioridade_ajustada: z.boolean(),
+  motivo_ajuste_prioridade: z.string().nullable(),
+  solicitante_id: z.string().nullable(),
+  solicitante_nome: z.string().nullable(),
+  aberto_por_nome: z.string().nullable(),
+  grupo_id: z.number().int().nullable(),
+  grupo_nome: z.string().nullable(),
+  responsavel_id: z.string().nullable(),
+  responsavel_nome: z.string().nullable(),
+  categoria_id: z.number().int().nullable(),
+  categoria_nome: z.string().nullable(),
+  servico_id: z.number().int().nullable(),
+  servico_nome: z.string().nullable(),
+  sistemas_afetados: z.string().nullable(),
+  canal_abertura: z.string().nullable(),
+  pai_numero: z.string().nullable(),
+  criado_em: Instante,
+  atualizado_em: Instante,
+  resolvido_em: Instante.nullable(),
+  fechado_em: Instante.nullable(),
+  incidente_grave: z.boolean(),
+  codigo_resolucao: z.string().nullable(),
+  eh_solicitante: z.boolean(),
+  pode_atender: z.boolean(),
+  pode_assumir: z.boolean(),
+  em_copia: z.array(z.strictObject({ id: z.string(), nome: z.string() })),
+  relogios: z.array(RelogioDoRegistro),
+  filhas: z.array(z.strictObject({
+    id: z.number().int(), numero: z.string(), tipo: z.string(), titulo: z.string(), estado: z.string(),
+    grupo_nome: z.string().nullable(), terminal: z.boolean(),
+  })),
+  vinculos: z.array(z.strictObject({
+    id: z.number().int(), tipo: z.string(), sentido: z.enum(['saida', 'entrada']), numero: z.string(), titulo: z.string(), estado: z.string(),
+  })),
+  ultimo_evento: z.strictObject({ criado_em: Instante, ator_nome: z.string().nullable() }).nullable(),
+});
+
+const Registro = z.discriminatedUnion('pode_ler_interno', [RegistroSemInterno, RegistroCompleto]).nullable();
+export type RegistroDoAtendimento = NonNullable<z.infer<typeof Registro>>;
+export type RegistroCompleto = z.infer<typeof RegistroCompleto>;
+
+/** O registro pelo número (`public.ler_registro_do_atendimento`); null quando a pessoa não o vê. */
+export async function lerRegistro(cliente: ClienteAtendimento, numero: string): Promise<RegistroDoAtendimento | null> {
+  const r = await chamar(cliente, 'ler_registro_do_atendimento', { p_numero: numero }, Registro);
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return r.valor;
+}
+
+// ---------------------------------------------------------------------
+// Linha do tempo (RF-Q18)
+// ---------------------------------------------------------------------
+
+const ItemDaAtividade = z.strictObject({
+  tipo: z.enum(['nota_publica', 'nota_privada', 'evento']),
+  id: z.number().int(),
+  criado_em: Instante,
+  ator_id: z.string().nullable(),
+  ator_nome: z.string().nullable(),
+  corpo: z.string().nullable(),
+  editada_em: Instante.nullable(),
+  excluida_em: Instante.nullable(),
+  oculta_em: Instante.nullable(),
+  resumo: z.string().nullable(),
+  tipo_evento: z.string().nullable(),
+});
+export type ItemDaAtividade = z.infer<typeof ItemDaAtividade>;
+
+/** A chave `(criado_em, tipo, id)` do último item, como textos. */
+const CursorDaAtividade = z.array(z.string()).length(3);
+export type CursorDaAtividade = z.infer<typeof CursorDaAtividade>;
+
+/** Null quando o registro não existe. */
+const PaginaDaAtividade = z.strictObject({ itens: z.array(ItemDaAtividade), cursor: CursorDaAtividade.nullable() }).nullable();
+export type PaginaDaAtividade = z.infer<typeof PaginaDaAtividade>;
+
+export const FILTROS_DA_ATIVIDADE = ['tudo', 'notas', 'mudancas'] as const;
+export type FiltroDaAtividade = (typeof FILTROS_DA_ATIVIDADE)[number];
+
+/** Uma página da linha do tempo (`public.ler_atividade_do_registro`). */
+export function lerAtividade(
+  cliente: ClienteAtendimento, tarefaId: number, filtro: FiltroDaAtividade, antes: CursorDaAtividade | null, limite: number,
+): Promise<Resultado<PaginaDaAtividade>> {
+  return chamar(cliente, 'ler_atividade_do_registro', { p_tarefa_id: tarefaId, p_filtro: filtro, p_antes: antes, p_limite: limite }, PaginaDaAtividade);
+}
+
+// ---------------------------------------------------------------------
+// Gravações (RF-Q24, RF-Q25)
+// ---------------------------------------------------------------------
+
+const Assumido = z.discriminatedUnion('resultado', [
+  z.strictObject({ resultado: z.literal('assumido'), id: z.number().int(), numero: z.string(), versao: z.number().int(), estado: z.string() }),
+  z.strictObject({ resultado: z.literal('ja_responsavel'), id: z.number().int(), numero: z.string(), versao: z.number().int() }),
+  z.strictObject({
+    resultado: z.literal('ja_assumido'), id: z.number().int(), numero: z.string(), versao: z.number().int(),
+    responsavel_id: z.string(), responsavel_nome: z.string().nullable(),
+  }),
+]);
+export type ResultadoDoAssumir = z.infer<typeof Assumido>;
+
+/**
+ * Assume o registro (`public.assumir_registro`). `22023` é o registro sem
+ * grupo (G0023-07); `42501`, quem não é do grupo (G0023-03).
+ */
+export function assumir(cliente: ClienteAtendimento, tarefaId: number, idCorrelacao: string): Promise<Resultado<ResultadoDoAssumir>> {
+  return chamar(cliente, 'assumir_registro', { p_tarefa_id: tarefaId, p_id_correlacao: idCorrelacao }, Assumido, {
+    '22023': { codigo: 'entrada_invalida', mensagem: A.assumirSemGrupo },
+    '42501': { codigo: 'sem_permissao', mensagem: R.naoEncontrado },
+  });
+}
+
+export type Classificacao = {
+  tarefaId: number;
+  versao: number;
+  titulo: string;
+  descricao: string | null;
+  categoriaId: number | null;
+  servicoId: number | null;
+  sistemasAfetados: string | null;
+};
+
+const Classificado = z.strictObject({ id: z.number().int().positive(), versao: z.number().int() });
+
+/** Grava título, descrição, categoria, serviço e sistema afetado (`public.classificar_registro`). */
+export function classificar(cliente: ClienteAtendimento, c: Classificacao, idCorrelacao: string): Promise<Resultado<{ id: number; versao: number }>> {
+  return chamar(cliente, 'classificar_registro', {
+    p_tarefa_id: c.tarefaId, p_versao: c.versao, p_titulo: c.titulo, p_descricao: c.descricao,
+    p_categoria_id: c.categoriaId, p_servico_id: c.servicoId, p_sistemas_afetados: c.sistemasAfetados,
+    p_id_correlacao: idCorrelacao,
+  }, Classificado);
+}
+
+// ---------------------------------------------------------------------
+// Referências das telas (Data API)
+// ---------------------------------------------------------------------
+
+const Calendarios = z.array(z.object({ id: z.number().int(), fuso: z.string(), vinte_quatro_sete: z.boolean() }));
+const Horarios = z.array(z.object({ calendario_id: z.number().int(), dia_semana: z.number().int(), inicio: z.string(), fim: z.string() }));
+const Feriados = z.array(z.object({ calendario_id: z.number().int(), data: z.string() }));
+
+/**
+ * Os calendários de uma página, uma leitura por tabela (RF-Q28): nunca um
+ * por linha da fila.
+ */
+export async function lerCalendarios(cliente: ClienteAtendimento, ids: readonly number[]): Promise<Map<number, Calendario>> {
+  const unicos = [...new Set(ids)];
+  const mapa = new Map<number, Calendario>();
+  if (unicos.length === 0) return mapa;
+  const [cals, horarios, feriados] = await Promise.all([
+    ler(Calendarios, () => consulta(cliente, 'calendarios', 'id, fuso, vinte_quatro_sete').in('id', unicos)),
+    ler(Horarios, () => consulta(cliente, 'horarios_expediente', 'calendario_id, dia_semana, inicio, fim').in('calendario_id', unicos)),
+    ler(Feriados, () => consulta(cliente, 'feriados', 'calendario_id, data').in('calendario_id', unicos)),
+  ]);
+  for (const c of cals) {
+    mapa.set(c.id, {
+      fuso: c.fuso,
+      vinteQuatroSete: c.vinte_quatro_sete,
+      horarios: horarios.filter((h) => h.calendario_id === c.id)
+        .map((h) => ({ diaSemana: h.dia_semana, inicio: h.inicio.slice(0, 5), fim: h.fim.slice(0, 5) })),
+      feriados: feriados.filter((f) => f.calendario_id === c.id).map((f) => f.data),
+    });
+  }
+  return mapa;
+}
+
+const Opcao = z.object({ id: z.number().int(), nome: z.string() });
+export type Opcao = z.infer<typeof Opcao>;
+
+const MotivosDeEspera = z.array(z.object({ codigo: z.string(), rotulo: z.string(), pausa_sla: z.boolean() }));
+const Codigos = z.array(z.object({ codigo: z.string(), rotulo: z.string(), de_sistema: z.boolean() }));
+const MotivosDeCancelamento = z.array(z.object({ id: z.number().int(), rotulo: z.string(), uso: z.string(), exige_texto: z.boolean() }));
+
+export type ReferenciasDoIncidente = {
+  motivosDeEspera: { codigo: string; rotulo: string; pausaSla: boolean }[];
+  codigosDeResolucao: { codigo: string; rotulo: string }[];
+  motivosDeCancelamento: { id: number; rotulo: string; exigeTexto: boolean }[];
+  /** Ativas, do tipo do registro e sem `sensivel` (G0023-01). */
+  categorias: Opcao[];
+  servicos: Opcao[];
+  grupos: Opcao[];
+};
+
+const CODIGOS_SO_DO_SISTEMA = new Set(['duplicado', 'resolvido_pela_origem']);
+
+/** As listas dos diálogos e da edição do incidente, só as ativas e na ordem de exibição. */
+export async function lerReferenciasDoIncidente(cliente: ClienteAtendimento): Promise<ReferenciasDoIncidente> {
+  const [esperas, codigos, cancelamentos, categorias, servicos, grupos] = await Promise.all([
+    ler(MotivosDeEspera, () => consulta(cliente, 'motivos_espera', 'codigo, rotulo, pausa_sla').eq('ativo', true).order('rotulo', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(Codigos, () => consulta(cliente, 'codigos_resolucao', 'codigo, rotulo, de_sistema').eq('ativo', true).eq('tipo', 'incidente')
+      .order('ordem', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(MotivosDeCancelamento, () => consulta(cliente, 'motivos_cancelamento', 'id, rotulo, uso, exige_texto').eq('ativo', true).eq('tipo', 'incidente')
+      .in('uso', ['agente', 'ambos']).order('ordem', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(z.array(Opcao), () => consulta(cliente, 'categorias_registro', 'id, nome').eq('ativo', true).eq('tipo', 'incidente').eq('sensivel', false)
+      .order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(z.array(Opcao), () => consulta(cliente, 'servicos', 'id, nome').eq('ativo', true).order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+    ler(z.array(Opcao), () => consulta(cliente, 'grupos', 'id, nome').eq('ativo', true).order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
+  ]);
+  return {
+    motivosDeEspera: esperas.map((m) => ({ codigo: m.codigo, rotulo: m.rotulo, pausaSla: m.pausa_sla })),
+    codigosDeResolucao: codigos.filter((c) => !c.de_sistema && !CODIGOS_SO_DO_SISTEMA.has(c.codigo)).map((c) => ({ codigo: c.codigo, rotulo: c.rotulo })),
+    motivosDeCancelamento: cancelamentos.map((m) => ({ id: m.id, rotulo: m.rotulo, exigeTexto: m.exige_texto })),
+    categorias,
+    servicos,
+    grupos,
+  };
+}
+
+const Membros = z.array(z.object({ usuario_id: z.string() }));
+const Pessoas = z.array(z.object({ id: z.string(), nome: z.string(), ativo: z.boolean() }));
+
+/** Membros ativos de um grupo, por nome, para o responsável do diálogo de atribuição. */
+export async function lerMembrosDoGrupo(cliente: ClienteAtendimento, grupoId: number): Promise<{ id: string; nome: string }[]> {
+  const membros = await ler(Membros, () => consulta(cliente, 'membros_grupo', 'usuario_id').eq('grupo_id', grupoId).limit(TETO_DAS_LISTAS));
+  if (membros.length === 0) return [];
+  const pessoas = await ler(Pessoas, () => consulta(cliente, 'perfis', 'id, nome, ativo').in('id', membros.map((m) => m.usuario_id)).limit(TETO_DAS_LISTAS));
+  return pessoas.filter((p) => p.ativo).map((p) => ({ id: p.id, nome: p.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+const GrupoAtivo = z.array(z.object({ id: z.number().int(), nome: z.string(), ativo: z.boolean() }));
+
+/** O grupo da rota `/filas/grupos/[grupo]`: null quando não existe ou está inativo (404). */
+export async function lerGrupo(cliente: ClienteAtendimento, grupoId: number): Promise<Opcao | null> {
+  const linhas = await ler(GrupoAtivo, () => consulta(cliente, 'grupos', 'id, nome, ativo').eq('id', grupoId).limit(1));
+  const g = linhas[0];
+  return g && g.ativo ? { id: g.id, nome: g.nome } : null;
+}

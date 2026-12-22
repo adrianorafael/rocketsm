@@ -24,6 +24,9 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
+  assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+} from './atendimento-falso.mjs';
+import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
@@ -57,6 +60,8 @@ const PESSOAS = {
   'e2e00000-0000-4000-8000-000000000006': { email: 'rita\u0040e2e.invalid', perfil: { nome: 'Rita Alves', nome_exibicao: null }, mfa: true, fator: false, origem: 'manual' },
   // Spec 0021: Renata e Bruno (administradores, fator de 30 dias e de 1 hora), Rafael (agente) e Patrícia (auditora).
   ...pessoasDaAdministracao(),
+  // Spec 0023: Rafaela e Joana (Service Desk N1) e Otávio (Infraestrutura), do console do atendimento.
+  ...pessoasDoAtendimento(),
 };
 export const EMAILS = Object.fromEntries(Object.values(PESSOAS).map((p) => [p.perfil.nome.split(' ')[0].toLowerCase(), JSON.parse(`"${p.email}"`)]));
 
@@ -133,6 +138,8 @@ const ESTADO_INICIAL = () => ({
   fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: p.fatorDesde ?? '2026-12-01T00:00:00Z' }] : []])),
   // Spec 0021: a lista de pessoas da administração e o relógio dos fatores.
   adm: estadoDaAdministracao(),
+  // Spec 0023: os registros do console.
+  atd: estadoDoAtendimento(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
   // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
@@ -413,8 +420,9 @@ export async function subirSupabaseFalso(porta) {
 
   const tabelas = {
     GET: {
+      // Spec 0023: `in.id` são os membros do diálogo de atribuição; sem ele, o nome de quem entrou.
       // Spec 0025 (RF-O22): o fuso da pessoa, nulo no falso (vale o da instalação).
-      perfis: (f, _corpo, sub) => [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)],
+      perfis: (f, _corpo, sub) => (f.in.id ? perfisDoAtendimento(f.in.id) : [f.select === 'fuso' ? { fuso: null } : (PESSOAS[sub]?.perfil ?? PERFIL)]),
       // Portal de entrada de `/` (o padrão primeiro).
       portais: () => [{ slug: 'ti', padrao: true }],
       carrinhos: (f) => (estado.carrinho && f.eq.portal_id === '1' ? [{ id: estado.carrinho }] : []),
@@ -474,6 +482,25 @@ export async function subirSupabaseFalso(porta) {
       },
     },
   };
+
+  // Spec 0023: as RPCs e as tabelas de referência do console. Os nomes que o
+  // portal (spec 0025) também usa não se sobrescrevem: as RPCs de um registro
+  // vão ao console só quando o id é dele, e as tabelas, só para quem é do
+  // console; o resto segue com o falso do portal.
+  const doConsole = rpcsDoAtendimento(() => estado.atd);
+  for (const nome of ['contexto_de_acao', 'adicionar_nota']) {
+    const doPortal = rpcs[nome];
+    const doAtendimento = doConsole[nome];
+    doConsole[nome] = (corpo, ...resto) => (estado.atd.registros.some((r) => r.id === corpo.p_tarefa_id) ? doAtendimento : doPortal)(corpo, ...resto);
+  }
+  Object.assign(rpcs, doConsole);
+  const referenciasDoConsole = tabelasDoAtendimento();
+  for (const nome of ['servicos', 'motivos_cancelamento']) {
+    const doPortal = tabelas.GET[nome];
+    const doAtendimento = referenciasDoConsole[nome];
+    referenciasDoConsole[nome] = (f, corpo, sub) => (sub in pessoasDoAtendimento() ? doAtendimento : doPortal)(f, corpo, sub);
+  }
+  Object.assign(tabelas.GET, referenciasDoConsole);
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -618,6 +645,17 @@ export async function subirSupabaseFalso(porta) {
     /** A chave do plano B: o `verify` em aal2 não renova o horário do `totp`. */
     naoRenovarTotp(ligado) {
       naoRenovarTotp = ligado;
+    },
+    // Spec 0023: o que o e2e do console lê e força.
+    atendimento: {
+      /** A leitura falhando (`ler_fila_do_atendimento`, `fila:<fila>`, `resumo_do_atendimento`, `minhas_aprovacoes`...). */
+      falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
+      /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */
+      falharGravacao: (nome, codigo = 'XX000') => estado.atd.falharGravacoes.set(nome, codigo),
+      mudarPorOutraSessao: (numero) => mudarPorOutraSessao(estado.atd, numero),
+      assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
+      registro: (numero) => registroDoFalso(estado.atd, numero),
+      chamadas: () => [...estado.atd.chamadas],
     },
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
     solicitante: () => estado.solicitante,
