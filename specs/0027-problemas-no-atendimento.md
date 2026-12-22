@@ -380,7 +380,11 @@ README (telas novas e contagem do ensaio), CHANGELOG, `package.json`, `AGENTS.md
 
 ## 13. Evidências
 
-A preencher na implementação.
+Medido em 2026-12-22, no ramo com a base `1e0d78d` (PostgreSQL 16 local e Supabase falso; nada num projeto real):
+
+- `npm run teste:entrega`: lint e tipos limpos, 2320 testes unitários com a cobertura do domínio em 100%, ensaio com 3113 de 3113 (e a bateria, 479 de 479).
+- `PROVAS=` 190 a 209, 270 a 279, 11, 12 e 299: todas pegam o ataque, com os nomes esperados (ajustados ao que o ensaio mediu). A regressão completa não foi rodada neste ramo.
+- e2e: `E2E_SO_PROBLEMAS=1` com 225 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, sem falha. O e2e completo, o da base de conhecimento e o das aprovações não foram rodados.
 
 ## 14. Decisões
 
@@ -447,6 +451,11 @@ Encontrados na implementação:
 8. O link "Registrar problema" da revisão da mudança revertida abre em outra aba.
 9. "Gerar rascunho de erro conhecido" aparece para quem atende quando não há rascunho próprio editável nem artigo publicado.
 10. A entrada "Configuração de mudanças" da moldura é só do gestor de mudanças e do administrador; quem atende chega pelo endereço e lê o aviso do RF-PB23.
+
+11. O gatilho do coordenador chama-se `trg_tarefas_a_decisao_problema`, para rodar antes das guardas de dados (ordem alfabética): quem não pode decidir recebe 42501 sem saber o que falta no problema.
+12. APB03b confere só a mudança oculta: a PTASK de um problema é sempre visível a quem lê o pai pelo grupo (RN-366), então não há PTASK oculta para quem lê a tela; o filtro por linha continua na leitura, sem prova própria.
+13. A lista de serviços da configuração traz os ativos (`servicos` não tem lote de demonstração).
+14. A Prova 197 derruba também a PRB10b; a 204, a MUD24; a 273, a PRB10b.
 
 ## Premissas e pendências propostas
 
