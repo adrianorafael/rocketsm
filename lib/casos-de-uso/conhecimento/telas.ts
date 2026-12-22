@@ -18,11 +18,13 @@ type Contexto = Pick<ContextoExecucao, 'dados' | 'idCorrelacao' | 'agora'>;
 
 export type FiltrosDaTela = Omit<FiltrosDaBase, 'limite' | 'deslocamento'> & { pagina: number };
 
+/** A lista da TELA-126 pela página da URL, 25 por página. */
 export function listarBase(contexto: Contexto, f: FiltrosDaTela): Promise<Resultado<{ total: number; itens: ItemDaBase[] }>> {
   const { pagina, ...filtros } = f;
   return contexto.dados.conhecimento.listarBase({ ...filtros, limite: ARTIGOS_POR_PAGINA, deslocamento: (pagina - 1) * ARTIGOS_POR_PAGINA });
 }
 
+/** O que a pessoa pode escolher no editor (categorias, portais e serviços). */
 export function opcoesDoEditor(contexto: Contexto): Promise<Resultado<OpcoesDoEditor>> {
   return contexto.dados.conhecimento.opcoesDoEditor();
 }

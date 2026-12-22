@@ -313,7 +313,17 @@ Tomadas em 2026-12-22 pelo orquestrador, por delegação do PO: as onze recomend
 
 ## Desvios na implementação
 
-A preencher.
+Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na moldura e sem migração de busca.
+
+1. **Moldura.** A spec 0023 entregou `MolduraDoAtendimento` com itens fixos. Ela passou a embrulhar `MolduraDoConsole`, e os itens saem de `itensDoConsole`; a contagem do grupo foi movida para `app/(atendimento)/_contagem.tsx`.
+2. **Guarda.** O nome no código é `sessaoDoAtendimento` (não muda). A base usa `sessaoDaBase()`, como na RF-CO01.
+3. **404.** O grupo `(atendimento)` não tem `not-found.tsx` (o 404 dele sai em `app/not-found.tsx`); a base tem o próprio, sem `<main>`.
+4. **Número do artigo.** O `numeroCanonico` do atendimento não trata `KB`; a base tem `numeroDeArtigoCanonico`.
+5. **Verificações e provas.** Na fase A, a numeração ACO usa sufixos (26 verificações) e as provas são 230, 239 e 245 a 249. As Provas 231 a 238 e 240 a 244 ficam reservadas para a fase B. A 230 espera hoje ACO20a e ACO24a e precisa esperar também a ACO02 na fase B. As Provas 13 e 77 (antigas) passaram a esperar a ACO01a e a ACO01b.
+6. **Restauração.** O botão "Restaurar versão N" fica na versão aberta (`?aba=versoes&v=N`), não em cada linha da lista.
+7. **Sair com texto não salvo.** `beforeunload` mais a confirmação no clique em link. O botão voltar do navegador dentro da aplicação não pede confirmação.
+8. **Barra de formatação.** Título e listas valem para as linhas inteiras da seleção.
+9. **e2e.** O falso não simula a falha no meio das três chamadas da publicação (CT-CO04 e CT-CO17) nem o duplo clique: a criação única é conferida salvando duas vezes. Falha no meio, limite da prévia e chamadas diretas das ações (CT-CO19) não têm teste de ponta a ponta.
 
 ## Premissas e pendências propostas
 

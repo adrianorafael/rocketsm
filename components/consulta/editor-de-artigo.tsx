@@ -91,8 +91,21 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
   useEffect(() => {
     if (!alterado) return undefined;
     const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Os links da própria aplicação não disparam `beforeunload`: confirma no clique.
+    const aoClicar = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!link || link.getAttribute('target') === '_blank') return;
+      if (!window.confirm('Há texto não salvo. Sair mesmo assim?')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
     window.addEventListener('beforeunload', avisar);
-    return () => window.removeEventListener('beforeunload', avisar);
+    document.addEventListener('click', aoClicar, true);
+    return () => {
+      window.removeEventListener('beforeunload', avisar);
+      document.removeEventListener('click', aoClicar, true);
+    };
   }, [alterado]);
 
   useEffect(() => {
@@ -202,6 +215,20 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
     return r.valor.versao;
   }
 
+  /** Mostra o título do problema digitado (RF-CO09) ou o motivo, junto do campo. */
+  async function conferirProblema() {
+    const numeroDigitado = campos.problemaNumero.trim();
+    if (numeroDigitado === '' || problema?.numero === numeroDigitado.toUpperCase() && problema.titulo) return;
+    const p = await conferirProblemaDoArtigo(null, formData({ registro: numeroDigitado })).catch(() => null);
+    if (!p) return;
+    if (p.ok) {
+      setProblema(p.valor);
+      setErros((e) => ({ ...e, problema: undefined }));
+    } else {
+      setErros((e) => ({ ...e, problema: p.mensagem }));
+    }
+  }
+
   const salvarRascunho = () => comTrava(async () => {
     const g = await gravar();
     if (g) setMensagem('Rascunho salvo.');
@@ -293,7 +320,7 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
             {erro('categoriaId')}
           </label>
           <div className="flex flex-col gap-2">
-            <div className="abas" role="tablist" aria-label="Texto do artigo">
+            <div className="abas" role="tablist" aria-label="Escrita e prévia">
               <button type="button" role="tab" id="aba-escrever" aria-selected={aba === 'escrever'} aria-controls="painel-escrever" className="aba" onClick={() => setAba('escrever')}>Escrever</button>
               <button type="button" role="tab" id="aba-previa" aria-selected={aba === 'previa'} aria-controls="painel-previa" className="aba" onClick={() => void verPrevia()}>Prévia</button>
             </div>
@@ -350,7 +377,7 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
                   <label className="campo">
                     <span className="campo-rotulo">Problema (número)</span>
                     <input className="controle" value={campos.problemaNumero} disabled={travadoPorErroConhecido} maxLength={40}
-                      onChange={(e) => mudar('problemaNumero', e.target.value)} {...ligaErro('problema')} />
+                      onChange={(e) => mudar('problemaNumero', e.target.value)} onBlur={() => void conferirProblema()} {...ligaErro('problema')} />
                     {erro('problema')}
                   </label>
                   {problema && problema.numero === campos.problemaNumero.trim().toUpperCase() && problema.titulo ? (

@@ -10,6 +10,25 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Base de conhecimento para quem atende, fase A da `specs/0029-conhecimento-interno-e-busca-global.md` (emendada pelo G1 em `docs/09-seguranca/revisao-spec-0029.md`), para agente, coordenador, gestor de mudanças, administrador e auditor. A busca global (fase B) ainda não existe.
+
+- **Lista (TELA-126).** `/conhecimento`, com busca, filtros de estado, categoria, público, erro conhecido e revisão pedida na URL, total e 25 por página.
+- **Editor (TELA-127).** `/conhecimento/escrever-artigo` e `/conhecimento/<numero>/editar`: barra de formatação, prévia (30.000 caracteres e 20 por minuto), "Quem pode ver" com ação própria, rascunho criado uma vez só, próxima versão aberta no lugar do publicado, conflito de versão sem perder o texto e confirmação ao sair com texto não salvo.
+- **Artigo (TELA-128).** `/conhecimento/<numero>`, com as abas Artigo, Vínculos e Versões: vincular a um registro pelo número, comparar e restaurar versões (com a confirmação do artigo público), duplicar e arquivar. Imagem de outro site vira link.
+- **Moldura.** O console ganha o item "Conhecimento"; quem não atende vê a moldura sem "Atendimento", "Filas" e a contagem.
+
+### Segurança
+
+- As duas leituras novas (`listar_base_de_conhecimento` e `opcoes_do_editor_de_artigo`) são `security definer` e conferem sessão ativa, MFA, papel, leitura interna por artigo e o lote de demonstração.
+
+### Migrações
+
+- Migração `20270101100000`: aditiva (duas funções novas e grants), sem mudança de dados nem de esquema, sem tempo de bloqueio relevante; o código da 0.23.0 roda sobre ela sem mudança (R10).
+
 ## [0.23.0] - 2026-12-22
 
 ### Adicionado
