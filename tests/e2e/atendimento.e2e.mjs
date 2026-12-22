@@ -240,7 +240,8 @@ async function percorrerFluxos(page, a, atd, v) {
     await page.getByRole('tab', { name: 'Nota privada' }).click();
     conferir(await page.getByLabel('Texto da nota privada').inputValue() === 'Rascunho da nota privada.', `${v}: o texto de cada destino fica na troca`);
     await page.getByLabel('Texto da nota privada').press('Control+Enter');
-    await page.getByText('Rascunho da nota privada.').last().waitFor();
+    // O texto também está no editor até o envio voltar: espera a nota gravada.
+    for (let i = 0; i < 50 && !atd.registro('INC0004512').notas.some((n) => n.corpo === 'Rascunho da nota privada.'); i += 1) await page.waitForTimeout(200);
     conferir(atd.registro('INC0004512').notas.some((n) => n.corpo === 'Rascunho da nota privada.' && n.tipo === 'nota_privada'), `${v}: Ctrl + Enter envia a nota privada`);
     await page.getByRole('tab', { name: 'Resposta ao solicitante' }).click();
     conferir(await page.getByLabel('Texto da resposta').inputValue() === 'Carla, a peça chega amanhã.', `${v}: a resposta continua depois do envio da nota`);

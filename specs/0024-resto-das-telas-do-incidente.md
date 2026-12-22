@@ -543,15 +543,20 @@ A A1 foi aprovada com C16 e C17; a A2, com C10 a C15, a conferir no código. O "
 
 ### 16.5. Implementação da leva A1 (2026-12-22)
 
+Depois da integração com a 0.24.0 do ramo principal (regra de testes nova: a regressão e o e2e inteiros passam a rodar em pontos de controle, pelo orquestrador):
+
 | Verificação | Resultado |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | sem erro |
-| `npx vitest run` | 2064 de 2064 (104 arquivos) |
-| `npm run db:ensaio` | 479 ataques e 2763 verificações, nenhuma falha (49 `AIN`) |
-| Provas novas (170 a 182, 284 a 299) | cada uma faz falhar exatamente as verificações esperadas |
-| Regressão inteira | 155 provas. Em paralelo, a `ATD10a` (tempo da fila, spec 0023) falhou junto nas Provas 50, 55 e 68 por carga da máquina; as três passaram sozinhas |
-| `npm run test:e2e` | 3808 verificações, 2 falhas sob carga (React #419 na busca do portal e `Ctrl + Enter` do console); as duas partes rodadas sozinhas passam (499 e 750, sem falha) |
+| `npx vitest run` | 2094 de 2094 (106 arquivos) |
+| `npm run db:ensaio` | 479 ataques e 2816 verificações, nenhuma falha (51 `AIN`) |
+| Provas novas (170 a 182, 284 a 299) | cada uma faz falhar exatamente as verificações esperadas; a 297 faz falhar `AIN01g` e `AIN01h` |
+| Regressão inteira (antes da integração) | 155 provas; a `ATD10a` (tempo da fila, spec 0023) falhou junto nas Provas 50, 55 e 68 com a máquina carregada, e as três passaram sozinhas |
+| `E2E_SO_ATENDIMENTO=1` (a área desta leva; não há `E2E_SO_INCIDENTE`) | 499 verificações, nenhuma falha na última rodada |
+| e2e inteiro (antes da integração, com portas temporárias) | 3808 verificações, 2 falhas: React #419 na busca do portal e `Ctrl + Enter` do console |
 | `npm run scan` | segredos, SQL e linguagem limpos; o de documentação pede decisões (versão parada por pedido) |
+
+Testes da 0023 que falham de modo intermitente com a máquina carregada: `ATD10a` e `ATD10b` (tempo); o 404 do registro invisível contra o inexistente, em que o conteúdo é o mesmo e muda o bloco do RSC em que chega a contagem lateral (PEND-500 proposta: juntar os blocos antes de comparar, como a 0029 fez no dela). O `Ctrl + Enter` falhava porque o teste esperava o texto que ainda estava no editor; passa a esperar a nota gravada.
 
 Divergências na construção: os três desvios das fixtures de `qa/banco/registros.sql` (categoria passada em `registrar_incidente`, mudança causadora levada a `em_implementacao` pela fixture e a guarda de prioridade no `insert` só para quem atende). Ficam para a leva A2 o anexo, a nota rica e a tela da tarefa.
 
