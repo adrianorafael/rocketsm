@@ -832,6 +832,8 @@ e2e: falso novo `tests/e2e/incidente-registro-falso.mjs` (ou ampliação do de a
 
 Premissas que valem sem resposta: P-580 a P-587.
 
+**Decididas em 2026-12-22 pelo orquestrador, por delegação do Product Owner:** D-B1 a D-B12 conforme a recomendação de cada linha (B em duas entregas, B1 e B2; nenhum P1 antigo remarcado). O PO pode rever qualquer uma antes do release (registro na PEND-580).
+
 ### 17.8. Premissas e pendências propostas
 
 | Id | Premissa |
