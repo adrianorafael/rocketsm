@@ -35,15 +35,18 @@ export default async function Tarefa({ params }: Props) {
 
   const [acao, referencias, pagina] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
-    sessao.dados.atendimento.lerReferenciasDoIncidente(),
+    sessao.dados.atendimento.lerReferenciasDoIncidente('tarefa_incidente'),
     lerLinhaDoTempo(contexto, t.id, 'tudo', null, true),
   ]);
-  // Sem motivo de cancelamento para tarefa, cancelar não se oferece (PEND-512); reabrir fica para o coordenador em outra leva.
-  const destinos = (acao ? destinosDoMover(acao, contexto.agora()) : []).filter((d) => d.para !== 'cancelada' && !(t.terminal && !d.habilitado));
+  // Cancelar fica em "Mais ações", como no incidente; reabrir fica para o coordenador em outra leva.
+  const possiveis = acao && t.pode_atender ? destinosDoMover(acao, contexto.agora()) : [];
+  const destinos = possiveis.filter((d) => d.para !== 'cancelada' && !(t.terminal && !d.habilitado));
+  // Sem motivo ativo configurado, o cancelamento não se oferece (RN-118).
+  const podeCancelar = referencias.motivosDeCancelamento.length > 0 && possiveis.some((d) => d.para === 'cancelada' && d.habilitado);
   const dados: DadosDasAcoes = {
     tarefaDeIncidente: true,
     id: t.id, numero: t.numero, versao: t.versao, estado: t.estado, terminal: t.terminal, grupoId: t.grupo_id, categoriaId: null,
-    filhasAbertas: [], destinos: t.pode_atender ? destinos : [], principal: t.pode_assumir ? 'assumir' : null, podeCancelar: false,
+    filhasAbertas: [], destinos, principal: t.pode_assumir ? 'assumir' : null, podeCancelar, termo: 'tarefa',
     aceitaTarefa: false, referencias, fila: rota('filas.do-meu-grupo'), aqui: rota('tarefa', { numero: t.numero }),
   };
 

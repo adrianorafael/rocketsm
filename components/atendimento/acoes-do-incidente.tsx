@@ -45,7 +45,7 @@ export type DadosDasAcoes = {
   destinos: DestinoDoMover[];
   principal: 'assumir' | 'resolver' | null;
   /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
-  termo?: 'incidente' | 'item';
+  termo?: 'incidente' | 'item' | 'tarefa';
   podeCancelar: boolean;
   aceitaTarefa: boolean;
   referencias: ReferenciasDoIncidente;
@@ -235,7 +235,7 @@ export function AcoesDoCabecalho() {
                 <button type="button" role="menuitem" onClick={() => { fechar(); abrir('duplicado'); }}>Marcar como duplicado</button>
               ) : null}
               {dados.podeCancelar ? (
-                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>Cancelar incidente</button>
+                <button type="button" role="menuitem" onClick={() => { fechar(); abrir('cancelar'); }}>{`Cancelar ${dados.termo ?? 'incidente'}`}</button>
               ) : null}
             </>
           )}
@@ -345,7 +345,7 @@ function DialogoDeEspera({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           </div>
         ) : null}
         {motivo ? (
-          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto o ${dados.termo ?? 'incidente'} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
+          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto ${dados.termo === 'tarefa' ? 'a tarefa' : `o ${dados.termo ?? 'incidente'}`} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
         ) : null}
         {dados.tarefaDeIncidente ? null : (
           <div className="campo">
@@ -465,7 +465,9 @@ function DialogoDeCancelar({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
         onSubmit={(e) => submeter(e, cancelarNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
       >
         {erro ? <Faixa tom="critico" viva={false}>{`${erro} Nada foi alterado.`}</Faixa> : null}
-        <Faixa tom="informacao" viva={false}>O solicitante recebe o motivo, e o relógio do SLA para.</Faixa>
+        <Faixa tom="informacao" viva={false}>
+          {dados.termo === 'tarefa' ? 'O motivo fica registrado na tarefa.' : 'O solicitante recebe o motivo, e o relógio do SLA para.'}
+        </Faixa>
         <div className="campo">
           <label className="campo-rotulo" htmlFor={`${id}-motivo`}>Motivo do cancelamento</label>
           <select
@@ -483,7 +485,7 @@ function DialogoDeCancelar({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
           <p className="ajuda" id={`${id}-obs-ajuda`}>Até 1.000 caracteres.</p>
           <ErroDoCampo id={`${id}-obs-erro`} texto={campos.observacao} />
         </div>
-        <Rodape pendente={pendente} rotulo="Cancelar incidente" aoFechar={aoFechar} critico />
+        <Rodape pendente={pendente} rotulo={`Cancelar ${dados.termo ?? 'incidente'}`} aoFechar={aoFechar} critico />
       </form>
     </Dialogo>
   );

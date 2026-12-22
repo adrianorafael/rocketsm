@@ -955,6 +955,17 @@ select teste.ok('AIN15e agente de outro grupo não lê a ITASK, e a linha do tem
   and public.ler_linha_do_tempo(current_setting('ain.n')::bigint, 'tudo', true, null, 30) is null
   and (select count(*) from public.notas_privadas where tarefa_id = current_setting('ain.it')::bigint) = 0);
 reset role;
+select pg_temp.ain_como(1);
+set role authenticated;
+select set_config('ain.r', teste.ain(format(
+  'perform public.cancelar_registro(%s, %s, %s, null)', current_setting('ain.it'),
+  (select versao from public.tarefas where id = current_setting('ain.it')::bigint),
+  (select id from public.motivos_cancelamento where tipo = 'tarefa_incidente' and rotulo = 'Não é mais necessária'))), false);
+select teste.ok('AIN15f a ITASK se cancela com motivo próprio (PEND-512)',
+  current_setting('ain.r') = 'aceito'
+  and (select estado from public.tarefas where id = current_setting('ain.it')::bigint) = 'cancelada',
+  current_setting('ain.r'));
+reset role;
 select set_config('request.jwt.claims', '', false);
 
 -- ---------------------------------------------------------------------

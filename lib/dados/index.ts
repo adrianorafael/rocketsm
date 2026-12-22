@@ -394,7 +394,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       desfazerVinculo: (vinculoId: number, idCorrelacao: string) => atendimento.desfazerVinculo(cliente, vinculoId, idCorrelacao),
       lerReaberturas: (tarefaId: number) => atendimento.lerReaberturas(cliente, tarefaId),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
-      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
+      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao' | 'tarefa_incidente') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
       // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.
       lerRitm: (numero: string) => atendimento.lerRitm(cliente, numero),
       lerPreviaDoCancelamento: (numero: string) => atendimento.lerPreviaDoCancelamento(cliente, numero),

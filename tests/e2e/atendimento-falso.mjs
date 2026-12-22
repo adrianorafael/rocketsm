@@ -652,7 +652,7 @@ export function tabelasDoAtendimento() {
       { codigo: 'contorno', rotulo: 'Solução de contorno', de_sistema: false },
       { codigo: 'duplicado', rotulo: 'Duplicado', de_sistema: true },
     ],
-    motivos_cancelamento: () => [
+    motivos_cancelamento: (f) => f.eq.tipo === 'tarefa_incidente' ? [{ id: 11, rotulo: 'Não é mais necessária', uso: 'agente', exige_texto: false }] : [
       { id: 1, rotulo: 'Aberto por engano', uso: 'agente', exige_texto: false },
       { id: 2, rotulo: 'Outro motivo', uso: 'ambos', exige_texto: true },
     ],

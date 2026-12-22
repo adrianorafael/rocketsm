@@ -485,10 +485,11 @@ const CODIGOS_SO_DO_SISTEMA = new Set(['duplicado', 'resolvido_pela_origem']);
 /**
  * As listas dos diálogos e da edição do incidente, só as ativas e na ordem de
  * exibição. `tipo` escolhe os motivos de cancelamento (o RITM da spec 0028
- * usa os de `item_requisicao`).
+ * usa os de `item_requisicao`; a ITASK,
+ * os de `tarefa_incidente`).
  */
 export async function lerReferenciasDoIncidente(
-  cliente: ClienteAtendimento, tipo: 'incidente' | 'item_requisicao' = 'incidente',
+  cliente: ClienteAtendimento, tipo: 'incidente' | 'item_requisicao' | 'tarefa_incidente' = 'incidente',
 ): Promise<ReferenciasDoIncidente> {
   const [esperas, codigos, cancelamentos, categorias, servicos, grupos] = await Promise.all([
     ler(MotivosDeEspera, () => consulta(cliente, 'motivos_espera', 'codigo, rotulo, pausa_sla').eq('ativo', true).order('rotulo', { ascending: true }).limit(TETO_DAS_LISTAS)),

@@ -575,6 +575,18 @@ async function percorrerTarefa(navegador, supabase, variante, a) {
     conferir(atd.registro('ITASK0000733').estado === 'concluida', `${v}: tarefa concluída`);
     conferir(atd.registro('ITASK0000733').notas.some((n) => n.corpo === 'Fusor trocado e testado.' && n.tipo === 'nota_privada'), `${v}: o que foi feito vira nota privada`);
   });
+  await fluxo(a, `${v}: cancelar a tarefa`, async () => {
+    supabase.reiniciar();
+    await page.goto(`${APP}/tarefas/ITASK0000733`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('menuitem', { name: 'Cancelar tarefa' }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByLabel('Motivo do cancelamento').selectOption({ label: 'Não é mais necessária' });
+    await inspecionarDialogo(a, page, 'atd-109-cancelar', v);
+    await dialogo.getByRole('button', { name: 'Cancelar tarefa' }).click();
+    await dialogo.waitFor({ state: 'detached', timeout: 10000 });
+    conferir(supabase.atendimento.registro('ITASK0000733').estado === 'cancelada', `${v}: tarefa cancelada`);
+  });
   conferir(erros.length === 0, `${v}: nenhum erro na tarefa (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();
 }
