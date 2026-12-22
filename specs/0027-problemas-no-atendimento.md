@@ -387,7 +387,7 @@ Medido em 2026-12-22, no ramo com a base `1e0d78d` (PostgreSQL 16 local e Supaba
 - e2e: `E2E_SO_PROBLEMAS=1` com 265 verificações, `E2E_SO_ATENDIMENTO=1` com 726 e `E2E_SO_MUDANCAS=1` com 453, `E2E_SO_CONHECIMENTO=1` com 524 e `E2E_SO_APROVACOES=1` com 236, sem falha. O e2e completo não foi rodado.
 - Cobertura do e2e, completada depois do merge: CT-PB05 (INC restrito na TELA-116 e texto mantido no erro), CT-PB06 (item ausente com problema ligado), CT-PB07 (ocultos e conflito de versão), CT-PB08 (fechar e cancelar), CT-PB09 (as duas recusas do falso), CT-PB10 (administrador sem atendimento) e CT-PB11 (conflito e remover). Fica sem e2e a criação de um modelo novo (CT-PB11 edita um existente). O CT-PB14 unitário está em `tests/unit/problemas.test.ts` e nas ações.
 - `PROVAS=` 1, 2, 5, 10, 13, 69, 73, 76, 77, 119, 124, 170, 171, 174, 181, 194, 232 e 297, e depois 3, 4, 6, 7, 8 e 9: todas com os nomes esperados. Ao todo, 56 provas distintas das 271.
-- Depois do merge da main em `3e78a7f` (0.30.1): `npm run teste:entrega` com 2354 unitários e o ensaio com 3168 de 3168; e2e de problemas com 295 verificações e de atendimento com 773, 0 falhas. Nenhuma migração da main recria função recopiada aqui.
+- Depois do merge da main em `3e78a7f` (0.30.1): `npm run teste:entrega` com 2354 unitários e o ensaio com 3168 de 3168; e2e de problemas com 295 verificações e de atendimento com 773, 0 falhas. Nenhuma migração da main recria função recopiada aqui. Regressão com `PROVAS_DESDE=1e0d78d`, que escolheu todas: 286 de 286 provas passaram em 12786 s, 2 em paralelo.
 
 ## 14. Decisões
 
