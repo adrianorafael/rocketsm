@@ -420,6 +420,27 @@ Entrega A, implementada em 2026-12-22:
 7. **Sensível por delegação fora da central (PEND-549, fechada).** A migração `20261231100160` copia `public.minhas_aprovacoes` e `public.decidir_aprovacao_pelo_chat` com a mesma regra de `decidir_aprovacao`: a pessoa delegada não lista nem decide APR de registro sensível; o titular continua listando e decidindo, também pelo chat. O papel de integração não chama `minhas_aprovacoes` (só `authenticated` a executa) e o chat decide pelo id, então não precisa ler nada a mais. ARA02i a ARA02m, Prova 227.
 8. **PEND-553.** `contar_minhas_aprovacoes` roda em toda página do portal e avalia cada APR já decidida pela pessoa: o custo cresce com o histórico.
 
+Entrega B, implementada em 2026-12-22 (além da emenda abaixo):
+
+1. **Concluir item.** O botão só aparece sem nenhuma SCTASK aberta: a spec 0004 recusa a conclusão com qualquer filha aberta, obrigatória ou não (RF-RA16 dizia "obrigatória").
+2. **Não concluído.** O motivo (mínimo de 10 caracteres) vai como resposta ao solicitante (nota pública), na mesma transação.
+3. **Sem link na aba Aprovações.** O número da APR é texto: `/aprovacoes/[numero]` dá 404 a quem não aprova.
+4. **Carregando.** A TELA-105 não tem esqueleto de página (nada acima de quem responde 404); só a linha do tempo usa `Suspense`.
+5. **Falso do e2e.** As funções do RITM entram em `tests/e2e/atendimento-falso.mjs` e não num falso próprio; o fluxo roda com `E2E_SO_ATENDIMENTO=1`. Ações por sinal são provadas no unitário e no ensaio.
+6. **CT-RA10.** O e2e prova a moldura do console e o link do indicador; o membro do CAB sem papel (critério 4) continua provado pelo ensaio (ARA05).
+
+7. **Achados da revisão da 0.24.0, incluídos nesta entrega.** R0231-06 (PEND-444): ARA17 a ARA19, Provas 311 a 313. R0231-07 (PEND-445): `20261231100360` (o cancelamento do item trava o pedido antes), `20261231100370` (o chat na ordem da decisão), `40P01` traduzido nos cancelamentos do portal, ARA20 e ARA21, Provas 314 e 315; a Prova 227 passa a remover também a 370. Ficam `cancelar_registro` e `mudar_estado_registro` de um RITM, que travam o item antes do pedido (nenhuma tela os usa num item aguardando aprovação).
+
+Verificação da entrega B: ver o CHANGELOG e o relatório da entrega.
+
+## Emenda da entrega B (antes do código)
+
+1. **PEND-555 (decisão do PO, alta).** O repasse de uma aprovação de registro sensível na desativação de quem aprova pula a delegação, como a RN-030: vale o substituto de `privado.substituto_aprovacao`, o gestor de mudanças ou o aviso de falta de substituto. Migração `20261231100350`, que copia `privado.repassar_aprovacoes` da cópia vigente (20261217100500) com a mesma assinatura e as mesmas chaves. Prova 228 (remove só essa migração); a Prova 25, que remove a 20261217100500, passa a remover também a 350.
+2. **Numeração das provas.** A E5 deixa seis sabotagens para cinco números. A troca de `pode_atender_tarefa` por `pode_ver_tarefa` no cancelamento e na prévia, que era a antiga 218, vira a Prova 310 (os números 220 a 222 e 229 são da entrega C; a faixa 230 a 249 é da spec 0029).
+3. **Numeração das verificações.** ARA06a e ARA06b já são da entrega A. A entrega B usa ARA07 (leitura do RITM), ARA08 a ARA10 (cancelamento) e ARA11 (repasse).
+4. **Corte da leitura do RITM.** Além do papel de atendimento e de `pode_ver_tarefa`, a função exige `privado.pode_ler_interno` (como o console da 0023): quem só é solicitante, beneficiário ou aprovador do RITM, mesmo com papel de atendimento, recebe `null` e usa o portal.
+5. **Cabeçalho do RITM.** Os relógios, a prioridade, o grupo e o responsável vêm de `ler_registro_do_atendimento` (0023); `ler_ritm_do_atendimento` traz o que é do item (perguntas, beneficiário, REQ, irmãos, tarefas, aprovações, o que pode e a versão).
+
 ## Premissas e pendências propostas
 
 - **PEND-554 (proposta, anterior a esta spec).** No e2e completo, a busca do portal com falha simulada (`/portais/ti/buscar?termo=vpn`, spec 0025) às vezes acusa o erro 419 do React no console do navegador. Aparece também na base `3aa7b7e`, sem as mudanças desta spec. Investigar na spec 0025; não corrigido aqui.

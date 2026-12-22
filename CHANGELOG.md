@@ -10,6 +10,28 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de requisição no console.
+
+- **Detalhe do RITM (TELA-105).** `/requisicoes/RITMnnnnnnn` deixa de ser "em construção": abas Detalhes (beneficiário, solicitante, respostas do formulário, andamento das tarefas e os outros itens que a pessoa vê), Tarefas, Aprovações, Atividade e SLA, com Assumir, Concluir item, Não concluído, Colocar em espera, Retomar, Atribuir e Cancelar pedido, só quando o servidor permite. Quem não atende o item recebe 404.
+- **Cancelar o pedido (TELA-130).** O agente cancela, de uma vez, os itens do pedido que atende, com motivo e resposta ao solicitante (nota pública em cada item). Os itens de outros grupos continuam e recebem o registro do pedido de cancelamento. Se os itens mudaram com o diálogo aberto, nada muda e a lista recarrega.
+- **Central de aprovações no console.** Quem atende vê `/aprovacoes` na moldura do console, e o indicador "Aprovações pendentes" do atendimento leva a ela.
+
+### Segurança
+
+- Cancelar um item (ou o pedido) ao mesmo tempo em que a aprovação é decidida deixa de fazer deadlock: o cancelamento do item trava o pedido antes do item, e a decisão pelo chat, o pedido e o registro antes da aprovação (R0231-07, `20261231100360` e `20261231100370`). Se o cruzamento ainda ocorrer, o portal pede para tentar de novo em vez do erro genérico.
+- A conta desativada, o alcance do cursor e da aba "Decididas" e o envolvimento na lista de pendentes passam a ser conferidos pelo ensaio (R0231-06); o comportamento não muda.
+- Na desativação de quem aprova, a aprovação de um registro sensível deixa de ser repassada à pessoa delegada: vale o substituto, o gestor de mudanças ou o aviso de falta de substituto (PEND-555, `20261231100350`).
+
+### Migrações
+
+- `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
+- `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
+- `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
+
 ## [0.26.2] - 2026-12-22
 
 Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.

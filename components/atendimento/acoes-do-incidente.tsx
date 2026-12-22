@@ -42,6 +42,8 @@ export type DadosDasAcoes = {
   filhasAbertas: { numero: string; href: string }[];
   destinos: DestinoDoMover[];
   principal: 'assumir' | 'resolver' | null;
+  /** Como o registro se chama nas frases (o RITM da spec 0028 é "item"). */
+  termo?: 'incidente' | 'item';
   podeCancelar: boolean;
   aceitaTarefa: boolean;
   referencias: ReferenciasDoIncidente;
@@ -121,7 +123,7 @@ export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes;
 }
 
 /** Envia, avisa e relê; devolve o estado para o diálogo decidir o resto. */
-function useEnvio() {
+export function useEnvio() {
   const router = useRouter();
   const { avisar, dados } = useAcoesDoIncidente();
   const [pendente, iniciar] = useTransition();
@@ -339,7 +341,7 @@ function DialogoDeEspera({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           </div>
         ) : null}
         {motivo ? (
-          <Faixa tom="informacao" viva={false}>{pausa ? 'O relógio do SLA para enquanto o incidente estiver em espera.' : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
+          <Faixa tom="informacao" viva={false}>{pausa ? `O relógio do SLA para enquanto o ${dados.termo ?? 'incidente'} estiver em espera.` : 'O relógio do SLA continua correndo durante a espera.'}</Faixa>
         ) : null}
         <div className="campo">
           <label className="campo-rotulo" htmlFor={`${id}-pergunta`}>Pergunta ao solicitante (opcional)</label>

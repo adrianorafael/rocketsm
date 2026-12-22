@@ -97,7 +97,7 @@ function Indicador({ rotulo, valor, href }: { rotulo: string; valor: string; hre
 async function AprovacoesPendentes() {
   const { sessao } = await sessaoDoAtendimento();
   const r = await sessao.dados.catalogo.minhasAprovacoes().catch(() => null);
-  return <Indicador rotulo="Aprovações pendentes" valor={r && r.ok ? contagem(r.valor.length) : 'Não disponível'} />;
+  return <Indicador rotulo="Aprovações pendentes" valor={r && r.ok ? contagem(r.valor.length) : 'Não disponível'} href={rota('aprovacoes')} />;
 }
 
 export default async function VisaoGeral() {

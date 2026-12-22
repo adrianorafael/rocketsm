@@ -54,3 +54,9 @@ export const registroDoAtendimento = cache(async (numero: string) => {
   const { contexto } = await sessaoDoAtendimento();
   return lerRegistroDoAtendimento(contexto, numero);
 });
+
+/** A parte do RITM (spec 0028), uma leitura por requisição. Null quando a pessoa não o atende (404). */
+export const ritmDoAtendimento = cache(async (numero: string) => {
+  const { sessao } = await sessaoDoAtendimento();
+  return sessao.dados.atendimento.lerRitm(numero);
+});

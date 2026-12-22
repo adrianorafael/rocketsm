@@ -118,7 +118,8 @@
 # - 25 (R0017-04): sem 20261217100500 e sem 20261217101300 (que recria
 #   definir_papeis_usuario), o aviso de segurança da conta e a aprovação
 #   repassada saem como conta.aviso e contam: falham as LIM15 e as LIM17
-#   (nenhum e-mail sai como conta.seguranca);
+#   (nenhum e-mail sai como conta.seguranca); a 20261231100350 recria a
+#   repassar_aprovacoes (PEND-555) e sai junto, e falham ARA11a e ARA11d;
 # - 26 (R0017-08): sem 20261217101100, o número não canônico não casa e
 #   falha só a LIM16a;
 # - 27 (R0017-05, R0017-13): sem 20261217101000, a retida gravada depois do
@@ -1178,7 +1179,8 @@ AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_
 # e a de privado.perfil_para_gravar (a 90).
 TETO_SEM_CHAVE="20261224100100_trava_teto_sem_a_chave.sql"
 PERFIL_SEM_CHAVE="20261224100000_trava_perfil_sem_a_chave.sql"
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS"; }
+REPASSE_SENSIVEL="20261231100350_repasse_pula_delegacao_no_registro_sensivel.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS" "$REPASSE_SENSIVEL"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -1498,6 +1500,8 @@ SQL
 # todas (Provas 74 e 75); uma invoker de privado de fora da lista concedida
 # à sessão (Prova 76); e privado.usuario_ativo sem a conta ativa (Prova 77,
 # a sabotagem S6, PEND-331), pela linha da cópia vigente em 20261211100200.
+# Desde a spec 0028 (entrega B), a Prova 77 espera também a ARA17 (a conta
+# desativada nas funções da central e do RITM).
 prova74() {
   cat >"$1/29991231235959_sabotagem_chama_aviso_antigo_begin_atomic.sql" <<'SQL'
 create or replace function privado.sabotagem_chama_aviso_antigo(p_afetado uuid) returns integer
@@ -1847,7 +1851,7 @@ provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "ARA11a ARA11d AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
@@ -1899,7 +1903,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2275,17 +2279,80 @@ prova226() {
   trocar_linha "$1/$LEITURAS_APROVACAO" '^    and (not privado\.perfil_demo_isolado() or privado\.tarefa_do_lote(t\.id));$' '    ;' \
     'privado.tarefa_do_lote' 'privado.papel_na_aprovacao'
 }
-prova227() { remover "$1" "$FORA_DA_CENTRAL"; }
+CHAT_EM_ORDEM="20261231100370_chat_trava_o_pedido_antes_da_aprovacao.sql"
+# A 100370 recopia a decisão pelo chat: sai junto, senão a prova passa sem a regra.
+prova227() { remover "$1" "$FORA_DA_CENTRAL" "$CHAT_EM_ORDEM"; }
 provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
 provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
-provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA16a" prova212
+provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA11d ARA16a" prova212
 provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h" prova213
 provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a" prova214
 provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova223
 provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA03f" prova224
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
-provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226
-provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k" prova227
+provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a ARA18b" prova226
+provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k ARA21" prova227
+prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
+provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
+# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 310.
+LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
+CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
+prova215() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     or not (privado\.pode_ver_tarefa(v\.id) and privado\.pode_ler_interno(v\.id))$' '' \
+    'privado.pode_ler_interno' 'privado.eh_atendente()'
+}
+prova216() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if not privado\.mfa_satisfeito() then -- cancelamento$' '  if false then' \
+    'mfa_satisfeito' 'if false then'
+}
+prova217() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" "^  if v_atuais = '\[\]'::jsonb then\$" '  if false then' \
+    "if v_atuais = '[]'" 'if false then'
+}
+prova218() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^           and privado\.pode_ver_tarefa(i\.id) -- irmaos$' '' \
+    '-- irmaos' 'i.id <> v.id'
+}
+prova219() {
+  trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if v_pedidos is distinct from v_atuais then$' '  if false then' \
+    'v_pedidos is distinct' 'if false then'
+}
+prova310() {
+  trocar_linha "$1/$LEITURA_DO_RITM" '^     and privado\.pode_atender_tarefa(t\.id) -- cancelaveis$' \
+    '     and privado.pode_ver_tarefa(t.id)' '-- cancelaveis' 'privado.pode_ver_tarefa(t.id)'
+}
+provar_sem 215 "sem a guarda de quem lê o RITM no console" "ARA07d ARA07e" prova215
+provar_sem 216 "sem o segundo fator no cancelamento pelo agente" "ARA08a ARA08b" prova216
+provar_sem 217 "sem a recusa do conjunto recalculado vazio" "ARA08f" prova217
+provar_sem 218 "sem o filtro dos itens irmãos visíveis" "ARA07b ARA07c" prova218
+provar_sem 219 "sem a comparação do conjunto informado" "ARA08d ARA09a ARA09b" prova219
+provar_sem 310 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova310
+# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 311 a 315.
+ORDEM_DO_ITEM="20261231100360_cancelamento_do_item_trava_o_pedido_antes.sql"
+prova311() {
+  local f
+  for f in "$LEITURAS_APROVACAO" 20261231100150_ordena_travas_da_decisao.sql \
+    "$FORA_DA_CENTRAL" "$LEITURA_DO_RITM" "$CANCELAMENTO_DO_AGENTE"; do
+    trocar_linha "$1/$f" ' or not privado\.usuario_ativo()' '' 'not privado.usuario_ativo()' "'não autenticado'" || return 1
+  done
+}
+prova312() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     where a\.numero = p_cursor and privado\.papel_na_aprovacao(a\.id, v_uid) is not null;$' \
+    '     where a.numero = p_cursor;' 'papel_na_aprovacao(a.id, v_uid) is not null' 'where a.numero = p_cursor;' &&
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     and privado\.papel_na_aprovacao(a\.id, p_uid) is not null;$' \
+    '     and true;' 'papel_na_aprovacao(a.id, p_uid) is not null' '     and true;'
+}
+prova313() {
+  trocar_linha "$1/$FORA_DA_CENTRAL" '^       and not privado\.envolvido_no_registro(a\.tarefa_id, v_uid)$' '' \
+    'not privado.envolvido_no_registro(a.tarefa_id, v_uid)' 'public.minhas_aprovacoes'
+}
+prova314() { remover "$1" "$ORDEM_DO_ITEM"; }
+prova315() { remover "$1" "$CHAT_EM_ORDEM"; }
+provar_sem 311 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova311
+provar_sem 312 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova312
+provar_sem 313 "sem o envolvido em minhas_aprovacoes" "ARA19" prova313
+provar_sem 314 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova314
+provar_sem 315 "com o chat travando a aprovação antes do registro" "ARA21" prova315
 # Spec 0029, fase A: as linhas de forma fixa das leituras da base.
 LEITURAS_DA_BASE="20270101100000_cria_leituras_da_base_de_conhecimento.sql"
 # Troca (ou apaga, com nova vazia) cada linha igual a LINHA inteira e exige

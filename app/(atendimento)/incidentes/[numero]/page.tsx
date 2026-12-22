@@ -11,6 +11,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
 import {
   AcoesDoCabecalho, BotaoAtribuir, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, ProvedorDoIncidente, type DadosDasAcoes,
 } from '@/components/atendimento/acoes-do-incidente';
@@ -25,7 +26,6 @@ import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
 import type { FiltroDaAtividade, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { destinosDoMover } from '@/lib/dominio/atendimento/mover';
-import { textoDoRelogio } from '@/lib/dominio/atendimento/relogio';
 import { podeOferecerDesfazer, rotuloDoVinculo } from '@/lib/dominio/atendimento/vinculos';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
 import { dataEHora } from '@/lib/dominio/portal/apresentacao';
@@ -88,33 +88,6 @@ async function AbaDaAtividade({ contexto, t, filtro, base }: { contexto: Context
       key={filtro} tarefaId={t.id} numero={t.numero} filtro={filtro} itensIniciais={pagina.valor.itens} cursorInicial={pagina.valor.cursor}
       vazio="As notas e as mudanças do incidente aparecem aqui, da mais nova para a mais antiga."
     />
-  );
-}
-
-function AbaDoSla({ tela, agora }: { tela: RegistroDaTela; agora: Date }) {
-  const rs = tela.registro.relogios;
-  if (rs.length === 0) return <EstadoVazio icone="clock" titulo="Nenhum SLA aplicado" texto="Os prazos de resposta e de resolução aparecem aqui quando uma definição de SLA vale para o incidente." />;
-  return (
-    <ul className="flex flex-col gap-4">
-      {rs.map((r) => {
-        const cal = r.calendario_id === null ? null : (tela.calendarios.get(r.calendario_id) ?? null);
-        const texto = textoDoRelogio(r, cal, agora, r.estado === 'pausado' ? tela.registro.motivo_espera : null);
-        const criterios = [`tipo ${r.definicao_tipo}`, r.definicao_prioridade ? `prioridade ${r.definicao_prioridade}` : null, r.definicao_item ? 'item do catálogo' : null].filter(Boolean).join(', ');
-        return (
-          <li key={r.id} className="atd-bloco">
-            <h3 className="t-titulo-4">{r.metrica === 'resposta' ? 'Resposta' : 'Resolução'}: {r.definicao_nome}</h3>
-            <span className={`etiqueta tom-${texto.tom}`}><Icone nome={texto.icone} tamanho={16} />{texto.texto}</span>
-            <dl className="definicoes">
-              <div><dt>Início</dt><dd>{data(r.iniciado_em)}</dd></div>
-              <div><dt>Vencimento</dt><dd>{data(r.prazo_em)}</dd></div>
-              <div><dt>Consumido</dt><dd>{`${r.consumido_minutos} de ${r.meta_minutos} min da meta`}</dd></div>
-              <div><dt>Pausas</dt><dd>{r.pausado_desde ? `Pausado desde ${data(r.pausado_desde)}` : `${r.minutos_pausados} min pausados`}</dd></div>
-              <div className="largo"><dt>Por que esta definição</dt><dd>{`Casou pelos critérios: ${criterios}.`}</dd></div>
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -270,7 +243,7 @@ export default async function Incidente({ params, searchParams }: Props) {
           ) : (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
               <h2 id="titulo-aba" className="t-titulo-4">SLA</h2>
-              <AbaDoSla tela={lido} agora={agora} />
+              <AbaDoSla tela={lido} agora={agora} termo="incidente" />
             </section>
           )}
         </div>
