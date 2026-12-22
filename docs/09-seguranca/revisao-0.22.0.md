@@ -11,11 +11,11 @@ Os ids desta revisão são R0220-nn. Nada rodou contra Supabase ou Vercel reais;
 
 ## 1. Veredito
 
-**0.21.4: segue ao portão de release.** Sem achado. A cópia de `privado.executar_retencao` difere da anterior só nas linhas declaradas, `privado.anonimizar_titular` não foi recriada, e a resposta nova (`titulares_com_falha`) é uma lista, que `itensDe` não soma.
+**0.21.4: segue ao portão de release.** Sem achado. A cópia de `privado.executar_retencao` difere da anterior só nas linhas declaradas, `privado.anonimizar_titular` não foi recriada, e a resposta nova (`titulares_com_falha`) é uma lista. O código da 0.21.3 a tolera (R10): não há esquema estrito na resposta, `itensDe` só soma números e `somarContagens` troca o que não é número pelo valor da última chamada. Nenhuma migração existente foi editada. R0213-01 e R0213-02 estão fechados (TAD23s a TAD23u e Provas 101 a 103, executadas; o cenário de três conexões não foi refeito por fora).
 
 **0.22.0: não segue ao portão de release até corrigir o R0220-01.** O defeito é uma regressão introduzida por esta versão, justamente na correção que o G1 exigiu (C5), e o conserto é de uma linha em `lib/dominio/conhecimento/markdown.ts`, com os casos de teste. Com ele corrigido e reconferido, a 0.22.0 pode seguir; os demais achados não bloqueiam.
 
-A autorização das funções novas resistiu: as três `security definer` de registro devolvem `null` ou recusam sem dizer se o registro existe, o andamento sai por texto fixo, o nome só sai de quem atende o registro, o grupo do relato respeita nível, finalidade, estado e lote, e o limite de relatos é atômico.
+A autorização das funções novas resistiu: as três `security definer` que leem ou gravam registro (relato, leitura do INC e prévia) devolvem `null` ou recusam sem dizer se o registro existe, o andamento sai por texto fixo, o nome só sai de quem atende o registro, o grupo do relato respeita nível, finalidade, estado e lote, e o limite de relatos é atômico.
 
 | Severidade | Quantidade | Ids |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ A autorização das funções novas resistiu: as três `security definer` de reg
 | C3 (nome de quem atende) | Cumprida (POR10a a POR10h, Provas 130 e 136) |
 | C4 (prazo) | Cumprida (POR12a a POR12g; voltar a decidir a pausa por `estado` derruba POR12e) |
 | C5 (origem do caminho) | **Não cumprida** (R0220-01). A barra invertida, o `%5C` e o controle são recusados; a normalização dos segmentos de ponto produz um caminho com duas barras |
-| C6 (provas) | As provas listadas existem. A prévia do cancelamento continua sem verificação do MFA e do lote (R0220-02) |
+| C6 (provas) | Cumprida na letra (as provas listadas existem e caem), com a ressalva do R0220-02: a prévia continua sem verificação do MFA e do lote |
 | C7 (ajustes baixos) | Cumprida ou registrada em pendência, salvo o "Cancelar" do rascunho (R0220-03) |
 
 ## 2. O que foi rodado
@@ -41,10 +41,11 @@ Tudo em `3aa7b7e`, no worktree, com `npm ci`. As sabotagens rodaram em cópias d
 
 | O quê | Resultado |
 | --- | --- |
-| `npm run lint`, `npm run typecheck`, `npx vitest run`, `npm run scan` | saída 0 nos quatro |
+| `npm run lint`, `npm run typecheck`, `npx vitest run`, `npm run scan` | saída 0 nos quatro (97 arquivos, 1961 testes) |
 | `npm run db:ensaio` | 2607 de 2607 (bateria 479 de 479; `portal_solicitante` 94 de 94) |
 | `npm run db:ensaio:regressao` | ver seção 5 |
-| `E2E_SO_PORTAL_0025=1 npm run test:e2e` | 750 verificações, 0 falha, saída 0 (portas trocadas só durante a execução, porque outra sessão usava as fixas) |
+| `E2E_SO_PORTAL_0025=1 npm run test:e2e` | 750 verificações, 0 falha, saída 0 |
+| `npm run test:e2e` inteiro | 3309 verificações, 0 falha, saída 0. Uma execução anterior, cortada por tempo e com a máquina carregada, teve 2 falhas nas telas da 0025 (erro 419 do React na busca e sugestões sem aparecer) que não se repetiram. Nas três execuções as portas foram trocadas só enquanto rodavam, porque outra sessão usava as fixas |
 | `urlSegura` e `renderizarMarkdown`, antes e depois | seção 3, R0220-01 |
 | privilégios de coluna das leituras diretas novas (`perfis.fuso`, `tarefas.lote_demo_id`, `servicos`, `motivos_cancelamento`) | a sessão lê todas |
 | 34 sabotagens próprias (ensaio inteiro em cada uma) | seção 4 |
@@ -68,7 +69,7 @@ renderizarMarkdown('[a](/.//evil.example/login)')
   depois (3aa7b7e): <a href="//evil.example/login">a</a>     (outro site)
 ```
 
-**Cenário de falha.** Quem escreve na base (ou grava pela RPC) publica `[Entre de novo](/.//evil.example/login)` e `![x](/.//evil.example/p.png)`. No portal e na tela do atendente (TELA-128):
+**Cenário de falha.** Quem escreve na base (ou grava pela RPC) publica `[Entre de novo](/.//evil.example/login)` e `![x](/.//evil.example/p.png)`. No portal (TELA-021) e no HTML que o caso de uso `lerArtigo` entrega ao atendente (Server Action `lerArtigo`, TELA-128, ainda sem página):
 
 - o link leva a outro site, sai sem `rel="noopener noreferrer nofollow"` e passa por interno em qualquer revisão do texto cru;
 - a imagem sai como `<img src="//evil.example/p.png">`, mesmo com `imagensExternas: 'link'`: viola a CSP (o critério da RF-O14 é nenhuma violação).
@@ -105,7 +106,7 @@ A seção 9 da spec 0025 diz que o rascunho do `sessionStorage` é "apagado no e
 
 ### R0220-04 (baixa): a paginação da base perde o assunto de id 1
 
-`components/portal/busca-e-base.tsx`, `comParametros`: o filtro `v !== 1`, feito para omitir `pagina=1`, omite qualquer parâmetro numérico igual a 1. Na TELA-020, `categoria` é número: com o assunto de id 1 escolhido, "Próxima", "Carregar mais" e os números de página saem sem `categoria`, e a página 2 lista a base inteira. Não é falha de segurança.
+`components/portal/busca-e-base.tsx`, `comParametros`: o filtro `v !== 1`, feito para omitir `pagina=1`, omite qualquer parâmetro numérico igual a 1. Na TELA-020, `categoria` é número: com o assunto de id 1 escolhido, "Próxima", "Carregar mais" e os números de página saem sem `categoria`, e a página 2 lista a base inteira. Não é falha de segurança. Achado por leitura do código, não executado.
 
 **Correção proposta:** omitir o valor 1 só na chave `pagina`; um caso unitário.
 
@@ -123,12 +124,15 @@ Rodou inteira no worktree, em `3aa7b7e`: **114 de 114 provas pegaram o furo, sa�
 
 ## 6. O que foi conferido e está correto
 
-- **Autorização:** as quatro `security definer` novas têm `search_path` vazio, `execute` só para `authenticated` (POR17) e nenhum parâmetro decide quem é a pessoa; o auxiliar dos nomes é revogado da sessão. As três `security invoker` deixam a RLS decidir e recusam portal nulo ou fora do alcance.
+- **Autorização:** as quatro `security definer` novas têm `search_path` vazio, `execute` só para `authenticated` (POR17) e nenhum parâmetro decide quem é a pessoa; o auxiliar dos nomes é revogado da sessão. As duas `security invoker` novas (`buscar_no_portal` e `listar_artigos_do_portal`) deixam a RLS decidir e recusam portal nulo ou fora do alcance.
 - **Vazamento:** nota privada não é lida; nota oculta ou excluída sai pelo filtro; `resumo`, `dados` e `ator_id` não saem da função; atraso e violação de SLA não saem.
 - **Limite e concorrência:** a reserva é a primeira trava, pela chave da pessoa, sem excedente gravado; o relato recusado não gasta vaga; a segunda conexão espera a trava consultiva (POR07a). A sugestão reserva antes do banco e falha fechada só para ela.
 - **XSS:** o único `dangerouslySetInnerHTML` do portal é o de `ConteudoDoArtigo`, com o tipo `HtmlSeguro`; termo, título e mensagens saem como texto do React.
 - **R10:** as quatro migrações só criam funções; `cancelarMeuIncidente` não mudou de contrato.
+- **R13:** as contagens do AGENTS.md (2607 verificações, 114 provas) conferem com a execução; CHANGELOG, README, `.env.example` (`E2E_SO_PORTAL_0025`), `qa/banco/README.md` e a estrutura do repositório acompanham a leva.
 - **Retenção (0.21.4):** o titular é relido com `for update` pela condição da lista, e a falha de um volta só o que foi dele. `reativar_usuario` que chega depois espera a linha e, pela releitura de `perfil_para_gravar`, recebe `P0002` sobre o perfil já anonimizado. A limitação do detalhe do job já está declarada (PEND-420).
+
+Fica **a verificar** num projeto hospedado: as quatro funções novas sob os papéis, o MFA e o PostgREST reais, o `statement_timeout` de `authenticated` (PEND-391) e a origem de imagens do Supabase na CSP.
 
 ## 7. Pendências propostas (para o controle; este arquivo não edita `docs/00-controle`)
 
