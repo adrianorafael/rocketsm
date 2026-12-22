@@ -255,6 +255,8 @@ export const LIMITES = {
    * limitador fora, a sugestão devolve lista vazia sem ir ao banco.
    */
   sugestao: { prefixo: 'sugestao', maximo: 60, janelaSegundos: 60 },
+  /** Spec 0029 (RF-CO05): prévia do artigo, 20 por minuto por pessoa; falha fechada. */
+  previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------

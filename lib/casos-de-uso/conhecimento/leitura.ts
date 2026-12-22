@@ -47,15 +47,20 @@ export type ArtigoParaAtendente = ArtigoDoAtendente & ConteudoEmHtml & { proxima
  * O artigo para quem atende (RF-K14; TELA-128), com o HTML seguro do
  * publicado e da próxima versão.
  *
+ * @param opcoes - Como tratar imagens: a tela passa a imagem externa como
+ *   link (spec 0029, C7), porque a CSP só aceita o próprio site e o Supabase.
+ *
  * @returns O artigo, ou 404 para quem não o lê (SD-010).
  * @throws FalhaDeDependencia quando o banco está fora do ar.
  */
-export async function lerArtigo(contexto: ContextoConhecimento, entrada: EntradaNumeroDoArtigo): Promise<Resultado<ArtigoParaAtendente>> {
+export async function lerArtigo(
+  contexto: ContextoConhecimento, entrada: EntradaNumeroDoArtigo, opcoes: OpcoesDoMarkdown = {},
+): Promise<Resultado<ArtigoParaAtendente>> {
   const r = await contexto.dados.conhecimento.lerArtigo(entrada.numero);
   if (!r.ok) return r;
   const a = r.valor;
   const proxima = a.proxima_versao?.conteudo ?? null;
-  return sucesso({ ...a, ...emHtml(a.corpo, a), proximaVersaoHtml: proxima === null ? null : emHtml(proxima.corpo, proxima) });
+  return sucesso({ ...a, ...emHtml(a.corpo, a, opcoes), proximaVersaoHtml: proxima === null ? null : emHtml(proxima.corpo, proxima, opcoes) });
 }
 
 export type ArtigoNoPortal =

@@ -32,6 +32,31 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de re
 - `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
 - `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
 
+## [0.25.0] - 2026-12-22
+
+### Adicionado
+
+Base de conhecimento para quem atende, fase A da `specs/0029-conhecimento-interno-e-busca-global.md` (emendada pelo G1 em `docs/09-seguranca/revisao-spec-0029.md`), para agente, coordenador, gestor de mudanças, administrador e auditor. A busca global (fase B) ainda não existe.
+
+- **Lista (TELA-126).** `/conhecimento`, com busca, filtros de estado, categoria, público, erro conhecido e revisão pedida na URL, total e 25 por página.
+- **Editor (TELA-127).** `/conhecimento/escrever-artigo` e `/conhecimento/<numero>/editar`: barra de formatação, prévia (30.000 caracteres e 20 por minuto), "Quem pode ver" com ação própria, rascunho criado uma vez só, próxima versão aberta no lugar do publicado, conflito de versão sem perder o texto e confirmação ao sair com texto não salvo.
+- **Artigo (TELA-128).** `/conhecimento/<numero>`, com as abas Artigo, Vínculos e Versões: vincular a um registro pelo número, comparar e restaurar versões (com a confirmação do artigo público), duplicar e arquivar. Imagem de outro site vira link.
+- **Moldura.** O console ganha o item "Conhecimento"; quem não atende vê a moldura sem "Atendimento", "Filas" e a contagem.
+
+### Segurança
+
+- As duas leituras novas (`listar_base_de_conhecimento` e `opcoes_do_editor_de_artigo`) são `security definer` e conferem sessão ativa, MFA, papel, leitura interna por artigo e o lote de demonstração.
+
+### Migrações
+
+- Migração `20270101100000`: aditiva (duas funções novas e grants), sem mudança de dados nem de esquema, sem tempo de bloqueio relevante; o código da 0.23.0 roda sobre ela sem mudança (R10).
+
+### Verificação
+
+- `npm run lint` (sem `.claude/`), `npm run typecheck` e `npx vitest run` (2069 testes em 103 arquivos) sem falhas.
+- `npm run db:ensaio`: 2740 verificações, nenhuma falha (26 novas, ACO). Provas 12, 13, 77, 230, 239 e 245 a 249 rodadas por cópia filtrada, todas falhando no que deviam; a rodada completa da regressão não foi feita.
+- `npm run test:e2e`: completo com 4115 verificações e 2 falhas intermitentes em testes de specs anteriores; depois, só o da base (`E2E_SO_CONHECIMENTO=1`), com 333 e nenhuma falha (ver a seção "Verificação" da spec 0029). Nada foi conferido num projeto real.
+
 ## [0.24.0] - 2026-12-22
 
 ### Adicionado

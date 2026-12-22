@@ -1,8 +1,9 @@
 'use server';
 /**
- * Server Actions da base de conhecimento, sem tela (spec 0010, RF-K18). As
- * telas (TELA-126, 127, 128 e 131) esperam o design aprovado; a assinatura
- * `(estadoAnterior, formulario)` serve a `useActionState` quando vierem.
+ * Server Actions da base de conhecimento (spec 0010, RF-K18), usadas pelas
+ * telas da spec 0029 (TELA-126, 127 e 128) e, sem tela, pelas sugestões e
+ * pelo portal. A assinatura `(estadoAnterior, formulario)` serve a
+ * `useActionState`.
  *
  * Adaptador fino (ADR 0025): sessão, Zod (R6, CTRL-010), caso de uso e as
  * mensagens do domínio; nenhuma mensagem do banco chega ao retorno
@@ -24,12 +25,17 @@ import {
   lerArtigo as casoLer, lerArtigoDoPortal as casoLerDoPortal, listarArtigos as casoListar,
   versoesDoArtigo as casoVersoes, vinculosDoArtigo as casoVinculos,
 } from '@/lib/casos-de-uso/conhecimento/leitura';
+import {
+  acharProblema, acharRegistroVinculavel, previaDoTexto, type HtmlDaPrevia,
+} from '@/lib/casos-de-uso/conhecimento/telas';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import {
   EsquemaAcaoNoArtigo, EsquemaArtigoDoPortal, EsquemaBuscarNoPortal, EsquemaCategoriasDoPortal, EsquemaCompararVersoes,
   EsquemaCriarArtigo, EsquemaDefinirVisibilidade, EsquemaGerarErroConhecido, EsquemaListarArtigos, EsquemaNumeroDoArtigo,
   EsquemaRestaurarVersao, EsquemaSalvarArtigo, EsquemaSalvarCategoria, EsquemaSugerirArtigos, EsquemaVincularArtigo,
+  EsquemaNumeroDeRegistro, EsquemaPreviaDoArtigo, EsquemaVincularPorNumero,
 } from '@/lib/dominio/conhecimento/entradas';
+import { env } from '@/lib/env';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import { ESTADO_DE_FALHA, estadoDaValidacao, estadoDoResultado, type EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
@@ -178,4 +184,30 @@ export async function buscarNoPortal(_anterior: unknown, formulario: FormData) {
 /** Categorias do portal (RF-K09), com ou sem sessão. */
 export async function categoriasDoPortal(_anterior: unknown, formulario: FormData) {
   return executar(daRequisicao, EsquemaCategoriasDoPortal, formulario, casoCategorias);
+}
+
+/**
+ * Prévia do texto em edição (spec 0029, RF-CO05): só quem escreve, teto de
+ * 30.000 caracteres antes de renderizar e 20 por minuto por pessoa.
+ */
+export async function previaDoArtigo(_anterior: unknown, formulario: FormData): Promise<EstadoDaAcaoDeRegistro<HtmlDaPrevia>> {
+  const s = await exigirPapel(ATENDIMENTO);
+  const porta: Porta = async () => ({ contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } });
+  return executar(porta, EsquemaPreviaDoArtigo, formulario, (contexto, entrada) =>
+    previaDoTexto({ ...contexto, usuarioId: s.usuarioId }, entrada.corpo, new URL(env.NEXT_PUBLIC_SUPABASE_URL).origin, (evento) =>
+      log.aviso(evento, { id_correlacao: s.idCorrelacao, codigo_erro: evento === 'conhecimento.previa_limitada' ? 'limite_de_taxa' : 'limite_indisponivel' })));
+}
+
+/** O problema do erro conhecido pelo número, com o título para conferir (RF-CO09). */
+export async function conferirProblemaDoArtigo(_anterior: unknown, formulario: FormData) {
+  return executar(comPapel(ATENDIMENTO), EsquemaNumeroDeRegistro, formulario, (contexto, entrada) => acharProblema(contexto, entrada.registro));
+}
+
+/** Vincula o artigo a um registro pelo número (RF-CO13). */
+export async function vincularArtigoPorNumero(_anterior: unknown, formulario: FormData) {
+  return executar(comPapel(ATENDIMENTO), EsquemaVincularPorNumero, formulario, async (contexto, entrada) => {
+    const r = await acharRegistroVinculavel(contexto, entrada.registro);
+    if (!r.ok) return r;
+    return casoVincular(contexto, { numero: entrada.numero, tarefaId: r.valor.id, usadoNaResolucao: entrada.usadoNaResolucao });
+  });
 }

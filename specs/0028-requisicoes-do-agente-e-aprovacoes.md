@@ -429,14 +429,14 @@ Entrega B, implementada em 2026-12-22 (além da emenda abaixo):
 5. **Falso do e2e.** As funções do RITM entram em `tests/e2e/atendimento-falso.mjs` e não num falso próprio; o fluxo roda com `E2E_SO_ATENDIMENTO=1`. Ações por sinal são provadas no unitário e no ensaio.
 6. **CT-RA10.** O e2e prova a moldura do console e o link do indicador; o membro do CAB sem papel (critério 4) continua provado pelo ensaio (ARA05).
 
-7. **Achados da revisão da 0.24.0, incluídos nesta entrega.** R0231-06 (PEND-444): ARA17 a ARA19, Provas 231 a 233. R0231-07 (PEND-445): `20261231100360` (o cancelamento do item trava o pedido antes), `20261231100370` (o chat na ordem da decisão), `40P01` traduzido nos cancelamentos do portal, ARA20 e ARA21, Provas 234 e 235; a Prova 227 passa a remover também a 370. Ficam `cancelar_registro` e `mudar_estado_registro` de um RITM, que travam o item antes do pedido (nenhuma tela os usa num item aguardando aprovação).
+7. **Achados da revisão da 0.24.0, incluídos nesta entrega.** R0231-06 (PEND-444): ARA17 a ARA19, Provas 251 a 253. R0231-07 (PEND-445): `20261231100360` (o cancelamento do item trava o pedido antes), `20261231100370` (o chat na ordem da decisão), `40P01` traduzido nos cancelamentos do portal, ARA20 e ARA21, Provas 254 e 255; a Prova 227 passa a remover também a 370. Ficam `cancelar_registro` e `mudar_estado_registro` de um RITM, que travam o item antes do pedido (nenhuma tela os usa num item aguardando aprovação).
 
 Verificação da entrega B: ver o CHANGELOG e o relatório da entrega.
 
 ## Emenda da entrega B (antes do código)
 
 1. **PEND-555 (decisão do PO, alta).** O repasse de uma aprovação de registro sensível na desativação de quem aprova pula a delegação, como a RN-030: vale o substituto de `privado.substituto_aprovacao`, o gestor de mudanças ou o aviso de falta de substituto. Migração `20261231100350`, que copia `privado.repassar_aprovacoes` da cópia vigente (20261217100500) com a mesma assinatura e as mesmas chaves. Prova 228 (remove só essa migração); a Prova 25, que remove a 20261217100500, passa a remover também a 350.
-2. **Numeração das provas.** A E5 deixa seis sabotagens para cinco números. A troca de `pode_atender_tarefa` por `pode_ver_tarefa` no cancelamento e na prévia, que era a antiga 218, vira a Prova 230 (os números 220 a 222 e 229 são da entrega C).
+2. **Numeração das provas.** A E5 deixa seis sabotagens para cinco números. A troca de `pode_atender_tarefa` por `pode_ver_tarefa` no cancelamento e na prévia, que era a antiga 218, vira a Prova 250 (os números 220 a 222 e 229 são da entrega C; a faixa 230 a 249 é da spec 0029).
 3. **Numeração das verificações.** ARA06a e ARA06b já são da entrega A. A entrega B usa ARA07 (leitura do RITM), ARA08 a ARA10 (cancelamento) e ARA11 (repasse).
 4. **Corte da leitura do RITM.** Além do papel de atendimento e de `pode_ver_tarefa`, a função exige `privado.pode_ler_interno` (como o console da 0023): quem só é solicitante, beneficiário ou aprovador do RITM, mesmo com papel de atendimento, recebe `null` e usa o portal.
 5. **Cabeçalho do RITM.** Os relógios, a prioridade, o grupo e o responsável vêm de `ler_registro_do_atendimento` (0023); `ler_ritm_do_atendimento` traz o que é do item (perguntas, beneficiário, REQ, irmãos, tarefas, aprovações, o que pode e a versão).

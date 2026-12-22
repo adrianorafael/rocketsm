@@ -329,6 +329,12 @@ Premissa é uma decisão tomada sem confirmação explícita. Pode ser revista n
 | P-543 | Quem abre em nome de outra pessoa é envolvido no registro para fins de aprovação (D-7). | Spec 0028 (requisições e aprovações), 0.24.0. |
 | P-544 | O pedido em nome tem um item por envio; o solicitante, não o agente, define o que pode ser pedido. | Spec 0028 (requisições e aprovações), 0.24.0. |
 | P-545 | A pessoa delegada não lê nem decide aprovação de registro sensível (lista, leitura, decisão, `minhas_aprovacoes` e chat). | Spec 0028 (requisições e aprovações), 0.24.0. |
+| P-560 | A edição de artigo existente tem a rota `/conhecimento/<numero>/editar`. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-561 | O editor salva só por comando da pessoa; sem salvamento automático nesta leva. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-562 | O editor mostra as três visibilidades do servidor. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-563 | A contagem por grupo da busca para em 100 ("100+"). | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-564 | Resultado de busca não traz trecho de texto nenhum, só onde casou. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
+| P-565 | Quem não vê o artigo recebe 404. | Spec 0029 (conhecimento do atendimento), 0.25.0. |
 
 ## 4. Lacunas (perguntas ainda sem resposta)
 

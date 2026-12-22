@@ -65,7 +65,8 @@
 # privado.usuario_ativo ignora o corte de sessões e falham exatamente as
 # ADM14 (a sessão iniciada antes do corte, a sem amr nem session_id e a
 # cuja linha do Auth sumiu continuam lendo); desde a revisão da 0.20.3, também a
-# TAD20e (a sessão anterior ao corte lê o modo de cadastro).
+# TAD20e (a sessão anterior ao corte lê o modo de cadastro) e, desde a spec
+# 0029, a ACO01a (a sessão anterior ao corte lista a base).
 #
 # Prova 14, spec 0012 (CT-V08, PEND-064): sem a migração 20261212100300, a
 # anonimização deixa o convite com o nome e o e-mail da pessoa, os ids de
@@ -473,6 +474,13 @@
 # - 307 e 308: o prazo sem o filtro do relógio concluído e sem o corte do INC
 #   encerrado (POR22a, POR22b);
 # - 309: a prévia sem o corte do item terminado (POR18c).
+# Spec 0029, fase A (20270101100000; 231 a 238 e 240 a 244 ficam para a
+# busca, fase B): a 230 tira o MFA das duas funções (ACO20a e ACO24a); a 239
+# o nível das categorias das opções (ACO16); a 245 o papel da lista
+# (ACO21); a 246 a leitura interna por linha da lista (ACO22); a 247 o lote
+# da lista (ACO23); a 248 o papel das opções (ACO25a e ACO25b); a 249 o lote
+# e o alcance dos portais e o lote dos serviços das opções (ACO26a, ACO26b
+# e ACO27). A 13 espera também a ACO01a e a 77, a ACO01b.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -813,7 +821,7 @@ echo "✅ o artigo interno e o de portal restrito não vazam para o leitor do po
 
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ADM14a ADM14b ADM14c ADM14d TAD20e"
+ESPERADAS13="ACO01a ADM14a ADM14b ADM14c ADM14d TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -1837,7 +1845,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2077,7 +2085,7 @@ provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a ARA18b" p
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k ARA21" prova227
 prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
 provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
-# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 230.
+# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 250.
 LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
 CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
 prova215() {
@@ -2100,7 +2108,7 @@ prova219() {
   trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if v_pedidos is distinct from v_atuais then$' '  if false then' \
     'v_pedidos is distinct' 'if false then'
 }
-prova230() {
+prova250() {
   trocar_linha "$1/$LEITURA_DO_RITM" '^     and privado\.pode_atender_tarefa(t\.id) -- cancelaveis$' \
     '     and privado.pode_ver_tarefa(t.id)' '-- cancelaveis' 'privado.pode_ver_tarefa(t.id)'
 }
@@ -2109,30 +2117,70 @@ provar_sem 216 "sem o segundo fator no cancelamento pelo agente" "ARA08a ARA08b"
 provar_sem 217 "sem a recusa do conjunto recalculado vazio" "ARA08f" prova217
 provar_sem 218 "sem o filtro dos itens irmãos visíveis" "ARA07b ARA07c" prova218
 provar_sem 219 "sem a comparação do conjunto informado" "ARA08d ARA09a ARA09b" prova219
-provar_sem 230 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova230
-# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 231 a 235.
+provar_sem 250 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova250
+# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 251 a 255.
 ORDEM_DO_ITEM="20261231100360_cancelamento_do_item_trava_o_pedido_antes.sql"
-prova231() {
+prova251() {
   local f
   for f in "$LEITURAS_APROVACAO" 20261231100150_ordena_travas_da_decisao.sql \
     "$FORA_DA_CENTRAL" "$LEITURA_DO_RITM" "$CANCELAMENTO_DO_AGENTE"; do
     trocar_linha "$1/$f" ' or not privado\.usuario_ativo()' '' 'not privado.usuario_ativo()' "'não autenticado'" || return 1
   done
 }
-prova232() {
+prova252() {
   trocar_linha "$1/$LEITURAS_APROVACAO" '^     where a\.numero = p_cursor and privado\.papel_na_aprovacao(a\.id, v_uid) is not null;$' \
     '     where a.numero = p_cursor;' 'papel_na_aprovacao(a.id, v_uid) is not null' 'where a.numero = p_cursor;' &&
   trocar_linha "$1/$LEITURAS_APROVACAO" '^     and privado\.papel_na_aprovacao(a\.id, p_uid) is not null;$' \
     '     and true;' 'papel_na_aprovacao(a.id, p_uid) is not null' '     and true;'
 }
-prova233() {
+prova253() {
   trocar_linha "$1/$FORA_DA_CENTRAL" '^       and not privado\.envolvido_no_registro(a\.tarefa_id, v_uid)$' '' \
     'not privado.envolvido_no_registro(a.tarefa_id, v_uid)' 'public.minhas_aprovacoes'
 }
-prova234() { remover "$1" "$ORDEM_DO_ITEM"; }
-prova235() { remover "$1" "$CHAT_EM_ORDEM"; }
-provar_sem 231 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova231
-provar_sem 232 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova232
-provar_sem 233 "sem o envolvido em minhas_aprovacoes" "ARA19" prova233
-provar_sem 234 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova234
-provar_sem 235 "com o chat travando a aprovação antes do registro" "ARA21" prova235
+prova254() { remover "$1" "$ORDEM_DO_ITEM"; }
+prova255() { remover "$1" "$CHAT_EM_ORDEM"; }
+provar_sem 251 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova251
+provar_sem 252 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova252
+provar_sem 253 "sem o envolvido em minhas_aprovacoes" "ARA19" prova253
+provar_sem 254 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova254
+provar_sem 255 "com o chat travando a aprovação antes do registro" "ARA21" prova255
+# Spec 0029, fase A: as linhas de forma fixa das leituras da base.
+LEITURAS_DA_BASE="20270101100000_cria_leituras_da_base_de_conhecimento.sql"
+# Troca (ou apaga, com nova vazia) cada linha igual a LINHA inteira e exige
+# que ela existisse e tenha sumido.
+sem_linha() {
+  local arquivo="$1" linha="$2" nova="${3:-}"
+  grep -qxF -- "$linha" "$arquivo" || return 1
+  python3 -I - "$arquivo" "$linha" "$nova" <<'PY'
+import sys
+arquivo, linha, nova = sys.argv[1:]
+linhas = open(arquivo, encoding='utf-8').read().split('\n')
+saida = [nova if l == linha else l for l in linhas if not (l == linha and not nova)]
+open(arquivo, 'w', encoding='utf-8').write('\n'.join(saida))
+PY
+  ! grep -qxF -- "$linha" "$arquivo"
+}
+prova230() { sem_linha "$1/$LEITURAS_DA_BASE" '  if not privado.mfa_satisfeito() then' '  if false then'; }
+prova239() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "           and (privado.tem_papel('administrador') or privado.nivel_artigo_na_categoria(c.id) >= 2)"
+}
+prova245() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not (privado.papeis_atuais() && array['administrador', 'auditor']::text[]) then" '  if false then'
+}
+prova246() { sem_linha "$1/$LEITURAS_DA_BASE" '         and privado.pode_ler_artigo_interno(a.id)'; }
+prova247() { sem_linha "$1/$LEITURAS_DA_BASE" '         and (a.lote_demo_id is not null or not privado.perfil_demo_isolado())'; }
+prova248() {
+  sem_linha "$1/$LEITURAS_DA_BASE" "  if not privado.eh_atendente() and not privado.tem_papel('administrador') then" '  if false then'
+}
+prova249() {
+  sem_linha "$1/$LEITURAS_DA_BASE" '           and (p.lote_demo_id is not null or not privado.perfil_demo_isolado())' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and privado.alcanca_portal(p.id)' &&
+    sem_linha "$1/$LEITURAS_DA_BASE" '           and (not privado.perfil_demo_isolado() or s.dono_id is null or privado.perfil_do_lote(s.dono_id))'
+}
+provar_sem 230 "sem o MFA nas leituras da base" "ACO20a ACO24a" prova230
+provar_sem 239 "sem o nível nas categorias das opções" "ACO16" prova239
+provar_sem 245 "sem o papel na lista da base" "ACO21" prova245
+provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
+provar_sem 247 "sem o lote na lista" "ACO23" prova247
+provar_sem 248 "sem o papel nas opções" "ACO25a ACO25b" prova248
+provar_sem 249 "sem o lote e o alcance nos portais e serviços das opções" "ACO26a ACO26b ACO27" prova249

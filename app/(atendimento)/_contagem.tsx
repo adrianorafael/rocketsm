@@ -1,4 +1,8 @@
-/** A contagem "do meu grupo" na moldura do console (spec 0023, RF-Q04; a central de aprovações usa a mesma moldura). */
+/**
+ * A contagem de "Do meu grupo" na navegação (spec 0023, RF-Q04), usada pela
+ * moldura do atendimento e, para quem atende, pelas da base de conhecimento (spec 0029,
+ * RF-CO02) e da central de aprovações (spec 0028, RF-RA11).
+ */
 import { resumoDoAtendimento } from './_sessao';
 
 export async function ContagemDoGrupo() {
