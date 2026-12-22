@@ -2087,7 +2087,7 @@ provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a ARA18b" p
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k ARA21" prova227
 prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
 provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
-# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 250.
+# Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 310.
 LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
 CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
 prova215() {
@@ -2110,7 +2110,7 @@ prova219() {
   trocar_linha "$1/$CANCELAMENTO_DO_AGENTE" '^  if v_pedidos is distinct from v_atuais then$' '  if false then' \
     'v_pedidos is distinct' 'if false then'
 }
-prova250() {
+prova310() {
   trocar_linha "$1/$LEITURA_DO_RITM" '^     and privado\.pode_atender_tarefa(t\.id) -- cancelaveis$' \
     '     and privado.pode_ver_tarefa(t.id)' '-- cancelaveis' 'privado.pode_ver_tarefa(t.id)'
 }
@@ -2119,33 +2119,33 @@ provar_sem 216 "sem o segundo fator no cancelamento pelo agente" "ARA08a ARA08b"
 provar_sem 217 "sem a recusa do conjunto recalculado vazio" "ARA08f" prova217
 provar_sem 218 "sem o filtro dos itens irmãos visíveis" "ARA07b ARA07c" prova218
 provar_sem 219 "sem a comparação do conjunto informado" "ARA08d ARA09a ARA09b" prova219
-provar_sem 250 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova250
-# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 251 a 255.
+provar_sem 310 "cancelando o que a pessoa vê, não o que atende" "ARA07c ARA08c ARA08d ARA10a ARA10b ARA10c ARA10d ARA10e" prova310
+# Achados da revisão da 0.24.0 (R0231-06 e R0231-07), provas 311 a 315.
 ORDEM_DO_ITEM="20261231100360_cancelamento_do_item_trava_o_pedido_antes.sql"
-prova251() {
+prova311() {
   local f
   for f in "$LEITURAS_APROVACAO" 20261231100150_ordena_travas_da_decisao.sql \
     "$FORA_DA_CENTRAL" "$LEITURA_DO_RITM" "$CANCELAMENTO_DO_AGENTE"; do
     trocar_linha "$1/$f" ' or not privado\.usuario_ativo()' '' 'not privado.usuario_ativo()' "'não autenticado'" || return 1
   done
 }
-prova252() {
+prova312() {
   trocar_linha "$1/$LEITURAS_APROVACAO" '^     where a\.numero = p_cursor and privado\.papel_na_aprovacao(a\.id, v_uid) is not null;$' \
     '     where a.numero = p_cursor;' 'papel_na_aprovacao(a.id, v_uid) is not null' 'where a.numero = p_cursor;' &&
   trocar_linha "$1/$LEITURAS_APROVACAO" '^     and privado\.papel_na_aprovacao(a\.id, p_uid) is not null;$' \
     '     and true;' 'papel_na_aprovacao(a.id, p_uid) is not null' '     and true;'
 }
-prova253() {
+prova313() {
   trocar_linha "$1/$FORA_DA_CENTRAL" '^       and not privado\.envolvido_no_registro(a\.tarefa_id, v_uid)$' '' \
     'not privado.envolvido_no_registro(a.tarefa_id, v_uid)' 'public.minhas_aprovacoes'
 }
-prova254() { remover "$1" "$ORDEM_DO_ITEM"; }
-prova255() { remover "$1" "$CHAT_EM_ORDEM"; }
-provar_sem 251 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova251
-provar_sem 252 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova252
-provar_sem 253 "sem o envolvido em minhas_aprovacoes" "ARA19" prova253
-provar_sem 254 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova254
-provar_sem 255 "com o chat travando a aprovação antes do registro" "ARA21" prova255
+prova314() { remover "$1" "$ORDEM_DO_ITEM"; }
+prova315() { remover "$1" "$CHAT_EM_ORDEM"; }
+provar_sem 311 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova311
+provar_sem 312 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova312
+provar_sem 313 "sem o envolvido em minhas_aprovacoes" "ARA19" prova313
+provar_sem 314 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova314
+provar_sem 315 "com o chat travando a aprovação antes do registro" "ARA21" prova315
 # Spec 0029, fase A: as linhas de forma fixa das leituras da base.
 LEITURAS_DA_BASE="20270101100000_cria_leituras_da_base_de_conhecimento.sql"
 # Troca (ou apaga, com nova vazia) cada linha igual a LINHA inteira e exige
