@@ -10,7 +10,7 @@
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7. Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
-| **Depende de** | spec 0023 **implementada** (moldura do atendimento, `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). A 0023 não está neste ramo: onde esta spec cita a 0023, cita pelo nome, nunca por número de migração. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
+| **Depende de** | spec 0023 **implementada** (0.23.0, `5666b00`: `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). Divergências com o código real na seção 16.4. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
 Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 (299 livre), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
@@ -192,7 +192,7 @@ Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funç�
 
 | Guarda | Gatilho | O que faz | Sem sessão | Origem de integração |
 | --- | --- | --- | --- | --- |
-| `guardar_vinculo` | `before insert` em `vinculos_tarefas` (sessão); sai sem recusar nem travar quando quem insere não passa na autorização do vínculo (`privado.pode_atender_tarefa(origem)` e `privado.pode_ver_tarefa(destino)`), e a RLS recusa com 42501 (C16) | `for no key update` nas duas pontas em ordem de id (`duplicado_de`, `pai_filho`); `causado_por` para CHG só em `em_implementacao`, `em_revisao`, `fechada`; `duplicado_de`: origem não terminal nem `resolvido`, um só original, nenhum dos dois lados já numa cadeia. `23514` | dono não passa | não passa |
+| `guardar_vinculo` | **`after insert`** em `vinculos_tarefas` (sessão), depois do `with check` da RLS (C16) | `for no key update` nas duas pontas em ordem de id (`duplicado_de`, `pai_filho`); `causado_por` para CHG só em `em_implementacao`, `em_revisao`, `fechada`; `duplicado_de`: origem não terminal nem `resolvido`, um só original e sem cadeia, sem contar a própria linha. `23514` | dono não passa | não passa |
 | `guardar_duplicado` | `after update of estado` (sessão), INC aberto para `fechado` | sem vínculo: `23514`; original travado e não terminal; `old.reaberturas > 0` exige `privado.coordena_grupo(old.grupo_atribuido_id)`: `42501` | dono não passa | não passa |
 | `efeitos_do_duplicado` | `after update of estado`, qualquer papel | trava o original **antes** de ler o estado dele; código `duplicado`; cancela ITASK; nota pública no duplicado e privada no original; original já `resolvido` manda a solução | vale | vale |
 | `guardar_resolucao` | **constraint trigger adiado** `after update` (sessão), passagem a `resolvido` | código ativo do incidente e não de sistema, solução 20 a 5.000, grupo, **categoria (obrigatória no banco)**, nenhuma ITASK aberta, grave com `causado_por` para PRB. `23514` | não vale | não vale |
@@ -526,3 +526,17 @@ Não rodou no protótipo: `marcar_duplicado`, `ler_vinculos_do_registro` e o avi
 | pedido de decisão | decisão do orquestrador, 2026-12-22 | Cancelar INC reaberto que já tinha sido resolvido fica só para o coordenador do grupo (ou administrador), com trilha, como na C8 (RF-IN48, Prova 298) |
 
 A A1 foi aprovada com C16 e C17; a A2, com C10 a C15, a conferir no código. O "coordenador" é o de `privado.coordena_grupo`, mais o administrador na decisão do cancelamento.
+
+### 16.4. Conferência da 0023 no ramo principal (5666b00)
+
+| O que a spec dizia | O que há no código | Como fica |
+| --- | --- | --- |
+| RPC nova `ler_vinculos_do_registro` | `ler_registro_do_atendimento` já devolve `vinculos` (`id`, `tipo`, `sentido`, `numero`, `titulo`, `estado`), `security invoker`, com esquema Zod estrito | A RPC nova não se cria. A tela agrupa o que já vem; o "Desfazer" é oferecido pelo tipo e o servidor decide |
+| Destino `fechado` no "Mover para" | `destinosDoMover` o mostra desabilitado com "próxima versão" (`fechadoComoDuplicado`) | O texto passa a mandar para "Marcar como duplicado" |
+| Reabertura pela ação da 0023 (RF-IN09) | `reabrirNoConsole` já existe | Só entram o selo e o aviso ao coordenador |
+| Selo "Reincidente" | A leitura da 0023 não traz `reaberturas`, e o esquema é estrito (R10) | Lido à parte pela Data API (`tarefas.reaberturas`, coluna já com `select`) |
+| RF-IN16 e leva A2 | `/tarefas/[numero]` é "em construção"; o editor de nota é texto puro | Ficam na A2 |
+
+**Seção 13, item 1:** o papel `feedsm_integracao` tem `update (estado)` em `tarefas`, mas as funções da API e do webhook (`20261206140000`) só gravam `resolvido` e `em_atendimento`; nenhum caminho fecha nem cancela um INC. As guardas de fechamento e de cancelamento ficam só para a sessão.
+
+**RF-IN48 e o solicitante:** a decisão trata de quem atende. O solicitante continua cancelando o próprio INC por `cancelar_meu_incidente` (`security definer`, RN-161), também reaberto: é a vontade dele, que a C8 quis preservar.
