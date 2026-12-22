@@ -42,6 +42,8 @@ async function fluxo(a, nome, f) {
 /** O corpo sem o nonce, o número e a ordem das linhas do payload, que mudam a cada resposta. */
 function normalizar(texto, numero) {
   return texto.replaceAll(numero, 'KBXXXXXXX').replaceAll(numero.toLowerCase(), 'kbxxxxxxx')
+    // Onde um bloco do RSC acaba e o outro começa muda com o tempo de cada resposta.
+    .replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, '')
     .replace(/nonce="[^"]*"|\\"nonce\\":\\"[^"\\]*\\"|nonce-[A-Za-z0-9+/=_-]+/g, 'NONCE')
     .replace(/\$L[0-9a-f]+/g, '$L').split(/\\n|\n/).map((l) => l.replace(/^[0-9a-f]+:/, '')).filter((l) => !l.includes('NONCE')).sort().join('\n');
 }
@@ -179,7 +181,7 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
       supabase.base().artigos.find((x) => x.id === 4).versao += 1;
       await page.getByRole('button', { name: 'Salvar como rascunho' }).click();
       conferir(await visivel(page.getByRole('link', { name: 'Abrir a versão atual em outra aba' })), 'o conflito de versão oferece a versão atual');
-      conferir(await corpo.inputValue() === 'Texto que não pode se perder.', 'o conflito mantém o que foi digitado');
+      const lido = await corpo.inputValue(); conferir(lido === 'Texto que não pode se perder.', 'o conflito mantém o que foi digitado: ' + JSON.stringify(lido));
       await page.getByText('Mais campos').click();
       await page.getByLabel('É um erro conhecido').check();
       const antes = supabase.base().chamadas.length;
