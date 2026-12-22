@@ -16,7 +16,9 @@
  * interno. Fora disso, sai só o texto. Interno é o que, resolvido contra uma
  * origem fixa (`new URL(url, base)`), tem a origem dela; URL com barra
  * invertida (crua ou `%5C`) ou caractere de controle nunca vale (spec 0025,
- * G0025-05: `/\\host` vira `//host` no navegador).
+ * G0025-05: `/\\host` vira `//host` no navegador). O caminho que o `URL`
+ * devolve normalizado também precisa continuar na origem: `/.//host` vira
+ * `//host`, que no HTML aponta para outro site, e é recusado (R0220-01).
  *
  * O HTML sai com o tipo marcado `HtmlSeguro`, que só este módulo cria
  * (spec 0025, RF-O13; o CT-O07 recusa outra criação pela fonte).
@@ -53,6 +55,18 @@ const BASE_INTERNA = 'https://interno.feedsm.invalid';
 const INSEGURA = /[\\\u0000-\u001f\u007f]|%5c/i;
 
 /**
+ * Caminho interno já normalizado, ou nulo se, escrito num atributo, ele
+ * sairia da origem: começa por `//` (endereço relativo ao protocolo) ou não
+ * resolve para ele mesmo na base fixa (ponto fixo, como `destinoDeVolta`).
+ */
+function caminhoInterno(u: URL): string | null {
+  const caminho = `${u.pathname}${u.search}${u.hash}`;
+  if (caminho.startsWith('//')) return null;
+  const outra = new URL(caminho, BASE_INTERNA);
+  return outra.origin === BASE_INTERNA && `${outra.pathname}${outra.search}${outra.hash}` === caminho ? caminho : null;
+}
+
+/**
  * URL aceita no atributo, ou nulo. Interna: a que, resolvida contra a base
  * fixa, tem a origem dela (sai como caminho normalizado). Externa: http,
  * https ou mailto no link; só https na imagem.
@@ -65,7 +79,7 @@ export function urlSegura(url: string, imagem: boolean): string | null {
   } catch {
     return null;
   }
-  if (u.origin === BASE_INTERNA && url.startsWith('/')) return `${u.pathname}${u.search}${u.hash}`;
+  if (u.origin === BASE_INTERNA && url.startsWith('/')) return caminhoInterno(u);
   let absoluta: URL;
   try {
     absoluta = new URL(url);
