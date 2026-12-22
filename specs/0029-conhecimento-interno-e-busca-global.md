@@ -369,7 +369,7 @@ Não coberto: o desvio 9 e a regressão completa. Das provas antigas, só as que
 | auditor | 206 | 46 | 69 | 48 | 94 | 610 |
 | solicitante com papel de agente | 901 | 46 | 334 | 49 | 88 | 312 |
 
-O tempo de CPU do processo do banco ficou a menos de 15 ms do de relógio em cada célula. Nos três termos do critério (frequente, raro, só em invisíveis), as quatro personas ficam abaixo de 1 s, e os índices GIN (`idx_tarefas_busca`, `idx_notas_publicas_busca`, `idx_notas_privadas_busca`) aparecem no plano. **Fora do critério**, o caso extra, um termo frequente que só existe nos registros mais antigos, passa de 1 s para quem vê tudo (1186 ms, mínimo 1010 ms): o percurso por `idx_tarefas_atualizado` atravessa os 200 mil registros. O termo frequente (mais de 5.000 casamentos) não usa o GIN de `tarefas` no percurso. Fica como pendência proposta. Uma medição anterior com a máquina em carga 12 a 15 dava até 3,5 s e não vale. Nada foi medido num projeto real.
+O tempo de CPU do processo do banco ficou a menos de 15 ms do de relógio em cada célula. Nos três termos do critério (frequente, raro, só em invisíveis), as quatro personas ficam abaixo de 1 s, e os índices GIN (`idx_tarefas_busca`, `idx_notas_publicas_busca`, `idx_notas_privadas_busca`) aparecem no plano. **Fora do critério**, o caso extra, um termo frequente que só existe nos registros mais antigos, passa de 1 s para quem vê tudo (1186 ms, mínimo 1010 ms): o percurso por `idx_tarefas_atualizado` atravessa os 200 mil registros. O termo frequente (mais de 5.000 casamentos) não usa o GIN de `tarefas` no percurso. Fica como PEND-570, proposta. Uma medição anterior com a máquina em carga 12 a 15 dava até 3,5 s e não vale. Nada foi medido num projeto real.
 
 **A demonstração do nome do grupo e da nota não tem prova própria** (PEND-569): a condição é redundante com a restritiva do registro, que já exige grupo, solicitante e responsável do lote; tirar só ela não muda resposta nenhuma.
 
@@ -395,7 +395,8 @@ Conferido sobre a main 0.27.0: `npm run teste:entrega` (lint, typecheck, 2211 te
 | PEND-566 | `tarefas_select` e as leituras que caem em `pode_ver_tarefa` linha a linha custam milissegundos por registro invisível: medir filas e listas com volume. |
 | PEND-567 | Editar erro conhecido cujo PRB a pessoa não vê. |
 | PEND-568 | `definir_visibilidade_artigo` aceita pela chamada direta qualquer portal ativo, inclusive o que a pessoa não alcança. |
-| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto. |
+| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto. Junto: a condição de demonstração do nome do grupo e da nota (Prova 241) e o item irmão (ACO31, RN-762) não têm prova que os derrube, porque a restritiva do registro e o pré-filtro já os cobrem. |
+| PEND-570 | Proposta: termo frequente que só existe nos registros mais antigos passa de 1 s para quem vê tudo (p95 1186 ms com 200 mil registros), porque o percurso atravessa a tabela. |
 
 ## Rastreabilidade proposta
 
