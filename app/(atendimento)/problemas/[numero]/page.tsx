@@ -12,7 +12,7 @@ import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
 import { LinhaDoTempo } from '@/components/atendimento/linha-do-tempo';
 import { AcoesDoProblema, type AcaoDaTela, type DadosDasAcoesDoProblema } from '@/components/problemas/acoes';
-import { Analise, ROTULOS_DOS_METODOS } from '@/components/problemas/analise';
+import { Analise } from '@/components/problemas/analise';
 import { ErroConhecido, type DadosDoErroConhecido } from '@/components/problemas/erro-conhecido';
 import { ProvedorDoProblema } from '@/components/problemas/provedor';
 import { NovaTarefa, Vincular } from '@/components/problemas/vinculos';
@@ -27,7 +27,7 @@ import { conferirAvancoDeProblema, DIAS_DE_OBSERVACAO, type ContextoDeProblema }
 import { MENSAGENS_DE_PROBLEMA as M } from '@/lib/dominio/problemas/mensagens';
 import {
   acoesDoProblema, analiseEditavel, incidenteAberto, motivoParaNaoPublicar, resumoDosIncidentes, ROTULOS_DA_PRIORIDADE, ROTULOS_DA_URGENCIA,
-  ROTULOS_DO_IMPACTO,
+  ROTULOS_DO_IMPACTO, ROTULOS_DOS_METODOS,
 } from '@/lib/dominio/problemas/telas';
 import { aceitaTarefaFilha } from '@/lib/dominio/registros/maquina';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';

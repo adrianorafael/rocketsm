@@ -111,3 +111,8 @@ export function motivoParaNaoPublicar(c: CondicoesDePublicacao): string | null {
 export const ROTULOS_DO_IMPACTO: Record<string, string> = { alto: 'Alto', medio: 'Médio', baixo: 'Baixo' };
 export const ROTULOS_DA_URGENCIA: Record<string, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 export const ROTULOS_DA_PRIORIDADE: Record<string, string> = { P1: 'P1 crítica', P2: 'P2 alta', P3: 'P3 média', P4: 'P4 baixa' };
+
+/** Os métodos de análise de causa raiz (RF-PB12), valor e rótulo. */
+export const ROTULOS_DOS_METODOS: [string, string][] = [
+  ['', 'Sem método'], ['cinco_porques', 'Cinco porquês'], ['ishikawa', 'Ishikawa'], ['linha_do_tempo', 'Linha do tempo'], ['outro', 'Outro'],
+];

@@ -10,10 +10,7 @@ import { CampoDeEscolha, CampoLongo } from '@/components/atendimento/mudancas/ca
 import { Botao } from '@/components/ui/botao';
 import { FaixaDaRecusa, useEnvio } from './envio';
 import { formularioDoProblema, useProblema } from './provedor';
-
-export const ROTULOS_DOS_METODOS: [string, string][] = [
-  ['', 'Sem método'], ['cinco_porques', 'Cinco porquês'], ['ishikawa', 'Ishikawa'], ['linha_do_tempo', 'Linha do tempo'], ['outro', 'Outro'],
-];
+import { ROTULOS_DOS_METODOS } from '@/lib/dominio/problemas/telas';
 
 export type CamposDaAnalise = {
   causaRaiz: string; metodo: string; contorno: string; solucaoDefinitiva: string; justificativaSemMudanca: string;

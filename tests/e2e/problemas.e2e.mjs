@@ -111,7 +111,7 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
       conferir(await visivel(p.getByText('Congelamento salvo.')), 'CT-PB13: congelamento salvo');
       conferir(await visivel(p.getByRole('heading', { name: 'Natal' })), 'CT-PB13: aparece na lista');
       await ir(p, '/mudancas/configuracao');
-      await p.getByRole('button', { name: 'Editar o modelo Trocar o toner da impressora central' }).click();
+      await p.getByRole('button', { name: 'Editar modelo: Trocar o toner da impressora central' }).click();
       await p.getByRole('dialog').getByLabel('Nome', { exact: true }).fill('Trocar o toner da impressora do térreo');
       await p.getByRole('dialog').getByRole('button', { name: 'Salvar modelo' }).click();
       conferir(await visivel(p.getByText('Modelo salvo.')), 'CT-PB13: modelo salvo');

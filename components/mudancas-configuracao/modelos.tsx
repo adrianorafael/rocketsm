@@ -45,7 +45,7 @@ export function Modelos({ modelos, servicos, grupos, podeEditar }: {
                 <div><dt>Pré-aprovado em</dt><dd>{m.ativado_em ? `${dataEHora(m.ativado_em) ?? ''}${m.ativado_por ? ` por ${m.ativado_por}` : ''}` : 'Nunca'}</dd></div>
               </dl>
               <details>
-                <summary>Planos e tarefas</summary>
+                <summary className="atd-link">Planos e tarefas</summary>
                 <dl className="definicoes">
                   <div className="largo"><dt>Descrição</dt><dd>{m.descricao ?? 'Sem descrição'}</dd></div>
                   <div className="largo"><dt>Plano de implementação</dt><dd>{m.plano_implementacao}</dd></div>
@@ -55,7 +55,7 @@ export function Modelos({ modelos, servicos, grupos, podeEditar }: {
                   <div className="largo"><dt>Tarefas</dt><dd>{m.tarefas.length === 0 ? 'Nenhuma' : m.tarefas.map((t) => `${t.titulo} (${ROTULOS_DA_FASE[t.fase as keyof typeof ROTULOS_DA_FASE] ?? t.fase})`).join('; ')}</dd></div>
                 </dl>
               </details>
-              {podeEditar ? <div><Botao aria-label={`Editar o modelo ${m.nome}`} onClick={() => { setMensagem(null); setEditando(m); }}>Editar modelo</Botao></div> : null}
+              {podeEditar ? <div><Botao aria-label={`Editar modelo: ${m.nome}`} onClick={() => { setMensagem(null); setEditando(m); }}>Editar modelo</Botao></div> : null}
             </li>
           ))}
         </ul>
