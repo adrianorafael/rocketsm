@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0024-resto-das-telas-do-incidente` |
-| **Status** | levas A1 e A2: emendadas depois do G1 (seção 16), aguardando nova passada do portão. Levas B e C: recorte, exigem emenda própria |
+| **Status** | levas A1 e A2: G1 aprovado com condições na segunda passada (b6c5789; seção 16); A1 em implementação. Levas B e C: recorte, exigem emenda própria |
 | **Autor** | squad da Fase 5 (analista de produto e arquiteto) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir pelo orquestrador no merge (quatro entregas: A1, A2, B e C) |
@@ -12,7 +12,7 @@
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
 | **Depende de** | spec 0023 **implementada** (moldura do atendimento, `sessaoDoAtendimento`, TELA-106, `ler_registro_do_atendimento`, `ler_atividade_do_registro`, `assumir_registro`, `classificar_registro`). A 0023 não está neste ramo: onde esta spec cita a 0023, cita pelo nome, nunca por número de migração. Também usa as specs 0004, 0005, 0009, 0010 e 0025 |
 
-Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 296 da emenda do G1 (297 a 299 livres), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
+Identificadores reservados a esta spec: requisitos **RF-IN**, casos **CT-IN**; levas A1 e A2: premissas P-500 a P-519, pendências PEND-500 a PEND-519, Provas 170 a 189 e, na A2, 280 a 283, mais 284 a 298 da emenda do G1 (299 livre), migrações a partir de 20261229100000; levas B e C: P-580 a P-589, PEND-580 a PEND-589, Provas 250 a 269, migrações a partir de 20270102100000; ensaio `qa/banco/incidente-atendimento.sql` (verificações `AIN`, prefixo de UUID `c2700000`). A seção 15 da 0023 propõe o prefixo RF-M para esta spec; fica substituído por RF-IN.
 
 ---
 
@@ -123,6 +123,7 @@ Guardas do incidente (A1). "Sessão" é a gravação com `current_user = 'authen
 | RF-IN44 | INC não nasce com código, solução, autor ou prazo. Em INC `resolvido`, `fechado` ou `cancelado` a sessão não muda código nem solução e não grava código de sistema. Prazo e autor são do banco (RF-IN08) | RN-170, RN-171 |
 | RF-IN45 | Fechamento de INC aberto só como duplicado (é a RF-IN07) | RN-024 |
 | RF-IN46 | INC `resolvido` ou `fechado` não perde grupo nem categoria pela sessão | RF-085 |
+| RF-IN48 | Cancelar INC que já foi reaberto (e portanto já tinha sido resolvido) só o coordenador do grupo ou o administrador, com trilha | decisão do orquestrador, 2026-12-22 |
 | RF-IN47 | Um INC tem no máximo um `duplicado_de`, sem cadeia; só registro aberto vira duplicado; quem já foi reaberto só o coordenador fecha como duplicado, com trilha | RN-024, decisão C8 |
 
 ### 4.2. Leva B: registro e exceções
@@ -191,13 +192,14 @@ Prototipadas num Postgres 16 local, fora do repositório (seção 16). As funç�
 
 | Guarda | Gatilho | O que faz | Sem sessão | Origem de integração |
 | --- | --- | --- | --- | --- |
-| `guardar_vinculo` | `before insert` em `vinculos_tarefas` (sessão) | `for no key update` nas duas pontas em ordem de id (`duplicado_de`, `pai_filho`); `causado_por` para CHG só em `em_implementacao`, `em_revisao`, `fechada`; `duplicado_de`: origem não terminal nem `resolvido`, um só original, nenhum dos dois lados já numa cadeia. `23514` | dono não passa | não passa |
+| `guardar_vinculo` | `before insert` em `vinculos_tarefas` (sessão); sai sem recusar nem travar quando quem insere não passa na autorização do vínculo (`privado.pode_atender_tarefa(origem)` e `privado.pode_ver_tarefa(destino)`), e a RLS recusa com 42501 (C16) | `for no key update` nas duas pontas em ordem de id (`duplicado_de`, `pai_filho`); `causado_por` para CHG só em `em_implementacao`, `em_revisao`, `fechada`; `duplicado_de`: origem não terminal nem `resolvido`, um só original, nenhum dos dois lados já numa cadeia. `23514` | dono não passa | não passa |
 | `guardar_duplicado` | `after update of estado` (sessão), INC aberto para `fechado` | sem vínculo: `23514`; original travado e não terminal; `old.reaberturas > 0` exige `privado.coordena_grupo(old.grupo_atribuido_id)`: `42501` | dono não passa | não passa |
 | `efeitos_do_duplicado` | `after update of estado`, qualquer papel | trava o original **antes** de ler o estado dele; código `duplicado`; cancela ITASK; nota pública no duplicado e privada no original; original já `resolvido` manda a solução | vale | vale |
 | `guardar_resolucao` | **constraint trigger adiado** `after update` (sessão), passagem a `resolvido` | código ativo do incidente e não de sistema, solução 20 a 5.000, grupo, **categoria (obrigatória no banco)**, nenhuma ITASK aberta, grave com `causado_por` para PRB. `23514` | não vale | não vale |
 | `guardar_resolucao_da_origem` | adiado, qualquer papel | com `privado.origem_atual()` não nulo, `resolvido` sem código: `23514` | não vale | exige só o código |
 | `guardar_prioridade` | `before insert or update of prioridade, impacto, urgencia` (sessão) | na inclusão, quem atende grava a matriz (quem não atende é barrado pela RLS, com o mesmo SQLSTATE de hoje); na alteração, compara só se um dos três muda (`is distinct from`): permitida = `least(matriz, coalesce(old.piso_de_prioridade, matriz))`; fora dela só o coordenador ou o administrador, para a matriz, e o piso é apagado | não vale | não vale |
 | `marcar_piso_de_prioridade` | `before insert or update of prioridade`, `current_user <> 'authenticated'` | prioridade que sobe (ou nasce acima da matriz) grava o piso | vale: SLA, correlação, dono | vale |
+| `guardar_cancelamento` | `after update of estado` (sessão), INC para `cancelado` com `old.reaberturas > 0` | só `privado.coordena_grupo(old.grupo_atribuido_id)` ou administrador: `42501` | não vale | não vale |
 | `guardar_resolvido` | `before update of grupo_atribuido_id, categoria_id` (sessão), INC `resolvido` ou `fechado` | grupo ou categoria passando a nulo: `23514` | não vale | não vale |
 | `guardar_confirmacao` | `after update of estado` (sessão), `resolvido` para `fechado` | só `auth.uid() = solicitante_id`: `42501` | não vale | não vale |
 | `guardar_incidente` | `before insert or update` em `incidentes` (sessão) | inclusão com código, solução, autor ou prazo: `23514`; inclusão ou mudança de `incidente_grave` só pelo coordenador: `42501`; prazo e autor enviados são **descartados**; código ou solução não mudam com a tarefa `resolvido`, `fechado` ou `cancelado`; código de sistema: `22023` | não vale | não vale |
@@ -239,7 +241,7 @@ Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `up
 
 ### 6.4. Ensaio e provas
 
-`qa/banco/incidente-atendimento.sql`, antes do `configuracao.sql` (a A2 acrescenta ao mesmo arquivo), prefixo `c2700000`; verificações `AIN`, cada uma que confere "nenhuma linha indevida" exige `count(*) > 0` na linha devida. Concorrência por `dblink` com `lock_timeout`, sem `pg_sleep` fixo. Toda prova confere também o caminho legítimo. **C11:** cada prova da A2 é rodada sem a correção e precisa falhar; onde a RLS já cobre, o caso vira o que só a função cobre (por exemplo, o auditor, que lê e não atende) ou a prova é declarada redundante e não se escreve. A 282 é redundante (a RLS esconde a nota de ITASK) e fica como verificação sem prova; a 283 usa o auditor (a verificar na implementação que ele lê a ITASK e não é `eh_atendente`; se a prova não falhar, sai). Os casos `AIN` de prazo em dias úteis usam um calendário que só abre um dia da semana, para não passarem com dias corridos.
+`qa/banco/incidente-atendimento.sql`, antes do `configuracao.sql` (a A2 acrescenta ao mesmo arquivo), prefixo `c2700000`; verificações `AIN`, cada uma que confere "nenhuma linha indevida" exige `count(*) > 0` na linha devida. Concorrência por `dblink` com `lock_timeout`, sem `pg_sleep` fixo. Toda prova confere também o caminho legítimo. **C17:** o ensaio fecha, como a PRV12d, a lista de toda função `security definer` de `public` e `privado` cujo corpo grava em `tarefas`, `incidentes` ou `vinculos_tarefas`, com ou sem grant e inclusive as de gatilho: função nova fora da lista falha. **C11:** cada prova da A2 é rodada sem a correção e precisa falhar; onde a RLS já cobre, o caso vira o que só a função cobre (por exemplo, o auditor, que lê e não atende) ou a prova é declarada redundante e não se escreve. A 282 é redundante (a RLS esconde a nota de ITASK) e fica como verificação sem prova; a 283 usa o auditor (a verificar na implementação que ele lê a ITASK e não é `eh_atendente`; se a prova não falhar, sai). Os casos `AIN` de prazo em dias úteis usam um calendário que só abre um dia da semana, para não passarem com dias corridos.
 
 | Prova | Sem a correção | Leva |
 | --- | --- | --- |
@@ -278,6 +280,8 @@ Cada ataque da seção 2.1 e da revisão do G1 vira verificação `AIN` pelo `up
 | 292 | reaberto só o coordenador fecha como duplicado | A1 |
 | 293 | o último `causado_por` de grave resolvido não sai | A1 |
 | 294 | resolvido não perde grupo nem categoria | A1 |
+| 297 | a recusa de `guardar_vinculo` depois da autorização (quem não lê recebe 42501 em todo estado do alvo) | A1 |
+| 298 | só o coordenador cancela INC reaberto | A1 |
 | 295 | MFA em `desfazer_vinculo`; a linha do lote só leva prova se, pela regra C11, algum caso falhar sem ela (senão é redundante) | A1 |
 | 296 | alerta normalizado sem código | A1 |
 
@@ -512,3 +516,13 @@ Não rodou no protótipo: `marcar_duplicado`, `ler_vinculos_do_registro` e o avi
 - Uma nota qualquer de INC começando por `Solução: ` também não se edita.
 - Na leva B, a função que ajusta prioridade com motivo precisa apagar o piso.
 - PEND-508.
+
+### 16.3. Segunda passada do G1 (b6c5789): C16, C17 e a decisão sobre o cancelamento
+
+| Achado | Condição | Como fica |
+| --- | --- | --- |
+| G0024-20 | C16 | `guardar_vinculo` só recusa e só trava depois de conferir a autorização do vínculo; o resto é da RLS (RF-IN02, Prova 297) |
+| lista das `definer` | C17 | Lista fechada no ensaio `incidente-atendimento.sql` |
+| pedido de decisão | decisão do orquestrador, 2026-12-22 | Cancelar INC reaberto que já tinha sido resolvido fica só para o coordenador do grupo (ou administrador), com trilha, como na C8 (RF-IN48, Prova 298) |
+
+A A1 foi aprovada com C16 e C17; a A2, com C10 a C15, a conferir no código. O "coordenador" é o de `privado.coordena_grupo`, mais o administrador na decisão do cancelamento.

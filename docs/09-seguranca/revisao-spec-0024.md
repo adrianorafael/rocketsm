@@ -13,7 +13,7 @@ Foram lidos a spec, a spec 0023 (dependência), as migrações reais (grants, po
 ensaio. Parte das hipóteses foi reproduzida em Postgres local com os stubs do ensaio (seção 4), sobre as
 migrações atuais e sobre um protótipo de parte das guardas, escrito pelo revisor a partir da seção 6.3.
 
-**Veredito**
+**Veredito** (primeira passada; o vigente está na "Segunda passada", no fim)
 
 - **Leva A1: reprovada no portão G1.** As brechas que a spec quer fechar continuam abertas por outros
   caminhos (prazo de confirmação, campos de resolução, inserção, prioridade acima da matriz), a guarda
@@ -223,3 +223,100 @@ A revisão de código de cada leva (R19) confere as condições e as provas corr
 | --- | --- |
 | O corpo de artigo com tabela larga gera HTML milhares de vezes maior que a entrada (42 MB a 144 MB para 20 KB): limitar colunas e saída em `renderizarMarkdown` | G0024-13 |
 | Mover o INC para um grupo que a própria pessoa coordena permite marcar grave | G0024-11 |
+
+## Segunda passada
+
+Data: 2026-12-22. Objeto: a emenda da spec no commit `4188241` (seções 4, 6.3, 6.4, 9, 11 e 16), com as
+decisões do orquestrador tomadas como dadas (C1; C5: prioridade elevada só baixa pelo coordenador ou
+administrador; C8: INC reaberto fecha como duplicado só pelo coordenador; C14). Os achados acima ficam como
+registro da primeira versão.
+
+### Veredito
+
+- **Leva A1: aprovada com condições** (C16 e C17, além das que a emenda incorporou, a conferir no código).
+  Nenhuma pede decisão nova.
+- **Leva A2: aprovada com condições** (C10 a C15). A emenda as incorporou; são conferidas na revisão de
+  código. Não há achado novo na A2, que não tem protótipo.
+
+### O que foi reproduzido
+
+As cinco migrações de rascunho do autor (fora do repositório) foram aplicadas numa cópia da árvore dele, em
+Postgres 16 local. `qa/banco/rodar.sh`: 2714 de 2714 e 479 de 479, com os três desvios que a spec registra
+(conferidos por `diff`). Os rascunhos não são o código a entregar.
+
+| Ponto | Resultado |
+| --- | --- |
+| Prazo e autor pela sessão | Descartados; o banco grava os dele |
+| Código e solução com o INC resolvido | Recusados com 23514 |
+| Reabrir e resolver de novo sem código | Limpo ao reabrir; recusado |
+| `piso_de_prioridade` | A sessão não grava, não altera e não lê a coluna; matriz alta seguida de baixa, com a prioridade junto, não deixa piso; o preenchimento num INC fechado não move `fechado_em` (só soma 1 à `versao`) |
+| Resolvido perde grupo ou categoria | Recusado |
+| `resolver_problema` com INC sem grupo | Resolve o outro e marca `falhou` |
+| Reaberto fechado como duplicado por agente | Recusado |
+| Categoria obrigatória e webhook | Não quebra: a guarda da categoria só vale para a sessão, e a da integração exige só o código; `integracoes.sql` passa |
+| Calendário nulo (INC sem grupo resolvido sem sessão) | O prazo é calculado, sem erro |
+| `desfazer_vinculo` por quem não atende | `P0002` |
+
+**`current_user = 'authenticated'` e as `security definer`.** Foi feito o fecho por nome (o texto de cada
+função, seguindo as chamadas, inclusive os gatilhos `definer` das tabelas em que a sessão grava). Além das
+listadas na seção 6.3, aparecem RPCs de mudança (por `privado.tocar_registro`, que regrava o próprio
+título), gatilhos que mexem em tarefas filhas, na requisição e na sensibilidade das filhas, e os gatilhos de
+SLA (`sla_ao_inserir_tarefa` e `sla_ao_alterar_tarefa`), que chegam a `registrar_violacao_sla`: ela só
+grava `responsavel_id` (reatribuição ao coordenador). Nenhum caminho encontrado grava pela sessão, num INC,
+prioridade, gravidade, grupo ou categoria, nem o estado `resolvido` ou `fechado` além do que o próprio
+solicitante faz por `responder_solucao_incidente`. Limites do método: SQL dinâmico com nome montado; corpo
+`begin atomic` tem `prosrc` vazio (hoje não há nenhum em `public` e `privado`); cadeia por gatilho de tabela
+que a sessão só alcança por RPC `definer` não foi seguida. C17 não depende desse alcance.
+
+**Onde a coluna nova aparece.** Nenhuma visão a expõe. As leituras `definer` que carregam a linha inteira de
+`tarefas` (`explicar_acesso`, `ler_incidente_do_solicitante`) a usam por dentro e respondem chaves fixas; a
+exportação do titular monta as chaves; só a trilha (`registrar_auditoria`) serializa a linha inteira, e
+nenhum código em `lib` ou `app` a lê. Sem quebra de R10.
+
+### Achados da primeira passada contra os rascunhos
+
+| Achado | Como foi conferido |
+| --- | --- |
+| G0024-01 | Reproduzido: prazo e autor enviados são descartados |
+| G0024-02 | Reproduzido na reabertura; releitura do job por leitura |
+| G0024-03 | Reproduzido, inclusive a inserção forjada (recusada, nada gravado) |
+| G0024-04 | Reproduzido |
+| G0024-05 | Vínculos reproduzidos (segunda original e ciclo de três recusados); filtro da propagação por leitura |
+| G0024-06 | Reproduzido: agente não baixa prioridade elevada, direto nem em duas etapas; repetir o valor passa; coordenador baixa à matriz e apaga o piso |
+| G0024-07 | Reproduzido: o ensaio |
+| G0024-08 | Reproduzido: agente não fecha reaberto como duplicado |
+| G0024-09 e 11 | Por leitura do rascunho |
+| G0024-10 | Por leitura da spec (Provas 284 a 296); nenhuma prova existe ainda |
+| G0024-12 | Reproduzido para quem não atende; MFA e lote por leitura |
+| G0024-13 a 19 | Só na spec; a A2 não tem rascunho |
+
+### Achado novo
+
+| ID | Sev. | Onde | Descrição | Evidência | Correção (condição) |
+| --- | --- | --- | --- | --- | --- |
+| G0024-20 | Média | `privado.guardar_vinculo` | O gatilho é `before insert` e `security definer`, e roda antes do `WITH CHECK` da RLS. Qualquer pessoa autenticada, inclusive solicitante sem papel, insere pela Data API um vínculo com ids sequenciais de registros que não lê: recebe 23514 com o motivo quando o alvo está resolvido ou encerrado, já é duplicado ou é CHG fora dos três estados, e 42501 nos demais. Revela o estado de registro alheio, também sensível, e trava as linhas até o comando falhar. | Reproduzido por solicitante sem papel: origem aberta alheia, 42501; origem resolvida alheia, "duplicado só de registro aberto". Sensível, já duplicado e CHG: por leitura | C16 |
+
+### Condições que faltam
+
+- C16. As recusas de `guardar_vinculo` só aparecem para quem passa pela autorização do vínculo
+  (`pode_atender_tarefa` da origem e `pode_ver_tarefa` do destino, antes de qualquer trava ou leitura de
+  estado, deixando a RLS recusar o resto; ou gatilho `after insert`, excluindo a própria linha das
+  conferências de unicidade e cadeia). AIN: solicitante e agente de outro grupo recebem 42501 em todos os
+  estados do alvo, e quem atende continua recebendo 23514.
+- C17. O ensaio fecha a lista de toda função `security definer` de `public` e `privado` cujo corpo grava em
+  `tarefas`, `incidentes` ou `vinculos_tarefas`, com ou sem grant e inclusive a de gatilho, como a PRV12d:
+  função nova fora da lista falha. Sem isso a tabela da seção 6.3 envelhece calada.
+
+### Riscos aceitos e o que o autor não provou
+
+- PEND-509 (coordenador de outro grupo), a lista das `definer` (com C17), a edição de nota já avisada, o
+  artigo citado só no caso de uso e o prefixo "Solução: " são aceitáveis como registrados.
+- **Pedido de decisão (não bloqueia a A1):** um agente reabre um INC resolvido e o cancela sozinho
+  (reproduzido), chegando ao encerramento sem o solicitante que a C8 quis impedir. A PEND-503 da spec fala em
+  cancelar sem motivo, não em quem cancela um reaberto. Decidir se cancelar INC com reabertura fica só com o
+  coordenador, como na C8, ou se entra como risco aceito com esse texto.
+- Para a leva B: toda gravação de `impacto` ou `urgencia` pela sessão precisa mandar a `prioridade` junto, ou
+  é recusada quando a matriz muda. Nenhum caminho atual do código faz essa gravação sozinha.
+- Não provados e a conferir na revisão de código: `marcar_duplicado`, `ler_vinculos_do_registro`, o aviso da
+  CHG causadora, o aviso da segunda reabertura, o piso gravado pelo SLA e pela correlação reais, o original
+  sensível, a concorrência (não repetida aqui), as Provas e toda a A2. O `provar-regressao.sh` não rodou.
