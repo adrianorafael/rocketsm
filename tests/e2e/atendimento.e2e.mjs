@@ -224,6 +224,7 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
 
   conferir(erros.length === 0, `${v}: nenhum erro da página (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();
+  if (fluxos) await percorrerTarefa(navegador, supabase, variante, a);
 }
 
 async function percorrerFluxos(page, a, atd, v) {
@@ -245,6 +246,41 @@ async function percorrerFluxos(page, a, atd, v) {
     conferir(atd.registro('INC0004512').notas.some((n) => n.corpo === 'Rascunho da nota privada.' && n.tipo === 'nota_privada'), `${v}: Ctrl + Enter envia a nota privada`);
     await page.getByRole('tab', { name: 'Resposta ao solicitante' }).click();
     conferir(await page.getByLabel('Texto da resposta').inputValue() === 'Carla, a peça chega amanhã.', `${v}: a resposta continua depois do envio da nota`);
+  });
+
+  // Spec 0024, leva A2: nota formatada, edição e exclusão, e o histórico.
+  await fluxo(a, `${v}: formatar, editar e excluir a nota`, async () => {
+    await ir('/incidentes/INC0004512');
+    const texto = page.getByLabel('Texto da nota privada');
+    await texto.fill('Trocar o fusor hoje');
+    await texto.selectText();
+    await page.getByRole('toolbar', { name: 'Formatação' }).getByRole('button', { name: 'Negrito' }).click();
+    conferir(await texto.inputValue() === '**Trocar o fusor hoje**', `${v}: o botão aplica a marca`);
+    await page.getByRole('button', { name: 'Visualizar' }).click();
+    conferir(await visivel(page.locator('.atd-previa strong', { hasText: 'Trocar o fusor hoje' })), `${v}: a prévia mostra o negrito`);
+    await page.getByRole('button', { name: 'Visualizar' }).click();
+    await texto.press('Control+Enter');
+    const nota = page.locator('li.atd-nota', { has: page.locator('strong', { hasText: 'Trocar o fusor hoje' }) });
+    conferir(await visivel(nota), `${v}: a nota nova aparece formatada na linha do tempo`);
+    await inspecionarDialogo(a, page, 'atd-nota-formatada', v);
+    await nota.getByRole('button', { name: /^Editar/ }).click();
+    await dialogo().getByLabel('Texto da nota').fill('Fusor _trocado_ às 10h');
+    await inspecionarDialogo(a, page, 'atd-editar-nota', v);
+    await dialogo().getByRole('button', { name: 'Salvar nota' }).click();
+    await dialogo().waitFor({ state: 'hidden', timeout: 10000 });
+    const editada = page.locator('li.atd-nota', { hasText: 'às 10h' });
+    conferir(await visivel(editada.getByText(/editada em/)), `${v}: a nota editada diz quando`);
+    await editada.getByRole('button', { name: /^Excluir/ }).click();
+    await dialogo().getByRole('button', { name: 'Excluir nota' }).click();
+    conferir(await visivel(page.getByText(/^Nota excluída por Rafaela Costa em .*/).last()), `${v}: a exclusão deixa o marcador`);
+    for (let i = 0; i < 25 && await page.getByText('às 10h').count() > 0; i += 1) await page.waitForTimeout(200);
+    conferir(await page.getByText('às 10h').count() === 0, `${v}: o texto excluído some`);
+    await ir('/incidentes/INC0004512?aba=historico');
+    conferir(await visivel(page.getByRole('list', { name: 'Histórico de mudanças' })), `${v}: aba Histórico`);
+    conferir(await visivel(page.getByRole('link', { name: 'Ver anteriores' })), `${v}: histórico paginado`);
+    await inspecionarDialogo(a, page, 'atd-106-historico', v);
+    await page.getByRole('link', { name: 'Ver anteriores' }).click();
+    conferir(await visivel(page.getByRole('link', { name: 'Voltar aos mais novos' })), `${v}: volta aos mais novos`);
   });
 
   await fluxo(a, `${v}: assumir`, async () => {
@@ -419,6 +455,37 @@ async function percorrerFluxos(page, a, atd, v) {
     conferir(atd.registro('INC0004514').estado !== 'cancelado', `${v}: o reaberto continua`);
   });
   void JOANA;
+}
+
+/** Spec 0024, RF-IN16: a tela da tarefa de incidente, por quem é do grupo dela. */
+async function percorrerTarefa(navegador, supabase, variante, a) {
+  const { APP, conferir, visivel, inspecionar } = a;
+  const v = variante.nome;
+  supabase.reiniciar();
+  const atd = supabase.atendimento;
+  const { contexto, page, erros } = await abrirComo(navegador, supabase, variante, APP, OTAVIO);
+  await fluxo(a, `${v}: tarefa de incidente`, async () => {
+    await page.goto(`${APP}/tarefas/ITASK0000733`, { waitUntil: 'load' });
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Trocar o fusor da impressora' })), `${v}: TELA-109 com o título`);
+    conferir(await visivel(page.getByRole('link', { name: 'Responder ao solicitante no INC0004512' })), `${v}: o atalho para o incidente`);
+    conferir(await page.getByRole('tab', { name: 'Resposta ao solicitante' }).count() === 0, `${v}: a tarefa não tem resposta ao solicitante`);
+    await inspecionar(page, 'atd-109-tarefa', variante);
+    await page.getByRole('button', { name: 'Assumir' }).click();
+    for (let i = 0; i < 50 && atd.registro('ITASK0000733').responsavel_id !== OTAVIO; i += 1) await page.waitForTimeout(200);
+    conferir(atd.registro('ITASK0000733').responsavel_id === OTAVIO, `${v}: tarefa assumida`);
+    await page.reload({ waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Mover para' }).click();
+    await page.getByRole('menuitem', { name: /^Concluída/ }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByLabel('O que foi feito').fill('Fusor trocado e testado.');
+    await inspecionarDialogo(a, page, 'atd-109-concluir', v);
+    await dialogo.getByRole('button', { name: 'Concluir' }).click();
+    await dialogo.waitFor({ state: 'detached', timeout: 10000 });
+    conferir(atd.registro('ITASK0000733').estado === 'concluida', `${v}: tarefa concluída`);
+    conferir(atd.registro('ITASK0000733').notas.some((n) => n.corpo === 'Fusor trocado e testado.' && n.tipo === 'nota_privada'), `${v}: o que foi feito vira nota privada`);
+  });
+  conferir(erros.length === 0, `${v}: nenhum erro na tarefa (${erros.slice(0, 3).join(' | ')})`);
+  await contexto.close();
 }
 
 async function inspecionarDialogo(a, page, nome, v) {
