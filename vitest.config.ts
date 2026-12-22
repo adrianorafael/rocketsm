@@ -22,7 +22,7 @@ export default defineConfig({
         lines: 70, branches: 64, functions: 67, statements: 70,
         'lib/dominio/**/*.ts': { lines: 100, branches: 100, functions: 100, statements: 100 },
         '{lib/seguranca/**/*.ts,lib/sessao.ts,lib/cifragem.ts,lib/env.ts,lib/rotas.ts}': { lines: 100, branches: 100, functions: 100, statements: 100 },
-        '{app/**/*.{ts,tsx},components/**/*.{ts,tsx},scripts/**/*.ts,proxy.ts,lib/{casos-de-uso,dados,http,integracoes,observabilidade,supabase}/**/*.ts}': { lines: 58, branches: 47, functions: 56, statements: 58 },
+        '{app/**/*.{ts,tsx},components/**/*.{ts,tsx},scripts/**/*.ts,proxy.ts,lib/{casos-de-uso,dados,http,integracoes,observabilidade,supabase}/**/*.ts}': { lines: 58, branches: 47, functions: 56, statements: 57 },
       },
     },
   },

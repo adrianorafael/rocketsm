@@ -5,6 +5,8 @@ import { describe, expect, test } from 'vitest';
 import * as apresentacao from '@/lib/dominio/administracao/apresentacao';
 import { dataEHoraNoFuso, dataNoFuso, partesNoFuso } from '@/lib/dominio/administracao/datas';
 import { acoesDaFicha, confirmacaoDoPapel, dialogoDaAcao, segundoFatorEmTexto, sessoesAbertasEmTexto } from '@/lib/dominio/administracao/ficha';
+import { valoresDosDetalhes } from '@/lib/dominio/atendimento/detalhes';
+import { MENSAGENS_DO_ATENDIMENTO } from '@/lib/dominio/atendimento/mensagens';
 import { MENSAGENS_DE_ADMINISTRACAO } from '@/lib/dominio/administracao/mensagens';
 import { rotuloDoRisco, textoDaDecisaoAnterior } from '@/lib/dominio/aprovacoes/central';
 import { estadoDeErroDeValidacao, MENSAGENS } from '@/lib/dominio/autenticacao';
@@ -163,5 +165,20 @@ describe('datas do portal (RF-O17, RF-O22)', () => {
     const agora = new Date('2026-12-01T00:00:00Z');
     expect(portal.textoDoPrazo({ situacao: 'em_curso', previstoEm: null, aguardandoVoce: false }, FUSO, agora)).toBeNull();
     expect(portal.textoDoPrazo({ situacao: 'em_curso', previstoEm: 'x', aguardandoVoce: false }, FUSO, agora)).toBeNull();
+  });
+});
+
+describe('atendimento: campos da aba Detalhes e textos do duplicado e do vínculo', () => {
+  test('campo nulo vira vazio, e o CRLF vira LF', () => {
+    expect(valoresDosDetalhes({ titulo: 't', descricao: null, categoria: null, servico: null, sistemasAfetados: null }))
+      .toEqual({ titulo: 't', descricao: '', categoriaId: '', servicoId: '', sistemasAfetados: '' });
+    expect(valoresDosDetalhes({ titulo: 't', descricao: 'a\r\nb', categoria: { id: 1 }, servico: { id: 2 }, sistemasAfetados: 'x' }))
+      .toEqual({ titulo: 't', descricao: 'a\nb', categoriaId: '1', servicoId: '2', sistemasAfetados: 'x' });
+  });
+
+  test('o texto do duplicado só cita tarefas canceladas quando há', () => {
+    expect(MENSAGENS_DO_ATENDIMENTO.duplicadoFechado('INC1', 'INC2', 0)).toBe('INC1 foi fechado como duplicado de INC2.');
+    expect(MENSAGENS_DO_ATENDIMENTO.duplicadoFechado('INC1', 'INC2', 2)).toBe('INC1 foi fechado como duplicado de INC2. 2 tarefa(s) cancelada(s).');
+    expect(MENSAGENS_DO_ATENDIMENTO.vinculoCriado('INC3')).toBe('Vínculo com INC3 criado.');
   });
 });
