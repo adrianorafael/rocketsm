@@ -6,7 +6,7 @@
 | **Status** | proposta (aguarda o G1 e o portão de aprovação, R3); perguntas abertas decididas pelo orquestrador em 2026-12-19, por delegação do PO (seção 14) |
 | **Autor** | squad da Fase 5 (analista e arquiteto) |
 | **Data** | 2026-12-19 |
-| **Versão alvo** | a definir pelo orquestrador, depois da versão da spec 0023 (0.22.0) e das propostas 0024 e 0025 |
+| **Versão alvo** | 0.29.0 |
 | **Depende de** | spec 0023 (moldura `app/(atendimento)/`, `sessaoDoAtendimento()`, leituras do registro, padrões de diálogo e de resposta parcial), tratada aqui como contrato porque o código dela ainda não está na base; spec 0009 (servidor de problema e mudança); spec 0007 (`decidir_aprovacao`) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7, lucide-react (já no projeto). Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |

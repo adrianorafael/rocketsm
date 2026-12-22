@@ -10,7 +10,7 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [Não lançado]
+## [0.29.0] - 2026-12-22
 
 ### Adicionado
 
@@ -41,6 +41,10 @@ Medido sobre a 0.27.0.
 ### Documentação
 
 - RN-262 com a emenda E1 (`docs/03-regras-de-negocio/mudancas.md`); políticas e exceção da trilha em `docs/05-dados/politicas-rls.md`; desvios da implementação na spec 0026.
+
+### Verificação (ponto de controle)
+
+- Na main com as telas de mudança: e2e completo 5292 verificações sem falha; regressão completa 241 de 241 provas (146 numa rodada interrompida pelo limite de tempo do comando e as 95 restantes em 2473 s, 3 processos); ensaio 3035 de 3035.
 
 ## [0.28.0] - 2026-12-22
 
