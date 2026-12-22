@@ -69,25 +69,36 @@ function recusaDaClassificacao(r: Resultado<{ id: number; versao: number }>, soC
 
 /**
  * Grava título, descrição, categoria, serviço e sistema afetado (RF-Q24).
- * A categoria fora da lista da tela (sensível, inativa, de outro tipo) volta
- * com o texto da categoria sensível: a tela só oferece as permitidas.
+ * A entrada traz só os campos que a pessoa mudou (R0231-01): os outros são
+ * completados com o registro relido, e só quando a versão lida é a que a
+ * pessoa viu (a RPC confere de novo, sob a trava da linha). Versão
+ * diferente é conflito, sem gravar. A categoria fora da lista da tela
+ * (sensível, inativa, de outro tipo) volta com o texto da categoria
+ * sensível: a tela só oferece as permitidas.
  */
 export async function classificar(contexto: ContextoDoAtendimento, e: EntradaClassificar): Promise<Resultado<{ id: number; versao: number }>> {
   const lido = await contexto.dados.atendimento.lerRegistro(e.numero);
   if (lido === null || lido.id !== e.tarefaId || !lido.pode_ler_interno) return naoEncontrado();
+  if (lido.versao !== e.versao) {
+    return explicarConflito(contexto, e.numero, falha(new ErroDeDominio('conflito_de_versao', R.conflitoDeVersao)));
+  }
+  const novo = {
+    titulo: e.titulo ?? lido.titulo,
+    descricao: e.descricao === undefined ? lido.descricao : e.descricao,
+    categoriaId: e.categoriaId === undefined ? lido.categoria_id : e.categoriaId,
+    servicoId: e.servicoId === undefined ? lido.servico_id : e.servicoId,
+    sistemasAfetados: e.sistemasAfetados === undefined ? lido.sistemas_afetados : e.sistemasAfetados,
+  };
   const mudou = {
-    titulo: e.titulo !== lido.titulo,
-    descricao: e.descricao !== lido.descricao,
-    categoria: e.categoriaId !== lido.categoria_id,
-    servico: e.servicoId !== lido.servico_id,
-    sistemas: e.sistemasAfetados !== lido.sistemas_afetados,
+    titulo: novo.titulo !== lido.titulo,
+    descricao: novo.descricao !== lido.descricao,
+    categoria: novo.categoriaId !== lido.categoria_id,
+    servico: novo.servicoId !== lido.servico_id,
+    sistemas: novo.sistemasAfetados !== lido.sistemas_afetados,
   };
   if (!Object.values(mudou).some(Boolean)) return falha(new ErroDeDominio('entrada_invalida', A.nadaMudou));
-  const soCategoria = mudou.categoria && e.categoriaId !== null && !mudou.servico;
-  const r = await contexto.dados.atendimento.classificar({
-    tarefaId: e.tarefaId, versao: e.versao, titulo: e.titulo, descricao: e.descricao,
-    categoriaId: e.categoriaId, servicoId: e.servicoId, sistemasAfetados: e.sistemasAfetados,
-  }, contexto.idCorrelacao);
+  const soCategoria = mudou.categoria && novo.categoriaId !== null && !mudou.servico;
+  const r = await contexto.dados.atendimento.classificar({ tarefaId: e.tarefaId, versao: e.versao, ...novo }, contexto.idCorrelacao);
   return explicarConflito(contexto, e.numero, recusaDaClassificacao(r, soCategoria));
 }
 
