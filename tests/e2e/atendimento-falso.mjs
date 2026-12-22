@@ -597,8 +597,9 @@ export function perfisDoAtendimento(ids) {
 }
 
 /** Outra sessão muda o registro: sobe a versão com um evento da Joana (o conflito, CT-Q14). */
-export function mudarPorOutraSessao(estado, numero) {
+export function mudarPorOutraSessao(estado, numero, campos = {}) {
   const r = estado.registros.find((x) => x.numero === numero);
+  Object.assign(r, campos);
   r.versao += 1;
   r.atualizado_em = new Date().toISOString();
   r.eventos.push({ id: estado.proximaNota++, criado_em: r.atualizado_em, ator_id: JOANA, tipo_evento: 'campo', resumo: 'Urgência alterada' });

@@ -49,6 +49,25 @@ async function fluxo(a, nome, f) {
 }
 
 /**
+ * O corpo de uma resposta sem o que muda a cada pedido (CT-Q15). O streaming
+ * do RSC numera as linhas do payload na ordem em que ficam prontas e corta o
+ * payload em blocos `self.__next_f.push` em pontos que variam (R0231-08):
+ * junta os blocos ANTES de separar as linhas, e compara as linhas sem o
+ * nonce e sem a numeração, em ordem.
+ */
+function corpoNormalizado(texto, numero) {
+  let payload = '';
+  const html = texto.replace(/<script[^>]*>self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)<\/script>/g, (_todo, bloco) => {
+    payload += bloco;
+    return '';
+  });
+  return `${html}\n${payload}`.replace(/nonce="[^"]*"/g, '').replace(/\\"nonce\\":\\"[^\\"]*\\"/g, '')
+    .replace(/nonce-[A-Za-z0-9+/=]+/g, '').replaceAll(numero, 'NUMERO')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
+    .replace(/\$L[0-9a-f]+/g, '$L').split(/\\n|\n/).map((l) => l.replace(/^[0-9a-f]+:/, '')).sort().join('\n');
+}
+
+/**
  * CT-Q15: status e corpo, sem seguir redirecionamentos.
  *
  * @param {any} navegador
@@ -86,17 +105,20 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
     conferir(r.status() === 308 && r.headers().location === para, `${de} dá 308 para ${para} (${r.status()} ${r.headers().location})`);
   }
   // 404: o registro que a pessoa não vê e o número que não existe saem iguais (SD-010), também o grupo inativo.
-  // O nonce muda a cada resposta, e o streaming do RSC numera as linhas do payload na ordem em que ficam
-  // prontas: compara as linhas sem o nonce e sem a numeração, em ordem.
-  const normalizar = (texto, numero) => texto.replace(/nonce="[^"]*"/g, '').replace(/\\"nonce\\":\\"[^\\"]*\\"/g, '')
-    .replace(/nonce-[A-Za-z0-9+/=]+/g, '').replaceAll(numero, 'NUMERO')
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
-    .replace(/\$L[0-9a-f]+/g, '$L').split(/\\n|\n/).map((l) => l.replace(/^[0-9a-f]+:/, '')).sort().join('\n');
-  const invisivel = await pedir('/incidentes/INC0004600');
-  const inexistente = await pedir('/incidentes/INC9999999');
+  // Controle do normalizador: o corte em blocos não conta, e o conteúdo diferente continua diferente.
+  const bloco = (t) => `<script nonce="x">self.__next_f.push([1,"${t}"])</script>`;
+  const inteiro = corpoNormalizado(bloco('1:um\\n2:dois\\n'), 'N');
+  conferir(inteiro === corpoNormalizado(`${bloco('1:um\\n2:do')}${bloco('is\\n')}`, 'N'), 'CT-Q15: o mesmo payload cortado em outro ponto é igual');
+  conferir(inteiro !== corpoNormalizado(bloco('1:um\\n2:tres\\n'), 'N'), 'CT-Q15: payload diferente continua diferente');
+  // Várias vezes: o ponto do corte muda de um pedido para outro.
+  let invisivel; let inexistente; let corpoA = ''; let corpoB = '';
+  for (let n = 0; n < 8 && corpoA === corpoB; n += 1) {
+    invisivel = await pedir('/incidentes/INC0004600');
+    inexistente = await pedir('/incidentes/INC9999999');
+    corpoA = corpoNormalizado(await invisivel.text(), 'INC0004600');
+    corpoB = corpoNormalizado(await inexistente.text(), 'INC9999999');
+  }
   conferir(invisivel.status() === 404 && inexistente.status() === 404, `404 do registro invisível e do inexistente (${invisivel.status()} ${inexistente.status()})`);
-  const corpoA = normalizar(await invisivel.text(), 'INC0004600');
-  const corpoB = normalizar(await inexistente.text(), 'INC9999999');
   conferir(corpoA === corpoB, 'o 404 do registro invisível tem o mesmo corpo do inexistente');
   if (corpoA !== corpoB && process.env.E2E_CAPTURAS) {
     writeFileSync(join(process.env.E2E_CAPTURAS, 'atd-404-invisivel.html'), corpoA);
@@ -117,6 +139,20 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
   conferir(!corpoDoItem.includes('RITM0001312') && !corpoDoItem.includes('Celular corporativo'), 'o item de outro grupo não vai no HTML nem no payload do RITM (CT-RA12)');
   const minusculo = await pedir('/requisicoes/ritm0001311');
   conferir(minusculo.status() === 308 && minusculo.headers().location === '/requisicoes/RITM0001311', `RITM em minúsculas dá 308 (${minusculo.status()})`);
+  // R0231-03: o 404 do console tem um só <main>, o título e a volta para a fila.
+  const pagina = await rafa.contexto.newPage();
+  await pagina.goto(`${APP}/incidentes/INC9999999`, { waitUntil: 'load' });
+  await pagina.getByRole('heading', { level: 1, name: 'Página não encontrada' }).waitFor({ timeout: 5000 }).catch(() => {});
+  const principais = await pagina.locator('main').count();
+  conferir(principais === 1, `o 404 do console tem um só <main> (${principais})`);
+  const volta = await pagina.getByRole('link', { name: 'Voltar para a fila' }).getAttribute('href', { timeout: 5000 }).catch(() => null);
+  conferir(volta === '/filas/do-meu-grupo', `o 404 do console volta para a fila (${volta})`);
+  // R0231-02: solicitante de um incidente de outro grupo vai ao portal, não ao console.
+  supabase.atendimento.registro('INC0004600').solicitante_id = RAFAELA;
+  await pagina.goto(`${APP}/incidentes/INC0004600`, { waitUntil: 'load' });
+  const portal = await pagina.getByRole('link', { name: 'Ver no portal' }).getAttribute('href', { timeout: 5000 }).catch(() => null);
+  conferir(portal === '/portais/ti', `quem só é solicitante tem o link do portal (${portal})`);
+  supabase.reiniciar();
   await rafa.contexto.close();
   const otavio = await abrirComo(navegador, supabase, variante, APP, OTAVIO);
   const deOutroGrupo = await otavio.contexto.request.get(`${APP}/requisicoes/RITM0001311`, { maxRedirects: 0 });
@@ -315,10 +351,20 @@ async function percorrerFluxos(page, a, atd, v) {
     // CT-Q14: outra sessão muda antes do envio; a faixa diz quem e quando, e o texto fica.
     await page.getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel('Sistema afetado').fill('Impressora do financeiro');
-    atd.mudarPorOutraSessao('INC0004512');
+    atd.mudarPorOutraSessao('INC0004512', { titulo: 'Titulo corrigido pela Joana', descricao: 'Descrição corrigida pela Joana.' });
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
     conferir(await visivel(page.getByText(/INC0004512 foi alterado por Joana Prado às [0-9]{2}:[0-9]{2}/)), `${v}: conflito com o autor e a hora`);
     conferir(await page.getByLabel('Sistema afetado').inputValue().catch(() => '') === 'Impressora do financeiro', `${v}: conflito mantém o texto`);
+    // R0231-01: a tela mostra o que mudou e o segundo "Salvar" não devolve o que a outra pessoa gravou.
+    conferir(await visivel(page.getByText('O que mudou desde que você começou a editar:')), `${v}: conflito mostra o que mudou`);
+    conferir(await page.getByRole('textbox', { name: 'Título', exact: true }).inputValue() === 'Titulo corrigido pela Joana', `${v}: o título não tocado mostra o valor novo`);
+    conferir(await page.getByRole('textbox', { name: 'Descrição', exact: true }).inputValue() === 'Descrição corrigida pela Joana.', `${v}: a descrição não tocada mostra o valor novo`);
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await page.getByRole('button', { name: 'Editar' }).waitFor({ timeout: 5000 }).catch(() => {});
+    const gravado = atd.registro('INC0004512');
+    conferir(gravado.sistemas_afetados === 'Impressora do financeiro', `${v}: o segundo "Salvar" grava o que a pessoa mudou`);
+    conferir(gravado.titulo === 'Titulo corrigido pela Joana', `${v}: o título da outra sessão continua (${gravado.titulo})`);
+    conferir(gravado.descricao === 'Descrição corrigida pela Joana.', `${v}: a descrição da outra sessão continua`);
   });
 
   await fluxo(a, `${v}: espera com a pergunta que não saiu`, async () => {
