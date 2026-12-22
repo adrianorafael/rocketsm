@@ -8,6 +8,10 @@
  * aberta pelo botão de menu da barra superior, por `<details>`, sem script
  * próprio (como a moldura do portal). A barra superior tem só o título da
  * área e o menu.
+ *
+ * Desde a spec 0029 (RF-CO02) a base de conhecimento usa a mesma moldura:
+ * "Conhecimento" entra na navegação, e a área de consulta passa a marca,
+ * os itens e o título dela (`MolduraDoConsole`).
  */
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
@@ -51,27 +55,41 @@ function Pe({ nomePessoa }: { nomePessoa: string }) {
   );
 }
 
-/** A contagem de "Do meu grupo", em `Suspense`: a moldura não espera a leitura. */
-export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contagemDoGrupo, children }: {
-  nomePessoa: string; portal: string | null; administrador: boolean; contagemDoGrupo: ReactNode; children: ReactNode;
-}) {
-  const itens: ItemDaMoldura[] = [
-    { href: rota('atendimento'), rotulo: 'Atendimento', icone: 'inbox' },
-    { href: rota('filas'), rotulo: 'Filas', icone: 'ticket', contagem: <Suspense fallback={null}>{contagemDoGrupo}</Suspense> },
+/**
+ * Os itens da navegação. Só quem tem papel de atendimento vê "Atendimento",
+ * "Filas" e a contagem; a contagem, em `Suspense`, não faz a moldura esperar
+ * a leitura.
+ */
+export function itensDoConsole({ atendimento, portal, administrador, contagemDoGrupo }: {
+  atendimento: boolean; portal: string | null; administrador: boolean; contagemDoGrupo?: ReactNode;
+}): ItemDaMoldura[] {
+  return [
+    ...(atendimento
+      ? [
+        { href: rota('atendimento'), rotulo: 'Atendimento', icone: 'inbox' as const },
+        { href: rota('filas'), rotulo: 'Filas', icone: 'ticket' as const, contagem: <Suspense fallback={null}>{contagemDoGrupo}</Suspense> },
+      ]
+      : []),
+    { href: rota('conhecimento'), rotulo: 'Conhecimento', icone: 'book-open' },
     ...(portal ? [{ href: rota('portal', { portal }), rotulo: 'Portal', icone: 'folder-open' as const }] : []),
     ...(administrador ? [{ href: rota('administracao.usuarios'), rotulo: 'Administração', icone: 'settings' as const }] : []),
   ];
+}
+
+export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, children }: {
+  nomePessoa: string; itens: readonly ItemDaMoldura[]; marca: string; area: string; titulo: string; children: ReactNode;
+}) {
   return (
     <div className="atd">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
       <nav className="atd-nav" aria-label="Principal">
-        <Link className="marca" href={rota('atendimento')}>
+        <Link className="marca" href={marca}>
           {/* eslint-disable-next-line @next/next/no-img-element -- next/image grava style inline, recusado pela CSP */}
           <img src="/marca/simbolo.svg" width={24} height={24} alt="" className="logo-claro" />
           {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
           <img src="/marca/simbolo-negativo.svg" width={24} height={24} alt="" className="logo-escuro" />
           <span className="rotulo-nav t-titulo-4">FeedSM</span>
-          <span className="visualmente-oculto">: atendimento</span>
+          <span className="visualmente-oculto">: {area}</span>
         </Link>
         <Itens itens={itens} />
         <Pe nomePessoa={nomePessoa} />
@@ -88,11 +106,24 @@ export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contag
               <Pe nomePessoa={nomePessoa} />
             </nav>
           </details>
-          <p className="t-titulo-4">Atendimento</p>
+          <p className="t-titulo-4">{titulo}</p>
         </header>
         <main id="conteudo" className="atd-conteudo">{children}</main>
       </div>
       <FocoNoTitulo />
     </div>
+  );
+}
+
+export function MolduraDoAtendimento({ nomePessoa, portal, administrador, contagemDoGrupo, children }: {
+  nomePessoa: string; portal: string | null; administrador: boolean; contagemDoGrupo: ReactNode; children: ReactNode;
+}) {
+  return (
+    <MolduraDoConsole
+      nomePessoa={nomePessoa} area="atendimento" titulo="Atendimento" marca={rota('atendimento')}
+      itens={itensDoConsole({ atendimento: true, portal, administrador, contagemDoGrupo })}
+    >
+      {children}
+    </MolduraDoConsole>
   );
 }

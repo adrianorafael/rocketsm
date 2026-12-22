@@ -57,6 +57,11 @@ export const ROTAS = {
   problema: '/problemas/[numero]',
   mudanca: '/mudancas/[numero]',
   registro: '/registros/[numero]',
+  // Base de conhecimento para quem atende, administra ou audita (spec 0029, TELA-126 a TELA-128).
+  conhecimento: '/conhecimento',
+  'conhecimento.escrever': '/conhecimento/escrever-artigo',
+  'conhecimento.artigo': '/conhecimento/[numero]',
+  'conhecimento.editar': '/conhecimento/[numero]/editar',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',

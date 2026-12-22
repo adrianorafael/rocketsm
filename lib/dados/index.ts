@@ -155,6 +155,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerVersao: (id: number, numeroVersao: number) => conhecimento.lerVersao(cliente, id, numeroVersao),
       vinculosDoArtigo: (id: number) => conhecimento.vinculosDoArtigo(cliente, id),
       categoriasDoPortal: (portalId: number) => conhecimento.categoriasDoPortal(cliente, portalId),
+      // Telas da base (spec 0029, fase A).
+      listarBase: (f: conhecimento.FiltrosDaBase) => conhecimento.listarBase(cliente, f),
+      opcoesDoEditor: () => conhecimento.opcoesDoEditor(cliente),
+      acharRegistroPorNumero: (numero: string) => conhecimento.acharRegistroPorNumero(cliente, numero),
+      categoriasAtivas: () => conhecimento.categoriasAtivas(cliente),
     },
     // Spec 0009: problemas, só RPCs, como a pessoa da sessão (avanços genéricos em `registros`).
     problemas: {
