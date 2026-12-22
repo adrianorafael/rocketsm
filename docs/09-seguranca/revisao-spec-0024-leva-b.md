@@ -77,3 +77,47 @@ Números pelo orquestrador.
 | Não há caminho para abrir incidente sensível (portal e atendimento sem categoria sensível no registro). | R0024B-08 |
 | E-mail de grave isento do limite por hora para P1 automático, se o orquestrador aceitar. | R0024B-02 |
 | Lote de demonstração não conferido no `update` de grupo nem no `causado_por` pela Data API. | R0024B-09 |
+
+## Conferência da emenda (2026-12-22)
+
+Objeto: seção 17 da spec no commit `ce71b20`. Revisor: agente de segurança e arquitetura, sem participação na escrita da emenda (R19).
+
+Método: leitura das migrações vigentes, do ensaio e de `provar-regressao.sh` deste ramo e do ramo da spec 0027 (ainda não integrado, `f13c275`); o ensaio sem alteração (`TOTAL=3090 PASSOU=3090 FALHOU=0`, mais as 479 da bateria); um `qa/banco/rodar.sh` com a recusa de lote de `privado.conferir_vinculo` retirada de uma cópia das migrações; e sondas em SQL no Postgres local que o ensaio deixou (sessão `authenticated` para os ataques, dono para as fixtures). Cópias e sondas ficaram só na pasta temporária. Não refiz o protótipo de quem escreveu: os resultados dele na 17.6 não foram repetidos. Nada foi rodado contra projeto real.
+
+### Condições
+
+| Condição | Situação | Evidência |
+| --- | --- | --- |
+| C-B1 | resolvida | A leitura segue `invoker` e não chama `meu_lote_demo()`. No banco local, `authenticated` lê `perfis.lote_demo_id` e as colunas `numero`, `titulo`, `estado`, `fechado_em`, `servico_id` e `lote_demo_id` de `tarefas`, lê `servicos_mudanca` e executa `perfil_demo_isolado`; `meu_lote_demo` continua negada. AIB04d, AIB04e e Prova 272 cobrem os dois perfis. |
+| C-B2 | resolvida | P1 não nasce grave. Nenhuma migração atual grava `incidente_grave` verdadeiro por conta própria; `REG58`, `a11` e `LIM13d` ficam como estão; trade-off e PEND-588 escritos. |
+| C-B3 | resolvida | Guarda `after insert` (o `with check` da RLS responde antes), AIB02e e Prova 271. O gatilho do P1 automático saiu, e com ele o R0024B-04. |
+| C-B4 | resolvida | Tabela de estados por função; destino do funcional com `nivel_grupo_tipo >= 2`; AIB07d, AIB07e, AIB09e, AIB10i, AIB14e, AIB16f e Provas 276 e 277. |
+| C-B5 | em parte | Linhas literais fixadas, `AIB16c` pelo `insert`, provas separadas, 176, 177 e 179 ajustadas (nenhuma outra prova sabota linha de `guardar_resolucao`). Faltam: numeração livre (R0024B-15), a prova que a declaração de redundância dispensou sem razão (R0024B-14) e o ajuste da `AIN07d` (R0024B-17). |
+| C-B6 | resolvida | D-B7 diz que não há caminho para incidente sensível (PEND-587); a regra do grave vale para a resolução por pessoa. |
+| C-B7 | em parte | `guardar_grupo_no_lote` cobre o `PATCH` e `atribuir_registro`, com AIB02f e Prova 273; residual registrado. A afirmação de que `conferir_vinculo` já recusa o `causado_por` entre lotes está **certa** (20261205150000: `23514`, gatilho `after insert` sem `when`; a cópia da 0027 mantém a linha; `authenticated` não tem `update` em `vinculos_tarefas`, nem por coluna, e a tabela não tem política de `update`). Mas nada a prova (R0024B-16). |
+| C-B8 | resolvida | Permissão antes e depois da trava, mensagens de `55P03` e `25000`, PEND-580, retorno anulável do `tomar_registro` com AIB06e. |
+
+**Restritivas de demonstração de `escalonamentos` (C11).** A afirmação está certa pela metade. A linha do lote nas `definer` é redundante: `pode_atender_tarefa` aplica `passa_trava_sensivel` ao próprio registro. A restritiva `escalonamentos_demo_isolado` **não é**: `pode_ler_interno` também aceita `atende_tarefa_filha`, que aplica a trava à tarefa filha, não ao registro (R0024B-13 e R0024B-14). A sonda mostrou o `pode_ler_interno`; a tabela `escalonamentos` ainda não existe.
+
+### Achados novos
+
+| Id | Severidade | Achado | Evidência | O que fazer |
+| --- | --- | --- | --- | --- |
+| R0024B-13 | **alta, anterior à leva** | **Qualquer atendente lê o interno de incidente alheio.** Pela Data API, um agente de um grupo insere uma ITASK (ou PTASK) no próprio grupo sob um incidente (ou problema) não sensível de outro grupo, que ele nem vê. A partir daí vê o registro, lê notas privadas, eventos internos e o Histórico, e a filha aberta impede o grupo dono de resolvê-lo. Vale também para o perfil isolado de demonstração sobre registro **real**. O `id` é sequencial. Registro sensível não entra (o `with check` recusa a filha). | `tarefas_insert` (20261205120900, linhas 157 a 162): o ramo de atendente aceita a linha só por o grupo da **filha** ser atendido; `pai_id` não é conferido. Sonda com dois grupos e perfil real: antes, `pode_ler_interno` e `pode_ver_tarefa` falsos e 0 notas; depois do `insert`, os dois verdadeiros, a nota privada do outro grupo lida, `ler_historico_do_registro` respondendo e `filhas_abertas` 1; `pode_atender_tarefa` segue falso (não grava no pai). `criar_tarefa_filha` é `invoker` e exige ao menos ver o pai; o `insert` direto não exige. No perfil isolado sobre INC real, o mesmo, mas as restritivas de lote mantêm fechadas as notas e os eventos (`contexto_de_problema` devolve tamanhos e contagens). Não achei registro em `pendencias.md` nem nas revisões anteriores (a REV-003 tratou só o registro sensível). | Correção obrigatória, em mudança própria: a filha criada pela sessão exige `privado.pode_atender_tarefa(pai_id)` (ou a regra que o dono do requisito fixar para quem delega) e o mesmo lote do pai; verificação e prova, para ITASK, PTASK e CTASK (esta dá `pode_ver_tarefa` da CHG); conferir as ITASK e PTASK já gravadas cujo autor não atendia o pai. |
+| R0024B-14 | média (B2) | A 17.6 dispensa a prova de `escalonamentos_demo_isolado` por redundância que não existe. Ela é a única barreira entre o perfil isolado com tarefa filha e os escalonamentos do registro real. | Sonda do R0024B-13, ramo do perfil isolado. | Tirar a declaração de C11 da restritiva; verificação com INC real e ITASK do lote (fixture criada pelo dono, para valer depois de o R0024B-13 ser corrigido) e prova que troca a restritiva por `or true`. |
+| R0024B-15 | média (B1) | As Provas 270 a 279 da emenda já são da spec 0027. O parágrafo da confirmação, no fim da 17.9, diz que a leva B usa 250 a 269 e depois 318 em diante, e a 17.6, a D-B10 (17.7) e a 17.10 usam 270 a 279, com 270 a 273 na B1. | `provar-regressao.sh` do ramo da 0027: `provar_sem 270` a `279` (além de 190 a 209). | Renumerar as dez (318 a 327 já têm uso na emenda, 319 e 322 à parte; 328 em diante está livre nos dois ramos). |
+| R0024B-16 | média (B1) | A emenda apoia a C-B7 numa guarda que nenhuma verificação exercita. Sem ela, o ensaio inteiro passa. | `rodar.sh` com a linha `raise exception 'vínculo entre demonstração e registro real'` trocada por `null;`: `TOTAL=3090 PASSOU=3090 FALHOU=0`. | Verificação na B1 (CHG legível do lote: `causa = 'falhou'` pela RPC, que entra também no conjunto esperado da Prova 252, e `23514` no `insert` direto) e prova que troca a linha **nas duas cópias** (20261205150000 e, depois de integrada a 0027, 20261230100300), senão passa no vazio. |
+| R0024B-17 | média (B2) | "A `AIN07d` passa a usar a função" não basta. O registro `ain.gr` nasce sem impacto nem urgência (abaixo de P2), e `definir_incidente_grave` responde `23514`; e a função chama `avisar_pessoas_com_tipo`, que a Prova 25 remove, então a `AIN07d` passaria a falhar fora do conjunto esperado. | `qa/banco/incidente-atendimento.sql`, `pg_temp.ain_novo` e AIN07; `prova25` em `provar-regressao.sh`. | Fixture em P2 e a parte que declara sob o mesmo `\if` das AIB (ou a Prova 25 passa a esperar `AIN07d`, com o motivo). |
+| R0024B-18 | baixa | A RF-IN21 (4.2) ainda diz CHG dos últimos 7 dias; a D-B1 e a 17.3 dizem 48 horas mais implementação e revisão. | Spec, linha da RF-IN21. | Ajustar o texto ou apontar para a seção 17, como na RF-IN25. |
+
+### Veredito
+
+**A implementação da entrega B1 pode começar**, com estas condições, todas sem G1 novo:
+
+1. Renumerar as Provas 270 a 279 antes do primeiro commit (R0024B-15).
+2. A B1 traz a verificação e a prova do `causado_por` entre lotes (R0024B-16).
+3. O R0024B-13 é corrigido antes do próximo release e antes da integração da B2, em mudança própria ou junto da B1. Registrar como pendência não basta. Ele não nasce da leva, por isso não impede o começo da B1.
+
+**A B2 começa** depois de a emenda acertar o R0024B-14 e o R0024B-17. A revisão de código (R19) confere os dois, a correção do R0024B-13 e as condições C-B1 a C-B7 no código, no ensaio e na saída de `npm run db:ensaio:regressao`.
+
+Pendência proposta, além das da seção 5, até a correção: "Atendente lê o interno de registro alheio e bloqueia a resolução inserindo tarefa filha sob ele pela Data API (R0024B-13), alta."
