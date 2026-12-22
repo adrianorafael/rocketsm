@@ -476,7 +476,8 @@
 # - 309: a prévia sem o corte do item terminado (POR18c).
 # Spec 0029, fase B (20270101100100, a busca global), cada uma com uma linha
 # de forma fixa: a 230 tira o MFA das três funções (ACO02, ACO20a e ACO24a);
-# 231 o papel (ACO03); 232 o pode_ver_tarefa (ACO05, ACO05b, ACO06 e ACO31); 233 o
+# 231 o papel (ACO03); 232 o pode_ver_tarefa (ACO05, ACO05b e ACO06; a ACO31 não cai, o pré-filtro já
+# deixa o item irmão de fora); 233 o
 # pode_ler_interno da nota privada (ACO07a); 234 o corte da nota oculta e
 # excluída (ACO08a a ACO08d); 235 o limite (ACO14); 236 o artigo publicado
 # (ACO09); 237 a anonimizada (ACO10a); 238 a demonstração nas pessoas
@@ -2425,7 +2426,7 @@ prova249() {
 }
 provar_sem 230 "sem o MFA nas leituras da base e na busca" "ACO02 ACO20a ACO24a" prova230
 provar_sem 231 "sem o papel na busca" "ACO03" prova231
-provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06 ACO31a ACO31b" prova232
+provar_sem 232 "sem pode_ver_tarefa na busca" "ACO05 ACO05b ACO06" prova232
 provar_sem 233 "sem pode_ler_interno na nota privada da busca" "ACO07a" prova233
 provar_sem 234 "com nota oculta ou excluída casando na busca" "ACO08a ACO08b ACO08c ACO08d" prova234
 provar_sem 235 "sem a reserva do limite da busca" "ACO14" prova235

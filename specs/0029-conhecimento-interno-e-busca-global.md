@@ -373,7 +373,8 @@ O tempo de CPU do processo do banco ficou a menos de 15 ms do de relógio em cad
 
 **A demonstração do nome do grupo e da nota não tem prova própria** (PEND-569): a condição é redundante com a restritiva do registro, que já exige grupo, solicitante e responsável do lote; tirar só ela não muda resposta nenhuma.
 
-Conferido: @VERIF@
+Conferido sobre a main 0.27.0: `npm run teste:entrega` (lint, typecheck, 2211 testes em 114 arquivos com os pisos de cobertura, ensaio do banco com 2948 verificações) sem falhas; Provas 13, 77 e 230 a 249 cada uma caindo exatamente no esperado (a 232 em ACO05, ACO05b e ACO06: a ACO31 não cai com ela, porque o pré-filtro já deixa o item irmão de fora); e2e da base (524), do portal da 0025 (794) e do atendimento (726) sem falhas. Não rodaram o e2e completo nem a regressão completa.
+
 
 ## Premissas e pendências propostas
 
