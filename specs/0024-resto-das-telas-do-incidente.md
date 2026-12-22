@@ -1080,6 +1080,8 @@ Dias de squad, com ensaio, provas, e2e e documentação, sem rodadas de revisão
 
 A verificar, além da seção 13: se `guardar_registro_de_incidente` muda fixtures do e2e (o ensaio antigo passou no protótipo, 17.6); o aviso ao administrador quando o grupo não tem coordenador; andamento da 0025, linha do tempo e canal com o tipo `escalado`; a AIB16e (alerta normalizado num grave declarado); os conjuntos esperados marcados como previstos na 17.6.
 
+**Confirmado pelo orquestrador em 2026-12-22, por delegação do PO:** declarar e retirar grave (P1 e P2) e justificar sem análise de causa são só do coordenador do grupo (D-B4); a D-B5 fica como reescrita. Provas da leva B: 250 a 269 e, a partir daí, 318 em diante (a 0027 usa 190 a 209 e 270 a 279; a correção da 0.30.1 usa 316 e 317).
+
 ### 17.10. Resposta ao G1
 
 | Achado | O que mudou | Onde |
