@@ -25,8 +25,10 @@ function BuscaDoPortal({ slug, id }: { slug: string; id: string }) {
   );
 }
 
-export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho }: {
+export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho, comAprovacoes = false }: {
   slug: string; nomePortal: string; nomePessoa: string; linhasNoCarrinho: number;
+  /** Há aprovação esperando ou já decidida pela pessoa (spec 0028, RF-RA11). */
+  comAprovacoes?: boolean;
 }) {
   const rotuloCarrinho = linhasNoCarrinho > 0 ? `Carrinho, ${linhasNoCarrinho} ${linhasNoCarrinho === 1 ? 'linha' : 'linhas'}` : 'Carrinho, vazio';
   return (
@@ -35,7 +37,7 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
         <summary className="botao-icone"><Icone nome="menu" tamanho={24} /><span className="visualmente-oculto">Menu</span></summary>
         <div className="gaveta">
           <BuscaDoPortal slug={slug} id="busca-portal-gaveta" />
-          <nav aria-label="Principal no celular"><NavegacaoPortal slug={slug} /></nav>
+          <nav aria-label="Principal no celular"><NavegacaoPortal slug={slug} comAprovacoes={comAprovacoes} /></nav>
         </div>
       </details>
       <Link className="marca" href={rota('portal', { portal: slug })}>
@@ -56,7 +58,7 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
         <span className="separador" aria-hidden="true" />
         <span className="t-rotulo-m text-texto-secundario nome-portal" aria-hidden="true">{nomePortal}</span>
       </Link>
-      <nav className="nav-portal" aria-label="Principal"><NavegacaoPortal slug={slug} /></nav>
+      <nav className="nav-portal" aria-label="Principal"><NavegacaoPortal slug={slug} comAprovacoes={comAprovacoes} /></nav>
       <div className="busca-area"><BuscaDoPortal slug={slug} id="busca-portal" /></div>
       <div className="acoes">
         <Link className="botao-icone" href={rota('portal.carrinho', { portal: slug })} aria-label={rotuloCarrinho}>

@@ -24,6 +24,7 @@ export const MENSAGENS_DE_APROVACAO = {
   motivoCurto: 'Explique a rejeição em pelo menos 10 caracteres.',
   justificativa: 'Esta aprovação pede uma justificativa.',
   naoEncontrada: 'Aprovação não encontrada ou já decidida.',
+  simultanea: 'Outra mudança neste pedido estava sendo gravada. Tente de novo.',
   delegadoInvalido: 'Escolha outra pessoa ativa para receber a delegação.',
   periodoInvalido: 'O período precisa terminar no futuro, depois do início, em até 90 dias.',
   escopoInvalido: 'Escolha o que delegar; para uma lista de itens, escolha ao menos um.',
