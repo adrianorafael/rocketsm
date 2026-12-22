@@ -6,7 +6,7 @@
 | **Status** | Aprovada no G1 com as condições C1 a C11, cumpridas na emenda da seção 15. Fase A implementada (ver "Desvios na implementação" e "Verificação"); a fase B (busca) ainda não |
 | **Autor** | Analista de produto e arquiteto (IA) |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | A definir na integração (provavelmente 0.25.0 ou depois) |
+| **Versão alvo** | 0.25.0 (fase A) e 0.28.0 (fase B) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7 (versões declaradas na spec 0023) |
 | **Nível de segurança (R7)** | N3 (P-001) |
 | **Squad** | Os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
