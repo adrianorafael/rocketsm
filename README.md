@@ -24,7 +24,7 @@ npm run dev                     # desenvolvimento
 npm run check:env               # confere as variáveis (o build também confere, no prebuild)
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                    # os quatro scanners de scripts/scan/
-npm run test:e2e                # e2e das telas do portal, de entrada e de pessoas da administração (specs 0015, 0018, 0021 e 0025; E2E_SO_ADMINISTRACAO=1 só as da administração, E2E_SO_PORTAL_0025=1 só as da spec 0025, E2E_SO_APROVACOES=1 só a central de aprovações da spec 0028): next build + next start com um Supabase falso e um Postgres 16 temporário (initdb do sistema) para o limite de taxa do login; precisa do playwright em NODE_PATH
+npm run test:e2e                # e2e das telas do portal, de entrada e de pessoas da administração (specs 0015, 0018, 0021, 0025 e 0028; E2E_SO_ADMINISTRACAO=1 só as da administração, E2E_SO_PORTAL_0025=1 só as da spec 0025, E2E_SO_APROVACOES=1 só a central de aprovações da spec 0028): next build + next start com um Supabase falso e um Postgres 16 temporário (initdb do sistema) para o limite de taxa do login; precisa do playwright em NODE_PATH
 npm run db:ensaio:regressao     # prova que os testes de ataque pegam o furo sem a migração que o corrige
 npm run db:ensaio               # qa/banco/rodar.sh: migrações + 2643 verificações de RLS, autenticação, registros, SLA, despacho, integrações, catálogo, LGPD, problemas e mudanças, base de conhecimento, requisições do atendimento e aprovações, administração (com a reautenticação recente e o relógio dos fatores e os avisos de segurança por tipo), contas, convite, provisionamento, saída, canais, limites e regras e configuração num Postgres 16 local
 

@@ -1,6 +1,7 @@
 /** Spec 0028, entrega A: CT-RA01 (textos), CT-RA02 (atalhos), CT-RA03 (esquemas estritos) e a decisão pelo número. */
 import { describe, expect, it, vi } from 'vitest';
 import { lerAprovacao, lerDelegacoes, listarAprovacoes } from '@/lib/dados/aprovacoes';
+import { decidirAprovacao } from '@/lib/dados/catalogo';
 import { decidirPeloNumero } from '@/lib/casos-de-uso/catalogo/aprovacoes';
 import {
   abaDe, atalhoDe, consequenciaDaRejeicao, numeroDeAprovacao, textoDaDecisaoAnterior, textoDoNivel, venceu,
@@ -114,5 +115,12 @@ describe('decisão pelo número (emenda do G1, E3)', () => {
       expect(r.ok ? '' : r.erro.message).toBe(texto);
       expect(c.decidirAprovacao).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('decidir e cancelar ao mesmo tempo (emenda do G1, E2)', () => {
+  it('o 40P01 vira "tente de novo", sem falha de dependência', async () => {
+    const r = await decidirAprovacao(cliente(null, { code: '40P01' }) as never, 7, 'aprovada', null);
+    expect(r.ok ? '' : r.erro.message).toBe('Outra mudança neste pedido estava sendo gravada. Tente de novo.');
   });
 });

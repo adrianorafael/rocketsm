@@ -321,7 +321,7 @@ Texto proposto para a emenda da RN-415 (D-7), a aplicar em `docs/03-regras-de-ne
 
 ## 15. Divisão em entregas
 
-- **0028-A** (não depende da 0023, salvo o link da moldura): migrações 1 e 2, `lib/dados/aprovacoes.ts`, `/aprovacoes` e `/aprovacoes/[numero]`, moldura por perfil, ARA01 a ARA05, Provas 210 a 214, CT-RA01 a 05, 09 a 11.
+- **0028-A** (não depende da 0023, salvo o link da moldura): migrações 1 e 2, `lib/dados/aprovacoes.ts`, `/aprovacoes` e `/aprovacoes/[numero]`, moldura do portal, ARA01 a ARA06, ARA15 e ARA16, Provas 210 a 214 e 223 a 226, CT-RA01 a 05, 09, 11 e 15 (CT-RA10, a moldura do console, vai com a B).
 - **0028-B** (depois da 0023): migrações 3 e 4, TELA-105 e 130, ARA06 a ARA10, Provas 215 a 219, CT-RA06, 07, 12, 13.
 - **0028-C** (depois da B): migração 5, TELA-118, ARA11 a ARA14, Provas 220 a 222, CT-RA08, 14.
 
@@ -416,6 +416,9 @@ Entrega A, implementada em 2026-12-22:
 3. **Sem `loading.tsx`.** O estado "carregando" da TELA-022 não tem esqueleto próprio (seção 5: nada acima de página que responde 404).
 4. **Abas sem lista própria para o vencido.** O prazo vencido aparece em texto e ícone no item.
 5. **Segunda página.** Só "Próxima página" (cursor); voltar é o botão do navegador.
+6. **Testes.** CT-RA10 passa para a B (o aprovador do CAB sem papel, critério 4, fica provado só pelo ensaio, ARA05). O e2e não percorre a justificativa obrigatória, o prazo vencido, a segunda página nem a aprovação cancelada. Os efeitos no banco dos critérios 2 e 3 (RITM rejeitado, APR em delegação) são do ensaio do catálogo.
+7. **Sensível por delegação fora da central (PEND-549, aberto).** `public.minhas_aprovacoes` continua executável pela sessão e lista à pessoa delegada a APR de registro sensível (número e título); decidir por `decidir_aprovacao` é recusado. `decidir_aprovacao_pelo_chat` (só o papel de integração) ainda decide.
+8. **PEND-553.** `contar_minhas_aprovacoes` roda em toda página do portal e avalia cada APR já decidida pela pessoa: o custo cresce com o histórico.
 
 ## Premissas e pendências propostas
 

@@ -22,7 +22,7 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de
 ### Segurança
 
 - `public.cabecalho_requisicao` e `public.resumo_tarefas_irmas` passam a exigir conta ativa e o segundo fator: uma sessão sem ele lia o cabeçalho do pedido e as tarefas irmãs pela Data API (`20261231100000`).
-- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`).
+- A pessoa delegada não lê nem decide pela central uma aprovação de registro sensível, e `public.decidir_aprovacao` recusa o mesmo pela Data API (`20261231100150`). Ficam fora (PEND-549): `public.minhas_aprovacoes` ainda lista essa aprovação à delegada e o canal de chat ainda a decide.
 - Duas decisões ao mesmo tempo no mesmo nível deixam de fazer deadlock: a decisão trava o pedido, o registro e só então a aprovação (`20261231100150`).
 
 ### Migrações
@@ -31,7 +31,7 @@ Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega A: a central de
 
 ### Verificação
 
-- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1974 testes.
+- `npm run lint` e `npm run typecheck`: limpos. `npm test`: 98 arquivos, 1975 testes.
 - `npm run db:ensaio`: 2643 verificações, 0 falha (novas: ARA01 a ARA06 e ARA15 a ARA16, 36 verificações).
 - `npm run db:ensaio:regressao`: provas 210 a 214 e 223 a 226 novas.
 
