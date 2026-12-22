@@ -24,7 +24,7 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
-  assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
@@ -655,6 +655,7 @@ export async function subirSupabaseFalso(porta) {
       mudarPorOutraSessao: (numero) => mudarPorOutraSessao(estado.atd, numero),
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
+      mudarItemDoPedido: (numero) => mudarItemDoPedido(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
     },
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */

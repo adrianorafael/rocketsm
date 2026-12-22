@@ -109,7 +109,17 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
     const r = await pedir(caminho);
     conferir(r.status() === 404, `${caminho} dá 404 (${r.status()})`);
   }
+  // CT-RA12: o RITM que a pessoa não atende sai como o que não existe.
+  const itemSemAcesso = await pedir('/requisicoes/RITM0001312');
+  const itemInexistente = await pedir('/requisicoes/RITM0009999');
+  conferir(itemSemAcesso.status() === 404 && itemInexistente.status() === 404, `404 do RITM não atendido e do inexistente (${itemSemAcesso.status()} ${itemInexistente.status()})`);
+  const minusculo = await pedir('/requisicoes/ritm0001311');
+  conferir(minusculo.status() === 308 && minusculo.headers().location === '/requisicoes/RITM0001311', `RITM em minúsculas dá 308 (${minusculo.status()})`);
   await rafa.contexto.close();
+  const otavio = await abrirComo(navegador, supabase, variante, APP, OTAVIO);
+  const deOutroGrupo = await otavio.contexto.request.get(`${APP}/requisicoes/RITM0001311`, { maxRedirects: 0 });
+  conferir(deOutroGrupo.status() === 404, `quem é de outro grupo recebe 404 no RITM (${deOutroGrupo.status()})`);
+  await otavio.contexto.close();
 }
 
 /**
@@ -123,6 +133,7 @@ export async function sondaDoAtendimento(navegador, supabase, a) {
  */
 export async function percorrerAtendimento(navegador, supabase, variante, a, fluxos) {
   const { APP, conferir, visivel, inspecionar, escrever } = a;
+  a.supabase = supabase;
   supabase.reiniciar();
   escrever(`\n== atendimento ${variante.nome} ==`);
   const { contexto, page, erros } = await abrirComo(navegador, supabase, variante, APP, RAFAELA);
@@ -220,7 +231,39 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
   await inspecionar(page, 'atd-122-atribuir', variante);
   await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
 
+  // Spec 0028, entrega B: CT-RA10 (a central na moldura do console), TELA-105 e TELA-130.
+  await ir('/atendimento');
+  conferir(await page.getByRole('link', { name: /Aprovações pendentes/ }).getAttribute('href') === '/aprovacoes', `${v}: o indicador leva à central (CT-RA10)`);
+  await ir('/aprovacoes');
+  conferir(await page.locator('.atd-conteudo').count() === 1 && await page.locator('main').count() === 1, `${v}: a central usa a moldura do console, com um main só (CT-RA10)`);
+  await inspecionar(page, 'atd-107-aprovacoes', variante);
+  await ir('/requisicoes/RITM0001311');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Notebook para a nova analista' })), `${v}: TELA-105 com o título`);
+  conferir(await visivel(page.getByText('14 polegadas')), `${v}: respostas do formulário`);
+  conferir(await visivel(page.getByRole('link', { name: 'RITM0001313' })), `${v}: o outro item visível do pedido`);
+  conferir(await page.getByText('RITM0001312').count() === 0, `${v}: o item de outro grupo não aparece nem é contado (CT-RA12)`);
+  conferir(await page.getByRole('button', { name: 'Concluir item' }).count() === 0, `${v}: sem "Concluir item" com tarefa aberta`);
+  conferir(await page.getByRole('button', { name: 'Cancelar item' }).count() === 0, `${v}: não há "Cancelar item"`);
+  await inspecionar(page, 'atd-105-detalhes', variante);
+  for (const aba of ['tarefas', 'aprovacoes', 'atividade', 'sla']) {
+    await ir(`/requisicoes/RITM0001311?aba=${aba}`);
+    await inspecionar(page, `atd-105-${aba}`, variante);
+  }
+  await ir('/requisicoes/RITM0001311?aba=tarefas');
+  conferir(await visivel(page.getByText('Aguardando SCTASK0002047')), `${v}: a tarefa pendente diz o que aguarda`);
+  conferir(await page.getByRole('link', { name: 'SCTASK0002048' }).count() === 0, `${v}: a tarefa resumida não tem link`);
+  await ir('/requisicoes/RITM0001311');
+  await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar 2 itens' }).waitFor();
+  await inspecionar(page, 'atd-130-cancelar', variante);
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+  await page.getByRole('button', { name: 'Não concluído' }).click();
+  await page.getByRole('dialog').waitFor();
+  await inspecionar(page, 'atd-105-nao-concluido', variante);
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+
   if (fluxos) await percorrerFluxos(page, a, atd, v);
+  if (fluxos) await percorrerFluxosDoItem(page, a, atd, v);
 
   conferir(erros.length === 0, `${v}: nenhum erro da página (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();
@@ -369,6 +412,59 @@ async function percorrerFluxos(page, a, atd, v) {
     conferir(atd.registro('INC0005002').responsavel_id === OTAVIO, `${v}: atribuído ao Otávio`);
   });
   void JOANA;
+}
+
+/** CT-RA12 e CT-RA13: cancelar o pedido (motivo vazio, conflito e contagem), não concluir e concluir. */
+async function percorrerFluxosDoItem(page, a, atd, v) {
+  const { APP, conferir, visivel } = a;
+  const ir = (caminho) => page.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+  const dialogo = () => page.getByRole('dialog');
+
+  await fluxo(a, `${v}: cancelar o pedido`, async () => {
+    await ir('/requisicoes/RITM0001311');
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await dialogo().getByRole('button', { name: 'Cancelar 2 itens' }).waitFor();
+    conferir(await dialogo().getByRole('heading', { name: 'Cancelar o pedido REQ0000901?' }).count() === 1, `${v}: o título do diálogo cita a REQ`);
+    await page.waitForFunction(() => document.activeElement?.tagName === 'SELECT', null, { timeout: 5000 }).catch(() => {});
+    conferir(await page.evaluate(() => document.activeElement?.tagName) === 'SELECT', `${v}: o foco inicial vai ao motivo`);
+    await dialogo().getByRole('button', { name: 'Cancelar 2 itens' }).click();
+    conferir(await visivel(dialogo().getByText('Escolha o motivo do cancelamento.')), `${v}: motivo vazio recusado (CT-RA13)`);
+    await dialogo().getByLabel('Motivo').selectOption({ label: 'Aberto por engano' });
+    await dialogo().getByLabel('Resposta ao solicitante').fill('O pedido foi aberto em duplicidade.');
+    atd.mudarItemDoPedido('RITM0001313');
+    await dialogo().getByRole('button', { name: 'Cancelar 2 itens' }).click();
+    conferir(await visivel(dialogo().getByText('Os itens deste pedido mudaram. Confira a lista e tente de novo. Nada mudou.')), `${v}: conflito no conjunto`);
+    conferir(await dialogo().getByLabel('Resposta ao solicitante').inputValue() === 'O pedido foi aberto em duplicidade.', `${v}: o conflito mantém a resposta`);
+    conferir(atd.registro('RITM0001311').estado === 'em_atendimento', `${v}: no conflito nada mudou`);
+    await page.waitForTimeout(800);
+    await dialogo().getByRole('button', { name: 'Cancelar 2 itens' }).click();
+    await dialogo().waitFor({ state: 'detached', timeout: 10000 });
+    conferir(await visivel(page.getByText('Itens cancelados: RITM0001311, RITM0001313.')), `${v}: a volta cita só os cancelados`);
+    conferir(atd.registro('RITM0001311').estado === 'cancelado', `${v}: o item ficou cancelado`);
+    const semBotao = await page.getByRole('button', { name: 'Cancelar pedido' }).waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false);
+    conferir(semBotao, `${v}: sem "Cancelar pedido" depois de encerrado`);
+  });
+
+  await fluxo(a, `${v}: não concluído e concluir`, async () => {
+    a.supabase.reiniciar();
+    await ir('/requisicoes/RITM0001311');
+    await page.getByRole('button', { name: 'Não concluído' }).click();
+    await dialogo().getByLabel('Motivo').fill('curto');
+    await dialogo().getByRole('button', { name: 'Não concluído' }).click();
+    conferir(await visivel(dialogo().getByText('Escreva por que o item não foi concluído, com pelo menos 10 caracteres.')), `${v}: motivo curto recusado`);
+    await dialogo().getByLabel('Motivo').fill('O modelo pedido saiu de linha.');
+    await dialogo().getByRole('button', { name: 'Não concluído' }).click();
+    await dialogo().waitFor({ state: 'detached', timeout: 10000 });
+    const item = atd.registro('RITM0001311');
+    conferir(item.estado === 'nao_concluido' && item.notas.some((n) => n.tipo === 'nota_publica' && n.corpo === 'O modelo pedido saiu de linha.'), `${v}: não concluído com o motivo como resposta`);
+    a.supabase.reiniciar();
+    atd.registro('SCTASK0002047').estado = 'concluida';
+    await ir('/requisicoes/RITM0001311');
+    await page.getByRole('button', { name: 'Concluir item' }).click();
+    await page.getByText('RITM0001311 passou', { exact: false }).first().waitFor({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    conferir(atd.registro('RITM0001311').estado === 'concluido', `${v}: concluir o item sem tarefa aberta`);
+  });
 }
 
 async function inspecionarDialogo(a, page, nome, v) {
