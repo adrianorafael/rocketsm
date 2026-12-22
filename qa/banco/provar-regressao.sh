@@ -1950,10 +1950,11 @@ provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
 provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
 provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136
 
-# Spec 0028, entrega A (central de aprovações), provas 210 a 214 e 223 a 226.
+# Spec 0028, entrega A (central de aprovações), provas 210 a 214 e 223 a 227.
 MFA_PEDIDO="20261231100000_fecha_segundo_fator_das_leituras_do_pedido.sql"
 LEITURAS_APROVACAO="20261231100100_cria_leituras_de_aprovacao.sql"
 TRAVAS_DECISAO="20261231100150_ordena_travas_da_decisao.sql"
+FORA_DA_CENTRAL="20261231100160_fecha_sensivel_por_delegacao_fora_da_central.sql"
 prova210() { remover "$1" "$MFA_PEDIDO"; }
 prova211() {
   trocar_linha "$1/$LEITURAS_APROVACAO" ' or not privado\.mfa_satisfeito() then$' ' then' \
@@ -1988,6 +1989,7 @@ prova226() {
   trocar_linha "$1/$LEITURAS_APROVACAO" '^    and (not privado\.perfil_demo_isolado() or privado\.tarefa_do_lote(t\.id));$' '    ;' \
     'privado.tarefa_do_lote' 'privado.papel_na_aprovacao'
 }
+prova227() { remover "$1" "$FORA_DA_CENTRAL"; }
 provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
 provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
 provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA16a" prova212
@@ -1997,3 +1999,4 @@ provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova
 provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA03f" prova224
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
 provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226
+provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k" prova227

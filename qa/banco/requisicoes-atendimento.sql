@@ -4,7 +4,8 @@
 -- 20261231100150).
 --
 --   ARA01: segundo fator, uma verificação por função, com o controle em aal2;
---   ARA02: o que a lista traz e o que a pessoa delegada decide;
+--   ARA02: o que a lista traz e o que a pessoa delegada decide, na central,
+--     em minhas_aprovacoes e no chat;
 --   ARA03: quem lê uma APR por número, em qualquer estado;
 --   ARA04: o que a leitura do aprovador traz (nunca nota privada nem id);
 --   ARA05: a mudança para o aprovador sem papel, e a RLS da delegada;
@@ -13,7 +14,7 @@
 --   ARA16: o lote de demonstração.
 --
 -- As provas desta entrega (qa/banco/provar-regressao.sh, 210 a 214 e 223 a
--- 226) tiram uma guarda de cada vez; a lista do que cada uma derruba está
+-- 227) tiram uma guarda de cada vez; a lista do que cada uma derruba está
 -- na própria prova.
 --
 -- Roda depois de portal-solicitante.sql e antes de configuracao.sql. Usa
@@ -249,6 +250,41 @@ select teste.ok('ARA02g a delegada não decide a sensível: P0002',
   teste.ataque(format('perform public.decidir_aprovacao(%s, ''aprovada'', ''ARA de acordo'')', current_setting('ara.a_sens'))) = 'P0002');
 select teste.ok('ARA02h a delegada decide a comum (desfeito)',
   teste.ataque(format('perform public.decidir_aprovacao(%s, ''aprovada'', ''ARA de acordo'')', current_setting('ara.a_main'))) = 'P0001');
+
+-- PEND-549: a mesma regra fora da central, em minhas_aprovacoes e no chat.
+select teste.como(:'del');
+select teste.ok('ARA02i minhas_aprovacoes da delegada traz a comum e não a sensível',
+  public.minhas_aprovacoes() @> jsonb_build_array(jsonb_build_object('numero', teste.ara_n('main')))
+  and not public.minhas_aprovacoes() @> jsonb_build_array(jsonb_build_object('numero', teste.ara_n('sens'))));
+select teste.como(:'t1');
+select teste.ok('ARA02j minhas_aprovacoes do titular continua com a sensível',
+  public.minhas_aprovacoes() @> jsonb_build_array(jsonb_build_object('numero', teste.ara_n('sens'))));
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into public.origens_integracao (nome, tipo, modo_autenticacao, escopos, responsavel_id, estado, todos_os_grupos, hash_prova)
+values ('ARA Slack', 'chat', 'assinatura_slack', '{chat:acoes}', :'ag', 'ativa', true, sha256('segredo-ara'::bytea));
+insert into public.instalacoes_slack (origem_id, id_workspace, bot_token_cifrado, bot_token_nonce,
+                                      signing_secret_cifrado, signing_secret_nonce)
+select id, 'T0ARA0001', '\x01', '\x000000000000000000000000', '\x02', '\x000000000000000000000000'
+  from public.origens_integracao where nome = 'ARA Slack';
+insert into public.identidades_externas (usuario_id, provedor, id_workspace, id_externo)
+values (:'t1', 'slack', 'T0ARA0001', 'U0ARATITULAR'), (:'del', 'slack', 'T0ARA0001', 'U0ARADELEGADA');
+select set_config('ara.origem', (select id::text from public.origens_integracao where nome = 'ARA Slack'), false);
+set role feedsm_integracao;
+begin;
+select teste.origem(current_setting('ara.origem'), 'segredo-ara');
+select teste.ok('ARA02k pelo chat a delegada não decide a sensível: P0002',
+  teste.ataque(format('perform public.decidir_aprovacao_pelo_chat(%s, ''T0ARA0001'', ''U0ARADELEGADA'', ''aprovada'')',
+    current_setting('ara.a_sens'))) = 'P0002');
+select teste.ok('ARA02l pelo chat a delegada decide a comum (desfeito)',
+  teste.ataque(format('perform public.decidir_aprovacao_pelo_chat(%s, ''T0ARA0001'', ''U0ARADELEGADA'', ''aprovada'')',
+    current_setting('ara.a_main'))) = 'P0001');
+select teste.ok('ARA02m pelo chat o titular decide a sensível (desfeito)',
+  teste.ataque(format('perform public.decidir_aprovacao_pelo_chat(%s, ''T0ARA0001'', ''U0ARATITULAR'', ''aprovada'')',
+    current_setting('ara.a_sens'))) = 'P0001');
+commit;
+reset role;
+set role authenticated;
 
 -- ---------------------------------------------------------------------
 -- ARA03: quem lê por número
