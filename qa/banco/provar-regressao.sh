@@ -1707,6 +1707,7 @@ prova103() {
 # duas migrações do console e espera as ATD que provam a barreira.
 LEITURAS_DO_ATENDIMENTO="20261226200000_cria_leituras_do_atendimento.sql"
 ASSUMIR_E_CLASSIFICAR="20261226200100_cria_assumir_e_classificar.sql"
+CATEGORIA_SENSIVEL="20261226200200_protege_categoria_sensivel.sql"
 # 104 e 105: a fila e a linha do tempo como security definer: a leitura
 # ignora a RLS de quem chama (o perfil de demonstração isolado vê o grupo, o
 # solicitante lê a nota privada) e a ATD09 acusa o modo.
@@ -1749,9 +1750,11 @@ prova118() {
   sed -i 's/^  if v.versao <> p_versao then -- classificar_registro$/  if false then -- classificar_registro/' "$arquivo"
   ! grep -q 'v.versao <> p_versao' "$arquivo"
 }
-# 119: classificar sem a recusa da categoria sensível.
+# 119: classificar sem a recusa da categoria sensível. Tira também o gatilho
+# da revisão da 0.24.0, que segura o mesmo update na tabela.
 prova119() {
   local arquivo="$1/$ASSUMIR_E_CLASSIFICAR"
+  remover "$1" "$CATEGORIA_SENSIVEL" || return 1
   sed -i 's/^    if v_categoria.sensivel then$/    if false then/' "$arquivo"
   ! grep -q 'v_categoria.sensivel' "$arquivo"
 }
@@ -1946,6 +1949,30 @@ prova136() {
   trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     and (t\.responsavel_id = p\.id or exists .*)$' '' \
     't.responsavel_id = p.id' 'pu.usuario_id = p.id'
 }
+# 124 a 127 (revisão da 0.24.0, R0231-04 e R0231-05).
+prova124() { remover "$1" "$CATEGORIA_SENSIVEL"; }
+# 125: as seis funções do console sem o segundo fator.
+prova125() {
+  local leituras="$1/$LEITURAS_DO_ATENDIMENTO" gravacoes="$1/$ASSUMIR_E_CLASSIFICAR"
+  sed -i 's/ or not privado\.mfa_satisfeito() or not privado\.eh_atendente() then$/ or not privado.eh_atendente() then/' "$leituras" "$gravacoes"
+  ! grep -q 'mfa_satisfeito() or' "$leituras" "$gravacoes" &&
+    [ "$(cat "$leituras" "$gravacoes" | grep -c 'usuario_ativo() or not privado\.eh_atendente() then$')" -eq 6 ]
+}
+# 126: a fila entrega a prioridade da visão sem conferir a leitura interna.
+prova126() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" '^           case when b\.interno then (select ti\.prioridade from public\.tarefas_internas ti where ti\.id = b\.id) end$' \
+    '           case when true then (select ti.prioridade from public.tarefas_internas ti where ti.id = b.id) end' \
+    'when b.interno then (select ti.prioridade' 'when true then (select ti.prioridade'
+}
+# 127: o filtro de SLA conta a linha sem leitura interna como sem prazo.
+prova127() {
+  trocar_linha "$1/$LEITURAS_DO_ATENDIMENTO" "^            or (e\.interno and ((e\.relogio is null and 'sem_prazo' = any (v_sla))\$" \
+    "            or (true and ((e.relogio is null and 'sem_prazo' = any (v_sla))" 'e.interno and ((e.relogio' 'true and ((e.relogio'
+}
+provar_sem 124 "sem o gatilho da categoria sensível" "ATD11a ATD11c" prova124
+provar_sem 125 "sem o segundo fator nas seis funções do console" "ATD12a ATD12b ATD12c ATD12d ATD12e ATD12f" prova125
+provar_sem 126 "com a prioridade na fila sem leitura interna" "ATD13a ATD13b" prova126
+provar_sem 127 "com o filtro de SLA sobre linha sem leitura interna" "ATD13c" prova127
 provar_sem 107 "sem a posse na leitura do INC do solicitante" "POR08b" prova107
 provar_sem 108 "sem o alcance do portal no relato" "POR02b" prova108
 provar_sem 109 "sem o limite de submissões no relato" "POR06c POR07a" prova109
