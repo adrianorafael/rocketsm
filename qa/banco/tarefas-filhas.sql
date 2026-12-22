@@ -10,7 +10,7 @@
 -- 3 alheio (agente, B), 4 coord (agente e coordenador, coordena C, que só
 -- lê incidente, e atende B), 5 adm (administrador e agente, B), 6 soadm (só
 -- administrador), 7 gestor (gestor de mudanças, B), 8 obs (agente, B,
--- observa um INC do A), 9 demo (agente, perfil do lote 1, grupo D do lote),
+-- observa um INC do A), 9 demo (agente, perfil do lote 1, grupo D do lote; coordena o C, real),
 -- 10 sens (agente, grupo restrito R).
 -- =====================================================================
 reset role;
@@ -80,7 +80,7 @@ insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador)
 select current_setting('tfl.g_' || v.g)::bigint, teste.tfl_uid(v.n), v.c
   from (values ('a', 1, false), ('b', 2, false), ('b', 3, false), ('c', 4, true), ('b', 4, false), ('b', 5, false),
                ('b', 6, false), ('b', 7, false), ('b', 8, false), ('d', 9, false), ('e', 9, false), ('d', 1, false),
-               ('r', 10, false)) v (g, n, c);
+               ('r', 10, false), ('c', 9, true)) v (g, n, c);
 
 -- Pais: INC, PRB e CHG do grupo A; INC do A com responsável (2); INC do C
 -- (coordenado por 4); INC sensível do grupo R; INCs de demonstração dos
@@ -169,6 +169,14 @@ select teste.como(teste.tfl_uid(6)::text, 'aal2');
 select teste.tfl_erro('TFL03j administrador sem papel de atendente segue sem criar tarefa',
   teste.tfl_filha('tarefa_incidente', 'TFL inc', 'b', 'TFL soadm itask'));
 
+-- Quem passou a ver o pai por atender uma filha legítima dele (a do TFL03a,
+-- no grupo B) não abre outra.
+select teste.como(teste.tfl_uid(3)::text, 'aal2');
+select set_config('tfl.le', privado.atende_tarefa_filha(teste.tfl_id('TFL inc'))::text, false);
+select teste.tfl_erro('TFL03k quem só atende uma filha não abre outra sob o pai',
+  teste.tfl_filha('tarefa_incidente', 'TFL inc', 'b', 'TFL filha da filha'));
+select teste.ok('TFL03l e de fato atende a filha', current_setting('tfl.le') = 'true');
+
 -- ---------------------------------------------------------------------
 -- TFL04: registro sensível continua recusado.
 -- ---------------------------------------------------------------------
@@ -192,6 +200,10 @@ select teste.tfl_erro('TFL05b perfil isolado sob registro de outro lote, do seu 
   teste.tfl_filha('tarefa_incidente', 'TFL inc lote 2', 'd', 'TFL demo outro lote'));
 select teste.tfl_aceita('TFL05c perfil isolado sob registro do próprio lote',
   teste.tfl_filha('tarefa_incidente', 'TFL inc lote 1', 'd', 'TFL demo proprio'));
+-- Aqui só o lote protege o registro real: coordenar o grupo não passa pela
+-- trava da demonstração, e a filha iria para um grupo do lote.
+select teste.tfl_erro('TFL05g perfil isolado que coordena o grupo de um registro real',
+  teste.tfl_filha('tarefa_incidente', 'TFL inc coord', 'd', 'TFL demo coord real'));
 select teste.como(teste.tfl_uid(1)::text, 'aal2');
 select teste.tfl_aceita('TFL05d pessoa real que atende o registro de demonstração',
   teste.tfl_filha('tarefa_incidente', 'TFL inc lote 1', 'b', 'TFL real em lote'));

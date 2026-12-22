@@ -2854,8 +2854,8 @@ prova344() {
     '    select pai.lote_demo_id into new.lote_demo_id from public.tarefas pai where pai.id = new.pai_id;' '    null;'
 }
 prova345() { sem_linha "$1/$FILHA_EXIGE_O_PAI" '  if privado.meu_lote_demo() is null then' '  if true then'; }
-provar_sem 340 "sem exigir atender o pai" "TFL01a TFL01b TFL01c TFL02a TFL02c TFL03h TFL05a TFL05b" prova340
-provar_sem 341 "sem o lote do pai" "TFL05b" prova341
+provar_sem 340 "sem exigir atender o pai" "TFL01a TFL01b TFL01c TFL02a TFL02c TFL03h TFL03k TFL05a TFL05b TFL05g" prova340
+provar_sem 341 "sem o lote do pai" "TFL05b TFL05g" prova341
 provar_sem 342 "sem o coordenador do grupo do pai" "TFL03f" prova342
 provar_sem 343 "sem o administrador" "TFL03i" prova343
 provar_sem 344 "sem herdar o lote do pai" "TFL05d TFL05e TFL05f" prova344
