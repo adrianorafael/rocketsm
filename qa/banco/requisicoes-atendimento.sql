@@ -10,6 +10,7 @@
 --   ARA04: o que a leitura do aprovador traz (nunca nota privada nem id);
 --   ARA05: a mudança para o aprovador sem papel, e a RLS da delegada;
 --   ARA06: a página de 25;
+--   ARA11: o repasse na desativação e a delegação em registro sensível;
 --   ARA15: duas decisões ao mesmo tempo no mesmo nível, sem deadlock;
 --   ARA16: o lote de demonstração.
 --
@@ -416,6 +417,43 @@ select teste.ok('ARA15 uma decisão grava e a outra recebe P0002, sem deadlock',
   (select array_agg(r order by r) from ara_r) = array['P0002', 'ok'],
   (select string_agg(r, ',' order by r) from ara_r));
 select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
+
+-- ---------------------------------------------------------------------
+-- ARA11: o repasse de registro sensível pula a delegação (PEND-555)
+-- ---------------------------------------------------------------------
+\set rt 'c2900000-0000-0000-0000-00000000000b'
+\set rd 'c2900000-0000-0000-0000-00000000000c'
+\set rg 'c2900000-0000-0000-0000-00000000000d'
+insert into auth.users (id, email)
+select u::uuid, teste.em('ara' || right(u, 2)) from unnest(array[:'rt', :'rd', :'rg']) u;
+insert into public.perfis (id, nome, email)
+select u::uuid, 'Pessoa ARA ' || right(u, 2), teste.em('ara' || right(u, 2)) from unnest(array[:'rt', :'rd', :'rg']) u;
+update public.perfis set gestor_id = :'rg' where id = :'rt';
+begin;
+select set_config('ara.' || x.k, pg_temp.ara_pedido(x.k, :'sol', :'ben', x.s)::text, false)
+  from (values ('rep_sens', true), ('rep_com', false)) x (k, s);
+commit;
+select pg_temp.ara_apr('rep_sens', current_setting('ara.rep_sens')::bigint, :'rt');
+select pg_temp.ara_apr('rep_com', current_setting('ara.rep_com')::bigint, :'rt');
+insert into public.delegacoes (delegante_id, delegado_id, inicio_em, fim_em, escopo)
+values (:'rt', :'rd', now() - interval '1 day', now() + interval '1 day', 'aprovacoes');
+select set_config('ara.repasse', privado.repassar_aprovacoes(:'rt')::text, false);
+select teste.ok('ARA11a o repasse do sensível vai ao gestor, nunca à delegada',
+  (select array_agg(aprovador_id::text) from public.aprovacoes
+    where tarefa_id = current_setting('ara.rep_sens')::bigint and estado = 'pendente') = array[:'rg']);
+select teste.ok('ARA11b controle: o repasse do comum vai à delegada',
+  (select array_agg(aprovador_id::text) from public.aprovacoes
+    where tarefa_id = current_setting('ara.rep_com')::bigint and estado = 'pendente') = array[:'rd']);
+select teste.ok('ARA11c o resumo do repasse tem as duas chaves de sempre',
+  current_setting('ara.repasse')::jsonb = '{"aprovacoes_repassadas": 2, "aprovacoes_sem_substituto": 0}'::jsonb,
+  current_setting('ara.repasse'));
+select set_config('ara.n_rep_novo', coalesce((select numero from public.aprovacoes
+  where tarefa_id = current_setting('ara.rep_sens')::bigint and estado = 'pendente'), ''), false);
+set role authenticated;
+select teste.ok('ARA11d a delegada não lê a aprovação sensível repassada',
+  teste.ara_ler(:'rd', 'rep_novo') is null);
+reset role;
+select set_config('request.jwt.claims', '', false);
 
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 update public.lotes_demo set estado = 'removido' where id = :'lote';

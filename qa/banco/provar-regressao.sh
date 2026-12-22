@@ -117,7 +117,8 @@
 # - 25 (R0017-04): sem 20261217100500 e sem 20261217101300 (que recria
 #   definir_papeis_usuario), o aviso de segurança da conta e a aprovação
 #   repassada saem como conta.aviso e contam: falham as LIM15 e as LIM17
-#   (nenhum e-mail sai como conta.seguranca);
+#   (nenhum e-mail sai como conta.seguranca); a 20261231100350 recria a
+#   repassar_aprovacoes (PEND-555) e sai junto, e falham ARA11a e ARA11d;
 # - 26 (R0017-08): sem 20261217101100, o número não canônico não casa e
 #   falha só a LIM16a;
 # - 27 (R0017-05, R0017-13): sem 20261217101000, a retida gravada depois do
@@ -1117,7 +1118,8 @@ AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_
 # e a de privado.perfil_para_gravar (a 90).
 TETO_SEM_CHAVE="20261224100100_trava_teto_sem_a_chave.sql"
 PERFIL_SEM_CHAVE="20261224100000_trava_perfil_sem_a_chave.sql"
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS"; }
+REPASSE_SENSIVEL="20261231100350_repasse_pula_delegacao_no_registro_sensivel.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS" "$REPASSE_SENSIVEL"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -1783,7 +1785,7 @@ provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "ARA11a ARA11d AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
@@ -2071,3 +2073,5 @@ provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA0
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
 provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k" prova227
+prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
+provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
