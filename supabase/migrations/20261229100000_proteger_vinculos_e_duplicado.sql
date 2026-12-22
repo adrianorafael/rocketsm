@@ -47,7 +47,7 @@ begin
       raise exception 'duplicado em cadeia' using errcode = '23514';
     end if;
   end if;
-  return null;
+  return new;
 end;
 $$;
 revoke execute on function privado.guardar_vinculo() from public, anon, authenticated, service_role;

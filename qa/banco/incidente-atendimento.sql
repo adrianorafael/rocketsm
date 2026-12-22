@@ -149,12 +149,14 @@ select teste.ok('AIN01f resolvido não vira duplicado',
 reset role;
 select pg_temp.ain_como(3);
 set role authenticated;
-select teste.ok('AIN01g quem não atende a origem recebe 42501 com o alvo aberto, resolvido e fechado (C16)',
+select teste.ok('AIN01g quem não atende a origem recebe 42501 com a origem e o alvo em qualquer estado (C16)',
   pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.c')::bigint, 'duplicado_de') = '42501'
-  and pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.r')::bigint, 'duplicado_de') = '42501'
+  and pg_temp.ain_vinc(current_setting('ain.r')::bigint, current_setting('ain.c')::bigint, 'duplicado_de') = '42501'
+  and pg_temp.ain_vinc(current_setting('ain.fe')::bigint, current_setting('ain.c')::bigint, 'duplicado_de') = '42501'
   and pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.fe')::bigint, 'duplicado_de') = '42501',
   concat_ws(' ', pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.c')::bigint, 'duplicado_de'),
-                 pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.r')::bigint, 'duplicado_de'),
+                 pg_temp.ain_vinc(current_setting('ain.r')::bigint, current_setting('ain.c')::bigint, 'duplicado_de'),
+                 pg_temp.ain_vinc(current_setting('ain.fe')::bigint, current_setting('ain.c')::bigint, 'duplicado_de'),
                  pg_temp.ain_vinc(current_setting('ain.b')::bigint, current_setting('ain.fe')::bigint, 'duplicado_de')));
 reset role;
 select pg_temp.ain_como(6);
@@ -208,8 +210,13 @@ values (current_setting('ain.b')::bigint, current_setting('ain.d')::bigint, 'rel
 select set_config('ain.vrel', (select id::text from public.vinculos_tarefas where origem_id = current_setting('ain.b')::bigint and tipo = 'relacionado'), false);
 select pg_temp.ain_como(3);
 set role authenticated;
-select teste.ok('AIN02d quem não atende a origem não desfaz o vínculo',
-  teste.ain(format('perform public.desfazer_vinculo(%s)', current_setting('ain.vrel'))) = 'P0002');
+select set_config('ain.fora', teste.ain(format('perform public.desfazer_vinculo(%s)', current_setting('ain.vrel'))), false);
+reset role;
+select pg_temp.ain_como(4);
+set role authenticated;
+select teste.ok('AIN02d quem não atende a origem não desfaz o vínculo, nem quem lê as duas pontas',
+  current_setting('ain.fora') = 'P0002'
+  and teste.ain(format('perform public.desfazer_vinculo(%s)', current_setting('ain.vrel'))) = 'P0002');
 reset role;
 select set_config('request.jwt.claims', '', false);
 begin;
@@ -287,9 +294,8 @@ insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values
   (current_setting('ain.ok')::bigint, current_setting('ain.prb')::bigint, 'causado_por');
 select pg_temp.ain_como(1);
 set role authenticated;
-select public.resolver_problema(current_setting('ain.prb')::bigint,
-  (select versao from public.tarefas where id = current_setting('ain.prb')::bigint),
-  'Correção definitiva aplicada no servidor', 'Sem necessidade de mudança neste caso', null, null) as res \gset
+select teste.estado(format('do $x$ begin perform public.resolver_problema(%s, %s, ''Correção definitiva aplicada no servidor'', ''Sem necessidade de mudança neste caso'', null, null); set constraints all immediate; end $x$',
+  current_setting('ain.prb'), (select versao from public.tarefas where id = current_setting('ain.prb')::bigint))) as res \gset
 reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('AIN04e resolver_problema marca o INC sem grupo como pendente e resolve os outros',
@@ -474,8 +480,7 @@ select set_config('request.jwt.claims', '', false);
 begin;
 select set_config('ain.j1', pg_temp.ain_resolvido('AIN job vencido')::text, false),
        set_config('ain.j2', pg_temp.ain_resolvido('AIN job no prazo')::text, false),
-       set_config('ain.j3', pg_temp.ain_resolvido('AIN job reaberto no meio')::text, false),
-       set_config('ain.rc', pg_temp.ain_resolvido('AIN reincidente')::text, false);
+       set_config('ain.j3', pg_temp.ain_resolvido('AIN job reaberto no meio')::text, false);
 commit;
 update public.incidentes set confirmacao_prazo_em = now() - interval '2 hours' where id = current_setting('ain.j1')::bigint;
 update public.incidentes set confirmacao_prazo_em = now() - interval '1 hour' where id = current_setting('ain.j3')::bigint;
@@ -498,6 +503,10 @@ select teste.ok('AIN08a o job fecha o vencido, deixa o no prazo e devolve as con
   and (:'job'::jsonb ->> 'falhas')::int = 0 and (:'job'::jsonb ->> 'fechados')::int >= 1, :'job');
 select teste.ok('AIN08b o reaberto entre a lista e a vez não é fechado',
   (select estado from public.tarefas where id = current_setting('ain.j3')::bigint) = 'em_atendimento', :'job');
+-- Criado depois do job, para uma prova que o sabote não mexer nele.
+begin;
+select set_config('ain.rc', pg_temp.ain_resolvido('AIN reincidente')::text, false);
+commit;
 update public.tarefas set estado = 'em_atendimento' where id = current_setting('ain.rc')::bigint;
 update public.incidentes set codigo_resolucao = 'resolvido_definitivo', notas_resolucao = 'Solução de fixture bem descrita' where id = current_setting('ain.rc')::bigint;
 update public.tarefas set estado = 'resolvido' where id = current_setting('ain.rc')::bigint;
@@ -547,15 +556,18 @@ select pg_temp.ain_aguarda();
 select * from dblink_get_result('ain_c2', false) as t (status text) \g /dev/null
 select set_config('ain.erro', dblink_error_message('ain_c2'), false);
 select * from dblink_get_result('ain_c2', false) as t (status text) \g /dev/null
-select dblink_exec('ain_c2', 'rollback');
+-- commit: se a segunda não foi recusada, o vínculo dela fica e a contagem acusa.
+select dblink_exec('ain_c2', 'commit', false);
 select teste.ok('AIN09a duplicados cruzados em paralelo não passam os dois',
   (select count(*) from public.vinculos_tarefas where tipo = 'duplicado_de'
     and origem_id in (current_setting('ain.x')::bigint, current_setting('ain.y')::bigint)) = 1,
   current_setting('ain.erro'));
 -- Fechar o duplicado enquanto o original é resolvido: a nota não se perde.
 select dblink_exec('ain_c1', 'begin');
-select dblink_exec('ain_c1', format('do $x$ begin perform public.resolver_incidente(%s, 1, ''resolvido_definitivo'', ''Solução do original em paralelo''); end $x$',
-  current_setting('ain.z')));
+-- Pela atualização direta: o `for update` da RPC já esperaria na chave
+-- estrangeira do vínculo e esconderia a falta da trava.
+select dblink_exec('ain_c1', format('update public.incidentes set codigo_resolucao = ''resolvido_definitivo'', notas_resolucao = ''Solução do original em paralelo'' where id = %s', current_setting('ain.z')));
+select dblink_exec('ain_c1', format('update public.tarefas set estado = ''resolvido'' where id = %s', current_setting('ain.z')));
 select dblink_exec('ain_c2', 'begin');
 select dblink_send_query('ain_c2', format('select public.marcar_duplicado(%s, 1, %L)::text', current_setting('ain.w'),
   (select numero from public.tarefas where id = current_setting('ain.z')::bigint)));
