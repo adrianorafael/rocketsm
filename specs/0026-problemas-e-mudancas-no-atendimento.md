@@ -383,7 +383,7 @@ Parte do banco e das camadas sem tela, medida na árvore já com o ramo principa
 | `npm run typecheck` | limpo |
 | `npx vitest run` | 103 arquivos, 2062 testes, 0 falha |
 | `npm run db:ensaio` | 2801 verificações, 0 falha (87 novas, AMU00 a AMU15) |
-| Regressão do banco | 144 provas, todas passaram, inclusive as 30 novas (140 a 169) e as antigas sobre o ensaio com o arquivo AMU. Rodadas em quatro processos sobre cópias do `qa/banco/provar-regressao.sh` (um com as provas 1 a 20 e três com as chamadas de `provar_sem` divididas), e não pelo script em série |
+| Regressão do banco | 156 provas (20 em linha e 136 por `provar_sem`), todas com o conjunto exato, inclusive as 30 novas (140 a 169). Rodadas em quatro processos sobre cópias do `qa/banco/provar-regressao.sh`, e não pelo script em série; as Provas 38, 64, 85 e 133 acusaram a mais só a ATD10a (medição de tempo da spec 0023) sob a carga paralela e passaram rodadas de novo sem os outros processos |
 | `npm run scan` e busca por travessão | limpos |
 | e2e | não rodado: a leva não tem tela; CT-MU10 a CT-MU18 ficam com as telas |
 
