@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `0028-requisicoes-do-agente-e-aprovacoes` |
-| **Status** | proposta (aguarda o G1 e as decisões da seção 14) |
+| **Status** | decisões tomadas, aguardando G1 (seção 14) |
 | **Autor** | analista de produto e arquiteto |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | a definir no portão; depende da spec 0023 (console) já integrada |
@@ -167,7 +167,7 @@ Sem tabela nova. Cinco migrações, todas compatíveis com o código anterior (R
 
 `submeter_pedido_em_nome` não recria `submeter_carrinho`: reusa `privado.fluxo_do_item`, `criar_aprovacoes_nivel`, `criar_tarefas_item` e `detalhes_do_item`. A regra "pode solicitar" hoje vive em `meus_grupos()` de quem chama (`motivo_indisponivel` e `formulario_do_item`): o auxiliar `privado.grupos_de(uuid)` cria uma segunda porta, provada por paridade no ensaio (ARA12). Os auxiliares de `privado` não ganham `grant` a `authenticated` (as listas fechadas PRV12d e PRV12e não mudam).
 
-**Autoaprovação do agente que abre em nome.** `privado.envolvido_no_registro` olha solicitante e beneficiário, não `aberto_por_id`. Um agente que abre o pedido em nome de outra pessoa e é o aprovador dela aprovaria o que ele mesmo pediu. A migração 5 acrescenta `aberto_por_id` ao envolvido quando difere do solicitante (decisão D-7).
+**Autoaprovação do agente que abre em nome.** `privado.envolvido_no_registro` olha solicitante e beneficiário, não `aberto_por_id`. Um agente que abre o pedido em nome de outra pessoa e é o aprovador dela aprovaria o que ele mesmo pediu. A migração 5 acrescenta `aberto_por_id` ao envolvido quando difere do solicitante (decisão D-7; texto da emenda da RN-415 na seção 14).
 
 **Tarefa de CAB e delegado.** Nada muda nas políticas de `tarefas`: o delegado e o aprovador sem papel de atendimento leem **só** pela função de aprovação (forma fixa), e a TELA-108 continua 404 para o delegado, como a spec 0026 decidiu.
 
@@ -298,9 +298,11 @@ Falso próprio (`tests/e2e/requisicoes-atendimento-falso.mjs`) com as dez funç�
 
 A preencher em cada entrega: saída de `npm run lint && npm run typecheck && npm test && npm run build`, `npm run db:ensaio` e `db:ensaio:regressao`, `npm run scan`, `npm run test:e2e`, e as capturas nos dois temas e em 360 px.
 
-## 14. Decisões abertas para o PO
+## 14. Decisões
 
-| # | Decisão | Recomendação |
+Decididas em 2026-12-22 pelo orquestrador por delegação do PO: as dez recomendações foram aceitas como escritas.
+
+| # | Decisão | Escolha |
 | --- | --- | --- |
 | D-1 | Uma spec em três entregas (A aprovações, B RITM e cancelamento, C pedido em nome), ou três specs | Uma spec, três entregas; A primeiro, pois destrava o delegado e o CAB (PEND-403) sem depender da 0023 inteira |
 | D-2 | Canal da decisão no link do Teams: gravar `app` agora ou criar parâmetro | Gravar `app`; o canal só vira `teams` ou `email` com o link assinado e de uso único (PEND-547). Parâmetro do cliente não é prova |
@@ -312,6 +314,10 @@ A preencher em cada entrega: saída de `npm run lint && npm run typecheck && npm
 | D-8 | Aprovação pela tecla `A` sem confirmação, como no desenho | Com confirmação |
 | D-9 | Portal da moldura de quem não atende e tem vários portais | O portal que `lerPortalDeEntrada` já escolhe em `app/page.tsx`; sem portal, moldura sem seletor |
 | D-10 | Pedido em nome aceita vários itens (carrinho) | Um item por envio nesta spec; carrinho em nome fica para depois |
+
+Texto proposto para a emenda da RN-415 (D-7), a aplicar em `docs/03-regras-de-negocio/aprovacoes-e-delegacao.md` (não editado aqui):
+
+> Quem abre um pedido em nome de outra pessoa também está envolvido no registro: não decide a aprovação dele, nem por delegação. A aprovação segue para o substituto, pela mesma sequência desta regra.
 
 ## 15. Divisão em entregas
 
