@@ -319,6 +319,13 @@ export type RepositorioIncidentes = {
 
 const Fechamento = z.strictObject({ fechados: z.number().int().nonnegative(), falhas: z.number().int().nonnegative() });
 
+/**
+ * Repositório dos incidentes para o tique (etapa `fechamento`), pela conexão
+ * direta dos jobs: chama `privado.fechar_incidentes_confirmados` e lê a
+ * resposta por esquema Zod estrito.
+ * @param sql executor da conexão dos jobs (`conexaoDosJobs()`).
+ * @returns o repositório com a operação de fechamento.
+ */
 export function criarRepositorioIncidentes(sql: ExecutorSql): RepositorioIncidentes {
   return {
     async fecharConfirmados(lote) {

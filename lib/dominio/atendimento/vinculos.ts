@@ -18,6 +18,12 @@ const ROTULOS: Record<string, { saida: string; entrada: string }> = {
   resolve: { saida: 'Resolve', entrada: 'Resolvido por' },
 };
 
+/**
+ * Rótulo de um vínculo visto a partir do registro aberto.
+ * @param tipo tipo gravado em `vinculos_tarefas` (`pai_filho`, `causado_por`, ...).
+ * @param sentido `saida` quando o registro aberto é a origem, `entrada` quando é o destino.
+ * @returns o rótulo em português, ou "Ligado a" para tipo desconhecido.
+ */
 export function rotuloDoVinculo(tipo: string, sentido: 'saida' | 'entrada'): string {
   return ROTULOS[tipo]?.[sentido] ?? 'Ligado a';
 }
