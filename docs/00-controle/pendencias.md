@@ -301,7 +301,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-363 | R0213-03 e R0213-04 (opcionais): guarda barata antes da trava dos administradores e mensagem própria para o 55P03 das ações de pessoas; AVS05c com o identificador inteiro antes do `$tag$`, com controle e prova | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Nada |
 | PEND-364 | R0213-05: o passo do dono no runbook (instalação sem administrador ativo) sem o ramo sem pessoa elegível e sem o caso da conta que só um convite pendente sustenta; papel dono hospedado a verificar | Revisão da 0.21.3 (`09-seguranca/revisao-0.21.3.md`) | Informativo | Go-live |
 | PEND-365 | SD-028 no `proxy.ts` (308 de todo segmento com número em minúsculas); nesta leva só a página e o resolvedor fazem. | Spec 0023 (0.23.0) | Baixa | Nada |
-| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-366 | Formatação básica da nota (RF-180) na 0024, valendo também para o portal e o e-mail. | Spec 0023 (0.23.0) | Fechada em 2026-12-22 pela 0.30.0 (nota com Markdown restrito, ADR 0047) | Squad |
 | PEND-367 | Espera com "Outro" e pergunta ao solicitante numa transação só (divergência 11). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-368 | Posição da tarefa avulsa (RF-163, divergência 14). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-369 | "Em risco" para definição de SLA sem marco de 75% (divergência 15). | Spec 0023 (0.23.0) | Baixa | Nada |
@@ -318,7 +318,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-381 | `tarefas_internas` filtra por `pode_ver_tarefa`, não por `pode_ler_interno`. | Spec 0023 (0.23.0) | Média | Nada |
 | PEND-382 | Assumir de outro responsável com confirmação e aviso ao anterior (RN-010, TELA-115). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-383 | Fila "Do meu grupo e subgrupos" (RN-712, RN-523). | Spec 0023 (0.23.0) | Baixa | Nada |
-| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". | Spec 0023 (0.23.0) | Baixa | Nada |
+| PEND-384 | Nota da tarefa na linha do tempo do pai e relógios de resposta no "SLA em risco". | Spec 0023 (0.23.0) | Fechada em 2026-12-22 pela 0.30.0 (notas das tarefas na atividade do pai) | Squad |
 | PEND-385 | Leitura da ordem padrão da RN-712 (divergência 19). | Spec 0023 (0.23.0) | Baixa | Nada |
 | PEND-390 | Tirar `resumo`, `dados` e `ator_id` de `eventos_atividade` (e `autor_id` de `notas_publicas`) da leitura do solicitante pela Data API sem tirar do atendente: o grant por coluna vale para todo `authenticated`, e `public.meu_feed` (security invoker) e a leitura da atividade da spec 0023 leem as colunas (G0025-09). | Spec 0025 (0.22.0) | Média | Nada |
 | PEND-391 | Teto próprio pela Data API (ou medida de custo registrada) para `sugerir_artigos`, `buscar_no_portal` e `listar_artigos_do_portal`; o `statement_timeout` do papel `authenticated` no projeto, a verificar (G0025-08). | Spec 0025 (0.22.0) | Média | Nada |
@@ -362,6 +362,8 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) | Spec 0024 (0.26.0) | Média | Nada |
 | PEND-509 | Quem coordena outro grupo move o INC para o próprio grupo e então marca grave, baixa prioridade elevada ou fecha reaberto como duplicado | Spec 0024 (0.26.0) | Média | Nada |
 | PEND-510 | O teste do 404 do console (CT-Q15, spec 0023) compara as respostas sem juntar os blocos do RSC e falha com a máquina carregada | Spec 0024 (0.26.0) | Baixa | Nada |
+| PEND-513 | A resposta formatada chega com as marcas cruas (`**`) ao e-mail e à central de aprovações, também no item de requisição | Leva A2 da spec 0024 (0.30.0) | Média | Release |
+| PEND-514 | A tela ainda não reabre uma ITASK concluída | Leva A2 da spec 0024 (0.30.0) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |

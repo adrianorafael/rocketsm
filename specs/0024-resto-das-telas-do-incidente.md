@@ -6,7 +6,7 @@
 | **Status** | levas A1 e A2: G1 aprovado com condições na segunda passada (b6c5789; seção 16); A1 em implementação. Levas B e C: recorte, exigem emenda própria |
 | **Autor** | squad da Fase 5 (analista de produto e arquiteto) |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | 0.26.0 (leva A1) |
+| **Versão alvo** | 0.26.0 (leva A1) e 0.30.0 (leva A2) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7. Nenhuma dependência nova |
 | **Nível de segurança** | N3 (P-001) |
 | **Squad (R19)** | os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |

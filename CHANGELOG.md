@@ -10,7 +10,7 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
-## [0.29.0] - 2026-12-22
+## [0.30.0] - 2026-12-22
 
 ### Adicionado
 
@@ -22,6 +22,29 @@ Notas e tarefa do incidente, leva A2 da `specs/0024-resto-das-telas-do-incidente
 - **Tela da tarefa do incidente** (`/tarefas/ITASK...`): assumir, notas privadas, esperar, concluir, não concluir e cancelar, com motivos de cancelamento próprios.
 - **Limite de 60 escritas por minuto por pessoa** no console para nota (nova, editada ou excluída), vínculo e duplicado (PEND-511).
 
+### Segurança
+
+- A escrita de nota formatada, a edição e a exclusão são conferidas no banco: autor, janela de 15 minutos, quem pode ver o registro e nota pública em registro encerrado. O formato da nota não se troca pela Data API.
+- A barreira que impede nota privada de sair por e-mail ou webhook compara o texto também sem as marcas de formatação.
+
+### Migrações
+
+As da leva A2 da spec 0024, aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
+
+- `20261229100500_adicionar_formato_de_nota.sql`: coluna `formato` com padrão `texto` nas duas tabelas de nota e três RPCs.
+- `20261229100600_criar_leituras_do_incidente.sql`: quatro leituras novas.
+- `20261229100700_carrega_motivos_de_cancelamento_da_tarefa.sql`: três linhas em `motivos_cancelamento` (a administração edita).
+
+### Verificação
+
+Leva A2 da spec 0024, sobre a spec 0026: `npm run teste:entrega` com 120 arquivos e 2322 testes de unidade e ensaio do banco com 479 ataques e 3078 verificações, nenhuma falha; e2e do atendimento (773), do portal da spec 0025 (798) e das mudanças (453), nenhuma falha; `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"`, 24 de 24 passaram (1078 s).
+
+- Integração sobre a 0.29.0: `teste:entrega` sem falha (2322 testes, 3078 verificações); e2e do atendimento 773 verificações sem falha; provas da leva conferidas no ramo (24 de 24) e na revisão R19 (10 de 10).
+
+## [0.29.0] - 2026-12-22
+
+### Adicionado
+
 Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a Emenda do G1 (`docs/09-seguranca/revisao-spec-0026.md`, condições C1 a C8). Traz o banco, as camadas TypeScript e as telas, sobre o console da spec 0023.
 
 - **Telas de mudança do atendimento**: **Registrar mudança** (`/mudancas/registrar-mudanca`: normal, padrão por modelo e emergencial, com o questionário de risco e a conferência da janela e dos conflitos enquanto se preenche), **a mudança** (`/mudancas/CHG...`: abas Detalhes, Tarefas, Atividade, Vínculos, Aprovações, SLA e Histórico, as ações que o servidor libera para cada pessoa, a decisão de aprovação pela aba e a visão reduzida do aprovador) e o **calendário** (`/mudancas/calendario`: semana e lista, filtros na URL, congelamentos e comparação de mudanças em conflito). A moldura ganhou a entrada "Mudanças".
@@ -32,20 +55,10 @@ Spec 0026 (problemas e mudanças no atendimento, recorte das mudanças), com a E
 
 ### Segurança
 
-- A escrita de nota formatada, a edição e a exclusão são conferidas no banco: autor, janela de 15 minutos, quem pode ver o registro e nota pública em registro encerrado. O formato da nota não se troca pela Data API.
-- A barreira que impede nota privada de sair por e-mail ou webhook compara o texto também sem as marcas de formatação.
 - **A linha de `mudancas` e de `problemas` só para quem lê o interno** (migração `20261228100200`, RF-MU38, G0026-04): `mudancas_select` abre também ao titular e ao delegado da aprovação e ao administrador que vê o registro; `problemas_select`, ao administrador. O participante comum e o agente da CTASK de outro grupo veem só a linha de `tarefas` (PEND-414).
 - **CHG que a pessoa não vê não sai por caminho nenhum** (migrações `20261228100300` e `20261228100500`, G0026-02 saída a): cópias de `conflitos_da_mudanca`, `calendario_mudancas`, `salvar_mudanca` e `contexto_de_mudanca` só com as CHG do predicado "quem vê"; a chave `conflitos` continua `number[]` (R10). Residual aceito: PEND-412.
 - **Conflito só dentro do mesmo lote** (migração `20261228100400`, emenda E1 da RN-262): cópia de `privado.conflitos_mudanca`.
 - Migrações `20261228100000` a `20261228100500`: aditivas e rápidas (funções novas, cópias inteiras com as mesmas assinaturas e grants, duas políticas trocadas), sem mudança de dados nem de esquema. O código da 0.23.0 roda sobre elas: nenhuma lia `mudancas` nem `problemas` direto pela Data API, e as respostas antigas mantêm a forma.
-
-### Migrações
-
-As da leva A2 da spec 0024, aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
-
-- `20261229100500_adicionar_formato_de_nota.sql`: coluna `formato` com padrão `texto` nas duas tabelas de nota e três RPCs.
-- `20261229100600_criar_leituras_do_incidente.sql`: quatro leituras novas.
-- `20261229100700_carrega_motivos_de_cancelamento_da_tarefa.sql`: três linhas em `motivos_cancelamento` (a administração edita).
 
 ### Verificação
 
@@ -58,7 +71,6 @@ Medido sobre a 0.27.0.
 - e2e das áreas tocadas: mudanças (`E2E_SO_MUDANCAS=1`) 453 verificações e console do atendimento (`E2E_SO_ATENDIMENTO=1`) 726, 0 falha. O e2e completo e a regressão completa ficam para o ponto de controle.
 - ATD10a e ATD10b menos sensíveis à carga da máquina, com os mesmos limites: vale o menor tempo de cada medida em três voltas, até doze enquanto estiver acima do limite, sem paralelismo nem JIT na sessão. Sob seis ensaios em paralelo a fila chegava a 6,9 vezes a calibração (o limite é 5); sem carga, fica perto de 3.
 
-Leva A2 da spec 0024, sobre a spec 0026: `npm run teste:entrega` com 120 arquivos e 2322 testes de unidade e ensaio do banco com 479 ataques e 3078 verificações, nenhuma falha; e2e do atendimento (773), do portal da spec 0025 (798) e das mudanças (453), nenhuma falha; `PARALELO=2 PROVAS="77 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 280 281 283"`, 24 de 24 passaram (1078 s).
 
 ### Documentação
 
