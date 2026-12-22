@@ -370,6 +370,12 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/atendimento-mudancas.sql" >"$TMP/atendimento-mudancas.log" 2>&1 \
       || { echo "erro de SQL em atendimento-mudancas.sql:" >&2; tail -20 "$TMP/atendimento-mudancas.log" >&2; exit 1; }
   fi
+  # Spec 0027: problemas no atendimento e configuração de mudanças (APB).
+  if [ -f "$MIGRACOES/20261230100000_cria_leituras_de_problema_do_atendimento.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/problemas-atendimento.sql" >"$TMP/problemas-atendimento.log" 2>&1 \
+      || { echo "erro de SQL em problemas-atendimento.sql:" >&2; tail -20 "$TMP/problemas-atendimento.log" >&2; exit 1; }
+  fi
   # Spec 0013: configuração da instalação e do processo. Recebe
   # tests/fixtures/configuracao-casos.json, o mesmo do Vitest (CT-W02). Por
   # último de todos: fixtures próprias (cf000000) e o go-live concluído, que

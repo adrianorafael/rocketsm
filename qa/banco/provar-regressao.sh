@@ -2651,3 +2651,111 @@ provar_sem 246 "sem a leitura interna por linha na lista" "ACO22" prova246
 provar_sem 247 "sem o lote na lista" "ACO23" prova247
 provar_sem 248 "sem o papel nas opções" "ACO25a ACO25b" prova248
 provar_sem 249 "sem o lote e o alcance nos portais e serviços das opções" "ACO26a ACO26b ACO27" prova249
+# Spec 0027: problemas no atendimento e configuração de mudanças. As linhas de
+# forma fixa L1 a L29 (seção 6 da spec).
+PRB_LEITURAS="20261230100000_cria_leituras_de_problema_do_atendimento.sql"
+PRB_FILTRO="20261230100100_filtra_incidentes_ocultos_do_problema.sql"
+PRB_REGISTRO="20261230100200_recusa_sensivel_no_registro_de_problema.sql"
+PRB_VINCULO="20261230100300_liga_problema_a_mudanca_causadora.sql"
+PRB_DECISOES="20261230100400_protege_decisoes_do_coordenador_de_problema.sql"
+CFG_MUDANCAS="20261230100500_cria_configuracao_de_mudancas.sql"
+PRB_ERRO_CONHECIDO="20261230100600_recusa_erro_conhecido_de_problema_sensivel.sql"
+PRB_L1='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
+prova190() { sem_linha "$1/$PRB_LEITURAS" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then'; }
+prova191() {
+  sem_linha "$1/$PRB_LEITURAS" "  if not found or v.tipo <> 'problema' or not privado.pode_ver_tarefa(v.id) then" "  if not found or v.tipo <> 'problema' then"
+}
+prova192() { sem_linha "$1/$PRB_LEITURAS" '  if not privado.pode_ler_interno(v.id) then' '  if false then'; }
+prova193() { sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(i.id)'; }
+prova194() {
+  sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(f.id)' &&
+    sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(c.id)' &&
+    sem_linha "$1/$PRB_LEITURAS" "             'resultado', case when privado.pode_ler_interno(m.id) or privado.aprova_a_mudanca(m.id) or privado.tem_papel('administrador') then m.resultado end)" \
+      "             'resultado', m.resultado)"
+}
+prova195() { sem_linha "$1/$PRB_FILTRO" '        and privado.pode_ver_tarefa(x.id)'; }
+prova196() { sem_linha "$1/$PRB_LEITURAS" '      if not v_sensivel then' '      if true then'; }
+prova197() { sem_linha "$1/$PRB_FILTRO" '    if not privado.pode_ver_tarefa(v_i) then' '    if false then'; }
+prova198() { sem_linha "$1/$PRB_REGISTRO" '  if not v_sensivel then' '  if true then'; }
+prova199() {
+  sem_linha "$1/$PRB_REGISTRO" '  if exists (select 1 from public.categorias_registro c where c.id = p_categoria_id and c.sensivel) then' '  if false then'
+}
+prova200() {
+  sem_linha "$1/$PRB_VINCULO" "  if new.tipo = 'causado_por' and not ((o.tipo = 'incidente' and d.tipo in ('mudanca', 'problema')) or (o.tipo = 'problema' and d.tipo = 'mudanca')) then" \
+    "  if new.tipo = 'causado_por' and not (o.tipo in ('incidente', 'problema', 'mudanca') and d.tipo in ('mudanca', 'problema')) then"
+}
+prova201() { remover "$1" "$PRB_DECISOES"; }
+prova202() { sem_linha "$1/$CFG_MUDANCAS" '  if not (v_gestor or v_admin) then' '  if false then'; }
+prova203() { sem_linha "$1/$CFG_MUDANCAS" '  if (select privado.perfil_demo_isolado()) then' '  if false then'; }
+prova204() {
+  sem_linha "$1/$CFG_MUDANCAS" "  if not (privado.tem_papel('gestor_de_mudancas') or privado.tem_papel('administrador')) then" '  if false then'
+}
+prova205() { sem_linha "$1/$CFG_MUDANCAS" '  if privado.perfil_demo_isolado() then' '  if false then'; }
+prova206() { sem_linha "$1/$CFG_MUDANCAS" '  if v.fim < now() then' '  if false then'; }
+prova207() { sem_linha "$1/$CFG_MUDANCAS" '  if v_atual is distinct from p_atualizado_em then' '  if false then'; }
+# 208 e 276: sem a trilha; a 276 tira só a das tabelas filhas.
+sem_trilha_da_configuracao() {
+  local arquivo="$1" tabela
+  shift
+  for tabela in "$@"; do
+    sed -i "/^create trigger trg_auditoria_$tabela /,+1d" "$arquivo"
+    ! grep -q "^create trigger trg_auditoria_$tabela " "$arquivo" || return 1
+  done
+}
+prova208() {
+  sem_trilha_da_configuracao "$1/$CFG_MUDANCAS" modelos_mudanca congelamentos_mudanca tarefas_modelo_mudanca servicos_congelamento
+}
+prova209() { sem_linha "$1/$CFG_MUDANCAS" '  delete from public.servicos_congelamento where congelamento_id = p_id;'; }
+prova270() {
+  sem_linha "$1/$PRB_ERRO_CONHECIDO" "    if new.categoria_id is null or btrim(new.titulo) = '' or btrim(new.corpo) = '' then" '    if false then'
+}
+prova271() {
+  sem_linha "$1/$PRB_DECISOES" '    if not coalesce(privado.coordena_grupo(old.grupo_atribuido_id), false) then' \
+    '    if not coalesce(privado.coordena_grupo(new.grupo_atribuido_id), false) then'
+}
+prova272() {
+  sem_linha "$1/$PRB_DECISOES" "  if new.grupo_atribuido_id is distinct from old.grupo_atribuido_id and old.grupo_atribuido_id is not null and not (coalesce(privado.coordena_grupo(old.grupo_atribuido_id), false) or privado.tem_papel('administrador')) then" '  if false then'
+}
+prova273() { sem_linha "$1/$PRB_FILTRO" "    if privado.motivo_incidente_pendente(v_i) = 'sem_permissao' then" '    if false then'; }
+prova274() {
+  sem_linha "$1/$PRB_ERRO_CONHECIDO" '      if exists (select 1 from public.tarefas t where t.id = new.problema_id and t.sensivel) then' '      if false then' &&
+    sem_linha "$1/$PRB_ERRO_CONHECIDO" '  if t.sensivel then' '  if false then'
+}
+prova275() { sem_linha "$1/$CFG_MUDANCAS" '  if p_fim <= now() then' '  if false then'; }
+prova276() { sem_trilha_da_configuracao "$1/$CFG_MUDANCAS" tarefas_modelo_mudanca servicos_congelamento; }
+prova277() { sem_linha "$1/$CFG_MUDANCAS" '  if v.versao is distinct from p_versao then' '  if false then'; }
+prova278() { sem_linha "$1/$PRB_LEITURAS" '        and (p.lote_demo_id is not null or not (select privado.perfil_demo_isolado()))'; }
+prova279() {
+  sem_linha "$1/$PRB_LEITURAS" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.eh_atendente() then' &&
+    sem_linha "$1/$CFG_MUDANCAS" '  v_uid := privado.exigir_sessao_ativa();' '  v_uid := auth.uid();'
+}
+provar_sem 190 "sem o papel nas leituras do problema" "APB01a APB01a2" prova190
+provar_sem 191 "sem pode_ver_tarefa no problema" "APB01c APB01d" prova191
+provar_sem 192 "sem a leitura reduzida" "APB02a" prova192
+provar_sem 193 "com os incidentes ocultos na leitura" "APB03a" prova193
+provar_sem 194 "com tarefa, mudança e resultado ocultos" "APB03b APB03f" prova194
+provar_sem 195 "com o oculto no contexto do problema" "APB03c" prova195
+provar_sem 196 "com texto restrito na prévia" "APB03e" prova196
+provar_sem 197 "com o oculto na resolução" "APB04a APB04b" prova197
+provar_sem 198 "copiando o texto restrito no registro" "APB05a APB05b" prova198
+provar_sem 199 "com categoria restrita no problema" "APB05c" prova199
+provar_sem 200 "com mudança causada por problema" "APB06b" prova200
+provar_sem 201 "sem o coordenador no banco" "APB07a APB07b APB07c APB07d APB07g APB07g2 APB07h" prova201
+provar_sem 202 "sem o papel na leitura da configuração" "APB08a" prova202
+provar_sem 203 "sem a demonstração na leitura da configuração" "APB08c" prova203
+provar_sem 204 "sem o papel no congelamento" "APB09a" prova204
+provar_sem 205 "com o perfil de demonstração configurando" "APB08d APB08e APB08f APB08g APB08h" prova205
+provar_sem 206 "com congelamento encerrado alterável" "APB09c APB09c2" prova206
+provar_sem 207 "sem a conferência de concorrência do modelo" "APB10a" prova207
+provar_sem 208 "sem a trilha da configuração" "APB10b APB10c APB10d APB10e" prova208
+provar_sem 209 "somando os serviços do congelamento" "APB09b2" prova209
+provar_sem 270 "publicando artigo sem categoria" "APB12a" prova270
+provar_sem 271 "decidindo pelo grupo novo" "APB07h" prova271
+provar_sem 272 "sem o coordenador na transferência" "APB07g" prova272
+provar_sem 273 "sem a sugestão ao incidente alheio" "APB04c" prova273
+provar_sem 274 "com problema restrito virando artigo" "APB13a APB13b" prova274
+provar_sem 275 "com fim do congelamento no passado" "APB09e" prova275
+provar_sem 276 "sem a trilha das tabelas filhas" "APB10c APB10d" prova276
+provar_sem 277 "sem a versão do congelamento" "APB09d APB09d2" prova277
+provar_sem 278 "com nome de pessoa real no perfil isolado" "APB02b" prova278
+provar_sem 279 "sem o segundo fator" "APB01b APB01b2 APB08i APB08j APB08k APB08l" prova279

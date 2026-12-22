@@ -70,6 +70,9 @@ insert into public.membros_grupo (grupo_id, usuario_id) values
  (current_setting('pm.gcab')::bigint, :'cab1'), (current_setting('pm.gcab')::bigint, :'cab2'),
  (current_setting('pm.gcab')::bigint, :'cab3'), (current_setting('pm.gcab')::bigint, :'ag'),
  (current_setting('pm.ga')::bigint, :'ag2');
+-- Spec 0027 (RF-PB31): erro conhecido, fechamento e cancelamento do PRB são do coordenador do grupo.
+update public.membros_grupo set eh_coordenador = true
+ where grupo_id = current_setting('pm.ga')::bigint and usuario_id = :'ag2';
 insert into public.servicos (nome, criticidade, dono_id) values ('PM ERP', 'alta', :'dono'), ('PM Intranet', 'baixa', :'dono');
 select set_config('pm.salta', (select id::text from public.servicos where nome = 'PM ERP'), false);
 select set_config('pm.sbaixa', (select id::text from public.servicos where nome = 'PM Intranet'), false);
@@ -186,6 +189,7 @@ select teste.erro('PRB07 artigo de outro PRB nao vira o erro conhecido',
 select teste.ok('PRB07b artigo do PRB vinculado mesmo em rascunho',
   teste.exec(format($q$select public.vincular_erro_conhecido(%1$s, teste.versao_pm(%1$s), %2$s)$q$,
     current_setting('pm.prb2'), current_setting('pm.art'))) = 1);
+select teste.como(:'ag2', 'aal2');
 select teste.erro('PRB07c erro_conhecido exige o artigo publicado',
   format($q$select public.mudar_estado_registro(%1$s, teste.versao_pm(%1$s), 'erro_conhecido')$q$,
     current_setting('pm.prb2')), '23514');
@@ -194,7 +198,7 @@ reset role;
 with c as (insert into public.categorias_conhecimento (nome) values ('PM categoria') returning id)
 update public.artigos set estado = 'publicado', publicado_em = now(), categoria_id = (select id from c)
  where id = current_setting('pm.art')::bigint;
-select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.como(:'ag2', 'aal2'); set role authenticated;
 select teste.ok('PRB07d com o artigo publicado vai a erro_conhecido',
   teste.exec(format($q$select public.mudar_estado_registro(%1$s, teste.versao_pm(%1$s), 'erro_conhecido')$q$,
     current_setting('pm.prb2'))) = 1);
@@ -225,14 +229,14 @@ select teste.ok('PRB10 PRB resolvido; INC do grupo resolvido com resolvido_defin
          from public.tarefas t join public.incidentes i on i.id = t.id where t.id = current_setting('pm.inc1')::bigint)
   and current_setting('pm.res')::jsonb -> 'resolvidos' = jsonb_build_array(current_setting('pm.inc1')::bigint),
   current_setting('pm.res'));
-select teste.ok('PRB10b pendentes com o motivo; o de outro grupo recebe a sugestao',
-  current_setting('pm.res')::jsonb -> 'pendentes' @> jsonb_build_array(
-    jsonb_build_object('id', current_setting('pm.inc2')::bigint, 'motivo', 'sem_categoria'),
-    jsonb_build_object('id', current_setting('pm.inc3')::bigint, 'motivo', 'sem_permissao'))
+-- Spec 0027 (RF-PB29): na lista implícita, o INC que a pessoa não vê não volta.
+select teste.ok('PRB10b pendentes com o motivo; o de outro grupo so recebe a sugestao',
+  current_setting('pm.res')::jsonb -> 'pendentes' = jsonb_build_array(
+    jsonb_build_object('id', current_setting('pm.inc2')::bigint, 'motivo', 'sem_categoria'))
   and (select estado from public.tarefas where id = current_setting('pm.inc3')::bigint) = 'novo'
   and exists (select 1 from public.notas_privadas where tarefa_id = current_setting('pm.inc3')::bigint
                 and origem = 'sistema' and corpo like '%foi resolvido. Avalie resolver este incidente.'));
-select teste.como(:'ag', 'aal2'); set role authenticated;
+select teste.como(:'ag2', 'aal2'); set role authenticated;
 select teste.erro('PRB11 fechar antes de 10 dias uteis sem justificativa recusado',
   format($q$select public.fechar_problema(%1$s, teste.versao_pm(%1$s))$q$, current_setting('pm.prb2')), '23514');
 select teste.ok('PRB11b fechar com justificativa',
@@ -260,6 +264,7 @@ select teste.como(:'ag', 'aal2'); set role authenticated;
 select teste.ok('PRB15 INC vinculado ao PRB proativo',
   teste.exec(format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$,
     current_setting('pm.inc4'), current_setting('pm.prb1'))) = 1);
+select teste.como(:'ag2', 'aal2');
 select teste.ok('PRB15b PRB cancelado',
   teste.exec(format($q$select public.cancelar_registro(%1$s, teste.versao_pm(%1$s), %2$s)$q$,
     current_setting('pm.prb1'), current_setting('pm.motivo'))) = 1);
