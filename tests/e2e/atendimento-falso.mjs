@@ -457,9 +457,9 @@ export function rpcsDoAtendimento(doEstado) {
       conferirVersao(r, m.p_versao);
       // RF-IN48: o reaberto é do coordenador (a Joana, neste falso).
       if ((r.reaberturas ?? 0) > 0 && sub !== JOANA) throw ERRO(403, '42501', 'reaberto');
-      r.estado = 'cancelado';
+      r.estado = r.tipo === 'tarefa_incidente' ? 'cancelada' : 'cancelado';
       for (const f of doEstado().registros) if (f.pai_id === r.id && !terminal(f)) f.estado = 'cancelada';
-      tocar(r, sub, 'estado', 'Estado: cancelado');
+      tocar(r, sub, 'estado', `Estado: ${r.estado}`);
       return resposta(r, sub);
     },
     atribuir_registro: (m, sub) => {

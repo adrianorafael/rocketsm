@@ -10,6 +10,33 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Notas e tarefa do incidente, leva A2 da `specs/0024-resto-das-telas-do-incidente.md`.
+
+- **Nota formatada no console** (incidente, tarefa e item de requisição): negrito, itálico, listas, link e código, com botões, atalhos (Ctrl+B, Ctrl+I, Ctrl+K, Ctrl+Enter) e "Visualizar". A nota antiga continua texto puro. A resposta formatada também aparece formatada no portal do incidente.
+- **Editar e excluir a própria nota** por 15 minutos. A nota "Solução" não se edita.
+- **Aba Histórico** do incidente e opção "Mostrar notas das tarefas" na atividade.
+- **Tela da tarefa do incidente** (`/tarefas/ITASK...`): assumir, notas privadas, esperar, concluir, não concluir e cancelar, com motivos de cancelamento próprios.
+- **Limite de 60 escritas por minuto por pessoa** no console para nota (nova, editada ou excluída), vínculo e duplicado (PEND-511).
+
+### Segurança
+
+- A escrita de nota formatada, a edição e a exclusão são conferidas no banco: autor, janela de 15 minutos, quem pode ver o registro e nota pública em registro encerrado. O formato da nota não se troca pela Data API.
+- A barreira que impede nota privada de sair por e-mail ou webhook compara o texto também sem as marcas de formatação.
+
+### Migrações
+
+Três, todas aditivas e compatíveis com o código anterior (R10), sem reescrita de tabela grande:
+
+- `20261229100500_adicionar_formato_de_nota.sql`: coluna `formato` com padrão `texto` nas duas tabelas de nota e três RPCs.
+- `20261229100600_criar_leituras_do_incidente.sql`: quatro leituras novas.
+- `20261229100700_carrega_motivos_de_cancelamento_da_tarefa.sql`: três linhas em `motivos_cancelamento` (a administração edita).
+
+Medido nesta entrega: 2237 testes de unidade; ensaio do banco com 479 ataques e 2991 verificações.
+
 ## [0.28.0] - 2026-12-22
 
 ### Adicionado
