@@ -420,6 +420,14 @@ Entrega A, implementada em 2026-12-22:
 7. **Sensível por delegação fora da central (PEND-549, fechada).** A migração `20261231100160` copia `public.minhas_aprovacoes` e `public.decidir_aprovacao_pelo_chat` com a mesma regra de `decidir_aprovacao`: a pessoa delegada não lista nem decide APR de registro sensível; o titular continua listando e decidindo, também pelo chat. O papel de integração não chama `minhas_aprovacoes` (só `authenticated` a executa) e o chat decide pelo id, então não precisa ler nada a mais. ARA02i a ARA02m, Prova 227.
 8. **PEND-553.** `contar_minhas_aprovacoes` roda em toda página do portal e avalia cada APR já decidida pela pessoa: o custo cresce com o histórico.
 
+## Emenda da entrega B (antes do código)
+
+1. **PEND-555 (decisão do PO, alta).** O repasse de uma aprovação de registro sensível na desativação de quem aprova pula a delegação, como a RN-030: vale o substituto de `privado.substituto_aprovacao`, o gestor de mudanças ou o aviso de falta de substituto. Migração `20261231100350`, que copia `privado.repassar_aprovacoes` da cópia vigente (20261217100500) com a mesma assinatura e as mesmas chaves. Prova 228 (remove só essa migração); a Prova 25, que remove a 20261217100500, passa a remover também a 350.
+2. **Numeração das provas.** A E5 deixa seis sabotagens para cinco números. A troca de `pode_atender_tarefa` por `pode_ver_tarefa` no cancelamento e na prévia, que era a antiga 218, vira a Prova 230 (os números 220 a 222 e 229 são da entrega C).
+3. **Numeração das verificações.** ARA06a e ARA06b já são da entrega A. A entrega B usa ARA07 (leitura do RITM), ARA08 a ARA10 (cancelamento) e ARA11 (repasse).
+4. **Corte da leitura do RITM.** Além do papel de atendimento e de `pode_ver_tarefa`, a função exige `privado.pode_ler_interno` (como o console da 0023): quem só é solicitante, beneficiário ou aprovador do RITM, mesmo com papel de atendimento, recebe `null` e usa o portal.
+5. **Cabeçalho do RITM.** Os relógios, a prioridade, o grupo e o responsável vêm de `ler_registro_do_atendimento` (0023); `ler_ritm_do_atendimento` traz o que é do item (perguntas, beneficiário, REQ, irmãos, tarefas, aprovações, o que pode e a versão).
+
 ## Premissas e pendências propostas
 
 - **PEND-554 (proposta, anterior a esta spec).** No e2e completo, a busca do portal com falha simulada (`/portais/ti/buscar?termo=vpn`, spec 0025) às vezes acusa o erro 419 do React no console do navegador. Aparece também na base `3aa7b7e`, sem as mudanças desta spec. Investigar na spec 0025; não corrigido aqui.
