@@ -9,7 +9,7 @@ import type { Mensagem } from '@/components/administracao/mensagem-da-acao';
 import type { DestinoDaNota } from '@/lib/dominio/atendimento/editor';
 
 export type ValorDoEditor = {
-  dados: { id: number; numero: string; terminal: boolean };
+  dados: { id: number; numero: string; terminal: boolean; termo?: 'incidente' | 'item' };
   avisar: (m: Mensagem | null) => void;
   destino: DestinoDaNota;
   escolherDestino: (d: DestinoDaNota) => void;

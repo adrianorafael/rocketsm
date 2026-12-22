@@ -10,6 +10,7 @@ import { LIMITES_DE_MUDANCA } from '@/lib/dominio/mudancas/entradas';
 import { MENSAGENS_DE_MUDANCA as M } from '@/lib/dominio/mudancas/mensagens';
 import {
   acoesDaMudanca, campoDeBrasilia, instanteDeBrasilia, JUSTIFICATIVA_DA_TELA, justificativasDoAvanco, respostasDoFormulario, somaDoRisco, textoDaSobreposicao,
+  diaCurto, horaCurta, diaComAno, diaEHoraCompletos, periodoCurto, textoDaJanela, textoDosConflitosOcultos, textoDoCongelamento, ROTULOS_DA_VARIANTE,
   type PedidoDeAcoes, type QuemNaMudanca,
 } from '@/lib/dominio/mudancas/tela';
 import { destinosPossiveis } from '@/lib/dominio/registros/maquina';
@@ -134,6 +135,85 @@ function arquivos(pasta: string): string[] {
 
 const paginas = arquivos(join(raiz, 'app', '(atendimento)', 'mudancas')).filter((a) => a.endsWith('page.tsx'));
 const componentes = arquivos(join(raiz, 'components', 'atendimento', 'mudancas'));
+
+describe('CT-MU04 datas, textos e bordas da tela', () => {
+  // 01:00Z de 10/12 é 22:00 de 09/12 em Brasília.
+  const INICIO = new Date('2026-12-10T01:00:00Z');
+  const FIM = new Date('2026-12-10T02:30:00Z');
+  const FIM_NO_OUTRO_DIA = new Date('2026-12-10T03:30:00Z');
+
+  test('o campo datetime-local: hora impossível é recusada, vazio fica vazio', () => {
+    expect(instanteDeBrasilia('2026-12-09T24:00')).toBeNull();
+    expect(instanteDeBrasilia('2026-12-09T10:60')).toBeNull();
+    expect(instanteDeBrasilia('2026-02-31T10:00')).toBeNull();
+    expect(campoDeBrasilia(null)).toBe('');
+    expect(campoDeBrasilia(INICIO)).toBe('2026-12-09T22:00');
+  });
+
+  test('dia, hora, período e janela saem em Brasília, no mesmo dia e atravessando a meia-noite', () => {
+    expect([diaCurto(INICIO), horaCurta(INICIO), diaComAno(INICIO)]).toEqual(['09/12', '22:00', '09/12/2026']);
+    expect(diaEHoraCompletos(INICIO)).toBe('09/12/2026 às 22:00');
+    expect(periodoCurto(INICIO, FIM)).toBe('09/12 22:00 a 23:30');
+    expect(periodoCurto(INICIO, FIM_NO_OUTRO_DIA)).toBe('09/12 22:00 a 10/12 00:30');
+    expect(textoDaJanela(INICIO, FIM)).toBe('09/12/2026, das 22:00 às 23:30');
+    expect(textoDaJanela(INICIO, FIM_NO_OUTRO_DIA)).toBe('09/12/2026 às 22:00 até 10/12/2026 às 00:30');
+    expect(textoDaJanela(null, FIM)).toBe('Sem janela planejada');
+    expect(textoDaJanela(INICIO, null)).toBe('Sem janela planejada');
+  });
+
+  test('sobreposição, conflitos ocultos e congelamento, no singular e no plural', () => {
+    expect(textoDaSobreposicao(0)).toBe('se sobrepõem por 0 minutos');
+    expect(textoDaSobreposicao(1)).toBe('se sobrepõem por 1 minuto');
+    expect(textoDaSobreposicao(60)).toBe('se sobrepõem por 1 hora');
+    expect(textoDaSobreposicao(150)).toBe('se sobrepõem por 2 horas e 30 minutos');
+    expect(textoDosConflitosOcultos(1)).toBe('Há mais 1 mudança em conflito que você não pode ver.');
+    expect(textoDosConflitosOcultos(2)).toBe('Há mais 2 mudanças em conflito que você não pode ver.');
+    expect(textoDoCongelamento('de fim de ano', INICIO, FIM)).toBe('A janela cai no congelamento de fim de ano, 09/12 a 09/12.');
+  });
+
+  test('o formulário só aceita as respostas da lista', () => {
+    expect(respostasDoFormulario({ usuarios: 'menos_de_50', indisponibilidade: 'false', historico: 'nunca', reversao: 'testada' }))
+      .toEqual({ usuarios: 'menos_de_50', indisponibilidade: false, historico: 'nunca', reversao: 'testada' });
+    expect(respostasDoFormulario({ usuarios: 'constructor', indisponibilidade: 'talvez', historico: '__proto__', reversao: '' })).toEqual({});
+    expect(respostasDoFormulario({})).toEqual({});
+    expect(somaDoRisco({}, null)).toBeNull();
+    expect(Object.keys(ROTULOS_DA_VARIANTE)).toHaveLength(3);
+  });
+
+  test('ações nas bordas: congelamento, padrão, emergencial em revisão e quem não pode iniciar', () => {
+    const congelada = contexto({ congelamento: { nome: 'x', inicio: AGORA, fim: AGORA } as unknown as ContextoDeMudanca['congelamento'] });
+    expect(ids(pedido({ contexto: congelada, quem: { gestor: true } }))).toContain('excecao');
+    expect(ids(pedido({ contexto: { ...congelada, excecaoCongelamento: true }, quem: { gestor: true } }))).not.toContain('excecao');
+    expect(ids(pedido({ estado: 'agendada' }))).not.toContain('iniciar');
+    expect(ids(pedido({ variante: 'padrao', quem: { atende: true, responsavel: true } }))).toContain('converter');
+    expect(ids(pedido({ estado: 'em_revisao', variante: 'emergencial', quem: { gestor: true } }))).toContain('revisao_pos');
+    const noHorario = acoesDaMudanca(pedido({ estado: 'agendada', quem: { responsavel: true }, agora: new Date('2026-12-10T00:30:00Z') })).find((a) => a.id === 'iniciar')!;
+    expect(noHorario.motivo ?? '').not.toContain(M.inicioCedo);
+  });
+
+  test('implementação e revisão: cada botão só para quem tem o papel; risco alto não sobe', () => {
+    expect(ids(pedido({ estado: 'em_implementacao' }))).toEqual([]);
+    expect(ids(pedido({ estado: 'em_revisao', variante: 'emergencial' }))).toEqual([]);
+    expect(ids(pedido({ estado: 'em_implementacao', quem: { responsavel: true } }))).toContain('reverter');
+    expect(ids(pedido({ estado: 'em_implementacao', quem: { gestor: true } }))).toContain('reverter');
+    const revisao = (o: Partial<ContextoDeMudanca>, quem: Partial<QuemNaMudanca>) => acoesDaMudanca(pedido({ estado: 'em_revisao', contexto: contexto(o), quem }));
+    expect(revisao({ resultado: null }, { responsavel: true }).find((a) => a.id === 'resultado')?.tipo).toBe('primario');
+    expect(revisao({ resultado: 'sucesso' }, { gestor: true }).find((a) => a.id === 'resultado')?.tipo).toBe('secundario');
+    expect(revisao({ resultado: null }, { gestor: true }).find((a) => a.id === 'fechar')?.tipo).toBe('secundario');
+    expect(revisao({ resultado: 'sucesso' }, { gestor: true }).find((a) => a.id === 'fechar')?.tipo).toBe('primario');
+    const elevar = (risco: 'alto' | 'medio') => acoesDaMudanca(pedido({ estado: 'avaliacao', contexto: contexto({ risco }), quem: { gestor: true } })).find((a) => a.id === 'elevar');
+    expect(elevar('alto')).toMatchObject({ habilitada: false, motivo: M.riscoSoSobe });
+    expect(elevar('medio')?.habilitada).toBe(true);
+  });
+
+  test('justificativas do avanço: conflito visível ou oculto e prazo curto', () => {
+    const c = contexto({ diasUteisAteJanela: 1 });
+    expect(justificativasDoAvanco(c, 'avaliacao', 'aguardando_aprovacao', 0, 1)).toEqual({ conflito: true, foraDoPrazo: true });
+    expect(justificativasDoAvanco(contexto({ variante: 'padrao' }), 'rascunho', 'agendada', 1, 0)).toEqual({ conflito: true, foraDoPrazo: false });
+    expect(justificativasDoAvanco(contexto({ diasUteisAteJanela: null }), 'avaliacao', 'aguardando_aprovacao', 0, 0)).toEqual({ conflito: false, foraDoPrazo: true });
+    expect(justificativasDoAvanco({ ...c, justificativaConflito: true, justificativaForaDoPrazo: true }, 'avaliacao', 'aguardando_aprovacao', 2, 0)).toEqual({ conflito: false, foraDoPrazo: false });
+  });
+});
 
 describe('CT-MU08 guarda antes dos parâmetros', () => {
   test('são as três telas', () => {

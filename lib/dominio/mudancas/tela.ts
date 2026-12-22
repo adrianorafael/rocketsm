@@ -10,7 +10,7 @@
  */
 import { acharTransicao, type Quem } from '@/lib/dominio/registros/maquina';
 import type { VarianteDeMudanca } from '@/lib/dominio/registros/tipos';
-import { FUSO_DO_CALENDARIO, meiaNoiteNoFuso } from './calendario';
+import { FUSO_DO_CALENDARIO, lerData } from './calendario';
 import { conferirAvancoDeMudanca, type ContextoDeMudanca } from './guardas';
 import { momentoDeInicio, TOLERANCIA_DE_INICIO_MINUTOS } from './janela';
 import { MENSAGENS_DE_MUDANCA as M } from './mensagens';
@@ -65,8 +65,8 @@ function somaSemServico(r: Readonly<Record<string, unknown>>): number | null {
 export function somaDoRisco(respostas: Readonly<Record<string, unknown>>, criticidade: string | null): string | null {
   const pontos = criticidade === null ? somaSemServico(respostas) : pontuarRisco(respostas, criticidade);
   if (pontos === null) return null;
-  const faixa = faixaDeRisco(pontos);
-  const texto = `${pontos} de ${PONTUACAO_MAXIMA} pontos, ${ROTULOS_DO_RISCO[faixa ?? 'medio'].toLowerCase()}`;
+  // Com pontos, a faixa sempre existe.
+  const texto = `${pontos} de ${PONTUACAO_MAXIMA} pontos, ${ROTULOS_DO_RISCO[faixaDeRisco(pontos) as Risco].toLowerCase()}`;
   return criticidade === null ? `${texto}; a soma muda com o serviço` : texto;
 }
 
@@ -93,10 +93,10 @@ const CAMPO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 export function instanteDeBrasilia(texto: string, fuso: string = FUSO_DO_CALENDARIO): string | null {
   const m = CAMPO.exec(texto);
   if (!m) return null;
-  const [ano, mes, dia, hora, minuto] = m.slice(1).map(Number) as [number, number, number, number, number];
-  if (hora > 23 || minuto > 59) return null;
-  const meiaNoite = meiaNoiteNoFuso(ano, mes, dia, fuso);
-  if (Number.isNaN(meiaNoite.getTime())) return null;
+  const [hora, minuto] = [Number(m[4]), Number(m[5])];
+  // `lerData` recusa o dia que não existe (31 de fevereiro não vira 3 de março).
+  const meiaNoite = lerData(`${m[1]}-${m[2]}-${m[3]}`, fuso);
+  if (meiaNoite === null || hora > 23 || minuto > 59) return null;
   return new Date(meiaNoite.getTime() + (hora * 60 + minuto) * MINUTO).toISOString();
 }
 
