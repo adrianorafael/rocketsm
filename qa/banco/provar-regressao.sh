@@ -1860,3 +1860,51 @@ provar_sem 133 "sem a posse do relacionado no relato" "POR05a" prova133
 provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
 provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
 provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136
+
+# Spec 0028, entrega A (central de aprovações), provas 210 a 214 e 223 a 226.
+MFA_PEDIDO="20261231100000_fecha_segundo_fator_das_leituras_do_pedido.sql"
+LEITURAS_APROVACAO="20261231100100_cria_leituras_de_aprovacao.sql"
+TRAVAS_DECISAO="20261231100150_ordena_travas_da_decisao.sql"
+prova210() { remover "$1" "$MFA_PEDIDO"; }
+prova211() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" ' or not privado\.mfa_satisfeito() then$' ' then' \
+    'mfa_satisfeito' 'if v_uid is null or not privado.usuario_ativo() then'
+}
+prova212() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^  if v_papel is null then$' '  if false then' \
+    'if v_papel is null' 'if false then'
+}
+prova213() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" 'privado\.envolvido_no_registro([^)]*)' 'false' \
+    'privado.envolvido_no_registro' 'privado.nivel_corrente(a.id)'
+}
+prova214() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^          from public\.notas_publicas n$' \
+    '          from (select id, tarefa_id, autor_id, corpo, criado_em, oculta_em, excluida_em from public.notas_publicas union all select id, tarefa_id, autor_id, corpo, criado_em, null, null from public.notas_privadas) n' \
+    '          from public.notas_publicas n' 'public.notas_privadas'
+}
+prova223() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" "^    when a\.estado = 'pendente'$" '    when true' \
+    "    when a.estado = 'pendente'" 'when true'
+}
+prova224() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^     and not t\.sensivel$' '' 'not t.sensivel' 'privado.delegacao_cobre' &&
+    trocar_linha "$1/$TRAVAS_DECISAO" 'not t\.sensivel and ' '' 'not t.sensivel and' 'privado.delegacao_cobre'
+}
+prova225() {
+  trocar_linha "$1/$TRAVAS_DECISAO" '^  perform 1 from public\.tarefas t where t\.id = v_[a-z]* for no key update;$' '' \
+    'for no key update;' 'for update of a'
+}
+prova226() {
+  trocar_linha "$1/$LEITURAS_APROVACAO" '^    and (not privado\.perfil_demo_isolado() or privado\.tarefa_do_lote(t\.id));$' '    ;' \
+    'privado.tarefa_do_lote' 'privado.papel_na_aprovacao'
+}
+provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
+provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
+provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA16a" prova212
+provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h" prova213
+provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a" prova214
+provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova223
+provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA03f" prova224
+provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
+provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a" prova226

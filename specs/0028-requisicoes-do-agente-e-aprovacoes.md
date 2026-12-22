@@ -351,7 +351,7 @@ Parecer: `docs/09-seguranca/revisao-spec-0028.md` (aprovada com condições). On
 - A delegada lê, lista e decide pela central só APR `pendente`, do nível corrente e coberta pela delegação vigente. APR decidida: só se ela mesma a decidiu (é o `aprovador_id`). Cancelada ou de nível futuro: nunca pela delegação.
 - O titular (`aprovador_id`) e o titular substituído (`delegado_de_id`) continuam lendo as suas em qualquer estado. Para eles, a cancelada sai com o estado e um motivo de lista fechada (decisão do nível já tomada, registro encerrado, outro), sem botões; a de nível futuro sai com `pode_decidir` falso.
 - **Registro sensível: a delegada não lê nem decide** (a RN-030 não é emendada). A recusa vale na leitura, na lista e em `decidir_aprovacao` (mesmo `P0002`). Fica fora: `decidir_aprovacao_pelo_chat` e `minhas_aprovacoes`, sem tela, registrados como PEND-549.
-- Verificações: ARA02 (nível futuro, sensível, fora do período, escopo, envolvido), ARA03 (decidida antiga, cancelada, nível futuro, com controle positivo). Provas 223 (tira o estado da condição da delegação) e 224 (tira o sensível).
+- Verificações: ARA02 (lista e decisão), ARA03 (decidida antiga, cancelada, nível futuro, período, escopo, sensível e envolvido, com controle positivo). Provas 223 (tira o estado da condição da delegação) e 224 (tira o sensível).
 
 ### E2. Ordem de travas (C2)
 

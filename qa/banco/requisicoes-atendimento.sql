@@ -8,16 +8,13 @@
 --   ARA03: quem lê uma APR por número, em qualquer estado;
 --   ARA04: o que a leitura do aprovador traz (nunca nota privada nem id);
 --   ARA05: a mudança para o aprovador sem papel, e a RLS da delegada;
+--   ARA06: a página de 25;
 --   ARA15: duas decisões ao mesmo tempo no mesmo nível, sem deadlock;
 --   ARA16: o lote de demonstração.
 --
--- As provas desta entrega (qa/banco/provar-regressao.sh): a 210 remove a
--- 20261231100000 (ARA01a, ARA01b); a 211 tira o segundo fator das quatro
--- leituras (ARA01c a ARA01f); a 212 a guarda de quem lê (ARA03a, ARA03d,
--- ARA03e); a 213 o envolvido (ARA02b); a 214 inclui a nota privada
--- (ARA04a); a 223 o estado na delegação (ARA03b, ARA03c); a 224 o sensível
--- (ARA02c, ARA02g, ARA03f); a 225 as travas da decisão (ARA15); a 226 o
--- lote (ARA16a).
+-- As provas desta entrega (qa/banco/provar-regressao.sh, 210 a 214 e 223 a
+-- 226) tiram uma guarda de cada vez; a lista do que cada uma derruba está
+-- na própria prova.
 --
 -- Roda depois de portal-solicitante.sql e antes de configuracao.sql. Usa
 -- teste.estado, teste.ataque e teste.em, do administracao-telas.sql, e abre
@@ -264,6 +261,7 @@ select teste.ok('ARA03c a delegada não lê a cancelada', teste.ara_ler(:'del', 
 select teste.ok('ARA03d a delegada não lê a de nível futuro', teste.ara_ler(:'del', 'futuro') is null);
 select teste.ok('ARA03e a delegada não lê a do período encerrado nem a fora do escopo',
   teste.ara_ler(:'del', 't2') is null and teste.ara_ler(:'del', 't3') is null);
+select teste.ok('ARA03h a delegada não lê a de titular envolvido no registro', teste.ara_ler(:'del', 'env') is null);
 select teste.ok('ARA03f a delegada não lê a sensível', teste.ara_ler(:'del', 'sens') is null);
 select teste.ok('ARA03g o titular lê a decidida, a cancelada com o motivo, a sensível e a futura sem botões',
   (teste.ara_ler(:'t1', 'antiga') -> 'decisao' ->> 'minha')::boolean
@@ -304,6 +302,26 @@ select teste.como(:'del');
 select teste.ok('ARA05b a delegada não vê a mudança pela RLS, mas lê pela função',
   (select count(*) from public.tarefas where titulo = 'ARA CHG') = 0
   and public.ler_aprovacao_para_decidir(teste.ara_n('chg')) is not null);
+
+-- ---------------------------------------------------------------------
+-- ARA06: a página de 25 (RF-RA03)
+-- ---------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '', false);
+begin;
+select pg_temp.ara_apr('pg', pg_temp.ara_pedido('pg' || n, :'sol', :'ben'), :'outro', 1, 'todos', n)
+  from generate_series(1, 26) n;
+commit;
+set role authenticated;
+select teste.como(:'outro');
+select set_config('ara.pagina', public.listar_minhas_aprovacoes('pendentes')::text, false);
+select teste.ok('ARA06a a página traz 25 e o cursor do último',
+  jsonb_array_length(current_setting('ara.pagina')::jsonb -> 'itens') = 25
+  and current_setting('ara.pagina')::jsonb ->> 'proximo' = current_setting('ara.pagina')::jsonb -> 'itens' -> 24 ->> 'numero'
+  and current_setting('ara.pagina')::jsonb -> 'contagem' ->> 'pendentes' = '26');
+select teste.ok('ARA06b a página seguinte traz a que falta, sem cursor',
+  jsonb_array_length(public.listar_minhas_aprovacoes('pendentes', current_setting('ara.pagina')::jsonb ->> 'proximo') -> 'itens') = 1
+  and public.listar_minhas_aprovacoes('pendentes', current_setting('ara.pagina')::jsonb ->> 'proximo') ->> 'proximo' is null);
 
 -- ---------------------------------------------------------------------
 -- ARA16: o lote de demonstração
