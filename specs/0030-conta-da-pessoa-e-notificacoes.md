@@ -338,6 +338,8 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 | DA-07 | Pedir correção e eliminação pela TELA-041 | Fora; pendência de design. As ações continuam prontas |
 | DA-08 | Divergências 2, 6, 8 e 10 da seção 8 | Aceitar |
 
+**Decididas em 2026-12-22** pelo orquestrador, como delegado do PO: as oito seguem a recomendação da coluna à direita (DA-01 com a rede truncada por 30 dias e sem cidade; DA-05 aceita com o aviso na tela). O PO pode rever antes do release.
+
 ## 16. Pendências propostas (sem número)
 
 - Spec do feed pessoal (TELA-023) e da página inicial "Meu feed" e "Painéis".
@@ -373,6 +375,6 @@ Trabalho de agente, a calibrar pelas specs 0029 e 0028: fase A 1,5 dia, fase B 1
 
 | Papel | Quem | Resultado |
 | --- | --- | --- |
-| Product Owner | | Pendente |
+| Product Owner | Orquestrador, por delegação | DA-01 a DA-08 decididas pela recomendação em 2026-12-22 |
 | G1 (arquitetura e segurança) | | Pendente |
 | Revisor humano | | Pendente |
