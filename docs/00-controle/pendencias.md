@@ -332,6 +332,13 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-434 | `npm run test:cobertura` falha no limite global de 100% de linhas (98,1%) por módulos antigos | Correção da 0.23.1 | Média | Release |
 | PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Média | Release |
 | PEND-436 | ATD10a (tempo da fila do console) oscila com a máquina carregada; tornar a asserção menos sensível (em curso com a spec 0026) | Integração da spec 0026 | Baixa | Nada |
+| PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Alta | Release |
+| PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-443 | R0231-04: `PATCH` direto em `tarefas.categoria_id` grava categoria sensível sem tornar o registro sensível (junto da PEND-380) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-444 | R0231-05 e 06: guardas do console e `usuario_ativo()` da central sem verificação nem prova | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |
