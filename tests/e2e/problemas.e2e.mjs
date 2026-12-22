@@ -1,0 +1,125 @@
+// e2e das telas de problema e da configuração de mudanças (spec 0027,
+// CT-PB11 a CT-PB14). Chamado por tests/e2e/portal.e2e.mjs, que sobe o
+// Supabase falso, o build e o navegador (este arquivo não roda sozinho).
+import { RAFAELA } from './atendimento-falso.mjs';
+import { JULIANA } from './mudancas-falso.mjs';
+import { USUARIO } from './supabase-falso.mjs';
+
+async function abrirComo(navegador, supabase, variante, APP, sub) {
+  const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  await contexto.addCookies([{ ...supabase.cookiePara(sub, 'aal1', 'password', Math.floor(Date.now() / 1000)), url: APP }]);
+  await contexto.addInitScript(() => {
+    window.__violacoesCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const page = await contexto.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(`${page.url()} ${String(e).slice(0, 200)}`));
+  page.on('console', (m) => { if (m.type() === 'error') erros.push(`${page.url()} console: ${m.text().slice(0, 200)}`); });
+  return { contexto, page, erros };
+}
+
+async function fluxo(a, nome, f) {
+  try {
+    await f();
+  } catch (e) {
+    a.conferir(false, `${nome}: ${String(e?.message ?? e).split('\n').slice(0, 6).join(' | ')}`);
+  }
+}
+
+/** A guarda pelo status: 403 de quem não atende, 404 do que não se vê e 308 das minúsculas. */
+export async function sondaDosProblemas(navegador, supabase, a) {
+  const { APP, conferir, escrever } = a;
+  supabase.reiniciar();
+  escrever('\n== problemas: status ==');
+  const variante = { largura: 1280, tema: 'light' };
+  const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO);
+  for (const caminho of ['/problemas/registrar-problema', '/problemas/PRB0009100', '/mudancas/configuracao']) {
+    const r = await carla.contexto.request.get(`${APP}${caminho}`, { maxRedirects: 0 });
+    conferir(r.status() === 403, `quem não atende recebe 403 em ${caminho} (${r.status()})`);
+  }
+  await carla.contexto.close();
+  const rafaela = await abrirComo(navegador, supabase, variante, APP, RAFAELA);
+  const pedir = (c) => rafaela.contexto.request.get(`${APP}${c}`, { maxRedirects: 0 });
+  const nada = await pedir('/problemas/PRB9999999');
+  conferir(nada.status() === 404, `problema inexistente dá 404 (${nada.status()})`);
+  const minusculo = await pedir('/problemas/prb0009100');
+  conferir(minusculo.status() === 308 && minusculo.headers().location === '/problemas/PRB0009100', `minúsculas dão 308 (${minusculo.status()} ${minusculo.headers().location})`);
+  await rafaela.contexto.close();
+}
+
+export async function percorrerProblemas(navegador, supabase, variante, a, fluxos) {
+  const { APP, conferir, visivel, inspecionar, escrever } = a;
+  supabase.reiniciar();
+  const v = variante.nome;
+  escrever(`\n== problemas ${v} ==`);
+  const rafaela = await abrirComo(navegador, supabase, variante, APP, RAFAELA);
+  const { page } = rafaela;
+  const ir = (p, caminho) => p.goto(`${APP}${caminho}`, { waitUntil: 'load' });
+
+  const resposta = await ir(page, '/problemas/registrar-problema?incidentes=INC0004512');
+  conferir(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(resposta.headers()['content-security-policy'] ?? ''), `${v}: TELA-116 com a CSP que bloqueia`);
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Registrar problema' })), `${v}: TELA-116 com o título`);
+  await inspecionar(page, 'pb-116', variante);
+
+  await ir(page, '/problemas/PRB0009100');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Impressora do 3º andar falha com frequência' })), `${v}: TELA-107 com o título`);
+  await inspecionar(page, 'pb-107-detalhes', variante);
+  for (const aba of ['atividade', 'tarefas', 'vinculos', 'sla']) {
+    await ir(page, `/problemas/PRB0009100?aba=${aba}`);
+    await inspecionar(page, `pb-107-${aba}`, variante);
+  }
+
+  await ir(page, '/mudancas/configuracao');
+  conferir(await visivel(page.getByText('Só o gestor de mudanças configura os modelos')), `${v}: quem atende sem o papel vê o aviso`);
+  await inspecionar(page, 'pb-129-atendente', variante);
+
+  const juliana = await abrirComo(navegador, supabase, variante, APP, JULIANA);
+  await ir(juliana.page, '/mudancas/configuracao');
+  conferir(await visivel(juliana.page.getByRole('heading', { level: 1, name: 'Configuração de mudanças' })), `${v}: TELA-129 com o título`);
+  await inspecionar(juliana.page, 'pb-129-modelos', variante);
+  await ir(juliana.page, '/mudancas/configuracao?aba=janelas');
+  await inspecionar(juliana.page, 'pb-129-janelas', variante);
+
+  if (fluxos) {
+    await fluxo(a, 'CT-PB11 registrar pelo incidente', async () => {
+      await ir(page, '/problemas/registrar-problema?incidentes=INC0004512');
+      await page.getByRole('button', { name: 'Registrar problema' }).click();
+      await page.waitForURL(/\/problemas\/PRB0009150\?registrado=1/, { timeout: 10000 });
+      conferir(await visivel(page.getByText('PRB0009150 registrado.')), 'CT-PB11: mensagem no detalhe');
+      conferir(supabase.problemas().chamadas.includes('registrar_problema'), 'CT-PB11: gravado pela RPC');
+    });
+    await fluxo(a, 'CT-PB12 análise', async () => {
+      await ir(page, '/problemas/PRB0009100');
+      await page.getByLabel('Causa raiz').fill('O fusor está gasto e esquenta demais em uso contínuo.');
+      await page.getByRole('button', { name: 'Salvar análise' }).click();
+      await page.waitForFunction(() => true);
+      await page.waitForTimeout(1500);
+      conferir(supabase.problemas().problemas[0].causa_raiz?.startsWith('O fusor'), 'CT-PB12: causa gravada');
+      conferir(supabase.problemas().problemas[0].metodo === null, 'CT-PB12: só o campo editado vai');
+    });
+    await fluxo(a, 'CT-PB13 congelamento e modelo', async () => {
+      const p = juliana.page;
+      await ir(p, '/mudancas/configuracao?aba=janelas');
+      await p.getByRole('button', { name: 'Novo congelamento' }).click();
+      await p.getByRole('dialog').getByLabel('Nome').fill('Natal');
+      await p.getByRole('dialog').getByLabel('Início').fill('2027-12-20T00:00');
+      await p.getByRole('dialog').getByLabel('Fim').fill('2027-12-27T00:00');
+      await p.getByRole('dialog').getByLabel('Motivo').fill('Período de festas.');
+      await inspecionar(p, 'pb-129-dialogo', variante);
+      await p.getByRole('dialog').getByRole('button', { name: 'Salvar congelamento' }).click();
+      conferir(await visivel(p.getByText('Congelamento salvo.')), 'CT-PB13: congelamento salvo');
+      conferir(await visivel(p.getByRole('heading', { name: 'Natal' })), 'CT-PB13: aparece na lista');
+      await ir(p, '/mudancas/configuracao');
+      await p.getByRole('button', { name: 'Editar o modelo Trocar o toner da impressora central' }).click();
+      await p.getByRole('dialog').getByLabel('Nome', { exact: true }).fill('Trocar o toner da impressora do térreo');
+      await p.getByRole('dialog').getByRole('button', { name: 'Salvar modelo' }).click();
+      conferir(await visivel(p.getByText('Modelo salvo.')), 'CT-PB13: modelo salvo');
+    });
+  }
+
+  conferir(rafaela.erros.length === 0, `${v}: nenhum erro da página (${rafaela.erros.slice(0, 3).join(' | ')})`);
+  conferir(juliana.erros.length === 0, `${v}: nenhum erro na configuração (${juliana.erros.slice(0, 3).join(' | ')})`);
+  await rafaela.contexto.close();
+  await juliana.contexto.close();
+}

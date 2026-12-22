@@ -34,6 +34,7 @@ import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
+import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
 const PERFIL = { nome: 'Carla Mendes', nome_exibicao: null };
@@ -149,6 +150,7 @@ const ESTADO_INICIAL = () => ({
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
   chg: estadoDasMudancas(),
+  prb: estadoDosProblemas(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
   // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
@@ -526,6 +528,9 @@ export async function subirSupabaseFalso(porta) {
   // Spec 0026: as CHG vêm depois do console, e o que não é delas segue para ele.
   Object.assign(rpcs, rpcsDasMudancas(() => estado.chg, () => estado.atd, { ...rpcs }));
   Object.assign(tabelas.GET, tabelasDasMudancas(() => estado.chg, { ...tabelas.GET }, (sub) => sub in pessoasDoAtendimento() || sub in pessoasDasMudancas()));
+  // Spec 0027: os problemas e a configuração de mudanças vêm por último.
+  Object.assign(rpcs, rpcsDosProblemas(() => estado.prb, { ...rpcs }));
+  Object.assign(tabelas.GET, tabelasDosProblemas());
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -696,6 +701,8 @@ export async function subirSupabaseFalso(porta) {
     base: () => estado.base,
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
     solicitante: () => estado.solicitante,
+    /** Spec 0027: os problemas, os modelos e os congelamentos, e o que foi chamado. */
+    problemas: () => estado.prb,
     /** Spec 0028: itens, delegações e as decisões gravadas. */
     aprovacoes: () => estado.aprovacoes,
     fechar: () => new Promise((r) => servidor.close(() => r())),
