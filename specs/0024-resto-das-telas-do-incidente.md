@@ -438,6 +438,7 @@ Pendências:
 | PEND-507 | Evento de atividade para mudança de campos de classificação |
 | PEND-508 | Limite de tamanho de tabela Markdown no corpo de artigo (a saída de 144 MB medida vale também para artigo) |
 | PEND-509 | Quem coordena outro grupo move o INC para o próprio grupo e então marca grave, baixa prioridade elevada ou fecha reaberto como duplicado |
+| PEND-510 | O teste do 404 do console (CT-Q15, spec 0023) compara as respostas sem juntar os blocos do RSC e falha com a máquina carregada |
 
 As levas B e C usam P-580 a P-589 e PEND-580 a PEND-589 nas emendas delas.
 
@@ -556,7 +557,7 @@ Depois da integração com a 0.24.0 do ramo principal (regra de testes nova: a r
 | e2e inteiro (antes da integração, com portas temporárias) | 3808 verificações, 2 falhas: React #419 na busca do portal e `Ctrl + Enter` do console |
 | `npm run scan` | segredos, SQL e linguagem limpos; o de documentação pede decisões (versão parada por pedido) |
 
-Testes da 0023 que falham de modo intermitente com a máquina carregada: `ATD10a` e `ATD10b` (tempo); o 404 do registro invisível contra o inexistente, em que o conteúdo é o mesmo e muda o bloco do RSC em que chega a contagem lateral (PEND-500 proposta: juntar os blocos antes de comparar, como a 0029 fez no dela). O `Ctrl + Enter` falhava porque o teste esperava o texto que ainda estava no editor; passa a esperar a nota gravada.
+Testes da 0023 que falham de modo intermitente com a máquina carregada: `ATD10a` e `ATD10b` (tempo); o 404 do registro invisível contra o inexistente, em que o conteúdo é o mesmo e muda o bloco do RSC em que chega a contagem lateral (PEND-510 proposta: juntar os blocos antes de comparar, como a 0029 fez no dela). O `Ctrl + Enter` falhava porque o teste esperava o texto que ainda estava no editor; passa a esperar a nota gravada.
 
 Divergências na construção: os três desvios das fixtures de `qa/banco/registros.sql` (categoria passada em `registrar_incidente`, mudança causadora levada a `em_implementacao` pela fixture e a guarda de prioridade no `insert` só para quem atende). Ficam para a leva A2 o anexo, a nota rica e a tela da tarefa.
 
