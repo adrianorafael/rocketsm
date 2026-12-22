@@ -47,6 +47,7 @@ export function resumoDosIncidentes(visiveis: readonly { estado: string }[], ocu
   return ocultos > 0 ? `${nome}, sendo ${fim} entre os que você vê` : `${nome}, sendo ${fim}`;
 }
 
+/** Falso para resolvido, fechado e cancelado. */
 export function incidenteAberto(estado: string): boolean {
   return !['resolvido', 'fechado', 'cancelado'].includes(estado);
 }

@@ -60,6 +60,13 @@ function matrizDe(celulas: z.infer<typeof Celula>[]): MatrizDePrioridade | null 
   return m as unknown as MatrizDePrioridade;
 }
 
+/**
+ * Lê as referências do registro de problema.
+ *
+ * @param cliente - Cliente da pessoa (RLS).
+ * @param usuarioId - Quem pergunta, para os grupos em que ela registra.
+ * @throws FalhaDeDependencia quando o banco falha ou responde fora do formato.
+ */
 export async function lerReferenciasDeProblema(cliente: ClienteDeReferencias, usuarioId: string): Promise<ReferenciasDeProblema> {
   const consulta = (tabela: string, colunas: string): Consulta => (cliente.from(tabela) as { select(c: string): Consulta }).select(colunas);
   const [grupos, servicos, categorias, celulas, membros, motivos] = await Promise.all([

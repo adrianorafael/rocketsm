@@ -65,6 +65,7 @@ export function rpcsDosProblemas(doEstado, rpcsAnteriores) {
       if (!atende(sub)) return null;
       return { ...completo(sub, p), pode_atender: true, pode_assumir: false, grupo_nome: 'Service Desk N1' };
     },
+    ler_atividade_do_registro: (corpo, sub) => (achar(corpo.p_tarefa_id) ? { itens: [], cursor: null } : rpcsAnteriores.ler_atividade_do_registro(corpo, sub)),
     ler_problema_do_atendimento: ({ p_numero }, sub) => {
       const p = porNumero(p_numero);
       if (!p || !atende(sub)) return null;

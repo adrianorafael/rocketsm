@@ -93,8 +93,8 @@ export async function percorrerProblemas(navegador, supabase, variante, a, fluxo
       await ir(page, '/problemas/PRB0009100');
       await page.getByLabel('Causa raiz').fill('O fusor está gasto e esquenta demais em uso contínuo.');
       await page.getByRole('button', { name: 'Salvar análise' }).click();
-      await page.waitForFunction(() => true);
-      await page.waitForTimeout(1500);
+      await page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/problemas/PRB0009100'), { timeout: 10000 }).catch(() => null);
+      for (let i = 0; i < 50 && !supabase.problemas().problemas[0].causa_raiz; i += 1) await page.waitForTimeout(100);
       conferir(supabase.problemas().problemas[0].causa_raiz?.startsWith('O fusor'), 'CT-PB12: causa gravada');
       conferir(supabase.problemas().problemas[0].metodo === null, 'CT-PB12: só o campo editado vai');
     });
