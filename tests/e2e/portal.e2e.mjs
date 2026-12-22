@@ -30,6 +30,7 @@
 //   E2E_SO_CONHECIMENTO=1 roda só a base de conhecimento (spec 0029, tests/e2e/conhecimento.e2e.mjs).
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
 //   E2E_SO_APROVACOES=1 roda só a central de aprovações (spec 0028, tests/e2e/aprovacoes.e2e.mjs).
+//   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
 import { execFileSync, spawn } from 'node:child_process';
@@ -47,14 +48,16 @@ import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs'
 import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
+import { escolherPortas, guardarPortasDoBuild } from './portas.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-const PORTA_SUPABASE = 54399;
-const PORTA_POSTGRES = 54398;
-const PORTA_APP = 3999;
+const PORTAS = await escolherPortas();
+const PORTA_SUPABASE = PORTAS.supabase;
+const PORTA_POSTGRES = PORTAS.postgres;
+const PORTA_APP = PORTAS.app;
 const APP = `http://127.0.0.1:${PORTA_APP}`;
 const CAPTURAS = process.env.E2E_CAPTURAS ?? '.e2e-capturas';
 
@@ -1057,7 +1060,10 @@ async function principal() {
   const supabase = await subirSupabaseFalso(PORTA_SUPABASE);
   let app;
   try {
-    if (!process.env.E2E_SEM_BUILD) await rodar('npx', ['next', 'build']);
+    if (!process.env.E2E_SEM_BUILD) {
+      await rodar('npx', ['next', 'build']);
+      guardarPortasDoBuild(PORTAS);
+    }
     // O log do servidor (inclusive os erros simulados) vai para um arquivo ao lado das capturas.
     const log = openSync(join(CAPTURAS, 'next-start.log'), 'w');
     // `-H localhost`, não 127.0.0.1: o NextURL do proxy troca 127.0.0.1 por
