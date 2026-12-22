@@ -5,8 +5,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MENSAGENS_DE_PROBLEMA as M } from '@/lib/dominio/problemas/mensagens';
 import {
-  acoesDoProblema, analiseEditavel, corpoAoCompletar, corpoDoErroConhecido, motivoParaNaoPublicar, resumoDosIncidentes,
+  acoesDoProblema, analiseEditavel, corpoAoCompletar, corpoDoErroConhecido, motivoParaNaoPublicar, resumoDosIncidentes, textoPadraoDaResolucao,
 } from '@/lib/dominio/problemas/telas';
+import { leAConfiguracao } from '@/lib/dominio/mudancas/papeis';
 
 const ATENDE = { podeAtender: true, coordena: false };
 const COORDENA = { podeAtender: true, coordena: true };
@@ -98,5 +99,27 @@ describe('CT-PB04 guardas das páginas da spec 0027', () => {
     ]) {
       expect(existsSync(join(process.cwd(), pasta, 'loading.tsx'))).toBe(false);
     }
+  });
+});
+
+describe('textos e papéis (RF-PB18, RF-PB23)', () => {
+  test('o texto padrão da resolução cita o problema', () => {
+    expect(textoPadraoDaResolucao('PRB0000001')).toBe('Resolvido pela correção do PRB0000001.');
+  });
+
+  test('só o gestor de mudanças e o administrador leem a configuração', () => {
+    expect(leAConfiguracao(['gestor_de_mudancas'])).toBe(true);
+    expect(leAConfiguracao(['administrador'])).toBe(true);
+    expect(leAConfiguracao(['agente', 'coordenador'])).toBe(false);
+  });
+});
+
+describe('contagem dos incidentes (RF-PB11)', () => {
+  test('nenhum, um, vários e com ocultos', () => {
+    expect(resumoDosIncidentes([], 0)).toBe('Nenhum incidente');
+    expect(resumoDosIncidentes([{ estado: 'em_atendimento' }], 0)).toBe('1 incidente, sendo 1 aberto');
+    expect(resumoDosIncidentes([{ estado: 'resolvido' }, { estado: 'novo' }, { estado: 'novo' }], 0)).toBe('3 incidentes, sendo 2 abertos');
+    expect(resumoDosIncidentes([{ estado: 'novo' }], 2)).toBe('3 incidentes, sendo 1 aberto entre os que você vê');
+    expect(acoesDoProblema('estado_que_nao_existe', COORDENA)).toEqual([]);
   });
 });
