@@ -50,11 +50,14 @@ select teste.ok('REG03 grafo tem 161 arestas e leitura so por logado',
   and not has_table_privilege('anon', 'public.transicoes_estado', 'select')
   and not has_table_privilege('authenticated', 'public.transicoes_estado', 'insert'));
 
+-- Spec 0024, desvio 1: resolver pela sessão exige categoria no banco.
+insert into public.categorias_registro (tipo, nome) values ('incidente', 'Categoria REG da spec 0024');
+select set_config('reg.cat', (select id::text from public.categorias_registro where nome = 'Categoria REG da spec 0024'), false);
 -- Agente A registra um INC pela RPC.
 select teste.como(:'ag_a'); set role authenticated;
 select teste.ok('REG04 agente registra INC pela RPC: novo, canal agente, prioridade da matriz',
   teste.exec(format($q$select public.registrar_incidente('Impressora REG do RH sem toner', 'Sem impressão desde cedo',
-    %L, 'medio', 'media', %s, null, null, null, null, %L)$q$, :'sol', current_setting('reg.ga'), :'corr')) = 1);
+    %L, 'medio', 'media', %s, %s, null, null, null, %L)$q$, :'sol', current_setting('reg.ga'), current_setting('reg.cat'), :'corr')) = 1);
 reset role;
 select set_config('reg.inc', (select id::text from public.tarefas where titulo = 'Impressora REG do RH sem toner'), false);
 select teste.ok('REG05 INC nasce novo, P3, aberto pelo agente, com evento criado publico e correlacao',
@@ -309,6 +312,10 @@ insert into public.mudancas (id, tipo_mudanca) select id, 'normal' from public.t
 commit;
 select set_config('reg.prb2', (select id::text from public.tarefas where titulo = 'PRB REG segundo problema'), false);
 select set_config('reg.chgc', (select id::text from public.tarefas where titulo = 'CHG REG causadora'), false);
+-- Spec 0024, desvio 2 (RN-023): a CHG causadora precisa estar em implementação.
+set session_replication_role = replica;
+update public.tarefas set estado = 'em_implementacao' where id = current_setting('reg.chgc')::bigint;
+set session_replication_role = origin;
 select teste.como(:'ag_a'); set role authenticated;
 select teste.erro('REG60 RN-021: segundo PRB para o mesmo INC recusado',
   format($q$select public.vincular_registros(%s, %s, 'causado_por')$q$, current_setting('reg.incv'), current_setting('reg.prb2')),

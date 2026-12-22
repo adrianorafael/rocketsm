@@ -10,6 +10,20 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [Não lançado]
+
+### Adicionado
+
+Resto das telas do incidente, leva A1 (`specs/0024-resto-das-telas-do-incidente.md`, com o G1 em `docs/09-seguranca/revisao-spec-0024.md`).
+
+### Segurança
+
+- O banco passa a recusar pela sessão o que antes só o app recusava: fechar incidente aberto sem vínculo de duplicado, resolver sem código, solução, grupo, categoria ou com tarefas abertas, confirmar a solução por outra pessoa, mexer no prazo de confirmação, mudar prioridade fora da matriz, declarar incidente grave e cancelar incidente já reaberto sem ser o coordenador.
+
+### Migrações
+
+- `20261229100000` a `20261229100400`: guardas de vínculo, duplicado, resolução, prioridade e cancelamento; RPCs `marcar_duplicado` e `desfazer_vinculo`; cópia da solução aos duplicados; fechamento automático dos resolvidos sem resposta. A coluna `tarefas.piso_de_prioridade` é preenchida para os incidentes já acima da matriz, e a `versao` deles soma 1. No primeiro tique depois do deploy, os resolvidos com o prazo vencido fecham.
+
 ## [0.23.0] - 2026-12-22
 
 ### Adicionado
