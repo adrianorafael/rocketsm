@@ -460,6 +460,18 @@
 # As provas antigas alcançam o arquivo novo: a 33 (a reserva do limite sem
 # a trava consultiva) espera também a POR07a, e a 77 (usuario_ativo sem a
 # conta ativa) também a POR01b, a POR08e e a POR16d.
+#
+# Provas 300 a 309 (R0220-02 da revisão da 0.22.0), no fim do arquivo: cada
+# uma tira uma guarda da spec 0025 e cai só na verificação nova dela:
+# - 300: a prévia sem o MFA (POR18a);
+# - 301: a prévia sem o lote do perfil isolado e sem pode_ver_tarefa (POR18b);
+# - 302 e 303: a busca sem a posse do INC e do RITM no número (POR19a, POR19b);
+# - 304: a leitura do INC sem o lote da equipe (POR20a);
+# - 305 e 306: a busca sem o filtro de publicado dos artigos e dos itens
+#   (POR21a, POR21b);
+# - 307 e 308: o prazo sem o filtro do relógio concluído e sem o corte do INC
+#   encerrado (POR22a, POR22b);
+# - 309: a prévia sem o corte do item terminado (POR18c).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1949,3 +1961,63 @@ provar_sem 133 "sem a posse do relacionado no relato" "POR05a" prova133
 provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
 provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
 provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136
+
+# R0220-02 da revisão da 0.22.0 (Provas 300 a 309): as guardas da spec 0025
+# que o ensaio não conferia, uma verificação nova para cada uma.
+BUSCA_DO_PORTAL="20261227100000_cria_busca_do_portal.sql"
+prova300() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^  if v_uid is null or not privado\.usuario_ativo() or not privado\.mfa_satisfeito() then$' \
+    '  if v_uid is null or not privado.usuario_ativo() then' \
+    'usuario_ativo() or not privado.mfa_satisfeito() then' '  if v_uid is null or not privado.usuario_ativo() then'
+}
+# Como na Prova 131: o lote também passa por privado.pode_ver_tarefa, então a
+# prova tira as duas linhas da prévia.
+prova301() {
+  sed -i '/^     or not privado\.pode_ver_tarefa(v_req\.id)$/d' "$1/$LEITURAS_SOLICITANTE" &&
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^     or (privado\.perfil_demo_isolado() and not privado\.tarefa_do_lote(v_req\.id)) then$' '     then' \
+    'tarefa_do_lote(v_req.id)' 'tarefa_do_lote(v.id)' &&
+  ! grep -qF 'pode_ver_tarefa(v_req.id)' "$1/$LEITURAS_SOLICITANTE"
+}
+prova302() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" "^            or (t\.tipo = 'incidente' and t\.solicitante_id = v_uid)\$" \
+    "            or (t.tipo = 'incidente')" "t.tipo = 'incidente' and t.solicitante_id = v_uid" "or (t.tipo = 'incidente')"
+}
+prova303() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" '^                and (t\.solicitante_id = v_uid$' \
+    '                and (true' 'and (t.solicitante_id = v_uid' 'i.beneficiario_id = v_uid'
+}
+prova304() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" '^                  and not (privado\.perfil_demo_isolado() and g\.lote_demo_id is distinct from v_lote)),$' \
+    '                  ),' 'g.lote_demo_id is distinct from v_lote' 'where g.id = v.grupo_atribuido_id'
+}
+prova305() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" "^         where a\.estado = 'publicado'\$" '         where true' \
+    "a.estado = 'publicado'" "a.visibilidade in ('portal', 'publico')"
+}
+prova306() {
+  trocar_linha "$1/$BUSCA_DO_PORTAL" '^         where i\.publicado$' '         where true' \
+    'where i.publicado' 'ip.item_catalogo_id = i.id'
+}
+prova307() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^   where r\.tarefa_id = v\.id and d\.nivel = 'pedido' and d\.metrica = 'resolucao' and r\.concluido_em is null\$" \
+    "   where r.tarefa_id = v.id and d.nivel = 'pedido' and d.metrica = 'resolucao'" \
+    'r.concluido_em is null' "d.metrica = 'resolucao'"
+}
+prova308() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^  if found and not privado\.estado_terminal('incidente', v\.estado) then\$" \
+    '  if found then' "estado_terminal('incidente', v.estado)" '  if found then'
+}
+prova309() {
+  trocar_linha "$1/$LEITURAS_SOLICITANTE" "^       and not privado\.estado_terminal(t\.tipo, t\.estado)), '\[\]'::jsonb));\$" \
+    "       ), '[]'::jsonb));" 'estado_terminal(t.tipo, t.estado)' "       ), '[]'::jsonb));"
+}
+provar_sem 300 "sem o MFA na prévia do cancelamento" "POR18a" prova300
+provar_sem 301 "sem o lote nem pode_ver_tarefa na prévia do cancelamento" "POR18b" prova301
+provar_sem 302 "sem a posse do INC no número da busca" "POR19a" prova302
+provar_sem 303 "sem a posse do RITM no número da busca" "POR19b" prova303
+provar_sem 304 "sem o lote da equipe na leitura do INC do solicitante" "POR20a" prova304
+provar_sem 305 "sem o filtro de publicado dos artigos da busca" "POR21a" prova305
+provar_sem 306 "sem o filtro de publicado dos itens da busca" "POR21b" prova306
+provar_sem 307 "sem o filtro do relógio concluído no prazo" "POR22a" prova307
+provar_sem 308 "sem o corte do INC encerrado no prazo" "POR22b" prova308
+provar_sem 309 "sem o corte do item terminado na prévia" "POR18c" prova309
