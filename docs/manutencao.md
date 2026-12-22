@@ -152,3 +152,30 @@ Camadas da ADR 0025: `app/` (entrada) chama `lib/casos-de-uso/`, que usa `lib/do
 | `typescript` 6 e `eslint` 9 | Faixas de peer de `eslint-config-next` e plugins | Baixo | Quando os plugins aceitarem as versões novas (Dependabot) |
 | Tela de integrações não existe | Espera o design (P-050); `criarOrigemIntegracao` e `testarMapeamento` estão prontos | Baixo: origem só pelo caso de uso | Spec da tela de Administração > Integrações |
 | Migrações nunca aplicadas num Supabase real | Não há projeto | Médio | CT-B08 a CT-B11 na primeira instalação |
+
+## 6. Conferências depois de correções
+
+### Tarefas filhas abertas por quem não atendia o registro (R0024B-13, PEND-590)
+
+Antes da migração `20270103100000`, a Data API aceitava uma ITASK, PTASK ou CTASK sob registro de outro grupo. A migração não mexe nos dados. Depois de aplicá-la num projeto que já recebeu uso, rode a consulta abaixo, só leitura, com o papel dono do banco.
+
+```sql
+select f.numero as filha, p.numero as pai, f.estado, f.aberto_por_id, f.criado_em,
+       f.lote_demo_id is distinct from p.lote_demo_id as lote_diferente
+  from public.tarefas f
+  join public.tarefas p on p.id = f.pai_id
+ where f.tipo in ('tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+   and f.aberto_por_id is not null
+   and (f.lote_demo_id is distinct from p.lote_demo_id
+        or (p.responsavel_id is distinct from f.aberto_por_id
+            and not exists (select 1 from public.membros_grupo m
+                             where m.usuario_id = f.aberto_por_id and m.grupo_id = p.grupo_atribuido_id)
+            and not exists (select 1 from public.papeis_usuario u
+                             where u.usuario_id = f.aberto_por_id
+                               and (u.papel = 'administrador'
+                                    or (u.papel = 'gestor_de_mudancas' and p.tipo = 'mudanca')))))
+ order by f.criado_em;
+```
+
+O resultado são **candidatas**, não prova: a consulta compara com o grupo, o responsável e os papéis de HOJE, e o registro pode ter sido reatribuído ou a pessoa ter saído do grupo depois de criar a tarefa. Para cada linha, confira na trilha (`public.auditoria`) e no histórico de atribuição do pai quem atendia o registro na hora da criação. Confirmado o abuso: o acesso de leitura vem do grupo e do responsável da filha e NÃO acaba com o cancelamento, então primeiro atribua a filha ao grupo do pai, sem o responsável antigo, e só depois cancele (a filha aberta trava a resolução do pai); registre o incidente de segurança e avise o encarregado, porque notas privadas podem ter sido lidas.
+

@@ -2840,3 +2840,23 @@ provar_sem 276 "sem a trilha das tabelas filhas" "APB10c APB10d" prova276
 provar_sem 277 "sem a versão do congelamento" "APB09d APB09d2" prova277
 provar_sem 278 "com nome de pessoa real no perfil isolado" "APB02b" prova278
 provar_sem 279 "sem o segundo fator" "APB01b APB01b2 APB08i APB08j APB08k APB08l" prova279
+
+# R0024B-13 / PEND-590 (20270103100000): a tarefa filha exige atender o pai.
+FILHA_EXIGE_O_PAI=20270103100000_exige_atender_o_pai_na_tarefa_filha.sql
+prova340() {
+  sem_linha "$1/$FILHA_EXIGE_O_PAI" '  with check (pai_id is null or privado.pode_abrir_filha(pai_id, lote_demo_id));' '  with check (true);'
+}
+prova341() { sem_linha "$1/$FILHA_EXIGE_O_PAI" '       and pai.lote_demo_id is not distinct from p_lote'; }
+prova342() { sem_linha "$1/$FILHA_EXIGE_O_PAI" '            or privado.coordena_grupo(pai.grupo_atribuido_id)'; }
+prova343() { sem_linha "$1/$FILHA_EXIGE_O_PAI" "            or privado.tem_papel('administrador'))" '            or false)'; }
+prova344() {
+  sem_linha "$1/$FILHA_EXIGE_O_PAI" \
+    '    select pai.lote_demo_id into new.lote_demo_id from public.tarefas pai where pai.id = new.pai_id;' '    null;'
+}
+prova345() { sem_linha "$1/$FILHA_EXIGE_O_PAI" '  if privado.meu_lote_demo() is null then' '  if true then'; }
+provar_sem 340 "sem exigir atender o pai" "TFL01a TFL01b TFL01c TFL02a TFL02c TFL03h TFL05a TFL05b" prova340
+provar_sem 341 "sem o lote do pai" "TFL05b" prova341
+provar_sem 342 "sem o coordenador do grupo do pai" "TFL03f" prova342
+provar_sem 343 "sem o administrador" "TFL03i" prova343
+provar_sem 344 "sem herdar o lote do pai" "TFL05d TFL05e TFL05f" prova344
+provar_sem 345 "herdando o lote também no perfil isolado" "TFL05b" prova345

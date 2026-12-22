@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+### Segurança
+
+- Corrigido o R0024B-13 / PEND-590 (alta): pela Data API, um agente de outro grupo criava uma tarefa filha (ITASK, PTASK ou CTASK) sob um registro que não atendia e passava a ler as notas privadas e o Histórico dele, e a filha aberta impedia o grupo dono de resolver. A tarefa filha criada pela sessão agora só nasce de quem atende o registro pai, coordena o grupo dele ou é administrador (este, como antes, também precisa do papel de atendente), no mesmo lote de demonstração do pai; a filha continua podendo ir para outro grupo. Quem só via o registro (observador) deixa de criar tarefa nele.
+- Migração `20270103100000`: aditiva (política restritiva, função de leitura e gatilho que herda o lote do pai). O código anterior roda sobre ela. Não altera dados: a conferência das tarefas já gravadas está em `docs/manutencao.md`, seção 6.
+- Verificação: ensaio com 3194 de 3194 (TFL01 a TFL05) e as Provas 340 a 345; nada foi conferido num projeto real.
+
 ## [0.31.0] - 2026-12-22
 
 ### Adicionado

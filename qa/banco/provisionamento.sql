@@ -234,8 +234,8 @@ select teste.ok('PRV12c nada de privado executável por anon ou service_role for
     where n.nspname = 'privado' and has_function_privilege(r, p.oid, 'execute')));
 -- PRV12d (PEND-337, R0204-05): o mesmo para authenticated, só das funções
 -- security definer (as invoker rodam com o privilégio de quem chama). A
--- lista fechada tem as 51 de hoje (entre elas aprova_a_mudanca, da spec 0026, e
--- janela_da_nota, da 0024), por nome e tipos dos argumentos
+-- lista fechada tem as de hoje (entre elas aprova_a_mudanca, da spec 0026,
+-- janela_da_nota, da 0024, e pode_abrir_filha, do R0024B-13), por nome e tipos dos argumentos
 -- (oidvectortypes, sem nomes de parâmetro nem search_path): função security
 -- definer nova de privado executável pela sessão exige a linha aqui no mesmo
 -- commit. Só num sentido (nada fora da lista, com alguma dentro): as provas
@@ -257,7 +257,7 @@ select set_config('prv.definer_da_sessao', coalesce((
          'meus_grupos_diretos()', 'mfa_satisfeito()', 'motivo_cancelamento_valido(bigint, text, text, text)',
          'motivo_incidente_pendente(bigint)', 'nivel_grupo_tipo(bigint, text)', 'papeis_atuais()',
          'passa_trava_sensivel(bigint)', 'perfil_demo_isolado()', 'perfil_do_lote(uuid)',
-         'pessoa_no_grupo(bigint, uuid)', 'pode_atender_tarefa(bigint)', 'pode_escrever_interno(bigint)',
+         'pessoa_no_grupo(bigint, uuid)', 'pode_abrir_filha(bigint, uuid)', 'pode_atender_tarefa(bigint)', 'pode_escrever_interno(bigint)',
          'pode_ler_artigo_interno(bigint)', 'pode_ler_interno(bigint)', 'pode_ver_item(bigint)',
          'pode_ver_tarefa(bigint)', 'portal_do_lote(bigint)', 'prioridade_matriz(text, text)',
          'situacao_artigo_no_portal(bigint, text)', 'sugerir_resolucao_incidente(bigint, bigint)',
