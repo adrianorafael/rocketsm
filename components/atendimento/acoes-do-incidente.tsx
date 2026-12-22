@@ -22,6 +22,7 @@ import {
 import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
+import { ContextoDoEditor } from './contexto-do-editor';
 import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
 import { Botao } from '@/components/ui/botao';
@@ -108,6 +109,7 @@ export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes;
   const fechar = () => setDialogo(null);
   return (
     <Contexto.Provider value={valor}>
+      <ContextoDoEditor.Provider value={valor}>
       <MensagemDaAcao mensagem={mensagem} volta={dados.aqui} />
       {children}
       <DialogoDeEspera aberto={dialogo === 'espera'} aoFechar={fechar} />
@@ -118,6 +120,7 @@ export function ProvedorDoIncidente({ dados, children }: { dados: DadosDasAcoes;
       <DialogoDeNovaTarefa aberto={dialogo === 'nova_tarefa'} aoFechar={fechar} />
       <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
+      </ContextoDoEditor.Provider>
     </Contexto.Provider>
   );
 }

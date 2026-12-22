@@ -240,3 +240,170 @@ export async function calendario(cliente: ClienteMudancas, de: Date, ate: Date):
     congelamentos: c.congelamentos.map((g) => ({ id: g.id, nome: g.nome, inicio: g.inicio, fim: g.fim, todosServicos: g.todos_servicos })),
   });
 }
+
+// ---------------------------------------------------------------------
+// Spec 0026 (RF-MU37; Emenda do G1): as leituras e o registro completo das
+// telas de mudança do atendimento (migrações 20261228100000 e 100100).
+// ---------------------------------------------------------------------
+
+/** 54000 é o limite da conferência no banco; 55P03 e 25000 vêm da função de limite (G0026-14). */
+const CONFERENCIA: Traducoes = {
+  '54000': { codigo: 'limite_de_taxa', mensagem: M.limiteDaConferencia },
+  '55P03': { codigo: 'limite_de_taxa', mensagem: M.conferenciaIndisponivel },
+  '25000': { codigo: 'limite_de_taxa', mensagem: M.conferenciaIndisponivel },
+};
+const COMPLETA: Traducoes = { P0002: { codigo: 'nao_encontrado', mensagem: M.vinculoNaoEncontrado } };
+
+const Texto = z.string();
+const TextoOuNulo = z.string().nullable();
+const IdOuNulo = z.number().int().nullable();
+
+/**
+ * A linha de `public.mudancas` (`to_jsonb(m)` da RPC): só os campos que as
+ * telas usam, conferidos; coluna nova da tabela é ignorada aqui (`strip`),
+ * para não derrubar a tela a cada `add column` (R10). O resto da resposta é
+ * estrito.
+ */
+const LinhaDaMudanca = z.object({
+  tipo_mudanca: z.enum(VARIANTES_DE_MUDANCA),
+  risco: Risco,
+  pontuacao_risco: z.number().int().nullable(),
+  risco_elevado: Risco.nullable(),
+  respostas_risco: z.record(z.string(), z.unknown()).nullable(),
+  modelo_id: IdOuNulo,
+  justificativa: TextoOuNulo,
+  justificativa_risco: TextoOuNulo,
+  plano_implementacao: TextoOuNulo,
+  plano_teste: TextoOuNulo,
+  plano_reversao: TextoOuNulo,
+  tempo_reversao_minutos: z.number().int().nullable(),
+  justificativa_sem_teste: TextoOuNulo,
+  justificativa_emergencia: TextoOuNulo,
+  justificativa_conflito: TextoOuNulo,
+  justificativa_fora_do_prazo: TextoOuNulo,
+  justificativa_inicio: TextoOuNulo,
+  janela_inicio: DataOuNula,
+  janela_fim: DataOuNula,
+  janela_aprovada_inicio: DataOuNula,
+  janela_aprovada_fim: DataOuNula,
+  excecao_congelamento: TextoOuNulo,
+  resultado: z.enum(RESULTADOS_DE_MUDANCA).nullable(),
+  motivo_reversao: TextoOuNulo,
+  licoes: TextoOuNulo,
+  inicio_real: DataOuNula,
+  fim_real: DataOuNula,
+  revisao_pos_implementacao: TextoOuNulo,
+});
+
+const ServicoDaMudanca = z.object({ id: z.number().int(), nome: Texto, criticidade: TextoOuNulo, principal: z.boolean() }).strict();
+
+const AprovacaoDaMudanca = z.object({
+  id: z.number().int(), numero: Texto, conjunto: z.number().int(), nivel: z.number().int(), modo: Texto, estado: Texto,
+  tipo_aprovador: Texto, aprovador_id: z.string(), aprovador_nome: TextoOuNulo, comentario: TextoOuNulo,
+  decidido_em: DataOuNula, prazo_em: DataOuNula, exige_justificativa: z.boolean(), pode_decidir: z.boolean(),
+}).strict();
+
+const ConflitoVisivel = z.object({
+  id: z.number().int(), numero: Texto, titulo: Texto, estado: Texto, janela_inicio: DataOuNula, janela_fim: DataOuNula,
+  sobreposicao_minutos: z.number().int().nullable(),
+}).strict();
+
+const TarefaDaMudanca = z.object({
+  id: z.number().int(), numero: Texto, titulo: Texto, estado: Texto, versao: z.number().int(),
+  fase: z.enum(['planejamento', 'implementacao', 'teste', 'revisao']), grupo_id: IdOuNulo, responsavel_id: TextoOuNulo,
+  pode_atender: z.boolean(),
+}).strict();
+
+const Cabecalho = {
+  id: z.number().int(), numero: Texto, titulo: Texto, descricao: TextoOuNulo, estado: Texto, versao: z.number().int(),
+  grupo_id: IdOuNulo, responsavel_id: TextoOuNulo, mudanca: LinhaDaMudanca, servicos: z.array(ServicoDaMudanca),
+  aprovacoes: z.array(AprovacaoDaMudanca),
+};
+
+const LeituraDoAtendimento = z.discriminatedUnion('visao', [
+  z.object({ visao: z.literal('resumo'), id: z.number().int(), numero: Texto }).strict(),
+  z.object({ visao: z.literal('aprovador'), ...Cabecalho }).strict(),
+  z.object({
+    visao: z.literal('completa'), ...Cabecalho,
+    solicitante_id: TextoOuNulo, criado_em: Data,
+    modelo: z.object({ id: z.number().int(), nome: Texto, situacao: Texto }).strict().nullable(),
+    tarefas: z.array(TarefaDaMudanca), conflitos: z.array(ConflitoVisivel), conflitos_ocultos: z.number().int().nonnegative(),
+  }).strict(),
+]);
+
+/** A CHG como a pessoa a vê: resumo, visão do aprovador ou completa (RF-MU14, RF-MU25). */
+export type MudancaDoAtendimento = z.infer<typeof LeituraDoAtendimento>;
+
+/** `public.ler_mudanca_do_atendimento`: nulo quando não existe, não é CHG ou a pessoa não atende. */
+export async function lerDoAtendimento(cliente: ClienteMudancas, tarefaId: number): Promise<MudancaDoAtendimento | null> {
+  const r = await chamarRpc(cliente, 'ler_mudanca_do_atendimento', { p_tarefa_id: tarefaId }, PADRAO);
+  if (!r.ok || r.valor === null) return null;
+  return formato(LeituraDoAtendimento, r.valor);
+}
+
+const Conferencia = z.object({
+  conflitos: z.array(ConflitoVisivel.extend({ janela_inicio: Data, janela_fim: Data, sobreposicao_minutos: z.number().int() }).strict()),
+  conflitos_ocultos: z.number().int().nonnegative(),
+  congelamentos: z.array(z.object({ id: z.number().int(), nome: Texto, inicio: Data, fim: Data }).strict()),
+  excecao: z.boolean(),
+}).strict();
+export type ConferenciaDaJanela = z.infer<typeof Conferencia>;
+
+export type PedidoDeConferencia = { servicos: number[]; inicio: Date; fim: Date; tarefaId: number | null };
+
+/** `public.conferir_janela_de_mudanca`: o limite de taxa é o do banco (G0026-10); aqui só a tradução. */
+export async function conferirJanela(cliente: ClienteMudancas, p: PedidoDeConferencia): Promise<Resultado<ConferenciaDaJanela>> {
+  const r = await chamarRpc(cliente, 'conferir_janela_de_mudanca', {
+    p_servicos: p.servicos, p_inicio: p.inicio.toISOString(), p_fim: p.fim.toISOString(), p_mudanca_id: p.tarefaId,
+  }, PADRAO, CONFERENCIA);
+  return r.ok ? sucesso(formato(Conferencia, r.valor)) : r;
+}
+
+const CalendarioDoAtendimento = z.object({
+  mudancas: z.array(z.object({
+    id: z.number().int(), numero: Texto, titulo: Texto, estado: Texto, variante: z.enum(VARIANTES_DE_MUDANCA), grupo_id: IdOuNulo,
+    janela_inicio: Data, janela_fim: Data, servicos: z.array(z.number().int()), risco: Risco.nullable(),
+    conflito: z.boolean().nullable(), conflito_oculto: z.boolean().nullable(),
+  }).strict()),
+  pares: z.array(z.object({ a: z.number().int(), b: z.number().int() }).strict()),
+  congelamentos: z.array(z.object({ id: z.number().int(), nome: Texto, inicio: Data, fim: Data, todos_servicos: z.boolean() }).strict()),
+}).strict();
+export type CalendarioDoAtendimento = z.infer<typeof CalendarioDoAtendimento>;
+
+/** `public.calendario_de_mudancas_do_atendimento` (RF-MU31): filtros da lista fechada; o banco confere de novo (22023). */
+export async function calendarioDoAtendimento(
+  cliente: ClienteMudancas, de: Date, ate: Date, filtros: Record<string, readonly (number | string)[]>,
+): Promise<Resultado<CalendarioDoAtendimento>> {
+  const r = await chamarRpc(cliente, 'calendario_de_mudancas_do_atendimento', {
+    p_de: de.toISOString(), p_ate: ate.toISOString(), p_filtros: filtros,
+  }, PADRAO, { '22023': { codigo: 'entrada_invalida', mensagem: M.filtroDoCalendario } });
+  return r.ok ? sucesso(formato(CalendarioDoAtendimento, r.valor)) : r;
+}
+
+const Historico = z.object({
+  linhas: z.array(z.object({
+    id: z.number().int(), criado_em: Data, ator: TextoOuNulo, tabela: z.enum(['tarefas', 'mudancas', 'aprovacoes', 'vinculos_tarefas']),
+    operacao: Texto, acao: TextoOuNulo, registro: TextoOuNulo,
+    campos: z.array(z.object({ campo: Texto, antes: z.unknown(), depois: z.unknown() }).strict()),
+  }).strict()),
+  proximo_cursor: z.number().int().nullable(),
+}).strict();
+export type HistoricoDeMudanca = z.infer<typeof Historico>;
+
+/** `public.ler_historico_de_mudanca` (C7 da Emenda do G1): trilha projetada, 50 por página. */
+export async function historico(cliente: ClienteMudancas, tarefaId: number, cursor: number | null): Promise<Resultado<HistoricoDeMudanca>> {
+  const r = await chamarRpc(cliente, 'ler_historico_de_mudanca', { p_tarefa_id: tarefaId, p_cursor: cursor }, PADRAO);
+  return r.ok ? sucesso(formato(Historico, r.valor)) : r;
+}
+
+/**
+ * `public.registrar_mudanca_completa` (RF-MU09, G0026-08): uma transação só;
+ * qualquer recusa desfaz tudo e volta com o SQLSTATE da etapa.
+ */
+export async function registrarCompleta(
+  cliente: ClienteMudancas, dados: Record<string, unknown>, enviar: boolean, idCorrelacao: string,
+): Promise<Resultado<Gravacao>> {
+  return comoGravacao(await chamarRpc(cliente, 'registrar_mudanca_completa', {
+    p_dados: dados, p_enviar: enviar, p_id_correlacao: idCorrelacao,
+  }, PADRAO, COMPLETA));
+}

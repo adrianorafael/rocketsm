@@ -210,7 +210,7 @@ function relogioDoRegistro(e, r) {
   }];
 }
 
-function registroCompleto(e, sub, r) {
+export function registroCompleto(e, sub, r) {
   const ultimo = [...r.eventos, ...r.notas].sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1))[0];
   return {
     ...FORMATOS.registro_completo,

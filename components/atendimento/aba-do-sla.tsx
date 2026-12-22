@@ -1,4 +1,4 @@
-/** Aba SLA das telas de detalhe do console (spec 0023; o RITM da spec 0028 reaproveita). */
+/** Os relógios de SLA do registro (spec 0023, RF-Q18), usados pelo incidente, pelo item de requisição (spec 0028) e pela mudança (spec 0026, RF-MU26). */
 import type { RegistroDaTela } from '@/lib/casos-de-uso/atendimento/registro';
 import { textoDoRelogio } from '@/lib/dominio/atendimento/relogio';
 import { dataEHora } from '@/lib/dominio/portal/apresentacao';
@@ -7,9 +7,15 @@ import { Icone } from '@/components/ui/icone';
 
 const data = (iso: string | null): string => (iso ? (dataEHora(iso) ?? 'Não informado') : 'Não informado');
 
-export function AbaDoSla({ tela, agora, termo }: { tela: RegistroDaTela; agora: Date; termo: 'incidente' | 'item' }) {
+/** Sem relógio: o incidente e o item usam o texto comum com o termo; a mudança traz o título e o texto próprios. */
+type SemRelogio = { termo: 'incidente' | 'item' } | { titulo: string; vazio: string };
+
+export function AbaDoSla({ tela, agora, ...semRelogio }: { tela: RegistroDaTela; agora: Date } & SemRelogio) {
   const rs = tela.registro.relogios;
-  if (rs.length === 0) return <EstadoVazio icone="clock" titulo="Nenhum SLA aplicado" texto={`Os prazos de resposta e de resolução aparecem aqui quando uma definição de SLA vale para o ${termo}.`} />;
+  if (rs.length === 0) {
+    const { titulo, vazio } = 'termo' in semRelogio ? { titulo: 'Nenhum SLA aplicado', vazio: `Os prazos de resposta e de resolução aparecem aqui quando uma definição de SLA vale para o ${semRelogio.termo}.` } : semRelogio;
+    return <EstadoVazio icone="clock" titulo={titulo} texto={vazio} />;
+  }
   return (
     <ul className="flex flex-col gap-4">
       {rs.map((r) => {

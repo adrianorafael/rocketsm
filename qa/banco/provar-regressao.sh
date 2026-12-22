@@ -1857,6 +1857,183 @@ prova123() {
   sed -i 's/^  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then$/  if false then/' "$arquivo"
   ! grep -q 'not privado.eh_atendente() then' "$arquivo" && [ "$(grep -c '^  if false then$' "$arquivo")" -eq 4 ]
 }
+
+# Spec 0026 (Emenda do G1, C6): Provas 140 a 169. Cada uma sabota uma
+# linha de forma fixa (ou remove uma migração) e espera exatamente as
+# verificações AMU da tabela "Provas depois da emenda" da spec.
+MU_LEITURAS="20261228100000_cria_leituras_de_mudanca_do_atendimento.sql"
+MU_REGISTRO="20261228100100_cria_registro_completo_de_mudanca.sql"
+MU_POLITICAS="20261228100200_restringe_leitura_de_mudancas_e_problemas.sql"
+MU_COPIAS="20261228100300_filtra_conflitos_e_calendario_de_mudancas.sql"
+MU_LOTE="20261228100400_isola_conflitos_por_lote.sql"
+MU_SALVAR="20261228100500_filtra_conflitos_de_salvar_e_contexto.sql"
+MU_GUARDA='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
+# 140: a leitura da CHG vira security definer (a RLS da pessoa deixa de valer).
+prova140() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^security invoker$/security definer/' "$arquivo"
+  ! grep -q '^security invoker$' "$arquivo"
+}
+# 141: a leitura sem o corte por pode_ler_interno.
+prova141() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  v_interno := privado.pode_ler_interno(t.id);$/  v_interno := true;/' "$arquivo"
+  grep -q '^  v_interno := true;$' "$arquivo"
+}
+# 142: a visão do aprovador sem a conferência da aprovação.
+prova142() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^    v_aprova := privado.aprova_a_mudanca(t.id);$/    v_aprova := true;/' "$arquivo"
+  grep -q '^    v_aprova := true;$' "$arquivo"
+}
+# 143: a linha da guarda (com o raise e o end if) some das quatro leituras.
+prova143() {
+  local arquivo="$1/$MU_LEITURAS"
+  [ "$(grep -cxF "$MU_GUARDA" "$arquivo")" -eq 4 ] || return 1
+  awk -v g="$MU_GUARDA" '$0 == g { pular = 3 } pular > 0 { pular--; next } { print }' "$arquivo" >"$arquivo.novo" \
+    && mv "$arquivo.novo" "$arquivo"
+  ! grep -qxF "$MU_GUARDA" "$arquivo" && ! grep -q "using errcode = '42501';\n  end if;\n  select x.id, x.numero" "$arquivo"
+}
+# 144: a conferência sem pode_ver_tarefa no detalhe.
+prova144() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^       and privado.pode_ver_tarefa(v.id) and (not privado.perfil_demo_isolado()/       and (not privado.perfil_demo_isolado()/' "$arquivo"
+  ! grep -q 'pode_ver_tarefa(v.id)' "$arquivo"
+}
+# 145: a conferência sem a guarda de p_mudanca_id.
+prova145() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^  if p_mudanca_id is not null and not privado.pode_ler_interno(p_mudanca_id) then$/,+2d' "$arquivo"
+  ! grep -q 'not privado.pode_ler_interno(p_mudanca_id)' "$arquivo"
+}
+# 146: a conferência sem a condição de estado.
+prova146() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^   where o.estado in ('avaliacao', 'aguardando_aprovacao', 'agendada', 'em_implementacao')\$/   where true/" "$arquivo"
+  grep -q '^   where true$' "$arquivo"
+}
+# 147: o avanço do registro completo dentro de um bloco que engole o erro.
+prova147() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i "s/^    perform public.avancar_mudanca(\(v_id, v_versao, 'aguardando_aprovacao', null, v_conflito, null, null, p_id_correlacao\));\$/    begin perform public.avancar_mudanca(\1); exception when others then null; end;/" "$arquivo"
+  grep -q 'exception when others then null; end;$' "$arquivo"
+}
+# 148: o registro completo vira security definer.
+prova148() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i 's/^security invoker$/security definer/' "$arquivo"
+  ! grep -q '^security invoker$' "$arquivo"
+}
+# 149: a conferência e o calendário novo mostram o congelamento ao perfil isolado.
+prova149() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^\( *\)and not privado.perfil_demo_isolado()), '\[\]'::jsonb)/\1and true), '[]'::jsonb)/" "$arquivo"
+  [ "$(grep -c "and true), '\[\]'::jsonb)" "$arquivo")" -eq 2 ]
+}
+# 150: o calendário novo devolve o risco sem pode_ler_interno.
+prova150() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "s/^                 'risco', case when x.interno then x.risco end,\$/                 'risco', x.risco,/" "$arquivo"
+  grep -q "^                 'risco', x.risco,$" "$arquivo"
+}
+# 151: a contagem dos ocultos vira zero (leitura e conferência).
+prova151() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  v_ocultos := cardinality(v_ids) - jsonb_array_length(v_detalhe);$/  v_ocultos := 0;/' "$arquivo"
+  [ "$(grep -c '^  v_ocultos := 0;$' "$arquivo")" -eq 2 ]
+}
+# 152: o histórico sem o pode_ler_interno.
+prova152() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^  if p_tarefa_id is null or not privado.pode_ler_interno(p_tarefa_id) then$/  if p_tarefa_id is null then/' "$arquivo"
+  grep -q '^  if p_tarefa_id is null then$' "$arquivo"
+}
+# 153: uma função nova executável por anon, numa migração a mais.
+prova153() {
+  cat >"$1/29991231235959_sabotagem_historico_de_mudanca_para_anon.sql" <<'SQL'
+grant execute on function public.ler_historico_de_mudanca(bigint, bigint) to anon;
+SQL
+  [ -f "$1/29991231235959_sabotagem_historico_de_mudanca_para_anon.sql" ]
+}
+# 154: a conferência sem o predicado "o que conflita" (o lote).
+prova154() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^     and o.lote_demo_id is not distinct from v_lote$/d' "$arquivo"
+  ! grep -q 'is not distinct from v_lote' "$arquivo"
+}
+# 155: o histórico sem a máscara do autor fora do lote.
+prova155() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i '/^             when privado.perfil_demo_isolado() and not privado.perfil_do_lote(l.ator_id) then null$/d' "$arquivo"
+  ! grep -q 'perfil_do_lote(l.ator_id)' "$arquivo"
+}
+# 156: os pares do calendário sem exigir as duas CHG visíveis.
+prova156() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^         where c.outro in (select y.id from visiveis y)) p), /         where true) p), /' "$arquivo"
+  ! grep -q 'c.outro in (select y.id from visiveis y)' "$arquivo"
+}
+# 157 a 159: sem as políticas novas, sem as cópias de 100300 e sem o lote em privado.conflitos_mudanca.
+prova157() { remover "$1" "$MU_POLITICAS"; }
+prova158() { remover "$1" "$MU_COPIAS"; }
+prova159() { remover "$1" "$MU_LOTE"; }
+# 160: a conferência sem o limite por pessoa.
+prova160() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i "/^  if not (select r.cabe from privado.reservar_tentativa_de_limite(/,+2d" "$arquivo"
+  ! grep -q 'reservar_tentativa_de_limite' "$arquivo"
+}
+# 161 e 162: as quatro guardas sem o segundo fator, e sem o papel de atendimento.
+prova161() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo()\) or not privado.mfa_satisfeito()\( or not privado.eh_atendente() then\)$/\1\2/' "$arquivo"
+  ! grep -q 'mfa_satisfeito' "$arquivo"
+}
+prova162() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^\(  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito()\) or not privado.eh_atendente()\( then\)$/\1\2/' "$arquivo"
+  ! grep -q 'eh_atendente' "$arquivo"
+}
+# 163: a política de mudancas sem o ramo do titular e do delegado.
+prova163() {
+  local arquivo="$1/$MU_POLITICAS"
+  sed -i '/^    or privado.aprova_a_mudanca(id)$/d' "$arquivo"
+  ! grep -q 'aprova_a_mudanca(id)' "$arquivo"
+}
+# 164: pode_decidir sem a conferência do envolvido.
+prova164() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^         and not privado.envolvido_no_registro(t.id, v_uid)))$/         and true))/' "$arquivo"
+  ! grep -q 'envolvido_no_registro' "$arquivo"
+}
+# 165: o histórico sem a máscara da carga.
+prova165() {
+  local arquivo="$1/$MU_LEITURAS"
+  sed -i 's/^           privado.mascarar_carga_auditoria(a.tabela, a.registro_id, a.tarefa_id, a.\(antes\|depois\)) as /           a.\1 as /' "$arquivo"
+  ! grep -q 'mascarar_carga_auditoria' "$arquivo"
+}
+# 166: o registro completo sem a lista fechada das chaves.
+prova166() {
+  local arquivo="$1/$MU_REGISTRO"
+  sed -i 's/^  if exists (select 1 from jsonb_object_keys(p_dados) as k (chave) where k.chave not in ($/  if false and exists (select 1 from jsonb_object_keys(p_dados) as k (chave) where k.chave not in (/' "$arquivo"
+  grep -q '^  if false and exists' "$arquivo"
+}
+# 167 e 168: a cópia de salvar_mudanca (primeira) e a de contexto_de_mudanca
+# (segunda) sem o filtro dos ids visíveis.
+mu_sem_filtro() {
+  local arquivo="$1" qual="$2"
+  awk -v qual="$qual" '/^     where privado.pode_ver_tarefa\(cf.id\)$/ { n++; if (n == qual) { print "     where true"; next } } { print }' \
+    "$arquivo" >"$arquivo.novo" && mv "$arquivo.novo" "$arquivo"
+  [ "$(grep -c '^     where privado.pode_ver_tarefa(cf.id)$' "$arquivo")" -eq 1 ] && grep -q '^     where true$' "$arquivo"
+}
+prova167() { mu_sem_filtro "$1/$MU_SALVAR" 1; }
+prova168() { mu_sem_filtro "$1/$MU_SALVAR" 2; }
+# 169: as políticas sem o ramo do administrador.
+prova169() {
+  local arquivo="$1/$MU_POLITICAS"
+  sed -i "/^    or (privado.tem_papel('administrador') and privado.pode_ver_tarefa(id))\$/d" "$arquivo"
+  ! grep -q "tem_papel('administrador')" "$arquivo"
+}
 provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
@@ -2063,6 +2240,36 @@ provar_sem 133 "sem a posse do relacionado no relato" "POR05a" prova133
 provar_sem 134 "sem o MFA na leitura do INC do solicitante" "POR08g" prova134
 provar_sem 135 "sem o lote do grupo no relato" "POR04j POR04n" prova135
 provar_sem 136 "sem a relação no nome de quem atende" "POR10f" prova136
+provar_sem 140 "a leitura da CHG vira security definer (a RLS da pessoa deixa de valer)" "AMU01h AMU02a" prova140
+provar_sem 141 "a leitura sem o corte por pode_ler_interno" "AMU01d AMU01e" prova141
+provar_sem 142 "a visão do aprovador sem a conferência da aprovação" "AMU01d" prova142
+provar_sem 143 "a linha da guarda (com o raise e o end if) some das quatro leituras" "AMU01i AMU05a AMU15a AMU15b AMU15c AMU15d AMU15e AMU15f AMU15g" prova143
+provar_sem 144 "a conferência sem pode_ver_tarefa no detalhe" "AMU02b AMU03a" prova144
+provar_sem 145 "a conferência sem a guarda de p_mudanca_id" "AMU05b" prova145
+provar_sem 146 "a conferência sem a condição de estado" "AMU04a AMU04b AMU04c" prova146
+provar_sem 147 "o avanço do registro completo dentro de um bloco que engole o erro" "AMU07c AMU07j AMU07k" prova147
+provar_sem 148 "o registro completo vira security definer" "AIN10 AMU07f AMU07k" prova148
+provar_sem 149 "a conferência e o calendário novo mostram o congelamento ao perfil isolado" "AMU03c" prova149
+provar_sem 150 "o calendário novo devolve o risco sem pode_ler_interno" "AMU06a" prova150
+provar_sem 151 "a contagem dos ocultos vira zero (leitura e conferência)" "AMU02a AMU02b AMU03a AMU04a AMU04b" prova151
+provar_sem 152 "o histórico sem o pode_ler_interno" "AMU09d" prova152
+provar_sem 153 "uma função nova executável por anon, numa migração a mais" "AMU10a" prova153
+provar_sem 154 "a conferência sem o predicado do que conflita (o lote)" "AMU02b AMU03a AMU04a AMU04b" prova154
+provar_sem 155 "o histórico sem a máscara do autor fora do lote" "AMU03h" prova155
+provar_sem 156 "os pares do calendário sem exigir as duas CHG visíveis" "AMU02d" prova156
+provar_sem 157 "sem a restrição da leitura de mudancas e problemas" "AMU11a AMU11b AMU11d AMU11g" prova157
+provar_sem 158 "sem as cópias filtradas de conflitos e calendário" "AMU12a AMU12b" prova158
+provar_sem 159 "sem o lote em privado.conflitos_mudanca" "AMU02a AMU04a AMU04b AMU13a AMU13b" prova159
+provar_sem 160 "a conferência sem o limite por pessoa" "AMU14a" prova160
+provar_sem 161 "as quatro guardas sem o segundo fator" "AMU15a AMU15b AMU15c AMU15d" prova161
+provar_sem 162 "as quatro guardas sem o papel de atendimento" "AMU05a AMU15e AMU15f AMU15g" prova162
+provar_sem 163 "a política de mudancas sem o ramo do titular e do delegado" "AMU01e AMU11c AMU11d AMU11e" prova163
+provar_sem 164 "pode_decidir sem a conferência do envolvido" "AMU01g" prova164
+provar_sem 165 "o histórico sem a máscara da carga" "AMU09e" prova165
+provar_sem 166 "o registro completo sem a lista fechada das chaves" "AMU07g AMU07k" prova166
+provar_sem 167 "a cópia de salvar_mudanca sem o filtro dos ids visíveis" "AMU02e" prova167
+provar_sem 168 "a cópia de contexto_de_mudanca sem o filtro dos ids visíveis" "AMU02f" prova168
+provar_sem 169 "as políticas sem o ramo do administrador" "AMU11h" prova169
 
 # ---------------------------------------------------------------------
 # Spec 0024, leva A1: Provas 170 a 182, 284 a 298 e a 299 (C17). Cada uma
