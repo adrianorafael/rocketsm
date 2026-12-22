@@ -1,0 +1,257 @@
+// e2e da base de conhecimento (spec 0029, fase A: CT-CO01 a CT-CO08, CT-CO14,
+// CT-CO16, CT-CO18 e CT-CO21; a seção 11 da spec diz o que cada um pede).
+//
+// Chamado por tests/e2e/portal.e2e.mjs, que sobe o Supabase falso, o build e
+// o navegador e passa os auxiliares (este arquivo não roda sozinho). A sonda
+// confere o 403, o 404 igual do artigo invisível e do inexistente, o 308 e a
+// recusa do auditor nas telas de escrita. Em cada variante (1280, 360 e 320, claro
+// e escuro): a lista, o artigo com as três abas, o editor e o diálogo de
+// publicar, com axe, alvos, rolagem e CSP. Só na primeira variante, os
+// fluxos: criar o rascunho (a URL passa a editar), prévia, publicar, o erro
+// conhecido com o problema invisível, comparar versões e vincular.
+import { PATRICIA, RENATA } from './administracao-falso.mjs';
+import { RAFAELA } from './atendimento-falso.mjs';
+import { USUARIO } from './supabase-falso.mjs';
+
+async function abrirComo(navegador, supabase, variante, APP, sub, aal = 'aal1') {
+  const contexto = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  await contexto.addCookies([{ ...supabase.cookiePara(sub, aal, 'password', Math.floor(Date.now() / 1000)), url: APP }]);
+  await contexto.addInitScript(() => {
+    window.__violacoesCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const page = await contexto.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(`${page.url()} ${String(e).slice(0, 200)}`));
+  page.on('console', (m) => { if (m.type() === 'error') erros.push(`${page.url()} console: ${m.text().slice(0, 200)}`); });
+  if (process.env.E2E_DEPURAR) {
+    page.on('console', (m) => process.stdout.write(`  console: ${m.type()} ${m.text().slice(0, 300)}\n`));
+    page.on('response', (r) => { if (r.request().method() === 'POST') process.stdout.write(`  <- ${r.status()} ${r.url()}\n`); });
+  }
+  return { contexto, page, erros };
+}
+
+async function fluxo(a, nome, f) {
+  try {
+    await f();
+  } catch (e) {
+    a.conferir(false, `${nome}: ${String(e?.message ?? e).split('\n')[0]}`);
+  }
+}
+
+/** O corpo sem o nonce, o número e a ordem das linhas do payload, que mudam a cada resposta. */
+function normalizar(texto, numero) {
+  return texto.replaceAll(numero, 'KBXXXXXXX').replaceAll(numero.toLowerCase(), 'kbxxxxxxx')
+    // Onde um bloco do RSC acaba e o outro começa pode mudar com o tempo de cada resposta.
+    .replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, '')
+    .replace(/nonce="[^"]*"|\\"nonce\\":\\"[^"\\]*\\"|nonce-[A-Za-z0-9+/=_-]+/g, 'NONCE')
+    .replace(/\$L[0-9a-f]+/g, '$L').split(/\\n|\n/).map((l) => l.replace(/^[0-9a-f]+:/, '')).filter((l) => !l.includes('NONCE')).sort().join('\n');
+}
+
+export async function sondaDaBase(navegador, supabase, a) {
+  const { APP, conferir, escrever } = a;
+  supabase.reiniciar();
+  escrever('\n== base de conhecimento: status (CT-CO15) ==');
+  const variante = { largura: 1280, tema: 'light' };
+  const pedir = (s, caminho) => s.contexto.request.get(`${APP}${caminho}`, { maxRedirects: 0 });
+
+  const carla = await abrirComo(navegador, supabase, variante, APP, USUARIO);
+  for (const caminho of ['/conhecimento', '/conhecimento/KB0000001', '/conhecimento/KB0000099', '/conhecimento/escrever-artigo']) {
+    const r = await pedir(carla, caminho);
+    conferir(r.status() === 403, `quem não é da base recebe 403 em ${caminho} (${r.status()})`);
+  }
+  await carla.contexto.close();
+
+  const auditora = await abrirComo(navegador, supabase, variante, APP, PATRICIA);
+  conferir((await pedir(auditora, '/conhecimento')).status() === 200, 'a auditora vê a base');
+  for (const caminho of ['/conhecimento/escrever-artigo', '/conhecimento/KB0000001/editar']) {
+    const r = await pedir(auditora, caminho);
+    conferir(r.status() === 403, `a auditora recebe 403 em ${caminho} (${r.status()})`);
+  }
+  await auditora.page.goto(`${APP}/conhecimento/KB0000001`);
+  conferir(await auditora.page.getByRole('link', { name: 'Editar' }).count() === 0, 'a auditora não vê "Editar"');
+  conferir(await auditora.page.locator('a[href="/atendimento"]').count() === 0, 'a auditora não vê o console na moldura');
+  await auditora.contexto.close();
+
+  const rafa = await abrirComo(navegador, supabase, variante, APP, RAFAELA);
+  const invisivel = await pedir(rafa, '/conhecimento/KB0000099');
+  const inexistente = await pedir(rafa, '/conhecimento/KB0099999');
+  conferir(invisivel.status() === 404 && inexistente.status() === 404, `o artigo invisível e o inexistente dão 404 (${invisivel.status()} ${inexistente.status()})`);
+  const cabecalhos = (r) => Object.keys(r.headers()).filter((c) => !['date', 'content-security-policy', 'x-id-correlacao'].includes(c)).sort().join();
+  conferir(cabecalhos(invisivel) === cabecalhos(inexistente), 'os dois 404 têm os mesmos cabeçalhos');
+  const um = normalizar(await invisivel.text(), 'KB0000099');
+  const outro = normalizar(await inexistente.text(), 'KB0099999');
+  if (um !== outro && process.env.E2E_DEPURAR) {
+    const l = new Set(outro.split('\n'));
+    escrever(um.split('\n').filter((x) => !l.has(x)).join('\n').slice(0, 2000));
+    const k = new Set(um.split('\n'));
+    escrever(outro.split('\n').filter((x) => !k.has(x)).join('\n').slice(0, 2000));
+  }
+  conferir(um === outro, 'os dois 404 têm o mesmo corpo');
+  for (const de of ['/conhecimento/kb0000001', '/conhecimento/kb0000001/editar']) {
+    const r = await pedir(rafa, de);
+    conferir(r.status() === 308 && r.headers().location === de.replace('kb', 'KB'), `${de} dá 308 (${r.status()} ${r.headers().location})`);
+  }
+  conferir((await pedir(rafa, '/conhecimento/qualquer')).status() === 404, 'número fora do formato dá 404');
+  await rafa.contexto.close();
+}
+
+export async function percorrerBase(navegador, supabase, variante, a, comFluxos) {
+  const { APP, conferir, visivel, inspecionar, escrever } = a;
+  supabase.reiniciar();
+  escrever(`\n== base de conhecimento ${variante.nome} ==`);
+  const rafa = await abrirComo(navegador, supabase, variante, APP, RAFAELA);
+  const { page } = rafa;
+  const texto = (t) => page.getByText(t);
+
+  await fluxo(a, `base ${variante.nome}`, async () => {
+    await page.goto(`${APP}/conhecimento`);
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Base de conhecimento' })), 'a lista abre');
+    conferir(await visivel(texto('6 artigos')), 'a lista mostra o total');
+    await inspecionar(page, 'base: lista', variante);
+
+    await page.goto(`${APP}/conhecimento?termo=nada+assim`);
+    conferir(await visivel(texto('Nenhum artigo com estes filtros')), 'a busca sem resultado oferece limpar');
+    await inspecionar(page, 'base: sem resultado', variante);
+
+    await page.goto(`${APP}/conhecimento/KB0000001`);
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Redefinir a senha do sistema' })), 'o artigo abre');
+    conferir(await page.evaluate(() => window.__atacado === undefined && !document.querySelector('.conteudo-artigo img')), 'o HTML do corpo não executa nem carrega imagem externa');
+    await inspecionar(page, 'base: artigo', variante);
+    await page.goto(`${APP}/conhecimento/KB0000001?aba=vinculos`);
+    conferir(await visivel(page.getByRole('link', { name: 'INC0004512' })), 'a aba de vínculos lista o registro');
+    await inspecionar(page, 'base: vínculos', variante);
+    await page.goto(`${APP}/conhecimento/KB0000001?aba=versoes&de=1&para=2&v=1`);
+    conferir(await visivel(page.getByRole('heading', { name: 'Versão 1 e versão 2' })), 'a comparação aparece');
+    conferir(await visivel(page.getByRole('button', { name: 'Restaurar versão 1' })), 'a versão antiga pode ser restaurada');
+    await inspecionar(page, 'base: versões', variante);
+    await page.getByRole('button', { name: 'Restaurar versão 1' }).click();
+    conferir(await visivel(texto('A versão 1 passa a valer agora.')), 'restaurar pede confirmação');
+    await inspecionar(page, 'base: restaurar', variante);
+
+    await page.goto(`${APP}/conhecimento/escrever-artigo`);
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Escrever artigo' })), 'o editor abre');
+    await inspecionar(page, 'base: editor', variante);
+  });
+
+  if (comFluxos) {
+    await fluxo(a, 'criar e publicar', async () => {
+      await page.goto(`${APP}/conhecimento/escrever-artigo`);
+      await page.getByLabel('Título', { exact: true }).fill('Impressora sem toner');
+      await page.getByLabel('Texto do artigo').fill('# Trocar o toner\n\n![fora](https://fora.example/y.png)');
+      await page.getByRole('tab', { name: 'Prévia' }).click();
+      conferir(await visivel(page.locator('#painel-previa h2, #painel-previa h3').filter({ hasText: 'Trocar o toner' })), 'a prévia desenha o título');
+      conferir(await page.locator('#painel-previa img').count() === 0, 'a prévia não carrega imagem externa');
+      await inspecionar(page, 'base: prévia', variante);
+      await page.getByRole('tab', { name: 'Escrever' }).click();
+      await page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000100\/editar$/);
+      conferir(await visivel(texto('Rascunho salvo.')), 'o rascunho salva e a URL passa a editar');
+      await page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      await visivel(texto('Rascunho salvo.'));
+      conferir(supabase.base().chamadas.filter((c) => c === 'criar_artigo').length === 1, 'o rascunho é criado uma vez só');
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+      conferir(await visivel(texto('Quem vai ver: Só quem atende.')), 'publicar diz quem vai ver');
+      await inspecionar(page, 'base: publicar', variante);
+      await page.getByRole('dialog').getByRole('button', { name: 'Publicar' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000100$/);
+      conferir(await visivel(page.getByText('Publicado · versão 1')), 'o artigo publicado mostra o estado');
+    });
+
+    await fluxo(a, 'problema invisível', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000003/editar`);
+      conferir(await visivel(texto('O problema ligado a este erro conhecido não está visível para você.')), 'sem ver o problema, o editor não abre');
+      conferir(await page.getByLabel('Título', { exact: true }).count() === 0, 'sem o formulário');
+    });
+
+    await fluxo(a, 'próxima versão', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000005/editar`);
+      conferir(await visivel(texto('Há um rascunho da versão 2')), 'o editor avisa do rascunho da próxima versão');
+      conferir(await page.getByRole('textbox', { name: 'Texto do artigo' }).inputValue() === 'Texto da Ana, ainda em edição.', 'o editor abre a próxima versão, não o publicado');
+    });
+
+    await fluxo(a, 'conflito, erro conhecido sem problema e saída com texto', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000004/editar`);
+      const corpo = page.getByRole('textbox', { name: 'Texto do artigo' });
+      await corpo.fill('Texto que não pode se perder.');
+      let perguntas = 0;
+      page.on('dialog', (d) => { perguntas += 1; void d.dismiss(); });
+      await page.getByRole('link', { name: 'Ver o artigo' }).click();
+      conferir(perguntas === 1 && page.url().endsWith('/editar'), 'sair com texto não salvo pede confirmação');
+      supabase.base().artigos.find((x) => x.id === 4).versao += 1;
+      await page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      conferir(await visivel(page.getByRole('link', { name: 'Abrir a versão atual em outra aba' })), 'o conflito de versão oferece a versão atual');
+      const lido = await corpo.inputValue(); conferir(lido === 'Texto que não pode se perder.', 'o conflito mantém o que foi digitado: ' + JSON.stringify(lido));
+      await page.getByText('Mais campos').click();
+      await page.getByLabel('É um erro conhecido').check();
+      const antes = supabase.base().chamadas.length;
+      await page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      conferir(await visivel(page.locator('#erro-problema')), 'erro conhecido sem problema marca o campo');
+      conferir(supabase.base().chamadas.length === antes, 'e nada é gravado');
+      await page.getByLabel('Problema (número)').fill('PRB0000041');
+      await page.getByLabel('Problema (número)').blur();
+      conferir(await visivel(texto('PRB0000041: Login falha após a atualização')), 'a tela confirma o título do problema');
+      // Sai do editor com texto não salvo: os fluxos seguintes aceitam a pergunta do navegador.
+      page.removeAllListeners('dialog');
+      page.on('dialog', (d) => void d.accept());
+    });
+
+    await fluxo(a, 'restaurar em artigo público e arquivar', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000006?aba=versoes&de=1&para=2`);
+      conferir(await visivel(texto('Das 9 às 17.')) && await visivel(texto('Das 8 às 18.')), 'a comparação mostra as duas versões');
+      await page.goto(`${APP}/conhecimento/KB0000006?aba=versoes&v=1`);
+      await page.getByRole('button', { name: 'Restaurar versão 1' }).click();
+      const dialogo = page.getByRole('dialog');
+      conferir(await visivel(dialogo.getByText('Visibilidade que a versão 1 tinha: Só quem atende.')), 'restaurar em público diz a visibilidade da versão');
+      conferir(await visivel(dialogo.getByText('Portal de TI')), 'e o nome dos portais');
+      conferir(await dialogo.getByRole('button', { name: 'Restaurar' }).getAttribute('aria-disabled') !== null || await dialogo.getByRole('button', { name: 'Restaurar' }).isDisabled(), 'sem marcar, não restaura');
+      await dialogo.getByRole('checkbox').check();
+      await dialogo.getByRole('button', { name: 'Restaurar' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000006$/);
+      conferir(await visivel(texto('Das 9 às 17.')), 'a versão restaurada passa a valer');
+      await page.getByText('Mais ações').click();
+      await page.getByRole('button', { name: 'Duplicar como rascunho' }).click();
+      await page.waitForURL(/\/conhecimento\/KB0000101\/editar$/);
+      conferir(true, 'duplicar abre o rascunho novo no editor');
+      await page.goto(`${APP}/conhecimento/KB0000006`);
+      await page.getByText('Mais ações').click();
+      await page.getByRole('button', { name: 'Arquivar' }).click();
+      conferir(await visivel(page.getByRole('dialog').getByText('Arquivar não pode ser desfeito')), 'arquivar avisa que é definitivo');
+      await page.getByRole('dialog').getByRole('button', { name: 'Arquivar' }).click();
+      conferir(await visivel(texto('não volta a publicado')), 'o artigo arquivado mostra a faixa');
+      conferir(await page.getByRole('link', { name: 'Editar' }).count() === 0, 'arquivado não se edita');
+    });
+
+    await fluxo(a, 'vincular', async () => {
+      await page.goto(`${APP}/conhecimento/KB0000001?aba=vinculos`);
+      await page.getByLabel('Número do registro').fill('CHG0000009');
+      await page.getByRole('button', { name: 'Vincular a registro' }).click();
+      conferir(await visivel(texto('Registro não encontrado')), 'registro invisível é "não encontrado"');
+      await page.getByLabel('Número do registro').fill('inc0004514');
+      await page.getByRole('button', { name: 'Vincular a registro' }).click();
+      conferir(await visivel(page.getByRole('link', { name: 'INC0004514' })), 'o vínculo aparece na lista');
+    });
+
+    await fluxo(a, 'administradora sem atendimento', async () => {
+      const renata = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2');
+      await renata.page.goto(`${APP}/conhecimento`);
+      conferir(await visivel(renata.page.getByRole('heading', { level: 1, name: 'Base de conhecimento' })), 'a administradora abre a base');
+      conferir(await renata.page.locator('a[href="/atendimento"], a[href^="/filas"]').count() === 0, 'sem atendimento, a moldura não mostra o console');
+      conferir(renata.erros.length === 0, `sem erro na página da administradora: ${renata.erros[0] ?? ''}`);
+      await renata.page.goto(`${APP}/conhecimento/escrever-artigo`);
+      await renata.page.getByLabel('Título', { exact: true }).fill('Artigo da administradora');
+      await renata.page.getByRole('textbox', { name: 'Texto do artigo' }).fill('# Seção\n\nTexto.');
+      await renata.page.getByRole('tab', { name: 'Prévia' }).click();
+      conferir(await visivel(renata.page.locator('#painel-previa').getByText('Texto.')), 'a administradora vê a prévia');
+      await renata.page.getByRole('button', { name: 'Salvar como rascunho' }).click();
+      await renata.page.waitForURL(/\/conhecimento\/KB\d+\/editar$/);
+      conferir(await visivel(renata.page.getByText('Rascunho salvo.')), 'a administradora salva o rascunho');
+      await renata.contexto.close();
+    });
+  }
+
+  // Os 404 de recurso e o aviso do console não contam; erro de página conta.
+  const erros = rafa.erros.filter((e) => !e.includes('Failed to load resource'));
+  conferir(erros.length === 0, `sem erro na página (${variante.nome}): ${erros[0] ?? ''}`);
+  await rafa.contexto.close();
+}

@@ -16,6 +16,8 @@ function arquivos(pasta: string): string[] {
 }
 
 const PORTAL = [...arquivos('app/(publico)/portais'), ...arquivos('components/portal')];
+// A base de quem atende (spec 0029, C6) usa o mesmo componente.
+const BASE = [...arquivos('app/(consulta)'), ...arquivos('components/consulta')];
 const CODIGO = [...arquivos('app'), ...arquivos('components'), ...arquivos('lib')];
 const fonte = (arquivo: string) => readFileSync(arquivo, 'utf8');
 /** A fonte sem comentários de bloco e de linha (o comentário pode citar o que o código não faz). */
@@ -23,7 +25,7 @@ const codigo = (arquivo: string) => fonte(arquivo).replace(/\/\*[\s\S]*?\*\//g, 
 
 describe('HTML do artigo no portal (CT-O07)', () => {
   test('dangerouslySetInnerHTML só em ConteudoDoArtigo', () => {
-    const com = PORTAL.filter((a) => fonte(a).includes('dangerouslySetInnerHTML'));
+    const com = [...PORTAL, ...BASE].filter((a) => fonte(a).includes('dangerouslySetInnerHTML'));
     expect(com).toEqual([join('components', 'portal', 'conteudo-do-artigo.tsx')]);
   });
 
@@ -43,8 +45,8 @@ describe('HTML do artigo no portal (CT-O07)', () => {
     expect(criam).toEqual([join('lib', 'dominio', 'conhecimento', 'markdown.ts')]);
   });
 
-  test('nada de style, next/image nem next/font nas telas do portal', () => {
-    for (const a of PORTAL) {
+  test('nada de style, next/image nem next/font nas telas do portal e da base', () => {
+    for (const a of [...PORTAL, ...BASE]) {
       const f = codigo(a);
       expect(f, a).not.toMatch(/\bstyle=\{|\bstyle="/);
       expect(f, a).not.toMatch(/from 'next\/(image|font)/);

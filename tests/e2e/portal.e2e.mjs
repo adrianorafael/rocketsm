@@ -28,6 +28,7 @@
 //   E2E_SO_ADMINISTRACAO=1 roda só as telas de pessoas da administração (spec 0021, tests/e2e/administracao.e2e.mjs).
 //   E2E_SO_ATENDIMENTO=1 roda só o console do atendimento (spec 0023, tests/e2e/atendimento.e2e.mjs).
 //   E2E_SO_MUDANCAS=1 roda só as telas de mudança do atendimento (spec 0026, tests/e2e/mudancas.e2e.mjs).
+//   E2E_SO_CONHECIMENTO=1 roda só a base de conhecimento (spec 0029, tests/e2e/conhecimento.e2e.mjs).
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
 //   E2E_SO_APROVACOES=1 roda só a central de aprovações (spec 0028, tests/e2e/aprovacoes.e2e.mjs).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
@@ -45,6 +46,7 @@ import { RENATA } from './administracao-falso.mjs';
 import { percorrerAdministracao, sondaDoAdministracao404, sondaDoMatcher, sondaInversaDaReautenticacao } from './administracao.e2e.mjs';
 import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs';
 import { percorrerMudancas, sondaDasMudancas } from './mudancas.e2e.mjs';
+import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
 
@@ -1103,6 +1105,13 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerMudancas(navegador, supabase, variante, auxiliares, i === 0);
     };
+    // Spec 0029 (fase A): a base de conhecimento, em 1280, 360 e 320, claro e escuro.
+    const conhecimento = async () => {
+      await sondaDaBase(navegador, supabase, auxiliares);
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro', '320-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerBase(navegador, supabase, variante, auxiliares, i === 0);
+    };
     try {
       if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
@@ -1110,6 +1119,8 @@ async function principal() {
         await atendimento();
       } else if (process.env.E2E_SO_MUDANCAS) {
         await mudancas();
+      } else if (process.env.E2E_SO_CONHECIMENTO) {
+        await conhecimento();
       } else if (process.env.E2E_SO_PORTAL_0025) {
         await portal0025();
       } else if (process.env.E2E_SO_APROVACOES) {
@@ -1140,6 +1151,7 @@ async function principal() {
         await administracao();
         await atendimento();
         await mudancas();
+        await conhecimento();
         // Por último: o bloqueio do código dura 15 minutos para o Marcos.
         await limitesDeEntrada(navegador);
       }

@@ -332,6 +332,13 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-434 | `npm run test:cobertura` falha no limite global de 100% de linhas (98,1%) por módulos antigos | Correção da 0.23.1 | Média | Release |
 | PEND-435 | React #419 intermitente em `/portais/ti/buscar?termo=vpn` com falha simulada no e2e (presente desde a 0.22.0) | Correção da 0.23.1 e entrega A da spec 0028 | Média | Release |
 | PEND-436 | ATD10a (tempo da fila do console) oscila com a máquina carregada; tornar a asserção menos sensível (em curso com a spec 0026) | Integração da spec 0026 | Baixa | Nada |
+| PEND-440 | R0231-01: depois do conflito de versão na aba Detalhes do console, o segundo "Salvar" regrava título e descrição antigos por cima do que a outra pessoa gravou | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Alta | Release |
+| PEND-441 | R0231-02: "Ir para o portal" de quem lê o incidente sem o atendimento interno volta ao console | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-442 | R0231-03: falta `app/(atendimento)/not-found.tsx` (dois `<main>` no 404) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
+| PEND-443 | R0231-04: `PATCH` direto em `tarefas.categoria_id` grava categoria sensível sem tornar o registro sensível (junto da PEND-380) | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-444 | R0231-05 e 06: guardas do console e `usuario_ativo()` da central sem verificação nem prova | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-445 | R0231-07: deadlock possível entre decidir e cancelar o item, sem tradução do `40P01`; ordem de travas antiga na decisão pelo chat | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Média | Nada |
+| PEND-446 | R0231-08: CT-Q15 instável pela ordem dos blocos de streaming | Revisão da 0.24.0 (`09-seguranca/revisao-0.24.0.md`) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-542 | Abas Vínculos e Histórico e "Ver no quadro" do RITM. | Spec 0028 (0.24.0) | Baixa | Nada |
@@ -348,6 +355,16 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-553 | `contar_minhas_aprovacoes` roda em toda página do portal e cresce com o histórico da pessoa | Spec 0028 (0.24.0) | Média | Release para bases grandes |
 | PEND-554 | Mesma oscilação da PEND-435 (React #419 na busca do portal com falha simulada) | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-555 | `privado.repassar_aprovacoes` passa a aprovação de registro sensível à pessoa delegada na desativação do aprovador. Decisão do orquestrador (delegado do PO): o repasse de registro sensível pula a delegação, como a RN-030; entra na entrega B com verificação e prova | Spec 0028 (0.24.0) | Alta | Entrega B da spec 0028 |
+| PEND-560 | Imagem no corpo do artigo (RF-280): anexo de artigo, origem permitida pela CSP e varredura do arquivo. | Spec 0029 (0.25.0) | Baixa | Nada |
+| PEND-561 | Autor sem nível no grupo da categoria e fila de revisão pedida: avisar e listar (além do filtro da lista). | Spec 0029 (0.25.0) | Baixa | Nada |
+| PEND-562 | `perfis_select` entrega telefone a qualquer atendente pela Data API, contra o espírito da RN-764. | Spec 0029 (0.25.0) | Média | Nada |
+| PEND-563 | Teste de carga da busca (RNF-004), condição de fechamento da fase B; a busca do portal (spec 0025) e `listar_artigos` são `invoker` e não usam o índice GIN sob RLS, pela mesma razão da seção 6.2: medir. | Spec 0029 (0.25.0) | Média | Fase B da spec 0029 |
+| PEND-564 | O termo na URL de `/buscar` fica nos logs de acesso e no histórico (a verificar na hospedagem). | Spec 0029 (0.25.0) | Baixa | Nada |
+| PEND-565 | `renderizarMarkdown` com retrocesso quadrático em `[` e `![`: corrigir ou limitar; vale já para o portal. | Spec 0029 (0.25.0) | Alta | Release |
+| PEND-566 | `tarefas_select` e as leituras que caem em `pode_ver_tarefa` linha a linha custam milissegundos por registro invisível: medir filas e listas com volume. | Spec 0029 (0.25.0) | Média | Nada |
+| PEND-567 | Editar erro conhecido cujo PRB a pessoa não vê. | Spec 0029 (0.25.0) | Baixa | Nada |
+| PEND-568 | `definir_visibilidade_artigo` aceita pela chamada direta qualquer portal ativo, inclusive o que a pessoa não alcança. | Spec 0029 (0.25.0) | Média | Nada |
+| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto. | Spec 0029 (0.25.0) | Baixa | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |

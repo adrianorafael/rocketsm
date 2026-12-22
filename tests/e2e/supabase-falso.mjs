@@ -26,6 +26,7 @@ import {
 import {
   assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
+import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
   estadoDasMudancas, mudancaDoFalso, mudarMudancaPorOutraSessao, pessoasDasMudancas, rpcsDasMudancas, tabelasDasMudancas, tarefaDoFalso,
 } from './mudancas-falso.mjs';
@@ -143,6 +144,8 @@ const ESTADO_INICIAL = () => ({
   fatores: Object.fromEntries(Object.entries(PESSOAS).map(([id, p]) => [id, p.fator ? [{ id: 'f1', status: 'verified', criado_em: p.fatorDesde ?? '2026-12-01T00:00:00Z' }] : []])),
   // Spec 0021: a lista de pessoas da administração e o relógio dos fatores.
   adm: estadoDaAdministracao(),
+  // Spec 0029: a base de conhecimento.
+  base: estadoDaBase(),
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
   chg: estadoDasMudancas(),
@@ -489,6 +492,11 @@ export async function subirSupabaseFalso(porta) {
     },
   };
 
+  // Spec 0029: a base de conhecimento.
+  Object.assign(rpcs, rpcsDaBase(() => estado.base, (sub) => PESSOAS[sub]?.papeis ?? ['solicitante']));
+  const doPortalEmTarefas = tabelas.GET.tarefas;
+  tabelas.GET.categorias_conhecimento = () => [{ id: 1, nome: 'Acessos' }];
+
   // Spec 0023: as RPCs e as tabelas de referência do console. Os nomes que o
   // portal (spec 0025) também usa não se sobrescrevem: as RPCs de um registro
   // vão ao console só quando o id é dele, e as tabelas, só para quem é do
@@ -507,6 +515,11 @@ export async function subirSupabaseFalso(porta) {
     referenciasDoConsole[nome] = (f, corpo, sub) => (sub in pessoasDoAtendimento() ? doAtendimento : doPortal)(f, corpo, sub);
   }
   Object.assign(tabelas.GET, referenciasDoConsole);
+  // Spec 0029: o registro pelo número (problema do erro conhecido e vínculo).
+  const tarefasDosOutros = tabelas.GET.tarefas ?? doPortalEmTarefas;
+  tabelas.GET.tarefas = (f, corpo, sub) => (f.select.replaceAll(' ', '') === 'id,numero,titulo,tipo'
+    ? ({ PRB0000041: [{ id: 2041, numero: 'PRB0000041', titulo: 'Login falha após a atualização', tipo: 'problema' }], INC0004514: [{ id: 4514, numero: 'INC0004514', titulo: 'Sem acesso à VPN', tipo: 'incidente' }] }[f.eq.numero] ?? [])
+    : tarefasDosOutros(f, corpo, sub));
   // Spec 0026: as CHG vêm depois do console, e o que não é delas segue para ele.
   Object.assign(rpcs, rpcsDasMudancas(() => estado.chg, () => estado.atd, { ...rpcs }));
   Object.assign(tabelas.GET, tabelasDasMudancas(() => estado.chg, { ...tabelas.GET }, (sub) => sub in pessoasDoAtendimento() || sub in pessoasDasMudancas()));
@@ -675,6 +688,8 @@ export async function subirSupabaseFalso(porta) {
       falharGravacao: (nome, codigo) => estado.chg.falharGravacoes.set(nome, codigo),
       chamadas: () => [...estado.chg.chamadas],
     },
+    /** Spec 0029: o que o falso da base registrou. */
+    base: () => estado.base,
     /** Spec 0025: o estado desta leva, para ligar a demonstração, forçar falhas e encher o limite do relato. */
     solicitante: () => estado.solicitante,
     /** Spec 0028: itens, delegações e as decisões gravadas. */

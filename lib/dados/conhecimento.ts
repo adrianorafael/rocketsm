@@ -13,6 +13,10 @@
  * Conferido em @supabase/postgrest-js (dentro de supabase-js 2.120.0):
  * `rpc(nome, argumentos)` devolve `{ data, error }` e `PostgrestError` traz
  * `code` (dist/index.d.mts), como em lib/dados/lgpd.ts.
+ *
+ * As telas (spec 0029) somam duas leituras por tabela, sob a RLS da pessoa:
+ * o número de um registro (`tarefas`) e as categorias ativas do filtro da
+ * lista (`categorias_conhecimento`).
  */
 import 'server-only';
 import { z } from 'zod';
@@ -24,7 +28,11 @@ import { ESTADOS_DE_ARTIGO, VISIBILIDADES, type Visibilidade } from '@/lib/domin
 type Resposta = { data: unknown; error: unknown };
 
 /** O mínimo do cliente que este módulo usa; o cliente real satisfaz, os testes passam um falso. */
-export type ClienteConhecimento = { rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta> };
+export type ClienteConhecimento = {
+  rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta>;
+  /** `unknown` pelo mesmo motivo de lib/dados/catalogo.ts (TS2589). */
+  from(tabela: string): unknown;
+};
 
 type Traducao = { codigo: CodigoDeErro; mensagem: string };
 type Traducoes = Partial<Record<string, Traducao>>;
@@ -349,4 +357,77 @@ export type CategoriaDoPortal = z.infer<typeof CategoriaDoPortal>;
 /** Categorias do portal com artigo legível (`public.categorias_do_portal`). */
 export function categoriasDoPortal(cliente: ClienteConhecimento, portalId: number): Promise<Resultado<CategoriaDoPortal[]>> {
   return chamarComFormato(cliente, 'categorias_do_portal', { p_portal_id: portalId }, z.array(CategoriaDoPortal));
+}
+
+// ---------------------------------------------------------------------
+// Telas da base (spec 0029, fase A)
+// ---------------------------------------------------------------------
+
+const ItemDaBase = z.strictObject({
+  numero: z.string(), titulo: z.string(), estado: Estado, visibilidade: VisibilidadeDoBanco, erro_conhecido: z.boolean(),
+  categoria: z.string().nullable(), atualizado_em: z.string(), tem_proxima_versao: z.boolean(), revisao_pedida: z.boolean(),
+});
+export type ItemDaBase = z.infer<typeof ItemDaBase>;
+
+export type FiltrosDaBase = {
+  termo: string | null; estado: string | null; categoriaId: number | null; visibilidade: string | null;
+  erroConhecido: boolean | null; revisaoPedida: boolean | null; limite: number; deslocamento: number;
+};
+
+/** A lista da TELA-126 com o total (`public.listar_base_de_conhecimento`). */
+export function listarBase(cliente: ClienteConhecimento, f: FiltrosDaBase): Promise<Resultado<{ total: number; itens: ItemDaBase[] }>> {
+  return chamarComFormato(cliente, 'listar_base_de_conhecimento', {
+    p_termo: f.termo, p_estado: f.estado, p_categoria_id: f.categoriaId, p_visibilidade: f.visibilidade,
+    p_erro_conhecido: f.erroConhecido, p_revisao_pedida: f.revisaoPedida, p_limite: f.limite, p_deslocamento: f.deslocamento,
+  }, z.strictObject({ total: z.number().int().nonnegative(), itens: z.array(ItemDaBase) }),
+  { '22023': { codigo: 'entrada_invalida', mensagem: M.termoDeBusca } });
+}
+
+const Opcao = z.strictObject({ id: z.number().int(), nome: z.string() });
+const OpcoesDoEditor = z.strictObject({
+  categorias: z.array(Opcao),
+  portais: z.array(Opcao.extend({ publico: z.boolean() })),
+  servicos: z.array(Opcao),
+});
+export type OpcoesDoEditor = z.infer<typeof OpcoesDoEditor>;
+
+/** O que a pessoa pode escolher no editor (`public.opcoes_do_editor_de_artigo`). */
+export function opcoesDoEditor(cliente: ClienteConhecimento): Promise<Resultado<OpcoesDoEditor>> {
+  return chamarComFormato(cliente, 'opcoes_do_editor_de_artigo', {}, OpcoesDoEditor);
+}
+
+type Consulta = PromiseLike<Resposta> & {
+  eq(coluna: string, valor: unknown): Consulta;
+  order(coluna: string, opcoes: { ascending: boolean }): Consulta;
+  limit(n: number): Consulta;
+  maybeSingle(): PromiseLike<Resposta>;
+};
+
+async function consultar<S extends z.ZodType>(
+  cliente: ClienteConhecimento, tabela: 'tarefas' | 'categorias_conhecimento', colunas: string, esquema: S, filtrar: (c: Consulta) => PromiseLike<Resposta>,
+): Promise<z.infer<S>> {
+  let r: Resposta;
+  try {
+    r = await filtrar((cliente.from(tabela) as { select(c: string): Consulta }).select(colunas));
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (r.error) throw new FalhaDeDependencia('banco', r.error);
+  const lido = esquema.safeParse(r.data);
+  if (!lido.success) throw new FalhaDeDependencia('banco', lido.error);
+  return lido.data;
+}
+
+const RegistroPorNumero = z.object({ id: z.number().int(), numero: z.string(), titulo: z.string(), tipo: z.string() }).nullable();
+export type RegistroPorNumero = z.infer<typeof RegistroPorNumero>;
+
+/** O registro pelo número, sob a RLS da pessoa: invisível e inexistente dão null. */
+export function acharRegistroPorNumero(cliente: ClienteConhecimento, numero: string): Promise<RegistroPorNumero> {
+  return consultar(cliente, 'tarefas', 'id, numero, titulo, tipo', RegistroPorNumero, (c) => c.eq('numero', numero).maybeSingle());
+}
+
+/** Categorias ativas, para o filtro da lista. */
+export function categoriasAtivas(cliente: ClienteConhecimento): Promise<{ id: number; nome: string }[]> {
+  return consultar(cliente, 'categorias_conhecimento', 'id, nome', z.array(z.object({ id: z.number().int(), nome: z.string() })),
+    (c) => c.eq('ativo', true).order('nome', { ascending: true }).limit(500));
 }
