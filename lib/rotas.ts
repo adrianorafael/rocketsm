@@ -62,6 +62,8 @@ export const ROTAS = {
   'conhecimento.escrever': '/conhecimento/escrever-artigo',
   'conhecimento.artigo': '/conhecimento/[numero]',
   'conhecimento.editar': '/conhecimento/[numero]/editar',
+  // Busca global de quem atende (spec 0029, TELA-113).
+  buscar: '/buscar',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id
   // numérico até a coluna de slug existir (spec 0015, divergência 1).
   portal: '/portais/[portal]',
@@ -124,10 +126,11 @@ function conferirUmaVez(valor: string): string | null {
   if (valor.length === 0 || valor.length > TAMANHO_MAXIMO_DA_VOLTA) return null;
   if (!valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return null;
   for (const caractere of valor) {
-    const codigo = caractere.codePointAt(0) ?? 0;
+    const codigo = caractere.codePointAt(0)!;
     if (codigo < 0x20 || (codigo >= 0x7f && codigo <= 0x9f)) return null;
   }
   const url = new URL(valor, ORIGEM_DE_CONFERENCIA);
+  /* v8 ignore next -- defesa: um valor que começa por uma barra só não troca de origem */
   if (url.origin !== ORIGEM_DE_CONFERENCIA) return null;
   // Barra codificada no caminho (`%2F`, `%5C`) não tem uso legítimo aqui e
   // vira barra em quem decodifica antes de resolver: recusada por defesa.

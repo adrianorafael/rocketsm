@@ -24,7 +24,7 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
-  assumirPorOutraSessao, estadoDoAtendimento, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
@@ -668,9 +668,10 @@ export async function subirSupabaseFalso(porta) {
       falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
       /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */
       falharGravacao: (nome, codigo = 'XX000') => estado.atd.falharGravacoes.set(nome, codigo),
-      mudarPorOutraSessao: (numero) => mudarPorOutraSessao(estado.atd, numero),
+      mudarPorOutraSessao: (numero, campos) => mudarPorOutraSessao(estado.atd, numero, campos),
       assumirPorOutraSessao: (numero) => assumirPorOutraSessao(estado.atd, numero),
       registro: (numero) => registroDoFalso(estado.atd, numero),
+      mudarItemDoPedido: (numero) => mudarItemDoPedido(estado.atd, numero),
       chamadas: () => [...estado.atd.chamadas],
     },
     /** Spec 0029: o que o falso da base registrou. */

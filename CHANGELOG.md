@@ -10,6 +10,99 @@ define: "quebrar" significa quebrar para **quem usa o aplicativo**.
 A versão é mantida no campo `version` do `package.json`: ele é a fonte da verdade, não a
 tag do Git.
 
+## [0.28.0] - 2026-12-22
+
+### Adicionado
+
+Busca global de quem atende, fase B da `specs/0029-conhecimento-interno-e-busca-global.md`, para agente, coordenador, gestor de mudanças, administrador e auditor.
+
+- **Painel (TELA-113).** Campo na barra superior e Ctrl+K (Cmd+K): registros, artigos publicados e pessoas, até 10 por grupo, com contagem até "100+", abas por tipo, teclado e o número digitado (`inc4512`, `KB150`) abrindo direto. Nota privada nunca mostra trecho.
+- **Página `/buscar?termo=`.** Filtros de tipo, estado e período e "ver todos" paginado. `/busca` já redirecionava para ela.
+- **Barra superior do console** agora aparece em todas as larguras.
+
+### Segurança
+
+- `public.buscar_global` é `security definer`: confere sessão, segundo fator, papel, o limite de 60 buscas por minuto por pessoa (no banco), o que cada pessoa pode ver e o lote de demonstração. O termo não vai ao log.
+
+### Corrigido
+
+- O renderizador de Markdown dos artigos deixa de ter retrocesso quadrático com muitos `[`, `![` ou espaços (PEND-565); a tabela completa no máximo 10.000 células que faltam por documento.
+- Base de conhecimento do portal: a falha do banco na lista de artigos é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.base_falhou` (PEND-437).
+
+### Migrações
+
+- Migração `20270101100100`: aditiva (um índice em `tarefas`, duas funções auxiliares e `buscar_global`). O índice é criado sem `concurrently` e bloqueia a escrita em `tarefas` pelo tempo da criação (curto em instalação nova). O código da 0.27.0 roda sobre ela sem mudança (R10).
+
+## [0.27.0] - 2026-12-22
+
+### Adicionado
+
+Spec `specs/0028-requisicoes-do-agente-e-aprovacoes.md`, entrega B: o item de requisição no console.
+
+- **Detalhe do RITM (TELA-105).** `/requisicoes/RITMnnnnnnn` deixa de ser "em construção": abas Detalhes (beneficiário, solicitante, respostas do formulário, andamento das tarefas e os outros itens que a pessoa vê), Tarefas, Aprovações, Atividade e SLA, com Assumir, Concluir item, Não concluído, Colocar em espera, Retomar, Atribuir e Cancelar pedido, só quando o servidor permite. Quem não atende o item recebe 404.
+- **Cancelar o pedido (TELA-130).** O agente cancela, de uma vez, os itens do pedido que atende, com motivo e resposta ao solicitante (nota pública em cada item). Os itens de outros grupos continuam e recebem o registro do pedido de cancelamento. Se os itens mudaram com o diálogo aberto, nada muda e a lista recarrega.
+- **Central de aprovações no console.** Quem atende vê `/aprovacoes` na moldura do console, e o indicador "Aprovações pendentes" do atendimento leva a ela.
+
+### Segurança
+
+- Cancelar um item (ou o pedido) ao mesmo tempo em que a aprovação é decidida deixa de fazer deadlock: o cancelamento do item trava o pedido antes do item, e a decisão pelo chat, o pedido e o registro antes da aprovação (R0231-07, `20261231100360` e `20261231100370`). Se o cruzamento ainda ocorrer, o portal pede para tentar de novo em vez do erro genérico.
+- A conta desativada, o alcance do cursor e da aba "Decididas" e o envolvimento na lista de pendentes passam a ser conferidos pelo ensaio (R0231-06); o comportamento não muda.
+- Na desativação de quem aprova, a aprovação de um registro sensível deixa de ser repassada à pessoa delegada: vale o substituto, o gestor de mudanças ou o aviso de falta de substituto (PEND-555, `20261231100350`).
+
+### Migrações
+
+- `20261231100200` e `20261231100300`: funções novas (`ler_ritm_do_atendimento`, `previa_do_cancelamento_pelo_agente`, `cancelar_pedido_pelo_agente`), compatíveis com o código anterior (R10).
+- `20261231100350`: cópia de `privado.repassar_aprovacoes` com a mesma assinatura e as mesmas chaves (R10).
+- `20261231100360` e `20261231100370`: cópias de `public.cancelar_meu_item` e `public.decidir_aprovacao_pelo_chat` com a mesma assinatura, formato e erros; muda só a ordem das travas (R10).
+
+### Alterado (testes)
+
+- Os pisos de cobertura passam a ser por grupo: o resto de `lib/` com 90/87/85/90, `scripts/` e `proxy.ts` com 82/87/68/80; as telas saem do piso (o e2e da área as prova). O piso único da 0.26.2 caía a cada leva de telas.
+
+## [0.26.2] - 2026-12-22
+
+Estratégia de testes mais barata (`docs/10-system-design/estrategia-de-testes.md`, seção 17). Para quem usa o aplicativo, só muda a busca do portal quando o banco falha.
+
+### Corrigido
+
+- Busca do portal: depois de uma falha do banco, "Tentar de novo" podia deixar o erro 419 do React no console (PEND-435 e PEND-554). A falha agora é desenhada pela própria página, sem ser lançada no servidor, e vai ao log como `portal.busca_falhou`.
+
+### Alterado
+
+- A regressão do banco roda em paralelo (`PARALELO`) e aceita recorte (`PROVAS`, `PROVAS_DESDE`); não para mais na primeira prova que falha.
+- O e2e usa portas livres a cada execução.
+- `test:cobertura` passa a medir o projeto todo, com 100% no domínio e nos módulos de segurança e piso no resto.
+- Comandos novos: `teste:entrega` e `teste:ponto-de-controle`.
+- O lint ignora `.claude/` e `.e2e-capturas/` (cópias de trabalho e capturas locais).
+
+### Verificação
+
+- Ponto de controle sobre a 0.26.1 com esta entrega: e2e completo 4428 verificações sem falha (664 s); regressão completa 186 de 186 provas com 4 processos (2042 s); ensaio 2857 de 2857; 2148 testes unitários.
+
+## [0.26.1] - 2026-12-22
+
+### Correções
+
+Revisão R19 das 0.23.0 a 0.24.0 (`docs/09-seguranca/revisao-0.24.0.md`), achados do console (spec 0023).
+
+- **Conflito na aba Detalhes não apaga o que outra pessoa gravou (R0231-01, PEND-440).** O salvamento manda só os campos que a pessoa mudou. Depois do conflito, o formulário mostra o que mudou, atualiza os campos não tocados e só então grava de novo. Antes, o segundo "Salvar" devolvia título e descrição antigos.
+- **Quem vê o incidente sem o atendimento interno (R0231-02, PEND-441).** "Ver no portal" só para quem é solicitante, e leva ao portal de entrada, não mais de volta ao console.
+- **404 do console (R0231-03, PEND-442).** Página própria dentro da moldura, com um só `<main>` e "Voltar para a fila".
+- **Categoria sensível por update direto (R0231-04, PEND-443).** Um gatilho de `tarefas` recusa categoria sensível em registro que não é sensível, também pela Data API. O registro criado já com a categoria (`registrar_incidente`, PEND-380) continua pendente.
+- **Guardas do console provadas (R0231-05).** ATD12 (segundo fator nas seis funções) e ATD13 (prioridade e filtro de SLA de quem lê sem o interno), com as Provas 125 a 127.
+- **CT-Q15 deixa de falhar ao acaso (R0231-08, PEND-446).**
+
+### Migrações
+
+- `20261226200200`: aditiva (função e gatilho novos em `public.tarefas`), sem reescrever linha nem índice. Compatível com o código anterior (R10): nenhum caminho dele grava categoria sensível por update em registro que não é sensível.
+
+### Verificação
+
+- `npm run lint` e `npm run typecheck`: limpos. `npx vitest run`: 106 arquivos, 2090 testes. `npm run scan`: limpo.
+- `npm run db:ensaio`: 2780 verificações, 0 falha (122 da spec 0023).
+- Provas 104 a 106 e 115 a 127: cada uma com o conjunto esperado. A rodada completa de `db:ensaio:regressao` não foi feita.
+- e2e do console (`E2E_SO_ATENDIMENTO=1`): 485 verificações, 0 falha. "Ctrl + Enter envia a nota privada" falhou em duas rodadas feitas junto com o ensaio e passou sozinho: intermitente.
+
 ## [0.26.0] - 2026-12-22
 
 ### Adicionado

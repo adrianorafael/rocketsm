@@ -6,7 +6,7 @@
 | **Status** | Aprovada no G1 com as condições C1 a C11, cumpridas na emenda da seção 15. Fase A implementada (ver "Desvios na implementação" e "Verificação"); a fase B (busca) ainda não |
 | **Autor** | Analista de produto e arquiteto (IA) |
 | **Data** | 2026-12-22 |
-| **Versão alvo** | A definir na integração (provavelmente 0.25.0 ou depois) |
+| **Versão alvo** | 0.25.0 (fase A) e 0.28.0 (fase B) |
 | **Stack** | Next.js 16.5.0 (App Router, Server Components, Server Actions), React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, zod 4.6.7 (versões declaradas na spec 0023) |
 | **Nível de segurança (R7)** | N3 (P-001) |
 | **Squad** | Os oito papéis, mais o revisor humano (D-008, risco aceito R-004) |
@@ -220,7 +220,7 @@ Camadas (ADR 0025): `app/(consulta)/` (com `not-found.tsx`), `app/_acoes/{conhec
 - **Autorização:** guarda na página e na ação, e o banco repete (CTRL-001). O auditor não grava: as ações de escrita já o excluem e as RPCs recusam.
 - **Sem oráculo:** artigo, registro ou problema que a pessoa não vê responde como inexistente; contagens só do que é visível; itens sensíveis ficam fora (CTRL-046, RN-762).
 - **Guarda das ações novas:** prévia (quem escreve) e busca (os cinco papéis) começam por `exigirPapel`. Toda página de `app/(consulta)/` chama `sessaoDaBase()` antes de `params` e `searchParams`, sem `loading.tsx` acima.
-- **Prévia:** `renderizarMarkdown` tem retrocesso quadrático em `[` e `![` (PEND-565); o teto de 30.000 caracteres e o limite do RF-CO05 impedem a segunda porta sem controle.
+- **Prévia:** o teto de 30.000 caracteres e o limite do RF-CO05 impedem a segunda porta sem controle. O retrocesso quadrático de `renderizarMarkdown` em `[` e `![` (PEND-565) foi corrigido na fase B, com varredura linear.
 - **XSS:** HTML de artigo só por `lib/dominio/conhecimento/markdown.ts`; título, nome e rótulos são texto do React. Nada de destacar o termo com HTML montado à mão. O teste de fonte CT-O07 passa a cobrir `components/consulta/` e `app/(consulta)/`.
 - **Imagens externas:** viram link (CSP e rastreio de leitor), como no portal.
 - **Dados pessoais:** o termo pode conter nome ou e-mail. Nunca vai ao log; o limite usa só o id. O termo aparece na URL de `/buscar` e, portanto, no histórico do navegador e nos logs de acesso da hospedagem (a verificar; PEND-564).
@@ -313,7 +313,7 @@ Tomadas em 2026-12-22 pelo orquestrador, por delegação do PO: as onze recomend
 
 ## Desvios na implementação
 
-Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na moldura e sem migração de busca.
+Fase A (2026-12-22). A fase B tem os desvios próprios, abaixo dos da fase A.
 
 1. **Moldura.** A spec 0023 entregou `MolduraDoAtendimento` com itens fixos. Ela passou a embrulhar `MolduraDoConsole`, e os itens saem de `itensDoConsole`; a contagem do grupo foi movida para `app/(atendimento)/_contagem.tsx`.
 2. **Guarda.** O nome no código é `sessaoDoAtendimento` (não muda). A base usa `sessaoDaBase()`, como na RF-CO01.
@@ -324,6 +324,16 @@ Fase A (2026-12-22). A fase B (busca) não foi feita: sem campo de busca na mold
 7. **Sair com texto não salvo.** `beforeunload` mais a confirmação no clique em link. O botão voltar do navegador dentro da aplicação não pede confirmação.
 8. **Barra de formatação.** Título e listas valem para as linhas inteiras da seleção.
 9. **Testes.** Parte dos casos que a seção 11 pede como "unitário e e2e" (CT-CO03, CT-CO04, CT-CO06, CT-CO08, CT-CO16 a CT-CO18) está só no e2e. O CT-CO19 é unitário: teto antes de renderizar, limite e recusa de solicitante e auditora pela chamada direta. Sem teste nenhum: falha no meio das três chamadas da publicação e duplo clique (CT-CO04 e CT-CO17; a criação única é conferida salvando duas vezes), o editor de próxima versão sem `conteudo` (CT-CO16) e "Ver no portal" (CT-CO07).
+
+Fase B (2026-12-22):
+
+10. **Candidatos.** Em vez de três fontes com teto de 500 cada, uma consulta só reúne o que casa e passa na demonstração e no pré-filtro, com um teto de 500 para os registros. Até 5.000 casamentos, ela parte dos casamentos; acima disso, percorre as tarefas da mais recente para a mais antiga. O teto de 100 chamadas continua.
+11. **Índice novo.** `idx_tarefas_atualizado` (`atualizado_em desc, id desc`) serve o percurso do termo frequente.
+12. **Provas.** Cada uma fechada com a lista que o ensaio mostrou: 232 cai em ACO05, ACO05b (a paridade dos totais de quem lê todos) e ACO06; 241 em ACO06 e ACO18; 244 em ACO06. A condição de demonstração do nome do grupo e da nota é redundante com a restritiva do registro (um registro que passa é do lote, com grupo do lote) e não tem prova própria; a 241 sabota a leitura interna.
+13. **Abas.** "Tudo", "Registros", "Artigos" e "Pessoas". "Copiar e-mail" no painel é o que Enter e o clique na linha da pessoa fazem (opção de lista não pode ter botão dentro).
+14. **Rótulos de estado.** Problema, mudança e tarefa não têm rótulo em `estadoDe` (as filas mostram o código); o filtro de estado de `/buscar` troca o sublinhado por espaço. Pendência para as filas e a busca juntas.
+15. **PEND-569** continua aberta: sem uma segunda transação, a consulta cancelada desfaz a reserva.
+16. **Barra superior.** Ela aparece em todas as larguras (antes, só abaixo de 1024 px); no desktop só tem o campo de busca.
 
 ## Verificação
 
@@ -348,6 +358,24 @@ Falhas intermitentes vistas no e2e:
 
 Não coberto: o desvio 9 e a regressão completa. Das provas antigas, só as que sabotam diretamente um auxiliar usado pelas duas leituras foram conferidas (13 e 77, e a 12). No falso, o artigo invisível é apenas ausente: a igualdade dos dois 404 não prova a RLS (quem prova é o ensaio).
 
+### Fase B (2026-12-22)
+
+**Medição da seção 6.2** (`qa/banco/carga-busca.sql`: 200 mil registros, 1 milhão de notas, 5 mil pessoas, 2 mil artigos; 20 execuções por célula; Postgres 16 local, 4 núcleos, carga de 1,3 a 2,7 no `uptime`, com outro agente rodando ao lado; sem processos paralelos). p95 de relógio, em ms:
+
+| Persona | frequente | raro | só em invisíveis | número | pessoa | só em antigos (extra) |
+| --- | --- | --- | --- | --- | --- | --- |
+| sem alcance | 726 | 54 | 327 | 48 | 118 | 212 |
+| vê tudo | 805 | 230 | 335 | 67 | 89 | **1186** |
+| auditor | 206 | 46 | 69 | 48 | 94 | 610 |
+| solicitante com papel de agente | 901 | 46 | 334 | 49 | 88 | 312 |
+
+O tempo de CPU do processo do banco ficou a menos de 15 ms do de relógio em cada célula. Nos três termos do critério (frequente, raro, só em invisíveis), as quatro personas ficam abaixo de 1 s, e os índices GIN (`idx_tarefas_busca`, `idx_notas_publicas_busca`, `idx_notas_privadas_busca`) aparecem no plano. **Fora do critério**, o caso extra, um termo frequente que só existe nos registros mais antigos, passa de 1 s para quem vê tudo (1186 ms, mínimo 1010 ms): o percurso por `idx_tarefas_atualizado` atravessa os 200 mil registros. O termo frequente (mais de 5.000 casamentos) não usa o GIN de `tarefas` no percurso. Fica como PEND-570, proposta. Uma medição anterior com a máquina em carga 12 a 15 dava até 3,5 s e não vale. Nada foi medido num projeto real.
+
+**A demonstração do nome do grupo e da nota não tem prova própria** (PEND-569): a condição é redundante com a restritiva do registro, que já exige grupo, solicitante e responsável do lote; tirar só ela não muda resposta nenhuma.
+
+Conferido sobre a main 0.27.0: `npm run teste:entrega` (lint, typecheck, 2211 testes em 114 arquivos com os pisos de cobertura, ensaio do banco com 2948 verificações) sem falhas; Provas 13, 77 e 230 a 249 cada uma caindo exatamente no esperado (a 232 em ACO05, ACO05b e ACO06: a ACO31 não cai com ela, porque o pré-filtro já deixa o item irmão de fora); e2e da base (524), do portal da 0025 (794) e do atendimento (726) sem falhas. Não rodaram o e2e completo nem a regressão completa.
+
+
 ## Premissas e pendências propostas
 
 | Proposta | Texto |
@@ -363,11 +391,12 @@ Não coberto: o desvio 9 e a regressão completa. Das provas antigas, só as que
 | PEND-562 | `perfis_select` entrega telefone a qualquer atendente pela Data API, contra o espírito da RN-764. |
 | PEND-563 | Teste de carga da busca (RNF-004), condição de fechamento da fase B; a busca do portal (spec 0025) e `listar_artigos` são `invoker` e não usam o índice GIN sob RLS, pela mesma razão da seção 6.2: medir. |
 | PEND-564 | O termo na URL de `/buscar` fica nos logs de acesso e no histórico (a verificar na hospedagem). |
-| PEND-565 | `renderizarMarkdown` com retrocesso quadrático em `[` e `![`: corrigir ou limitar; vale já para o portal. |
+| PEND-565 | Fechada na fase B: `renderizarMarkdown` sem retrocesso quadrático em `[`, `![` e espaços (`tests/unit/conhecimento-markdown-desempenho.test.ts`). |
 | PEND-566 | `tarefas_select` e as leituras que caem em `pode_ver_tarefa` linha a linha custam milissegundos por registro invisível: medir filas e listas com volume. |
 | PEND-567 | Editar erro conhecido cujo PRB a pessoa não vê. |
 | PEND-568 | `definir_visibilidade_artigo` aceita pela chamada direta qualquer portal ativo, inclusive o que a pessoa não alcança. |
-| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto. |
+| PEND-569 | Busca cancelada por `statement_timeout` desfaz a reserva do limite; o tempo limite do papel `authenticated` está a verificar num projeto. Junto: a condição de demonstração do nome do grupo e da nota (Prova 241) e o item irmão (ACO31, RN-762) não têm prova que os derrube, porque a restritiva do registro e o pré-filtro já os cobrem. |
+| PEND-570 | Proposta: termo frequente que só existe nos registros mais antigos passa de 1 s para quem vê tudo (p95 1186 ms com 200 mil registros), porque o percurso atravessa a tabela. |
 
 ## Rastreabilidade proposta
 

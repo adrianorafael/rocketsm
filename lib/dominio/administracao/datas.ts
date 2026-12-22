@@ -24,6 +24,7 @@ export function partesNoFuso(instante: Date, fuso: string): Partes | null {
   if (Number.isNaN(instante.getTime())) return null;
   try {
     const p: Partial<Record<string, string>> = Object.fromEntries(formatador(fuso).formatToParts(instante).map((x) => [x.type, x.value]));
+    /* v8 ignore next -- defesa: o formatToParts devolve sempre as cinco partes pedidas */
     if (!p.day || !p.month || !p.year || !p.hour || !p.minute) return null;
     return { dia: p.day, mes: p.month, ano: p.year, hora: p.hour, minuto: p.minute };
   } catch {

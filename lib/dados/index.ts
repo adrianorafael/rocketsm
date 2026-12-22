@@ -10,6 +10,7 @@ import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
 import * as mudancas from './mudancas';
@@ -33,6 +34,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
+  & busca.ClienteBusca
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
   & portal.ClientePortal & aprovacoes.ClienteAprovacoes & atendimento.ClienteAtendimento;
 
@@ -135,6 +137,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         lgpd.alterarPolitica(cliente, categoria, prazo, motivo, idCorrelacao),
       registrarBaseLegal: (codigo: string, baseLegal: string, motivo: string, idCorrelacao: string) =>
         lgpd.registrarBaseLegal(cliente, codigo, baseLegal, motivo, idCorrelacao),
+    },
+    // Spec 0029, fase B: a busca global, só a RPC, como a pessoa da sessão.
+    busca: {
+      buscar: (p: busca.ParametrosDaBusca) => busca.buscar(cliente, p),
     },
     // Spec 0010: base de conhecimento, só RPCs, como a pessoa da sessão (ou anônimo no portal público).
     conhecimento: {
@@ -388,7 +394,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       desfazerVinculo: (vinculoId: number, idCorrelacao: string) => atendimento.desfazerVinculo(cliente, vinculoId, idCorrelacao),
       lerReaberturas: (tarefaId: number) => atendimento.lerReaberturas(cliente, tarefaId),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
-      lerReferenciasDoIncidente: () => atendimento.lerReferenciasDoIncidente(cliente),
+      lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
+      // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.
+      lerRitm: (numero: string) => atendimento.lerRitm(cliente, numero),
+      lerPreviaDoCancelamento: (numero: string) => atendimento.lerPreviaDoCancelamento(cliente, numero),
+      cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
       lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
       lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
     },

@@ -482,13 +482,19 @@ export type ReferenciasDoIncidente = {
 
 const CODIGOS_SO_DO_SISTEMA = new Set(['duplicado', 'resolvido_pela_origem']);
 
-/** As listas dos diálogos e da edição do incidente, só as ativas e na ordem de exibição. */
-export async function lerReferenciasDoIncidente(cliente: ClienteAtendimento): Promise<ReferenciasDoIncidente> {
+/**
+ * As listas dos diálogos e da edição do incidente, só as ativas e na ordem de
+ * exibição. `tipo` escolhe os motivos de cancelamento (o RITM da spec 0028
+ * usa os de `item_requisicao`).
+ */
+export async function lerReferenciasDoIncidente(
+  cliente: ClienteAtendimento, tipo: 'incidente' | 'item_requisicao' = 'incidente',
+): Promise<ReferenciasDoIncidente> {
   const [esperas, codigos, cancelamentos, categorias, servicos, grupos] = await Promise.all([
     ler(MotivosDeEspera, () => consulta(cliente, 'motivos_espera', 'codigo, rotulo, pausa_sla').eq('ativo', true).order('rotulo', { ascending: true }).limit(TETO_DAS_LISTAS)),
     ler(Codigos, () => consulta(cliente, 'codigos_resolucao', 'codigo, rotulo, de_sistema').eq('ativo', true).eq('tipo', 'incidente')
       .order('ordem', { ascending: true }).limit(TETO_DAS_LISTAS)),
-    ler(MotivosDeCancelamento, () => consulta(cliente, 'motivos_cancelamento', 'id, rotulo, uso, exige_texto').eq('ativo', true).eq('tipo', 'incidente')
+    ler(MotivosDeCancelamento, () => consulta(cliente, 'motivos_cancelamento', 'id, rotulo, uso, exige_texto').eq('ativo', true).eq('tipo', tipo)
       .in('uso', ['agente', 'ambos']).order('ordem', { ascending: true }).limit(TETO_DAS_LISTAS)),
     ler(z.array(Opcao), () => consulta(cliente, 'categorias_registro', 'id, nome').eq('ativo', true).eq('tipo', 'incidente').eq('sensivel', false)
       .order('nome', { ascending: true }).limit(TETO_DAS_LISTAS)),
@@ -606,6 +612,52 @@ export async function lerTarefaDeIncidente(cliente: ClienteAtendimento, numero: 
   return r.valor;
 }
 
+// ---------------------------------------------------------------------
+// RITM no console e cancelamento do pedido (spec 0028, entrega B)
+// ---------------------------------------------------------------------
+
+const RespostaDoFormulario = z.strictObject({ rotulo: z.string(), tipo: z.string(), valor: z.string().nullable() });
+
+const TarefaDoRitm = z.discriminatedUnion('completa', [
+  z.strictObject({
+    completa: z.literal(true), numero: z.string(), titulo: z.string(), estado: z.string(), etapa: z.number().int(),
+    grupo_nome: z.string().nullable(), aguarda: z.string().nullable(), responsavel_nome: z.string().nullable(), prazo_em: Instante.nullable(),
+  }),
+  z.strictObject({
+    completa: z.literal(false), numero: z.string(), titulo: z.string(), estado: z.string(), etapa: z.number().int(),
+    grupo_nome: z.string().nullable(), aguarda: z.string().nullable(),
+  }),
+]);
+export type TarefaDoRitm = z.infer<typeof TarefaDoRitm>;
+
+export const Ritm = z.strictObject({
+  id: z.number().int().positive(),
+  numero: z.string(),
+  versao: z.number().int(),
+  item: z.strictObject({ nome: z.string(), quantidade: z.number().int() }).nullable(),
+  solicitante: z.string().nullable(),
+  beneficiario: z.string().nullable(),
+  requisicao: z.strictObject({ numero: z.string(), criado_em: Instante }).nullable(),
+  respostas: z.array(RespostaDoFormulario),
+  itens_irmaos: z.array(z.strictObject({ numero: z.string(), titulo: z.string(), estado: z.string() })),
+  tarefas: z.array(TarefaDoRitm),
+  aprovacoes: z.array(z.strictObject({
+    numero: z.string(), nivel: z.number().int(), estado: z.string(), aprovador: z.string().nullable(),
+    delegado_de: z.string().nullable(), decidido_em: Instante.nullable(), canal: z.string().nullable(),
+  })),
+  pode: z.strictObject({
+    atender: z.boolean(), assumir: z.boolean(), concluir: z.boolean(), cancelar: z.boolean(), nota: z.boolean(),
+  }),
+});
+export type Ritm = z.infer<typeof Ritm>;
+
+/** A parte do RITM (`public.ler_ritm_do_atendimento`); null quando a pessoa não o atende (404). */
+export async function lerRitm(cliente: ClienteAtendimento, numero: string): Promise<Ritm | null> {
+  const r = await chamar(cliente, 'ler_ritm_do_atendimento', { p_numero: numero }, Ritm.nullable());
+  if (!r.ok) throw new FalhaDeDependencia('banco', r.erro);
+  return r.valor;
+}
+
 const NotaGravada = z.strictObject({ id: z.number().int(), tarefa_id: z.number().int(), privada: z.boolean() });
 
 /** Nota de quem atende, com formatação (`public.adicionar_nota_formatada`). */
@@ -633,4 +685,39 @@ export function editarNota(cliente: ClienteAtendimento, notaId: number, privada:
 export function excluirNota(cliente: ClienteAtendimento, notaId: number, privada: boolean, idCorrelacao: string): Promise<Resultado<unknown>> {
   return chamar(cliente, 'excluir_nota', { p_nota_id: notaId, p_privada: privada, p_id_correlacao: idCorrelacao },
     z.strictObject({ id: z.number().int(), excluida_em: Instante }), DA_NOTA);
+}
+
+export const PreviaDoCancelamento = z.strictObject({
+  requisicao: z.string().nullable(),
+  itens: z.array(z.strictObject({ numero: z.string(), estado: z.string(), versao: z.number().int(), beneficiario: z.string().nullable() })),
+});
+export type PreviaDoCancelamento = z.infer<typeof PreviaDoCancelamento>;
+
+/** Os itens que o cancelamento pegaria (`public.previa_do_cancelamento_pelo_agente`); null quando a pessoa não atende o RITM. */
+export function lerPreviaDoCancelamento(cliente: ClienteAtendimento, numero: string): Promise<Resultado<PreviaDoCancelamento | null>> {
+  return chamar(cliente, 'previa_do_cancelamento_pelo_agente', { p_numero: numero }, PreviaDoCancelamento.nullable());
+}
+
+export const PedidoCancelado = z.strictObject({ requisicao: z.string().nullable(), cancelados: z.array(z.string()) });
+export type PedidoCancelado = z.infer<typeof PedidoCancelado>;
+
+export type CancelamentoDoPedido = {
+  numero: string;
+  itens: readonly { numero: string; versao: number }[];
+  motivoId: number;
+  resposta: string;
+};
+
+/**
+ * Cancela o pedido pelo agente (`public.cancelar_pedido_pelo_agente`, RF-RA26).
+ * `40001` é o conjunto que mudou; `40P01`, o cruzamento com uma decisão de
+ * aprovação (E2), que pede tentar de novo.
+ */
+export function cancelarPedido(cliente: ClienteAtendimento, c: CancelamentoDoPedido, idCorrelacao: string): Promise<Resultado<PedidoCancelado>> {
+  return chamar(cliente, 'cancelar_pedido_pelo_agente', {
+    p_numero: c.numero, p_itens: c.itens, p_motivo_id: c.motivoId, p_resposta: c.resposta, p_id_correlacao: idCorrelacao,
+  }, PedidoCancelado, {
+    '40001': { codigo: 'conflito_de_versao', mensagem: A.pedidoMudou },
+    '40P01': { codigo: 'conflito_de_versao', mensagem: A.pedidoOcupado },
+  });
 }

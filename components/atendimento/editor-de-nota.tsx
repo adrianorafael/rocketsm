@@ -79,7 +79,7 @@ export function EditorDeNota({ solicitante, emCopia, somentePrivada = false }: {
           </button>
         ))}
       </div>}
-      {!somentePrivada && !resposta ? <p id={`${id}-motivo`} className="ajuda">{A.respostaEmEncerrado}</p> : null}
+      {!somentePrivada && !resposta ? <p id={`${id}-motivo`} className="ajuda">{dados.termo === 'item' ? A.respostaEmItemEncerrado : A.respostaEmEncerrado}</p> : null}
       <div role={somentePrivada ? undefined : 'tabpanel'} id={`${id}-painel`} aria-labelledby={somentePrivada ? undefined : `${id}-aba-${destino}`} className="flex flex-col gap-3">
         <p className="t-rotulo-p flex items-center gap-2">
           <Icone nome={destino === 'privada' ? 'lock' : 'users'} tamanho={16} />

@@ -15,6 +15,10 @@ export const MENSAGENS_DAS_ENTRADAS = {
   motivoDaReabertura: 'Escreva o motivo da reabertura com pelo menos 10 caracteres.',
   pergunta: `A pergunta passa de ${L.notaMaxima} caracteres.`,
   cursor: 'Atualize a página e tente de novo.',
+  motivoDoNaoConcluido: 'Escreva por que o item não foi concluído, com pelo menos 10 caracteres.',
+  itens: 'Atualize a lista de itens e tente de novo.',
+  motivoDoCancelamento: 'Escolha o motivo do cancelamento.',
+  respostaAoSolicitante: 'Escreva a resposta ao solicitante, de 10 a 2.000 caracteres.',
   tipoDeVinculo: 'Escolha o tipo do vínculo.',
 } as const;
 const M = MENSAGENS_DAS_ENTRADAS;
@@ -28,15 +32,26 @@ const NumeroDigitado = z.string({ error: M.numero }).trim().toUpperCase().pipe(N
 
 export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
 
+/**
+ * Um campo que o formulário pode não mandar: ausente quer dizer "não mudei"
+ * (fica o valor gravado); vazio quer dizer "apagar".
+ */
+const soSeMudou = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (v === '' ? null : v), esquema.nullable()).optional();
+
+/**
+ * Título, descrição, categoria, serviço e sistema afetado (RF-Q24). Só vêm
+ * os campos que a pessoa mudou (R0231-01).
+ */
 export const EsquemaClassificar = z.object({
   tarefaId: Id(E.id),
   numero: Numero,
   versao: Versao,
-  titulo: Titulo,
-  descricao: opcional(Texto(L.descricaoMaxima, E.descricao)),
-  categoriaId: opcional(Id(E.obrigatorio)),
-  servicoId: opcional(Id(E.obrigatorio)),
-  sistemasAfetados: opcional(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
+  titulo: Titulo.optional(),
+  descricao: soSeMudou(Texto(L.descricaoMaxima, E.descricao)),
+  categoriaId: soSeMudou(Id(E.obrigatorio)),
+  servicoId: soSeMudou(Id(E.obrigatorio)),
+  sistemasAfetados: soSeMudou(Texto(L.sistemasAfetadosMaximo, E.sistemas)),
 });
 export type EntradaClassificar = z.infer<typeof EsquemaClassificar>;
 
@@ -130,3 +145,28 @@ export const EsquemaEditarNota = z.object({
 });
 
 export const EsquemaExcluirNota = z.object({ tarefaId: Id(E.id), notaId: Id(E.id), privada: Sim });
+
+/** Limites da resposta ao solicitante no cancelamento do pedido (spec 0028, RF-RA24). */
+export const RESPOSTA_DO_CANCELAMENTO = { minimo: 10, maximo: 2000 } as const;
+
+const ItensDoPedido = z.preprocess(json, z.array(z.object({
+  numero: z.string().regex(/^RITM[0-9]{7,19}$/),
+  versao: z.number().int().positive(),
+})).min(1, M.itens).max(100, M.itens));
+
+export const EsquemaCancelarPedido = z.object({
+  numero: Numero,
+  itens: ItensDoPedido,
+  motivoId: Id(M.motivoDoCancelamento),
+  resposta: z.string({ error: M.respostaAoSolicitante }).trim()
+    .min(RESPOSTA_DO_CANCELAMENTO.minimo, M.respostaAoSolicitante).max(RESPOSTA_DO_CANCELAMENTO.maximo, M.respostaAoSolicitante),
+});
+export type EntradaCancelarPedido = z.infer<typeof EsquemaCancelarPedido>;
+
+export const EsquemaNaoConcluir = z.object({
+  tarefaId: Id(E.id),
+  numero: Numero,
+  versao: Versao,
+  motivo: Texto(L.notaMaxima, E.nota).min(MINIMO_DO_MOTIVO, M.motivoDoNaoConcluido),
+});
+export type EntradaNaoConcluir = z.infer<typeof EsquemaNaoConcluir>;

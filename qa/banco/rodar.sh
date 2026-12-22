@@ -19,7 +19,9 @@
 set -euo pipefail
 # C17 (spec 0024): as security definer que gravam em tarefas, incidentes ou
 # vínculos. Função nova que grave entra aqui no mesmo commit, com o motivo.
-LISTA_C17="public.submeter_carrinho,privado.registrar_violacao_sla,privado.escalonar_marco,privado.avancar_item_requisicao,public.cancelar_meu_item,privado.efeitos_avanco_mudanca,privado.aplicar_decisao_aprovacao_mudanca,public.relatar_problema,privado.efeitos_do_duplicado,privado.sincronizar_sensivel_filhas,privado.recalcular_estado_requisicao,public.assumir_pelo_chat,privado.cancelar_filhas_abertas,public.responder_solucao_incidente,public.cancelar_meu_incidente,privado.criar_tarefas_item,privado.aplicar_decisao_aprovacao,privado.encerrar_abaixo_do_item,public.cancelar_minha_requisicao,public.informar_nao_atendido,privado.anonimizar_registro,public.reverter_mudanca,privado.carimbar_resolucao,public.desfazer_vinculo,privado.fechar_incidentes_confirmados"
+# public.cancelar_pedido_pelo_agente (spec 0028): cancela itens de requisição
+# que a pessoa atende (nunca incidente, nem vínculo).
+LISTA_C17="public.submeter_carrinho,privado.registrar_violacao_sla,privado.escalonar_marco,privado.avancar_item_requisicao,public.cancelar_meu_item,privado.efeitos_avanco_mudanca,privado.aplicar_decisao_aprovacao_mudanca,public.relatar_problema,privado.efeitos_do_duplicado,privado.sincronizar_sensivel_filhas,privado.recalcular_estado_requisicao,public.assumir_pelo_chat,privado.cancelar_filhas_abertas,public.responder_solucao_incidente,public.cancelar_meu_incidente,privado.criar_tarefas_item,privado.aplicar_decisao_aprovacao,privado.encerrar_abaixo_do_item,public.cancelar_minha_requisicao,public.informar_nao_atendido,privado.anonimizar_registro,public.reverter_mudanca,privado.carimbar_resolucao,public.desfazer_vinculo,privado.fechar_incidentes_confirmados,public.cancelar_pedido_pelo_agente"
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
@@ -352,10 +354,11 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/requisicoes-atendimento.sql" >"$TMP/requisicoes-atendimento.log" 2>&1 \
       || { echo "erro de SQL em requisicoes-atendimento.sql:" >&2; tail -20 "$TMP/requisicoes-atendimento.log" >&2; exit 1; }
   fi
-  # Spec 0029, fase A: as leituras da base de conhecimento (ACO, prefixo
+  # Spec 0029: as leituras da base e a busca global (ACO, prefixo
   # c3000000). Depois do portal-solicitante.sql e antes da configuração.
   if [ -f "$MIGRACOES/20270101100000_cria_leituras_da_base_de_conhecimento.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v busca_casos="$(cat "$RAIZ/tests/fixtures/busca-casos.json")" \
       -f "$AQUI/conhecimento-atendimento.sql" >"$TMP/conhecimento-atendimento.log" 2>&1 \
       || { echo "erro de SQL em conhecimento-atendimento.sql:" >&2; tail -20 "$TMP/conhecimento-atendimento.log" >&2; exit 1; }
   fi
