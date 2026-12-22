@@ -341,10 +341,11 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/requisicoes-atendimento.sql" >"$TMP/requisicoes-atendimento.log" 2>&1 \
       || { echo "erro de SQL em requisicoes-atendimento.sql:" >&2; tail -20 "$TMP/requisicoes-atendimento.log" >&2; exit 1; }
   fi
-  # Spec 0029, fase A: as leituras da base de conhecimento (ACO, prefixo
+  # Spec 0029: as leituras da base e a busca global (ACO, prefixo
   # c3000000). Depois do portal-solicitante.sql e antes da configuração.
   if [ -f "$MIGRACOES/20270101100000_cria_leituras_da_base_de_conhecimento.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v busca_casos="$(cat "$RAIZ/tests/fixtures/busca-casos.json")" \
       -f "$AQUI/conhecimento-atendimento.sql" >"$TMP/conhecimento-atendimento.log" 2>&1 \
       || { echo "erro de SQL em conhecimento-atendimento.sql:" >&2; tail -20 "$TMP/conhecimento-atendimento.log" >&2; exit 1; }
   fi

@@ -1,0 +1,24 @@
+{
+  "numeros": [
+    { "termo": "inc4512", "numero": "INC0004512" },
+    { "termo": "INC0004512", "numero": "INC0004512" },
+    { "termo": " Inc4512 ", "numero": "INC0004512" },
+    { "termo": "ritm1", "numero": "RITM0000001" },
+    { "termo": "req12", "numero": "REQ0000012" },
+    { "termo": "sctask7", "numero": "SCTASK0000007" },
+    { "termo": "ctask7", "numero": "CTASK0000007" },
+    { "termo": "itask7", "numero": "ITASK0000007" },
+    { "termo": "ptask7", "numero": "PTASK0000007" },
+    { "termo": "prb3", "numero": "PRB0000003" },
+    { "termo": "chg3", "numero": "CHG0000003" },
+    { "termo": "KB150", "numero": "KB0000150" },
+    { "termo": "inc000000000001", "numero": "INC000000000001" },
+    { "termo": "inc12345678901234567890", "numero": null },
+    { "termo": "inc", "numero": null },
+    { "termo": "inc 45", "numero": null },
+    { "termo": "inc45x", "numero": null },
+    { "termo": "apr45", "numero": null },
+    { "termo": "xinc45", "numero": null },
+    { "termo": "4512", "numero": null }
+  ]
+}
