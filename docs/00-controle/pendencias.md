@@ -425,6 +425,11 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-600 | Atalho N (Registrar incidente) só nas páginas da fila, não na moldura do console | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
 | PEND-601 | "Assumir" do detalhe do incidente sem o limite de escrita e sem a confirmação de tomada da TELA-115 | Spec 0024, leva B1, integração da 0.32.0 | Fechada em 2026-12-23 pela 0.32.1 (migrações 20270106100000 a 100200, ensaio C32, Provas 370 a 378) | Squad |
 | PEND-602 | Falha ao ler a mudança recente esconde a faixa sem aviso no registro do incidente | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
+| PEND-604 | A primeira nota pública não cumpre o SLA de resposta (RN-312) | G1 da spec 0033 | Média | Nada |
+| PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | G1 da spec 0033 | Alta | Go-live |
+| PEND-606 | Mudar a política de MFA por papel não avisa os administradores nem é conferido depois do go-live | G1 da spec 0033 | Média | Nada |
+| PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Go-live |
+| PEND-608 | Unicidade da definição de SLA por chave não garantida no banco | G1 da spec 0033 | Média | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
