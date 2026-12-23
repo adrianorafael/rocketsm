@@ -20,7 +20,7 @@ begin
               where pai.id = new.pai_id and privado.estado_terminal(pai.tipo, pai.estado)) then
     raise exception 'o registro não aceita tarefa nova' using errcode = '23514';
   end if;
-  return null;
+  return new;
 end;
 $$;
 revoke execute on function privado.recusar_filha_sob_pai_encerrado() from public, anon, authenticated;
