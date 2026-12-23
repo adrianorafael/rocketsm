@@ -36,7 +36,7 @@ Conferido e correto:
 | G0032-05 | média | RF-CA07, RF-CA16, RF-CA22 | **Lista vazia significa "todos".** Tirar o último grupo de `acessos_item_catalogo` ou de `publico_portal` abre o item ou o portal a toda pessoa logada; apagar os níveis desliga a aprovação. Nada pede confirmação nem distingue "todos" de "esqueci de marcar". | Comentários das tabelas; `alcanca_portal`; `pode_ver_item` | A entrada leva o modo explícito (`todos` ou `grupos`); `grupos` com lista vazia é `22023`. Passar de `grupos` para `todos`, e remover todos os níveis de um item publicado, pedem confirmação conferida na RPC. |
 | G0032-06 | média | RF-CA02, seção 7.1 | **Concorrência só está descrita para o item.** Mudança só em filhos (público do portal, etapas, acessos, níveis) não mexe no `atualizado_em` do pai sem `update` explícito. Comparar texto com `timestamptz::text` depende do fuso da conexão. `portais` público com `publico_portal` tem escrita cruzada: duas transações passam nos dois gatilhos e deixam portal público restrito. | `recusar_portal_publico_restrito`; armadilha da 0.32 | Toda RPC de escrita: trava a linha do pai (`for no key update`) antes de qualquer leitura ou escrita, compara `timestamptz` com `is distinct from` (nulo em registro existente é `40001`), e atualiza o `atualizado_em` do pai mesmo quando só filhos mudam. Público do portal só muda sob a trava do portal. Ids de filho no `jsonb` (etapa) precisam pertencer ao pai, senão `22023`. `23505` distingue slug de portal padrão pelo nome da restrição. |
 | G0032-07 | média | RF-CA03, provas 431 e 432, ADC11 | **A recusa do perfil isolado é linha morta, e as provas dela passam no vazio.** `papeis_atuais` já retira `administrador` do perfil isolado, e `entrar_na_administracao` usa `tem_papel`: tirar a linha nova não muda nada, e as Provas 431 e 432 não derrubam verificação nenhuma. | `papeis_atuais` em 20261205120500 | Não escrever a segunda linha; a ADC11 continua provando a recusa (pela guarda única), e os números 431 e 432 vão para o que falta (seção 3). |
-| G0032-08 | média | RF-CA26, Entrega B | **A cor como especificada quebra.** (a) Na navegação no cliente, o `<style nonce>` chega com o nonce da requisição nova, e a CSP do documento é a da primeira: o estilo é recusado. (b) Estilo sem camada vence `[data-tema="escuro"]` e o bloco `prefers-color-scheme: dark`: a cor do administrador vaza para o escuro. (c) Só a cor base tem o contraste conferido, e `-hover` e `-ativo` derivados podem ficar abaixo de 4,5. | `lib/seguranca/csp.ts`; `app/globals.css` | Preferir uma folha de estilo própria (Route Handler `text/css`, carregada por `link`, sem nonce, só com o hexadecimal revalidado e o portal que a pessoa alcança). Se ficar o `<style>`, provar no e2e com navegação no cliente entre dois portais. Seletor restrito ao claro nas duas formas (`data-tema="claro"` e sem atributo dentro de `not (prefers-color-scheme: dark)`). Contraste 4,5 nas três cores. |
+| G0032-08 | média | RF-CA26, Entrega B | **A cor como especificada pode quebrar.** (a) Provável, a verificar: na navegação no cliente, o `<style nonce>` chega com o nonce da requisição nova, e a CSP do documento é a da primeira, que o recusaria. (b) O seletor não está especificado: o escuro tem duas formas em `globals.css`, e um seletor solto pode levar a cor do administrador a ele. (c) Só a cor base tem o contraste conferido, e `-hover` e `-ativo` derivados podem ficar abaixo de 4,5. | `lib/seguranca/csp.ts`; `app/globals.css` | Preferir uma folha de estilo própria (Route Handler `text/css`, carregada por `link`, sem nonce, só com o hexadecimal revalidado e o portal que a pessoa alcança). Se ficar o `<style>`, provar no e2e que ele sobrevive à troca de portal no cliente e ao `router.refresh()`. Seletor restrito ao claro nas duas formas (`data-tema="claro"` e sem atributo dentro de `not (prefers-color-scheme: dark)`). Contraste 4,5 nas três cores. |
 | G0032-09 | média | Seções 7.1 e 8, DA-4 | **Trilha que não destaca.** Tornar público, desmarcar sensível, trocar o grupo restrito e trocar aprovadores saem como `update` comum (ou como apaga e insere de regras), quando `definir_grupos_sensiveis_item` já grava a ação `acesso_sensivel_alterado`. Desmarcar sensível deixa a lista de `grupos_acesso_sensivel`, que a submissão continua copiando. Apagar e reinserir regras também zera `regra_aprovacao_id` de todas as APR antigas, com uma linha de trilha cada. | `submeter_carrinho`; FKs de `aprovacoes` | Ações nomeadas com antes e depois (só ids e marcas): `item_tornado_publico`, `portal_tornado_publico`, `acesso_sensivel_alterado` (também para marca e grupo restrito) e `aprovacao_do_item_alterada`. Desmarcar sensível apaga a lista. Nível e regra sem mudança não são apagados. |
 | G0032-10 | média | Seção 9 | **Provas insuficientes para o que a spec promete.** Sem prova: confirmação no servidor, exposição de item restrito, lote cruzado, invariantes ao salvar publicado, lista vazia, versão de portal, modelo e categoria, id de etapa de outro modelo, chaves fechadas de portal e de marca (`instalacao` tem `mfa_obrigatorio_papeis`, `demo_dedicada` e os logins). | Seção 9 | Tabela da seção 3. Controle positivo em toda verificação negativa. |
 | G0032-11 | baixa | RF-CA22, seção 6 | Portal com slug `novo` fica sem tela de edição (`/administracao/portais/novo`). Reaproveitar o slug antigo de outro portal apaga o redirecionamento dele. | `guardar_slug_antigo` | Reservar `novo` no banco e na porta; avisar ou recusar slug antigo de outro portal. |
@@ -69,15 +69,15 @@ Tabela de provas proposta (mesma faixa; "linha" é a linha de forma fixa tirada 
 | 427 | a regra "variável anterior" e a exigência de `valor` | ADC01 |
 | 428 | as faixas e os tipos de `validacao` | ADC01 |
 | 429 | versão e grupo padrão para publicar | ADC05 |
-| 430 | `maioria`, grupo ou pessoa inativos, etapa de outro modelo | ADC07, ADC08 |
+| 430 | `maioria`, grupo ou pessoa inativos, etapa de outro modelo, a confirmação de remover todos os níveis | ADC07, ADC08 |
 | 431 | o lote igual nas referências (item e portal) | ADC11a e ADC11b, nos dois sentidos |
 | 432 | a revalidação ao salvar item publicado | ADC05 |
-| 433 | o portal padrão e o modo `grupos` sem grupo | ADC10 e ADC04 |
-| 434 | a lista fechada de chaves de item, portal e marca | ADC04, ADC10, ADC14 |
+| 433 | o portal padrão, o modo `grupos` sem grupo e a confirmação de `grupos` para `todos` (item e portal) | ADC10 e ADC04 |
+| 434 | a lista fechada de chaves de item e portal | ADC04, ADC10 |
 | 435 | o `revoke` de `anon` e `service_role` | ADC02z |
 | 436 | o portal derivado da categoria | ADC04 |
-| 437 | a trilha sem gatilho e as ações destacadas | ADC12 |
-| 438 | o contraste no banco (Entrega B) | ADC14 |
+| 437 | a trilha sem gatilho, as ações destacadas e a limpeza da lista sensível ao desmarcar | ADC12, ADC04 |
+| 438 | o contraste no banco e a lista fechada de chaves da marca (Entrega B) | ADC14 |
 | 439 | a guarda de identidade e marca (Entrega B) | ADC02 das três |
 
 As verificações ADC11 da recusa do perfil isolado continuam, sem prova própria.
@@ -94,7 +94,7 @@ Postgres 16 local, depois do ensaio; E1 em transação desfeita.
 
 **E4. Marcador sombreado.** `preencher_modelo('para {{beneficiario}}', ...)` com a resposta `beneficiario` saiu com o texto da resposta, não com o nome.
 
-Os demais achados são por leitura do código.
+Os demais achados são por leitura do código, inclusive as consequências do G0032-02.
 
 ## 5. Condições para a implementação
 
