@@ -1,0 +1,221 @@
+# Spec 0034: administração, go-live, notificações, auditoria e LGPD
+
+- **Situação:** proposta, aprovação pendente (seção 13). Base conferida: 0.32.1; specs 0031 e 0033 lidas no commit 9d04b80.
+- **Telas:** TELA-201 Checklist de go-live, TELA-224 Notificações: regras, TELA-225 Notificações: modelo de mensagem, TELA-244 Entregas de notificação, TELA-235 Trilha de auditoria, TELA-236 Privacidade e retenção.
+- **Requisitos de origem:** RF-353, RF-340, RF-255, RF-257, RF-258, RF-343, RF-352; RN-532, RN-543, RN-544, RN-612, RN-626, RN-627.
+- **Prefixos:** RF-AD, CT-AD, ensaio ADG, fixtures `c3100000`, provas 460 a 479, migrações a partir de `20270113100000`.
+
+## 1. Objetivo
+
+Dar ao administrador o caminho até "Declarar em produção" e as telas de operação da instalação nesta semana, e ao auditor a leitura da trilha e da privacidade. O servidor existe em grande parte: a entrega é tela, mais cinco RPCs.
+
+## 2. O que já existe (conferido nas migrações e no código)
+
+| Peça | Situação |
+|---|---|
+| Checklist | `ler_checklist_go_live`, `confirmar_item_go_live`, `concluir_go_live` (só administrador); 7 itens automáticos e 6 manuais (`lib/dominio/configuracao/tipos.ts`); ações em `app/_acoes/configuracao.ts` |
+| Regras | `ler_regras_notificacao`, `salvar_regra_notificacao` (trava por `atualizado_em`), `ler_alcance_regra_notificacao`, `definir_alcance_regra_notificacao`; ações prontas |
+| Modelos | `ler_modelos_mensagem`, `salvar_modelo_mensagem`, `restaurar_modelo_mensagem`, `enviar_teste_modelo` (com teto por hora), pré-visualização; ações prontas |
+| Entregas | `ler_registro_de_entregas(canal, estado, limite até 200)`, só administrador, sem período nem cursor; `reenviar_envio` (só `falhou` e `dead_letter`); `ler_canais_com_problema` |
+| Histórico de tentativa | Não existe: `fila_envios` guarda só `tentativas`, `ultimo_erro`, `proxima_tentativa_em`, `criado_em`, `enviado_em` |
+| Trilha | `public.auditoria` imutável; política `auditoria_select` (auditor lê tudo; administrador, só o não sensível); `privado.mascarar_carga_auditoria`. **Não há RPC de leitura da trilha** e `authenticated` tem `select` direto na tabela (ver D-2) |
+| Acesso a dado pessoal | `acessos_dado_pessoal` (recursos `auditoria`, `registro_sensivel`, `exportacao`) |
+| LGPD | `fila_pedidos_titular` (administrador e auditor), `atender_pedido_titular`, `anonimizar_titular` (confirmação pelo e-mail; reautenticação quando o titular é administrador ou auditor), `alterar_politica_retencao`, `registrar_base_legal`; ações em `app/_acoes/privacidade.ts`; `politicas_retencao` legível por administrador e auditor, `finalidades_tratamento` por todos |
+| Área | Só `app/administracao/usuarios`. Layout e proxy aceitam apenas `administrador` |
+
+**O que impede o go-live hoje.** Três itens automáticos leem colunas de `instalacao` que nenhuma função grava: `nome_da_empresa` (`nome_empresa`), `politica_de_privacidade` (`dpo_nome`, `dpo_email`, mais as bases legais confirmadas) e `mfa_administradores` (`mfa_obrigatorio_papeis`). A primeira e a segunda são resolvidas aqui (RF-AD08); a terceira, pela spec 0033.
+
+## 3. Dependências e coordenação
+
+| Item | Dono | Efeito nesta spec |
+|---|---|---|
+| Nome da empresa e encarregado de dados | **0034** (esta) | RPCs de identificação. A 0033 (D-3) previa um cartão na TELA-237 só se nenhuma outra spec cobrisse: esta cobre, e a 0033 não o faz |
+| `mfa_obrigatorio_papeis` (TELA-234, PEND-282) | 0033 | Não gravamos a coluna. O item do checklist leva a `/administracao/autenticacao`. Sem a TELA-234 integrada o go-live não conclui |
+| Parâmetros e fuso (TELA-237), SLA | 0033 | Nenhum |
+| Moldura com várias seções, `SecaoEstreita`, TELA-200 | 0031 | Acrescentamos "Operação" (Checklist de go-live, Notificações) e "Controle" (Auditoria, Privacidade e retenção). Quem integrar por último junta as listas |
+| Exportação dos próprios dados (`/meu-perfil/meus-dados`) | 0030 | Atende o pedido de acesso do titular sem RPC nova aqui |
+
+## 4. Fora de escopo
+
+- Criar regra nova, editar alcance (condições, pessoas, grupos, dono do serviço) e canais Slack e Teams de grupo na tela. As RPCs de alcance ficam como estão.
+- Variáveis do RF-257 que o servidor não tem (`nota.texto_publico`, `solicitante.nome`, `sla.previsto`).
+- Exportar os dados de outra pessoa pelo administrador (não há RPC; D-6), prévia da próxima limpeza, registro de acesso por titular, tarja assistida.
+- Horário de cada tentativa na TELA-244 e visão do auditor nela (D-3).
+- Alterar `privado.avaliar_go_live`, `fatos_go_live` ou qualquer função que uma prova sabote.
+- Item de go-live "há SLA ativo" (pendência da 0033).
+
+## 5. Requisitos
+
+### Comuns e acesso do auditor
+
+- **RF-AD01** Página só do administrador começa por `sessaoDaAdministracao()`, antes de `params` e `searchParams`. Sem `loading.tsx`, sem atributo `style`, 404 para quem não pode.
+- **RF-AD02** `lib/seguranca/administracao.ts` ganha `papeisDoCaminho(caminho)`: `administrador` e `auditor` somente nos caminhos **exatos** `/administracao/auditoria` e `/administracao/privacidade-e-retencao`; no resto, só `administrador`. `esconderAdministracao` recebe o caminho e usa a regra.
+- **RF-AD03** O layout passa a usar `sessaoDaConsultaAdministrativa()` (administrador ou auditor); as duas páginas do auditor usam a mesma. A moldura recebe os papéis: o auditor vê só "Controle", e o link da marca dele vai para a auditoria. Toda outra página continua exigindo administrador por si (o teste de fonte confere uma a uma).
+- **RF-AD04** Gravação por Server Action, `onSubmit` com `preventDefault`, trava por `atualizado_em` onde a RPC tem, `MensagemDaAcao`.
+- **RF-AD05** O auditor não vê botão de gravar e a ação o recusa (`exigirAdministracao` sem o papel). Exceção escrita: as linhas de trilha e de acesso que as próprias leituras e a exportação dele geram.
+
+### TELA-201 Checklist de go-live
+
+- **RF-AD06** Lista na ordem fixa dos 13 itens, com situação (ícone e texto), tipo (automático ou manual), uma linha de "como resolver" e link só para tela que existe. Topo com "N de 13 concluídos".
+
+| Item | Como resolver na tela |
+|---|---|
+| `nome_da_empresa`, `politica_de_privacidade` | Diálogo "Identificação" (RF-AD08) e link para as bases legais (TELA-236) |
+| `segundo_administrador` | Link para Convidar usuário |
+| `mfa_administradores` | Link para Autenticação (0033), com o aviso: o fator TOTP precisa ter 24 horas; cadastrar na véspera |
+| `primeiro_administrador`, `demonstracao_bloqueada`, `chaves_com_validade` | Texto que aponta o passo do `docs/provisionamento.md` |
+| Seis manuais | Caixa de seleção com observação (até 300), mostrando quem confirmou e quando |
+
+- **RF-AD07** "Declarar em produção" fica desabilitado com o motivo ao lado enquanto houver pendência; habilitado, pede confirmação. Depois de concluído, mostra a data.
+- **RF-AD08** Diálogo "Identificação": nome da empresa (1 a 120, diferente de "Empresa não configurada"), nome do encarregado (até 120) e e-mail (até 254); os dois do encarregado vêm juntos ou nenhum. O mesmo componente serve a aba Encarregado da TELA-236.
+
+### TELA-224 Notificações: regras
+
+- **RF-AD09** Uma linha por regra, agrupada por evento (cartão abaixo de 768 px): nome, destinatários, caixas por canal, alternador "Ativa" e, se desativada, "Desativada por X em data". Faixa fixa: nota privada não vai a canal de grupo nem ao solicitante.
+- **RF-AD10** Salvar por linha, reenviando sem mudança os campos que a tela não edita. Conflito (`40001`): "Atualize a página". O alcance existente não é tocado.
+
+### TELA-225 Notificações: modelo de mensagem
+
+- **RF-AD11** Escolha do modelo, assunto, corpo, "Ativo", lista das variáveis daquele modelo e pré-visualização ao lado. Variável desconhecida impede salvar e é apontada no campo.
+- **RF-AD12** "Enviar teste para mim" mostra o endereço antes; "Restaurar o modelo de fábrica" pede confirmação.
+
+### TELA-244 Entregas de notificação
+
+- **RF-AD13** Somente administrador. Tabela do mais recente para o mais antigo (200 linhas, com aviso "mostrando as 200 mais recentes"), filtros por canal e resultado, faixa dos canais com problema. Nunca mostra assunto, corpo nem endereço.
+- **RF-AD14** Função pura `resultadoDaEntrega(estado, tentativas)`: `enviado` = Enviado; `falhou`, e `pendente` ou `enviando` com tentativas = Nova tentativa; `dead_letter` = Falhou; `descartado` = Descartado; `suprimida` e `bloqueada_nota_privada` = Suprimida (com o motivo); `pendente` ou `enviando` sem tentativa = Na fila; `retida` = Retida pelo limite; `resumida` = Enviada em resumo. O filtro manda um estado do banco por opção.
+- **RF-AD15** Detalhe (diálogo): tentativas, último erro (até 200), próxima tentativa e "Tentar agora" para `falhou` e `dead_letter`.
+
+### TELA-235 Trilha de auditoria
+
+- **RF-AD16** Administrador e auditor, só leitura. Filtros: período (obrigatório, padrão 7 dias, máximo 92), pessoa, número do registro, tipo de evento (lista fechada no domínio, traduzida em tabela, operação e ação) e "Incluir demonstração" (desligado, P-029). **Nenhum filtro lê `antes` ou `depois`**: a busca no conteúdo revelaria o valor mascarado.
+- **RF-AD17** Lista sem carga: data e hora, autor, tipo, alvo, canal, IP. Cursor por `(criado_em, id)`, 50 por página, "Anterior" e "Próxima"; total com teto ("mais de 1.000").
+- **RF-AD18** Detalhe de um evento: antes e depois **já mascarados**, lado a lado, com os campos que mudaram. Em 1536 px ao lado da lista; nas outras larguras, abaixo.
+- **RF-AD19** Ler a trilha filtrada por pessoa grava acesso `auditoria`, só na primeira página de cada consulta (cursor nulo); abrir evento de registro sensível grava `registro_sensivel` (RN-627). A `finalidade` (obrigatória na tabela) é texto fixo: "Consulta da trilha filtrada por pessoa", "Leitura de evento de registro sensível na trilha" e "Exportação da trilha de auditoria".
+- **RF-AD20** "Exportar": CSV das colunas da lista, sem carga, com os filtros atuais; até 5.000 linhas (acima disso recusa e pede período menor, sem truncar), 5 por hora por pessoa, **reautenticação** (entra na tabela do RF-D20), linha `ACAO` `auditoria.exportar` e acesso `exportacao`. A reautenticação exige fator TOTP estabelecido há 24 horas (`28R02`), também do auditor. Célula que começa por `=`, `+`, `-`, `@`, tabulação ou quebra de linha sai prefixada por apóstrofo; aspas escapadas.
+
+### TELA-236 Privacidade e retenção
+
+- **RF-AD21** Abas (`?aba=`): **Pedidos**, **Retenção** (prazos por categoria e bases legais) e **Encarregado**. O auditor vê as três em leitura.
+- **RF-AD22** Pedidos: tabela com titular, tipo, situação, prazo e "Atrasado"; o administrador põe em análise, atende ou nega com resposta (10 a 2000 para fechar) e, nos pedidos de eliminação ou anonimização, anonimiza. A exportação do próprio titular é orientada pelo texto (`/meu-perfil/meus-dados`).
+- **RF-AD23** Anonimizar: diálogo de perigo que diz o que some e o que fica (inclusive cópias de segurança), exige motivo (10 a 300) e o **e-mail do titular** digitado (RN-626), com o link para a ficha; o botão de perigo não é o foco inicial. Recusa por registro aberto lista os números.
+- **RF-AD24** Retenção: mudar prazo dentro da faixa e confirmar base legal de cada finalidade, sempre com motivo (10 a 300). A base proposta aparece como sugestão. `atender_pedido_titular`, `anonimizar_titular`, `alterar_politica_retencao` e `registrar_base_legal` exigem sessão aal2 (`privado.exigir_administrador_aal2`), mesmo com a lista de MFA vazia, caso em que o login não pede o código. Sem fator, a tela leva ao cadastro; em aal1 com fator, a `/confirmar-segundo-fator?reconfirmar=1` com a volta (RF-D21 da spec 0021). Até lá, os botões de gravar ficam presos, com o motivo escrito.
+
+## 6. Telas e rotas
+
+| Tela | Rota (chave em `lib/rotas.ts`) | Quem | Leitura | Gravação |
+|---|---|---|---|---|
+| TELA-201 | `/administracao/checklist-de-go-live` (`administracao.go-live`) | Admin | `ler_checklist_go_live`, `ler_identificacao_da_instalacao` | `confirmar_item_go_live`, `concluir_go_live`, `salvar_identificacao_da_instalacao` |
+| TELA-224 | `/administracao/notificacoes/regras` | Admin | `ler_regras_notificacao` | `salvar_regra_notificacao` |
+| TELA-225 | `/administracao/notificacoes/modelos` | Admin | `ler_modelos_mensagem` | salvar, restaurar, teste |
+| TELA-244 | `/administracao/notificacoes/entregas` | Admin | `ler_registro_de_entregas`, `ler_canais_com_problema` | `reenviar_envio` |
+| TELA-235 | `/administracao/auditoria` | Admin e auditor | `ler_trilha_de_auditoria`, `ler_evento_de_auditoria` | exportação |
+| TELA-236 | `/administracao/privacidade-e-retencao` | Admin e auditor | fila, identificação, `politicas_retencao`, `finalidades_tratamento` | RPCs de LGPD, identificação |
+
+## 7. Contratos novos
+
+Todas `security definer`, `set search_path = ''`, `grant` só a `authenticated`, recusa de `anon` e do perfil de demonstração isolado (`privado.perfil_demo_isolado()`). Respostas lidas por esquema Zod estrito. Nada novo nas demais telas.
+
+| RPC | Entrada | Saída | Guarda |
+|---|---|---|---|
+| `ler_identificacao_da_instalacao()` | nada | `{nome_empresa, dpo_nome, dpo_email, atualizado_em}` | ativo, MFA satisfeito, administrador ou auditor |
+| `salvar_identificacao_da_instalacao(p_nome_empresa, p_dpo_nome, p_dpo_email, p_atualizado_em, p_id_correlacao)` | RF-AD08 | idem | `privado.entrar_na_administracao`; `40001`, `22023` |
+| `ler_trilha_de_auditoria(p_filtros, p_cursor, p_limite)` | chaves fechadas `de`, `ate`, `pessoa`, `numero`, `tabela`, `operacao`, `acao`, `demo`; limite até 100 | `{linhas, proximo, total, total_limitado}` | administrador ou auditor, MFA; volátil (grava acesso) |
+| `ler_evento_de_auditoria(p_id, p_criado_em)` | chave do evento | a linha, com `antes` e `depois` mascarados; `null` se não pode | idem |
+| `exportar_trilha_de_auditoria(p_filtros, p_id_correlacao)` | os filtros | `{linhas}` | idem, `privado.exigir_reautenticacao()`, limite (`54000`) |
+
+Regras das três da trilha:
+
+- Predicado igual ao da `auditoria_select`, em linha de forma fixa em cada uma: `and (v_auditor or (not a.sensivel and (a.tarefa_id is null or not privado.tarefa_sensivel(a.tarefa_id))))`.
+- Toda carga passa por `privado.mascarar_carga_auditoria`.
+- `criado_em` vai no cursor e volta ao detalhe como o texto lido, nunca como `Date` (perderia os microssegundos).
+- `pessoa` casa com `ator_id`, ou com o começo de `registro_id` quando a tabela é `perfis` ou `papeis_usuario` (chave `usuario:papel`). `numero` vira `tarefa_id`; número sem acesso devolve lista vazia, igual ao inexistente.
+- Evento sem permissão e evento inexistente dão a mesma resposta.
+
+TypeScript: `lib/dados/auditoria.ts` e identificação em `lib/dados/configuracao.ts`; leitura de políticas e finalidades em `lib/dados/lgpd.ts`; CSV e tipos de evento em `lib/dominio/auditoria/`; ações da auditoria em `app/_acoes/auditoria.ts`.
+
+## 8. Segurança e ameaças
+
+| Ameaça | Controle |
+|---|---|
+| Auditor alcança tela ou ação de gravação | Regra por caminho exato, guarda em cada página, ação e RPC (CT-AD02, ADG02) |
+| Administrador lê evento de registro sensível | Predicado fixo nas três RPCs (ADG04) |
+| Filtro como oráculo do dado mascarado | Filtro só por coluna; chave fora da lista é `22023` (ADG05) |
+| Dado de titular anonimizado na trilha antiga | Máscara na leitura; exportação sem carga (ADG06). Pela Data API, ver D-2 |
+| Exportação em massa | Reautenticação, 5.000 linhas, 92 dias, 5 por hora, trilha (ADG08) |
+| Fórmula no CSV | Escape (CT-AD05) |
+| E-mail do encarregado trocado por sessão roubada | Administrador, MFA quando exigido e trilha. Sem reautenticação: não concede nem toma conta (critério do RF-D20) |
+| Número de registro sensível em Entregas | Comportamento atual da RPC, não mudado aqui (pendência) |
+
+## 9. Casos de teste
+
+**Unitários** (`tests/unit/`): CT-AD01 `papeisDoCaminho` (exatos, subcaminho, barra final); CT-AD02 ações recusam o auditor nas gravações; CT-AD03 telas sem `loading.tsx`, guarda antes dos parâmetros, moldura por papel; CT-AD04 filtros e tipos de evento; CT-AD05 CSV com escape; CT-AD06 `resultadoDaEntrega` para todos os estados; CT-AD07 identificação e tradução dos erros; CT-AD08 esquemas recusam chave a mais.
+
+**Ensaio** (`qa/banco/administracao-golive.sql`, prefixo `ADG`, `c3100000`, antes do `configuracao.sql`; não conclui o go-live; salva e devolve `instalacao`):
+
+- ADG01 identificação: grava, audita, `40001`, `22023`, e os fatos `nome_configurado` e `encarregado` viram verdadeiros.
+- ADG02 recusas das cinco RPCs: `anon`, solicitante, agente, inativo, sem o segundo fator exigido, lote isolado; auditor não salva.
+- ADG03 cursor, período acima de 92 dias, total com teto, demonstração fora por padrão.
+- ADG04 administrador não vê sensível (fotografia e atual), nem por detalhe, número ou exportação; auditor vê, com linha de acesso.
+- ADG05 chave de filtro desconhecida recusada. ADG06 titular e registro anonimizados saem mascarados.
+- ADG07 acesso gravado no filtro por pessoa. ADG08 exportação: `28R02`, `28R01`, acima de 5.000, sexta na hora `54000`, linhas de trilha e acesso.
+
+**Provas** (460 a 479, linha de forma fixa): 460 guarda da leitura da identificação; 461 da gravação; 462 recusa do perfil isolado; 463 guarda da lista; 464 do detalhe; 465, 466 e 467 o predicado sensível da lista, do detalhe e da exportação; 468 e 469 a máscara do detalhe (`antes`, `depois`); 470 o teto de período; 471 a reautenticação; 472 o limite por hora; 473 o teto de linhas; 474 o acesso por pessoa; 475 a demonstração fora. 476 a 479 livres para a revisão.
+
+**e2e** (`tests/e2e/adm-golive.e2e.mjs`, falso em `adm-golive-falso.mjs`, `E2E_SO_ADM_GOLIVE=1`): CT-AD20 item manual e identificação mudam o checklist, botão preso com pendência; CT-AD21 regra e modelo, com conflito e variável inválida; CT-AD22 entregas e "Tentar agora"; CT-AD23 trilha com filtros, detalhe e exportação com o diálogo do código; CT-AD24 pedidos, anonimização e base legal; CT-AD25 auditor vê só as duas telas, sem botões, e recebe nas outras o 404 idêntico ao da rota inexistente; CT-AD26 axe, CSP e 360 px.
+
+## 10. Migrações
+
+1. `20270113100000_cria_identificacao_da_instalacao.sql`.
+2. `20270113100100_cria_leituras_da_trilha_de_auditoria.sql`: índice `auditoria (criado_em desc, id desc)`, lista e detalhe.
+3. `20270113100200_cria_exportacao_da_trilha.sql`.
+
+Só função e índice novos, idempotentes, compatíveis com o código anterior (R10).
+
+## 11. A verificar
+
+- Se `salvar_regra_notificacao` aceita de volta os campos das regras de fábrica como lidos (conferido: ela não toca o alcance).
+- O código de erro de `anonimizar_titular` para confirmação errada e registro aberto já tem mensagem em `lib/dados/lgpd.ts`: conferir cada um na tela.
+- Que o índice na tabela particionada entra em todas as partições no projeto hospedado.
+- O `totp` do `amr` renovado num projeto real (CT-D13), de que a exportação depende.
+- `ip` e `ator` de eventos antigos de integração e de sistema (ator nulo aparece como "Sistema" ou o nome da origem).
+
+## 12. Decisões abertas, pendências, documentação e estimativa
+
+### Decisões abertas
+
+| | Decisão | Recomendação |
+|---|---|---|
+| D-1 | O go-live depende da TELA-234 (0033) para o MFA | Integrar a TELA-234 antes; ela já é a primeira na ordem de corte da 0033. Não duplicar aqui nem usar SQL à mão. Ordem no dia: cadastrar o fator dos administradores (e do auditor que for exportar) na véspera, confirmar o código, identificação e bases legais, ligar o MFA (0033), declarar em produção |
+| D-2 | `authenticated` lê `auditoria` direto pela Data API, sem máscara (administrador no não sensível, auditor em tudo) | Não revogar nesta semana (o ensaio e a RF vigente contam com o grant; revogar é emenda própria). Registrar pendência de N3 e risco aceito no portão |
+| D-3 | TELA-244: o mapa dá leitura ao auditor; RF-320, RN-532 e o documento de telas não | Só administrador, sem RPC nova. Auditor depois, se o Product Owner confirmar |
+| D-4 | Abas Retenção e Encarregado da TELA-236 e o diálogo Identificação não têm quadro no design | Construir com os componentes existentes, como premissa proposta, aprovada no portão. Sem elas o go-live não conclui |
+| D-5 | O design pede a palavra ANONIMIZAR; a RN-626 e o banco pedem o e-mail | E-mail (regra de negócio e banco vencem); Designer atualiza o quadro depois |
+| D-6 | Administrador exportar dados de outra pessoa (RF-352, RN-543) não tem RPC | Depois do go-live. Nesta semana o titular baixa em `/meu-perfil/meus-dados` (0030); sem acesso ao sistema, o operador atende pelo procedimento manual, registrado na resposta do pedido |
+| D-7 | Ordem de corte | Entrega A (bloqueia o go-live): identificação, TELA-201 e TELA-236. Entrega B: TELA-235, auditor e exportação (a exportação é o primeiro corte). Entrega C: TELA-224, 225 e 244 (as regras e modelos de fábrica já funcionam sem tela) |
+
+### Pendências propostas (sem número)
+
+- Revogar o `select` direto em `auditoria` e levar os leitores às RPCs.
+- `ler_registro_de_entregas` mostra ao administrador o número de registro sensível; dar a ela período, cursor e o filtro de sensível.
+- Histórico por tentativa de envio.
+- Exportação dos dados do titular pelo encarregado, com o complemento da P-028.
+- Criar regra e editar alcance na tela.
+- Caminho do auditor até `/administracao/auditoria` a partir do restante do produto.
+
+### Documentação a atualizar na entrega (R13)
+
+`CHANGELOG.md`, versão no `package.json`, `README.md`, `docs/provisionamento.md` (passo 10: identificação, bases legais, fator na véspera), `AGENTS.md` (regra por caminho, linhas de forma fixa, contagens do ensaio, falso novo), emenda da spec 0021 (RF-D20 com a exportação da trilha).
+
+### Estimativa
+
+As seis telas, o auditor e a exportação são mais que um dia folgado de agente. Sem medição anterior: entrega A, 3 h; entrega B, 4 h; entrega C, 3 h 30 min; total perto de 10 h 30 min, com banco, camadas, telas, provas e e2e. A e B cabem em um dia; C fica para o dia seguinte se for preciso. Revisão por outra pessoa (R19) e portão de release ficam fora da conta.
+
+## 13. Aprovação
+
+| Papel | Resultado |
+|---|---|
+| Product Owner (decisões D-1 a D-7) | pendente |
+| Designer (D-4, D-5) | pendente |
+| Security (D-2, seção 8) | pendente |
+
+Aprovação: **pendente**.
