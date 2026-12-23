@@ -98,3 +98,56 @@ Números pelo orquestrador.
 | Confirmação de criação para quem abriu o próprio registro (RN-454) não é enviada pelo despacho. | G0030-04 |
 | A administração não tem como alterar nem limpar o nome de exibição de uma pessoa. | G0030-08 |
 | Avisos no app que citam um segundo registro ou não têm `tarefa_id` não são reconferidos na leitura. | G0030-05 |
+
+## Conferência da emenda (2026-12-23)
+
+Mesmo revisor. Objeto: a "Emenda do G1" (E1 a E10) e o corpo corrigido da spec 0030 no commit `9b66d9c`. Conferido o texto contra as condições C1 a C9, sem novo G1. Nenhum comando contra Supabase ou Vercel reais; a regressão não foi rodada.
+
+### Veredito
+
+| Fase | Pode começar | Condição antes do primeiro commit de código |
+| --- | --- | --- |
+| A | **Sim** | nenhuma |
+| B | **Sim** | nenhuma; G0030-18 fica para a revisão de código |
+| C | **Ainda não** | emenda curta com G0030-15, G0030-16 e G0030-17. É correção de texto, sem nova decisão do PO; basta o orquestrador conferir que entrou, e a revisão de código (R19) confere o resto |
+
+### Estado das condições
+
+| Condição | Estado | O que falta |
+| --- | --- | --- |
+| C1 (sino) | **Parcial** | A frase "igual a `pode_ver_tarefa`, que já filtra o lote do perfil isolado" é insuficiente: falta a restritiva `tarefas_demo_isolado` (G0030-15). O restante está cumprido: conjunto de 200, parada em 100, uma conferência por registro distinto, tetos do "Marcar todas", orçamento com número, medição e transporte por `GET` |
+| C2 (dois fatores) | **Cumprida** | Escolha do fator, contagem por fator, tela com dois fatores aberta em qualquer momento, qual é o antigo e os casos CT-CP09b e CT-CP09c estão no texto e batem com o código de hoje (`verificarCodigoTotp` usa `data.totp[0]`; login, reconfirmação e conta passam por `verificarSegundoFator`). Ressalvas baixas em G0030-18 |
+| C3 (guarda da conta) | Cumprida | `listarFatores` falha fechada, a função de código recente não usa a regra das 24 h, remoção em `aal1`, provedor do diálogo no layout da conta e os casos |
+| C4 (obrigatórios) | Cumprida | RF-CP12, RF-CP13, E4, PEND-597 e o critério 4 com regra e controle |
+| C5 (interno e destinos) | **Parcial** | A coluna `interna` e a tabela de destinos estão escritas; a tabela não tem verificação onde ela mora (G0030-16) |
+| C6 (fusos e valores antigos) | Cumprida | E6, CDP04 e CDP06 |
+| C7 (acessos e LGPD) | Cumprida | Exportação por RPC própria (fase B), `check` de máscara, retenção pelo tique e o texto da retenção |
+| C8 (provas) | **Parcial** | G0030-17 |
+| C9 (baixos) | Cumprida | Os quatro achados tratados no corpo. Um texto contraditório em RF-CP03 (G0030-19) |
+
+### O que foi reproduzido
+
+Postgres 16 local de `qa/banco/rodar.sh --manter` (3240 de 3240), máquina de 4 núcleos com a regressão de outro processo rodando ao lado (carga de 5 a 8).
+
+- **Equivalência com `pode_ver_tarefa` e `pode_ler_interno`.** O protótipo (`vis.sql`) foi instalado num banco descartável e comparado registro a registro, em transação desfeita, com os dados sorteados de propósito para exercitar os ramos (sensível, grupo restrito, grupos sensíveis, filhas religadas, participantes de todos os papéis, quatro níveis de acesso, lote de demonstração): 30 pessoas (18 atendentes, 6 auditores, 1 administrador, 8 em perfil isolado) sobre 914 registros, 27.420 pares, **nenhuma diferença** em `ve` nem em `interno`, com `interno` verdadeiro em 6.499 pares. Uma primeira rodada (40 pessoas, 1.214 registros, 48.560 pares) também deu zero; nela os papéis saíram uniformes, sem auditor, por isso a segunda.
+- **Sem sorteio, todos os registros:** 14 pessoas (uma por combinação de papéis, grupos e lote) sobre os 6.503 registros do ensaio, 91.042 pares, **nenhuma diferença** contra as duas funções (é a rodada que não coube no tempo do autor).
+- **Contra a RLS de `public.tarefas`.** Nos mesmos pares, a RLS nunca mostrou um registro que a função negava. Mostrou menos em 413 pares, **todos de perfil isolado** (nenhum fora dele).
+- **Sem sorteio, só com as fixtures do ensaio:** 16 perfis isolados sobre os 28 registros de demonstração. A função diz que vê em 37 pares; a RLS, em 30. São 7 pares a mais, todos iguais a `pode_ver_tarefa`.
+- **Medição** (`sino-tx.sql`, janela de 200, com o agente passado a `ler_todos` em incidente para ter 5.584 registros visíveis): contagem de 6,9 a 17,2 ms de mediana (pior 25,0), lista de 7,3 a 23,1 ms (pior 26,5). "Marcar todas" de 5.000 linhas com 20.000 não lidas: 48 ms. Tudo dentro do orçamento da E1 com folga, e confirma o autor no caso que faltava (atendente com a janela inteira visível).
+- **Documentação citada:** o despacho das Server Actions uma por vez e o Route Handler sem cache por padrão conferem em `node_modules/next/dist/docs/`; o TSDoc de MFA (encerra as outras sessões num trecho, só as `aal1` noutro) e o das 24 horas conferem no auth-js instalado.
+
+Não conferido: o custo da política de RLS nova pela Data API (a E1 já o declara não medido) e o comportamento do Auth real com dois fatores.
+
+### Achados novos
+
+| ID | Sev. | Onde | Descrição | Correção | Bloqueia |
+| --- | --- | --- | --- | --- | --- |
+| G0030-15 | média | E1, seção 6.3, RF-CP31, Prova 366 | `public.tarefas` tem a restritiva `tarefas_demo_isolado`, mais dura que `pode_ver_tarefa`: para o perfil isolado, o registro do lote também precisa ter grupo atribuído, solicitante e responsável do lote (ou nulos). Nem a função da emenda, nem a política proposta de `notificacoes_app`, repetem isso. A pessoa isolada leria título, texto e número de um registro que a RLS esconde dela (registro de demonstração entregue a uma pessoa ou grupo reais). `buscar_global` repete a restritiva à parte ("a mesma de tarefas_demo_isolado"), e o protótipo, que se diz o pré-filtro dela, a perdeu. A CDP23, como descrita, compara só com as duas funções e não veria | A `ve` de `visibilidade_dos_registros` aplica a mesma condição da restritiva quando `perfil_demo_isolado()`. Na política, o mais simples é `exists (select 1 from public.tarefas t where t.id = tarefa_id)`, que reaproveita a RLS de `tarefas` sem função nova em `privado`. CDP20 passa a ter o caso "registro do lote com responsável de fora" (e o controle com responsável do lote), com prova própria. Corrigir as frases da 6.3 e da E1 | Fase C |
+| G0030-16 | média | E5, seção 11 (CDP17 a CDP23), CT-CP07 | A tabela de destinos é decidida dentro de `abrir_notificacao` (SQL: relação, papel, `portal_id`, portal alcançável). O CT-CP07 é unitário e o e2e usa o Supabase falso: nenhum dos dois executa essa decisão, e a lista CDP não tem verificação de destino. O achado G0030-06 voltaria sem ninguém ver | Uma verificação no ensaio por linha da tabela (1 a 8), inclusive administrador e auditor sem link, `portal_id` nulo e portal fora do alcance. Ao menos a linha 2 contra a 8 com prova | Fase C |
+| G0030-17 | média | E8, seção 11 | (a) A política nova de `notificacoes_app` tem três condições (sessão ativa, visibilidade, interno) e só a visibilidade tem verificação e prova (CDP21, 367). Sem a sessão ativa, volta o que a sonda do G1 mostrou (sessão cortada lendo avisos pela Data API); as Provas 13 e 77 sabotam o corpo de `usuario_ativo`, não a falta da chamada na política. (b) A CDP23 não diz a população. No ensaio há uma linha em `grupos_sensiveis_tarefa` e 28 registros de demonstração, então uma paridade sobre as fixtures como estão passa sem exercitar ramos da trava. A faixa 350 a 369 está cheia | Verificações e provas para as linhas de sessão ativa e de interno da política; a CDP23 constrói as próprias fixtures (cada ramo da trava, filha, `ler_todos`, gestor de mudanças, aprovador, auditor, perfil isolado) com controle positivo por pessoa. Estender a faixa (370 em diante, conferindo que está livre) | Fase C |
+| G0030-18 | baixa | E2 | (a) O laço aceita até 3 fatores e a tela só descreve 2; com 3 (possível direto no Auth) o texto "Há dois aplicativos" e as duas ações não se aplicam. (b) O texto não diz que o laço só segue para o fator seguinte quando o erro é de código errado; num erro de rede ou de limite do Auth, seguir gasta tentativas à toa | Definir a tela com 3 ou mais (remover um por vez, mantendo o do código) e parar o laço em erro que não seja de código (o código do erro, a verificar no projeto) | Não; revisão de código da fase B |
+| G0030-19 | baixa | RF-CP03, E1, E5 | (a) RF-CP03 diz "sem script próprio" e, na mesma linha, "por um componente de cliente pequeno". (b) A E1 define o conjunto como os 200 mais recentes, lidos ou não; o protótipo da contagem pegou os 200 mais recentes **não lidos** (o custo não muda, a resposta sim). (c) A E5 lista os gravadores que ficam com `interna` falso sem dois deles: o gatilho de saída bloqueada (20261205120300) e o de "assumido por outra pessoa" (20270104100200); o valor padrão já os cobre | Acertar o texto; a implementação segue a E1 | Não |
+
+### Observação fora do escopo
+
+O despacho decide o destinatário com `pode_ver_tarefa` (`destinatario_pode`), sem a restritiva de demonstração: hoje um perfil isolado já pode receber aviso, no app e por e-mail, de um registro que a RLS esconde dele. É anterior a esta spec, vale só em instalação mista, e fica como pendência proposta: "O despacho de notificações não aplica a restritiva de demonstração de `tarefas` ao destinatário do lote" (número pelo orquestrador).
