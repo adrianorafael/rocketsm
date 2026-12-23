@@ -692,21 +692,27 @@ insert into public.incidentes (id) select id from public.tarefas where titulo li
 commit;
 select teste.como(pg_temp.atd_id(1)::text, 'aal2');
 set role authenticated;
--- Medidas intercaladas, e vale o menor tempo de cada uma: a carga de fora
--- (outros ensaios, o e2e) só soma tempo. São três voltas e, se ainda estiver
--- acima do limite, até doze, com 2 s entre elas, para atravessar um pico.
+-- Cada volta mede a calibração antes e depois da fila e do resumo e guarda as
+-- razões daquela volta, que veem a mesma carga; vale a mediana das razões. Antes
+-- valia o menor tempo de cada medida, de voltas diferentes: a calibração, umas
+-- três vezes mais curta que a fila, achava uma janela livre que a fila não
+-- achava, e a razão passava do limite sem mudança na regra (PEND-436). São cinco
+-- voltas e, se a mediana ainda estiver acima do limite, até doze, com 2 s entre
+-- elas, para atravessar um pico.
 -- Sem paralelismo nem JIT: a calibração não usa nenhum dos dois, e a fila não
 -- pode depender de sobrar núcleo na hora. Regra piorada encarece toda volta.
 set jit = off;
 set max_parallel_workers_per_gather = 0;
 do $atd10$
 declare
-  t0 timestamptz; t1 timestamptz; t2 timestamptz; t3 timestamptz;
-  cal numeric; fila numeric; resumo numeric;
+  t0 timestamptz; t1 timestamptz; t2 timestamptz; t3 timestamptz; t4 timestamptz;
+  cals numeric[] := '{}'; filas numeric[] := '{}'; resumos numeric[] := '{}';
+  r_filas numeric[] := '{}'; r_resumos numeric[] := '{}';
+  c numeric; cal numeric; fila numeric; resumo numeric; r_fila numeric; r_resumo numeric;
 begin
   for volta in 1..12 loop
-    if volta > 3 then
-      exit when fila <= greatest(5 * cal, 0.5) and resumo <= greatest(3 * cal, 0.5);
+    if volta > 5 then
+      exit when (r_fila <= 5 or fila <= 0.5) and (r_resumo <= 3 or resumo <= 0.5);
       perform pg_sleep(2);
     end if;
     t0 := clock_timestamp();
@@ -717,13 +723,26 @@ begin
     t2 := clock_timestamp();
     perform set_config('atd.carga_resumo', public.resumo_do_atendimento()::text, false);
     t3 := clock_timestamp();
-    cal := least(cal, extract(epoch from t1 - t0));
-    fila := least(fila, extract(epoch from t2 - t1));
-    resumo := least(resumo, extract(epoch from t3 - t2));
+    perform set_config('atd.cal', (select count(*) filter (where privado.pode_ler_interno(t.id))::text from public.tarefas t
+                                    where t.grupo_atribuido_id = current_setting('atd.g_carga')::bigint), false);
+    t4 := clock_timestamp();
+    c := (extract(epoch from t1 - t0) + extract(epoch from t4 - t3)) / 2;
+    cals := cals || c;
+    filas := filas || extract(epoch from t2 - t1);
+    resumos := resumos || extract(epoch from t3 - t2);
+    r_filas := r_filas || extract(epoch from t2 - t1) / c;
+    r_resumos := r_resumos || extract(epoch from t3 - t2) / c;
+    select percentile_cont(0.5) within group (order by v) into cal from unnest(cals) v;
+    select percentile_cont(0.5) within group (order by v) into fila from unnest(filas) v;
+    select percentile_cont(0.5) within group (order by v) into resumo from unnest(resumos) v;
+    select percentile_cont(0.5) within group (order by v) into r_fila from unnest(r_filas) v;
+    select percentile_cont(0.5) within group (order by v) into r_resumo from unnest(r_resumos) v;
   end loop;
   perform set_config('atd.tempo_cal', cal::text, false);
   perform set_config('atd.tempo_fila', fila::text, false);
   perform set_config('atd.tempo_resumo', resumo::text, false);
+  perform set_config('atd.razao_fila', r_fila::text, false);
+  perform set_config('atd.razao_resumo', r_resumo::text, false);
 end
 $atd10$;
 reset jit;
@@ -732,17 +751,19 @@ reset role;
 create temp table atd_tempos as
   select current_setting('atd.tempo_cal')::numeric as cal,
          current_setting('atd.tempo_fila')::numeric as fila,
-         current_setting('atd.tempo_resumo')::numeric as resumo;
+         current_setting('atd.tempo_resumo')::numeric as resumo,
+         current_setting('atd.razao_fila')::numeric as r_fila,
+         current_setting('atd.razao_resumo')::numeric as r_resumo;
 select teste.ok('ATD10a a fila com 200 registros custa até 5 passadas da conferência interna',
-  (select fila <= greatest(5 * cal, 0.5) from atd_tempos)
+  (select r_fila <= 5 or fila <= 0.5 from atd_tempos)
   and current_setting('atd.cal') = '200'
   and (current_setting('atd.carga')::jsonb ->> 'total')::int = 205
   and jsonb_array_length(current_setting('atd.carga')::jsonb -> 'linhas') = 50,
-  (select format('fila %s s, resumo %s s, calibração %s s', round(fila, 3), round(resumo, 3), round(cal, 3)) from atd_tempos));
+  (select format('fila %s s (razão %s), resumo %s s, calibração %s s', round(fila, 3), round(r_fila, 2), round(resumo, 3), round(cal, 3)) from atd_tempos));
 select teste.ok('ATD10b o resumo com 200 registros custa até 3 passadas da conferência interna',
-  (select resumo <= greatest(3 * cal, 0.5) from atd_tempos)
+  (select r_resumo <= 3 or resumo <= 0.5 from atd_tempos)
   and (current_setting('atd.carga_resumo')::jsonb ->> 'do_meu_grupo')::int = 205,
-  (select format('resumo %s s, calibração %s s', round(resumo, 3), round(cal, 3)) from atd_tempos) || ' ' || current_setting('atd.carga_resumo'));
+  (select format('resumo %s s (razão %s), calibração %s s', round(resumo, 3), round(r_resumo, 2), round(cal, 3)) from atd_tempos) || ' ' || current_setting('atd.carga_resumo'));
 
 -- Fim: a carga sai do grupo da Rafaela.
 delete from public.membros_grupo where grupo_id = current_setting('atd.g_carga')::bigint;
