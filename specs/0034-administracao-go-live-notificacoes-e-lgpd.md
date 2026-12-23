@@ -90,15 +90,15 @@ Dar ao administrador o caminho até "Declarar em produção" e as telas de opera
 - **RF-AD16** Administrador e auditor, só leitura. Filtros: período (obrigatório, padrão 7 dias, máximo 92), pessoa, número do registro, tipo de evento (lista fechada no domínio, traduzida em tabela, operação e ação) e "Incluir demonstração" (desligado, P-029). **Nenhum filtro lê `antes` ou `depois`**: a busca no conteúdo revelaria o valor mascarado.
 - **RF-AD17** Lista sem carga: data e hora, autor, tipo, alvo, canal, IP. Cursor por `(criado_em, id)`, 50 por página, "Anterior" e "Próxima"; total com teto ("mais de 1.000").
 - **RF-AD18** Detalhe de um evento: antes e depois **já mascarados**, lado a lado, com os campos que mudaram. Em 1536 px ao lado da lista; nas outras larguras, abaixo.
-- **RF-AD19** Ler a trilha filtrada por pessoa grava acesso `auditoria`; abrir evento de registro sensível grava `registro_sensivel` (RN-627).
-- **RF-AD20** "Exportar": CSV das colunas da lista, sem carga, com os filtros atuais; até 5.000 linhas (acima disso recusa e pede período menor, sem truncar), 5 por hora por pessoa, **reautenticação** (entra na tabela do RF-D20), linha `ACAO` `auditoria.exportar` e acesso `exportacao`. Célula que começa por `=`, `+`, `-`, `@`, tabulação ou quebra de linha sai prefixada por apóstrofo; aspas escapadas.
+- **RF-AD19** Ler a trilha filtrada por pessoa grava acesso `auditoria`, só na primeira página de cada consulta (cursor nulo); abrir evento de registro sensível grava `registro_sensivel` (RN-627). A `finalidade` (obrigatória na tabela) é texto fixo: "Consulta da trilha filtrada por pessoa", "Leitura de evento de registro sensível na trilha" e "Exportação da trilha de auditoria".
+- **RF-AD20** "Exportar": CSV das colunas da lista, sem carga, com os filtros atuais; até 5.000 linhas (acima disso recusa e pede período menor, sem truncar), 5 por hora por pessoa, **reautenticação** (entra na tabela do RF-D20), linha `ACAO` `auditoria.exportar` e acesso `exportacao`. A reautenticação exige fator TOTP estabelecido há 24 horas (`28R02`), também do auditor. Célula que começa por `=`, `+`, `-`, `@`, tabulação ou quebra de linha sai prefixada por apóstrofo; aspas escapadas.
 
 ### TELA-236 Privacidade e retenção
 
 - **RF-AD21** Abas (`?aba=`): **Pedidos**, **Retenção** (prazos por categoria e bases legais) e **Encarregado**. O auditor vê as três em leitura.
 - **RF-AD22** Pedidos: tabela com titular, tipo, situação, prazo e "Atrasado"; o administrador põe em análise, atende ou nega com resposta (10 a 2000 para fechar) e, nos pedidos de eliminação ou anonimização, anonimiza. A exportação do próprio titular é orientada pelo texto (`/meu-perfil/meus-dados`).
 - **RF-AD23** Anonimizar: diálogo de perigo que diz o que some e o que fica (inclusive cópias de segurança), exige motivo (10 a 300) e o **e-mail do titular** digitado (RN-626), com o link para a ficha; o botão de perigo não é o foco inicial. Recusa por registro aberto lista os números.
-- **RF-AD24** Retenção: mudar prazo dentro da faixa e confirmar base legal de cada finalidade, sempre com motivo (10 a 300). A base proposta aparece como sugestão. As ações de LGPD exigem sessão aal2: sem fator, a tela leva ao cadastro.
+- **RF-AD24** Retenção: mudar prazo dentro da faixa e confirmar base legal de cada finalidade, sempre com motivo (10 a 300). A base proposta aparece como sugestão. `atender_pedido_titular`, `anonimizar_titular`, `alterar_politica_retencao` e `registrar_base_legal` exigem sessão aal2 (`privado.exigir_administrador_aal2`), mesmo com a lista de MFA vazia, caso em que o login não pede o código. Sem fator, a tela leva ao cadastro; em aal1 com fator, a `/confirmar-segundo-fator?reconfirmar=1` com a volta (RF-D21 da spec 0021). Até lá, os botões de gravar ficam presos, com o motivo escrito.
 
 ## 6. Telas e rotas
 
@@ -127,6 +127,7 @@ Regras das três da trilha:
 
 - Predicado igual ao da `auditoria_select`, em linha de forma fixa em cada uma: `and (v_auditor or (not a.sensivel and (a.tarefa_id is null or not privado.tarefa_sensivel(a.tarefa_id))))`.
 - Toda carga passa por `privado.mascarar_carga_auditoria`.
+- `criado_em` vai no cursor e volta ao detalhe como o texto lido, nunca como `Date` (perderia os microssegundos).
 - `pessoa` casa com `ator_id`, ou com o começo de `registro_id` quando a tabela é `perfis` ou `papeis_usuario` (chave `usuario:papel`). `numero` vira `tarefa_id`; número sem acesso devolve lista vazia, igual ao inexistente.
 - Evento sem permissão e evento inexistente dão a mesma resposta.
 
@@ -172,7 +173,7 @@ Só função e índice novos, idempotentes, compatíveis com o código anterior 
 
 ## 11. A verificar
 
-- Se `salvar_regra_notificacao` preserva o alcance e aceita de volta os campos da regra de fábrica como lidos.
+- Se `salvar_regra_notificacao` aceita de volta os campos das regras de fábrica como lidos (conferido: ela não toca o alcance).
 - O código de erro de `anonimizar_titular` para confirmação errada e registro aberto já tem mensagem em `lib/dados/lgpd.ts`: conferir cada um na tela.
 - Que o índice na tabela particionada entra em todas as partições no projeto hospedado.
 - O `totp` do `amr` renovado num projeto real (CT-D13), de que a exportação depende.
@@ -184,7 +185,7 @@ Só função e índice novos, idempotentes, compatíveis com o código anterior 
 
 | | Decisão | Recomendação |
 |---|---|---|
-| D-1 | O go-live depende da TELA-234 (0033) para o MFA | Integrar a TELA-234 antes; ela já é a primeira na ordem de corte da 0033. Não duplicar aqui nem usar SQL à mão. Cadastrar o fator dos administradores na véspera |
+| D-1 | O go-live depende da TELA-234 (0033) para o MFA | Integrar a TELA-234 antes; ela já é a primeira na ordem de corte da 0033. Não duplicar aqui nem usar SQL à mão. Ordem no dia: cadastrar o fator dos administradores (e do auditor que for exportar) na véspera, confirmar o código, identificação e bases legais, ligar o MFA (0033), declarar em produção |
 | D-2 | `authenticated` lê `auditoria` direto pela Data API, sem máscara (administrador no não sensível, auditor em tudo) | Não revogar nesta semana (o ensaio e a RF vigente contam com o grant; revogar é emenda própria). Registrar pendência de N3 e risco aceito no portão |
 | D-3 | TELA-244: o mapa dá leitura ao auditor; RF-320, RN-532 e o documento de telas não | Só administrador, sem RPC nova. Auditor depois, se o Product Owner confirmar |
 | D-4 | Abas Retenção e Encarregado da TELA-236 e o diálogo Identificação não têm quadro no design | Construir com os componentes existentes, como premissa proposta, aprovada no portão. Sem elas o go-live não conclui |
