@@ -35,9 +35,9 @@ Nenhum comando foi rodado contra Supabase ou Vercel reais. A leitura foi contra 
 ## 3. Respostas aos pontos pedidos
 
 1. **Identificação.** Sem coluna nova em `instalacao`, então o x014p não muda. A leitura pode devolver `atualizado_em` sem `uuid`. A trilha sai do gatilho `trg_auditoria_instalacao`. Gravar com `for update` antes de comparar `atualizado_em`. Reautenticação não é exigida (não concede nem toma conta), mas `aal2` sim (G0034-05).
-2. **Go-live.** Guardas certas: só administrador, `for update` na instalação, `privado.avaliar_go_live` sobre fatos do banco, e `p_permite_demo` sem efeito desde 20261213100400. As duas portas não mudam. Sem reautenticação é aceitável: `go_live_concluido_em` é só registro (quem lê é a conferência da instalação) e nada se abre por ele. A tela não deve mandar valor nenhum de ambiente.
+2. **Go-live.** Guardas certas: só administrador, `for update` na instalação, `privado.avaliar_go_live` sobre fatos do banco, e `p_permite_demo` sem efeito desde 20261213100400. As duas portas não mudam. Sem reautenticação é aceitável: `go_live_concluido_em` é só registro (quem lê é a conferência da instalação) e nada se abre por ele. O valor de ambiente que o código ainda manda não tem efeito (observação, sem condição).
 3. **Trilha.** G0034-01, 02, 03, 08 e 10. A paginação por `(criado_em, id)` com o texto lido está certa; o filtro só por coluna fecha o oráculo sobre valor mascarado.
-4. **LGPD.** As quatro RPCs exigem `aal2`, a anonimização confere o e-mail no banco, trava os administradores antes da guarda e pede reautenticação para titular privilegiado. `privado.anonimizar_titular` não é recriada (Prova 14 intacta). A retenção não muda.
+4. **LGPD.** As quatro RPCs exigem `aal2`, a anonimização confere o e-mail no banco, trava os administradores antes da guarda e pede reautenticação para titular privilegiado. `privado.anonimizar_titular` não é recriada (Prova 14 intacta). A retenção não muda. A RN-543 pede reautenticação em toda anonimização e o banco só a exige para titular privilegiado: divergência já decidida na spec 0021, não reaberta aqui.
 5. **Notificações.** As guardas das RPCs e os gatilhos das Provas 17, 18 e 20 ficam onde estão; a tela não os duplica. `reenviar_envio` reconfere o destinatário e o limite. A pré-visualização sai como texto, nunca por `dangerouslySetInnerHTML`. Falta G0034-04 e G0034-06.
 6. **Telas.** A regra por caminho exato falha fechada (barra final ou subcaminho dá 404 ao auditor). O proxy continua sem ser barreira. A guarda de cada página e de cada ação é a barreira (G0034-12). O comportamento do 404 pelo proxy no Next fica a verificar no CT-AD25.
 
@@ -61,9 +61,9 @@ A spec é aprovada para implementação quando uma emenda, antes do primeiro com
 
 **Entrega A**
 
-- **C1** (G0034-01): migração própria que impede a sessão de ler `antes`, `depois`, `ip`, `ator_id` e `registro_id` de `public.auditoria` pela Data API. O preferido é revogar o `select` inteiro; é aceito o `grant` por coluna sem essas cinco. Vale também para as partições (hoje sem grant: conferir). As verificações do ensaio que provam a política passam a ler o conteúdo como dono e contar por `id` como a sessão, ou pelas RPCs. Prova que retira a migração e verificação com controle positivo. Pode sair na entrega A, porque nada lê a tabela hoje. A emenda troca a D-2 e a última pendência correspondente.
-- **C2** (G0034-05): gravação da identificação com `privado.exigir_administrador_aal2()` numa linha própria; a tela trata `aal1` como no RF-AD24. Nas duas portas: sem caractere de controle ou de direção nos três textos, e-mail com formato conferido. Depois de `go_live_concluido_em`, o encarregado muda, mas não se apaga (`23514`). O diálogo diz que nome e e-mail do encarregado são públicos.
-- **C3** (G0034-07): `anon` sem `confirmada_por`, por `grant` de coluna, com verificação.
+- **C1** (G0034-01): migração própria que impede a sessão de ler `antes`, `depois`, `ip`, `ator_id` e `registro_id` de `public.auditoria` pela Data API. A condição é revogar o `select` inteiro; o `grant` por coluna sem essas cinco só é aceito se a emenda declarar o resíduo (a lista de eventos de um registro sensível continua legível por `tarefa_id`, sem linha `registro_sensivel` e sem tetos). Vale também para as partições (hoje sem grant: conferir). As verificações do ensaio que provam a política passam a ler o conteúdo como dono e contar por `id` como a sessão, ou pelas RPCs. Prova que retira a migração e verificação com controle positivo. Pode sair na entrega A, porque nada lê a tabela hoje. A emenda troca a D-2 e a última pendência correspondente.
+- **C2** (G0034-05): gravação da identificação com `privado.exigir_administrador_aal2()` numa linha própria e `for update` na instalação antes de comparar `atualizado_em`; a tela trata `aal1` como no RF-AD24. Nas duas portas: sem caractere de controle ou de direção nos três textos, e-mail com formato conferido. Depois de `go_live_concluido_em`, o encarregado muda, mas não se apaga (`23514`). O diálogo diz que nome e e-mail do encarregado são públicos.
+- **C3** (G0034-07): `anon` e `authenticated` sem `confirmada_por` (a política é `using (true)` para os dois), por `grant` de coluna, com verificação. A leitura da TELA-236 pede as colunas pelo nome.
 - **C4** (G0034-11): diálogo "Confirme que é você" na anonimização de conta privilegiada (`28R01` e `28R02`); o campo do e-mail nunca vem preenchido nem o endereço aparece no diálogo; redução de prazo pede confirmação que diz que o dado vencido é apagado ou anonimizado no próximo ciclo; o texto do motivo pede para não citar nome nem e-mail.
 
 **Entrega B**
@@ -77,7 +77,7 @@ A spec é aprovada para implementação quando uma emenda, antes do primeiro com
 **Entrega C**
 
 - **C9** (G0034-04): cópia nova de `ler_registro_de_entregas` com `destinatario` nulo quando o registro é sensível e a pessoa não o vê, mesmas chaves; verificação com controle positivo (registro comum mostra o nome). A `SAI02d` e a `SAI09a` continuam.
-- **C10** (G0034-06): a premissa corrigida e a escolha do Product Owner sobre como nasce a primeira regra.
+- **C10** (G0034-06): a premissa corrigida e a escolha do Product Owner sobre como nasce a primeira regra. A pré-visualização do modelo sai como texto, sem `dangerouslySetInnerHTML`.
 
 **Todas**
 
