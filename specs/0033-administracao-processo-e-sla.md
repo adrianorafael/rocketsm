@@ -186,7 +186,7 @@ A carga do padrão roda dentro de transação desfeita, para não mudar a defini
 - Condições de SLA por serviço, grupo, categoria e item, com ordem de avaliação (RF-224, RF-225).
 - Códigos de resolução e motivos de cancelamento na tela.
 - SSO (RF-346) e o que dele depende do painel.
-- Atualizar RF-223 (fala em 20 definições; RN-303 tem 28) e a RF-334 do go-live quanto ao SLA carregado.
+- Atualizar RF-223 (fala em 20 definições; RN-303 tem 28) e a RF-353 (go-live) quanto ao SLA carregado.
 - Item de go-live "há SLA ativo".
 
 ## 12. Documentação a atualizar na entrega (R13)
