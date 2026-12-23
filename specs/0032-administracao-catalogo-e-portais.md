@@ -59,7 +59,7 @@ O esquema atual não tem estas coisas e **nenhuma coluna é inventada** para ela
 | --- | --- |
 | RF-CA01 | Toda rota fica sob `app/administracao/`, começa por `sessaoDaAdministracao()` antes de ler `params` ou `searchParams`, sem `loading.tsx` no caminho; quem não administra recebe o 404 da rota inexistente; título por `generateMetadata` depois da guarda. A moldura ganha "Catálogo", "Modelos de tarefas", "Portais" e, na Entrega B, "Marca" |
 | RF-CA02 | Concorrência otimista: toda leitura para edição devolve `atualizado_em` como **texto**; o salvar o devolve intacto; diferente do banco, `40001` e a faixa "Alguém alterou enquanto você editava. Atualize e refaça." O formulário mantém o digitado quando o servidor recusa. Salvar filhos do item (formulário, aprovações) confere e atualiza o `atualizado_em` do item |
-| RF-CA03 | Perfil de demonstração isolado (`privado.perfil_demo_isolado()`): só lê e grava portal e item com `lote_demo_id`, e o que criar nasce no lote dele (`privado.meu_lote_demo()`); grupo e pessoa escolhidos precisam ser do lote. Alvo de fora é `P0002`. Modelos de tarefas (sem coluna de lote) e marca da instalação são recusados com `42501` |
+| RF-CA03 | Perfil de demonstração isolado (`privado.perfil_demo_isolado()`): **recusado por inteiro** (`42501`) em todas as RPCs desta spec, como na configuração de mudanças (spec 0027). Portal e item com `lote_demo_id` continuam visíveis ao administrador comum, e as RPCs não gravam essa coluna |
 
 ### TELA-209 Catálogo (`/administracao/catalogo`)
 
@@ -83,8 +83,8 @@ O esquema atual não tem estas coisas e **nenhuma coluna é inventada** para ela
 | # | Requisito |
 | --- | --- |
 | RF-CA11 | Lista de variáveis, propriedades e prévia (abas abaixo de 768 px). Acrescentar, remover, "Subir" e "Descer" com anúncio da posição. Tipos: texto, texto longo, número, data, data e hora, escolha única, escolha múltipla, sim ou não, usuário, grupo, e-mail |
-| RF-CA12 | Propriedades: nome técnico, rótulo, ajuda, obrigatória (sempre, nunca, quando), "mostrar quando" (condições unidas por E, escritas em frase), opções e validações do tipo |
-| RF-CA13 | "Salvar rascunho" grava em `variaveis_item` (não muda o que o solicitante vê). "Publicar formulário" confirma, valida (seção 7.2) e cria a versão N+1 em `versoes_formulario`, que passa a ser a atual. Linhas de carrinho antigas são revalidadas na submissão (RN-064) |
+| RF-CA12 | Propriedades: nome técnico, rótulo, ajuda, obrigatória (sempre, nunca, quando), "mostrar quando" (condições unidas por E, escritas em frase), opções e validações do tipo. A ajuda ainda não aparece no portal: esta spec a desenha sob o campo em `formulario-do-item.tsx` (o leitor atual da definição tolera a chave, R10) |
+| RF-CA13 | "Salvar rascunho" grava em `variaveis_item` (não muda o que o solicitante vê). "Publicar formulário" confirma, valida (seção 7.2) e cria a versão N+1 em `versoes_formulario`, que passa a ser a atual. `itens_catalogo.rascunho_salvo_em` diz se há rascunho: nulo, o editor mostra a versão atual e não há o que publicar; preenchido, as linhas são o rascunho, mesmo nenhuma (é assim que se publica um formulário sem perguntas). Publicar zera a marca. Linhas de carrinho antigas são revalidadas na submissão (RN-064) |
 | RF-CA14 | Erro de definição aponta a variável ("Centro de custo depende de Módulo e precisa vir depois dele") e leva o foco a ela. A mesma função sem Zod valida na tela, na Server Action e, em porta SQL, no banco |
 | RF-CA15 | Prévia: desenha o rascunho com os campos do portal, aplicando visibilidade e obrigatoriedade; não envia nada |
 
@@ -143,12 +143,12 @@ Todas por `rota()` em `lib/rotas.ts`. Camadas (ADR 0025): `app/_acoes/administra
 
 ### 7.1 RPCs
 
-Todas `security definer`, `set search_path = ''`, sem execução para `public` e `anon`. A primeira instrução é `perform privado.entrar_na_administracao(p_id_correlacao)` (sessão, conta ativa, MFA, papel; `42501`), seguida da regra do lote (RF-CA03). Entrada em `jsonb` com **lista fechada de chaves** (chave a mais: `22023`). Respostas lidas por esquema Zod estrito. Onde não há gatilho de trilha (categoria, rascunho e versão do formulário, modelo, etapas, acessos, público do portal, portal do item), a RPC chama `privado.registrar_acao_de_pessoas`.
+Todas `security definer`, `set search_path = ''`, sem execução para `public` e `anon`. A primeira instrução é `perform privado.entrar_na_administracao(p_id_correlacao)` (sessão, conta ativa, MFA, papel; `42501`), seguida da recusa do perfil isolado (RF-CA03). Cada linha das duas guardas termina em `-- <nome da RPC>` (como na spec 0023), para a prova tirar uma só. Entrada em `jsonb` com **lista fechada de chaves** (chave a mais: `22023`). Respostas lidas por esquema Zod estrito. Onde não há gatilho de trilha (categoria, rascunho e versão do formulário, modelo, etapas, acessos, público do portal, portal do item), a RPC chama `privado.registrar_acao_de_pessoas`.
 
 | RPC | Faz |
 | --- | --- |
 | `ler_catalogo_da_administracao(p_busca, p_situacao, p_portal_id, p_pagina)` | itens da página, total, categorias e portais (também inativos) |
-| `ler_item_da_administracao(p_item_id)` | item, acessos, grupos sensíveis, rascunho, versão atual, níveis e regras, opções (categorias, grupos, modelos, serviços). Nulo vira 404. Sem rascunho salvo, o rascunho é a versão atual |
+| `ler_item_da_administracao(p_item_id)` | item, acessos, grupos sensíveis, rascunho, versão atual, níveis e regras, opções (categorias, grupos, modelos, serviços). Nulo vira 404. Com `rascunho_salvo_em` nulo, o rascunho é a versão atual |
 | `ler_modelos_de_tarefas_da_administracao(p_id)` | lista, ou um modelo com etapas e itens que usam |
 | `ler_portais_da_administracao(p_slug)` | lista, ou um com grupos, outros portais e o que ficaria público |
 | `salvar_categoria_do_catalogo(p_id, p_atualizado_em, p_dados)` | criar ou editar (nome diferente de `salvar_categoria`, que é das categorias de registro) |
@@ -177,7 +177,7 @@ Erros: `42501` sem permissão, `P0002` não encontrado, `40001` versão velha, `
 
 ### 7.3 Esquema (só aditivo, R10)
 
-`variaveis_item.obrigatoria_quando jsonb`; `categorias_catalogo.atualizado_em` e `modelos_tarefas.atualizado_em` (com o gatilho `definir_atualizado_em`). Nenhuma tabela nova, nenhuma coluna em `instalacao`. O rascunho fica em `variaveis_item`, sem `grant` à sessão (conferir no ADC09), nunca numa coluna de `itens_catalogo`, que o solicitante lê.
+`variaveis_item.obrigatoria_quando jsonb`; `itens_catalogo.rascunho_salvo_em timestamptz`; `categorias_catalogo.atualizado_em` e `modelos_tarefas.atualizado_em` (com o gatilho `definir_atualizado_em`). Nenhuma tabela nova, nenhuma coluna em `instalacao`. O rascunho fica em `variaveis_item`, sem `grant` à sessão (conferir no ADC09), nunca numa coluna de `itens_catalogo`, que o solicitante lê.
 
 ## 8. Segurança e ameaças
 
@@ -214,32 +214,32 @@ Erros: `42501` sem permissão, `P0002` não encontrado, `40001` versão velha, `
 
 ### Ensaio (`qa/banco/catalogo-administracao.sql`, antes do `configuracao.sql`)
 
-ADC01 paridade da definição; ADC02 cada RPC recusa anônimo, sem papel, sem MFA e inativo; ADC03 categoria; ADC04 item e acessos, portal derivado; ADC05 publicar e suas recusas; ADC06 rascunho e versão, concorrência; ADC07 níveis e regras; ADC08 modelo, etapa apagada com RITM pendente; ADC09 sessão não lê nem grava `variaveis_item` e não grava nas tabelas; ADC10 portal, padrão, slug antigo, público restrito; ADC11 lote; ADC12 trilha; ADC13 jornada completa (aceite); ADC14 identidade e marca (Entrega B).
+ADC01 paridade da definição; ADC02a a ADC02o, um por RPC, recusam sem papel, sem MFA e inativo; ADC02z confere pelo OID que `anon` não executa nenhuma; ADC03 categoria; ADC04 item e acessos, portal derivado; ADC05 publicar e suas recusas; ADC06 rascunho e versão, concorrência; ADC07 níveis e regras; ADC08 modelo, etapa apagada com RITM pendente; ADC09 sessão não lê nem grava `variaveis_item` e não grava nas tabelas; ADC10 portal, padrão, slug antigo, público restrito; ADC11a (leituras) e ADC11b (escritas) recusam o perfil isolado; ADC12 trilha; ADC13 jornada completa (aceite); ADC14 identidade e marca (Entrega B).
 
 ### Provas (`qa/banco/provar-regressao.sh`, linha de forma fixa, `sem_linha` ou `provar_sem`)
 
 | Prova | Tira | Espera |
 | --- | --- | --- |
-| 420 | a guarda das quatro leituras | ADC02 |
-| 421 | a guarda de `salvar_item` e `publicar_item` | ADC02 |
-| 422 | a guarda dos dois saves do formulário | ADC02 |
-| 423 | a guarda de aprovações e modelo | ADC02 |
-| 424 | a guarda de categoria e portal | ADC02 |
+| 420 | a guarda das leituras do catálogo e do item | os ADC02 dessas duas |
+| 421 | a guarda de `salvar_item` e `publicar_item` | os ADC02 dessas duas |
+| 422 | a guarda dos dois saves do formulário | os ADC02 dessas duas |
+| 423 | a guarda de aprovações, do modelo e da leitura dos modelos | os ADC02 dessas três |
+| 424 | a guarda de categoria, portal e da leitura dos portais | os ADC02 dessas três |
 | 425 | a conferência do `atualizado_em` do item | ADC06 |
 | 426 | a validação na publicação do formulário | ADC06 |
 | 427 | a regra "variável anterior" da condição | ADC01 |
 | 428 | a regra de `validacao` numérica | ADC01 |
 | 429 | a exigência de versão e grupo padrão para publicar item | ADC05 |
 | 430 | a recusa de `maioria` e de grupo ou pessoa inativos | ADC07 |
-| 431 | o filtro do lote nas leituras | ADC11 |
-| 432 | o filtro do lote nas escritas | ADC11 |
+| 431 | a recusa do perfil isolado nas leituras | ADC11a |
+| 432 | a recusa do perfil isolado nas escritas | ADC11b |
 | 433 | a recusa de desativar o portal padrão | ADC10 |
 | 434 | a lista fechada de chaves do item | ADC04 |
-| 435 | o `revoke` de `anon` nas RPCs (troca por `grant`) | ADC02 |
+| 435 | o `revoke` de `anon` nas RPCs (troca por `grant`) | ADC02z |
 | 436 | o portal derivado da categoria | ADC04 |
 | 437 | a trilha das tabelas sem gatilho | ADC12 |
 | 438 | a regra de contraste no banco (Entrega B) | ADC14 |
-| 439 | a guarda de identidade e marca (Entrega B) | ADC14 |
+| 439 | a guarda de identidade e marca (Entrega B) | ADC02 das três RPCs da Entrega B |
 
 Nenhuma função `privado` nova recebe `grant`: as listas PRV12 não mudam.
 
@@ -278,6 +278,7 @@ Todas idempotentes; o código anterior continua funcionando. Ao entregar: `CHANG
 | DA-5 | Contraste "nos dois temas" (TELA-216 e 217) | Cor do administrador só no tema claro, conferida contra branco (4,5); o escuro fica com as cores do sistema |
 | DA-6 | Reordenar por arrasto (design) | Só "Subir" e "Descer" agora; parecer da Designer |
 | DA-7 | "Qualquer subconjunto" de quem solicita (RN-058): o banco não representa "todos veem, só um grupo solicita" | Aceitar a lista de grupos; a regra completa na Fase 2 |
+| DA-8 | Duas entregas: A (TELA-209 a 215) e B (216 e 217) | Aceitar; só a A segura o release |
 
 ### Pendências propostas (sem número)
 
@@ -307,4 +308,4 @@ A revisão (R19) é à parte. Se o dia apertar, cortar nesta ordem: Entrega B; p
 
 ## 14. Aprovação
 
-Pendente. Portão G1 (revisor distinto do autor) e decisões DA-1 a DA-7 com o Product Owner.
+Pendente. Portão G1 (revisor distinto do autor) e decisões DA-1 a DA-8 com o Product Owner.
