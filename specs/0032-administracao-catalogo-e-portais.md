@@ -308,4 +308,6 @@ A revisão (R19) é à parte. Se o dia apertar, cortar nesta ordem: Entrega B; p
 
 ## 14. Aprovação
 
-Pendente. Portão G1 (revisor distinto do autor) e decisões DA-1 a DA-8 com o Product Owner.
+**Decisões (Product Owner delegado, 2026-12-23):** DA-1 a DA-8 seguem a recomendação da seção 12: upload de imagens vai para a Fase 2, um portal por item, só "Subir" e "Descer", entregas A e B.
+
+**G1 (2026-12-23):** aprovada com as condições C1 a C9 de `docs/09-seguranca/revisao-spec-0032.md`, por emenda antes do código. A DA-4 é aceita com condição (C1, C4 e C7).
