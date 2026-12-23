@@ -175,6 +175,8 @@ Se o dia não bastar, sair nesta ordem, sem mexer no resto: RF-M11 (explicar ace
 | DA-05 | "Explicar acesso" sem quadro no Figma (RF-329 é MVP) | Incluir com o padrão de formulário; Designer confere no código |
 | DA-06 | Contagem sem número para categoria sensível | Aceitar |
 
+Nota (2026-12-23): o PO (delegado) decidiu que DA-01 a DA-06 seguem a recomendação da tabela. A DA-03 tem condição do G1 (`docs/09-seguranca/revisao-spec-0031.md`, seção 3 e C2).
+
 ## 14. Pendências propostas (sem número)
 
 - TELA-200 completa e checklist de go-live (complementa a PEND-272).
