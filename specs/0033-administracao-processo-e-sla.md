@@ -177,6 +177,8 @@ A carga do padrão roda dentro de transação desfeita, para não mudar a defini
 | D-5 | Rótulos de estado | **Leitura** nesta versão; editar sem as telas lerem engana |
 | D-6 | Ordem de corte se o dia não bastar | Primeiro: TELA-234, 218 a 220 e RF-PS14. Depois 221 e 237. Por último 222 |
 
+**Nota de decisões (PO delegado, 2026-12-23).** D-1 a D-6 seguem a recomendação da tabela, com uma mudança na D-3: a spec 0034 (commit `4a41ca6`) assumiu o nome da empresa e o encarregado, com `salvar_identificacao_da_instalacao`. Esta spec **não** cria o cartão "Identificação", essa RPC nem a migração `20270112100400`; o go-live depende das duas specs. Revisão G1 com as condições em `docs/09-seguranca/revisao-spec-0033.md`.
+
 **Prazo do go-live:** ligar o MFA exige fator TOTP estabelecido há 24 horas (`28R02`). Os administradores precisam cadastrar o fator **um dia antes** do go-live.
 
 ## 11. Pendências propostas (sem número)
