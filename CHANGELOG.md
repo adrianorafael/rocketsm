@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.32.1] - 2026-12-23
+
 ### Corrigido
 
 - No console, o **Assumir** do detalhe passa pelo limite de escrita, e o incidente que está com outra pessoa mostra o botão **Assumir**, que leva à confirmação (`/incidentes/INC.../assumir`); antes, o detalhe não oferecia a tomada (PEND-601).
