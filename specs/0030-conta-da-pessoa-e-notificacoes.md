@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `specs/0030-conta-da-pessoa-e-notificacoes.md` |
-| **Status** | Aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0030.md`). Condições respondidas na seção "Emenda do G1 (2026-12-22)", no fim; o texto de C1 e C2 volta ao revisor |
+| **Status** | Aprovada com condições no G1 (`docs/09-seguranca/revisao-spec-0030.md`). Condições respondidas na seção "Emenda do G1 (2026-12-22)", no fim; o texto de C1 e C2 volta ao revisor. A conferência da emenda (2026-12-23) está respondida em E11 |
 | **Autor** | Analista de produto e arquiteto (IA) |
 | **Data** | 2026-12-22 |
 | **Versão alvo** | 0.32.0 (fase A), 0.33.0 (fase B) e 0.34.0 (fase C) |
@@ -68,7 +68,7 @@ Nas telas de `app/` e `components/` não há perfil, preferências, segurança, 
 
 - **RF-CP01** Rotas em `app/(conta)/meu-perfil/`. Toda página e ação começa por `exigirSessao` (troca de senha pendente e segundo fator pendente seguem o desvio de hoje). Sem papel exigido: toda conta ativa tem o próprio perfil. A moldura segue a P-037: console para quem atende, portal para os demais, pela mesma regra de `app/(conta)/aprovacoes/_sessao.ts`, extraída para `app/(conta)/_sessao.ts`. Sem portal alcançável, um cabeçalho mínimo com a marca, o menu de conta e o sino (nunca uma página sem "Sair").
 - **RF-CP02** As seções (Perfil, Preferências, Segurança, Meus dados) são links com `aria-current="page"` em 768 px ou mais; abaixo, a seleção "Seção do perfil". "Integrações" não aparece.
-- **RF-CP03** Menu de conta por `<details>`, sem script próprio, no avatar do portal: nome, "Meu perfil" e "Sair" (POST para `sair`). No console, o bloco `Pe` ganha o link "Meu perfil" no nome e nas iniciais. Na administração, o mesmo link no rodapé da moldura. O menu fecha na troca de rota e com `Esc`, por um componente de cliente pequeno (Emenda do G1, E9).
+- **RF-CP03** Menu de conta por `<details>` (abre sem script), no avatar do portal: nome, "Meu perfil" e "Sair" (POST para `sair`). No console, o bloco `Pe` ganha o link "Meu perfil" no nome e nas iniciais. Na administração, o mesmo link no rodapé da moldura. O menu fecha na troca de rota e com `Esc`, por um componente de cliente pequeno (Emenda do G1, E9 e E11).
 
 ### 4.2 Perfil (TELA-024, RF-423, RN-769)
 
@@ -90,9 +90,9 @@ Nas telas de `app/` e `components/` não há perfil, preferências, segurança, 
 
 ### 4.4 Meus dados (TELA-041, RF-428, RN-771, RN-753)
 
-- **RF-CP16** Texto do que vem e do que não vem no arquivo (notas privadas ficam fora, P-028). O contador usa `public.minhas_exportacoes()`: "Exportações nas últimas 24 horas: 1 de 3" (o banco conta 24 horas corridas; o design diz "hoje"). No limite, botão desabilitado e a hora em que libera. O texto cita também os acessos dos últimos 30 dias (E7).
+- **RF-CP16** Texto do que vem e do que não vem no arquivo (notas privadas ficam fora, P-028). O contador usa `public.minhas_exportacoes()`: "Exportações nas últimas 24 horas: 1 de 3" (o banco conta 24 horas corridas; o design diz "hoje"). No limite, botão desabilitado e a hora em que libera. A partir da fase B, o texto cita também os acessos dos últimos 30 dias (E7 e E11); na fase A não.
 - **RF-CP17** "Exportar meus dados" chama a ação existente, mostra "gerando" e, pronto, um link de download de um `Blob` com o nome devolvido. O conteúdo não vai à URL, ao `localStorage` nem ao log. Erro não conta no limite.
-- **RF-CP18** O arquivo passa a trazer as preferências de notificação: o caso de uso junta ao JSON a resposta de `minhas_preferencias_de_notificacao()` na chave `preferencias_de_notificacao`. `exportar_meus_dados` não é recriada (R10: o esquema da exportação é estrito no código anterior). O arquivo também traz os acessos dos últimos 30 dias, na chave `acessos`, pela resposta de `exportar_meus_acessos()`; as duas leituras rodam ANTES de `exportar_meus_dados`, para a falha delas não gastar o limite (Emenda do G1, E7).
+- **RF-CP18** O arquivo passa a trazer as preferências de notificação: o caso de uso junta ao JSON a resposta de `minhas_preferencias_de_notificacao()` na chave `preferencias_de_notificacao`. `exportar_meus_dados` não é recriada (R10: o esquema da exportação é estrito no código anterior). A partir da fase B, o arquivo também traz os acessos dos últimos 30 dias, na chave `acessos`, pela resposta de `exportar_meus_acessos()`; na fase A sai sem essa chave, porque a função ainda não existe. As leituras extras rodam ANTES de `exportar_meus_dados`, para a falha delas não gastar o limite (Emenda do G1, E7 e E11).
 
 ### 4.5 Segurança da conta (TELA-026, RF-429, RF-347, RN-504, RN-510, P-042)
 
@@ -186,9 +186,9 @@ RPC pública desta spec: `security definer`, `set search_path = ''`, `revoke` de
 
 `privado.registrar_acesso(p_usuario, p_sessao, p_navegador, p_sistema, p_rede)` e `privado.limpar_acessos_vencidos()` rodam só pela conexão direta (entram em `FUNCOES_DA_CONEXAO_DIRETA`, CT-H07), com `revoke` de `public`, `anon`, `authenticated` e `service_role`.
 
-Lote de demonstração, para o perfil isolado (`privado.perfil_demo_isolado()`): `ler_meu_perfil` devolve o nome do gestor só se ele for do mesmo lote (senão nulo), os grupos do lote e os portais alcançáveis pela regra do portal (`privado.alcanca_portal` e o filtro de demonstração da spec 0029); `listar_meus_acessos` devolve só as sessões da própria pessoa, sem dado de terceiro; preferências, senha e exportações são só da própria pessoa; o sino filtra pelo lote do registro (abaixo).
+Lote de demonstração, para o perfil isolado (`privado.perfil_demo_isolado()`): `ler_meu_perfil` devolve o nome do gestor só se ele for do mesmo lote (senão nulo), os grupos do lote e os portais alcançáveis pela regra do portal (`privado.alcanca_portal` e o filtro de demonstração da spec 0029); `listar_meus_acessos` devolve só as sessões da própria pessoa, sem dado de terceiro; preferências, senha e exportações são só da própria pessoa; o sino aplica ao registro a restritiva de demonstração de `tarefas` (abaixo, E11).
 
-Visibilidade das notificações, igual em `contar`, `listar`, `abrir` e na política: `destinatario_id = auth.uid()` e (`tarefa_id` nulo, ou a pessoa vê o registro (`privado.pode_ver_tarefa`, que já filtra o lote do perfil isolado) e, com `interna`, lê o interno (`privado.pode_ler_interno`)). Nas RPCs a conferência é em conjunto (E1); na política, pelas duas funções. `marcar` confere só o dono.
+Visibilidade das notificações, igual em `contar`, `listar`, `abrir` e na política: `destinatario_id = auth.uid()` e (`tarefa_id` nulo, ou a pessoa vê o registro **como a RLS de `public.tarefas` o mostra** (`privado.pode_ver_tarefa` **e**, para o perfil isolado, a restritiva `tarefas_demo_isolado`) e, com `interna`, lê o interno (`privado.pode_ler_interno`)). Nas RPCs a conferência é em conjunto (E1); na política, pela própria RLS de `tarefas` mais `pode_ler_interno`, e com sessão ativa (E11). `marcar` confere só o dono.
 
 ### 6.4 Despacho
 
@@ -255,7 +255,7 @@ Riscos aceitos: a janela do token depois de "Sair dos outros dispositivos" e da 
 5. Carla troca a senha no notebook informando a atual; a sessão do celular é encerrada (na renovação) e a do notebook continua; chega o aviso de troca de senha.
 6. Agente com MFA exigido vê "Trocar de aplicativo" e não vê "Remover"; a troca termina com um fator só. Com a remoção do antigo falhando, o próximo login aceita o código do aplicativo novo e a TELA-026 oferece remover o antigo.
 7. Juliana com 3 avisos não lidos abre o primeiro: vai à tela do registro (ou o painel diz que não há tela) e o contador mostra 2. Um agente retirado do grupo deixa de ver e de contar os avisos daquele registro; quem perde só o interno deixa de ver o aviso de nota privada.
-8. Carla exporta os dados, com as preferências e os acessos de 30 dias, sem nota privada; a quarta exportação em 24 horas é recusada com a hora da liberação.
+8. Carla exporta os dados, com as preferências e, a partir da fase B, os acessos de 30 dias, sem nota privada; a quarta exportação em 24 horas é recusada com a hora da liberação.
 
 ## 11. Casos de teste
 
@@ -279,9 +279,9 @@ Riscos aceitos: a janela do token depois de "Sair dos outros dispositivos" e da 
 - **CT-CP13** (CDP06 a CDP10) Preferências: fuso recusado (nome de fora de `pg_timezone_names`) e portal inválido, obrigatório recusado também ao dono, despacho sem o e-mail com o controle de quem não desligou, app mantido, as três exceções do solicitante com a regra criada na verificação, anonimização limpa (havendo linhas antes).
 - **CT-CP14** (CDP11 a CDP14) Acessos: só os próprios (havendo de outra pessoa), 30 dias, limpeza, sem ids, sessão sem registro, função de gravação não executável pela sessão, `check` da máscara.
 - **CT-CP15** (CDP15 e CDP16) Troca de senha própria: recusa sem mudança de resumo, trilha sem IP, recusa com troca pendente, sem linha guardada não escreve trilha.
-- **CT-CP16** (CDP17 a CDP23) Sino: dono em `contar`, `listar`, `abrir` e `marcar`; invisível (saiu do grupo, sensível) em `contar`, `listar` e `abrir`; interno; lote; contagem igual à lista; marcar até `p_ate`; política pela Data API; limite; paridade de `visibilidade_dos_registros` com `pode_ver_tarefa` e `pode_ler_interno`. Toda verificação negativa tem o controle positivo ao lado.
+- **CT-CP16** (CDP17 a CDP23) Sino: dono em `contar`, `listar`, `abrir` e `marcar`; invisível (saiu do grupo, sensível) em `contar`, `listar` e `abrir`; interno; lote; contagem igual à lista; marcar até `p_ate`; política pela Data API; limite; paridade de `visibilidade_dos_registros` com a RLS de `tarefas` e `pode_ler_interno`. (CDP24 a CDP26, E11) Destinos, um por linha da tabela da E5; sessão ativa e leitura interna na política. Toda verificação negativa tem o controle positivo ao lado.
 
-Provas na faixa **350 a 369**, todas com linha de forma fixa e verificações esperadas (Emenda do G1, E8). As funções novas `security definer` executáveis por `authenticated` ficam em `public`; as de `privado` não têm `grant`: nada entra nas listas PRV12.
+Provas **350 a 362** (fases A e B) e **390 a 399** (fase C, E11), todas com linha de forma fixa e verificações esperadas (Emenda do G1, E8 e E11). As funções novas `security definer` executáveis por `authenticated` ficam em `public`; as de `privado` não têm `grant`: nada entra nas listas PRV12.
 
 ### E2E (`tests/e2e/conta.e2e.mjs` e `conta-falso.mjs`, `E2E_SO_CONTA=1`)
 
@@ -328,7 +328,7 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 ## 14. Evidências esperadas
 
 - `npm run teste:entrega` e `PROVAS_DESDE=<commit de partida>` por fase; `E2E_SO_CONTA=1` por fase; `npm run scan`.
-- Provas 350 a 369 falhando sem a correção de cada uma.
+- Provas 350 a 362 e 390 a 399 falhando sem a correção de cada uma.
 - Medição do sino no banco do ensaio, com o volume da E1, dentro do orçamento.
 - Capturas das quatro páginas e do painel, claro e escuro, em 1280 e 320 px.
 - Revisão por quem não escreveu (R19).
@@ -361,6 +361,7 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 - PEND-597: confirmação de criação a quem abriu o próprio registro (RN-454).
 - PEND-598: a administração não altera nem limpa o nome de exibição.
 - PEND-599: avisos sem `tarefa_id` ou que citam um segundo registro não são reconferidos na leitura.
+- PEND-603: o despacho de notificações não aplica a restritiva de demonstração de `tarefas` ao destinatário do lote (E11).
 - Sem número: telas de requisição e de tarefa de catálogo, de problema e de mudança, hoje "em construção", para os avisos delas terem destino (E5).
 - Exportação do titular com as preferências dentro da RPC, numa versão seguinte (R10).
 
@@ -410,7 +411,7 @@ Responde às condições C1 a C9 e aos achados G0030-01 a G0030-14 de `docs/09-s
 
 **Conjunto de candidatos.** Contagem e lista partem do mesmo conjunto: os **200 avisos mais recentes** da pessoa (lidos ou não), por `criado_em desc, id desc`, com o índice novo `(destinatario_id, criado_em desc, id desc)`.
 
-**Visibilidade em conjunto, uma vez por registro distinto.** `privado.visibilidade_dos_registros(p_ids bigint[])` devolve `(id, ve, interno)` numa consulta só, para quem está na sessão. É o pré-filtro de `public.buscar_global` (cópia vigente em 20270102100000, spec 0029) escrito como função, **igual** a `privado.pode_ver_tarefa` (com a trava de `passa_trava_sensivel`, que já filtra o lote do perfil isolado) e, na coluna `interno`, a `privado.pode_ler_interno`; nunca um superconjunto. Recebe só os `tarefa_id` distintos e não nulos dos candidatos, nunca roda uma função por aviso. É `security definer`, sem `grant` (só as RPCs, pelo dono, a chamam).
+**Visibilidade em conjunto, uma vez por registro distinto.** `privado.visibilidade_dos_registros(p_ids bigint[])` devolve `(id, ve, interno)` numa consulta só, para quem está na sessão. É o pré-filtro de `public.buscar_global` (cópia vigente em 20270102100000, spec 0029) escrito como função, **igual** ao que a RLS de `public.tarefas` mostra à pessoa (`privado.pode_ver_tarefa`, com a trava de `passa_trava_sensivel`, **e** a restritiva `tarefas_demo_isolado`; E11) e, na coluna `interno`, a `privado.pode_ler_interno`; nunca um superconjunto. Recebe só os `tarefa_id` distintos e não nulos dos candidatos, nunca roda uma função por aviso. É `security definer`, sem `grant` (só as RPCs, pelo dono, a chamam).
 
 **Contagem:** não lidas visíveis do conjunto, parando em 100. **Lista:** até 50 visíveis do conjunto. As duas não chamam `pode_ver_tarefa`.
 
@@ -420,11 +421,11 @@ Responde às condições C1 a C9 e aos achados G0030-01 a G0030-14 de `docs/09-s
 
 **Resíduos declarados:** com muitos invisíveis, o contador e o painel mostram menos do que há; não lida visível mais antiga que os 200 avisos mais recentes não é contada (mas "Marcar todas" a alcança); o aviso invisível marcado como lido continua lido se o acesso voltar. A política de RLS, usada só por quem vai à Data API por conta própria, chama as funções por linha: o custo é da própria consulta, limitado pelo `statement_timeout` (valor no projeto, a verificar), e não foi medido.
 
-**Manutenção.** `visibilidade_dos_registros` é mais uma porta da regra: mudar `pode_ver_tarefa`, `pode_ler_interno` ou `passa_trava_sensivel` exige mudar a função e o pré-filtro da busca. A paridade é verificação do ensaio (CDP23).
+**Manutenção.** `visibilidade_dos_registros` é mais uma porta da regra: mudar `pode_ver_tarefa`, `pode_ler_interno`, `passa_trava_sensivel` ou a restritiva `tarefas_demo_isolado` exige mudar a função e o pré-filtro da busca. A paridade é verificação do ensaio (CDP23).
 
 **Orçamento** (banco do ensaio, mediana de 7 medições depois de uma de aquecimento): contagem até **100 ms**, lista até **150 ms**, "Marcar todas" com 5.000 linhas até **500 ms**. Não entra na CI; a entrega da fase C traz a medição.
 
-**Medido em 2026-12-22** com um protótipo da função e das duas RPCs, em transação desfeita, no Postgres 16 local montado por `qa/banco/rodar.sh --manter` (3197 de 3197; 4 núcleos, sem concorrência), com o volume da sonda do revisor: 6.480 registros e 5.000 avisos não lidos por pessoa, um terço deles marcados como internos (o protótipo não tinha o índice novo). Janela de 200:
+**Medido em 2026-12-22** com um protótipo da função e das duas RPCs, em transação desfeita (protótipo sem a restritiva de demonstração, e com a contagem sobre os 200 mais recentes não lidos; ver E11), no Postgres 16 local montado por `qa/banco/rodar.sh --manter` (3197 de 3197; 4 núcleos, sem concorrência), com o volume da sonda do revisor: 6.480 registros e 5.000 avisos não lidos por pessoa, um terço deles marcados como internos (o protótipo não tinha o índice novo). Janela de 200:
 
 | Pessoa | Avisos sobre | Contagem (mediana / pior) | Lista (mediana / pior) |
 | --- | --- | --- | --- |
@@ -498,7 +499,7 @@ A regra de "código recente" é do domínio da conta (`lib/dominio/conta/guarda.
 
 - A cópia de `privado.gravar_despacho` (de 20261206120000, que não muda) grava `interna` verdadeiro quando o evento é interno **e** o destinatário lê o interno no despacho (`privado.destinatario_pode(..., true)`). Assim o aviso ao administrador por falta de coordenador (RN-326), que não lê o interno, continua aparecendo para ele.
 - As linhas que já existem nascem `true` (falha fechada: a coluna é criada com padrão `true`, que depois passa a `false`; a migração reexecutada não as reescreve). Não há projeto hospedado, então nenhum aviso real se perde.
-- Os outros gravadores (vínculo, reabertura, conhecimento) ficam com `false`: conferem só a visibilidade.
+- Os outros gravadores (vínculo, reabertura, conhecimento, saída bloqueada de 20261205120300 e "assumido por outra pessoa" de 20270104100200) ficam com `false`, pelo valor padrão: conferem só a visibilidade.
 - A Prova 4 sabota `reservar_envios` no arquivo original e não é afetada pela cópia.
 
 **Resíduos declarados (PEND-599):** aviso com `tarefa_id` nulo (repasse de aprovação, avisos de conta e de papéis), que cita números de APR e de RITM; e o segundo registro citado no título ("CHG causou o INC", erro conhecido). O texto foi gravado para quem podia ler na hora e não é reconferido.
@@ -540,7 +541,7 @@ O CT-CP07 cobre a tabela e o e2e abre cada destino.
 
 ### E8. Provas e verificações (C8, G0030-10)
 
-Faixa **350 a 369**, prefixo `c2c00000`, migrações a partir de `20270105100000`. Linhas de forma fixa, sem repeti-las no cabeçalho das migrações: a guarda comum é `  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta`; no sino, as condições de dono, visibilidade e interno ficam cada uma numa linha própria, terminada em `-- dono`, `-- visivel` e `-- interno`.
+A numeração das Provas 363 a 369 e a lista das verificações do sino foram trocadas pela E11: a fase C usa **390 a 399** (e, se precisar, 480 a 489). Faixa **350 a 362** (fases A e B), prefixo `c2c00000`, migrações a partir de `20270105100000`. Linhas de forma fixa, sem repeti-las no cabeçalho das migrações: a guarda comum é `  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta`; no sino, as condições de dono, visibilidade e interno ficam cada uma numa linha própria, terminada em `-- dono`, `-- visivel` e `-- interno`.
 
 | Prova | Sem | Falham |
 | --- | --- | --- |
@@ -557,13 +558,7 @@ Faixa **350 a 369**, prefixo `c2c00000`, migrações a partir de `20270105100000
 | 360 | o `check` da máscara | CDP14 |
 | 361 | o `check` sem `aprovacao_solicitada` | CDP08 |
 | 362 | o gatilho da anonimização | CDP10 |
-| 363 | as linhas `-- visivel` de `contar`, `listar` e `abrir` | CDP18a a CDP18c |
-| 364 | as linhas `-- interno` das três | CDP19a |
-| 365 | as linhas `-- dono` de `contar`, `listar`, `abrir` e `marcar` | CDP17a a CDP17d |
-| 366 | a condição do lote em `visibilidade_dos_registros` | CDP20 |
-| 367 | a visibilidade na política | CDP21 |
-| 368 | a trava do sensível em `visibilidade_dos_registros` | CDP23 (e as CDP18 cuja fixture for de registro sensível) |
-| 369 | a gravação de `interna` no despacho | CDP19b |
+| 390 a 399 | a fase C: ver a tabela da E11 | |
 
 As verificações de sessão cortada e conta inativa também falham sob as Provas 13 e 77: entram nas listas esperadas delas no mesmo commit. Toda verificação negativa tem o controle positivo (há aviso, há e-mail sem a preferência, há acesso de outra pessoa, há linha antes da anonimização). Se uma prova passar no vazio na implementação, a verificação muda, não a lista.
 
@@ -582,4 +577,77 @@ As verificações de sessão cortada e conta inativa também falham sob as Prova
 
 ### E10. A verificar e estimativa
 
-Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8).
+Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8; vinte e três depois da E11).
+
+### E11. Resposta à conferência (2026-12-23)
+
+Responde à seção "Conferência da emenda (2026-12-23)" de `docs/09-seguranca/revisao-spec-0030.md`. Só texto; nenhuma decisão do PO muda. O corpo foi corrigido onde ficou falso e aponta para cá.
+
+| Achado | Onde | Fase |
+| --- | --- | --- |
+| G0030-15 | 6.3, E1, CDP20, CDP23, Provas 393 e 394 | C |
+| G0030-16 | CDP24, Prova 399 | C |
+| G0030-17 | CDP23, CDP25, CDP26, Provas 390 a 399 | C |
+| G0030-19 | RF-CP03, E1, E5 | A e C |
+| G0030-20 | RF-CP16, RF-CP18, critério 8 | A e B |
+
+O G0030-18 (tela com três fatores e parada do laço) não entra aqui: fica para a revisão de código da fase B, como o revisor indicou.
+
+#### G0030-15: a restritiva de demonstração
+
+`public.tarefas` tem a restritiva `tarefas_demo_isolado` (definida em 20261205120900 e não redefinida depois): para o perfil isolado, o registro precisa ter `lote_demo_id` **e** grupo atribuído, solicitante e responsável do lote (ou nulos). É mais dura que `pode_ver_tarefa`, e nem a função da E1 nem a política a repetiam.
+
+- **`visibilidade_dos_registros`**: a condição entra na consulta, numa linha de forma fixa terminada em `-- demonstracao`, igual à de `buscar_global` (a mesma de `privado.passa_restritiva_do_lote`, 20270106100100), e só vale quando `perfil_demo_isolado()`. É a única condição de lote da função. Vale em `contar`, `listar` e em `abrir_notificacao`, que confere o registro por `visibilidade_dos_registros(array[tarefa_id])` (`ve` e, com `interna`, `interno`).
+- **Política de `notificacoes_app`** (select e update): em vez de `pode_ver_tarefa`, `tarefa_id is null or exists (select 1 from public.tarefas t where t.id = notificacoes_app.tarefa_id)`. A RLS de `tarefas` aplica a regra e a restritiva, sem função nova em `privado`. O nome da tabela na referência é obrigatório, para a coluna não ser lida de `tarefas`.
+- **CDP20** passa a ter três casos, para o perfil isolado, em `contar`, `listar`, `abrir` e pela Data API: **CDP20a** registro fora do lote (não aparece), **CDP20b** registro do lote com responsável de fora (não aparece) e **CDP20c** o controle, registro do lote com responsável do lote (aparece).
+
+#### G0030-16: destinos verificados no ensaio
+
+**CDP24** chama `abrir_notificacao` com a pessoa de cada linha da tabela da E5 e compara `destino` e `motivo` por inteiro:
+
+| Verificação | Linha | Caso |
+| --- | --- | --- |
+| CDP24a | 1 | aviso sem `tarefa_id` |
+| CDP24b | 2 | atende e lê o interno: `/registros/[numero]` |
+| CDP24c | 3 | atende, não é o solicitante e não lê o interno, em INC ou CHG |
+| CDP24d | 4 | participante `aprovador` |
+| CDP24e | 5 | solicitante de INC, no portal do registro e, com `portal_id` nulo, no de entrada |
+| CDP24f | 6 | solicitante de REQ e de RITM (abre a REQ) |
+| CDP24g | 7 | portal fora do alcance e, na linha 6, `portal_id` nulo |
+| CDP24h | 8 | observador e administrador e auditor **sem** papel de atendimento, que leem o interno: sem link |
+
+A linha 2 contra a 8 tem prova: a linha "atende" da linha 2 termina em `-- atende`, e sem ela o administrador e o auditor de CDP24h ganham link (Prova 399). O CT-CP07 continua unitário e o e2e continua abrindo cada destino.
+
+#### G0030-17: política, paridade e faixa
+
+- **CDP25 (sessão ativa).** Pela Data API, com o papel `authenticated`: sessão cortada (`sessoes_encerradas_em`) e conta inativa não leem nem marcam o próprio aviso **com `tarefa_id` nulo** (com registro, a RLS de `tarefas` já esconderia e a verificação passaria no vazio). Controle: a sessão ativa lê e marca.
+- **CDP26 (interno).** Quem vê o registro e não lê o interno não recebe pela Data API o aviso `interna` desse registro (inserido pelo dono). Controle: o aviso não interno do mesmo registro aparece, e quem lê o interno vê os dois.
+- **CDP23 (paridade)** constrói as próprias fixtures, sem depender das que o ensaio deixou: cada ramo da trava do sensível (auditor, responsável, grupo restrito, grupo atribuído, participante, `grupos_sensiveis_tarefa`, filha com grupo ou responsável próprio, filha de pai atendido), `ler_todos`, gestor de mudanças, aprovador, auditor, solicitante e perfil isolado (lote, fora do lote, e do lote com grupo, solicitante ou responsável de fora). Para cada pessoa, `ve` é igual ao conjunto que um `select` de `public.tarefas` devolve sob `set role authenticated`, e `interno` é igual a `ve` com `privado.pode_ler_interno`. Cada pessoa tem controle positivo (vê algum registro) e negativo (não vê algum).
+
+**Provas da fase C** (faixa **390 a 399**, livre na base 0.32.1; 480 a 489 de reserva). Os números 363 a 369 da E8 saem; a Prova 356 (guarda comum) continua valendo também para as funções do sino. As linhas de forma fixa do sino são `-- dono`, `-- visivel`, `-- interno`, `-- demonstracao` e `-- atende` nas funções (20270105100400) e `-- sessao`, `-- visivel` e `-- interno` nas duas políticas (20270105100500), nenhuma repetida em cabeçalho.
+
+| Prova | Sem | Falham |
+| --- | --- | --- |
+| 390 | as linhas `-- visivel` de `contar`, `listar` e `abrir` | CDP18a a CDP18c |
+| 391 | as linhas `-- interno` das três | CDP19a |
+| 392 | as linhas `-- dono` de `contar`, `listar`, `abrir` e `marcar` | CDP17a a CDP17d |
+| 393 | a linha `-- demonstracao` de `visibilidade_dos_registros` | CDP20a, CDP20b, CDP23 |
+| 394 | a linha `-- visivel` das políticas | CDP21 |
+| 395 | a trava do sensível em `visibilidade_dos_registros` | CDP23 (e as CDP18 cuja fixture for de registro sensível) |
+| 396 | a gravação de `interna` no despacho | CDP19b |
+| 397 | a linha `-- sessao` das políticas | CDP25 |
+| 398 | a linha `-- interno` das políticas | CDP26 |
+| 399 | a linha `-- atende` de `abrir_notificacao` | CDP24h |
+
+As listas "falham" são o esperado pelo texto; a implementação as fecha pelo conjunto exato observado e, se uma prova passar no vazio, muda a verificação, não a lista. As CDP25 entram também nas listas das Provas 13 e 77 (E8).
+
+#### G0030-19 e G0030-20: texto
+
+- **RF-CP03:** o menu é um `<details>`, que abre sem script; um componente de cliente pequeno o fecha na troca de rota e com `Esc`.
+- **Conjunto do sino:** vale a E1 (os 200 mais recentes, **lidos ou não**). O protótipo da medição contou os 200 mais recentes não lidos: o custo não muda, a resposta sim, e a implementação segue a E1. A medição da fase C é feita sobre o conjunto da E1 e com a restritiva.
+- **E5:** os gravadores com `interna` falso incluem a saída bloqueada (20261205120300) e "assumido por outra pessoa" (20270104100200), pelo valor padrão.
+- **Exportação por fase:** na fase A o arquivo sai sem `acessos` e o texto não os cita; a chave, a citação e o critério 8 por inteiro entram na fase B.
+
+#### Pendência proposta pelo revisor
+
+**PEND-603:** o despacho de notificações decide o destinatário com `pode_ver_tarefa` (`privado.destinatario_pode`), sem a restritiva de demonstração: em instalação mista, um perfil isolado pode receber, no app e por e-mail, aviso de um registro que a RLS esconde dele. É anterior a esta spec e não é corrigida por ela. No sino, o aviso deixa de aparecer na fase C; o e-mail continua.
