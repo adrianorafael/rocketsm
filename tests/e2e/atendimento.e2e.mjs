@@ -380,6 +380,11 @@ async function percorrerFluxos(page, a, atd, v) {
     atd.assumirPorOutraSessao('INC0005001');
     await page.getByRole('button', { name: 'Assumir' }).click();
     conferir(await visivel(page.getByText('Já assumido por Joana Prado.')), `${v}: "Já assumido por" na corrida`);
+    // RN-010: com outro responsável, "Assumir" leva à confirmação da TELA-115.
+    await page.getByRole('link', { name: 'Assumir', exact: true }).click();
+    await page.getByRole('button', { name: 'Assumir' }).click();
+    conferir(await visivel(page.getByText('Este registro está com Joana Prado. Assumir mesmo assim?')), `${v}: com outro responsável, pede confirmação`);
+    conferir(atd.registro('INC0005001').responsavel_id !== RAFAELA, `${v}: nada muda antes de confirmar`);
   });
 
   await fluxo(a, `${v}: classificar e conflito`, async () => {

@@ -256,19 +256,29 @@ select teste.ok('APB02a sem o interno, so as cinco chaves',
     = array['estado', 'id', 'numero', 'pode_ler_interno', 'versao'], current_setting('apb.l'));
 reset role;
 begin;
+-- Grupo do lote: desde a PEND-593, a lista só mostra o que a restritiva do
+-- lote aceita (grupo, solicitante e responsável do lote).
+insert into public.grupos (nome, lote_demo_id) values ('APB D', teste.apb_uid(900));
+insert into public.membros_grupo (grupo_id, usuario_id)
+select id, teste.apb_uid(7) from public.grupos where nome = 'APB D';
 insert into public.tarefas (tipo, pai_id, estado, titulo, grupo_atribuido_id, responsavel_id, lote_demo_id)
-values ('tarefa_problema', current_setting('apb.prb_lote')::bigint, 'aberta', 'APB tp lote real', current_setting('apb.g_a')::bigint,
-        teste.apb_uid(1), teste.apb_uid(900)),
-       ('tarefa_problema', current_setting('apb.prb_lote')::bigint, 'aberta', 'APB tp lote demo', current_setting('apb.g_a')::bigint,
-        teste.apb_uid(7), teste.apb_uid(900));
+select 'tarefa_problema', current_setting('apb.prb_lote')::bigint, 'aberta', 'APB tp lote ' || v.n, g.id, teste.apb_uid(v.r),
+       teste.apb_uid(900)
+  from (values ('real', 1), ('demo', 7)) v (n, r), public.grupos g where g.nome = 'APB D';
+insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, aberto_por_id, lote_demo_id)
+select 'incidente', 'novo', 'APB inc lote', g.id, teste.apb_uid(1), teste.apb_uid(900)
+  from public.grupos g where g.nome = 'APB D';
+insert into public.incidentes (id) select id from public.tarefas where titulo = 'APB inc lote';
+insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
+select id, current_setting('apb.prb_lote')::bigint, 'causado_por' from public.tarefas where titulo = 'APB inc lote';
 commit;
 select teste.como(teste.apb_uid(7)::text, 'aal2'); set role authenticated;
 select set_config('apb.l', public.ler_problema_do_atendimento(current_setting('apb.nprb_lote'))::text, false);
-select teste.ok('APB02b no perfil isolado, o nome de pessoa real sai nulo e o do lote aparece',
-  (select x ->> 'responsavel' is null from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x
-    where x ->> 'titulo' = 'APB tp lote real')
-  and (select x ->> 'responsavel' = 'Demo APB' from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x
-        where x ->> 'titulo' = 'APB tp lote demo'), current_setting('apb.l'));
+select teste.ok('APB02b no perfil isolado, o nome de pessoa real sai nulo, o do lote aparece e a tarefa de real nao sai',
+  (select x ->> 'aberto_por' is null from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'incidentes') x
+    where x ->> 'titulo' = 'APB inc lote')
+  and (select string_agg(x ->> 'titulo', ',') = 'APB tp lote demo' and bool_and(x ->> 'responsavel' = 'Demo APB')
+         from jsonb_array_elements(current_setting('apb.l')::jsonb -> 'tarefas') x), current_setting('apb.l'));
 select teste.ok('APB01d problema real para o perfil isolado e nulo',
   public.ler_problema_do_atendimento(current_setting('apb.nprb_p')) is null);
 reset role;

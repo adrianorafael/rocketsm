@@ -2038,7 +2038,13 @@ mu_sem_filtro() {
     "$arquivo" >"$arquivo.novo" && mv "$arquivo.novo" "$arquivo"
   [ "$(grep -c '^     where privado.pode_ver_tarefa(cf.id)$' "$arquivo")" -eq 1 ] && grep -q '^     where true$' "$arquivo"
 }
-prova167() { mu_sem_filtro "$1/$MU_SALVAR" 1; }
+# 167: também na cópia da PEND-596, que tem só salvar_mudanca.
+prova167() {
+  mu_sem_filtro "$1/$MU_SALVAR" 1 || return 1
+  local copia="$1/20270106100200_confere_versao_nula_nas_rpcs_de_problema_e_mudanca.sql"
+  sed -i 's/^     where privado\.pode_ver_tarefa(cf\.id)$/     where true/' "$copia"
+  grep -q '^     where true$' "$copia" && ! grep -q '^     where privado.pode_ver_tarefa(cf.id)$' "$copia"
+}
 prova168() { mu_sem_filtro "$1/$MU_SALVAR" 2; }
 # 169: as políticas sem o ramo do administrador.
 prova169() {
@@ -2741,22 +2747,29 @@ PRB_VINCULO="20261230100300_liga_problema_a_mudanca_causadora.sql"
 PRB_DECISOES="20261230100400_protege_decisoes_do_coordenador_de_problema.sql"
 CFG_MUDANCAS="20261230100500_cria_configuracao_de_mudancas.sql"
 PRB_ERRO_CONHECIDO="20261230100600_recusa_erro_conhecido_de_problema_sensivel.sql"
+# Cópia vigente das duas leituras (PEND-593) e das RPCs com a conferência da
+# versão (PEND-596): a sabotagem vai na cópia antiga e na nova, senão a nova
+# vence e a prova passa sem a correção.
+PRB_LOTE="20270106100100_aplica_lote_nas_leituras_de_problema.sql"
+VERSAO_NULA="20270106100200_confere_versao_nula_nas_rpcs_de_problema_e_mudanca.sql"
+nas_leituras() { sem_linha "$1/$PRB_LEITURAS" "$2" "${3:-}" && sem_linha "$1/$PRB_LOTE" "$2" "${3:-}"; }
+no_filtro() { sem_linha "$1/$PRB_FILTRO" "$2" "${3:-}" && sem_linha "$1/$VERSAO_NULA" "$2" "${3:-}"; }
 PRB_L1='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
-prova190() { sem_linha "$1/$PRB_LEITURAS" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then'; }
+prova190() { nas_leituras "$1" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then'; }
 prova191() {
-  sem_linha "$1/$PRB_LEITURAS" "  if not found or v.tipo <> 'problema' or not privado.pode_ver_tarefa(v.id) then" "  if not found or v.tipo <> 'problema' then"
+  nas_leituras "$1" "  if not found or v.tipo <> 'problema' or not privado.pode_ver_tarefa(v.id) then" "  if not found or v.tipo <> 'problema' then"
 }
-prova192() { sem_linha "$1/$PRB_LEITURAS" '  if not privado.pode_ler_interno(v.id) then' '  if false then'; }
-prova193() { sem_linha "$1/$PRB_LEITURAS" '       and privado.pode_ver_tarefa(i.id);' '       and true;'; }
+prova192() { nas_leituras "$1" '  if not privado.pode_ler_interno(v.id) then' '  if false then'; }
+prova193() { nas_leituras "$1" '       and privado.pode_ver_tarefa(i.id);' '       and true;'; }
 prova194() {
-  sem_linha "$1/$PRB_LEITURAS" "       and privado.pode_ver_tarefa(f.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
-    sem_linha "$1/$PRB_LEITURAS" "       and privado.pode_ver_tarefa(c.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
-    sem_linha "$1/$PRB_LEITURAS" "             'resultado', case when privado.pode_ler_interno(m.id) or privado.aprova_a_mudanca(m.id) or privado.tem_papel('administrador') then m.resultado end)" \
+  nas_leituras "$1" "       and privado.pode_ver_tarefa(f.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
+    nas_leituras "$1" "       and privado.pode_ver_tarefa(c.id)), '[]'::jsonb)," "       and true), '[]'::jsonb)," &&
+    nas_leituras "$1" "             'resultado', case when privado.pode_ler_interno(m.id) or privado.aprova_a_mudanca(m.id) or privado.tem_papel('administrador') then m.resultado end)" \
       "             'resultado', m.resultado)"
 }
 prova195() { sem_linha "$1/$PRB_FILTRO" "        and privado.pode_ver_tarefa(x.id)), '[]'::jsonb)" "        and true), '[]'::jsonb)"; }
-prova196() { sem_linha "$1/$PRB_LEITURAS" '      if not v_sensivel then' '      if true then'; }
-prova197() { sem_linha "$1/$PRB_FILTRO" '    if not privado.pode_ver_tarefa(v_i) then' '    if false then'; }
+prova196() { nas_leituras "$1" '      if not v_sensivel then' '      if true then'; }
+prova197() { no_filtro "$1" '    if not privado.pode_ver_tarefa(v_i) then' '    if false then'; }
 prova198() { sem_linha "$1/$PRB_REGISTRO" '  if not v_sensivel then' '  if true then'; }
 prova199() {
   sem_linha "$1/$PRB_REGISTRO" '  if exists (select 1 from public.categorias_registro c where c.id = p_categoria_id and c.sensivel) then' '  if false then'
@@ -2797,7 +2810,7 @@ prova271() {
 prova272() {
   sem_linha "$1/$PRB_DECISOES" "  if new.grupo_atribuido_id is distinct from old.grupo_atribuido_id and old.grupo_atribuido_id is not null and not (coalesce(privado.coordena_grupo(old.grupo_atribuido_id), false) or privado.tem_papel('administrador')) then" '  if false then'
 }
-prova273() { sem_linha "$1/$PRB_FILTRO" "    if privado.motivo_incidente_pendente(v_i) = 'sem_permissao' then" '    if false then'; }
+prova273() { no_filtro "$1" "    if privado.motivo_incidente_pendente(v_i) = 'sem_permissao' then" '    if false then'; }
 prova274() {
   sem_linha "$1/$PRB_ERRO_CONHECIDO" '      if exists (select 1 from public.tarefas t where t.id = new.problema_id and t.sensivel) then' '      if false then' &&
     sem_linha "$1/$PRB_ERRO_CONHECIDO" '  if t.sensivel then' '  if false then'
@@ -2805,9 +2818,9 @@ prova274() {
 prova275() { sem_linha "$1/$CFG_MUDANCAS" '  if p_fim <= now() then' '  if false then'; }
 prova276() { sem_trilha_da_configuracao "$1/$CFG_MUDANCAS" tarefas_modelo_mudanca servicos_congelamento; }
 prova277() { sem_linha "$1/$CFG_MUDANCAS" '  if v.versao is distinct from p_versao then' '  if false then'; }
-prova278() { sem_linha "$1/$PRB_LEITURAS" '        and (p.lote_demo_id is not null or not (select privado.perfil_demo_isolado()))'; }
+prova278() { nas_leituras "$1" '        and (p.lote_demo_id is not null or not (select privado.perfil_demo_isolado()))'; }
 prova279() {
-  sem_linha "$1/$PRB_LEITURAS" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.eh_atendente() then' &&
+  nas_leituras "$1" "$PRB_L1" '  if auth.uid() is null or not privado.usuario_ativo() or not privado.eh_atendente() then' &&
     sem_linha "$1/$CFG_MUDANCAS" '  v_uid := privado.exigir_sessao_ativa();' '  v_uid := auth.uid();'
 }
 provar_sem 190 "sem o papel nas leituras do problema" "APB01a APB01a2" prova190
@@ -2911,3 +2924,38 @@ provar_sem 329 "com a guarda do registro antes da RLS" "AIB02e T029b x029n" prov
 provar_sem 330 "sem o filtro de lote na mudança recente" "AIB04d" prova330
 provar_sem 331 "sem a guarda do grupo no lote" "AIB02f" prova331
 provar_sem 338 "sem o vínculo entre lotes recusado" "AIB05d AIB05e" prova338
+# Correções da 0.32 (C32): filha sob pai encerrado (PEND-591), restritiva do
+# lote nas leituras de problema (PEND-593) e versão nula (PEND-596). Linhas de
+# forma fixa de 20270106100000 e 100100.
+FILHA_PAI_ABERTO="20270106100000_recusa_filha_sob_pai_encerrado.sql"
+RESTRITIVA='       and (not privado.perfil_demo_isolado() or privado.passa_restritiva_do_lote'
+prova370() {
+  sem_linha "$1/$FILHA_PAI_ABERTO" '              where pai.id = new.pai_id and privado.estado_terminal(pai.tipo, pai.estado)) then' \
+    '              where false) then'
+}
+prova371() {
+  sem_linha "$1/$FILHA_PAI_ABERTO" 'create trigger trg_tarefas_filha_pai_aberto after insert on public.tarefas' \
+    'create trigger trg_tarefas_filha_pai_aberto before insert on public.tarefas'
+}
+prova372() { sem_linha "$1/$PRB_LOTE" "$RESTRITIVA(f.id)) -- tarefas"; }
+prova373() {
+  prova372 "$1" &&
+    sem_linha "$1/$PRB_LOTE" '        and (g.lote_demo_id is not null or not (select privado.perfil_demo_isolado())) -- grupo de fora'
+}
+prova374() { sem_linha "$1/$PRB_LOTE" "$RESTRITIVA(i.id)) -- incidentes"; }
+prova375() { sem_linha "$1/$PRB_LOTE" "$RESTRITIVA(c.id)) -- causadoras"; }
+prova376() { sem_linha "$1/$PRB_LOTE" "$RESTRITIVA(c.id)) -- resolvem"; }
+prova377() {
+  sem_linha "$1/$PRB_LOTE" '       or (privado.perfil_demo_isolado() and not privado.passa_restritiva_do_lote(t.id)) then' \
+    '       or false then'
+}
+prova378() { remover "$1" "$VERSAO_NULA"; }
+provar_sem 370 "sem conferir o estado do pai no insert da filha" "C32a C32b C32c" prova370
+provar_sem 371 "conferindo o pai antes da RLS" "C32d" prova371
+provar_sem 372 "sem a restritiva do lote nas tarefas do problema" "APB02b C32m" prova372
+provar_sem 373 "sem a restritiva nas tarefas nem no nome do grupo" "APB02b C32m C32n" prova373
+provar_sem 374 "sem a restritiva do lote nos incidentes" "C32j" prova374
+provar_sem 375 "sem a restritiva do lote nas mudanças causadoras" "C32k" prova375
+provar_sem 376 "sem a restritiva do lote nas mudanças que resolvem" "C32l" prova376
+provar_sem 377 "sem a restritiva do lote na prévia" "C32o" prova377
+provar_sem 378 "com a versão nula passando" "C32q C32r C32s C32t C32u C32v C32w C32x" prova378

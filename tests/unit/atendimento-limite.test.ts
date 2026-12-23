@@ -10,7 +10,7 @@ vi.mock('@/lib/observabilidade', () => ({ log: { erro: vi.fn(), info: vi.fn(), a
 vi.mock('@/lib/casos-de-uso/jobs/tique', () => ({ despacharAposCommit: vi.fn() }));
 vi.mock('@/lib/casos-de-uso/jobs/dependencias', () => ({ dependenciasDosJobs: vi.fn() }));
 
-const casos = { nota: vi.fn(), editar: vi.fn(), excluir: vi.fn(), vincular: vi.fn(), duplicado: vi.fn() };
+const casos = { assumir: vi.fn(), nota: vi.fn(), editar: vi.fn(), excluir: vi.fn(), vincular: vi.fn(), duplicado: vi.fn() };
 vi.mock('@/lib/casos-de-uso/atendimento/notas', () => ({
   adicionarNotaFormatada: (...a: unknown[]) => casos.nota(...a),
   editarNota: (...a: unknown[]) => casos.editar(...a),
@@ -20,6 +20,11 @@ vi.mock('@/lib/casos-de-uso/atendimento/vinculos', () => ({
   vincularPorNumero: (...a: unknown[]) => casos.vincular(...a),
   marcarDuplicado: (...a: unknown[]) => casos.duplicado(...a),
   desfazerVinculo: vi.fn(),
+}));
+
+vi.mock('@/lib/casos-de-uso/atendimento/gravacoes', () => ({
+  assumir: (...a: unknown[]) => casos.assumir(...a),
+  classificar: vi.fn(), colocarEmEspera: vi.fn(), explicarConflito: vi.fn(), reabrir: vi.fn(), resolverComCategoria: vi.fn(),
 }));
 
 const reservar = vi.fn();
@@ -36,6 +41,7 @@ function formulario(campos: Record<string, string>): FormData {
 }
 
 const ESCRITAS = [
+  ['assumir', acoes.assumir, { numero: 'INC0000001', tarefaId: '1' }, casos.assumir],
   ['nota nova', acoes.notaNoConsole, { numero: 'INC0000001', tarefaId: '1', corpo: 'texto', privada: 'true' }, casos.nota],
   ['edição de nota', acoes.editarNotaNoConsole, { tarefaId: '1', notaId: '2', privada: 'true', corpo: 'texto' }, casos.editar],
   ['exclusão de nota', acoes.excluirNotaNoConsole, { tarefaId: '1', notaId: '2', privada: 'true' }, casos.excluir],
