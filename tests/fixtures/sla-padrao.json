@@ -1,0 +1,43 @@
+{
+  "definicoes": [
+    {"nome": "INC P1 resposta", "sigla": "INC", "tipo": "incidente", "prioridade": "P1", "metrica": "resposta", "minutos": 15, "corrido": true},
+    {"nome": "INC P2 resposta", "sigla": "INC", "tipo": "incidente", "prioridade": "P2", "metrica": "resposta", "minutos": 30, "corrido": false},
+    {"nome": "INC P3 resposta", "sigla": "INC", "tipo": "incidente", "prioridade": "P3", "metrica": "resposta", "minutos": 240, "corrido": false},
+    {"nome": "INC P4 resposta", "sigla": "INC", "tipo": "incidente", "prioridade": "P4", "metrica": "resposta", "minutos": 480, "corrido": false},
+    {"nome": "INC P1 resolução", "sigla": "INC", "tipo": "incidente", "prioridade": "P1", "metrica": "resolucao", "minutos": 240, "corrido": true},
+    {"nome": "INC P2 resolução", "sigla": "INC", "tipo": "incidente", "prioridade": "P2", "metrica": "resolucao", "minutos": 480, "corrido": false},
+    {"nome": "INC P3 resolução", "sigla": "INC", "tipo": "incidente", "prioridade": "P3", "metrica": "resolucao", "minutos": 1800, "corrido": false},
+    {"nome": "INC P4 resolução", "sigla": "INC", "tipo": "incidente", "prioridade": "P4", "metrica": "resolucao", "minutos": 3000, "corrido": false},
+    {"nome": "RITM P1 resposta", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P1", "metrica": "resposta", "minutos": 60, "corrido": false},
+    {"nome": "RITM P2 resposta", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P2", "metrica": "resposta", "minutos": 240, "corrido": false},
+    {"nome": "RITM P3 resposta", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P3", "metrica": "resposta", "minutos": 480, "corrido": false},
+    {"nome": "RITM P4 resposta", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P4", "metrica": "resposta", "minutos": 960, "corrido": false},
+    {"nome": "RITM P1 resolução", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P1", "metrica": "resolucao", "minutos": 480, "corrido": false},
+    {"nome": "RITM P2 resolução", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P2", "metrica": "resolucao", "minutos": 1200, "corrido": false},
+    {"nome": "RITM P3 resolução", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P3", "metrica": "resolucao", "minutos": 3000, "corrido": false},
+    {"nome": "RITM P4 resolução", "sigla": "RITM", "tipo": "item_requisicao", "prioridade": "P4", "metrica": "resolucao", "minutos": 6000, "corrido": false},
+    {"nome": "SCTASK P1 resolução", "sigla": "SCTASK", "tipo": "tarefa_catalogo", "prioridade": "P1", "metrica": "resolucao", "minutos": 240, "corrido": false},
+    {"nome": "SCTASK P2 resolução", "sigla": "SCTASK", "tipo": "tarefa_catalogo", "prioridade": "P2", "metrica": "resolucao", "minutos": 480, "corrido": false},
+    {"nome": "SCTASK P3 resolução", "sigla": "SCTASK", "tipo": "tarefa_catalogo", "prioridade": "P3", "metrica": "resolucao", "minutos": 1200, "corrido": false},
+    {"nome": "SCTASK P4 resolução", "sigla": "SCTASK", "tipo": "tarefa_catalogo", "prioridade": "P4", "metrica": "resolucao", "minutos": 2400, "corrido": false},
+    {"nome": "ITASK P1 resolução", "sigla": "ITASK", "tipo": "tarefa_incidente", "prioridade": "P1", "metrica": "resolucao", "minutos": 120, "corrido": true},
+    {"nome": "ITASK P2 resolução", "sigla": "ITASK", "tipo": "tarefa_incidente", "prioridade": "P2", "metrica": "resolucao", "minutos": 240, "corrido": false},
+    {"nome": "ITASK P3 resolução", "sigla": "ITASK", "tipo": "tarefa_incidente", "prioridade": "P3", "metrica": "resolucao", "minutos": 960, "corrido": false},
+    {"nome": "ITASK P4 resolução", "sigla": "ITASK", "tipo": "tarefa_incidente", "prioridade": "P4", "metrica": "resolucao", "minutos": 1920, "corrido": false},
+    {"nome": "PRB P1 resposta", "sigla": "PRB", "tipo": "problema", "prioridade": "P1", "metrica": "resposta", "minutos": 240, "corrido": false},
+    {"nome": "PRB P2 resposta", "sigla": "PRB", "tipo": "problema", "prioridade": "P2", "metrica": "resposta", "minutos": 480, "corrido": false},
+    {"nome": "PRB P3 resposta", "sigla": "PRB", "tipo": "problema", "prioridade": "P3", "metrica": "resposta", "minutos": 1200, "corrido": false},
+    {"nome": "PRB P4 resposta", "sigla": "PRB", "tipo": "problema", "prioridade": "P4", "metrica": "resposta", "minutos": 2400, "corrido": false}
+  ],
+  "feriados": [
+    {"dia": "01-01", "nome": "Confraternização Universal"},
+    {"dia": "04-21", "nome": "Tiradentes"},
+    {"dia": "05-01", "nome": "Dia do Trabalho"},
+    {"dia": "09-07", "nome": "Independência do Brasil"},
+    {"dia": "10-12", "nome": "Nossa Senhora Aparecida"},
+    {"dia": "11-02", "nome": "Finados"},
+    {"dia": "11-15", "nome": "Proclamação da República"},
+    {"dia": "11-20", "nome": "Dia Nacional de Zumbi e da Consciência Negra"},
+    {"dia": "12-25", "nome": "Natal"}
+  ]
+}

@@ -2994,3 +2994,47 @@ prova457() {
 provar_sem 442 "sem a guarda na autenticação da administração" "APS01a APS01b APS01c APS01d" prova442
 provar_sem 447 "sem a reautenticação no MFA" "APS06a APS06b" prova447
 provar_sem 457 "sem a lista de papéis no MFA" "APS06c" prova457
+
+# Spec 0033, emenda 3: SLA e calendários da administração (20270112100100).
+SLA_ADM="20270112100100_cria_rpcs_de_sla_da_administracao.sql"
+prova440() { sem_linha "$1/$SLA_ADM" '  perform privado.entrar_na_administracao(null); -- leitura de sla'; }
+prova441() {
+  [ "$(grep -cxF -- '  perform privado.entrar_na_administracao(p_id_correlacao); -- gravacao de sla' "$1/$SLA_ADM")" = 3 ] &&
+    sem_linha "$1/$SLA_ADM" '  perform privado.entrar_na_administracao(p_id_correlacao); -- gravacao de sla'
+}
+prova443() {
+  sem_linha "$1/$SLA_ADM" '  elsif v_mudou and exists (select 1 from public.relogios_sla r where r.definicao_sla_id = p_id) then -- versiona' '  elsif false then'
+}
+prova444() { sem_linha "$1/$SLA_ADM" "    raise exception 'calendário sem expediente' using errcode = '23514'; -- sem faixa" '    null;'; }
+prova445() {
+  sem_linha "$1/$SLA_ADM" '    v_tempo := v.fuso is distinct from v_fuso or v.vinte_quatro_sete is distinct from v_247; -- marca por fuso' '    null;'
+}
+prova448() { sem_linha "$1/$SLA_ADM" "    raise exception 'já existem definições' using errcode = '23505'; -- segunda carga" '    null;'; }
+prova452() {
+  sem_linha "$1/$SLA_ADM" '     where r.concluido_em is null -- remarca todos' '     where r.concluido_em is null and not r.precisa_recalculo'
+}
+prova453() { sem_linha "$1/$SLA_ADM" '      perform privado.somar_minutos_uteis(v_id, now(), v_meta); -- capacidade do calendario' '      null;'; }
+prova454() {
+  sem_linha "$1/$SLA_ADM" '    perform privado.somar_minutos_uteis(v_calendario, now(), v_minutos); -- capacidade da definicao' '    null;'
+}
+prova455() {
+  sem_linha "$1/$SLA_ADM" "      raise exception 'definição substituída' using errcode = '40001'; -- versao substituida" '      null;' &&
+    sem_linha "$1/$SLA_ADM" "    raise exception 'chave repetida' using errcode = '23505'; -- chave repetida" '    null;'
+}
+prova456() { sem_linha "$1/$SLA_ADM" '  perform pg_advisory_xact_lock(21033, 1); -- trava do sla: carga'; }
+prova458() {
+  sem_linha "$1/$SLA_ADM" '    select d.duracao_minutos into new.meta_minutos from public.definicoes_sla d where d.id = new.definicao_sla_id for key share;' \
+    '    select d.duracao_minutos into new.meta_minutos from public.definicoes_sla d where d.id = new.definicao_sla_id;'
+}
+provar_sem 440 "sem a guarda da leitura de SLA" "APS01e APS01i" prova440
+provar_sem 441 "sem a guarda nas três gravações de SLA" "APS01f APS01g APS01h" prova441
+provar_sem 443 "sem o versionamento da definição" "APS03a APS03b APS03c APS13a" prova443
+provar_sem 444 "sem a recusa de calendário sem faixa" "APS04a" prova444
+provar_sem 445 "sem a marca de recálculo por fuso" "APS04f APS10" prova445
+provar_sem 448 "sem a recusa da segunda carga" "APS02c" prova448
+provar_sem 452 "remarca só o que não está marcado" "APS10" prova452
+provar_sem 453 "sem a prova de capacidade no calendário" "APS11" prova453
+provar_sem 454 "sem a prova de capacidade na definição" "APS12" prova454
+provar_sem 455 "sem a recusa de chave repetida e de versão substituída" "APS13a APS13b" prova455
+provar_sem 456 "sem a trava das gravações de SLA" "APS14" prova456
+provar_sem 458 "meta lida sem a trava da definição" "APS16" prova458

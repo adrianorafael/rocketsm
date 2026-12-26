@@ -403,6 +403,7 @@ if [ "$MODO" = migracoes ]; then
   # (APS, prefixo c3300000). Antes da configuração.
   if [ -f "$MIGRACOES/20270112100200_retoma_relogio_pausado.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v sla_padrao="$(cat "$RAIZ/tests/fixtures/sla-padrao.json")" \
       -f "$AQUI/administracao-processo.sql" >"$TMP/administracao-processo.log" 2>&1 \
       || { echo "erro de SQL em administracao-processo.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/administracao-processo.log" >&2; exit 1; }
   fi
