@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.33.0] - 2026-12-26
+
 ### Adicionado
 
 - Pedido em nome de outra pessoa (spec 0028, entrega C, TELA-118): agente e coordenador abrem o pedido em `/requisicoes/registrar-pedido`, com o que o solicitante pode pedir, o beneficiário quando o item aceita e o aviso ao solicitante. O banco limita a 30 envios por minuto por pessoa.
