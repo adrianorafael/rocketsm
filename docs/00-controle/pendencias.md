@@ -432,7 +432,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Go-live |
 | PEND-608 | Unicidade da definição de SLA por chave não garantida no banco | G1 da spec 0033 | Média | Nada |
 | PEND-609 | Reautenticação para tornar item público e mudar aprovadores (decidir junto da PEND-282) | G1 da spec 0032 | Média | Nada |
-| PEND-610 | Item já gravado como visível sem login e com "quem vê" restrito a grupo é lido por anônimo (G0032-01); corrigir na leitura do portal, não só na gravação nova | G1 da spec 0032 | Alta | Go-live |
+| PEND-610 | Item já gravado como visível sem login e com "quem vê" restrito a grupo é lido por anônimo (G0032-01); corrigir na leitura do portal, não só na gravação nova | Resolvida na 0.40.0 (spec 0032, entrega A: a vitrine sem login não mostra item com público por grupos; ADC02, Prova 423) | Alta | Go-live |
 | PEND-611 | Aprovador de pessoa fixa desativado continua recebendo APR nos pedidos novos | G1 da spec 0032 | Média | Nada |
 | PEND-612 | Nome do remetente da instalação não é usado no e-mail | G1 da spec 0032 | Baixa | Nada |
 | PEND-613 | A cópia física da trilha guarda o valor anterior à anonimização até a partição vencer, legível pelo dono do banco (ADR 0033 proposta) | G1 da spec 0034 | Média | Nada |

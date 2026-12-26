@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.40.0] - 2026-12-26
+
 ### Adicionado
 
 - Administração: **catálogo** (`/administracao/catalogo`, com as abas Itens e Categorias), o **item** (dados, quem vê, sensível, visível sem login e publicação, com a lista do que falta para publicar), o **formulário** do item (rascunho, perguntas com tipo, opções, regras e condições, a pergunta com problema apontada e a versão nova ao publicar), as **aprovações** do item (níveis, modo, prazo, regras e substituto), os **modelos de tarefas** e os **portais** (endereço, quem acessa, navegação sem login com confirmação e portal padrão) (spec 0032, entrega A). Migrações `20270111100000` a `20270111100300`, aditivas.
