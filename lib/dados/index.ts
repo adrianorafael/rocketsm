@@ -12,6 +12,7 @@ import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as minhaConta from './minha-conta';
 import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
@@ -25,6 +26,7 @@ import * as notificacoes from './notificacoes';
 import * as portal from './portal';
 import * as aprovacoes from './aprovacoes';
 import * as atendimento from './atendimento';
+import * as pedidoEmNome from './pedido-em-nome';
 import { repositorioAcessos, type AcessoDaConta } from './acessos';
 import { limitador } from './limite';
 import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
@@ -38,6 +40,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
+  & minhaConta.ClienteMinhaConta
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & busca.ClienteBusca
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
@@ -132,6 +135,15 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         catalogo.informarNaoAtendido(cliente, tarefaId, versao, motivo, idCorrelacao),
     },
     // Spec 0008: direitos do titular e administração da LGPD, só RPCs, como a pessoa da sessão.
+    conta: {
+      lerPerfil: () => minhaConta.lerPerfil(cliente),
+      lerAparencia: () => minhaConta.lerAparencia(cliente),
+      listarFusos: () => minhaConta.listarFusos(cliente),
+      emailDesligado: () => minhaConta.emailDesligado(cliente),
+      exportacoes: () => minhaConta.exportacoes(cliente),
+      salvarPerfil: (nomeExibicao: string, telefone: string) => minhaConta.salvarPerfil(cliente, nomeExibicao, telefone),
+      salvarPreferencias: (p: minhaConta.PreferenciasParaGravar) => minhaConta.salvarPreferencias(cliente, p),
+    },
     lgpd: {
       exportarMeusDados: (idCorrelacao: string) => lgpd.exportarMeusDados(cliente, idCorrelacao),
       pedirDireito: (p: PedidoValidado, idCorrelacao: string) => lgpd.pedirDireito(cliente, p, idCorrelacao),
@@ -394,6 +406,13 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
     },
     // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
+    pedidoEmNome: {
+      buscarPessoas: (termo: string) => pedidoEmNome.buscarPessoas(cliente, termo),
+      listarPortais: (solicitante: string) => pedidoEmNome.listarPortais(cliente, solicitante),
+      listarItens: (solicitante: string, portalId: number, busca: string | null) => pedidoEmNome.listarItens(cliente, solicitante, portalId, busca),
+      lerFormulario: (itemId: number, solicitante: string, portalId: number) => pedidoEmNome.lerFormularioEmNome(cliente, itemId, solicitante, portalId),
+      submeter: (dados: pedidoEmNome.DadosDoPedidoEmNome, idCorrelacao: string) => pedidoEmNome.submeterEmNome(cliente, dados, idCorrelacao),
+    },
     atendimento: {
       registrar: (dados: atendimento.DadosDoRegistro, idCorrelacao: string) => atendimento.registrarNoAtendimento(cliente, dados, idCorrelacao),
       lerMudancasRecentes: (servicoId: number) => atendimento.lerMudancasRecentes(cliente, servicoId),

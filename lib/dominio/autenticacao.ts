@@ -265,6 +265,10 @@ export const LIMITES = {
    * fechada. Vale para as Server Actions: pela Data API quem segura é a RLS.
    */
   escritaDoConsole: { prefixo: 'console_escrita', maximo: 60, janelaSegundos: 60 },
+  /** Spec 0028, entrega C (RN-772): busca de pessoas do pedido em nome; o banco também conta. */
+  pedidoBuscaDePessoas: { prefixo: 'pedido_pessoas', maximo: 30, janelaSegundos: 60 },
+  /** Spec 0028, entrega C: leitura da lista de itens para o solicitante. */
+  pedidoItensDoSolicitante: { prefixo: 'pedido_itens', maximo: 60, janelaSegundos: 60 },
 } as const satisfies Record<string, RegraDeLimite>;
 
 // ---------------------------------------------------------------------

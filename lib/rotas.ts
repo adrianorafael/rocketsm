@@ -56,6 +56,8 @@ export const ROTAS = {
   'incidentes.registrar': '/incidentes/registrar-incidente',
   'incidente.assumir': '/incidentes/[numero]/assumir',
   requisicao: '/requisicoes/[numero]',
+  // Spec 0028, entrega C (TELA-118): pedido em nome de outra pessoa.
+  'pedido.registrar': '/requisicoes/registrar-pedido',
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',
   'problemas.registrar': '/problemas/registrar-problema',
@@ -82,6 +84,10 @@ export const ROTAS = {
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
   aprovacoes: '/aprovacoes',
   aprovacao: '/aprovacoes/[numero]',
+  // Spec 0030: a conta da pessoa (os endereços antigos redirecionam em next.config.ts).
+  perfil: '/meu-perfil',
+  'perfil.preferencias': '/meu-perfil/preferencias',
+  'perfil.meus-dados': '/meu-perfil/meus-dados',
   // Spec 0030, fase B: a segurança da conta (TELA-026).
   'perfil.seguranca': '/meu-perfil/seguranca',
   // Spec 0025: busca, relato e base de conhecimento no portal.

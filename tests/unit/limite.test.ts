@@ -201,6 +201,9 @@ describe('limitador', () => {
       previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
       // Spec 0024, P-503 (PEND-511): as escritas novas do console.
       escritaDoConsole: { prefixo: 'console_escrita', maximo: 60, janelaSegundos: 60 },
+      // Spec 0028, entrega C (RN-772): o pedido em nome.
+      pedidoBuscaDePessoas: { prefixo: 'pedido_pessoas', maximo: 30, janelaSegundos: 60 },
+      pedidoItensDoSolicitante: { prefixo: 'pedido_itens', maximo: 60, janelaSegundos: 60 },
     });
   });
 

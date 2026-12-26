@@ -13,10 +13,12 @@ import { lerSegurancaDaConta } from '@/lib/casos-de-uso/conta/seguranca';
 import { SITUACOES_DO_ACESSO, dataEHora, descricaoDoAcesso } from '@/lib/dominio/conta/seguranca';
 import { comVoltar, rota } from '@/lib/rotas';
 import { contextoDaSessao, exigirSessao } from '@/lib/sessao';
+import { sessaoDaConta } from '../../_sessao';
 
-export const metadata: Metadata = { title: 'Segurança da conta | FeedSM', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Segurança da conta' };
 
 export default async function SegurancaDaConta() {
+  await sessaoDaConta();
   const sessao = await exigirSessao();
   const { fator, acessos, fuso } = await lerSegurancaDaConta({ ...contextoDaSessao(sessao), usuarioId: sessao.usuarioId, agora: () => new Date() });
   const linhas = acessos?.map((a) => ({
@@ -29,7 +31,7 @@ export default async function SegurancaDaConta() {
 
   return (
     <>
-      <h1 className="t-titulo-1" tabIndex={-1}>Segurança da conta</h1>
+      <h1 className="t-titulo-2" tabIndex={-1}>Segurança da conta</h1>
       <TrocaDeSenha />
       <SegundoFator
         estado={fator.tipo === 'um' ? { ...fator, ativadoEm: dataEHora(fator.ativadoEm, fuso) }

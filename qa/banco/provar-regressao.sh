@@ -726,6 +726,10 @@ chmod 755 "$PASTA8"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA8/"
 sed -i 's/v_excluidos := array\[v_ritm.solicitante_id, v_ritm.beneficiario_id\];/v_excluidos := array[v_ritm.beneficiario_id];/' "$PASTA8/$FLUXO"
 grep -q 'v_excluidos := array\[v_ritm.beneficiario_id\];' "$PASTA8/$FLUXO" || { echo "❌ a sabotagem da Prova 8 não pegou" >&2; exit 1; }
+# A cópia vigente de criar_aprovacoes_nivel (spec 0028, E6) leva a mesma linha.
+FLUXO_EM_NOME="20270107100000_exclui_da_aprovacao_quem_abriu_em_nome.sql"
+sed -i 's/v_excluidos := array\[v_ritm.solicitante_id, v_ritm.beneficiario_id\];/v_excluidos := array[v_ritm.beneficiario_id];/' "$PASTA8/$FLUXO_EM_NOME"
+grep -q 'v_excluidos := array\[v_ritm.beneficiario_id\];' "$PASTA8/$FLUXO_EM_NOME" || { echo "❌ a sabotagem da Prova 8 não pegou na cópia" >&2; exit 1; }
 chmod 644 "$PASTA8"/*.sql
 
 set +e
@@ -867,7 +871,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CDP13g1 CDP13g2 CDP13g3 TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CDP03b CDP05a CSG13g1 CSG13g2 CSG13g3 TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -1190,7 +1194,8 @@ AVISO_TETO_ADMINISTRACAO="20261223200100_avisa_administracao_no_teto_do_segundo_
 TETO_SEM_CHAVE="20261224100100_trava_teto_sem_a_chave.sql"
 PERFIL_SEM_CHAVE="20261224100000_trava_perfil_sem_a_chave.sql"
 REPASSE_SENSIVEL="20261231100350_repasse_pula_delegacao_no_registro_sensivel.sql"
-prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS" "$REPASSE_SENSIVEL"; }
+REPASSE_EM_NOME="20270107100100_repasse_nao_devolve_a_quem_abriu_em_nome.sql"
+prova25() { remover "$1" 20261217100500_isenta_avisos_de_seguranca_e_repasse.sql 20261217101300_agrupa_avisos_de_seguranca.sql "$REAUT_PAPEIS" "$AVISO_PAPEIS" "$TRAVA_PAPEIS" "$REPASSE_SENSIVEL" "$REPASSE_EM_NOME"; }
 prova26() { remover "$1" 20261217101100_compara_condicoes_como_numero.sql; }
 prova27() { remover "$1" 20261217101000_completa_resumo_da_hora.sql; }
 # A trava de verdade (cópia de 20261217100600) sem as três linhas que
@@ -2056,7 +2061,7 @@ provar_sem 21 "sem o limite de testes no banco" "LIM12a LIM12b LIM12c" prova21
 provar_sem 22 "sem a reconferência do reenvio" "LIM13a LIM13b LIM13c LIM13d LIM13e" prova22
 provar_sem 23 "com a trava que espera" "LIM14b" prova23
 provar_sem 24 "sem a trava do endereço" "LIM14a LIM14b" prova24
-provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "ARA11a ARA11d AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
+provar_sem 25 "sem a isenção dos avisos de segurança e do repasse" "ARA11a ARA11d ARA14d AVS01d AVS04a AVS06d LIM15a LIM15b LIM15c LIM17a LIM17b LIM17c TAD08a TAD08b TAD08c TAD14k TAD23n" prova25
 provar_sem 26 "sem o casamento por número" "LIM16a" prova26
 provar_sem 27 "sem o resumo complementar" "LIM05h LIM14c" prova27
 provar_sem 28 "sem a conferência do isolamento na trava" "LIM14d" prova28
@@ -2108,7 +2113,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP13f1 CDP13f2 CDP13f3 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b CSG13f1 CSG13f2 CSG13f3 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2564,8 +2569,8 @@ provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA0
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
 provar_sem 226 "sem o lote de demonstração nas aprovações" "ARA16a ARA18b" prova226
 provar_sem 227 "com a delegada no registro sensível fora da central" "ARA02i ARA02k ARA21" prova227
-prova228() { remover "$1" "$REPASSE_SENSIVEL"; }
-provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d" prova228
+prova228() { remover "$1" "$REPASSE_SENSIVEL" "$REPASSE_EM_NOME"; }
+provar_sem 228 "com o repasse de registro sensível para a pessoa delegada" "ARA11a ARA11d ARA14d" prova228
 # Spec 0028, entrega B (RITM no console e cancelamento), provas 215 a 219 e 310.
 LEITURA_DO_RITM="20261231100200_cria_leitura_do_ritm_do_atendimento.sql"
 CANCELAMENTO_DO_AGENTE="20261231100300_cria_cancelamento_do_pedido_pelo_agente.sql"
@@ -2959,6 +2964,106 @@ provar_sem 375 "sem a restritiva do lote nas mudanças causadoras" "C32k" prova3
 provar_sem 376 "sem a restritiva do lote nas mudanças que resolvem" "C32l" prova376
 provar_sem 377 "sem a restritiva do lote na prévia" "C32o" prova377
 provar_sem 378 "com a versão nula passando" "C32q C32r C32s C32t C32u C32v C32w C32x" prova378
+# Spec 0028, entrega C (pedido em nome; 220 a 222 e 229 da spec, 380 a 385 a
+# mais). Linhas de forma fixa de 20270107100000 e 100200.
+EM_NOME="20270107100200_cria_pedido_em_nome.sql"
+QUEM_ABRIU="20270107100000_exclui_da_aprovacao_quem_abriu_em_nome.sql"
+prova220() {
+  sem_linha "$1/$EM_NOME" "  if not (privado.papeis_atuais() && array['agente', 'coordenador']::text[]) then -- busca de pessoas" '  if false then'
+}
+prova221() {
+  sem_linha "$1/$EM_NOME" '                        and a.grupo_id = any (privado.grupos_de(p_solicitante))) then -- quem pode solicitar é o solicitante' \
+    '                        and a.grupo_id = any (privado.meus_grupos())) then'
+}
+prova222() {
+  sem_linha "$1/$QUEM_ABRIU" "          or (t.tipo = 'item_requisicao' and t.aberto_por_id = p_usuario_id) -- aberto em nome"
+}
+prova229() {
+  sem_linha "$1/$EM_NOME" '      or p_lote is not distinct from (select p.lote_demo_id from public.perfis p where p.id = auth.uid()); -- lote do pedido em nome' '      or true;'
+}
+prova380() { sem_linha "$1/$QUEM_ABRIU" '    v_excluidos := v_excluidos || v_ritm.aberto_por_id; -- quem abriu em nome não aprova (D-7)' '    null;'; }
+prova381() { remover "$1" "$REPASSE_EM_NOME"; }
+prova382() {
+  sem_linha "$1/$QUEM_ABRIU" '     or exists (select 1 from public.tarefas a where a.id = p_tarefa_id and a.aberto_por_id = v_uid and a.solicitante_id <> v_uid) -- quem abriu em nome não reabre'
+}
+prova383() {
+  sem_linha "$1/$EM_NOME" "  if not (privado.papeis_atuais() && array['agente', 'coordenador']::text[]) then -- pedido em nome" '  if false then'
+}
+prova384() { sem_linha "$1/$EM_NOME" '  if v_benef = v_uid then' '  if false then'; }
+prova385() {
+  sem_linha "$1/$EM_NOME" "  select l.cabe into v_cabe from privado.reservar_tentativa_de_limite('submissao:' || v_uid::text, 60, 30, false) l; -- teto do pedido em nome" '  v_cabe := true;'
+}
+provar_sem 220 "sem o papel na busca de pessoas" "ARA22c ARA22f" prova220
+provar_sem 221 "com quem pode solicitar avaliado pelo agente" "ARA12a ARA12b ARA12c ARA12d ARA13a ARA13h" prova221
+provar_sem 222 "sem quem abriu em nome entre os envolvidos" "ARA14b" prova222
+provar_sem 229 "sem o lote no pedido em nome" "ARA12b ARA12c ARA13g ARA22a ARA22g" prova229
+provar_sem 380 "sem tirar da aprovação quem abriu em nome" "ARA14a ARA14d" prova380
+provar_sem 381 "com o repasse devolvendo a quem abriu em nome" "ARA14d" prova381
+provar_sem 382 "com quem abriu em nome reabrindo o item" "ARA14e" prova382
+provar_sem 383 "sem o papel na submissão em nome" "ARA22e" prova383
+provar_sem 384 "com quem abre como beneficiário" "ARA13c" prova384
+provar_sem 385 "sem o teto de submissões do pedido em nome" "ARA22p" prova385
+
+# Spec 0030, fase A (conta da pessoa, qa/banco/conta-da-pessoa.sql), com as
+# provas da Emenda do G1, E8 (a 361 e a 362 de lá são a 357 e a 358 daqui: a
+# faixa 360 a 369 ficou com a fase B).
+CONTA_PERFIL="20270105100000_cria_perfil_e_preferencias_da_pessoa.sql"
+CONTA_PREFS="20270105100100_cria_preferencias_de_notificacao.sql"
+CONTA_DESPACHO="20270105100200_aplica_preferencias_no_despacho.sql"
+prova350() {
+  sem_linha "$1/$CONTA_PERFIL" 'revoke update (telefone, nome_exibicao, foto_caminho, fuso, pagina_inicial, painel_inicial, portal_inicial_id)' \
+    'grant update (telefone, nome_exibicao, foto_caminho, fuso, pagina_inicial, painel_inicial, portal_inicial_id)' &&
+    sem_linha "$1/$CONTA_PERFIL" '  on public.perfis from authenticated;' '  on public.perfis to authenticated;'
+}
+prova351() {
+  sem_linha "$1/$CONTA_PERFIL" "      ) then 'nome_exibicao'" '      ) then null' &&
+    sem_linha "$1/$CONTA_PERFIL" "      ) then 'telefone'" '      ) then null'
+}
+prova352() {
+  sem_linha "$1/$CONTA_PERFIL" '    case when v_nome is distinct from v.nome_exibicao then v_nome end,' '    v_nome,' &&
+    sem_linha "$1/$CONTA_PERFIL" '    case when v_fone is distinct from v.telefone then v_fone end);' '    v_fone);' &&
+    sem_linha "$1/$CONTA_PREFS" '  elsif v_fuso is distinct from v.fuso and v_fuso is not null and not exists (' '  elsif v_fuso is not null and not exists ('
+}
+prova353() {
+  sem_linha "$1/$CONTA_PERFIL" '  using (id = (select auth.uid()) and (select privado.usuario_ativo()))' '  using (id = (select auth.uid()))' &&
+    sem_linha "$1/$CONTA_PERFIL" '  with check (id = (select auth.uid()) and (select privado.usuario_ativo()));' '  with check (id = (select auth.uid()));'
+}
+prova354() {
+  sem_linha "$1/$CONTA_DESPACHO" "      if exists (select 1 from privado.preferencias_notificacao n where n.usuario_id = d.uid and n.evento = e.tipo_evento and n.canal = 'email')" \
+    '      if false'
+}
+prova355() {
+  sem_linha "$1/$CONTA_DESPACHO" '         and not (d.uid is not distinct from t.solicitante_id and privado.aviso_do_proprio_pedido(t.tipo, e.tipo_evento, e.dados)) then -- preferencia' \
+    '         then -- preferencia'
+}
+prova356() {
+  local guarda="  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta" arquivo n=0
+  for arquivo in "$1/$CONTA_PERFIL" "$1/$CONTA_PREFS"; do
+    n=$((n + $(grep -cxF -- "$guarda" "$arquivo")))
+    sed -i 's/^  if auth\.uid() is null or not privado\.usuario_ativo() or not privado\.mfa_satisfeito() then -- conta$/  if false then/' "$arquivo"
+    ! grep -qxF -- "$guarda" "$arquivo" || return 1
+  done
+  [ "$n" -eq 6 ]
+}
+prova357() {
+  sem_linha "$1/$CONTA_PREFS" "                                                    'aprovacao_decidida', 'sla_alerta', 'sla_violado'))," \
+    "                                                    'aprovacao_decidida', 'sla_alerta', 'sla_violado', 'aprovacao_solicitada')),"
+}
+prova358() {
+  cat >"$1/29991231235959_sabotagem_sem_gatilho_das_preferencias.sql" <<'SQL'
+drop trigger trg_perfis_apagar_preferencias on public.perfis;
+SQL
+  [ -f "$1/29991231235959_sabotagem_sem_gatilho_das_preferencias.sql" ]
+}
+provar_sem 350 "sem o revoke das colunas do perfil" "CDP03a CDP03c" prova350
+provar_sem 351 "sem a regra do nome e do telefone" "CDP02c CDP02e" prova351
+provar_sem 352 "conferindo o campo que não mudou" "CDP04a CDP04b CDP04c" prova352
+provar_sem 353 "sem a conta ativa na política do próprio perfil" "CDP03b" prova353
+provar_sem 354 "sem a preferência no despacho" "CDP07b CDP07c" prova354
+provar_sem 355 "sem a exceção do solicitante" "CDP09a CDP09b" prova355
+provar_sem 356 "sem a guarda comum da conta" "CDP01a CDP01b CDP01c CDP01d CDP01e CDP01f CDP05a CDP05b" prova356
+provar_sem 357 "com aprovacao_solicitada no check das preferências" "CDP08b" prova357
+provar_sem 358 "sem o gatilho da anonimização" "CDP10b" prova358
 
 # Spec 0030, fase B (conta: acessos e troca de senha própria).
 CONTA_ACESSOS="20270105200000_cria_acessos_e_troca_de_senha_propria.sql"
@@ -2992,12 +3097,12 @@ prova368() {
   sem_linha "$1/$CONTA_ACESSOS" '                   and (v_corte is null or v.created_at > v_corte) -- viva depois do corte' \
     '                   and true -- viva depois do corte'
 }
-provar_sem 360 "com a gravação de acesso executável pela sessão" "CDP13a CDP13d CDP13i PRV12c PRV12d" prova360
-provar_sem 361 "sem a máscara da rede" "CDP14a CDP14b CDP14c" prova361
-provar_sem 362 "sem o gatilho da anonimização nos acessos" "CDP10s1" prova362
-provar_sem 363 "sem a conferência do resumo da senha" "CDP15a CDP15b" prova363
-provar_sem 364 "sem a recusa com troca pendente" "CDP16a CDP16b" prova364
-provar_sem 365 "sem o filtro de 30 dias na leitura" "CDP12a" prova365
-provar_sem 366 "sem a guarda comum das RPCs da conta" "CDP13f1 CDP13f2 CDP13f3 CDP13g1 CDP13g2 CDP13g3 CDP13h1 CDP13h2 CDP13h3" prova366
-provar_sem 367 "sem o filtro da pessoa nos acessos" "CDP11a CDP11c" prova367
-provar_sem 368 "sem o corte de sessões na lista" "CDP12h" prova368
+provar_sem 360 "com a gravação de acesso executável pela sessão" "CSG13a CSG13d CSG13i PRV12c PRV12d" prova360
+provar_sem 361 "sem a máscara da rede" "CSG14a CSG14b CSG14c" prova361
+provar_sem 362 "sem o gatilho da anonimização nos acessos" "CSG10s1" prova362
+provar_sem 363 "sem a conferência do resumo da senha" "CSG15a CSG15b" prova363
+provar_sem 364 "sem a recusa com troca pendente" "CSG16a CSG16b" prova364
+provar_sem 365 "sem o filtro de 30 dias na leitura" "CSG12a" prova365
+provar_sem 366 "sem a guarda comum das RPCs da conta" "CSG13f1 CSG13f2 CSG13f3 CSG13g1 CSG13g2 CSG13g3 CSG13h1 CSG13h2 CSG13h3" prova366
+provar_sem 367 "sem o filtro da pessoa nos acessos" "CSG11a CSG11c" prova367
+provar_sem 368 "sem o corte de sessões na lista" "CSG12h" prova368

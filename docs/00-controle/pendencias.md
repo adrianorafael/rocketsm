@@ -425,6 +425,29 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-600 | Atalho N (Registrar incidente) só nas páginas da fila, não na moldura do console | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
 | PEND-601 | "Assumir" do detalhe do incidente sem o limite de escrita e sem a confirmação de tomada da TELA-115 | Spec 0024, leva B1, integração da 0.32.0 | Fechada em 2026-12-23 pela 0.32.1 (migrações 20270106100000 a 100200, ensaio C32, Provas 370 a 378) | Squad |
 | PEND-602 | Falha ao ler a mudança recente esconde a faixa sem aviso no registro do incidente | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
+| PEND-603 | O despacho de notificações decide o destinatário com `pode_ver_tarefa` (`privado.destinatario_pode`), sem a restritiva de demonstração de `tarefas`: o `perfil_ok` já barra registro de outro lote, mas registro do mesmo lote com grupo, solicitante ou responsável de fora ainda pode avisar o perfil isolado | Conferência da emenda do G1 da spec 0030 (E11) | Média | Go-live |
+| PEND-604 | A primeira nota pública não cumpre o SLA de resposta (RN-312) | G1 da spec 0033 | Média | Nada |
+| PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | G1 da spec 0033 | Alta | Go-live |
+| PEND-606 | Mudar a política de MFA por papel não avisa os administradores nem é conferido depois do go-live | G1 da spec 0033 | Média | Nada |
+| PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Go-live |
+| PEND-608 | Unicidade da definição de SLA por chave não garantida no banco | G1 da spec 0033 | Média | Nada |
+| PEND-609 | Reautenticação para tornar item público e mudar aprovadores (decidir junto da PEND-282) | G1 da spec 0032 | Média | Nada |
+| PEND-610 | Item já gravado como visível sem login e com "quem vê" restrito a grupo é lido por anônimo (G0032-01); corrigir na leitura do portal, não só na gravação nova | G1 da spec 0032 | Alta | Go-live |
+| PEND-611 | Aprovador de pessoa fixa desativado continua recebendo APR nos pedidos novos | G1 da spec 0032 | Média | Nada |
+| PEND-612 | Nome do remetente da instalação não é usado no e-mail | G1 da spec 0032 | Baixa | Nada |
+| PEND-613 | A cópia física da trilha guarda o valor anterior à anonimização até a partição vencer, legível pelo dono do banco (ADR 0033 proposta) | G1 da spec 0034 | Média | Nada |
+| PEND-614 | Leitura direta de registro sensível em `public.tarefas` pela Data API não grava `acessos_dado_pessoal` (RN-627) | G1 da spec 0034 | Média | Nada |
+| PEND-615 | Trocar o e-mail do encarregado não avisa os outros administradores | G1 da spec 0034 | Baixa | Nada |
+| PEND-616 | `ler_registro_de_entregas` sem período nem cursor | G1 da spec 0034 | Baixa | Nada |
+| PEND-617 | Reautenticação no banco para incluir em grupo sensível, mudar grupo ou marca de categoria sensível e acesso por tipo (junto da PEND-282); até lá, risco aceito só com a revisão humana antes do primeiro dado sensível real | G1 da spec 0031 | Média | Release |
+| PEND-618 | Inclusão por convite em grupo sensível não avisa os coordenadores | G1 da spec 0031 | Média | Nada |
+| PEND-619 | Seletores de grupo e de pessoa não indicam o lote de demonstração | G1 da spec 0031 | Baixa | Nada |
+| PEND-620 | "Em uso" sem número revela categoria comum que só tem registros sensíveis | G1 da spec 0031 | Baixa | Nada |
+| PEND-621 | `explicar_acesso` (spec 0011) mostra ao administrador quem abriu ou participa de registro sensível, sem trilha (G0031-01); corrigido pela C1 da spec 0031 | G1 da spec 0031 | Alta | Go-live |
+| PEND-622 | TELA-118 (registrar pedido em nome) sem ponto de entrada no console: falta o link "Registrar pedido" na fila de requisições, como em incidentes | Spec 0028, entrega C, integração da 0.33.0 | Média | Go-live |
+| PEND-623 | A rota `/requisicoes/registrar-pedido` fora da `sondaDoAtendimento` do e2e; o 403 do gestor de mudanças só provado no banco (ARA22c a ARA22e) | Spec 0028, entrega C, integração da 0.33.0 | Baixa | Nada |
+| PEND-624 | e2e da conta sem a pessoa sem portal (parte do CT-CP17) e sem o tema depois de novo login (parte do CT-CP19) | Spec 0030, fase A, integração da 0.34.0 | Baixa | Nada |
+| PEND-625 | Quem só administra vê as telas da conta na moldura do portal (regra "console para quem atende, portal para os demais"); decidir se a administração ganha moldura própria para a conta | Spec 0030, fase A, integração da 0.34.0 | Baixa | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |

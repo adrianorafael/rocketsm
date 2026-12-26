@@ -42,10 +42,10 @@ export async function percorrerContaSeguranca(navegador, supabase, variante, a) 
   };
   await senhas('senha errada de teste'); // scan-secrets:allow (fictícia)
   conferir(await visivel(page.getByText('A senha atual não confere.')), `${v}: senha atual errada`);
-  conferir(supabase.conta().trocas === 0, `${v}: nada foi registrado`);
+  conferir(supabase.contaSeguranca().trocas === 0, `${v}: nada foi registrado`);
   await senhas(SENHA_E2E);
   conferir(await status('Senha trocada.'), `${v}: senha trocada`);
-  conferir(supabase.conta().trocas === 1, `${v}: a trilha foi gravada`);
+  conferir(supabase.contaSeguranca().trocas === 1, `${v}: a trilha foi gravada`);
   conferir(await page.getByLabel('Senha atual').inputValue() === '', `${v}: os campos são limpos`);
 
   // RF-CP24: outros dispositivos, com o foco em "Voltar".

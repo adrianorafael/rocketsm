@@ -2,7 +2,7 @@
 // Supabase falso (tests/e2e/supabase-falso.mjs): os acessos da própria pessoa
 // e a trilha da troca de senha. Formatos de lib/dados/conta-seguranca.ts.
 
-export function estadoDaConta() {
+export function estadoDaContaSeguranca() {
   return { trocas: 0 };
 }
 
