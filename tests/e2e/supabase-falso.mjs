@@ -34,6 +34,7 @@ import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
+import { estadoDaConta, rpcsDaContaSeguranca } from './conta-seguranca-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -161,6 +162,8 @@ const ESTADO_INICIAL = () => ({
   aceitou: {},
   // Cadastros do fator registrados na trilha (revisão da 0019, achado 5).
   fatoresRegistrados: 0,
+  // Spec 0030, fase B: a trilha da troca de senha.
+  conta: estadoDaConta(),
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -351,6 +354,7 @@ export async function subirSupabaseFalso(porta) {
 
   const rpcs = {
     ...rpcsDasAprovacoes(() => estado.aprovacoes),
+    ...rpcsDaContaSeguranca(() => estado.conta),
     minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
       ativo: true, papeis: PESSOAS[sub].papeis ?? ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
       troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
@@ -614,6 +618,12 @@ export async function subirSupabaseFalso(porta) {
     },
     /** Se a troca de senha da pessoa continua pendente. */
     trocaPendente: (sub) => estado.trocaPendente[sub],
+    /** Spec 0030: os fatores TOTP de uma pessoa (todos verificados) e as trocas de senha registradas. */
+    definirFatores: (sub, ids) => {
+      estado.fatores[sub] = ids.map((id, i) => ({ id, status: 'verified', criado_em: `2026-12-0${i + 1}T00:00:00Z` }));
+    },
+    fatoresDe: (sub) => estado.fatores[sub].map((f) => f.id),
+    conta: () => estado.conta,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
     reiniciar() {
