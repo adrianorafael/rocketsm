@@ -48,7 +48,7 @@ export function MotivosDeEspera({ motivos, volta }: { motivos: MotivoNaTela[]; v
               </div>
               <label className="opcao"><input type="checkbox" name="pausaSla" value="true" defaultChecked={m.pausaSla} />Pausa o SLA</label>
               <label className="opcao"><input type="checkbox" name="ativo" value="true" defaultChecked={m.ativo} />Ativo</label>
-              <div className="botoes"><Botao type="submit" carregando={pendente}>{`Salvar ${m.rotulo}`}</Botao></div>
+              <div className="botoes"><Botao type="submit" carregando={pendente}>Salvar<span className="visualmente-oculto">{` ${m.rotulo}`}</span></Botao></div>
             </form>
           </li>
         ))}
