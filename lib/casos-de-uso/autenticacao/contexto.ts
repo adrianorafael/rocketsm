@@ -5,7 +5,11 @@
  */
 import type { ContextoExecucao } from '@/lib/casos-de-uso/contexto';
 
-export type ContextoAutenticacao = Pick<ContextoExecucao, 'dados' | 'idCorrelacao'> & { ip: string | null };
+export type ContextoAutenticacao = Pick<ContextoExecucao, 'dados' | 'idCorrelacao'> & {
+  ip: string | null;
+  /** `user-agent` da requisição, só para o registro do acesso (spec 0030, RF-CP26); nunca gravado. */
+  agente?: string | null;
+};
 
 /** Metadados de auditoria a partir do contexto. */
 export function metadados(contexto: ContextoAutenticacao) {

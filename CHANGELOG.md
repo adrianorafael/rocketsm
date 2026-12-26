@@ -14,7 +14,12 @@ tag do Git.
 
 ### Adicionado
 
+- Cada login por senha ou pelo link do e-mail registra o acesso (navegador, sistema e rede aproximada), sem impedir a entrada se o registro falhar; a etapa `retencao` do tique apaga os registros com mais de 30 dias (spec 0030, RF-CP26).
 - Banco da segurança da conta (spec 0030, fase B): registro próprio dos acessos (navegador e sistema em categorias, rede truncada em /24 ou /48, 30 dias), leitura e exportação só dos próprios, limpeza, apagamento na anonimização e trilha da troca de senha pela própria pessoa (migração 20270105200000).
+
+### Alterado
+
+- O segundo fator aceita o código de qualquer aplicativo verificado, do mais novo ao mais antigo (até três), e cada tentativa conta no limite; lista de fatores fora do ar não confere nada (spec 0030, E2).
 
 ## [0.32.1] - 2026-12-23
 

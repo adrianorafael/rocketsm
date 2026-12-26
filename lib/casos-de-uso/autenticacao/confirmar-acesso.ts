@@ -27,6 +27,7 @@
 import { destinoDoLink, EsquemaLinkDeAcesso, linkRecente, type TipoDeLink } from '@/lib/dominio/autenticacao';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import type { ContextoAutenticacao } from './contexto';
+import { registrarAcesso } from './registrar-acesso';
 
 /** O que veio no link, sem conferir. */
 export type LinkRecebido = { codigo: string | null; tokenHash: string | null; tipo: string | null };
@@ -81,7 +82,10 @@ export async function confirmarAcesso(contexto: ContextoAutenticacao, link: Link
   if (fluxoAceito && identidade && linkRecente(identidade, agoraSegundos)) {
     try {
       const destino = destinoDoLink(tipo, await dados.autenticacao.lerAutorizacao(identidade.usuarioId));
-      if (destino) return { ok: true, destino };
+      if (destino) {
+        await registrarAcesso(contexto);
+        return { ok: true, destino };
+      }
       motivo = 'sem_destino';
     } catch (erro) {
       log.erro('autenticacao.link_sem_autorizacao', { id_correlacao: idCorrelacao, codigo_erro: 'banco', pilha: pilhaSemMensagem(erro) });

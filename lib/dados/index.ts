@@ -23,6 +23,7 @@ import * as notificacoes from './notificacoes';
 import * as portal from './portal';
 import * as aprovacoes from './aprovacoes';
 import * as atendimento from './atendimento';
+import { repositorioAcessos, type AcessoDaConta } from './acessos';
 import { limitador } from './limite';
 import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
@@ -68,7 +69,6 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       renovarSessao: () => autenticacao.renovarSessao(cliente),
       trocarCodigoPorSessao: (codigo: string) => autenticacao.trocarCodigoPorSessao(cliente, codigo),
       verificarLinkDoEmail: (tokenHash: string, tipo: 'recovery' | 'invite') => autenticacao.verificarLinkDoEmail(cliente, tokenHash, tipo),
-      verificarCodigoTotp: (codigo: string) => autenticacao.verificarCodigoTotp(cliente, codigo),
       listarFatores: () => autenticacao.listarFatores(cliente),
       removerFator: (fatorId: string) => autenticacao.removerFator(cliente, fatorId),
       listarFatoresCrus: () => autenticacao.listarFatoresCrus(cliente),
@@ -425,6 +425,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
       lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
       lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
+    },
+    // Spec 0030: o registro do acesso usa a conexão do servidor (a sessão não executa a função).
+    acessos: {
+      registrar: (acesso: AcessoDaConta) => repositorioAcessos().registrar(acesso),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

@@ -149,7 +149,8 @@ export async function exigirNivelMfa(sessao: Sessao): Promise<void> {
  */
 export async function contextoDaRequisicao(): Promise<ContextoAutenticacao> {
   const requisicao = await lerRequisicao();
-  return { dados: criarAcessoDados(await criarClienteServidor()), ...requisicao };
+  const agente = (await headers()).get('user-agent');
+  return { dados: criarAcessoDados(await criarClienteServidor()), ...requisicao, agente };
 }
 
 /**

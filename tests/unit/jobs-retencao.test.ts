@@ -35,6 +35,7 @@ function retencaoFalsa(rodadas: Record<string, unknown>[] = [{ eventos_limite: 3
       if (resultado === 'ok') p.concluida = 'ok';
       return true;
     },
+    async limparAcessosVencidos() { return 0; },
   };
   return { repo, pendencias, chamadas, falhas };
 }
@@ -244,5 +245,19 @@ describe('repositório sobre o driver (lib/dados/retencao.ts)', () => {
     expect(await repo.executar(new Date(), 1, 1, 1)).toEqual({});
     expect(await repo.reservarPendencias(1, 10)).toEqual([]);
     expect(await repo.concluirPendencia(1, 'ok')).toBe(false);
+  });
+});
+
+describe('limpeza dos acessos na retenção (spec 0030, E7)', () => {
+  test('repete enquanto o lote vem cheio, fica fora dos itens e a falha não derruba a retenção', async () => {
+    const lotes = [10_000, 3];
+    const { r, dep } = cenario();
+    r.repo.limparAcessosVencidos = async () => lotes.shift() ?? 0;
+    const sai = await executarRetencaoDoDia(dep);
+    expect(sai.itens).toBe(4);
+    expect(sai.contagem).toMatchObject({ acessos_apagados: 10_003 });
+    const outro = cenario();
+    outro.r.repo.limparAcessosVencidos = async () => { throw Object.assign(new Error('x'), { code: '57014' }); };
+    expect(await executarRetencaoDoDia(outro.dep)).toMatchObject({ itens: 4, contagem: { situacao: 'executada', acessos: '57014' } });
   });
 });

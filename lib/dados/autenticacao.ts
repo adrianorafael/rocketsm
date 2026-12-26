@@ -49,7 +49,7 @@ type FatorBruto = { id: string; factor_type: string; status: string; created_at:
  */
 export type ClienteAuth = {
   auth: {
-    getClaims(): Promise<{ data: { claims: { sub: string; aal?: unknown; amr?: unknown } } | null; error: unknown }>;
+    getClaims(): Promise<{ data: { claims: { sub: string; aal?: unknown; amr?: unknown; session_id?: unknown } } | null; error: unknown }>;
     signInWithPassword(credenciais: { email: string; password: string }): Promise<RespostaAuth>;
     signOut(opcoes: { scope: 'global' | 'local' | 'others' }): Promise<{ error: unknown }>;
     resetPasswordForEmail(email: string, opcoes: { redirectTo: string }): Promise<{ error: unknown }>;
@@ -89,6 +89,8 @@ export type Identidade = {
    * sessão viva e o fator estabelecido (RF-D23).
    */
   segundoFatorEm: number | null;
+  /** `session_id` do claim validado (spec 0030, RF-CP26: o acesso é registrado por sessão); null sem o claim. */
+  sessaoId: string | null;
 };
 
 /**
@@ -131,6 +133,8 @@ export function horarioDoMetodo(amr: unknown, metodo: string): number | null {
   return maior;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Lê a identidade validada da sessão.
  *
@@ -147,6 +151,7 @@ export async function lerIdentidade(cliente: ClienteAuth): Promise<Identidade | 
       recuperacaoEm: recuperacaoDoClaim(data.claims.amr),
       conviteEm: horarioDoMetodo(data.claims.amr, 'invite'),
       segundoFatorEm: horarioDoMetodo(data.claims.amr, 'totp'),
+      sessaoId: typeof data.claims.session_id === 'string' && UUID.test(data.claims.session_id) ? data.claims.session_id : null,
     };
   } catch {
     // Token ilegível, JWKS fora do ar: sem sessão, nunca com uma sessão suposta.
@@ -295,29 +300,15 @@ export function renovarSessao(cliente: ClienteAuth): Promise<ResultadoAuth> {
   return chamar(() => cliente.auth.refreshSession());
 }
 
-/**
- * Verifica um código TOTP contra o primeiro fator verificado da pessoa. Com
- * sucesso, o Auth eleva a sessão a aal2.
- *
- * @returns `sem_fator` quando não há fator verificado.
- */
-export async function verificarCodigoTotp(cliente: ClienteAuth, codigo: string): Promise<ResultadoAuth> {
-  try {
-    const { data, error } = await cliente.auth.mfa.listFactors();
-    const fator = error ? undefined : data?.totp[0];
-    if (!fator) return { ok: false, codigo: 'sem_fator' };
-    return resultadoDe(await cliente.auth.mfa.challengeAndVerify({ factorId: fator.id, code: codigo }));
-  } catch {
-    return { ok: false, codigo: 'sem_resposta' };
-  }
-}
-
 // ---------------------------------------------------------------------
 // Cadastro do segundo fator (spec 0019, RF-G08 a RF-G10)
 // ---------------------------------------------------------------------
 
 /** Fatores da pessoa, lidos sem supor nada: só com a resposta inteira. */
-export type FatoresDaConta = { ok: true; verificados: number; totpNaoVerificados: readonly { id: string; criadoEm: string }[] } | { ok: false; codigo: string };
+export type FatorDaConta = { id: string; criadoEm: string };
+export type FatoresDaConta =
+  | { ok: true; verificados: number; totpVerificados: readonly FatorDaConta[]; totpNaoVerificados: readonly FatorDaConta[] }
+  | { ok: false; codigo: string };
 
 /**
  * Lista os fatores para o cadastro. Diferente de `temFatorVerificado`, a
@@ -329,10 +320,10 @@ export async function listarFatores(cliente: ClienteAuth): Promise<FatoresDaCont
     const { data, error } = await cliente.auth.mfa.listFactors();
     if (error || !data || !Array.isArray(data.all)) return { ok: false, codigo: error ? codigoDe(error) : 'sem_lista' };
     const verificados = data.all.filter((f) => f.status === 'verified').length;
-    const totpNaoVerificados = data.all
-      .filter((f) => f.factor_type === 'totp' && f.status !== 'verified')
+    const totp = (verificado: boolean) => data.all!
+      .filter((f) => f.factor_type === 'totp' && (f.status === 'verified') === verificado)
       .map((f) => ({ id: f.id, criadoEm: f.created_at }));
-    return { ok: true, verificados, totpNaoVerificados };
+    return { ok: true, verificados, totpVerificados: totp(true), totpNaoVerificados: totp(false) };
   } catch {
     return { ok: false, codigo: 'sem_resposta' };
   }
