@@ -111,7 +111,7 @@ Nas telas de `app/` e `components/` não há perfil, preferências, segurança, 
 - **RF-CP28** Painel sem rota própria: até 50 avisos visíveis entre os 200 mais recentes da pessoa, ancorado no sino (400 px) em 768 px ou mais e em tela cheia abaixo. Cada item: título, texto, tempo relativo (data depois de 7 dias) e, não lida, fundo, negrito, ponto e a palavra "Nova". Vazio explica que avisos aparecem ali; erro oferece tentar de novo sem fechar. "Preferências" leva à TELA-025.
 - **RF-CP29** Abrir o item é um POST que marca como lida e, quando a pessoa tem uma tela para aquele registro, navega. O destino segue a tabela fechada da Emenda do G1, E5; o que não está nela fica **sem link** (o item é marcado como lido e o painel diz por quê). O destino sai do servidor por `rota()`. Nada é marcado por GET.
 - **RF-CP30** "Marcar todas como lidas" marca as próprias até o maior id que o painel mostrou (o que chegou depois continua não lido), no máximo 5.000 por chamada, as mais novas primeiro, sem conferir visibilidade e sem devolver contagem (Emenda do G1, E1).
-- **RF-CP31** O banco reconfere na leitura, para o aviso que tem `tarefa_id`: a pessoa continua vendo o registro (saiu do grupo, registro virou sensível, outro lote) e, no aviso que exige leitura interna, continua lendo o interno. O que não passa não aparece, não conta e não informa que existe. Aviso sem `tarefa_id` e o segundo registro citado no texto não são reconferidos (resíduo declarado, PEND-599; Emenda do G1, E5).
+- **RF-CP31** O banco reconfere na leitura, para o aviso que tem `tarefa_id`: a pessoa continua vendo o registro (saiu do grupo, registro virou sensível, outro lote) e, no aviso que exige leitura interna, continua lendo o interno. O que não passa não aparece, não conta e não informa que existe. Aviso sem `tarefa_id` e o segundo registro citado no texto não são reconferidos (resíduo declarado, PEND-599; Emenda do G1, E5). "Outro lote" inclui, para o perfil isolado, a restritiva de demonstração de `tarefas` (E11).
 - **RF-CP32** Atualização: ao montar, ao navegar (no máximo uma busca a cada 10 s), ao abrir o painel e a cada 60 s com a aba visível. Depois de 15 minutos sem interação da pessoa (ponteiro, teclado ou a aba voltar a ficar visível), a consulta periódica para; volta na primeira interação. Resposta 401 ou 403 também para. Contagem que aumentou é anunciada em região viva educada, sem mover o foco.
 
 ## 5. Requisitos não funcionais e acessibilidade
@@ -281,7 +281,7 @@ Riscos aceitos: a janela do token depois de "Sair dos outros dispositivos" e da 
 - **CT-CP15** (CDP15 e CDP16) Troca de senha própria: recusa sem mudança de resumo, trilha sem IP, recusa com troca pendente, sem linha guardada não escreve trilha.
 - **CT-CP16** (CDP17 a CDP23) Sino: dono em `contar`, `listar`, `abrir` e `marcar`; invisível (saiu do grupo, sensível) em `contar`, `listar` e `abrir`; interno; lote; contagem igual à lista; marcar até `p_ate`; política pela Data API; limite; paridade de `visibilidade_dos_registros` com a RLS de `tarefas` e `pode_ler_interno`. (CDP24 a CDP26, E11) Destinos, um por linha da tabela da E5; sessão ativa e leitura interna na política. Toda verificação negativa tem o controle positivo ao lado.
 
-Provas **350 a 362** (fases A e B) e **390 a 399** (fase C, E11), todas com linha de forma fixa e verificações esperadas (Emenda do G1, E8 e E11). As funções novas `security definer` executáveis por `authenticated` ficam em `public`; as de `privado` não têm `grant`: nada entra nas listas PRV12.
+Provas **350 a 362** (fases A e B) e **390 a 399** e **480** (fase C, E11), todas com linha de forma fixa e verificações esperadas (Emenda do G1, E8 e E11). As funções novas `security definer` executáveis por `authenticated` ficam em `public`; as de `privado` não têm `grant`: nada entra nas listas PRV12.
 
 ### E2E (`tests/e2e/conta.e2e.mjs` e `conta-falso.mjs`, `E2E_SO_CONTA=1`)
 
@@ -328,7 +328,7 @@ A verificar num projeto ou na documentação oficial (inclusive as colunas `user
 ## 14. Evidências esperadas
 
 - `npm run teste:entrega` e `PROVAS_DESDE=<commit de partida>` por fase; `E2E_SO_CONTA=1` por fase; `npm run scan`.
-- Provas 350 a 362 e 390 a 399 falhando sem a correção de cada uma.
+- Provas 350 a 362, 390 a 399 e 480 falhando sem a correção de cada uma.
 - Medição do sino no banco do ensaio, com o volume da E1, dentro do orçamento.
 - Capturas das quatro páginas e do painel, claro e escuro, em 1280 e 320 px.
 - Revisão por quem não escreveu (R19).
@@ -558,7 +558,7 @@ A numeração das Provas 363 a 369 e a lista das verificações do sino foram tr
 | 360 | o `check` da máscara | CDP14 |
 | 361 | o `check` sem `aprovacao_solicitada` | CDP08 |
 | 362 | o gatilho da anonimização | CDP10 |
-| 390 a 399 | a fase C: ver a tabela da E11 | |
+| 390 a 399 e 480 | a fase C: ver a tabela da E11 | |
 
 As verificações de sessão cortada e conta inativa também falham sob as Provas 13 e 77: entram nas listas esperadas delas no mesmo commit. Toda verificação negativa tem o controle positivo (há aviso, há e-mail sem a preferência, há acesso de outra pessoa, há linha antes da anonimização). Se uma prova passar no vazio na implementação, a verificação muda, não a lista.
 
@@ -577,7 +577,7 @@ As verificações de sessão cortada e conta inativa também falham sob as Prova
 
 ### E10. A verificar e estimativa
 
-Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8; vinte e três depois da E11).
+Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8; vinte e quatro depois da E11).
 
 ### E11. Resposta à conferência (2026-12-23)
 
@@ -585,8 +585,8 @@ Responde à seção "Conferência da emenda (2026-12-23)" de `docs/09-seguranca/
 
 | Achado | Onde | Fase |
 | --- | --- | --- |
-| G0030-15 | 6.3, E1, CDP20, CDP23, Provas 393 e 394 | C |
-| G0030-16 | CDP24, Prova 399 | C |
+| G0030-15 | 6.3, E1, RF-CP31, CDP20, CDP23, Provas 393 e 394 | C |
+| G0030-16 | CDP24, Provas 399 e 480 | C |
 | G0030-17 | CDP23, CDP25, CDP26, Provas 390 a 399 | C |
 | G0030-19 | RF-CP03, E1, E5 | A e C |
 | G0030-20 | RF-CP16, RF-CP18, critério 8 | A e B |
@@ -614,9 +614,9 @@ O G0030-18 (tela com três fatores e parada do laço) não entra aqui: fica para
 | CDP24e | 5 | solicitante de INC, no portal do registro e, com `portal_id` nulo, no de entrada |
 | CDP24f | 6 | solicitante de REQ e de RITM (abre a REQ) |
 | CDP24g | 7 | portal fora do alcance e, na linha 6, `portal_id` nulo |
-| CDP24h | 8 | observador e administrador e auditor **sem** papel de atendimento, que leem o interno: sem link |
+| CDP24h | 8 | observador, auditor **sem** papel de atendimento (lê o interno) e administrador **sem** papel de atendimento (não lê o interno): sem link |
 
-A linha 2 contra a 8 tem prova: a linha "atende" da linha 2 termina em `-- atende`, e sem ela o administrador e o auditor de CDP24h ganham link (Prova 399). O CT-CP07 continua unitário e o e2e continua abrindo cada destino.
+As linhas 2 e 3 contra a 8 têm prova: a condição "atende" de cada uma fica numa linha própria, terminada em `-- atende 2` e `-- atende 3`. Sem a da linha 2, o auditor de CDP24h ganha link (Prova 399); sem a da linha 3, o administrador (Prova 480), que o "lê o interno" da linha 2 já barra. O CT-CP07 continua unitário e o e2e continua abrindo cada destino.
 
 #### G0030-17: política, paridade e faixa
 
@@ -624,20 +624,21 @@ A linha 2 contra a 8 tem prova: a linha "atende" da linha 2 termina em `-- atend
 - **CDP26 (interno).** Quem vê o registro e não lê o interno não recebe pela Data API o aviso `interna` desse registro (inserido pelo dono). Controle: o aviso não interno do mesmo registro aparece, e quem lê o interno vê os dois.
 - **CDP23 (paridade)** constrói as próprias fixtures, sem depender das que o ensaio deixou: cada ramo da trava do sensível (auditor, responsável, grupo restrito, grupo atribuído, participante, `grupos_sensiveis_tarefa`, filha com grupo ou responsável próprio, filha de pai atendido), `ler_todos`, gestor de mudanças, aprovador, auditor, solicitante e perfil isolado (lote, fora do lote, e do lote com grupo, solicitante ou responsável de fora). Para cada pessoa, `ve` é igual ao conjunto que um `select` de `public.tarefas` devolve sob `set role authenticated`, e `interno` é igual a `ve` com `privado.pode_ler_interno`. Cada pessoa tem controle positivo (vê algum registro) e negativo (não vê algum).
 
-**Provas da fase C** (faixa **390 a 399**, livre na base 0.32.1; 480 a 489 de reserva). Os números 363 a 369 da E8 saem; a Prova 356 (guarda comum) continua valendo também para as funções do sino. As linhas de forma fixa do sino são `-- dono`, `-- visivel`, `-- interno`, `-- demonstracao` e `-- atende` nas funções (20270105100400) e `-- sessao`, `-- visivel` e `-- interno` nas duas políticas (20270105100500), nenhuma repetida em cabeçalho.
+**Provas da fase C** (faixa **390 a 399** e a 480, da reserva 480 a 489). Os números 363 a 369 da E8 saem; a Prova 356 (guarda comum) continua valendo também para as funções do sino. As linhas de forma fixa do sino são `-- dono`, `-- visivel`, `-- interno`, `-- demonstracao`, `-- atende 2` e `-- atende 3` nas funções (20270105100400) e `-- sessao`, `-- visivel` e `-- interno` nas duas políticas (20270105100500), nenhuma repetida em cabeçalho.
 
 | Prova | Sem | Falham |
 | --- | --- | --- |
-| 390 | as linhas `-- visivel` de `contar`, `listar` e `abrir` | CDP18a a CDP18c |
+| 390 | as linhas `-- visivel` de `contar`, `listar` e `abrir` | CDP18a a CDP18c, CDP20a, CDP20b |
 | 391 | as linhas `-- interno` das três | CDP19a |
 | 392 | as linhas `-- dono` de `contar`, `listar`, `abrir` e `marcar` | CDP17a a CDP17d |
 | 393 | a linha `-- demonstracao` de `visibilidade_dos_registros` | CDP20a, CDP20b, CDP23 |
-| 394 | a linha `-- visivel` das políticas | CDP21 |
+| 394 | a linha `-- visivel` das políticas | CDP20a, CDP20b, CDP21 |
 | 395 | a trava do sensível em `visibilidade_dos_registros` | CDP23 (e as CDP18 cuja fixture for de registro sensível) |
 | 396 | a gravação de `interna` no despacho | CDP19b |
 | 397 | a linha `-- sessao` das políticas | CDP25 |
 | 398 | a linha `-- interno` das políticas | CDP26 |
-| 399 | a linha `-- atende` de `abrir_notificacao` | CDP24h |
+| 399 | a linha `-- atende 2` de `abrir_notificacao` | CDP24h |
+| 480 | a linha `-- atende 3` de `abrir_notificacao` | CDP24h |
 
 As listas "falham" são o esperado pelo texto; a implementação as fecha pelo conjunto exato observado e, se uma prova passar no vazio, muda a verificação, não a lista. As CDP25 entram também nas listas das Provas 13 e 77 (E8).
 
