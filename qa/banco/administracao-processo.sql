@@ -135,6 +135,81 @@ select teste.ok('APS09b controle: o marco vencido sem marca é avaliado', :'aps0
 select teste.ok('APS09c controle: o relógio do lote é recalculado', :'aps09c'::boolean);
 
 -- ---------------------------------------------------------------------
+-- APS01 e APS06 (emenda 2): autenticação. Fixtures c3300000: 1
+-- administradora, 2 administradora sem fator, 3 agente.
+-- ---------------------------------------------------------------------
+create function pg_temp.aps_id(p_n int) returns uuid language sql immutable as $$
+  select ('c3300000-0000-0000-0000-' || lpad(p_n::text, 12, '0'))::uuid;
+$$;
+insert into auth.users (id, email) select pg_temp.aps_id(n), teste.em('aps' || n) from generate_series(1, 3) n;
+insert into public.perfis (id, nome, email)
+select pg_temp.aps_id(n), 'APS pessoa ' || n, teste.em('aps' || n) from generate_series(1, 3) n;
+insert into public.papeis_usuario (usuario_id, papel)
+values (pg_temp.aps_id(1), 'administrador'), (pg_temp.aps_id(2), 'administrador'), (pg_temp.aps_id(3), 'agente');
+select set_config('aps.mfa', (select mfa_obrigatorio_papeis::text from public.instalacao), false);
+update public.instalacao set mfa_obrigatorio_papeis = '{}' where id;
+select set_config('aps.em', (select atualizado_em::text from public.instalacao), false);
+grant execute on function pg_temp.aps_id(int) to authenticated;
+
+select teste.como(pg_temp.aps_id(3)::text, 'aal2'); set role authenticated;
+select teste.ok('APS01a agente não lê a autenticação',
+  teste.estado('select public.ler_autenticacao_da_administracao()') = '42501');
+select teste.ok('APS01b agente não grava o MFA',
+  teste.ataque($q$perform public.definir_mfa_obrigatorio('{}'::text[], now(), null)$q$) = '42501');
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = '{administrador}' where id;
+select teste.como(pg_temp.aps_id(1)::text, 'aal1'); set role authenticated;
+select teste.ok('APS01c administradora em aal1 com MFA exigido não lê',
+  teste.estado('select public.ler_autenticacao_da_administracao()') = '42501');
+select teste.ok('APS01d administradora em aal1 com MFA exigido não grava',
+  teste.ataque($q$perform public.definir_mfa_obrigatorio('{}'::text[], now(), null)$q$) = '42501');
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = '{}' where id;
+select set_config('aps.em', (select atualizado_em::text from public.instalacao), false);
+
+select teste.como_reautenticado(pg_temp.aps_id(1)::text, 'aal2', 0);
+set role authenticated;
+select teste.ok('APS06h controle: administradora lê',
+  (public.ler_autenticacao_da_administracao() -> 'mfa_obrigatorio_papeis') = '[]'::jsonb);
+reset role;
+select teste.como_reautenticado(pg_temp.aps_id(1)::text, 'aal2', 3600);
+set role authenticated;
+select teste.ok('APS06a sem código recente: 28R01',
+  teste.ataque(format($q$perform public.definir_mfa_obrigatorio('{administrador}', %L, null)$q$, current_setting('aps.em'))) = '28R01');
+reset role;
+-- Fator novo (o gatilho marca a mudança agora).
+insert into auth.mfa_factors (user_id, friendly_name, factor_type, status, created_at, updated_at)
+values (pg_temp.aps_id(2), 'aps', 'totp', 'verified', now(), now());
+select teste.como_reautenticado(pg_temp.aps_id(2)::text, 'aal2', 0);
+set role authenticated;
+select teste.ok('APS06b fator novo: 28R02',
+  teste.ataque(format($q$perform public.definir_mfa_obrigatorio('{administrador}', %L, null)$q$, current_setting('aps.em'))) = '28R02');
+reset role;
+select teste.como_reautenticado(pg_temp.aps_id(1)::text, 'aal2', 0);
+set role authenticated;
+select teste.ok('APS06c papel fora da lista, nulo ou repetido: 22023',
+  teste.ataque(format($q$perform public.definir_mfa_obrigatorio('{gerente}', %L, null)$q$, current_setting('aps.em'))) = '22023'
+  and teste.ataque(format($q$perform public.definir_mfa_obrigatorio(null, %L, null)$q$, current_setting('aps.em'))) = '22023'
+  and teste.ataque(format($q$perform public.definir_mfa_obrigatorio('{agente,agente}', %L, null)$q$, current_setting('aps.em'))) = '22023'
+  and teste.ataque(format($q$perform public.definir_mfa_obrigatorio(array[null]::text[], %L, null)$q$, current_setting('aps.em'))) = '22023');
+select teste.ok('APS06d trava velha: 40001',
+  teste.ataque($q$perform public.definir_mfa_obrigatorio('{administrador}', '2000-01-01', null)$q$) = '40001');
+reset role;
+select set_config('aps.aud', (select count(*)::text from public.auditoria where tabela = 'instalacao'), false);
+select teste.como_reautenticado(pg_temp.aps_id(1)::text, 'aal2', 0);
+set role authenticated;
+select teste.ok('APS06e com código recente grava, em ordem',
+  (public.definir_mfa_obrigatorio('{coordenador,administrador}', current_setting('aps.em')::timestamptz, null)
+     -> 'mfa_obrigatorio_papeis') = '["administrador", "coordenador"]'::jsonb);
+select teste.ok('APS06f quem ligou continua entrando (aal2)',
+  (public.ler_autenticacao_da_administracao() -> 'mfa_obrigatorio_papeis') = '["administrador", "coordenador"]'::jsonb);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('APS06g a troca deixa trilha',
+  (select count(*) from public.auditoria where tabela = 'instalacao') > current_setting('aps.aud')::bigint);
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('aps.mfa')::text[] where id;
+
+-- ---------------------------------------------------------------------
 -- Devolve o que o arquivo mudou
 -- ---------------------------------------------------------------------
 update public.definicoes_sla set ativo = false where calendario_id = current_setting('aps.cal')::bigint;

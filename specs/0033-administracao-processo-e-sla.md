@@ -218,3 +218,11 @@ As condições C1 a C12 de `docs/09-seguranca/revisao-spec-0033.md` valem sobre 
 - Migrações: `20270112100200_retoma_relogio_pausado.sql` (cópia de `privado.sla_ao_alterar_tarefa`) e `20270112100500_nao_avalia_relogio_marcado.sql` (cópia de `privado.avaliar_slas`, sem mudar as chaves da resposta). Nenhuma função de C12 é recriada e `tests/fixtures/sla-casos.json` não muda: a decisão de pausar não tem porta TypeScript.
 - As metades de C1 (remarcar todos os relógios, G0033-02) e de C2 (prova de capacidade, G0033-03) moram em `salvar_calendario` e `salvar_definicao_sla` e entram na parte 3, com as RPCs.
 - Ensaio: APS05a, APS05b, APS08 e APS09. Provas 446 (retomada), 449 (pausa), 450 (resposta do problema) e 451 (marco de relógio marcado), por linha trocada.
+
+### Emenda 2: TELA-234 (C10; G0033-12; RF-D20 da spec 0021)
+
+- **Lista fechada** de papéis em `definir_mfa_obrigatorio`: `solicitante`, `agente`, `coordenador`, `gestor_de_mudancas`, `administrador`, `auditor`. Nulo, repetido ou fora dela: `22023`. Lista vazia é aceita.
+- **Efeito imediato:** a mudança vale na próxima requisição de quem está em `aal1` (não no próximo login). A confirmação diz isso, e há texto próprio para `solicitante`, porque todo mundo tem esse papel.
+- **Sem trancar a administração:** não há regra própria. A reautenticação (RF-D20) só passa com sessão `aal2` e um fator TOTP verificado e estabelecido há 24 horas, então quem liga continua entrando; os demais sem fator são levados ao cadastro, que funciona em `aal1` (desbloqueio: RB-15).
+- A função nova entra na tabela do RF-D20 da spec 0021. O perfil isolado de demonstração já é recusado pela guarda (`papeis_atuais` tira `administrador` dele), por isso não há recusa nem prova próprias (G0033-10).
+- Ensaio: APS01 (partes de autenticação) e APS06. Provas 442 (guardas), 447 (reautenticação) e 457 (lista de papéis).

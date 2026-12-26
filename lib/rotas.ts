@@ -43,6 +43,8 @@ export const ROTAS = {
   'administracao.usuarios': '/administracao/usuarios',
   'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
   'administracao.usuario': '/administracao/usuarios/[usuario]',
+  // Spec 0033: processo, SLA e instalação.
+  'administracao.autenticacao': '/administracao/autenticacao',
   // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
   // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
   atendimento: '/atendimento',

@@ -2,7 +2,7 @@
  * Moldura reduzida da administração (spec 0021, RF-D03; divergência 1): a
  * `NavLateral` recolhida com a marca, o único item "Administração", as
  * iniciais e o "Sair" (POST para a ação `sair`); a subnavegação só com o
- * que existe ("Pessoas e acessos", "Usuários"). Abaixo de 768 px, a
+ * que existe (a lista de `secoes.ts`). Abaixo de 768 px, a
  * subnavegação vira a seleção "Seção da administração" no topo do conteúdo
  * (`SecaoEstreita`). Sem barra superior (parecer da Designer).
  */
@@ -16,6 +16,7 @@ import { Icone } from '@/components/ui/icone';
 import { LinkDaSecao } from './link-da-secao';
 import { ProvedorDeReautenticacao } from './reautenticacao';
 import { SecaoEstreita } from './secao-estreita';
+import { SECOES_DA_ADMINISTRACAO } from './secoes';
 
 export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
   const usuarios = rota('administracao.usuarios');
@@ -50,16 +51,20 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
       </nav>
       <nav className="adm-sub" aria-label="Administração">
         <p className="t-titulo-4">Administração</p>
-        <div className="grupo-sub">
-          <p className="t-rotulo-p text-texto-secundario">Pessoas e acessos</p>
-          <LinkDaSecao className="item-sub" href={usuarios}>
-            <Icone nome="users" tamanho={16} />
-            Usuários
-          </LinkDaSecao>
-        </div>
+        {SECOES_DA_ADMINISTRACAO.map((secao) => (
+          <div className="grupo-sub" key={secao.titulo}>
+            <p className="t-rotulo-p text-texto-secundario">{secao.titulo}</p>
+            {secao.itens.map((i) => (
+              <LinkDaSecao key={i.rota} className="item-sub" href={rota(i.rota)}>
+                <Icone nome={i.icone} tamanho={16} />
+                {i.rotulo}
+              </LinkDaSecao>
+            ))}
+          </div>
+        ))}
       </nav>
       <main id="conteudo" className="adm-conteudo">
-        <SecaoEstreita destino={usuarios} />
+        <SecaoEstreita />
         {/* Um diálogo "Confirme que é você" só, para a tela inteira (R020B-02). */}
         <ProvedorDeReautenticacao>{children}</ProvedorDeReautenticacao>
       </main>

@@ -294,6 +294,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
     configuracao: {
       lerParametros: () => configuracao.lerParametros(cliente),
+      lerAutenticacao: () => configuracao.lerAutenticacao(cliente),
+      definirMfaObrigatorio: (papeis: readonly string[], atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.definirMfaObrigatorio(cliente, papeis, atualizadoEm, idCorrelacao),
       salvarParametro: (chave: string, valor: unknown, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.salvarParametro(cliente, chave, valor, atualizadoEm, idCorrelacao),
       salvarFusoPadrao: (fuso: string, atualizadoEm: string, idCorrelacao: string) =>

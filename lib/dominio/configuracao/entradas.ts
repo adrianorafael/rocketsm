@@ -5,6 +5,7 @@
  * ficam nos outros módulos daqui, e o banco confere de novo. Domínio puro
  * (SD-005).
  */
+import { PAPEIS_DE_MFA } from './autenticacao';
 import { z } from 'zod';
 import { EVENTOS_DO_CANAL } from '@/lib/dominio/notificacoes/canal-teams';
 import { MENSAGENS_DA_CONFIGURACAO as M } from './mensagens';
@@ -65,6 +66,14 @@ export const EsquemaSalvarParametro = z.object({
   atualizadoEm: Versao,
 });
 export type EntradaSalvarParametro = z.infer<typeof EsquemaSalvarParametro>;
+
+/** Spec 0033, emenda 2: a lista fechada de papéis, sem repetição. */
+export const EsquemaDefinirMfa = z.object({
+  papeis: z.array(z.enum(PAPEIS_DE_MFA, { error: E.valor }), { error: E.valor }).max(PAPEIS_DE_MFA.length, E.valor)
+    .refine((p) => new Set(p).size === p.length, E.valor),
+  atualizadoEm: Versao,
+});
+export type EntradaDefinirMfa = z.infer<typeof EsquemaDefinirMfa>;
 
 export const EsquemaSalvarFuso = z.object({ fuso: Texto(64, M.fuso).min(1, M.fuso), atualizadoEm: Versao });
 

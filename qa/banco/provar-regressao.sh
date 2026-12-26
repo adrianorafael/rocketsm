@@ -2981,3 +2981,16 @@ provar_sem 446 "com a retomada pelo motivo antigo" "APS05a" prova446
 provar_sem 449 "com a pausa pelo motivo antigo" "APS05b" prova449
 provar_sem 450 "sem cumprir a resposta do problema ao sair de novo" "APS08a" prova450
 provar_sem 451 "com o marco de relógio marcado avaliado" "APS09a APS09b" prova451
+# Spec 0033, emenda 2: autenticação da administração (20270112100300).
+AUTENTICACAO_ADM="20270112100300_cria_rpcs_de_autenticacao_da_administracao.sql"
+prova442() {
+  sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.entrar_na_administracao(null);' &&
+    sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.entrar_na_administracao(p_id_correlacao);'
+}
+prova447() { sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.exigir_reautenticacao();'; }
+prova457() {
+  sem_linha "$1/$AUTENTICACAO_ADM" "     or not (p_papeis <@ array['solicitante', 'agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor']::text[])"
+}
+provar_sem 442 "sem a guarda na autenticação da administração" "APS01a APS01b APS01c APS01d" prova442
+provar_sem 447 "sem a reautenticação no MFA" "APS06a APS06b" prova447
+provar_sem 457 "sem a lista de papéis no MFA" "APS06c" prova457
