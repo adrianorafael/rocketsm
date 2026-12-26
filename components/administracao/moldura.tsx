@@ -2,7 +2,7 @@
  * Moldura reduzida da administração (spec 0021, RF-D03; divergência 1): a
  * `NavLateral` recolhida com a marca, o único item "Administração", as
  * iniciais e o "Sair" (POST para a ação `sair`); a subnavegação só com o
- * que existe ("Pessoas e acessos", "Usuários"). Abaixo de 768 px, a
+ * que existe ("Pessoas e acessos", "Operação" e "Controle"). Abaixo de 768 px, a
  * subnavegação vira a seleção "Seção da administração" no topo do conteúdo
  * (`SecaoEstreita`). Sem barra superior (parecer da Designer).
  */
@@ -19,6 +19,8 @@ import { SecaoEstreita } from './secao-estreita';
 
 export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
   const usuarios = rota('administracao.usuarios');
+  const goLive = rota('administracao.go-live');
+  const privacidade = rota('administracao.privacidade');
   return (
     <div className="adm">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
@@ -57,9 +59,29 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
             Usuários
           </LinkDaSecao>
         </div>
+        <div className="grupo-sub">
+          <p className="t-rotulo-p text-texto-secundario">Operação</p>
+          <LinkDaSecao className="item-sub" href={goLive}>
+            <Icone nome="circle-check" tamanho={16} />
+            Checklist de go-live
+          </LinkDaSecao>
+        </div>
+        <div className="grupo-sub">
+          <p className="t-rotulo-p text-texto-secundario">Controle</p>
+          <LinkDaSecao className="item-sub" href={privacidade}>
+            <Icone nome="shield-check" tamanho={16} />
+            Privacidade e retenção
+          </LinkDaSecao>
+        </div>
       </nav>
       <main id="conteudo" className="adm-conteudo">
-        <SecaoEstreita destino={usuarios} />
+        <SecaoEstreita
+          secoes={[
+            { destino: usuarios, rotulo: 'Usuários' },
+            { destino: goLive, rotulo: 'Checklist de go-live' },
+            { destino: privacidade, rotulo: 'Privacidade e retenção' },
+          ]}
+        />
         {/* Um diálogo "Confirme que é você" só, para a tela inteira (R020B-02). */}
         <ProvedorDeReautenticacao>{children}</ProvedorDeReautenticacao>
       </main>

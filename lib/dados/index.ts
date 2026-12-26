@@ -33,6 +33,7 @@ import type { ArtigoValidado } from '@/lib/dominio/conhecimento/artigo';
 import type { Visibilidade } from '@/lib/dominio/conhecimento/tipos';
 import type { NivelDeAcesso, PapelGravavel, TipoDeAcesso } from '@/lib/dominio/administracao/tipos';
 import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
+import type { IdentificacaoConferida } from '@/lib/dominio/configuracao/identificacao';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
@@ -133,6 +134,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       exportarMeusDados: (idCorrelacao: string) => lgpd.exportarMeusDados(cliente, idCorrelacao),
       pedirDireito: (p: PedidoValidado, idCorrelacao: string) => lgpd.pedirDireito(cliente, p, idCorrelacao),
       filaDePedidos: () => lgpd.filaDePedidos(cliente),
+      lerPoliticas: () => lgpd.lerPoliticas(cliente),
+      lerFinalidades: () => lgpd.lerFinalidades(cliente),
       atenderPedido: (id: number, estado: EstadoDeAtendimento, resposta: string | null, idCorrelacao: string) =>
         lgpd.atenderPedido(cliente, id, estado, resposta, idCorrelacao),
       anonimizarTitular: (a: lgpd.Anonimizacao, idCorrelacao: string) => lgpd.anonimizarTitular(cliente, a, idCorrelacao),
@@ -294,6 +297,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
     configuracao: {
+      lerIdentificacao: () => configuracao.lerIdentificacao(cliente),
+      salvarIdentificacao: (v: IdentificacaoConferida, atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.salvarIdentificacao(cliente, v, atualizadoEm, idCorrelacao),
       lerParametros: () => configuracao.lerParametros(cliente),
       salvarParametro: (chave: string, valor: unknown, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.salvarParametro(cliente, chave, valor, atualizadoEm, idCorrelacao),

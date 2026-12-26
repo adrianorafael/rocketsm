@@ -22,12 +22,18 @@ import {
   ErroDeBloqueio, EsquemaDaExportacao, type EstadoDeAtendimento, type Exportacao, MENSAGENS_DO_TITULAR as M,
   type PedidoValidado, registrosDoBloqueio,
 } from '@/lib/dominio/lgpd/titular';
-import { MENSAGENS_DE_RETENCAO } from '@/lib/dominio/lgpd/retencao';
+import { ACOES, MENSAGENS_DE_RETENCAO, UNIDADES } from '@/lib/dominio/lgpd/retencao';
 
 type Resposta = { data: unknown; error: unknown };
 
 /** O mínimo do cliente que este módulo usa; o cliente real satisfaz, os testes passam um falso. */
-export type ClienteLgpd = { rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta> };
+export type ClienteLgpd = {
+  rpc(nome: string, argumentos?: Record<string, unknown>): PromiseLike<Resposta>;
+  from(tabela: string): unknown;
+};
+
+/** Leitura de uma tabela pela sessão: o cliente tipado não cabe num tipo estrutural (TS2589). */
+type Leitura = { select(colunas: string): { order(coluna: string, opcoes: { ascending: boolean }): PromiseLike<Resposta> } };
 
 type Traducao = { codigo: CodigoDeErro; mensagem: string };
 type Traducoes = Partial<Record<string, Traducao>>;
@@ -167,4 +173,32 @@ export async function registrarBaseLegal(
 ): Promise<Resultado<{ codigo: string }>> {
   const r = await chamar(cliente, 'registrar_base_legal', { p_codigo: codigo, p_base_legal: baseLegal, p_motivo: motivo, p_id_correlacao: idCorrelacao });
   return r.ok ? sucesso({ codigo }) : r;
+}
+
+const Politica = z.strictObject({
+  categoria: z.string(), descricao: z.string(), acao: z.enum(ACOES), unidade: z.enum(UNIDADES),
+  prazo: z.number().int(), minimo: z.number().int(), maximo: z.number().int(), ativo: z.boolean(),
+});
+export type PoliticaLida = z.infer<typeof Politica>;
+
+/** As categorias de retenção com prazo e faixa (RLS: administrador e auditor). */
+export async function lerPoliticas(cliente: ClienteLgpd): Promise<Resultado<PoliticaLida[]>> {
+  const r = await chamarTabela(cliente, 'politicas_retencao', 'categoria, descricao, acao, unidade, prazo, minimo, maximo, ativo', 'categoria');
+  return r.ok ? sucesso(formato(z.array(Politica), r.valor)) : r;
+}
+
+const Finalidade = z.strictObject({
+  codigo: z.string(), finalidade: z.string(), base_legal_proposta: z.string(), base_legal: z.string().nullable(),
+  confirmada_em: z.string().nullable(),
+});
+export type FinalidadeLida = z.infer<typeof Finalidade>;
+
+/** As finalidades com a base proposta e a confirmada; quem confirmou não é lido (condição C3). */
+export async function lerFinalidades(cliente: ClienteLgpd): Promise<Resultado<FinalidadeLida[]>> {
+  const r = await chamarTabela(cliente, 'finalidades_tratamento', 'codigo, finalidade, base_legal_proposta, base_legal, confirmada_em', 'codigo');
+  return r.ok ? sucesso(formato(z.array(Finalidade), r.valor)) : r;
+}
+
+async function chamarTabela(cliente: ClienteLgpd, tabela: string, colunas: string, ordem: string): Promise<Resultado<unknown>> {
+  return responder(await aguardar(() => (cliente.from(tabela) as Leitura).select(colunas).order(ordem, { ascending: true })), {});
 }

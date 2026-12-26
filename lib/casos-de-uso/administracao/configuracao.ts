@@ -14,10 +14,11 @@
 import type { CanalGravado } from '@/lib/dados/configuracao';
 import { avaliarCategoria, type MotivoDaCategoria } from '@/lib/dominio/configuracao/categorias';
 import {
-  type EntradaConfirmarItem, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
+  type EntradaConfirmarItem, type EntradaIdentificacao, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
   type EntradaSalvarMotivoCancelamento, type EntradaSalvarMotivoEspera, type EntradaSalvarParametro, type EntradaSalvarRotuloEstado,
   type EntradaSalvarServico, interpretarValor,
 } from '@/lib/dominio/configuracao/entradas';
+import { conferirIdentificacao } from '@/lib/dominio/configuracao/identificacao';
 import { matrizDePrioridadeValida } from '@/lib/dominio/configuracao/matriz';
 import { MENSAGENS_DA_CONFIGURACAO as M } from '@/lib/dominio/configuracao/mensagens';
 import { mensagemDoParametro, motivoDoParametroInvalido } from '@/lib/dominio/configuracao/parametros';
@@ -147,6 +148,13 @@ export async function salvarCategoria(contexto: ContextoConfiguracao, e: Entrada
 export async function salvarServico(contexto: ContextoConfiguracao, e: EntradaSalvarServico) {
   if ((e.id === null) !== (e.atualizadoEm === null)) return recusa(M.entradaInvalida);
   return contexto.dados.configuracao.salvarServico(e, contexto.idCorrelacao);
+}
+
+// Identificação da instalação (spec 0034, RF-AD08)
+export async function salvarIdentificacao(contexto: ContextoConfiguracao, e: EntradaIdentificacao) {
+  const v = conferirIdentificacao(e);
+  if (!v.ok) return falha(new ErroDeDominio('entrada_invalida', v.mensagem));
+  return contexto.dados.configuracao.salvarIdentificacao(v.valor, e.atualizadoEm, contexto.idCorrelacao);
 }
 
 // ---------------------------------------------------------------------

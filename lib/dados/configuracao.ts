@@ -17,6 +17,7 @@
 import 'server-only';
 import { z } from 'zod';
 import type { Resultado } from '@/lib/dominio/erros';
+import { type IdentificacaoConferida, MENSAGENS_DA_IDENTIFICACAO } from '@/lib/dominio/configuracao/identificacao';
 import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 import { MENSAGENS_DA_CONFIGURACAO as M } from '@/lib/dominio/configuracao/mensagens';
 import { CRITICIDADES, ITENS_AUTOMATICOS, ITENS_MANUAIS, USOS_DE_MOTIVO } from '@/lib/dominio/configuracao/tipos';
@@ -40,6 +41,29 @@ async function chamar<S extends z.ZodType>(
 const t = (codigo: 'regra_violada' | 'entrada_invalida' | 'nao_encontrado', mensagem: string) => ({ codigo, mensagem });
 const Data = z.string();
 const DataOuNula = z.string().nullable();
+
+// ---------------------------------------------------------------------
+// Identificação da instalação (spec 0034, RF-AD08)
+// ---------------------------------------------------------------------
+const Identificacao = z.strictObject({
+  nome_empresa: z.string(), dpo_nome: z.string().nullable(), dpo_email: z.string().nullable(), atualizado_em: Data,
+});
+export type Identificacao = z.infer<typeof Identificacao>;
+
+/** Nome da empresa e encarregado (`public.ler_identificacao_da_instalacao`); `atualizado_em` é a trava. */
+export function lerIdentificacao(cliente: ClienteConfiguracao): Promise<Resultado<Identificacao>> {
+  return chamar(cliente, 'ler_identificacao_da_instalacao', {}, Identificacao);
+}
+
+/** Grava com a trava (`public.salvar_identificacao_da_instalacao`); exige a sessão em aal2 no banco. */
+export function salvarIdentificacao(
+  cliente: ClienteConfiguracao, v: IdentificacaoConferida, atualizadoEm: string, idCorrelacao: string,
+): Promise<Resultado<Identificacao>> {
+  return chamar(cliente, 'salvar_identificacao_da_instalacao', {
+    p_nome_empresa: v.nomeEmpresa, p_dpo_nome: v.dpoNome, p_dpo_email: v.dpoEmail,
+    p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao,
+  }, Identificacao, { '23514': t('regra_violada', MENSAGENS_DA_IDENTIFICACAO.naoSeApaga) });
+}
 
 // ---------------------------------------------------------------------
 // Parâmetros e fuso (RF-W01, RF-W02, RF-W11)

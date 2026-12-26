@@ -59,6 +59,13 @@ export function interpretarValor(chave: string, bruto: unknown): unknown {
 
 export const EsquemaNada = z.object({});
 
+/** Spec 0034: o formato em si é conferido por `conferirIdentificacao`. */
+export const EsquemaIdentificacao = z.object({
+  nomeEmpresa: z.string().max(5000, E.valor), dpoNome: z.string().max(5000, E.valor), dpoEmail: z.string().max(5000, E.valor),
+  atualizadoEm: z.string({ error: E.versao }).min(1, E.versao).max(40, E.versao),
+});
+export type EntradaIdentificacao = z.infer<typeof EsquemaIdentificacao>;
+
 export const EsquemaSalvarParametro = z.object({
   chave: z.enum(CHAVES_DE_PARAMETRO, { error: E.chave }),
   valor: z.union([z.string().max(L.tiposDeAnexo * 110), z.number(), z.array(z.string().max(110)).max(L.tiposDeAnexo * 2)], { error: E.valor }),
