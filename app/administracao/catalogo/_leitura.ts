@@ -6,6 +6,7 @@
 import 'server-only';
 import * as caso from '@/lib/casos-de-uso/administracao/catalogo';
 import type { FiltroDoCatalogoNaTela } from '@/lib/casos-de-uso/administracao/catalogo';
+import type { Resultado } from '@/lib/dominio/erros';
 import type { SessaoDaAdministracao } from '../_sessao';
 import { lerComFalha } from '../sla/_leitura';
 
@@ -13,9 +14,19 @@ export { idDaRota } from '../sla/_leitura';
 
 export const lerCatalogoDaTela = (s: SessaoDaAdministracao, filtro: FiltroDoCatalogoNaTela) =>
   lerComFalha(s, 'administracao.catalogo_falhou', () => caso.lerCatalogo(s.contexto, filtro));
+/**
+ * As leituras que devolvem `null` para o inexistente vêm embrulhadas em
+ * `{ lido }`: `null` por fora é a falha do banco (estado de erro), e
+ * `{ lido: null }` é o inexistente (404).
+ */
+async function embrulhado<T>(ler: () => Promise<Resultado<T>>): Promise<Resultado<{ lido: T }>> {
+  const r = await ler();
+  return r.ok ? { ok: true, valor: { lido: r.valor } } : r;
+}
+
 export const lerItemDaTela = (s: SessaoDaAdministracao, id: number | null) =>
-  lerComFalha(s, 'administracao.item_falhou', () => caso.lerItem(s.contexto, id));
+  lerComFalha(s, 'administracao.item_falhou', () => embrulhado(() => caso.lerItem(s.contexto, id)));
 export const lerModelosDaTela = (s: SessaoDaAdministracao, id: number | null) =>
-  lerComFalha(s, 'administracao.modelos_falhou', () => caso.lerModelos(s.contexto, id));
+  lerComFalha(s, 'administracao.modelos_falhou', () => embrulhado(() => caso.lerModelos(s.contexto, id)));
 export const lerPortaisDaTela = (s: SessaoDaAdministracao, slug: string | null) =>
-  lerComFalha(s, 'administracao.portais_falhou', () => caso.lerPortais(s.contexto, slug));
+  lerComFalha(s, 'administracao.portais_falhou', () => embrulhado(() => caso.lerPortais(s.contexto, slug)));

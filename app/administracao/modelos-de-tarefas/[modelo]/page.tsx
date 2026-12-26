@@ -22,10 +22,10 @@ export default async function Modelo({ params }: { params: Promise<{ modelo: str
   const sessao = await sessaoDaAdministracao();
   const id = idDaRota((await params).modelo);
   if (id === null) notFound();
-  const lido = await lerModelosDaTela(sessao, id);
+  const leitura = await lerModelosDaTela(sessao, id);
   const volta = rota('administracao.modelo', { modelo: String(id) });
   const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'Modelos de tarefas', href: rota('administracao.modelos') }, { rotulo: 'Modelo' }]} />;
-  if (lido === null) {
+  if (leitura === null) {
     return (
       <>
         {migalhas}
@@ -36,8 +36,9 @@ export default async function Modelo({ params }: { params: Promise<{ modelo: str
       </>
     );
   }
-  const m = lido.modelo;
-  if (!m) notFound();
+  const lido = leitura.lido;
+  const m = lido?.modelo;
+  if (!lido || !m) notFound();
   const variaveis = [...new Set(m.itens.flatMap((i) => i.variaveis))].sort();
   return (
     <>

@@ -23,8 +23,8 @@ export async function itemDaRota(parametro: string, volta: (id: number) => strin
   const sessao = await sessaoDaAdministracao();
   const id = idDaRota(parametro);
   if (id === null) notFound();
-  const lido = await lerItemDaTela(sessao, id);
-  if (lido === null) {
+  const leitura = await lerItemDaTela(sessao, id);
+  if (leitura === null) {
     return {
       erro: (
         <>
@@ -37,7 +37,8 @@ export async function itemDaRota(parametro: string, volta: (id: number) => strin
       ),
     };
   }
-  if (!lido.item) notFound();
+  const lido = leitura.lido;
+  if (!lido?.item) notFound();
   return { lido, item: lido.item };
 }
 

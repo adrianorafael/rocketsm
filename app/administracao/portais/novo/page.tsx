@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NovoPortal() {
   const sessao = await sessaoDaAdministracao();
-  const lido = await lerPortaisDaTela(sessao, null);
+  const lido = (await lerPortaisDaTela(sessao, null))?.lido ?? null;
   const volta = rota('administracao.portais.novo');
   return (
     <>

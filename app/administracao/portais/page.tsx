@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Portais() {
   const sessao = await sessaoDaAdministracao();
-  const lido = await lerPortaisDaTela(sessao, null);
+  const lido = (await lerPortaisDaTela(sessao, null))?.lido ?? null;
   const volta = rota('administracao.portais');
   return (
     <>
@@ -43,7 +43,7 @@ export default async function Portais() {
             <tbody>
               {lido.portais.map((p) => (
                 <tr key={p.id}>
-                  <th scope="row"><Link href={rota('administracao.portal', { portal: p.slug })}>{p.nome}</Link></th>
+                  <th scope="row"><Link className="link-acesso" href={rota('administracao.portal', { portal: p.slug })}>{p.nome}</Link></th>
                   <td className="font-mono">{`/portais/${p.slug}`}</td>
                   <td>
                     <span className="flex flex-wrap gap-1">

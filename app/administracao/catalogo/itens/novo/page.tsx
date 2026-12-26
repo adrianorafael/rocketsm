@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NovoItem() {
   const sessao = await sessaoDaAdministracao();
-  const lido = await lerItemDaTela(sessao, null);
+  const lido = (await lerItemDaTela(sessao, null))?.lido ?? null;
   const volta = rota('administracao.catalogo.item.novo');
   return (
     <>

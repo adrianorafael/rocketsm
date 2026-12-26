@@ -23,10 +23,10 @@ export default async function Portal({ params }: { params: Promise<{ portal: str
   const sessao = await sessaoDaAdministracao();
   const slug = (await params).portal;
   if (!slugDoPortalValido(slug)) notFound();
-  const lido = await lerPortaisDaTela(sessao, slug);
+  const leitura = await lerPortaisDaTela(sessao, slug);
   const volta = rota('administracao.portal', { portal: slug });
   const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'Portais', href: rota('administracao.portais') }, { rotulo: 'Portal' }]} />;
-  if (lido === null) {
+  if (leitura === null) {
     return (
       <>
         {migalhas}
@@ -37,8 +37,9 @@ export default async function Portal({ params }: { params: Promise<{ portal: str
       </>
     );
   }
-  const p = lido.portal;
-  if (!p) notFound();
+  const lido = leitura.lido;
+  const p = lido?.portal;
+  if (!lido || !p) notFound();
   return (
     <>
       {migalhas}

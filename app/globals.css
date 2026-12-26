@@ -650,7 +650,7 @@
   /* Migalhas: cada link com área de 44 px (handoff, seção 4). */
   .migalhas ol { display: flex; align-items: center; gap: --spacing(1); flex-wrap: wrap; }
   .migalhas li { display: flex; align-items: center; gap: --spacing(1); }
-  .migalhas a { display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); color: var(--color-texto-link); text-decoration: none; }
+  .migalhas a { display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); min-width: var(--layout-alvo-toque-minimo); color: var(--color-texto-link); text-decoration: none; }
   .migalhas a:hover { text-decoration: underline; }
   .migalhas svg { color: var(--color-texto-secundario); }
   .migalhas .volta { display: none; }

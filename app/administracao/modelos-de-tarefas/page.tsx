@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Modelos() {
   const sessao = await sessaoDaAdministracao();
-  const lido = await lerModelosDaTela(sessao, null);
+  const lido = (await lerModelosDaTela(sessao, null))?.lido ?? null;
   const volta = rota('administracao.modelos');
   return (
     <>
@@ -44,7 +44,7 @@ export default async function Modelos() {
             <tbody>
               {lido.modelos.map((m) => (
                 <tr key={m.id}>
-                  <th scope="row"><Link href={rota('administracao.modelo', { modelo: String(m.id) })}>{m.nome}</Link></th>
+                  <th scope="row"><Link className="link-acesso" href={rota('administracao.modelo', { modelo: String(m.id) })}>{m.nome}</Link></th>
                   <td>{m.ativo ? <Selo tom="sucesso" icone="circle-check">Ativo</Selo> : <Selo tom="neutro" icone="circle-pause">Inativo</Selo>}</td>
                   <td>{m.etapas}</td><td>{m.tarefas}</td><td>{m.itens}</td>
                 </tr>

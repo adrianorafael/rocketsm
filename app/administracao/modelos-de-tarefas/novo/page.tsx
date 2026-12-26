@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NovoModelo() {
   const sessao = await sessaoDaAdministracao();
-  const lido = await lerModelosDaTela(sessao, null);
+  const lido = (await lerModelosDaTela(sessao, null))?.lido ?? null;
   const volta = rota('administracao.modelos.novo');
   return (
     <>

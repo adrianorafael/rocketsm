@@ -108,7 +108,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                 <tbody>
                   {lido.itens.map((i) => (
                     <tr key={i.id}>
-                      <th scope="row"><Link href={rota('administracao.catalogo.item', { item: String(i.id) })}>{i.nome}</Link></th>
+                      <th scope="row"><Link className="link-acesso" href={rota('administracao.catalogo.item', { item: String(i.id) })}>{i.nome}</Link></th>
                       <td>{i.categoria ? `${i.categoria}${i.portal ? ` (${i.portal})` : ''}` : 'Sem categoria'}</td>
                       <td>
                         <span className="flex flex-wrap gap-1">
