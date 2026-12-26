@@ -212,10 +212,12 @@ As seis telas, o auditor e a exportação são mais que um dia folgado de agente
 
 ## 13. Aprovação
 
+**Nota do portão G1 (2026-12-23).** Product Owner (delegado): D-1 e D-3 a D-7 seguem a recomendação da seção 12. D-2, julgada pela revisão: **não** fica como risco aceito. O `select` direto em `auditoria` é achado médio e vira condição desta spec (C1, entrega A), o que substitui a recomendação da D-2 e a primeira pendência proposta. Parecer: aprovada com condições C1 a C12, em `docs/09-seguranca/revisao-spec-0034.md`; a emenda que as incorpora vem antes do código de cada entrega. A premissa da D-7 sobre regras de fábrica não confere (C10).
+
 | Papel | Resultado |
 |---|---|
-| Product Owner (decisões D-1 a D-7) | pendente |
+| Product Owner (decisões D-1 a D-7) | D-1 e D-3 a D-7 aceitas; D-2 pela nota acima |
 | Designer (D-4, D-5) | pendente |
-| Security (D-2, seção 8) | pendente |
+| Security (D-2, seção 8) | aprovada com condições |
 
 Aprovação: **pendente**.
