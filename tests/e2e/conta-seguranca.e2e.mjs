@@ -28,8 +28,8 @@ export async function percorrerContaSeguranca(navegador, supabase, variante, a) 
 
   await abrir();
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Segurança da conta', exact: true })), `${v}: a tela abre`);
-  conferir(await visivel(page.getByText('Acesso sem detalhe').first()), `${v}: sessão sem registro aparece`);
-  conferir(await visivel(page.getByText('Esta sessão').first()), `${v}: a sessão atual é marcada`);
+  conferir(await visivel(page.getByText('Acesso sem detalhe').locator('visible=true')), `${v}: sessão sem registro aparece`);
+  conferir(await visivel(page.getByText('Esta sessão').locator('visible=true')), `${v}: a sessão atual é marcada`);
   conferir(await visivel(page.getByRole('link', { name: 'Ativar' })), `${v}: sem fator, o botão Ativar`);
   await inspecionar(page, '026-seguranca', variante);
 
@@ -90,8 +90,8 @@ export async function percorrerContaSeguranca(navegador, supabase, variante, a) 
   await abrir();
   conferir(await visivel(page.getByRole('heading', { name: 'Há dois aplicativos' })), `${v}: dois aplicativos`);
   await inspecionar(page, '026-dois', variante);
-  await page.getByRole('button', { name: 'Remover o aplicativo mais antigo' }).click();
-  await dialogo.getByLabel('Código do aplicativo mais novo').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('button', { name: 'Remover o aplicativo antigo' }).click();
+  await dialogo.getByLabel('Código do aplicativo novo').fill(CODIGO_TOTP_E2E);
   await dialogo.getByRole('button', { name: 'Remover', exact: true }).click();
   conferir(await status('Aplicativo removido.'), `${v}: o antigo saiu`);
   conferir(supabase.fatoresDe(CARLA).join() === 'segundo', `${v}: ficou o mais novo`);

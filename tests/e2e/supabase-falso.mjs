@@ -221,6 +221,8 @@ export async function subirSupabaseFalso(porta) {
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
       sub, role: 'authenticated', aud: 'authenticated', aal,
+      // Spec 0030: a troca de senha usa o `email` do token para conferir a senha atual.
+      email: PESSOAS[sub] ? JSON.parse(`"${PESSOAS[sub].email}"`) : undefined,
       amr: [{ method: metodo, timestamp: desde }],
       iat: agora, exp: agora + 6 * 3600, session_id: sid,
     }));

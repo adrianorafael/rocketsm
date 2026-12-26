@@ -325,5 +325,8 @@ describe('textos da tela (TELA-026)', () => {
     expect(d.descricaoDoAcesso({ navegador: null, sistema: 'Linux' })).toBe('Outro no Linux');
     expect([0, 1, 2].map((p) => d.rotuloDoAplicativo(p, 3))).toEqual(['Mais antigo', 'Aplicativo 2', 'Mais novo']);
     expect(d.SITUACOES_DO_ACESSO.atual).toBe('Esta sessão');
+    expect([2, 3].map(d.tituloDosAplicativos)).toEqual(['Há dois aplicativos', 'Há 3 aplicativos']);
+    expect([0, 1].map((p) => d.rotuloDeRemover(p, 2))).toEqual(['Remover o aplicativo antigo', 'Remover o aplicativo novo']);
+    expect([0, 1, 2].map((p) => d.rotuloDeRemover(p, 3))).toEqual(['Remover o aplicativo mais antigo', 'Remover o aplicativo 2', 'Remover o aplicativo mais novo']);
   });
 });

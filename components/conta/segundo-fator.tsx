@@ -15,10 +15,11 @@ import { Botao, BotaoLink } from '@/components/ui/botao';
 import { Dialogo } from '@/components/ui/dialogo';
 import { Faixa } from '@/components/ui/faixa';
 import { chaveEmGrupos } from '@/lib/dominio/chave-do-fator';
-import { rotuloDoAplicativo, type EstadoDoSegundoFator } from '@/lib/dominio/conta/seguranca';
+import { rota } from '@/lib/rotas';
+import { rotuloDeRemover, rotuloDoAplicativo, tituloDosAplicativos, type EstadoDoSegundoFator } from '@/lib/dominio/conta/seguranca';
 import { Confirmacao } from './confirmacao';
 
-const VOLTA = '/meu-perfil/seguranca';
+const VOLTA = rota('perfil.seguranca');
 
 type Aviso = { tom: 'sucesso' | 'alerta' | 'critico'; texto: string } | null;
 
@@ -33,7 +34,7 @@ export function SegundoFator({ estado, mfaExigido, ativar }: { estado: EstadoDoS
 
   return (
     <section className="cartao cartao-p flex flex-col gap-4" aria-labelledby="bloco-fator">
-      <h2 className="t-titulo-4" id="bloco-fator">{estado.tipo === 'varios' ? 'Há dois aplicativos' : 'Verificação em duas etapas'}</h2>
+      <h2 className="t-titulo-4" id="bloco-fator">{estado.tipo === 'varios' ? tituloDosAplicativos(estado.aplicativos.length) : 'Verificação em duas etapas'}</h2>
       {aviso ? <Faixa tom={aviso.tom}>{aviso.texto}</Faixa> : null}
       {estado.tipo === 'indisponivel' ? (
         <Faixa tom="alerta" acao={<Botao onClick={() => router.refresh()}>Tentar de novo</Botao>}>Não foi possível conferir agora. Tente de novo em alguns minutos.</Faixa>
@@ -170,7 +171,7 @@ function Aplicativos({ aplicativos, concluir, recusar }: { aplicativos: { posica
     executar(() => new FormData(formulario.current!));
   }
   // Com dois, o código é o do que fica; com mais, o de qualquer um dos que ficam.
-  const doCodigo = alvo === null ? '' : total === 2 ? `do aplicativo ${rotuloDoAplicativo(alvo === 0 ? 1 : 0, total).toLowerCase()}` : 'de um aplicativo que fica';
+  const doCodigo = alvo === null ? '' : total === 2 ? `do aplicativo ${alvo === 0 ? 'novo' : 'antigo'}` : 'de um aplicativo que fica';
 
   return (
     <>
@@ -180,7 +181,7 @@ function Aplicativos({ aplicativos, concluir, recusar }: { aplicativos: { posica
           <li key={a.posicao} className="flex flex-wrap items-center gap-3 pilha-estreita">
             <p className="t-corpo-m flex-1">{rotuloDoAplicativo(a.posicao, total)}, ativado em {a.ativadoEm}</p>
             <Botao tipo={a.posicao === 0 ? 'primario' : 'secundario'} onClick={() => { recusar(null); setAlvo(a.posicao); }}>
-              {`Remover o aplicativo ${rotuloDoAplicativo(a.posicao, total).toLowerCase().replace(/^aplicativo /, '')}`}
+              {rotuloDeRemover(a.posicao, total)}
             </Botao>
           </li>
         ))}

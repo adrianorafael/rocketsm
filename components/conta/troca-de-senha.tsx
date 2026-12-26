@@ -6,6 +6,7 @@ import { ErroDeCampo } from '@/components/acesso/comum';
 import { useAcaoReautenticada } from '@/components/administracao/reautenticacao';
 import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
+import { rota } from '@/lib/rotas';
 
 const CAMPOS = [
   { nome: 'senhaAtual', rotulo: 'Senha atual', preenchimento: 'current-password' }, // scan-secrets:allow (nome de campo)
@@ -26,7 +27,7 @@ export function TrocaDeSenha() {
     }
     setErros(e.campos ?? {});
     setAviso(e.campos ? null : { tom: 'critico', texto: e.mensagem });
-  }, '/meu-perfil/seguranca');
+  }, rota('perfil.seguranca'));
 
   function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();

@@ -70,3 +70,14 @@ export function rotuloDoAplicativo(posicao: number, total: number): string {
   if (posicao === total - 1) return 'Mais novo';
   return `Aplicativo ${posicao + 1}`;
 }
+
+/** Título do bloco com dois ou mais aplicativos (E2 e G0030-18). */
+export function tituloDosAplicativos(total: number): string {
+  return total === 2 ? 'Há dois aplicativos' : `Há ${total} aplicativos`;
+}
+
+/** Com dois, "antigo" e "novo" (texto da E2); com mais, o rótulo pela antiguidade. */
+export function rotuloDeRemover(posicao: number, total: number): string {
+  if (total === 2) return `Remover o aplicativo ${posicao === 0 ? 'antigo' : 'novo'}`;
+  return `Remover o ${rotuloDoAplicativo(posicao, total).toLowerCase().replace(/^mais /, 'aplicativo mais ')}`;
+}
