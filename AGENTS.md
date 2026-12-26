@@ -208,6 +208,8 @@ código aqui. As vinte e uma regras (R1 a R21) valem para toda mudança, inclusi
 
 - SLA (spec 0033, emenda 1): `privado.sla_ao_alterar_tarefa` (cópia vigente em 20270112100200) pausa e retoma pelo `pausado_desde` do relógio, só quando estado ou motivo mudou, e nunca pelo `pausa_sla` atual do motivo antigo; `privado.avaliar_slas` (20270112100500) não avalia marco de relógio com `precisa_recalculo`. Mudar uma exige partir da cópia. Linhas de forma fixa das Provas 446, 449, 450 e 451. O ensaio é `qa/banco/administracao-processo.sql` (APS, `c3300000`, antes do `configuracao.sql`), que desativa as definições ativas dos arquivos anteriores e as devolve no fim; `avaliar_slas` é global e violação não se apaga, então quem a chama ali desfaz a transação.
 
+- Autenticação da administração (spec 0033, emenda 2): a lista fechada de papéis tem duas portas, `PAPEIS_DE_MFA` (`lib/dominio/configuracao/autenticacao.ts`) e `public.definir_mfa_obrigatorio` (20270112100300). Linhas de forma fixa das Provas 442, 447 e 457. No ensaio, ataque que muda a instalação vai por `teste.ataque`, senão a sabotagem quebra as verificações seguintes. As telas novas entram em `components/administracao/secoes.ts` (moldura e seleção abaixo de 768 px).
+
 ## Comandos
 
 ```bash
