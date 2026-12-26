@@ -8,7 +8,7 @@ import { chamadasDe, criarClienteFalso, USUARIO } from './apoio/supabase-falso';
 import { EsquemaSalvarCalendario, EsquemaSalvarDefinicaoSla } from '@/lib/dominio/configuracao/entradas';
 import {
   dataValida, faixasValidas, fusoConhecido, juntarFeriados, lerCsvDeFeriados, metaNoFormulario, minutosDaMeta, textoDaMeta,
-  vencimentoDeExemplo,
+  MENSAGENS_DO_SLA, nivelDoTipo, vencimentoDeExemplo,
 } from '@/lib/dominio/configuracao/sla';
 import { SECOES_DA_ADMINISTRACAO } from '@/components/administracao/secoes';
 import { rota } from '@/lib/rotas';
@@ -153,6 +153,44 @@ test('CT-PS04 exemplo de vencimento no Natal', () => {
   const fim = vencimentoDeExemplo(cal, new Date('2026-12-24T16:00:00-03:00'), 240);
   expect(fim?.toISOString()).toBe(new Date('2026-12-28T10:00:00-03:00').toISOString());
   expect(vencimentoDeExemplo({ ...cal, horarios: [] }, new Date(), 60)).toBeNull();
+});
+
+describe('CT-PS08 apoio da tela', () => {
+  test('nível, fuso, faixas e vencimento', () => {
+    expect(nivelDoTipo('incidente')).toBe('pedido');
+    expect(nivelDoTipo('tarefa_catalogo')).toBe('tarefa');
+    expect(fusoConhecido('UTC')).toBe(true);
+    expect(fusoConhecido('America/Sao_Paulo')).toBe(true);
+    expect(fusoConhecido('Fora/De_Lugar')).toBe(false);
+    expect(fusoConhecido('a b')).toBe(false);
+    expect(faixasValidas([{ diaSemana: 1, inicio: '10:00', fim: '09:00' }])).toBe(false);
+    expect(faixasValidas([1, 2, 3].map((h) => ({ diaSemana: 1, inicio: `0${h}:00`, fim: `0${h}:30` })))).toBe(false);
+    expect(faixasValidas([{ diaSemana: 1, inicio: '08:00', fim: '12:00' }, { diaSemana: 1, inicio: '11:00', fim: '18:00' }])).toBe(false);
+    expect(faixasValidas([{ diaSemana: 1, inicio: '08:00', fim: '12:00' }, { diaSemana: 1, inicio: '13:00', fim: '18:00' }])).toBe(true);
+    expect(() => vencimentoDeExemplo({ fuso: 'Fora/De_Lugar', vinteQuatroSete: false, horarios: [{ diaSemana: 1, inicio: '08:00', fim: '18:00' }], feriados: [] }, new Date(), 60)).toThrow();
+  });
+  test('mensagens no singular e no plural', () => {
+    const M = MENSAGENS_DO_SLA;
+    expect(M.padraoCarregado(28, 12)).toContain('28 definições');
+    for (const f of [M.novaVersao, M.relogiosNaVersao, M.relogiosMarcados, M.confirmarRecalculo, M.csvLido]) {
+      expect(f(1)).not.toEqual(f(2));
+      expect(f(2)).toContain('2');
+    }
+    expect(M.csvInvalido(3, 'data inválida')).toContain('linha 3');
+  });
+  test('entradas já em lista', () => {
+    const base = { nome: 'Cal', fuso: 'UTC', vinteQuatroSete: 'true', ativo: 'true' };
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, horarios: [], feriados: [] }).success).toBe(true);
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, horarios: '{', feriados: '[]' }).success).toBe(false);
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, horarios: '[]', feriados: '{' }).success).toBe(false);
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, horarios: '[]', feriados: [{ data: '2026-12-25', nome: 'A' }, { data: '2026-12-25', nome: 'B' }] }).success).toBe(false);
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, id: '3', horarios: '[]', feriados: '[]' }).success).toBe(false);
+    expect(EsquemaSalvarCalendario.safeParse({ ...base, vinteQuatroSete: '', horarios: '[]', feriados: '[]' }).success).toBe(false);
+    expect(dataValida('26-12-25')).toBe(false);
+    expect(dataValida('2026-02-30')).toBe(false);
+    const definicao = { nome: 'X', tipo: 'incidente', metrica: 'resposta', numero: '1', unidade: 'horas', calendarioId: '1', alertas: [50, 75] };
+    expect(EsquemaSalvarDefinicaoSla.safeParse(definicao).data?.alertas).toEqual([50, 75]);
+  });
 });
 
 describe('CT-PS05 as Server Actions recusam quem não administra', () => {

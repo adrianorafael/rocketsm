@@ -116,6 +116,10 @@ export async function percorrerAdmSla(navegador, supabase, variante, a, fluxos) 
     await page.getByRole('button', { name: 'Salvar', exact: true }).nth(1).click();
     conferir(await visivel(page.getByText('Janela de edição de nota: gravado.').first()), `${v}: parâmetro gravado`);
     conferir(supabase.sla().parametros.find((p) => p.chave === 'nota_janela_edicao_minutos').valor === 30, `${v}: o valor foi como número`);
+    await page.getByLabel('Fuso padrão da instalação').selectOption('America/Manaus');
+    await page.getByRole('button', { name: 'Salvar fuso' }).click();
+    conferir(await visivel(page.getByText('Fuso gravado.').first()), `${v}: fuso gravado`);
+    conferir(supabase.sla().fuso === 'America/Manaus', `${v}: o fuso chegou ao banco`);
   }
 
   await ir('/administracao/estados-e-motivos');
@@ -128,6 +132,8 @@ export async function percorrerAdmSla(navegador, supabase, variante, a, fluxos) 
     await page.getByLabel('Rótulo (aguardando_fornecedor)').fill('Aguardando o fornecedor');
     await page.getByRole('button', { name: 'Salvar Aguardando fornecedor' }).click();
     conferir(await visivel(page.getByText('Motivo "Aguardando fornecedor" gravado.').first()), `${v}: motivo gravado`);
+    const motivo = supabase.sla().motivos.find((m) => m.codigo === 'aguardando_fornecedor');
+    conferir(motivo.rotulo === 'Aguardando o fornecedor' && motivo.pausa_sla === false && motivo.ativo === true, `${v}: caixas mantidas ao salvar o rótulo`);
   }
 
   const resposta = await page.goto(`${APP}/administracao/sla/999999`);
