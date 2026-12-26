@@ -219,8 +219,8 @@ npm run dev
 npm run lint && npm run typecheck && npm test && npm run build
 npm run scan                     # os quatro scanners
 NODE_PATH=<pasta do playwright> npm run test:e2e   # telas do portal, de entrada e da administração contra um Supabase falso (specs 0015, 0018, 0019, 0021, 0023, 0025, 0026, 0027, 0028 e 0029)
-npm run db:ensaio                # migrações + 3312 verificações num Postgres 16 local
-npm run db:ensaio:regressao      # trezentas e vinte e quatro provas: cada ataque falha sem a correção que testa
+npm run db:ensaio                # migrações + 3389 verificações num Postgres 16 local
+npm run db:ensaio:regressao      # trezentas e trinta e três provas: cada ataque falha sem a correção que testa
 PARALELO=4 npm run db:ensaio:regressao                  # processos (padrão min(4, núcleos/2))
 PROVAS="104 105" npm run db:ensaio:regressao            # só essas provas
 PROVAS_DESDE=<commit> npm run db:ensaio:regressao       # as ligadas ao que mudou; na dúvida, todas

@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.34.0] - 2026-12-26
+
 ### Adicionado
 
 - Spec 0030, fase A (telas): menu de conta com "Sair" no portal e nas telas da conta, acesso ao perfil pelo rodapé do console e da administração, Meu perfil (`/meu-perfil`), Preferências (`/meu-perfil/preferencias`: avisos por e-mail, página inicial, tema, densidade e fuso) e Meus dados (`/meu-perfil/meus-dados`, com a exportação e as preferências de aviso no arquivo).
