@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+### Corrigido
+
+- SLA: mudar "Pausa o SLA" de um motivo durante uma espera não deixa mais o relógio preso, em nenhum dos sentidos (spec 0033).
+- SLA: a resposta de problema passa a ser cumprida quando o problema sai de `novo`; antes, todo problema violava (RN-303).
+- SLA: o tique não avalia mais o prazo de relógio que ainda espera recálculo pelo calendário novo, o que gravava violação indevida e permanente.
+
 ## [0.32.1] - 2026-12-23
 
 ### Corrigido

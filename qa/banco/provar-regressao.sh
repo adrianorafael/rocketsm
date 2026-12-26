@@ -2959,3 +2959,25 @@ provar_sem 375 "sem a restritiva do lote nas mudanças causadoras" "C32k" prova3
 provar_sem 376 "sem a restritiva do lote nas mudanças que resolvem" "C32l" prova376
 provar_sem 377 "sem a restritiva do lote na prévia" "C32o" prova377
 provar_sem 378 "com a versão nula passando" "C32q C32r C32s C32t C32u C32v C32w C32x" prova378
+# Spec 0033, emenda 1: correção do relógio de SLA. Linhas de forma fixa de
+# 20270112100200 e 100500.
+RELOGIO_PAUSA="20270112100200_retoma_relogio_pausado.sql"
+prova446() {
+  sem_linha "$1/$RELOGIO_PAUSA" '        elsif not v_pausa_novo and r.pausado_desde is not null then' \
+    '        elsif not v_pausa_novo and r.pausado_desde is not null and old.estado = any (r.estados_pausa) and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = old.motivo_espera), true) then'
+}
+prova449() {
+  sem_linha "$1/$RELOGIO_PAUSA" '        if v_pausa_novo and r.pausado_desde is null then' \
+    '        if v_pausa_novo and r.pausado_desde is null and not (old.estado = any (r.estados_pausa) and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = old.motivo_espera), true)) then'
+}
+prova450() {
+  sem_linha "$1/$RELOGIO_PAUSA" "          or (new.tipo = 'problema' and old.estado = 'novo' and new.estado <> 'novo')) then" \
+    '          or false) then'
+}
+prova451() {
+  sem_linha "$1/20270112100500_nao_avalia_relogio_marcado.sql" '       and not rl.precisa_recalculo' '       and true'
+}
+provar_sem 446 "com a retomada pelo motivo antigo" "APS05a" prova446
+provar_sem 449 "com a pausa pelo motivo antigo" "APS05b" prova449
+provar_sem 450 "sem cumprir a resposta do problema ao sair de novo" "APS08a" prova450
+provar_sem 451 "com o marco de relógio marcado avaliado" "APS09a APS09b" prova451

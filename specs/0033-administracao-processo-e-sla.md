@@ -205,3 +205,16 @@ Um dia de agente, sem folga: banco e ensaio 2 h; dados, casos de uso e ações 1
 - [ ] Revisão de segurança: RF-PS08, RF-PS14, RF-PS17 e seção 7.
 
 Aprovação: **pendente**.
+
+## 15. Emendas das condições do G1 (implementação)
+
+As condições C1 a C12 de `docs/09-seguranca/revisao-spec-0033.md` valem sobre o texto acima. Cada emenda entra antes do código da sua parte.
+
+### Emenda 1: correção do relógio (C1, C3; G0033-01, 04 e 05)
+
+- **RF-PS14** passa a decidir pelo relógio, não pelo motivo antigo. Só quando estado ou motivo de espera muda (mudança só de prioridade não mexe na espera em curso): pausa se o estado e o motivo novos pausam e `pausado_desde` é nulo; retoma se não pausam e `pausado_desde` não é nulo. Cobre os dois sentidos (desligar e ligar "Pausa o SLA" durante a espera). Não há projeto hospedado com relógio preso, então não há correção de dado.
+- **RN-303 (problema):** o relógio de resposta de `problema` é cumprido (ou cancelado, se o destino é cancelamento) ao sair de `novo`.
+- **RF-PS11:** `privado.avaliar_slas` não avalia marco de relógio com `precisa_recalculo`; o relógio que o lote não recalculou espera o tique seguinte.
+- Migrações: `20270112100200_retoma_relogio_pausado.sql` (cópia de `privado.sla_ao_alterar_tarefa`) e `20270112100500_nao_avalia_relogio_marcado.sql` (cópia de `privado.avaliar_slas`, sem mudar as chaves da resposta). Nenhuma função de C12 é recriada e `tests/fixtures/sla-casos.json` não muda: a decisão de pausar não tem porta TypeScript.
+- As metades de C1 (remarcar todos os relógios, G0033-02) e de C2 (prova de capacidade, G0033-03) moram em `salvar_calendario` e `salvar_definicao_sla` e entram na parte 3, com as RPCs.
+- Ensaio: APS05a, APS05b, APS08 e APS09. Provas 446 (retomada), 449 (pausa), 450 (resposta do problema) e 451 (marco de relógio marcado), por linha trocada.
