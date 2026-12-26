@@ -81,6 +81,28 @@ export async function processarPendencias(dep: DependenciasRetencao): Promise<Re
 }
 
 /**
+ * Apaga os acessos com mais de 30 dias (spec 0030, E7), em lotes. Fica fora
+ * da contagem de itens da retenção, e a falha não derruba a retenção já
+ * feita: a leitura já filtra os 30 dias, e o dia seguinte tenta de novo.
+ */
+async function limparAcessos(dep: DependenciasRetencao, agora: () => Date, limite: number): Promise<{ acessos_apagados: number } | { acessos: string }> {
+  try {
+    let total = 0;
+    let lote: number;
+    do {
+      lote = await dep.retencao.limparAcessosVencidos();
+      total += lote;
+    } while (lote === LOTE_DOS_ACESSOS && agora().getTime() < limite);
+    return { acessos_apagados: total };
+  } catch (erro) {
+    return { acessos: codigoDe(erro) };
+  }
+}
+
+/** O lote de `privado.limpar_acessos_vencidos` (migração 20270105200000). */
+const LOTE_DOS_ACESSOS = 10_000;
+
+/**
  * Roda a retenção do dia, se for a hora e ainda não tiver rodado (RF-L06).
  *
  * @param dep - Repositórios e relógio.
@@ -126,7 +148,7 @@ export async function executarRetencaoDoDia(dep: DependenciasRetencao, prazo?: D
     throw erro;
   }
   const itens = itensDe(total);
-  const detalhes = { chave: janela.chave, chamadas, abandonadas_fechadas: abandonadas, ...total };
+  const detalhes = { chave: janela.chave, chamadas, abandonadas_fechadas: abandonadas, ...total, ...await limparAcessos(dep, agora, limite) };
   await dep.filas.concluirExecucao(execucao, restantesDe(total) > 0 ? 'parcial' : 'ok', itens, detalhes);
   return { itens, contagem: { situacao: 'executada', execucao_id: execucao, ...detalhes, ...pendencias } };
 }

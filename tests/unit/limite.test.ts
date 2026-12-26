@@ -185,6 +185,8 @@ describe('limitador', () => {
       loginFalhaIp: { prefixo: 'login_falha_ip', maximo: 100, janelaSegundos: 900 },
       segundoFator: { prefixo: 'segundo_fator', maximo: 10, janelaSegundos: 900 },
       segundoFatorDia: { prefixo: 'segundo_fator_dia', maximo: 50, janelaSegundos: 86400 },
+      // Spec 0030, RF-CP20: a senha atual na troca.
+      senhaAtual: { prefixo: 'senha_atual', maximo: 5, janelaSegundos: 900 },
       recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 3600 },
       recuperarIp: { prefixo: 'recuperar_ip', maximo: 20, janelaSegundos: 3600 },
       saude: { prefixo: 'saude_ip', maximo: 300, janelaSegundos: 300 },
@@ -199,6 +201,9 @@ describe('limitador', () => {
       previaArtigo: { prefixo: 'previa_artigo', maximo: 20, janelaSegundos: 60 },
       // Spec 0024, P-503 (PEND-511): as escritas novas do console.
       escritaDoConsole: { prefixo: 'console_escrita', maximo: 60, janelaSegundos: 60 },
+      // Spec 0028, entrega C (RN-772): o pedido em nome.
+      pedidoBuscaDePessoas: { prefixo: 'pedido_pessoas', maximo: 30, janelaSegundos: 60 },
+      pedidoItensDoSolicitante: { prefixo: 'pedido_itens', maximo: 60, janelaSegundos: 60 },
     });
   });
 

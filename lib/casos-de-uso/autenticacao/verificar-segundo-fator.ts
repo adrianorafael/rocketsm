@@ -67,10 +67,21 @@ export async function zerarTentativasDeCodigo(contexto: ContextoAutenticacao, us
   }
 }
 
+/** No máximo três aplicativos são tentados (spec 0030, Emenda E2). */
+export const MAXIMO_DE_FATORES_TENTADOS = 3;
+
+/** O único erro do Auth que passa ao próximo fator (G0030-18; a verificar num projeto). */
+const CODIGO_ERRADO = 'mfa_verification_failed';
+
 /**
+ * Confere o código contra os fatores TOTP verificados da pessoa, do mais novo
+ * ao mais antigo, até o primeiro aceito (spec 0030, Emenda E2). Cada fator
+ * tentado conta uma tentativa ANTES de falar com o Auth. A lista que falha
+ * não confere nada. Erro que não é de código errado para o laço (G0030-18).
+ *
  * @param contexto - Dados, correlação e IP.
  * @param usuarioId - O `sub` da sessão (chave do limite).
- * @param entrada - Código de 6 dígitos validado.
+ * @param codigo - Código de 6 dígitos validado.
  */
 export async function verificarSegundoFator(
   contexto: ContextoAutenticacao,
@@ -79,11 +90,29 @@ export async function verificarSegundoFator(
 ): Promise<EstadoDoFormulario> {
   const limitado = await contarTentativaDeCodigo(contexto, usuarioId);
   if (limitado) return limitado;
-  const r = await contexto.dados.autenticacao.verificarCodigoTotp(entrada.codigo);
-  if (r.ok) {
-    await zerarTentativasDeCodigo(contexto, usuarioId);
-    return { ok: true };
+  const fatores = await contexto.dados.autenticacao.listarFatores();
+  if (!fatores.ok) {
+    log.aviso('autenticacao.fatores_indisponiveis', { id_correlacao: contexto.idCorrelacao, codigo_erro: fatores.codigo });
+    return { ok: false, mensagem: MENSAGENS.segundoFatorIndisponivel };
   }
-  log.info('autenticacao.segundo_fator_recusado', { id_correlacao: contexto.idCorrelacao, codigo_erro: r.codigo });
-  return { ok: false, mensagem: r.codigo === 'sem_fator' ? MENSAGENS.semFatorCadastrado : MENSAGENS.codigoInvalido };
+  const candidatos = [...fatores.totpVerificados]
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+    .slice(0, MAXIMO_DE_FATORES_TENTADOS);
+  if (candidatos.length === 0) return { ok: false, mensagem: MENSAGENS.semFatorCadastrado };
+  let recusa = CODIGO_ERRADO;
+  for (const [indice, fator] of candidatos.entries()) {
+    if (indice > 0) {
+      const barrado = await contarTentativaDeCodigo(contexto, usuarioId);
+      if (barrado) return barrado;
+    }
+    const r = await contexto.dados.autenticacao.verificarCodigoDoFator(fator.id, entrada.codigo);
+    if (r.ok) {
+      await zerarTentativasDeCodigo(contexto, usuarioId);
+      return { ok: true };
+    }
+    recusa = r.codigo;
+    if (recusa !== CODIGO_ERRADO) break;
+  }
+  log.info('autenticacao.segundo_fator_recusado', { id_correlacao: contexto.idCorrelacao, codigo_erro: recusa });
+  return { ok: false, mensagem: MENSAGENS.codigoInvalido };
 }

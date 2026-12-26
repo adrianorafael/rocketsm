@@ -838,3 +838,348 @@ drop function teste.ara_ritm(text, text, text);
 drop function teste.ara_itens(text[]);
 drop function teste.ara_cancelar(text, jsonb, text);
 drop function teste.ara_fazer(text, text[]);
+
+-- =====================================================================
+-- Spec 0028, entrega C: pedido em nome de outra pessoa (TELA-118).
+--   ARA22: papel, segundo fator, busca de pessoas e teto (o ARA11 da spec;
+--     o ARA11 deste arquivo já é o repasse da entrega B);
+--   ARA12: paridade entre o pedido em nome e o que a própria pessoa consegue
+--     por submeter_carrinho, e o que cada um vê;
+--   ARA13: o que o pedido grava, avisa e recusa;
+--   ARA14: quem abriu em nome não aprova nem reabre (D-7, E6).
+-- Fixtures próprias (c2900000-...-0000000000b0 em diante).
+-- =====================================================================
+reset role;
+select set_config('request.jwt.claims', '', false);
+\set ag2   'c2900000-0000-0000-0000-0000000000b1'
+\set coord 'c2900000-0000-0000-0000-0000000000b2'
+\set carla 'c2900000-0000-0000-0000-0000000000b3'
+\set subst 'c2900000-0000-0000-0000-0000000000b4'
+\set t2x   'c2900000-0000-0000-0000-0000000000b5'
+\set benef 'c2900000-0000-0000-0000-0000000000b6'
+\set gm    'c2900000-0000-0000-0000-0000000000b7'
+\set inat  'c2900000-0000-0000-0000-0000000000b8'
+\set anon  'c2900000-0000-0000-0000-0000000000b9'
+\set dolote 'c2900000-0000-0000-0000-0000000000ba'
+\set lotec 'c2900000-0000-0000-0000-0000000000f2'
+
+select set_config('arc.mfa_antes', (select mfa_obrigatorio_papeis::text from public.instalacao limit 1), false);
+update public.instalacao set mfa_obrigatorio_papeis = '{}';
+insert into public.lotes_demo (id, descricao, estado) values (:'lotec', 'Lote ARAC', 'carregando');
+insert into auth.users (id, email)
+select u::uuid, teste.em('arac' || right(u, 2))
+  from unnest(array[:'ag2', :'coord', :'carla', :'subst', :'t2x', :'benef', :'gm', :'inat', :'anon', :'dolote']) u;
+insert into public.perfis (id, nome, email, departamento)
+select x.u::uuid, x.n, teste.em('arac' || right(x.u, 2)), 'Depto ARAC'
+  from (values (:'ag2', 'Zarac Rafael'), (:'coord', 'Zarac Coordena'), (:'carla', 'Zarac Carla'),
+               (:'subst', 'Zarac Substituta'), (:'t2x', 'Zarac Titular'), (:'benef', 'Zarac Benefício'),
+               (:'gm', 'Zarac Mudanças'), (:'inat', 'Zarac Inativa'), (:'anon', 'Zarac Anônima'),
+               (:'dolote', 'Zarac Do Lote')) x (u, n);
+update public.perfis set ativo = false where id = :'inat';
+update public.perfis set anonimizado_em = now() where id = :'anon';
+update public.perfis set lote_demo_id = :'lotec' where id = :'dolote';
+update public.perfis set gestor_id = :'ag2' where id in (:'carla', :'t2x');
+insert into public.papeis_usuario (usuario_id, papel)
+values (:'ag2', 'agente'), (:'coord', 'coordenador'), (:'gm', 'gestor_de_mudancas');
+insert into public.grupos (nome, finalidade, ativo)
+values ('ARAC publico', 'aprovacao', true), ('ARAC agentes', 'aprovacao', true),
+       ('ARAC outros', 'aprovacao', true), ('ARAC execucao', 'atendimento', true);
+create function pg_temp.arc_grupo(p_nome text) returns bigint language sql as
+  $$ select id from public.grupos where nome = 'ARAC ' || p_nome $$;
+insert into public.membros_grupo (grupo_id, usuario_id)
+values (pg_temp.arc_grupo('publico'), :'carla'), (pg_temp.arc_grupo('publico'), :'benef'),
+       (pg_temp.arc_grupo('publico'), :'coord'), (pg_temp.arc_grupo('agentes'), :'ag2'),
+       (pg_temp.arc_grupo('execucao'), :'ag2');
+insert into public.membros_grupo (grupo_id, usuario_id, eh_coordenador)
+values (pg_temp.arc_grupo('execucao'), :'coord', true);
+
+insert into public.portais (slug, nome) values ('arac-geral', 'ARAC Geral'), ('arac-restrito', 'ARAC Restrito');
+insert into public.portais (slug, nome, lote_demo_id) values ('arac-lote', 'ARAC Lote', :'lotec');
+select set_config('arc.p', (select id::text from public.portais where slug = 'arac-geral'), false),
+       set_config('arc.q', (select id::text from public.portais where slug = 'arac-restrito'), false),
+       set_config('arc.pl', (select id::text from public.portais where slug = 'arac-lote'), false);
+insert into public.publico_portal (portal_id, grupo_id)
+values (current_setting('arc.q')::bigint, pg_temp.arc_grupo('agentes'));
+
+-- Um item por caso. ver e pedir são os grupos de cada lado.
+create function pg_temp.arc_item(p_nome text, p_ver text, p_pedir text, p_publicado boolean default true,
+                                 p_sensivel boolean default false, p_outra boolean default false,
+                                 p_portal text default 'arc.p', p_lote uuid default null) returns void
+language plpgsql as $$
+declare
+  v_id bigint;
+  v_v bigint;
+begin
+  insert into public.itens_catalogo (nome, descricao_curta, publicado, sensivel, grupo_restrito_id, grupo_padrao_id,
+                                     aceita_outra_pessoa, aprovador_substituto_id, lote_demo_id)
+  values ('Zitem ' || p_nome, 'Zitem curto', p_publicado, p_sensivel,
+          case when p_sensivel then pg_temp.arc_grupo('execucao') end, pg_temp.arc_grupo('execucao'), p_outra,
+          'c2900000-0000-0000-0000-0000000000b4', p_lote)
+  returning id into v_id;
+  insert into public.versoes_formulario (item_catalogo_id, versao, definicao)
+  values (v_id, 1, '[{"nome_tecnico":"motivo","rotulo":"Motivo ARAC","tipo":"texto","obrigatoria":true}]'::jsonb)
+  returning id into v_v;
+  update public.itens_catalogo set versao_formulario_atual_id = v_v where id = v_id;
+  insert into public.itens_catalogo_portais (item_catalogo_id, portal_id) values (v_id, current_setting(p_portal)::bigint);
+  insert into public.acessos_item_catalogo (item_catalogo_id, grupo_id, pode_ver, pode_solicitar)
+  select v_id, pg_temp.arc_grupo(g), g = any (string_to_array(coalesce(p_ver, ''), ',')),
+         g = any (string_to_array(coalesce(p_pedir, ''), ','))
+    from unnest(array['publico', 'agentes', 'outros']) g
+   where g = any (string_to_array(coalesce(p_ver, '') || ',' || coalesce(p_pedir, ''), ','));
+  perform set_config('arc.i_' || p_nome, v_id::text, false);
+end $$;
+select pg_temp.arc_item('livre', null, null);
+select pg_temp.arc_item('dapessoa', 'publico', 'publico');
+select pg_temp.arc_item('doagente', 'agentes', 'agentes');
+select pg_temp.arc_item('sopede', 'publico,agentes', 'agentes');
+select pg_temp.arc_item('sensivel', 'publico', 'publico', true, true);
+select pg_temp.arc_item('restrito', null, null, true, false, false, 'arc.q');
+select pg_temp.arc_item('rascunho', null, null, false);
+select pg_temp.arc_item('direto', null, null, true, false, true);
+select pg_temp.arc_item('ninguem', 'outros', 'outros');
+select pg_temp.arc_item('dolote', null, null, true, false, false, 'arc.p', :'lotec');
+
+-- "livre" passa por dois aprovadores: o gestor do solicitante (o agente) e
+-- uma titular que delegou ao agente.
+insert into public.niveis_aprovacao (item_catalogo_id, nivel, modo) values (current_setting('arc.i_livre')::bigint, 1, 'todos');
+insert into public.regras_aprovacao (nivel_id, tipo_aprovador, pessoa_id)
+select n.id, x.tipo, x.pessoa::uuid from public.niveis_aprovacao n,
+  (values ('gestor_solicitante', null), ('pessoa_fixa', :'t2x')) x (tipo, pessoa)
+ where n.item_catalogo_id = current_setting('arc.i_livre')::bigint;
+insert into public.delegacoes (delegante_id, delegado_id, inicio_em, fim_em, escopo)
+values (:'t2x', :'ag2', now() - interval '1 day', now() + interval '1 day', 'aprovacoes');
+
+create function teste.arc_i(p_nome text) returns bigint language sql as
+  $$ select current_setting('arc.i_' || p_nome)::bigint $$;
+create function teste.arc_p(p_nome text default 'p') returns bigint language sql as
+  $$ select current_setting('arc.' || p_nome)::bigint $$;
+-- A chamada do pedido em nome, como texto (o agente já está nos claims).
+create function teste.arc_sql(p_item text, p_sol text default 'c2900000-0000-0000-0000-0000000000b3',
+                              p_benef text default null, p_portal text default 'p',
+                              p_chave uuid default null) returns text language sql as $$
+  select format('select public.submeter_pedido_em_nome(%L, %L, %s, %s, %L, %L)', p_sol, p_benef,
+                teste.arc_p(p_portal), teste.arc_i(p_item), '{"motivo":"ARAC"}', coalesce(p_chave, gen_random_uuid()))
+$$;
+create function teste.arc_nomes(p jsonb) returns text language sql as $$
+  select coalesce(string_agg(substr(x ->> 'nome', 7) || coalesce(':' || (x ->> 'motivo'), ''), ',' order by x ->> 'nome'), '')
+    from jsonb_array_elements(p) x
+$$;
+grant execute on function teste.arc_i(text), teste.arc_p(text), teste.arc_sql(text, text, text, text, uuid),
+  teste.arc_nomes(jsonb) to public;
+
+-- ARA22: papel, segundo fator, busca e teto.
+set role authenticated;
+select teste.como(:'ag2');
+select teste.ok('ARA22a a busca traz ativos do mesmo lote, sem inativo, anonimizado, do lote nem quem busca, e sem e-mail',
+  (select string_agg(x ->> 'nome', ',' order by x ->> 'nome')
+     from jsonb_array_elements(public.buscar_pessoas_para_pedido('zarac')) x)
+    = 'Zarac Benefício,Zarac Carla,Zarac Coordena,Zarac Mudanças,Zarac Substituta,Zarac Titular'
+  and (select string_agg(k, ',' order by k)
+         from jsonb_object_keys(public.buscar_pessoas_para_pedido('zarac carla') -> 0) k) = 'departamento,id,nome');
+select teste.erro('ARA22b termo de duas letras', 'select public.buscar_pessoas_para_pedido(''za'')', '22023');
+select teste.como(:'gm');
+select teste.erro('ARA22c o gestor de mudanças não busca pessoas', 'select public.buscar_pessoas_para_pedido(''zarac'')', '42501');
+select teste.erro('ARA22d o gestor de mudanças não lista portais', format('select public.listar_portais_para_solicitante(%L)', :'carla'), '42501');
+select teste.erro('ARA22d2 nem itens', format('select public.listar_itens_para_solicitante(%L, %s)', :'carla', teste.arc_p()), '42501');
+select teste.erro('ARA22d3 nem o formulário', format('select public.formulario_do_item_para(%s, %L, %s)', teste.arc_i('dapessoa'), :'carla', teste.arc_p()), '42501');
+select teste.ok('ARA22e o gestor de mudanças não abre pedido em nome (desfeito)',
+  teste.ataque('perform ' || substr(teste.arc_sql('dapessoa'), 8)) = '42501');
+select teste.como(:'carla');
+select teste.erro('ARA22f o solicitante comum não busca pessoas', 'select public.buscar_pessoas_para_pedido(''zarac'')', '42501');
+select teste.como(:'coord');
+select teste.ok('ARA22g o coordenador busca e lista os portais que o solicitante alcança',
+  jsonb_array_length(public.buscar_pessoas_para_pedido('zarac carla')) = 1
+  and public.listar_portais_para_solicitante(:'carla') ->> 'solicitante' = 'Zarac Carla'
+  and public.listar_portais_para_solicitante(:'carla') -> 'portais' @> jsonb_build_array(jsonb_build_object('nome', 'ARAC Geral'))
+  and not public.listar_portais_para_solicitante(:'carla') -> 'portais' @> jsonb_build_array(jsonb_build_object('nome', 'ARAC Restrito'))
+  and not public.listar_portais_para_solicitante(:'carla') -> 'portais' @> jsonb_build_array(jsonb_build_object('nome', 'ARAC Lote')));
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = '{agente}';
+set role authenticated;
+select teste.como(:'ag2');
+select teste.erro('ARA22h segundo fator na busca', 'select public.buscar_pessoas_para_pedido(''zarac'')', '42501');
+select teste.erro('ARA22i segundo fator nos portais', format('select public.listar_portais_para_solicitante(%L)', :'carla'), '42501');
+select teste.erro('ARA22j segundo fator nos itens', format('select public.listar_itens_para_solicitante(%L, %s)', :'carla', teste.arc_p()), '42501');
+select teste.erro('ARA22k segundo fator no formulário', format('select public.formulario_do_item_para(%s, %L, %s)', teste.arc_i('dapessoa'), :'carla', teste.arc_p()), '42501');
+select teste.ok('ARA22l segundo fator na submissão (desfeito)',
+  teste.ataque('perform ' || substr(teste.arc_sql('dapessoa'), 8)) = '42501');
+select teste.como(:'ag2', 'aal2');
+select teste.ok('ARA22m em aal2 busca e lista', jsonb_array_length(public.buscar_pessoas_para_pedido('zarac carla')) = 1
+  and jsonb_array_length(public.listar_itens_para_solicitante(:'carla', teste.arc_p())) > 0);
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = '{}';
+insert into public.eventos_limite (chave) select k || :'coord' from (values ('pedido_em_nome_pessoas:'), ('pedido_em_nome_itens:'), ('submissao:')) x (k), generate_series(1, 60);
+set role authenticated;
+select teste.como(:'coord');
+select teste.erro('ARA22n teto da busca de pessoas', 'select public.buscar_pessoas_para_pedido(''zarac'')', '54000');
+select teste.erro('ARA22o teto da lista de itens', format('select public.listar_itens_para_solicitante(%L, %s)', :'carla', teste.arc_p()), '54000');
+select teste.erro('ARA22p teto de submissões no banco (RN-772)', teste.arc_sql('dapessoa'), '54000');
+reset role;
+select set_config('request.jwt.claims', '', false);
+delete from public.eventos_limite where chave like '%' || :'coord';
+
+-- ARA12: paridade. Cada lado roda como dono, com os claims de quem pede, e
+-- desfaz o que gravou.
+create function pg_temp.arc_proprio(p_pessoa uuid, p_portal bigint, p_item bigint) returns text language plpgsql as $$
+declare
+  v_c bigint;
+begin
+  begin
+    perform teste.como(p_pessoa::text);
+    delete from public.carrinhos where usuario_id = p_pessoa;
+    insert into public.carrinhos (usuario_id, portal_id) values (p_pessoa, p_portal) returning id into v_c;
+    insert into public.itens_carrinho (carrinho_id, item_catalogo_id, versao_formulario_id, respostas, beneficiario_id)
+    select v_c, i.id, i.versao_formulario_atual_id, '{"motivo":"ARAC"}'::jsonb, p_pessoa
+      from public.itens_catalogo i where i.id = p_item;
+    perform public.submeter_carrinho(v_c);
+    raise exception 'passou' using errcode = 'P0001';
+  exception when others then
+    return case when sqlstate = 'P0001' then 'ok' else 'recusado' end;
+  end;
+end $$;
+create function pg_temp.arc_em_nome(p_pessoa uuid, p_portal bigint, p_item bigint) returns text language plpgsql as $$
+begin
+  begin
+    perform teste.como('c2900000-0000-0000-0000-0000000000b1');
+    perform public.submeter_pedido_em_nome(p_pessoa, null, p_portal, p_item, '{"motivo":"ARAC"}', gen_random_uuid());
+    raise exception 'passou' using errcode = 'P0001';
+  exception when others then
+    return case when sqlstate = 'P0001' then 'ok' else 'recusado' end;
+  end;
+end $$;
+create temp table arc_par as
+  select p.nome as pessoa, portal.k as portal, item.k as item,
+         pg_temp.arc_proprio(p.id, current_setting('arc.' || portal.k)::bigint, current_setting('arc.i_' || item.k)::bigint) as proprio,
+         pg_temp.arc_em_nome(p.id, current_setting('arc.' || portal.k)::bigint, current_setting('arc.i_' || item.k)::bigint) as em_nome
+    from public.perfis p,
+         (values ('p'), ('q')) portal (k),
+         (values ('livre'), ('dapessoa'), ('doagente'), ('sopede'), ('restrito'), ('rascunho'), ('direto'), ('ninguem')) item (k)
+   where p.id in (:'carla', :'benef');
+select set_config('request.jwt.claims', '', false);
+delete from public.eventos_limite where chave = 'submissao:' || :'ag2';
+select teste.ok('ARA12a o pedido em nome aceita exatamente o que a própria pessoa consegue pelo carrinho',
+  not exists (select 1 from arc_par where proprio <> em_nome)
+  and (select count(*) from arc_par where proprio = 'ok') > 3 and (select count(*) from arc_par where proprio = 'recusado') > 3,
+  (select string_agg(pessoa || '/' || portal || '/' || item || '=' || proprio || ',' || em_nome, ' ') from arc_par where proprio <> em_nome));
+
+set role authenticated;
+select teste.como(:'ag2');
+select set_config('arc.l1', teste.arc_nomes(public.listar_itens_para_solicitante(:'carla', teste.arc_p())), false);
+select set_config('arc.l2', teste.arc_nomes(public.listar_itens_para_solicitante(:'carla', teste.arc_p(), 'Zitem')), false);
+select teste.ok('ARA12b sem busca, só o que o solicitante pode pedir (o sensível que o agente não vê fica de fora)',
+  current_setting('arc.l1') = 'dapessoa,direto,livre', current_setting('arc.l1'));
+select teste.ok('ARA12c na busca, o indisponível sai com o motivo só se o agente o vê; o que ele não vê não sai pelo nome',
+  current_setting('arc.l2') = 'dapessoa,direto,doagente:sem_acesso,livre,restrito:fora_do_portal,sopede:sem_permissao', current_setting('arc.l2'));
+select teste.ok('ARA12d o formulário em nome é o que a própria pessoa recebe, e o indisponível não segue',
+  public.formulario_do_item_para(teste.arc_i('dapessoa'), :'carla', teste.arc_p()) -> 'definicao' ->> 0 like '%Motivo ARAC%'
+  and public.formulario_do_item_para(teste.arc_i('sopede'), :'carla', teste.arc_p()) is null
+  and public.formulario_do_item_para(teste.arc_i('doagente'), :'carla', teste.arc_p()) is null);
+select teste.ok('ARA12e item sensível que só o solicitante vê: fora do formulário e da submissão',
+  public.formulario_do_item_para(teste.arc_i('sensivel'), :'carla', teste.arc_p()) is null
+  and teste.ataque('perform ' || substr(teste.arc_sql('sensivel'), 8)) = 'P0002');
+select teste.como(:'coord');
+select teste.ok('ARA12f e entra para quem também o vê',
+  public.formulario_do_item_para(teste.arc_i('sensivel'), :'carla', teste.arc_p()) is not null
+  and teste.arc_nomes(public.listar_itens_para_solicitante(:'carla', teste.arc_p(), 'Zitem sensivel')) = 'sensivel');
+select teste.como(:'ag2');
+select teste.erro('ARA12g portal fora do alcance do solicitante',
+  format('select public.listar_itens_para_solicitante(%L, %s)', :'carla', teste.arc_p('q')), 'P0002');
+select teste.erro('ARA12h o item que o agente não vê nem pode ser pedido é P0002, como o que não existe',
+  teste.arc_sql('ninguem'), 'P0002');
+
+-- ARA13: o que o pedido grava, avisa e recusa.
+select set_config('arc.chave', gen_random_uuid()::text, false);
+select set_config('arc.r', (select public.submeter_pedido_em_nome(:'carla', null, teste.arc_p(), teste.arc_i('livre'),
+  '{"motivo":"ARAC"}', current_setting('arc.chave')::uuid, 'ARAC comentário'))::text, false);
+select teste.erro('ARA13a item que o solicitante não pode pedir, mesmo que o agente veja e possa', teste.arc_sql('sopede'), '23514');
+select teste.erro('ARA13b item fora do público do solicitante', teste.arc_sql('doagente'), '23514');
+select teste.ok('ARA13c quem abre não pode ser o beneficiário (desfeito)',
+  teste.ataque('perform ' || substr(teste.arc_sql('direto', :'carla', :'ag2'), 8)) = '22023');
+select teste.erro('ARA13d nem o solicitante: para si é pelo portal', teste.arc_sql('direto', :'ag2'), '22023');
+select teste.erro('ARA13e RN-059: item que não aceita outra pessoa', teste.arc_sql('livre', :'carla', :'benef'), '23514');
+select teste.erro('ARA13f beneficiário inativo', teste.arc_sql('direto', :'carla', :'inat'), '23514');
+select teste.ok('ARA13g solicitante, beneficiário, item e portal de outro lote são recusados (desfeito)',
+  teste.ataque('perform ' || substr(teste.arc_sql('livre', :'dolote'), 8)) = 'P0002'
+  and teste.ataque('perform ' || substr(teste.arc_sql('direto', :'carla', :'dolote'), 8)) = '23514'
+  and teste.ataque('perform ' || substr(teste.arc_sql('dolote'), 8)) in ('23514', 'P0002')
+  and teste.ataque('perform ' || substr(teste.arc_sql('livre', :'carla', null, 'pl'), 8)) = 'P0002');
+select teste.erro('ARA13h formulário inválido não grava',
+  format('select public.submeter_pedido_em_nome(%L, null, %s, %s, ''{}'', %L)', :'carla', teste.arc_p(), teste.arc_i('dapessoa'), gen_random_uuid()), '22023');
+select teste.ok('ARA13i a mesma chave devolve a mesma REQ',
+  (select public.submeter_pedido_em_nome(:'carla', null, teste.arc_p(), teste.arc_i('livre'), '{"motivo":"ARAC"}',
+     current_setting('arc.chave')::uuid)) ->> 'requisicao' = current_setting('arc.r')::jsonb ->> 'requisicao');
+select teste.erro('ARA13j a chave com outro solicitante é P0002',
+  teste.arc_sql('livre', :'benef', null, 'p', current_setting('arc.chave')::uuid), 'P0002');
+select teste.como(:'coord');
+select teste.erro('ARA13k a chave de outro agente é P0002',
+  teste.arc_sql('livre', :'carla', null, 'p', current_setting('arc.chave')::uuid), 'P0002');
+select teste.como(:'ag2');
+select set_config('arc.d', (select public.submeter_pedido_em_nome(:'carla', :'benef', teste.arc_p(), teste.arc_i('direto'),
+  '{"motivo":"ARAC"}', gen_random_uuid()))::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('arc.req', (select id::text from public.tarefas where numero = current_setting('arc.r')::jsonb ->> 'requisicao'), false),
+       set_config('arc.ritm', (select id::text from public.tarefas where numero = current_setting('arc.r')::jsonb -> 'itens' ->> 0), false);
+select teste.ok('ARA13l REQ e RITM com o solicitante escolhido, aberto_por o agente, canal agente e o portal',
+  (select count(*) from public.tarefas t where t.id in (current_setting('arc.req')::bigint, current_setting('arc.ritm')::bigint)
+      and t.solicitante_id = :'carla' and t.aberto_por_id = :'ag2' and t.canal_abertura = 'agente'
+      and t.portal_id = teste.arc_p()) = 2
+  and (select beneficiario_id from public.itens_requisicao where id = current_setting('arc.ritm')::bigint) = :'carla');
+select teste.ok('ARA13m a atividade registra quem abriu e em nome de quem',
+  exists (select 1 from public.eventos_atividade e where e.tarefa_id = current_setting('arc.req')::bigint
+            and e.ator_id = :'ag2' and e.resumo = 'Pedido aberto por Zarac Rafael em nome de Zarac Carla.'));
+select teste.ok('ARA13n o solicitante é avisado, sem o nome do item',
+  exists (select 1 from public.notificacoes_app n where n.destinatario_id = :'carla'
+            and n.titulo = 'Pedido aberto em seu nome'
+            and n.texto = format('Zarac Rafael abriu o pedido %s em seu nome.', current_setting('arc.r')::jsonb ->> 'requisicao')));
+select teste.ok('ARA13o sem aprovação o item nasce aberto, para o beneficiário escolhido',
+  (select t.estado = 'aberto' and ir.beneficiario_id = :'benef' from public.tarefas t
+     join public.itens_requisicao ir on ir.id = t.id where t.numero = current_setting('arc.d')::jsonb -> 'itens' ->> 0));
+select teste.ok('ARA13p o comentário é a primeira nota pública, do agente',
+  exists (select 1 from public.notas_publicas n where n.tarefa_id = current_setting('arc.ritm')::bigint
+            and n.autor_id = :'ag2' and n.corpo = 'ARAC comentário'));
+
+-- ARA14: quem abriu em nome não aprova nem reabre.
+select teste.ok('ARA14a a aprovação do gestor que abriu vai ao substituto',
+  (select array_agg(aprovador_id order by aprovador_id) from public.aprovacoes
+    where tarefa_id = current_setting('arc.ritm')::bigint and estado = 'pendente') = array[:'subst', :'t2x']::uuid[]
+  and exists (select 1 from public.aprovacoes where tarefa_id = current_setting('arc.ritm')::bigint
+                and aprovador_id = :'subst' and observacao = 'Aprovador original abriu o pedido em nome'));
+select set_config('arc.apr', (select id::text from public.aprovacoes
+  where tarefa_id = current_setting('arc.ritm')::bigint and aprovador_id = :'t2x'), false);
+set role authenticated;
+select teste.como(:'ag2');
+select teste.ok('ARA14b quem abriu não decide por delegação (desfeito)',
+  teste.ataque(format('perform public.decidir_aprovacao(%s, ''aprovada'', ''ARAC de acordo'')', current_setting('arc.apr'))) = 'P0002');
+select teste.como(:'t2x');
+select teste.ok('ARA14c a titular decide (controle, desfeito)',
+  teste.ataque(format('perform public.decidir_aprovacao(%s, ''aprovada'', ''ARAC de acordo'')', current_setting('arc.apr'))) = 'P0001');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('arc.rep', privado.repassar_aprovacoes(:'t2x')::text, false);
+select teste.ok('ARA14d o repasse não devolve a quem abriu, nem sendo gestor e delegado',
+  (select array_agg(aprovador_id order by aprovador_id) from public.aprovacoes
+    where tarefa_id = current_setting('arc.ritm')::bigint and estado = 'pendente') = array[:'coord', :'subst']::uuid[],
+  current_setting('arc.rep'));
+set session_replication_role = replica;
+update public.tarefas set estado = 'concluido' where id = current_setting('arc.ritm')::bigint;
+set session_replication_role = origin;
+select set_config('arc.versao', (select versao::text from public.tarefas where id = current_setting('arc.ritm')::bigint), false);
+set role authenticated;
+select teste.como(:'ag2');
+select teste.ok('ARA14e quem abriu não usa "não fui atendido" (desfeito)',
+  teste.ataque(format('perform public.informar_nao_atendido(%s, %s, ''ARAC ainda falta o item'')',
+    current_setting('arc.ritm'), current_setting('arc.versao'))) = 'P0002');
+select teste.como(:'carla');
+select teste.ok('ARA14f o solicitante usa (controle, desfeito)',
+  teste.ataque(format('perform public.informar_nao_atendido(%s, %s, ''ARAC ainda falta o item'')',
+    current_setting('arc.ritm'), current_setting('arc.versao'))) = 'P0001');
+reset role;
+select set_config('request.jwt.claims', '', false);
+
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('arc.mfa_antes')::text[];
+update public.lotes_demo set estado = 'removido' where id = :'lotec';
+drop function teste.arc_i(text);
+drop function teste.arc_p(text);
+drop function teste.arc_sql(text, text, text, text, uuid);
+drop function teste.arc_nomes(jsonb);

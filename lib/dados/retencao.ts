@@ -40,6 +40,8 @@ export type RepositorioRetencao = {
   reservarPendencias(lote: number, reservaSeg: number): Promise<PendenciaExterna[]>;
   /** Conclui, conta falha ou devolve a reserva; falso quando a linha já estava concluída. */
   concluirPendencia(id: number, resultado: ResultadoDePendencia, erro?: string): Promise<boolean>;
+  /** Apaga até 10.000 acessos com mais de 30 dias (spec 0030, E7) e devolve quantos. */
+  limparAcessosVencidos(): Promise<number>;
 };
 
 type Linha<T> = T[];
@@ -68,6 +70,10 @@ export function criarRepositorioRetencao(sql: ExecutorSql): RepositorioRetencao 
     async concluirPendencia(id, resultado, erro) {
       const [l] = await sql<Linha<{ r: boolean }>>`select privado.concluir_pendencia_lgpd(${id}, ${resultado}, ${erro ?? null}) as r`;
       return l?.r === true;
+    },
+    async limparAcessosVencidos() {
+      const [l] = await sql<Linha<{ r: number }>>`select privado.limpar_acessos_vencidos() as r`;
+      return Number(l?.r ?? 0);
     },
   };
 }

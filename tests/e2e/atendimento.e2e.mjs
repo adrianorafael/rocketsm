@@ -307,6 +307,7 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
 
   if (fluxos) await percorrerFluxos(page, a, atd, v);
   if (fluxos) await percorrerFluxosDoItem(page, a, atd, v);
+  if (fluxos) await percorrerPedidoEmNome(page, a, atd, v);
 
   conferir(erros.length === 0, `${v}: nenhum erro da página (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();
@@ -602,6 +603,43 @@ async function percorrerTarefa(navegador, supabase, variante, a) {
 }
 
 /** CT-RA12 e CT-RA13: cancelar o pedido (motivo vazio, conflito e contagem), não concluir e concluir. */
+/** Spec 0028, entrega C (CT-RA14): pedido em nome, do solicitante à confirmação. */
+async function percorrerPedidoEmNome(page, a, atd, v) {
+  const { APP, conferir, visivel } = a;
+
+  await fluxo(a, `${v}: pedido em nome`, async () => {
+    await page.goto(`${APP}/requisicoes/registrar-pedido`, { waitUntil: 'load' });
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Pedido em nome de outra pessoa' })), `${v}: TELA-118`);
+    await page.getByLabel('Solicitante').fill('carla');
+    await page.getByRole('option', { name: 'Carla Souza (Financeiro)' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('link', { name: 'Notebook padrão' }).waitFor();
+    await page.getByLabel('Buscar item').fill('vpn');
+    await page.locator('main').getByRole('button', { name: 'Buscar', exact: true }).click();
+    conferir(await visivel(page.getByText('A pessoa não pode solicitar este item.')), `${v}: o item não permitido mostra o motivo`);
+    conferir(await page.getByRole('link', { name: 'Acesso à VPN' }).count() === 0, `${v}: e não segue`);
+    await page.getByLabel('Buscar item').fill('');
+    await page.locator('main').getByRole('button', { name: 'Buscar', exact: true }).click();
+    await page.getByRole('link', { name: 'Notebook padrão' }).click();
+    await page.getByRole('button', { name: 'Abrir o pedido' }).click();
+    conferir(await visivel(page.getByText('Confira os campos destacados.')), `${v}: campo obrigatório recusado`);
+    conferir(atd.pedidosEmNome().length === 0, `${v}: nada foi enviado`);
+    await page.getByLabel('Motivo do pedido').fill('Equipamento quebrado');
+    await page.getByRole('button', { name: 'Abrir o pedido' }).click();
+    conferir(await visivel(page.getByText('Pedido REQ0000950, item RITM0001350.')), `${v}: confirmação com os números`);
+    conferir(await visivel(page.getByText('O solicitante foi avisado.')), `${v}: o aviso ao solicitante`);
+    conferir(atd.pedidosEmNome().length === 1, `${v}: um envio só`);
+  });
+
+  await fluxo(a, `${v}: pedido em nome, 403 de quem não é agente`, async () => {
+    const carla = await page.context().browser().newContext();
+    await carla.addCookies([{ ...a.supabase.cookiePara('e2e00000-0000-4000-8000-000000000001', 'aal1', 'password', agoraS()), url: APP }]);
+    const resposta = await carla.request.get(`${APP}/requisicoes/registrar-pedido`, { maxRedirects: 0 });
+    conferir(resposta.status() === 403, `${v}: o solicitante recebe 403 (${resposta.status()})`);
+    await carla.close();
+  });
+}
+
 async function percorrerFluxosDoItem(page, a, atd, v) {
   const { APP, conferir, visivel } = a;
   const ir = (caminho) => page.goto(`${APP}${caminho}`, { waitUntil: 'load' });

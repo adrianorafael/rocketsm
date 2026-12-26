@@ -90,6 +90,16 @@ function criarLimiteFalso(): LimiteFalso {
 }
 let limite = criarLimiteFalso();
 vi.mock('@/lib/dados/limite', () => ({ limitador: () => limite }));
+// Spec 0030: o registro do acesso usa a conexão direta; aqui, um repositório que guarda o que recebeu.
+const acessos = { registrados: [] as unknown[], falhar: false };
+vi.mock('@/lib/dados/acessos', () => ({
+  repositorioAcessos: () => ({
+    async registrar(a: unknown) {
+      if (acessos.falhar) throw new Error('banco fora');
+      acessos.registrados.push(a);
+    },
+  }),
+}));
 
 type Modulos = {
   entrar: typeof import('@/lib/casos-de-uso/autenticacao/entrar');
@@ -484,6 +494,75 @@ describe('sair e sair dos outros dispositivos (RN-510, RF-429)', () => {
   test('ação: sair dos outros exige sessão (CT-A23)', async () => {
     cliente = criarClienteFalso({ claims: null });
     expect(await interrupcaoDe(m.acoes.sairDosOutrosDispositivos())).toMatchObject({ destino: '/entrar' });
+  });
+});
+
+describe('registro do acesso (spec 0030, RF-CP26, CT-CP10)', () => {
+  const SESSAO = '11111111-2222-4333-8444-555555555555';
+  const claims = { sub: USUARIO, aal: 'aal1', amr: [], session_id: SESSAO };
+  const entrada = { email: 'ana' + '@exemplo.invalid', senha: 'qualquer-coisa-12' }; // scan-secrets:allow (senha fictícia do teste)
+
+  test('login certo grava navegador, sistema e rede truncada da sessão do token', async () => {
+    acessos.registrados.length = 0;
+    const c = { ...contexto({ claims }), ip: '203.0.113.9', agente: 'Mozilla/5.0 (X11; Linux) Gecko Firefox/130.0' }; // scan-secrets:allow (faixa de documentação)
+    expect(await m.entrar.entrar(c, entrada)).toEqual({ ok: true });
+    expect(acessos.registrados).toEqual([{ usuarioId: USUARIO, sessaoId: SESSAO, navegador: 'Firefox', sistema: 'Linux', rede: '203.0.113.0/24' }]); // scan-secrets:allow (faixa de documentação)
+  });
+
+  test('falha do registro não impede o login e não leva dado pessoal ao log; login errado não registra', async () => {
+    acessos.registrados.length = 0;
+    acessos.falhar = true;
+    saidaDeLog.length = 0;
+    const c = { ...contexto({ claims }), ip: '203.0.113.9', agente: 'x' }; // scan-secrets:allow (faixa de documentação)
+    expect(await m.entrar.entrar(c, entrada)).toEqual({ ok: true });
+    acessos.falhar = false;
+    expect(saidaDeLog.join()).toContain('autenticacao.acesso_nao_registrado');
+    expect(saidaDeLog.join()).not.toContain('203.0.113'); // scan-secrets:allow (faixa de documentação)
+    await m.entrar.entrar(contexto({ claims, erros: { signInWithPassword: 'invalid_credentials' } }), entrada);
+    expect(acessos.registrados).toEqual([]);
+  });
+
+  test('token sem session_id: nada é gravado', async () => {
+    acessos.registrados.length = 0;
+    expect(await m.entrar.entrar(contexto({ claims: { sub: USUARIO, aal: 'aal1' } }), entrada)).toEqual({ ok: true });
+    expect(acessos.registrados).toEqual([]);
+  });
+});
+
+describe('dois aplicativos (spec 0030, E2, CT-CP09)', () => {
+  const dois = ['antigo', 'novo'].map((id, i) => ({ id, factor_type: 'totp', status: 'verified', created_at: `2026-12-0${i + 1}T00:00:00Z` }));
+
+  test('tenta do mais novo ao mais antigo e conta uma tentativa por fator', async () => {
+    const c = contexto({ todos: dois, erros: { challengeAndVerify: 'mfa_verification_failed' } });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '000000' })).toEqual({ ok: false, mensagem: MENSAGENS.codigoInvalido });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toEqual([[{ factorId: 'novo', code: '000000' }], [{ factorId: 'antigo', code: '000000' }]]);
+    expect(limite.contagem.get(`segundo_fator:${USUARIO}`)).toBe(2);
+    expect(limite.contagem.get(`segundo_fator_dia:${USUARIO}`)).toBe(2);
+  });
+
+  test('o primeiro que aceita encerra; erro que não é de código para o laço (G0030-18)', async () => {
+    expect(await m.fator.verificarSegundoFator(contexto({ todos: dois }), USUARIO, { codigo: '123456' })).toEqual({ ok: true });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toEqual([[{ factorId: 'novo', code: '123456' }]]);
+    const c = contexto({ todos: dois, erros: { challengeAndVerify: 'over_request_rate_limit' } });
+    expect((await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).ok).toBe(false);
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(1);
+  });
+
+  test('o limite que barra para o laço; no máximo três fatores', async () => {
+    limite.contagem.set(`segundo_fator:${USUARIO}`, 9);
+    const c = contexto({ todos: dois, erros: { challengeAndVerify: 'mfa_verification_failed' } });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '000000' })).toMatchObject({ mensagem: MENSAGENS.muitosCodigos });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(1);
+    limite.contagem.clear();
+    const quatro = [1, 2, 3, 4].map((n) => ({ id: `f${n}`, factor_type: 'totp', status: 'verified', created_at: `2026-12-0${n}T00:00:00Z` }));
+    await m.fator.verificarSegundoFator(contexto({ todos: quatro, erros: { challengeAndVerify: 'mfa_verification_failed' } }), USUARIO, { codigo: '000000' });
+    expect(chamadasDe(cliente, 'challengeAndVerify').map(([p]) => (p as { factorId: string }).factorId)).toEqual(['f4', 'f3', 'f2']);
+  });
+
+  test('lista que falha não confere nada', async () => {
+    const c = contexto({ erros: { listFactors: 'x' } });
+    expect(await m.fator.verificarSegundoFator(c, USUARIO, { codigo: '123456' })).toEqual({ ok: false, mensagem: MENSAGENS.segundoFatorIndisponivel });
+    expect(chamadasDe(cliente, 'challengeAndVerify')).toHaveLength(0);
   });
 });
 

@@ -6,7 +6,9 @@
  *
  * Tema (divergência 11): o cookie `feedsm-tema` (claro ou escuro, sem dado
  * pessoal) vira `data-tema` no `<html>`; sem cookie, vale o sistema pelo
- * `prefers-color-scheme` do CSS. Nenhum script inline: a CSP bloqueia.
+ * `prefers-color-scheme` do CSS. Nenhum script inline: a CSP bloqueia. A
+ * densidade compacta vem do cookie `feedsm-densidade`, do mesmo jeito (spec
+ * 0030, RF-CP10; quem grava os dois é `app/_aparencia.ts`).
  *
  * `connection()` torna a renderização dinâmica, condição para o Next aplicar o
  * nonce da CSP às próprias tags de script (next@16.5.0,
@@ -22,14 +24,17 @@ export const metadata: Metadata = {
   title: 'FeedSM',
 };
 
-/** Nome do cookie da preferência de tema (RN-765); a tela que grava é de outra spec. */
+/** Cookies da aparência escolhida pela pessoa (RN-765). */
 const COOKIE_DO_TEMA = 'feedsm-tema';
+const COOKIE_DA_DENSIDADE = 'feedsm-densidade';
 
 export default async function LayoutRaiz({ children }: { children: ReactNode }) {
   await connection();
-  const tema = (await cookies()).get(COOKIE_DO_TEMA)?.value;
+  const loja = await cookies();
+  const tema = loja.get(COOKIE_DO_TEMA)?.value;
+  const densidade = loja.get(COOKIE_DA_DENSIDADE)?.value;
   return (
-    <html lang="pt-BR" data-tema={tema === 'claro' || tema === 'escuro' ? tema : undefined}>
+    <html lang="pt-BR" data-tema={tema === 'claro' || tema === 'escuro' ? tema : undefined} data-densidade={densidade === 'compacta' ? densidade : undefined}>
       <body>{children}</body>
     </html>
   );

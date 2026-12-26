@@ -6,10 +6,13 @@
 import 'server-only';
 import { lerSaude, type ClienteComRpc } from './saude';
 import * as autenticacao from './autenticacao';
+import * as contaSeguranca from './conta-seguranca';
+import { criarClienteDescartavel } from '@/lib/supabase/descartavel';
 import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as minhaConta from './minha-conta';
 import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
@@ -24,6 +27,8 @@ import * as notificacoesDoApp from './notificacoes-do-app';
 import * as portal from './portal';
 import * as aprovacoes from './aprovacoes';
 import * as atendimento from './atendimento';
+import * as pedidoEmNome from './pedido-em-nome';
+import { repositorioAcessos, type AcessoDaConta } from './acessos';
 import { limitador } from './limite';
 import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
@@ -36,6 +41,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
+  & minhaConta.ClienteMinhaConta
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & busca.ClienteBusca
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes & notificacoesDoApp.ClienteNotificacoesDoApp
@@ -72,11 +78,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       entrarComSenha: (email: string, senha: string) => autenticacao.entrarComSenha(cliente, email, senha),
       encerrarSessoes: (escopo: 'local' | 'others') => autenticacao.encerrarSessoes(cliente, escopo),
       pedirLinkDeRedefinicao: (email: string, destino: string) => autenticacao.pedirLinkDeRedefinicao(cliente, email, destino),
-      gravarSenha: (senha: string) => autenticacao.gravarSenha(cliente, senha),
+      gravarSenha: (senha: string, senhaAtual?: string) => autenticacao.gravarSenha(cliente, senha, senhaAtual),
+      // Spec 0030: a senha atual é conferida num cliente sem cookies, que não toca a sessão da pessoa.
+      conferirSenhaAtual: (email: string, senha: string) => autenticacao.conferirSenhaAtual(criarClienteDescartavel(), email, senha),
       renovarSessao: () => autenticacao.renovarSessao(cliente),
       trocarCodigoPorSessao: (codigo: string) => autenticacao.trocarCodigoPorSessao(cliente, codigo),
       verificarLinkDoEmail: (tokenHash: string, tipo: 'recovery' | 'invite') => autenticacao.verificarLinkDoEmail(cliente, tokenHash, tipo),
-      verificarCodigoTotp: (codigo: string) => autenticacao.verificarCodigoTotp(cliente, codigo),
       listarFatores: () => autenticacao.listarFatores(cliente),
       removerFator: (fatorId: string) => autenticacao.removerFator(cliente, fatorId),
       listarFatoresCrus: () => autenticacao.listarFatoresCrus(cliente),
@@ -136,6 +143,15 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         catalogo.informarNaoAtendido(cliente, tarefaId, versao, motivo, idCorrelacao),
     },
     // Spec 0008: direitos do titular e administração da LGPD, só RPCs, como a pessoa da sessão.
+    conta: {
+      lerPerfil: () => minhaConta.lerPerfil(cliente),
+      lerAparencia: () => minhaConta.lerAparencia(cliente),
+      listarFusos: () => minhaConta.listarFusos(cliente),
+      emailDesligado: () => minhaConta.emailDesligado(cliente),
+      exportacoes: () => minhaConta.exportacoes(cliente),
+      salvarPerfil: (nomeExibicao: string, telefone: string) => minhaConta.salvarPerfil(cliente, nomeExibicao, telefone),
+      salvarPreferencias: (p: minhaConta.PreferenciasParaGravar) => minhaConta.salvarPreferencias(cliente, p),
+    },
     lgpd: {
       exportarMeusDados: (idCorrelacao: string) => lgpd.exportarMeusDados(cliente, idCorrelacao),
       pedirDireito: (p: PedidoValidado, idCorrelacao: string) => lgpd.pedirDireito(cliente, p, idCorrelacao),
@@ -398,6 +414,13 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
     },
     // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
+    pedidoEmNome: {
+      buscarPessoas: (termo: string) => pedidoEmNome.buscarPessoas(cliente, termo),
+      listarPortais: (solicitante: string) => pedidoEmNome.listarPortais(cliente, solicitante),
+      listarItens: (solicitante: string, portalId: number, busca: string | null) => pedidoEmNome.listarItens(cliente, solicitante, portalId, busca),
+      lerFormulario: (itemId: number, solicitante: string, portalId: number) => pedidoEmNome.lerFormularioEmNome(cliente, itemId, solicitante, portalId),
+      submeter: (dados: pedidoEmNome.DadosDoPedidoEmNome, idCorrelacao: string) => pedidoEmNome.submeterEmNome(cliente, dados, idCorrelacao),
+    },
     atendimento: {
       registrar: (dados: atendimento.DadosDoRegistro, idCorrelacao: string) => atendimento.registrarNoAtendimento(cliente, dados, idCorrelacao),
       lerMudancasRecentes: (servicoId: number) => atendimento.lerMudancasRecentes(cliente, servicoId),
@@ -433,6 +456,16 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
       lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
       lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
+    },
+    // Spec 0030, fase B: os acessos da própria pessoa e a troca de senha.
+    contaSeguranca: {
+      listarMeusAcessos: () => contaSeguranca.listarMeusAcessos(cliente),
+      exportarMeusAcessos: () => contaSeguranca.exportarMeusAcessos(cliente),
+      registrarTrocaDeSenhaPropria: (idCorrelacao: string) => contaSeguranca.registrarTrocaDeSenhaPropria(cliente, idCorrelacao),
+    },
+    // Spec 0030: o registro do acesso usa a conexão do servidor (a sessão não executa a função).
+    acessos: {
+      registrar: (acesso: AcessoDaConta) => repositorioAcessos().registrar(acesso),
     },
     // Conexão própria (POSTGRES_URL), criada só na primeira tentativa contada.
     limite: {

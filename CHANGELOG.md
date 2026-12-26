@@ -12,6 +12,42 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.35.0] - 2026-12-26
+
+### Adicionado
+
+- Cada login por senha ou pelo link do e-mail registra o acesso (navegador, sistema e rede aproximada), sem impedir a entrada se o registro falhar; a etapa `retencao` do tique apaga os registros com mais de 30 dias (spec 0030, RF-CP26).
+- Banco da segurança da conta (spec 0030, fase B): registro próprio dos acessos (navegador e sistema em categorias, rede truncada em /24 ou /48, 30 dias), leitura e exportação só dos próprios, limpeza, apagamento na anonimização e trilha da troca de senha pela própria pessoa (migração 20270105200000).
+- Tela "Segurança da conta" em `/meu-perfil/seguranca`: trocar a senha, ativar, trocar e remover o aplicativo autenticador, sair dos outros dispositivos e ver os acessos dos últimos 30 dias (spec 0030, fase B).
+- Casos de uso e ações da segurança da conta (TELA-026): troca de senha com a senha atual conferida no servidor, troca e remoção do aplicativo autenticador, e os acessos dos últimos 30 dias na chave `acessos` da exportação dos próprios dados.
+
+### Alterado
+
+- O segundo fator aceita o código de qualquer aplicativo verificado, do mais novo ao mais antigo (até três), e cada tentativa conta no limite; lista de fatores fora do ar não confere nada (spec 0030, E2).
+
+## [0.34.0] - 2026-12-26
+
+### Adicionado
+
+- Spec 0030, fase A (telas): menu de conta com "Sair" no portal e nas telas da conta, acesso ao perfil pelo rodapé do console e da administração, Meu perfil (`/meu-perfil`), Preferências (`/meu-perfil/preferencias`: avisos por e-mail, página inicial, tema, densidade e fuso) e Meus dados (`/meu-perfil/meus-dados`, com a exportação e as preferências de aviso no arquivo).
+- O tema e a densidade escolhidos valem também no próximo acesso, e a página inicial "portal" leva ao portal escolhido.
+
+### Segurança
+
+- Spec 0030, fase A (banco): pela Data API, a sessão deixa de gravar direto o nome de exibição, o telefone, a foto, o fuso, a página, o painel e o portal iniciais do próprio perfil (continuam tema e densidade), e conta inativa ou sessão cortada não grava nada. Valores antigos de nome de exibição fora da regra e de fuso desconhecido são apagados pela migração.
+- O despacho passa a respeitar a preferência de e-mail da pessoa, menos em "aprovação pedida" e na abertura e conclusão do próprio pedido.
+- Migrações `20270105100000` a `20270105100200`: aditivas, fora o `revoke` das colunas (o código anterior não as grava pela sessão). Provas 350 a 358; nada foi conferido num projeto real.
+
+## [0.33.0] - 2026-12-26
+
+### Adicionado
+
+- Pedido em nome de outra pessoa (spec 0028, entrega C, TELA-118): agente e coordenador abrem o pedido em `/requisicoes/registrar-pedido`, com o que o solicitante pode pedir, o beneficiário quando o item aceita e o aviso ao solicitante. O banco limita a 30 envios por minuto por pessoa.
+
+### Segurança
+
+- Quem abre um pedido em nome de outra pessoa não o aprova, nem como gestor, nem por delegação, nem no repasse, e não usa o "não fui atendido" dele.
+
 ## [0.32.1] - 2026-12-23
 
 ### Corrigido

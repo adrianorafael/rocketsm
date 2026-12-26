@@ -114,6 +114,7 @@ export function estadoDoAtendimento(agora = Date.now()) {
     chamadas: [],
     // Spec 0028, entrega B: os outros itens do pedido do RITM0001311 ficam fora de `registros`
     // para não mudar as filas e as contagens. O RITM0001312 é de outro grupo: a Rafaela não o vê.
+    pedidosEmNome: [],
     irmaos: [
       { numero: 'RITM0001312', titulo: 'Celular corporativo', estado: 'aberto', versao: 1, grupo_id: INFRA },
       { numero: 'RITM0001313', titulo: 'Monitor adicional', estado: 'aberto', versao: 1, grupo_id: N1 },
@@ -321,6 +322,36 @@ export function rpcsDoAtendimento(doEstado) {
   };
 
   return {
+    // Spec 0028, entrega C (TELA-118): pedido em nome. A Carla alcança um portal e
+    // pode pedir o Notebook; a VPN aparece só na busca, com o motivo.
+    buscar_pessoas_para_pedido: ({ p_termo }) => {
+      leitura('buscar_pessoas_para_pedido');
+      return 'carla souza'.includes(String(p_termo).toLowerCase()) ? [{ id: CARLA, nome: 'Carla Souza', departamento: 'Financeiro' }] : [];
+    },
+    listar_portais_para_solicitante: () => {
+      leitura('listar_portais_para_solicitante');
+      return { solicitante: 'Carla Souza', portais: [{ id: 1, nome: 'Portal de TI' }] };
+    },
+    listar_itens_para_solicitante: ({ p_busca }) => {
+      leitura('listar_itens_para_solicitante');
+      const itens = [{ id: 71, nome: 'Notebook padrão', descricao_curta: 'Troca ou primeiro equipamento', motivo: null }];
+      if (p_busca) itens.push({ id: 72, nome: 'Acesso à VPN', descricao_curta: null, motivo: 'sem_permissao' });
+      return itens.filter((i) => !p_busca || i.nome.toLowerCase().includes(String(p_busca).toLowerCase()));
+    },
+    formulario_do_item_para: ({ p_item_id }) => {
+      leitura('formulario_do_item_para');
+      if (p_item_id !== 71) return null;
+      return {
+        id: 71, nome: 'Notebook padrão', descricao_curta: null, descricao: null, por_pessoa: false, aceita_outra_pessoa: false,
+        quantidade_maxima: 1, versao_formulario_id: 1, versao: 1, pode_solicitar: true, prazo: null, hoje: new Date().toISOString().slice(0, 10),
+        definicao: [{ nome_tecnico: 'motivo', rotulo: 'Motivo do pedido', tipo: 'texto', obrigatoria: true }],
+      };
+    },
+    submeter_pedido_em_nome: (n, sub) => {
+      falhaSeMarcada('submeter_pedido_em_nome');
+      doEstado().pedidosEmNome.push({ ...n, ator: sub });
+      return { requisicao: 'REQ0000950', itens: ['RITM0001350'], repetido: false };
+    },
     ler_fila_do_atendimento: ({ p_fila, p_grupo_id, p_filtros, p_ordem, p_sentido, p_cursor, p_limite }, sub) => {
       leitura('ler_fila_do_atendimento');
       leitura(`fila:${p_fila}`);

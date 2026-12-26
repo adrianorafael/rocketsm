@@ -34,6 +34,8 @@ import {
   estadoDoPortalSolicitante, LOTE_DEMO_E2E, REGISTROS_DE_DEMONSTRACAO, rpcsDoPortalSolicitante, tabelasDoPortalSolicitante,
 } from './portal-solicitante-falso.mjs';
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
+import { estadoDaConta, rpcsDaConta } from './conta-falso.mjs';
+import { estadoDaContaSeguranca, rpcsDaContaSeguranca } from './conta-seguranca-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -154,13 +156,15 @@ const ESTADO_INICIAL = () => ({
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
   solicitante: estadoDoPortalSolicitante(),
   // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
-  aprovacoes: estadoDasAprovacoes(),
+  aprovacoes: estadoDasAprovacoes(), conta: estadoDaConta(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
   aceitou: {},
   // Cadastros do fator registrados na trilha (revisão da 0019, achado 5).
   fatoresRegistrados: 0,
+  // Spec 0030, fase B: a trilha da troca de senha.
+  contaSeguranca: estadoDaContaSeguranca(),
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -218,6 +222,8 @@ export async function subirSupabaseFalso(porta) {
     const cabecalho = base64url(JSON.stringify({ alg: 'ES256', kid, typ: 'JWT' }));
     const corpo = base64url(JSON.stringify({
       sub, role: 'authenticated', aud: 'authenticated', aal,
+      // Spec 0030: a troca de senha usa o `email` do token para conferir a senha atual.
+      email: PESSOAS[sub] ? JSON.parse(`"${PESSOAS[sub].email}"`) : undefined,
       amr: [{ method: metodo, timestamp: desde }],
       iat: agora, exp: agora + 6 * 3600, session_id: sid,
     }));
@@ -351,6 +357,9 @@ export async function subirSupabaseFalso(porta) {
 
   const rpcs = {
     ...rpcsDasAprovacoes(() => estado.aprovacoes),
+    // Spec 0030 (fase A): perfil, preferências e exportação; `/` e a entrada também leem.
+    ...rpcsDaConta(() => estado.conta, PESSOAS),
+    ...rpcsDaContaSeguranca(() => estado.contaSeguranca),
     minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
       ativo: true, papeis: PESSOAS[sub].papeis ?? ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
       troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
@@ -614,8 +623,15 @@ export async function subirSupabaseFalso(porta) {
     },
     /** Se a troca de senha da pessoa continua pendente. */
     trocaPendente: (sub) => estado.trocaPendente[sub],
+    /** Spec 0030: os fatores TOTP de uma pessoa (todos verificados) e as trocas de senha registradas. */
+    definirFatores: (sub, ids) => {
+      estado.fatores[sub] = ids.map((id, i) => ({ id, status: 'verified', criado_em: `2026-12-0${i + 1}T00:00:00Z` }));
+    },
+    fatoresDe: (sub) => estado.fatores[sub].map((f) => f.id),
+    contaSeguranca: () => estado.contaSeguranca,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
+    conta: () => estado.conta,
     reiniciar() {
       estado = ESTADO_INICIAL();
     },
@@ -681,6 +697,7 @@ export async function subirSupabaseFalso(porta) {
     },
     // Spec 0023: o que o e2e do console lê e força.
     atendimento: {
+      pedidosEmNome: () => estado.atd.pedidosEmNome,
       /** A leitura falhando (`ler_fila_do_atendimento`, `fila:<fila>`, `resumo_do_atendimento`, `minhas_aprovacoes`...). */
       falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
       /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */

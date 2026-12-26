@@ -652,3 +652,9 @@ As listas "falham" são o esperado pelo texto; a implementação as fecha pelo c
 #### Pendência proposta pelo revisor
 
 **PEND-603:** o despacho de notificações decide o destinatário com `pode_ver_tarefa` (`privado.destinatario_pode`), sem a restritiva de demonstração: em instalação mista, um perfil isolado pode receber, no app e por e-mail, aviso de um registro que a RLS esconde dele. É anterior a esta spec e não é corrigida por ela. No sino, o aviso deixa de aparecer na fase C; o e-mail continua.
+
+## Desvios da implementação da fase A
+
+- A sprint reservou as Provas 350 a 359 à fase A e 360 a 369 à fase B. Na fase A, o `check` sem `aprovacao_solicitada` ficou na Prova 357 (na E8, 361) e o gatilho da anonimização na Prova 358 (na E8, 362); a 359 ficou livre.
+- `salvar_minhas_preferencias` está na migração `20270105100100`, junto da tabela que grava, e não na `20270105100000`.
+- A exportação sai sem a chave `acessos`, e a TELA-041 não os cita (G0030-20): entram com a fase B.

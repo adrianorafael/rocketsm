@@ -86,7 +86,9 @@ export const FUNCOES_DA_CONEXAO_DIRETA = [
   'concluir_convite', 'concluir_pendencia_conta', 'conferir_fatores_conhecidos', 'conta_auth_por_email',
   'falhar_convite', 'reservar_convites', 'reservar_pedidos_de_conta',
   // lib/dados/retencao.ts
-  'concluir_pendencia_lgpd', 'executar_retencao', 'fuso_da_instalacao', 'reservar_pendencias_lgpd',
+  'concluir_pendencia_lgpd', 'executar_retencao', 'fuso_da_instalacao', 'limpar_acessos_vencidos', 'reservar_pendencias_lgpd',
+  // lib/dados/acessos.ts
+  'registrar_acesso',
 ] as const;
 
 /** Extensão que as migrações criam sem condição. */

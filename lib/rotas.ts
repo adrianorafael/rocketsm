@@ -59,6 +59,8 @@ export const ROTAS = {
   'incidentes.registrar': '/incidentes/registrar-incidente',
   'incidente.assumir': '/incidentes/[numero]/assumir',
   requisicao: '/requisicoes/[numero]',
+  // Spec 0028, entrega C (TELA-118): pedido em nome de outra pessoa.
+  'pedido.registrar': '/requisicoes/registrar-pedido',
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',
   'problemas.registrar': '/problemas/registrar-problema',
@@ -83,10 +85,14 @@ export const ROTAS = {
   'portal.carrinho': '/portais/[portal]/carrinho',
   'portal.solicitacoes': '/portais/[portal]/minhas-solicitacoes',
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
-  // Preferências de notificação (spec 0030, fase A: TELA-025).
-  'perfil.preferencias': '/meu-perfil/preferencias',
   aprovacoes: '/aprovacoes',
   aprovacao: '/aprovacoes/[numero]',
+  // Spec 0030: a conta da pessoa (os endereços antigos redirecionam em next.config.ts).
+  perfil: '/meu-perfil',
+  'perfil.preferencias': '/meu-perfil/preferencias',
+  'perfil.meus-dados': '/meu-perfil/meus-dados',
+  // Spec 0030, fase B: a segurança da conta (TELA-026).
+  'perfil.seguranca': '/meu-perfil/seguranca',
   // Spec 0025: busca, relato e base de conhecimento no portal.
   'portal.buscar': '/portais/[portal]/buscar',
   'portal.relatar-problema': '/portais/[portal]/relatar-problema',
@@ -103,7 +109,6 @@ export const ROTAS = {
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
   'feed',
   'administracao',
-  'perfil.preferencias',
 ]);
 
 /**

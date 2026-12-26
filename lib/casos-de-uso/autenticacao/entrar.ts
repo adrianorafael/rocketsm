@@ -23,6 +23,7 @@ import { LIMITES, MENSAGENS, type EstadoDoFormulario } from '@/lib/dominio/auten
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { chaveDoIp } from '@/lib/seguranca/ip';
 import { metadados, type ContextoAutenticacao } from './contexto';
+import { registrarAcesso } from './registrar-acesso';
 
 /**
  * @param contexto - Dados ligados ao cliente da requisição, correlação e IP.
@@ -72,6 +73,7 @@ export async function entrar(
   } catch (erro) {
     log.erro('autenticacao.auditoria_falhou', { id_correlacao: idCorrelacao, codigo_erro: 'login', pilha: pilhaSemMensagem(erro) });
   }
+  await registrarAcesso(contexto);
   return { ok: true };
 }
 
