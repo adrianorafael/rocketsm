@@ -25,7 +25,7 @@ export default async function Definicao({ params }: { params: Promise<{ definica
   if (id === null) notFound();
   const sla = await lerSlaDaTela(sessao);
   const volta = rota('administracao.sla.definicao', { definicao: String(id) });
-  const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA', href: rota('administracao.sla') }, { rotulo: 'Definição' }]} />;
+  const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA e calendários', href: rota('administracao.sla') }, { rotulo: 'Definição' }]} />;
   if (!sla) {
     return (
       <>

@@ -38,7 +38,7 @@ export default async function Sla({ searchParams }: { searchParams: Promise<Reco
 
   const cabeca = (
     <>
-      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA' }]} />
+      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA e calendários' }]} />
       <div className="adm-topo">
         <h1 className="t-titulo-2" tabIndex={-1}>SLA</h1>
         {sla && sla.definicoes.length > 0 ? <BotaoLink href={rota('administracao.sla.nova')}>Nova definição</BotaoLink> : null}
@@ -95,8 +95,10 @@ export default async function Sla({ searchParams }: { searchParams: Promise<Reco
                   <tr key={d.id}>
                     <td>
                       <span className="rotulo-celula">Nome:</span>
-                      <Link className="link-acesso" href={rota('administracao.sla.definicao', { definicao: String(d.id) })}>{d.nome}</Link>
-                      {d.padrao_itil ? <> <Selo tom="informacao" icone="circle-check">Padrão FeedSM</Selo></> : null}
+                      <span className="flex flex-col items-start gap-1">
+                        <Link className="link-acesso" href={rota('administracao.sla.definicao', { definicao: String(d.id) })}>{d.nome}</Link>
+                        {d.padrao_itil ? <Selo tom="informacao" icone="circle-check">Padrão FeedSM</Selo> : null}
+                      </span>
                     </td>
                     <td><span className="rotulo-celula">Tipo:</span>{ROTULOS_DOS_TIPOS[d.tipo_registro as TipoDeSla] ?? d.tipo_registro}</td>
                     <td><span className="rotulo-celula">Métrica:</span>{ROTULOS_DAS_METRICAS[d.metrica as MetricaDeSla] ?? d.metrica}</td>

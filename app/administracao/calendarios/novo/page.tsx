@@ -23,7 +23,7 @@ export default async function NovoCalendario() {
   const volta = rota('administracao.calendarios.novo');
   return (
     <>
-      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA', href: rota('administracao.sla') }, { rotulo: 'Novo calendário' }]} />
+      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA e calendários', href: rota('administracao.sla') }, { rotulo: 'Novo calendário' }]} />
       <h1 className="t-titulo-2" tabIndex={-1}>Novo calendário</h1>
       {sla ? (
         <FormularioDeCalendario calendario={null} fusos={fusosDoRuntime()} fusoPadrao={sla.fuso_padrao} volta={volta} voltaDoSalvar={rota('administracao.sla')} />

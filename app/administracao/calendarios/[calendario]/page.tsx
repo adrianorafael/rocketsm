@@ -24,7 +24,7 @@ export default async function Calendario({ params }: { params: Promise<{ calenda
   if (id === null) notFound();
   const sla = await lerSlaDaTela(sessao);
   const volta = rota('administracao.calendario', { calendario: String(id) });
-  const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA', href: rota('administracao.sla') }, { rotulo: 'Calendário' }]} />;
+  const migalhas = <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA e calendários', href: rota('administracao.sla') }, { rotulo: 'Calendário' }]} />;
   if (!sla) {
     return (
       <>

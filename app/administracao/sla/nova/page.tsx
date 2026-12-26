@@ -22,7 +22,7 @@ export default async function NovaDefinicao() {
   const volta = rota('administracao.sla.nova');
   return (
     <>
-      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA', href: rota('administracao.sla') }, { rotulo: 'Nova definição' }]} />
+      <Migalhas itens={[{ rotulo: 'Administração' }, { rotulo: 'SLA e calendários', href: rota('administracao.sla') }, { rotulo: 'Nova definição' }]} />
       <h1 className="t-titulo-2" tabIndex={-1}>Nova definição de SLA</h1>
       {sla ? (
         <FormularioDeDefinicao
