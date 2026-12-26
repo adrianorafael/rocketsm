@@ -425,6 +425,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-600 | Atalho N (Registrar incidente) só nas páginas da fila, não na moldura do console | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
 | PEND-601 | "Assumir" do detalhe do incidente sem o limite de escrita e sem a confirmação de tomada da TELA-115 | Spec 0024, leva B1, integração da 0.32.0 | Fechada em 2026-12-23 pela 0.32.1 (migrações 20270106100000 a 100200, ensaio C32, Provas 370 a 378) | Squad |
 | PEND-602 | Falha ao ler a mudança recente esconde a faixa sem aviso no registro do incidente | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
+| PEND-603 | O despacho de notificações decide o destinatário com `pode_ver_tarefa` (`privado.destinatario_pode`), sem a restritiva de demonstração de `tarefas`: em instalação mista, perfil isolado pode receber aviso de registro de fora do lote | Conferência da emenda do G1 da spec 0030 (E11) | Média | Go-live |
 | PEND-604 | A primeira nota pública não cumpre o SLA de resposta (RN-312) | G1 da spec 0033 | Média | Nada |
 | PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | G1 da spec 0033 | Alta | Go-live |
 | PEND-606 | Mudar a política de MFA por papel não avisa os administradores nem é conferido depois do go-live | G1 da spec 0033 | Média | Nada |
