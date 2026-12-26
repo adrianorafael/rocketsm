@@ -37,6 +37,7 @@ import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
 import { estadoDaConta, rpcsDaConta } from './conta-falso.mjs';
 import { estadoDaContaSeguranca, rpcsDaContaSeguranca } from './conta-seguranca-falso.mjs';
 import { estadoDoSino, rpcsDoSino } from './sino-falso.mjs';
+import { estadoDoGoLive, rpcsDoGoLive, tabelasDoGoLive } from './adm-golive-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -158,6 +159,7 @@ const ESTADO_INICIAL = () => ({
   solicitante: estadoDoPortalSolicitante(),
   // Spec 0028: a central de aprovações, vazia até o e2e dela encher.
   aprovacoes: estadoDasAprovacoes(), conta: estadoDaConta(),
+  golive: estadoDoGoLive(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -547,6 +549,9 @@ export async function subirSupabaseFalso(porta) {
   // Spec 0027: os problemas e a configuração de mudanças vêm por último.
   Object.assign(rpcs, rpcsDosProblemas(() => estado.prb, { ...rpcs }));
   Object.assign(tabelas.GET, tabelasDosProblemas({ ...tabelas.GET }));
+  // Spec 0034: o checklist de go-live e a privacidade.
+  Object.assign(rpcs, rpcsDoGoLive(() => estado.golive));
+  Object.assign(tabelas.GET, tabelasDoGoLive(() => estado.golive));
 
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);

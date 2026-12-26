@@ -15,6 +15,7 @@ import {
   alterarPrazo as casoPrazo, anonimizarTitular as casoAnonimizar, atenderPedido as casoAtender,
   filaDePedidos as casoFila, registrarBaseLegal as casoBaseLegal,
 } from '@/lib/casos-de-uso/lgpd/administracao';
+import { ErroDeReautenticacao } from '@/lib/casos-de-uso/administracao/reautenticacao';
 import type { ContextoLgpd } from '@/lib/casos-de-uso/lgpd/titular';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import type { Papel } from '@/lib/dominio/autenticacao';
@@ -41,7 +42,12 @@ async function executar<S extends z.ZodType, T>(
   if (!r.success) return estadoDaValidacao(r.error);
   const contexto: ContextoLgpd = { dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId };
   try {
-    return estadoDaAdministracao(await caso(contexto, r.data));
+    const resposta = await caso(contexto, r.data);
+    // A recusa da reautenticação leva o motivo, para a tela abrir o diálogo do código (spec 0021, RF-D20).
+    if (!resposta.ok && resposta.erro instanceof ErroDeReautenticacao) {
+      return { ok: false, codigo: resposta.erro.codigo, mensagem: resposta.erro.message, reautenticacao: resposta.erro.motivo };
+    }
+    return estadoDaAdministracao(resposta);
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro('lgpd.administracao_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });

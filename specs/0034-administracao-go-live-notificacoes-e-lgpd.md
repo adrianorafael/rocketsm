@@ -223,3 +223,48 @@ As seis telas, o auditor e a exportação são mais que um dia folgado de agente
 Aprovação: **pendente**.
 
 **Decisões do coordenador sobre o G1 (2026-12-26).** Faixa de provas: 460 a 479 e mais 490 a 492 (a faixa 480 a 489 é da fase C da spec 0030); onde a revisão diz 480 a 482, leia 490 a 492. C10: a primeira regra de notificação nasce na tela (TELA-224), sem semente por migração; o checklist de go-live mostra "nenhuma regra de notificação" como aviso, não como bloqueio.
+
+## 14. Emenda da entrega A (condições do G1)
+
+Vale sobre o texto acima onde houver diferença. Base: 0.33.0.
+
+### Migrações da entrega A
+
+- `20270113100000_cria_identificacao_da_instalacao.sql` (RF-AD08, C2).
+- `20270113100300_revoga_leitura_direta_da_trilha.sql` (C1).
+- `20270113100400_oculta_quem_confirmou_a_base_legal.sql` (C3).
+
+As numerações `100100` e `100200` continuam reservadas à entrega B.
+
+### C1: leitura direta da trilha (substitui a D-2)
+
+`authenticated` perde o `select` inteiro em `public.auditoria` e nas partições. A política `auditoria_select` continua, sem efeito até existir uma função que aplique o mesmo predicado (entrega B). A pendência "revogar o `select` direto em `auditoria`" sai da seção 12. A sessão passa a não ler a trilha por caminho nenhum até a entrega B. As verificações do ensaio que provam a política (bateria e ataques) liberam o `select` só durante o bloco (`teste.abrir_trilha` e `teste.fechar_trilha`, que devolvem o estado anterior), e as que só conferem que uma linha foi gravada leem como dono; a ausência do privilégio é verificada à parte, por OID, na tabela e em cada partição, com controle positivo (função `security definer` existente que grava na trilha na mesma sessão).
+
+### C2: identificação
+
+- Gravação com `perform privado.exigir_administrador_aal2();` numa linha própria (cobre ativo, papel e `aal2`, portanto também o MFA satisfeito) e `for update` na instalação antes de comparar `atualizado_em`. A leitura usa `privado.exigir_consulta_de_pessoas()` (ativo, MFA, administrador ou auditor).
+- Formato nas duas portas, com as mesmas fixtures (`tests/fixtures/identificacao-casos.json`): nome da empresa de 1 a 120 e diferente de "Empresa não configurada"; encarregado até 120; e-mail até 254, na forma `x@y.z` sem espaço; nenhum dos três com caractere de controle ou de direção; nome e e-mail do encarregado juntos ou nenhum. Recusa de formato: `22023`.
+- Depois de `go_live_concluido_em`, o encarregado muda, mas não se apaga (`23514`).
+- A tela em `aal1` prende o botão de gravar como no RF-AD24, e o diálogo diz que nome e e-mail do encarregado são públicos.
+
+### C3: quem confirmou a base legal
+
+`anon` e `authenticated` perdem o `select` da tabela `finalidades_tratamento` e o recebem por coluna, sem `confirmada_por`. A TELA-236 pede as colunas pelo nome e mostra quando a base foi confirmada, não quem.
+
+### C4: TELA-236
+
+Anonimizar conta de administrador ou auditor abre o diálogo "Confirme que é você" (`28R01`, `28R02`). O campo do e-mail nunca vem preenchido e o endereço não aparece no diálogo. Reduzir prazo de retenção pede confirmação que diz que o dado vencido é apagado ou anonimizado no próximo ciclo. O texto do motivo pede para não citar nome nem e-mail.
+
+### C11: recusa do perfil isolado e provas
+
+As RPCs novas não têm linha própria de `privado.perfil_demo_isolado()`: a guarda de papel já recusa (`papeis_atuais` tira `administrador` e `auditor` do perfil isolado). A prova 462 como escrita sai, e a ADG02 prova o comportamento com o perfil isolado que tem o papel em instalação mista, aceito com `demo_dedicada`. Provas da entrega A: 460 guarda da leitura da identificação; 461 recusa de apagar o encarregado depois do go-live; 462 a revogação da trilha (C1); 490 o `aal2` da gravação (C2); 491 `confirmada_por` (C3); 492 o formato no banco.
+
+### Alcance da entrega A
+
+O acesso do auditor (RF-AD02, RF-AD03 e C12) é da entrega B, junto da TELA-235. Na entrega A a TELA-236 é só do administrador. O link do item `mfa_administradores` usa a rota `administracao.autenticacao` (`/administracao/autenticacao`), da spec 0033, que ainda não existe neste ramo. O checklist avisa, sem bloquear, quando não há nenhuma regra de notificação (decisão do coordenador sobre a C10).
+
+## 15. Desvios da implementação da entrega A
+
+- Os limites de texto da LGPD (`TAMANHO_RESPOSTA`, `TAMANHO_MOTIVO`) foram para `lib/dominio/lgpd/limites.ts`, sem Zod: o componente cliente da TELA-236 importa daqui, e o Zod testa `Function("")` ao carregar, o que a CSP recusa. `titular.ts` reexporta os dois.
+- A ação da privacidade devolve o motivo da reautenticação (`28R01`, `28R02`) para a tela abrir o diálogo do código (C4), como as ações da spec 0021.
+- O link de `mfa_administradores` vai sem pré-busca até a rota `/administracao/autenticacao` (spec 0033) chegar: a pré-busca de uma rota que responde 404 não termina.

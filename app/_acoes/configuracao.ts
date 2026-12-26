@@ -24,7 +24,7 @@ import type { ContextoConfiguracao } from '@/lib/casos-de-uso/administracao/conf
 import { cifrar } from '@/lib/cifragem';
 import { conferirDestino } from '@/lib/integracoes/http/saida';
 import {
-  EsquemaConfirmarItem, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
+  EsquemaConfirmarItem, EsquemaIdentificacao, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
   EsquemaSalvarCategoria, EsquemaSalvarCodigoResolucao, EsquemaSalvarFuso, EsquemaSalvarMotivoCancelamento, EsquemaSalvarMotivoEspera,
   EsquemaSalvarParametro, EsquemaSalvarRotuloEstado, EsquemaSalvarServico,
 } from '@/lib/dominio/configuracao/entradas';
@@ -112,6 +112,11 @@ export async function salvarCategoria(_anterior: unknown, formulario: FormData) 
 }
 export async function salvarServico(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaSalvarServico, formulario, caso.salvarServico);
+}
+
+// Identificação da instalação (spec 0034, RF-AD08)
+export async function salvarIdentificacao(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaIdentificacao, formulario, caso.salvarIdentificacao);
 }
 
 // Checklist de go-live (RF-W09, RF-W15)

@@ -46,6 +46,10 @@ export const ROTAS = {
   'administracao.usuarios': '/administracao/usuarios',
   'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
   'administracao.usuario': '/administracao/usuarios/[usuario]',
+  // Spec 0034, entrega A: TELA-201 e TELA-236. A Autenticação é a TELA-234, da spec 0033.
+  'administracao.go-live': '/administracao/checklist-de-go-live',
+  'administracao.privacidade': '/administracao/privacidade-e-retencao',
+  'administracao.autenticacao': '/administracao/autenticacao',
   // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
   // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
   atendimento: '/atendimento',
@@ -109,6 +113,8 @@ export const ROTAS = {
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
   'feed',
   'administracao',
+  // A tela é da spec 0033; ao chegar, a entrada sai daqui.
+  'administracao.autenticacao',
 ]);
 
 /**

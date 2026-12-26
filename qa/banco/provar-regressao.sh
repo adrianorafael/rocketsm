@@ -3145,3 +3145,22 @@ provar_sem 398 "sem a leitura interna nas políticas dos avisos" "CSN26" prova39
 provar_sem 399 "com o destino do registro para quem não atende" "CSN24h2" prova399
 provar_sem 480 "com o destino do incidente para quem não atende" "CSN24d CSN24h1 CSN24h3" prova480
 provar_sem 481 "sem a guarda de conta e segundo fator no sino" "CSN27b CSN27c CSN27d" prova481
+# Spec 0034, entrega A (identificação, trilha e base legal): 460 a 462 e 490
+# a 492. Linhas de forma fixa de 20270113100000.
+IDENT="20270113100000_cria_identificacao_da_instalacao.sql"
+prova460() { sem_linha "$1/$IDENT" '  perform privado.exigir_consulta_de_pessoas();' '  null;'; }
+prova461() { sem_linha "$1/$IDENT" '  if i.go_live_concluido_em is not null and v[2] is null then' '  if false then'; }
+prova462() { remover "$1" "20270113100300_revoga_leitura_direta_da_trilha.sql"; }
+prova490() {
+  sem_linha "$1/$IDENT" '  perform privado.exigir_administrador_aal2();' '  perform privado.entrar_na_administracao(null);'
+}
+prova491() { remover "$1" "20270113100400_oculta_quem_confirmou_a_base_legal.sql"; }
+prova492() {
+  sem_linha "$1/$IDENT" '  if privado.texto_de_identificacao_invalido(concat(p_nome_empresa, p_dpo_nome, p_dpo_email)) then' '  if false then'
+}
+provar_sem 460 "sem a guarda da leitura da identificação" "ADG02c ADG02e ADG02f" prova460
+provar_sem 461 "com o encarregado apagável depois do go-live" "ADG03b" prova461
+provar_sem 462 "com a sessão lendo a trilha direto" "ADG04a ADG04b ADG04c" prova462
+provar_sem 490 "sem o aal2 na gravação da identificação" "ADG02d" prova490
+provar_sem 491 "com quem confirmou a base legal legível" "ADG05a ADG05b" prova491
+provar_sem 492 "sem a recusa de caractere de controle" "ADG01c ADG01f" prova492

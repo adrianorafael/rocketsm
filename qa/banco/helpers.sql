@@ -58,6 +58,22 @@ begin
   return public.integracao_autenticar(p_prefixo, p_chave);
 end $$;
 grant execute on all functions in schema teste to public;
+-- Spec 0034 (C1): a sessão não tem mais o select em public.auditoria, e as
+-- verificações que provam a política auditoria_select (a base das leituras
+-- por função) o liberam só durante o próprio bloco. fechar devolve o estado
+-- de antes: se a revogação sumir, o privilégio continua e a ADG de C1 acusa.
+-- Só o dono concede (as funções são invoker).
+create function teste.abrir_trilha() returns void language plpgsql as $$
+begin
+  perform set_config('teste.trilha_tinha', has_table_privilege('authenticated', 'public.auditoria', 'select')::text, false);
+  grant select on public.auditoria to authenticated;
+end $$;
+create function teste.fechar_trilha() returns void language plpgsql as $$
+begin
+  if current_setting('teste.trilha_tinha') = 'false' then
+    revoke select on public.auditoria from authenticated;
+  end if;
+end $$;
 -- REV-031: executa um insert na fila de saída e devolve o estado gravado
 -- ('bloqueada_nota_privada', 'pendente'...) ou 'erro <sqlstate>'.
 create function teste.bloqueio(p_sql text) returns text
