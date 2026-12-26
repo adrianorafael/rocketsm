@@ -27,7 +27,7 @@ export default async function Autenticacao({ searchParams }: { searchParams: Pro
   const reconfirmado = (Array.isArray(busca.reconfirmado) ? busca.reconfirmado[0] : busca.reconfirmado) === '1';
   let r: Awaited<ReturnType<typeof lerAutenticacao>> | null = null;
   try {
-    r = await lerAutenticacao({ ...sessao.contexto, permiteDemo: false, cifrar: indisponivel, conferirDestino: indisponivel });
+    r = await lerAutenticacao(sessao.contexto);
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro('administracao.autenticacao_falhou', { id_correlacao: sessao.sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
@@ -60,9 +60,4 @@ export default async function Autenticacao({ searchParams }: { searchParams: Pro
       )}
     </>
   );
-}
-
-/** A leitura não cifra nem resolve nome. */
-function indisponivel(): never {
-  throw new Error('a leitura da autenticação não usa isto');
 }

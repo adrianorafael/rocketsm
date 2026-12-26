@@ -73,7 +73,7 @@ export async function salvarFusoPadrao(contexto: ContextoConfiguracao, e: { fuso
 // ---------------------------------------------------------------------
 
 /** A exigência da segunda etapa e o modo de cadastro (nulo quando a leitura dele falha). */
-export async function lerAutenticacao(contexto: ContextoConfiguracao) {
+export async function lerAutenticacao(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   const [r, modo] = await Promise.all([
     contexto.dados.configuracao.lerAutenticacao(), contexto.dados.administracao.lerModoDeCadastro(),
   ]);

@@ -89,6 +89,8 @@ export function estadoDaAdministracao(agora = Date.now()) {
     falharLista: false,
     // instalacao.convites_ativos (PEND-308): o modo de cadastro que a TELA-204 lê e que convidar_usuario grava.
     convitesAtivos: true,
+    // A segunda etapa por papel (spec 0033, emenda 2; TELA-234).
+    autenticacao: { papeis: ['administrador', 'auditor'], versao: 1 },
     eventosDeAcesso: [],
     // Relógio do conjunto de fatores por pessoa (privado.fatores_conhecidos).
     relogio: { [RENATA]: new Date(agora - 30 * DIA).toISOString(), [BRUNO]: new Date(agora - HORA).toISOString() },
@@ -149,6 +151,21 @@ export function rpcsDaAdministracao(doEstado, auth) {
     meu_relogio_de_fatores: (_c, sub) => ({ mudou_em: doEstado().relogio[sub] ?? (auth.fatoresDe(sub).length > 0 ? '2026-11-01T00:00:00Z' : null) }),
     // Como public.ler_modo_de_cadastro (20261222100500): o valor da instalação.
     ler_modo_de_cadastro: () => ({ convites_ativos: doEstado().convitesAtivos }),
+    ler_autenticacao_da_administracao: () => {
+      const { papeis, versao } = doEstado().autenticacao;
+      return { mfa_obrigatorio_papeis: papeis, login_senha_ativo: true, atualizado_em: new Date(Date.UTC(2026, 11, 10, 9, 0, versao)).toISOString() };
+    },
+    definir_mfa_obrigatorio: ({ p_papeis, p_atualizado_em }, sub, claims) => {
+      exigirAal2(claims);
+      reautenticar(sub, claims);
+      const atual = rpcs.ler_autenticacao_da_administracao();
+      if (p_atualizado_em !== atual.atualizado_em) throw ERRO(409, '40001', 'trava');
+      const estado = doEstado().autenticacao;
+      estado.papeis = [...p_papeis].sort();
+      estado.versao += 1;
+      const { mfa_obrigatorio_papeis, atualizado_em } = rpcs.ler_autenticacao_da_administracao();
+      return { mfa_obrigatorio_papeis, atualizado_em };
+    },
     contar_pessoas_por_estado: () => {
       const c = { ativo: 0, convidado: doEstado().convites.length, desativado: 0, anonimizado: 0 };
       for (const p of doEstado().perfis) c[p.estado] += 1;

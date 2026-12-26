@@ -85,6 +85,12 @@ export async function percorrerAdministracao(navegador, supabase, variante, a, f
   conferir(await visivel(page.getByText('O convite expira no prazo do provedor de autenticação.', { exact: false })), `${v}: TELA-204 no modo convite com a faixa da validade`);
   await inspecionar(page, '204-convidar', variante);
 
+  // TELA-234 autenticação.
+  await ir('/administracao/autenticacao');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Autenticação' })), `${v}: TELA-234 com o título`);
+  conferir(await visivel(page.getByRole('checkbox', { name: 'Administrador' })), `${v}: TELA-234 com os papéis`);
+  await inspecionar(page, '234-autenticacao', variante);
+
   // O diálogo de reconfirmação aberto (marcar Administrador na ficha, com o código de 20 minutos atrás).
   await ir(`/administracao/usuarios/${JULIANA}`);
   await page.getByRole('checkbox', { name: 'Administrador' }).check();
@@ -94,6 +100,29 @@ export async function percorrerAdministracao(navegador, supabase, variante, a, f
   await inspecionar(page, '203-reconfirmar', variante);
 
   if (fluxos) await percorrerFluxos(navegador, supabase, variante, a, page);
+  await contexto.close();
+  if (fluxos) await percorrerAutenticacao(navegador, supabase, variante, a);
+}
+
+/** TELA-234 (spec 0033): confirmação do efeito, código recente e reenvio; desligar o administrador mostra o aviso. */
+async function percorrerAutenticacao(navegador, supabase, variante, a) {
+  const { APP, conferir, visivel } = a;
+  const v = `${variante.nome} autenticação`;
+  supabase.reiniciar();
+  const { contexto, page } = await abrirComo(navegador, supabase, variante, APP, RENATA, 'aal2', 'totp', agoraS() - 20 * 60);
+  await page.goto(`${APP}/administracao/autenticacao`, { waitUntil: 'load' });
+  await page.getByRole('checkbox', { name: 'Administrador' }).uncheck();
+  conferir(await visivel(page.getByText('não é exigida dos administradores', { exact: false })), `${v}: aviso com o administrador desligado`);
+  await page.getByRole('checkbox', { name: 'Agente' }).check();
+  await page.getByRole('button', { name: 'Salvar exigência' }).click();
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Confirme que é você' })), `${v}: pede o código`);
+  await page.getByLabel('Código de verificação').fill(CODIGO_TOTP_E2E);
+  await page.getByRole('dialog', { name: 'Confirme que é você' }).getByRole('button', { name: 'Confirmar' }).click();
+  conferir(await visivel(page.getByText('Exigência salva.')), `${v}: grava depois do código`);
+  await page.reload({ waitUntil: 'load' });
+  conferir(await page.getByRole('checkbox', { name: 'Agente' }).isChecked()
+    && !(await page.getByRole('checkbox', { name: 'Administrador' }).isChecked()), `${v}: a leitura traz o gravado`);
   await contexto.close();
 }
 
