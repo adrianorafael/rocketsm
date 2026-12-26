@@ -164,6 +164,7 @@ export const MENSAGENS_DO_SLA = {
   definicaoSalva: 'Definição salva.',
   novaVersao: (relogios: number) =>
     `Definição salva numa versão nova. ${relogios === 1 ? '1 relógio em curso continua' : `${relogios} relógios em curso continuam`} na versão anterior.`,
+  relogiosNaVersao: (n: number) => (n === 1 ? 'Há 1 relógio em curso nesta versão.' : `Há ${n} relógios em curso nesta versão.`),
   calendarioSalvo: 'Calendário salvo.',
   relogiosMarcados: (n: number) => `Calendário salvo. ${n === 1 ? '1 relógio será recalculado' : `${n} relógios serão recalculados`} pelo tique.`,
   confirmarRecalculo: (n: number) =>

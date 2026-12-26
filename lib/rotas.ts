@@ -56,6 +56,9 @@ export const ROTAS = {
   'administracao.sla.definicao': '/administracao/sla/[definicao]',
   'administracao.calendarios.novo': '/administracao/calendarios/novo',
   'administracao.calendario': '/administracao/calendarios/[calendario]',
+  'administracao.prioridade': '/administracao/prioridade',
+  'administracao.parametros': '/administracao/parametros',
+  'administracao.estados-e-motivos': '/administracao/estados-e-motivos',
   // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
   // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
   atendimento: '/atendimento',

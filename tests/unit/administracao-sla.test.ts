@@ -165,7 +165,8 @@ describe('CT-PS05 as Server Actions recusam quem não administra', () => {
 
 describe('CT-PS06 telas', () => {
   const PAGINAS = ['app/administracao/sla/page.tsx', 'app/administracao/sla/nova/page.tsx', 'app/administracao/sla/[definicao]/page.tsx',
-    'app/administracao/calendarios/novo/page.tsx', 'app/administracao/calendarios/[calendario]/page.tsx'];
+    'app/administracao/calendarios/novo/page.tsx', 'app/administracao/calendarios/[calendario]/page.tsx',
+    'app/administracao/prioridade/page.tsx', 'app/administracao/parametros/page.tsx', 'app/administracao/estados-e-motivos/page.tsx'];
   test('toda página começa pela guarda, antes de params e searchParams', () => {
     for (const p of PAGINAS) {
       const fonte = readFileSync(p, 'utf8');
@@ -188,7 +189,7 @@ describe('CT-PS06 telas', () => {
     expect(rota('administracao.sla.definicao', { definicao: '7' })).toBe('/administracao/sla/7');
     expect(rota('administracao.calendario', { calendario: '3' })).toBe('/administracao/calendarios/3');
     const rotas = SECOES_DA_ADMINISTRACAO.flatMap((s) => s.itens.map((i) => rota(i.rota)));
-    expect(rotas).toContain('/administracao/sla');
+    for (const r of ['/administracao/sla', '/administracao/prioridade', '/administracao/parametros', '/administracao/estados-e-motivos']) expect(rotas).toContain(r);
   });
 });
 

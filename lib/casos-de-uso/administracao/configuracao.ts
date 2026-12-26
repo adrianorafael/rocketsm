@@ -51,7 +51,7 @@ const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 // ---------------------------------------------------------------------
 
 /** As chaves, o fuso, o idioma e o exemplo do número (RF-W11). */
-export async function lerParametros(contexto: ContextoConfiguracao) {
+export async function lerParametros(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   const r = await contexto.dados.configuracao.lerParametros();
   return r.ok ? sucesso({ ...r.valor, exemploDoNumero: EXEMPLO_DO_NUMERO }) : r;
 }
@@ -121,7 +121,7 @@ export async function salvarCalendario(contexto: ContextoConfiguracao, e: Entrad
 // ---------------------------------------------------------------------
 
 /** As nove células, o hash da trava e as últimas versões (RF-W12). */
-export async function lerMatrizPrioridade(contexto: ContextoConfiguracao) {
+export async function lerMatrizPrioridade(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   return contexto.dados.configuracao.lerMatrizPrioridade();
 }
 
@@ -136,7 +136,7 @@ export async function definirMatrizPrioridade(contexto: ContextoConfiguracao, e:
 // ---------------------------------------------------------------------
 
 /** Estados, motivos de espera, códigos de resolução e motivos de cancelamento (RF-W13). */
-export async function lerEstadosEMotivos(contexto: ContextoConfiguracao) {
+export async function lerEstadosEMotivos(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   return contexto.dados.configuracao.lerEstadosEMotivos();
 }
 

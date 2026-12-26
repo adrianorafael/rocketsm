@@ -92,6 +92,44 @@ export async function percorrerAdmSla(navegador, supabase, variante, a, fluxos) 
     conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Expediente padrão' })), `${v}: TELA-220`);
     await inspecionar(page, '220-calendario', variante);
   }
+  // TELA-221, 237 e 222 (partes 4 e 5).
+  await ir('/administracao/prioridade');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Matriz de prioridade' })), `${v}: TELA-221`);
+  conferir(await visivel(page.getByText('Nenhuma alteração gravada.')), `${v}: histórico vazio`);
+  await inspecionar(page, '221-leitura', variante);
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await inspecionar(page, '221-edicao', variante);
+  if (fluxos) {
+    await page.getByLabel('Impacto baixo, urgência alta').selectOption('P2');
+    await page.getByRole('button', { name: 'Salvar matriz' }).click();
+    conferir(await visivel(page.getByText('Matriz gravada: 1 célula mudou.').first()), `${v}: matriz gravada`);
+    conferir(await visivel(page.getByText('por Renata Farias', { exact: false })), `${v}: histórico com autor`);
+  }
+
+  await ir('/administracao/parametros');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Parâmetros gerais' })), `${v}: TELA-237`);
+  conferir(await visivel(page.getByText('Ainda sem efeito nesta versão', { exact: false }).first()), `${v}: parâmetros sem efeito em leitura`);
+  conferir(await visivel(page.getByText('INC0001234', { exact: false })), `${v}: formato do número`);
+  await inspecionar(page, '237-parametros', variante);
+  if (fluxos) {
+    await page.getByLabel('Janela de edição de nota (minutos)').fill('30');
+    await page.getByRole('button', { name: 'Salvar', exact: true }).nth(1).click();
+    conferir(await visivel(page.getByText('Janela de edição de nota: gravado.').first()), `${v}: parâmetro gravado`);
+    conferir(supabase.sla().parametros.find((p) => p.chave === 'nota_janela_edicao_minutos').valor === 30, `${v}: o valor foi como número`);
+  }
+
+  await ir('/administracao/estados-e-motivos');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Estados e motivos' })), `${v}: TELA-222`);
+  conferir(await visivel(page.getByRole('cell', { name: 'Em atendimento' })), `${v}: estados do incidente`);
+  await inspecionar(page, '222-estados', variante);
+  await page.getByRole('link', { name: 'Problema' }).click();
+  conferir(await visivel(page.getByRole('heading', { name: 'Estados de problema' })), `${v}: aba do problema`);
+  if (fluxos) {
+    await page.getByLabel('Rótulo (aguardando_fornecedor)').fill('Aguardando o fornecedor');
+    await page.getByRole('button', { name: 'Salvar Aguardando fornecedor' }).click();
+    conferir(await visivel(page.getByText('Motivo "Aguardando fornecedor" gravado.').first()), `${v}: motivo gravado`);
+  }
+
   const resposta = await page.goto(`${APP}/administracao/sla/999999`);
   conferir(resposta?.status() === 404, `${v}: definição inexistente é 404`);
   const torta = await page.goto(`${APP}/administracao/calendarios/abc`);

@@ -12,7 +12,7 @@ import { useMemo, useState, useTransition, type FormEvent } from 'react';
 import { salvarDefinicaoSla } from '@/app/_acoes/configuracao';
 import {
   MENSAGENS_DO_SLA as T, METRICAS_DE_SLA, metaNoFormulario, minutosDaMeta, nivelDoTipo, PRIORIDADES_DE_SLA, ROTULOS_DAS_METRICAS,
-  ROTULOS_DOS_TIPOS, TIPOS_DE_SLA, UNIDADES_DA_META, vencimentoDeExemplo, type TipoDeSla, type UnidadeDaMeta,
+  ROTULOS_DOS_TIPOS, TIPOS_DE_SLA, UNIDADES_DA_META, vencimentoDeExemplo, type MetricaDeSla, type TipoDeSla, type UnidadeDaMeta,
 } from '@/lib/dominio/configuracao/sla';
 import type { Calendario } from '@/lib/dominio/sla/calendario';
 import { Botao } from '@/components/ui/botao';
@@ -22,7 +22,7 @@ import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from '../mensagem-da-
 export type CalendarioDaTela = Calendario & { id: number; nome: string; ativo: boolean };
 export type DefinicaoDaTela = {
   id: number; atualizadoEm: string; nome: string; tipo: string; metrica: string; prioridade: string | null; minutos: number;
-  calendarioId: number; pausaEmEspera: boolean; alertas: number[]; reatribuir: boolean; ativo: boolean; temRelogios: boolean;
+  calendarioId: number; pausaEmEspera: boolean; alertas: number[]; reatribuir: boolean; ativo: boolean; temRelogios: boolean; relogiosEmCurso: number;
   padraoItil: boolean;
 };
 
@@ -75,7 +75,7 @@ export function FormularioDeDefinicao({ definicao, calendarios, agora, volta, vo
   return (
     <>
       <MensagemDaAcao mensagem={mensagem} volta={volta} />
-      {definicao?.temRelogios ? <p className="cartao cartao-p t-corpo-m">{T.versionamento}</p> : null}
+      {definicao?.temRelogios ? <p className="cartao cartao-p t-corpo-m">{`${T.versionamento} ${T.relogiosNaVersao(definicao.relogiosEmCurso)}`}</p> : null}
       <form className="flex flex-col gap-4 cartao cartao-p" noValidate onSubmit={enviar}>
         {definicao ? (
           <>
@@ -88,13 +88,23 @@ export function FormularioDeDefinicao({ definicao, calendarios, agora, volta, vo
           <input id="sla-nome" name="nome" className="controle" maxLength={120} defaultValue={definicao?.nome ?? ''} aria-invalid={erros.nome ? true : undefined} />
           {erro('nome')}
         </div>
-        <Selecao
-          id="sla-tipo" rotulo="Tipo de registro" nome="tipo" valor={tipo}
-          opcoes={TIPOS_DE_SLA.map((t): [string, string] => [t, ROTULOS_DOS_TIPOS[t]])} aoMudar={(e) => setTipo(e.target.value)}
-        />
+        {definicao ? (
+          <>
+            <input type="hidden" name="tipo" value={definicao.tipo} />
+            <input type="hidden" name="metrica" value={definicao.metrica} />
+            <p className="t-corpo-m">{`Tipo de registro: ${ROTULOS_DOS_TIPOS[definicao.tipo as TipoDeSla] ?? definicao.tipo}. Métrica: ${ROTULOS_DAS_METRICAS[definicao.metrica as MetricaDeSla] ?? definicao.metrica}. Os dois não mudam na edição.`}</p>
+          </>
+        ) : (
+          <Selecao
+            id="sla-tipo" rotulo="Tipo de registro" nome="tipo" valor={tipo}
+            opcoes={TIPOS_DE_SLA.map((t): [string, string] => [t, ROTULOS_DOS_TIPOS[t]])} aoMudar={(e) => setTipo(e.target.value)}
+          />
+        )}
         <p className="ajuda">{`Nível do relógio: ${nivelDoTipo(tipo as TipoDeSla) === 'pedido' ? 'registro' : 'tarefa'}.`}</p>
-        <Selecao id="sla-metrica" rotulo="Métrica" nome="metrica" valor={definicao?.metrica ?? 'resolucao'}
-          opcoes={METRICAS_DE_SLA.map((m): [string, string] => [m, ROTULOS_DAS_METRICAS[m]])} />
+        {definicao ? null : (
+          <Selecao id="sla-metrica" rotulo="Métrica" nome="metrica" valor="resolucao"
+            opcoes={METRICAS_DE_SLA.map((m): [string, string] => [m, ROTULOS_DAS_METRICAS[m]])} />
+        )}
         <Selecao id="sla-prioridade" rotulo="Prioridade" nome="prioridade" valor={definicao?.prioridade ?? ''}
           opcoes={[['', 'Todas'], ...PRIORIDADES_DE_SLA.map((p): [string, string] => [p, p])]} />
         <fieldset className="flex flex-col gap-2">

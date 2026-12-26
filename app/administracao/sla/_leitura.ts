@@ -7,19 +7,26 @@ import 'server-only';
 import { lerSla } from '@/lib/casos-de-uso/administracao/configuracao';
 import type { CalendarioSlaLido, DefinicaoSlaLida, SlaLido } from '@/lib/dados/configuracao';
 import type { CalendarioDaTela, DefinicaoDaTela } from '@/components/administracao/sla/formulario-de-definicao';
-import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import type { SessaoDaAdministracao } from '../_sessao';
 
-export async function lerSlaDaTela({ contexto, sessao }: SessaoDaAdministracao): Promise<SlaLido | null> {
+/** Lê pelo caso de uso; a falha do banco vira `null` com o log, e a página desenha o estado de erro. */
+export async function lerComFalha<T>(
+  { sessao }: SessaoDaAdministracao, evento: string, ler: () => Promise<Resultado<T>>,
+): Promise<T | null> {
   try {
-    const r = await lerSla(contexto);
+    const r = await ler();
     return r.ok ? r.valor : null;
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
-    log.erro('administracao.sla_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    log.erro(evento, { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return null;
   }
+}
+
+export function lerSlaDaTela(s: SessaoDaAdministracao): Promise<SlaLido | null> {
+  return lerComFalha(s, 'administracao.sla_falhou', () => lerSla(s.contexto));
 }
 
 /** A lista IANA do runtime (a verificar na Vercel); indisponível, só o valor atual. */
@@ -50,7 +57,7 @@ export function definicaoDaTela(d: DefinicaoSlaLida): DefinicaoDaTela {
   return {
     id: d.id, atualizadoEm: d.atualizado_em, nome: d.nome, tipo: d.tipo_registro, metrica: d.metrica, prioridade: d.prioridade,
     minutos: d.duracao_minutos, calendarioId: d.calendario_id, pausaEmEspera: d.estados_pausa.includes('em_espera'),
-    alertas: d.alerta_percentuais, reatribuir: d.reatribuir_coordenador, ativo: d.ativo, temRelogios: d.tem_relogios,
+    alertas: d.alerta_percentuais, reatribuir: d.reatribuir_coordenador, ativo: d.ativo, temRelogios: d.tem_relogios, relogiosEmCurso: d.relogios_em_curso,
     padraoItil: d.padrao_itil,
   };
 }
