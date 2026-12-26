@@ -239,6 +239,8 @@ select teste.ok('R012b funcao com argumento idem', not has_function_privilege('a
 drop procedure public.p_rev012(); drop function public.f_rev012b(int);
 
 -- =================== REV-014 ===================
+-- A leitura da trilha fica liberada até o fim do bloco do REV-018/REV-022.
+select teste.abrir_trilha();
 select teste.como(:'demo', 'aal2'); set role authenticated;
 select teste.ok('R014a admin do lote nao le auditoria de dado real', (select count(*) from public.auditoria where lote_demo_id is null) = 0,
   (select count(*)::text || ' linhas reais, ex.: ' || coalesce(max(depois->>'titulo'), '') from public.auditoria where lote_demo_id is null));
@@ -285,6 +287,7 @@ update public.anexos set visibilidade = 'interna' where caminho = 'tarefas/7/pri
 select teste.como(:'rafael'); set role authenticated;
 select 'R022a admin ainda le na auditoria o nome do anexo que virou interno:', count(*) from public.auditoria where tabela = 'anexos' and depois->>'nome_original' = 'print-erro.png' and depois->>'visibilidade' = 'publica';
 reset role;
+select teste.fechar_trilha();
 select teste.como(:'mariana'); set role authenticated;
 select 'R021a solicitante ainda ve evento publico do anexo que virou interno:', count(*) from public.eventos_atividade where tarefa_id = 7 and tipo_evento = 'anexo' and visibilidade = 'publica';
 reset role;

@@ -194,6 +194,7 @@ reset role;
 -- =====================================================================
 -- 3. Sensível (RN-030, RF-330)
 -- =====================================================================
+select teste.abrir_trilha();
 select teste.como(:'rafael'); set role authenticated;
 select teste.ok('s1 administrador nao ve RITM sensivel 12', (select count(*) from public.tarefas where id = 12) = 0);
 select teste.ok('s2 administrador nao le nota do sensivel', (select count(*) from public.notas_privadas where tarefa_id = 12) = 0);
@@ -210,6 +211,7 @@ select teste.como(:'vera'); set role authenticated;
 select teste.ok('s8 auditor ve o sensivel', (select count(*) from public.tarefas where id = 12) = 1);
 select teste.ok('s9 auditor ve auditoria sensivel', (select count(*) from public.auditoria where tarefa_id = 12) > 0);
 reset role;
+select teste.fechar_trilha();
 select teste.como(:'sergio'); set role authenticated;
 select teste.ok('s10 grupo pai por heranca nao abre sensivel', (select count(*) from public.tarefas where id = 12) = 0);
 reset role;
@@ -1357,6 +1359,7 @@ insert into public.notas_publicas (tarefa_id, autor_id, corpo)
 select id, :'carlos', 'Relato detalhado da vítima' from public.tarefas where titulo = 'Problema com gestor';
 update public.tarefas set sensivel = true, grupo_restrito_id = 3 where titulo = 'Problema com gestor';
 select set_config('teste.inc_reclass', (select id::text from public.tarefas where titulo = 'Problema com gestor'), false);
+select teste.abrir_trilha();
 select teste.como(:'rafael'); set role authenticated;
 select teste.ok('v018a REV-018 administrador nao le auditoria antiga do registro que virou sensivel',
   (select count(*) from public.auditoria where tarefa_id = current_setting('teste.inc_reclass')::bigint) = 0
@@ -1366,6 +1369,7 @@ select teste.como(:'vera'); set role authenticated;
 select teste.ok('v018b REV-018 auditor le (gemeo)',
   (select count(*) from public.auditoria where depois ->> 'descricao' like '%assédio do gestor X%') >= 1);
 reset role;
+select teste.fechar_trilha();
 
 -- REV-019, REV-020: participantes e regras de notificação
 select teste.ok('v019a REV-019 solicitante nao participa de SCTASK',
@@ -1394,12 +1398,14 @@ select teste.erro('v021b REV-021 evento publico de anexo interno recusado',
 select teste.ok('v021c REV-021 evento publico de anexo publico aceito (gemeo)',
   teste.exec(format($q$insert into public.eventos_atividade (tarefa_id, tipo_evento, visibilidade, resumo, dados) values (7, 'anexo', 'publica', 'Anexo incluído', '{"anexo_id": %s}')$q$,
          (select id from public.anexos where caminho = 'tarefas/7/print-erro.png'))) = 1);
+select teste.abrir_trilha();
 select teste.como(:'rafael'); set role authenticated;
 select teste.ok('v022a REV-022 administrador nao le na auditoria o nome do anexo interno',
   (select count(*) from public.auditoria where tabela = 'anexos' and depois ->> 'nome_original' = 'senhas-switch.txt') = 0);
 select teste.ok('v022b REV-022 e le o do anexo publico (gemeo)',
   (select count(*) from public.auditoria where tabela = 'anexos' and depois ->> 'nome_original' = 'print-erro.png') = 1);
 reset role;
+select teste.fechar_trilha();
 insert into public.vinculos_tarefas (origem_id, destino_id, tipo) values (7, 10, 'relacionado');
 select teste.ok('v022c REV-022 auditoria de vinculo ganha tarefa_id da origem',
   (select count(*) from public.auditoria where tabela = 'vinculos_tarefas' and tarefa_id = 7) >= 1);
@@ -1493,6 +1499,7 @@ reset role;
 
 -- REV-014: perfil do lote (administrador, aal2) em instalação mista
 select set_config('teste.reais_aud', (select count(*)::text from public.auditoria where lote_demo_id is null), false);
+select teste.abrir_trilha();
 select teste.como('00000000-0000-0000-0000-0000000000d1', 'aal2'); set role authenticated;
 select teste.ok('w014a REV-014 administrador do lote nao le auditoria de dado real (R014a)',
   (select count(*) from public.auditoria where lote_demo_id is null
@@ -1517,6 +1524,7 @@ select teste.ok('w014i REV-014 administrador real segue lendo a auditoria real (
   (select count(*) from public.auditoria where lote_demo_id is null) > 0
   and (select count(*) from public.execucoes_job) > 0);
 reset role;
+select teste.fechar_trilha();
 update public.instalacao set demo_dedicada = true;
 select teste.como('00000000-0000-0000-0000-0000000000d1', 'aal2'); set role authenticated;
 select teste.ok('w014j REV-014 na instalacao dedicada o filtro some (gemeo)',

@@ -12,6 +12,15 @@ tag do Git.
 
 ## [Não lançado]
 
+### Segurança
+
+- A sessão deixou de ler a trilha de auditoria direto pela Data API, onde `antes` e `depois` saíam sem a máscara da anonimização e sem registro de acesso (spec 0034, condição C1). A leitura volta por função, com a tela da trilha.
+- `anon` e `authenticated` deixaram de ler quem confirmou cada base legal (`finalidades_tratamento.confirmada_por`).
+
+### Banco de dados
+
+- Migrações `20270113100000` (identificação da instalação: duas funções novas), `20270113100300` (revoga o `select` da trilha e das partições) e `20270113100400` (grant por coluna em `finalidades_tratamento`). Sem mudança de dado nem de coluna, instantâneas; o código anterior não lê nenhuma das duas tabelas pela sessão. Voltar atrás é conceder de novo o `select`.
+
 ## [0.33.0] - 2026-12-26
 
 ### Adicionado

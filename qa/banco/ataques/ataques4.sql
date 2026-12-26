@@ -66,11 +66,13 @@ select 'T029p o que o perfil do lote gravou fora do lote (dono):',
 delete from public.membros_grupo where grupo_id = 1 and usuario_id = :'d2';
 
 -- ============ B. Papel no JWT x papel no banco ============
+select teste.abrir_trilha();
 select set_config('request.jwt.claims', json_build_object('sub', :'mariana', 'role', 'authenticated', 'aal', 'aal2',
   'app_metadata', json_build_object('papeis', json_build_array('administrador', 'auditor')), 'user_role', 'administrador')::text, false);
 set role authenticated;
 select teste.ok('T029q JWT dizendo administrador nao da papel a solicitante', not privado.tem_papel('administrador') and (select count(*) from public.auditoria) = 0);
 reset role;
+select teste.fechar_trilha();
 select set_config('request.jwt.claims', json_build_object('sub', :'d1', 'role', 'service_role', 'aal', 'aal2',
   'app_metadata', json_build_object('papeis', json_build_array('administrador')))::text, false);
 set role authenticated;
