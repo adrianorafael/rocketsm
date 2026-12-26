@@ -438,6 +438,11 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-614 | Leitura direta de registro sensível em `public.tarefas` pela Data API não grava `acessos_dado_pessoal` (RN-627) | G1 da spec 0034 | Média | Nada |
 | PEND-615 | Trocar o e-mail do encarregado não avisa os outros administradores | G1 da spec 0034 | Baixa | Nada |
 | PEND-616 | `ler_registro_de_entregas` sem período nem cursor | G1 da spec 0034 | Baixa | Nada |
+| PEND-617 | Reautenticação no banco para incluir em grupo sensível, mudar grupo ou marca de categoria sensível e acesso por tipo (junto da PEND-282); até lá, risco aceito só com a revisão humana antes do primeiro dado sensível real | G1 da spec 0031 | Média | Release |
+| PEND-618 | Inclusão por convite em grupo sensível não avisa os coordenadores | G1 da spec 0031 | Média | Nada |
+| PEND-619 | Seletores de grupo e de pessoa não indicam o lote de demonstração | G1 da spec 0031 | Baixa | Nada |
+| PEND-620 | "Em uso" sem número revela categoria comum que só tem registros sensíveis | G1 da spec 0031 | Baixa | Nada |
+| PEND-621 | `explicar_acesso` (spec 0011) mostra ao administrador quem abriu ou participa de registro sensível, sem trilha (G0031-01); corrigido pela C1 da spec 0031 | G1 da spec 0031 | Alta | Go-live |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |
