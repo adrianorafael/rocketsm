@@ -153,3 +153,17 @@ Não conferido: o custo da política de RLS nova pela Data API (a E1 já o decla
 ### Observação fora do escopo
 
 O despacho decide o destinatário com `pode_ver_tarefa` (`destinatario_pode`), sem a restritiva de demonstração: hoje um perfil isolado já pode receber aviso, no app e por e-mail, de um registro que a RLS esconde dele. É anterior a esta spec, vale só em instalação mista, e fica como pendência proposta: "O despacho de notificações não aplica a restritiva de demonstração de `tarefas` ao destinatário do lote" (número pelo orquestrador).
+
+## Conferência da E11
+
+Conferida a emenda E11 contra as migrações: a restritiva `tarefas_demo_isolado` (20261205120900, não redefinida depois), `privado.passa_restritiva_do_lote` (20270106100100), o pré-filtro de `buscar_global` (20270102100000), `privado.destinatario_pode` (20261206120000) e as políticas de `notificacoes_app`. Só leitura: nenhuma verificação nem prova foi executada.
+
+| Achado | Fecha? | Observação |
+| --- | --- | --- |
+| G0030-15 | Sim | A condição da emenda é a da restritiva (lote no registro e grupo, solicitante e responsável do lote ou nulos), na função, em `abrir` e, pela própria RLS de `tarefas`, na política. CDP20a a CDP20c e Provas 393 e 394 a cobrem |
+| G0030-16 | Sim | CDP24a a CDP24h cobrem as oito linhas da E5; as linhas 2 e 3 contra a 8 têm as Provas 399 e 480 |
+| G0030-17 | Sim | CDP25 usa aviso sem `tarefa_id`, então a RLS de `tarefas` não mascara a falta da linha `-- sessao` (e `mfa_satisfeito` não confere conta nem corte); CDP26 e Prova 398 cobrem o interno; a CDP23 constrói as próprias fixtures. Faixa 390 a 399 e 480 a 489 sem outro uso |
+| G0030-19 | Sim | RF-CP03, E1 e E5 sem a contradição |
+| G0030-20 | Sim | RF-CP16, RF-CP18 e critério 8 separados por fase |
+
+**A fase C pode começar.** Para a revisão de código, sem bloquear: (a) como `visibilidade_dos_registros` reescreve a regra inteira, a CDP23 deve passar também pelos ramos de alcance de `pode_ver_tarefa` (item pela tarefa de catálogo, requisição pelo item, pai pela filha, beneficiário e observador, responsável, administrador diante de sensível); (b) a CDP24h precisa de registro INC ou CHG, com o administrador fora da relação de solicitante, senão a Prova 480 passa no vazio. PEND-603 (o despacho e o e-mail sem a restritiva) continua aberta e confirmada no código.
