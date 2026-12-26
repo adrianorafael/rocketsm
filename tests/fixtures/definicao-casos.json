@@ -1,0 +1,2833 @@
+{
+ "_nota": "Spec 0032, C3: lidas por tests/unit/catalogo-definicao.test.ts e por qa/banco/catalogo-administracao.sql (ADC01). Caso com 'grande' monta uma variável de texto com a ajuda desse tamanho.",
+ "casos": [
+  {
+   "nome": "vazia vale",
+   "definicao": [],
+   "esperado": null
+  },
+  {
+   "nome": "completa vale",
+   "definicao": [
+    {
+     "nome_tecnico": "modulo",
+     "rotulo": "MODULO",
+     "tipo": "texto",
+     "ajuda": "Qual módulo",
+     "obrigatoria": true,
+     "validacao": {
+      "max_caracteres": 100
+     }
+    },
+    {
+     "nome_tecnico": "valor",
+     "rotulo": "Valor",
+     "tipo": "numero",
+     "validacao": {
+      "minimo": -5,
+      "maximo": 10.5,
+      "inteiro": false
+     }
+    },
+    {
+     "nome_tecnico": "inicio",
+     "rotulo": "Início",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 0,
+      "max_dias": 30
+     }
+    },
+    {
+     "nome_tecnico": "modos",
+     "rotulo": "MODOS",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 1,
+      "max_escolhas": 2
+     }
+    },
+    {
+     "nome_tecnico": "ok",
+     "rotulo": "Ok",
+     "tipo": "sim_nao",
+     "sensivel": false
+    },
+    {
+     "nome_tecnico": "quem",
+     "rotulo": "Quem",
+     "tipo": "usuario"
+    },
+    {
+     "nome_tecnico": "grp",
+     "rotulo": "Grupo",
+     "tipo": "grupo"
+    },
+    {
+     "nome_tecnico": "mail",
+     "rotulo": "E-mail",
+     "tipo": "email",
+     "obrigatoria_quando": [
+      {
+       "variavel": "ok",
+       "operador": "igual",
+       "valor": true
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "obs",
+     "rotulo": "Obs",
+     "tipo": "texto_longo",
+     "condicao_visibilidade": [
+      {
+       "variavel": "modulo",
+       "operador": "contem",
+       "valor": "fin"
+      },
+      {
+       "variavel": "valor",
+       "operador": "maior",
+       "valor": 3
+      },
+      {
+       "variavel": "modos",
+       "operador": "igual",
+       "valor": [
+        "a"
+       ]
+      },
+      {
+       "variavel": "modos",
+       "operador": "contem",
+       "valor": "b"
+      },
+      {
+       "variavel": "grp",
+       "operador": "diferente",
+       "valor": 7
+      },
+      {
+       "variavel": "quem",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "inicio",
+       "operador": "menor",
+       "valor": "2027-01-01"
+      }
+     ]
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "chave nula vale",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "ajuda": null,
+     "opcoes": null,
+     "validacao": null,
+     "obrigatoria_quando": null,
+     "condicao_visibilidade": null,
+     "obrigatoria": null,
+     "sensivel": null
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "não é lista",
+   "definicao": {
+    "a": 1
+   },
+   "esperado": {
+    "posicao": 0,
+    "codigo": "formato"
+   }
+  },
+  {
+   "nome": "51 variáveis",
+   "definicao": [
+    {
+     "nome_tecnico": "v0",
+     "rotulo": "V0",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v1",
+     "rotulo": "V1",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v2",
+     "rotulo": "V2",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v3",
+     "rotulo": "V3",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v4",
+     "rotulo": "V4",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v5",
+     "rotulo": "V5",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v6",
+     "rotulo": "V6",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v7",
+     "rotulo": "V7",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v8",
+     "rotulo": "V8",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v9",
+     "rotulo": "V9",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v10",
+     "rotulo": "V10",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v11",
+     "rotulo": "V11",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v12",
+     "rotulo": "V12",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v13",
+     "rotulo": "V13",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v14",
+     "rotulo": "V14",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v15",
+     "rotulo": "V15",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v16",
+     "rotulo": "V16",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v17",
+     "rotulo": "V17",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v18",
+     "rotulo": "V18",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v19",
+     "rotulo": "V19",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v20",
+     "rotulo": "V20",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v21",
+     "rotulo": "V21",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v22",
+     "rotulo": "V22",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v23",
+     "rotulo": "V23",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v24",
+     "rotulo": "V24",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v25",
+     "rotulo": "V25",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v26",
+     "rotulo": "V26",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v27",
+     "rotulo": "V27",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v28",
+     "rotulo": "V28",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v29",
+     "rotulo": "V29",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v30",
+     "rotulo": "V30",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v31",
+     "rotulo": "V31",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v32",
+     "rotulo": "V32",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v33",
+     "rotulo": "V33",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v34",
+     "rotulo": "V34",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v35",
+     "rotulo": "V35",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v36",
+     "rotulo": "V36",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v37",
+     "rotulo": "V37",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v38",
+     "rotulo": "V38",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v39",
+     "rotulo": "V39",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v40",
+     "rotulo": "V40",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v41",
+     "rotulo": "V41",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v42",
+     "rotulo": "V42",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v43",
+     "rotulo": "V43",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v44",
+     "rotulo": "V44",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v45",
+     "rotulo": "V45",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v46",
+     "rotulo": "V46",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v47",
+     "rotulo": "V47",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v48",
+     "rotulo": "V48",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v49",
+     "rotulo": "V49",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v50",
+     "rotulo": "V50",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 0,
+    "codigo": "quantidade"
+   }
+  },
+  {
+   "nome": "50 variáveis valem",
+   "definicao": [
+    {
+     "nome_tecnico": "v0",
+     "rotulo": "V0",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v1",
+     "rotulo": "V1",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v2",
+     "rotulo": "V2",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v3",
+     "rotulo": "V3",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v4",
+     "rotulo": "V4",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v5",
+     "rotulo": "V5",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v6",
+     "rotulo": "V6",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v7",
+     "rotulo": "V7",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v8",
+     "rotulo": "V8",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v9",
+     "rotulo": "V9",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v10",
+     "rotulo": "V10",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v11",
+     "rotulo": "V11",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v12",
+     "rotulo": "V12",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v13",
+     "rotulo": "V13",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v14",
+     "rotulo": "V14",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v15",
+     "rotulo": "V15",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v16",
+     "rotulo": "V16",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v17",
+     "rotulo": "V17",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v18",
+     "rotulo": "V18",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v19",
+     "rotulo": "V19",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v20",
+     "rotulo": "V20",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v21",
+     "rotulo": "V21",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v22",
+     "rotulo": "V22",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v23",
+     "rotulo": "V23",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v24",
+     "rotulo": "V24",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v25",
+     "rotulo": "V25",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v26",
+     "rotulo": "V26",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v27",
+     "rotulo": "V27",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v28",
+     "rotulo": "V28",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v29",
+     "rotulo": "V29",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v30",
+     "rotulo": "V30",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v31",
+     "rotulo": "V31",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v32",
+     "rotulo": "V32",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v33",
+     "rotulo": "V33",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v34",
+     "rotulo": "V34",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v35",
+     "rotulo": "V35",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v36",
+     "rotulo": "V36",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v37",
+     "rotulo": "V37",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v38",
+     "rotulo": "V38",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v39",
+     "rotulo": "V39",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v40",
+     "rotulo": "V40",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v41",
+     "rotulo": "V41",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v42",
+     "rotulo": "V42",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v43",
+     "rotulo": "V43",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v44",
+     "rotulo": "V44",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v45",
+     "rotulo": "V45",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v46",
+     "rotulo": "V46",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v47",
+     "rotulo": "V47",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v48",
+     "rotulo": "V48",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "v49",
+     "rotulo": "V49",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "variável não é objeto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    "b"
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "formato"
+   }
+  },
+  {
+   "nome": "chave a mais",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "imagem": "x"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "chave"
+   }
+  },
+  {
+   "nome": "nome com maiúscula",
+   "definicao": [
+    {
+     "nome_tecnico": "Modulo",
+     "rotulo": "MODULO",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome"
+   }
+  },
+  {
+   "nome": "nome começa com número",
+   "definicao": [
+    {
+     "nome_tecnico": "1a",
+     "rotulo": "1A",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome"
+   }
+  },
+  {
+   "nome": "nome de 61",
+   "definicao": [
+    {
+     "nome_tecnico": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "rotulo": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome"
+   }
+  },
+  {
+   "nome": "nome de 60 vale",
+   "definicao": [
+    {
+     "nome_tecnico": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "rotulo": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "nome não é texto",
+   "definicao": [
+    {
+     "nome_tecnico": 1,
+     "rotulo": "A",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome"
+   }
+  },
+  {
+   "nome": "nome repetido",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 3,
+    "codigo": "nome_repetido"
+   }
+  },
+  {
+   "nome": "nome reservado",
+   "definicao": [
+    {
+     "nome_tecnico": "beneficiario",
+     "rotulo": "BENEFICIARIO",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome_reservado"
+   }
+  },
+  {
+   "nome": "nome reservado solicitante",
+   "definicao": [
+    {
+     "nome_tecnico": "solicitante",
+     "rotulo": "SOLICITANTE",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "nome_reservado"
+   }
+  },
+  {
+   "nome": "rótulo vazio",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "rotulo"
+   }
+  },
+  {
+   "nome": "rótulo de 161",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "rotulo"
+   }
+  },
+  {
+   "nome": "rótulo de 160 com acento vale",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "sem rótulo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "rotulo"
+   }
+  },
+  {
+   "nome": "ajuda de 501",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "ajuda": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "ajuda"
+   }
+  },
+  {
+   "nome": "ajuda não é texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "ajuda": 5
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "ajuda"
+   }
+  },
+  {
+   "nome": "sem tipo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "tipo anexo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "anexo"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "tipo desconhecido",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "cor"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "obrigatória em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "obrigatoria": "sim"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "booleano"
+   }
+  },
+  {
+   "nome": "sensível em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "sensivel": 1
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "booleano"
+   }
+  },
+  {
+   "nome": "sensível verdadeiro",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "sensivel": true
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "sensivel"
+   }
+  },
+  {
+   "nome": "escolha sem opções",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "escolha com lista vazia",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": []
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "opção repetida",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X"
+      },
+      {
+       "valor": "x",
+       "rotulo": "Y"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "opção sem rótulo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "opção com chave a mais",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X",
+       "cor": "azul"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "opção com valor de 101",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "rotulo": "X"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "nenhuma opção ativa",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X",
+       "ativa": false
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "ativa não booleana",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X",
+       "ativa": "sim"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "uma ativa entre inativas vale",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X",
+       "ativa": false
+      },
+      {
+       "valor": "y",
+       "rotulo": "Y",
+       "ativa": true
+      }
+     ]
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "101 opções",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "o0",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o1",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o2",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o3",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o4",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o5",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o6",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o7",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o8",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o9",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o10",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o11",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o12",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o13",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o14",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o15",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o16",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o17",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o18",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o19",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o20",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o21",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o22",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o23",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o24",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o25",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o26",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o27",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o28",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o29",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o30",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o31",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o32",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o33",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o34",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o35",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o36",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o37",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o38",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o39",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o40",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o41",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o42",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o43",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o44",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o45",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o46",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o47",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o48",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o49",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o50",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o51",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o52",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o53",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o54",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o55",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o56",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o57",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o58",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o59",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o60",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o61",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o62",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o63",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o64",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o65",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o66",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o67",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o68",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o69",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o70",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o71",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o72",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o73",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o74",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o75",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o76",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o77",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o78",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o79",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o80",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o81",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o82",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o83",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o84",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o85",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o86",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o87",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o88",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o89",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o90",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o91",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o92",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o93",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o94",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o95",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o96",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o97",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o98",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o99",
+       "rotulo": "O"
+      },
+      {
+       "valor": "o100",
+       "rotulo": "O"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "opções em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "opcoes": [
+      {
+       "valor": "x",
+       "rotulo": "X"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "opcoes"
+   }
+  },
+  {
+   "nome": "validação não é objeto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "validacao": [
+      1
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "validação com chave de outro tipo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "validacao": {
+      "minimo": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "max_caracteres zero",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "validacao": {
+      "max_caracteres": 0
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "max_caracteres 4001",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto_longo",
+     "validacao": {
+      "max_caracteres": 4001
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "max_caracteres fracionário",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "validacao": {
+      "max_caracteres": 10.5
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "max_caracteres texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "validacao": {
+      "max_caracteres": "10"
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "mínimo acima do máximo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero",
+     "validacao": {
+      "minimo": 5,
+      "maximo": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "número fora da faixa",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero",
+     "validacao": {
+      "maximo": 1e+16
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "inteiro não booleano",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero",
+     "validacao": {
+      "inteiro": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "min_dias fracionário",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 1.5
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "min_dias acima de max_dias",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "data",
+     "validacao": {
+      "min_dias": 10,
+      "max_dias": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "max_dias 36501",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "data",
+     "validacao": {
+      "max_dias": 36501
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "min_escolhas acima",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 3,
+      "max_escolhas": 2
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "min_escolhas 101",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ],
+     "validacao": {
+      "min_escolhas": 101
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "validação em sim_nao",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "sim_nao",
+     "validacao": {
+      "max_caracteres": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "validação vazia em usuario vale",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "usuario",
+     "validacao": {}
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "data_hora não aceita min_dias",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "data_hora",
+     "validacao": {
+      "min_dias": 1
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "validacao"
+   }
+  },
+  {
+   "nome": "condição vazia",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "condicao_visibilidade": []
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "condicao"
+   }
+  },
+  {
+   "nome": "condição não é lista",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": {
+      "variavel": "a",
+      "operador": "preenchida"
+     }
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "condicao"
+   }
+  },
+  {
+   "nome": "condição com 11",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      },
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "condicao"
+   }
+  },
+  {
+   "nome": "comparação com chave a mais",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida",
+       "nota": 1
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "condicao"
+   }
+  },
+  {
+   "nome": "comparação sem variável",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "operador": "preenchida"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "condicao"
+   }
+  },
+  {
+   "nome": "referência à própria",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "referencia"
+   }
+  },
+  {
+   "nome": "referência à seguinte",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto",
+     "obrigatoria_quando": [
+      {
+       "variavel": "b",
+       "operador": "preenchida"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "referencia"
+   }
+  },
+  {
+   "nome": "referência inexistente",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "z",
+       "operador": "preenchida"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "referencia"
+   }
+  },
+  {
+   "nome": "operador desconhecido",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "comeca",
+       "valor": "x"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "operador"
+   }
+  },
+  {
+   "nome": "contém em número",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "contem",
+       "valor": 1
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "operador"
+   }
+  },
+  {
+   "nome": "maior em texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "maior",
+       "valor": "x"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "operador"
+   }
+  },
+  {
+   "nome": "maior em escolha",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_unica",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "maior",
+       "valor": "a"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "operador"
+   }
+  },
+  {
+   "nome": "preenchida com valor",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "preenchida",
+       "valor": "x"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "igual sem valor",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "igual com valor nulo",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": null
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "texto comparado com número",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": 1
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "número comparado com texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "numero"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": "1"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "sim_nao comparado com texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "sim_nao"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": "true"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "grupo comparado com texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "grupo"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": "7"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "múltipla igual a texto",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": "a"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "múltipla contém lista",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "contem",
+       "valor": [
+        "a"
+       ]
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "múltipla igual a lista com número",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "escolha_multipla",
+     "opcoes": [
+      {
+       "valor": "a",
+       "rotulo": "A"
+      },
+      {
+       "valor": "b",
+       "rotulo": "B"
+      }
+     ]
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual",
+       "valor": [
+        "a",
+        1
+       ]
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "valor"
+   }
+  },
+  {
+   "nome": "obrigatória quando antes da visibilidade",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "texto"
+    },
+    {
+     "nome_tecnico": "b",
+     "rotulo": "B",
+     "tipo": "texto",
+     "obrigatoria_quando": [
+      {
+       "variavel": "z",
+       "operador": "preenchida"
+      }
+     ],
+     "condicao_visibilidade": [
+      {
+       "variavel": "a",
+       "operador": "igual"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "posicao": 2,
+    "codigo": "referencia"
+   }
+  },
+  {
+   "nome": "primeiro problema vence",
+   "definicao": [
+    {
+     "nome_tecnico": "a",
+     "rotulo": "A",
+     "tipo": "anexo"
+    },
+    {
+     "nome_tecnico": "A",
+     "rotulo": "A",
+     "tipo": "texto"
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "tipo"
+   }
+  },
+  {
+   "nome": "ordem: chave antes do nome",
+   "definicao": [
+    {
+     "nome_tecnico": "A",
+     "rotulo": "A",
+     "tipo": "texto",
+     "x": 1
+    }
+   ],
+   "esperado": {
+    "posicao": 1,
+    "codigo": "chave"
+   }
+  },
+  {
+   "nome": "definição grande",
+   "grande": 300000,
+   "esperado": {
+    "posicao": 0,
+    "codigo": "tamanho"
+   }
+  }
+ ],
+ "condicoes": [
+  {
+   "nome": "nula vale",
+   "condicao": null,
+   "esperado": null
+  },
+  {
+   "nome": "completa vale",
+   "condicao": [
+    {
+     "variavel": "modulo",
+     "operador": "igual",
+     "valor": "fin"
+    },
+    {
+     "variavel": "qtd",
+     "operador": "maior",
+     "valor": 2
+    },
+    {
+     "variavel": "ok",
+     "operador": "igual",
+     "valor": true
+    },
+    {
+     "variavel": "m",
+     "operador": "igual",
+     "valor": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "variavel": "x",
+     "operador": "nao_preenchida"
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "variável sem item vale",
+   "condicao": [
+    {
+     "variavel": "nao_existe",
+     "operador": "preenchida"
+    }
+   ],
+   "esperado": null
+  },
+  {
+   "nome": "vazia",
+   "condicao": [],
+   "esperado": "condicao"
+  },
+  {
+   "nome": "objeto",
+   "condicao": {
+    "variavel": "a",
+    "operador": "preenchida"
+   },
+   "esperado": "condicao"
+  },
+  {
+   "nome": "11 comparações",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    },
+    {
+     "variavel": "a",
+     "operador": "preenchida"
+    }
+   ],
+   "esperado": "condicao"
+  },
+  {
+   "nome": "nome inválido",
+   "condicao": [
+    {
+     "variavel": "A",
+     "operador": "preenchida"
+    }
+   ],
+   "esperado": "condicao"
+  },
+  {
+   "nome": "chave a mais",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "preenchida",
+     "x": 1
+    }
+   ],
+   "esperado": "condicao"
+  },
+  {
+   "nome": "operador desconhecido",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "comeca",
+     "valor": "x"
+    }
+   ],
+   "esperado": "operador"
+  },
+  {
+   "nome": "preenchida com valor",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "preenchida",
+     "valor": 1
+    }
+   ],
+   "esperado": "valor"
+  },
+  {
+   "nome": "igual sem valor",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "igual"
+    }
+   ],
+   "esperado": "valor"
+  },
+  {
+   "nome": "igual a objeto",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "igual",
+     "valor": {
+      "x": 1
+     }
+    }
+   ],
+   "esperado": "valor"
+  },
+  {
+   "nome": "igual a lista com número",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "igual",
+     "valor": [
+      "a",
+      1
+     ]
+    }
+   ],
+   "esperado": "valor"
+  },
+  {
+   "nome": "igual a nulo",
+   "condicao": [
+    {
+     "variavel": "a",
+     "operador": "igual",
+     "valor": null
+    }
+   ],
+   "esperado": "valor"
+  }
+ ]
+}

@@ -1,0 +1,536 @@
+{
+ "item": {
+  "item": {
+   "id": 3,
+   "nome": "ADC Notebook",
+   "niveis": [
+    {
+     "id": 1,
+     "modo": "todos",
+     "nivel": 1,
+     "regras": [
+      {
+       "pessoa": null,
+       "grupo_id": 2,
+       "pessoa_id": null,
+       "servico_id": null,
+       "tipo_aprovador": "grupo"
+      },
+      {
+       "pessoa": null,
+       "grupo_id": null,
+       "pessoa_id": null,
+       "servico_id": null,
+       "tipo_aprovador": "gestor_beneficiario"
+      }
+     ],
+     "prazo_horas": 24,
+     "exige_justificativa": false
+    },
+    {
+     "id": 2,
+     "modo": "qualquer_um",
+     "nivel": 2,
+     "regras": [
+      {
+       "pessoa": "ADC pessoa 5",
+       "grupo_id": null,
+       "pessoa_id": "c2f00000-0000-0000-0000-000000000005",
+       "servico_id": null,
+       "tipo_aprovador": "pessoa_fixa"
+      }
+     ],
+     "prazo_horas": 48,
+     "exige_justificativa": false
+    }
+   ],
+   "acessos": [],
+   "rascunho": [
+    {
+     "tipo": "texto",
+     "rotulo": "Motivo",
+     "obrigatoria": true,
+     "nome_tecnico": "motivo"
+    },
+    {
+     "tipo": "usuario",
+     "rotulo": "Gestor",
+     "obrigatoria": true,
+     "nome_tecnico": "gestor"
+    }
+   ],
+   "sensivel": false,
+   "descricao": null,
+   "portal_id": 1,
+   "publicado": true,
+   "por_pessoa": false,
+   "substituto": {
+    "id": "c2f00000-0000-0000-0000-000000000005",
+    "nome": "ADC pessoa 5"
+   },
+   "categoria_id": 4,
+   "demonstracao": false,
+   "tem_rascunho": false,
+   "versao_atual": {
+    "versao": 1,
+    "publicado_em": "2026-12-26T21:48:51.676114+00:00"
+   },
+   "atualizado_em": "2026-12-26T21:48:51.738484+00:00",
+   "descricao_curta": null,
+   "grupo_padrao_id": 1,
+   "publico_anonimo": false,
+   "grupos_sensiveis": [],
+   "grupo_restrito_id": null,
+   "modelo_tarefas_id": null,
+   "quantidade_maxima": 1,
+   "aceita_outra_pessoa": true
+  },
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "modelos": [
+   {
+    "id": 1,
+    "nome": "ADC Onboarding"
+   },
+   {
+    "id": 2,
+    "nome": "ADC Onboarding"
+   }
+  ],
+  "servicos": [],
+  "categorias": [
+   {
+    "id": 2,
+    "nome": "ADC Acessos",
+    "ativo": true,
+    "portal": "ADC interno",
+    "portal_id": 2
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "ativo": true,
+    "portal": "ADC vitrine",
+    "portal_id": 1
+   },
+   {
+    "id": 4,
+    "nome": "ADC Pública",
+    "ativo": true,
+    "portal": "ADC vitrine",
+    "portal_id": 1
+   }
+  ]
+ },
+ "modelo": {
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "modelo": {
+   "id": 1,
+   "nome": "ADC Onboarding",
+   "ativo": true,
+   "itens": [],
+   "etapas": [
+    {
+     "id": 1,
+     "grupo": "ADC atendimento",
+     "ordem": 1,
+     "titulo": "Criar conta (revisto)",
+     "condicao": null,
+     "grupo_id": 1,
+     "descricao": null
+    },
+    {
+     "id": 2,
+     "grupo": "ADC atendimento 2",
+     "ordem": 1,
+     "titulo": "Separar notebook (revisto)",
+     "condicao": null,
+     "grupo_id": 4,
+     "descricao": null
+    }
+   ],
+   "descricao": null,
+   "atualizado_em": "2026-12-26T21:48:51.757641+00:00"
+  },
+  "modelos": []
+ },
+ "portal": {
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "portal": {
+   "id": 3,
+   "nome": "ADC Portal RH",
+   "slug": "adc-rh",
+   "ativo": true,
+   "grupos": [],
+   "padrao": false,
+   "publico": true,
+   "descricao": null,
+   "demonstracao": false,
+   "atualizado_em": "2026-12-26T21:48:51.795936+00:00",
+   "itens_publicos": [],
+   "artigos_publicos": []
+  },
+  "portais": [
+   {
+    "id": 4,
+    "nome": "ADC demo",
+    "slug": "adc-demo",
+    "ativo": true,
+    "padrao": false
+   },
+   {
+    "id": 2,
+    "nome": "ADC interno",
+    "slug": "adc-interno",
+    "ativo": true,
+    "padrao": false
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "slug": "adc-vitrine",
+    "ativo": true,
+    "padrao": false
+   }
+  ]
+ },
+ "modelos": {
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "modelo": null,
+  "modelos": [
+   {
+    "id": 1,
+    "nome": "ADC Onboarding",
+    "ativo": true,
+    "itens": 0,
+    "etapas": 1,
+    "tarefas": 2
+   },
+   {
+    "id": 2,
+    "nome": "ADC Onboarding",
+    "ativo": true,
+    "itens": 0,
+    "etapas": 1,
+    "tarefas": 1
+   }
+  ]
+ },
+ "portais": {
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "portal": null,
+  "portais": [
+   {
+    "id": 3,
+    "nome": "ADC Portal RH",
+    "slug": "adc-rh",
+    "ativo": true,
+    "padrao": false,
+    "publico": true,
+    "restrito": false,
+    "demonstracao": false
+   },
+   {
+    "id": 4,
+    "nome": "ADC demo",
+    "slug": "adc-demo",
+    "ativo": true,
+    "padrao": false,
+    "publico": false,
+    "restrito": false,
+    "demonstracao": true
+   },
+   {
+    "id": 2,
+    "nome": "ADC interno",
+    "slug": "adc-interno",
+    "ativo": true,
+    "padrao": false,
+    "publico": false,
+    "restrito": false,
+    "demonstracao": false
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "slug": "adc-vitrine",
+    "ativo": true,
+    "padrao": false,
+    "publico": true,
+    "restrito": false,
+    "demonstracao": false
+   }
+  ]
+ },
+ "catalogo": {
+  "itens": [
+   {
+    "id": 3,
+    "nome": "ADC Notebook",
+    "portal": "ADC vitrine",
+    "versao": 1,
+    "sensivel": false,
+    "categoria": "ADC Pública",
+    "portal_id": 1,
+    "publicado": true,
+    "demonstracao": false,
+    "tem_rascunho": false,
+    "publico_anonimo": false
+   },
+   {
+    "id": 4,
+    "nome": "ADC sem formulário",
+    "portal": "ADC interno",
+    "versao": null,
+    "sensivel": false,
+    "categoria": "ADC Acessos",
+    "portal_id": 2,
+    "publicado": false,
+    "demonstracao": false,
+    "tem_rascunho": false,
+    "publico_anonimo": false
+   },
+   {
+    "id": 2,
+    "nome": "ADC vitrine aberto",
+    "portal": "ADC vitrine",
+    "versao": null,
+    "sensivel": false,
+    "categoria": "ADC vitrine",
+    "portal_id": 1,
+    "publicado": true,
+    "demonstracao": false,
+    "tem_rascunho": false,
+    "publico_anonimo": true
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine restrito",
+    "portal": "ADC vitrine",
+    "versao": null,
+    "sensivel": false,
+    "categoria": "ADC vitrine",
+    "portal_id": 1,
+    "publicado": true,
+    "demonstracao": false,
+    "tem_rascunho": false,
+    "publico_anonimo": true
+   }
+  ],
+  "total": 4,
+  "pagina": 1,
+  "portais": [
+   {
+    "id": 3,
+    "nome": "ADC Portal RH",
+    "slug": "adc-rh",
+    "ativo": true,
+    "padrao": false,
+    "publico": true
+   },
+   {
+    "id": 4,
+    "nome": "ADC demo",
+    "slug": "adc-demo",
+    "ativo": true,
+    "padrao": false,
+    "publico": false
+   },
+   {
+    "id": 2,
+    "nome": "ADC interno",
+    "slug": "adc-interno",
+    "ativo": true,
+    "padrao": false,
+    "publico": false
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "slug": "adc-vitrine",
+    "ativo": true,
+    "padrao": false,
+    "publico": true
+   }
+  ],
+  "categorias": [
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "ativo": true,
+    "icone": null,
+    "itens": 2,
+    "ordem": 0,
+    "descricao": null,
+    "portal_id": 1,
+    "atualizado_em": "2026-12-26T21:48:51.55169+00:00"
+   },
+   {
+    "id": 4,
+    "nome": "ADC Pública",
+    "ativo": true,
+    "icone": null,
+    "itens": 1,
+    "ordem": 1,
+    "descricao": null,
+    "portal_id": 1,
+    "atualizado_em": "2026-12-26T21:48:51.580079+00:00"
+   },
+   {
+    "id": 3,
+    "nome": "ADC Equipamentos",
+    "ativo": false,
+    "icone": null,
+    "itens": 0,
+    "ordem": 1,
+    "descricao": null,
+    "portal_id": 2,
+    "atualizado_em": "2026-12-26T21:48:51.706064+00:00"
+   },
+   {
+    "id": 2,
+    "nome": "ADC Acessos",
+    "ativo": true,
+    "icone": "key-round",
+    "itens": 1,
+    "ordem": 2,
+    "descricao": null,
+    "portal_id": 2,
+    "atualizado_em": "2026-12-26T21:48:51.590124+00:00"
+   }
+  ]
+ },
+ "item_novo": {
+  "item": null,
+  "grupos": [
+   {
+    "id": 2,
+    "nome": "ADC aprovação",
+    "finalidade": "aprovacao"
+   },
+   {
+    "id": 1,
+    "nome": "ADC atendimento",
+    "finalidade": "atendimento"
+   },
+   {
+    "id": 4,
+    "nome": "ADC atendimento 2",
+    "finalidade": "atendimento"
+   }
+  ],
+  "modelos": [
+   {
+    "id": 1,
+    "nome": "ADC Onboarding"
+   },
+   {
+    "id": 2,
+    "nome": "ADC Onboarding"
+   }
+  ],
+  "servicos": [],
+  "categorias": [
+   {
+    "id": 2,
+    "nome": "ADC Acessos",
+    "ativo": true,
+    "portal": "ADC interno",
+    "portal_id": 2
+   },
+   {
+    "id": 1,
+    "nome": "ADC vitrine",
+    "ativo": true,
+    "portal": "ADC vitrine",
+    "portal_id": 1
+   },
+   {
+    "id": 4,
+    "nome": "ADC Pública",
+    "ativo": true,
+    "portal": "ADC vitrine",
+    "portal_id": 1
+   }
+  ]
+ }
+}

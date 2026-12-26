@@ -21,6 +21,7 @@ import * as referenciasDeMudanca from './referencias-de-mudanca';
 import * as referenciasDeProblema from './referencias-de-problema';
 import * as administracao from './administracao';
 import * as configuracao from './configuracao';
+import * as catalogoAdministracao from './catalogo-administracao';
 import * as saida from './saida';
 import * as notificacoes from './notificacoes';
 import * as notificacoesDoApp from './notificacoes-do-app';
@@ -45,7 +46,7 @@ export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registro
   & minhaConta.ClienteMinhaConta
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & busca.ClienteBusca
-  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes & notificacoesDoApp.ClienteNotificacoesDoApp
+  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & catalogoAdministracao.ClienteCatalogoAdministracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes & notificacoesDoApp.ClienteNotificacoesDoApp
   & portal.ClientePortal & aprovacoes.ClienteAprovacoes & atendimento.ClienteAtendimento;
 
 /**
@@ -366,6 +367,32 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         configuracao.definirEventosCanalGrupo(cliente, grupoId, eventos, atualizadoEm, idCorrelacao),
     },
     // Spec 0015: leituras das telas do portal, pela Data API com a RLS da sessão.
+    // Spec 0032 (entrega A): catálogo, modelos de tarefas e portais na administração.
+    catalogoAdministracao: {
+      lerCatalogo: (f: catalogoAdministracao.FiltroDoCatalogo) => catalogoAdministracao.lerCatalogo(cliente, f),
+      lerItem: (id: number | null) => catalogoAdministracao.lerItem(cliente, id),
+      lerModelos: (id: number | null) => catalogoAdministracao.lerModelos(cliente, id),
+      lerPortais: (slug: string | null) => catalogoAdministracao.lerPortais(cliente, slug),
+      salvarCategoria: (id: number | null, em: string | null, d: catalogoAdministracao.DadosDaCategoria, idCorrelacao: string) =>
+        catalogoAdministracao.salvarCategoria(cliente, id, em, d, idCorrelacao),
+      moverCategoria: (id: number, em: string, direcao: 'subir' | 'descer', idCorrelacao: string) =>
+        catalogoAdministracao.moverCategoria(cliente, id, em, direcao, idCorrelacao),
+      salvarItem: (id: number | null, em: string | null, d: catalogoAdministracao.DadosDoItem, idCorrelacao: string) =>
+        catalogoAdministracao.salvarItem(cliente, id, em, d, idCorrelacao),
+      publicarItem: (id: number, em: string, publicado: boolean, idCorrelacao: string) =>
+        catalogoAdministracao.publicarItem(cliente, id, em, publicado, idCorrelacao),
+      salvarRascunho: (itemId: number, em: string, variaveis: unknown[], idCorrelacao: string) =>
+        catalogoAdministracao.salvarRascunho(cliente, itemId, em, variaveis, idCorrelacao),
+      publicarFormulario: (itemId: number, em: string, idCorrelacao: string) =>
+        catalogoAdministracao.publicarFormulario(cliente, itemId, em, idCorrelacao),
+      salvarAprovacoes: (itemId: number, em: string, niveis: catalogoAdministracao.NivelParaGravar[], substitutoId: string | null,
+        confirma: boolean, idCorrelacao: string) =>
+        catalogoAdministracao.salvarAprovacoes(cliente, itemId, em, niveis, substitutoId, confirma, idCorrelacao),
+      salvarModelo: (id: number | null, em: string | null, d: catalogoAdministracao.DadosDoModelo, idCorrelacao: string) =>
+        catalogoAdministracao.salvarModelo(cliente, id, em, d, idCorrelacao),
+      salvarPortal: (id: number | null, em: string | null, d: catalogoAdministracao.DadosDoPortal, idCorrelacao: string) =>
+        catalogoAdministracao.salvarPortal(cliente, id, em, d, idCorrelacao),
+    },
     portal: {
       lerPortalDeEntrada: () => portal.lerPortalDeEntrada(cliente),
       lerCategorias: (portalId: number) => portal.lerCategorias(cliente, portalId),

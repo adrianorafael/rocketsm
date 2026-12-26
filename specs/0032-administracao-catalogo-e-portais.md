@@ -363,3 +363,12 @@ Toda definição aceita roda em `privado.validar_respostas` sem exceção (ensai
 - **C8** é da entrega B.
 
 A Prova 423 tem duas linhas, cada uma com a sua verificação: a recusa na gravação (ADC04) e o filtro na leitura (ADC02, PEND-610).
+
+## 16. Desvios da implementação (entrega A)
+
+1. A porta da definição devolve `{posicao, codigo}` (posição de 1 a 50 na lista; 0 para o corpo inteiro), não `{variavel, codigo}` de C3: a variável com nome inválido ou repetido não tem nome confiável para apontar. A tela leva a posição à pergunta e escreve o texto por `mensagemDoProblema`.
+2. `confirma_sem_aprovacao` é parâmetro próprio de `public.salvar_aprovacoes_do_item` (`p_confirma_sem_aprovacao`), não chave de `p_dados`: a RPC recebe os níveis como lista, sem objeto de dados em volta.
+3. As recusas saem com o código no `detail` (`privado.catalogo_recusa(errcode, detalhe)`), e a camada de dados traduz pelo SQLSTATE e pelo `detail` (`mensagemDaRecusaDoCatalogo` em `lib/dominio/catalogo/administracao.ts`), não só pelo SQLSTATE como `lib/dados/rpc.ts`: `requisitos:<lista>` e `definicao:<posição>:<código>` dizem o que falta.
+4. A prévia do formulário ("Pré-visualizar como", TELA-211) ficou de fora desta entrega, como o plano de corte previa; o editor aponta a pergunta com problema antes de publicar pela mesma porta do banco.
+5. O rascunho do formulário pode estar incompleto (só nome técnico e tipo são conferidos na gravação); a definição inteira é conferida na publicação, na tela e no banco.
+6. Os testes das telas são o e2e (`tests/e2e/catalogo-administracao.e2e.mjs`, `E2E_SO_ADM_CATALOGO=1`, falso em `tests/e2e/catalogo-administracao-falso.mjs`), e a forma real das quatro leituras está em `tests/fixtures/catalogo-administracao-formatos.json`, gerada no ensaio.

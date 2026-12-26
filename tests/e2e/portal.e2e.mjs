@@ -35,6 +35,7 @@
 //   E2E_SO_CONTA=1 roda só a conta da pessoa (spec 0030, tests/e2e/conta.e2e.mjs e conta-seguranca.e2e.mjs).
 //   E2E_SO_ADM_GOLIVE=1 roda só o go-live e a privacidade (spec 0034, tests/e2e/adm-golive.e2e.mjs).
 //   E2E_SO_ADM_PROCESSO=1 roda só o SLA e os calendários (spec 0033, tests/e2e/adm-sla.e2e.mjs).
+//   E2E_SO_ADM_CATALOGO=1 roda só o catálogo, os modelos e os portais (spec 0032, tests/e2e/catalogo-administracao.e2e.mjs).
 //   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
@@ -55,6 +56,7 @@ import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 import { percorrerAdmGoLive } from './adm-golive.e2e.mjs';
 import { percorrerAdmSla } from './adm-sla.e2e.mjs';
+import { percorrerAdmCatalogo } from './catalogo-administracao.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
 import { percorrerConta } from './conta.e2e.mjs';
 import { percorrerContaSeguranca } from './conta-seguranca.e2e.mjs';
@@ -1129,6 +1131,11 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdmSla(navegador, supabase, variante, auxiliares, i === 0);
     };
+    const admCatalogo = async () => {
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAdmCatalogo(navegador, supabase, variante, auxiliares, i === 0);
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1170,6 +1177,8 @@ async function principal() {
         await admGoLive();
       } else if (process.env.E2E_SO_ADM_PROCESSO) {
         await admProcesso();
+      } else if (process.env.E2E_SO_ADM_CATALOGO) {
+        await admCatalogo();
       } else if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
       } else if (process.env.E2E_SO_ATENDIMENTO) {
@@ -1217,6 +1226,7 @@ async function principal() {
         await administracao();
         await admGoLive();
         await admProcesso();
+        await admCatalogo();
         await atendimento();
         await mudancas();
         await conhecimento();

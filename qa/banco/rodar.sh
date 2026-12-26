@@ -439,6 +439,15 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/administracao-processo.sql" >"$TMP/administracao-processo.log" 2>&1 \
       || { echo "erro de SQL em administracao-processo.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/administracao-processo.log" >&2; exit 1; }
   fi
+  # Spec 0032 (entrega A): administração do catálogo, dos modelos de tarefas
+  # e dos portais (ADC). Recebe tests/fixtures/definicao-casos.json, o mesmo
+  # do Vitest (CT-CA01). Guarda e devolve a instalação.
+  if [ -f "$MIGRACOES/20270111100000_amplia_catalogo_para_administracao.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v definicao_casos="$(cat "$RAIZ/tests/fixtures/definicao-casos.json")" \
+      -f "$AQUI/catalogo-administracao.sql" >"$TMP/catalogo-administracao.log" 2>&1 \
+      || { echo "erro de SQL em catalogo-administracao.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/catalogo-administracao.log" >&2; exit 1; }
+  fi
   # Spec 0013: configuração da instalação e do processo. Recebe
   # tests/fixtures/configuracao-casos.json, o mesmo do Vitest (CT-W02). Por
   # último de todos: fixtures próprias (cf000000) e o go-live concluído, que

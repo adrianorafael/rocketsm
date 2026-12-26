@@ -59,6 +59,18 @@ export const ROTAS = {
   'administracao.prioridade': '/administracao/prioridade',
   'administracao.parametros': '/administracao/parametros',
   'administracao.estados-e-motivos': '/administracao/estados-e-motivos',
+  // Spec 0032 (entrega A): catálogo, modelos de tarefas e portais.
+  'administracao.catalogo': '/administracao/catalogo',
+  'administracao.catalogo.item.novo': '/administracao/catalogo/itens/novo',
+  'administracao.catalogo.item': '/administracao/catalogo/itens/[item]',
+  'administracao.catalogo.formulario': '/administracao/catalogo/itens/[item]/formulario',
+  'administracao.catalogo.aprovacoes': '/administracao/catalogo/itens/[item]/aprovacoes',
+  'administracao.modelos': '/administracao/modelos-de-tarefas',
+  'administracao.modelos.novo': '/administracao/modelos-de-tarefas/novo',
+  'administracao.modelo': '/administracao/modelos-de-tarefas/[modelo]',
+  'administracao.portais': '/administracao/portais',
+  'administracao.portais.novo': '/administracao/portais/novo',
+  'administracao.portal': '/administracao/portais/[portal]',
   // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
   // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
   atendimento: '/atendimento',

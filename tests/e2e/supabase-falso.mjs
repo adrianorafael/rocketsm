@@ -39,6 +39,7 @@ import { estadoDaContaSeguranca, rpcsDaContaSeguranca } from './conta-seguranca-
 import { estadoDoSino, rpcsDoSino } from './sino-falso.mjs';
 import { estadoDoGoLive, rpcsDoGoLive, tabelasDoGoLive } from './adm-golive-falso.mjs';
 import { estadoDoSla, rpcsDoSla } from './adm-sla-falso.mjs';
+import { estadoDoCatalogo, rpcsDoCatalogo } from './catalogo-administracao-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -162,6 +163,7 @@ const ESTADO_INICIAL = () => ({
   aprovacoes: estadoDasAprovacoes(), conta: estadoDaConta(),
   golive: estadoDoGoLive(),
   sla: estadoDoSla(),
+  catalogo: estadoDoCatalogo(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -554,6 +556,8 @@ export async function subirSupabaseFalso(porta) {
   // Spec 0034: o checklist de go-live e a privacidade.
   Object.assign(rpcs, rpcsDoGoLive(() => estado.golive));
   Object.assign(rpcs, rpcsDoSla(() => estado.sla));
+  // Spec 0032: o catálogo, os modelos de tarefas e os portais.
+  Object.assign(rpcs, rpcsDoCatalogo(() => estado.catalogo));
   Object.assign(tabelas.GET, tabelasDoGoLive(() => estado.golive));
 
   const servidor = createServer(async (req, res) => {
@@ -643,6 +647,7 @@ export async function subirSupabaseFalso(porta) {
     contaSeguranca: () => estado.contaSeguranca,
     sino: () => estado.sino,
     sla: () => estado.sla,
+    catalogo: () => estado.catalogo,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
     conta: () => estado.conta,

@@ -3243,3 +3243,89 @@ provar_sem 454 "sem a prova de capacidade na definição" "APS12" prova454
 provar_sem 455 "sem a recusa de chave repetida e de versão substituída" "APS13a APS13b" prova455
 provar_sem 456 "sem a trava das gravações de SLA" "APS14" prova456
 provar_sem 458 "meta lida sem a trava da definição" "APS16" prova458
+
+# Spec 0032 (entrega A): as provas da seção 3 de
+# docs/09-seguranca/revisao-spec-0032.md. As linhas trocadas terminam com o
+# comentário que a prova procura (sino_marca): mantenha a marca no fim delas.
+CAT_DEFINICAO="20270111100000_amplia_catalogo_para_administracao.sql"
+CAT_LEITURAS="20270111100100_cria_leituras_da_administracao_do_catalogo.sql"
+CAT_ITENS="20270111100200_cria_escrita_de_itens_e_formularios.sql"
+CAT_RESTO="20270111100300_cria_escrita_de_aprovacoes_modelos_e_portais.sql"
+cat_marca() {
+  local pasta="$1" marca="$2" nova="${3:-}" arquivo achou=0
+  shift 3
+  for arquivo in "$@"; do
+    if grep -qe "-- $marca\$" "$pasta/$arquivo"; then
+      sino_marca "$pasta/$arquivo" "$marca" "$nova" || return 1
+      achou=1
+    fi
+  done
+  [ "$achou" = 1 ]
+}
+prova420() {
+  local n
+  for n in ler_catalogo_da_administracao ler_item_da_administracao ler_modelos_de_tarefas_da_administracao ler_portais_da_administracao; do
+    cat_marca "$1" "$n" '' "$CAT_LEITURAS" || return 1
+  done
+}
+prova421() {
+  local n
+  for n in salvar_item_do_catalogo publicar_item_do_catalogo salvar_rascunho_do_formulario publicar_formulario_do_item; do
+    cat_marca "$1" "$n" '' "$CAT_ITENS" || return 1
+  done
+}
+prova422() {
+  local n
+  cat_marca "$1" salvar_categoria_do_catalogo '' "$CAT_ITENS" && cat_marca "$1" mover_categoria_do_catalogo '' "$CAT_ITENS" || return 1
+  for n in salvar_aprovacoes_do_item salvar_modelo_de_tarefas salvar_portal; do
+    cat_marca "$1" "$n" '' "$CAT_RESTO" || return 1
+  done
+}
+prova423() {
+  cat_marca "$1" 'publico restrito' '    if false then' "$CAT_ITENS" &&
+    cat_marca "$1" 'vitrine sem quem ve' '                    );' "$CAT_DEFINICAO"
+}
+prova424() { cat_marca "$1" 'confirma publico' '  if false then' "$CAT_ITENS" "$CAT_RESTO"; }
+prova425() { cat_marca "$1" 'versao do pai' '  if false then' "$CAT_ITENS" "$CAT_RESTO"; }
+prova426() { cat_marca "$1" 'valida a definicao' '  if false then' "$CAT_ITENS"; }
+prova427() {
+  cat_marca "$1" 'variavel anterior' '    if false then' "$CAT_DEFINICAO" &&
+    cat_marca "$1" 'exige valor' '    if false then' "$CAT_DEFINICAO"
+}
+prova428() { cat_marca "$1" 'faixa da validacao' '    if false then' "$CAT_DEFINICAO"; }
+prova429() { cat_marca "$1" 'requisitos para publicar' '    null,' "$CAT_ITENS"; }
+prova430() { cat_marca "$1" 'recusa do nivel' '    if false then' "$CAT_RESTO"; }
+prova431() { cat_marca "$1" 'lote igual' '  if false then' "$CAT_ITENS" "$CAT_RESTO"; }
+prova432() { cat_marca "$1" 'revalida' '  if false then' "$CAT_ITENS"; }
+prova433() {
+  cat_marca "$1" 'portal padrao' '  if false then' "$CAT_RESTO" &&
+    cat_marca "$1" 'grupos vazio' '  if false then' "$CAT_ITENS" "$CAT_RESTO" &&
+    cat_marca "$1" 'confirma todos' '  if false then' "$CAT_ITENS" "$CAT_RESTO"
+}
+prova434() { cat_marca "$1" 'chaves do item' '' "$CAT_ITENS" && cat_marca "$1" 'chaves do portal' '' "$CAT_RESTO"; }
+prova435() {
+  cat >"$1/29991231235959_sabotagem_catalogo_para_anon.sql" <<'SQL'
+grant execute on function public.ler_catalogo_da_administracao(text, text, bigint, integer) to anon;
+SQL
+  [ -f "$1/29991231235959_sabotagem_catalogo_para_anon.sql" ]
+}
+prova436() { cat_marca "$1" 'portal derivado' '' "$CAT_ITENS"; }
+prova437() { cat_marca "$1" 'trilha' '' "$CAT_ITENS" "$CAT_RESTO" && cat_marca "$1" 'limpa sensivel' '    null;' "$CAT_ITENS"; }
+provar_sem 420 "sem a guarda das leituras do catálogo" "ADC02a ADC02b ADC02c ADC02d ADC11c" prova420
+provar_sem 421 "sem a guarda de item, publicação e formulário" "ADC02e ADC02f ADC02g ADC02h" prova421
+provar_sem 422 "sem a guarda de categoria, aprovações, modelo e portal" "ADC02i ADC02j ADC02k ADC02l ADC02m" prova422
+provar_sem 423 "público com quem vê restrito" "ADC02p ADC04a" prova423
+provar_sem 424 "sem a confirmação do público" "ADC05c ADC05d ADC10a" prova424
+provar_sem 425 "sem a versão do pai" "ADC03b ADC06a ADC08b ADC10b" prova425
+provar_sem 426 "publica definição inválida" "ADC06b" prova426
+provar_sem 427 "sem a variável anterior e o valor exigido" "ADC01a" prova427
+provar_sem 428 "sem as faixas da validação" "ADC01a" prova428
+provar_sem 429 "publica sem versão e sem grupo padrão" "ADC05a ADC05b" prova429
+provar_sem 430 "sem as recusas dos níveis e da etapa" "ADC07a ADC07b ADC07c ADC07d ADC08c" prova430
+provar_sem 431 "sem o lote igual" "ADC11a ADC11b" prova431
+provar_sem 432 "sem a revalidação do item publicado" "ADC05e" prova432
+provar_sem 433 "sem o portal padrão, o grupo vazio e a confirmação de todos" "ADC04b ADC04e ADC10e ADC10f ADC10g" prova433
+provar_sem 434 "sem a lista fechada de chaves" "ADC04c ADC10c" prova434
+provar_sem 435 "leitura do catálogo para anon" "ADC02z" prova435
+provar_sem 436 "sem o portal derivado" "ADC04d" prova436
+provar_sem 437 "sem a trilha e a limpeza da lista sensível" "ADC04f ADC12a ADC12b ADC12c ADC12d ADC12e" prova437
