@@ -311,3 +311,55 @@ A revisão (R19) é à parte. Se o dia apertar, cortar nesta ordem: Entrega B; p
 **Decisões (Product Owner delegado, 2026-12-23):** DA-1 a DA-8 seguem a recomendação da seção 12: upload de imagens vai para a Fase 2, um portal por item, só "Subir" e "Descer", entregas A e B.
 
 **G1 (2026-12-23):** aprovada com as condições C1 a C9 de `docs/09-seguranca/revisao-spec-0032.md`, por emenda antes do código. A DA-4 é aceita com condição (C1, C4 e C7).
+
+## 15. Emenda do G1 (C1 a C9)
+
+Escrita antes do código. Onde diverge das seções 4 a 9, esta emenda vale. A tabela de provas vigente é a da seção 3 de `docs/09-seguranca/revisao-spec-0032.md`, não a da seção 9.
+
+### 15.1 C1: nada vira visível sem login sem confirmação, e "quem vê" restrito nunca é público
+
+1. A RPC recusa (`23514`, `publico_restrito`) "visível sem login" junto de qualquer linha em `acessos_item_catalogo` (os dois vêm no mesmo `salvar_item_do_catalogo`, por isso vale nas duas ordens). Publicar, salvar dados e mudar a categoria passam pela mesma conferência.
+2. **Leitura (PEND-610):** a regra vale também para o que já está gravado. `privado.item_vitrine_anonima` passa a exigir nenhuma linha em `acessos_item_catalogo` (dela dependem `formulario_do_item` anônimo e `itens_catalogo_portais_select_anon`), e `itens_catalogo_select_anon` passa a chamá-la. A linha com `publico_anonimo` e "quem vê" restrito fica gravada, mas o anônimo não a lê.
+3. Todo resultado que passa a ser visível a anônimo exige `confirma_publico: true` nos `p_dados`: marcar o item; mudar a categoria de um item marcado para a de um portal público e ativo; publicar o item marcado não existe (`ck_itens_catalogo_anonimo` exige publicado); tornar o portal público ou reativar um portal público; criar portal público. Sem ela, `23514` com o detalhe `confirmacao_publico`.
+4. "Visível sem login" num item não publicado é `23514` (o banco já recusa). "Retirar do catálogo" desliga a marca.
+
+### 15.2 C2: lote de demonstração igual nas referências
+
+Com `instalacao.demo_dedicada` falso, toda referência gravada precisa ter o mesmo lote do objeto (`is not distinct from`; nulo é o dado real), e as opções das telas seguem o mesmo filtro. Com `demo_dedicada` verdadeiro, nada muda.
+
+| Objeto | Lote do objeto | Referências conferidas |
+| --- | --- | --- |
+| Portal | `portais.lote_demo_id` | grupos do público; portal padrão precisa ser real |
+| Categoria | o do portal (não tem coluna) | portal |
+| Item | `itens_catalogo.lote_demo_id` (item novo: nulo) | categoria, grupo padrão, restrito, sensíveis, de acesso, pessoa substituta, grupos e pessoas dos níveis, serviço, modelo de tarefas |
+| Modelo de tarefas | não tem coluna: é o lote comum dos grupos das etapas e dos itens que o usam; divergir é recusa | grupos das etapas e itens que o usam |
+| Serviço (regra `dono_servico`) | não tem coluna: é real; o dono, se houver, precisa ter o lote do item | só item real |
+
+`definir_grupos_sensiveis_item` é recriada por cópia com a mesma conferência. Referência de outro lote é `23514`, detalhe `lote`.
+
+### 15.3 C3: a definição do formulário (substitui a seção 7.2)
+
+Duas portas: `privado.problema_da_definicao(jsonb)` e `problemaDaDefinicao` em `lib/dominio/catalogo/definicao.ts` (puro, sem Zod, porque o editor é Client Component e `formulario.ts` importa o Zod), com as fixtures `tests/fixtures/definicao-casos.json`. `validar_respostas` e `comparacao_verdadeira` não são recriadas: as divergências (c), (d) e (e) do G0032-03 ficam fechadas recusando na definição. Devolvem o primeiro `{variavel, codigo}`, na ordem da lista.
+
+1. Lista de 0 a 50 objetos, só com as chaves `nome_tecnico`, `rotulo`, `ajuda`, `tipo`, `obrigatoria`, `obrigatoria_quando`, `condicao_visibilidade`, `opcoes`, `validacao`, `sensivel` (senão `chave`; o que não é objeto, `formato`).
+2. `nome_tecnico` `^[a-z][a-z0-9_]{0,59}$` (`nome`), único (`nome_repetido`), e diferente de `beneficiario` e `solicitante` (`nome_reservado`). `rotulo` texto de 1 a 160 (`rotulo`); `ajuda`, se houver, texto de até 500 (`ajuda`).
+3. `tipo` obrigatório, um dos onze do RF-CA11 (`tipo`; `anexo` recusado).
+4. `obrigatoria` e `sensivel`, se houver, booleanos; `sensivel` verdadeiro é recusado (`booleano`, `sensivel`).
+5. `opcoes`: só em escolha, lista de 1 a 100 objetos `{valor, rotulo, ativa}` (`ativa` booleano, se houver), `valor` 1 a 100 único, `rotulo` 1 a 160, ao menos uma ativa. Nos outros tipos, ausente ou nula (`opcoes`).
+6. `validacao` (objeto, só as chaves do tipo; `validacao`): texto e texto longo, `max_caracteres` inteiro de 1 a 4000; número, `minimo` e `maximo` de -1e15 a 1e15, `inteiro` booleano; data, `min_dias` e `max_dias` inteiros de -36500 a 36500; escolha múltipla, `min_escolhas` e `max_escolhas` inteiros de 0 a 100; o mínimo não passa do máximo. Os demais tipos não aceitam chave. No SQL, inteiro é o texto sem ponto nem expoente (mais estrito que o JavaScript só para chamada direta à Data API).
+7. Condição (`obrigatoria_quando` e `condicao_visibilidade`): ausente ou nula, ou lista de 1 a 10 objetos `{variavel, operador, valor}` (`condicao`; lista vazia recusada), `variavel` **anterior** na lista (`referencia`), `operador` da lista (`operador`), `valor` ausente em `preenchida` e `nao_preenchida` e presente e do tipo da variável citada nos demais (`valor`): texto, texto longo, e-mail, data, data e hora, escolha única e usuário pedem texto; número e grupo pedem número; sim ou não pede booleano; escolha múltipla pede lista de textos em `igual` e `diferente` e texto em `contem`. `contem` só em variável de texto ou escolha múltipla; `maior` e `menor` só em número, data e data e hora (senão `operador`).
+8. A definição publicada omite chave nula (nunca grava `null` JSON) e o corpo inteiro tem até 256 KB.
+9. A condição de etapa do modelo passa por `privado.problema_da_condicao(jsonb)` e `problemaDaCondicao` (mesma forma: lista de 1 a 10, chaves, operador, `valor` presente ou ausente conforme o operador, e do tipo texto, número, booleano ou lista de textos), sem a regra da variável anterior, porque o modelo é compartilhado.
+
+Toda definição aceita roda em `privado.validar_respostas` sem exceção (ensaio ADC01).
+
+### 15.4 C4 a C7 e C9
+
+- **C4:** salvar um item publicado revalida o RF-CA09 (categoria ativa, grupo padrão ativo e de atendimento, versão publicada, restrito se sensível). Grupo padrão, restrito e de etapa: ativo e de `atendimento`; grupo aprovador: ativo, `atendimento` ou `aprovacao`. Desativar categoria não retira itens publicados (eles somem da navegação; salvar um deles exige categoria ativa); modelo inativo só impede ligação nova. Público do item e do portal vem com `modo` (`todos` ou `grupos`; `grupos` vazio é `22023`); passar de `grupos` para `todos` exige `confirma_todos: true`; remover todos os níveis de um item publicado exige `confirma_sem_aprovacao: true`.
+- **C5:** toda RPC de escrita trava o pai com `for no key update` antes de ler ou gravar, compara `timestamptz` com `is distinct from` (nulo em registro existente é `40001`) e atualiza o `atualizado_em` do pai mesmo quando só os filhos mudam. Id de filho (etapa) que não é do pai é `22023`. `23505` distingue slug de portal padrão pelo nome da restrição.
+- **C6:** nenhuma linha própria para o perfil isolado (a guarda única já o recusa: `papeis_atuais` tira `administrador` dele); a ADC11 continua provando a recusa.
+- **C7:** ações nomeadas na trilha, com antes e depois só de ids e marcas: `item_tornado_publico`, `portal_tornado_publico`, `acesso_sensivel_alterado` (marca, grupo restrito e lista) e `aprovacao_do_item_alterada`. Desmarcar sensível apaga a lista de `grupos_acesso_sensivel` do item. Nível e regra sem mudança não são apagados.
+- **C9:** slug `novo` reservado no banco e na porta, e slug antigo de outro portal é recusado (G0032-11); a publicação do formulário avisa de `usuario` ou `grupo` obrigatória sempre, de carrinhos com versão antiga, de item anônimo e de condição do modelo sem variável, e a corrida com a submissão fica como resíduo (falha fechada, G0032-12); G0032-13 é da entrega B; `revoke` de `public`, `anon` e `service_role` nas RPCs e de todos, `authenticated` incluído, nas funções de `privado` (G0032-14), com `p_id_correlacao` em toda RPC de escrita.
+- **C8** é da entrega B.
+
+A Prova 423 tem duas linhas, cada uma com a sua verificação: a recusa na gravação (ADC04) e o filtro na leitura (ADC02, PEND-610).
