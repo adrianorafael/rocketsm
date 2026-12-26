@@ -681,6 +681,7 @@ export async function subirSupabaseFalso(porta) {
     },
     // Spec 0023: o que o e2e do console lê e força.
     atendimento: {
+      pedidosEmNome: () => estado.atd.pedidosEmNome,
       /** A leitura falhando (`ler_fila_do_atendimento`, `fila:<fila>`, `resumo_do_atendimento`, `minhas_aprovacoes`...). */
       falharLeitura: (nome, falhar = true) => (falhar ? estado.atd.falharLeituras.add(nome) : estado.atd.falharLeituras.delete(nome)),
       /** A próxima chamada da gravação falha com o SQLSTATE dado (`XX000`: erro do banco). */
