@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+### Segurança
+
+- Spec 0030, fase A (banco): pela Data API, a sessão deixa de gravar direto o nome de exibição, o telefone, a foto, o fuso, a página, o painel e o portal iniciais do próprio perfil (continuam tema e densidade), e conta inativa ou sessão cortada não grava nada. Valores antigos de nome de exibição fora da regra e de fuso desconhecido são apagados pela migração.
+- O despacho passa a respeitar a preferência de e-mail da pessoa, menos em "aprovação pedida" e na abertura e conclusão do próprio pedido.
+- Migrações `20270105100000` a `20270105100200`: aditivas, fora o `revoke` das colunas (o código anterior não as grava pela sessão). Provas 350 a 358; nada foi conferido num projeto real.
+
 ## [0.32.1] - 2026-12-23
 
 ### Corrigido
