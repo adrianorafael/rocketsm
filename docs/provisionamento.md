@@ -258,8 +258,9 @@ env -i PATH="$PATH" HOME="$HOME" node --env-file=$HOME/feedsm-provisionamento/<s
 
 1. Dados de referência: já vêm nas migrações (`--referencia` só avisa). Feriados locais, SLA e catálogo ficam com o administrador (provisionamento-por-empresa.md, seção 8).
 2. No dia do go-live, a conferência do passo 7 de novo, com o `conferir.env` da instalação, `env -i`, o `--projeto` do inventário e o `--ca-postgres`, quando a CA do projeto não é pública (seção 19; um `conferir.env` recriado se o do passo 9 já foi apagado): a saída precisa ser 0, com o item da leitura sem RLS "[ok]" (ou, com o papel do app sujeito à RLS, as duas rodadas do passo 7, `--papel app` com o `conferir.env` e `--papel dono` com o `conferir-dono.env`, as duas com saída 0 e o papel conectado de cada uma anotado e conferido pelo inventário; seção 18, R0204-04), e cada item "a verificar" conferido à mão como diz o passo 7 (GL-31, PEND-240, PEND-290). O item não está no checklist do banco: o código 0.19.1 lê os itens por esquema estrito, e o administrador da empresa não roda o script (spec 0020, seção 16).
-3. O administrador percorre o checklist de go-live (`/administracao/checklist-de-go-live`, spec 0013) e o operador marca a seção 15 de provisionamento-por-empresa.md, inclusive GL-09, GL-14, GL-29, GL-30 e GL-31.
-4. Registrar no inventário a data do go-live, a versão e quem fez cada passo.
+3. Ligar a verificação em duas etapas dos administradores em `/administracao/autenticacao` (spec 0033): quem liga precisa de um fator confirmado há 24 horas, por isso os administradores cadastram o segundo fator um dia antes do go-live.
+4. O administrador percorre o checklist de go-live (`/administracao/checklist-de-go-live`, spec 0013) e o operador marca a seção 15 de provisionamento-por-empresa.md, inclusive GL-09, GL-14, GL-29, GL-30 e GL-31.
+5. Registrar no inventário a data do go-live, a versão e quem fez cada passo.
 
 ## 11. Pendências deste runbook
 

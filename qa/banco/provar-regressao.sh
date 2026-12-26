@@ -2089,9 +2089,9 @@ provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" p
 provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
 provar_sem 52 "sem a guarda de MFA nas leituras de acesso" "TAD02a TAD02b TAD02c" prova52
-provar_sem 53 "sem a conferência do fator estabelecido" "TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
+provar_sem 53 "sem a conferência do fator estabelecido" "APS06b TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
 provar_sem 54 "sem a sessão viva" "TAD12a TAD12b TAD12c TAD12d TAD12e TAD12f TAD12g TAD12i TAD12j" prova54
-provar_sem 55 "com o relógio dos fatores de 30 dias" "TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
+provar_sem 55 "com o relógio dos fatores de 30 dias" "APS06b TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
 provar_sem 56 "sem o gatilho dos fatores" "TAD14a TAD14b TAD14c TAD14f TAD18a TAD18c" prova56
 provar_sem 57 "sem o amr do JWT" "TAD10a TAD10c" prova57
 provar_sem 58 "sem o gatilho da senha" "TAD16a TAD16c TAD16d TAD16e TAD18b" prova58
@@ -2113,7 +2113,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b CSG13f1 CSG13f2 CSG13f3 CSN25b CSN27d POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d ADG02c ADG02d ADG02g AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b CSG13f1 CSG13f2 CSG13f3 CSN25b CSN27d POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -3164,3 +3164,82 @@ provar_sem 462 "com a sessão lendo a trilha direto" "ADG04a ADG04b ADG04c" prov
 provar_sem 490 "sem o aal2 na gravação da identificação" "ADG02d" prova490
 provar_sem 491 "com quem confirmou a base legal legível" "ADG05a ADG05b" prova491
 provar_sem 492 "sem a recusa de caractere de controle" "ADG01c ADG01f" prova492
+# Spec 0033, emenda 1: correção do relógio de SLA. Linhas de forma fixa de
+# 20270112100200 e 100500.
+RELOGIO_PAUSA="20270112100200_retoma_relogio_pausado.sql"
+prova446() {
+  sem_linha "$1/$RELOGIO_PAUSA" '        elsif not v_pausa_novo and r.pausado_desde is not null then' \
+    '        elsif not v_pausa_novo and r.pausado_desde is not null and old.estado = any (r.estados_pausa) and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = old.motivo_espera), true) then'
+}
+prova449() {
+  sem_linha "$1/$RELOGIO_PAUSA" '        if v_pausa_novo and r.pausado_desde is null then' \
+    '        if v_pausa_novo and r.pausado_desde is null and not (old.estado = any (r.estados_pausa) and coalesce((select m.pausa_sla from public.motivos_espera m where m.codigo = old.motivo_espera), true)) then'
+}
+prova450() {
+  sem_linha "$1/$RELOGIO_PAUSA" "          or (new.tipo = 'problema' and old.estado = 'novo' and new.estado <> 'novo')) then" \
+    '          or false) then'
+}
+prova451() {
+  sem_linha "$1/20270112100500_nao_avalia_relogio_marcado.sql" '       and not rl.precisa_recalculo' '       and true'
+}
+provar_sem 446 "com a retomada pelo motivo antigo" "APS05a" prova446
+provar_sem 449 "com a pausa pelo motivo antigo" "APS05b" prova449
+provar_sem 450 "sem cumprir a resposta do problema ao sair de novo" "APS08a" prova450
+provar_sem 451 "com o marco de relógio marcado avaliado" "APS09a APS09b" prova451
+# Spec 0033, emenda 2: autenticação da administração (20270112100300).
+AUTENTICACAO_ADM="20270112100300_cria_rpcs_de_autenticacao_da_administracao.sql"
+prova442() {
+  sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.entrar_na_administracao(null);' &&
+    sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.entrar_na_administracao(p_id_correlacao);'
+}
+prova447() { sem_linha "$1/$AUTENTICACAO_ADM" '  perform privado.exigir_reautenticacao();'; }
+prova457() {
+  sem_linha "$1/$AUTENTICACAO_ADM" "     or not (p_papeis <@ array['solicitante', 'agente', 'coordenador', 'gestor_de_mudancas', 'administrador', 'auditor']::text[])"
+}
+provar_sem 442 "sem a guarda na autenticação da administração" "APS01a APS01b APS01c APS01d" prova442
+provar_sem 447 "sem a reautenticação no MFA" "APS06a APS06b" prova447
+provar_sem 457 "sem a lista de papéis no MFA" "APS06c" prova457
+
+# Spec 0033, emenda 3: SLA e calendários da administração (20270112100100).
+SLA_ADM="20270112100100_cria_rpcs_de_sla_da_administracao.sql"
+prova440() { sem_linha "$1/$SLA_ADM" '  perform privado.entrar_na_administracao(null); -- leitura de sla'; }
+prova441() {
+  [ "$(grep -cxF -- '  perform privado.entrar_na_administracao(p_id_correlacao); -- gravacao de sla' "$1/$SLA_ADM")" = 3 ] &&
+    sem_linha "$1/$SLA_ADM" '  perform privado.entrar_na_administracao(p_id_correlacao); -- gravacao de sla'
+}
+prova443() {
+  sem_linha "$1/$SLA_ADM" '  elsif v_mudou and exists (select 1 from public.relogios_sla r where r.definicao_sla_id = p_id) then -- versiona' '  elsif false then'
+}
+prova444() { sem_linha "$1/$SLA_ADM" "    raise exception 'calendário sem expediente' using errcode = '23514'; -- sem faixa" '    null;'; }
+prova445() {
+  sem_linha "$1/$SLA_ADM" '    v_tempo := v.fuso is distinct from v_fuso or v.vinte_quatro_sete is distinct from v_247; -- marca por fuso' '    null;'
+}
+prova448() { sem_linha "$1/$SLA_ADM" "    raise exception 'já existem definições' using errcode = '23505'; -- segunda carga" '    null;'; }
+prova452() {
+  sem_linha "$1/$SLA_ADM" '     where r.concluido_em is null -- remarca todos' '     where r.concluido_em is null and not r.precisa_recalculo'
+}
+prova453() { sem_linha "$1/$SLA_ADM" '      perform privado.somar_minutos_uteis(v_id, now(), v_meta); -- capacidade do calendario' '      null;'; }
+prova454() {
+  sem_linha "$1/$SLA_ADM" '    perform privado.somar_minutos_uteis(v_calendario, now(), v_minutos); -- capacidade da definicao' '    null;'
+}
+prova455() {
+  sem_linha "$1/$SLA_ADM" "      raise exception 'definição substituída' using errcode = '40001'; -- versao substituida" '      null;' &&
+    sem_linha "$1/$SLA_ADM" "    raise exception 'chave repetida' using errcode = '23505'; -- chave repetida" '    null;'
+}
+prova456() { sem_linha "$1/$SLA_ADM" '  perform pg_advisory_xact_lock(21033, 1); -- trava do sla: carga'; }
+prova458() {
+  sem_linha "$1/$SLA_ADM" '    select d.duracao_minutos into new.meta_minutos from public.definicoes_sla d where d.id = new.definicao_sla_id for key share;' \
+    '    select d.duracao_minutos into new.meta_minutos from public.definicoes_sla d where d.id = new.definicao_sla_id;'
+}
+provar_sem 440 "sem a guarda da leitura de SLA" "APS01e APS01i" prova440
+provar_sem 441 "sem a guarda nas três gravações de SLA" "APS01f APS01g APS01h" prova441
+provar_sem 443 "sem o versionamento da definição" "APS03a APS03b APS03c APS13a" prova443
+provar_sem 444 "sem a recusa de calendário sem faixa" "APS04a" prova444
+provar_sem 445 "sem a marca de recálculo por fuso" "APS04f APS10" prova445
+provar_sem 448 "sem a recusa da segunda carga" "APS02c" prova448
+provar_sem 452 "remarca só o que não está marcado" "APS10" prova452
+provar_sem 453 "sem a prova de capacidade no calendário" "APS11" prova453
+provar_sem 454 "sem a prova de capacidade na definição" "APS12" prova454
+provar_sem 455 "sem a recusa de chave repetida e de versão substituída" "APS13a APS13b" prova455
+provar_sem 456 "sem a trava das gravações de SLA" "APS14" prova456
+provar_sem 458 "meta lida sem a trava da definição" "APS16" prova458

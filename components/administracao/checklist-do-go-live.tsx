@@ -72,8 +72,7 @@ export function ChecklistDoGoLive({ checklist, identificacao, podeGravar, confir
       : d === 'autenticacao'
         ? [rota('administracao.autenticacao'), 'Ir para Autenticação']
         : [comParametro(rota('administracao.privacidade'), 'aba', 'retencao'), 'Ir para Privacidade e retenção'];
-    // Sem pré-busca: até a spec 0033 chegar, a rota de Autenticação responde 404 e a pré-busca não termina.
-    return <Link key={d} className="link-acesso" href={href} prefetch={d === 'autenticacao' ? false : undefined}>{rotulo}</Link>;
+    return <Link key={d} className="link-acesso" href={href}>{rotulo}</Link>;
   };
 
   return (

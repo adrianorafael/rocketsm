@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Administração: tela **Autenticação** (`/administracao/autenticacao`) para exigir a verificação em duas etapas por papel, com confirmação do efeito imediato e reconfirmação do código; o modo de entrada aparece em leitura (spec 0033). Migração `20270112100300`, aditiva.
+
+### Corrigido
+
+- SLA: mudar "Pausa o SLA" de um motivo durante uma espera não deixa mais o relógio preso, em nenhum dos sentidos (spec 0033).
+- SLA: a resposta de problema passa a ser cumprida quando o problema sai de `novo`; antes, todo problema violava (RN-303).
+- SLA: o tique não avalia mais o prazo de relógio que ainda espera recálculo pelo calendário novo, o que gravava violação indevida e permanente.
+
 ## [0.37.0] - 2026-12-26
 
 ### Adicionado

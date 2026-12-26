@@ -324,6 +324,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       salvarIdentificacao: (v: IdentificacaoConferida, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.salvarIdentificacao(cliente, v, atualizadoEm, idCorrelacao),
       lerParametros: () => configuracao.lerParametros(cliente),
+      lerAutenticacao: () => configuracao.lerAutenticacao(cliente),
+      definirMfaObrigatorio: (papeis: readonly string[], atualizadoEm: string, idCorrelacao: string) =>
+        configuracao.definirMfaObrigatorio(cliente, papeis, atualizadoEm, idCorrelacao),
       salvarParametro: (chave: string, valor: unknown, atualizadoEm: string, idCorrelacao: string) =>
         configuracao.salvarParametro(cliente, chave, valor, atualizadoEm, idCorrelacao),
       salvarFusoPadrao: (fuso: string, atualizadoEm: string, idCorrelacao: string) =>

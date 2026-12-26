@@ -22,6 +22,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 import { MENSAGENS_DA_CONFIGURACAO as M } from '@/lib/dominio/configuracao/mensagens';
 import { CRITICIDADES, ITENS_AUTOMATICOS, ITENS_MANUAIS, USOS_DE_MOTIVO } from '@/lib/dominio/configuracao/tipos';
 import { IMPACTOS, PRIORIDADES, URGENCIAS } from '@/lib/dominio/registros/prioridade';
+import { TRADUCOES_DA_REAUTENTICACAO } from './administracao';
 import { chamarRpc, type ClienteRpc, formato, type Traducoes, traducoesPadrao } from './rpc';
 
 export type ClienteConfiguracao = ClienteRpc;
@@ -96,6 +97,25 @@ const FusoGravado = z.object({ fuso: z.string(), atualizado_em: Data });
 export function salvarFusoPadrao(cliente: ClienteConfiguracao, fuso: string, atualizadoEm: string, idCorrelacao: string) {
   return chamar(cliente, 'salvar_fuso_padrao', { p_fuso: fuso, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao },
     FusoGravado, { '22023': t('entrada_invalida', M.fuso) });
+}
+
+// ---------------------------------------------------------------------
+// Autenticação (spec 0033, emenda 2)
+// ---------------------------------------------------------------------
+const Autenticacao = z.strictObject({ mfa_obrigatorio_papeis: z.array(z.string()), login_senha_ativo: z.boolean(), atualizado_em: Data });
+export type AutenticacaoLida = z.infer<typeof Autenticacao>;
+
+/** A exigência da segunda etapa por papel (`public.ler_autenticacao_da_administracao`). */
+export function lerAutenticacao(cliente: ClienteConfiguracao): Promise<Resultado<AutenticacaoLida>> {
+  return chamar(cliente, 'ler_autenticacao_da_administracao', {}, Autenticacao);
+}
+
+const MfaGravado = z.strictObject({ mfa_obrigatorio_papeis: z.array(z.string()), atualizado_em: Data });
+
+/** Grava os papéis que exigem a segunda etapa (`public.definir_mfa_obrigatorio`), com a reautenticação no banco. */
+export function definirMfaObrigatorio(cliente: ClienteConfiguracao, papeis: readonly string[], atualizadoEm: string, idCorrelacao: string) {
+  return chamar(cliente, 'definir_mfa_obrigatorio', { p_papeis: papeis, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao },
+    MfaGravado, TRADUCOES_DA_REAUTENTICACAO);
 }
 
 // ---------------------------------------------------------------------

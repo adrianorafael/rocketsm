@@ -21,10 +21,11 @@
 import type { z } from 'zod';
 import * as caso from '@/lib/casos-de-uso/administracao/configuracao';
 import type { ContextoConfiguracao } from '@/lib/casos-de-uso/administracao/configuracao';
+import { ErroDeReautenticacao } from '@/lib/casos-de-uso/administracao/reautenticacao';
 import { cifrar } from '@/lib/cifragem';
 import { conferirDestino } from '@/lib/integracoes/http/saida';
 import {
-  EsquemaConfirmarItem, EsquemaIdentificacao, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
+  EsquemaConfirmarItem, EsquemaIdentificacao, EsquemaDefinirMfa, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
   EsquemaSalvarCategoria, EsquemaSalvarCodigoResolucao, EsquemaSalvarFuso, EsquemaSalvarMotivoCancelamento, EsquemaSalvarMotivoEspera,
   EsquemaSalvarParametro, EsquemaSalvarRotuloEstado, EsquemaSalvarServico,
 } from '@/lib/dominio/configuracao/entradas';
@@ -46,12 +47,18 @@ function camposDe(formulario: FormData): Record<string, string | undefined> {
 async function executar<S extends z.ZodType, T>(
   esquema: S, formulario: FormData, executarCaso: (contexto: ContextoConfiguracao, entrada: z.infer<S>) => Promise<Resultado<T>>,
 ): Promise<EstadoDaAcaoDeRegistro<T>> {
+  return executarCom(esquema, camposDe(formulario), executarCaso);
+}
+
+async function executarCom<S extends z.ZodType, T>(
+  esquema: S, campos: unknown, executarCaso: (contexto: ContextoConfiguracao, entrada: z.infer<S>) => Promise<Resultado<T>>,
+): Promise<EstadoDaAcaoDeRegistro<T>> {
   const sessao = await exigirAdministracao(ADMINISTRADOR);
-  const r = esquema.safeParse(camposDe(formulario));
+  const r = esquema.safeParse(campos);
   if (!r.success) return estadoDaValidacao(r.error);
   const contexto: ContextoConfiguracao = {
     dados: sessao.dados, idCorrelacao: sessao.idCorrelacao, agora: () => new Date(), usuarioId: sessao.usuarioId,
-    papeis: sessao.autorizacao.papeis, permiteDemo: env.FEEDSM_PERMITE_DEMO,
+    papeis: sessao.autorizacao.papeis, segundoFatorEm: sessao.segundoFatorEm, permiteDemo: env.FEEDSM_PERMITE_DEMO,
     cifrar: (texto, aad) => cifrar(texto, aad, 'integracoes'),
     conferirDestino: async (host) => {
       const d = await conferirDestino(host);
@@ -59,12 +66,22 @@ async function executar<S extends z.ZodType, T>(
     },
   };
   try {
-    return estadoDoResultado(await executarCaso(contexto, r.data));
+    const resultado = await executarCaso(contexto, r.data);
+    if (!resultado.ok && resultado.erro instanceof ErroDeReautenticacao) {
+      return { ok: false, codigo: resultado.erro.codigo, mensagem: resultado.erro.message, reautenticacao: resultado.erro.motivo };
+    }
+    return estadoDoResultado(resultado);
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.erro('configuracao.acao_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return ESTADO_DE_FALHA;
   }
+}
+
+// Autenticação (spec 0033, emenda 2; TELA-234). Os papéis vêm repetidos no formulário.
+export async function definirMfaObrigatorio(_anterior: unknown, formulario: FormData) {
+  const campos = { papeis: formulario.getAll('papel'), atualizadoEm: formulario.get('atualizadoEm') };
+  return executarCom(EsquemaDefinirMfa, campos, caso.definirMfaObrigatorio);
 }
 
 // Parâmetros e fuso (RF-W01, RF-W02, RF-W11)

@@ -14,7 +14,7 @@
 import type { CanalGravado } from '@/lib/dados/configuracao';
 import { avaliarCategoria, type MotivoDaCategoria } from '@/lib/dominio/configuracao/categorias';
 import {
-  type EntradaConfirmarItem, type EntradaIdentificacao, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
+  type EntradaConfirmarItem, type EntradaIdentificacao, type EntradaDefinirMfa, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
   type EntradaSalvarMotivoCancelamento, type EntradaSalvarMotivoEspera, type EntradaSalvarParametro, type EntradaSalvarRotuloEstado,
   type EntradaSalvarServico, interpretarValor,
 } from '@/lib/dominio/configuracao/entradas';
@@ -26,6 +26,7 @@ import { conferirUrlDoTeams } from '@/lib/dominio/configuracao/teams';
 import { EXEMPLO_DO_NUMERO } from '@/lib/dominio/configuracao/tipos';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import type { ContextoAdministracao } from './pessoas';
+import { comReautenticacao } from './reautenticacao';
 
 /** O texto cifrado pronto para gravar (lib/cifragem.ts). */
 export type SegredoCifrado = { cifrado: Uint8Array; nonce: Uint8Array; versao: number };
@@ -66,6 +67,24 @@ export async function salvarParametro(contexto: ContextoConfiguracao, e: Entrada
 /** Fuso padrão (RF-W02); o banco confere o nome em `pg_timezone_names`. */
 export async function salvarFusoPadrao(contexto: ContextoConfiguracao, e: { fuso: string; atualizadoEm: string }) {
   return contexto.dados.configuracao.salvarFusoPadrao(e.fuso, e.atualizadoEm, contexto.idCorrelacao);
+}
+
+// ---------------------------------------------------------------------
+// Autenticação (spec 0033, emenda 2)
+// ---------------------------------------------------------------------
+
+/** A exigência da segunda etapa e o modo de cadastro (nulo quando a leitura dele falha). */
+export async function lerAutenticacao(contexto: Pick<ContextoConfiguracao, 'dados'>) {
+  const [r, modo] = await Promise.all([
+    contexto.dados.configuracao.lerAutenticacao(), contexto.dados.administracao.lerModoDeCadastro(),
+  ]);
+  return r.ok ? sucesso({ ...r.valor, convitesAtivos: modo.ok ? modo.valor.convites_ativos : null }) : r;
+}
+
+/** Grava os papéis que exigem a segunda etapa (RF-PS17); sempre com a reautenticação (RF-D20). */
+export async function definirMfaObrigatorio(contexto: ContextoConfiguracao, e: EntradaDefinirMfa) {
+  return comReautenticacao(contexto, true,
+    () => contexto.dados.configuracao.definirMfaObrigatorio(e.papeis, e.atualizadoEm, contexto.idCorrelacao));
 }
 
 // ---------------------------------------------------------------------
