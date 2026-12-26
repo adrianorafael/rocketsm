@@ -867,7 +867,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CSN25a CSN27c TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -2108,7 +2108,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CSN25b CSN27d POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2959,3 +2959,41 @@ provar_sem 375 "sem a restritiva do lote nas mudanças causadoras" "C32k" prova3
 provar_sem 376 "sem a restritiva do lote nas mudanças que resolvem" "C32l" prova376
 provar_sem 377 "sem a restritiva do lote na prévia" "C32o" prova377
 provar_sem 378 "com a versão nula passando" "C32q C32r C32s C32t C32u C32v C32w C32x" prova378
+
+# Spec 0030, fase C (o sino): cada prova tira ou troca as linhas marcadas das
+# migrações 20270105300000 e 300100 e espera as verificações CSN que caem.
+SINO="20270105300000_cria_leituras_de_notificacoes.sql"
+SINO_POLITICAS="20270105300100_restringe_leitura_de_notificacoes.sql"
+# Tira (ou troca) toda linha do arquivo que termina na marca.
+sino_marca() {
+  local arquivo="$1" marca="$2" nova="${3:-}" linha achou=0
+  while IFS= read -r linha; do
+    sem_linha "$arquivo" "$linha" "$nova" || return 1
+    achou=1
+  done < <(grep -e "-- $marca\$" "$arquivo" | LC_ALL=C sort -u)
+  [ "$achou" = 1 ]
+}
+prova390() { sino_marca "$1/$SINO" 'visivel'; }
+prova391() { sino_marca "$1/$SINO" 'interno'; }
+prova392() { sino_marca "$1/$SINO" 'dono'; }
+prova393() { sino_marca "$1/$SINO" 'demonstracao'; }
+prova394() { sino_marca "$1/$SINO_POLITICAS" 'visivel'; }
+prova395() { sino_marca "$1/$SINO" 'sensivel'; }
+prova396() { sino_marca "$1/$SINO" 'gravar interna'; }
+prova397() { sino_marca "$1/$SINO_POLITICAS" 'sessao'; }
+prova398() { sino_marca "$1/$SINO_POLITICAS" 'interno'; }
+prova399() { sino_marca "$1/$SINO" 'atende 2'; }
+prova480() { sino_marca "$1/$SINO" 'atende 3'; }
+prova481() { sino_marca "$1/$SINO" 'conta' '  if auth.uid() is null then'; }
+provar_sem 390 "sem a visibilidade nas funções do sino" "CSN18a CSN18b CSN18c CSN20a CSN20b" prova390
+provar_sem 391 "sem a leitura interna nas funções do sino" "CSN19a CSN19b" prova391
+provar_sem 392 "sem o dono nas funções do sino" "CSN17a CSN17b CSN17c CSN17d CSN18a CSN18b CSN19a CSN19b CSN20a CSN20b CSN20c CSN22a CSN22b" prova392
+provar_sem 393 "sem a restritiva de demonstração no sino" "CSN20a CSN20b CSN23a" prova393
+provar_sem 394 "sem a visibilidade nas políticas dos avisos" "CSN20a CSN20b CSN21" prova394
+provar_sem 395 "sem a trava do sensível no sino" "CSN18a CSN18b CSN18c CSN23a" prova395
+provar_sem 396 "sem gravar o aviso interno no despacho" "CSN19b" prova396
+provar_sem 397 "sem a sessão ativa nas políticas dos avisos" "CSN25a CSN25b" prova397
+provar_sem 398 "sem a leitura interna nas políticas dos avisos" "CSN26" prova398
+provar_sem 399 "com o destino do registro para quem não atende" "CSN24h2" prova399
+provar_sem 480 "com o destino do incidente para quem não atende" "CSN24d CSN24h1 CSN24h3" prova480
+provar_sem 481 "sem a guarda de conta e segundo fator no sino" "CSN27b CSN27c CSN27d" prova481
