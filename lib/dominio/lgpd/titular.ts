@@ -7,6 +7,7 @@
  * a ação não entrega o arquivo (RN-611, CT-LGPD-003).
  */
 import { z } from 'zod';
+import { TAMANHO_MOTIVO, TAMANHO_RESPOSTA } from './limites';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 
 /** Campos que o titular pede para corrigir (RN-610); o e-mail muda pelo administrador. */
@@ -25,8 +26,7 @@ export const PRAZO_DO_PEDIDO_DIAS = 15;
 export const LIMITE_DE_EXPORTACOES = { quantidade: 3, janelaHoras: 24 } as const;
 export const TAMANHO_CAMPO = { minimo: 1, maximo: 120 } as const;
 export const TAMANHO_JUSTIFICATIVA = 2000;
-export const TAMANHO_RESPOSTA = { minimo: 10, maximo: 2000 } as const;
-export const TAMANHO_MOTIVO = { minimo: 10, maximo: 300 } as const;
+export { TAMANHO_MOTIVO, TAMANHO_RESPOSTA };
 
 export const MENSAGENS_DO_TITULAR = {
   correcaoSemCampos: 'Informe ao menos um dado para corrigir.',

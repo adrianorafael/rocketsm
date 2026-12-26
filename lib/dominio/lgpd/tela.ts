@@ -2,7 +2,7 @@
  * TELA-236, Privacidade e retenção (spec 0034, RF-AD21 a RF-AD24 e condição
  * C4): abas, rótulos e os textos dos diálogos. Domínio puro, sem Zod.
  */
-import { TAMANHO_MOTIVO, TAMANHO_RESPOSTA } from './titular';
+import { TAMANHO_MOTIVO, TAMANHO_RESPOSTA } from './limites';
 
 export const ABAS_DE_PRIVACIDADE = ['pedidos', 'retencao', 'encarregado'] as const;
 export type AbaDePrivacidade = (typeof ABAS_DE_PRIVACIDADE)[number];

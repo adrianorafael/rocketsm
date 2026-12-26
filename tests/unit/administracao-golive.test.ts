@@ -207,6 +207,15 @@ describe('textos das telas', () => {
   });
 });
 
+// A CSP recusa `eval`, e o Zod testa `Function("")` ao carregar: componente cliente não importa valor de módulo com Zod.
+describe('componentes das telas sem Zod', () => {
+  test.each(['lib/dominio/lgpd/tela.ts', 'lib/dominio/lgpd/limites.ts', 'lib/dominio/configuracao/tela-go-live.ts',
+    'lib/dominio/configuracao/identificacao.ts', 'lib/dominio/configuracao/tipos.ts'])('%s', (arquivo) => {
+    const texto = readFileSync(join(__dirname, '..', '..', arquivo), 'utf8');
+    expect(texto).not.toMatch(/from 'zod'|from '\.\/titular'/);
+  });
+});
+
 describe('CT-AD03 as duas páginas', () => {
   const raiz = join(__dirname, '..', '..', 'app', 'administracao');
   test.each(['checklist-de-go-live', 'privacidade-e-retencao'])('%s: guarda antes de tudo e sem loading.tsx', (pasta) => {

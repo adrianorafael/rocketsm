@@ -32,6 +32,7 @@
 //   E2E_SO_PORTAL_0025=1 roda só a terceira leva do portal (spec 0025, tests/e2e/portal-solicitante.e2e.mjs).
 //   E2E_SO_PROBLEMAS=1 roda só os problemas e a configuração de mudanças (spec 0027, tests/e2e/problemas.e2e.mjs).
 //   E2E_SO_APROVACOES=1 roda só a central de aprovações (spec 0028, tests/e2e/aprovacoes.e2e.mjs).
+//   E2E_SO_ADM_GOLIVE=1 roda só o go-live e a privacidade (spec 0034, tests/e2e/adm-golive.e2e.mjs).
 //   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
@@ -50,6 +51,7 @@ import { percorrerAtendimento, sondaDoAtendimento } from './atendimento.e2e.mjs'
 import { percorrerMudancas, sondaDasMudancas } from './mudancas.e2e.mjs';
 import { percorrerBase, sondaDaBase } from './conhecimento.e2e.mjs';
 import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
+import { percorrerAdmGoLive } from './adm-golive.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
 import { percorrerProblemas, sondaDosProblemas } from './problemas.e2e.mjs';
 import { escolherPortas, guardarPortasDoBuild } from './portas.mjs';
@@ -1091,6 +1093,12 @@ async function principal() {
         await percorrerAprovacoes(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares);
       }
     };
+    // Spec 0034, entrega A (CT-AD20, 24 e 26): os fluxos só na primeira variante.
+    const admGoLive = async () => {
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '360-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAdmGoLive(navegador, supabase, variante, auxiliares, i === 0);
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1128,7 +1136,9 @@ async function principal() {
       for (const [i, variante] of variantes.entries()) await percorrerProblemas(navegador, supabase, variante, auxiliares, i === 0);
     };
     try {
-      if (process.env.E2E_SO_ADMINISTRACAO) {
+      if (process.env.E2E_SO_ADM_GOLIVE) {
+        await admGoLive();
+      } else if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
       } else if (process.env.E2E_SO_ATENDIMENTO) {
         await atendimento();
@@ -1166,6 +1176,7 @@ async function principal() {
         await portal0025();
         await aprovacoes();
         await administracao();
+        await admGoLive();
         await atendimento();
         await mudancas();
         await conhecimento();
