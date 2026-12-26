@@ -56,6 +56,8 @@ export const ROTAS = {
   'incidentes.registrar': '/incidentes/registrar-incidente',
   'incidente.assumir': '/incidentes/[numero]/assumir',
   requisicao: '/requisicoes/[numero]',
+  // Spec 0028, entrega C (TELA-118): pedido em nome de outra pessoa.
+  'pedido.registrar': '/requisicoes/registrar-pedido',
   tarefa: '/tarefas/[numero]',
   problema: '/problemas/[numero]',
   'problemas.registrar': '/problemas/registrar-problema',

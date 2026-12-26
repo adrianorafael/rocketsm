@@ -27,7 +27,8 @@ describe('CT-Q07 guarda das páginas do console', () => {
       'filas/minhas-tarefas/page.tsx', 'filas/page.tsx', 'incidentes/[numero]/assumir/page.tsx', 'incidentes/[numero]/page.tsx',
       'incidentes/registrar-incidente/page.tsx', 'mudancas/[numero]/page.tsx',
       'mudancas/calendario/page.tsx', 'mudancas/registrar-mudanca/page.tsx',
-      'problemas/[numero]/page.tsx', 'problemas/registrar-problema/page.tsx', 'registros/[numero]/page.tsx', 'requisicoes/[numero]/page.tsx', 'tarefas/[numero]/page.tsx',
+      'problemas/[numero]/page.tsx', 'problemas/registrar-problema/page.tsx', 'registros/[numero]/page.tsx', 'requisicoes/[numero]/page.tsx', 'requisicoes/registrar-pedido/page.tsx',
+      'tarefas/[numero]/page.tsx',
     ]);
   });
 

@@ -23,6 +23,7 @@ import * as notificacoes from './notificacoes';
 import * as portal from './portal';
 import * as aprovacoes from './aprovacoes';
 import * as atendimento from './atendimento';
+import * as pedidoEmNome from './pedido-em-nome';
 import { limitador } from './limite';
 import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
@@ -390,6 +391,13 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerCanaisComProblema: () => notificacoes.lerCanaisComProblema(cliente),
     },
     // Spec 0023: console do atendimento, leituras `security invoker` e referências pela Data API.
+    pedidoEmNome: {
+      buscarPessoas: (termo: string) => pedidoEmNome.buscarPessoas(cliente, termo),
+      listarPortais: (solicitante: string) => pedidoEmNome.listarPortais(cliente, solicitante),
+      listarItens: (solicitante: string, portalId: number, busca: string | null) => pedidoEmNome.listarItens(cliente, solicitante, portalId, busca),
+      lerFormulario: (itemId: number, solicitante: string, portalId: number) => pedidoEmNome.lerFormularioEmNome(cliente, itemId, solicitante, portalId),
+      submeter: (dados: pedidoEmNome.DadosDoPedidoEmNome, idCorrelacao: string) => pedidoEmNome.submeterEmNome(cliente, dados, idCorrelacao),
+    },
     atendimento: {
       registrar: (dados: atendimento.DadosDoRegistro, idCorrelacao: string) => atendimento.registrarNoAtendimento(cliente, dados, idCorrelacao),
       lerMudancasRecentes: (servicoId: number) => atendimento.lerMudancasRecentes(cliente, servicoId),
