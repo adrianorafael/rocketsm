@@ -12,6 +12,10 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Banco da segurança da conta (spec 0030, fase B): registro próprio dos acessos (navegador e sistema em categorias, rede truncada em /24 ou /48, 30 dias), leitura e exportação só dos próprios, limpeza, apagamento na anonimização e trilha da troca de senha pela própria pessoa (migração 20270105200000).
+
 ## [0.32.1] - 2026-12-23
 
 ### Corrigido

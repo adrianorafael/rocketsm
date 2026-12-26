@@ -867,7 +867,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CDP13g1 CDP13g2 CDP13g3 TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -2108,7 +2108,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP13f1 CDP13f2 CDP13f3 POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2959,3 +2959,45 @@ provar_sem 375 "sem a restritiva do lote nas mudanças causadoras" "C32k" prova3
 provar_sem 376 "sem a restritiva do lote nas mudanças que resolvem" "C32l" prova376
 provar_sem 377 "sem a restritiva do lote na prévia" "C32o" prova377
 provar_sem 378 "com a versão nula passando" "C32q C32r C32s C32t C32u C32v C32w C32x" prova378
+
+# Spec 0030, fase B (conta: acessos e troca de senha própria).
+CONTA_ACESSOS="20270105200000_cria_acessos_e_troca_de_senha_propria.sql"
+prova360() {
+  sem_linha "$1/$CONTA_ACESSOS" 'revoke execute on function privado.registrar_acesso(uuid, uuid, text, text, cidr) from public, anon, authenticated, service_role;' \
+    'grant execute on function privado.registrar_acesso(uuid, uuid, text, text, cidr) to authenticated, anon;'
+}
+prova361() {
+  sed -i '/ -- mascara$/s/check (.*), -- mascara$/check (true), -- mascara/' "$1/$CONTA_ACESSOS"
+  grep -q 'check (true), -- mascara' "$1/$CONTA_ACESSOS"
+}
+prova362() {
+  sem_linha "$1/$CONTA_ACESSOS" '  for each row when (new.anonimizado_em is not null) execute function privado.apagar_acessos_do_anonimizado();' \
+    '  for each row when (false) execute function privado.apagar_acessos_do_anonimizado();'
+}
+prova363() { sem_linha "$1/$CONTA_ACESSOS" '  if v_anterior = v_atual then -- senha igual' '  if false then -- senha igual'; }
+prova364() { sem_linha "$1/$CONTA_ACESSOS" '  if v_pendente then -- troca pendente' '  if false then -- troca pendente'; }
+prova365() {
+  sed -i 's/^\( *and a\.criado_em > now() - interval .30 days.\) -- trinta dias$/               and true -- trinta dias/' "$1/$CONTA_ACESSOS"
+  [ "$(grep -c 'and true -- trinta dias' "$1/$CONTA_ACESSOS")" -eq 2 ]
+}
+prova366() {
+  sed -i 's/^  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta$/  if auth.uid() is null then -- conta/' "$1/$CONTA_ACESSOS"
+  [ "$(grep -c 'if auth.uid() is null then -- conta' "$1/$CONTA_ACESSOS")" -eq 3 ]
+}
+prova367() {
+  sed -i 's/^\( *where a\.usuario_id = v_uid\) -- meus acessos$/             where true -- meus acessos/' "$1/$CONTA_ACESSOS"
+  [ "$(grep -c 'where true -- meus acessos' "$1/$CONTA_ACESSOS")" -eq 2 ]
+}
+prova368() {
+  sem_linha "$1/$CONTA_ACESSOS" '                   and (v_corte is null or v.created_at > v_corte) -- viva depois do corte' \
+    '                   and true -- viva depois do corte'
+}
+provar_sem 360 "com a gravação de acesso executável pela sessão" "CDP13a CDP13d CDP13i PRV12c PRV12d" prova360
+provar_sem 361 "sem a máscara da rede" "CDP14a CDP14b CDP14c" prova361
+provar_sem 362 "sem o gatilho da anonimização nos acessos" "CDP10s1" prova362
+provar_sem 363 "sem a conferência do resumo da senha" "CDP15a CDP15b" prova363
+provar_sem 364 "sem a recusa com troca pendente" "CDP16a CDP16b" prova364
+provar_sem 365 "sem o filtro de 30 dias na leitura" "CDP12a" prova365
+provar_sem 366 "sem a guarda comum das RPCs da conta" "CDP13f1 CDP13f2 CDP13f3 CDP13g1 CDP13g2 CDP13g3 CDP13h1 CDP13h2 CDP13h3" prova366
+provar_sem 367 "sem o filtro da pessoa nos acessos" "CDP11a CDP11c" prova367
+provar_sem 368 "sem o corte de sessões na lista" "CDP12h" prova368
