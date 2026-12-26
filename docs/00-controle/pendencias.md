@@ -434,6 +434,10 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-610 | Item já gravado como visível sem login e com "quem vê" restrito a grupo é lido por anônimo (G0032-01); corrigir na leitura do portal, não só na gravação nova | G1 da spec 0032 | Alta | Go-live |
 | PEND-611 | Aprovador de pessoa fixa desativado continua recebendo APR nos pedidos novos | G1 da spec 0032 | Média | Nada |
 | PEND-612 | Nome do remetente da instalação não é usado no e-mail | G1 da spec 0032 | Baixa | Nada |
+| PEND-613 | A cópia física da trilha guarda o valor anterior à anonimização até a partição vencer, legível pelo dono do banco (ADR 0033 proposta) | G1 da spec 0034 | Média | Nada |
+| PEND-614 | Leitura direta de registro sensível em `public.tarefas` pela Data API não grava `acessos_dado_pessoal` (RN-627) | G1 da spec 0034 | Média | Nada |
+| PEND-615 | Trocar o e-mail do encarregado não avisa os outros administradores | G1 da spec 0034 | Baixa | Nada |
+| PEND-616 | `ler_registro_de_entregas` sem período nem cursor | G1 da spec 0034 | Baixa | Nada |
 | PEND-270 | Aceite da Designer para o botão "Desbloquear o segundo fator" na TELA-203 (quadro 72:19282 tem três botões) | Spec 0021 recortou | Ver P-300 a P-313 | Implementação da spec 0021 |
 | PEND-271 | Designer confere os diálogos e estados sem quadro, a caixa VIP e o modo de reconfirmar da TELA-002; emenda: também os diálogos do R0021-28 e o modo de reconfirmar pelo login (R0021-22); segunda emenda: também a mensagem com a data de liberação (RF-D25); texto revisto pela terceira emenda: vale a redação da spec 0021; fase B: também os textos do desvio 16 da spec 0021 | Spec 0021 recortou | Ver P-300 a P-313 | Revisão humana das telas |
 | PEND-272 | TELA-200 (início da administração) e `/administracao`: falta leitura para indicadores, "Falta configurar" e alterações recentes | Spec 0021 recortou | Ver P-300 a P-313 | Próxima leva da administração |

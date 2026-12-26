@@ -221,3 +221,5 @@ As seis telas, o auditor e a exportação são mais que um dia folgado de agente
 | Security (D-2, seção 8) | aprovada com condições |
 
 Aprovação: **pendente**.
+
+**Decisões do coordenador sobre o G1 (2026-12-26).** Faixa de provas: 460 a 479 e mais 490 a 492 (a faixa 480 a 489 é da fase C da spec 0030); onde a revisão diz 480 a 482, leia 490 a 492. C10: a primeira regra de notificação nasce na tela (TELA-224), sem semente por migração; o checklist de go-live mostra "nenhuma regra de notificação" como aviso, não como bloqueio.
