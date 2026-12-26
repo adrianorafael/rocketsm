@@ -84,6 +84,10 @@ export const ROTAS = {
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
   aprovacoes: '/aprovacoes',
   aprovacao: '/aprovacoes/[numero]',
+  // Spec 0030: a conta da pessoa (os endereços antigos redirecionam em next.config.ts).
+  perfil: '/meu-perfil',
+  'perfil.preferencias': '/meu-perfil/preferencias',
+  'perfil.meus-dados': '/meu-perfil/meus-dados',
   // Spec 0025: busca, relato e base de conhecimento no portal.
   'portal.buscar': '/portais/[portal]/buscar',
   'portal.relatar-problema': '/portais/[portal]/relatar-problema',

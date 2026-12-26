@@ -871,7 +871,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CDP03b CDP05a TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -2113,7 +2113,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -3003,3 +3003,64 @@ provar_sem 382 "com quem abriu em nome reabrindo o item" "ARA14e" prova382
 provar_sem 383 "sem o papel na submissão em nome" "ARA22e" prova383
 provar_sem 384 "com quem abre como beneficiário" "ARA13c" prova384
 provar_sem 385 "sem o teto de submissões do pedido em nome" "ARA22p" prova385
+
+# Spec 0030, fase A (conta da pessoa, qa/banco/conta-da-pessoa.sql), com as
+# provas da Emenda do G1, E8 (a 361 e a 362 de lá são a 357 e a 358 daqui: a
+# faixa 360 a 369 ficou com a fase B).
+CONTA_PERFIL="20270105100000_cria_perfil_e_preferencias_da_pessoa.sql"
+CONTA_PREFS="20270105100100_cria_preferencias_de_notificacao.sql"
+CONTA_DESPACHO="20270105100200_aplica_preferencias_no_despacho.sql"
+prova350() {
+  sem_linha "$1/$CONTA_PERFIL" 'revoke update (telefone, nome_exibicao, foto_caminho, fuso, pagina_inicial, painel_inicial, portal_inicial_id)' \
+    'grant update (telefone, nome_exibicao, foto_caminho, fuso, pagina_inicial, painel_inicial, portal_inicial_id)' &&
+    sem_linha "$1/$CONTA_PERFIL" '  on public.perfis from authenticated;' '  on public.perfis to authenticated;'
+}
+prova351() {
+  sem_linha "$1/$CONTA_PERFIL" "      ) then 'nome_exibicao'" '      ) then null' &&
+    sem_linha "$1/$CONTA_PERFIL" "      ) then 'telefone'" '      ) then null'
+}
+prova352() {
+  sem_linha "$1/$CONTA_PERFIL" '    case when v_nome is distinct from v.nome_exibicao then v_nome end,' '    v_nome,' &&
+    sem_linha "$1/$CONTA_PERFIL" '    case when v_fone is distinct from v.telefone then v_fone end);' '    v_fone);' &&
+    sem_linha "$1/$CONTA_PREFS" '  elsif v_fuso is distinct from v.fuso and v_fuso is not null and not exists (' '  elsif v_fuso is not null and not exists ('
+}
+prova353() {
+  sem_linha "$1/$CONTA_PERFIL" '  using (id = (select auth.uid()) and (select privado.usuario_ativo()))' '  using (id = (select auth.uid()))' &&
+    sem_linha "$1/$CONTA_PERFIL" '  with check (id = (select auth.uid()) and (select privado.usuario_ativo()));' '  with check (id = (select auth.uid()));'
+}
+prova354() {
+  sem_linha "$1/$CONTA_DESPACHO" "      if exists (select 1 from privado.preferencias_notificacao n where n.usuario_id = d.uid and n.evento = e.tipo_evento and n.canal = 'email')" \
+    '      if false'
+}
+prova355() {
+  sem_linha "$1/$CONTA_DESPACHO" '         and not (d.uid is not distinct from t.solicitante_id and privado.aviso_do_proprio_pedido(t.tipo, e.tipo_evento, e.dados)) then -- preferencia' \
+    '         then -- preferencia'
+}
+prova356() {
+  local guarda="  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta" arquivo n=0
+  for arquivo in "$1/$CONTA_PERFIL" "$1/$CONTA_PREFS"; do
+    n=$((n + $(grep -cxF -- "$guarda" "$arquivo")))
+    sed -i 's/^  if auth\.uid() is null or not privado\.usuario_ativo() or not privado\.mfa_satisfeito() then -- conta$/  if false then/' "$arquivo"
+    ! grep -qxF -- "$guarda" "$arquivo" || return 1
+  done
+  [ "$n" -eq 6 ]
+}
+prova357() {
+  sem_linha "$1/$CONTA_PREFS" "                                                    'aprovacao_decidida', 'sla_alerta', 'sla_violado'))," \
+    "                                                    'aprovacao_decidida', 'sla_alerta', 'sla_violado', 'aprovacao_solicitada')),"
+}
+prova358() {
+  cat >"$1/29991231235959_sabotagem_sem_gatilho_das_preferencias.sql" <<'SQL'
+drop trigger trg_perfis_apagar_preferencias on public.perfis;
+SQL
+  [ -f "$1/29991231235959_sabotagem_sem_gatilho_das_preferencias.sql" ]
+}
+provar_sem 350 "sem o revoke das colunas do perfil" "CDP03a CDP03c" prova350
+provar_sem 351 "sem a regra do nome e do telefone" "CDP02c CDP02e" prova351
+provar_sem 352 "conferindo o campo que não mudou" "CDP04a CDP04b CDP04c" prova352
+provar_sem 353 "sem a conta ativa na política do próprio perfil" "CDP03b" prova353
+provar_sem 354 "sem a preferência no despacho" "CDP07b CDP07c" prova354
+provar_sem 355 "sem a exceção do solicitante" "CDP09a CDP09b" prova355
+provar_sem 356 "sem a guarda comum da conta" "CDP01a CDP01b CDP01c CDP01d CDP01e CDP01f CDP05a CDP05b" prova356
+provar_sem 357 "com aprovacao_solicitada no check das preferências" "CDP08b" prova357
+provar_sem 358 "sem o gatilho da anonimização" "CDP10b" prova358

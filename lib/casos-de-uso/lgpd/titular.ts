@@ -23,11 +23,18 @@ export type ArquivoDeExportacao = { nome: string; conteudo: string; exportacao: 
  * @returns O arquivo `meus-dados-AAAA-MM-DD.json` (dia no fuso da pessoa), ou `limite_de_taxa`.
  */
 export async function exportarMeusDados(contexto: ContextoLgpd): Promise<Resultado<ArquivoDeExportacao>> {
+  // Lidas antes: a exportação conta no limite de 3 em 24 horas, e uma falha
+  // depois dela gastaria a tentativa sem arquivo (spec 0030, RF-CP18).
+  const preferencias_de_notificacao = { email_desligado: await contexto.dados.conta.emailDesligado() };
   const r = await contexto.dados.lgpd.exportarMeusDados(contexto.idCorrelacao);
   if (!r.ok) return r;
   return {
     ok: true,
-    valor: { nome: nomeDoArquivo(contexto.agora(), r.valor.preferencias.fuso), conteudo: JSON.stringify(r.valor, null, 2), exportacao: r.valor },
+    valor: {
+      nome: nomeDoArquivo(contexto.agora(), r.valor.preferencias.fuso),
+      conteudo: JSON.stringify({ ...r.valor, preferencias_de_notificacao }, null, 2),
+      exportacao: r.valor,
+    },
   };
 }
 
