@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.35.0] - 2026-12-26
+
 ### Adicionado
 
 - Cada login por senha ou pelo link do e-mail registra o acesso (navegador, sistema e rede aproximada), sem impedir a entrada se o registro falhar; a etapa `retencao` do tique apaga os registros com mais de 30 dias (spec 0030, RF-CP26).
