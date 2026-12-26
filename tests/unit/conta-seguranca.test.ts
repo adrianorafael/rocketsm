@@ -312,3 +312,18 @@ describe('ações e dados', () => {
     expect(criarClienteDescartavel().auth).toBeDefined();
   });
 });
+
+describe('textos da tela (TELA-026)', () => {
+  test('data no fuso da pessoa, com reserva; descrição do acesso; rótulo do aplicativo', async () => {
+    const d = await import('@/lib/dominio/conta/seguranca');
+    const iso = '2026-12-07T12:05:00Z';
+    expect(d.dataEHora(iso, 'UTC')).toBe('07/12/2026, 12:05');
+    expect(d.dataEHora(iso, null)).toBe('07/12/2026, 09:05');
+    expect(d.dataEHora(iso, 'Nao/Existe')).toBe('07/12/2026, 09:05');
+    expect(d.descricaoDoAcesso({ navegador: null, sistema: null })).toBe('Acesso sem detalhe');
+    expect(d.descricaoDoAcesso({ navegador: 'Firefox', sistema: null })).toBe('Firefox no Outro');
+    expect(d.descricaoDoAcesso({ navegador: null, sistema: 'Linux' })).toBe('Outro no Linux');
+    expect([0, 1, 2].map((p) => d.rotuloDoAplicativo(p, 3))).toEqual(['Mais antigo', 'Aplicativo 2', 'Mais novo']);
+    expect(d.SITUACOES_DO_ACESSO.atual).toBe('Esta sessão');
+  });
+});

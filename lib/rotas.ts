@@ -82,6 +82,8 @@ export const ROTAS = {
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
   aprovacoes: '/aprovacoes',
   aprovacao: '/aprovacoes/[numero]',
+  // Spec 0030, fase B: a segurança da conta (TELA-026).
+  'perfil.seguranca': '/meu-perfil/seguranca',
   // Spec 0025: busca, relato e base de conhecimento no portal.
   'portal.buscar': '/portais/[portal]/buscar',
   'portal.relatar-problema': '/portais/[portal]/relatar-problema',

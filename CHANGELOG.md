@@ -16,6 +16,7 @@ tag do Git.
 
 - Cada login por senha ou pelo link do e-mail registra o acesso (navegador, sistema e rede aproximada), sem impedir a entrada se o registro falhar; a etapa `retencao` do tique apaga os registros com mais de 30 dias (spec 0030, RF-CP26).
 - Banco da segurança da conta (spec 0030, fase B): registro próprio dos acessos (navegador e sistema em categorias, rede truncada em /24 ou /48, 30 dias), leitura e exportação só dos próprios, limpeza, apagamento na anonimização e trilha da troca de senha pela própria pessoa (migração 20270105200000).
+- Tela "Segurança da conta" em `/meu-perfil/seguranca`: trocar a senha, ativar, trocar e remover o aplicativo autenticador, sair dos outros dispositivos e ver os acessos dos últimos 30 dias (spec 0030, fase B).
 - Casos de uso e ações da segurança da conta (TELA-026): troca de senha com a senha atual conferida no servidor, troca e remoção do aplicativo autenticador, e os acessos dos últimos 30 dias na chave `acessos` da exportação dos próprios dados.
 
 ### Alterado
