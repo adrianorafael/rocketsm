@@ -439,7 +439,7 @@ Verificação da entrega B: ver o CHANGELOG e o relatório da entrega.
 - `submeter_pedido_em_nome` recebe `p_portal_id` e `p_item_id`, sem quantidade (um item, quantidade 1) e devolve `{requisicao, itens, repetido}`, sem os aprovadores.
 - A conferência de RPC da lista de itens deixa o item sensível de fora para quem não o vê, também quando só o solicitante vê.
 - Os casos do ensaio chamam-se ARA22 (papel, busca e teto; o ARA11 da spec, porque ARA11 é o repasse da entrega B), ARA12, ARA13 e ARA14.
-- Provas além de 220, 221, 222 e 229: 380 (criação da aprovação), 381 (repasse), 382 ("não fui atendido"), 383 (papel no envio), 384 (quem abre como beneficiário) e 385 (teto). A 228 continua a da entrega B e passou a remover também a cópia nova do repasse, como a 25. A 8 sabota também a cópia nova de `criar_aprovacoes_nivel`.
+- A spec não descreve as sabotagens 228 e 229 da entrega C: a 229 implementada tira o lote de demonstração (a "prova própria" da E7). Provas além de 220, 221, 222 e 229: 380 (criação da aprovação), 381 (repasse), 382 ("não fui atendido"), 383 (papel no envio), 384 (quem abre como beneficiário) e 385 (teto). A 228 continua a da entrega B e passou a remover também a cópia nova do repasse, como a 25. A 8 sabota também a cópia nova de `criar_aprovacoes_nivel`.
 
 ## Emenda da entrega B (antes do código)
 

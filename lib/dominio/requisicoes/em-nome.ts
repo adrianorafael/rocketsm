@@ -24,6 +24,7 @@ export const MOTIVOS_EM_NOME = {
   beneficiario_sem_acesso: 'A pessoa beneficiária não vê este item.',
 } as const;
 
+/** O texto do motivo que o banco devolve; desconhecido tem texto genérico. */
 export function textoDoMotivo(motivo: string): string {
   return Object.hasOwn(MOTIVOS_EM_NOME, motivo) ? MOTIVOS_EM_NOME[motivo as keyof typeof MOTIVOS_EM_NOME] : 'O item não está disponível.';
 }

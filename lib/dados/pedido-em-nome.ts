@@ -39,22 +39,26 @@ function detalheDe<S extends z.ZodType>(esquema: S, erro: unknown): z.infer<S> |
   }
 }
 
+/** `buscar_pessoas_para_pedido`: até 10 pessoas pelo trecho do nome. Lança `FalhaDeDependencia`. */
 export async function buscarPessoas(cliente: ClienteRpc, termo: string): Promise<Resultado<PessoaDoPedido[]>> {
   const r = await chamarRpc(cliente, 'buscar_pessoas_para_pedido', { p_termo: termo }, PADRAO);
   return r.ok ? sucesso(formato(Pessoas, r.valor)) : r;
 }
 
+/** `listar_portais_para_solicitante`: o nome e os portais que o solicitante alcança. Lança `FalhaDeDependencia`. */
 export async function listarPortais(cliente: ClienteRpc, solicitante: string): Promise<Resultado<PortaisDoSolicitante>> {
   const r = await chamarRpc(cliente, 'listar_portais_para_solicitante', { p_solicitante: solicitante }, PADRAO);
   return r.ok ? sucesso(formato(Portais, r.valor)) : r;
 }
 
+/** `listar_itens_para_solicitante`: os itens do portal para o solicitante, com o motivo dos indisponíveis. */
 export async function listarItens(cliente: ClienteRpc, solicitante: string, portalId: number, busca: string | null): Promise<Resultado<ItemParaSolicitante[]>> {
   const r = await chamarRpc(cliente, 'listar_itens_para_solicitante', { p_solicitante: solicitante, p_portal_id: portalId, p_busca: busca }, PADRAO);
   if (!r.ok) return r;
   return sucesso(formato(Itens, r.valor).map((i) => ({ id: i.id, nome: i.nome, descricaoCurta: i.descricao_curta, motivo: i.motivo })));
 }
 
+/** `formulario_do_item_para`: null quando o solicitante não pode pedir o item. Lança `FalhaDeDependencia`. */
 export async function lerFormularioEmNome(cliente: ClienteRpc, itemId: number, solicitante: string, portalId: number): Promise<Resultado<FormularioEmNome | null>> {
   const r = await chamarRpc(cliente, 'formulario_do_item_para', { p_item_id: itemId, p_solicitante: solicitante, p_portal_id: portalId }, PADRAO);
   if (!r.ok) return r;
@@ -69,6 +73,7 @@ export type DadosDoPedidoEmNome = {
   respostas: Record<string, unknown>; chave: string; comentario: string | null;
 };
 
+/** `submeter_pedido_em_nome`: grava o pedido; o motivo do 23514 vira texto. Lança `FalhaDeDependencia`. */
 export async function submeterEmNome(cliente: ClienteRpc, d: DadosDoPedidoEmNome, idCorrelacao: string): Promise<Resultado<PedidoAberto>> {
   // O detalhe do 23514 traz o motivo; o `chamarRpc` não o devolve, por isso o erro é guardado aqui.
   let erro: unknown = null;

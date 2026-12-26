@@ -615,11 +615,11 @@ async function percorrerPedidoEmNome(page, a, atd, v) {
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('link', { name: 'Notebook padrão' }).waitFor();
     await page.getByLabel('Buscar item').fill('vpn');
-    await page.getByRole('button', { name: 'Buscar' }).click();
+    await page.locator('main').getByRole('button', { name: 'Buscar', exact: true }).click();
     conferir(await visivel(page.getByText('A pessoa não pode solicitar este item.')), `${v}: o item não permitido mostra o motivo`);
     conferir(await page.getByRole('link', { name: 'Acesso à VPN' }).count() === 0, `${v}: e não segue`);
     await page.getByLabel('Buscar item').fill('');
-    await page.getByRole('button', { name: 'Buscar' }).click();
+    await page.locator('main').getByRole('button', { name: 'Buscar', exact: true }).click();
     await page.getByRole('link', { name: 'Notebook padrão' }).click();
     await page.getByRole('button', { name: 'Abrir o pedido' }).click();
     conferir(await visivel(page.getByText('Confira os campos destacados.')), `${v}: campo obrigatório recusado`);
@@ -629,6 +629,14 @@ async function percorrerPedidoEmNome(page, a, atd, v) {
     conferir(await visivel(page.getByText('Pedido REQ0000950, item RITM0001350.')), `${v}: confirmação com os números`);
     conferir(await visivel(page.getByText('O solicitante foi avisado.')), `${v}: o aviso ao solicitante`);
     conferir(atd.pedidosEmNome().length === 1, `${v}: um envio só`);
+  });
+
+  await fluxo(a, `${v}: pedido em nome, 403 de quem não é agente`, async () => {
+    const carla = await page.context().browser().newContext();
+    await carla.addCookies([{ ...a.supabase.cookiePara('e2e00000-0000-4000-8000-000000000001', 'aal1', 'password', agoraS()), url: APP }]);
+    const resposta = await carla.request.get(`${APP}/requisicoes/registrar-pedido`, { maxRedirects: 0 });
+    conferir(resposta.status() === 403, `${v}: o solicitante recebe 403 (${resposta.status()})`);
+    await carla.close();
   });
 }
 

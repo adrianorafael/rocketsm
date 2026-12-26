@@ -17,6 +17,7 @@ export function buscarPessoasDoPedido(contexto: ContextoDoAtendimento, termo: st
   return contexto.dados.pedidoEmNome.buscarPessoas(t);
 }
 
+/** Confere o formulário vigente e grava; a recusa volta no `Resultado`. Lança `FalhaDeDependencia` se o banco falha. */
 export async function abrirPedidoEmNome(contexto: ContextoDoAtendimento, e: EntradaPedidoEmNome): Promise<Resultado<PedidoAberto>> {
   const f = await contexto.dados.pedidoEmNome.lerFormulario(e.itemId, e.solicitanteId, e.portalId);
   if (!f.ok) return f;
