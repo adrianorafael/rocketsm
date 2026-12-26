@@ -12,6 +12,8 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.37.0] - 2026-12-26
+
 ### Adicionado
 
 - Spec 0034, entrega A: TELA-201 (`/administracao/checklist-de-go-live`), com os 13 itens na ordem fixa, "N de 13 concluídos", os itens manuais com observação e quem confirmou, o diálogo "Identificação" (empresa e encarregado) e "Declarar em produção" preso enquanto houver pendência; TELA-236 (`/administracao/privacidade-e-retencao`), com as abas Pedidos (atender, negar e anonimizar com o e-mail digitado e o código para conta privilegiada), Retenção (prazos com confirmação da redução e base legal com a sugestão) e Encarregado.
