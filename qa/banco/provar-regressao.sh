@@ -2084,9 +2084,9 @@ provar_sem 49 "sem a trava da instalação no provisionamento" "PRV11a PRV11b" p
 provar_sem 50 "sem a reautenticação nas ações privilegiadas" "TAD08a TAD08b TAD08c TAD09a TAD09b TAD09c TAD09d TAD09e TAD09f TAD09g TAD09h TAD09l TAD09m TAD15" prova50
 provar_sem 51 "sem a guarda do papel nas leituras de acesso" "TAD01a TAD01b TAD01c" prova51
 provar_sem 52 "sem a guarda de MFA nas leituras de acesso" "TAD02a TAD02b TAD02c" prova52
-provar_sem 53 "sem a conferência do fator estabelecido" "TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
+provar_sem 53 "sem a conferência do fator estabelecido" "APS06b TAD11a TAD11b TAD11c TAD11d TAD11f TAD11g TAD13a TAD13b TAD13c TAD15" prova53
 provar_sem 54 "sem a sessão viva" "TAD12a TAD12b TAD12c TAD12d TAD12e TAD12f TAD12g TAD12i TAD12j" prova54
-provar_sem 55 "com o relógio dos fatores de 30 dias" "TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
+provar_sem 55 "com o relógio dos fatores de 30 dias" "APS06b TAD11b TAD11f TAD13a TAD13b TAD13c" prova55
 provar_sem 56 "sem o gatilho dos fatores" "TAD14a TAD14b TAD14c TAD14f TAD18a TAD18c" prova56
 provar_sem 57 "sem o amr do JWT" "TAD10a TAD10c" prova57
 provar_sem 58 "sem o gatilho da senha" "TAD16a TAD16c TAD16d TAD16e TAD18b" prova58
