@@ -12,8 +12,11 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.38.0] - 2026-12-26
+
 ### Adicionado
 
+- Administração: telas de **SLA** (`/administracao/sla`), da definição de SLA e do calendário de expediente (`/administracao/calendarios/[calendario]`): estado vazio com "Carregar padrão FeedSM" (as 28 definições da RN-303, os calendários padrão e os feriados nacionais), meta em minutos, horas ou dias com o exemplo de vencimento, versão nova quando a definição já tem relógios, faixas de expediente, feriados à mão ou por CSV e a confirmação do recálculo dos vencimentos (spec 0033). Migrações `20270112100000` e `20270112100100`, aditivas.
 - Administração: tela **Autenticação** (`/administracao/autenticacao`) para exigir a verificação em duas etapas por papel, com confirmação do efeito imediato e reconfirmação do código; o modo de entrada aparece em leitura (spec 0033). Migração `20270112100300`, aditiva.
 
 ### Corrigido

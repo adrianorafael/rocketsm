@@ -226,3 +226,22 @@ As condições C1 a C12 de `docs/09-seguranca/revisao-spec-0033.md` valem sobre 
 - **Sem trancar a administração:** não há regra própria. A reautenticação (RF-D20) só passa com sessão `aal2` e um fator TOTP verificado e estabelecido há 24 horas, então quem liga continua entrando; os demais sem fator são levados ao cadastro, que funciona em `aal1` (desbloqueio: RB-15).
 - A função nova entra na tabela do RF-D20 da spec 0021. O perfil isolado de demonstração já é recusado pela guarda (`papeis_atuais` tira `administrador` dele), por isso não há recusa nem prova próprias (G0033-10).
 - Ensaio: APS01 (partes de autenticação) e APS06. Provas 442 (guardas), 447 (reautenticação) e 457 (lista de papéis).
+
+### Emenda 3: SLA e calendários (C2, C4 a C8, C11; G0033-02, 03, 06 a 09, 13 e 15)
+
+- **RPCs** em `20270112100100`: `ler_sla_da_administracao` (sem as definições substituídas, com `relogios_em_curso` e `tem_relogios` por definição e `relogios_em_curso` e `definicoes_ativas` por calendário), `carregar_sla_padrao`, `salvar_definicao_sla` e `salvar_calendario`, todas `security definer` com `privado.entrar_na_administracao`. A coluna `definicoes_sla.substituida_por` e o `calendarios.atualizado_em` vêm em `20270112100000`.
+- **Versão (RF-PS08, C4):** definição com relógio que muda meta, calendário, prioridade, pausas, avisos ou reatribuição ganha uma linha nova; a antiga fica inativa com `substituida_por`. Gravar sobre a substituída é `40001`; chave ativa repetida (tipo, métrica, prioridade) é `23505`. A meta do relógio é lida com `for key share` (C5).
+- **Capacidade (C2):** as duas gravações chamam `privado.somar_minutos_uteis` com a maior meta ativa do calendário (ou a da definição) e recusam com `23514`; calendário sem faixa e sem 24x7, inativo na definição ou desativado com definição ativa também. Tetos: 14 faixas (duas por dia) e 500 feriados.
+- **Recálculo (C1, metade da parte 3):** mudar faixas, feriados, fuso ou 24x7 marca `precisa_recalculo` em todo relógio aberto do calendário, também nos já marcados; a resposta traz `relogios_marcados`. Faixas e feriados são gravados por diferença (C6).
+- **Trava (C5):** as três gravações tomam `pg_advisory_xact_lock(21033, 1)` e recusam fora de READ COMMITTED; `40P01` e `55P03` voltam à tela como "tente de novo".
+- **Padrão (C7):** só com a lista vazia (`23505` na segunda carga), as 28 definições da RN-303 (`tests/fixtures/sla-padrao.json`), o "Expediente padrão", o "24x7" e os feriados nacionais fixos do ano corrente e do seguinte.
+- **Telas (C11):** guarda antes de `params` e `searchParams`, sem `loading.tsx`, CSV de feriados lido no navegador sem Zod (`lib/dominio/configuracao/sla.ts`) e conferido de novo no servidor, diálogos fora do formulário.
+- Ensaio: APS01e a APS01i, APS02 a APS04, APS10 a APS14 e APS16. Provas 440, 441, 443 a 445, 448 e 452 a 456 e 458, por linha trocada.
+
+### Desvios da implementação da parte 3
+
+1. A meta é digitada como número e unidade (minutos, horas ou dias) e gravada em minutos; a lista mostra "8 h úteis" ou "15 min corridos" pelo calendário da definição.
+2. A TELA-218 tem o filtro por tipo e situação por `searchParams` (GET), sem busca por texto.
+3. A TELA-220 não mostra feriados de outros calendários nem o ano por abas: a lista é a do calendário, em ordem de data.
+4. A medição de tempo da gravação por diferença (C6) não foi feita: fica a verificar num projeto.
+5. O e2e roda contra o falso `tests/e2e/adm-sla-falso.mjs`, que repete só a forma das respostas; as regras do banco estão no ensaio.
