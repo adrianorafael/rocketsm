@@ -10,7 +10,7 @@
 -- (com passa_trava_sensivel), da restritiva tarefas_demo_isolado e de
 -- pode_ler_interno: mudar qualquer uma exige mudar esta função (e o
 -- pré-filtro de buscar_global). A paridade é a CDP23
--- (qa/banco/sino.sql). As Provas 390 a 399 e 480 a 482
+-- (qa/banco/sino.sql). As Provas 390 a 399, 480 e 481
 -- (provar-regressao.sh) trocam linhas inteiras deste arquivo.
 --
 -- R10: a coluna é aditiva; a cópia de gravar_despacho (de 20261206120000)

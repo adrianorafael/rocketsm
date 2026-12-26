@@ -658,3 +658,9 @@ As listas "falham" são o esperado pelo texto; a implementação as fecha pelo c
 - A sprint reservou as Provas 350 a 359 à fase A e 360 a 369 à fase B. Na fase A, o `check` sem `aprovacao_solicitada` ficou na Prova 357 (na E8, 361) e o gatilho da anonimização na Prova 358 (na E8, 362); a 359 ficou livre.
 - `salvar_minhas_preferencias` está na migração `20270105100100`, junto da tabela que grava, e não na `20270105100000`.
 - A exportação sai sem a chave `acessos`, e a TELA-041 não os cita (G0030-20): entram com a fase B.
+
+## Desvios da implementação da fase C
+
+- As migrações 20270105100400 e seguintes da spec viraram 20270105300000 e 20270105300100, para não colidir com as fases A e B.
+- As verificações do ensaio do sino usam o prefixo `CSN` (`qa/banco/sino.sql`), porque `CDP` é da fase A e `CSG` da fase B.
+- A PEND-603 fica fechada só na leitura: o sino e a Data API escondem o aviso de registro que a restritiva de demonstração esconde, mas o despacho ainda escolhe o destinatário do e-mail sem ela.

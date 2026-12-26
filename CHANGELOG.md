@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.36.0] - 2026-12-26
+
+### Adicionado
+
+- Spec 0030, fase C: o sino de notificações (TELA-114) no portal, no console e nas telas da conta, com a contagem, a lista dos 200 avisos mais recentes, abrir o aviso (leva ao registro pelo nome da rota) e "Marcar todas como lidas". Leituras por `/api/conta/notificacoes` e `/api/conta/notificacoes/contagem`.
+
+### Segurança
+
+- O sino só mostra o aviso de registro que a pessoa vê pela própria RLS de `tarefas` (com a restritiva de demonstração) e, no aviso interno, só a quem lê o interno; sessão cortada deixa de ler os avisos pela Data API (políticas novas de `notificacoes_app`). Os avisos antigos nascem marcados como internos (falha fechada).
+- Migrações `20270105300000` e `20270105300100`: aditivas; a cópia de `privado.gravar_despacho` mantém assinatura e retorno, e o código anterior não lê a tabela.
+- PEND-603 continua aberta para o e-mail: o despacho ainda escolhe o destinatário sem a restritiva de demonstração; o sino filtra na leitura.
+
 ## [0.35.0] - 2026-12-26
 
 ### Adicionado

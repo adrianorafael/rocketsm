@@ -14,6 +14,9 @@ import { FalhaDeDependencia } from '@/lib/dominio/erros';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/dados/limite', () => ({ limitador: () => ({}) }));
+// Os módulos da fase B leem o ambiente ao carregar; o sino não os usa.
+vi.mock('@/lib/supabase/descartavel', () => ({ criarClienteDescartavel: () => ({}) }));
+vi.mock('@/lib/dados/acessos', () => ({ repositorioAcessos: () => ({}) }));
 const registrado = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/observabilidade', () => ({
   CABECALHO_CORRELACAO: 'x-id-correlacao',
