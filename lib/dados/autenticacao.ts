@@ -49,11 +49,11 @@ type FatorBruto = { id: string; factor_type: string; status: string; created_at:
  */
 export type ClienteAuth = {
   auth: {
-    getClaims(): Promise<{ data: { claims: { sub: string; aal?: unknown; amr?: unknown; session_id?: unknown } } | null; error: unknown }>;
+    getClaims(): Promise<{ data: { claims: { sub: string; aal?: unknown; amr?: unknown; session_id?: unknown; email?: unknown } } | null; error: unknown }>;
     signInWithPassword(credenciais: { email: string; password: string }): Promise<RespostaAuth>;
     signOut(opcoes: { scope: 'global' | 'local' | 'others' }): Promise<{ error: unknown }>;
     resetPasswordForEmail(email: string, opcoes: { redirectTo: string }): Promise<{ error: unknown }>;
-    updateUser(atributos: { password: string }): Promise<RespostaAuth>;
+    updateUser(atributos: { password: string; current_password?: string }): Promise<RespostaAuth>;
     refreshSession(): Promise<{ error: unknown }>;
     // `data` como unknown: `redirectType` vem no retorno em tempo de execução, mas não no tipo público (ver trocarCodigoPorSessao).
     exchangeCodeForSession(codigo: string): Promise<{ data: unknown; error: unknown }>;
@@ -91,6 +91,8 @@ export type Identidade = {
   segundoFatorEm: number | null;
   /** `session_id` do claim validado (spec 0030, RF-CP26: o acesso é registrado por sessão); null sem o claim. */
   sessaoId: string | null;
+  /** `email` do claim validado (spec 0030: a conferência da senha atual usa o da sessão, nunca o do formulário). */
+  email: string | null;
 };
 
 /**
@@ -152,6 +154,7 @@ export async function lerIdentidade(cliente: ClienteAuth): Promise<Identidade | 
       conviteEm: horarioDoMetodo(data.claims.amr, 'invite'),
       segundoFatorEm: horarioDoMetodo(data.claims.amr, 'totp'),
       sessaoId: typeof data.claims.session_id === 'string' && UUID.test(data.claims.session_id) ? data.claims.session_id : null,
+      email: typeof data.claims.email === 'string' && data.claims.email !== '' ? data.claims.email : null,
     };
   } catch {
     // Token ilegível, JWKS fora do ar: sem sessão, nunca com uma sessão suposta.
@@ -290,9 +293,26 @@ export function verificarLinkDoEmail(cliente: ClienteAuth, tokenHash: string, ti
   return chamar(() => cliente.auth.verifyOtp({ token_hash: tokenHash, type: tipo }));
 }
 
-/** Grava a senha nova da sessão atual (RN-547, RN-508, RN-509). */
-export function gravarSenha(cliente: ClienteAuth, senha: string): Promise<ResultadoAuth> {
-  return chamar(() => cliente.auth.updateUser({ password: senha }));
+/**
+ * Grava a senha nova da sessão atual (RN-547, RN-508, RN-509). Com a senha
+ * atual (spec 0030), ela vai também como `current_password`, que o Auth só
+ * exige se o projeto ligar a opção (lib/types.d.ts, `UserAttributes`; a
+ * verificar no projeto).
+ */
+export function gravarSenha(cliente: ClienteAuth, senha: string, senhaAtual?: string): Promise<ResultadoAuth> {
+  return chamar(() => cliente.auth.updateUser(senhaAtual === undefined ? { password: senha } : { password: senha, current_password: senhaAtual }));
+}
+
+/**
+ * Confere a senha atual num cliente descartável, sem cookies (spec 0030,
+ * RF-CP20): o login certo encerra em seguida a sessão que criou. O cliente
+ * da pessoa não muda. O efeito disso nos limites do Auth e em
+ * `last_sign_in_at` fica a verificar num projeto.
+ */
+export async function conferirSenhaAtual(cliente: ClienteAuth, email: string, senha: string): Promise<ResultadoAuth> {
+  const r = await chamar(() => cliente.auth.signInWithPassword({ email, password: senha }));
+  if (r.ok) await chamar(() => cliente.auth.signOut({ scope: 'local' }));
+  return r;
 }
 
 /** Renova o token depois da troca de senha (RN-547). */

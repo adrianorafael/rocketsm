@@ -226,6 +226,8 @@ export const LIMITES = {
    * de 960 tentativas por dia.
    */
   segundoFatorDia: { prefixo: 'segundo_fator_dia', maximo: 50, janelaSegundos: 24 * 60 * 60 },
+  /** Spec 0030, RF-CP20: 5 conferências da senha atual em 15 minutos por pessoa; o acerto zera. */
+  senhaAtual: { prefixo: 'senha_atual', maximo: 5, janelaSegundos: 15 * 60 },
   /** RN-509: 3 pedidos por hora por e-mail. */
   recuperar: { prefixo: 'recuperar', maximo: 3, janelaSegundos: 60 * 60 },
   /** CTRL-009: 20 pedidos por hora por IP. */
@@ -348,6 +350,11 @@ export const EsquemaRecuperar = z.object({ email: Email });
 
 export const EsquemaSenhaNova = z
   .object({ senha: SenhaNova, confirmacao: z.string({ error: MENSAGENS.senhasDiferentes }) })
+  .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
+
+/** Troca de senha na conta (spec 0030, RF-CP20): a atual e a nova, com a política de hoje. */
+export const EsquemaTrocarSenhaDaConta = z
+  .object({ senhaAtual: z.string({ error: MENSAGENS.senhaObrigatoria }).min(1, MENSAGENS.senhaObrigatoria), senha: SenhaNova, confirmacao: z.string({ error: MENSAGENS.senhasDiferentes }) })
   .refine((v) => v.senha === v.confirmacao, { message: MENSAGENS.senhasDiferentes, path: ['confirmacao'] });
 
 /**

@@ -6,6 +6,8 @@
 import 'server-only';
 import { lerSaude, type ClienteComRpc } from './saude';
 import * as autenticacao from './autenticacao';
+import * as contaSeguranca from './conta-seguranca';
+import { criarClienteDescartavel } from '@/lib/supabase/descartavel';
 import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
@@ -65,7 +67,9 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       entrarComSenha: (email: string, senha: string) => autenticacao.entrarComSenha(cliente, email, senha),
       encerrarSessoes: (escopo: 'local' | 'others') => autenticacao.encerrarSessoes(cliente, escopo),
       pedirLinkDeRedefinicao: (email: string, destino: string) => autenticacao.pedirLinkDeRedefinicao(cliente, email, destino),
-      gravarSenha: (senha: string) => autenticacao.gravarSenha(cliente, senha),
+      gravarSenha: (senha: string, senhaAtual?: string) => autenticacao.gravarSenha(cliente, senha, senhaAtual),
+      // Spec 0030: a senha atual é conferida num cliente sem cookies, que não toca a sessão da pessoa.
+      conferirSenhaAtual: (email: string, senha: string) => autenticacao.conferirSenhaAtual(criarClienteDescartavel(), email, senha),
       renovarSessao: () => autenticacao.renovarSessao(cliente),
       trocarCodigoPorSessao: (codigo: string) => autenticacao.trocarCodigoPorSessao(cliente, codigo),
       verificarLinkDoEmail: (tokenHash: string, tipo: 'recovery' | 'invite') => autenticacao.verificarLinkDoEmail(cliente, tokenHash, tipo),
@@ -425,6 +429,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       cancelarPedido: (c: atendimento.CancelamentoDoPedido, idCorrelacao: string) => atendimento.cancelarPedido(cliente, c, idCorrelacao),
       lerMembrosDoGrupo: (grupoId: number) => atendimento.lerMembrosDoGrupo(cliente, grupoId),
       lerGrupo: (grupoId: number) => atendimento.lerGrupo(cliente, grupoId),
+    },
+    // Spec 0030, fase B: os acessos da própria pessoa e a troca de senha.
+    contaSeguranca: {
+      listarMeusAcessos: () => contaSeguranca.listarMeusAcessos(cliente),
+      exportarMeusAcessos: () => contaSeguranca.exportarMeusAcessos(cliente),
+      registrarTrocaDeSenhaPropria: (idCorrelacao: string) => contaSeguranca.registrarTrocaDeSenhaPropria(cliente, idCorrelacao),
     },
     // Spec 0030: o registro do acesso usa a conexão do servidor (a sessão não executa a função).
     acessos: {

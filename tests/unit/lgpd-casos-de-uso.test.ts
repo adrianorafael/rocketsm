@@ -64,7 +64,7 @@ type Rpcs = Record<string, { data: unknown; error: unknown }>;
 function contexto(rpcs: Rpcs = {}, papeis: string[] = ['solicitante']): ContextoLgpd {
   cliente = criarClienteFalso({
     linha: { ...LINHA_PADRAO, papeis },
-    rpcPor: (nome) => (nome === 'minha_autorizacao' ? undefined : (rpcs[nome] ?? { data: null, error: null })),
+    rpcPor: (nome) => (nome === 'minha_autorizacao' ? undefined : (rpcs[nome] ?? { data: nome === 'exportar_meus_acessos' ? [] : null, error: null })),
   });
   return { dados: m.dados.criarAcessoDados(cliente), idCorrelacao: CORRELACAO, agora: () => AGORA, usuarioId: EU };
 }
