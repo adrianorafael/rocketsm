@@ -1,16 +1,16 @@
 /**
  * CabecalhoPortal (protótipo base.mjs, cabecalhoPortal): marca, navegação,
- * carrinho com a contagem de linhas e o avatar. Abaixo de 768 px, a
+ * carrinho com a contagem de linhas e o menu de conta (spec 0030, RF-CP03). Abaixo de 768 px, a
  * navegação vai para a gaveta de um `<details>` (sem script próprio).
  *
  * Desde a spec 0025 (RF-O01): o campo "Buscar no portal" (GET para a
  * TELA-012), que vai para a gaveta abaixo de 768 px, e "Conhecimento" na
- * navegação. Feed e o menu do perfil continuam fora. Os logotipos são `<img>` e não `next/image`, porque este grava
+ * navegação. O Feed continua fora. Os logotipos são `<img>` e não `next/image`, porque este grava
  * `style="color:transparent"` e a CSP de estilo recusa atributo de estilo.
  */
 import Link from 'next/link';
-import { iniciais } from '@/lib/dominio/portal/apresentacao';
 import { rota } from '@/lib/rotas';
+import { MenuDaConta } from '@/components/conta/menu-da-conta';
 import { Icone } from '@/components/ui/icone';
 import { NavegacaoPortal } from './navegacao-portal';
 
@@ -65,10 +65,7 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
           <Icone nome="shopping-cart" />
           {linhasNoCarrinho > 0 ? <span className="contagem" aria-hidden="true">{linhasNoCarrinho}</span> : null}
         </Link>
-        <span className="avatar avatar--m" title={nomePessoa}>
-          <span aria-hidden="true">{iniciais(nomePessoa)}</span>
-          <span className="visualmente-oculto">{`Conectado como ${nomePessoa}`}</span>
-        </span>
+        <MenuDaConta nomePessoa={nomePessoa} />
       </div>
     </header>
   );

@@ -44,8 +44,11 @@ function Itens({ itens }: { itens: readonly ItemDaMoldura[] }) {
 function Pe({ nomePessoa }: { nomePessoa: string }) {
   return (
     <div className="pe">
-      <span className="avatar avatar--m" aria-hidden="true">{iniciais(nomePessoa)}</span>
-      <span className="rotulo-nav t-rotulo-p">{nomePessoa}</span>
+      <Link className="pe-conta" href={rota('perfil')}>
+        <span className="avatar avatar--m" aria-hidden="true">{iniciais(nomePessoa)}</span>
+        <span className="rotulo-nav t-rotulo-p">{nomePessoa}</span>
+        <span className="visualmente-oculto">Meu perfil</span>
+      </Link>
       <form action={sair}>
         <button type="submit" className="botao-icone">
           <Icone nome="log-out" />

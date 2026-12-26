@@ -17,6 +17,7 @@
  * linha de base §4), mantida sem `allowedOrigins`.
  */
 import { forbidden, redirect } from 'next/navigation';
+import { sincronizarAparencia } from '@/app/_aparencia';
 import { confirmarAcesso as casoConfirmar } from '@/lib/casos-de-uso/autenticacao/confirmar-acesso';
 import { definirSenha } from '@/lib/casos-de-uso/autenticacao/definir-senha';
 import { sair as casoSair, sairDosOutrosDispositivos as casoSairDosOutros } from '@/lib/casos-de-uso/autenticacao/encerrar-sessoes';
@@ -62,8 +63,10 @@ export async function entrar(_anterior: EstadoDoFormulario | null, formulario: F
   const r = EsquemaEntrar.safeParse({ email: campo(formulario, 'email'), senha: campo(formulario, 'senha') });
   // Formato inválido recebe a mesma mensagem da credencial errada (CTRL-026).
   if (!r.success) return { ok: false, mensagem: MENSAGENS.credenciaisInvalidas };
-  const resultado = await casoEntrar(await contextoDaRequisicao(), r.data);
+  const contexto = await contextoDaRequisicao();
+  const resultado = await casoEntrar(contexto, r.data);
   if (!resultado.ok) return resultado;
+  await sincronizarAparencia(contexto.dados);
   // Plano B da reconfirmação (spec 0021, RF-D24): a sessão nova vai direto à
   // TELA-002 em modo reconfirmar, com a volta conferida.
   if (campo(formulario, 'reconfirmar') === '1') redirect(paraReconfirmar(destinoDeVolta(campo(formulario, 'voltar'))));
@@ -116,7 +119,9 @@ export async function recuperarAcesso(_anterior: EstadoDoFormulario | null, form
  */
 export async function confirmarAcesso(formulario: FormData): Promise<void> {
   const link = { codigo: campo(formulario, 'code') ?? null, tokenHash: campo(formulario, 'token_hash') ?? null, tipo: campo(formulario, 'type') ?? null };
-  const confirmado = await casoConfirmar(await contextoDaRequisicao(), link, Math.floor(Date.now() / 1000));
+  const contexto = await contextoDaRequisicao();
+  const confirmado = await casoConfirmar(contexto, link, Math.floor(Date.now() / 1000));
+  if (confirmado.ok) await sincronizarAparencia(contexto.dados);
   if (confirmado.ok) redirect(rota(confirmado.destino));
   redirect(confirmado.tipo === 'invite' ? `${rota('aceitar-convite')}?convite=invalido` : `${rota('recuperar-acesso')}?link=invalido`);
 }

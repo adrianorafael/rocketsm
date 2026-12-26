@@ -64,7 +64,8 @@ type Rpcs = Record<string, { data: unknown; error: unknown }>;
 function contexto(rpcs: Rpcs = {}, papeis: string[] = ['solicitante']): ContextoLgpd {
   cliente = criarClienteFalso({
     linha: { ...LINHA_PADRAO, papeis },
-    rpcPor: (nome) => (nome === 'minha_autorizacao' ? undefined : (rpcs[nome] ?? { data: null, error: null })),
+    rpcPor: (nome) => (nome === 'minha_autorizacao' ? undefined : (rpcs[nome]
+      ?? (nome === 'minhas_preferencias_de_notificacao' ? { data: { email_desligado: ['criado'] }, error: null } : { data: null, error: null }))),
   });
   return { dados: m.dados.criarAcessoDados(cliente), idCorrelacao: CORRELACAO, agora: () => AGORA, usuarioId: EU };
 }
@@ -92,6 +93,13 @@ describe('CT-L12 exportação (RF-L12, RF-L13)', () => {
     expect(r.ok && r.valor.nome).toBe('meus-dados-2026-12-07.json');
     expect(r.ok && JSON.parse(r.valor.conteudo).perfil.id).toBe(EU);
     expect(chamadasDe(cliente, 'rpc:exportar_meus_dados')[0]).toEqual([{ p_id_correlacao: CORRELACAO }]);
+    // Spec 0030 (RF-CP18): as preferências de aviso entram no arquivo.
+    expect(r.ok && JSON.parse(r.valor.conteudo).preferencias_de_notificacao).toEqual({ email_desligado: ['criado'] });
+  });
+  test('falha ao ler as preferências não gasta a exportação', async () => {
+    const c = contexto({ minhas_preferencias_de_notificacao: erroDb('XX000') });
+    await expect(m.titular.exportarMeusDados(c)).rejects.toBeInstanceOf(FalhaDeDependencia);
+    expect(chamadasDe(cliente, 'rpc:exportar_meus_dados')).toHaveLength(0);
   });
   test('acima do limite: limite_de_taxa com a mensagem do domínio', async () => {
     expect(recusa(await m.titular.exportarMeusDados(contexto({ exportar_meus_dados: erroDb('54000') })))).toEqual(['limite_de_taxa', M.limiteDeExportacoes]);

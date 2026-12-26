@@ -10,6 +10,7 @@ import * as registros from './registros';
 import * as origens from './origens';
 import * as catalogo from './catalogo';
 import * as lgpd from './lgpd';
+import * as minhaConta from './minha-conta';
 import * as busca from './busca';
 import * as conhecimento from './conhecimento';
 import * as problemas from './problemas';
@@ -35,6 +36,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 
 /** O cliente do usuário visto pelas funções de dados (lib/supabase/servidor.ts satisfaz os dois). */
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
+  & minhaConta.ClienteMinhaConta
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & busca.ClienteBusca
   & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
@@ -128,6 +130,15 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         catalogo.informarNaoAtendido(cliente, tarefaId, versao, motivo, idCorrelacao),
     },
     // Spec 0008: direitos do titular e administração da LGPD, só RPCs, como a pessoa da sessão.
+    conta: {
+      lerPerfil: () => minhaConta.lerPerfil(cliente),
+      lerAparencia: () => minhaConta.lerAparencia(cliente),
+      listarFusos: () => minhaConta.listarFusos(cliente),
+      emailDesligado: () => minhaConta.emailDesligado(cliente),
+      exportacoes: () => minhaConta.exportacoes(cliente),
+      salvarPerfil: (nomeExibicao: string, telefone: string) => minhaConta.salvarPerfil(cliente, nomeExibicao, telefone),
+      salvarPreferencias: (p: minhaConta.PreferenciasParaGravar) => minhaConta.salvarPreferencias(cliente, p),
+    },
     lgpd: {
       exportarMeusDados: (idCorrelacao: string) => lgpd.exportarMeusDados(cliente, idCorrelacao),
       pedirDireito: (p: PedidoValidado, idCorrelacao: string) => lgpd.pedirDireito(cliente, p, idCorrelacao),

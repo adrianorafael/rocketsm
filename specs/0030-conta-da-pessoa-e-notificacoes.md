@@ -583,3 +583,9 @@ As verificações de sessão cortada e conta inativa também falham sob as Prova
 ### E10. A verificar e estimativa
 
 Itens novos na seção 13 (10 a 12). Conferido nos `.d.ts` do auth-js 2.120.0, além do que a seção 13 já dizia: o TSDoc de `updateUser` e `reauthenticate` sobre as 24 horas (`GoTrueClient.d.ts`), o de MFA sobre encerrar sessões e `Factor.created_at` (`lib/types.d.ts`). Estimativa: **5,5 dias** (seção 17); o acréscimo é a função em conjunto com a paridade e as rotas (C1), a troca e a guarda (C2 e C3), a tabela de destinos (C5) e as vinte provas (C8).
+
+## Desvios da implementação da fase A
+
+- A sprint reservou as Provas 350 a 359 à fase A e 360 a 369 à fase B. Na fase A, o `check` sem `aprovacao_solicitada` ficou na Prova 357 (na E8, 361) e o gatilho da anonimização na Prova 358 (na E8, 362); a 359 ficou livre.
+- `salvar_minhas_preferencias` está na migração `20270105100100`, junto da tabela que grava, e não na `20270105100000`.
+- A exportação sai sem a chave `acessos`, e a TELA-041 não os cita (G0030-20): entram com a fase B.

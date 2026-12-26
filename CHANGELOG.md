@@ -12,6 +12,11 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Spec 0030, fase A (telas): menu de conta com "Sair" no portal e nas telas da conta, acesso ao perfil pelo rodapé do console e da administração, Meu perfil (`/meu-perfil`), Preferências (`/meu-perfil/preferencias`: avisos por e-mail, página inicial, tema, densidade e fuso) e Meus dados (`/meu-perfil/meus-dados`, com a exportação e as preferências de aviso no arquivo).
+- O tema e a densidade escolhidos valem também no próximo acesso, e a página inicial "portal" leva ao portal escolhido.
+
 ### Segurança
 
 - Spec 0030, fase A (banco): pela Data API, a sessão deixa de gravar direto o nome de exibição, o telefone, a foto, o fuso, a página, o painel e o portal iniciais do próprio perfil (continuam tema e densidade), e conta inativa ou sessão cortada não grava nada. Valores antigos de nome de exibição fora da regra e de fuso desconhecido são apagados pela migração.
