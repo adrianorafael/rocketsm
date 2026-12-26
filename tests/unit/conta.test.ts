@@ -1,7 +1,7 @@
 // Spec 0030, fase A: regra do nome e do telefone (CT-CP01), cookies da
 // aparência (CT-CP04), grade dos avisos (CT-CP05), a conta nos casos de uso e
 // no acesso a dados.
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -226,5 +226,28 @@ describe('Server Actions da conta', () => {
     expect(logErro.mock.calls.map((c) => c[0])).toEqual(['conta.salvar_perfil_falhou', 'conta.salvar_preferencias_falhou']);
     entrar(conta({ lerPerfil: vi.fn(async () => { throw new TypeError('defeito'); }) }));
     await expect(acoes.salvarPerfil(null, formulario([]))).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('CT-CP11 fonte das telas da conta (spec 0030, RF-CP01)', () => {
+  const arvore = (pasta: string): string[] => readdirSync(pasta, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? arvore(`${pasta}/${e.name}`) : [`${pasta}/${e.name}`]));
+  const arquivos = [...arvore('app/(conta)/meu-perfil'), ...arvore('components/conta')];
+
+  test('sem loading.tsx acima ou dentro, e sem atributo style', () => {
+    for (const f of ['app/loading.tsx', 'app/(conta)/loading.tsx', ...arvore('app/(conta)/meu-perfil').filter((a) => a.endsWith('loading.tsx'))]) {
+      expect(existsSync(f), f).toBe(false);
+    }
+    for (const f of arquivos) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\sstyle=/);
+  });
+
+  test('toda página confere a sessão antes de ler qualquer coisa', () => {
+    const paginas = arvore('app/(conta)/meu-perfil').filter((a) => a.endsWith('page.tsx'));
+    expect(paginas).toHaveLength(3);
+    for (const f of paginas) {
+      const corpo = readFileSync(f, 'utf8').split('export default async function')[1]!;
+      expect(corpo.indexOf('await'), f).toBe(corpo.indexOf('await sessaoDaConta()'));
+      expect(corpo, f).not.toContain('searchParams');
+    }
   });
 });

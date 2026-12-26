@@ -3,6 +3,9 @@
 // sucesso), preferências (tema na hora, aviso desligado), meus dados (arquivo
 // e contador) e o `inspecionar` do portal em cada tela.
 
+import { RENATA } from './administracao-falso.mjs';
+import { RAFAELA } from './atendimento-falso.mjs';
+
 export async function percorrerConta(navegador, supabase, variante, a) {
   const { APP, conferir, visivel, inspecionar, escrever } = a;
   supabase.reiniciar();
@@ -78,6 +81,11 @@ export async function percorrerConta(navegador, supabase, variante, a) {
   conferir(conteudo.preferencias_de_notificacao?.email_desligado?.join() === 'nota_publica', `${v}: as preferências vão no arquivo`);
   conferir(!('acessos' in conteudo), `${v}: sem a chave de acessos`);
   conferir(await visivel(page.getByText('Exportações nas últimas 24 horas: 1 de 3')), `${v}: o contador anda`);
+  estado().exportacoes = 3;
+  await ir('/meu-perfil/meus-dados');
+  conferir(await visivel(page.getByText('Uma nova exportação fica disponível em', { exact: false })), `${v}: no limite, a data da liberação`);
+  conferir(await page.getByRole('button', { name: 'Exportar meus dados' }).getAttribute('aria-disabled') === 'true', `${v}: no limite, o botão desabilitado`);
+  await inspecionar(page, '041-no-limite', variante);
 
   // "Sair" encerra e volta à entrada.
   await ir('/meu-perfil');
@@ -88,4 +96,26 @@ export async function percorrerConta(navegador, supabase, variante, a) {
 
   conferir(erros.length === 0, `${v}: sem erro de página (${erros.join(' | ')})`);
   await contexto.close();
+
+  // CT-CP17: quem atende e quem administra usam a moldura do console, com o perfil no rodapé.
+  for (const [quem, sub, aal, atende] of [['atendimento', RAFAELA, 'aal1', true], ['administração', RENATA, 'aal2', false]]) {
+    const outro = await navegador.newContext({ viewport: { width: variante.largura, height: 900 }, colorScheme: variante.tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+    await outro.addCookies([{ ...supabase.cookiePara(sub, aal, aal === 'aal2' ? 'totp' : 'password'), url: APP }]);
+    await outro.addInitScript(() => {
+      window.__violacoesCsp = [];
+      document.addEventListener('securitypolicyviolation', (e) => window.__violacoesCsp.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+    const tela = await outro.newPage();
+    if (atende) {
+      await tela.goto(`${APP}/meu-perfil/preferencias`, { waitUntil: 'load' });
+      conferir(await visivel(tela.getByRole('heading', { level: 1, name: 'Preferências', exact: true })), `${v}: preferências de quem atende`);
+      conferir(await tela.getByRole('checkbox', { name: 'E-mail: SLA violado' }).count() === 1, `${v}: quem atende vê o SLA`);
+    } else {
+      // Quem só administra não atende: nas telas da conta usa o portal; o rodapé é o da administração.
+      await tela.goto(`${APP}/administracao/usuarios`, { waitUntil: 'load' });
+    }
+    conferir(await tela.locator('a.pe-conta[href="/meu-perfil"]').count() > 0, `${v}: o rodapé leva ao perfil (${quem})`);
+    await inspecionar(tela, atende ? '025-atendimento' : '204-pessoas-pe-conta', variante);
+    await outro.close();
+  }
 }
