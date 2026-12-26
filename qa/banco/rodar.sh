@@ -448,6 +448,15 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/catalogo-administracao.sql" >"$TMP/catalogo-administracao.log" 2>&1 \
       || { echo "erro de SQL em catalogo-administracao.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/catalogo-administracao.log" >&2; exit 1; }
   fi
+  # Spec 0031: estrutura, grupos, categorias e serviços (AES, prefixo
+  # c2e00000): a contagem de uso, a explicação de acesso sem o sensível, o
+  # aviso do grupo que abre sensível e as guardas do lote. Guarda e devolve a
+  # instalação.
+  if [ -f "$MIGRACOES/20270110100000_cria_contagem_de_uso_de_categorias.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/administracao-estrutura.sql" >"$TMP/administracao-estrutura.log" 2>&1 \
+      || { echo "erro de SQL em administracao-estrutura.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/administracao-estrutura.log" >&2; exit 1; }
+  fi
   # Spec 0013: configuração da instalação e do processo. Recebe
   # tests/fixtures/configuracao-casos.json, o mesmo do Vitest (CT-W02). Por
   # último de todos: fixtures próprias (cf000000) e o go-live concluído, que

@@ -41,6 +41,8 @@ export const MENSAGENS_DA_CONFIGURACAO = {
   filhaAtiva: 'Desative as subcategorias antes',
   grupoSensivel: 'Categoria sensível precisa de um grupo de atendimento ativo.',
   nomeRepetido: 'Já existe um cadastro com este nome.',
+  /** Spec 0031, C3: a recusa do lote de demonstração, sem citar o lote. */
+  outroLote: 'A pessoa ou o grupo escolhido pertence a outro conjunto de dados.',
   /** RN-028: o banco recusa um ou outro com o mesmo código. */
   grupoOuDono: 'Escolha um grupo de atendimento ativo como grupo de suporte e uma pessoa ativa como dona do serviço.',
   sistemas: `Informe até ${L.sistemas} sistemas, cada um de 1 a ${L.sistema} caracteres, sem repetir.`,

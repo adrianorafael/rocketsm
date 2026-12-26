@@ -47,6 +47,9 @@ const PADRAO: Traducoes = {
     regraViolada: M.recusadoPeloBanco, entradaInvalida: M.entradaInvalida,
   }),
   ...TRADUCOES_DA_REAUTENTICACAO,
+  // Spec 0031, C3 e C1: o lote de demonstração e a explicação do sensível.
+  '22023:lote': { codigo: 'entrada_invalida', mensagem: M.outroLote },
+  '28S01': { codigo: 'regra_violada', mensagem: M.explicacaoSensivel },
 };
 
 async function chamar<S extends z.ZodType>(

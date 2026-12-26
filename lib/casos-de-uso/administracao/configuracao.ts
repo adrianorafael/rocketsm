@@ -170,6 +170,11 @@ export async function lerCategoriasEServicos(contexto: ContextoConfiguracao) {
   return contexto.dados.configuracao.lerCategoriasEServicos();
 }
 
+/** O uso de cada categoria comum (spec 0031, RF-M15); a falha não derruba a tela (a página a registra e cai em "Em uso"). */
+export async function contarUsoDeCategorias(contexto: ContextoConfiguracao) {
+  return contexto.dados.configuracao.contarUsoDeCategorias();
+}
+
 const MENSAGEM_DA_CATEGORIA: Record<MotivoDaCategoria, string> = {
   ciclo: M.cicloDeCategoria,
   tipo: M.paiDeOutroTipo,

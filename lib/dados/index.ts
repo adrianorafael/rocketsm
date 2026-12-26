@@ -350,6 +350,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       salvarMotivoCancelamento: (m: configuracao.MotivoDeCancelamento, idCorrelacao: string) =>
         configuracao.salvarMotivoCancelamento(cliente, m, idCorrelacao),
       lerCategoriasEServicos: () => configuracao.lerCategoriasEServicos(cliente),
+      contarUsoDeCategorias: () => configuracao.contarUsoDeCategorias(cliente),
       salvarCategoria: (c: configuracao.CategoriaAGravar, idCorrelacao: string) => configuracao.salvarCategoria(cliente, c, idCorrelacao),
       salvarServico: (s: configuracao.ServicoAGravar, idCorrelacao: string) => configuracao.salvarServico(cliente, s, idCorrelacao),
       lerChecklistGoLive: (permiteDemo: boolean) => configuracao.lerChecklistGoLive(cliente, permiteDemo),

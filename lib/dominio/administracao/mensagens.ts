@@ -62,6 +62,10 @@ export const MENSAGENS_DE_ADMINISTRACAO = {
   /** Painel 3.2. */
   finalidadeEmUso: 'A finalidade não muda depois que o grupo recebeu registros ou aprovações.',
   grupoInativo: 'O grupo está desativado e não recebe registros nem membros novos.',
+  /** Spec 0031, C3: a recusa do lote de demonstração, sem citar o lote. */
+  outroLote: 'A pessoa ou o grupo escolhido pertence a outro conjunto de dados.',
+  /** Spec 0031, C1 (`28S01`). */
+  explicacaoSensivel: 'Este registro é sensível e a explicação não está disponível para você.',
   confirmeORestrito: 'Grupo restrito limita quem vê os registros sensíveis. Confirme para continuar.',
   /** RN-520. */
   confirmeADesativacaoDoGrupo: (abertos: number) =>

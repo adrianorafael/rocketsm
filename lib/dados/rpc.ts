@@ -41,8 +41,15 @@ function codigoDe(erro: unknown): string | undefined {
   return typeof c === 'string' ? c : undefined;
 }
 
+function detalheDe(erro: unknown): string | undefined {
+  const d = (erro as { details?: unknown }).details;
+  return typeof d === 'string' && d !== '' ? d : undefined;
+}
+
 /**
  * Chama a RPC e traduz: primeiro as traduções da chamada, depois as padrão.
+ * Uma chave `<sqlstate>:<detail>` (a recusa com `detail` próprio, como o
+ * `22023:lote` da spec 0031) vence a do SQLSTATE sozinho.
  *
  * @throws FalhaDeDependencia quando o banco falha ou devolve SQLSTATE sem tradução.
  */
@@ -57,7 +64,10 @@ export async function chamarRpc(
   }
   if (!r.error) return sucesso(r.data);
   const codigo = codigoDe(r.error);
-  const t = codigo === undefined ? undefined : (traducoes[codigo] ?? padrao[codigo]);
+  const detalhe = detalheDe(r.error);
+  const comDetalhe = codigo !== undefined && detalhe !== undefined ? `${codigo}:${detalhe}` : undefined;
+  const t = codigo === undefined ? undefined
+    : ((comDetalhe === undefined ? undefined : (traducoes[comDetalhe] ?? padrao[comDetalhe])) ?? traducoes[codigo] ?? padrao[codigo]);
   if (!t) throw new FalhaDeDependencia('banco', r.error);
   return falha(new ErroDeDominio(t.codigo, t.mensagem));
 }

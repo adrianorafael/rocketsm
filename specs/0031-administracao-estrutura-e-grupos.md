@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Spec** | `specs/0031-administracao-estrutura-e-grupos.md` |
-| **Status** | Proposta. Aguarda PO, G1 e revisor humano |
+| **Status** | Aprovada com as condições do G1 (emenda na seção 16). Aguarda o revisor humano |
 | **Autor** | Analista de produto e arquiteto (IA) |
 | **Data** | 2026-12-23 |
 | **Versão alvo** | próxima minor livre na integração (base 0.32.1) |
@@ -195,6 +195,45 @@ Um dia de agente (8 a 10 horas), sem folga, com a lista de corte da seção 11. 
 
 | | |
 | --- | --- |
-| **PO** | pendente |
-| **G1 (segurança)** | pendente |
+| **PO** | aprovada (delegado, 2026-12-23: DA-01 a DA-06 pela recomendação) |
+| **G1 (segurança)** | aprovada com condições C1 a C7 (`docs/09-seguranca/revisao-spec-0031.md`, 2026-12-23); emenda na seção 16 |
 | **Revisor humano** | pendente |
+
+## 16. Emenda do G1 (C1 a C7)
+
+Esta seção vale sobre o corpo quando divergem.
+
+### 16.1 C1: explicação de acesso sem o sensível (G0031-01, PEND-621)
+
+`public.explicar_acesso` (cópia inteira em `20270110100100`, mesma assinatura):
+
+- registro sensível que quem pergunta não passa em `privado.passa_trava_sensivel` é recusado com `28S01`, sem `ve`, `atende` nem `motivos`; a tela mostra "Este registro é sensível e a explicação não está disponível para você.";
+- o motivo `item_da_requisicao` que aponta item sensível que quem pergunta não alcança sai da resposta (só ele: a filha não diverge do pai na marca sensível);
+- a consulta atendida grava `acesso.explicado` na trilha (`privado.registrar_acao_de_pessoas`), com a pessoa e o número, sem o título;
+- o auditor passa a trava e continua recebendo tudo.
+
+Divergência declarada do RF-329: ninguém explica pela tela o acesso a um registro sensível que não alcança (o auditor recebe 404 na área nesta versão).
+
+### 16.2 C2: aviso da inclusão em grupo que abre registro sensível (G0031-02)
+
+Em `public.incluir_membro_grupo`, o aviso da RN-531 vale na primeira inclusão quando o grupo tem a marca "Restrito" ou abre registro sensível por alguma origem da trava (`privado.grupo_abre_sensivel`: grupo restrito de categoria sensível ativa, de item sensível, linha em `grupos_acesso_sensivel`, registro sensível atribuído ou restrito ao grupo, linha em `grupos_sensiveis_tarefa` de registro sensível). Sem coordenador além de quem age e de quem entra, avisa os demais administradores ativos (fora do lote de demonstração). Resíduos: inclusão vinda de convite (`privado.concluir_convite`) e registro sensível que chega ao grupo depois da inclusão. A RF-M06 pede confirmação também para desligar "Restrito". Sem reautenticação (DA-03): risco residual no registro de riscos, PEND própria.
+
+A linha da seção 7 sobre a sessão roubada passa a ler: "confirmação, trilha e aviso aos coordenadores do grupo que abre registro sensível, ou aos administradores quando não há coordenador".
+
+### 16.3 C3: guardas do lote de demonstração (G0031-03)
+
+Sem `instalacao.demo_dedicada`, recusa com `22023` e `detail = 'lote'`: pessoa e grupo de lotes diferentes em `incluir_membro_grupo`; grupo do lote em `privado.grupos_do_convite` (o convite é de pessoa real; cobre `convidar_usuario` e `importar_usuarios`); grupo pai de outro lote em `salvar_grupo`; grupo restrito do lote em `salvar_categoria`; grupo de suporte ou dono do lote em `salvar_servico`. A guarda fica nas RPCs, não em gatilho. Mensagem na tela: "A pessoa ou o grupo escolhido pertence a outro conjunto de dados.", sem citar o lote.
+
+### 16.4 C4: a contagem não é um total (G0031-05)
+
+RF-M14 passa a dizer "Ao menos <n> registros usam esta categoria. Eles não mudam." A contagem exclui registros sensíveis e categorias sensíveis e inclui os do lote de demonstração (RN-665: só o administrador real a chama).
+
+### 16.5 C5 a C7
+
+- **C5:** toda página, inclusive `/administracao`, e todo `generateMetadata` chamam `sessaoDaAdministracao()` antes de `params`, `searchParams` e de qualquer leitura.
+- **C6:** as provas são 400 a 419, uma linha cada (`qa/banco/provar-regressao.sh`, marcas por comentário no fim da linha nas migrações `20270110100000` e `20270110100100`): 400 guarda da contagem, 401 o `revoke`, 402 o registro sensível, 403 a categoria sensível, 404 a recusa do sensível, 405 a omissão do item, 406 a trilha, 407 a 412 as guardas do lote (membro, convite, categoria, pai, grupo e dono do serviço), 413 a condição do grupo sensível no aviso, 414 o aviso aos administradores e 415 a 419 cada origem do sensível. O ensaio é `qa/banco/administracao-estrutura.sql` (AES01 a AES07).
+- **C7:** o CSV continua só de `matrizEmCsv()`; dado de pessoa ou de registro exige emenda.
+
+### 16.6 Migrações
+
+`20270110100000_cria_contagem_de_uso_de_categorias.sql` (a função nova) e `20270110100100_corrige_grupos_estrutura_e_explicacao.sql` (cópias inteiras de `privado.grupos_do_convite`, `salvar_grupo`, `incluir_membro_grupo`, `explicar_acesso`, `salvar_categoria` e `salvar_servico`, mais `privado.grupo_abre_sensivel`, sem execução para a sessão). R10: mesmas assinaturas; o código anterior lê a mesma forma.

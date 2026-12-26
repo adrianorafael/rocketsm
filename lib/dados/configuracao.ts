@@ -330,6 +330,18 @@ export function lerCategoriasEServicos(cliente: ClienteConfiguracao): Promise<Re
   return chamar(cliente, 'ler_categorias_e_servicos', {}, CategoriasEServicos);
 }
 
+const UsoDasCategorias = z.array(z.strictObject({ id: z.number().int().positive(), registros: z.number().int().positive() }));
+export type UsoDasCategorias = z.infer<typeof UsoDasCategorias>;
+
+/**
+ * Quantos registros comuns usam cada categoria comum (spec 0031, seção 6,
+ * `public.contar_uso_de_categorias`, migração 20270110100000). Sensível
+ * fica fora: a tela diz "ao menos" (C4).
+ */
+export function contarUsoDeCategorias(cliente: ClienteConfiguracao): Promise<Resultado<UsoDasCategorias>> {
+  return chamar(cliente, 'contar_uso_de_categorias', {}, UsoDasCategorias);
+}
+
 export type CategoriaAGravar = {
   id: number | null; atualizadoEm: string | null; tipo: string; nome: string; paiId: number | null; sensivel: boolean;
   grupoRestritoId: number | null; ativo: boolean;
@@ -346,7 +358,7 @@ export function salvarCategoria(cliente: ClienteConfiguracao, c: CategoriaAGrava
     p_grupo_restrito_id: c.grupoRestritoId, p_ativo: c.ativo, p_id_correlacao: idCorrelacao,
   }, IdGravado, {
     '23505': t('regra_violada', M.nomeRepetido), '23503': t('entrada_invalida', M.paiInexistente),
-    '23514': t('regra_violada', M.grupoSensivel),
+    '23514': t('regra_violada', M.grupoSensivel), '22023:lote': t('entrada_invalida', M.outroLote),
   });
 }
 
@@ -363,7 +375,7 @@ export function salvarServico(cliente: ClienteConfiguracao, s: ServicoAGravar, i
     p_ativo: s.ativo, p_id_correlacao: idCorrelacao,
   }, IdGravado, {
     '23505': t('regra_violada', M.nomeRepetido), '23514': t('regra_violada', M.grupoOuDono),
-    '23503': t('entrada_invalida', M.grupoOuDono),
+    '23503': t('entrada_invalida', M.grupoOuDono), '22023:lote': t('entrada_invalida', M.outroLote),
   });
 }
 

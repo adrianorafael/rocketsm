@@ -3329,3 +3329,49 @@ provar_sem 434 "sem a lista fechada de chaves" "ADC04c ADC10c" prova434
 provar_sem 435 "leitura do catálogo para anon" "ADC02z" prova435
 provar_sem 436 "sem o portal derivado" "ADC04d" prova436
 provar_sem 437 "sem a trilha e a limpeza da lista sensível" "ADC04f ADC12a ADC12b ADC12c ADC12d ADC12e" prova437
+
+# Spec 0031 (G1, C6): uma linha por prova, com a verificação que espera.
+EST_CONTA="20270110100000_cria_contagem_de_uso_de_categorias.sql"
+EST_FIX="20270110100100_corrige_grupos_estrutura_e_explicacao.sql"
+prova400() { cat_marca "$1" contar_uso_de_categorias '' "$EST_CONTA"; }
+prova401() {
+  cat_marca "$1" 'revoke da contagem' 'grant execute on function public.contar_uso_de_categorias() to anon, service_role;' "$EST_CONTA"
+}
+prova402() { cat_marca "$1" 'registro sensivel fora' '' "$EST_CONTA"; }
+prova403() { cat_marca "$1" 'categoria sensivel fora' '' "$EST_CONTA"; }
+prova404() { cat_marca "$1" 'recusa do sensivel' '  if false then' "$EST_FIX"; }
+prova405() { cat_marca "$1" 'omite item sensivel' '' "$EST_FIX"; }
+prova406() { cat_marca "$1" 'trilha da explicacao' '' "$EST_FIX"; }
+prova407() { cat_marca "$1" 'lote do membro' '  if false then' "$EST_FIX"; }
+prova408() { cat_marca "$1" 'lote do convite' '  if false then' "$EST_FIX"; }
+prova409() { cat_marca "$1" 'lote da categoria' '  if false then' "$EST_FIX"; }
+prova410() { cat_marca "$1" 'lote do pai' '  if false then' "$EST_FIX"; }
+prova411() { cat_marca "$1" 'lote do grupo do servico' '  if false then' "$EST_FIX"; }
+prova412() { cat_marca "$1" 'lote do dono do servico' '  if false then' "$EST_FIX"; }
+prova413() { cat_marca "$1" 'grupo sensivel no aviso' '  if v_novo and v_grupo.restrito then' "$EST_FIX"; }
+prova414() { cat_marca "$1" 'administradores sem coordenador' '    if false then' "$EST_FIX"; }
+prova415() { cat_marca "$1" 'origem categoria' '' "$EST_FIX"; }
+prova416() { cat_marca "$1" 'origem item' '' "$EST_FIX"; }
+prova417() { cat_marca "$1" 'origem lista' '' "$EST_FIX"; }
+prova418() { cat_marca "$1" 'origem registro' '' "$EST_FIX"; }
+prova419() { cat_marca "$1" 'origem lista do registro' '' "$EST_FIX"; }
+provar_sem 400 "sem a guarda da contagem de uso" "AES02d AES02e AES02f" prova400
+provar_sem 401 "contagem de uso para anon" "AES02a AES02b" prova401
+provar_sem 402 "contagem com o registro sensível" "AES01a AES03a" prova402
+provar_sem 403 "contagem com a categoria sensível" "AES03b" prova403
+provar_sem 404 "explicação do registro sensível sem a trava" "AES05a" prova404
+provar_sem 405 "explicação com o item sensível da REQ comum" "AES05c" prova405
+provar_sem 406 "explicação sem a trilha" "AES05e" prova406
+provar_sem 407 "membro de outro lote" "AES06a AES06b" prova407
+provar_sem 408 "grupo do lote no convite" "AES06d" prova408
+provar_sem 409 "categoria sensível com grupo do lote" "AES06g" prova409
+provar_sem 410 "grupo pai do lote" "AES06e" prova410
+provar_sem 411 "serviço com grupo do lote" "AES06i" prova411
+provar_sem 412 "serviço com dono do lote" "AES06j" prova412
+provar_sem 413 "aviso só pela marca Restrito" "AES07b AES07c AES07d AES07e AES07f" prova413
+provar_sem 414 "aviso sem os administradores quando falta coordenador" "AES07b AES07c AES07d AES07e AES07f" prova414
+provar_sem 415 "aviso sem a categoria sensível" "AES07b" prova415
+provar_sem 416 "aviso sem o item sensível" "AES07c" prova416
+provar_sem 417 "aviso sem a lista sensível do item" "AES07d" prova417
+provar_sem 418 "aviso sem o registro sensível" "AES07e" prova418
+provar_sem 419 "aviso sem a lista sensível do registro" "AES07f" prova419
