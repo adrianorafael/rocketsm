@@ -14,6 +14,7 @@
  * os itens e o título dela (`MolduraDoConsole`).
  */
 import Link from 'next/link';
+import { Sino } from '@/components/conta/sino';
 import { Suspense, type ReactNode } from 'react';
 import { sair } from '@/app/_acoes/autenticacao';
 import { BuscaGlobal } from '@/components/consulta/busca-global';
@@ -117,6 +118,7 @@ export function MolduraDoConsole({ nomePessoa, itens, marca, area, titulo, busca
           </details>
           <p className="t-titulo-4">{titulo}</p>
           <BuscaGlobal {...busca} />
+          <Sino />
         </header>
         <main id="conteudo" className="atd-conteudo">{children}</main>
       </div>

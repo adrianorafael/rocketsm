@@ -17,6 +17,9 @@ export const ROTAS = {
   'politica-de-privacidade': '/politica-de-privacidade',
   manutencao: '/manutencao',
   'api.saude': '/api/saude',
+  // Leituras do sino (spec 0030, E1): só GET, sem redirecionar.
+  'api.conta.notificacoes-contagem': '/api/conta/notificacoes/contagem',
+  'api.conta.notificacoes': '/api/conta/notificacoes',
   'api.interno.tique': '/api/interno/tique',
   // API pública v1 e webhooks de entrada (spec 0006, SD-058, SD-059).
   'api.v1.incidentes': '/api/v1/incidentes',
@@ -80,6 +83,8 @@ export const ROTAS = {
   'portal.carrinho': '/portais/[portal]/carrinho',
   'portal.solicitacoes': '/portais/[portal]/minhas-solicitacoes',
   'portal.solicitacao': '/portais/[portal]/minhas-solicitacoes/[numero]',
+  // Preferências de notificação (spec 0030, fase A: TELA-025).
+  'perfil.preferencias': '/meu-perfil/preferencias',
   aprovacoes: '/aprovacoes',
   aprovacao: '/aprovacoes/[numero]',
   // Spec 0025: busca, relato e base de conhecimento no portal.
@@ -98,6 +103,7 @@ export const ROTAS = {
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
   'feed',
   'administracao',
+  'perfil.preferencias',
 ]);
 
 /**

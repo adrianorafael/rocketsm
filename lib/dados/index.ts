@@ -20,6 +20,7 @@ import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as saida from './saida';
 import * as notificacoes from './notificacoes';
+import * as notificacoesDoApp from './notificacoes-do-app';
 import * as portal from './portal';
 import * as aprovacoes from './aprovacoes';
 import * as atendimento from './atendimento';
@@ -37,7 +38,7 @@ import type { CelulaDaMatriz } from '@/lib/dominio/configuracao/matriz';
 export type ClienteDeDados = ClienteComRpc & autenticacao.ClienteAuth & registros.ClienteRegistros & origens.ClienteOrigens & catalogo.ClienteCatalogo & lgpd.ClienteLgpd
   & problemas.ClienteProblemas & mudancas.ClienteMudancas & conhecimento.ClienteConhecimento
   & busca.ClienteBusca
-  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes
+  & administracao.ClienteAdministracao & configuracao.ClienteConfiguracao & saida.ClienteSaida & notificacoes.ClienteNotificacoes & notificacoesDoApp.ClienteNotificacoesDoApp
   & portal.ClientePortal & aprovacoes.ClienteAprovacoes & atendimento.ClienteAtendimento;
 
 /**
@@ -50,6 +51,13 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
   return {
     saude: {
       ler: (sinal: AbortSignal) => lerSaude(cliente, sinal),
+    },
+    // Spec 0030, fase C: o sino (TELA-114).
+    notificacoesDoApp: {
+      contar: () => notificacoesDoApp.contarNotificacoes(cliente),
+      listar: () => notificacoesDoApp.listarNotificacoes(cliente),
+      abrir: (id: number) => notificacoesDoApp.abrirNotificacao(cliente, id),
+      marcarLidas: (ate: number) => notificacoesDoApp.marcarNotificacoesLidas(cliente, ate),
     },
     aprovacoes: {
       contar: () => aprovacoes.contarAprovacoes(cliente),

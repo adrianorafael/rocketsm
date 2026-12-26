@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import { iniciais } from '@/lib/dominio/portal/apresentacao';
 import { rota } from '@/lib/rotas';
+import { Sino } from '@/components/conta/sino';
 import { Icone } from '@/components/ui/icone';
 import { NavegacaoPortal } from './navegacao-portal';
 
@@ -61,6 +62,7 @@ export function CabecalhoPortal({ slug, nomePortal, nomePessoa, linhasNoCarrinho
       <nav className="nav-portal" aria-label="Principal"><NavegacaoPortal slug={slug} comAprovacoes={comAprovacoes} /></nav>
       <div className="busca-area"><BuscaDoPortal slug={slug} id="busca-portal" /></div>
       <div className="acoes">
+        <Sino />
         <Link className="botao-icone" href={rota('portal.carrinho', { portal: slug })} aria-label={rotuloCarrinho}>
           <Icone nome="shopping-cart" />
           {linhasNoCarrinho > 0 ? <span className="contagem" aria-hidden="true">{linhasNoCarrinho}</span> : null}

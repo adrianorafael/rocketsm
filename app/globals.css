@@ -598,6 +598,30 @@
   .cabecalho-portal .acoes { display: flex; align-items: center; gap: --spacing(1); flex: none; }
   .contagem { display: inline-flex; align-items: center; height: --spacing(5); padding: 0 --spacing(1.5); border-radius: var(--radius-total); background: var(--color-acao-primaria-fundo); color: var(--color-acao-primaria-texto); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medio); }
   .menu-portal { display: none; }
+  /* Sino e painel de notificações (spec 0030, TELA-114): 400 px ancorado no sino; abaixo de 768 px, a tela inteira. */
+  .sino-area { position: relative; display: flex; flex: none; }
+  .sino { position: relative; }
+  .contagem-sino { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; min-width: --spacing(5); height: --spacing(5); padding: 0 --spacing(1); border-radius: var(--radius-total); background: var(--color-superficie-inversa); color: var(--color-texto-inverso); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medio); }
+  .painel-sino { position: absolute; top: 100%; right: 0; z-index: 50; display: flex; flex-direction: column; width: --spacing(100); max-height: 70vh; overflow-y: auto; background: var(--color-superficie-elevada); color: var(--color-texto-primario); border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-g); box-shadow: var(--shadow-2); text-align: left; }
+  .painel-sino .cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: --spacing(2); padding: --spacing(3) --spacing(4) 0; }
+  .painel-sino h2 { flex: 1 1 0; min-width: 0; }
+  .painel-sino .marcar { display: inline-flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); padding: 0; border: 0; background: transparent; color: var(--color-texto-link); text-decoration: underline; cursor: pointer; }
+  .painel-sino .cabeca .marcar { order: 1; flex-basis: 100%; }
+  .painel-sino .mensagem { padding: 0 --spacing(4); }
+  .painel-sino .mensagem:not(:empty) { padding-block: --spacing(2); }
+  .painel-sino .vazio { padding: --spacing(4); }
+  .painel-sino li { border-top: 1px solid var(--color-borda-sutil); }
+  .painel-sino .aviso { display: flex; flex-direction: column; gap: --spacing(1); width: 100%; min-height: var(--layout-alvo-toque-minimo); padding: --spacing(3) --spacing(4); border: 0; background: transparent; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  .painel-sino .aviso:hover { background: var(--color-superficie-hover); }
+  .painel-sino .aviso.nao-lido { background: var(--color-superficie-selecionada); }
+  .painel-sino .linha { display: flex; align-items: center; gap: --spacing(2); }
+  .painel-sino .nao-lido .titulo-do-aviso { font-weight: var(--font-weight-seminegrito); }
+  .painel-sino .titulo-do-aviso { flex: 1 1 0; min-width: 0; }
+  .painel-sino .ponto { flex: none; width: --spacing(2); height: --spacing(2); border-radius: var(--radius-total); background: var(--color-marca-brasa); }
+  .painel-sino .pe-do-painel { display: flex; justify-content: space-between; align-items: center; gap: --spacing(2); padding: --spacing(1) --spacing(4); border-top: 1px solid var(--color-borda-sutil); }
+  @media (max-width: 767px) {
+    .painel-sino { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; }
+  }
   .marca-completa { display: contents; }
   .marca-compacta { display: none; }
   .rodape-portal { display: flex; justify-content: space-between; align-items: center; padding: --spacing(6) --spacing(8); border-top: 1px solid var(--color-borda-sutil); }
