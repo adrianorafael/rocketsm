@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.39.0] - 2026-12-26
+
+### Adicionado
+
+- Administração: telas da **matriz de prioridade** (`/administracao/prioridade`, em leitura com "Editar" e o histórico), dos **parâmetros gerais** (`/administracao/parametros`: fuso, fechamento automático do incidente e janela de edição de nota; os demais em leitura) e dos **estados e motivos** (`/administracao/estados-e-motivos`: estados por tipo em leitura e motivos de espera editáveis), pelas RPCs existentes, sem migração (spec 0033).
+
+### Alterado
+
+- SLA: a definição em edição não troca mais tipo e métrica (o banco já recusava) e mostra quantos relógios em curso ficam na versão atual.
+
 ## [0.38.0] - 2026-12-26
 
 ### Adicionado

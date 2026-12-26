@@ -245,3 +245,10 @@ As condições C1 a C12 de `docs/09-seguranca/revisao-spec-0033.md` valem sobre 
 3. A TELA-220 não mostra feriados de outros calendários nem o ano por abas: a lista é a do calendário, em ordem de data.
 4. A medição de tempo da gravação por diferença (C6) não foi feita: fica a verificar num projeto.
 5. O e2e roda contra o falso `tests/e2e/adm-sla-falso.mjs`, que repete só a forma das respostas; as regras do banco estão no ensaio.
+
+### Desvios da implementação das partes 4 e 5
+
+6. RF-PS07: o exemplo de vencimento usa o instante em que a tela abre como início, sem campo para informar outro.
+7. TELA-221: o histórico lista versão, data e autor; as células de cada versão não são mostradas.
+8. TELA-237: o fuso tem formulário próprio, separado dos parâmetros, cada um com a sua trava; os parâmetros sem efeito aparecem numa lista de leitura.
+9. TELA-222: os motivos de espera são cartões (um formulário por motivo), não linhas de tabela, porque formulário dentro de `<tr>` é HTML inválido.
