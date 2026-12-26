@@ -35,7 +35,7 @@ type Props = {
   lateral: ReactNode;
 };
 
-function valoresDe(form: HTMLFormElement, definicao: Definicao): ValoresDoFormulario {
+export function valoresDe(form: HTMLFormElement, definicao: Definicao): ValoresDoFormulario {
   const fd = new FormData(form);
   const valores: Record<string, string | string[]> = {};
   for (const v of definicao) {
@@ -45,7 +45,7 @@ function valoresDe(form: HTMLFormElement, definicao: Definicao): ValoresDoFormul
   return valores;
 }
 
-function offsetAgora(): string {
+export function offsetAgora(): string {
   return deslocamento(new Date().getTimezoneOffset());
 }
 
@@ -58,7 +58,7 @@ function ErroDoCampo({ id, texto }: { id: string; texto: string }) {
   return <p className="erro-campo" id={id}><Icone nome="circle-alert" tamanho={16} />{texto}</p>;
 }
 
-function Campo({ v, respostas, erro }: { v: Variavel; respostas: Respostas; erro: string | undefined }) {
+export function Campo({ v, respostas, erro }: { v: Variavel; respostas: Respostas; erro: string | undefined }) {
   const id = `campo-${v.nome_tecnico}`;
   const idErro = `erro-${v.nome_tecnico}`;
   const idAjuda = `ajuda-${v.nome_tecnico}`;
