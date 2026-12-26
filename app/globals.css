@@ -859,7 +859,9 @@
     .atd-nav { display: none; }
     .atd-topo { padding: 0 --spacing(2); }
     .atd-topo > .atd-menu { display: block; }
-    .atd-topo > p { display: block; }
+    /* O título encolhe primeiro (com reticências): com o sino, a barra não cabe em 320 px. */
+    .atd-topo > p { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .atd-topo > .busca-topo, .atd-topo > .sino-area { flex: none; }
     .busca-topo { width: auto; }
     .busca-topo kbd { display: none; }
     .atd-menu[open] .atd-folha { display: flex; flex-direction: column; gap: --spacing(2); position: absolute; top: 100%; left: 0; z-index: 40; width: min(var(--layout-navegacao-expandida), 100vw); min-height: 70vh; padding: --spacing(3); background: var(--color-superficie-elevada); border-right: 1px solid var(--color-borda-padrao); border-bottom: 1px solid var(--color-borda-padrao); box-shadow: var(--shadow-2); }
