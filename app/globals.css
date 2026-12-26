@@ -728,6 +728,7 @@
   .grade-avisos { width: 100%; border-collapse: collapse; }
   .grade-avisos th, .grade-avisos td { padding: --spacing(2); border-bottom: 1px solid var(--color-borda-sutil); text-align: left; vertical-align: top; }
   .grade-avisos .rotulo-da-coluna { display: none; }
+  .grade-avisos .opcao { min-width: var(--layout-alvo-toque-minimo); }
   .atd-area { display: flex; flex-direction: column; min-width: 0; }
   /* A barra superior aparece em todas as larguras desde a spec 0029 (RF-CO15: o campo de busca); o menu e o título só abaixo de 1024 px, onde a navegação lateral some. */
   .atd-topo { display: flex; align-items: center; gap: --spacing(2); min-height: --spacing(14); padding: 0 --spacing(8); background: var(--color-superficie-elevada); border-bottom: 1px solid var(--color-borda-padrao); position: relative; }

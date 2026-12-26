@@ -16,7 +16,6 @@ export default async function Preferencias() {
     <>
       <h1 className="t-titulo-2" tabIndex={-1}>Preferências</h1>
       <FormularioDePreferencias
-        key={JSON.stringify([p, emailDesligado])}
         inicial={{
           pagina: redefinida ? 'feed' : p.pagina_inicial,
           portal: redefinida ? null : p.portal_inicial_id,

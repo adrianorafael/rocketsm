@@ -48,6 +48,8 @@ export function FormularioDePreferencias({ inicial, portais, fusos, linhas }: {
   return (
     <form ref={formulario} onSubmit={aoEnviar} noValidate aria-label="Preferências">
       <MensagemDaAcao mensagem={estado ? { tom: estado.ok ? 'sucesso' : 'critico', texto: estado.mensagem } : null} volta={rota('perfil.preferencias')} />
+      {/* A `key` remonta só os campos, com os valores salvos: no formulário inteiro, a mensagem da ação se perderia. */}
+      <div className="contents" key={JSON.stringify(inicial)}>
       <fieldset>
         <legend className="t-titulo-4">Página inicial</legend>
         {inicial.redefinida ? <Faixa tom="informacao">Sua página inicial foi redefinida: o portal escolhido não está mais disponível.</Faixa> : null}
@@ -131,6 +133,7 @@ export function FormularioDePreferencias({ inicial, portais, fusos, linhas }: {
         </table>
         {erroDe('email_desligado')}
       </fieldset>
+      </div>
       <div className="flex flex-wrap gap-3 pilha-estreita">
         <Botao tipo="primario" type="submit" carregando={pendente}>Salvar preferências</Botao>
         <Botao tipo="terciario" onClick={() => formulario.current?.reset()}>Descartar</Botao>
