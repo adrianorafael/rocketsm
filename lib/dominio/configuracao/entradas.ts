@@ -7,6 +7,10 @@
  */
 import { PAPEIS_DE_MFA } from './autenticacao';
 import { z } from 'zod';
+import {
+  dataValida, faixasValidas, fusoConhecido, MAXIMO_DE_FAIXAS, MAXIMO_DE_FERIADOS, METRICAS_DE_SLA, minutosDaMeta, PRIORIDADES_DE_SLA,
+  TIPOS_DE_SLA, UNIDADES_DA_META,
+} from './sla';
 import { EVENTOS_DO_CANAL } from '@/lib/dominio/notificacoes/canal-teams';
 import { MENSAGENS_DA_CONFIGURACAO as M } from './mensagens';
 import {
@@ -203,3 +207,76 @@ export const EsquemaDefinirEventosCanal = z.object({
   ),
 });
 export type EntradaDefinirEventosCanal = z.infer<typeof EsquemaDefinirEventosCanal>;
+
+// ---------------------------------------------------------------------
+// SLA e calendários (spec 0033, RF-PS06 a RF-PS10). O banco confere tudo
+// de novo; aqui sai a mensagem do campo.
+// ---------------------------------------------------------------------
+export const MENSAGENS_DO_SLA_NA_ENTRADA = {
+  nome: 'Informe um nome de 1 a 120 caracteres.',
+  nomeCalendario: 'Informe um nome de 1 a 80 caracteres.',
+  meta: `Informe uma meta inteira de 1 minuto a 1 ano.`,
+  alertas: 'Informe percentuais de 1 a 99, sem repetir, separados por vírgula (até 10).',
+  calendario: 'Escolha um calendário.',
+  fuso: 'Escolha um fuso da lista.',
+  faixas: 'Confira as faixas: no máximo duas por dia, fim depois do início e sem sobreposição.',
+  semExpediente: 'Informe ao menos uma faixa de expediente ou marque 24x7.',
+  feriados: 'Confira os feriados: data AAAA-MM-DD válida, sem repetir, e nome de 1 a 80 caracteres.',
+} as const;
+const S = MENSAGENS_DO_SLA_NA_ENTRADA;
+
+const Alertas = z.preprocess(
+  (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter((x) => x !== '') : v),
+  z.array(z.coerce.number({ error: S.alertas }).int(S.alertas).min(1, S.alertas).max(99, S.alertas), { error: S.alertas })
+    .max(10, S.alertas).refine((a) => new Set(a).size === a.length, S.alertas),
+);
+
+export const EsquemaSalvarDefinicaoSla = z.object({
+  id: opcional(Id),
+  atualizadoEm: opcional(Versao),
+  nome: Texto(120, S.nome).min(1, S.nome),
+  tipo: z.enum(TIPOS_DE_SLA, { error: E.tipo }),
+  metrica: z.enum(METRICAS_DE_SLA, { error: E.tipo }),
+  prioridade: opcional(z.enum(PRIORIDADES_DE_SLA, { error: E.tipo })),
+  numero: z.coerce.number({ error: S.meta }).int(S.meta).min(1, S.meta),
+  unidade: z.enum(UNIDADES_DA_META, { error: S.meta }),
+  calendarioId: z.coerce.number({ error: S.calendario }).int(S.calendario).positive(S.calendario),
+  pausaEmEspera: Booleano,
+  alertas: Alertas,
+  reatribuir: Booleano,
+  ativo: Booleano,
+}).transform((e, ctx) => {
+  const minutos = minutosDaMeta(e.numero, e.unidade);
+  if (minutos === null) {
+    ctx.addIssue({ code: 'custom', message: S.meta, path: ['numero'] });
+    return z.NEVER;
+  }
+  return { ...e, minutos };
+}).refine((e) => e.id === null || e.atualizadoEm !== null, { message: E.versao, path: ['atualizadoEm'] });
+export type EntradaSalvarDefinicaoSla = z.infer<typeof EsquemaSalvarDefinicaoSla>;
+
+const Hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const Faixas = z.preprocess(
+  (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return null; } },
+  z.array(z.strictObject({ diaSemana: z.number().int().min(0).max(6), inicio: Hora, fim: Hora }), { error: S.faixas })
+    .max(MAXIMO_DE_FAIXAS, S.faixas).refine(faixasValidas, S.faixas),
+);
+const Feriados = z.preprocess(
+  (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return null; } },
+  z.array(z.strictObject({ data: z.string().refine(dataValida, S.feriados), nome: z.string().trim().min(1, S.feriados).max(80, S.feriados) }),
+    { error: S.feriados }).max(MAXIMO_DE_FERIADOS, S.feriados)
+    .refine((f) => new Set(f.map((x) => x.data)).size === f.length, S.feriados),
+);
+
+export const EsquemaSalvarCalendario = z.object({
+  id: opcional(Id),
+  atualizadoEm: opcional(Versao),
+  nome: Texto(80, S.nomeCalendario).min(1, S.nomeCalendario),
+  fuso: Texto(64, S.fuso).min(1, S.fuso).refine(fusoConhecido, S.fuso),
+  vinteQuatroSete: Booleano,
+  ativo: Booleano,
+  horarios: Faixas,
+  feriados: Feriados,
+}).refine((e) => e.vinteQuatroSete || e.horarios.length > 0, { message: S.semExpediente, path: ['horarios'] })
+  .refine((e) => e.id === null || e.atualizadoEm !== null, { message: E.versao, path: ['atualizadoEm'] });
+export type EntradaSalvarCalendario = z.infer<typeof EsquemaSalvarCalendario>;

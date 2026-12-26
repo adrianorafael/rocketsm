@@ -325,6 +325,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         configuracao.salvarIdentificacao(cliente, v, atualizadoEm, idCorrelacao),
       lerParametros: () => configuracao.lerParametros(cliente),
       lerAutenticacao: () => configuracao.lerAutenticacao(cliente),
+      lerSla: () => configuracao.lerSla(cliente),
+      carregarSlaPadrao: (idCorrelacao: string) => configuracao.carregarSlaPadrao(cliente, idCorrelacao),
+      salvarDefinicaoSla: (id: number | null, atualizadoEm: string | null, d: configuracao.DefinicaoParaGravar, idCorrelacao: string) =>
+        configuracao.salvarDefinicaoSla(cliente, id, atualizadoEm, d, idCorrelacao),
+      salvarCalendario: (id: number | null, atualizadoEm: string | null, c: configuracao.CalendarioParaGravar, idCorrelacao: string) =>
+        configuracao.salvarCalendario(cliente, id, atualizadoEm, c, idCorrelacao),
       definirMfaObrigatorio: (papeis: readonly string[], atualizadoEm: string, idCorrelacao: string) =>
         configuracao.definirMfaObrigatorio(cliente, papeis, atualizadoEm, idCorrelacao),
       salvarParametro: (chave: string, valor: unknown, atualizadoEm: string, idCorrelacao: string) =>

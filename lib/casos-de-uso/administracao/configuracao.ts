@@ -14,7 +14,7 @@
 import type { CanalGravado } from '@/lib/dados/configuracao';
 import { avaliarCategoria, type MotivoDaCategoria } from '@/lib/dominio/configuracao/categorias';
 import {
-  type EntradaConfirmarItem, type EntradaIdentificacao, type EntradaDefinirMfa, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
+  type EntradaConfirmarItem, type EntradaIdentificacao, type EntradaSalvarCalendario, type EntradaSalvarDefinicaoSla, type EntradaDefinirMfa, type EntradaDefinirCanalTeams, type EntradaDefinirEventosCanal, type EntradaSalvarCategoria, type EntradaSalvarCodigoResolucao,
   type EntradaSalvarMotivoCancelamento, type EntradaSalvarMotivoEspera, type EntradaSalvarParametro, type EntradaSalvarRotuloEstado,
   type EntradaSalvarServico, interpretarValor,
 } from '@/lib/dominio/configuracao/entradas';
@@ -85,6 +85,35 @@ export async function lerAutenticacao(contexto: Pick<ContextoConfiguracao, 'dado
 export async function definirMfaObrigatorio(contexto: ContextoConfiguracao, e: EntradaDefinirMfa) {
   return comReautenticacao(contexto, true,
     () => contexto.dados.configuracao.definirMfaObrigatorio(e.papeis, e.atualizadoEm, contexto.idCorrelacao));
+}
+
+// ---------------------------------------------------------------------
+// SLA e calendários (spec 0033, TELA-218 a 220)
+// ---------------------------------------------------------------------
+
+/** Definições vigentes e calendários (RF-PS03). */
+export async function lerSla(contexto: Pick<ContextoConfiguracao, 'dados'>) {
+  return contexto.dados.configuracao.lerSla();
+}
+
+/** "Carregar padrão FeedSM" (RF-PS04): o banco recusa quando já há definição. */
+export async function carregarSlaPadrao(contexto: ContextoConfiguracao) {
+  return contexto.dados.configuracao.carregarSlaPadrao(contexto.idCorrelacao);
+}
+
+/** Cria, edita ou versiona a definição (RF-PS06, RF-PS08). */
+export async function salvarDefinicaoSla(contexto: ContextoConfiguracao, e: EntradaSalvarDefinicaoSla) {
+  return contexto.dados.configuracao.salvarDefinicaoSla(e.id, e.atualizadoEm, {
+    nome: e.nome, tipo: e.tipo, metrica: e.metrica, prioridade: e.prioridade, minutos: e.minutos, calendarioId: e.calendarioId,
+    pausaEmEspera: e.pausaEmEspera, alertas: e.alertas, reatribuir: e.reatribuir, ativo: e.ativo,
+  }, contexto.idCorrelacao);
+}
+
+/** Cria ou edita o calendário (RF-PS09 a RF-PS11): faixas e feriados vão inteiros, o banco grava a diferença. */
+export async function salvarCalendario(contexto: ContextoConfiguracao, e: EntradaSalvarCalendario) {
+  return contexto.dados.configuracao.salvarCalendario(e.id, e.atualizadoEm, {
+    nome: e.nome, fuso: e.fuso, vinteQuatroSete: e.vinteQuatroSete, ativo: e.ativo, horarios: e.horarios, feriados: e.feriados,
+  }, contexto.idCorrelacao);
 }
 
 // ---------------------------------------------------------------------

@@ -25,7 +25,7 @@ import { ErroDeReautenticacao } from '@/lib/casos-de-uso/administracao/reautenti
 import { cifrar } from '@/lib/cifragem';
 import { conferirDestino } from '@/lib/integracoes/http/saida';
 import {
-  EsquemaConfirmarItem, EsquemaIdentificacao, EsquemaDefinirMfa, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
+  EsquemaConfirmarItem, EsquemaIdentificacao, EsquemaSalvarCalendario, EsquemaSalvarDefinicaoSla, EsquemaDefinirMfa, EsquemaDefinirCanalTeams, EsquemaDefinirEventosCanal, EsquemaDefinirMatriz, EsquemaGrupo, EsquemaNada, EsquemaRemoverCanalTeams,
   EsquemaSalvarCategoria, EsquemaSalvarCodigoResolucao, EsquemaSalvarFuso, EsquemaSalvarMotivoCancelamento, EsquemaSalvarMotivoEspera,
   EsquemaSalvarParametro, EsquemaSalvarRotuloEstado, EsquemaSalvarServico,
 } from '@/lib/dominio/configuracao/entradas';
@@ -82,6 +82,17 @@ async function executarCom<S extends z.ZodType, T>(
 export async function definirMfaObrigatorio(_anterior: unknown, formulario: FormData) {
   const campos = { papeis: formulario.getAll('papel'), atualizadoEm: formulario.get('atualizadoEm') };
   return executarCom(EsquemaDefinirMfa, campos, caso.definirMfaObrigatorio);
+}
+
+// SLA e calendários (spec 0033, TELA-218 a 220).
+export async function carregarSlaPadrao(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaNada, formulario, (contexto) => caso.carregarSlaPadrao(contexto));
+}
+export async function salvarDefinicaoSla(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaSalvarDefinicaoSla, formulario, caso.salvarDefinicaoSla);
+}
+export async function salvarCalendario(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaSalvarCalendario, formulario, caso.salvarCalendario);
 }
 
 // Parâmetros e fuso (RF-W01, RF-W02, RF-W11)

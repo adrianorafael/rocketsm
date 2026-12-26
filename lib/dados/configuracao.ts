@@ -119,6 +119,89 @@ export function definirMfaObrigatorio(cliente: ClienteConfiguracao, papeis: read
 }
 
 // ---------------------------------------------------------------------
+// SLA e calendários (spec 0033, emenda 3; TELA-218 a 220)
+// ---------------------------------------------------------------------
+const DefinicaoLida = z.strictObject({
+  id: z.number().int().positive(), nome: z.string(), tipo_registro: z.string(), nivel: z.string(), metrica: z.string(),
+  prioridade: z.string().nullable(), item_catalogo_id: z.number().int().nullable(), duracao_minutos: z.number().int(),
+  calendario_id: z.number().int(), estados_pausa: z.array(z.string()), alerta_percentuais: z.array(z.number().int()),
+  padrao_itil: z.boolean(), reatribuir_coordenador: z.boolean(), ativo: z.boolean(), atualizado_em: Data,
+  relogios_em_curso: z.number().int().nonnegative(), tem_relogios: z.boolean(),
+});
+const CalendarioLido = z.strictObject({
+  id: z.number().int().positive(), nome: z.string(), fuso: z.string(), vinte_quatro_sete: z.boolean(), ativo: z.boolean(),
+  atualizado_em: Data,
+  horarios: z.array(z.strictObject({ dia_semana: z.number().int(), inicio: z.string(), fim: z.string() })),
+  feriados: z.array(z.strictObject({ data: z.string(), nome: z.string() })),
+  relogios_em_curso: z.number().int().nonnegative(), definicoes_ativas: z.number().int().nonnegative(),
+});
+const SlaLido = z.strictObject({ fuso_padrao: z.string(), definicoes: z.array(DefinicaoLida), calendarios: z.array(CalendarioLido) });
+export type DefinicaoSlaLida = z.infer<typeof DefinicaoLida>;
+export type CalendarioSlaLido = z.infer<typeof CalendarioLido>;
+export type SlaLido = z.infer<typeof SlaLido>;
+
+/** C5: a trava ocupada ou o impasse viram "tente de novo", nunca a falha genérica. */
+const TRADUCOES_DO_SLA: Traducoes = {
+  '23514': t('regra_violada', M.regraDoSla),
+  '23505': t('regra_violada', M.slaRepetido),
+  '40P01': { codigo: 'conflito_de_versao', mensagem: M.tenteDeNovo },
+  '55P03': { codigo: 'conflito_de_versao', mensagem: M.tenteDeNovo },
+};
+
+/** Definições (sem as substituídas) e calendários (`public.ler_sla_da_administracao`). */
+export function lerSla(cliente: ClienteConfiguracao): Promise<Resultado<SlaLido>> {
+  return chamar(cliente, 'ler_sla_da_administracao', {}, SlaLido);
+}
+
+const PadraoCarregado = z.strictObject({ definicoes: z.number().int(), feriados: z.number().int() });
+
+/** "Carregar padrão FeedSM" (`public.carregar_sla_padrao`); `23505` quando já há definição. */
+export function carregarSlaPadrao(cliente: ClienteConfiguracao, idCorrelacao: string) {
+  return chamar(cliente, 'carregar_sla_padrao', { p_id_correlacao: idCorrelacao }, PadraoCarregado,
+    { ...TRADUCOES_DO_SLA, '23505': t('regra_violada', M.padraoJaCarregado) });
+}
+
+export type DefinicaoParaGravar = {
+  nome: string; tipo: string; metrica: string; prioridade: string | null; minutos: number; calendarioId: number;
+  pausaEmEspera: boolean; alertas: readonly number[]; reatribuir: boolean; ativo: boolean;
+};
+const DefinicaoGravada = z.strictObject({ id: z.number().int().positive(), nova_versao: z.boolean(), atualizado_em: Data });
+
+/** Cria, edita ou versiona (`public.salvar_definicao_sla`, RF-PS08). Chaves de `p_dados` em lista fechada no banco. */
+export function salvarDefinicaoSla(
+  cliente: ClienteConfiguracao, id: number | null, atualizadoEm: string | null, d: DefinicaoParaGravar, idCorrelacao: string,
+) {
+  return chamar(cliente, 'salvar_definicao_sla', {
+    p_id: id, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao,
+    p_dados: {
+      nome: d.nome, tipo_registro: d.tipo, metrica: d.metrica, prioridade: d.prioridade, duracao_minutos: d.minutos,
+      calendario_id: d.calendarioId, estados_pausa: d.pausaEmEspera ? ['em_espera'] : [], alerta_percentuais: d.alertas,
+      reatribuir_coordenador: d.reatribuir, ativo: d.ativo,
+    },
+  }, DefinicaoGravada, TRADUCOES_DO_SLA);
+}
+
+export type CalendarioParaGravar = {
+  nome: string; fuso: string; vinteQuatroSete: boolean; ativo: boolean;
+  horarios: readonly { diaSemana: number; inicio: string; fim: string }[]; feriados: readonly { data: string; nome: string }[];
+};
+const CalendarioGravado = z.strictObject({ id: z.number().int().positive(), relogios_marcados: z.number().int(), atualizado_em: Data });
+
+/** Cria ou edita o calendário com faixas e feriados inteiros (`public.salvar_calendario`, RF-PS09 a RF-PS11). */
+export function salvarCalendario(
+  cliente: ClienteConfiguracao, id: number | null, atualizadoEm: string | null, c: CalendarioParaGravar, idCorrelacao: string,
+) {
+  return chamar(cliente, 'salvar_calendario', {
+    p_id: id, p_atualizado_em: atualizadoEm, p_id_correlacao: idCorrelacao,
+    p_dados: {
+      nome: c.nome, fuso: c.fuso, vinte_quatro_sete: c.vinteQuatroSete, ativo: c.ativo,
+      horarios: c.horarios.map((h) => ({ dia_semana: h.diaSemana, inicio: h.inicio, fim: h.fim })),
+      feriados: c.feriados.map((f) => ({ data: f.data, nome: f.nome })),
+    },
+  }, CalendarioGravado, TRADUCOES_DO_SLA);
+}
+
+// ---------------------------------------------------------------------
 // Matriz de prioridade (RF-W03, RF-W12)
 // ---------------------------------------------------------------------
 const Celula = z.object({ impacto: z.enum(IMPACTOS), urgencia: z.enum(URGENCIAS), prioridade: z.enum(PRIORIDADES) });

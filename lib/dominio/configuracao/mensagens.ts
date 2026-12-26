@@ -59,4 +59,9 @@ export const MENSAGENS_DA_CONFIGURACAO = {
   /** RF-341: "terminado em 9F2A". */
   terminadoEm: (final: string) => `terminado em ${final}`,
   cifragemIndisponivel: 'A chave de cifragem das integrações não está configurada.',
+  /** Spec 0033: as recusas do SLA e dos calendários (23514, 23505, 40P01 e 55P03). */
+  regraDoSla: 'A gravação foi recusada: confira se o calendário tem expediente e comporta a maior meta, se as faixas não se sobrepõem e se o calendário não está inativo ou em uso por uma definição ativa.',
+  slaRepetido: 'Já existe uma definição ativa para este tipo, métrica e prioridade.',
+  padraoJaCarregado: 'O padrão só é carregado com a lista de definições vazia.',
+  tenteDeNovo: 'Outra gravação do SLA estava em andamento. Tente de novo.',
 } as const;
