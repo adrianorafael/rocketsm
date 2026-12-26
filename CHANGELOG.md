@@ -16,7 +16,7 @@ tag do Git.
 
 ### Adicionado
 
-- Spec 0030, fase C: o sino de notificações (TELA-114) no portal, no console e nas telas da conta; no console abaixo de 1024 px, o título da barra encolhe com reticências para o sino caber em 320 px, com a contagem, a lista dos 200 avisos mais recentes, abrir o aviso (leva ao registro pelo nome da rota) e "Marcar todas como lidas". Leituras por `/api/conta/notificacoes` e `/api/conta/notificacoes/contagem`.
+- Spec 0030, fase C: o sino de notificações (TELA-114) no portal, no console e nas telas da conta, com a contagem, a lista dos 200 avisos mais recentes, abrir o aviso (leva ao registro pelo nome da rota) e "Marcar todas como lidas". Leituras por `/api/conta/notificacoes` e `/api/conta/notificacoes/contagem`. No console abaixo de 1024 px, o título da barra encolhe com reticências para o sino caber em 320 px. O e2e da conta cobre o sino (`tests/e2e/sino.e2e.mjs`).
 
 ### Segurança
 
