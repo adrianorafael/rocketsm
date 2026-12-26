@@ -610,7 +610,7 @@ async function percorrerPedidoEmNome(page, a, atd, v) {
   await fluxo(a, `${v}: pedido em nome`, async () => {
     await page.goto(`${APP}/requisicoes/registrar-pedido`, { waitUntil: 'load' });
     conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Pedido em nome de outra pessoa' })), `${v}: TELA-118`);
-    await page.getByLabel('Solicitante').fill('carla');
+    await page.getByRole('combobox', { name: 'Solicitante' }).fill('carla');
     await page.getByRole('option', { name: 'Carla Souza (Financeiro)' }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('link', { name: 'Notebook padrão' }).waitFor();

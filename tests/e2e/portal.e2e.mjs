@@ -54,6 +54,7 @@ import { percorrerPortalSolicitante } from './portal-solicitante.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
 import { percorrerConta } from './conta.e2e.mjs';
 import { percorrerContaSeguranca } from './conta-seguranca.e2e.mjs';
+import { percorrerSino } from './sino.e2e.mjs';
 import { percorrerProblemas, sondaDosProblemas } from './problemas.e2e.mjs';
 import { escolherPortas, guardarPortasDoBuild } from './portas.mjs';
 
@@ -1106,6 +1107,12 @@ async function principal() {
         await percorrerContaSeguranca(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares);
       }
     };
+    // Spec 0030, fase C: o sino (TELA-114); os fluxos só na primeira variante.
+    const sino = async () => {
+      for (const [i, nome] of ['1280-claro', '1280-escuro', '360-claro', '320-escuro'].entries()) {
+        await percorrerSino(navegador, supabase, { nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }, auxiliares, i === 0);
+      }
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1160,6 +1167,7 @@ async function principal() {
       } else if (process.env.E2E_SO_CONTA) {
         await conta();
         await contaSeguranca();
+        await sino();
       } else {
         await semSessao(navegador);
         await sondaDaVolta(navegador, supabase);
@@ -1185,6 +1193,7 @@ async function principal() {
         await aprovacoes();
         await conta();
         await contaSeguranca();
+        await sino();
         await administracao();
         await atendimento();
         await mudancas();

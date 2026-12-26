@@ -36,6 +36,7 @@ import {
 import { estadoDasAprovacoes, rpcsDasAprovacoes } from './aprovacoes-falso.mjs';
 import { estadoDaConta, rpcsDaConta } from './conta-falso.mjs';
 import { estadoDaContaSeguranca, rpcsDaContaSeguranca } from './conta-seguranca-falso.mjs';
+import { estadoDoSino, rpcsDoSino } from './sino-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -165,6 +166,8 @@ const ESTADO_INICIAL = () => ({
   fatoresRegistrados: 0,
   // Spec 0030, fase B: a trilha da troca de senha.
   contaSeguranca: estadoDaContaSeguranca(),
+  // Spec 0030 (fase C): os avisos do sino, vazios até o e2e do sino pôr.
+  sino: estadoDoSino(),
   carrinho: null,
   linhas: [],
   proximaLinha: 500,
@@ -360,6 +363,7 @@ export async function subirSupabaseFalso(porta) {
     // Spec 0030 (fase A): perfil, preferências e exportação; `/` e a entrada também leem.
     ...rpcsDaConta(() => estado.conta, PESSOAS),
     ...rpcsDaContaSeguranca(() => estado.contaSeguranca),
+    ...rpcsDoSino(() => estado.sino),
     minha_autorizacao: (_corpo, sub) => (PESSOAS[sub] ? [{
       ativo: true, papeis: PESSOAS[sub].papeis ?? ['solicitante'], lote_demo_id: null, demo_isolado: false, mfa_exigido: PESSOAS[sub].mfa,
       troca_de_senha_pendente: estado.trocaPendente[sub], origem: PESSOAS[sub].origem,
@@ -629,6 +633,7 @@ export async function subirSupabaseFalso(porta) {
     },
     fatoresDe: (sub) => estado.fatores[sub].map((f) => f.id),
     contaSeguranca: () => estado.contaSeguranca,
+    sino: () => estado.sino,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
     conta: () => estado.conta,
