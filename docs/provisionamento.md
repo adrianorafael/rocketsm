@@ -237,7 +237,7 @@ commit;
 
 Dois casos param no passo 2 (PEND-364):
 
-- **Nenhuma pessoa elegível** (o contato técnico não confirma ninguém com perfil não anonimizado): pare e faça `rollback`. Não crie perfil nem conta à mão: o perfil nasce do convite, e o seed recusa depois do bootstrap. O caminho é o suporte do FeedSM, com o chamado.
+- **Nenhuma pessoa elegível** (o contato técnico não confirma ninguém com perfil não anonimizado): pare e faça `rollback`. Não crie perfil nem conta à mão: o perfil nasce do convite, e o seed recusa depois do bootstrap. Ainda não há procedimento para esse caso (PEND-364): registre no chamado e escale ao responsável técnico da instalação.
 - **A pessoa confirmada ainda não aceitou o convite** (`troca_de_senha_pendente` verdadeiro): dar o papel não basta, porque ela só define a senha por `/aceitar-convite`, e o reenvio do convite é ação da administração. Escolha outra pessoa; se for a única, trate como "nenhuma pessoa elegível".
 
 5. Registrar no chamado quem confirmou a pessoa, a hora e o resultado. A trilha de `papeis_usuario` e de `perfis` grava a mudança como sistema (o gatilho de auditoria, com `auth.uid()` nulo na conexão do dono). A pessoa entra com a senha e o segundo fator dela; sem fator confirmado, o cadastro vem antes de qualquer ação privilegiada, e as ações que concedem ou tomam conta privilegiada esperam 24 horas depois do cadastro (spec 0021, R0021-18). Logo depois, ela dá o papel a um segundo administrador (RN-548).
