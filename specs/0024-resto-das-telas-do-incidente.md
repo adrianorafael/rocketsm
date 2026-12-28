@@ -1249,3 +1249,26 @@ Ensaio: `qa/banco/incidente-comunicacao.sql` (AIC, prefixo `c3400000`, antes do 
 - Na tela, o diálogo "Pessoas em cópia" sai do resumo do incidente aberto, não restrito, que a pessoa atende. A busca de pessoa é a mesma do solicitante da TELA-112.
 - O e2e inclui e retira uma pessoa e confere que texto sem escolha não vai ao banco.
 
+### 18.8. Emenda da C2b (0.47.0): resposta e resolução aos filhos
+
+Ao ler o código para a C2b, três pontos mudaram o contrato da 18.3:
+
+1. **A conferência adiada da resolução é pulada.** `trg_tarefas_guardar_resolucao` só entra na fila quando `current_user` é `authenticated`, e numa função `security definer` não entra. Por isso a migração `20270114101400` tem `privado.recusa_da_resolucao_do_filho`, com as mesmas condições de `privado.guardar_resolucao` mais o estado aberto e o registro restrito. A AIC17 prova a paridade: o resultado da função é comparado com a porta de sempre (`resolver_incidente` com a conferência na hora). Mudar uma exige mudar a outra.
+2. **Resolução em dois passos.** O pai é resolvido pela porta de sempre, com todas as guardas da sessão. Depois, `public.resolver_com_filhos(p_pai_id bigint, p_versao integer, p_id_correlacao uuid)` resolve os filhos com o código e a solução já gravados no pai. A função exige o pai `resolvido` (`23514`, `detail` `pai`) e a versão que a pessoa viu (`40001`). Ela não recebe código nem solução: o que vai aos filhos é exatamente o que passou pela guarda no pai.
+3. **"Aberto" é `novo`, `em_atendimento` ou `em_espera`.** No incidente, `resolvido` não é terminal (reabre), mas também não é aberto.
+
+Contrato final:
+
+- `public.contar_filhos_abertos(p_pai_id)` devolve `{abertos, restritos}`, ou `null` a quem não vê ou não atende o pai.
+- `public.responder_aos_filhos(p_pai_id, p_corpo, p_id_correlacao)` devolve `{respondidos, recusados}`. A nota é pública, no formato `markdown_nota`, e vai numa transação só.
+- `public.resolver_com_filhos` devolve `{resolvidos, recusados}`.
+- As três funções devolvem só contagens: nunca número, id ou mensagem de erro de um filho.
+- O filho restrito nunca é tocado e conta como recusado.
+- O pai e os filhos são travados juntos, em ordem de id (a mesma ordem de `guardar_vinculo`), e os filhos são relidos depois da trava.
+- O teto é de 100 filhos abertos (`54000`, `detail` `teto`). O limite é de 20 ações por hora por pessoa e por ação (`54000`, `detail` `limite`).
+- Cada filho resolvido ganha uma nota privada de sistema com a origem ("Resolvido junto com o incidente pai ...").
+
+Na tela (decisão do orquestrador como delegado do PO), a resposta aos filhos não é uma caixa no editor. É uma faixa no pai, "Este incidente tem N incidentes filhos abertos", com "Responder aos filhos" enquanto o pai está aberto e "Resolver os filhos" depois de resolvido. Assim o editor da resposta não muda, e a ação em massa fica explícita.
+
+Evidências: ensaio AIC13 a AIC19 (12 verificações), Provas 512 a 524 e o e2e do fluxo no INC0004512. A linha das tarefas abertas não tem prova própria: o ensaio não tem filho com tarefa aberta, e a AIC17 cobre a paridade.
+

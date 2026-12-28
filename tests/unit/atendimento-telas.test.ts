@@ -76,7 +76,8 @@ describe('CT-Q07 guarda das páginas do console', () => {
       'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'escalarNoConsole', 'excluirNotaNoConsole', 'incidenteGraveNoConsole', 'justificarNoConsole',
       'lerMaisAtividade', 'lerMaisDaFila',
       'lerMembrosDoGrupo', 'lerMudancasDoServico', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'mudarCopiaNoConsole', 'naoConcluirNoConsole',
-      'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'registrarIncidenteNoConsole', 'resolverNoConsole', 'vincularErroConhecido', 'vincularNoConsole',
+      'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'registrarIncidenteNoConsole', 'resolverFilhosNoConsole', 'resolverNoConsole',
+      'responderAosFilhosNoConsole', 'vincularErroConhecido', 'vincularNoConsole',
       'voltarPrioridadeNoConsole',
     ]);
     for (const m of exportadas) {

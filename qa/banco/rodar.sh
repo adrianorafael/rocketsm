@@ -21,7 +21,7 @@ set -euo pipefail
 # vínculos. Função nova que grave entra aqui no mesmo commit, com o motivo.
 # public.cancelar_pedido_pelo_agente (spec 0028): cancela itens de requisição
 # que a pessoa atende (nunca incidente, nem vínculo).
-LISTA_C17="public.submeter_carrinho,privado.registrar_violacao_sla,privado.escalonar_marco,privado.avancar_item_requisicao,public.cancelar_meu_item,privado.efeitos_avanco_mudanca,privado.aplicar_decisao_aprovacao_mudanca,public.relatar_problema,privado.efeitos_do_duplicado,privado.sincronizar_sensivel_filhas,privado.recalcular_estado_requisicao,public.assumir_pelo_chat,privado.cancelar_filhas_abertas,public.responder_solucao_incidente,public.cancelar_meu_incidente,privado.criar_tarefas_item,privado.aplicar_decisao_aprovacao,privado.encerrar_abaixo_do_item,public.cancelar_minha_requisicao,public.informar_nao_atendido,privado.anonimizar_registro,public.reverter_mudanca,privado.carimbar_resolucao,public.desfazer_vinculo,privado.fechar_incidentes_confirmados,public.cancelar_pedido_pelo_agente,public.submeter_pedido_em_nome,public.ajustar_prioridade,public.voltar_prioridade_calculada,public.alterar_impacto_e_urgencia,public.escalar_registro,public.definir_incidente_grave,public.justificar_sem_analise_de_causa,privado.zerar_sem_analise_na_reabertura"
+LISTA_C17="public.submeter_carrinho,privado.registrar_violacao_sla,privado.escalonar_marco,privado.avancar_item_requisicao,public.cancelar_meu_item,privado.efeitos_avanco_mudanca,privado.aplicar_decisao_aprovacao_mudanca,public.relatar_problema,privado.efeitos_do_duplicado,privado.sincronizar_sensivel_filhas,privado.recalcular_estado_requisicao,public.assumir_pelo_chat,privado.cancelar_filhas_abertas,public.responder_solucao_incidente,public.cancelar_meu_incidente,privado.criar_tarefas_item,privado.aplicar_decisao_aprovacao,privado.encerrar_abaixo_do_item,public.cancelar_minha_requisicao,public.informar_nao_atendido,privado.anonimizar_registro,public.reverter_mudanca,privado.carimbar_resolucao,public.desfazer_vinculo,privado.fechar_incidentes_confirmados,public.cancelar_pedido_pelo_agente,public.submeter_pedido_em_nome,public.ajustar_prioridade,public.voltar_prioridade_calculada,public.alterar_impacto_e_urgencia,public.escalar_registro,public.definir_incidente_grave,public.justificar_sem_analise_de_causa,privado.zerar_sem_analise_na_reabertura,public.responder_aos_filhos,public.resolver_com_filhos"
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
@@ -442,6 +442,7 @@ if [ "$MODO" = migracoes ]; then
   # erro conhecido do serviço. Antes da configuração.
   if [ -f "$MIGRACOES/20270114101200_cria_leituras_da_leva_c.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v aic_tem_filhos="$([ -f "$MIGRACOES/20270114101400_cria_resposta_e_resolucao_aos_filhos.sql" ] && echo 1 || echo 0)" \
       -v aic_tem_copia="$([ -f "$MIGRACOES/20270114101300_cria_copia_do_incidente.sql" ] && echo 1 || echo 0)" \
       -f "$AQUI/incidente-comunicacao.sql" >"$TMP/incidente-comunicacao.log" 2>&1 \
       || { echo "erro de SQL em incidente-comunicacao.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/incidente-comunicacao.log" >&2; exit 1; }

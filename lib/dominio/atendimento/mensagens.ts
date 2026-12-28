@@ -38,6 +38,16 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   aprovacoesFalharam: 'Não foi possível carregar as aprovações agora. Tente de novo em instantes.',
   semAprovacoes: 'Nenhuma aprovação neste registro.',
   copiaIncluida: 'Pessoa incluída em cópia.',
+  filhosSemPermissao: 'Só quem atende o incidente pai age nos filhos.',
+  filhosRespondidos: (respondidos: number, recusados: number) =>
+    `Resposta enviada a ${respondidos} ${respondidos === 1 ? 'filho' : 'filhos'}.${recusados > 0 ? ` ${recusados} restrito${recusados === 1 ? '' : 's'} ficou de fora.` : ''}`,
+  filhosResolvidos: (resolvidos: number, recusados: number) =>
+    `${resolvidos} ${resolvidos === 1 ? 'filho resolvido' : 'filhos resolvidos'}.${recusados > 0 ? ` ${recusados} ficou aberto (restrito, sem categoria, com tarefa aberta ou grave sem problema): trate pelo próprio registro.` : ''}`,
+  filhosVersao: 'O incidente pai mudou desde que você abriu a página. Atualize e tente de novo.',
+  filhosRespostaInvalida: 'Escreva a resposta, com até 20.000 caracteres.',
+  filhosPaiAberto: 'Resolva o incidente pai antes de resolver os filhos.',
+  filhosRecusados: 'Os filhos não puderam ser alterados. Atualize a página.',
+  filhosDemais: 'Este incidente tem mais de 100 filhos abertos. Trate os filhos em partes, pelos próprios registros.',
   copiaJaIncluida: 'Essa pessoa já está em cópia.',
   copiaRetirada: 'Pessoa retirada da cópia.',
   copiaSemPermissao: 'Só quem atende este incidente muda as pessoas em cópia.',

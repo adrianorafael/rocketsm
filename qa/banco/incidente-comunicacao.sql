@@ -238,7 +238,11 @@ select teste.como(teste.aic_uid(4)::text, 'aal2');
 select set_config('aic.c6', teste.aic_ataque('incluir_em_copia', 'AIC sensivel', 6)::text, false);
 select teste.como(teste.aic_uid(2)::text, 'aal2');
 select set_config('aic.c7', teste.aic_ataque('incluir_em_copia', 'AIC comum', 7)::text, false);
--- Pela Data API, a sessão não grava a cópia.
+-- Pela Data API, nem quem atende grava a cópia nem apaga o solicitante.
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select set_config('aic.c12', teste.exec(format(
+  'delete from public.participantes_tarefa where tarefa_id = %s and papel = ''solicitante''',
+  teste.aic_id('AIC comum')))::text, false);
 select set_config('aic.c8', teste.exec(format(
   'insert into public.participantes_tarefa (tarefa_id, usuario_id, papel) values (%s, %L, ''observador'')',
   teste.aic_id('AIC comum'), teste.aic_uid(8)))::text, false);
@@ -251,8 +255,10 @@ select teste.ok('AIC07a quem atende inclui em cópia, com trilha e aviso; repeti
   and exists (select 1 from public.notificacoes_app n where n.destinatario_id = teste.aic_uid(6) and n.tarefa_id = teste.aic_id('AIC comum')),
   current_setting('aic.c1') || current_setting('aic.c2'));
 select teste.ok('AIC08a quem vê e não atende recebe 42501', current_setting('aic.c5')::jsonb ->> 'erro' = '42501', current_setting('aic.c5'));
-select teste.ok('AIC08b quem não atende ninguém recebe 42501, e a sessão não grava pela Data API',
+select teste.ok('AIC08b quem não atende ninguém recebe 42501; pela Data API, nem quem atende inclui ou apaga',
   current_setting('aic.c7')::jsonb ->> 'erro' = '42501' and current_setting('aic.c8') = '-1'
+  and current_setting('aic.c12') in ('0', '-1')
+  and exists (select 1 from public.participantes_tarefa pt where pt.tarefa_id = teste.aic_id('AIC comum') and pt.papel = 'solicitante')
   and teste.aic_observadores('AIC comum') = '06', current_setting('aic.c7') || ' ' || current_setting('aic.c8'));
 select teste.ok('AIC09a o registro sensível recusa a cópia a quem o atende; quem não o vê não o acha',
   current_setting('aic.c6')::jsonb ->> 'erro' = '23514' and current_setting('aic.c4')::jsonb ->> 'erro' = 'P0002',
@@ -302,6 +308,183 @@ select teste.ok('AIC12b o solicitante não sai pela cópia',
                 and pt.usuario_id = teste.aic_uid(2) and pt.papel = 'solicitante'),
   current_setting('aic.r2'));
 select teste.ok('AIC12c quem não atende não retira', current_setting('aic.r3')::jsonb ->> 'erro' = '42501', current_setting('aic.r3'));
+\endif
+
+-- =====================================================================
+-- Leva C2b (seção 18.3): resposta e resolução aos filhos (20270114101400).
+-- Pai em A; filhos: f1 (A, em atendimento), f2 (R, que a pessoa 1 não lê),
+-- f3 (A, sem categoria), f4 (R, restrito), f5 (A, grave sem problema) e f6
+-- (A, já resolvido: não é aberto). Pai2 com 101 filhos (o teto); pai3 sem
+-- filhos (o limite, pela pessoa 17).
+-- =====================================================================
+\if :aic_tem_filhos
+reset role;
+insert into public.categorias_registro (tipo, nome) values ('incidente', 'AIC cat');
+select set_config('aic.cat', (select id::text from public.categorias_registro where nome = 'AIC cat'), false);
+insert into auth.users (id, email) values (teste.aic_uid(17), teste.em('aic17'));
+insert into public.perfis (id, nome, email) values (teste.aic_uid(17), 'Limite AIC', teste.em('aic17'));
+insert into public.papeis_usuario (usuario_id, papel) values (teste.aic_uid(17), 'agente');
+insert into public.membros_grupo (grupo_id, usuario_id) values (current_setting('aic.g_a')::bigint, teste.aic_uid(17));
+begin;
+insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, solicitante_id, categoria_id, sensivel, grupo_restrito_id)
+select 'incidente', 'novo', 'AIC ' || v.n, current_setting('aic.g_' || v.g)::bigint, teste.aic_uid(2),
+       case when v.cat then current_setting('aic.cat')::bigint end, v.sens, case when v.sens then current_setting('aic.g_r')::bigint end
+  from (values ('pai', 'a', true, false), ('pai3', 'a', true, false), ('f1', 'a', true, false), ('f2', 'r', true, false),
+               ('f3', 'a', false, false), ('f4', 'r', true, true), ('f5', 'a', true, false), ('f6', 'a', true, false))
+       v (n, g, cat, sens);
+insert into public.tarefas (tipo, estado, titulo, grupo_atribuido_id, solicitante_id, categoria_id)
+select 'incidente', 'novo', 'AIC pai2' || case when n > 0 then ' f' || n else '' end, current_setting('aic.g_a')::bigint,
+       teste.aic_uid(2), current_setting('aic.cat')::bigint
+  from generate_series(0, 101) n;
+insert into public.incidentes (id)
+select t.id from public.tarefas t where t.titulo ~ '^AIC (pai|f[0-9])' and not exists (select 1 from public.incidentes i where i.id = t.id);
+commit;
+set session_replication_role = replica;
+update public.tarefas set estado = 'em_atendimento', responsavel_id = teste.aic_uid(1) where id = teste.aic_id('AIC f1');
+update public.incidentes set incidente_grave = true where id = teste.aic_id('AIC f5');
+update public.tarefas set estado = 'resolvido', resolvido_em = now() where id = teste.aic_id('AIC f6');
+update public.incidentes set codigo_resolucao = 'resolvido_definitivo', notas_resolucao = 'Resolvido antes, com detalhe bastante'
+ where id = teste.aic_id('AIC f6');
+set session_replication_role = origin;
+insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
+select teste.aic_id('AIC pai'), teste.aic_id('AIC ' || f), 'pai_filho' from unnest(array['f1', 'f2', 'f3', 'f4', 'f5', 'f6']) f;
+insert into public.vinculos_tarefas (origem_id, destino_id, tipo)
+select teste.aic_id('AIC pai2'), t.id, 'pai_filho' from public.tarefas t where t.titulo like 'AIC pai2 f%';
+
+-- Chamada que fica e chamada desfeita (o ataque), as duas pelo texto SQL.
+create function teste.aic_chama(p_sql text) returns jsonb
+language plpgsql as $$
+declare v jsonb;
+begin
+  execute p_sql into v;
+  return coalesce(v, 'null'::jsonb);
+exception when others then
+  return jsonb_build_object('erro', sqlstate, 'detalhe', sqlerrm);
+end $$;
+create function teste.aic_tenta(p_sql text) returns jsonb
+language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    v := teste.aic_chama(p_sql);
+    raise exception 'desfazer' using errcode = 'P0001', detail = v::text;
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics v = pg_exception_detail;
+  end;
+  return v;
+end $$;
+-- A resolução pela porta de sempre, com a conferência adiada na hora, desfeita.
+create function teste.aic_resolve_normal(p_titulo text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  begin
+    set constraints all immediate;
+    perform public.resolver_incidente(teste.aic_id(p_titulo), (select t.versao from public.tarefas t where t.id = teste.aic_id(p_titulo)),
+                                      'resolvido_definitivo', 'Solução do pai, com detalhe suficiente', null);
+    raise exception 'desfazer' using errcode = 'P0001';
+  exception when others then
+    get stacked diagnostics v = returned_sqlstate;
+  end;
+  return v;
+end $$;
+create function teste.aic_estado(p_titulo text) returns text
+language sql security definer set search_path = '' as $$
+  select t.estado from public.tarefas t where t.id = teste.aic_id(p_titulo);
+$$;
+grant execute on function teste.aic_chama(text), teste.aic_tenta(text), teste.aic_resolve_normal(text), teste.aic_estado(text) to public;
+
+-- AIC17: a recusa da função repete a da guarda adiada (porta de sempre).
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select set_config('aic.n_f1', teste.aic_resolve_normal('AIC f1'), false);
+select set_config('aic.n_f3', teste.aic_resolve_normal('AIC f3'), false);
+select set_config('aic.n_f5', teste.aic_resolve_normal('AIC f5'), false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIC17a a recusa do filho é a da guarda da resolução (ok, sem categoria, grave sem problema)',
+  current_setting('aic.n_f1') = 'P0001' and current_setting('aic.n_f3') = '23514' and current_setting('aic.n_f5') = '23514'
+  and privado.recusa_da_resolucao_do_filho(teste.aic_id('AIC f1'), 'resolvido_definitivo', 'Solução do pai, com detalhe suficiente') is null
+  and privado.recusa_da_resolucao_do_filho(teste.aic_id('AIC f3'), 'resolvido_definitivo', 'Solução do pai, com detalhe suficiente') is not null
+  and privado.recusa_da_resolucao_do_filho(teste.aic_id('AIC f5'), 'resolvido_definitivo', 'Solução do pai, com detalhe suficiente') is not null
+  and teste.aic_estado('AIC f1') = 'em_atendimento',
+  current_setting('aic.n_f1') || current_setting('aic.n_f3') || current_setting('aic.n_f5'));
+
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select set_config('aic.k1', teste.aic_chama(format('select public.contar_filhos_abertos(%s)', teste.aic_id('AIC pai')))::text, false);
+select set_config('aic.k2', teste.aic_chama(format('select public.resolver_com_filhos(%s, 1)', teste.aic_id('AIC pai')))::text, false);
+select set_config('aic.k3', teste.aic_tenta(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai2'), 'Resposta ao teto'))::text, false);
+select set_config('aic.k4', teste.aic_chama(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai'), 'Estamos trabalhando na **causa**.'))::text, false);
+select teste.como(teste.aic_uid(4)::text, 'aal2');
+select set_config('aic.k5', teste.aic_chama(format('select public.contar_filhos_abertos(%s)', teste.aic_id('AIC pai')))::text, false);
+select set_config('aic.k6', teste.aic_tenta(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai'), 'Intrusa'))::text, false);
+select teste.como(teste.aic_uid(5)::text, 'aal2');
+select set_config('aic.k7', teste.aic_tenta(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai'), 'Intrusa'))::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIC13a a contagem é a dos filhos abertos, com os restritos à parte; quem não atende o pai recebe null',
+  current_setting('aic.k1')::jsonb = '{"abertos": 5, "restritos": 1}' and current_setting('aic.k5') = 'null',
+  current_setting('aic.k1') || ' ' || current_setting('aic.k5'));
+select teste.ok('AIC14a a resposta vai aos filhos abertos não restritos, também ao que a pessoa não lê, com o formato',
+  current_setting('aic.k4')::jsonb = '{"respondidos": 4, "recusados": 1}'
+  and (select count(*) from public.notas_publicas n where n.corpo = 'Estamos trabalhando na **causa**.' and n.formato = 'markdown_nota'
+          and n.autor_id = teste.aic_uid(1)) = 4
+  and exists (select 1 from public.notas_publicas n where n.tarefa_id = teste.aic_id('AIC f2') and n.corpo = 'Estamos trabalhando na **causa**.')
+  and not exists (select 1 from public.notas_publicas n where n.tarefa_id in (teste.aic_id('AIC f4'), teste.aic_id('AIC f6'))
+                    and n.corpo = 'Estamos trabalhando na **causa**.'),
+  current_setting('aic.k4'));
+select teste.ok('AIC14b quem vê o pai e não o atende recebe 42501', current_setting('aic.k7')::jsonb ->> 'erro' = '42501', current_setting('aic.k7'));
+select teste.ok('AIC18b quem não vê o pai recebe P0002', current_setting('aic.k6')::jsonb ->> 'erro' = 'P0002', current_setting('aic.k6'));
+select teste.ok('AIC16a acima de 100 filhos abertos, recusa com 54000 e nada é gravado',
+  current_setting('aic.k3')::jsonb ->> 'erro' = '54000'
+  and not exists (select 1 from public.notas_publicas n where n.corpo = 'Resposta ao teto'), current_setting('aic.k3'));
+select teste.ok('AIC15a com o pai aberto, a resolução dos filhos recusa', current_setting('aic.k2')::jsonb ->> 'erro' = '23514', current_setting('aic.k2'));
+
+-- O pai é resolvido pela porta de sempre; depois, os filhos.
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select public.resolver_incidente(teste.aic_id('AIC pai'), (select t.versao from public.tarefas t where t.id = teste.aic_id('AIC pai')),
+                                 'resolvido_definitivo', 'Solução do pai, com detalhe suficiente', null);
+select set_config('aic.pv', (select t.versao::text from public.tarefas t where t.id = teste.aic_id('AIC pai')), false);
+select set_config('aic.k8', teste.aic_tenta(format('select public.resolver_com_filhos(%s, %s)', teste.aic_id('AIC pai'),
+                                                   current_setting('aic.pv')::int - 1))::text, false);
+select set_config('aic.k9', teste.aic_chama(format('select public.resolver_com_filhos(%s, %s)', teste.aic_id('AIC pai'),
+                                                   current_setting('aic.pv')))::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIC15b versão antiga do pai recebe 40001', current_setting('aic.k8')::jsonb ->> 'erro' = '40001', current_setting('aic.k8'));
+select teste.ok('AIC15c resolve os filhos que a guarda aceita, também o que a pessoa não lê; restrito, sem categoria e grave ficam',
+  current_setting('aic.k9')::jsonb = '{"resolvidos": 2, "recusados": 3}'
+  and teste.aic_estado('AIC f1') = 'resolvido' and teste.aic_estado('AIC f2') = 'resolvido'
+  and teste.aic_estado('AIC f3') = 'novo' and teste.aic_estado('AIC f4') = 'novo' and teste.aic_estado('AIC f5') = 'novo',
+  current_setting('aic.k9'));
+select teste.ok('AIC15d o filho resolvido em massa fica como pela porta de sempre: código, solução, autor, prazo, nota e a origem',
+  (select i.codigo_resolucao = 'resolvido_definitivo' and i.notas_resolucao = 'Solução do pai, com detalhe suficiente'
+          and i.resolvido_por_id = teste.aic_uid(1) and i.confirmacao_prazo_em is not null
+     from public.incidentes i where i.id = teste.aic_id('AIC f2'))
+  and exists (select 1 from public.notas_publicas n where n.tarefa_id = teste.aic_id('AIC f2')
+                and n.corpo = 'Solução: Solução do pai, com detalhe suficiente')
+  and exists (select 1 from public.notas_privadas n where n.tarefa_id = teste.aic_id('AIC f2') and n.origem = 'sistema'
+                and n.corpo like 'Resolvido junto com o incidente pai %')
+  and (select t.resolvido_em is not null from public.tarefas t where t.id = teste.aic_id('AIC f2')));
+
+-- AIC18a: a guarda do MFA; AIC19a: o limite por pessoa.
+select set_config('aic.mfa', (select mfa_obrigatorio_papeis::text from public.instalacao), false);
+update public.instalacao set mfa_obrigatorio_papeis = '{agente}';
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal1');
+select set_config('aic.k10', teste.aic_tenta(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai3'), 'Sem MFA'))::text, false);
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('aic.mfa')::text[];
+set role authenticated;
+select teste.como(teste.aic_uid(17)::text, 'aal2');
+select teste.aic_chama(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai3'), 'Limite')) from generate_series(1, 20);
+select set_config('aic.k11', teste.aic_chama(format('select public.responder_aos_filhos(%s, %L)', teste.aic_id('AIC pai3'), 'Limite'))::text, false);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('AIC18a sem o segundo fator exigido, recusa com 42501', current_setting('aic.k10')::jsonb ->> 'erro' = '42501', current_setting('aic.k10'));
+select teste.ok('AIC19a a 21ª ação na hora recusa com 54000', current_setting('aic.k11')::jsonb ->> 'erro' = '54000', current_setting('aic.k11'));
 \endif
 
 -- Devolve a instalação.

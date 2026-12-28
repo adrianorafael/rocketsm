@@ -121,6 +121,8 @@ export function estadoDoAtendimento(agora = Date.now()) {
     ],
     respostaPublica: [],
     // Spec 0024, leva C1: aprovações e erro conhecido do INC0004512 (o artigo existe no falso da base).
+    // Spec 0024, C2b: os filhos abertos do pai (os restritos ficam de fora das ações).
+    filhosAbertos: { 4512: { abertos: 3, restritos: 1 } },
     aprovacoesDoRegistro: {
       4512: [
         { numero: 'APR0000901', nivel: 1, conjunto: 1, estado: 'aprovada', aprovador: 'Juliana Prado', delegado_de: null, decidido_em: iso(agora - 30 * MINUTO), canal: 'app' },
@@ -400,6 +402,32 @@ export function rpcsDoAtendimento(doEstado) {
         vencem_na_proxima_hora: daFila(e, sub, 'do_meu_grupo', null, abertos).filter((r) => r.prazo !== null && r.prazo >= 0 && r.prazo <= 60).length,
         sla_violado: conta('do_meu_grupo', { estado: 'abertos', sla: ['violado'] }),
       };
+    },
+    // Spec 0024, leva C2b: os filhos do pai.
+    contar_filhos_abertos: ({ p_pai_id }, sub) => {
+      leitura('contar_filhos_abertos');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.id === p_pai_id);
+      if (!r || !visivel(sub, r) || !podeAtender(sub, r)) return null;
+      return e.filhosAbertos[r.id] ?? { abertos: 0, restritos: 0 };
+    },
+    responder_aos_filhos: ({ p_pai_id }, sub) => {
+      falhaSeMarcada('responder_aos_filhos');
+      const r = doRegistro(p_pai_id, sub);
+      if (!podeAtender(sub, r)) throw ERRO(403, '42501', 'sem permissão');
+      const f = doEstado().filhosAbertos[r.id] ?? { abertos: 0, restritos: 0 };
+      return { respondidos: f.abertos - f.restritos, recusados: f.restritos };
+    },
+    resolver_com_filhos: ({ p_pai_id, p_versao }, sub) => {
+      falhaSeMarcada('resolver_com_filhos');
+      const r = doRegistro(p_pai_id, sub);
+      if (!podeAtender(sub, r)) throw ERRO(403, '42501', 'sem permissão');
+      if (r.versao !== p_versao) throw ERRO(409, '40001', 'versão desatualizada');
+      if (r.estado !== 'resolvido') throw { status: 400, corpo: { code: '23514', message: 'pai', details: 'pai', hint: null } };
+      const e = doEstado();
+      const f = e.filhosAbertos[r.id] ?? { abertos: 0, restritos: 0 };
+      e.filhosAbertos[r.id] = { abertos: f.restritos, restritos: f.restritos };
+      return { resolvidos: f.abertos - f.restritos, recusados: f.restritos };
     },
     // Spec 0024, leva C2: a cópia (o banco decide; aqui, quem atende, o teto e o restrito).
     incluir_em_copia: ({ p_tarefa_id, p_usuario_id }, sub) => {

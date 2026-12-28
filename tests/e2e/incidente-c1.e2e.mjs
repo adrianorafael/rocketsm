@@ -69,9 +69,29 @@ export async function percorrerC1(navegador, supabase, variante, a, fluxos) {
       await dialogo.getByRole('button', { name: 'Retirar Joana Prado da cópia' }).click();
       await page.getByText('Pessoa retirada da cópia.').first().waitFor({ timeout: 10000 });
       conferir(atd.chamadas().includes('retirar_de_copia'), `${v}: retirar chama o banco`);
-      await dialogo.getByRole('button', { name: 'Fechar' }).click();
+      await dialogo.getByRole('button', { name: 'Voltar' }).click();
     } catch (e) {
       conferir(false, `${v}: fluxo da cópia: ${String(e?.message ?? e).split('\n')[0]}`);
+    }
+    try {
+      // C2b: responder aos filhos com o pai aberto; resolvê-los com o pai resolvido.
+      await ir('/incidentes/INC0004512');
+      conferir(await visivel(page.getByText('Este incidente tem 3 incidentes filhos abertos, 1 restrito.')), `${v}: a faixa dos filhos`);
+      await page.getByRole('button', { name: 'Responder aos filhos' }).click();
+      const responder = page.getByRole('dialog', { name: 'Responder aos filhos de INC0004512' });
+      await responder.getByRole('textbox', { name: 'Resposta aos filhos' }).fill('Estamos tratando a causa comum.');
+      await responder.getByRole('button', { name: 'Enviar aos filhos' }).click();
+      await page.getByText('Resposta enviada a 2 filhos. 1 restrito ficou de fora.').first().waitFor({ timeout: 10000 });
+      const pai = atd.registro('INC0004512');
+      pai.estado = 'resolvido';
+      await ir('/incidentes/INC0004512');
+      await page.getByRole('button', { name: 'Resolver os filhos' }).click();
+      const resolver = page.getByRole('dialog', { name: 'Resolver os filhos de INC0004512' });
+      await resolver.getByRole('button', { name: 'Resolver os filhos' }).click();
+      await page.getByText('2 filhos resolvidos.', { exact: false }).first().waitFor({ timeout: 10000 });
+      conferir(atd.chamadas().includes('resolver_com_filhos'), `${v}: resolver os filhos chama o banco`);
+    } catch (e) {
+      conferir(false, `${v}: fluxo dos filhos: ${String(e?.message ?? e).split('\n')[0]}`);
     }
   }
   conferir(erros.length === 0, `${v}: C1 sem erro da página (${erros.slice(0, 3).join(' | ')})`);

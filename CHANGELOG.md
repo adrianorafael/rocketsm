@@ -12,6 +12,24 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.47.0] - 2026-12-28
+
+### Adicionado
+
+- Incidente pai com filhos abertos (spec 0024, leva C2b, RF-IN31): uma faixa no pai diz quantos filhos estão abertos.
+  - "Responder aos filhos" manda a mesma nota pública a todos eles.
+  - Com o pai resolvido, "Resolver os filhos" resolve os filhos com o código e a solução do pai, também os que quem resolve não lê.
+  - Os restritos ficam de fora, e os que a guarda da resolução recusa continuam abertos. Até 100 filhos por vez.
+- Funções `contar_filhos_abertos`, `responder_aos_filhos` e `resolver_com_filhos`, mais a recusa do filho com paridade com a guarda da resolução; ensaio AIC13 a AIC19 e Provas 512 a 524.
+
+### Alterado
+
+- O ensaio da cópia (AIC08b) tenta gravar e apagar pela Data API como quem atende o incidente, não só como quem não atende.
+
+### Corrigido
+
+- O diálogo "Pessoas em cópia" tinha dois botões "Fechar" (o do diálogo e o do rodapé); o do rodapé virou "Voltar", como nos outros diálogos do console.
+
 ## [0.46.0] - 2026-12-28
 
 ### Adicionado

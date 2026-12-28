@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import {
   ajustarPrioridadeNoConsole, assumir, atribuirNoConsole, buscarSolicitantes, escalarNoConsole, incidenteGraveNoConsole, justificarNoConsole, voltarPrioridadeNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
-  moverNoConsole, mudarCopiaNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularErroConhecido, vincularNoConsole,
+  moverNoConsole, mudarCopiaNoConsole, novaTarefaNoConsole, resolverFilhosNoConsole, responderAosFilhosNoConsole, reabrirNoConsole, resolverNoConsole, vincularErroConhecido, vincularNoConsole,
 } from '@/app/_acoes/atendimento';
 import type { ErroConhecidoDoRegistro, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
@@ -66,11 +66,13 @@ export type DadosDasAcoes = {
   b2?: EstadoDasAcoesB2;
   /** Spec 0024, leva C2 (RF-IN32): quem está em cópia; ausente, a ação não aparece. */
   copia?: { id: string; nome: string }[];
+  /** Spec 0024, leva C2b (RF-IN31): os filhos abertos do pai; ausente ou zero, a faixa não aparece. */
+  filhos?: { abertos: number; restritos: number };
 };
 
 
 type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | 'problema'
-  | 'prioridade' | 'escalar' | 'grave' | 'justificar' | 'copia' | null;
+  | 'prioridade' | 'escalar' | 'grave' | 'justificar' | 'copia' | 'responder_filhos' | 'resolver_filhos' | null;
 type Destino = 'privada' | 'publica';
 
 type ValorDoContexto = {
@@ -140,6 +142,8 @@ export function ProvedorDoIncidente({ dados, destinoInicial = 'privada', childre
       <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
       {dados.copia ? <DialogoDeCopia aberto={dialogo === 'copia'} aoFechar={fechar} pessoas={dados.copia} /> : null}
+      {dados.filhos ? <DialogoDeResponderAosFilhos aberto={dialogo === 'responder_filhos'} aoFechar={fechar} filhos={dados.filhos} /> : null}
+      {dados.filhos ? <DialogoDeResolverFilhos aberto={dialogo === 'resolver_filhos'} aoFechar={fechar} filhos={dados.filhos} /> : null}
       <DialogoDeConclusao aberto={dialogo === 'concluir'} para="concluida" aoFechar={fechar} />
       <DialogoDeConclusao aberto={dialogo === 'nao_concluir'} para="nao_concluida" aoFechar={fechar} />
       {dados.b2 ? (
@@ -717,6 +721,78 @@ export function FaixaDeErroConhecido({ artigos, hrefDoArtigo, hrefDaResposta }: 
   );
 }
 
+const textoDosFilhos = (n: number) => `${n} ${n === 1 ? 'incidente filho aberto' : 'incidentes filhos abertos'}`;
+
+/**
+ * Os filhos abertos do pai (spec 0024, leva C2b, RF-IN31): responder a
+ * todos enquanto o pai está aberto e, com o pai resolvido, resolvê-los com a
+ * mesma solução. Os restritos ficam de fora das duas.
+ */
+export function FaixaDosFilhos() {
+  const { abrir, dados } = useAcoesDoIncidente();
+  if (!dados.filhos || dados.filhos.abertos === 0) return null;
+  const aberto = ['novo', 'em_atendimento', 'em_espera'].includes(dados.estado);
+  const resolvido = dados.estado === 'resolvido';
+  if (!aberto && !resolvido) return null;
+  return (
+    <Faixa
+      tom="informacao" viva={false}
+      acao={aberto
+        ? <Botao tipo="secundario" onClick={() => abrir('responder_filhos')}>Responder aos filhos</Botao>
+        : <Botao tipo="secundario" onClick={() => abrir('resolver_filhos')}>Resolver os filhos</Botao>}
+    >
+      Este incidente tem {textoDosFilhos(dados.filhos.abertos)}
+      {dados.filhos.restritos > 0 ? `, ${dados.filhos.restritos} restrito${dados.filhos.restritos === 1 ? '' : 's'}` : ''}.
+    </Faixa>
+  );
+}
+
+function DialogoDeResponderAosFilhos({ aberto, aoFechar, filhos }: { aberto: boolean; aoFechar: () => void; filhos: { abertos: number; restritos: number } }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Responder aos filhos de ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, responderAosFilhosNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m text-texto-secundario">
+          A resposta vai como nota pública a {textoDosFilhos(filhos.abertos)}, também aos que você não lê.
+          {filhos.restritos > 0 ? ' Os restritos ficam de fora.' : ''} Para responder neste incidente, use a aba Atividade.
+        </p>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-corpo`}>Resposta aos filhos</label>
+          <textarea id={`${id}-corpo`} name="corpo" className="controle" rows={6} aria-invalid={campos.corpo ? true : undefined} aria-describedby={`${id}-corpo-erro`} />
+          <ErroDoCampo id={`${id}-corpo-erro`} texto={campos.corpo} />
+        </div>
+        <Rodape pendente={pendente} rotulo="Enviar aos filhos" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeResolverFilhos({ aberto, aoFechar, filhos }: { aberto: boolean; aoFechar: () => void; filhos: { abertos: number; restritos: number } }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  return (
+    <Dialogo aberto={aberto} titulo={`Resolver os filhos de ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, resolverFilhosNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m">
+          {textoDosFilhos(filhos.abertos)} serão resolvidos com o código e a solução de {dados.numero}, também os que você não lê.
+          Ficam abertos os restritos e os que não podem ser resolvidos: sem categoria, com tarefa aberta ou grave sem problema.
+        </p>
+        <Rodape pendente={pendente} rotulo="Resolver os filhos" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
 /** "Pessoas em cópia" no resumo (spec 0024, leva C2): abre o diálogo. */
 export function BotaoCopia() {
   const { abrir, dados } = useAcoesDoIncidente();
@@ -770,7 +846,7 @@ function DialogoDeCopia({ aberto, aoFechar, pessoas }: { aberto: boolean; aoFech
         <form className="flex flex-col gap-4" noValidate onSubmit={incluir}>
           <ComboboxDePessoa key={chave} rotulo="Incluir pessoa" nome="pessoa" inicial={null} buscar={buscarSolicitantes} />
           <div className="botoes">
-            <Botao tipo="terciario" onClick={aoFechar}>Fechar</Botao>
+            <Botao tipo="terciario" onClick={aoFechar}>Voltar</Botao>
             <Botao type="submit" tipo="primario" carregando={pendente}>Incluir em cópia</Botao>
           </div>
         </form>

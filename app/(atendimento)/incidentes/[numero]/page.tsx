@@ -13,7 +13,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
 import {
-  AcoesDoCabecalho, BotaoAtribuir, BotaoCopia, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, FaixaDeErroConhecido, ProvedorDoIncidente, type DadosDasAcoes,
+  AcoesDoCabecalho, BotaoAtribuir, BotaoCopia, BotaoDesfazerVinculo, FaixaDosFilhos, BotaoNovaTarefa, BotaoVincular, FaixaDeErroConhecido, ProvedorDoIncidente, type DadosDasAcoes,
 } from '@/components/atendimento/acoes-do-incidente';
 import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incidente';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
@@ -141,7 +141,7 @@ export default async function Incidente({ params, searchParams }: Props) {
     log.erro(evento, { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return undefined;
   };
-  const [acao, referencias, reaberturas, b2, aprovacoes, errosConhecidos] = await Promise.all([
+  const [acao, referencias, reaberturas, b2, aprovacoes, errosConhecidos, filhos] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
     sessao.dados.atendimento.lerReferenciasDoIncidente(),
     sessao.dados.atendimento.lerReaberturas(t.id),
@@ -153,6 +153,11 @@ export default async function Incidente({ params, searchParams }: Props) {
     sessao.dados.atendimento.lerAprovacoesDoRegistro(t.id).catch(falhou('atendimento.aprovacoes_falharam')),
     t.terminal ? Promise.resolve([] as ErroConhecidoDoRegistro[])
       : sessao.dados.atendimento.lerErrosConhecidosDoRegistro(t.id).catch(falhou('atendimento.erros_conhecidos_falharam')),
+    // Spec 0024, C2b: os filhos que a pessoa não lê também contam, então a
+    // leitura não depende dos vínculos da página.
+    t.pode_atender && !t.terminal
+      ? sessao.dados.atendimento.lerFilhosAbertos(t.id).catch(falhou('atendimento.filhos_falharam'))
+      : Promise.resolve(null),
   ]);
   const abasVisiveis = ABAS.filter((a) => a !== 'aprovacoes' || aba === 'aprovacoes' || (aprovacoes?.length ?? 0) > 0);
   const faixas = errosConhecidos ?? [];
@@ -177,6 +182,7 @@ export default async function Incidente({ params, searchParams }: Props) {
     aqui: base,
     // Spec 0024, leva C2: a cópia só no incidente aberto e não restrito que a pessoa atende.
     ...(t.pode_atender && !t.terminal && b2 && !b2.sensivel && { copia: t.em_copia }),
+    ...(filhos && { filhos }),
     ...(b2 && t.pode_atender && {
       b2: {
         coordena: acao?.coordena ?? false, grupoNome: t.grupo_nome, prioridade: t.prioridade, ajustada: t.prioridade_ajustada,
@@ -214,6 +220,7 @@ export default async function Incidente({ params, searchParams }: Props) {
         {t.pode_atender ? <AcoesDoCabecalho /> : null}
       </div>
       {parametros.causa === 'falhou' ? <Faixa tom="alerta" viva={false}>{A.causaFalhou}</Faixa> : null}
+      {t.pode_atender ? <FaixaDosFilhos /> : null}
       {faixas.length > 0 ? (
         <FaixaDeErroConhecido
           artigos={faixas}

@@ -85,3 +85,47 @@ describe('cópia da leva C2', () => {
     await expect(dados.incluirEmCopia(cliente({ incluir_em_copia: () => { throw new Error('rede'); } }).c, 7, U, 'c')).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
 });
+
+describe('filhos da leva C2b', () => {
+  const erro = (code: string, details: string | null = null): Resposta => ({ data: null, error: { code, details, message: 'x' } });
+
+  test('a contagem, a resposta e a resolução mandam o pai e devolvem só contagens', async () => {
+    const f = cliente({
+      contar_filhos_abertos: ok({ abertos: 3, restritos: 1 }),
+      responder_aos_filhos: ok({ respondidos: 2, recusados: 1 }),
+      resolver_com_filhos: ok({ resolvidos: 2, recusados: 1 }),
+    });
+    expect(await dados.lerFilhosAbertos(f.c, 9)).toEqual({ abertos: 3, restritos: 1 });
+    expect(await dados.responderAosFilhos(f.c, 9, 'texto', 'c')).toEqual({ ok: true, valor: { respondidos: 2, recusados: 1 } });
+    expect(await dados.resolverComFilhos(f.c, 9, 4, 'c')).toEqual({ ok: true, valor: { resolvidos: 2, recusados: 1 } });
+    expect(f.chamadas.map((x) => x.argumentos)).toEqual([
+      { p_pai_id: 9 },
+      { p_pai_id: 9, p_corpo: 'texto', p_id_correlacao: 'c' },
+      { p_pai_id: 9, p_versao: 4, p_id_correlacao: 'c' },
+    ]);
+  });
+
+  test('quem não atende o pai lê null; resposta com id ou chave a mais é falha de dependência', async () => {
+    expect(await dados.lerFilhosAbertos(cliente({ contar_filhos_abertos: ok(null) }).c, 9)).toBeNull();
+    await expect(dados.lerFilhosAbertos(cliente({ contar_filhos_abertos: ok({ abertos: 1, restritos: 0, ids: [1] }) }).c, 9)).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(dados.resolverComFilhos(cliente({ resolver_com_filhos: ok({ resolvidos: 1, recusados: 0, numeros: [] }) }).c, 9, 1, 'c')).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+
+  test.each([
+    ['42501', null, 'sem_permissao', 'Só quem atende o incidente pai'],
+    ['P0002', null, 'nao_encontrado', 'não foi encontrado'],
+    ['40001', null, 'conflito_de_versao', 'mudou desde'],
+    ['22023', null, 'entrada_invalida', 'Escreva a resposta'],
+    ['23514', 'pai', 'regra_violada', 'Resolva o incidente pai'],
+    ['23514', null, 'regra_violada', 'não puderam'],
+    ['54000', 'teto', 'regra_violada', 'mais de 100'],
+    ['54000', 'limite', 'limite_de_taxa', ''],
+  ])('a recusa %s (%s) vira %s', async (code, details, codigo, trecho) => {
+    const r = await dados.resolverComFilhos(cliente({ resolver_com_filhos: erro(code, details) }).c, 9, 1, 'c');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.erro.codigo).toBe(codigo);
+      expect(r.erro.message).toContain(trecho);
+    }
+  });
+});

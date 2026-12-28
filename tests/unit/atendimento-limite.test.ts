@@ -41,8 +41,10 @@ vi.mock('@/lib/casos-de-uso/atendimento/gravacoes', () => ({
 const reservar = vi.fn();
 const incluirEmCopia = vi.fn();
 const retirarDeCopia = vi.fn();
+const responderAosFilhos = vi.fn();
+const resolverComFilhos = vi.fn();
 vi.mock('@/lib/sessao', () => ({
-  exigirPapel: async () => ({ usuarioId: 'pessoa-1', idCorrelacao: 'corr', dados: { limite: { reservar }, atendimento: { incluirEmCopia, retirarDeCopia } } }),
+  exigirPapel: async () => ({ usuarioId: 'pessoa-1', idCorrelacao: 'corr', dados: { limite: { reservar }, atendimento: { incluirEmCopia, retirarDeCopia, responderAosFilhos, resolverComFilhos } } }),
 }));
 
 const acoes = await import('@/app/_acoes/atendimento');
@@ -70,9 +72,14 @@ const ESCRITAS = [
   // Spec 0024, leva C2.
   ['inclusão em cópia', acoes.mudarCopiaNoConsole, { numero: 'INC0000001', tarefaId: '1', pessoa: '00000000-0000-4000-8000-000000000001', operacao: 'incluir' }, incluirEmCopia],
   ['retirada da cópia', acoes.mudarCopiaNoConsole, { numero: 'INC0000001', tarefaId: '1', pessoa: '00000000-0000-4000-8000-000000000001', operacao: 'retirar' }, retirarDeCopia],
+  // Spec 0024, leva C2b.
+  ['resposta aos filhos', acoes.responderAosFilhosNoConsole, { numero: 'INC0000001', tarefaId: '1', corpo: 'Estamos tratando a causa.' }, responderAosFilhos],
+  ['resolução dos filhos', acoes.resolverFilhosNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '3' }, resolverComFilhos],
 ] as const;
 
 beforeEach(() => {
+  responderAosFilhos.mockReset();
+  resolverComFilhos.mockReset();
   incluirEmCopia.mockReset();
   retirarDeCopia.mockReset();
   reservar.mockReset();
@@ -139,6 +146,28 @@ describe('cópia no console (spec 0024, leva C2)', () => {
     const r = await acoes.mudarCopiaNoConsole(null, campos('apagar'));
     expect(r.ok).toBe(false);
     expect(reservar).not.toHaveBeenCalled();
+  });
+});
+
+describe('filhos no console (spec 0024, leva C2b)', () => {
+  test('a resposta e a resolução dizem quantos filhos foram e quantos ficaram', async () => {
+    reservar.mockResolvedValue({ cabe: true });
+    responderAosFilhos.mockResolvedValue({ ok: true, valor: { respondidos: 2, recusados: 1 } });
+    resolverComFilhos.mockResolvedValueOnce({ ok: true, valor: { resolvidos: 1, recusados: 0 } })
+      .mockResolvedValueOnce({ ok: false, erro: { codigo: 'regra_violada', message: A.filhosPaiAberto } });
+    expect(await acoes.responderAosFilhosNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', corpo: 'Texto' })))
+      .toEqual({ ok: true, mensagem: 'Resposta enviada a 2 filhos. 1 restrito ficou de fora.' });
+    expect(responderAosFilhos).toHaveBeenCalledWith(1, 'Texto', 'corr');
+    expect(await acoes.resolverFilhosNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', versao: '3' })))
+      .toEqual({ ok: true, mensagem: '1 filho resolvido.' });
+    expect(resolverComFilhos).toHaveBeenCalledWith(1, 3, 'corr');
+    expect(await acoes.resolverFilhosNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', versao: '3' })))
+      .toEqual({ ok: false, codigo: 'regra_violada', mensagem: A.filhosPaiAberto });
+  });
+
+  test('os textos no singular e com recusas', () => {
+    expect(A.filhosRespondidos(1, 0)).toBe('Resposta enviada a 1 filho.');
+    expect(A.filhosResolvidos(3, 2)).toContain('2 ficou aberto');
   });
 });
 

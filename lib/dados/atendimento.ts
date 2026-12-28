@@ -873,7 +873,12 @@ function recusaDaCopia(erro: unknown): ErroDeDominio | null {
   }
 }
 
-async function chamarCopia<S extends z.ZodType>(cliente: ClienteAtendimento, nome: string, argumentos: Record<string, unknown>, esquema: S): Promise<Resultado<z.infer<S>>> {
+function chamarCopia<S extends z.ZodType>(cliente: ClienteAtendimento, nome: string, argumentos: Record<string, unknown>, esquema: S): Promise<Resultado<z.infer<S>>> {
+  return chamarComRecusa(cliente, nome, argumentos, esquema, recusaDaCopia);
+}
+
+async function chamarComRecusa<S extends z.ZodType>(cliente: ClienteAtendimento, nome: string, argumentos: Record<string, unknown>, esquema: S,
+  recusa: (erro: unknown) => ErroDeDominio | null): Promise<Resultado<z.infer<S>>> {
   let r: Resposta;
   try {
     r = await cliente.rpc(nome, argumentos);
@@ -881,13 +886,48 @@ async function chamarCopia<S extends z.ZodType>(cliente: ClienteAtendimento, nom
     throw new FalhaDeDependencia('banco', causa);
   }
   if (r.error) {
-    const recusa = recusaDaCopia(r.error);
-    if (!recusa) throw new FalhaDeDependencia('banco', r.error);
-    return falha(recusa);
+    const e = recusa(r.error);
+    if (!e) throw new FalhaDeDependencia('banco', r.error);
+    return falha(e);
   }
   const v = esquema.safeParse(r.data);
   if (!v.success) throw new FalhaDeDependencia('banco', v.error);
   return sucesso(v.data);
+}
+
+const FilhosAbertos = z.strictObject({ abertos: z.number().int().nonnegative(), restritos: z.number().int().nonnegative() });
+export type FilhosAbertos = z.infer<typeof FilhosAbertos>;
+const FilhosRespondidos = z.strictObject({ respondidos: z.number().int().nonnegative(), recusados: z.number().int().nonnegative() });
+const FilhosResolvidos = z.strictObject({ resolvidos: z.number().int().nonnegative(), recusados: z.number().int().nonnegative() });
+
+/** A recusa da ação nos filhos (spec 0024, leva C2b). */
+function recusaNosFilhos(erro: unknown): ErroDeDominio | null {
+  const e = erro as { code?: unknown; details?: unknown };
+  const detalhe = typeof e.details === 'string' ? e.details : '';
+  switch (e.code) {
+    case '42501': return new ErroDeDominio('sem_permissao', A.filhosSemPermissao);
+    case 'P0002': return new ErroDeDominio('nao_encontrado', A.copiaNaoEncontrada);
+    case '40001': return new ErroDeDominio('conflito_de_versao', A.filhosVersao);
+    case '22023': return new ErroDeDominio('entrada_invalida', A.filhosRespostaInvalida);
+    case '23514': return new ErroDeDominio('regra_violada', detalhe === 'pai' ? A.filhosPaiAberto : A.filhosRecusados);
+    case '54000': return new ErroDeDominio(detalhe === 'teto' ? 'regra_violada' : 'limite_de_taxa', detalhe === 'teto' ? A.filhosDemais : A.escritasDemais);
+    default: return null;
+  }
+}
+
+/** Quantos filhos abertos o pai tem; null para quem não atende o pai (`public.contar_filhos_abertos`). */
+export function lerFilhosAbertos(cliente: ClienteAtendimento, paiId: number): Promise<FilhosAbertos | null> {
+  return ler(FilhosAbertos.nullable(), () => cliente.rpc('contar_filhos_abertos', { p_pai_id: paiId }));
+}
+
+/** A resposta pública do pai aos filhos abertos (`public.responder_aos_filhos`). */
+export function responderAosFilhos(cliente: ClienteAtendimento, paiId: number, corpo: string, idCorrelacao: string) {
+  return chamarComRecusa(cliente, 'responder_aos_filhos', { p_pai_id: paiId, p_corpo: corpo, p_id_correlacao: idCorrelacao }, FilhosRespondidos, recusaNosFilhos);
+}
+
+/** Resolve os filhos abertos com a solução do pai já resolvido (`public.resolver_com_filhos`). */
+export function resolverComFilhos(cliente: ClienteAtendimento, paiId: number, versao: number, idCorrelacao: string) {
+  return chamarComRecusa(cliente, 'resolver_com_filhos', { p_pai_id: paiId, p_versao: versao, p_id_correlacao: idCorrelacao }, FilhosResolvidos, recusaNosFilhos);
 }
 
 /** Inclui a pessoa em cópia no incidente (`public.incluir_em_copia`). */

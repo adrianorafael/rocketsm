@@ -3567,3 +3567,34 @@ provar_sem 508 "com cópia no registro sensível" "AIC09a" prova508
 provar_sem 509 "sem o lote da pessoa em cópia" "AIC10a" prova509
 provar_sem 510 "sem o teto da cópia" "AIC11a" prova510
 provar_sem 511 "com a retirada de qualquer papel pela cópia" "AIC12b" prova511
+
+# Spec 0024, leva C2b (seção 18.3): resposta e resolução aos filhos (AIC13
+# a AIC19), em 20270114101400. A linha das tarefas abertas não tem prova
+# própria: a AIC17 prova a paridade com a guarda adiada.
+FILHOS="20270114101400_cria_resposta_e_resolucao_aos_filhos.sql"
+prova512() { sino_marca "$1/$FILHOS" 'filhos: guarda' '  if false then -- filhos: guarda'; }
+prova513() { sino_marca "$1/$FILHOS" 'filhos: ve' '     or false then -- filhos: ve'; }
+prova514() { sino_marca "$1/$FILHOS" 'filhos: atende' '  if false then -- filhos: atende'; }
+prova515() { sino_marca "$1/$FILHOS" 'filhos: teto' '  if false then -- filhos: teto'; }
+prova516() { sino_marca "$1/$FILHOS" 'filhos: restrito' "    when false then 'restrito' -- filhos: restrito"; }
+prova517() { sino_marca "$1/$FILHOS" 'filhos: categoria' "    when false then 'grupo_ou_categoria' -- filhos: categoria"; }
+prova518() { sino_marca "$1/$FILHOS" 'filhos: grave' "            where true) then 'grave_sem_problema' -- filhos: grave"; }
+prova519() { sino_marca "$1/$FILHOS" 'filhos: resposta ao restrito' '    if false then -- filhos: resposta ao restrito'; }
+prova520() { sino_marca "$1/$FILHOS" 'filhos: pai resolvido' '  if false then -- filhos: pai resolvido'; }
+prova521() { sino_marca "$1/$FILHOS" 'filhos: abertos' "     and true; -- filhos: abertos"; }
+prova522() { sino_marca "$1/$FILHOS" 'filhos: contagem' '  if false then -- filhos: contagem'; }
+prova523() { sino_marca "$1/$FILHOS" 'filhos: limite' '  v_cabe := true; -- filhos: limite'; }
+prova524() { sino_marca "$1/$FILHOS" 'filhos: recusa' '    v_motivo := null; -- filhos: recusa'; }
+provar_sem 512 "sem a guarda da ação nos filhos" "AIC18a" prova512
+provar_sem 513 "sem o vê do pai" "AIC18b" prova513
+provar_sem 514 "sem o atende do pai" "AIC14b" prova514
+provar_sem 515 "sem o teto de 100 filhos" "AIC16a" prova515
+provar_sem 516 "com o filho restrito resolvido" "AIC15c" prova516
+provar_sem 517 "sem a categoria na recusa do filho" "AIC15c AIC17a" prova517
+provar_sem 518 "sem o grave na recusa do filho" "AIC15c AIC17a" prova518
+provar_sem 519 "com a resposta ao filho restrito" "AIC14a" prova519
+provar_sem 520 "sem o pai resolvido" "AIC15a" prova520
+provar_sem 521 "com o filho resolvido entre os abertos" "AIC13a AIC14a AIC15c" prova521
+provar_sem 522 "com a contagem a quem não atende o pai" "AIC13a" prova522
+provar_sem 523 "sem o limite por pessoa" "AIC19a" prova523
+provar_sem 524 "sem a recusa do filho" "AIC15c" prova524

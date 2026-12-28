@@ -50,6 +50,12 @@ export const EsquemaAssumirNaTela = EsquemaAssumir.extend({ esperado: opcional(P
 /** Incluir ou retirar pessoa em cópia (spec 0024, leva C2): o incidente e a pessoa escolhida na lista. */
 export const EsquemaCopia = EsquemaAssumir.extend({ pessoa: Pessoa, operacao: z.enum(['incluir', 'retirar']) });
 
+/** Responder aos filhos abertos do pai (spec 0024, leva C2b): o texto da resposta pública. */
+export const EsquemaResponderAosFilhos = EsquemaAssumir.extend({ corpo: Texto(L.notaMaxima, E.nota).min(1, E.notaVazia) });
+
+/** Resolver os filhos abertos com a solução do pai, pela versão do pai que a pessoa viu. */
+export const EsquemaResolverFilhos = EsquemaAssumir.extend({ versao: Versao });
+
 /** Registro de incidente pelo console (TELA-112): o da spec 0004 com o canal e a causa. */
 export const EsquemaRegistrarNoConsole = EsquemaRegistrarIncidente.extend({
   canal: z.enum(CANAIS_DO_REGISTRO, { error: M.canal }),
