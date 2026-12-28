@@ -276,6 +276,35 @@ select teste.ok('CDP09c as três exceções da regra',
   and not privado.aviso_do_proprio_pedido('problema', 'estado_alterado', '{"para": "resolvido"}')
   and not privado.aviso_do_proprio_pedido('incidente', 'estado_alterado', '{}')
   and not privado.aviso_do_proprio_pedido('incidente', 'nota_publica', '{}'));
+-- CDP12 (PEND-597, RN-454): quem abriu o próprio registro pelo portal ou
+-- e-mail recebe a confirmação de criação; pelo atendimento, não; e a exceção
+-- não vale para outro evento.
+begin;
+insert into public.tarefas (tipo, estado, titulo, solicitante_id, grupo_atribuido_id, canal_abertura)
+values ('incidente', 'novo', 'CDP12 portal', teste.cdp_uid(6), current_setting('cdp.g')::bigint, 'portal'),
+       ('incidente', 'novo', 'CDP12 email', teste.cdp_uid(6), current_setting('cdp.g')::bigint, 'email'),
+       ('incidente', 'novo', 'CDP12 agente', teste.cdp_uid(6), current_setting('cdp.g')::bigint, 'agente');
+insert into public.incidentes (id) select id from public.tarefas where titulo like 'CDP12 %';
+commit;
+insert into public.eventos_atividade (tarefa_id, ator_id, tipo_evento, visibilidade, resumo, dados)
+select t.id, teste.cdp_uid(6), v.tipo, 'publica', 'CDP12 ' || v.nome, v.dados::jsonb
+  from (values ('CDP12 portal', 'criado', 'portal criado', '{}'), ('CDP12 email', 'criado', 'email criado', '{}'),
+               ('CDP12 agente', 'criado', 'agente criado', '{}'),
+               ('CDP12 portal', 'estado_alterado', 'portal resolvido', '{"para": "resolvido"}')) v (titulo, tipo, nome, dados)
+  join public.tarefas t on t.titulo = v.titulo;
+create temp table cdp12 as
+select r -> 'evento' ->> 'resumo' as resumo, d -> 'canais' as canais
+  from public.tarefas t, privado.reservar_eventos(100, t.id) r, jsonb_array_elements(r -> 'destinatarios') d
+ where t.titulo like 'CDP12 %' and d ->> 'perfil_id' = teste.cdp_uid(6)::text;
+select teste.ok('CDP12a quem abriu pelo portal ou e-mail recebe a confirmação de criação',
+  (select canais from cdp12 where resumo = 'CDP12 portal criado') = '["app", "email"]'::jsonb
+  and (select canais from cdp12 where resumo = 'CDP12 email criado') = '["app", "email"]'::jsonb,
+  (select string_agg(resumo || '=' || canais::text, '; ') from cdp12));
+select teste.ok('CDP12b pelo atendimento, e em outro evento, o autor continua sem aviso',
+  not exists (select 1 from cdp12 where resumo in ('CDP12 agente criado', 'CDP12 portal resolvido'))
+  and (select count(*) from public.eventos_atividade e join public.tarefas t on t.id = e.tarefa_id
+        where t.titulo like 'CDP12 %' and e.resumo like 'CDP12 %') = 4,
+  (select string_agg(resumo || '=' || canais::text, '; ') from cdp12));
 update public.regras_notificacao set ativo = false where nome like 'CDP %';
 
 -- ---------------------------------------------------------------------

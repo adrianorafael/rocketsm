@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.4] - 2026-12-28
+
+### Corrigido
+
+- Quem abria o próprio incidente ou pedido pelo portal ou por e-mail não recebia a confirmação de abertura, porque o despacho tirava o autor de todo evento. Agora a confirmação de criação sai para o solicitante, como manda a exceção da RN-454; pelo atendimento, pela API e nos outros eventos, o autor continua sem aviso (PEND-597; migração 20270114100800, verificações CDP12a e CDP12b, Provas 465 e 466).
+
 ## [0.43.3] - 2026-12-28
 
 ### Corrigido

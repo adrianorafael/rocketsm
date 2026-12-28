@@ -3038,12 +3038,18 @@ prova353() {
     sem_linha "$1/$CONTA_PERFIL" '  with check (id = (select auth.uid()) and (select privado.usuario_ativo()));' '  with check (id = (select auth.uid()));'
 }
 prova354() {
-  sem_linha "$1/$CONTA_DESPACHO" "      if exists (select 1 from privado.preferencias_notificacao n where n.usuario_id = d.uid and n.evento = e.tipo_evento and n.canal = 'email')" \
-    '      if false'
+  local f
+  for f in "$1/$CONTA_DESPACHO" "$1/20270114100800_confirma_criacao_ao_solicitante.sql"; do
+    sem_linha "$f" "      if exists (select 1 from privado.preferencias_notificacao n where n.usuario_id = d.uid and n.evento = e.tipo_evento and n.canal = 'email')" \
+      '      if false' || return 1
+  done
 }
 prova355() {
-  sem_linha "$1/$CONTA_DESPACHO" '         and not (d.uid is not distinct from t.solicitante_id and privado.aviso_do_proprio_pedido(t.tipo, e.tipo_evento, e.dados)) then -- preferencia' \
-    '         then -- preferencia'
+  local f
+  for f in "$1/$CONTA_DESPACHO" "$1/20270114100800_confirma_criacao_ao_solicitante.sql"; do
+    sem_linha "$f" '         and not (d.uid is not distinct from t.solicitante_id and privado.aviso_do_proprio_pedido(t.tipo, e.tipo_evento, e.dados)) then -- preferencia' \
+      '         then -- preferencia' || return 1
+  done
 }
 prova356() {
   local guarda="  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- conta" arquivo n=0
@@ -3490,3 +3496,9 @@ prova464() { sem_linha "$1/$ANON_TEXTOS" '  update public.escalonamentos set aut
 provar_sem 499 "sem limpar os textos novos do problema" "AIB21a" prova499
 provar_sem 463 "sem limpar a revisão e quem revisou a mudança" "AIB21b" prova463
 provar_sem 464 "sem tirar o autor do escalonamento" "AIB21c" prova464
+# PEND-597 (RN-454): confirmação de criação ao solicitante que abriu pelo portal ou e-mail (20270114100800).
+CONFIRMA_CRIACAO="20270114100800_confirma_criacao_ao_solicitante.sql"
+prova465() { sem_linha "$1/$CONFIRMA_CRIACAO" "              or (e.tipo_evento = 'criado' and a.uid is not distinct from t.solicitante_id and t.canal_abertura in ('portal', 'email'))) -- RN-454: confirmacao de criacao" '              or false)'; }
+prova466() { sem_linha "$1/$CONFIRMA_CRIACAO" "              or (e.tipo_evento = 'criado' and a.uid is not distinct from t.solicitante_id and t.canal_abertura in ('portal', 'email'))) -- RN-454: confirmacao de criacao" "              or e.tipo_evento = 'criado')"; }
+provar_sem 465 "sem a confirmação de criação ao solicitante" "CDP12a" prova465
+provar_sem 466 "com a confirmação de criação para qualquer canal" "CDP12b LIM07c" prova466
