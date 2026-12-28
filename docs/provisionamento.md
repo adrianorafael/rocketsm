@@ -65,6 +65,7 @@ O banco não mostra estes itens: a conferência do passo 7 os lista como manuais
 | Authentication, Hooks | Custom Access Token Hook ligado em `public.gancho_token_acesso` (PV-17, RN-507) |
 | Authentication, SMTP | SMTP próprio configurado e testado com um envio (PV-10, P-033) |
 | Authentication, cadastro | Cadastro aberto (signups) desligado (RN-514) |
+| Authentication, Sessions | Limite de 24 horas por sessão e 8 horas sem uso (PEND-295; o recurso pode depender do plano do projeto, a verificar) |
 
 - Os modelos nunca usam `{{ .ConfirmationURL }}`: esse link passa pelo `/verify` do Auth num GET, e os varredores de link do e-mail o gastariam (spec 0018). As variáveis `{{ .SiteURL }}` e `{{ .TokenHash }}` e o exemplo `?token_hash={{ .TokenHash }}&type=invite` foram conferidos em supabase.com/docs/guides/auth/auth-email-templates (2026-12-12); o comportamento no projeto está **a verificar** (PEND-203).
 - A validade do link (`mailer_otp_exp` do projeto) está **a verificar** (PEND-239 proposta). O link do seed vale o mesmo que o do convite.

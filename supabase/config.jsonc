@@ -333,12 +333,15 @@
     },
 
     // Configure logged in session timeouts.
-    // "sessions": {
-    //   // Force log out after the specified duration.
-    //   "timebox": "24h",
-    //   // Force log out if the user has been inactive longer than the specified duration.
-    //   "inactivity_timeout": "8h"
-    // },
+    // PEND-295 (decisão de 2026-12-28): a sessão vale no máximo 24 horas e cai
+    // depois de 8 horas sem uso. No projeto hospedado o valor vem do painel
+    // (docs/provisionamento.md, passo 4); o recurso pode depender do plano (a verificar).
+    "sessions": {
+      // Force log out after the specified duration.
+      "timebox": "24h",
+      // Force log out if the user has been inactive longer than the specified duration.
+      "inactivity_timeout": "8h"
+    },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
     // "hook": {

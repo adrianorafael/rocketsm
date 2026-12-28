@@ -12,6 +12,13 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.48.2] - 2026-12-28
+
+### Alterado
+
+- A sessão vale no máximo 24 horas e cai depois de 8 horas sem uso (`auth.sessions` em `supabase/config.jsonc` e o passo 4 do provisionamento; PEND-295). No projeto hospedado o valor vem do painel, e o recurso pode depender do plano (a verificar).
+- Decisões de go-live registradas nas pendências: retenção de fábrica confirmada pelo checklist (PEND-003), MFA de administrador exigido pelo checklist (PEND-294), aviso de troca de senha no lugar de `secure_password_change` (PEND-297), desvio do /64 declarado (PEND-357); `--recuperar-acesso` e a confirmação de fatores por link vão para a Fase 2 (PEND-236 e PEND-298).
+
 ## [0.48.1] - 2026-12-28
 
 ### Corrigido
