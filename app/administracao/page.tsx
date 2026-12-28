@@ -29,6 +29,7 @@ const FRASES: Record<string, string> = {
   'administracao.catalogo': 'Itens que as pessoas pedem, com formulário e aprovações.',
   'administracao.modelos': 'Tarefas que nascem com cada pedido.',
   'administracao.portais': 'Portais do solicitante e quem os vê.',
+  'administracao.auditoria': 'Quem fez o quê, quando e por onde, com antes e depois.',
   'administracao.privacidade': 'Finalidades, prazos de retenção e pedidos de titulares.',
   'administracao.sla': 'Metas de atendimento e calendários.',
   'administracao.prioridade': 'Prioridade por impacto e urgência.',

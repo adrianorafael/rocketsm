@@ -94,6 +94,33 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
     conferir(await visivel(page.getByText('Nenhum pedido aberto.')), `${v}: a fila fica vazia`);
   }
 
+  // TELA-235, trilha de auditoria (entrega B): lista, páginas, detalhe e o filtro por pessoa.
+  await ir('/administracao/auditoria');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Auditoria' })), `${v}: TELA-235 com o título`);
+  conferir(await visivel(page.getByText('60 eventos no período')), `${v}: total da trilha`);
+  conferir(await page.getByRole('link', { name: 'Exportar' }).count() === 0 && await page.getByRole('button', { name: /Exportar|Apagar|Editar/ }).count() === 0, `${v}: nenhuma ação de escrita`);
+  await inspecionar(page, '235-trilha', variante);
+  if (fluxos) {
+    await page.getByRole('link', { name: 'Próxima' }).click();
+    await page.waitForURL(/pilha=/);
+    conferir(await visivel(page.getByRole('link', { name: 'Anterior' })), `${v}: segunda página com Anterior`);
+    conferir(await page.locator('table.tabela-adm tbody tr').count() === 10, `${v}: a segunda página tem as 10 que faltavam`);
+    await page.getByRole('link', { name: 'Anterior' }).click();
+    await page.waitForURL((u) => !u.searchParams.has('pilha'));
+    conferir(await page.locator('table.tabela-adm tbody tr').count() === 50, `${v}: Anterior volta à primeira página`);
+    await page.locator('table.tabela-adm tbody tr').first().getByRole('link').click();
+    await page.waitForURL(/evento=/);
+    conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Alteração: Perfil de pessoa' })), `${v}: detalhe do evento`);
+    conferir(await visivel(page.getByText('Mudou').first()), `${v}: o campo que mudou marcado`);
+    await inspecionar(page, '235-detalhe', variante);
+    await page.getByRole('link', { name: 'Fechar detalhe' }).click();
+    await page.waitForURL((u) => !u.searchParams.has('evento'));
+    await ir('/administracao/auditoria?de=2026-01-01&ate=2026-12-01');
+    conferir(await visivel(page.getByText('O período pode ter até 92 dias', { exact: false })), `${v}: período longo volta ao padrão com aviso`);
+    const pedidos = supabase.goLive().pedidosDaTrilha;
+    conferir(pedidos.every((p) => Object.keys(p.filtros).every((k) => ['de', 'ate'].includes(k))), `${v}: sem filtro, só o período vai ao banco`);
+  }
+
   await ir('/administracao/privacidade-e-retencao?aba=encarregado');
   conferir(await visivel(page.getByRole('button', { name: 'Salvar identificação' })), `${v}: aba Encarregado`);
   await inspecionar(page, '236-encarregado', variante);

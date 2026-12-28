@@ -660,6 +660,7 @@ export async function subirSupabaseFalso(porta) {
     fatoresDe: (sub) => estado.fatores[sub].map((f) => f.id),
     contaSeguranca: () => estado.contaSeguranca,
     sino: () => estado.sino,
+    goLive: () => estado.golive,
     sla: () => estado.sla,
     catalogo: () => estado.catalogo,
     estrutura: () => estado.estrutura,

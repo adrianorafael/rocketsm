@@ -29,6 +29,14 @@ export function estadoDoGoLive() {
       justificativa: 'Saí da empresa.', prazo_em: new Date(Date.now() - 86400000).toISOString(), criado_em: agoraISO(), atrasado: true,
     }],
     anonimizados: [],
+    // TELA-235 (entrega B): 60 eventos, do mais recente ao mais antigo, e os pedidos recebidos.
+    trilha: Array.from({ length: 60 }, (_, i) => ({
+      id: 1000 - i, criado_em: new Date(Date.now() - (i + 1) * 3600_000).toISOString(),
+      autor: i % 7 === 0 ? null : 'Renata Farias', ator_tipo: i % 7 === 0 ? 'sistema' : 'usuario',
+      tabela: i === 0 ? 'perfis' : 'tarefas', operacao: i === 0 ? 'UPDATE' : 'ACAO', acao: i === 0 ? null : 'estado.mudou',
+      alvo: i === 0 ? 'Bruno Alves' : `INC00004${String(i).padStart(2, '0')}`, canal: 'app', ip: '192.0.2.10', demonstracao: false,
+    })),
+    pedidosDaTrilha: [],
   };
 }
 
@@ -85,6 +93,27 @@ export function rpcsDoGoLive(estado) {
     alterar_politica_retencao: ({ p_categoria: categoria, p_prazo: prazo }) => {
       estado().politicas = estado().politicas.map((p) => (p.categoria === categoria ? { ...p, prazo } : p));
       return { categoria, prazo };
+    },
+    ler_trilha_de_auditoria: ({ p_filtros: f, p_cursor: cursor, p_limite: limite }) => {
+      estado().pedidosDaTrilha.push({ filtros: f, cursor });
+      const chaves = ['de', 'ate', 'pessoa', 'numero', 'tabela', 'operacao', 'acao', 'demo'];
+      if (!f.de || !f.ate || Object.keys(f).some((k) => !chaves.includes(k))) throw ERRO(400, '22023');
+      let linhas = estado().trilha.filter((l) => (!f.pessoa || l.alvo === 'Bruno Alves') && (!f.tabela || l.tabela === f.tabela));
+      const total = linhas.length;
+      if (cursor) linhas = linhas.filter((l) => l.id < cursor.id);
+      const pagina = linhas.slice(0, limite);
+      const ultima = pagina.at(-1);
+      return {
+        linhas: pagina, total, total_limitado: false,
+        proximo: linhas.length > limite && ultima ? { criado_em: ultima.criado_em, id: ultima.id } : null,
+      };
+    },
+    ler_evento_de_auditoria: ({ p_id: id }) => {
+      const l = estado().trilha.find((x) => x.id === id);
+      if (!l) return null;
+      return l.tabela === 'perfis'
+        ? { ...l, antes: { nome: 'Bruno', ativo: true }, depois: { nome: 'Bruno Alves', ativo: true }, campos: ['nome'] }
+        : { ...l, antes: null, depois: { estado: 'em_atendimento' }, campos: ['estado'] };
     },
     registrar_base_legal: ({ p_codigo: codigo, p_base_legal: base }) => {
       estado().finalidades = estado().finalidades.map((f) => (f.codigo === codigo ? { ...f, base_legal: base, confirmada_em: agoraISO() } : f));

@@ -23,6 +23,7 @@ import * as administracao from './administracao';
 import * as configuracao from './configuracao';
 import * as catalogoAdministracao from './catalogo-administracao';
 import * as saida from './saida';
+import * as auditoria from './auditoria';
 import * as notificacoes from './notificacoes';
 import * as notificacoesDoApp from './notificacoes-do-app';
 import * as portal from './portal';
@@ -32,6 +33,7 @@ import * as pedidoEmNome from './pedido-em-nome';
 import { repositorioAcessos, type AcessoDaConta } from './acessos';
 import { limitador } from './limite';
 import type { AbaDeAprovacao } from '@/lib/dominio/aprovacoes/central';
+import type { CursorDaTrilha, FiltrosDaTrilha } from '@/lib/dominio/auditoria/trilha';
 import type { RegraDeLimite } from '@/lib/dominio/autenticacao';
 import type { TipoDeVinculo } from '@/lib/dominio/registros/tipos';
 import type { EstadoDeAtendimento, PedidoValidado } from '@/lib/dominio/lgpd/titular';
@@ -424,6 +426,11 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerMotivos: (tipo: 'requisicao' | 'incidente') => portal.lerMotivosDoSolicitante(cliente, tipo),
       lerFusoDaPessoa: (usuarioId: string) => portal.lerFusoDaPessoa(cliente, usuarioId),
       lerNumerosDeDemonstracao: (numeros: readonly string[]) => portal.lerNumerosDeDemonstracao(cliente, numeros),
+    },
+    // Spec 0034, entrega B: a trilha de auditoria (TELA-235).
+    auditoria: {
+      lerTrilha: (filtros: FiltrosDaTrilha, cursor: CursorDaTrilha | null, limite: number) => auditoria.lerTrilha(cliente, filtros, cursor, limite),
+      lerEvento: (id: number, criadoEm: string) => auditoria.lerEvento(cliente, id, criadoEm),
     },
     // Spec 0014: só RPCs de administrador; nenhuma devolve segredo.
     saida: {

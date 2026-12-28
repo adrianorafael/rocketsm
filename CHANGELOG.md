@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.44.0] - 2026-12-28
+
+### Adicionado
+
+- Trilha de auditoria na administração (TELA-235, spec 0034, entrega B): filtros por período (até 92 dias, 7 por padrão), pessoa, número do registro, tipo de evento e demonstração; lista de 50 em 50 do mais recente para o mais antigo, com "Anterior" e "Próxima"; e o detalhe do evento com antes e depois lado a lado e os campos que mudaram marcados. Nada ali se edita, apaga ou exporta. O item "Auditoria" entrou em Controle na moldura da administração.
+- Leituras `public.ler_trilha_de_auditoria` e `public.ler_evento_de_auditoria`: o mesmo predicado da política da trilha, o vínculo com registro sensível fora para quem não é auditor, a máscara da LGPD (o convite que não existe mais sai mascarado inteiro) e autor e alvo lidos dos cadastros, nunca da carga. Filtrar por pessoa e abrir registro sensível ficam gravados como acesso a dado pessoal a cada leitura.
+- Ensaio `qa/banco/administracao-auditoria.sql` (ADB01 a ADB12) e Provas 469 a 476.
+
+### Pendente
+
+- O acesso do auditor às telas (PEND-633) e a exportação da trilha (PEND-634) ficam para a Fase 2; as leituras já aceitam o papel de auditor.
+
 ## [0.43.5] - 2026-12-28
 
 ### Alterado
