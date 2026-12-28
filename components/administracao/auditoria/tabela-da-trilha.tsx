@@ -1,6 +1,7 @@
 /**
  * Tabela e detalhe da TELA-235 (spec 0034, entrega B, seção 18). Cada linha
- * abre o detalhe pelo endereço (`?evento=`), num link na coluna "Quando":
+ * abre o detalhe pelo endereço (`?evento=` com a âncora `#detalhe-do-evento`,
+ * que leva o detalhe à vista abaixo da lista), num link na coluna "Quando":
  * Tab vai de link em link, Enter abre (as setas não percorrem as linhas,
  * como na TELA-202, divergência 6 da spec 0021). O detalhe mostra antes e
  * depois lado a lado, só os campos que mudaram primeiro, com a carga já
@@ -31,7 +32,7 @@ export function TabelaDaTrilha({ linhas, endereco, aberto }: {
           {linhas.map((l) => (
             <tr key={l.id} aria-current={l.id === aberto ? 'true' : undefined}>
               <td data-rotulo="Quando">
-                <Link href={endereco(l)} scroll={false} prefetch={false} className="link">{dataHoraDaTela(l.criado_em)}</Link>
+                <Link href={`${endereco(l)}#detalhe-do-evento`} prefetch={false} className="link">{dataHoraDaTela(l.criado_em)}</Link>
               </td>
               <td data-rotulo="Quem">{rotuloDoAutor(l.autor, l.ator_tipo)}</td>
               <td data-rotulo="Evento">
@@ -61,7 +62,7 @@ function chaves(e: EventoDaTrilha): string[] {
 export function DetalheDoEvento({ evento, fechar }: { evento: EventoDaTrilha | null; fechar: string }) {
   if (!evento) {
     return (
-      <section className="cartao cartao-p flex flex-col gap-3" aria-labelledby="detalhe-titulo">
+      <section id="detalhe-do-evento" className="cartao cartao-p flex flex-col gap-3 2xl:sticky 2xl:top-4 2xl:self-start" aria-labelledby="detalhe-titulo">
         <h2 id="detalhe-titulo" className="t-titulo-3">Evento não encontrado</h2>
         <p className="t-corpo-m">O evento não existe ou você não tem acesso a ele.</p>
         <div><BotaoLink tipo="terciario" prefetch={false} href={fechar}>Fechar detalhe</BotaoLink></div>
@@ -73,7 +74,7 @@ export function DetalheDoEvento({ evento, fechar }: { evento: EventoDaTrilha | n
   const mascarado = depois.lgpd === 'mascarado' || antes.lgpd === 'mascarado';
   const lista = chaves(evento);
   return (
-    <section className="cartao cartao-p flex flex-col gap-3" aria-labelledby="detalhe-titulo">
+    <section id="detalhe-do-evento" className="cartao cartao-p flex flex-col gap-3 2xl:sticky 2xl:top-4 2xl:self-start" aria-labelledby="detalhe-titulo">
       <h2 id="detalhe-titulo" className="t-titulo-3">{rotuloDoEvento(evento)}</h2>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 t-corpo-m">
         <dt>Quando</dt><dd>{dataHoraDaTela(evento.criado_em)}</dd>

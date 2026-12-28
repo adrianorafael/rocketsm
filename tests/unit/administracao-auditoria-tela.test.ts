@@ -17,7 +17,7 @@ const LINHA = {
 describe('tabela', () => {
   test('linha com link do evento, sistema, demonstração e a linha aberta marcada', () => {
     const html = renderToStaticMarkup(createElement(TabelaDaTrilha, { linhas: [LINHA, { ...LINHA, id: 8, demonstracao: false, ip: '192.0.2.1' }], endereco: (l) => `/a?evento=${l.id}`, aberto: 9 }));
-    expect(html).toContain('href="/a?evento=9"');
+    expect(html).toContain('href="/a?evento=9#detalhe-do-evento"');
     expect(html).toContain('Sistema');
     expect(html).toContain('Demonstração');
     expect(html).toContain('Alteração: Perfil de pessoa');

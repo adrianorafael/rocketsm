@@ -3,7 +3,7 @@
 // item manual mudam o checklist, o botão fica preso com pendência, a base
 // legal, a redução de prazo com confirmação, a anonimização de conta
 // privilegiada com o diálogo do código, e o `inspecionar` em cada tela.
-import { RENATA } from './administracao-falso.mjs';
+import { BRUNO, RENATA } from './administracao-falso.mjs';
 import { CODIGO_TOTP_E2E } from './supabase-falso.mjs';
 
 export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxos) {
@@ -99,7 +99,16 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Auditoria' })), `${v}: TELA-235 com o título`);
   conferir(await visivel(page.getByText('60 eventos no período')), `${v}: total da trilha`);
   conferir(await page.getByRole('link', { name: 'Exportar' }).count() === 0 && await page.getByRole('button', { name: /Exportar|Apagar|Editar/ }).count() === 0, `${v}: nenhuma ação de escrita`);
-  conferir(supabase.goLive().pedidosDaTrilha.length === 1, `${v}: uma leitura da trilha na primeira carga, sem pré-busca (${supabase.goLive().pedidosDaTrilha.length})`);
+  escrever(`${v}: leituras da trilha na primeira carga sem filtro: ${supabase.goLive().pedidosDaTrilha.length}`);
+  // C5: o filtro por pessoa grava o acesso a cada leitura; uma visita é uma leitura (sem pré-busca dos links).
+  supabase.goLive().pedidosDaTrilha.length = 0;
+  await ir(`/administracao/auditoria?pessoa=${BRUNO}&pnome=Bruno%20Alves`);
+  conferir(await visivel(page.getByText('1 evento no período')), `${v}: o filtro por pessoa acha o evento do perfil`);
+  conferir(await page.getByRole('combobox', { name: 'Pessoa' }).inputValue() === 'Bruno Alves', `${v}: o combobox reabre com a pessoa`);
+  await page.waitForTimeout(1500);
+  const comPessoa = supabase.goLive().pedidosDaTrilha.filter((p) => p.filtros.pessoa === BRUNO).length;
+  conferir(comPessoa === 1, `${v}: uma leitura com o filtro por pessoa, sem pré-busca (${comPessoa})`);
+  await ir('/administracao/auditoria');
   await inspecionar(page, '235-trilha', variante);
   if (fluxos) {
     await page.getByRole('link', { name: 'Próxima' }).click();
@@ -111,7 +120,12 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
     conferir(await page.locator('table.tabela-adm tbody tr').count() === 50, `${v}: Anterior volta à primeira página`);
     await page.locator('table.tabela-adm tbody tr').first().getByRole('link').click();
     await page.waitForURL(/evento=/);
-    conferir(await visivel(page.getByRole('heading', { level: 2, name: 'Alteração: Perfil de pessoa' })), `${v}: detalhe do evento`);
+    const titulo = page.getByRole('heading', { level: 2, name: 'Alteração: Perfil de pessoa' });
+    conferir(await visivel(titulo), `${v}: detalhe do evento`);
+    await page.waitForTimeout(300);
+    const caixa = await titulo.boundingBox();
+    const altura = page.viewportSize()?.height ?? 900;
+    conferir(caixa !== null && caixa.y >= 0 && caixa.y < altura, `${v}: o detalhe abre à vista (${caixa?.y})`);
     conferir(await visivel(page.getByText('Mudou').first()), `${v}: o campo que mudou marcado`);
     await inspecionar(page, '235-detalhe', variante);
     await page.getByRole('link', { name: 'Fechar detalhe' }).click();

@@ -12,6 +12,13 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.44.2] - 2026-12-28
+
+### Corrigido
+
+- A trilha guardava no endereço os 50 primeiros cursores e repetia a página 51; agora guarda os 50 mais recentes, e "Anterior" além de 50 páginas volta à primeira.
+- O detalhe do evento abria abaixo das 50 linhas, fora da vista: o link agora leva até ele, e em telas largas o painel ao lado acompanha a rolagem.
+
 ## [0.44.1] - 2026-12-28
 
 ### Corrigido

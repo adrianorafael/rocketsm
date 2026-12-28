@@ -37,6 +37,11 @@ export const DIAS_PADRAO = 7;
 export const DIAS_MAXIMOS = 92;
 /** Linhas por página (RF-AD17). */
 export const LINHAS_DA_TRILHA = 50;
+/**
+ * Cursores guardados no endereço: os mais recentes. Depois de 50 páginas,
+ * "Anterior" volta à primeira (seção 18 da spec 0034); "Próxima" nunca para.
+ */
+export const CURSORES_NO_ENDERECO = 50;
 
 /** O que o banco recebe em `p_filtros` (chaves fechadas). */
 export type FiltrosDaTrilha = {
@@ -77,7 +82,7 @@ export function diasEntre(de: string, ate: string): number {
 export function lerPilha(texto: string): CursorDaTrilha[] {
   if (texto === '') return [];
   const pilha: CursorDaTrilha[] = [];
-  for (const parte of texto.split(',').slice(0, 50)) {
+  for (const parte of texto.split(',').slice(-CURSORES_NO_ENDERECO)) {
     const [id, em] = parte.split('~');
     if (!id || !em || !/^\d{1,18}$/.test(id)) return [];
     let criado: string;
@@ -94,7 +99,7 @@ export function lerPilha(texto: string): CursorDaTrilha[] {
 
 /** O texto da pilha para o endereço (inverso de `lerPilha`). */
 export function textoDaPilha(pilha: readonly CursorDaTrilha[]): string {
-  return pilha.map((c) => `${c.id}~${btoa(c.criado_em).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`).join(',');
+  return pilha.slice(-CURSORES_NO_ENDERECO).map((c) => `${c.id}~${btoa(c.criado_em).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`).join(',');
 }
 
 const um = (v: string | string[] | undefined) => ((Array.isArray(v) ? v[0] : v) ?? '').trim();

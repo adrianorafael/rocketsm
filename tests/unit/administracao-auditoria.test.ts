@@ -165,3 +165,13 @@ describe('ramos restantes', () => {
     expect(await casos.lerPaginaDaTrilha({ dados: dados.criarAcessoDados(cliente) }, lerBuscaDaTrilha({}, AGORA))).toMatchObject({ ok: false, erro: { codigo: 'entrada_invalida' } });
   });
 });
+
+describe('pilha longa', () => {
+  test('guarda os cursores mais recentes: a página 52 segue para a 53', () => {
+    const pilha = Array.from({ length: 51 }, (_, i) => ({ id: 1000 - i, criado_em: `2026-12-27T10:00:${String(i % 60).padStart(2, '0')}+00:00` }));
+    const lida = lerPilha(textoDaPilha(pilha));
+    expect(lida).toHaveLength(50);
+    expect(lida.at(-1)).toEqual(pilha.at(-1));
+    expect(lida[0]).toEqual(pilha[1]);
+  });
+});
