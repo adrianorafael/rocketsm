@@ -120,6 +120,16 @@ export function estadoDoAtendimento(agora = Date.now()) {
       { numero: 'RITM0001313', titulo: 'Monitor adicional', estado: 'aberto', versao: 1, grupo_id: N1 },
     ],
     respostaPublica: [],
+    // Spec 0024, leva C1: aprovações e erro conhecido do INC0004512 (o artigo existe no falso da base).
+    aprovacoesDoRegistro: {
+      4512: [
+        { numero: 'APR0000901', nivel: 1, conjunto: 1, estado: 'aprovada', aprovador: 'Juliana Prado', delegado_de: null, decidido_em: iso(agora - 30 * MINUTO), canal: 'app' },
+        { numero: 'APR0000902', nivel: 2, conjunto: 1, estado: 'pendente', aprovador: 'Bruno Alves', delegado_de: 'Renata Lima', decidido_em: null, canal: null },
+      ],
+    },
+    errosConhecidos: {
+      4512: [{ id: 2, numero: 'KB0000002', titulo: 'Falha no login após a atualização', contorno: 'Limpar o cache.', legivel_pelo_solicitante: true }],
+    },
   };
 }
 
@@ -390,6 +400,20 @@ export function rpcsDoAtendimento(doEstado) {
         vencem_na_proxima_hora: daFila(e, sub, 'do_meu_grupo', null, abertos).filter((r) => r.prazo !== null && r.prazo >= 0 && r.prazo <= 60).length,
         sla_violado: conta('do_meu_grupo', { estado: 'abertos', sla: ['violado'] }),
       };
+    },
+    ler_aprovacoes_do_registro: ({ p_tarefa_id }, sub) => {
+      leitura('ler_aprovacoes_do_registro');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.id === p_tarefa_id);
+      if (!r || !visivel(sub, r)) return null;
+      return e.aprovacoesDoRegistro[r.id] ?? [];
+    },
+    erros_conhecidos_do_registro: ({ p_tarefa_id }, sub) => {
+      leitura('erros_conhecidos_do_registro');
+      const e = doEstado();
+      const r = e.registros.find((x) => x.id === p_tarefa_id);
+      if (!r || !visivel(sub, r)) return null;
+      return e.errosConhecidos[r.id] ?? [];
     },
     ler_registro_do_atendimento: ({ p_numero }, sub) => {
       leitura('ler_registro_do_atendimento');

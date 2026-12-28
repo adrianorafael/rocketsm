@@ -55,6 +55,7 @@ import {
   marcarDuplicado as casoDuplicado,
   vincularPorNumero as casoVincular,
 } from '@/lib/casos-de-uso/atendimento/vinculos';
+import { vincularArtigo as casoVincularArtigo } from '@/lib/casos-de-uso/conhecimento/artigos';
 import { despacharAposCommit } from '@/lib/casos-de-uso/jobs/tique';
 import { dependenciasDosJobs } from '@/lib/casos-de-uso/jobs/dependencias';
 import { registrosAfetados } from '@/lib/casos-de-uso/jobs/registros-afetados';
@@ -91,6 +92,7 @@ import { lerConsultaDaFila } from '@/lib/dominio/atendimento/fila';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { LIMITES, type Papel } from '@/lib/dominio/autenticacao';
 import type { Gravacao } from '@/lib/dados/registros';
+import { EsquemaVincularArtigo } from '@/lib/dominio/conhecimento/entradas';
 import { ErroDeDominio, falha, FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
 import {
   EsquemaAdicionarNota,
@@ -240,6 +242,23 @@ export async function lerMudancasDoServico(servicoId: number): Promise<{ id: num
     log.erro('atendimento.mudancas_recentes_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return [];
   }
+}
+
+/**
+ * "Vincular" na faixa de erro conhecido (TELA-131, spec 0024 seção 18.2):
+ * a mesma `vincular_artigo` da base, com a vaga das escritas do console.
+ */
+export async function vincularErroConhecido(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaVincularArtigo.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, 'atendimento.vincular_erro_conhecido_falhou', async () => {
+    const r = await casoVincularArtigo(contextoDe(sessao), e.data);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
+    return { ok: true, mensagem: A.erroConhecidoVinculado };
+  });
 }
 
 /** Assumir pela TELA-115, com a tomada confirmada quando há outro responsável. */

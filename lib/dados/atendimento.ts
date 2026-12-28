@@ -831,6 +831,32 @@ export async function lerRitm(cliente: ClienteAtendimento, numero: string): Prom
   return r.valor;
 }
 
+// ---------------------------------------------------------------------
+// Leva C1 da spec 0024 (seção 18.2): aprovações e erro conhecido do registro.
+// ---------------------------------------------------------------------
+
+export const AprovacaoDoRegistro = z.strictObject({
+  numero: z.string(), nivel: z.number().int(), conjunto: z.number().int(), estado: z.string(), aprovador: z.string().nullable(),
+  delegado_de: z.string().nullable(), decidido_em: Instante.nullable(), canal: z.string().nullable(),
+});
+export type AprovacaoDoRegistro = z.infer<typeof AprovacaoDoRegistro>;
+
+/** Aprovações do registro (`public.ler_aprovacoes_do_registro`); null quando a pessoa não o vê. */
+export async function lerAprovacoesDoRegistro(cliente: ClienteAtendimento, tarefaId: number): Promise<AprovacaoDoRegistro[] | null> {
+  return ler(z.array(AprovacaoDoRegistro).nullable(), () => cliente.rpc('ler_aprovacoes_do_registro', { p_tarefa_id: tarefaId }));
+}
+
+export const ErroConhecidoDoRegistro = z.strictObject({
+  id: z.number().int().positive(), numero: z.string(), titulo: z.string(), contorno: z.string().nullable(),
+  legivel_pelo_solicitante: z.boolean(),
+});
+export type ErroConhecidoDoRegistro = z.infer<typeof ErroConhecidoDoRegistro>;
+
+/** Até 3 erros conhecidos do serviço do registro (`public.erros_conhecidos_do_registro`); null quando a pessoa não o vê. */
+export async function lerErrosConhecidosDoRegistro(cliente: ClienteAtendimento, tarefaId: number): Promise<ErroConhecidoDoRegistro[] | null> {
+  return ler(z.array(ErroConhecidoDoRegistro).max(3).nullable(), () => cliente.rpc('erros_conhecidos_do_registro', { p_tarefa_id: tarefaId }));
+}
+
 const NotaGravada = z.strictObject({ id: z.number().int(), tarefa_id: z.number().int(), privada: z.boolean() });
 
 /** Nota de quem atende, com formatação (`public.adicionar_nota_formatada`). */

@@ -12,6 +12,19 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.45.0] - 2026-12-28
+
+### Adicionado
+
+- Aba Aprovações no incidente (spec 0024, leva C1): lista só de leitura, com o nível, o aprovador (e em nome de quem, na delegação), a situação e a data da decisão, sem o comentário. Só aparece quando o incidente tem aprovação.
+- Faixa de erro conhecido do serviço no incidente aberto (TELA-131): até três artigos publicados do serviço, com "Ver artigo", "Vincular" e, quando o solicitante lê o artigo, "Usar o contorno na resposta", que põe o texto no editor sem enviar.
+- Leituras `ler_aprovacoes_do_registro` e `erros_conhecidos_do_registro`, com a guarda do console, o lote do perfil isolado e nada para o registro sensível; ensaio AIC e Provas 500 a 505.
+- Emenda da leva C na spec 0024 (seção 18): a menção vai para a Fase 2 (PEND-635); a cópia e a resposta aos filhos ficam para a C2.
+
+### Corrigido
+
+- A verificação CSN22b do ensaio do sino deixou de depender do relógio: sem o filtro do dono, ela só caía quando poucos avisos de outros arquivos eram do último minuto.
+
 ## [0.44.2] - 2026-12-28
 
 ### Corrigido
@@ -26,7 +39,6 @@ tag do Git.
 - A trilha de auditoria não passava do milésimo evento do período: depois da vigésima página, "Próxima" sumia e o resto nunca aparecia. A página agora aplica o cursor na própria seleção, e todo evento do período é alcançável (o total continua mostrado até 1.000).
 - Os links da trilha não fazem mais pré-busca: a leitura grava o acesso a dado pessoal, e uma pré-busca seria um acesso que ninguém fez.
 - Uma data que não existe no calendário no endereço da trilha (como 31 de fevereiro) volta ao período padrão com o aviso, em vez de chegar ao banco.
-- A verificação CSN22b do ensaio do sino só caía sem o filtro do dono quando poucos avisos de outros arquivos tinham sido criados no último minuto, e a Prova 392 falhava por tempo. Agora ela exige que a lista traga só os avisos da própria pessoa.
 
 ## [0.44.0] - 2026-12-28
 

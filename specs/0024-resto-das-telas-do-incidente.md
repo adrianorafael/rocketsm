@@ -1157,3 +1157,87 @@ Desvios:
 - Impacto e urgência saem da aba Detalhes num formulário separado. Ele só é enviado quando um dos dois mudou.
 
 Textos para `docs/00-controle` (apenas propostos): RF-IN23 a RF-IN25 foram implementados na entrega B2.
+
+---
+
+## 18. Emenda da leva C: comunicação (2026-12-28)
+
+Esta seção é o contrato da leva C, pedido pelo item 1.1 antes do código (R3). As migrações começam depois de `20270114101100`; os números de prova, PEND e caso saem das listas vivas do ramo nesta data.
+
+### 18.1. O que já existe e o corte
+
+| Id | Situação no ramo | Decisão |
+| --- | --- | --- |
+| RF-IN34 | Já entregue pela spec 0027 (TELA-122, `DialogoDeCriarProblema` no menu do incidente, prévia `preparar_problema` sem copiar o restrito) | Nada a fazer aqui; o CT-IC07 confere que o menu continua oferecendo |
+| RF-IN35 | `aprovacoes_select` abre a APR a quem vê o registro, mas o nome do aprovador depende da leitura de `perfis` | **C1**: leitura própria, forma fixa |
+| RF-IN33 | `vincular_artigo` existe; não há leitura do erro conhecido por serviço nem a resposta de que o solicitante lê o artigo (`privado.artigo_legivel_por` não é executável pela sessão) | **C1**: leitura própria; vincular e responder usam o que existe |
+| RF-IN32 | `participantes_tarefa` tem o papel `observador`, só com `participantes_select`; o gatilho de sincronização só mexe em solicitante e responsável, então o observador sobrevive à atualização do registro | **C2**: duas RPCs `security definer` |
+| RF-IN31 | O vínculo `pai_filho` existe; não há cópia da resposta nem resolução em cascata | **C2**: RPC `security definer` que muda o estado de tarefa alheia (entra em `LISTA_C17`) |
+| RF-IN30 | Nada | **Fase 2** (PEND-635): tabela nova com as duas restritivas, aviso interno no sino, inclusão nas funções da LGPD e um seletor que não revele quem lê o interno |
+
+C1 e C2 têm versão, portão e revisão próprios. A menção sai do go-live: a nota continua aceitando `@nome` como texto, sem aviso nem gravação à parte.
+
+### 18.2. C1: contratos
+
+Migração `20270114101200_cria_leituras_da_leva_c.sql`, só leituras:
+
+- `public.ler_aprovacoes_do_registro(p_tarefa_id bigint) returns jsonb`, `security definer`, `stable`. Guarda na primeira linha do corpo, igual à da B2: sessão, conta ativa, MFA e atendente, senão `42501`. Registro que a pessoa não vê (`privado.pode_ver_tarefa`) ou fora do lote do perfil isolado (`privado.passa_restritiva_do_lote`) devolve `null`. Resposta: lista ordenada por conjunto, nível e id, cada item com `numero`, `nivel`, `conjunto`, `estado`, `aprovador` (nome), `delegado_de` (nome ou `null`), `decidido_em` e `canal`. Sem comentário da decisão (a TELA-042 é o lugar dele) e sem id de pessoa.
+- `public.erros_conhecidos_do_registro(p_tarefa_id bigint) returns jsonb`, `security definer`, `stable`, mesma guarda e mesmo `null`. Lê o `servico_id` do registro; sem serviço, lista vazia. Devolve até 3 artigos `erro_conhecido` e `publicado` do serviço, da publicação mais recente para a mais antiga, que a pessoa lê pela base (`privado.pode_ler_artigo_interno`) e que passam o filtro do lote da base (`a.lote_demo_id is not null or not privado.perfil_demo_isolado()`). Cada item tem `id`, `numero`, `titulo`, `contorno` e `legivel_pelo_solicitante`. Esse campo vale `privado.artigo_legivel_por(artigo, solicitante)` e é falso sem solicitante. Registro sensível devolve a lista vazia: o artigo do serviço diria o assunto a quem só vê o número.
+
+Na tela (TELA-106):
+
+- A aba Aprovações entra depois de SLA e só aparece quando a lista não é vazia. O endereço `?aba=aprovacoes` sem aprovação mostra "Nenhuma aprovação neste registro." A leitura falha com a faixa de erro da aba, sem derrubar a página.
+- A faixa de erro conhecido (TELA-131) fica acima das abas, no máximo uma por artigo, e só aparece com o incidente aberto. Ela oferece:
+  - "Ver artigo": leva à página do artigo na base.
+  - "Vincular": chama `vincular_artigo` e gasta `LIMITES.escritaDoConsole`.
+  - "Usar o contorno na resposta": só aparece com `legivel_pelo_solicitante`. Leva à aba Atividade com o contorno no editor de nota pública. Nada é enviado sem a pessoa enviar.
+
+### 18.3. C2: contratos
+
+Migração `20270114101300_cria_copia_e_filhos.sql`:
+
+- `public.incluir_em_copia(p_tarefa_id bigint, p_usuario_id uuid, p_id_correlacao uuid default null) returns jsonb` e `public.retirar_de_copia(...)`, `security definer`.
+  - Guarda: a da B2. Depois, `privado.pode_atender_tarefa` (`42501`), registro sensível (`23514`, RN-036) e a trava da linha do registro com `for no key update`.
+  - Ao incluir: pessoa ativa, não anonimizada e do mesmo lote do registro (`22023`, `detail` `lote`). O teto de 10 observadores é contado depois da trava (`23514`, `detail` `teto`). Incluir quem já está é idempotente.
+  - Ao retirar: o observador, nunca o solicitante nem o responsável.
+  - Trilha: `copia.incluida` e `copia.retirada`. Aviso no app à pessoa incluída.
+- `public.responder_aos_filhos(p_pai_id bigint, p_corpo text, p_id_correlacao uuid default null) returns jsonb` e `public.resolver_com_filhos(p_pai_id bigint, p_codigo text, p_solucao text, p_versao int, p_id_correlacao uuid default null) returns jsonb`, `security definer`.
+  - Os dois travam o pai e depois os filhos abertos por ordem de id. O teto é de 100 filhos abertos (`54000`).
+  - A resposta é uma nota pública em cada filho, com o formato `markdown_nota`.
+  - A resolução passa por `privado.mudar_estado_registro`, ou pela mesma porta da transição, sem recriar `privado.guardar_resolucao`. O filho que a guarda recusa é pulado e contado em `filhos_recusados`. O evento de cada filho diz `resolvido pelo pai <número>`.
+  - As duas entram em `LISTA_C17`.
+
+### 18.4. Casos de teste
+
+| Caso | O que prova |
+| --- | --- |
+| CT-IC01 | Aprovações: só quem vê o registro; o isolado de outro lote recebe `null`; nome sem id |
+| CT-IC02 | Aprovações: guarda (sem MFA, não atendente) |
+| CT-IC03 | Erro conhecido: só publicado, do serviço, até 3, legível pela base, filtro do lote |
+| CT-IC04 | Erro conhecido: `legivel_pelo_solicitante` segue `artigo_legivel_por` (interno falso, portal do solicitante verdadeiro) |
+| CT-IC05 | Erro conhecido: registro sensível devolve lista vazia; registro que não vê, `null` |
+| CT-IC06 | Erro conhecido: guarda |
+| CT-IC07 | Tela: aba Aprovações só com lista; faixa só aberta; contorno no editor só com o solicitante lendo; nada enviado sem clique |
+| CT-IC08 a CT-IC12 | C2 (cópia: atende, sensível, lote, teto sob trava, solicitante não sai; filhos: trava, teto, guarda da resolução, evento) |
+
+Ensaio: `qa/banco/incidente-comunicacao.sql` (AIC, prefixo `c3400000`, antes do `configuracao.sql`). Provas a partir da 500, por linha marcada com comentário no fim (`-- leva c: guarda`, `-- leva c: ve`, `-- leva c: lote`, `-- leva c: interno da base`, `-- leva c: lote da base`, `-- leva c: sensivel`, `-- leva c: solicitante le`), trocadas pela função `sino_marca`.
+
+### 18.5. Decisões
+
+1. A menção sai do go-live (PEND-635). Sem ela, `@` no texto é só texto.
+2. A aba Aprovações não mostra o comentário da decisão: o comentário pode citar dado do pedido que o atendente não lê. Quem decide vê na central.
+3. A faixa de erro conhecido não aparece em registro sensível nem fechado.
+4. RF-IN34 fica como entregue pela 0027.
+
+### 18.6. Evidências da entrega C1 (0.45.0)
+
+- Migração `20270114101200` com as duas leituras.
+- Ensaio `incidente-comunicacao.sql`: AIC01 a AIC06, 11 verificações. A AIC06 confere a forma que `tests/fixtures/atendimento-formatos.json` repete.
+- Provas 500 a 505.
+- A linha do lote (Prova 502) só se distingue de `pode_ver_tarefa` no registro do lote com uma pessoa de fora. O perfil isolado não vê registro sem lote pelo grupo, e a fixture usa o caso da PEND-593.
+- A linha `-- leva c: interno da base` não tem prova: para quem atende, todo artigo publicado passa em `privado.pode_ler_artigo_interno`. Ela fica como defesa, caso a regra da base mude.
+- Os artigos saem pela data de publicação, não por `atualizado_em`, que o gatilho do artigo regrava em toda atualização.
+- Na tela, a aba Aprovações e a faixa vêm de `lerAprovacoesDoRegistro` e `lerErrosConhecidosDoRegistro`. Quando uma dessas leituras falha, o efeito é limitado a ela: a aba mostra o erro e a faixa some.
+- "Vincular" é a Server Action `vincularErroConhecido`: gasta a vaga do console e chama o caso de uso da base.
+- O e2e é `tests/e2e/incidente-c1.e2e.mjs`, dentro de `E2E_SO_ATENDIMENTO=1`.
+

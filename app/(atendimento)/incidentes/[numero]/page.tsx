@@ -13,7 +13,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
 import {
-  AcoesDoCabecalho, BotaoAtribuir, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, ProvedorDoIncidente, type DadosDasAcoes,
+  AcoesDoCabecalho, BotaoAtribuir, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, FaixaDeErroConhecido, ProvedorDoIncidente, type DadosDasAcoes,
 } from '@/components/atendimento/acoes-do-incidente';
 import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incidente';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
@@ -24,7 +24,7 @@ import { SemLeituraInterna } from '@/components/atendimento/sem-leitura-interna'
 import { lerLinhaDoTempo, relogioPrincipal, type RegistroDaTela } from '@/lib/casos-de-uso/atendimento/registro';
 import type { ContextoDoAtendimento } from '@/lib/casos-de-uso/atendimento/fila';
 import { lerPortalDeEntrada } from '@/lib/casos-de-uso/portal/telas';
-import type { FiltroDaAtividade, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
+import type { AprovacaoDoRegistro, ErroConhecidoDoRegistro, FiltroDaAtividade, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
 import { destinosDoMover } from '@/lib/dominio/atendimento/mover';
 import { podeOferecerDesfazer, rotuloDoVinculo } from '@/lib/dominio/atendimento/vinculos';
@@ -48,9 +48,14 @@ import { rotuloDoCanal } from '@/lib/dominio/atendimento/registrar';
 type Parametros = Record<string, string | string[] | undefined>;
 type Props = { params: Promise<{ numero: string }>; searchParams: Promise<Parametros> };
 
-const ABAS = ['detalhes', 'tarefas', 'atividade', 'vinculos', 'sla', 'historico'] as const;
+const ABAS = ['detalhes', 'tarefas', 'atividade', 'vinculos', 'sla', 'aprovacoes', 'historico'] as const;
 type Aba = (typeof ABAS)[number];
-const ROTULOS_DAS_ABAS: Record<Aba, string> = { detalhes: 'Detalhes', tarefas: 'Tarefas', atividade: 'Atividade', vinculos: 'Vínculos', sla: 'SLA', historico: 'Histórico' };
+const ROTULOS_DAS_ABAS: Record<Aba, string> = {
+  detalhes: 'Detalhes', tarefas: 'Tarefas', atividade: 'Atividade', vinculos: 'Vínculos', sla: 'SLA', aprovacoes: 'Aprovações', historico: 'Histórico',
+};
+const ROTULOS_DA_APROVACAO: Record<string, string> = {
+  pendente: 'Pendente', aprovada: 'Aprovada', rejeitada: 'Rejeitada', cancelada: 'Cancelada',
+};
 const FILTROS: Record<FiltroDaAtividade, string> = { tudo: 'Tudo', notas: 'Só notas', mudancas: 'Só mudanças' };
 
 function umDe<T extends string>(valor: string | string[] | undefined, lista: readonly T[], padrao: T): T {
@@ -131,7 +136,12 @@ export default async function Incidente({ params, searchParams }: Props) {
   const agora = contexto.agora();
   const notasDasTarefas = parametros.tarefas === '1';
 
-  const [acao, referencias, reaberturas, b2] = await Promise.all([
+  // Leva C1 da spec 0024: a falha das duas leituras só esconde a aba e a faixa.
+  const falhou = (evento: string) => (erro: unknown) => {
+    log.erro(evento, { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return undefined;
+  };
+  const [acao, referencias, reaberturas, b2, aprovacoes, errosConhecidos] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
     sessao.dados.atendimento.lerReferenciasDoIncidente(),
     sessao.dados.atendimento.lerReaberturas(t.id),
@@ -140,7 +150,12 @@ export default async function Incidente({ params, searchParams }: Props) {
       log.erro('atendimento.estado_b2_falhou', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
       return null;
     }),
+    sessao.dados.atendimento.lerAprovacoesDoRegistro(t.id).catch(falhou('atendimento.aprovacoes_falharam')),
+    t.terminal ? Promise.resolve([] as ErroConhecidoDoRegistro[])
+      : sessao.dados.atendimento.lerErrosConhecidosDoRegistro(t.id).catch(falhou('atendimento.erros_conhecidos_falharam')),
   ]);
+  const abasVisiveis = ABAS.filter((a) => a !== 'aprovacoes' || aba === 'aprovacoes' || (aprovacoes?.length ?? 0) > 0);
+  const faixas = errosConhecidos ?? [];
   const temProblema = t.vinculos.some((v) => v.tipo === 'causado_por' && v.sentido === 'saida' && v.numero.startsWith('PRB'));
   const destinos = acao ? destinosDoMover(acao, agora) : [];
   const h = hrefsDosTipos();
@@ -168,7 +183,9 @@ export default async function Incidente({ params, searchParams }: Props) {
     }),
   };
   const relogio = relogioPrincipal(lido, agora, t.motivo_espera ? (referencias.motivosDeEspera.find((m) => m.codigo === t.motivo_espera)?.rotulo ?? null) : null);
-  const contagens: Partial<Record<Aba, number>> = { tarefas: t.filhas.length, vinculos: t.vinculos.length, sla: t.relogios.length };
+  const contagens: Partial<Record<Aba, number>> = {
+    tarefas: t.filhas.length, vinculos: t.vinculos.length, sla: t.relogios.length, aprovacoes: aprovacoes?.length ?? 0,
+  };
 
   return (
     <ProvedorDoIncidente dados={dados} destinoInicial={parametros.responder === '1' && !t.terminal ? 'publica' : 'privada'}>
@@ -195,10 +212,17 @@ export default async function Incidente({ params, searchParams }: Props) {
         {t.pode_atender ? <AcoesDoCabecalho /> : null}
       </div>
       {parametros.causa === 'falhou' ? <Faixa tom="alerta" viva={false}>{A.causaFalhou}</Faixa> : null}
+      {faixas.length > 0 ? (
+        <FaixaDeErroConhecido
+          artigos={faixas}
+          hrefDoArtigo={Object.fromEntries(faixas.map((a) => [a.numero, rota('conhecimento.artigo', { numero: a.numero })]))}
+          hrefDaResposta={`${base}?aba=atividade&responder=1`}
+        />
+      ) : null}
       <div className="atd-detalhe">
         <div className="flex flex-col gap-4 min-w-0">
           <nav className="abas" aria-label="Seções do incidente">
-            {ABAS.map((a) => (
+            {abasVisiveis.map((a) => (
               <Link key={a} className="aba" href={`${base}?aba=${a}`} aria-current={a === aba ? 'page' : undefined}>
                 {ROTULOS_DAS_ABAS[a]}
                 {contagens[a] ? <span className="contador">{contagens[a]}</span> : null}
@@ -279,6 +303,11 @@ export default async function Incidente({ params, searchParams }: Props) {
                 </ul>
               )}
             </section>
+          ) : aba === 'aprovacoes' ? (
+            <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
+              <h2 id="titulo-aba" className="t-titulo-4">Aprovações</h2>
+              <ListaDeAprovacoes aprovacoes={aprovacoes} />
+            </section>
           ) : aba === 'historico' ? (
             <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
               <h2 id="titulo-aba" className="t-titulo-4">Histórico</h2>
@@ -314,5 +343,32 @@ export default async function Incidente({ params, searchParams }: Props) {
         </aside>
       </div>
     </ProvedorDoIncidente>
+  );
+}
+
+/** Aba Aprovações (RF-IN35): só leitura, sem o comentário da decisão (seção 18.5, decisão 2). */
+function ListaDeAprovacoes({ aprovacoes }: { aprovacoes: readonly AprovacaoDoRegistro[] | null | undefined }) {
+  if (aprovacoes === undefined) return <Faixa tom="critico" viva={false}>{A.aprovacoesFalharam}</Faixa>;
+  if (!aprovacoes || aprovacoes.length === 0) return <p className="t-corpo-m text-texto-secundario">{A.semAprovacoes}</p>;
+  return (
+    <div className="cartao overflow-x-auto" tabIndex={0} role="region" aria-label="Aprovações do incidente">
+      <table className="tabela-adm">
+        <caption className="visualmente-oculto">Aprovações do incidente, por nível</caption>
+        <thead>
+          <tr><th scope="col">Aprovação</th><th scope="col">Nível</th><th scope="col">Aprovador</th><th scope="col">Situação</th><th scope="col">Decidida em</th></tr>
+        </thead>
+        <tbody>
+          {aprovacoes.map((a) => (
+            <tr key={a.numero}>
+              <td data-rotulo="Aprovação" className="t-mono-m">{a.numero}</td>
+              <td data-rotulo="Nível">{a.nivel}</td>
+              <td data-rotulo="Aprovador">{a.aprovador ?? 'Não informado'}{a.delegado_de ? ` (em nome de ${a.delegado_de})` : ''}</td>
+              <td data-rotulo="Situação">{ROTULOS_DA_APROVACAO[a.estado] ?? a.estado}</td>
+              <td data-rotulo="Decidida em">{a.decidido_em ? data(a.decidido_em) : 'Ainda não'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

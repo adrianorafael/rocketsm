@@ -34,6 +34,9 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   /** Spec 0024, leva B1. */
   registroSemPermissao: 'Você só registra incidente para um grupo que atende. Nada foi gravado.',
   causaFalhou: 'Incidente registrado, mas a mudança não foi vinculada.',
+  erroConhecidoVinculado: 'Artigo vinculado ao incidente.',
+  aprovacoesFalharam: 'Não foi possível carregar as aprovações agora. Tente de novo em instantes.',
+  semAprovacoes: 'Nenhuma aprovação neste registro.',
   assumirNaoMembro: (grupo: string) => `Você não faz parte do grupo ${grupo} e não pode assumir este incidente. Nada mudou.`,
   assumirEncerrado: 'Este incidente está encerrado e não pode ser assumido.',
   semResponsavel: 'O responsável mudou: o registro está sem responsável. Confira e assuma de novo.',

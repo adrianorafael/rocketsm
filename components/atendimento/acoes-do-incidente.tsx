@@ -17,9 +17,9 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import {
   ajustarPrioridadeNoConsole, assumir, atribuirNoConsole, escalarNoConsole, incidenteGraveNoConsole, justificarNoConsole, voltarPrioridadeNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
-  moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularNoConsole,
+  moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularErroConhecido, vincularNoConsole,
 } from '@/app/_acoes/atendimento';
-import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
+import type { ErroConhecidoDoRegistro, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
 import { DialogoDeCriarProblema } from '@/components/problemas/criar-do-incidente';
@@ -660,6 +660,57 @@ function DialogoDeNovaTarefa({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
 export function BotaoVincular() {
   const { abrir } = useAcoesDoIncidente();
   return <Botao icone="check" onClick={() => abrir('vincular')}>Vincular</Botao>;
+}
+
+/**
+ * TELA-131 Faixa de erro conhecido do serviço (spec 0024, seção 18.2). Os
+ * artigos vêm do servidor (`erros_conhecidos_do_registro`). "Usar o contorno
+ * na resposta" só existe quando o solicitante lê o artigo, e só põe o texto
+ * no editor da resposta: nada sai sem a pessoa enviar.
+ */
+export function FaixaDeErroConhecido({ artigos, hrefDoArtigo, hrefDaResposta }: {
+  artigos: readonly ErroConhecidoDoRegistro[]; hrefDoArtigo: Record<string, string>; hrefDaResposta: string;
+}) {
+  const { dados } = useAcoesDoIncidente();
+  const editor = useContext(ContextoDoEditor);
+  const router = useRouter();
+  const { pendente, enviar } = useEnvio();
+  const [vinculando, setVinculando] = useState<string | null>(null);
+  function vincular(numero: string) {
+    const fd = new FormData();
+    fd.set('numero', numero);
+    fd.set('tarefaId', String(dados.id));
+    fd.set('usadoNaResolucao', 'false');
+    setVinculando(numero);
+    enviar(vincularErroConhecido, fd, () => {});
+  }
+  function usarContorno(contorno: string) {
+    if (!editor) return;
+    editor.escolherDestino('publica');
+    editor.escrever('publica', contorno);
+    router.push(hrefDaResposta, { scroll: false });
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {artigos.map((a) => (
+        <Faixa key={a.id} tom="informacao" viva={false}>
+          <div className="flex flex-col gap-2">
+            <p>
+              <strong>Erro conhecido do serviço:</strong> {a.titulo} <span className="t-mono-m">({a.numero})</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <BotaoLink tipo="terciario" href={hrefDoArtigo[a.numero] ?? '#'}>Ver artigo</BotaoLink>
+              <Botao tipo="secundario" carregando={pendente && vinculando === a.numero} onClick={() => vincular(a.numero)}
+                aria-label={`Vincular ${a.numero} ao incidente`}>Vincular</Botao>
+              {a.legivel_pelo_solicitante && a.contorno ? (
+                <Botao tipo="secundario" onClick={() => usarContorno(a.contorno ?? '')}>Usar o contorno na resposta</Botao>
+              ) : null}
+            </div>
+          </div>
+        </Faixa>
+      ))}
+    </div>
+  );
 }
 
 /** "Desfazer" de um vínculo de saída; a recusa do banco vai para a faixa da página. */

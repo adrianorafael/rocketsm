@@ -308,5 +308,7 @@
   "registrado": { "id": 71, "numero": "INC0000071", "estado": "novo", "versao": 1, "prioridade": "P3", "incidente_grave": false, "causa": "vinculada" },
   "mudancas_recentes": { "mudancas": [ { "id": 9, "numero": "CHG0000009", "titulo": "Troca de certificado", "estado": "fechada", "fechada_em": "2026-12-21T10:00:00+00:00" } ] },
   "tomado": { "resultado": "assumido", "id": 71, "numero": "INC0000071", "versao": 3, "estado": "novo" },
-  "tomado_ja": { "resultado": "ja_assumido", "id": 71, "numero": "INC0000071", "versao": 3, "responsavel_id": null, "responsavel_nome": null }
+  "tomado_ja": { "resultado": "ja_assumido", "id": 71, "numero": "INC0000071", "versao": 3, "responsavel_id": null, "responsavel_nome": null },
+  "aprovacoes_do_registro": [{ "numero": "APR0000901", "nivel": 1, "conjunto": 1, "estado": "aprovada", "aprovador": "Agente AIC", "delegado_de": null, "decidido_em": "2026-12-28T10:00:00+00:00", "canal": "app" }],
+  "erros_conhecidos": [{ "id": 2, "numero": "KB0000002", "titulo": "Falha no login", "contorno": "Limpar o cache.", "legivel_pelo_solicitante": true }]
 }

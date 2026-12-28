@@ -3533,3 +3533,21 @@ provar_sem 473 "sem o acesso por pessoa na trilha" "ADB05a" prova473
 provar_sem 474 "sem o acesso ao registro sensível na trilha" "ADB06a ADB06b" prova474
 provar_sem 475 "sem a máscara do convite na trilha" "ADB07a" prova475
 provar_sem 476 "com a demonstração sem o filtro na trilha" "ADB08a" prova476
+
+# Spec 0024, leva C1 (seção 18.4): as leituras do incidente (AIC). As linhas
+# marcadas por comentário no fim, em 20270114101200, trocadas pela sino_marca.
+# A linha `-- leva c: interno da base` não tem prova: para quem atende, todo
+# artigo publicado passa em privado.pode_ler_artigo_interno.
+LEVA_C="20270114101200_cria_leituras_da_leva_c.sql"
+prova500() { sino_marca "$1/$LEVA_C" 'leva c: guarda' '  if false then -- leva c: guarda'; }
+prova501() { sino_marca "$1/$LEVA_C" 'leva c: ve' '  if false -- leva c: ve'; }
+prova502() { sino_marca "$1/$LEVA_C" 'leva c: lote' '     or false then -- leva c: lote'; }
+prova503() { sino_marca "$1/$LEVA_C" 'leva c: sensivel' '  if v_servico is null then -- leva c: sensivel'; }
+prova504() { sino_marca "$1/$LEVA_C" 'leva c: solicitante le' '               true as legivel -- leva c: solicitante le'; }
+prova505() { sino_marca "$1/$LEVA_C" 'leva c: lote da base' '           and true -- leva c: lote da base'; }
+provar_sem 500 "sem a guarda nas leituras da leva C" "AIC02a" prova500
+provar_sem 501 "sem a conferência de quem vê nas leituras da leva C" "AIC01b AIC05b" prova501
+provar_sem 502 "sem o lote do perfil isolado nas leituras da leva C" "AIC01c AIC03c" prova502
+provar_sem 503 "com erro conhecido no registro sensível" "AIC05a" prova503
+provar_sem 504 "sem a legibilidade do artigo pelo solicitante" "AIC04a" prova504
+provar_sem 505 "sem o lote da base no erro conhecido" "AIC03b" prova505
