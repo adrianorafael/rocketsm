@@ -106,16 +106,16 @@ export async function percorrerAdmEstrutura(navegador, supabase, variante, a, fl
     await dialogo.getByRole('button', { name: 'Salvar' }).click();
     conferir(await visivel(page.getByText('Departamento criado.')), `${v}: departamento criado`);
 
-    // Categoria: desativar em uso avisa com o "ao menos".
+    // Categoria: desativar em uso avisa com o "ao menos" (Wi-Fi: Rede tem filha ativa e o domínio recusa).
     await ir('/administracao/categorias');
-    await page.getByRole('button', { name: 'Editar Rede' }).click();
+    await page.getByRole('button', { name: 'Editar Wi-Fi' }).click();
     await dialogo.getByLabel('Ativa').uncheck();
     await dialogo.getByRole('button', { name: 'Salvar' }).click();
-    conferir(await visivel(dialogo.getByText('Ao menos 12 registros usam esta categoria. Eles não mudam.')), `${v}: aviso de desativar em uso`);
+    conferir(await visivel(dialogo.getByText('Ao menos 4 registros usam esta categoria. Eles não mudam.')), `${v}: aviso de desativar em uso`);
     await inspecionar(page, '242-aviso', variante);
     await dialogo.getByRole('button', { name: 'Confirmar e salvar' }).click();
     conferir(await visivel(page.getByText('Categoria salva.')), `${v}: categoria salva`);
-    conferir(supabase.estrutura().categorias.find((c) => c.id === 1).ativo === false, `${v}: desativada no falso`);
+    conferir(supabase.estrutura().categorias.find((c) => c.id === 2).ativo === false, `${v}: desativada no falso`);
     // A contagem que falha não derruba a tela.
     supabase.estrutura().falharContagem = true;
     await ir('/administracao/categorias');

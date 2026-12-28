@@ -22,8 +22,9 @@ export function AcessosDoGrupo({ grupoId, niveis }: { grupoId: number; niveis: R
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [atuais, setAtuais] = useState(niveis);
   const [lidos, setLidos] = useState(niveis);
-  // Nova leitura do servidor (depois de gravar ou de atualizar): recomeça dela.
-  if (lidos !== niveis) { setLidos(niveis); setAtuais(niveis); }
+  // Nova leitura do servidor (depois de gravar ou de atualizar): recomeça dela. Compara o conteúdo, não a
+  // referência: o refresh de outro cartão da página manda um objeto novo com os mesmos níveis.
+  if (JSON.stringify(lidos) !== JSON.stringify(niveis)) { setLidos(niveis); setAtuais(niveis); }
 
   function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
