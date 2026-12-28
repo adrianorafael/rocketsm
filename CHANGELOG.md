@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.42.3] - 2026-12-28
+
+### Adicionado
+
+- Checklist de go-live avisa quando nenhuma definição de SLA está ativa (os registros ficariam sem prazo), com link para a tela de SLA; como o aviso das regras de notificação, não impede o go-live (PEND-607).
+
 ## [0.42.2] - 2026-12-28
 
 ### Alterado

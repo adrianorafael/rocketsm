@@ -41,7 +41,7 @@ export default async function ChecklistDeGoLive() {
       </>
     );
   }
-  const { checklist, identificacao, fuso, regrasAtivas } = r.valor;
+  const { checklist, identificacao, fuso, regrasAtivas, slasAtivos } = r.valor;
   const data = (iso: string) => dataNoFuso(new Date(iso), fuso) ?? iso;
   const confirmacoes: Partial<Record<string, ConfirmacaoNaTela>> = {};
   for (const c of checklist.confirmacoes) {
@@ -57,6 +57,7 @@ export default async function ChecklistDeGoLive() {
         confirmacoes={confirmacoes}
         concluidoEm={checklist.concluido_em ? data(checklist.concluido_em) : null}
         regrasAtivas={regrasAtivas}
+        slasAtivos={slasAtivos}
       />
     </>
   );

@@ -28,6 +28,8 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Checklist de go-live' })), `${v}: TELA-201 com o título`);
   conferir(await visivel(page.getByText('5 de 13 concluídos')), `${v}: contagem inicial`);
   conferir(await visivel(page.getByText('Nenhuma regra de notificação está ativa', { exact: false })), `${v}: aviso sem regra`);
+  conferir(await visivel(page.getByText('Nenhuma definição de SLA está ativa', { exact: false })), `${v}: aviso sem SLA (PEND-607)`);
+  conferir(await page.getByRole('link', { name: 'Ir para SLA' }).getAttribute('href') === '/administracao/sla', `${v}: o aviso leva ao SLA`);
   const declarar = page.getByRole('button', { name: 'Declarar em produção' });
   conferir(await declarar.getAttribute('aria-disabled') === 'true', `${v}: declarar preso com pendência`);
   await inspecionar(page, '201-checklist', variante);

@@ -21,13 +21,14 @@ import { mensagemDaRecusa, MensagemDaAcao, type Mensagem } from './mensagem-da-a
 /** A data já formatada no fuso da instalação, por item manual. */
 export type ConfirmacaoNaTela = { nome: string; data: string; observacao: string | null };
 
-export function ChecklistDoGoLive({ checklist, identificacao, podeGravar, confirmacoes, concluidoEm, regrasAtivas }: {
+export function ChecklistDoGoLive({ checklist, identificacao, podeGravar, confirmacoes, concluidoEm, regrasAtivas, slasAtivos }: {
   checklist: Pick<ChecklistLido, 'itens' | 'concluivel'>;
   identificacao: DadosDaIdentificacao;
   podeGravar: boolean;
   confirmacoes: Partial<Record<string, ConfirmacaoNaTela>>;
   concluidoEm: string | null;
   regrasAtivas: number | null;
+  slasAtivos: number | null;
 }) {
   const router = useRouter();
   const volta = rota('administracao.go-live');
@@ -81,6 +82,10 @@ export function ChecklistDoGoLive({ checklist, identificacao, podeGravar, confir
       {concluidoEm ? <Faixa tom="sucesso">{T.emProducao(concluidoEm)}</Faixa> : null}
       {regrasAtivas === 0 ? <Faixa tom="alerta">{T.semRegra}</Faixa> : null}
       {regrasAtivas === null ? <Faixa tom="informacao">{T.regrasSemLeitura}</Faixa> : null}
+      {slasAtivos === 0 ? (
+        <Faixa tom="alerta">{T.semSla} <Link className="link-acesso" href={rota('administracao.sla')}>{T.irAoSla}</Link></Faixa>
+      ) : null}
+      {slasAtivos === null ? <Faixa tom="informacao">{T.slaSemLeitura}</Faixa> : null}
       <p className="t-titulo-4">{T.concluidos(feitos, checklist.itens.length)}</p>
       <ol className="flex flex-col gap-3">
         {checklist.itens.map((i) => {

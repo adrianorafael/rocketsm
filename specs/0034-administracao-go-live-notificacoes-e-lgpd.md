@@ -276,3 +276,7 @@ O acesso do auditor (RF-AD02, RF-AD03 e C12) é da entrega B, junto da TELA-235.
 - TELA-225: a lista dos modelos é ordenada pelo nome mostrado, e o primeiro abre quando nenhum é escolhido (`?modelo=`). O teste usa o texto SALVO (`enviar_teste_modelo` não recebe texto); o diálogo diz isso quando há alteração não salva. O endereço vem de `ler_meu_perfil`; se a leitura falha, o diálogo fala do "e-mail do seu perfil" sem mostrar o endereço.
 - TELA-244: o caso de uso novo `lerEntregas` pede 200 linhas (`LINHAS_DAS_ENTREGAS`); `lerRegistroDeEntregas` continua com 50 por padrão para quem já o chamava. `ESTADOS_DE_ENVIO` ganhou `retida` e `resumida` para o filtro. "Reenvios" é `tentativas - 1`, nunca negativo. O detalhe mostra o motivo da supressão em texto (`textoDoMotivo`), sem o código do banco.
 - Os textos, `resultadoDaEntrega` e a data de Brasília moram em `lib/dominio/notificacoes/telas.ts`, sem Zod, porque os componentes do cliente os importam.
+
+## 17. Acréscimo da 0.42.3 (PEND-607)
+
+O checklist de go-live avisa, sem bloquear, quando nenhuma definição de SLA está ativa, pelo mesmo caminho do aviso das regras de notificação (decisão do coordenador sobre a C10): a TELA-201 lê `ler_sla_da_administracao` e conta as definições com `ativo`; sem leitura, a faixa diz que não foi possível conferir. Não é item novo do checklist: os treze itens têm duas portas e fixtures (spec 0013), e um prazo vazio não impede que a instalação funcione. A faixa leva à TELA-218.

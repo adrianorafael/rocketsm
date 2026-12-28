@@ -57,11 +57,19 @@ const PEDIDO = {
   prazo_em: '2026-12-30T00:00:00Z', criado_em: '2026-12-15T00:00:00Z', atrasado: false,
 };
 
+const DEFINICAO = {
+  id: 1, nome: 'INC P1', tipo_registro: 'incidente', nivel: 'registro', metrica: 'resolucao', prioridade: 'P1',
+  item_catalogo_id: null, duracao_minutos: 240, calendario_id: 1, estados_pausa: [], alerta_percentuais: [75],
+  padrao_itil: true, reatribuir_coordenador: false, ativo: true, atualizado_em: '2026-12-15T00:00:00Z',
+  relogios_em_curso: 0, tem_relogios: false,
+};
+const SLA = { fuso_padrao: 'America/Manaus', definicoes: [DEFINICAO, { ...DEFINICAO, id: 2, ativo: false }], calendarios: [] };
+
 function contexto(rpcs: Record<string, Resposta> = {}, tabelas: Record<string, Resposta> = {}): ContextoConfiguracao {
   const padrao: Record<string, Resposta> = {
     ler_checklist_go_live: ok(CHECKLIST), ler_identificacao_da_instalacao: ok(IDENTIFICACAO), ler_parametros: ok(PARAMETROS),
     ler_regras_notificacao: ok([REGRA, { ...REGRA, id: 2, ativo: false }]), fila_pedidos_titular: ok([PEDIDO]),
-    salvar_identificacao_da_instalacao: ok(IDENTIFICACAO),
+    salvar_identificacao_da_instalacao: ok(IDENTIFICACAO), ler_sla_da_administracao: ok(SLA),
   };
   cliente = criarClienteFalso({
     rpcPor: (nome) => rpcs[nome] ?? padrao[nome],
@@ -123,7 +131,14 @@ describe('CT-AD07 identificação', () => {
 describe('CT-AD08 leituras das telas, com esquema estrito', () => {
   test('o go-live traz o checklist, a identificação, o fuso e as regras ativas', async () => {
     const r = await m.operacao.lerPaginaDoGoLive(contexto(), false);
-    expect(r.ok && r.valor).toMatchObject({ fuso: 'America/Manaus', regrasAtivas: 1, identificacao: IDENTIFICACAO });
+    expect(r.ok && r.valor).toMatchObject({ fuso: 'America/Manaus', regrasAtivas: 1, slasAtivos: 1, identificacao: IDENTIFICACAO });
+  });
+
+  test('PEND-607: sem definição de SLA ativa, zero; sem leitura, nulo; o go-live segue', async () => {
+    const r = await m.operacao.lerPaginaDoGoLive(contexto({ ler_sla_da_administracao: ok({ ...SLA, definicoes: [{ ...DEFINICAO, ativo: false }] }) }), false);
+    expect(r.ok && r.valor.slasAtivos).toBe(0);
+    const s = await m.operacao.lerPaginaDoGoLive(contexto({ ler_sla_da_administracao: erroDb('42501') }), false);
+    expect(s.ok && s.valor.slasAtivos).toBeNull();
   });
 
   test('sem parâmetros nem regras legíveis: fuso de reserva e regras nulas', async () => {

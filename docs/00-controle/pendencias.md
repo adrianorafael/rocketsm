@@ -429,7 +429,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-604 | A primeira nota pública não cumpre o SLA de resposta (RN-312) | G1 da spec 0033 | Média | Nada |
 | PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | Resolvida na 0.42.1 (cada relógio num bloco próprio em `privado.avaliar_slas`, migração 20270114100000; a falha vai a `relogios_com_falha` e ao log; APS17, Prova 493). Resíduo: relógio que falha sempre no marco volta a cada tique e ocupa vaga do lote de 500 | Alta | Go-live |
 | PEND-606 | Mudar a política de MFA por papel não avisa os administradores nem é conferido depois do go-live | G1 da spec 0033 | Média | Nada |
-| PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Go-live |
+| PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Resolvida na 0.42.3: aviso que não impede o go-live, como o das regras de notificação (decisão C10 da spec 0034), com link para a TELA-218; sem item novo no banco (a avaliação do checklist tem duas portas e treze itens fixos) |
 | PEND-608 | Unicidade da definição de SLA por chave não garantida no banco | G1 da spec 0033 | Média | Nada |
 | PEND-609 | Reautenticação para tornar item público e mudar aprovadores (decidir junto da PEND-282) | G1 da spec 0032 | Média | Nada |
 | PEND-610 | Item já gravado como visível sem login e com "quem vê" restrito a grupo é lido por anônimo (G0032-01); corrigir na leitura do portal, não só na gravação nova | Resolvida na 0.40.0 (spec 0032, entrega A: a vitrine sem login não mostra item com público por grupos; ADC02, Prova 423) | Alta | Go-live |

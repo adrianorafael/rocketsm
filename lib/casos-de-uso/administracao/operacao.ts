@@ -27,21 +27,25 @@ export type PaginaDoGoLive = {
   fuso: string;
   /** Regras de notificação ativas; `null` quando não deu para ler (o aviso diz isso). */
   regrasAtivas: number | null;
+  /** Definições de SLA ativas (PEND-607); `null` quando não deu para ler. Não impede o go-live. */
+  slasAtivos: number | null;
 };
 
-/** O checklist, a identificação, o fuso e quantas regras estão ativas. */
+/** O checklist, a identificação, o fuso e quantas regras e definições de SLA estão ativas. */
 export async function lerPaginaDoGoLive(contexto: ContextoAdministracao, permiteDemo: boolean): Promise<Resultado<PaginaDoGoLive>> {
-  const [checklist, identificacao, fuso, regras] = await Promise.all([
+  const [checklist, identificacao, fuso, regras, sla] = await Promise.all([
     contexto.dados.configuracao.lerChecklistGoLive(permiteDemo),
     contexto.dados.configuracao.lerIdentificacao(),
     fusoDaInstalacao(contexto),
     contexto.dados.notificacoes.lerRegras().catch(semDependencia),
+    contexto.dados.configuracao.lerSla().catch(semDependencia),
   ]);
   if (!checklist.ok) return checklist;
   if (!identificacao.ok) return identificacao;
   return sucesso({
     checklist: checklist.valor, identificacao: identificacao.valor, fuso,
     regrasAtivas: regras?.ok ? regras.valor.filter((r) => r.ativo).length : null,
+    slasAtivos: sla?.ok ? sla.valor.definicoes.filter((d) => d.ativo).length : null,
   });
 }
 
