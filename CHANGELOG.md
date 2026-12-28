@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.45.1] - 2026-12-28
+
+### Corrigido
+
+- A faixa de erro conhecido punha os botões dentro do parágrafo da faixa (HTML inválido), e o React acusava erro de hidratação no incidente: os botões vão na área de ação da faixa.
+
 ## [0.45.0] - 2026-12-28
 
 ### Adicionado

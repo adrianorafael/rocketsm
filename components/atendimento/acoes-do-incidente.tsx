@@ -693,11 +693,9 @@ export function FaixaDeErroConhecido({ artigos, hrefDoArtigo, hrefDaResposta }: 
   return (
     <div className="flex flex-col gap-2">
       {artigos.map((a) => (
-        <Faixa key={a.id} tom="informacao" viva={false}>
-          <div className="flex flex-col gap-2">
-            <p>
-              <strong>Erro conhecido do serviço:</strong> {a.titulo} <span className="t-mono-m">({a.numero})</span>
-            </p>
+        <Faixa
+          key={a.id} tom="informacao" viva={false}
+          acao={(
             <div className="flex flex-wrap gap-2">
               <BotaoLink tipo="terciario" href={hrefDoArtigo[a.numero] ?? '#'}>Ver artigo</BotaoLink>
               <Botao tipo="secundario" carregando={pendente && vinculando === a.numero} onClick={() => vincular(a.numero)}
@@ -706,7 +704,9 @@ export function FaixaDeErroConhecido({ artigos, hrefDoArtigo, hrefDaResposta }: 
                 <Botao tipo="secundario" onClick={() => usarContorno(a.contorno ?? '')}>Usar o contorno na resposta</Botao>
               ) : null}
             </div>
-          </div>
+          )}
+        >
+          <strong>Erro conhecido do serviço:</strong> {a.titulo} <span className="t-mono-m">({a.numero})</span>
         </Faixa>
       ))}
     </div>
