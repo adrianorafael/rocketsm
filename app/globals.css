@@ -720,6 +720,8 @@
   .grade-campos > .largo { grid-column: 1 / -1; }
   /* Spec 0031, TELA-200: um cartão por seção, quantos couberem na linha. */
   /* Spec 0031, TELA-208: cabeçalho e primeira coluna fixos na rolagem da matriz. */
+  /* Resumo de <details> como alvo de toque (44 px). */
+  .resumo-alvo { display: flex; align-items: center; min-height: var(--layout-alvo-toque-minimo); cursor: pointer; }
   .tabela-fixa { overflow: auto; max-height: 70vh; }
   .tabela-fixa thead th { position: sticky; top: 0; z-index: 1; background: var(--color-superficie-elevada); }
   .tabela-fixa tbody th { position: sticky; left: 0; background: var(--color-superficie-elevada); }

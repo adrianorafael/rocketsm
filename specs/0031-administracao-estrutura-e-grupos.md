@@ -237,3 +237,11 @@ RF-M14 passa a dizer "Ao menos <n> registros usam esta categoria. Eles não muda
 ### 16.6 Migrações
 
 `20270110100000_cria_contagem_de_uso_de_categorias.sql` (a função nova) e `20270110100100_corrige_grupos_estrutura_e_explicacao.sql` (cópias inteiras de `privado.grupos_do_convite`, `salvar_grupo`, `incluir_membro_grupo`, `explicar_acesso`, `salvar_categoria` e `salvar_servico`, mais `privado.grupo_abre_sensivel`, sem execução para a sessão). R10: mesmas assinaturas; o código anterior lê a mesma forma.
+
+## 17. Desvios da implementação
+
+1. A TELA-200 entrega os atalhos por seção (a partir de `components/administracao/secoes.ts`) e o "Convidar usuário"; o painel da instalação fica para a Fase 2 (PEND-627). O item "Início" da moldura só fica marcado na própria `/administracao` (`exato`), para não marcar duas seções ao mesmo tempo.
+2. O editor dos grupos com acesso sensível por item (RF-330) não entrou: a ficha do grupo só lista os itens sensíveis que o grupo atende (PEND-632).
+3. As tabelas largas da TELA-208 usam a classe nova `.tabela-fixa` (cabeçalho e primeira coluna fixos, rolagem dentro do bloco); abaixo de 768 px a matriz vira uma lista por papel, para não haver rolagem horizontal da página.
+4. As traduções das recusas por `detail` (`22023:lote`) moram em `lib/dados/rpc.ts`, comuns a todas as leituras: a chave com o `detail` vence a do código sozinho.
+5. O e2e substitui, no falso, `listar_grupos`, `listar_estrutura` e as RPCs dos membros da administração por versões com o mesmo efeito nos perfis dela (`tests/e2e/adm-estrutura-falso.mjs`).

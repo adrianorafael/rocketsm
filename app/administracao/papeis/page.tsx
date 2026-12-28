@@ -53,7 +53,8 @@ export default async function Papeis() {
           <section className="flex flex-col gap-3" aria-labelledby="papeis-matriz">
             <h2 id="papeis-matriz" className="t-titulo-4">O que cada papel faz</h2>
             <div className="hidden md:block">
-              <div className="cartao tabela-fixa">
+              {/* A região rola sozinha: precisa de foco pelo teclado e de nome (axe, scrollable-region-focusable). */}
+              <div className="cartao tabela-fixa" tabIndex={0} role="region" aria-label="Permissões por papel">
                 <table className="tabela-adm">
                   <caption className="visualmente-oculto">Permissões por papel e funcionalidade</caption>
                   <thead>
@@ -76,7 +77,7 @@ export default async function Papeis() {
             <div className="flex flex-col gap-3 md:hidden">
               {ORDEM_DOS_PAPEIS.map((p) => (
                 <details key={p} className="cartao cartao-p">
-                  <summary className="t-rotulo-m">{ROTULO_DO_PAPEL[p]}</summary>
+                  <summary className="t-rotulo-m resumo-alvo">{ROTULO_DO_PAPEL[p]}</summary>
                   <dl className="flex flex-col gap-2">
                     {lido.papeis.map((l) => (
                       <div key={l.funcionalidade}>
@@ -108,7 +109,7 @@ export default async function Papeis() {
           <section className="flex flex-col gap-3" aria-labelledby="papeis-grupos">
             <h2 id="papeis-grupos" className="t-titulo-4">Acesso dos grupos por tipo de registro</h2>
             {lido.grupos.length === 0 ? <p className="t-corpo-m">Nenhum grupo de atendimento.</p> : (
-              <div className="cartao tabela-fixa">
+              <div className="cartao tabela-fixa" tabIndex={0} role="region" aria-label="Acesso dos grupos por tipo">
                 <table className="tabela-adm">
                   <caption className="visualmente-oculto">Nível de acesso de cada grupo por tipo de registro</caption>
                   <thead>

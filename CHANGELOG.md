@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.41.0] - 2026-12-28
+
+### Adicionado
+
+- Administração: página inicial (`/administracao`) com os atalhos por seção, **grupos** (lista, ficha com dados, membros, coordenadores e acesso por tipo de registro, grupo novo), **papéis** (matriz de acesso por papel com exportação em CSV, pessoas por papel, grupos por tipo e a explicação de por que uma pessoa vê um registro), **estrutura organizacional** (departamentos e localizações), **categorias** de registro por tipo (com o uso "ao menos N registros" ao desativar) e **serviços** (spec 0031). Migrações `20270110100000` e `20270110100100`, aditivas.
+
+### Segurança
+
+- A explicação de acesso recusa o registro sensível a quem não o lê, não mostra itens sensíveis de requisição comum e registra cada consulta na trilha de auditoria (PEND-621).
+- Pessoa, grupo, grupo pai, grupo de suporte e dono de outro conjunto de dados de demonstração são recusados nas gravações de grupos, membros, categorias e serviços.
+- O aviso aos administradores ao incluir alguém num grupo que atende registros sensíveis vale para todas as origens do acesso sensível, não só para a marca "Restrito".
+
 ## [0.40.0] - 2026-12-26
 
 ### Adicionado
