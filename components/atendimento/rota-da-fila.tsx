@@ -18,8 +18,11 @@ export function semResponsavelDe(fila: Fila, parametros: Parametros): boolean {
   return fila === 'do_meu_grupo' && parametros.responsavel === 'nenhum';
 }
 
-export function RotaDaFila({ contexto, resumo, parametros, fila, aba, titulo, base, grupoId = null, aviso = null }: {
-  contexto: ContextoDoAtendimento; resumo: ResumoDoAtendimento | null; parametros: Parametros; fila: Fila; aba: AbaDaFila | null;
+export function RotaDaFila({ contexto, pedido = false, resumo, parametros, fila, aba, titulo, base, grupoId = null, aviso = null }: {
+  contexto: ContextoDoAtendimento;
+  /** Mostra "Registrar pedido" (TELA-118, PEND-622). */
+  pedido?: boolean;
+  resumo: ResumoDoAtendimento | null; parametros: Parametros; fila: Fila; aba: AbaDaFila | null;
   titulo: string; base: string; grupoId?: number | null;
   /** A faixa de quem chegou de um registro que saiu do alcance (divergência 13). */
   aviso?: ReactNode;
@@ -29,7 +32,7 @@ export function RotaDaFila({ contexto, resumo, parametros, fila, aba, titulo, ba
   return (
     <>
       {aviso}
-      <AtalhoDeRegistro />
+      <AtalhoDeRegistro pedido={pedido} />
       <CabecalhoDaFila titulo={titulo} aba={semResponsavel ? 'sem_responsavel' : aba} resumo={resumo} base={base} consulta={consulta} semResponsavel={semResponsavel} />
       <Suspense fallback={<Esqueleto cartoes={4} rotulo="Carregando a fila" cabecalho={<></>} />}>
         <ConteudoDaFila contexto={contexto} fila={fila} grupoId={grupoId} consulta={consulta} semResponsavel={semResponsavel} base={base} legenda={titulo} />

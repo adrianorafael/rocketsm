@@ -608,8 +608,11 @@ async function percorrerPedidoEmNome(page, a, atd, v) {
   const { APP, conferir, visivel } = a;
 
   await fluxo(a, `${v}: pedido em nome`, async () => {
-    await page.goto(`${APP}/requisicoes/registrar-pedido`, { waitUntil: 'load' });
-    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Pedido em nome de outra pessoa' })), `${v}: TELA-118`);
+    // PEND-622: a entrada é o link da fila, ao lado de "Registrar incidente".
+    await page.goto(`${APP}/filas/atribuidos-a-mim`, { waitUntil: 'load' });
+    await page.getByRole('link', { name: 'Registrar pedido' }).click();
+    await page.waitForURL(`${APP}/requisicoes/registrar-pedido`);
+    conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Pedido em nome de outra pessoa' })), `${v}: TELA-118 pelo link da fila`);
     await page.getByRole('combobox', { name: 'Solicitante' }).fill('carla');
     await page.getByRole('option', { name: 'Carla Souza (Financeiro)' }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();

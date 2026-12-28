@@ -2,7 +2,7 @@
 import type { Metadata } from 'next';
 import { RotaDaFila, type Parametros } from '@/components/atendimento/rota-da-fila';
 import { rota } from '@/lib/rotas';
-import { resumoDoAtendimento, sessaoDoAtendimento } from '../../_sessao';
+import { resumoDoAtendimento, registraPedido, sessaoDoAtendimento } from '../../_sessao';
 
 export async function generateMetadata(): Promise<Metadata> {
   await sessaoDoAtendimento();
@@ -10,11 +10,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AtribuidosAMim({ searchParams }: { searchParams: Promise<Parametros> }) {
-  const { contexto } = await sessaoDoAtendimento();
+  const { contexto, sessao } = await sessaoDoAtendimento();
   const [parametros, resumo] = await Promise.all([searchParams, resumoDoAtendimento()]);
   return (
     <RotaDaFila
-      contexto={contexto} resumo={resumo} parametros={parametros} fila="atribuidos_a_mim" aba="atribuidos_a_mim"
+      contexto={contexto} pedido={registraPedido(sessao)} resumo={resumo} parametros={parametros} fila="atribuidos_a_mim" aba="atribuidos_a_mim"
       titulo="Atribuídos a mim" base={rota('filas.atribuidos-a-mim')}
     />
   );

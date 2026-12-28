@@ -12,7 +12,7 @@ import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensage
 import { numeroCanonico } from '@/lib/dominio/atendimento/numero';
 import { rota } from '@/lib/rotas';
 import { Faixa } from '@/components/ui/faixa';
-import { resumoDoAtendimento, sessaoDoAtendimento } from '../../_sessao';
+import { resumoDoAtendimento, registraPedido, sessaoDoAtendimento } from '../../_sessao';
 
 function tituloDe(parametros: Parametros): string {
   return semResponsavelDe('do_meu_grupo', parametros) ? 'Sem responsável' : 'Do meu grupo';
@@ -33,12 +33,12 @@ async function avisoDoMovido(parametros: Parametros) {
 }
 
 export default async function DoMeuGrupo({ searchParams }: { searchParams: Promise<Parametros> }) {
-  const { contexto } = await sessaoDoAtendimento();
+  const { contexto, sessao } = await sessaoDoAtendimento();
   const [parametros, resumo] = await Promise.all([searchParams, resumoDoAtendimento()]);
   const aviso = await avisoDoMovido(parametros);
   return (
     <RotaDaFila
-      contexto={contexto} resumo={resumo} parametros={parametros} fila="do_meu_grupo" aba="do_meu_grupo"
+      contexto={contexto} pedido={registraPedido(sessao)} resumo={resumo} parametros={parametros} fila="do_meu_grupo" aba="do_meu_grupo"
       titulo={tituloDe(parametros)} base={rota('filas.do-meu-grupo')} aviso={aviso}
     />
   );

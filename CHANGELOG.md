@@ -12,6 +12,10 @@ tag do Git.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Console: link "Registrar pedido" nas filas, ao lado de "Registrar incidente", para agente e coordenador (PEND-622).
+
 ## [0.41.0] - 2026-12-28
 
 ### Adicionado

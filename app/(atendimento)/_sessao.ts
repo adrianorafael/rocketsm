@@ -16,6 +16,7 @@ import { lerResumo, type ContextoDoAtendimento } from '@/lib/casos-de-uso/atendi
 import { lerRegistroDoAtendimento } from '@/lib/casos-de-uso/atendimento/registro';
 import { PAPEIS_DO_ATENDIMENTO } from '@/lib/dominio/atendimento/papeis';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
+import { PAPEIS_DO_PEDIDO_EM_NOME } from '@/lib/dominio/requisicoes/em-nome';
 import { log, pilhaSemMensagem } from '@/lib/observabilidade';
 import { exigirPapel, type Sessao } from '@/lib/sessao';
 
@@ -28,6 +29,11 @@ export const sessaoDoAtendimento = cache(async (): Promise<SessaoDoAtendimento> 
   const nomePessoa = (await sessao.dados.portal.lerNomeDaPessoa(sessao.usuarioId).catch(() => null)) ?? '';
   return { sessao, contexto, nomePessoa };
 });
+
+/** "Registrar pedido" na fila (PEND-622): só os papéis da TELA-118; o 403 dela continua para os demais. */
+export function registraPedido(sessao: Sessao): boolean {
+  return sessao.autorizacao.papeis.some((p) => PAPEIS_DO_PEDIDO_EM_NOME.includes(p));
+}
 
 /**
  * As contagens do console, uma leitura por requisição (a moldura e a

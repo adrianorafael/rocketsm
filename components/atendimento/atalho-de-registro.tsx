@@ -2,7 +2,8 @@
 /**
  * "Registrar incidente" e a tecla N nas páginas da fila (spec 0024, RF-IN20;
  * RN-773 e WCAG 2.1.4): o atalho só vale fora de campo e de diálogo aberto, e
- * a pessoa o desliga (a escolha fica num cookie, sem dado pessoal).
+ * a pessoa o desliga (a escolha fica num cookie, sem dado pessoal). Ao lado,
+ * "Registrar pedido" (TELA-118) para agente e coordenador (PEND-622).
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -21,7 +22,7 @@ function escrevendo(alvo: EventTarget | null): boolean {
   return alvo.isContentEditable || alvo.closest('input, textarea, select, [contenteditable="true"], dialog[open]') !== null;
 }
 
-export function AtalhoDeRegistro() {
+export function AtalhoDeRegistro({ pedido = false }: { pedido?: boolean }) {
   const router = useRouter();
   const [desligado, setDesligado] = useState(true);
 
@@ -44,6 +45,8 @@ export function AtalhoDeRegistro() {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <BotaoLink tipo="primario" href={rota('incidentes.registrar')}>Registrar incidente</BotaoLink>
+      {/* Sem tecla própria: o N fica só para o incidente (PEND-622). */}
+      {pedido ? <BotaoLink href={rota('pedido.registrar')}>Registrar pedido</BotaoLink> : null}
       <label className="opcao">
         <input
           type="checkbox" checked={desligado}
