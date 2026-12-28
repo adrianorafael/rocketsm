@@ -570,6 +570,17 @@ export async function lerSemAnaliseDeCausa(cliente: ClienteAtendimento, tarefaId
   return linhas[0]?.sem_analise_de_causa ?? false;
 }
 
+/**
+ * O estado da B2 que a página do incidente mostra, pela Data API e sob a RLS
+ * da pessoa: a justificativa, a marca de sensível, quem fez o último ajuste
+ * (só quando `ajustada`) e o último escalonamento.
+ *
+ * @param cliente - Cliente do usuário (RLS).
+ * @param tarefaId - O incidente.
+ * @param ajustada - Se a prioridade está ajustada (lê o autor só então).
+ * @returns O estado; sem linha, os valores neutros.
+ * @throws FalhaDeDependencia quando o banco falha ou o formato não confere.
+ */
 export async function lerEstadoDaB2(cliente: ClienteAtendimento, tarefaId: number, ajustada: boolean): Promise<EstadoDaB2> {
   const [sem, sensivel, ajustes, escalonamentos] = await Promise.all([
     ler(SemAnalise, () => consulta(cliente, 'incidentes', 'sem_analise_de_causa').eq('id', tarefaId)),
