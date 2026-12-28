@@ -12,8 +12,11 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.42.0] - 2026-12-28
+
 ### Adicionado
 
+- Administração: **Notificações** (`/administracao/notificacoes`), com as regras agrupadas por evento (canais e ativação por regra), os modelos de mensagem com as variáveis, a prévia ao vivo, o teste para o próprio e-mail e a restauração do texto de fábrica, e as entregas (as 200 mais recentes, filtro por canal e resultado, canais com problema e "Tentar agora" no detalhe), sem mostrar assunto, corpo nem endereço (spec 0034, entrega C). Sem migração.
 - Console: link "Registrar pedido" nas filas, ao lado de "Registrar incidente", para agente e coordenador (PEND-622).
 
 ## [0.41.0] - 2026-12-28

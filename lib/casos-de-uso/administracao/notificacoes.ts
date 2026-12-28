@@ -10,6 +10,7 @@ import type { EntradaSalvarModelo, EntradaSalvarRegra } from '@/lib/dominio/noti
 import { MENSAGENS_DE_NOTIFICACOES as M } from '@/lib/dominio/notificacoes/mensagens';
 import { motivoDoModeloInvalido, previsualizarModelo as previa } from '@/lib/dominio/notificacoes/modelos';
 import { motivoDaRegraInvalida } from '@/lib/dominio/notificacoes/regras';
+import { LINHAS_DAS_ENTREGAS } from '@/lib/dominio/notificacoes/telas';
 import { montarCondicoes, motivoDasCondicoes } from '@/lib/dominio/notificacoes/alcance';
 import { type EntradaDefinirAlcance, LIMITE_DE_TESTE } from '@/lib/dominio/notificacoes/entradas-de-alcance';
 import type { ContextoAdministracao } from './pessoas';
@@ -95,6 +96,11 @@ export async function enviarTesteDoModelo(contexto: ContextoAdministracao, e: { 
  */
 export async function reenviarEnvio(contexto: ContextoAdministracao, e: { id: number }) {
   return contexto.dados.notificacoes.reenviarEnvio(e.id, contexto.idCorrelacao);
+}
+
+/** TELA-244 (spec 0034, RF-AD13): as 200 entregas mais recentes, sem assunto, corpo nem endereço. */
+export async function lerEntregas(contexto: Pick<ContextoAdministracao, 'dados'>, e: { canal: string | null; estado: string | null }) {
+  return contexto.dados.saida.lerRegistroDeEntregas(e.canal, e.estado, LINHAS_DAS_ENTREGAS);
 }
 
 /** Pessoas com canal "com problema" (RF-Z13), sem endereço. */

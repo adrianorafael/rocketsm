@@ -434,7 +434,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       reenviarEntrega: (entregaId: number, idCorrelacao: string) => saida.reenviarEntregaWebhook(cliente, entregaId, idCorrelacao),
       reenviarDeadLetter: (webhookId: number, desde: Date, ate: Date, idCorrelacao: string) =>
         saida.reenviarDeadLetterWebhook(cliente, webhookId, desde, ate, idCorrelacao),
-      lerRegistroDeEntregas: (canal: string | null, estado: string | null) => saida.lerRegistroDeEntregas(cliente, canal, estado),
+      lerRegistroDeEntregas: (canal: string | null, estado: string | null, limite?: number) => saida.lerRegistroDeEntregas(cliente, canal, estado, limite),
       lerChamadasDeOrigem: (origemId: number, soFalhas: boolean) => saida.lerChamadasDeOrigem(cliente, origemId, soFalhas),
       lerGrupos: (id: number) => saida.lerGruposWebhook(cliente, id),
       definirGrupos: (id: number, atualizadoEm: string, grupos: readonly number[], idCorrelacao: string) =>

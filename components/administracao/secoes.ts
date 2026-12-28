@@ -8,7 +8,7 @@ import type { NomeDoIcone } from '@/components/ui/icone';
 
 export type ItemDaSecao = {
   rota: 'administracao' | 'administracao.usuarios' | 'administracao.grupos' | 'administracao.papeis' | 'administracao.estrutura'
-    | 'administracao.categorias' | 'administracao.servicos' | 'administracao.go-live' | 'administracao.privacidade' | 'administracao.autenticacao' | 'administracao.sla'
+    | 'administracao.categorias' | 'administracao.servicos' | 'administracao.go-live' | 'administracao.notificacoes' | 'administracao.privacidade' | 'administracao.autenticacao' | 'administracao.sla'
     | 'administracao.prioridade' | 'administracao.parametros' | 'administracao.estados-e-motivos' | 'administracao.catalogo'
     | 'administracao.modelos' | 'administracao.portais';
   rotulo: string;
@@ -26,7 +26,10 @@ export const SECOES_DA_ADMINISTRACAO: readonly Secao[] = [
     { rota: 'administracao.grupos', rotulo: 'Grupos', icone: 'user-check' },
     { rota: 'administracao.papeis', rotulo: 'Papéis', icone: 'key-round' },
   ] },
-  { titulo: 'Operação', itens: [{ rota: 'administracao.go-live', rotulo: 'Checklist de go-live', icone: 'circle-check' }] },
+  { titulo: 'Operação', itens: [
+    { rota: 'administracao.go-live', rotulo: 'Checklist de go-live', icone: 'circle-check' },
+    { rota: 'administracao.notificacoes', rotulo: 'Notificações', icone: 'bell' },
+  ] },
   { titulo: 'Catálogo e portais', itens: [
     { rota: 'administracao.catalogo', rotulo: 'Catálogo', icone: 'shopping-cart' },
     { rota: 'administracao.modelos', rotulo: 'Modelos de tarefas', icone: 'wrench' },

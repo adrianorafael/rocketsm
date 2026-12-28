@@ -268,3 +268,11 @@ O acesso do auditor (RF-AD02, RF-AD03 e C12) é da entrega B, junto da TELA-235.
 - Os limites de texto da LGPD (`TAMANHO_RESPOSTA`, `TAMANHO_MOTIVO`) foram para `lib/dominio/lgpd/limites.ts`, sem Zod: o componente cliente da TELA-236 importa daqui, e o Zod testa `Function("")` ao carregar, o que a CSP recusa. `titular.ts` reexporta os dois.
 - A ação da privacidade devolve o motivo da reautenticação (`28R01`, `28R02`) para a tela abrir o diálogo do código (C4), como as ações da spec 0021.
 - O link de `mfa_administradores` vai sem pré-busca até a rota `/administracao/autenticacao` (spec 0033) chegar: a pré-busca de uma rota que responde 404 não termina.
+
+## 16. Desvios da implementação da entrega C
+
+- As três telas moram em `/administracao/notificacoes/regras`, `/modelos` e `/entregas`, com abas comuns; `/administracao/notificacoes` leva às regras depois da guarda. O item "Notificações" entrou na seção Operação da moldura.
+- TELA-224: só os canais e "Ativa" se editam na linha; nome, tipo, evento e destinatários voltam como foram lidos, e o alcance (condições, pessoas e grupos da spec 0017) não passa pela tela. As restrições da nota privada e da tarefa interna são conferidas antes de enviar por `motivoDaRegraInvalida`, a mesma porta do banco. O conflito de versão usa a mensagem já existente da spec 0017 ("Recarregue para ver a versão atual").
+- TELA-225: a lista dos modelos é ordenada pelo nome mostrado, e o primeiro abre quando nenhum é escolhido (`?modelo=`). O teste usa o texto SALVO (`enviar_teste_modelo` não recebe texto); o diálogo diz isso quando há alteração não salva. O endereço vem de `ler_meu_perfil`; se a leitura falha, o diálogo fala do "e-mail do seu perfil" sem mostrar o endereço.
+- TELA-244: o caso de uso novo `lerEntregas` pede 200 linhas (`LINHAS_DAS_ENTREGAS`); `lerRegistroDeEntregas` continua com 50 por padrão para quem já o chamava. `ESTADOS_DE_ENVIO` ganhou `retida` e `resumida` para o filtro. "Reenvios" é `tentativas - 1`, nunca negativo. O detalhe mostra o motivo da supressão em texto (`textoDoMotivo`), sem o código do banco.
+- Os textos, `resultadoDaEntrega` e a data de Brasília moram em `lib/dominio/notificacoes/telas.ts`, sem Zod, porque os componentes do cliente os importam.

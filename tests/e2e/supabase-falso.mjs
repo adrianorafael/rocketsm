@@ -41,6 +41,7 @@ import { estadoDoGoLive, rpcsDoGoLive, tabelasDoGoLive } from './adm-golive-fals
 import { estadoDoSla, rpcsDoSla } from './adm-sla-falso.mjs';
 import { estadoDoCatalogo, rpcsDoCatalogo } from './catalogo-administracao-falso.mjs';
 import { estadoDaEstrutura, rpcsDaEstrutura } from './adm-estrutura-falso.mjs';
+import { estadoDasNotificacoes, rpcsDasNotificacoes } from './adm-notificacoes-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -166,6 +167,7 @@ const ESTADO_INICIAL = () => ({
   sla: estadoDoSla(),
   catalogo: estadoDoCatalogo(),
   estrutura: estadoDaEstrutura(),
+  notificacoes: estadoDasNotificacoes(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -562,6 +564,8 @@ export async function subirSupabaseFalso(porta) {
   Object.assign(rpcs, rpcsDoCatalogo(() => estado.catalogo));
   // Spec 0031: estrutura, grupos, papéis, categorias e serviços (substitui listar_grupos e os membros da administração, com o mesmo efeito).
   Object.assign(rpcs, rpcsDaEstrutura(() => estado.estrutura, () => estado.adm));
+  // Spec 0034, entrega C: regras, modelos e entregas (as regras começam vazias, como no go-live).
+  Object.assign(rpcs, rpcsDasNotificacoes(() => estado.notificacoes));
   Object.assign(tabelas.GET, tabelasDoGoLive(() => estado.golive));
 
   const servidor = createServer(async (req, res) => {
@@ -653,6 +657,7 @@ export async function subirSupabaseFalso(porta) {
     sla: () => estado.sla,
     catalogo: () => estado.catalogo,
     estrutura: () => estado.estrutura,
+    notificacoes: () => estado.notificacoes,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
     conta: () => estado.conta,

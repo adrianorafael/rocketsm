@@ -37,6 +37,7 @@
 //   E2E_SO_ADM_PROCESSO=1 roda só o SLA e os calendários (spec 0033, tests/e2e/adm-sla.e2e.mjs).
 //   E2E_SO_ADM_CATALOGO=1 roda só o catálogo, os modelos e os portais (spec 0032, tests/e2e/catalogo-administracao.e2e.mjs).
 //   E2E_SO_ADM_ESTRUTURA=1 roda só a estrutura, os grupos, os papéis, as categorias e os serviços (spec 0031, tests/e2e/adm-estrutura.e2e.mjs).
+//   E2E_SO_ADM_NOTIFICACOES=1 roda só as regras, os modelos e as entregas de notificação (spec 0034, entrega C, tests/e2e/adm-notificacoes.e2e.mjs).
 //   As portas são livres a cada execução (tests/e2e/portas.mjs; E2E_PORTA_* fixa uma).
 //   E2E_CAPTURAS=<pasta> grava as capturas de tela (padrão: .e2e-capturas/, ignorada pelo git).
 // O build deste script sobrescreve .next/: rode `npm run build` de novo antes de publicar.
@@ -59,6 +60,7 @@ import { percorrerAdmGoLive } from './adm-golive.e2e.mjs';
 import { percorrerAdmSla } from './adm-sla.e2e.mjs';
 import { percorrerAdmCatalogo } from './catalogo-administracao.e2e.mjs';
 import { percorrerAdmEstrutura } from './adm-estrutura.e2e.mjs';
+import { percorrerAdmNotificacoes } from './adm-notificacoes.e2e.mjs';
 import { percorrerAprovacoes } from './aprovacoes.e2e.mjs';
 import { percorrerConta } from './conta.e2e.mjs';
 import { percorrerContaSeguranca } from './conta-seguranca.e2e.mjs';
@@ -1143,6 +1145,11 @@ async function principal() {
         .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
       for (const [i, variante] of variantes.entries()) await percorrerAdmEstrutura(navegador, supabase, variante, auxiliares, i === 0);
     };
+    const admNotificacoes = async () => {
+      const variantes = ['1280-claro', '1280-escuro', '360-claro', '320-escuro']
+        .map((nome) => ({ nome, largura: Number(nome.split('-')[0]), tema: nome.endsWith('claro') ? 'light' : 'dark' }));
+      for (const [i, variante] of variantes.entries()) await percorrerAdmNotificacoes(navegador, supabase, variante, auxiliares, i === 0);
+    };
     const administracao = async () => {
       await sondaDoAdministracao404(navegador, supabase, auxiliares);
       await sondaDoMatcher(supabase, auxiliares);
@@ -1188,6 +1195,8 @@ async function principal() {
         await admCatalogo();
       } else if (process.env.E2E_SO_ADM_ESTRUTURA) {
         await admEstrutura();
+      } else if (process.env.E2E_SO_ADM_NOTIFICACOES) {
+        await admNotificacoes();
       } else if (process.env.E2E_SO_ADMINISTRACAO) {
         await administracao();
       } else if (process.env.E2E_SO_ATENDIMENTO) {
@@ -1237,6 +1246,7 @@ async function principal() {
         await admProcesso();
         await admCatalogo();
         await admEstrutura();
+        await admNotificacoes();
         await atendimento();
         await mudancas();
         await conhecimento();

@@ -25,6 +25,7 @@ const FRASES: Record<string, string> = {
   'administracao.grupos': 'Equipes que atendem, aprovam ou avaliam mudanças, e o que cada uma vê.',
   'administracao.papeis': 'O que cada papel faz e por que uma pessoa vê um registro.',
   'administracao.go-live': 'O que falta conferir antes de abrir o FeedSM para todos.',
+  'administracao.notificacoes': 'Quem recebe cada aviso, o texto das mensagens e as entregas.',
   'administracao.catalogo': 'Itens que as pessoas pedem, com formulário e aprovações.',
   'administracao.modelos': 'Tarefas que nascem com cada pedido.',
   'administracao.portais': 'Portais do solicitante e quem os vê.',

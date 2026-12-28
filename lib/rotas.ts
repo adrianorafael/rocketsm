@@ -57,6 +57,11 @@ export const ROTAS = {
   // Spec 0034, entrega A: TELA-201 e TELA-236. A Autenticação é a TELA-234, da spec 0033.
   'administracao.go-live': '/administracao/checklist-de-go-live',
   'administracao.privacidade': '/administracao/privacidade-e-retencao',
+  // Spec 0034, entrega C: Notificações (TELA-224, 225 e 244); a raiz leva às regras.
+  'administracao.notificacoes': '/administracao/notificacoes',
+  'administracao.notificacoes.regras': '/administracao/notificacoes/regras',
+  'administracao.notificacoes.modelos': '/administracao/notificacoes/modelos',
+  'administracao.notificacoes.entregas': '/administracao/notificacoes/entregas',
   // Spec 0033: processo, SLA e instalação.
   'administracao.autenticacao': '/administracao/autenticacao',
   'administracao.sla': '/administracao/sla',

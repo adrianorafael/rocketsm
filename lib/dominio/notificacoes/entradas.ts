@@ -67,6 +67,8 @@ export type EntradaSalvarRegra = z.infer<typeof EsquemaSalvarRegra>;
 /** Estados de `fila_envios`. */
 export const ESTADOS_DE_ENVIO = [
   'pendente', 'enviando', 'enviado', 'falhou', 'dead_letter', 'suprimida', 'descartado', 'bloqueada_nota_privada',
+  // Spec 0017: o limite de e-mails por hora (a TELA-244 filtra por eles).
+  'retida', 'resumida',
 ] as const;
 
 /** Filtros do registro de entregas (RF-X18). */

@@ -56,6 +56,7 @@ describe('rota()', () => {
       'administracao', 'administracao.usuarios', 'administracao.usuarios.convidar', 'administracao.usuario', 'administracao.grupos',
       'administracao.grupos.novo', 'administracao.grupo', 'administracao.papeis', 'administracao.estrutura', 'administracao.categorias',
       'administracao.servicos',
+      'administracao.notificacoes', 'administracao.notificacoes.regras', 'administracao.notificacoes.modelos', 'administracao.notificacoes.entregas',
     ] as const) {
       expect(caminhos.has(ROTAS[nome]), nome).toBe(true);
       expect(ROTAS_SEM_TELA.has(nome), nome).toBe(false);
