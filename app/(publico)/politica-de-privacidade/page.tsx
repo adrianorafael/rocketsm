@@ -1,15 +1,20 @@
 /**
  * `/politica-de-privacidade` (RNF-046; spec 0015, desvio 17; PEND-162): sem
- * sessão, como pede o requisito, e sem banco. O texto da política de cada
- * instalação e o contato do encarregado (RF-433, textos legais) ainda não
- * têm leitura sem sessão: esta página traz um texto MÍNIMO E PROVISÓRIO,
- * marcado na tela, até a tela de textos legais da administração existir.
+ * sessão, como pede o requisito. Desde a spec 0034, seção 19 (PEND-146), lê
+ * da instalação o nome da empresa e o encarregado (grant de colunas a
+ * `anon`); se a leitura falha, volta ao texto genérico, com o log. O texto
+ * completo da política (RF-433, tela de textos legais) é a PEND-636: até
+ * lá, o texto MÍNIMO E PROVISÓRIO, marcado na tela.
  * Sem quadro próprio no Figma: segue a composição das páginas de estado do
  * portal, com o link do rodapé dos quadros como entrada. O texto não
  * subdeclara o que o sistema guarda: registros técnicos de acesso e o
  * cookie de sessão (PEND-168, spec 0018, RF-E10).
  */
 import type { Metadata } from 'next';
+import { criarAcessoDados } from '@/lib/dados';
+import type { ContatoDaPrivacidade } from '@/lib/dados/privacidade';
+import { idCorrelacaoDe, log, pilhaSemMensagem } from '@/lib/observabilidade';
+import { criarClienteServidor } from '@/lib/supabase/servidor';
 import { rota } from '@/lib/rotas';
 import { BotaoLink } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
@@ -18,7 +23,17 @@ export const metadata: Metadata = {
   title: 'Política de privacidade | FeedSM',
 };
 
-export default function PoliticaDePrivacidade() {
+async function lerContato(): Promise<ContatoDaPrivacidade> {
+  try {
+    return await criarAcessoDados(await criarClienteServidor()).privacidade.lerContato();
+  } catch (erro) {
+    log.erro('privacidade.contato_falhou', { id_correlacao: idCorrelacaoDe(null), codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+    return { empresa: null, encarregado: null };
+  }
+}
+
+export default async function PoliticaDePrivacidade() {
+  const { empresa, encarregado } = await lerContato();
   return (
     <main id="conteudo" className="conteudo-portal">
       <div className="flex flex-col gap-6 w-full max-w-(--layout-coluna-media) mx-auto">
@@ -29,10 +44,18 @@ export default function PoliticaDePrivacidade() {
           seus pedidos. Também guarda registros técnicos de acesso, como data, hora e endereço de rede, para a segurança do
           serviço, e um cookie que mantém você conectado.
         </p>
-        <p className="t-corpo-g">
-          Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o
-          encarregado de dados da sua empresa.
-        </p>
+        {empresa ? <p className="t-corpo-g">Quem trata os seus dados neste portal é {empresa}.</p> : null}
+        {encarregado ? (
+          <p className="t-corpo-g">
+            Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o
+            encarregado de dados: {encarregado.nome}, pelo e-mail <a className="link" href={`mailto:${encarregado.email}`}>{encarregado.email}</a>.
+          </p>
+        ) : (
+          <p className="t-corpo-g">
+            Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o
+            encarregado de dados da sua empresa.
+          </p>
+        )}
         <div><BotaoLink tipo="secundario" href={rota('inicio')}>Ir para o início</BotaoLink></div>
       </div>
     </main>

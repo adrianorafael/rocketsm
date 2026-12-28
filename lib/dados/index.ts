@@ -20,6 +20,7 @@ import * as mudancas from './mudancas';
 import * as referenciasDeMudanca from './referencias-de-mudanca';
 import * as referenciasDeProblema from './referencias-de-problema';
 import * as administracao from './administracao';
+import * as privacidade from './privacidade';
 import * as configuracao from './configuracao';
 import * as catalogoAdministracao from './catalogo-administracao';
 import * as saida from './saida';
@@ -328,6 +329,10 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerModoDeCadastro: () => administracao.lerModoDeCadastro(cliente),
     },
     // Spec 0013: configuração da instalação e do processo, só RPCs definer, como a pessoa da sessão.
+    // Spec 0034, seção 19: a política de privacidade, sem sessão.
+    privacidade: {
+      lerContato: () => privacidade.lerContatoDaPrivacidade(cliente),
+    },
     configuracao: {
       lerIdentificacao: () => configuracao.lerIdentificacao(cliente),
       salvarIdentificacao: (v: IdentificacaoConferida, atualizadoEm: string, idCorrelacao: string) =>

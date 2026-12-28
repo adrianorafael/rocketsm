@@ -302,3 +302,26 @@ O checklist de go-live avisa, sem bloquear, quando nenhuma definição de SLA es
 **Ensaio e provas.** `qa/banco/administracao-auditoria.sql` (ADB, prefixo `c3200000`, antes do `configuracao.sql`). Provas: 469 guarda da sessão; 470 guarda do papel; 471 predicado do sensível; 472 vínculo com destino sensível; 473 registro de acesso por pessoa; 474 registro de acesso do registro sensível; 475 máscara do convite; 476 filtro da demonstração.
 
 **Revisão da 0.44.0 (0.44.1).** Na cópia de 20270114101000 o cursor só filtrava os 1.001 primeiros eventos do período: quem passava da vigésima página não alcançava o resto. A migração 20270114101100 move a seleção para `privado.eventos_da_trilha` (sem grant para a sessão), usado pela contagem (até 1.001, sem cursor) e pela página (com o cursor na própria seleção), e recopia `public.ler_trilha_de_auditoria`. As Provas 469 a 474 e 476 sabotam as duas cópias; o ADB13 prova o teto de 1.000 e a página depois do milésimo evento. A data do endereço que não existe no calendário (`2026-02-31`) volta ao período padrão na tela, sem chegar ao banco. O endereço guarda os 50 cursores mais recentes (`CURSORES_NO_ENDERECO`): "Próxima" nunca para, e "Anterior" além de 50 páginas volta à primeira. O link da linha leva a âncora `#detalhe-do-evento`, para o detalhe abrir à vista abaixo da lista; em 1536 px o painel ao lado fica fixo na rolagem.
+
+## 19. Emenda: a política de privacidade mostra quem trata os dados (PEND-146, 2026-12-28)
+
+A PEND-146 é do go-live. A página pública `/politica-de-privacidade` (spec 0015, desvio 17) traz um texto mínimo marcado como provisório e não diz qual empresa trata os dados nem como falar com o encarregado. A entrega A já grava os dois na identificação da instalação. Corte (decisão do orquestrador como delegado do PO):
+
+- **Agora (0.48.0):**
+  - A página lê da instalação, sem sessão, o nome da empresa e o encarregado, e mostra os dois.
+  - O nome e o e-mail do encarregado já são legíveis por `anon` (grant de colunas da spec 0002).
+  - O nome da empresa ganha o mesmo grant, na migração `20270114101500`. A coluna é texto, sem pessoa nem uuid, então o x014p não muda.
+- **Fase 2 (PEND-636):** o texto completo da política editável pela administração (RF-433, tela de textos legais). Até lá, a faixa "Texto provisório" continua, e o texto mínimo segue verdadeiro sobre o que o sistema guarda.
+
+Contrato:
+
+- **RF-AD30.** A página lê `instalacao` (`nome_empresa`, `dpo_nome`, `dpo_email`) pelo cliente do servidor com a chave publishable; a RLS e o grant de colunas decidem.
+  - Com a empresa configurada (diferente de "Empresa não configurada"), a página diz "Quem trata os seus dados neste portal é {empresa}."
+  - Com o encarregado configurado, diz "Encarregado de dados: {nome}", com o e-mail como link `mailto:`.
+  - Sem um deles, ou com a leitura falhando, a página volta ao texto genérico ("fale com o encarregado de dados da sua empresa"), sem erro na tela e com o log da falha.
+  - A página nunca mostra outra coluna da instalação.
+- **CT-AD30.** O ensaio ADG ganha a ADG06:
+  - `anon` lê as três colunas;
+  - `anon` não lê `permite_demo`, `convites_ativos` nem `go_live_concluido_em`.
+- **CT-AD31.** No e2e do portal, a página mostra a empresa e o encarregado do falso, com o link `mailto:`. Sem eles, o texto genérico. A página continua abrindo sem sessão.
+

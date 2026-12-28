@@ -12,6 +12,15 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.48.0] - 2026-12-28
+
+### Adicionado
+
+- A política de privacidade (`/politica-de-privacidade`, sem sessão) mostra quem trata os dados: o nome da empresa e o encarregado configurados na identificação da instalação, com o e-mail como link (spec 0034, seção 19; PEND-146).
+  - Sem identificação, ou se a leitura falha, volta ao texto genérico, com o log `privacidade.contato_falhou`.
+  - O texto completo editável pela administração ficou para a Fase 2 (PEND-636).
+- Migração `20270114101500`: o nome da empresa ganha o grant de leitura a `anon`, como o encarregado já tinha. Ensaio ADG06 e Prova 525.
+
 ## [0.47.0] - 2026-12-28
 
 ### Adicionado

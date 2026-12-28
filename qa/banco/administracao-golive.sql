@@ -201,6 +201,27 @@ select teste.ok('ADG05c anon lê a finalidade (controle)',
 reset role;
 
 -- ---------------------------------------------------------------------
+-- ADG06 (spec 0034, seção 19, CT-AD30): a política de privacidade lê, sem
+-- sessão, o nome da empresa e o encarregado; nada mais da instalação que
+-- não fosse público antes.
+-- ---------------------------------------------------------------------
+select teste.ok('ADG06a anon lê a empresa e o encarregado',
+  has_column_privilege('anon', 'public.instalacao', 'nome_empresa', 'select')
+  and has_column_privilege('anon', 'public.instalacao', 'dpo_nome', 'select')
+  and has_column_privilege('anon', 'public.instalacao', 'dpo_email', 'select'));
+set role anon;
+select teste.ok('ADG06d anon lê a linha da instalação pela política',
+  (select count(*) from (select dpo_nome, dpo_email from public.instalacao where id) x) = 1);
+reset role;
+select teste.ok('ADG06b anon não lê permite_demo, convites_ativos nem go_live_concluido_em',
+  not has_column_privilege('anon', 'public.instalacao', 'permite_demo', 'select')
+  and not has_column_privilege('anon', 'public.instalacao', 'convites_ativos', 'select')
+  and not has_column_privilege('anon', 'public.instalacao', 'go_live_concluido_em', 'select'));
+set role anon;
+select teste.erro('ADG06c anon não lê convites_ativos', $q$select convites_ativos from public.instalacao$q$);
+reset role;
+
+-- ---------------------------------------------------------------------
 -- Devolve a instalação e tira os papéis de administrador das fixtures
 -- (o configuracao.sql conta administradores ativos).
 -- ---------------------------------------------------------------------

@@ -157,6 +157,8 @@ const ESTADO_INICIAL = () => ({
   base: estadoDaBase(),
   // Spec 0023: os registros do console.
   atd: estadoDoAtendimento(),
+  // Spec 0034, seção 19: o que a política de privacidade lê de `instalacao` (só as colunas do grant).
+  instalacao: { nome_empresa: 'Rocket Serviços', dpo_nome: 'Joana Prado', dpo_email: 'dpo\u0040rocket.example' },
   chg: estadoDasMudancas(),
   prb: estadoDosProblemas(),
   // Spec 0025: busca, base, relato, INC do solicitante e cancelamento do pedido.
@@ -455,6 +457,8 @@ export async function subirSupabaseFalso(porta) {
 
   const tabelas = {
     GET: {
+      // Spec 0034, seção 19: a política de privacidade pede só as três colunas, sem sessão.
+      instalacao: (f) => (f.select === 'nome_empresa,dpo_nome,dpo_email' && f.eq.id === 'true' ? [{ ...estado.instalacao }] : []),
       // Spec 0023: `in.id` são os membros do diálogo de atribuição; sem ele, o nome de quem entrou.
       // Spec 0025 (RF-O22): o fuso da pessoa, nulo no falso (vale o da instalação).
       // Spec 0024, leva B1: `ilike` é a busca de solicitante.
@@ -671,6 +675,8 @@ export async function subirSupabaseFalso(porta) {
     reiniciar() {
       estado = ESTADO_INICIAL();
     },
+    /** Spec 0034, seção 19: a identificação que a política de privacidade lê. */
+    definirInstalacao: (campos) => Object.assign(estado.instalacao, campos),
     /** Quantos aceites da política foram gravados (spec 0019). */
     aceites: () => estado.aceites,
     /** Quantas vezes o link do e-mail foi verificado no Auth (`POST /verify`). */

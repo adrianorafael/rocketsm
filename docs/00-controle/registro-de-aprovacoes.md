@@ -15,4 +15,4 @@ Cada portão do planejamento e do desenvolvimento é registrado aqui com data, o
 
 | Data | Autorização | Escopo |
 | --- | --- | --- |
-| 2026-12-05 | Gravar no GitHub mesmo com o repositório ainda público; o renome para `feedsm` será feito depois pelo Product Owner | Push da documentação no ramo de trabalho. Registrado como conflito com a R2 no ADR 0002 e como pendência PEND-001 |
+| 2026-12-05 | Gravar no GitHub mesmo com o repositório ainda público; o renome para `feedsm` será feito depois pelo Product Owner | Push da documentação no ramo de trabalho. Registrado como conflito com a R2 no ADR 0002 e como pendência PEND-001 0.48.0 (PEND-146, emenda da seção 19 da spec 0034 aprovada pelo orquestrador como delegado do PO, corte do texto editável para a Fase 2 na PEND-636): a política de privacidade mostra a empresa e o encarregado; grant de `nome_empresa` a `anon` (20270114101500), ADG06, Prova 525, e2e do portal sem sessão. |

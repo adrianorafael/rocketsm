@@ -3598,3 +3598,8 @@ provar_sem 521 "com o filho resolvido entre os abertos" "AIC13a AIC14a AIC15c" p
 provar_sem 522 "com a contagem a quem não atende o pai" "AIC13a" prova522
 provar_sem 523 "sem o limite por pessoa" "AIC19a" prova523
 provar_sem 524 "sem a recusa do filho" "AIC15c" prova524
+
+# Spec 0034, seção 19 (PEND-146): sem o grant do nome da empresa, a política
+# de privacidade sem sessão não lê quem trata os dados.
+prova525() { rm -f "$1/20270114101500_publica_nome_da_empresa.sql"; }
+provar_sem 525 "sem o grant do nome da empresa a anon" "ADG06a" prova525

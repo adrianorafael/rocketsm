@@ -1012,13 +1012,21 @@ async function limitesDeEntrada(navegador) {
   await contexto.close();
 }
 
-async function semSessao(navegador) {
+async function semSessao(navegador, supabase) {
   const contexto = await navegador.newContext();
   const page = await contexto.newPage();
   await page.goto(`${APP}/portais/ti`);
   conferir(new URL(page.url()).pathname === '/entrar', `sem sessão vai para /entrar (${page.url()})`);
   const politica = await page.goto(`${APP}/politica-de-privacidade`);
   conferir(politica.status() === 200 && await visivel(page.getByRole('heading', { level: 1, name: 'Política de privacidade' })), `sem sessão abre a política de privacidade (${politica.status()})`);
+  // Spec 0034, seção 19 (CT-AD31): a empresa e o encarregado da instalação, com o e-mail como link.
+  conferir(await visivel(page.getByText('Quem trata os seus dados neste portal é Rocket Serviços.')), 'a política mostra a empresa');
+  const email = page.getByRole('link', { name: 'dpo\u0040rocket.example' });
+  conferir(await visivel(email) && (await email.getAttribute('href')) === 'mailto:dpo\u0040rocket.example' && await visivel(page.getByText('encarregado de dados: Joana Prado', { exact: false })), 'a política mostra o encarregado com o mailto');
+  supabase.definirInstalacao({ nome_empresa: 'Empresa não configurada', dpo_nome: null, dpo_email: null });
+  await page.goto(`${APP}/politica-de-privacidade`);
+  conferir(await page.getByText('Quem trata os seus dados').count() === 0 && await visivel(page.getByText('encarregado de dados da sua empresa', { exact: false })), 'sem identificação, a política volta ao texto genérico');
+  supabase.reiniciar();
   await contexto.close();
 }
 
@@ -1216,7 +1224,7 @@ async function principal() {
         await contaSeguranca();
         await sino();
       } else {
-        await semSessao(navegador);
+        await semSessao(navegador, supabase);
         await sondaDaVolta(navegador, supabase);
         await temaPorCookie(navegador, supabase);
         for (const variante of [
