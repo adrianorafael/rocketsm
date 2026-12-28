@@ -33,7 +33,7 @@ export async function percorrerAdmNotificacoes(navegador, supabase, variante, a,
   await inspecionar(page, '225-modelos', variante);
   await ir('/administracao/notificacoes/entregas');
   conferir(await visivel(page.getByText('Canal com problema: Rafael Souza (E-mail)', { exact: false })), `${v}: TELA-244 com a faixa do canal com problema`);
-  conferir(await visivel(page.getByText('Falhou', { exact: true }).first()), `${v}: resultado em texto`);
+  conferir(await visivel(page.locator('tbody').getByText('Falhou', { exact: true })), `${v}: resultado em texto`);
   await inspecionar(page, '244-entregas', variante);
 
   if (fluxos) {

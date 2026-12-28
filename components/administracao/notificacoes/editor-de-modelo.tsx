@@ -112,11 +112,11 @@ export function EditorDeModelo({ modelo, email, volta }: { modelo: ModeloDeMensa
           <div id="modelo-variaveis" className="flex flex-col gap-1">
             <p className="t-rotulo-m">Variáveis deste modelo</p>
             <ul className="flex flex-wrap gap-2">
-              {modelo.variaveis.map((v) => <li key={v}><code className="t-mono">{`{{${v}}}`}</code></li>)}
+              {modelo.variaveis.map((v) => <li key={v} className="min-w-0 break-all"><code className="t-mono">{`{{${v}}}`}</code></li>)}
             </ul>
           </div>
           <label className="opcao"><input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />Ativo</label>
-          <div className="botoes">
+          <div className="flex flex-wrap gap-2 pilha-estreita">
             <Botao type="submit" tipo="primario" carregando={pendente}>Salvar modelo</Botao>
             {email_ ? <Botao onClick={() => setDialogo('teste')} desabilitado={pendente}>Enviar teste para mim</Botao> : null}
             {modelo.restauravel ? <Botao tipo="terciario" onClick={() => setDialogo('restaurar')} desabilitado={pendente}>Restaurar o modelo de fábrica</Botao> : null}
