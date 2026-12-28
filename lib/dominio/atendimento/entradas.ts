@@ -22,6 +22,16 @@ export const MENSAGENS_DAS_ENTRADAS = {
   respostaAoSolicitante: 'Escreva a resposta ao solicitante, de 10 a 2.000 caracteres.',
   tipoDeVinculo: 'Escolha o tipo do vínculo.',
   canal: 'Escolha o canal.',
+  prioridade: 'Escolha a prioridade.',
+  motivoDoAjuste: 'Escreva o motivo do ajuste, de 10 a 500 caracteres.',
+  impacto: 'Escolha o impacto.',
+  urgencia: 'Escolha a urgência.',
+  tipoDoEscalonamento: 'Escolha funcional ou hierárquico.',
+  grupoDoEscalonamento: 'Escolha o grupo de destino.',
+  nivelDoEscalonamento: 'Escolha o nível N2 ou N3.',
+  motivoDoEscalonamento: 'Escreva o motivo do escalonamento, de 10 a 500 caracteres.',
+  motivoDoGrave: 'Escreva o motivo, de 10 a 500 caracteres.',
+  justificativa: 'Escreva a justificativa, de 20 a 1.000 caracteres.',
 } as const;
 const M = MENSAGENS_DAS_ENTRADAS;
 
@@ -112,6 +122,56 @@ export const EsquemaDesfazerVinculo = z.object({ tarefaId: Id(E.id), numero: Num
 
 export const EsquemaDuplicado = z.object({ tarefaId: Id(E.id), numero: Numero, versao: Versao, original: NumeroDigitado });
 export type EntradaDuplicado = z.infer<typeof EsquemaDuplicado>;
+
+// ---------------------------------------------------------------------
+// Spec 0024, entrega B2: prioridade, impacto e urgência, escalonamento e
+// incidente grave (RF-IN22 a RF-IN25). Os limites repetem as funções do banco.
+// ---------------------------------------------------------------------
+
+const Motivo = (minimo: number, maximo: number, mensagem: string) => z.string({ error: mensagem }).trim().min(minimo, mensagem).max(maximo, mensagem);
+
+export const EsquemaAjustarPrioridade = z.object({
+  tarefaId: Id(E.id), numero: Numero, versao: Versao,
+  prioridade: z.enum(['P1', 'P2', 'P3', 'P4'], { error: M.prioridade }),
+  motivo: Motivo(10, 500, M.motivoDoAjuste),
+});
+export type EntradaAjustarPrioridade = z.infer<typeof EsquemaAjustarPrioridade>;
+
+export const EsquemaVoltarPrioridade = z.object({ tarefaId: Id(E.id), numero: Numero, versao: Versao });
+export type EntradaVoltarPrioridade = z.infer<typeof EsquemaVoltarPrioridade>;
+
+export const EsquemaImpactoEUrgencia = z.object({
+  tarefaId: Id(E.id), numero: Numero, versao: Versao,
+  impacto: z.enum(['alto', 'medio', 'baixo'], { error: M.impacto }),
+  urgencia: z.enum(['alta', 'media', 'baixa'], { error: M.urgencia }),
+});
+export type EntradaImpactoEUrgencia = z.infer<typeof EsquemaImpactoEUrgencia>;
+
+export const EsquemaEscalar = z.discriminatedUnion('tipo', [
+  z.object({
+    tipo: z.literal('funcional'), tarefaId: Id(E.id), numero: Numero, versao: Versao,
+    grupoId: Id(M.grupoDoEscalonamento), nivel: z.enum(['N2', 'N3'], { error: M.nivelDoEscalonamento }),
+    motivo: Motivo(10, 500, M.motivoDoEscalonamento),
+  }),
+  z.object({
+    tipo: z.literal('hierarquico'), tarefaId: Id(E.id), numero: Numero, versao: Versao,
+    motivo: Motivo(10, 500, M.motivoDoEscalonamento),
+  }),
+], { error: M.tipoDoEscalonamento });
+export type EntradaEscalar = z.infer<typeof EsquemaEscalar>;
+
+export const EsquemaIncidenteGrave = z.object({
+  tarefaId: Id(E.id), numero: Numero, versao: Versao,
+  grave: z.enum(['true', 'false']).transform((v) => v === 'true'),
+  motivo: Motivo(10, 500, M.motivoDoGrave),
+});
+export type EntradaIncidenteGrave = z.infer<typeof EsquemaIncidenteGrave>;
+
+export const EsquemaJustificativa = z.object({
+  tarefaId: Id(E.id), numero: Numero, versao: Versao,
+  justificativa: Motivo(20, 1000, M.justificativa),
+});
+export type EntradaJustificativa = z.infer<typeof EsquemaJustificativa>;
 
 /** O número que acompanha as ações da spec 0004 chamadas pelo console (para reler no conflito). */
 export const EsquemaNumero = z.object({ numero: Numero });

@@ -16,7 +16,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import {
-  assumir, atribuirNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
+  ajustarPrioridadeNoConsole, assumir, atribuirNoConsole, escalarNoConsole, incidenteGraveNoConsole, justificarNoConsole, voltarPrioridadeNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
   moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularNoConsole,
 } from '@/app/_acoes/atendimento';
 import type { ReferenciasDoIncidente } from '@/lib/dados/atendimento';
@@ -30,6 +30,8 @@ import { Botao, BotaoLink } from '@/components/ui/botao';
 import { Dialogo } from '@/components/ui/dialogo';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
+import { MENSAGENS_DO_ATENDIMENTO as A } from '@/lib/dominio/atendimento/mensagens';
+import { acoesDaB2, graveSemCausa, type EstadoDasAcoesB2 } from '@/lib/dominio/atendimento/b2';
 
 /** O que o servidor decidiu sobre o registro, pronto para a tela. */
 export type DadosDasAcoes = {
@@ -59,9 +61,13 @@ export type DadosDasAcoes = {
   fila: string;
   /** A rota desta página (a volta do cadastro do fator na mensagem). */
   aqui: string;
+  /** Spec 0024, entrega B2 (TELA-119, 120 e 122). Ausente: as ações não aparecem. */
+  b2?: EstadoDasAcoesB2;
 };
 
-type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | 'problema' | null;
+
+type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | 'problema'
+  | 'prioridade' | 'escalar' | 'grave' | 'justificar' | null;
 type Destino = 'privada' | 'publica';
 
 type ValorDoContexto = {
@@ -132,6 +138,14 @@ export function ProvedorDoIncidente({ dados, destinoInicial = 'privada', childre
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
       <DialogoDeConclusao aberto={dialogo === 'concluir'} para="concluida" aoFechar={fechar} />
       <DialogoDeConclusao aberto={dialogo === 'nao_concluir'} para="nao_concluida" aoFechar={fechar} />
+      {dados.b2 ? (
+        <>
+          <DialogoDePrioridade aberto={dialogo === 'prioridade'} aoFechar={fechar} b2={dados.b2} />
+          <DialogoDeEscalar aberto={dialogo === 'escalar'} aoFechar={fechar} b2={dados.b2} />
+          <DialogoDeGrave aberto={dialogo === 'grave'} aoFechar={fechar} b2={dados.b2} />
+          <DialogoDeJustificar aberto={dialogo === 'justificar'} aoFechar={fechar} />
+        </>
+      ) : null}
       </ContextoDoEditor.Provider>
     </Contexto.Provider>
   );
@@ -243,6 +257,9 @@ export function AcoesDoCabecalho() {
         <MenuSimples rotulo="Mais ações" icone="ellipsis">
           {(fechar) => (
             <>
+              {itensDaB2(dados).map((item) => (
+                <button key={item.dialogo} type="button" role="menuitem" onClick={() => { fechar(); abrir(item.dialogo); }}>{item.rotulo}</button>
+              ))}
               {dados.podeCriarProblema ? (
                 <button type="button" role="menuitem" onClick={() => { fechar(); abrir('problema'); }}>Criar problema</button>
               ) : null}
@@ -413,9 +430,21 @@ function DialogoDeResolucao({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
   const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
   const id = useId();
   const bloqueio = dados.filhasAbertas[0];
+  const { abrir } = useAcoesDoIncidente();
+  const b2 = dados.b2;
   return (
     <Dialogo aberto={aberto} titulo={`Resolver ${dados.numero}`} aoFechar={aoFechar}>
-      {bloqueio ? (
+      {!bloqueio && b2 && graveSemCausa(b2) ? (
+        <div className="flex flex-col gap-4">
+          <Faixa
+            tom="alerta" viva={false}
+            acao={b2.coordena ? <button type="button" className="atd-link" onClick={() => { aoFechar(); abrir('justificar'); }}>Justificar sem análise de causa</button> : undefined}
+          >
+            Este é um incidente grave sem problema vinculado. {A.graveSemProblemaAoResolver}
+          </Faixa>
+          <div className="botoes"><Botao tipo="terciario" onClick={aoFechar}>Voltar</Botao></div>
+        </div>
+      ) : bloqueio ? (
         <div className="flex flex-col gap-4">
           <Faixa tom="alerta" viva={false} acao={<a className="atd-link" href={bloqueio.href}>Abrir a {bloqueio.numero}</a>}>
             {dados.filhasAbertas.length === 1
@@ -704,6 +733,177 @@ function DialogoDeVincular({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
         </div>
         <CampoDeNumero id={`${id}-destino`} nome="destino" rotulo="Número do registro" ajuda="Incidente, problema ou mudança." erro={campos.destino} />
         <Rodape pendente={pendente} rotulo="Criar vínculo" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Spec 0024, entrega B2: prioridade (TELA-119), escalonamento (TELA-120) e
+// incidente grave (TELA-122). O banco decide; a tela só esconde o que a
+// pessoa não pode pedir.
+// ---------------------------------------------------------------------
+
+const PRIORIDADES = ['P1', 'P2', 'P3', 'P4'] as const;
+export type { EstadoDasAcoesB2 };
+
+/** Os itens da B2 no menu, com o diálogo de cada um. */
+function itensDaB2(dados: DadosDasAcoes): { dialogo: Exclude<DialogoAberto, null>; rotulo: string }[] {
+  if (!dados.b2 || dados.tarefaDeIncidente || !estaAberto(dados.estado)) return [];
+  return acoesDaB2(dados.b2).map((a) => ({ dialogo: a.acao, rotulo: a.rotulo }));
+}
+
+function CampoDeMotivo({ id, nome, rotulo, ajuda, erro }: { id: string; nome: string; rotulo: string; ajuda: string; erro: string | undefined }) {
+  return (
+    <div className="campo">
+      <label className="campo-rotulo" htmlFor={`${id}-${nome}`}>{rotulo}</label>
+      <textarea
+        id={`${id}-${nome}`} name={nome} className="controle" aria-invalid={erro ? true : undefined}
+        aria-describedby={`${id}-${nome}-ajuda ${id}-${nome}-erro`}
+      />
+      <p className="ajuda" id={`${id}-${nome}-ajuda`}>{ajuda}</p>
+      <ErroDoCampo id={`${id}-${nome}-erro`} texto={erro} />
+    </div>
+  );
+}
+
+function DialogoDePrioridade({ aberto, aoFechar, b2 }: { aberto: boolean; aoFechar: () => void; b2: EstadoDasAcoesB2 }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const volta = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Ajustar a prioridade de ${dados.numero}`} aoFechar={aoFechar}>
+      <div className="flex flex-col gap-4">
+        {erro ?? volta.erro ? <Faixa tom="critico" viva={false}>{erro ?? volta.erro}</Faixa> : null}
+        <p className="t-corpo-m">
+          {b2.ajustada
+            ? `Prioridade atual: ${b2.prioridade ?? 'sem prioridade'}, ajustada${b2.ajustadaPor ? ` por ${b2.ajustadaPor}` : ''}.`
+            : `Prioridade atual: ${b2.prioridade ?? 'sem prioridade'}, calculada pelo impacto e pela urgência.`}
+        </p>
+        {b2.ajustada ? (
+          <form
+            noValidate
+            onSubmit={(e) => volta.submeter(e, voltarPrioridadeNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+          >
+            <Botao type="submit" tipo="secundario" carregando={volta.pendente}>Voltar à calculada</Botao>
+          </form>
+        ) : null}
+        <form
+          className="flex flex-col gap-4" noValidate
+          onSubmit={(e) => submeter(e, ajustarPrioridadeNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+        >
+          <div className="campo">
+            <label className="campo-rotulo" htmlFor={`${id}-prioridade`}>Nova prioridade</label>
+            <select id={`${id}-prioridade`} name="prioridade" className="controle" defaultValue="" aria-invalid={campos.prioridade ? true : undefined} aria-describedby={`${id}-prioridade-erro`}>
+              <option value="" disabled>Escolha a prioridade</option>
+              {PRIORIDADES.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <ErroDoCampo id={`${id}-prioridade-erro`} texto={campos.prioridade} />
+          </div>
+          <CampoDeMotivo id={id} nome="motivo" rotulo="Motivo do ajuste" ajuda="Escreva o motivo do ajuste. De 10 a 500 caracteres; fica registrado no incidente." erro={campos.motivo} />
+          <Rodape pendente={pendente} rotulo="Ajustar prioridade" aoFechar={aoFechar} />
+        </form>
+      </div>
+    </Dialogo>
+  );
+}
+
+function DialogoDeEscalar({ aberto, aoFechar, b2 }: { aberto: boolean; aoFechar: () => void; b2: EstadoDasAcoesB2 }) {
+  const { dados } = useAcoesDoIncidente();
+  const [tipo, setTipo] = useState<'funcional' | 'hierarquico'>(b2.sensivel ? 'hierarquico' : 'funcional');
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const grupos = dados.referencias.grupos.filter((g) => g.id !== dados.grupoId);
+  return (
+    <Dialogo aberto={aberto} titulo={`Escalar ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, escalarNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); fd.set('tipo', tipo); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="campo-rotulo">Tipo de escalonamento</legend>
+          <label className="opcao">
+            <input type="radio" name="tipoEscolhido" value="funcional" checked={tipo === 'funcional'} disabled={b2.sensivel} onChange={() => setTipo('funcional')} />
+            Funcional
+            <span className="ajuda">{b2.sensivel ? '(registro sensível segue pela reatribuição)' : '(leva o incidente a outro grupo)'}</span>
+          </label>
+          <label className="opcao">
+            <input type="radio" name="tipoEscolhido" value="hierarquico" checked={tipo === 'hierarquico'} onChange={() => setTipo('hierarquico')} />
+            Hierárquico
+            <span className="ajuda">(avisa a coordenação do grupo)</span>
+          </label>
+        </fieldset>
+        {tipo === 'funcional' ? (
+          <>
+            <div className="campo">
+              <label className="campo-rotulo" htmlFor={`${id}-grupo`}>Grupo de destino</label>
+              <select id={`${id}-grupo`} name="grupoId" className="controle" defaultValue="" aria-invalid={campos.grupoId ? true : undefined} aria-describedby={`${id}-grupo-erro`}>
+                <option value="" disabled>Escolha o grupo</option>
+                {grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+              </select>
+              <ErroDoCampo id={`${id}-grupo-erro`} texto={campos.grupoId} />
+            </div>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="campo-rotulo">Nível</legend>
+              <label className="opcao"><input type="radio" name="nivel" value="N2" defaultChecked />N2</label>
+              <label className="opcao"><input type="radio" name="nivel" value="N3" />N3</label>
+              <ErroDoCampo id={`${id}-nivel-erro`} texto={campos.nivel} />
+            </fieldset>
+          </>
+        ) : (
+          <Faixa tom="informacao" viva={false}>
+            {`Os coordenadores do grupo ${b2.grupoNome ?? 'do incidente'} serão avisados. O incidente continua no grupo.`}
+          </Faixa>
+        )}
+        <CampoDeMotivo id={id} nome="motivo" rotulo="Motivo" ajuda="De 10 a 500 caracteres. Vai como nota privada." erro={campos.motivo} />
+        <Rodape pendente={pendente} rotulo="Escalar" aoFechar={aoFechar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeGrave({ aberto, aoFechar, b2 }: { aberto: boolean; aoFechar: () => void; b2: EstadoDasAcoesB2 }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  const declarar = !b2.grave;
+  return (
+    <Dialogo aberto={aberto} titulo={declarar ? `Declarar ${dados.numero} incidente grave` : `Retirar a marca de incidente grave de ${dados.numero}`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, incidenteGraveNoConsole, (fd) => {
+          fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); fd.set('grave', String(declarar));
+        })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m">
+          {declarar
+            ? 'A coordenação do grupo, a do grupo de suporte do serviço e a administração serão avisadas. Para resolver, o incidente vai precisar de um problema vinculado ou da justificativa do coordenador.'
+            : 'O incidente deixa de exigir problema vinculado para ser resolvido.'}
+        </p>
+        <CampoDeMotivo id={id} nome="motivo" rotulo="Motivo" ajuda="De 10 a 500 caracteres. Vai como nota privada." erro={campos.motivo} />
+        <Rodape pendente={pendente} rotulo={declarar ? 'Declarar incidente grave' : 'Retirar a marca'} aoFechar={aoFechar} critico={declarar} />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoDeJustificar({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { dados } = useAcoesDoIncidente();
+  const { erro, campos, pendente, submeter } = useFormularioDoDialogo(aoFechar);
+  const id = useId();
+  return (
+    <Dialogo aberto={aberto} titulo={`Encerrar ${dados.numero} sem análise de causa`} aoFechar={aoFechar}>
+      <form
+        className="flex flex-col gap-4" noValidate
+        onSubmit={(e) => submeter(e, justificarNoConsole, (fd) => { fd.set('tarefaId', String(dados.id)); fd.set('numero', dados.numero); fd.set('versao', String(dados.versao)); })}
+      >
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m">Com a justificativa, o incidente grave pode ser resolvido sem problema vinculado. Se for reaberto, a justificativa perde o efeito.</p>
+        <CampoDeMotivo id={id} nome="justificativa" rotulo="Justificativa" ajuda="De 20 a 1.000 caracteres. Vai como nota privada." erro={campos.justificativa} />
+        <Rodape pendente={pendente} rotulo="Salvar justificativa" aoFechar={aoFechar} />
       </form>
     </Dialogo>
   );

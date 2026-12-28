@@ -2,7 +2,8 @@
 /**
  * Aba Detalhes da TELA-106 (spec 0023, RF-Q17 e RF-Q24): os campos e
  * "Editar" para título, descrição, categoria, serviço e sistema afetado
- * (`classificarRegistro`); impacto e urgência só leitura nesta leva. A
+ * (`classificarRegistro`); impacto e urgência à parte, pela matriz
+ * (`alterarImpactoNoConsole`, spec 0024, B2), enviados só quando mudam. A
  * categoria sensível atual continua na lista, para não ser trocada sem
  * querer (G0023-01). Erro mantém o que foi digitado. O salvamento manda só
  * os campos que a pessoa mudou; no conflito a tela relê, mostra o que mudou
@@ -10,7 +11,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
-import { classificarRegistro } from '@/app/_acoes/atendimento';
+import { alterarImpactoNoConsole, classificarRegistro } from '@/app/_acoes/atendimento';
 import { Botao } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
 import { Icone } from '@/components/ui/icone';
@@ -102,6 +103,7 @@ export function DetalhesDoIncidente({ campos, podeEditar }: { campos: CamposDosD
           <div className="largo"><dt>Descrição</dt><dd className="whitespace-pre-wrap">{campos.descricao ?? 'Não informada'}</dd></div>
         </dl>
         {podeEditar ? <div><Botao icone="wrench" onClick={() => setEdicao(iniciarEdicao(campos.versao, valoresDosDetalhes(campos)))}>Editar</Botao></div> : null}
+        {podeEditar ? <ImpactoEUrgencia key={campos.versao} campos={campos} /> : null}
       </div>
     );
   }
@@ -185,6 +187,72 @@ export function DetalhesDoIncidente({ campos, podeEditar }: { campos: CamposDosD
         <Botao type="submit" tipo="primario" carregando={pendente} desabilitado={aguardandoReleitura}>Salvar alterações</Botao>
         <Botao tipo="terciario" onClick={fechar}>Descartar</Botao>
       </div>
+    </form>
+  );
+}
+
+const IMPACTOS = [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']] as const;
+const URGENCIAS = [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']] as const;
+
+/**
+ * Impacto e urgência (spec 0024, B2): a prioridade sai da matriz, sem descer
+ * do piso nem desfazer o ajuste do coordenador. O envio só sai com mudança;
+ * a `key` pela versão recomeça o formulário depois de cada releitura.
+ */
+function ImpactoEUrgencia({ campos }: { campos: CamposDosDetalhes }) {
+  const { dados, avisar } = useAcoesDoIncidente();
+  const router = useRouter();
+  const [impacto, setImpacto] = useState(campos.impacto ?? '');
+  const [urgencia, setUrgencia] = useState(campos.urgencia ?? '');
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  const id = useId();
+  const mudou = impacto !== (campos.impacto ?? '') || urgencia !== (campos.urgencia ?? '');
+
+  function salvar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!mudou || pendente) return;
+    const fd = new FormData();
+    fd.set('tarefaId', String(dados.id));
+    fd.set('numero', dados.numero);
+    fd.set('versao', String(campos.versao));
+    fd.set('impacto', impacto);
+    fd.set('urgencia', urgencia);
+    iniciar(async () => {
+      const r = await alterarImpactoNoConsole(null, fd);
+      if (r.ok) {
+        setErro(null);
+        avisar({ tom: 'sucesso', texto: r.mensagem });
+        router.refresh();
+        return;
+      }
+      setErro(r.mensagem);
+      if (r.reler) router.refresh();
+    });
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={salvar} noValidate aria-labelledby={`${id}-titulo`}>
+      <h3 id={`${id}-titulo`} className="t-titulo-4">Impacto e urgência</h3>
+      {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+      <div className="grade-campos">
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-impacto`}>Impacto</label>
+          <select id={`${id}-impacto`} className="controle" value={impacto} onChange={(e) => setImpacto(e.target.value)}>
+            {campos.impacto ? null : <option value="" disabled>Escolha o impacto</option>}
+            {IMPACTOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </div>
+        <div className="campo">
+          <label className="campo-rotulo" htmlFor={`${id}-urgencia`}>Urgência</label>
+          <select id={`${id}-urgencia`} className="controle" value={urgencia} onChange={(e) => setUrgencia(e.target.value)}>
+            {campos.urgencia ? null : <option value="" disabled>Escolha a urgência</option>}
+            {URGENCIAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </div>
+      </div>
+      <p className="ajuda">A prioridade é recalculada pela matriz. Ela não fica abaixo da prioridade já alcançada, e o ajuste do coordenador continua valendo.</p>
+      <div><Botao type="submit" tipo="secundario" carregando={pendente} desabilitado={!mudou}>Salvar impacto e urgência</Botao></div>
     </form>
   );
 }

@@ -871,7 +871,7 @@ fi
 # Prova 13 (spec 0011, corte das sessões encerradas pelo administrador).
 if executar 13; then
 CORTE="20261211100200_corta_sessoes_encerradas.sql"
-ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b CDP03b CDP05a CSG13g1 CSG13g2 CSG13g3 CSN25a CSN27c TAD20e"
+ESPERADAS13="ACO01a ACO01c ADM14a ADM14b ADM14c ADM14d AIB17b AIB19b CDP03b CDP05a CSG13g1 CSG13g2 CSG13g3 CSN25a CSN27c TAD20e"
 PASTA13="$(mktemp -d "${TMPDIR:-/tmp}/feedsm-regressao13.XXXXXX")"
 chmod 755 "$PASTA13"
 cp "$RAIZ"/supabase/migrations/*.sql "$PASTA13/"
@@ -2113,7 +2113,7 @@ provar_sem 73 "com privado.cortar_sessoes executável pela sessão" "PRV12d" pro
 provar_sem 74 "com uma função begin atomic que chama o aviso antigo" "AVS05c" prova74
 provar_sem 75 "com uma função que chama o aviso antigo pelo nome entre aspas" "AVS05c" prova75
 provar_sem 76 "com uma invoker de privado executável pela sessão" "PRV12e" prova76
-provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d ADG02c ADG02d ADG02g AIB17a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b CSG13f1 CSG13f2 CSG13f3 CSN25b CSN27d POR01b POR08e POR16d TAD20e m6" prova77
+provar_sem 77 "sem a conta ativa em privado.usuario_ativo" "ACO01b ACO01d ADG02c ADG02d ADG02g AIB17a AIB19a AIN16e ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i AUT12 AUT13 CDP03b CDP05b CSG13f1 CSG13f2 CSG13f3 CSN25b CSN27d POR01b POR08e POR16d TAD20e m6" prova77
 provar_sem 78 "com uma função que chama o aviso antigo com um comentário antes do parêntese" "AVS05c" prova78
 provar_sem 79 "com o IP de quem chama na senha definida" "CNV10a" prova79
 provar_sem 80 "com o IP de quem chama nos eventos de acesso" "CNV10b CNV10c CNV10e" prova80
@@ -2301,6 +2301,8 @@ provar_sem 169 "as políticas sem o ramo do administrador" "AMU11h" prova169
 # ---------------------------------------------------------------------
 AIN_VINCULOS=20261229100000_proteger_vinculos_e_duplicado.sql
 AIN_GUARDAS=20261229100100_guardar_estado_e_campos_do_incidente.sql
+# Cópia vigente de guardar_resolucao e a guarda do grave (spec 0024, B2).
+AIB_GRAVE=20270114100400_tratar_incidente_grave.sql
 AIN_RPCS=20261229100200_criar_rpcs_de_vinculo.sql
 AIN_SOLUCAO=20261229100300_propagar_solucao_aos_duplicados.sql
 AIN_FECHAR=20261229100400_fechar_incidentes_sem_resposta.sql
@@ -2332,16 +2334,22 @@ prova175() {
 }
 prova176() {
   ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem código válido' using errcode = '23514';" '    null;' &&
-  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem solução' using errcode = '23514';" '    null;'
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'resolução sem solução' using errcode = '23514';" '    null;' &&
+  ain_linha "$1/$AIB_GRAVE" "    raise exception 'resolução sem código válido' using errcode = '23514';" '    null;' &&
+  ain_linha "$1/$AIB_GRAVE" "    raise exception 'resolução sem solução' using errcode = '23514';" '    null;'
 }
-prova177() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'há tarefas abertas' using errcode = '23514';" '    null;'; }
+prova177() {
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'há tarefas abertas' using errcode = '23514';" '    null;' &&
+  ain_linha "$1/$AIB_GRAVE" "    raise exception 'há tarefas abertas' using errcode = '23514';" '    null;'
+}
 prova178() {
   ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade fora da matriz' using errcode = '23514';" '      null;' &&
   ain_linha "$1/$AIN_GUARDAS" "      raise exception 'prioridade só muda pela matriz; a elevada só baixa pelo coordenador' using errcode = '23514';" '      null;'
 }
 prova179() {
   ain_linha "$1/$AIN_GUARDAS" "      raise exception 'só o coordenador declara incidente grave' using errcode = '42501';" '      null;' &&
-  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o coordenador muda o incidente grave' using errcode = '42501';" '    null;'
+  ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o coordenador muda o incidente grave' using errcode = '42501';" '    null;' &&
+  ain_linha "$1/$AIB_GRAVE" "      raise exception 'gravidade só pela função' using errcode = '42501';" '      null;'
 }
 prova180() { ain_linha "$1/$AIN_GUARDAS" "    raise exception 'só o solicitante confirma a solução' using errcode = '42501';" '    null;'; }
 prova181() {
@@ -2400,7 +2408,7 @@ provar_sem 175 "sem a condição de prazo no fechamento automático" "AIN08a" pr
 provar_sem 176 "sem a exigência de código e solução" "AIN04a" prova176
 provar_sem 177 "sem a recusa de resolver com tarefa aberta" "AIN04b" prova177
 provar_sem 178 "sem a guarda de prioridade" "AIN06a AIN06b AIN06d" prova178
-provar_sem 179 "sem a guarda de incidente grave" "AIN07a" prova179
+provar_sem 179 "sem a guarda de incidente grave" "AIB14c AIN07a" prova179
 provar_sem 180 "sem a recusa de fechar por quem não é o solicitante" "AIN05a" prova180
 provar_sem 181 "sem o descarte de prazo e autor da sessão" "AIN05b" prova181
 provar_sem 182 "com o texto de original sensível copiado" "AIN05j" prova182
@@ -3387,3 +3395,78 @@ provar_sem 416 "aviso sem o item sensível" "AES07c" prova416
 provar_sem 417 "aviso sem a lista sensível do item" "AES07d" prova417
 provar_sem 418 "aviso sem o registro sensível" "AES07e" prova418
 provar_sem 419 "aviso sem a lista sensível do registro" "AES07f" prova419
+
+# Spec 0024, entrega B2 (seção 17): prioridade, escalonamento e incidente
+# grave (20270114100200 a 100400). Os números seguem a tabela da spec; as
+# verificações de sessão das seis funções são AIB19 (a spec as chama AIB17c
+# a AIB17i; a B1 já usou AIB17c e AIB17d).
+AIB_PRIORIDADE=20270114100200_ajustar_prioridade.sql
+AIB_ESCALAR=20270114100300_escalar_registro.sql
+prova258() { ain_linha "$1/$AIB_PRIORIDADE" '  if not privado.coordena_grupo(v.grupo_atribuido_id) then -- prioridade' '  if false then'; }
+prova259() { ain_linha "$1/$AIB_PRIORIDADE" "    raise exception 'prioridade ajustada só muda pela função' using errcode = '23514';" '    null;'; }
+prova260() { ain_linha "$1/$AIB_PRIORIDADE" '    v_nova := least(v_matriz, coalesce(v.piso_de_prioridade, v_matriz)); -- piso' '    v_nova := v_matriz;'; }
+prova261() {
+  ain_linha "$1/$AIB_ESCALAR" '  if not (privado.pessoa_no_grupo(v.grupo_atribuido_id, v_uid) or privado.coordena_grupo(v.grupo_atribuido_id)) then -- escalar' '  if false then'
+}
+prova262() {
+  ain_linha "$1/$AIB_ESCALAR" "  select l.cabe into v_cabe from privado.reservar_tentativa_de_limite('escalar:' || v_uid::text, 3600, 10, false) l;" '  v_cabe := true;'
+}
+prova263() { ain_linha "$1/$AIB_GRAVE" "      raise exception 'gravidade só pela função' using errcode = '42501';" '      null;'; }
+prova264() { ain_linha "$1/$AIB_PRIORIDADE" '  update public.tarefas set piso_de_prioridade = v.piso_de_prioridade where id = v.id; -- repõe o piso' '  null;'; }
+prova265() { ain_linha "$1/$AIB_GRAVE" '  if not privado.coordena_grupo(v.grupo_atribuido_id) then -- grave' '  if false then'; }
+prova266() { ain_linha "$1/$AIB_GRAVE" "  if p_grave and v.prioridade not in ('P1', 'P2') then -- faixa para declarar" '  if false then'; }
+prova267() { ain_linha "$1/$AIB_GRAVE" '  if i.incidente_grave and not i.sem_analise_de_causa and not exists (' '  if false and not exists ('; }
+prova268() { ain_linha "$1/$AIB_GRAVE" '  if i.incidente_grave = p_grave then -- mesmo valor' '  if false then'; }
+prova269() {
+  local a='  if auth.uid() is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() or not privado.eh_atendente() then'
+  local b='  if auth.uid() is null or not privado.usuario_ativo() or not privado.eh_atendente() then'
+  ain_linha "$1/$AIB_PRIORIDADE" "$a" "$b" && ain_linha "$1/$AIB_ESCALAR" "$a" "$b" && ain_linha "$1/$AIB_GRAVE" "$a" "$b"
+}
+prova318() { ain_linha "$1/$AIB_ESCALAR" '    if v.sensivel then -- funcional' '    if false then'; }
+prova320() {
+  ain_linha "$1/$AIB_ESCALAR" '  for select to authenticated using (privado.pode_ler_interno(tarefa_id)); -- escalonamentos_select' '  for select to authenticated using (true);'
+}
+prova321() {
+  ain_linha "$1/$AIB_ESCALAR" '  as restrictive for all to authenticated using (privado.mfa_satisfeito()); -- escalonamentos_mfa' '  as restrictive for all to authenticated using (true);'
+}
+prova323() { ain_linha "$1/$AIB_GRAVE" '    update public.incidentes set sem_analise_de_causa = false where id = new.id; -- reabertura' '    null;'; }
+prova324() { ain_linha "$1/$AIB_PRIORIDADE" '    new.prioridade_ajustada := false; new.motivo_ajuste_prioridade := null; -- fora da sessão' '    null;'; }
+prova325() { ain_linha "$1/$AIB_ESCALAR" '       and p.id <> v_uid -- hierárquico: sem o autor' '       and true'; }
+prova326() { ain_linha "$1/$AIB_ESCALAR" '       and p.lote_demo_id is not distinct from v.lote_demo_id -- hierárquico: lote' '       and true'; }
+prova327() { ain_linha "$1/$AIB_GRAVE" '       and p.lote_demo_id is not distinct from v.lote_demo_id -- grave: lote' '       and true'; }
+prova332() { ain_linha "$1/$AIB_GRAVE" "      raise exception 'justificativa só pela função' using errcode = '42501';" '      null;'; }
+prova333() { ain_linha "$1/$AIB_GRAVE" "  if not p_grave and v.prioridade = 'P1' then -- faixa para retirar" '  if false then'; }
+prova334() {
+  local a="  if v.estado not in ('novo', 'em_atendimento', 'em_espera') then -- estado"
+  ain_linha "$1/$AIB_PRIORIDADE" "$a" '  if false then' && ain_linha "$1/$AIB_ESCALAR" "$a" '  if false then' &&
+    ain_linha "$1/$AIB_GRAVE" "$a" '  if false then'
+}
+prova335() { ain_linha "$1/$AIB_ESCALAR" "         and privado.nivel_grupo_tipo(g.id, 'incidente') >= 2 -- destino: atende" '         and true'; }
+prova336() { ain_linha "$1/$AIB_ESCALAR" "         and g.finalidade = 'atendimento' -- destino: finalidade" '         and true'; }
+prova337() { ain_linha "$1/$AIB_ESCALAR" '         and (v_dedicada or g.lote_demo_id is not distinct from v.lote_demo_id) -- destino: lote' '         and true'; }
+provar_sem 258 "sem a coordenação no ajuste de prioridade" "AIB07b AIB07c" prova258
+provar_sem 259 "com a prioridade ajustada mudável pela sessão" "AIB08a" prova259
+provar_sem 260 "sem o piso no impacto e urgência" "AIB09c" prova260
+provar_sem 261 "sem o grupo de quem escala" "AIB11a" prova261
+provar_sem 262 "sem o limite de escalonamentos" "AIB10f" prova262
+provar_sem 263 "com a gravidade gravável pela sessão" "AIB14c" prova263
+provar_sem 264 "sem repor o piso" "AIB09d" prova264
+provar_sem 265 "sem a coordenação no incidente grave" "AIB14a AIB16b" prova265
+provar_sem 266 "sem a faixa para declarar grave" "AIB14b" prova266
+provar_sem 267 "sem o problema exigido do grave" "AIB16a AIB16d" prova267
+provar_sem 268 "declarando grave duas vezes" "AIB15b" prova268
+provar_sem 269 "sem o segundo fator nas seis funções" "AIB19c AIB19d AIB19e AIB19f AIB19g AIB19h" prova269
+provar_sem 318 "com escalonamento funcional do sensível" "AIB10b" prova318
+provar_sem 320 "com os escalonamentos legíveis por todos" "AIB11c" prova320
+provar_sem 321 "com os escalonamentos sem o segundo fator" "AIB11d" prova321
+provar_sem 323 "sem zerar a justificativa na reabertura" "AIB16d" prova323
+provar_sem 324 "sem soltar o ajuste na escrita do dono" "AIB08b" prova324
+provar_sem 325 "avisando o autor do hierárquico" "AIB10g" prova325
+provar_sem 326 "avisando coordenador de outro lote no hierárquico" "AIB10h" prova326
+provar_sem 327 "avisando pessoas de outro lote no grave" "AIB15c" prova327
+provar_sem 332 "com a justificativa gravável pela sessão" "AIB16c" prova332
+provar_sem 333 "retirando o grave de P1" "AIB14d" prova333
+provar_sem 334 "sem o estado aberto nas funções de ação" "AIB07d AIB07e AIB09e AIB10i AIB14e AIB16f" prova334
+provar_sem 335 "com destino que não atende incidente" "AIB10e" prova335
+provar_sem 336 "com destino de outra finalidade" "AIB10d" prova336
+provar_sem 337 "com destino de outro lote" "AIB10c" prova337

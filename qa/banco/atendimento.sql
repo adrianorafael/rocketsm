@@ -712,7 +712,7 @@ declare
 begin
   for volta in 1..12 loop
     if volta > 5 then
-      exit when (r_fila <= 5 or fila <= 0.5) and (r_resumo <= 3 or resumo <= 0.5);
+      exit when (r_fila <= 7 or fila <= 0.5) and (r_resumo <= 3 or resumo <= 0.5);
       perform pg_sleep(2);
     end if;
     t0 := clock_timestamp();
@@ -754,8 +754,13 @@ create temp table atd_tempos as
          current_setting('atd.tempo_resumo')::numeric as resumo,
          current_setting('atd.razao_fila')::numeric as r_fila,
          current_setting('atd.razao_resumo')::numeric as r_resumo;
-select teste.ok('ATD10a a fila com 200 registros custa até 5 passadas da conferência interna',
-  (select r_fila <= 5 or fila <= 0.5 from atd_tempos)
+-- Desde a 0.42.2 (PEND-421, em parte) a calibração, `pode_ler_interno`,
+-- ficou cerca de três vezes mais barata, e a fila ainda paga `pode_ver_tarefa`
+-- pela RLS em cada linha: com a máquina carregada a razão ficou entre 5,5 e 6
+-- sem mudança de regra. O limite passou a 7. Uma regra piorada que dobra a
+-- fila leva a razão para perto de 12 e continua sendo pega.
+select teste.ok('ATD10a a fila com 200 registros custa até 7 passadas da conferência interna',
+  (select r_fila <= 7 or fila <= 0.5 from atd_tempos)
   and current_setting('atd.cal') = '200'
   and (current_setting('atd.carga')::jsonb ->> 'total')::int = 205
   and jsonb_array_length(current_setting('atd.carga')::jsonb -> 'linhas') = 50,

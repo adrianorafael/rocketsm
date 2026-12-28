@@ -71,17 +71,21 @@ describe('CT-Q07 guarda das páginas do console', () => {
     const fonte = readFileSync(join(raiz, 'app', '_acoes', 'atendimento.ts'), 'utf8');
     const exportadas = [...fonte.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n([^\n]*)/g)];
     expect(exportadas.map((m) => m[1]).sort()).toEqual([
+      'ajustarPrioridadeNoConsole', 'alterarImpactoNoConsole',
       'assumir', 'assumirPelaTela', 'atribuirNoConsole', 'buscarSolicitantes', 'cancelarNoConsole', 'cancelarPedidoNoConsole', 'classificarRegistro', 'colocarEmEspera',
-      'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'excluirNotaNoConsole', 'lerMaisAtividade', 'lerMaisDaFila',
+      'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'escalarNoConsole', 'excluirNotaNoConsole', 'incidenteGraveNoConsole', 'justificarNoConsole',
+      'lerMaisAtividade', 'lerMaisDaFila',
       'lerMembrosDoGrupo', 'lerMudancasDoServico', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole',
       'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'registrarIncidenteNoConsole', 'resolverNoConsole', 'vincularNoConsole',
+      'voltarPrioridadeNoConsole',
     ]);
     for (const m of exportadas) {
       const primeira = m[2] ?? '';
-      // As da spec 0004 delegam a `daSpec0004`, que começa pela mesma guarda.
-      expect(primeira.includes('exigirPapel(ATENDENTES)') || primeira.includes('daSpec0004(')).toBe(true);
+      // As da spec 0004 delegam a `daSpec0004`, e as da B2 a `daB2`, que começam pela mesma guarda.
+      expect(primeira.includes('exigirPapel(ATENDENTES)') || primeira.includes('daSpec0004(') || primeira.includes('daB2(')).toBe(true);
     }
     expect(fonte).toMatch(/async function daSpec0004[\s\S]*?\{\n\s+const sessao = await exigirPapel\(ATENDENTES\);/);
+    expect(fonte).toMatch(/async function daB2[\s\S]*?\{\n\s+const sessao = await exigirPapel\(ATENDENTES\);/);
   });
 });
 

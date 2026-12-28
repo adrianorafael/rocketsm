@@ -38,6 +38,8 @@ export type ContextoDeAcao = {
   responsavelId: string | null;
   filhasAbertas: number | null;
   incidenteGrave: boolean | null;
+  /** Lido à parte (`incidentes.sem_analise_de_causa`); ausente vale falso. */
+  semAnaliseDeCausa?: boolean | null;
   temProblemaVinculado: boolean | null;
   vinculoPaiId: number | null;
   temFilhosPorVinculo: boolean | null;
@@ -68,7 +70,7 @@ export function sinaisDoRegistro(
   c: ContextoDeAcao,
 ): Pick<
   PedidoDeTransicao,
-  'tipo' | 'variante' | 'de' | 'grupoPreenchido' | 'categoriaPreenchida' | 'filhasAbertas' | 'incidenteGrave' | 'temProblemaVinculado' | 'terminoEm' | 'diasUteisDesdeTermino' | 'paiTerminal'
+  'tipo' | 'variante' | 'de' | 'grupoPreenchido' | 'categoriaPreenchida' | 'filhasAbertas' | 'incidenteGrave' | 'semAnaliseDeCausa' | 'temProblemaVinculado' | 'terminoEm' | 'diasUteisDesdeTermino' | 'paiTerminal'
 > {
   return {
     tipo: c.tipo,
@@ -79,6 +81,7 @@ export function sinaisDoRegistro(
     // Sem o número, a guarda conta como aberta: o banco não deixou ler.
     filhasAbertas: c.filhasAbertas ?? 1,
     incidenteGrave: c.incidenteGrave ?? false,
+    semAnaliseDeCausa: c.semAnaliseDeCausa ?? false,
     temProblemaVinculado: c.temProblemaVinculado ?? false,
     terminoEm: c.terminoEm,
     diasUteisDesdeTermino: c.diasUteisDesdeTermino,

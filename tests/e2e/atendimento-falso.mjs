@@ -148,7 +148,7 @@ function linhaDaFila(e, sub, r) {
     ...FORMATOS.fila.linhas[0],
     id: r.id, numero: r.numero, tipo: r.tipo, titulo: r.titulo, estado: r.estado, prioridade: r.prioridade, pode_ler_interno: podeAtender(sub, r),
     grupo_id: r.grupo_id, grupo_nome: nomeDoGrupo(r.grupo_id), responsavel_id: r.responsavel_id, responsavel_nome: NOMES[r.responsavel_id] ?? null,
-    incidente_grave: false, filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length,
+    incidente_grave: r.incidente_grave ?? false, filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length,
     criado_em: r.criado_em, atualizado_em: r.atualizado_em, relogio: relogioDaFila(e, r),
   };
 }
@@ -217,12 +217,12 @@ export function registroCompleto(e, sub, r) {
     ...FORMATOS.registro_completo,
     pode_ler_interno: true, id: r.id, numero: r.numero, tipo: r.tipo, titulo: r.titulo, descricao: r.descricao, estado: r.estado,
     motivo_espera: r.motivo_espera, versao: r.versao, terminal: terminal(r), impacto: r.impacto, urgencia: r.urgencia, prioridade: r.prioridade,
-    prioridade_ajustada: false, motivo_ajuste_prioridade: null, solicitante_id: r.solicitante_id, solicitante_nome: NOMES[r.solicitante_id] ?? null,
+    prioridade_ajustada: r.prioridade_ajustada ?? false, motivo_ajuste_prioridade: r.motivo_ajuste ?? null, solicitante_id: r.solicitante_id, solicitante_nome: NOMES[r.solicitante_id] ?? null,
     aberto_por_nome: null, grupo_id: r.grupo_id, grupo_nome: nomeDoGrupo(r.grupo_id), responsavel_id: r.responsavel_id,
     responsavel_nome: NOMES[r.responsavel_id] ?? null, categoria_id: r.categoria_id, categoria_nome: CATEGORIAS.find((c) => c.id === r.categoria_id)?.nome ?? null,
     servico_id: r.servico_id, servico_nome: SERVICOS.find((s) => s.id === r.servico_id)?.nome ?? null, sistemas_afetados: r.sistemas_afetados,
     canal_abertura: r.canal_abertura, pai_numero: e.registros.find((p) => p.id === r.pai_id)?.numero ?? null,
-    criado_em: r.criado_em, atualizado_em: r.atualizado_em, resolvido_em: r.resolvido_em, fechado_em: null, incidente_grave: false,
+    criado_em: r.criado_em, atualizado_em: r.atualizado_em, resolvido_em: r.resolvido_em, fechado_em: null, incidente_grave: r.incidente_grave ?? false,
     codigo_resolucao: r.codigo_resolucao, eh_solicitante: r.solicitante_id === sub, pode_atender: true,
     pode_assumir: !terminal(r) && r.grupo_id !== null && membro(sub, r.grupo_id) && r.responsavel_id !== sub,
     em_copia: r.em_copia.map((id) => ({ id, nome: NOMES[id] })),
@@ -311,6 +311,15 @@ export function rpcsDoAtendimento(doEstado) {
   const notaNova = (r, sub, corpo, privada) => {
     const e = doEstado();
     r.notas.push({ id: e.proximaNota++, tipo: privada ? 'nota_privada' : 'nota_publica', criado_em: new Date().toISOString(), ator_id: sub, corpo, editada_em: null, excluida_em: null, oculta_em: null });
+  };
+
+  /** O incidente aberto da B2, com a coordenação conferida quando a ação pede. */
+  const daB2 = (m, sub, deCoordenador) => {
+    const r = doRegistro(m.p_tarefa_id, sub);
+    if (!podeAtender(sub, r) || (deCoordenador && sub !== JOANA)) throw ERRO(403, '42501', 'coordenação');
+    if (!['novo', 'em_atendimento', 'em_espera'].includes(r.estado)) throw ERRO(400, '23514', 'estado');
+    conferirVersao(r, m.p_versao);
+    return r;
   };
 
   const daNota = ({ p_nota_id, p_privada }, sub) => {
@@ -435,7 +444,7 @@ export function rpcsDoAtendimento(doEstado) {
         termino_em: null, dias_uteis_desde_termino: null, eh_solicitante: r.solicitante_id === sub, eh_beneficiario: false,
         pode_atender: atende, coordena: sub === JOANA && atende, gestor_de_mudancas: false, eh_responsavel: r.responsavel_id === sub,
         pode_ler_interno: atende, pode_escrever_interno: atende, grupo_atribuido_id: r.grupo_id, responsavel_id: r.responsavel_id,
-        filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length, incidente_grave: false,
+        filhas_abertas: e.registros.filter((f) => f.pai_id === r.id && !terminal(f)).length, incidente_grave: r.incidente_grave ?? false,
         tem_problema_vinculado: false, vinculo_pai_id: null, tem_filhos_por_vinculo: false,
         duplicado_de_id: (r.vinculos ?? []).find((v) => v.tipo === 'duplicado_de' && v.sentido === 'saida')?.outro ?? null,
       };
@@ -481,6 +490,8 @@ export function rpcsDoAtendimento(doEstado) {
       const r = doRegistro(m.p_tarefa_id, sub);
       conferirVersao(r, m.p_versao);
       if (r.categoria_id === null) throw ERRO(400, '23514', 'categoria');
+      // Spec 0024, B2: o grave resolve com problema ou com a justificativa.
+      if (r.incidente_grave && !r.sem_analise_de_causa) throw ERRO(400, '23514', 'incidente grave sem problema');
       r.estado = 'resolvido';
       r.codigo_resolucao = m.p_codigo;
       r.resolvido_em = new Date().toISOString();
@@ -675,6 +686,103 @@ export function rpcsDoAtendimento(doEstado) {
       leitura('minhas_aprovacoes');
       return [];
     },
+    // Spec 0024, entrega B2: as regras do banco que a tela precisa ver recusar.
+    ajustar_prioridade: (m, sub) => {
+      falhaSeMarcada('ajustar_prioridade');
+      const r = daB2(m, sub, true);
+      const calculada = matriz(r);
+      if (m.p_prioridade === calculada) throw ERRO(400, '22023', 'igual à calculada');
+      r.prioridade_calculada = calculada;
+      Object.assign(r, { prioridade: m.p_prioridade, prioridade_ajustada: true, motivo_ajuste: m.p_motivo, ajustada_por: sub });
+      tocar(r, sub, 'prioridade_alterada', `Prioridade ajustada para ${m.p_prioridade}`);
+      return { id: r.id, versao: r.versao, prioridade: r.prioridade, calculada };
+    },
+    voltar_prioridade_calculada: (m, sub) => {
+      falhaSeMarcada('voltar_prioridade_calculada');
+      const r = daB2(m, sub, true);
+      if (!r.prioridade_ajustada) throw ERRO(400, '22023', 'não ajustada');
+      Object.assign(r, { prioridade: matriz(r), prioridade_ajustada: false, motivo_ajuste: null, ajustada_por: null });
+      tocar(r, sub, 'prioridade_alterada', `Prioridade de volta a ${r.prioridade}`);
+      return { id: r.id, versao: r.versao, prioridade: r.prioridade, calculada: r.prioridade };
+    },
+    alterar_impacto_e_urgencia: (m, sub) => {
+      falhaSeMarcada('alterar_impacto_e_urgencia');
+      const r = daB2(m, sub, false);
+      if (r.impacto === m.p_impacto && r.urgencia === m.p_urgencia) throw ERRO(400, '22023', 'nada mudou');
+      Object.assign(r, { impacto: m.p_impacto, urgencia: m.p_urgencia });
+      if (!r.prioridade_ajustada) r.prioridade = matriz(r);
+      tocar(r, sub, 'campo', 'Impacto e urgência alterados');
+      return { id: r.id, versao: r.versao, prioridade: r.prioridade, calculada: matriz(r) };
+    },
+    escalar_registro: (m, sub) => {
+      falhaSeMarcada('escalar_registro');
+      const e = doEstado();
+      const r = daB2(m, sub, false);
+      let avisados = 0;
+      if (m.p_tipo === 'funcional') {
+        const destino = GRUPOS.find((g) => g.id === m.p_grupo_destino_id && g.ativo);
+        if (!destino || destino.id === r.grupo_id) throw ERRO(400, '22023', 'destino');
+        r.grupo_id = destino.id;
+        r.responsavel_id = null;
+      } else {
+        avisados = (MEMBROS[r.grupo_id] ?? []).filter((p) => p === JOANA && p !== sub).length;
+      }
+      r.escalonamentos = [...(r.escalonamentos ?? []), { tipo: m.p_tipo, nivel: m.p_nivel }];
+      tocar(r, sub, 'escalado', m.p_tipo === 'funcional' ? `Escalado para ${nomeDoGrupo(r.grupo_id)}` : 'Escalado para a coordenação');
+      return { id: r.id, versao: r.versao, escalonamento_id: e.proximaNota++, avisados, visivel: visivel(sub, r) };
+    },
+    definir_incidente_grave: (m, sub) => {
+      falhaSeMarcada('definir_incidente_grave');
+      const r = daB2(m, sub, true);
+      if (Boolean(r.incidente_grave) === m.p_grave) throw ERRO(400, '22023', 'mesmo valor');
+      if (m.p_grave && !['P1', 'P2'].includes(r.prioridade)) throw ERRO(400, '23514', 'faixa');
+      if (!m.p_grave && r.prioridade === 'P1') throw ERRO(400, '23514', 'faixa');
+      r.incidente_grave = m.p_grave;
+      notaNova(r, sub, `${m.p_grave ? 'Incidente grave declarado' : 'Incidente grave retirado'}: ${m.p_motivo}`, true);
+      tocar(r, sub, 'campo', m.p_grave ? 'Declarado incidente grave' : 'Incidente grave retirado');
+      return { id: r.id, versao: r.versao, incidente_grave: r.incidente_grave };
+    },
+    justificar_sem_analise_de_causa: (m, sub) => {
+      falhaSeMarcada('justificar_sem_analise_de_causa');
+      const r = daB2(m, sub, true);
+      if (!r.incidente_grave) throw ERRO(400, '23514', 'não é grave');
+      if (r.sem_analise_de_causa) throw ERRO(400, '22023', 'já justificado');
+      r.sem_analise_de_causa = true;
+      notaNova(r, sub, `Sem análise de causa: ${m.p_justificativa}`, true);
+      tocar(r, sub, 'campo', 'Justificado sem análise de causa');
+      return { id: r.id, versao: r.versao };
+    },
+  };
+}
+
+/** A prioridade da matriz do falso (impacto e urgência), sem o piso do banco. */
+const MATRIZ = { alto: { alta: 'P1', media: 'P2', baixa: 'P3' }, medio: { alta: 'P2', media: 'P3', baixa: 'P4' }, baixo: { alta: 'P3', media: 'P4', baixa: 'P4' } };
+const matriz = (r) => MATRIZ[r.impacto]?.[r.urgencia] ?? r.prioridade;
+
+/**
+ * As leituras da B2 pela Data API (`lerEstadoDaB2`): o falso guarda o ajuste,
+ * a justificativa e os escalonamentos no próprio registro.
+ *
+ * @param {() => any} doEstado
+ */
+export function tabelasDaB2(doEstado) {
+  const doId = (f, chave) => doEstado().registros.find((r) => String(r.id) === f.eq[chave]);
+  return {
+    incidentes: (f) => {
+      const r = doId(f, 'id');
+      return r ? [{ sem_analise_de_causa: r.sem_analise_de_causa ?? false }] : [];
+    },
+    eventos_atividade: (f) => {
+      const r = doId(f, 'tarefa_id');
+      return r?.prioridade_ajustada ? [{ ator_id: r.ajustada_por, dados: { ajuste: true } }] : [];
+    },
+    escalonamentos: (f) => {
+      const r = doId(f, 'tarefa_id');
+      const ultimo = r?.escalonamentos?.at(-1);
+      return ultimo ? [{ tipo: ultimo.tipo, nivel: ultimo.nivel ?? null }] : [];
+    },
+    sensivel: (f) => (doId(f, 'id') ? [{ sensivel: false }] : null),
+    nome: (id) => (NOMES[id] ? [{ nome: NOMES[id] }] : null),
   };
 }
 

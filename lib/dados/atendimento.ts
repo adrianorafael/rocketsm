@@ -48,7 +48,8 @@ export type ClienteAtendimento = {
 };
 
 type Tabela = 'tarefas' | 'calendarios' | 'horarios_expediente' | 'feriados' | 'motivos_espera' | 'codigos_resolucao'
-  | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis' | 'acessos_grupo_tipo' | 'matriz_prioridade' | 'definicoes_sla';
+  | 'motivos_cancelamento' | 'categorias_registro' | 'servicos' | 'grupos' | 'membros_grupo' | 'perfis' | 'acessos_grupo_tipo' | 'matriz_prioridade' | 'definicoes_sla'
+  | 'incidentes' | 'eventos_atividade' | 'escalonamentos';
 
 function consulta(cliente: ClienteAtendimento, nome: Tabela, colunas: string): Consulta {
   return (cliente.from(nome) as { select(c: string): Consulta }).select(colunas);
@@ -431,6 +432,163 @@ const Reaberturas = z.array(z.object({ reaberturas: z.number().int().nonnegative
 export async function lerReaberturas(cliente: ClienteAtendimento, tarefaId: number): Promise<number> {
   const linhas = await ler(Reaberturas, () => consulta(cliente, 'tarefas', 'reaberturas').eq('id', tarefaId));
   return linhas[0]?.reaberturas ?? 0;
+}
+
+// ---------------------------------------------------------------------
+// Spec 0024, entrega B2: prioridade, impacto e urgência, escalonamento e
+// incidente grave. As respostas são de forma fixa (esquema estrito).
+// ---------------------------------------------------------------------
+
+const RespostaDaPrioridade = z.strictObject({
+  id: z.number().int().positive(), versao: z.number().int().positive(), prioridade: Prioridade, calculada: Prioridade,
+});
+export type RespostaDaPrioridade = z.infer<typeof RespostaDaPrioridade>;
+const ESPERA: Partial<Record<string, Traducao>> = { '40P01': CONCORRENCIA, '55P03': CONCORRENCIA, '25000': CONCORRENCIA };
+
+/** Ajuste do coordenador fora da matriz (`public.ajustar_prioridade`, TELA-119). */
+export function ajustarPrioridade(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, prioridade: string, motivo: string, idCorrelacao: string,
+): Promise<Resultado<RespostaDaPrioridade>> {
+  return chamar(cliente, 'ajustar_prioridade', {
+    p_tarefa_id: tarefaId, p_versao: versao, p_prioridade: prioridade, p_motivo: motivo, p_id_correlacao: idCorrelacao,
+  }, RespostaDaPrioridade, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.ajusteSemPermissao },
+    '22023': { codigo: 'entrada_invalida', mensagem: A.ajusteIgualACalculada },
+    '23514': { codigo: 'regra_violada', mensagem: A.acaoEmEncerrado },
+    ...ESPERA,
+  });
+}
+
+/** Volta à prioridade da matriz (`public.voltar_prioridade_calculada`). */
+export function voltarPrioridadeCalculada(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, idCorrelacao: string,
+): Promise<Resultado<RespostaDaPrioridade>> {
+  return chamar(cliente, 'voltar_prioridade_calculada', { p_tarefa_id: tarefaId, p_versao: versao, p_id_correlacao: idCorrelacao }, RespostaDaPrioridade, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.ajusteSemPermissao },
+    '22023': { codigo: 'entrada_invalida', mensagem: A.nadaMudou },
+    '23514': { codigo: 'regra_violada', mensagem: A.acaoEmEncerrado },
+    ...ESPERA,
+  });
+}
+
+/** Impacto e urgência pela matriz, sem descer do piso (`public.alterar_impacto_e_urgencia`). */
+export function alterarImpactoEUrgencia(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, impacto: string, urgencia: string, idCorrelacao: string,
+): Promise<Resultado<RespostaDaPrioridade>> {
+  return chamar(cliente, 'alterar_impacto_e_urgencia', {
+    p_tarefa_id: tarefaId, p_versao: versao, p_impacto: impacto, p_urgencia: urgencia, p_id_correlacao: idCorrelacao,
+  }, RespostaDaPrioridade, {
+    '22023': { codigo: 'entrada_invalida', mensagem: A.nadaMudou },
+    '23514': { codigo: 'regra_violada', mensagem: A.acaoEmEncerrado },
+    ...ESPERA,
+  });
+}
+
+const Escalado = z.strictObject({
+  id: z.number().int().positive(), versao: z.number().int().positive(), escalonamento_id: z.number().int().positive(),
+  avisados: z.number().int().nonnegative(), visivel: z.boolean(),
+});
+export type Escalado = z.infer<typeof Escalado>;
+export type Escalonamento =
+  | { tipo: 'funcional'; tarefaId: number; versao: number; grupoId: number; nivel: 'N2' | 'N3'; motivo: string }
+  | { tipo: 'hierarquico'; tarefaId: number; versao: number; motivo: string };
+
+/** Escalonamento funcional ou hierárquico (`public.escalar_registro`, TELA-120). */
+export function escalarRegistro(cliente: ClienteAtendimento, e: Escalonamento, idCorrelacao: string): Promise<Resultado<Escalado>> {
+  return chamar(cliente, 'escalar_registro', {
+    p_tarefa_id: e.tarefaId, p_versao: e.versao, p_tipo: e.tipo, p_motivo: e.motivo,
+    p_grupo_destino_id: e.tipo === 'funcional' ? e.grupoId : null, p_nivel: e.tipo === 'funcional' ? e.nivel : null,
+    p_id_correlacao: idCorrelacao,
+  }, Escalado, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.escalarSemPermissao },
+    '22023': { codigo: 'entrada_invalida', mensagem: A.destinoInvalido },
+    '23514': { codigo: 'regra_violada', mensagem: A.escalarRecusado },
+    '54000': { codigo: 'limite_de_taxa', mensagem: A.muitosEscalonamentos },
+    ...ESPERA,
+  });
+}
+
+const Grave = z.strictObject({ id: z.number().int().positive(), versao: z.number().int().positive(), incidente_grave: z.boolean() });
+
+/** Declara ou retira o incidente grave (`public.definir_incidente_grave`, TELA-122). */
+export function definirIncidenteGrave(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, grave: boolean, motivo: string, idCorrelacao: string,
+): Promise<Resultado<z.infer<typeof Grave>>> {
+  return chamar(cliente, 'definir_incidente_grave', {
+    p_tarefa_id: tarefaId, p_versao: versao, p_grave: grave, p_motivo: motivo, p_id_correlacao: idCorrelacao,
+  }, Grave, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.graveSemPermissao },
+    '22023': { codigo: 'entrada_invalida', mensagem: A.nadaMudou },
+    '23514': { codigo: 'regra_violada', mensagem: A.graveForaDaFaixa },
+    ...ESPERA,
+  });
+}
+
+const Justificado = z.strictObject({ id: z.number().int().positive(), versao: z.number().int().positive() });
+
+/** Encerramento do grave sem análise de causa (`public.justificar_sem_analise_de_causa`). */
+export function justificarSemAnaliseDeCausa(
+  cliente: ClienteAtendimento, tarefaId: number, versao: number, justificativa: string, idCorrelacao: string,
+): Promise<Resultado<z.infer<typeof Justificado>>> {
+  return chamar(cliente, 'justificar_sem_analise_de_causa', {
+    p_tarefa_id: tarefaId, p_versao: versao, p_justificativa: justificativa, p_id_correlacao: idCorrelacao,
+  }, Justificado, {
+    '42501': { codigo: 'sem_permissao', mensagem: A.graveSemPermissao },
+    '22023': { codigo: 'entrada_invalida', mensagem: A.nadaMudou },
+    '23514': { codigo: 'regra_violada', mensagem: A.acaoEmEncerrado },
+    ...ESPERA,
+  });
+}
+
+/** O que a B2 acrescenta à tela do incidente, lido pela Data API (sem chave nova nos esquemas estritos). */
+export type EstadoDaB2 = {
+  semAnaliseDeCausa: boolean;
+  /** Registro sensível: o escalonamento funcional não vale (segue pela reatribuição). */
+  sensivel: boolean;
+  /** Nome de quem fez o último ajuste, quando a prioridade está ajustada e o evento é legível. */
+  ajustadaPor: string | null;
+  /** O último escalonamento legível. */
+  escalonamento: { tipo: 'funcional' | 'hierarquico'; nivel: 'N2' | 'N3' | null } | null;
+};
+
+const SemAnalise = z.array(z.object({ sem_analise_de_causa: z.boolean() }));
+const Sensivel = z.array(z.object({ sensivel: z.boolean() }));
+const UltimoAjuste = z.array(z.object({ ator_id: z.string().nullable(), dados: z.unknown() }));
+const UltimoEscalonamento = z.array(z.object({ tipo: z.enum(['funcional', 'hierarquico']), nivel: z.enum(['N2', 'N3']).nullable() }));
+const NomeDaPessoa = z.array(z.object({ nome: z.string() }));
+
+/** Leituras da B2 para a TELA-106; o que a pessoa não lê volta vazio. */
+/**
+ * A justificativa do grave sem problema (RF-IN25), pela Data API e sob a RLS
+ * da pessoa: completa o contexto da resolução, que `contexto_de_acao` não traz.
+ * Sem linha, `false` (a porta TypeScript continua pedindo o problema).
+ *
+ * @throws FalhaDeDependencia quando o banco falha ou o formato não confere.
+ */
+export async function lerSemAnaliseDeCausa(cliente: ClienteAtendimento, tarefaId: number): Promise<boolean> {
+  const linhas = await ler(SemAnalise, () => consulta(cliente, 'incidentes', 'sem_analise_de_causa').eq('id', tarefaId));
+  return linhas[0]?.sem_analise_de_causa ?? false;
+}
+
+export async function lerEstadoDaB2(cliente: ClienteAtendimento, tarefaId: number, ajustada: boolean): Promise<EstadoDaB2> {
+  const [sem, sensivel, ajustes, escalonamentos] = await Promise.all([
+    ler(SemAnalise, () => consulta(cliente, 'incidentes', 'sem_analise_de_causa').eq('id', tarefaId)),
+    ler(Sensivel, () => consulta(cliente, 'tarefas', 'sensivel').eq('id', tarefaId)),
+    ajustada
+      ? ler(UltimoAjuste, () => consulta(cliente, 'eventos_atividade', 'ator_id, dados').eq('tarefa_id', tarefaId)
+        .eq('tipo_evento', 'prioridade_alterada').order('criado_em', { ascending: false }).limit(1))
+      : Promise.resolve([]),
+    ler(UltimoEscalonamento, () => consulta(cliente, 'escalonamentos', 'tipo, nivel').eq('tarefa_id', tarefaId)
+      .order('criado_em', { ascending: false }).limit(1)),
+  ]);
+  const ajuste = ajustes[0];
+  const fezAjuste = ajuste && typeof ajuste.dados === 'object' && ajuste.dados !== null && (ajuste.dados as { ajuste?: unknown }).ajuste === true;
+  let ajustadaPor: string | null = null;
+  if (fezAjuste && ajuste.ator_id) {
+    const nomes = await ler(NomeDaPessoa, () => consulta(cliente, 'perfis', 'nome').eq('id', ajuste.ator_id as string));
+    ajustadaPor = nomes[0]?.nome ?? null;
+  }
+  return { semAnaliseDeCausa: sem[0]?.sem_analise_de_causa ?? false, sensivel: sensivel[0]?.sensivel ?? false, ajustadaPor, escalonamento: escalonamentos[0] ?? null };
 }
 
 // ---------------------------------------------------------------------

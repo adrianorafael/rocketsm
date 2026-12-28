@@ -29,6 +29,15 @@ import {
   editarNota as casoEditarNota,
   excluirNota as casoExcluirNota,
 } from '@/lib/casos-de-uso/atendimento/notas';
+import {
+  ajustarPrioridade as casoAjustar,
+  alterarImpactoEUrgencia as casoImpacto,
+  definirIncidenteGrave as casoGrave,
+  escalar as casoEscalar,
+  justificarSemAnaliseDeCausa as casoJustificar,
+  voltarPrioridadeCalculada as casoVoltar,
+  type Gravado,
+} from '@/lib/casos-de-uso/atendimento/prioridade-e-grave';
 import { lerLinhaDoTempo, type PaginaDaLinhaDoTempo } from '@/lib/casos-de-uso/atendimento/registro';
 import {
   cancelarPedido as casoCancelarPedido,
@@ -53,8 +62,14 @@ import { atribuir as casoAtribuir } from '@/lib/casos-de-uso/registros/atribuica
 import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/casos-de-uso/registros/estado';
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
+  EsquemaAjustarPrioridade,
   EsquemaAssumir,
   EsquemaAssumirNaTela,
+  EsquemaEscalar,
+  EsquemaImpactoEUrgencia,
+  EsquemaIncidenteGrave,
+  EsquemaJustificativa,
+  EsquemaVoltarPrioridade,
   EsquemaCancelarPedido,
   EsquemaClassificar,
   EsquemaDesfazerVinculo,
@@ -534,4 +549,54 @@ export async function lerMembrosDoGrupo(grupoId: number): Promise<{ id: string; 
     log.erro('atendimento.membros_falhou', { id_correlacao: sessao.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
     return [];
   }
+}
+
+// ---------------------------------------------------------------------
+// Spec 0024, entrega B2 (TELA-119, 120 e 122). Toda escrita gasta a vaga
+// do console (falha fechada) e relê o registro.
+// ---------------------------------------------------------------------
+
+async function daB2<S extends z.ZodType<{ tarefaId: number }>>(
+  formulario: FormData, esquema: S, evento: string, caso: (contexto: ReturnType<typeof contextoDe>, e: z.infer<S>) => Promise<Resultado<Gravado>>,
+): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = esquema.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, evento, async () => {
+    const r = await caso(contextoDe(sessao), e.data);
+    if (r.ok) despacharDepois(e.data.tarefaId, sessao.idCorrelacao);
+    return deResultado(r.ok ? { ok: true as const, valor: { versao: r.valor.versao, visivel: !r.valor.saiuDoAlcance } } : r, r.ok ? r.valor.mensagem : '');
+  });
+}
+
+/** Ajustar a prioridade fora da matriz (TELA-119, só coordenador). */
+export async function ajustarPrioridadeNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaAjustarPrioridade, 'atendimento.ajuste_falhou', casoAjustar);
+}
+
+/** Voltar à prioridade calculada (TELA-119). */
+export async function voltarPrioridadeNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaVoltarPrioridade, 'atendimento.ajuste_falhou', casoVoltar);
+}
+
+/** Impacto e urgência da aba Detalhes. */
+export async function alterarImpactoNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaImpactoEUrgencia, 'atendimento.impacto_falhou', casoImpacto);
+}
+
+/** Escalar (TELA-120). */
+export async function escalarNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaEscalar, 'atendimento.escalonamento_falhou', casoEscalar);
+}
+
+/** Declarar ou retirar o incidente grave (TELA-122). */
+export async function incidenteGraveNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaIncidenteGrave, 'atendimento.grave_falhou', casoGrave);
+}
+
+/** Justificar o encerramento do grave sem análise de causa (TELA-122). */
+export async function justificarNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  return daB2(formulario, EsquemaJustificativa, 'atendimento.justificativa_falhou', casoJustificar);
 }

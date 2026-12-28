@@ -79,4 +79,27 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   respostaEmEncerrado: 'O incidente está encerrado: a resposta ao solicitante não está disponível.',
   falhaDaLeitura: 'Não foi possível carregar agora. Tente de novo em instantes.',
   falhaDaFila: 'Não foi possível carregar a fila. Os filtros foram mantidos.',
+  /** Spec 0024, B2 (TELA-119): o ajuste fora da matriz é do coordenador. */
+  ajusteSemPermissao: 'Só o coordenador do grupo pode ajustar a prioridade fora da matriz. Altere o impacto ou a urgência, ou peça ao coordenador.',
+  ajusteIgualACalculada: 'A prioridade escolhida é a calculada. Escolha outra ou feche o diálogo.',
+  prioridadeAjustada: (p: string) => `Prioridade ajustada para ${p}.`,
+  prioridadeDeVolta: (p: string) => `A prioridade voltou à calculada: ${p}.`,
+  impactoEUrgenciaSalvos: (p: string) => `Impacto e urgência salvos. Prioridade ${p}.`,
+  acaoEmEncerrado: 'O incidente não está aberto. Nada mudou.',
+  /** TELA-120. */
+  escaladoFuncional: (nivel: string) => `Escalado para ${nivel}.`,
+  escaladoHierarquico: (avisados: number) =>
+    avisados === 0 ? 'Escalado para a coordenação. Ninguém além de você coordena o grupo.' : `Escalado para a coordenação. ${avisados === 1 ? '1 pessoa foi avisada' : `${avisados} pessoas foram avisadas`}.`,
+  escaladoSaiuDoAlcance: 'Escalado. O incidente foi para outro grupo e saiu da sua fila.',
+  escalarSemPermissao: 'Só quem é do grupo do incidente pode escalar. Nada mudou.',
+  escalarRecusado: 'O escalonamento não foi aceito: registro sensível segue pela reatribuição, e o grupo do hierárquico precisa de coordenador.',
+  destinoInvalido: 'Este grupo não atende incidentes. Escolha outro.',
+  muitosEscalonamentos: 'Muitos escalonamentos. Tente daqui a pouco.',
+  /** TELA-122. */
+  graveDeclarado: 'Incidente grave declarado. A coordenação e a administração foram avisadas.',
+  graveRetirado: 'A marca de incidente grave foi retirada.',
+  graveSemPermissao: 'Só o coordenador do grupo pode declarar ou retirar o incidente grave.',
+  graveForaDaFaixa: 'Só P1 e P2 podem ser incidente grave, e um P1 não deixa de ser grave.',
+  graveSemProblemaAoResolver: 'Vincule um problema ou peça ao coordenador para justificar o encerramento sem análise de causa.',
+  justificado: 'Justificativa salva. O incidente pode ser resolvido sem problema vinculado.',
 } as const;

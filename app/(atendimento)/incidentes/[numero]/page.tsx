@@ -131,11 +131,17 @@ export default async function Incidente({ params, searchParams }: Props) {
   const agora = contexto.agora();
   const notasDasTarefas = parametros.tarefas === '1';
 
-  const [acao, referencias, reaberturas] = await Promise.all([
+  const [acao, referencias, reaberturas, b2] = await Promise.all([
     sessao.dados.registros.lerContexto(t.id),
     sessao.dados.atendimento.lerReferenciasDoIncidente(),
     sessao.dados.atendimento.lerReaberturas(t.id),
+    // Spec 0024, B2: a falha desta leitura só esconde as ações novas.
+    sessao.dados.atendimento.lerEstadoDaB2(t.id, t.prioridade_ajustada).catch((erro: unknown) => {
+      log.erro('atendimento.estado_b2_falhou', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia', pilha: pilhaSemMensagem(erro) });
+      return null;
+    }),
   ]);
+  const temProblema = t.vinculos.some((v) => v.tipo === 'causado_por' && v.sentido === 'saida' && v.numero.startsWith('PRB'));
   const destinos = acao ? destinosDoMover(acao, agora) : [];
   const h = hrefsDosTipos();
   const filhasAbertas = t.filhas.filter((f) => !f.terminal).map((f) => ({ numero: f.numero, href: `${h[f.tipo] ?? h.registro}/${f.numero}` }));
@@ -150,11 +156,16 @@ export default async function Incidente({ params, searchParams }: Props) {
     podeCancelar: destinos.some((d) => d.para === 'cancelado' && d.habilitado),
     aceitaTarefa: t.pode_atender && aceitaTarefaFilha('incidente', t.estado),
     // RF-PB09: aberto ou resolvido, atendido e sem problema ligado.
-    podeCriarProblema: t.pode_atender && !['fechado', 'cancelado'].includes(t.estado)
-      && !t.vinculos.some((v) => v.tipo === 'causado_por' && v.sentido === 'saida' && v.numero.startsWith('PRB')),
+    podeCriarProblema: t.pode_atender && !['fechado', 'cancelado'].includes(t.estado) && !temProblema,
     referencias: referencias satisfies ReferenciasDoIncidente,
     fila: rota('filas.do-meu-grupo'),
     aqui: base,
+    ...(b2 && t.pode_atender && {
+      b2: {
+        coordena: acao?.coordena ?? false, grupoNome: t.grupo_nome, prioridade: t.prioridade, ajustada: t.prioridade_ajustada,
+        ajustadaPor: b2.ajustadaPor, grave: t.incidente_grave, semAnaliseDeCausa: b2.semAnaliseDeCausa, temProblema, sensivel: b2.sensivel,
+      },
+    }),
   };
   const relogio = relogioPrincipal(lido, agora, t.motivo_espera ? (referencias.motivosDeEspera.find((m) => m.codigo === t.motivo_espera)?.rotulo ?? null) : null);
   const contagens: Partial<Record<Aba, number>> = { tarefas: t.filhas.length, vinculos: t.vinculos.length, sla: t.relogios.length };
@@ -168,8 +179,15 @@ export default async function Incidente({ params, searchParams }: Props) {
           <h1 className="t-titulo-2" tabIndex={-1}>{t.titulo}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <EtiquetaEstado codigo={t.estado} />
-            {t.prioridade ? <Selo tom="neutro" icone="circle-dot">{t.prioridade_ajustada ? `${t.prioridade} (ajustada)` : t.prioridade}</Selo> : null}
+            {t.prioridade ? (
+              <Selo tom="neutro" icone="circle-dot">
+                {t.prioridade_ajustada ? (b2?.ajustadaPor ? `${t.prioridade}, ajustada por ${b2.ajustadaPor}` : `${t.prioridade} (ajustada)`) : t.prioridade}
+              </Selo>
+            ) : null}
             {t.incidente_grave ? <Selo tom="critico" icone="triangle-alert">Incidente grave</Selo> : null}
+            {b2?.escalonamento ? (
+              <Selo tom="alerta" icone="triangle-alert">{b2.escalonamento.tipo === 'funcional' ? `Escalado (${b2.escalonamento.nivel ?? 'N2'})` : 'Escalado para coordenação'}</Selo>
+            ) : null}
             {reaberturas >= 2 ? <Selo tom="alerta" icone="triangle-alert">Reincidente</Selo> : null}
             <span className={`etiqueta tom-${relogio.tom}`}><Icone nome={relogio.icone} tamanho={16} />{relogio.texto}</span>
           </div>

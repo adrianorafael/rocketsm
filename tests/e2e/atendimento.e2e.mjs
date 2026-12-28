@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { JOANA, OTAVIO, RAFAELA } from './atendimento-falso.mjs';
 import { USUARIO } from './supabase-falso.mjs';
 import { percorrerRegistro } from './incidente-registro.e2e.mjs';
+import { percorrerB2 } from './incidente-b2.e2e.mjs';
 
 const agoraS = () => Math.floor(Date.now() / 1000);
 
@@ -312,6 +313,8 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
   conferir(erros.length === 0, `${v}: nenhum erro da página (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();
   if (fluxos) await percorrerTarefa(navegador, supabase, variante, a);
+  // Spec 0024, entrega B2: prioridade, escalonamento e incidente grave.
+  await percorrerB2(navegador, supabase, variante, a, fluxos);
 }
 
 async function percorrerFluxos(page, a, atd, v) {

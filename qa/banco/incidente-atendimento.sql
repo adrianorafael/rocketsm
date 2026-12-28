@@ -479,9 +479,9 @@ select teste.ok('AIN07c legítimo: o agente cancela incidente que nunca foi reab
 reset role;
 select pg_temp.ain_como(2);
 set role authenticated;
-select teste.ok('AIN07d legítimo: o coordenador declara grave, fecha o reaberto como duplicado e o cancela',
-  teste.ain(format('update public.incidentes set incidente_grave = true where id = %s', current_setting('ain.gr'))) = 'aceito'
-  and teste.ain(format('perform public.vincular_registros(%s, %s, ''duplicado_de''); perform public.mudar_estado_registro(%s, (select versao from public.tarefas where id = %s), ''fechado'')',
+-- Desde a spec 0024, entrega B2, o grave só se declara por definir_incidente_grave (AIB14 e AIB15).
+select teste.ok('AIN07d legítimo: o coordenador fecha o reaberto como duplicado e o cancela',
+  teste.ain(format('perform public.vincular_registros(%s, %s, ''duplicado_de''); perform public.mudar_estado_registro(%s, (select versao from public.tarefas where id = %s), ''fechado'')',
                        current_setting('ain.rb'), current_setting('ain.rbo'), current_setting('ain.rb'), current_setting('ain.rb'))) = 'aceito'
   and teste.ain(format('update public.tarefas set estado = ''cancelado'' where id = %s', current_setting('ain.rb'))) = 'aceito');
 reset role;

@@ -262,6 +262,11 @@ export type PedidoDeTransicao = {
   categoriaPreenchida?: boolean;
   filhasAbertas?: number;
   incidenteGrave?: boolean;
+  /**
+   * O coordenador justificou resolver o grave sem análise de causa (spec
+   * 0024, B2, RF-IN25): vale como o problema vinculado, só para o grave.
+   */
+  semAnaliseDeCausa?: boolean;
   temProblemaVinculado?: boolean;
   /** Quando o registro chegou ao estado terminal (reabertura do RITM). */
   terminoEm?: Date | null;
@@ -341,7 +346,7 @@ function conferirGuarda(guarda: Guarda, p: PedidoDeTransicao): string | null {
       return p.para === 'resolvido' ? m.filhasAbertasAoResolver : m.filhasAbertasAoConcluir;
     case 'problema_vinculado':
       if (p.temProblemaVinculado) return null;
-      if (p.incidenteGrave) return m.graveSemProblema;
+      if (p.incidenteGrave) return p.semAnaliseDeCausa ? null : m.graveSemProblema;
       return p.codigoResolucao === 'solucao_contorno' ? m.contornoSemProblema : null;
     case 'prazo_reabertura': {
       if (!p.terminoEm) return m.prazoDeReaberturaEsgotado;

@@ -220,6 +220,10 @@ describe('guardas (CT-N03, CT-N05)', () => {
       expect(erroDe(pedido({ ...ok, codigoResolucao: 'solucao_contorno' })).message).toBe(M.contornoSemProblema);
       expect(decidirTransicao(pedido({ ...ok, codigoResolucao: 'solucao_contorno', incidenteGrave: true, temProblemaVinculado: true })).ok).toBe(true);
     });
+    test('grave justificado sem análise de causa resolve; o contorno continua exigindo o PRB (spec 0024, B2)', () => {
+      expect(decidirTransicao(pedido({ ...ok, incidenteGrave: true, semAnaliseDeCausa: true })).ok).toBe(true);
+      expect(erroDe(pedido({ ...ok, semAnaliseDeCausa: true, codigoResolucao: 'solucao_contorno' })).message).toBe(M.contornoSemProblema);
+    });
   });
 
   test('RITM: concluir com tarefa aberta é recusado com a mensagem de conclusão', () => {

@@ -103,7 +103,12 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     // Spec 0004: só RPCs, como a pessoa da sessão (RLS e grants por coluna).
     registros: {
-      lerContexto: (tarefaId: number) => registros.lerContexto(cliente, tarefaId),
+      // Spec 0024, B2: o grave sem problema lê a justificativa à parte (a RPC não a tem).
+      lerContexto: async (tarefaId: number) => {
+        const c = await registros.lerContexto(cliente, tarefaId);
+        if (c?.incidenteGrave && !c.temProblemaVinculado) c.semAnaliseDeCausa = await atendimento.lerSemAnaliseDeCausa(cliente, tarefaId);
+        return c;
+      },
       registrarIncidente: (i: registros.NovoIncidente, idCorrelacao: string) => registros.registrarIncidente(cliente, i, idCorrelacao),
       mudarEstado: (m: registros.MudancaDeEstado, idCorrelacao: string) => registros.mudarEstado(cliente, m, idCorrelacao),
       atribuir: (a: registros.Atribuicao, idCorrelacao: string) => registros.atribuir(cliente, a, idCorrelacao),
@@ -491,6 +496,19 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         atendimento.marcarDuplicado(cliente, tarefaId, versao, originalNumero, idCorrelacao),
       desfazerVinculo: (vinculoId: number, idCorrelacao: string) => atendimento.desfazerVinculo(cliente, vinculoId, idCorrelacao),
       lerReaberturas: (tarefaId: number) => atendimento.lerReaberturas(cliente, tarefaId),
+      // Spec 0024, entrega B2: prioridade, escalonamento e incidente grave.
+      ajustarPrioridade: (tarefaId: number, versao: number, prioridade: string, motivo: string, idCorrelacao: string) =>
+        atendimento.ajustarPrioridade(cliente, tarefaId, versao, prioridade, motivo, idCorrelacao),
+      voltarPrioridadeCalculada: (tarefaId: number, versao: number, idCorrelacao: string) =>
+        atendimento.voltarPrioridadeCalculada(cliente, tarefaId, versao, idCorrelacao),
+      alterarImpactoEUrgencia: (tarefaId: number, versao: number, impacto: string, urgencia: string, idCorrelacao: string) =>
+        atendimento.alterarImpactoEUrgencia(cliente, tarefaId, versao, impacto, urgencia, idCorrelacao),
+      escalar: (e: atendimento.Escalonamento, idCorrelacao: string) => atendimento.escalarRegistro(cliente, e, idCorrelacao),
+      definirIncidenteGrave: (tarefaId: number, versao: number, grave: boolean, motivo: string, idCorrelacao: string) =>
+        atendimento.definirIncidenteGrave(cliente, tarefaId, versao, grave, motivo, idCorrelacao),
+      justificarSemAnaliseDeCausa: (tarefaId: number, versao: number, justificativa: string, idCorrelacao: string) =>
+        atendimento.justificarSemAnaliseDeCausa(cliente, tarefaId, versao, justificativa, idCorrelacao),
+      lerEstadoDaB2: (tarefaId: number, ajustada: boolean) => atendimento.lerEstadoDaB2(cliente, tarefaId, ajustada),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
       lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao' | 'tarefa_incidente') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
       // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.

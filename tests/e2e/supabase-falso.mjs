@@ -24,7 +24,7 @@ import {
   estadoDaAdministracao, gravarDadosPorOutraSessao, mudarPapeisPorOutraSessao, pessoasDaAdministracao, rpcsDaAdministracao,
 } from './administracao-falso.mjs';
 import {
-  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, perfisPorNome, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDoAtendimento,
+  assumirPorOutraSessao, estadoDoAtendimento, mudarItemDoPedido, mudarPorOutraSessao, perfisDoAtendimento, perfisPorNome, pessoasDoAtendimento, registroDoFalso, rpcsDoAtendimento, tabelasDaB2, tabelasDoAtendimento,
 } from './atendimento-falso.mjs';
 import { estadoDaBase, rpcsDaBase } from './conhecimento-falso.mjs';
 import {
@@ -546,8 +546,14 @@ export async function subirSupabaseFalso(porta) {
     referenciasDoConsole[nome] = (f, corpo, sub) => (sub in pessoasDoAtendimento() ? doAtendimento : doPortal)(f, corpo, sub);
   }
   Object.assign(tabelas.GET, referenciasDoConsole);
+  // Spec 0024, entrega B2: o estado do incidente que a página lê pela Data API.
+  const daB2 = tabelasDaB2(() => estado.atd);
+  Object.assign(tabelas.GET, { incidentes: daB2.incidentes, eventos_atividade: daB2.eventos_atividade, escalonamentos: daB2.escalonamentos });
+  const perfisDosOutros = tabelas.GET.perfis;
+  tabelas.GET.perfis = (f, corpo, sub) => (f.eq.id && f.select === 'nome' ? (daB2.nome(f.eq.id) ?? perfisDosOutros(f, corpo, sub)) : perfisDosOutros(f, corpo, sub));
   // Spec 0029: o registro pelo número (problema do erro conhecido e vínculo).
-  const tarefasDosOutros = tabelas.GET.tarefas ?? doPortalEmTarefas;
+  const tarefasDoPortal = tabelas.GET.tarefas ?? doPortalEmTarefas;
+  const tarefasDosOutros = (f, corpo, sub) => (f.select === 'sensivel' ? (daB2.sensivel(f) ?? tarefasDoPortal(f, corpo, sub)) : tarefasDoPortal(f, corpo, sub));
   tabelas.GET.tarefas = (f, corpo, sub) => (f.select.replaceAll(' ', '') === 'id,numero,titulo,tipo'
     ? ({ PRB0000041: [{ id: 2041, numero: 'PRB0000041', titulo: 'Login falha após a atualização', tipo: 'problema' }], INC0004514: [{ id: 4514, numero: 'INC0004514', titulo: 'Sem acesso à VPN', tipo: 'incidente' }] }[f.eq.numero] ?? [])
     : tarefasDosOutros(f, corpo, sub));

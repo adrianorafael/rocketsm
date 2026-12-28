@@ -12,6 +12,31 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.0] - 2026-12-28
+
+### Adicionado
+
+- Console do incidente (spec 0024, entrega B2):
+  - O coordenador do grupo ajusta a prioridade com motivo e pode voltar à prioridade calculada. O cabeçalho mostra quem ajustou.
+  - Quem atende muda impacto e urgência pela aba Detalhes. A prioridade sai da matriz, não desce do piso e não desfaz o ajuste do coordenador.
+  - Quem atende escala o incidente:
+    - funcional: vai a outro grupo que atende incidentes, no nível N2 ou N3;
+    - hierárquico: avisa no app a coordenação do grupo.
+
+    São até 10 escalonamentos por hora por pessoa. O cabeçalho mostra o selo "Escalado".
+  - Só o coordenador declara incidente grave, e só em P1 ou P2. Ao declarar:
+    - quem declarou fica como responsável, se o incidente não tinha nenhum;
+    - a coordenação do grupo e do suporte do serviço e os administradores são avisados.
+
+    O coordenador também retira a marca, fora de P1.
+  - Incidente grave só resolve com problema vinculado ou com a justificativa "sem análise de causa" do coordenador. A reabertura apaga a justificativa.
+  - Migrações `20270114100200`, `20270114100300` e `20270114100400`, aditivas (R10).
+
+### Alterado
+
+- Pela Data API, a sessão não grava mais `incidentes.incidente_grave` nem a coluna nova `sem_analise_de_causa`: as duas mudam só pelas funções. Também não muda a prioridade de registro ajustado. O código anterior só lia essas colunas.
+- `privado.guardar_resolucao` aceita o grave justificado. Nenhum P1 passa a nascer grave (D-B12).
+
 ## [0.42.3] - 2026-12-28
 
 ### Adicionado

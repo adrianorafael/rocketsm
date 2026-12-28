@@ -1131,3 +1131,29 @@ Textos para `docs/00-controle` (só propostos): RF-IN20 a RF-IN22 implementados 
 
 Pendências propostas (sem número, para quem integra): atalho N fora das filas; o "Assumir" do detalhe no limite de escrita e com confirmação de tomada; a faixa de mudança recente com aviso quando a leitura falha.
 
+
+### 17.12. Evidências e desvios da entrega B2
+
+Medidas neste ramo (Postgres 16 local, Supabase e Auth falsos; nada foi conferido num projeto real).
+
+| Conferência | Resultado |
+| --- | --- |
+| `npm run db:ensaio` | 3817 de 3817; `incidente_registro` com 99 verificações (AIB20a confere as leituras da tela sob a RLS da agente) |
+| Provas 258 a 269, 318, 320, 321, 323 a 327 e 332 a 337, mais 13, 25, 77, 176, 177 e 179 | cada uma falhou exatamente nas verificações esperadas. Antes, a 264 passava no vazio (a AIB09d não conferia o piso) e a 325 derrubava também a AIB10h (a contagem de avisados); as duas verificações foram corrigidas e as provas, repetidas |
+| `npm run test:cobertura` | 2866 testes, pisos cumpridos |
+| e2e `E2E_SO_ATENDIMENTO=1` | não rodou nesta entrega: o `node_modules` do worktree de integração aponta para o do ramo principal, e o Turbopack recusa o build fora dele. Roda no ponto de controle, depois do merge |
+
+Desvios:
+
+- A ATD10a (spec 0023) passou de 5 para 7 passadas da conferência interna. Desde a 0.42.2 a régua, `pode_ler_interno`, ficou cerca de três vezes mais barata, e a fila ainda paga `pode_ver_tarefa` pela RLS. Com a máquina carregada, a razão medida ficou entre 5,5 e 6 sem mudança de regra. Fica para a revisão R19.
+- As migrações levam a data da entrega: `20270114100200_ajustar_prioridade`, `20270114100300_escalar_registro` e `20270114100400_tratar_incidente_grave`, no lugar de `20270104100300` a `20270104100500`. Elas vêm depois de todas as migrações já integradas e mantêm a ordem entre si.
+- A guarda de sessão, da conta, do segundo fator e do perfil isolado nas seis funções novas usa os identificadores `AIB19z` e `AIB19a` a `AIB19i`, não `AIB17a` a `AIB17i`: a entrega B1 já usava `AIB17a` a `AIB17c`. A Prova 13 ganha `AIB19b` e a Prova 77, `AIB19a`. A Prova 269 espera `AIB19c` a `AIB19h`, e o seu nome continua sendo "sem MFA nas seis `definer`".
+- A Prova 177 tira a recusa "há tarefas abertas" também da cópia nova de `privado.guardar_resolucao`. Com as duas cópias sabotadas, a verificação `AIN04b` é a única que falha.
+- A Prova 176 tira o código e a solução também da cópia nova.
+- A Prova 179 tira também a linha da gravidade só pela função.
+- O aviso do escalonamento hierárquico é inserido em `notificacoes_app` sem passar por `avisar_pessoas_com_tipo`. Por isso as verificações do aviso do grave (AIB14f e AIB15a a AIB15c) rodam sob `\if :aib_tem_aviso`, e as do escalonamento rodam sempre.
+- Os textos de recusa saem de `MENSAGENS_DO_ATENDIMENTO`. Quem decide é o banco; a tela só esconde o que a pessoa não pode pedir (`acoesDaB2`, em `lib/dominio/atendimento/b2.ts`, um módulo sem Zod).
+- O selo do cabeçalho e a lista de ações vêm de `lerEstadoDaB2`. Essa função lê pela Data API, e sob a RLS da pessoa, quatro coisas: a justificativa, a marca de sensível, o autor do último ajuste e o último escalonamento. Se essa leitura falha, a página esconde as ações novas e registra `atendimento.estado_b2_falhou` no log; o resto da página continua.
+- Impacto e urgência saem da aba Detalhes num formulário separado. Ele só é enviado quando um dos dois mudou.
+
+Textos para `docs/00-controle` (apenas propostos): RF-IN23 a RF-IN25 foram implementados na entrega B2.

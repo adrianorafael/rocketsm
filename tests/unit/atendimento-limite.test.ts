@@ -10,7 +10,18 @@ vi.mock('@/lib/observabilidade', () => ({ log: { erro: vi.fn(), info: vi.fn(), a
 vi.mock('@/lib/casos-de-uso/jobs/tique', () => ({ despacharAposCommit: vi.fn() }));
 vi.mock('@/lib/casos-de-uso/jobs/dependencias', () => ({ dependenciasDosJobs: vi.fn() }));
 
-const casos = { assumir: vi.fn(), nota: vi.fn(), editar: vi.fn(), excluir: vi.fn(), vincular: vi.fn(), duplicado: vi.fn() };
+const casos = {
+  assumir: vi.fn(), nota: vi.fn(), editar: vi.fn(), excluir: vi.fn(), vincular: vi.fn(), duplicado: vi.fn(),
+  ajustar: vi.fn(), voltar: vi.fn(), impacto: vi.fn(), escalar: vi.fn(), grave: vi.fn(), justificar: vi.fn(),
+};
+vi.mock('@/lib/casos-de-uso/atendimento/prioridade-e-grave', () => ({
+  ajustarPrioridade: (...a: unknown[]) => casos.ajustar(...a),
+  voltarPrioridadeCalculada: (...a: unknown[]) => casos.voltar(...a),
+  alterarImpactoEUrgencia: (...a: unknown[]) => casos.impacto(...a),
+  escalar: (...a: unknown[]) => casos.escalar(...a),
+  definirIncidenteGrave: (...a: unknown[]) => casos.grave(...a),
+  justificarSemAnaliseDeCausa: (...a: unknown[]) => casos.justificar(...a),
+}));
 vi.mock('@/lib/casos-de-uso/atendimento/notas', () => ({
   adicionarNotaFormatada: (...a: unknown[]) => casos.nota(...a),
   editarNota: (...a: unknown[]) => casos.editar(...a),
@@ -47,6 +58,13 @@ const ESCRITAS = [
   ['exclusão de nota', acoes.excluirNotaNoConsole, { tarefaId: '1', notaId: '2', privada: 'true' }, casos.excluir],
   ['vínculo', acoes.vincularNoConsole, { numero: 'INC0000001', tarefaId: '1', destino: 'INC0000002', tipo: 'relacionado' }, casos.vincular],
   ['duplicado', acoes.marcarDuplicadoNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', original: 'INC0000002' }, casos.duplicado],
+  // Spec 0024, entrega B2.
+  ['ajuste de prioridade', acoes.ajustarPrioridadeNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', prioridade: 'P1', motivo: 'Cliente estratégico parado' }, casos.ajustar],
+  ['volta à calculada', acoes.voltarPrioridadeNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1' }, casos.voltar],
+  ['impacto e urgência', acoes.alterarImpactoNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', impacto: 'alto', urgencia: 'alta' }, casos.impacto],
+  ['escalonamento', acoes.escalarNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', tipo: 'hierarquico', motivo: 'Cliente cobrando o diretor' }, casos.escalar],
+  ['incidente grave', acoes.incidenteGraveNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', grave: 'true', motivo: 'Parada geral do faturamento' }, casos.grave],
+  ['justificativa', acoes.justificarNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', justificativa: 'Falha pontual de energia no prédio' }, casos.justificar],
 ] as const;
 
 beforeEach(() => {
@@ -68,5 +86,23 @@ describe('limite das escritas novas do console', () => {
     const r = await acao(null, formulario(campos));
     expect(r).toEqual({ ok: false, codigo: 'falha_de_dependencia', mensagem: A.limiteIndisponivel });
     expect(caso).not.toHaveBeenCalled();
+  });
+});
+
+describe('ações da B2 com vaga (spec 0024)', () => {
+  test('o escalonamento que tira o registro do alcance volta com saiuDoAlcance; o erro do caso passa como veio', async () => {
+    reservar.mockResolvedValue({ cabe: true });
+    casos.escalar.mockResolvedValue({ ok: true, valor: { mensagem: A.escaladoSaiuDoAlcance, versao: 5, saiuDoAlcance: true } });
+    const r = await acoes.escalarNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', versao: '1', tipo: 'funcional', grupoId: '7', nivel: 'N2', motivo: 'Precisa do time de banco' }));
+    expect(r).toEqual({ ok: true, mensagem: A.escaladoSaiuDoAlcance, versao: 5, saiuDoAlcance: true });
+    casos.grave.mockResolvedValue({ ok: false, erro: { codigo: 'conflito_de_versao', message: 'mudou' } });
+    const g = await acoes.incidenteGraveNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', versao: '1', grave: 'true', motivo: 'Parada geral do faturamento' }));
+    expect(g).toEqual({ ok: false, codigo: 'conflito_de_versao', mensagem: 'mudou', reler: true });
+  });
+
+  test('entrada fora da forma não gasta vaga', async () => {
+    const r = await acoes.ajustarPrioridadeNoConsole(null, formulario({ numero: 'INC0000001', tarefaId: '1', versao: '1', prioridade: 'P1', motivo: 'curto' }));
+    expect(r.ok).toBe(false);
+    expect(reservar).not.toHaveBeenCalled();
   });
 });
