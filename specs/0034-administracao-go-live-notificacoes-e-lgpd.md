@@ -317,7 +317,7 @@ Contrato:
 
 - **RF-AD30.** A página lê `instalacao` (`nome_empresa`, `dpo_nome`, `dpo_email`) pelo cliente do servidor com a chave publishable; a RLS e o grant de colunas decidem.
   - Com a empresa configurada (diferente de "Empresa não configurada"), a página diz "Quem trata os seus dados neste portal é {empresa}."
-  - Com o encarregado configurado, diz "Encarregado de dados: {nome}", com o e-mail como link `mailto:`.
+  - Com o encarregado configurado, diz "fale com o encarregado de dados: {nome}, pelo e-mail abaixo", com o e-mail como link `mailto:` numa linha própria (alvo de toque mínimo; quebra em qualquer ponto a 320 px).
   - Sem um deles, ou com a leitura falhando, a página volta ao texto genérico ("fale com o encarregado de dados da sua empresa"), sem erro na tela e com o log da falha.
   - A página nunca mostra outra coluna da instalação.
 - **CT-AD30.** O ensaio ADG ganha a ADG06:

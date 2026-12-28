@@ -12,6 +12,13 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.48.1] - 2026-12-28
+
+### Corrigido
+
+- As mensagens da resposta e da resolução aos filhos concordam no plural ("2 restritos ficaram de fora", "2 ficaram abertos"); a cobertura do domínio volta a 100% dos ramos.
+- O e-mail do encarregado na política de privacidade fica numa linha própria, com o alvo de toque mínimo, e quebra em qualquer ponto a 320 px.
+
 ## [0.48.0] - 2026-12-28
 
 ### Adicionado

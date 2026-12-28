@@ -167,7 +167,9 @@ describe('filhos no console (spec 0024, leva C2b)', () => {
 
   test('os textos no singular e com recusas', () => {
     expect(A.filhosRespondidos(1, 0)).toBe('Resposta enviada a 1 filho.');
-    expect(A.filhosResolvidos(3, 2)).toContain('2 ficou aberto');
+    expect(A.filhosResolvidos(3, 2)).toContain('2 ficaram abertos');
+    expect(A.filhosResolvidos(3, 1)).toContain('1 ficou aberto');
+    expect(A.filhosRespondidos(4, 2)).toBe('Resposta enviada a 4 filhos. 2 restritos ficaram de fora.');
   });
 });
 

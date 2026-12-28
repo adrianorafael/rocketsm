@@ -46,10 +46,16 @@ export default async function PoliticaDePrivacidade() {
         </p>
         {empresa ? <p className="t-corpo-g">Quem trata os seus dados neste portal é {empresa}.</p> : null}
         {encarregado ? (
-          <p className="t-corpo-g">
-            Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o
-            encarregado de dados: {encarregado.nome}, pelo e-mail <a className="link" href={`mailto:${encarregado.email}`}>{encarregado.email}</a>.
-          </p>
+          <>
+            <p className="t-corpo-g">
+              Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o
+              encarregado de dados: {encarregado.nome}, pelo e-mail abaixo.
+            </p>
+            {/* Em linha própria: o alvo de toque mínimo vale fora do texto do artigo, e o e-mail longo quebra a 320 px. */}
+            <p className="t-corpo-g">
+              <a className="link inline-flex items-center min-h-(--layout-alvo-toque-minimo) break-all" href={`mailto:${encarregado.email}`}>{encarregado.email}</a>
+            </p>
+          </>
         ) : (
           <p className="t-corpo-g">
             Para saber como os seus dados são tratados, pedir uma cópia, corrigir ou apagar o que for possível, fale com o

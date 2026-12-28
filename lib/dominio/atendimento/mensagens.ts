@@ -40,9 +40,9 @@ export const MENSAGENS_DO_ATENDIMENTO = {
   copiaIncluida: 'Pessoa incluída em cópia.',
   filhosSemPermissao: 'Só quem atende o incidente pai age nos filhos.',
   filhosRespondidos: (respondidos: number, recusados: number) =>
-    `Resposta enviada a ${respondidos} ${respondidos === 1 ? 'filho' : 'filhos'}.${recusados > 0 ? ` ${recusados} restrito${recusados === 1 ? '' : 's'} ficou de fora.` : ''}`,
+    `Resposta enviada a ${respondidos} ${respondidos === 1 ? 'filho' : 'filhos'}.${recusados > 0 ? ` ${recusados} ${recusados === 1 ? 'restrito ficou' : 'restritos ficaram'} de fora.` : ''}`,
   filhosResolvidos: (resolvidos: number, recusados: number) =>
-    `${resolvidos} ${resolvidos === 1 ? 'filho resolvido' : 'filhos resolvidos'}.${recusados > 0 ? ` ${recusados} ficou aberto (restrito, sem categoria, com tarefa aberta ou grave sem problema): trate pelo próprio registro.` : ''}`,
+    `${resolvidos} ${resolvidos === 1 ? 'filho resolvido' : 'filhos resolvidos'}.${recusados > 0 ? ` ${recusados} ${recusados === 1 ? 'ficou aberto' : 'ficaram abertos'} (restrito, sem categoria, com tarefa aberta ou grave sem problema): trate pelo próprio registro.` : ''}`,
   filhosVersao: 'O incidente pai mudou desde que você abriu a página. Atualize e tente de novo.',
   filhosRespostaInvalida: 'Escreva a resposta, com até 20.000 caracteres.',
   filhosPaiAberto: 'Resolva o incidente pai antes de resolver os filhos.',
