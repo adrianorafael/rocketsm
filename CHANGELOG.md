@@ -12,6 +12,14 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.48.4] - 2026-12-28
+
+### Documentação
+
+- RB-15: o caminho da única administradora com mais de um fator, que não tem quem redefina o segundo fator (PEND-293).
+- `docs/provisionamento.md`, "Instalação sem administrador ativo": os ramos sem pessoa elegível e com convite não aceito (PEND-364).
+- A falta de reautenticação nas ações que abrem registro sensível (PEND-630) fica marcada para o revisor humano (R19), como pede a revisão da spec 0031.
+
 ## [0.48.3] - 2026-12-28
 
 ### Corrigido
