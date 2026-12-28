@@ -1,6 +1,6 @@
 /** Spec 0028, entrega A: CT-RA01 (textos), CT-RA02 (atalhos), CT-RA03 (esquemas estritos) e a decisão pelo número. */
 import { describe, expect, it, vi } from 'vitest';
-import { lerAprovacao, lerDelegacoes, listarAprovacoes } from '@/lib/dados/aprovacoes';
+import { lerAprovacao, lerDelegacoes, listarAprovacoes, temAprovacoes } from '@/lib/dados/aprovacoes';
 import { decidirAprovacao } from '@/lib/dados/catalogo';
 import { decidirPeloNumero } from '@/lib/casos-de-uso/catalogo/aprovacoes';
 import {
@@ -61,6 +61,12 @@ describe('CT-RA02: atalhos', () => {
 });
 
 describe('CT-RA03: leituras de forma fixa', () => {
+  it('a existência de aprovações para o cabeçalho é booleana (PEND-553)', async () => {
+    await expect(temAprovacoes(cliente(true))).resolves.toBe(true);
+    await expect(temAprovacoes(cliente(false))).resolves.toBe(false);
+    await expect(temAprovacoes(cliente({ pendentes: 1 }))).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(temAprovacoes(cliente(null))).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
   it('lê a aprovação e a delegação', async () => {
     await expect(lerAprovacao(cliente(lida), 'APR0000007')).resolves.toMatchObject({ id: 7, podeDecidir: true, niveisTotal: 2 });
     await expect(lerAprovacao(cliente(null), 'APR0000007')).resolves.toBeNull();

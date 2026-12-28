@@ -258,7 +258,7 @@ export async function percorrerAtendimento(navegador, supabase, variante, a, flu
   await page.getByRole('button', { name: 'Mover para' }).click();
   await page.getByRole('menuitem', { name: /Em espera/ }).click();
   await page.getByRole('dialog').waitFor();
-  await page.getByLabel('Outro').check();
+  await page.getByRole('dialog').getByLabel('Outro').check();
   await inspecionar(page, 'atd-120-espera', variante);
   await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
   await page.getByRole('button', { name: 'Mais ações' }).click();
@@ -422,7 +422,7 @@ async function percorrerFluxos(page, a, atd, v) {
     await page.getByRole('button', { name: 'Mover para' }).click();
     await page.getByRole('menuitem', { name: /Em espera/ }).click();
     await dialogo().waitFor();
-    await page.getByLabel('Outro').check();
+    await page.getByRole('dialog').getByLabel('Outro').check();
     await page.getByLabel('Descreva o motivo').fill('Aguardando a peça do fornecedor externo.');
     await page.getByLabel('Pergunta ao solicitante (opcional)').fill('Carla, a impressora pode ficar desligada até amanhã?');
     atd.falharGravacao('adicionar_nota');

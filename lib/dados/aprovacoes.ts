@@ -77,6 +77,18 @@ export async function contarAprovacoes(cliente: ClienteAprovacoes): Promise<Cont
 }
 
 /**
+ * Diz se a pessoa da sessão tem alguma aprovação, pendente ou decidida, por
+ * `public.tenho_aprovacoes` (20270114100900, PEND-553): o link do cabeçalho do
+ * portal. Para na primeira que encontra, em vez de contar o histórico.
+ * @param cliente cliente do Supabase com a sessão da pessoa.
+ * @returns verdadeiro quando há ao menos uma.
+ * @throws FalhaDeDependencia quando a RPC falha ou a resposta não é booleana.
+ */
+export async function temAprovacoes(cliente: ClienteAprovacoes): Promise<boolean> {
+  return chamar(cliente, 'tenho_aprovacoes', z.boolean());
+}
+
+/**
  * Uma página da aba. O cursor que já não vale (a aprovação saiu do alcance)
  * volta à primeira página em vez de falhar.
  */

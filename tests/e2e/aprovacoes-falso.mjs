@@ -41,6 +41,7 @@ export function rpcsDasAprovacoes(estado) {
   };
   return {
     contar_minhas_aprovacoes: () => contagem(),
+    tenho_aprovacoes: () => { const c = contagem(); return c.pendentes + c.decididas > 0; },
     listar_minhas_aprovacoes: ({ p_aba: aba }) => ({
       itens: estado().itens.filter((a) => (aba === 'decididas' ? a.estado !== 'pendente'
         : a.estado === 'pendente' && (aba !== 'delegadas' || a.delegada_por))).map(resumo),

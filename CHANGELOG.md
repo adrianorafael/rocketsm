@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.5] - 2026-12-28
+
+### Alterado
+
+- O link "Aprovações" do cabeçalho do portal deixou de contar todo o histórico de aprovações da pessoa a cada página: a leitura nova `public.tenho_aprovacoes` para na primeira aprovação encontrada, com as mesmas condições da central. A contagem continua só na central (PEND-553; migração 20270114100900, verificações ARA25a e ARA25b, Provas 467 e 468).
+
+### Corrigido
+
+- O e2e do atendimento procurava o motivo "Outro" da espera na página inteira e achava dois campos desde a entrega B2; agora procura só no diálogo aberto.
+
 ## [0.43.4] - 2026-12-28
 
 ### Corrigido

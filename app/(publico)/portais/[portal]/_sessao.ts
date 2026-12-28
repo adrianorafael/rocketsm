@@ -38,8 +38,8 @@ export async function emDemonstracao(contexto: ContextoCatalogo): Promise<boolea
  */
 async function temAprovacoes(contexto: ContextoCatalogo): Promise<boolean> {
   try {
-    const c = await contexto.dados.aprovacoes.contar();
-    return c.pendentes + c.decididas > 0;
+    // Só a existência (PEND-553): contar percorria o histórico inteiro.
+    return await contexto.dados.aprovacoes.tem();
   } catch (erro) {
     if (!(erro instanceof FalhaDeDependencia)) throw erro;
     log.aviso('portal.aprovacoes_indisponiveis', { id_correlacao: contexto.idCorrelacao, codigo_erro: 'falha_de_dependencia' });

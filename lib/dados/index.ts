@@ -69,6 +69,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     },
     aprovacoes: {
       contar: () => aprovacoes.contarAprovacoes(cliente),
+      tem: () => aprovacoes.temAprovacoes(cliente),
       listar: (aba: AbaDeAprovacao, cursor: string | null) => aprovacoes.listarAprovacoes(cliente, aba, cursor),
       ler: (numero: string) => aprovacoes.lerAprovacao(cliente, numero),
       lerDelegacoes: () => aprovacoes.lerDelegacoes(cliente),

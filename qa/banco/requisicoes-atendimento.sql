@@ -920,6 +920,46 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 
+-- ---------------------------------------------------------------------
+-- ARA25 (PEND-553): a existência de aprovações para o cabeçalho do portal é
+-- a mesma de `exists` sobre `privado.aprovacoes_da_pessoa`, para toda pessoa
+-- ativa do ensaio, com casos dos dois lados (pendente, só decidida, nenhuma).
+-- ---------------------------------------------------------------------
+do $ara25$
+declare
+  p record; v_nova boolean; v_antiga boolean;
+  n int := 0; dif int := 0; sim int := 0; nao int := 0; so_decidida int := 0;
+begin
+  for p in select x.id from public.perfis x where x.ativo and x.anonimizado_em is null loop
+    perform teste.como(p.id::text, 'aal2');
+    begin
+      v_nova := public.tenho_aprovacoes();
+    exception when others then
+      continue;
+    end;
+    v_antiga := exists (select 1 from privado.aprovacoes_da_pessoa(p.id));
+    n := n + 1;
+    if v_nova is distinct from v_antiga then dif := dif + 1; end if;
+    if v_antiga then sim := sim + 1; else nao := nao + 1; end if;
+    if v_antiga and not exists (select 1 from privado.aprovacoes_da_pessoa(p.id) y where y.pendente) then
+      so_decidida := so_decidida + 1;
+    end if;
+  end loop;
+  perform set_config('request.jwt.claims', '', false);
+  perform set_config('ara.a25', format('%s pessoas, %s diferentes, %s com, %s sem, %s só com decididas', n, dif, sim, nao, so_decidida), false);
+  perform set_config('ara.a25_ok', (dif = 0 and sim > 0 and nao > 0 and so_decidida > 0)::text, false);
+end
+$ara25$;
+select teste.ok('ARA25a a existência é a mesma da lista da central, para toda pessoa',
+  current_setting('ara.a25_ok')::boolean, current_setting('ara.a25'));
+update public.instalacao set mfa_obrigatorio_papeis = array['solicitante', 'agente'];
+set role authenticated;
+select teste.como(:'t1');
+select teste.erro('ARA25b 42501 em aal1', 'select public.tenho_aprovacoes()', '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
+
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 update public.lotes_demo set estado = 'removido' where id = :'lote';
 drop function teste.ara_lista(text, text);

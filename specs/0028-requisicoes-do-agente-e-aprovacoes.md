@@ -83,7 +83,7 @@ Numeração local `RF-RA`. A coluna de rastreio com os RF de produto está no fi
 - **RF-RA08.** Se a decisão volta `P0002` (já decidida, expirada por repasse, registro cancelado ou delegação encerrada), a tela relê a APR (RF-RA14) e troca os botões pelo estado atual; sem leitura possível, mostra "Esta aprovação não está mais disponível para você." e a retira da lista no próximo `refresh`.
 - **RF-RA09.** Bloco `Delegação`: mostra a delegação ativa da própria pessoa (para quem e até quando) e a delegação recebida; sem link de criação nesta spec (PEND-546).
 - **RF-RA10.** Atalhos `J`, `K`, `A`, `R` e `Enter` (TELA-111) valem só com o foco dentro da lista, nunca dentro de campo de texto ou diálogo, e a página os descreve em texto visível. `A` abre a confirmação em vez de decidir direto.
-- **RF-RA11.** O indicador "Aprovações pendentes" da moldura do console (spec 0023, sem link) passa a levar a `/aprovacoes`; o cabeçalho do portal ganha o link "Aprovações" só quando há pendência ou alguma decisão passada.
+- **RF-RA11.** O indicador "Aprovações pendentes" da moldura do console (spec 0023, sem link) passa a levar a `/aprovacoes`; o cabeçalho do portal ganha o link "Aprovações" só quando há pendência ou alguma decisão passada. Desde a 0.43.5 (PEND-553), a existência vem de `public.tenho_aprovacoes`, que para na primeira aprovação encontrada, e não da contagem da central.
 
 ### Uma aprovação (TELA-042)
 

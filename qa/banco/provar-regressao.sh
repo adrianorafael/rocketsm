@@ -3502,3 +3502,9 @@ prova465() { sem_linha "$1/$CONFIRMA_CRIACAO" "              or (e.tipo_evento =
 prova466() { sem_linha "$1/$CONFIRMA_CRIACAO" "              or (e.tipo_evento = 'criado' and a.uid is not distinct from t.solicitante_id and t.canal_abertura in ('portal', 'email'))) -- RN-454: confirmacao de criacao" "              or e.tipo_evento = 'criado')"; }
 provar_sem 465 "sem a confirmação de criação ao solicitante" "CDP12a" prova465
 provar_sem 466 "com a confirmação de criação para qualquer canal" "CDP12b LIM07c" prova466
+# PEND-553: existência de aprovações para o cabeçalho do portal (20270114100900).
+EXISTENCIA_APR="20270114100900_cria_existencia_de_aprovacoes.sql"
+prova467() { sem_linha "$1/$EXISTENCIA_APR" '  if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- tenho aprovacoes' '  if false then'; }
+prova468() { sem_linha "$1/$EXISTENCIA_APR" '              and privado.papel_na_aprovacao(a.id, v_uid) is not null); -- decidida: papel' '              and false);'; }
+provar_sem 467 "sem a guarda da existência de aprovações" "ARA25b" prova467
+provar_sem 468 "sem as decididas na existência de aprovações" "ARA25a" prova468
