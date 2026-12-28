@@ -368,7 +368,10 @@ select teste.como(teste.csn_uid(19)::text, 'aal2');
 select teste.ok('CSN22b só os 200 avisos mais recentes entram; a lista para em 50',
   (public.contar_minhas_notificacoes() ->> 'nao_lidas')::int = 0
   and jsonb_array_length(public.listar_minhas_notificacoes() -> 'itens') = 50
-  and not ('janela velha' = any (teste.csn_titulos())));
+  and not ('janela velha' = any (teste.csn_titulos()))
+  -- Só os da própria pessoa: sem isto, a verificação dependia de quantos avisos
+  -- os arquivos anteriores criaram no último minuto (Prova 392).
+  and (select bool_and(t like 'janela lida %') from unnest(teste.csn_titulos()) t));
 reset role;
 select teste.csn_aviso(19, null, 'cem ' || n, false, 0) from generate_series(1, 150) n;
 set role authenticated;

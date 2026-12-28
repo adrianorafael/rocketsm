@@ -19,6 +19,7 @@ tag do Git.
 - A trilha de auditoria não passava do milésimo evento do período: depois da vigésima página, "Próxima" sumia e o resto nunca aparecia. A página agora aplica o cursor na própria seleção, e todo evento do período é alcançável (o total continua mostrado até 1.000).
 - Os links da trilha não fazem mais pré-busca: a leitura grava o acesso a dado pessoal, e uma pré-busca seria um acesso que ninguém fez.
 - Uma data que não existe no calendário no endereço da trilha (como 31 de fevereiro) volta ao período padrão com o aviso, em vez de chegar ao banco.
+- A verificação CSN22b do ensaio do sino só caía sem o filtro do dono quando poucos avisos de outros arquivos tinham sido criados no último minuto, e a Prova 392 falhava por tempo. Agora ela exige que a lista traga só os avisos da própria pessoa.
 
 ## [0.44.0] - 2026-12-28
 
