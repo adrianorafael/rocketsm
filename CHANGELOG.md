@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.2] - 2026-12-28
+
+### Corrigido
+
+- A central de aprovações mostrava a nota pública formatada com as marcas cruas (`**`). Agora a nota formatada sai desenhada, como no console (PEND-513; leitura nova `ler_notas_da_aprovacao`, migração 20270114100600, verificações ARA24a a ARA24c, Provas 496 a 498).
+
 ## [0.43.1] - 2026-12-28
 
 ### Corrigido

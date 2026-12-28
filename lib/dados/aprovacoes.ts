@@ -37,6 +37,9 @@ const Lida = z.strictObject({
     tipo_mudanca: Texto, descricao: Quando, justificativa: Quando, plano_implementacao: Quando, plano_teste: Quando, plano_reversao: Quando,
   }).nullable(),
 });
+const NotasComFormato = z.array(z.strictObject({
+  autor: Quando, em: Texto, corpo: Texto, formato: z.enum(['texto', 'markdown_nota']),
+})).nullable();
 const Vigente = z.strictObject({ pessoa: Texto, fim_em: Texto });
 const EsquemaDelegacoes = z.strictObject({ concedida: z.array(Vigente), recebida: z.array(Vigente) });
 
@@ -89,17 +92,34 @@ export async function listarAprovacoes(cliente: ClienteAprovacoes, aba: AbaDeApr
   return { itens: p.itens.map(resumo), proximo: p.proximo, contagem: p.contagem };
 }
 
+/**
+ * As notas públicas do item com o formato, por `public.ler_notas_da_aprovacao`
+ * (PEND-513; a leitura antiga não tem o formato e é lida por esquema estrito).
+ * Se a leitura nova falha ou volta nula, as notas da leitura antiga saem como
+ * texto: as marcas aparecem, mas nada se perde.
+ */
+async function notasComFormato(cliente: ClienteAprovacoes, numero: string, antigas: z.infer<typeof Lida>['notas']): Promise<AprovacaoLida['notas']> {
+  const comoTexto = antigas.map((n) => ({ ...n, formato: 'texto' as const }));
+  if (antigas.length === 0) return comoTexto;
+  try {
+    return (await chamar(cliente, 'ler_notas_da_aprovacao', NotasComFormato, { p_numero: numero })) ?? comoTexto;
+  } catch {
+    return comoTexto;
+  }
+}
+
 /** Uma aprovação, ou null quando a pessoa não a alcança (ou ela não existe). */
 export async function lerAprovacao(cliente: ClienteAprovacoes, numero: string): Promise<AprovacaoLida | null> {
   const a = await chamar(cliente, 'ler_aprovacao_para_decidir', Lida.nullable(), { p_numero: numero });
   if (a === null) return null;
+  const notas = await notasComFormato(cliente, numero, a.notas);
   return {
     ...resumo(a),
     id: a.id,
     podeDecidir: a.pode_decidir,
     motivoDoCancelamento: a.motivo_do_cancelamento,
     decisao: a.decisao,
-    notas: a.notas,
+    notas,
     historico: a.historico.map((h) => ({
       numero: h.numero, nivel: h.nivel, estado: h.estado, aprovador: h.aprovador, delegadoDe: h.delegado_de,
       decididoEm: h.decidido_em, comentario: h.comentario,

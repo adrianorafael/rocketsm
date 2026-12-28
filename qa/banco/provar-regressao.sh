@@ -3474,3 +3474,11 @@ provar_sem 337 "com destino de outro lote" "AIB10c" prova337
 TRAVA_DO_PEDIDO="20270114100500_travar_pedido_antes_do_item.sql"
 prova495() { sem_linha "$1/$TRAVA_DO_PEDIDO" '  perform privado.travar_pedido_do_item(p_tarefa_id); -- pedido antes do item'; }
 provar_sem 495 "travando o item antes do pedido no console" "ARA23a ARA23b" prova495
+# PEND-513: as notas da aprovação com o formato (20270114100600).
+NOTAS_DA_APROVACAO="20270114100600_ler_notas_da_aprovacao.sql"
+prova496() { sem_linha "$1/$NOTAS_DA_APROVACAO" '  if not found or privado.papel_na_aprovacao(a.id, v_uid) is null then -- notas: quem le a aprovacao' '  if not found then'; }
+prova497() { sem_linha "$1/$NOTAS_DA_APROVACAO" '       and n.oculta_em is null and n.excluida_em is null), '"'"'[]'"'"'::jsonb); -- notas: sem ocultas' "       and true), '[]'::jsonb);"; }
+provar_sem 496 "com as notas da aprovação para quem não a lê" "ARA24b" prova496
+provar_sem 497 "com as notas ocultas na central" "ARA24a" prova497
+prova498() { sem_linha "$1/$NOTAS_DA_APROVACAO" '  if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- notas da aprovacao' '  if v_uid is null or not privado.usuario_ativo() then'; }
+provar_sem 498 "com as notas da aprovação sem o segundo fator" "ARA24c" prova498

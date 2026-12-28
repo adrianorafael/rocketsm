@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Decidir } from '@/components/aprovacoes/decidir';
+import { NotaFormatada } from '@/components/portal/conteudo-do-artigo';
 import { Faixa } from '@/components/ui/faixa';
 import {
   numeroDeAprovacao, ROTULOS_DOS_ESTADOS, rotuloDoRisco, TEXTOS_DO_CANCELAMENTO, textoDaDecisaoAnterior, textoDoNivel,
@@ -90,7 +91,11 @@ export default async function UmaAprovacao({ params }: Parametros) {
             {a.notas.map((n, i) => (
               <li key={i} className="cartao cartao-p flex flex-col gap-1">
                 <span className="t-legenda text-texto-secundario">{`${n.autor ?? 'Sistema'}, ${quando(n.em)}`}</span>
-                <span className="t-corpo-m whitespace-pre-wrap">{n.corpo}</span>
+                {n.formato === 'markdown_nota' ? (
+                  <div className="corpo-nota corpo-nota--formatado"><NotaFormatada texto={n.corpo} /></div>
+                ) : (
+                  <span className="t-corpo-m whitespace-pre-wrap">{n.corpo}</span>
+                )}
               </li>
             ))}
           </ul>

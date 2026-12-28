@@ -888,6 +888,38 @@ select teste.ok('ARA23b concluir o último RITM espera o pedido antes de travar 
   current_setting('ara.r23m') = 'P0001:ok:concluida', current_setting('ara.r23m'));
 select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c3']) c;
 
+-- ---------------------------------------------------------------------
+-- ARA24 (PEND-513): as notas da aprovação com o formato, pela leitura nova.
+-- Mesmas notas da leitura antiga, mais o formato; nula para quem não lê a
+-- aprovação; 42501 sem o segundo fator; nota oculta fica de fora.
+-- ---------------------------------------------------------------------
+insert into public.notas_publicas (tarefa_id, autor_id, corpo, formato)
+values (current_setting('ara.main')::bigint, :'sol', 'ARA24 **combinado**', 'markdown_nota');
+insert into public.notas_publicas (tarefa_id, autor_id, corpo, oculta_em)
+values (current_setting('ara.main')::bigint, :'sol', 'ARA24 oculta', now());
+update public.instalacao set mfa_obrigatorio_papeis = array['solicitante', 'agente'];
+set role authenticated;
+select teste.como(:'t1', 'aal2');
+select set_config('ara.n24_nova', public.ler_notas_da_aprovacao(current_setting('ara.n_main'))::text, false);
+select set_config('ara.n24_antiga', (public.ler_aprovacao_para_decidir(current_setting('ara.n_main')) -> 'notas')::text, false);
+select teste.ok('ARA24a a leitura nova traz as notas da antiga com o formato, sem a oculta',
+  current_setting('ara.n24_nova')::jsonb @> '[{"corpo": "ARA24 **combinado**", "formato": "markdown_nota"}]'
+  and current_setting('ara.n24_nova') not like '%ARA24 oculta%'
+  and (select jsonb_agg(n - 'formato') from jsonb_array_elements(current_setting('ara.n24_nova')::jsonb) n)
+      = current_setting('ara.n24_antiga')::jsonb
+  and jsonb_array_length(current_setting('ara.n24_antiga')::jsonb) > 0,
+  current_setting('ara.n24_nova'));
+select teste.como(:'outro', 'aal2');
+select teste.ok('ARA24b quem não lê a aprovação recebe nulo',
+  public.ler_notas_da_aprovacao(current_setting('ara.n_main')) is null
+  and public.ler_notas_da_aprovacao('APR9999999') is null);
+select teste.como(:'t1');
+select teste.erro('ARA24c 42501 em aal1',
+  format('select public.ler_notas_da_aprovacao(%L)', current_setting('ara.n_main')), '42501');
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
+
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 update public.lotes_demo set estado = 'removido' where id = :'lote';
 drop function teste.ara_lista(text, text);

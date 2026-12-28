@@ -72,6 +72,26 @@ describe('CT-RA03: leituras de forma fixa', () => {
     const semNotas = Object.fromEntries(Object.entries(lida).filter(([k]) => k !== 'notas'));
     await expect(lerAprovacao(cliente(semNotas), 'APR0000007')).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
+  it('PEND-513: as notas vêm da leitura nova, com o formato', async () => {
+    const nota = { autor: 'Ana', em: '2026-12-01T10:00:00Z', corpo: '**Feito**' };
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: { ...lida, notas: [nota] }, error: null })
+      .mockResolvedValueOnce({ data: [{ ...nota, formato: 'markdown_nota' }], error: null });
+    const a = await lerAprovacao({ rpc }, 'APR0000007');
+    expect(a?.notas).toEqual([{ ...nota, formato: 'markdown_nota' }]);
+    expect(rpc).toHaveBeenLastCalledWith('ler_notas_da_aprovacao', { p_numero: 'APR0000007' });
+  });
+  it('PEND-513: sem notas não chama a leitura nova; falha, nula ou fora do esquema cai no texto', async () => {
+    const semNotas = vi.fn().mockResolvedValueOnce({ data: lida, error: null });
+    await expect(lerAprovacao({ rpc: semNotas }, 'APR0000007')).resolves.toMatchObject({ notas: [] });
+    expect(semNotas).toHaveBeenCalledTimes(1);
+    const nota = { autor: null, em: '2026-12-01T10:00:00Z', corpo: '**Feito**' };
+    for (const segunda of [{ data: null, error: { code: '42883' } }, { data: null, error: null },
+      { data: [{ ...nota, formato: 'html' }], error: null }]) {
+      const rpc = vi.fn().mockResolvedValueOnce({ data: { ...lida, notas: [nota] }, error: null }).mockResolvedValueOnce(segunda);
+      await expect(lerAprovacao({ rpc }, 'APR0000007')).resolves.toMatchObject({ notas: [{ ...nota, formato: 'texto' }] });
+    }
+  });
   it('o cursor que já não vale volta à primeira página', async () => {
     const rpc = vi.fn()
       .mockResolvedValueOnce({ data: null, error: { code: '22023' } })

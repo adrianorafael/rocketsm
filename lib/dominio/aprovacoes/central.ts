@@ -4,6 +4,10 @@
  * sem Zod (os componentes de cliente importam valores daqui).
  */
 export const ABAS_DE_APROVACAO = ['pendentes', 'decididas', 'delegadas'] as const;
+
+/** Formato de uma nota pública: texto puro ou o Markdown restrito da ADR 0047. */
+export type FormatoDaNota = 'texto' | 'markdown_nota';
+
 export type AbaDeAprovacao = (typeof ABAS_DE_APROVACAO)[number];
 
 export const ROTULOS_DAS_ABAS: Record<AbaDeAprovacao, string> = {
@@ -44,7 +48,8 @@ export type AprovacaoLida = ResumoDaAprovacao & {
   podeDecidir: boolean;
   motivoDoCancelamento: MotivoDoCancelamento | null;
   decisao: { por: string | null; minha: boolean; comentario: string | null } | null;
-  notas: { autor: string | null; em: string; corpo: string }[];
+  /** Notas públicas do item; `formato` diz se o corpo é Markdown de nota (PEND-513). */
+  notas: { autor: string | null; em: string; corpo: string; formato: FormatoDaNota }[];
   historico: {
     numero: string; nivel: number; estado: EstadoDaAprovacaoLida; aprovador: string | null;
     delegadoDe: string | null; decididoEm: string | null; comentario: string | null;

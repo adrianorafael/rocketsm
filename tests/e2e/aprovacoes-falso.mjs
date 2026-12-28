@@ -47,7 +47,16 @@ export function rpcsDasAprovacoes(estado) {
       proximo: null,
       contagem: contagem(),
     }),
-    ler_aprovacao_para_decidir: ({ p_numero: numero }) => estado().itens.find((a) => a.numero === numero) ?? null,
+    ler_aprovacao_para_decidir: ({ p_numero: numero }) => {
+      const a = estado().itens.find((x) => x.numero === numero);
+      if (!a) return null;
+      return Object.fromEntries(Object.entries(a).filter(([k]) => k !== 'formatos'));
+    },
+    // PEND-513: as notas com o formato; `formatos` do item diz o de cada nota (padrão texto).
+    ler_notas_da_aprovacao: ({ p_numero: numero }) => {
+      const a = estado().itens.find((x) => x.numero === numero);
+      return a ? a.notas.map((n, i) => ({ ...n, formato: a.formatos?.[i] ?? 'texto' })) : null;
+    },
     ler_minha_delegacao: () => estado().delegacoes,
     decidir_aprovacao: ({ p_aprovacao_id: id, p_decisao: decisao, p_comentario: comentario }) => {
       const a = estado().itens.find((x) => x.id === id);

@@ -364,7 +364,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-510 | O teste do 404 do console (CT-Q15, spec 0023) compara as respostas sem juntar os blocos do RSC e falha com a máquina carregada | Spec 0024 (0.26.0) | Baixa | Nada |
 | PEND-511 | Sem limite de taxa em nota, vínculo e duplicado no console | Spec 0024, leva A1 | Fechada em 2026-12-22 pela 0.30.0 (60 escritas por minuto por pessoa; o que ficou fora está na PEND-459) | Squad |
 | PEND-512 | ITASK sem motivo de cancelamento | Spec 0024, leva A1 | Fechada em 2026-12-22 pela 0.30.0 (migração 20261229100700, três motivos) | Squad |
-| PEND-513 | A resposta formatada chega com as marcas cruas (`**`) ao e-mail e à central de aprovações, também no item de requisição | Leva A2 da spec 0024 (0.30.0) | Média | Release |
+| PEND-513 | A resposta formatada chegava com as marcas cruas (`**`) à central de aprovações, no item de requisição | Leva A2 da spec 0024 (0.30.0) | Média | Fechada em 2026-12-28 pela 0.43.2: a TELA-042 lê as notas com o formato por `public.ler_notas_da_aprovacao` (20270114100600) e desenha a formatada por `NotaFormatada`; ARA24a a ARA24c, Provas 496 a 498. O e-mail não leva o corpo da nota (o resumo do evento é texto fixo, `privado.registrar_evento_nota`, e os modelos não têm variável de nota), então não havia marca crua lá |
 | PEND-514 | A tela ainda não reabre uma ITASK concluída | Leva A2 da spec 0024 (0.30.0) | Baixa | Nada |
 | PEND-540 | Corrigir respostas do formulário pelo agente (RN-125). | Spec 0028 (0.24.0) | Baixa | Nada |
 | PEND-541 | SCTASK avulsa num RITM (RN-116). | Spec 0028 (0.24.0) | Baixa | Nada |

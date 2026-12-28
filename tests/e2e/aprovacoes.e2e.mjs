@@ -39,7 +39,7 @@ export async function percorrerAprovacoes(navegador, supabase, variante, a) {
       aprovacaoDeExemplo(2, { delegada_por: 'Marcos Oliveira' }),
       aprovacaoDeExemplo(3),
       aprovacaoDeExemplo(4),
-      aprovacaoDeExemplo(5, { estado: 'aprovada', pode_decidir: false, decidido_em: '2026-12-01T12:00:00Z', decisao: { por: 'Marcos Oliveira', minha: false, comentario: 'De acordo.' } }),
+      aprovacaoDeExemplo(5, { formatos: ['markdown_nota'], notas: [{ autor: 'Ana Souza', em: '2026-12-01T10:00:00Z', corpo: 'Liberado **hoje** pelo financeiro.' }], estado: 'aprovada', pode_decidir: false, decidido_em: '2026-12-01T12:00:00Z', decisao: { por: 'Marcos Oliveira', minha: false, comentario: 'De acordo.' } }),
     ];
     estado().delegacoes = { concedida: [{ pessoa: 'Marcos Oliveira', fim_em: '2027-01-10T12:00:00Z' }], recebida: [] };
   };
@@ -104,6 +104,9 @@ export async function percorrerAprovacoes(navegador, supabase, variante, a) {
   await ir('/aprovacoes/APR0000005');
   conferir(await visivel(page.getByText('Esta aprovação já foi decidida em 01/12/2026 às 09:00 por Marcos Oliveira.')), `${v}: já decidida, com data e nome`);
   conferir(await page.getByRole('button', { name: 'Aprovar', exact: true }).count() === 0, `${v}: já decidida, sem botões`);
+  // PEND-513: a nota formatada sai desenhada, sem as marcas cruas.
+  conferir(await visivel(page.locator('strong', { hasText: 'hoje' })), `${v}: nota formatada desenhada`);
+  conferir(await page.getByText('**hoje**').count() === 0, `${v}: nota formatada sem as marcas`);
 
   // RF-RA08: outra pessoa decide enquanto a tela está aberta.
   await ir('/aprovacoes/APR0000004');
