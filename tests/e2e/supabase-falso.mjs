@@ -40,6 +40,7 @@ import { estadoDoSino, rpcsDoSino } from './sino-falso.mjs';
 import { estadoDoGoLive, rpcsDoGoLive, tabelasDoGoLive } from './adm-golive-falso.mjs';
 import { estadoDoSla, rpcsDoSla } from './adm-sla-falso.mjs';
 import { estadoDoCatalogo, rpcsDoCatalogo } from './catalogo-administracao-falso.mjs';
+import { estadoDaEstrutura, rpcsDaEstrutura } from './adm-estrutura-falso.mjs';
 import { estadoDosProblemas, rpcsDosProblemas, tabelasDosProblemas } from './problemas-falso.mjs';
 
 export const USUARIO = 'e2e00000-0000-4000-8000-000000000001';
@@ -164,6 +165,7 @@ const ESTADO_INICIAL = () => ({
   golive: estadoDoGoLive(),
   sla: estadoDoSla(),
   catalogo: estadoDoCatalogo(),
+  estrutura: estadoDaEstrutura(),
   proximoFator: 1,
   aceites: 0,
   // Quem gravou o aceite (a conclusão do convite o exige, como o banco desde 20261218100100).
@@ -558,6 +560,8 @@ export async function subirSupabaseFalso(porta) {
   Object.assign(rpcs, rpcsDoSla(() => estado.sla));
   // Spec 0032: o catálogo, os modelos de tarefas e os portais.
   Object.assign(rpcs, rpcsDoCatalogo(() => estado.catalogo));
+  // Spec 0031: estrutura, grupos, papéis, categorias e serviços (substitui listar_grupos e os membros da administração, com o mesmo efeito).
+  Object.assign(rpcs, rpcsDaEstrutura(() => estado.estrutura, () => estado.adm));
   Object.assign(tabelas.GET, tabelasDoGoLive(() => estado.golive));
 
   const servidor = createServer(async (req, res) => {
@@ -648,6 +652,7 @@ export async function subirSupabaseFalso(porta) {
     sino: () => estado.sino,
     sla: () => estado.sla,
     catalogo: () => estado.catalogo,
+    estrutura: () => estado.estrutura,
     /** Quantos cadastros do fator foram para a trilha. */
     fatoresRegistrados: () => estado.fatoresRegistrados,
     conta: () => estado.conta,

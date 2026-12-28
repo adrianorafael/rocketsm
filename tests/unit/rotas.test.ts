@@ -50,14 +50,16 @@ describe('rota()', () => {
     }
   });
 
-  test('rotas de pessoas da administração: com pasta, valor codificado, /administracao sem tela (spec 0021, CT-D01)', () => {
+  test('rotas de pessoas da administração: com pasta, valor codificado, /administracao com tela desde a spec 0031 (CT-D01, RF-M03)', () => {
     const caminhos = caminhosDoApp();
-    for (const nome of ['administracao.usuarios', 'administracao.usuarios.convidar', 'administracao.usuario'] as const) {
+    for (const nome of [
+      'administracao', 'administracao.usuarios', 'administracao.usuarios.convidar', 'administracao.usuario', 'administracao.grupos',
+      'administracao.grupos.novo', 'administracao.grupo', 'administracao.papeis', 'administracao.estrutura', 'administracao.categorias',
+      'administracao.servicos',
+    ] as const) {
       expect(caminhos.has(ROTAS[nome]), nome).toBe(true);
       expect(ROTAS_SEM_TELA.has(nome), nome).toBe(false);
     }
-    expect(ROTAS_SEM_TELA.has('administracao')).toBe(true);
-    expect(caminhos.has(ROTAS.administracao)).toBe(false);
     expect(rota('administracao.usuario', { usuario: '00000000-0000-4000-8000-000000000010' })).toBe('/administracao/usuarios/00000000-0000-4000-8000-000000000010');
     expect(rota('administracao.usuario', { usuario: 'a/b?c#d' })).toBe('/administracao/usuarios/a%2Fb%3Fc%23d');
   });

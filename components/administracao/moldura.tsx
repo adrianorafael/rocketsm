@@ -19,12 +19,12 @@ import { SecaoEstreita } from './secao-estreita';
 import { SECOES_DA_ADMINISTRACAO } from './secoes';
 
 export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: string; children: ReactNode }) {
-  const usuarios = rota('administracao.usuarios');
+  const inicio = rota('administracao');
   return (
     <div className="adm">
       <a className="ir-para-conteudo t-rotulo-m" href="#conteudo">Ir para o conteúdo</a>
       <nav className="adm-nav" aria-label="Principal">
-        <Link className="item" href={usuarios}>
+        <Link className="item" href={inicio}>
           <span className="visualmente-oculto">FeedSM: administração</span>
           {/* eslint-disable-next-line @next/next/no-img-element -- next/image grava style inline, recusado pela CSP */}
           <img src="/marca/simbolo.svg" width={24} height={24} alt="" className="logo-claro" />
@@ -33,7 +33,7 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
         </Link>
         <ul>
           <li>
-            <LinkDaSecao className="item" href={usuarios}>
+            <LinkDaSecao className="item" href={inicio}>
               <Icone nome="settings" />
               <span className="visualmente-oculto">Administração</span>
             </LinkDaSecao>
@@ -58,7 +58,7 @@ export function MolduraDaAdministracao({ nomePessoa, children }: { nomePessoa: s
           <div className="grupo-sub" key={secao.titulo}>
             <p className="t-rotulo-p text-texto-secundario">{secao.titulo}</p>
             {secao.itens.map((i) => (
-              <LinkDaSecao key={i.rota} className="item-sub" href={rota(i.rota)}>
+              <LinkDaSecao key={i.rota} className="item-sub" href={rota(i.rota)} exato={i.exato}>
                 <Icone nome={i.icone} tamanho={16} />
                 {i.rotulo}
               </LinkDaSecao>

@@ -718,6 +718,13 @@
   .botao--critico { background: var(--color-estado-critico-solido); color: var(--color-texto-inverso); }
   .grade-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4) --spacing(6); }
   .grade-campos > .largo { grid-column: 1 / -1; }
+  /* Spec 0031, TELA-200: um cartão por seção, quantos couberem na linha. */
+  /* Spec 0031, TELA-208: cabeçalho e primeira coluna fixos na rolagem da matriz. */
+  .tabela-fixa { overflow: auto; max-height: 70vh; }
+  .tabela-fixa thead th { position: sticky; top: 0; z-index: 1; background: var(--color-superficie-elevada); }
+  .tabela-fixa tbody th { position: sticky; left: 0; background: var(--color-superficie-elevada); }
+  .tabela-fixa thead th:first-child { left: 0; z-index: 2; }
+  .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: --spacing(3); }
   .definicoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4) --spacing(6); }
   .definicoes dt { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
   .definicoes dd { margin: 0; font-size: var(--text-sm); line-height: var(--text-sm--line-height); display: flex; flex-direction: column; align-items: flex-start; gap: --spacing(1); }

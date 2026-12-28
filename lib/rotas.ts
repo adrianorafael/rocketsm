@@ -46,6 +46,14 @@ export const ROTAS = {
   'administracao.usuarios': '/administracao/usuarios',
   'administracao.usuarios.convidar': '/administracao/usuarios/convidar',
   'administracao.usuario': '/administracao/usuarios/[usuario]',
+  // Spec 0031: estrutura, grupos, papéis, categorias e serviços.
+  'administracao.grupos': '/administracao/grupos',
+  'administracao.grupos.novo': '/administracao/grupos/novo',
+  'administracao.grupo': '/administracao/grupos/[grupo]',
+  'administracao.papeis': '/administracao/papeis',
+  'administracao.estrutura': '/administracao/estrutura-organizacional',
+  'administracao.categorias': '/administracao/categorias',
+  'administracao.servicos': '/administracao/servicos',
   // Spec 0034, entrega A: TELA-201 e TELA-236. A Autenticação é a TELA-234, da spec 0033.
   'administracao.go-live': '/administracao/checklist-de-go-live',
   'administracao.privacidade': '/administracao/privacidade-e-retencao',
@@ -133,7 +141,6 @@ export const ROTAS = {
  */
 export const ROTAS_SEM_TELA: ReadonlySet<NomeDeRota> = new Set<NomeDeRota>([
   'feed',
-  'administracao',
 ]);
 
 /**

@@ -12,7 +12,7 @@ export function SecaoEstreita() {
   const router = useRouter();
   const caminho = usePathname();
   const destinos = SECOES_DA_ADMINISTRACAO.flatMap((s) => s.itens.map((i) => ({ ...i, href: rota(i.rota) })));
-  const atual = destinos.find((d) => caminho === d.href || caminho.startsWith(`${d.href}/`))?.href ?? destinos[0]?.href;
+  const atual = destinos.find((d) => caminho === d.href || (!d.exato && caminho.startsWith(`${d.href}/`)))?.href ?? destinos[0]?.href;
   return (
     <div className="adm-secao-estreita campo">
       <label className="campo-rotulo" htmlFor="secao-da-administracao">Seção da administração</label>

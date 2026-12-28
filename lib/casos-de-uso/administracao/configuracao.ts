@@ -166,12 +166,12 @@ export async function salvarMotivoCancelamento(contexto: ContextoConfiguracao, e
 // ---------------------------------------------------------------------
 
 /** A árvore de categorias com nível e uso, e os serviços (RF-W14). */
-export async function lerCategoriasEServicos(contexto: ContextoConfiguracao) {
+export async function lerCategoriasEServicos(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   return contexto.dados.configuracao.lerCategoriasEServicos();
 }
 
 /** O uso de cada categoria comum (spec 0031, RF-M15); a falha não derruba a tela (a página a registra e cai em "Em uso"). */
-export async function contarUsoDeCategorias(contexto: ContextoConfiguracao) {
+export async function contarUsoDeCategorias(contexto: Pick<ContextoConfiguracao, 'dados'>) {
   return contexto.dados.configuracao.contarUsoDeCategorias();
 }
 

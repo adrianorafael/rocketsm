@@ -9,8 +9,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-export function LinkDaSecao({ href, className, children }: { href: string; className: string; children: ReactNode }) {
+export function LinkDaSecao({ href, className, children, exato = false }: { href: string; className: string; children: ReactNode; exato?: boolean }) {
   const caminho = usePathname();
-  const atual = caminho === href ? 'page' : caminho.startsWith(`${href}/`) ? 'true' : undefined;
+  const atual = caminho === href ? 'page' : !exato && caminho.startsWith(`${href}/`) ? 'true' : undefined;
   return <Link className={className} href={href} aria-current={atual}>{children}</Link>;
 }
