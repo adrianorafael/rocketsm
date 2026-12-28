@@ -3470,3 +3470,7 @@ provar_sem 334 "sem o estado aberto nas funções de ação" "AIB07d AIB07e AIB0
 provar_sem 335 "com destino que não atende incidente" "AIB10e" prova335
 provar_sem 336 "com destino de outra finalidade" "AIB10d" prova336
 provar_sem 337 "com destino de outro lote" "AIB10c" prova337
+# PEND-556: cancelar e concluir o RITM pelo console travam o pedido antes do item (20270114100500).
+TRAVA_DO_PEDIDO="20270114100500_travar_pedido_antes_do_item.sql"
+prova495() { sem_linha "$1/$TRAVA_DO_PEDIDO" '  perform privado.travar_pedido_do_item(p_tarefa_id); -- pedido antes do item'; }
+provar_sem 495 "travando o item antes do pedido no console" "ARA23a ARA23b" prova495

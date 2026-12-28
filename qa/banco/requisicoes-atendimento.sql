@@ -829,6 +829,65 @@ select t.r from dblink_get_result('ara_c2', false) as t (r text);
 select dblink_exec('ara_c2', 'commit');
 select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c2', 'ara_c3']) c;
 
+-- ---------------------------------------------------------------------
+-- ARA23 (PEND-556): cancelar ou concluir um RITM pelo console trava o pedido
+-- antes do item, na ordem de decidir_aprovacao. A terceira conexão segura o
+-- pedido; a primeira (atendente) chama a função e fica esperando. Com a ordem
+-- certa ela espera o pedido sem ter travado o item, e a sessão principal
+-- consegue travar o item sem esperar; na ordem antiga o item já estaria
+-- travado (55P03).
+-- ---------------------------------------------------------------------
+begin;
+select set_config('ara.req_23c', pg_temp.ara_req('23c', :'sol')::text, false);
+select pg_temp.ara_item('23c', current_setting('ara.req_23c')::bigint, 'atende', :'sol');
+select set_config('ara.req_23m', pg_temp.ara_req('23m', :'sol')::text, false);
+select pg_temp.ara_item('23m', current_setting('ara.req_23m')::bigint, 'atende', :'sol');
+commit;
+select dblink_connect(c, current_setting('ara.conexao')) from unnest(array['ara_c1', 'ara_c3']) c;
+select dblink_exec(c, 'set lock_timeout = ''10s''') from unnest(array['ara_c1', 'ara_c3']) c;
+select set_config('ara.pid_' || c, (select pid::text from dblink(c, 'select pg_backend_pid()') as t (pid int)), false)
+  from unnest(array['ara_c1', 'ara_c3']) c;
+select dblink_exec('ara_c1', format('do $x$ begin perform teste.como(%L); end $x$', :'ag'));
+select dblink_exec('ara_c1', 'set role authenticated');
+create function pg_temp.ara23(p_nome text, p_chamada text) returns text language plpgsql as $$
+declare
+  v_item bigint := current_setting('ara.i_' || p_nome)::bigint;
+  v_ate timestamptz := clock_timestamp() + interval '6 seconds';
+  v_livre text;
+  v_bloqueio boolean;
+  v_r text;
+begin
+  perform dblink_exec('ara_c3', 'begin');
+  perform * from dblink('ara_c3', format('select id from public.tarefas where id = %s for no key update',
+    current_setting('ara.req_' || p_nome))) as t (id bigint);
+  perform dblink_send_query('ara_c1', format('select teste.estado(%L)', format(p_chamada, v_item,
+    (select versao from public.tarefas where id = v_item))));
+  loop
+    perform pg_stat_clear_snapshot();
+    exit when current_setting('ara.pid_ara_c3')::int = any (pg_blocking_pids(current_setting('ara.pid_ara_c1')::int));
+    if clock_timestamp() > v_ate then
+      raise exception 'a conexão do atendente não chegou a esperar o pedido';
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+  v_livre := teste.estado(format('do $x$ begin perform 1 from public.tarefas where id = %s for update nowait; '
+    || 'raise exception using errcode = ''P0001''; end $x$', v_item));
+  perform dblink_exec('ara_c3', 'commit');
+  select t.r into v_r from dblink_get_result('ara_c1', false) as t (r text);
+  perform * from dblink_get_result('ara_c1', false) as t (r text);
+  return v_livre || ':' || coalesce(v_r, 'sem resposta') || ':'
+    || (select estado from public.tarefas where id = current_setting('ara.req_' || p_nome)::bigint);
+end $$;
+select set_config('ara.r23c', pg_temp.ara23('23c',
+  'select public.cancelar_registro(%s, %s, ' || current_setting('ara.motivo') || ')'), false);
+select teste.ok('ARA23a cancelar o último RITM espera o pedido antes de travar o item',
+  current_setting('ara.r23c') = 'P0001:ok:cancelada', current_setting('ara.r23c'));
+select set_config('ara.r23m', pg_temp.ara23('23m',
+  'select public.mudar_estado_registro(%s, %s, ''concluido'')'), false);
+select teste.ok('ARA23b concluir o último RITM espera o pedido antes de travar o item',
+  current_setting('ara.r23m') = 'P0001:ok:concluida', current_setting('ara.r23m'));
+select dblink_disconnect(c) from unnest(array['ara_c1', 'ara_c3']) c;
+
 update public.instalacao set mfa_obrigatorio_papeis = current_setting('ara.mfa_antes')::text[];
 update public.lotes_demo set estado = 'removido' where id = :'lote';
 drop function teste.ara_lista(text, text);

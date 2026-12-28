@@ -235,7 +235,7 @@ select teste.ok('PRV12c nada de privado executável por anon ou service_role for
 -- PRV12d (PEND-337, R0204-05): o mesmo para authenticated, só das funções
 -- security definer (as invoker rodam com o privilégio de quem chama). A
 -- lista fechada tem as de hoje (entre elas aprova_a_mudanca, da spec 0026,
--- janela_da_nota, da 0024, e pode_abrir_filha, do R0024B-13), por nome e tipos dos argumentos
+-- janela_da_nota, da 0024, pode_abrir_filha, do R0024B-13, e travar_pedido_do_item, da PEND-556), por nome e tipos dos argumentos
 -- (oidvectortypes, sem nomes de parâmetro nem search_path): função security
 -- definer nova de privado executável pela sessão exige a linha aqui no mesmo
 -- commit. Só num sentido (nada fora da lista, com alguma dentro): as provas
@@ -262,7 +262,7 @@ select set_config('prv.definer_da_sessao', coalesce((
          'pode_ver_tarefa(bigint)', 'portal_do_lote(bigint)', 'prioridade_matriz(text, text)',
          'situacao_artigo_no_portal(bigint, text)', 'sugerir_resolucao_incidente(bigint, bigint)',
          'tarefa_do_lote(bigint)', 'tarefa_sensivel(bigint)', 'tem_papel(text)', 'tipo_tarefa(bigint)',
-         'tipos_ler_todos()', 'usuario_ativo()'
+         'tipos_ler_todos()', 'travar_pedido_do_item(bigint)', 'usuario_ativo()'
   )), ''), false);
 select teste.ok('PRV12d nada de privado security definer executável por authenticated fora da lista fechada',
   current_setting('prv.definer_da_sessao') = ''

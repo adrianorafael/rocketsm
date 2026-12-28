@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.1] - 2026-12-28
+
+### Corrigido
+
+- Cancelar ou concluir o último item de um pedido pelo console, enquanto alguém decide a aprovação desse item, podia travar as duas operações (deadlock). Agora as duas funções travam o pedido antes do item, na mesma ordem da decisão (PEND-556; migração 20270114100500, verificações ARA23a e ARA23b, Prova 495).
+
 ## [0.43.0] - 2026-12-28
 
 ### Adicionado
