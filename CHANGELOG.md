@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.48.3] - 2026-12-28
+
+### Corrigido
+
+- O despacho de notificações aplica ao perfil isolado de demonstração a mesma restritiva de `tarefas`: o e-mail e o aviso no app de registro do lote com grupo, solicitante ou responsável de fora não saem mais para ele (PEND-603; `privado.destinatario_pode` em `20270114101600`; CSN28 e Prova 526).
+
 ## [0.48.2] - 2026-12-28
 
 ### Alterado

@@ -332,6 +332,19 @@ select teste.ok('CSN20b registro do lote com responsável de fora: não aparece'
 select teste.ok('CSN20c controle: registro do lote com responsável do lote aparece',
   current_setting('csn.d20c') = '1 1 1 1 0', current_setting('csn.d20c'));
 
+-- CSN28 (PEND-603): o despacho (no app e por e-mail) aplica ao perfil
+-- isolado a mesma restritiva. O 10 atende o grupo D e vê os três registros
+-- de fora pela RLS comum; o 3, pessoa real, continua recebendo o próprio.
+select set_config('csn.d28', concat_ws(' ',
+  privado.destinatario_pode(teste.csn_uid(10), teste.csn_id('demo resp fora'), false),
+  privado.destinatario_pode(teste.csn_uid(10), teste.csn_id('demo sol fora'), false),
+  privado.destinatario_pode(teste.csn_uid(10), teste.csn_id('demo grupo fora'), true)), false);
+select teste.ok('CSN28a o perfil isolado não recebe aviso de registro do lote com pessoa ou grupo de fora',
+  current_setting('csn.d28') = 'f f f', current_setting('csn.d28'));
+select teste.ok('CSN28b controle: o isolado recebe o do lote inteiro e a pessoa real, o próprio',
+  privado.destinatario_pode(teste.csn_uid(10), teste.csn_id('demo dentro'), false)
+  and privado.destinatario_pode(teste.csn_uid(3), teste.csn_id('demo sol fora'), false));
+
 -- ---------------------------------------------------------------------
 -- CSN21: a política pela Data API (12, o sensível continua fora).
 -- ---------------------------------------------------------------------

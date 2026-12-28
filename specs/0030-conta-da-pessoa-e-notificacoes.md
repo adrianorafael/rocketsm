@@ -664,3 +664,12 @@ As listas "falham" são o esperado pelo texto; a implementação as fecha pelo c
 - As migrações 20270105100400 e seguintes da spec viraram 20270105300000 e 20270105300100, para não colidir com as fases A e B.
 - As verificações do ensaio do sino usam o prefixo `CSN` (`qa/banco/sino.sql`), porque `CDP` é da fase A e `CSG` da fase B.
 - A PEND-603 fica fechada só na leitura: o sino e a Data API escondem o aviso de registro que a restritiva de demonstração esconde, mas o despacho ainda escolhe o destinatário do e-mail sem ela.
+
+## Acréscimo da 0.48.3 (PEND-603, 2026-12-28)
+
+O despacho também aplica a restritiva de demonstração ao escolher quem recebe o aviso, no app e por e-mail.
+
+- `privado.destinatario_pode` ganha cópia em `20270114101600`, com a condição de `privado.passa_restritiva_do_lote` para o perfil isolado, avaliada com os claims do destinatário.
+- A assinatura e o retorno ficam iguais (R10).
+- Evidências: CSN28a (o isolado não recebe o aviso de registro do lote com pessoa ou grupo de fora), CSN28b (controle) e a Prova 526.
+

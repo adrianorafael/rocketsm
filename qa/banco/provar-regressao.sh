@@ -3603,3 +3603,9 @@ provar_sem 524 "sem a recusa do filho" "AIC15c" prova524
 # de privacidade sem sessão não lê quem trata os dados.
 prova525() { rm -f "$1/20270114101500_publica_nome_da_empresa.sql"; }
 provar_sem 525 "sem o grant do nome da empresa a anon" "ADG06a" prova525
+
+# PEND-603: sem a restritiva no destinatário, o despacho avisa o perfil
+# isolado de registro do lote com pessoa ou grupo de fora.
+prova526() { sino_marca "$1/20270114101600_aplica_lote_no_destinatario.sql" 'despacho: lote' '  v_pode := v_pode; -- despacho: lote'; }
+provar_sem 526 "sem a restritiva do lote no destinatário do despacho" "CSN28a" prova526
+
