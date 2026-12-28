@@ -427,7 +427,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-602 | Falha ao ler a mudança recente esconde a faixa sem aviso no registro do incidente | Spec 0024, leva B1, integração da 0.32.0 | Baixa | Nada |
 | PEND-603 | O despacho de notificações decide o destinatário com `pode_ver_tarefa` (`privado.destinatario_pode`), sem a restritiva de demonstração de `tarefas`: o `perfil_ok` já barra registro de outro lote, mas registro do mesmo lote com grupo, solicitante ou responsável de fora ainda pode avisar o perfil isolado Desde a 0.36.0, o sino e a leitura de `notificacoes_app` pela Data API já escondem o aviso que a restritiva esconde; falta o e-mail. | Conferência da emenda do G1 da spec 0030 (E11) | Média | Go-live |
 | PEND-604 | A primeira nota pública não cumpre o SLA de resposta (RN-312) | G1 da spec 0033 | Média | Nada |
-| PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | G1 da spec 0033 | Alta | Go-live |
+| PEND-605 | A etapa de SLA do tique não isola o relógio com erro: um registro com falha derruba a etapa inteira | Resolvida na 0.42.1 (cada relógio num bloco próprio em `privado.avaliar_slas`, migração 20270114100000; a falha vai a `relogios_com_falha` e ao log; APS17, Prova 493). Resíduo: relógio que falha sempre no marco volta a cada tique e ocupa vaga do lote de 500 | Alta | Go-live |
 | PEND-606 | Mudar a política de MFA por papel não avisa os administradores nem é conferido depois do go-live | G1 da spec 0033 | Média | Nada |
 | PEND-607 | Checklist de go-live sem o item "há SLA ativo" | G1 da spec 0033 | Média | Go-live |
 | PEND-608 | Unicidade da definição de SLA por chave não garantida no banco | G1 da spec 0033 | Média | Nada |

@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.42.1] - 2026-12-28
+
+### Corrigido
+
+- Um relógio de SLA com erro não derruba mais a etapa de SLA do tique: cada relógio é avaliado à parte, os outros seguem com alertas e violações, e a falha vai ao log da execução só com o código (PEND-605). Migração `20270114100000`, aditiva.
+
 ## [0.42.0] - 2026-12-28
 
 ### Adicionado

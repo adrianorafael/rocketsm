@@ -151,6 +151,10 @@ export async function executarTique(
   await etapa('sla', async () => {
     const c = await dep.filas.avaliarSlas(500);
     const n = (k: string) => (typeof c[k] === 'number' ? c[k] : 0);
+    // PEND-605: o relógio com erro não derruba a etapa; vai ao log (só o código, a lista fica na execução).
+    if (Array.isArray(c.relogios_com_falha) && c.relogios_com_falha.length > 0) {
+      dep.log.erro('job.sla_relogio_falhou', { job: 'tique.sla', execucao_id: execucaoId, codigo_erro: 'relogio_com_falha' });
+    }
     return { itens: n('recalculados') + n('alertas') + n('violacoes'), contagem: c };
   });
   const incidentes = dep.incidentes;

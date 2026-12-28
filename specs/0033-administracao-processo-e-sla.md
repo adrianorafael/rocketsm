@@ -252,3 +252,7 @@ As condições C1 a C12 de `docs/09-seguranca/revisao-spec-0033.md` valem sobre 
 7. TELA-221: o histórico lista versão, data e autor; as células de cada versão não são mostradas.
 8. TELA-237: o fuso tem formulário próprio, separado dos parâmetros, cada um com a sua trava; os parâmetros sem efeito aparecem numa lista de leitura.
 9. TELA-222: os motivos de espera são cartões (um formulário por motivo), não linhas de tabela, porque formulário dentro de `<tr>` é HTML inválido.
+
+## 16. Correção da PEND-605 (0.42.1)
+
+`privado.avaliar_slas` ganhou cópia em `20270114100000_isola_relogio_com_falha.sql` com cada relógio num bloco `begin ... exception when others`, no recálculo e no marco. A falha desfaz só o que aquele relógio fez e entra na lista `relogios_com_falha` da resposta (id do relógio e sqlstate); o tique registra `job.sla_relogio_falhou` só com o código. O relógio que falha no recálculo continua marcado, e o marco dele não é avaliado (falha fechada); o que falha no marco volta no tique seguinte. Ensaio APS17a a APS17c; Prova 493; a Prova 451 tira a guarda do marcado das duas cópias.

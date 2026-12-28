@@ -135,6 +135,56 @@ select teste.ok('APS09b controle: o marco vencido sem marca é avaliado', :'aps0
 select teste.ok('APS09c controle: o relógio do lote é recalculado', :'aps09c'::boolean);
 
 -- ---------------------------------------------------------------------
+-- APS17 (PEND-605): o relógio com erro não derruba a etapa. Um gatilho
+-- temporário em eventos_relogio_sla faz falhar o marco de um relógio e o
+-- recálculo de outro; o terceiro segue. Tudo numa transação desfeita, e a
+-- chamada passa por um invólucro que devolve o erro geral em vez de abortar.
+-- ---------------------------------------------------------------------
+create function pg_temp.aps_avaliar(p_lote int) returns jsonb language plpgsql as $$
+begin
+  return privado.avaliar_slas(p_lote);
+exception when others then
+  return jsonb_build_object('erro_geral', sqlstate);
+end $$;
+begin;
+select set_config('aps.f1', pg_temp.aps_inc('APS marco com falha')::text, false),
+       set_config('aps.f2', pg_temp.aps_inc('APS marco sem falha')::text, false),
+       set_config('aps.f3', pg_temp.aps_inc('APS recálculo com falha')::text, false);
+set constraints all immediate;
+select set_config('aps.r1', (select id from pg_temp.aps_rel(current_setting('aps.f1')::bigint, 'resolucao'))::text, false),
+       set_config('aps.r2', (select id from pg_temp.aps_rel(current_setting('aps.f2')::bigint, 'resolucao'))::text, false),
+       set_config('aps.r3', (select id from pg_temp.aps_rel(current_setting('aps.f3')::bigint, 'resolucao'))::text, false);
+update public.relogios_sla set precisa_recalculo = false where precisa_recalculo;
+update public.relogios_sla set proximo_marco_em = now() - interval '36600 days', proximo_marco_percentual = 90,
+       ultimo_alerta_percentual = 75
+ where id in (current_setting('aps.r1')::bigint, current_setting('aps.r2')::bigint);
+update public.relogios_sla set precisa_recalculo = true where id = current_setting('aps.r3')::bigint;
+create function public.aps17_falhar() returns trigger language plpgsql as $$
+begin
+  if new.relogio_id in (current_setting('aps.r1')::bigint, current_setting('aps.r3')::bigint) then
+    raise exception 'falha de teste' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger aps17_falhar before insert on public.eventos_relogio_sla for each row execute function public.aps17_falhar();
+select set_config('aps.res', pg_temp.aps_avaliar(10)::text, false);
+select (current_setting('aps.res')::jsonb ? 'erro_geral') is false
+         and (select ultimo_alerta_percentual = 90 from public.relogios_sla where id = current_setting('aps.r2')::bigint) as aps17a,
+       (select ultimo_alerta_percentual = 75 from public.relogios_sla where id = current_setting('aps.r1')::bigint)
+         and (select precisa_recalculo from public.relogios_sla where id = current_setting('aps.r3')::bigint) as aps17b,
+       coalesce((select array_agg((f ->> 'relogio_id')::bigint order by (f ->> 'relogio_id')::bigint)
+                   from jsonb_array_elements(current_setting('aps.res')::jsonb -> 'relogios_com_falha') f)
+                = array[current_setting('aps.r1')::bigint, current_setting('aps.r3')::bigint],
+                false)
+         and (select bool_and(f ->> 'erro' = 'P0001' and (select count(*) from jsonb_object_keys(f)) = 2)
+                from jsonb_array_elements(current_setting('aps.res')::jsonb -> 'relogios_com_falha') f) as aps17c
+\gset
+rollback;
+select teste.ok('APS17a o relógio sem erro é avaliado mesmo com outro falhando', :'aps17a'::boolean);
+select teste.ok('APS17b o que falhou fica como estava (marco e marca de recálculo)', :'aps17b'::boolean);
+select teste.ok('APS17c a resposta lista só o id e o sqlstate de cada relógio que falhou', :'aps17c'::boolean);
+
+-- ---------------------------------------------------------------------
 -- APS01 e APS06 (emenda 2): autenticação. Fixtures c3300000: 1
 -- administradora, 2 administradora sem fator, 3 agente.
 -- ---------------------------------------------------------------------

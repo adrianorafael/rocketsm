@@ -3180,12 +3180,20 @@ prova450() {
     '          or false) then'
 }
 prova451() {
-  sem_linha "$1/20270112100500_nao_avalia_relogio_marcado.sql" '       and not rl.precisa_recalculo' '       and true'
+  sem_linha "$1/20270112100500_nao_avalia_relogio_marcado.sql" '       and not rl.precisa_recalculo' '       and true' &&
+    sem_linha "$1/$SLA_ISOLADO" '       and not rl.precisa_recalculo' '       and true'
+}
+# PEND-605: cópia vigente de privado.avaliar_slas, com cada relógio isolado.
+SLA_ISOLADO="20270114100000_isola_relogio_com_falha.sql"
+prova493() {
+  sem_linha "$1/$SLA_ISOLADO" '    exception when others then -- isola o recalculo' "    exception when sqlstate 'XX999' then" &&
+    sem_linha "$1/$SLA_ISOLADO" '    exception when others then -- isola o marco' "    exception when sqlstate 'XX999' then"
 }
 provar_sem 446 "com a retomada pelo motivo antigo" "APS05a" prova446
 provar_sem 449 "com a pausa pelo motivo antigo" "APS05b" prova449
 provar_sem 450 "sem cumprir a resposta do problema ao sair de novo" "APS08a" prova450
 provar_sem 451 "com o marco de relógio marcado avaliado" "APS09a APS09b" prova451
+provar_sem 493 "sem isolar o relógio com erro na etapa de SLA" "APS17a APS17c" prova493
 # Spec 0033, emenda 2: autenticação da administração (20270112100300).
 AUTENTICACAO_ADM="20270112100300_cria_rpcs_de_autenticacao_da_administracao.sql"
 prova442() {
