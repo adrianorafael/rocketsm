@@ -57,6 +57,7 @@ describe('CT-M02 os campos que a tela não edita voltam como foram lidos', () =>
     expect(camposOcultosDoGrupo(GRUPO)).toEqual({ id: '7', atualizadoEm: GRUPO.atualizadoEm, canal: 'teams', calendarioId: '3', slaPadraoId: '9' });
     expect(camposOcultosDoGrupo({ ...GRUPO, canal: 'slack', canalSlackId: 'C123' })).toMatchObject({ canal: 'slack', canalSlackId: 'C123' });
     expect(camposOcultosDoGrupo(null)).toEqual({ canal: 'nenhum' });
+    expect(camposOcultosDoGrupo({ ...GRUPO, calendarioId: null, slaPadraoId: null })).toEqual({ id: '7', atualizadoEm: GRUPO.atualizadoEm, canal: 'teams' });
   });
 
   test('confirmação só quando muda o restrito ou desativa com registros abertos', () => {
@@ -65,6 +66,9 @@ describe('CT-M02 os campos que a tela não edita voltam como foram lidos', () =>
     expect(confirmacaoDoGrupo({ ...GRUPO, restrito: true }, false, true)).toMatch(/deixará de ser restrito/);
     expect(confirmacaoDoGrupo(GRUPO, false, false)).toMatch(/Há 4 registros abertos/);
     expect(confirmacaoDoGrupo({ ...GRUPO, registrosAbertos: 0 }, false, false)).toBeNull();
+    expect(confirmacaoDoGrupo({ ...GRUPO, registrosAbertos: 1 }, false, false)).toMatch(/Há 1 registro aberto atribuído/);
+    expect(confirmacaoDoGrupo(null, true, true)).toMatch(/registros sensíveis/);
+    expect(confirmacaoDoGrupo(null, false, true)).toBeNull();
     expect(confirmacaoDoGrupo(null, true, true)).toMatch(/registros sensíveis/);
     expect(confirmacaoDoGrupo(null, false, false)).toBeNull();
   });

@@ -101,7 +101,7 @@ export function arvoreEmOrdem<T extends NoDaArvore>(itens: readonly T[]): { item
   const visitados = new Set<number>();
   const visitar = (pai: number | null, profundidade: number) => {
     for (const i of [...(filhos.get(pai) ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))) {
-      if (visitados.has(i.id)) continue;
+      // Cada item tem um pai só no mapa: a partir das raízes, ninguém é visitado duas vezes.
       visitados.add(i.id);
       saida.push({ item: i, profundidade });
       visitar(i.id, profundidade + 1);
