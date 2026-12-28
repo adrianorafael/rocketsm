@@ -21,6 +21,7 @@ tag do Git.
 ### Corrigido
 
 - O e2e do atendimento procurava o motivo "Outro" da espera na página inteira e achava dois campos desde a entrega B2; agora procura só no diálogo aberto.
+- O e2e da entrega B2 esperava habilitar o botão "Salvar impacto e urgência", que fica `aria-disabled` sem mudança: agora confere o atributo e clica forçado, provando que o envio se barra no `onSubmit`.
 
 ## [0.43.4] - 2026-12-28
 

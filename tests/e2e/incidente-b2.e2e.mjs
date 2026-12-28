@@ -130,7 +130,9 @@ export async function percorrerB2(navegador, supabase, variante, a, fluxos) {
     await fluxo(a, `${v}: impacto e urgência`, async () => {
       await rafa.page.goto(`${APP}/incidentes/INC0004527?aba=detalhes`, { waitUntil: 'load' });
       const salvar = rafa.page.getByRole('button', { name: 'Salvar impacto e urgência' });
-      await salvar.click();
+      // Sem mudança o botão fica aria-disabled: o clique forçado prova que o envio se barra no onSubmit.
+      conferir((await salvar.getAttribute('aria-disabled')) === 'true', `${v}: sem mudança, o botão fica desabilitado`);
+      await salvar.click({ force: true });
       conferir(!atd.chamadas().includes('alterar_impacto_e_urgencia'), `${v}: sem mudança, nada vai ao banco`);
       await rafa.page.getByLabel('Impacto', { exact: true }).selectOption('alto');
       await salvar.click();
