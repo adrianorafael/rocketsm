@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.43.3] - 2026-12-28
+
+### Corrigido
+
+- A anonimização de um registro (LGPD) deixava para trás textos escritos por pessoas no problema (solução definitiva, justificativas) e na mudança (justificativas, lições, revisão pós-implementação, quem revisou e quem abriu a exceção do congelamento), e o autor do escalonamento. Agora limpa todos eles (PEND-529; migração 20270114100700, verificações AIB21a a AIB21c, Provas 499, 463 e 464).
+
 ## [0.43.2] - 2026-12-28
 
 ### Corrigido

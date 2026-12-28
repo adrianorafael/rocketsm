@@ -407,7 +407,7 @@ O Product Owner pediu que o squad trabalhe sem parar e deixe aqui tudo o que dep
 | PEND-526 | RF-117 contra o grafo: quem resolve o PRB (fica o grafo da spec 0004, o agente também resolve) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
 | PEND-527 | Quadro da aba "Janelas e regras" e protótipos HTML das TELA-107, 116, 122 e 129 | Spec 0027, integração da 0.31.0 | Média | Release |
 | PEND-528 | Reautenticação para ativar modelo de mudança (pré-aprovação) | Spec 0027, integração da 0.31.0 | Média | Nada |
-| PEND-529 | Anonimização não limpa os textos novos do PRB (residual da 0009) | Spec 0027, integração da 0.31.0 | Média | Release |
+| PEND-529 | Anonimização não limpava os textos novos do PRB (residual da 0009) | Spec 0027, integração da 0.31.0 | Média | Fechada em 2026-12-28 pela 0.43.3: `privado.anonimizar_registro` (20270114100700) limpa a solução definitiva e as justificativas do problema, as justificativas, as lições, a revisão pós-implementação e as pessoas da mudança, e o autor do escalonamento; AIB21a a AIB21c, Provas 499, 463 e 464 |
 | PEND-530 | `descricao`, serviço e grupo do modelo não podem ser esvaziados (`coalesce` em `salvar_modelo_mudanca`) | Spec 0027, integração da 0.31.0 | Baixa | Nada |
 | PEND-531 | `privado.incidentes_do_problema` devolve ids ocultos a quem a chamar; só `public` e `graphql_public` expostos na configuração versionada (a verificar no projeto) | Spec 0027, integração da 0.31.0 | Média | Release |
 | PEND-532 | Administrador que atende e coordena outro grupo transfere o PRB e decide como coordenador do novo (aceito pela decisão da C4) | Spec 0027, integração da 0.31.0 | Baixa | Nada |

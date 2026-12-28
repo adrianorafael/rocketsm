@@ -3482,3 +3482,11 @@ provar_sem 496 "com as notas da aprovação para quem não a lê" "ARA24b" prova
 provar_sem 497 "com as notas ocultas na central" "ARA24a" prova497
 prova498() { sem_linha "$1/$NOTAS_DA_APROVACAO" '  if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- notas da aprovacao' '  if v_uid is null or not privado.usuario_ativo() then'; }
 provar_sem 498 "com as notas da aprovação sem o segundo fator" "ARA24c" prova498
+# PEND-529: a anonimização limpa os textos novos do problema e da mudança e o autor do escalonamento (20270114100700).
+ANON_TEXTOS="20270114100700_anonimiza_textos_de_problema_e_mudanca.sql"
+prova499() { sem_linha "$1/$ANON_TEXTOS" '         solucao_definitiva = null, justificativa_sem_mudanca = null, justificativa_fechamento = null -- textos novos do problema' '         justificativa_fechamento = justificativa_fechamento'; }
+prova463() { sem_linha "$1/$ANON_TEXTOS" '         revisao_pos_implementacao = null, revisado_por_id = null, excecao_congelamento_por_id = null -- textos novos da mudanca' '         revisado_por_id = revisado_por_id'; }
+prova464() { sem_linha "$1/$ANON_TEXTOS" '  update public.escalonamentos set autor_id = null where tarefa_id = p_tarefa and autor_id is not null; -- autor do escalonamento'; }
+provar_sem 499 "sem limpar os textos novos do problema" "AIB21a" prova499
+provar_sem 463 "sem limpar a revisão e quem revisou a mudança" "AIB21b" prova463
+provar_sem 464 "sem tirar o autor do escalonamento" "AIB21c" prova464

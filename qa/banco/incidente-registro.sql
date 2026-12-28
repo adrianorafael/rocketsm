@@ -1031,3 +1031,51 @@ select teste.ok('AIB20a a agente lê a justificativa, a marca de sensível, o ú
 reset role;
 select set_config('request.jwt.claims', '', false);
 \endif
+
+-- ---------------------------------------------------------------------
+-- AIB21 (PEND-529): a anonimização do registro limpa os textos novos do
+-- problema e da mudança e o autor do escalonamento. Numa transação desfeita:
+-- um PRB, uma CHG e o INC escalado acima ganham os textos e fecham (com os
+-- vinculados, o pai e as filhas, só para a condição da anonimização); o
+-- resultado sai por \gset, porque o rollback apaga o resto.
+-- ---------------------------------------------------------------------
+begin;
+select set_config('aib.p21', (select min(id)::text from public.tarefas where tipo = 'problema'), true),
+       set_config('aib.m21', (select min(id)::text from public.tarefas where tipo = 'mudanca'), true),
+       set_config('aib.e21', (select min(tarefa_id)::text from public.escalonamentos where autor_id is not null), true);
+set local session_replication_role = replica;
+update public.problemas
+   set solucao_definitiva = 'AIB21 sd', justificativa_sem_mudanca = 'AIB21 jsm', justificativa_fechamento = 'AIB21 jf'
+ where id = current_setting('aib.p21')::bigint;
+update public.mudancas
+   set justificativa_sem_teste = 'a', justificativa_risco = 'b', justificativa_emergencia = 'c', justificativa_conflito = 'd',
+       justificativa_fora_do_prazo = 'e', justificativa_inicio = 'f', aviso_congelamento = 'g', excecao_congelamento = 'h',
+       motivo_reversao = 'i', licoes = 'j', revisao_pos_implementacao = 'k',
+       revisado_por_id = pg_temp.aib_id(10), excecao_congelamento_por_id = pg_temp.aib_id(10)
+ where id = current_setting('aib.m21')::bigint;
+with alvo (id) as (select unnest(array[current_setting('aib.p21'), current_setting('aib.m21'), current_setting('aib.e21')])::bigint)
+update public.tarefas t set fechado_em = now() - interval '1 day'
+ where t.fechado_em is null
+   and (t.id in (select id from alvo) or t.pai_id in (select id from alvo)
+        or t.id in (select x.pai_id from public.tarefas x where x.id in (select id from alvo))
+        or t.id in (select case when v.origem_id = a.id then v.destino_id else v.origem_id end
+                      from public.vinculos_tarefas v join alvo a on a.id in (v.origem_id, v.destino_id)));
+set local session_replication_role = origin;
+select privado.anonimizar_registro(current_setting('aib.p21')::bigint, now()) is not null as aib21_p,
+       privado.anonimizar_registro(current_setting('aib.m21')::bigint, now()) is not null as aib21_m,
+       privado.anonimizar_registro(current_setting('aib.e21')::bigint, now()) is not null as aib21_e \gset
+select num_nonnulls(p.solucao_definitiva, p.justificativa_sem_mudanca, p.justificativa_fechamento) as aib21_pn
+  from public.problemas p where p.id = current_setting('aib.p21')::bigint \gset
+select num_nonnulls(m.justificativa_sem_teste, m.justificativa_risco, m.justificativa_emergencia, m.justificativa_conflito,
+         m.justificativa_fora_do_prazo, m.justificativa_inicio, m.aviso_congelamento, m.excecao_congelamento,
+         m.motivo_reversao, m.licoes, m.revisao_pos_implementacao, m.revisado_por_id, m.excecao_congelamento_por_id) as aib21_mn
+  from public.mudancas m where m.id = current_setting('aib.m21')::bigint \gset
+select count(*) filter (where x.autor_id is not null) as aib21_en, count(*) as aib21_et
+  from public.escalonamentos x where x.tarefa_id = current_setting('aib.e21')::bigint \gset
+rollback;
+select teste.ok('AIB21a a anonimização limpa os textos novos do problema',
+  :'aib21_p' and :aib21_pn = 0, 'anonimizou: ' || :'aib21_p' || ', sobraram ' || :aib21_pn);
+select teste.ok('AIB21b a anonimização limpa os textos novos da mudança e quem revisou',
+  :'aib21_m' and :aib21_mn = 0, 'anonimizou: ' || :'aib21_m' || ', sobraram ' || :aib21_mn);
+select teste.ok('AIB21c a anonimização tira o autor do escalonamento',
+  :'aib21_e' and :aib21_et > 0 and :aib21_en = 0, 'anonimizou: ' || :'aib21_e' || ', com autor ' || :aib21_en || ' de ' || :aib21_et);

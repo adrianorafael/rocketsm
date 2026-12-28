@@ -138,7 +138,7 @@ Texto livre: o nome da pessoa pode aparecer em descrições e notas escritas por
 
 ### 6.2 Anonimizar um registro vencido (RN-615)
 
-Mantém `id`, `numero`, `tipo`, `estado`, `prioridade`, `categoria_id`, `servico_id`, `grupo_atribuido_id`, datas e relógios de SLA (indicadores). Troca `titulo` por "Registro anonimizado", anula `descricao`, `sistemas_afetados`, respostas e `respostas_sensiveis`; apaga notas, anexos (Storage primeiro, linha depois) e eventos; troca solicitante, beneficiário e responsável por um perfil técnico "Pessoa anonimizada" da instalação. A auditoria do registro não é tocada: segue seu próprio prazo (RN-618) e expira por partição.
+Mantém `id`, `numero`, `tipo`, `estado`, `prioridade`, `categoria_id`, `servico_id`, `grupo_atribuido_id`, datas e relógios de SLA (indicadores). Troca `titulo` por "Registro anonimizado", anula `descricao`, `sistemas_afetados`, respostas e `respostas_sensiveis`; apaga notas, anexos (Storage primeiro, linha depois) e eventos; anula os textos livres das extensões (no problema, causa raiz, contorno, solução definitiva e justificativas; na mudança, justificativas, planos, lições e revisão pós-implementação, com quem revisou e quem abriu a exceção do congelamento; no incidente, as notas de resolução) e o autor dos escalonamentos (PEND-529); troca solicitante, beneficiário e responsável por um perfil técnico "Pessoa anonimizada" da instalação. A auditoria do registro não é tocada: segue seu próprio prazo (RN-618) e expira por partição.
 
 ## 7. Registro de acesso a dado pessoal (N3)
 
