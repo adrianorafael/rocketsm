@@ -3194,6 +3194,10 @@ provar_sem 449 "com a pausa pelo motivo antigo" "APS05b" prova449
 provar_sem 450 "sem cumprir a resposta do problema ao sair de novo" "APS08a" prova450
 provar_sem 451 "com o marco de relógio marcado avaliado" "APS09a APS09b" prova451
 provar_sem 493 "sem isolar o relógio com erro na etapa de SLA" "APS17a APS17c" prova493
+# PEND-421: cópia vigente das conferências de acesso (passa_trava_sensivel em plpgsql).
+ACESSO_ACELERADO="20270114100100_acelera_conferencias_de_acesso.sql"
+prova494() { sem_linha "$1/$ACESSO_ACELERADO" '    or v.grupo_restrito_id = any (v_diretos)'; }
+provar_sem 494 "sem o grupo restrito na trava do sensível acelerada" "ACO33b CSN23a" prova494
 # Spec 0033, emenda 2: autenticação da administração (20270112100300).
 AUTENTICACAO_ADM="20270112100300_cria_rpcs_de_autenticacao_da_administracao.sql"
 prova442() {

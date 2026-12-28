@@ -768,3 +768,128 @@ select teste.ok('ATD10b o resumo com 200 registros custa até 3 passadas da conf
 -- Fim: a carga sai do grupo da Rafaela.
 delete from public.membros_grupo where grupo_id = current_setting('atd.g_carga')::bigint;
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------
+-- ATD14 (PEND-421): as conferências aceleradas em 20270114100100 dão o
+-- mesmo resultado das versões anteriores. As antigas ficam aqui, em
+-- pg_temp, com o corpo de 20261205120500 (só os nomes das chamadas
+-- internas trocados pelas cópias antigas), e são comparadas com as novas
+-- para as oito pessoas do arquivo, a pessoa isolada incluída, nos registros
+-- do arquivo e em até 120 sensíveis, de demonstração ou com pai de outros
+-- arquivos do ensaio.
+-- ---------------------------------------------------------------------
+create function pg_temp.v_acessos(p_minimo text) returns text[] language sql stable as $$
+  select coalesce(array_agg(g::text || ':' || t.tipo), '{}')
+  from unnest(privado.meus_grupos()) as g
+  cross join (values ('requisicao'), ('item_requisicao'), ('tarefa_catalogo'), ('incidente'),
+                     ('tarefa_incidente'), ('problema'), ('tarefa_problema'), ('mudanca'),
+                     ('tarefa_mudanca'), ('artigo')) as t (tipo)
+  where privado.nivel_grupo_tipo(g, t.tipo) >= case p_minimo when 'atender' then 2 else 1 end;
+$$;
+create function pg_temp.v_trava(p_tarefa_id bigint) returns boolean language sql stable as $$
+  with eu as (
+    select (select auth.uid()) as uid, privado.meus_grupos_diretos() as diretos, privado.papeis_atuais() as papeis
+  )
+  select coalesce((
+    select (t.lote_demo_id is not null or not privado.perfil_demo_isolado())
+       and ( not t.sensivel
+        or 'auditor' = any (eu.papeis)
+        or t.responsavel_id = eu.uid
+        or t.grupo_restrito_id = any (eu.diretos)
+        or t.grupo_atribuido_id = any (eu.diretos)
+        or exists (select 1 from public.participantes_tarefa p where p.tarefa_id = t.id and p.usuario_id = eu.uid)
+        or exists (select 1 from public.grupos_sensiveis_tarefa gs
+                    where gs.tarefa_id = t.id and gs.grupo_id = any (eu.diretos))
+        or exists (select 1 from public.tarefas s
+                    where s.pai_id = t.id
+                      and s.tipo in ('tarefa_catalogo', 'tarefa_incidente', 'tarefa_problema', 'tarefa_mudanca')
+                      and (s.grupo_atribuido_id = any (eu.diretos) or s.responsavel_id = eu.uid))
+        or (t.pai_id is not null and t.tipo <> 'item_requisicao'
+            and exists (select 1 from public.tarefas pai
+                         where pai.id = t.pai_id
+                           and (pai.grupo_atribuido_id = any (eu.diretos) or pai.responsavel_id = eu.uid))) )
+    from public.tarefas t, eu where t.id = p_tarefa_id
+  ), false);
+$$;
+create function pg_temp.v_atender(p_tarefa_id bigint) returns boolean language sql stable as $$
+  with eu as (select (select auth.uid()) as uid, pg_temp.v_acessos('atender') as alcance)
+  select coalesce((
+    select privado.eh_atendente()
+      and pg_temp.v_trava(t.id)
+      and ( (t.grupo_atribuido_id::text || ':' || t.tipo) = any (eu.alcance)
+         or t.responsavel_id = eu.uid
+         or (t.tipo in ('mudanca', 'tarefa_mudanca') and privado.tem_papel('gestor_de_mudancas'))
+         or exists (select 1 from public.tarefas pai
+                     where pai.id = t.pai_id
+                       and ((pai.grupo_atribuido_id::text || ':' || pai.tipo) = any (eu.alcance)
+                            or pai.responsavel_id = eu.uid)) )
+    from public.tarefas t, eu where t.id = p_tarefa_id
+  ), false);
+$$;
+create function pg_temp.v_sctask(p_ritm_id bigint) returns boolean language sql stable as $$
+  with eu as (select (select auth.uid()) as uid, pg_temp.v_acessos('atender') as alcance)
+  select privado.eh_atendente() and exists (
+    select 1 from public.tarefas s, eu
+     where s.pai_id = p_ritm_id and s.tipo = 'tarefa_catalogo'
+       and ((s.grupo_atribuido_id::text || ':' || s.tipo) = any (eu.alcance) or s.responsavel_id = eu.uid)
+       and pg_temp.v_trava(s.id));
+$$;
+create function pg_temp.v_filha(p_pai_id bigint) returns boolean language sql stable as $$
+  with eu as (select (select auth.uid()) as uid, pg_temp.v_acessos('atender') as alcance)
+  select privado.eh_atendente() and exists (
+    select 1 from public.tarefas f, eu
+     where f.pai_id = p_pai_id and f.tipo in ('tarefa_incidente', 'tarefa_problema')
+       and ((f.grupo_atribuido_id::text || ':' || f.tipo) = any (eu.alcance) or f.responsavel_id = eu.uid)
+       and pg_temp.v_trava(f.id));
+$$;
+create function pg_temp.v_interno(p_tarefa_id bigint) returns boolean language sql stable as $$
+  select pg_temp.v_atender(p_tarefa_id) or pg_temp.v_sctask(p_tarefa_id) or pg_temp.v_filha(p_tarefa_id)
+      or (privado.tem_papel('auditor') and exists (select 1 from public.tarefas t where t.id = p_tarefa_id));
+$$;
+create temp table atd14_tarefas as
+  select id from public.tarefas where titulo like 'ATD%' and titulo not like 'ATDC %'
+  union all (select id from public.tarefas where titulo like 'ATDC %' order by id limit 10)
+  union all (select id from public.tarefas
+              where titulo not like 'ATD%' and (sensivel or lote_demo_id is not null or pai_id is not null
+                    or exists (select 1 from public.tarefas f where f.pai_id = tarefas.id))
+              order by md5(id::text) limit 120);
+create temp table atd14_dif (pessoa int, tarefa bigint, funcao text);
+create temp table atd14_pos (pessoa int, interno int, sensivel_visto int);
+do $atd14$
+declare n int;
+begin
+  for n in 1..8 loop
+    perform teste.como(pg_temp.atd_id(n)::text, 'aal2');
+    if (select string_agg(x, ',' order by x) from unnest(privado.acessos_atribuidos('atender')) x)
+       is distinct from (select string_agg(x, ',' order by x) from unnest(pg_temp.v_acessos('atender')) x)
+       or (select string_agg(x, ',' order by x) from unnest(privado.acessos_atribuidos('ler')) x)
+       is distinct from (select string_agg(x, ',' order by x) from unnest(pg_temp.v_acessos('ler')) x) then
+      insert into atd14_dif values (n, null, 'acessos_atribuidos');
+    end if;
+    insert into atd14_dif
+    select n, t.id, f.nome
+      from atd14_tarefas t
+     cross join lateral (values
+       ('passa_trava_sensivel', privado.passa_trava_sensivel(t.id) is distinct from pg_temp.v_trava(t.id)),
+       ('pode_atender_tarefa', privado.pode_atender_tarefa(t.id) is distinct from pg_temp.v_atender(t.id)),
+       ('atende_sctask_do_ritm', privado.atende_sctask_do_ritm(t.id) is distinct from pg_temp.v_sctask(t.id)),
+       ('atende_tarefa_filha', privado.atende_tarefa_filha(t.id) is distinct from pg_temp.v_filha(t.id)),
+       ('pode_ler_interno', privado.pode_ler_interno(t.id) is distinct from pg_temp.v_interno(t.id))) as f (nome, difere)
+     where f.difere;
+    insert into atd14_pos
+    select n, count(*) filter (where privado.pode_ler_interno(t.id)),
+           count(*) filter (where x.sensivel and privado.passa_trava_sensivel(t.id))
+      from atd14_tarefas t join public.tarefas x on x.id = t.id;
+  end loop;
+end
+$atd14$;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('ATD14a as conferências aceleradas dão o mesmo resultado das anteriores',
+  not exists (select 1 from atd14_dif) and (select count(*) from atd14_tarefas) > 100,
+  (select string_agg(format('%s/%s/%s', pessoa, tarefa, funcao), ' ') from (select * from atd14_dif limit 10) d));
+select teste.ok('ATD14b a comparação cobre registro sensível, filha e quem atende',
+  exists (select 1 from atd14_tarefas a join public.tarefas t using (id) where t.sensivel)
+  and exists (select 1 from atd14_tarefas a join public.tarefas t using (id) where t.pai_id is not null)
+  and (select sum(interno) from atd14_pos) > 0 and (select sum(sensivel_visto) from atd14_pos) > 0
+  and exists (select 1 from atd14_pos where interno = 0),
+  (select string_agg(format('%s:%s/%s', pessoa, interno, sensivel_visto), ' ') from atd14_pos));

@@ -12,6 +12,12 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.42.2] - 2026-12-28
+
+### Alterado
+
+- Console mais rápido em grupos grandes: a conferência de quem lê o conteúdo interno de um registro faz por chamada só o que depende do registro. Com 200 registros num grupo, a fila caiu de cerca de 1,9 s para 0,6 s e o resumo de 0,7 s para 0,15 s, com o mesmo resultado de acesso (PEND-421, em parte). Migração `20270114100100`, aditiva.
+
 ## [0.42.1] - 2026-12-28
 
 ### Corrigido
