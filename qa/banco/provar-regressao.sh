@@ -3508,16 +3508,23 @@ prova467() { sem_linha "$1/$EXISTENCIA_APR" '  if v_uid is null or not privado.u
 prova468() { sem_linha "$1/$EXISTENCIA_APR" '              and privado.papel_na_aprovacao(a.id, v_uid) is not null); -- decidida: papel' '              and false);'; }
 provar_sem 467 "sem a guarda da existência de aprovações" "ARA25b" prova467
 provar_sem 468 "sem as decididas na existência de aprovações" "ARA25a" prova468
-# Spec 0034, entrega B: leitura da trilha de auditoria (20270114101000, ADB).
-TRILHA="20270114101000_cria_leitura_da_trilha.sql"
-prova469() { sino_marca "$1/$TRILHA" 'trilha: guarda' '  if false then' && sino_marca "$1/$TRILHA" 'evento: guarda' '  if false then'; }
-prova470() { sino_marca "$1/$TRILHA" 'trilha: papel' '  if false then' && sino_marca "$1/$TRILHA" 'evento: papel' '  if false then'; }
-prova471() { sino_marca "$1/$TRILHA" 'trilha: predicado' '             and true' && sino_marca "$1/$TRILHA" 'evento: predicado' '     and true'; }
-prova472() { sino_marca "$1/$TRILHA" 'trilha: vinculo sensivel' '                  or true)' && sino_marca "$1/$TRILHA" 'evento: vinculo sensivel' '          or true);'; }
-prova473() { sino_marca "$1/$TRILHA" 'trilha: acesso por pessoa' '  if false then'; }
-prova474() { sino_marca "$1/$TRILHA" 'trilha: acesso ao sensivel' '  if false then' && sino_marca "$1/$TRILHA" 'evento: acesso ao sensivel' '  if false then'; }
-prova475() { sino_marca "$1/$TRILHA" 'trilha: mascara do convite' '  if false'; }
-prova476() { sino_marca "$1/$TRILHA" 'trilha: demonstracao' '             and true'; }
+# Spec 0034, entrega B: leitura da trilha de auditoria (ADB). A lista tem duas
+# cópias (20270114101000 e a vigente 20270114101100, cujo auxiliar
+# privado.eventos_da_trilha tem o predicado); toda sabotagem vale nas duas.
+trilha_marca() {
+  local pasta="$1" marca="$2" nova="$3"
+  sino_marca "$pasta/20270114101000_cria_leitura_da_trilha.sql" "$marca" "$nova" \
+    && sino_marca "$pasta/20270114101100_corrige_paginas_da_trilha.sql" "$marca" "$nova"
+}
+evento_marca() { sino_marca "$1/20270114101000_cria_leitura_da_trilha.sql" "$2" "$3"; }
+prova469() { trilha_marca "$1" 'trilha: guarda' '  if false then' && evento_marca "$1" 'evento: guarda' '  if false then'; }
+prova470() { trilha_marca "$1" 'trilha: papel' '  if false then' && evento_marca "$1" 'evento: papel' '  if false then'; }
+prova471() { trilha_marca "$1" 'trilha: predicado' '     and true' && evento_marca "$1" 'evento: predicado' '     and true'; }
+prova472() { trilha_marca "$1" 'trilha: vinculo sensivel' '          or true)' && evento_marca "$1" 'evento: vinculo sensivel' '          or true);'; }
+prova473() { trilha_marca "$1" 'trilha: acesso por pessoa' '  if false then'; }
+prova474() { trilha_marca "$1" 'trilha: acesso ao sensivel' '  if false then' && evento_marca "$1" 'evento: acesso ao sensivel' '  if false then'; }
+prova475() { evento_marca "$1" 'trilha: mascara do convite' '  if false'; }
+prova476() { trilha_marca "$1" 'trilha: demonstracao' '     and true'; }
 provar_sem 469 "sem a guarda da sessão na trilha" "ADB01a ADB01b" prova469
 provar_sem 470 "sem a guarda do papel na trilha" "ADB02a ADB02b" prova470
 provar_sem 471 "sem o predicado do sensível na trilha" "ADB03a ADB03b ADB09c" prova471

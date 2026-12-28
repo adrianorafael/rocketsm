@@ -4,7 +4,8 @@
  * Tab vai de link em link, Enter abre (as setas não percorrem as linhas,
  * como na TELA-202, divergência 6 da spec 0021). O detalhe mostra antes e
  * depois lado a lado, só os campos que mudaram primeiro, com a carga já
- * mascarada pelo banco. Nenhuma ação de editar, apagar ou exportar.
+ * mascarada pelo banco. Nenhuma ação de editar, apagar ou exportar. Os
+ * links não fazem pré-busca: a leitura da página grava o acesso.
  */
 import Link from 'next/link';
 import type { EventoDaTrilha, LinhaDaTrilha } from '@/lib/dados/auditoria';
@@ -30,7 +31,7 @@ export function TabelaDaTrilha({ linhas, endereco, aberto }: {
           {linhas.map((l) => (
             <tr key={l.id} aria-current={l.id === aberto ? 'true' : undefined}>
               <td data-rotulo="Quando">
-                <Link href={endereco(l)} scroll={false} className="link">{dataHoraDaTela(l.criado_em)}</Link>
+                <Link href={endereco(l)} scroll={false} prefetch={false} className="link">{dataHoraDaTela(l.criado_em)}</Link>
               </td>
               <td data-rotulo="Quem">{rotuloDoAutor(l.autor, l.ator_tipo)}</td>
               <td data-rotulo="Evento">
@@ -63,7 +64,7 @@ export function DetalheDoEvento({ evento, fechar }: { evento: EventoDaTrilha | n
       <section className="cartao cartao-p flex flex-col gap-3" aria-labelledby="detalhe-titulo">
         <h2 id="detalhe-titulo" className="t-titulo-3">Evento não encontrado</h2>
         <p className="t-corpo-m">O evento não existe ou você não tem acesso a ele.</p>
-        <div><BotaoLink tipo="terciario" href={fechar}>Fechar detalhe</BotaoLink></div>
+        <div><BotaoLink tipo="terciario" prefetch={false} href={fechar}>Fechar detalhe</BotaoLink></div>
       </section>
     );
   }
@@ -99,7 +100,7 @@ export function DetalheDoEvento({ evento, fechar }: { evento: EventoDaTrilha | n
           </table>
         </div>
       ) : null}
-      <div><BotaoLink tipo="terciario" href={fechar}>Fechar detalhe</BotaoLink></div>
+      <div><BotaoLink tipo="terciario" prefetch={false} href={fechar}>Fechar detalhe</BotaoLink></div>
     </section>
   );
 }

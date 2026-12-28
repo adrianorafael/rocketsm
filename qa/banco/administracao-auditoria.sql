@@ -228,6 +228,34 @@ select teste.ok('ADB11a o detalhe traz antes, depois e os campos que mudaram',
   teste.adb_evento('adb.comum') -> 'campos' = '["estado", "titulo"]'::jsonb
   and teste.adb_evento('adb.comum') -> 'antes' ->> 'titulo' = 'antes');
 
+-- ADB13: o total para em 1.000 com total_limitado (C7), numa transação desfeita
+reset role;
+begin;
+insert into public.auditoria (criado_em, ator_id, ator_tipo, tabela, registro_id, operacao, acao, canal)
+select date_trunc('second', now()) - interval '2 days' + make_interval(secs => n), 'c3200000-0000-0000-0000-000000000003',
+       'usuario', 'tarefas', current_setting('adb.t'), 'ACAO', 'adb.muitos', 'app'
+  from generate_series(1, 1005) n;
+select jsonb_build_object('criado_em', to_jsonb(x.criado_em) #>> '{}', 'id', x.id)::text as adb13_cur from (
+  select a.criado_em, a.id from public.auditoria a where a.acao = 'adb.muitos' order by a.criado_em desc, a.id desc offset 999 limit 1) x \gset
+set local role authenticated;
+select teste.como(:'adm', 'aal2');
+select teste.adb_trilha(jsonb_build_object('de', now() - interval '3 days', 'ate', now(), 'acao', 'adb.muitos'), null, 100) as adb13 \gset
+select teste.adb_trilha(jsonb_build_object('de', now() - interval '3 days', 'ate', now(), 'acao', 'adb.muitos'), '{"criado_em": "2999-01-01T00:00:00Z", "id": 9223372036854775807}', 100) as adb13c \gset
+select teste.adb_trilha(jsonb_build_object('de', now() - interval '3 days', 'ate', now(), 'acao', 'adb.muitos'), :'adb13_cur'::jsonb, 100) as adb13d \gset
+rollback;
+select teste.ok('ADB13a mais de 1.000 eventos: total 1.000, total_limitado e a página cheia com o próximo',
+  (:'adb13'::jsonb ->> 'total')::int = 1000 and (:'adb13'::jsonb ->> 'total_limitado')::boolean
+  and jsonb_array_length(:'adb13'::jsonb -> 'linhas') = 100 and :'adb13'::jsonb -> 'proximo' <> 'null'::jsonb,
+  (:'adb13'::jsonb ->> 'total') || ' ' || (:'adb13'::jsonb ->> 'total_limitado'));
+select teste.ok('ADB13b um cursor inventado no futuro devolve a primeira página',
+  jsonb_array_length(:'adb13c'::jsonb -> 'linhas') = 100);
+select teste.ok('ADB13c depois do milésimo evento a página traz os 5 que faltam, sem próximo',
+  jsonb_array_length(:'adb13d'::jsonb -> 'linhas') = 5 and :'adb13d'::jsonb -> 'proximo' = 'null'::jsonb
+  and (:'adb13d'::jsonb ->> 'total')::int = 1000,
+  jsonb_array_length(:'adb13d'::jsonb -> 'linhas')::text);
+set role authenticated;
+select teste.como(:'adm', 'aal2');
+
 -- ADB12: orçamento da primeira página (C7)
 select set_config('adb.t0', clock_timestamp()::text, false);
 select teste.adb_trilha(jsonb_build_object('de', now() - interval '7 days', 'ate', now())) \g /dev/null

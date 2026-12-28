@@ -137,3 +137,31 @@ describe('fonte da página', () => {
     expect(pagina).not.toMatch(/_acoes|use server|Exportar/);
   });
 });
+
+describe('ramos do domínio', () => {
+  test('data que não existe no calendário cai no padrão', () => {
+    expect(lerBuscaDaTrilha({ de: '2026-02-31', ate: '2026-03-02' }, AGORA).erro).toMatch(/duas datas/);
+    expect(lerBuscaDaTrilha({ de: ['2026-12-01', 'x'], ate: '2026-12-02' }, AGORA)).toMatchObject({ de: '2026-12-01', erro: null });
+  });
+  test('pilha com base64 inválido e pessoa sem nome', () => {
+    expect(lerPilha('1~%%%')).toEqual([]);
+    const b = lerBuscaDaTrilha({ pessoa: '00000000-0000-0000-0000-000000000001', numero: 'CHG12', evento: textoDaPilha([{ id: 4, criado_em: '2026-12-01T00:00:00+00:00' }]) }, AGORA);
+    const url = new URL(enderecoDaTrilha('/a', b), 'http://x');
+    expect(url.searchParams.get('pnome')).toBeNull();
+    expect(url.searchParams.get('numero')).toBe('CHG12');
+    expect(lerBuscaDaTrilha(Object.fromEntries(url.searchParams), AGORA).evento).toEqual({ id: 4, criadoEm: '2026-12-01T00:00:00+00:00' });
+    expect(new URL(enderecoDaTrilha('/a', b, { evento: null }), 'http://x').searchParams.has('evento')).toBe(false);
+  });
+  test('operação e tabela desconhecidas saem como vieram', () => {
+    expect(rotuloDoEvento({ tabela: 'nova', operacao: 'TRUNCATE', acao: null })).toBe('TRUNCATE: nova');
+    expect(rotuloDoEvento({ tabela: 'notas_publicas', operacao: 'INSERT', acao: null })).toBe('Inclusão: Nota pública');
+  });
+});
+
+describe('ramos restantes', () => {
+  test('endereço sem pessoa e recusa do banco na lista', async () => {
+    expect(new URL(enderecoDaTrilha('/a', lerBuscaDaTrilha({}, AGORA)), 'http://x').searchParams.has('pessoa')).toBe(false);
+    cliente = criarClienteFalso({ rpcs: { ler_trilha_de_auditoria: { data: null, error: { code: '22023', message: 'interno' } } } });
+    expect(await casos.lerPaginaDaTrilha({ dados: dados.criarAcessoDados(cliente) }, lerBuscaDaTrilha({}, AGORA))).toMatchObject({ ok: false, erro: { codigo: 'entrada_invalida' } });
+  });
+});

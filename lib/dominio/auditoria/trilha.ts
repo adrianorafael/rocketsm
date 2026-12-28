@@ -53,6 +53,8 @@ export type BuscaDaTrilha = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+/** Data AAAA-MM-DD que existe no calendário (`2026-02-31` não passa). */
+const diaValido = (d: string) => DIA.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 const NUMERO = /^[A-Za-z]{2,5}\d{1,10}$/;
 
 /** A data (AAAA-MM-DD) de `d` em Brasília. */
@@ -109,7 +111,7 @@ export function lerBuscaDaTrilha(busca: Record<string, string | string[] | undef
   if (de === '' && ate === '') {
     de = somarDias(hoje, -(DIAS_PADRAO - 1));
     ate = hoje;
-  } else if (!DIA.test(de) || !DIA.test(ate) || Number.isNaN(Date.parse(de)) || Number.isNaN(Date.parse(ate))) {
+  } else if (!diaValido(de) || !diaValido(ate)) {
     erro = 'Informe as duas datas do período.';
   } else if (diasEntre(de, ate) < 0) {
     erro = 'A data final vem antes da inicial.';

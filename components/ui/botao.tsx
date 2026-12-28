@@ -40,9 +40,10 @@ export function Botao({
   );
 }
 
-export function BotaoLink({ tipo, icone, largo, children, className, href, onClick }: Comum & { href: string; onClick?: () => void }) {
+/** `prefetch` só para desligar a pré-busca de página cuja leitura tem efeito (a trilha grava o acesso). */
+export function BotaoLink({ tipo, icone, largo, children, className, href, onClick, prefetch }: Comum & { href: string; onClick?: () => void; prefetch?: false }) {
   return (
-    <Link href={href} className={classes(tipo, largo, className)} onClick={onClick}>
+    <Link href={href} className={classes(tipo, largo, className)} onClick={onClick} prefetch={prefetch}>
       {icone ? <Icone nome={icone} /> : null}
       <span>{children}</span>
     </Link>

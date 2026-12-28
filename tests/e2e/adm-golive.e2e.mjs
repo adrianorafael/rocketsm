@@ -99,6 +99,7 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Auditoria' })), `${v}: TELA-235 com o título`);
   conferir(await visivel(page.getByText('60 eventos no período')), `${v}: total da trilha`);
   conferir(await page.getByRole('link', { name: 'Exportar' }).count() === 0 && await page.getByRole('button', { name: /Exportar|Apagar|Editar/ }).count() === 0, `${v}: nenhuma ação de escrita`);
+  conferir(supabase.goLive().pedidosDaTrilha.length === 1, `${v}: uma leitura da trilha na primeira carga, sem pré-busca (${supabase.goLive().pedidosDaTrilha.length})`);
   await inspecionar(page, '235-trilha', variante);
   if (fluxos) {
     await page.getByRole('link', { name: 'Próxima' }).click();

@@ -6,7 +6,9 @@
  * e, a partir de 1536 px, ao lado. A leitura passa por
  * `ler_trilha_de_auditoria` e `ler_evento_de_auditoria`, que aplicam o
  * predicado, a máscara e o registro de acesso: filtrar por pessoa ou abrir
- * registro sensível fica gravado a cada leitura. Guarda antes de `searchParams`.
+ * registro sensível fica gravado a cada leitura; por isso todo link para a
+ * própria página leva `prefetch={false}` (uma pré-busca seria um acesso que
+ * ninguém fez). Guarda antes de `searchParams`.
  */
 import type { Metadata } from 'next';
 import { DetalheDoEvento, TabelaDaTrilha } from '@/components/administracao/auditoria/tabela-da-trilha';
@@ -60,7 +62,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
         <div className="flex flex-col gap-3 min-w-0">
           {!pagina ? (
             <EstadoVazio erro icone="circle-alert" titulo="Não foi possível carregar a trilha"
-              texto="A conexão com o servidor falhou." acao={<BotaoLink icone="refresh-cw" href={atual}>Tentar de novo</BotaoLink>} />
+              texto="A conexão com o servidor falhou." acao={<BotaoLink icone="refresh-cw" prefetch={false} href={atual}>Tentar de novo</BotaoLink>} />
           ) : pagina.linhas.length === 0 ? (
             <EstadoVazio icone="inbox" titulo={filtrado ? 'Nenhum evento com esses filtros' : 'Nenhum evento no período'}
               texto={filtrado ? 'Mude os filtros ou o período.' : 'Escolha outro período.'} />
@@ -75,10 +77,10 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
               />
               <nav className="paginacao justify-between" aria-label="Páginas da trilha">
                 {busca.pilha.length > 0 ? (
-                  <BotaoLink tipo="terciario" icone="chevron-left" href={enderecoDaTrilha(caminho, busca, { pilha: busca.pilha.slice(0, -1), evento: null })}>Anterior</BotaoLink>
+                  <BotaoLink tipo="terciario" icone="chevron-left" prefetch={false} href={enderecoDaTrilha(caminho, busca, { pilha: busca.pilha.slice(0, -1), evento: null })}>Anterior</BotaoLink>
                 ) : <span />}
                 {pagina.proximo ? (
-                  <BotaoLink tipo="terciario" href={enderecoDaTrilha(caminho, busca, { pilha: [...busca.pilha, pagina.proximo], evento: null })}>Próxima</BotaoLink>
+                  <BotaoLink tipo="terciario" prefetch={false} href={enderecoDaTrilha(caminho, busca, { pilha: [...busca.pilha, pagina.proximo], evento: null })}>Próxima</BotaoLink>
                 ) : null}
               </nav>
             </>
