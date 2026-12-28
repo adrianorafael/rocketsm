@@ -39,8 +39,10 @@ vi.mock('@/lib/casos-de-uso/atendimento/gravacoes', () => ({
 }));
 
 const reservar = vi.fn();
+const incluirEmCopia = vi.fn();
+const retirarDeCopia = vi.fn();
 vi.mock('@/lib/sessao', () => ({
-  exigirPapel: async () => ({ usuarioId: 'pessoa-1', idCorrelacao: 'corr', dados: { limite: { reservar } } }),
+  exigirPapel: async () => ({ usuarioId: 'pessoa-1', idCorrelacao: 'corr', dados: { limite: { reservar }, atendimento: { incluirEmCopia, retirarDeCopia } } }),
 }));
 
 const acoes = await import('@/app/_acoes/atendimento');
@@ -65,9 +67,14 @@ const ESCRITAS = [
   ['escalonamento', acoes.escalarNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', tipo: 'hierarquico', motivo: 'Cliente cobrando o diretor' }, casos.escalar],
   ['incidente grave', acoes.incidenteGraveNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', grave: 'true', motivo: 'Parada geral do faturamento' }, casos.grave],
   ['justificativa', acoes.justificarNoConsole, { numero: 'INC0000001', tarefaId: '1', versao: '1', justificativa: 'Falha pontual de energia no prédio' }, casos.justificar],
+  // Spec 0024, leva C2.
+  ['inclusão em cópia', acoes.mudarCopiaNoConsole, { numero: 'INC0000001', tarefaId: '1', pessoa: '00000000-0000-4000-8000-000000000001', operacao: 'incluir' }, incluirEmCopia],
+  ['retirada da cópia', acoes.mudarCopiaNoConsole, { numero: 'INC0000001', tarefaId: '1', pessoa: '00000000-0000-4000-8000-000000000001', operacao: 'retirar' }, retirarDeCopia],
 ] as const;
 
 beforeEach(() => {
+  incluirEmCopia.mockReset();
+  retirarDeCopia.mockReset();
   reservar.mockReset();
   for (const c of Object.values(casos)) c.mockReset();
 });
@@ -106,3 +113,32 @@ describe('ações da B2 com vaga (spec 0024)', () => {
     expect(reservar).not.toHaveBeenCalled();
   });
 });
+
+describe('cópia no console (spec 0024, leva C2)', () => {
+  const P = '00000000-0000-4000-8000-000000000001';
+  const campos = (operacao: string) => formulario({ numero: 'INC0000001', tarefaId: '1', pessoa: P, operacao });
+  test('incluir e retirar chegam ao banco com a correlação e dizem o que aconteceu', async () => {
+    reservar.mockResolvedValue({ cabe: true });
+    incluirEmCopia.mockResolvedValueOnce({ ok: true, valor: { incluido: true, em_copia: 2 } })
+      .mockResolvedValueOnce({ ok: true, valor: { incluido: false, em_copia: 2 } });
+    retirarDeCopia.mockResolvedValue({ ok: true, valor: { retirado: true } });
+    expect(await acoes.mudarCopiaNoConsole(null, campos('incluir'))).toEqual({ ok: true, mensagem: A.copiaIncluida });
+    expect(await acoes.mudarCopiaNoConsole(null, campos('incluir'))).toEqual({ ok: true, mensagem: A.copiaJaIncluida });
+    expect(await acoes.mudarCopiaNoConsole(null, campos('retirar'))).toEqual({ ok: true, mensagem: A.copiaRetirada });
+    expect(incluirEmCopia).toHaveBeenCalledWith(1, P, 'corr');
+    expect(retirarDeCopia).toHaveBeenCalledWith(1, P, 'corr');
+  });
+
+  test('a recusa do banco volta com o código e a mensagem; operação fora da lista não gasta vaga', async () => {
+    reservar.mockResolvedValue({ cabe: true });
+    incluirEmCopia.mockResolvedValue({ ok: false, erro: { codigo: 'regra_violada', message: A.copiaTeto } });
+    retirarDeCopia.mockResolvedValue({ ok: false, erro: { codigo: 'nao_encontrado', message: A.copiaNaoEncontrada } });
+    expect(await acoes.mudarCopiaNoConsole(null, campos('incluir'))).toEqual({ ok: false, codigo: 'regra_violada', mensagem: A.copiaTeto });
+    expect(await acoes.mudarCopiaNoConsole(null, campos('retirar'))).toEqual({ ok: false, codigo: 'nao_encontrado', mensagem: A.copiaNaoEncontrada });
+    reservar.mockClear();
+    const r = await acoes.mudarCopiaNoConsole(null, campos('apagar'));
+    expect(r.ok).toBe(false);
+    expect(reservar).not.toHaveBeenCalled();
+  });
+});
+

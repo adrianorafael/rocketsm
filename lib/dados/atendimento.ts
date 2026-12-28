@@ -857,6 +857,49 @@ export async function lerErrosConhecidosDoRegistro(cliente: ClienteAtendimento, 
   return ler(z.array(ErroConhecidoDoRegistro).max(3).nullable(), () => cliente.rpc('erros_conhecidos_do_registro', { p_tarefa_id: tarefaId }));
 }
 
+const CopiaIncluida = z.strictObject({ incluido: z.boolean(), em_copia: z.number().int().nonnegative() });
+const CopiaRetirada = z.strictObject({ retirado: z.literal(true) });
+
+/** A recusa da cópia pelo código e pelo `detail` (seção 18.3 da spec 0024). */
+function recusaDaCopia(erro: unknown): ErroDeDominio | null {
+  const e = erro as { code?: unknown; details?: unknown };
+  const detalhe = typeof e.details === 'string' ? e.details : '';
+  switch (e.code) {
+    case '42501': return new ErroDeDominio('sem_permissao', A.copiaSemPermissao);
+    case 'P0002': return new ErroDeDominio('nao_encontrado', A.copiaNaoEncontrada);
+    case '22023': return new ErroDeDominio('entrada_invalida', detalhe === 'lote' ? A.copiaOutroLote : A.copiaPessoaInvalida);
+    case '23514': return new ErroDeDominio('regra_violada', detalhe === 'teto' ? A.copiaTeto : A.copiaRecusada);
+    default: return null;
+  }
+}
+
+async function chamarCopia<S extends z.ZodType>(cliente: ClienteAtendimento, nome: string, argumentos: Record<string, unknown>, esquema: S): Promise<Resultado<z.infer<S>>> {
+  let r: Resposta;
+  try {
+    r = await cliente.rpc(nome, argumentos);
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (r.error) {
+    const recusa = recusaDaCopia(r.error);
+    if (!recusa) throw new FalhaDeDependencia('banco', r.error);
+    return falha(recusa);
+  }
+  const v = esquema.safeParse(r.data);
+  if (!v.success) throw new FalhaDeDependencia('banco', v.error);
+  return sucesso(v.data);
+}
+
+/** Inclui a pessoa em cópia no incidente (`public.incluir_em_copia`). */
+export function incluirEmCopia(cliente: ClienteAtendimento, tarefaId: number, usuarioId: string, idCorrelacao: string) {
+  return chamarCopia(cliente, 'incluir_em_copia', { p_tarefa_id: tarefaId, p_usuario_id: usuarioId, p_id_correlacao: idCorrelacao }, CopiaIncluida);
+}
+
+/** Retira a pessoa da cópia (`public.retirar_de_copia`). */
+export function retirarDeCopia(cliente: ClienteAtendimento, tarefaId: number, usuarioId: string, idCorrelacao: string) {
+  return chamarCopia(cliente, 'retirar_de_copia', { p_tarefa_id: tarefaId, p_usuario_id: usuarioId, p_id_correlacao: idCorrelacao }, CopiaRetirada);
+}
+
 const NotaGravada = z.strictObject({ id: z.number().int(), tarefa_id: z.number().int(), privada: z.boolean() });
 
 /** Nota de quem atende, com formatação (`public.adicionar_nota_formatada`). */

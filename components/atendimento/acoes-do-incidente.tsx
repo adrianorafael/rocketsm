@@ -16,13 +16,14 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import {
-  ajustarPrioridadeNoConsole, assumir, atribuirNoConsole, escalarNoConsole, incidenteGraveNoConsole, justificarNoConsole, voltarPrioridadeNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
-  moverNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularErroConhecido, vincularNoConsole,
+  ajustarPrioridadeNoConsole, assumir, atribuirNoConsole, buscarSolicitantes, escalarNoConsole, incidenteGraveNoConsole, justificarNoConsole, voltarPrioridadeNoConsole, cancelarNoConsole, colocarEmEspera, desfazerVinculoNoConsole, lerMembrosDoGrupo, marcarDuplicadoNoConsole,
+  moverNoConsole, mudarCopiaNoConsole, novaTarefaNoConsole, reabrirNoConsole, resolverNoConsole, vincularErroConhecido, vincularNoConsole,
 } from '@/app/_acoes/atendimento';
 import type { ErroConhecidoDoRegistro, ReferenciasDoIncidente } from '@/lib/dados/atendimento';
 import type { EstadoDoAtendimento } from '@/lib/dominio/atendimento/estado';
 import type { DestinoDoMover, DialogoDoDestino } from '@/lib/dominio/atendimento/mover';
 import { DialogoDeCriarProblema } from '@/components/problemas/criar-do-incidente';
+import { ComboboxDePessoa, exigirEscolha } from '@/components/administracao/combobox-de-pessoa';
 import { ContextoDoEditor } from './contexto-do-editor';
 import { estaAberto, ROTULOS_DOS_TIPOS_DE_VINCULO, TIPOS_DE_VINCULO_DO_CONSOLE, type TipoDeVinculoDoConsole } from '@/lib/dominio/atendimento/vinculos';
 import { MensagemDaAcao, type Mensagem } from '@/components/administracao/mensagem-da-acao';
@@ -63,11 +64,13 @@ export type DadosDasAcoes = {
   aqui: string;
   /** Spec 0024, entrega B2 (TELA-119, 120 e 122). Ausente: as ações não aparecem. */
   b2?: EstadoDasAcoesB2;
+  /** Spec 0024, leva C2 (RF-IN32): quem está em cópia; ausente, a ação não aparece. */
+  copia?: { id: string; nome: string }[];
 };
 
 
 type DialogoAberto = Exclude<DialogoDoDestino, 'nenhum'> | 'atribuir' | 'nova_tarefa' | 'vincular' | 'problema'
-  | 'prioridade' | 'escalar' | 'grave' | 'justificar' | null;
+  | 'prioridade' | 'escalar' | 'grave' | 'justificar' | 'copia' | null;
 type Destino = 'privada' | 'publica';
 
 type ValorDoContexto = {
@@ -136,6 +139,7 @@ export function ProvedorDoIncidente({ dados, destinoInicial = 'privada', childre
       />
       <DialogoDeDuplicado aberto={dialogo === 'duplicado'} aoFechar={fechar} />
       <DialogoDeVincular aberto={dialogo === 'vincular'} aoFechar={fechar} />
+      {dados.copia ? <DialogoDeCopia aberto={dialogo === 'copia'} aoFechar={fechar} pessoas={dados.copia} /> : null}
       <DialogoDeConclusao aberto={dialogo === 'concluir'} para="concluida" aoFechar={fechar} />
       <DialogoDeConclusao aberto={dialogo === 'nao_concluir'} para="nao_concluida" aoFechar={fechar} />
       {dados.b2 ? (
@@ -710,6 +714,68 @@ export function FaixaDeErroConhecido({ artigos, hrefDoArtigo, hrefDaResposta }: 
         </Faixa>
       ))}
     </div>
+  );
+}
+
+/** "Pessoas em cópia" no resumo (spec 0024, leva C2): abre o diálogo. */
+export function BotaoCopia() {
+  const { abrir, dados } = useAcoesDoIncidente();
+  if (!dados.copia) return null;
+  return <Botao tipo="terciario" onClick={() => abrir('copia')}>Pessoas em cópia</Botao>;
+}
+
+/**
+ * Incluir e retirar pessoas em cópia (RF-IN32). Até 10; quem decide é o
+ * banco (registro restrito, lote, teto). A pessoa só sai pela lista daqui.
+ */
+function DialogoDeCopia({ aberto, aoFechar, pessoas }: { aberto: boolean; aoFechar: () => void; pessoas: { id: string; nome: string }[] }) {
+  const { dados } = useAcoesDoIncidente();
+  const { pendente, enviar } = useEnvio();
+  const [erro, setErro] = useState<string | null>(null);
+  const [chave, setChave] = useState(0);
+  function mandar(operacao: 'incluir' | 'retirar', pessoa: string) {
+    const fd = new FormData();
+    fd.set('tarefaId', String(dados.id));
+    fd.set('numero', dados.numero);
+    fd.set('pessoa', pessoa);
+    fd.set('operacao', operacao);
+    enviar(mudarCopiaNoConsole, fd, (r) => {
+      setErro(r.ok ? null : r.mensagem);
+      if (r.ok) setChave((c) => c + 1);
+    });
+  }
+  function incluir(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pendente || exigirEscolha(e.currentTarget)) return;
+    const pessoa = new FormData(e.currentTarget).get('pessoa');
+    if (typeof pessoa === 'string' && pessoa) mandar('incluir', pessoa);
+  }
+  return (
+    <Dialogo aberto={aberto} titulo={`Pessoas em cópia em ${dados.numero}`} aoFechar={aoFechar}>
+      <div className="flex flex-col gap-4">
+        {erro ? <Faixa tom="critico" viva={false}>{erro}</Faixa> : null}
+        <p className="t-corpo-m text-texto-secundario">
+          Quem está em cópia acompanha as respostas do incidente pelo portal. Até 10 pessoas.
+        </p>
+        {pessoas.length === 0 ? <p className="t-corpo-m">Ninguém em cópia.</p> : (
+          <ul className="flex flex-col gap-2" aria-label="Pessoas em cópia">
+            {pessoas.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{p.nome}</span>
+                <Botao tipo="terciario" carregando={pendente} onClick={() => mandar('retirar', p.id)} aria-label={`Retirar ${p.nome} da cópia`}>Retirar</Botao>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form className="flex flex-col gap-4" noValidate onSubmit={incluir}>
+          <ComboboxDePessoa key={chave} rotulo="Incluir pessoa" nome="pessoa" inicial={null} buscar={buscarSolicitantes} />
+          <div className="botoes">
+            <Botao tipo="terciario" onClick={aoFechar}>Fechar</Botao>
+            <Botao type="submit" tipo="primario" carregando={pendente}>Incluir em cópia</Botao>
+          </div>
+        </form>
+      </div>
+    </Dialogo>
   );
 }
 

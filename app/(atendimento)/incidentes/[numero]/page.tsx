@@ -13,7 +13,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { AbaDoSla } from '@/components/atendimento/aba-do-sla';
 import {
-  AcoesDoCabecalho, BotaoAtribuir, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, FaixaDeErroConhecido, ProvedorDoIncidente, type DadosDasAcoes,
+  AcoesDoCabecalho, BotaoAtribuir, BotaoCopia, BotaoDesfazerVinculo, BotaoNovaTarefa, BotaoVincular, FaixaDeErroConhecido, ProvedorDoIncidente, type DadosDasAcoes,
 } from '@/components/atendimento/acoes-do-incidente';
 import { DetalhesDoIncidente } from '@/components/atendimento/detalhes-do-incidente';
 import { EditorDeNota } from '@/components/atendimento/editor-de-nota';
@@ -175,6 +175,8 @@ export default async function Incidente({ params, searchParams }: Props) {
     referencias: referencias satisfies ReferenciasDoIncidente,
     fila: rota('filas.do-meu-grupo'),
     aqui: base,
+    // Spec 0024, leva C2: a cópia só no incidente aberto e não restrito que a pessoa atende.
+    ...(t.pode_atender && !t.terminal && b2 && !b2.sensivel && { copia: t.em_copia }),
     ...(b2 && t.pode_atender && {
       b2: {
         coordena: acao?.coordena ?? false, grupoNome: t.grupo_nome, prioridade: t.prioridade, ajustada: t.prioridade_ajustada,
@@ -326,7 +328,15 @@ export default async function Incidente({ params, searchParams }: Props) {
           <h2 id="titulo-resumo" className="t-titulo-4">Resumo</h2>
           <dl>
             <div><dt>Solicitante</dt><dd>{t.solicitante_nome ?? 'Não informado'}</dd></div>
-            {t.em_copia.length > 0 ? <div><dt>Em cópia</dt><dd>{t.em_copia.map((p) => p.nome).join(', ')}</dd></div> : null}
+            {t.em_copia.length > 0 || dados.copia ? (
+              <div>
+                <dt>Em cópia</dt>
+                <dd className="flex flex-wrap items-center gap-2">
+                  {t.em_copia.length > 0 ? t.em_copia.map((p) => p.nome).join(', ') : 'Ninguém'}
+                  <BotaoCopia />
+                </dd>
+              </div>
+            ) : null}
             <div><dt>Grupo</dt><dd>{t.grupo_nome ?? 'Sem grupo'}</dd></div>
             <div>
               <dt>Responsável</dt>

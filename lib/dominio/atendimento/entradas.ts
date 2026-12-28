@@ -47,6 +47,9 @@ export const EsquemaAssumir = z.object({ tarefaId: Id(E.id), numero: Numero });
 /** Assumir pela TELA-115: com `esperado`, é a tomada de quem está com o registro (RF-384). */
 export const EsquemaAssumirNaTela = EsquemaAssumir.extend({ esperado: opcional(Pessoa) });
 
+/** Incluir ou retirar pessoa em cópia (spec 0024, leva C2): o incidente e a pessoa escolhida na lista. */
+export const EsquemaCopia = EsquemaAssumir.extend({ pessoa: Pessoa, operacao: z.enum(['incluir', 'retirar']) });
+
 /** Registro de incidente pelo console (TELA-112): o da spec 0004 com o canal e a causa. */
 export const EsquemaRegistrarNoConsole = EsquemaRegistrarIncidente.extend({
   canal: z.enum(CANAIS_DO_REGISTRO, { error: M.canal }),

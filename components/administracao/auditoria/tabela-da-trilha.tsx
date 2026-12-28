@@ -32,7 +32,7 @@ export function TabelaDaTrilha({ linhas, endereco, aberto }: {
           {linhas.map((l) => (
             <tr key={l.id} aria-current={l.id === aberto ? 'true' : undefined}>
               <td data-rotulo="Quando">
-                <Link href={`${endereco(l)}#detalhe-do-evento`} prefetch={false} className="link">{dataHoraDaTela(l.criado_em)}</Link>
+                <Link href={`${endereco(l)}#detalhe-do-evento`} prefetch={false} className="link inline-flex items-center min-h-(--layout-alvo-toque-minimo)">{dataHoraDaTela(l.criado_em)}</Link>
               </td>
               <td data-rotulo="Quem">{rotuloDoAutor(l.autor, l.ator_tipo)}</td>
               <td data-rotulo="Evento">

@@ -178,5 +178,131 @@ select teste.ok('AIC06a as chaves de cada aprovação e de cada erro conhecido',
   and (select string_agg(k, ',' order by k) from jsonb_object_keys(current_setting('aic.e')::jsonb -> 0) k)
     = 'contorno,id,legivel_pelo_solicitante,numero,titulo');
 
+-- =====================================================================
+-- Leva C2 (seção 18.3): pessoas em cópia (migração 20270114101300).
+-- 5 agente do grupo T (lê todos os incidentes, só atende os atribuídos);
+-- 6 a 16 pessoas comuns para o teto.
+-- =====================================================================
+\if :aic_tem_copia
+reset role;
+insert into auth.users (id, email) select teste.aic_uid(n), teste.em('aic' || n) from generate_series(5, 16) n;
+insert into public.perfis (id, nome, email)
+select teste.aic_uid(n), case when n = 5 then 'Leitor AIC' else 'Pessoa AIC ' || n end, teste.em('aic' || n)
+  from generate_series(5, 16) n;
+insert into public.papeis_usuario (usuario_id, papel)
+select teste.aic_uid(n), case when n = 5 then 'agente' else 'solicitante' end from generate_series(5, 16) n;
+insert into public.grupos (nome) values ('AIC T');
+insert into public.acessos_grupo_tipo (grupo_id, tipo, nivel)
+select g.id, 'incidente', 'ler_todos' from public.grupos g where g.nome = 'AIC T';
+insert into public.membros_grupo (grupo_id, usuario_id) select g.id, teste.aic_uid(5) from public.grupos g where g.nome = 'AIC T';
+
+create function teste.aic_copia(p_funcao text, p_titulo text, p_pessoa int) returns jsonb
+language plpgsql as $$
+declare v jsonb;
+begin
+  execute format('select public.%I(%s, %L::uuid)', p_funcao, teste.aic_id(p_titulo), teste.aic_uid(p_pessoa)) into v;
+  return v;
+exception when others then
+  return jsonb_build_object('erro', sqlstate, 'detalhe', sqlerrm);
+end $$;
+-- O ataque: devolve o resultado e desfaz o efeito (com a guarda sabotada pela
+-- prova, a cópia gravada mudaria as verificações seguintes).
+create function teste.aic_ataque(p_funcao text, p_titulo text, p_pessoa int) returns jsonb
+language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    v := teste.aic_copia(p_funcao, p_titulo, p_pessoa);
+    raise exception 'desfazer' using errcode = 'P0001', detail = v::text;
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics v = pg_exception_detail;
+  end;
+  return v;
+end $$;
+create function teste.aic_observadores(p_titulo text) returns text
+language sql security definer set search_path = '' as $$
+  select coalesce(string_agg(right(pt.usuario_id::text, 2), ',' order by pt.usuario_id), '')
+    from public.participantes_tarefa pt where pt.tarefa_id = teste.aic_id(p_titulo) and pt.papel = 'observador';
+$$;
+grant execute on function teste.aic_copia(text, text, int), teste.aic_ataque(text, text, int), teste.aic_observadores(text) to public;
+
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select set_config('aic.c1', teste.aic_copia('incluir_em_copia', 'AIC comum', 6)::text, false);
+select set_config('aic.c2', teste.aic_copia('incluir_em_copia', 'AIC comum', 6)::text, false);
+select set_config('aic.c3', teste.aic_ataque('incluir_em_copia', 'AIC comum', 3)::text, false);
+select set_config('aic.c4', teste.aic_ataque('incluir_em_copia', 'AIC sensivel', 6)::text, false);
+select teste.como(teste.aic_uid(5)::text, 'aal2');
+select set_config('aic.c5', teste.aic_ataque('incluir_em_copia', 'AIC comum', 7)::text, false);
+select teste.como(teste.aic_uid(4)::text, 'aal2');
+select set_config('aic.c6', teste.aic_ataque('incluir_em_copia', 'AIC sensivel', 6)::text, false);
+select teste.como(teste.aic_uid(2)::text, 'aal2');
+select set_config('aic.c7', teste.aic_ataque('incluir_em_copia', 'AIC comum', 7)::text, false);
+-- Pela Data API, a sessão não grava a cópia.
+select set_config('aic.c8', teste.exec(format(
+  'insert into public.participantes_tarefa (tarefa_id, usuario_id, papel) values (%s, %L, ''observador'')',
+  teste.aic_id('AIC comum'), teste.aic_uid(8)))::text, false);
+reset role;
+select teste.ok('AIC07a quem atende inclui em cópia, com trilha e aviso; repetir não duplica',
+  (current_setting('aic.c1')::jsonb ->> 'incluido')::boolean and not (current_setting('aic.c2')::jsonb ->> 'incluido')::boolean
+  and teste.aic_observadores('AIC comum') = '06'
+  and exists (select 1 from public.auditoria a where a.acao = 'copia.incluida' and a.tarefa_id = teste.aic_id('AIC comum')
+                and a.depois ->> 'pessoa' = teste.aic_uid(6)::text)
+  and exists (select 1 from public.notificacoes_app n where n.destinatario_id = teste.aic_uid(6) and n.tarefa_id = teste.aic_id('AIC comum')),
+  current_setting('aic.c1') || current_setting('aic.c2'));
+select teste.ok('AIC08a quem vê e não atende recebe 42501', current_setting('aic.c5')::jsonb ->> 'erro' = '42501', current_setting('aic.c5'));
+select teste.ok('AIC08b quem não atende ninguém recebe 42501, e a sessão não grava pela Data API',
+  current_setting('aic.c7')::jsonb ->> 'erro' = '42501' and current_setting('aic.c8') = '-1'
+  and teste.aic_observadores('AIC comum') = '06', current_setting('aic.c7') || ' ' || current_setting('aic.c8'));
+select teste.ok('AIC09a o registro sensível recusa a cópia a quem o atende; quem não o vê não o acha',
+  current_setting('aic.c6')::jsonb ->> 'erro' = '23514' and current_setting('aic.c4')::jsonb ->> 'erro' = 'P0002',
+  current_setting('aic.c6') || ' ' || current_setting('aic.c4'));
+select teste.ok('AIC10a pessoa de outro lote é recusada', current_setting('aic.c3')::jsonb ->> 'erro' = '22023',
+  current_setting('aic.c3'));
+
+-- AIC08c: a guarda do MFA, com o papel de agente exigindo o segundo fator.
+select set_config('aic.mfa', (select mfa_obrigatorio_papeis::text from public.instalacao), false);
+update public.instalacao set mfa_obrigatorio_papeis = '{agente}';
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal1');
+select set_config('aic.c10', teste.aic_ataque('incluir_em_copia', 'AIC comum', 7)::text, false);
+select set_config('aic.c11', teste.aic_ataque('retirar_de_copia', 'AIC comum', 6)::text, false);
+reset role;
+update public.instalacao set mfa_obrigatorio_papeis = current_setting('aic.mfa')::text[];
+select teste.ok('AIC08c sem o segundo fator exigido, as duas recusam com 42501',
+  current_setting('aic.c10')::jsonb ->> 'erro' = '42501' and current_setting('aic.c11')::jsonb ->> 'erro' = '42501'
+  and teste.aic_observadores('AIC comum') = '06', current_setting('aic.c10') || ' ' || current_setting('aic.c11'));
+
+-- AIC11: o teto de 10.
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select teste.aic_copia('incluir_em_copia', 'AIC comum', n) from generate_series(7, 15) n;
+select set_config('aic.c9', teste.aic_copia('incluir_em_copia', 'AIC comum', 16)::text, false);
+reset role;
+select teste.ok('AIC11a a 11ª pessoa é recusada pelo teto',
+  current_setting('aic.c9')::jsonb ->> 'erro' = '23514'
+  and (select count(*) from public.participantes_tarefa pt where pt.tarefa_id = teste.aic_id('AIC comum') and pt.papel = 'observador') = 10,
+  current_setting('aic.c9'));
+
+-- AIC12: retirar.
+set role authenticated;
+select teste.como(teste.aic_uid(1)::text, 'aal2');
+select set_config('aic.r1', teste.aic_copia('retirar_de_copia', 'AIC comum', 6)::text, false);
+select set_config('aic.r2', teste.aic_ataque('retirar_de_copia', 'AIC comum', 2)::text, false);
+select teste.como(teste.aic_uid(5)::text, 'aal2');
+select set_config('aic.r3', teste.aic_ataque('retirar_de_copia', 'AIC comum', 7)::text, false);
+reset role;
+select teste.ok('AIC12a quem atende retira, com trilha',
+  (current_setting('aic.r1')::jsonb ->> 'retirado')::boolean and teste.aic_observadores('AIC comum') not like '%06%'
+  and exists (select 1 from public.auditoria a where a.acao = 'copia.retirada' and a.tarefa_id = teste.aic_id('AIC comum')),
+  current_setting('aic.r1'));
+select teste.ok('AIC12b o solicitante não sai pela cópia',
+  current_setting('aic.r2')::jsonb ->> 'erro' = 'P0002'
+  and exists (select 1 from public.participantes_tarefa pt where pt.tarefa_id = teste.aic_id('AIC comum')
+                and pt.usuario_id = teste.aic_uid(2) and pt.papel = 'solicitante'),
+  current_setting('aic.r2'));
+select teste.ok('AIC12c quem não atende não retira', current_setting('aic.r3')::jsonb ->> 'erro' = '42501', current_setting('aic.r3'));
+\endif
+
 -- Devolve a instalação.
 update public.instalacao set demo_dedicada = current_setting('aic.dedicada')::boolean;

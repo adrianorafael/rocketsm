@@ -12,6 +12,22 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.46.0] - 2026-12-28
+
+### Adicionado
+
+- Pessoas em cópia no incidente (spec 0024, leva C2, RF-IN32). Quem atende inclui e retira pessoas pelo diálogo "Pessoas em cópia" do resumo:
+  - até 10 pessoas, do mesmo lote do registro;
+  - nunca no registro restrito;
+  - o solicitante e o responsável não saem por ali;
+  - cada mudança fica na trilha (`copia.incluida`, `copia.retirada`);
+  - quem é incluído recebe aviso no app.
+- Funções `incluir_em_copia` e `retirar_de_copia`; ensaio AIC07 a AIC12 e Provas 506 a 511.
+
+### Corrigido
+
+- Trilha de auditoria (TELA-235): o link da data e a opção "Incluir demonstração" tinham alvo menor que 44 px.
+
 ## [0.45.1] - 2026-12-28
 
 ### Corrigido

@@ -48,3 +48,40 @@ describe('leituras da leva C1', () => {
     await expect(dados.lerErrosConhecidosDoRegistro(lanca.c, 1)).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
 });
+
+describe('cópia da leva C2', () => {
+  const U = '00000000-0000-4000-8000-000000000001';
+  const erro = (code: string, details: string | null = null): Resposta => ({ data: null, error: { code, details, message: 'x' } });
+
+  test('incluir e retirar mandam o registro, a pessoa e a correlação', async () => {
+    const f = cliente({ incluir_em_copia: ok({ incluido: true, em_copia: 3 }), retirar_de_copia: ok({ retirado: true }) });
+    expect(await dados.incluirEmCopia(f.c, 7, U, 'c')).toEqual({ ok: true, valor: { incluido: true, em_copia: 3 } });
+    expect(await dados.retirarDeCopia(f.c, 7, U, 'c')).toEqual({ ok: true, valor: { retirado: true } });
+    expect(f.chamadas).toEqual([
+      { nome: 'incluir_em_copia', argumentos: { p_tarefa_id: 7, p_usuario_id: U, p_id_correlacao: 'c' } },
+      { nome: 'retirar_de_copia', argumentos: { p_tarefa_id: 7, p_usuario_id: U, p_id_correlacao: 'c' } },
+    ]);
+  });
+
+  test.each([
+    ['42501', null, 'sem_permissao', 'Só quem atende'],
+    ['P0002', null, 'nao_encontrado', 'não foi encontrado'],
+    ['22023', 'lote', 'entrada_invalida', 'não pode acompanhar'],
+    ['22023', 'pessoa', 'entrada_invalida', 'Escolha uma pessoa'],
+    ['23514', 'teto', 'regra_violada', '10 pessoas'],
+    ['23514', null, 'regra_violada', 'restrito'],
+  ])('a recusa %s (%s) vira %s', async (code, details, codigo, trecho) => {
+    const r = await dados.incluirEmCopia(cliente({ incluir_em_copia: erro(code, details) }).c, 7, U, 'c');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.erro.codigo).toBe(codigo);
+      expect(r.erro.message).toContain(trecho);
+    }
+  });
+
+  test('outro erro, resposta fora do formato e exceção são falha de dependência', async () => {
+    await expect(dados.retirarDeCopia(cliente({ retirar_de_copia: erro('XX000') }).c, 7, U, 'c')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(dados.incluirEmCopia(cliente({ incluir_em_copia: ok({ incluido: true }) }).c, 7, U, 'c')).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(dados.incluirEmCopia(cliente({ incluir_em_copia: () => { throw new Error('rede'); } }).c, 7, U, 'c')).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+});

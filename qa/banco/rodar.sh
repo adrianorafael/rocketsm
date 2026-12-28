@@ -442,6 +442,7 @@ if [ "$MODO" = migracoes ]; then
   # erro conhecido do serviço. Antes da configuração.
   if [ -f "$MIGRACOES/20270114101200_cria_leituras_da_leva_c.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v aic_tem_copia="$([ -f "$MIGRACOES/20270114101300_cria_copia_do_incidente.sql" ] && echo 1 || echo 0)" \
       -f "$AQUI/incidente-comunicacao.sql" >"$TMP/incidente-comunicacao.log" 2>&1 \
       || { echo "erro de SQL em incidente-comunicacao.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/incidente-comunicacao.log" >&2; exit 1; }
   fi

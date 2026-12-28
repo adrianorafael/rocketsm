@@ -64,7 +64,7 @@ import { cancelar as casoCancelar, mudarEstado as casoMudarEstado } from '@/lib/
 import { criarTarefaFilha as casoTarefa } from '@/lib/casos-de-uso/registros/tarefa-filha';
 import {
   EsquemaAjustarPrioridade,
-  EsquemaAssumir,
+  EsquemaAssumir, EsquemaCopia,
   EsquemaAssumirNaTela,
   EsquemaEscalar,
   EsquemaImpactoEUrgencia,
@@ -258,6 +258,25 @@ export async function vincularErroConhecido(_anterior: EstadoDoAtendimento | nul
     const r = await casoVincularArtigo(contextoDe(sessao), e.data);
     if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
     return { ok: true, mensagem: A.erroConhecidoVinculado };
+  });
+}
+
+/** Incluir ou retirar pessoa em cópia (spec 0024, leva C2, RF-IN32): o banco decide. */
+export async function mudarCopiaNoConsole(_anterior: EstadoDoAtendimento | null, formulario: FormData): Promise<EstadoDoAtendimento> {
+  const sessao = await exigirPapel(ATENDENTES);
+  const e = EsquemaCopia.safeParse(camposDe(formulario));
+  if (!e.success) return invalido(e.error);
+  const recusa = await semVaga(sessao);
+  if (recusa) return recusa;
+  return proteger(sessao, 'atendimento.copia_falhou', async () => {
+    const { tarefaId, pessoa, operacao } = e.data;
+    if (operacao === 'retirar') {
+      const r = await sessao.dados.atendimento.retirarDeCopia(tarefaId, pessoa, sessao.idCorrelacao);
+      return r.ok ? { ok: true, mensagem: A.copiaRetirada } : { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
+    }
+    const r = await sessao.dados.atendimento.incluirEmCopia(tarefaId, pessoa, sessao.idCorrelacao);
+    if (!r.ok) return { ok: false, codigo: r.erro.codigo, mensagem: r.erro.message };
+    return { ok: true, mensagem: r.valor.incluido ? A.copiaIncluida : A.copiaJaIncluida };
   });
 }
 

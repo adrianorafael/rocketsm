@@ -3551,3 +3551,19 @@ provar_sem 502 "sem o lote do perfil isolado nas leituras da leva C" "AIC01c AIC
 provar_sem 503 "com erro conhecido no registro sensível" "AIC05a" prova503
 provar_sem 504 "sem a legibilidade do artigo pelo solicitante" "AIC04a" prova504
 provar_sem 505 "sem o lote da base no erro conhecido" "AIC03b" prova505
+
+# Spec 0024, leva C2 (seção 18.3): pessoas em cópia (AIC07 a AIC12), em
+# 20270114101300. A trilha não tem prova de linha (o insert ocupa várias).
+COPIA="20270114101300_cria_copia_do_incidente.sql"
+prova506() { sino_marca "$1/$COPIA" 'copia: guarda' '  if false then -- copia: guarda'; }
+prova507() { sino_marca "$1/$COPIA" 'copia: atende' '  if false then -- copia: atende'; }
+prova508() { sino_marca "$1/$COPIA" 'copia: sensivel' '  if false then -- copia: sensivel'; }
+prova509() { sino_marca "$1/$COPIA" 'copia: lote' '  if false then -- copia: lote'; }
+prova510() { sino_marca "$1/$COPIA" 'copia: teto' '  if false then -- copia: teto'; }
+prova511() { sino_marca "$1/$COPIA" 'copia: so observador' '   where pt.tarefa_id = v.id and pt.usuario_id = p_usuario_id; -- copia: so observador'; }
+provar_sem 506 "sem a guarda da cópia" "AIC08c" prova506
+provar_sem 507 "sem a conferência de quem atende na cópia" "AIC08a AIC12c" prova507
+provar_sem 508 "com cópia no registro sensível" "AIC09a" prova508
+provar_sem 509 "sem o lote da pessoa em cópia" "AIC10a" prova509
+provar_sem 510 "sem o teto da cópia" "AIC11a" prova510
+provar_sem 511 "com a retirada de qualquer papel pela cópia" "AIC12b" prova511

@@ -45,7 +45,7 @@ export function FiltrosDaTrilha({ busca, caminho, filtrado }: { busca: BuscaDaTr
           {TIPOS_DE_EVENTO.map((t) => <option key={t.codigo} value={t.codigo}>{t.rotulo}</option>)}
         </select>
       </div>
-      <label className="flex items-center gap-2 t-corpo-m">
+      <label className="opcao">
         <input type="checkbox" name="demo" value="1" defaultChecked={busca.demo} />
         Incluir demonstração
       </label>

@@ -51,6 +51,28 @@ export async function percorrerC1(navegador, supabase, variante, a, fluxos) {
     } catch (e) {
       conferir(false, `${v}: fluxo da faixa: ${String(e?.message ?? e).split('\n')[0]}`);
     }
+    try {
+      // C2: incluir e retirar uma pessoa em cópia pelo diálogo do resumo; o estado volta ao fim.
+      await ir('/incidentes/INC0004512');
+      await page.getByRole('button', { name: 'Pessoas em cópia' }).click();
+      const dialogo = page.getByRole('dialog', { name: 'Pessoas em cópia em INC0004512' });
+      await dialogo.waitFor();
+      conferir(await visivel(dialogo.getByRole('button', { name: 'Retirar Otávio Lima da cópia' })), `${v}: quem está em cópia aparece com Retirar`);
+      // Sem escolher da lista, nada vai ao banco.
+      await dialogo.getByRole('combobox', { name: 'Incluir pessoa' }).fill('Joa');
+      await dialogo.getByRole('button', { name: 'Incluir em cópia' }).click();
+      conferir(!atd.chamadas().includes('incluir_em_copia'), `${v}: texto sem escolha não inclui`);
+      await dialogo.getByRole('option', { name: 'Joana Prado' }).click();
+      await dialogo.getByRole('button', { name: 'Incluir em cópia' }).click();
+      await page.getByText('Pessoa incluída em cópia.').first().waitFor({ timeout: 10000 });
+      await dialogo.getByRole('button', { name: 'Retirar Joana Prado da cópia' }).waitFor({ timeout: 10000 });
+      await dialogo.getByRole('button', { name: 'Retirar Joana Prado da cópia' }).click();
+      await page.getByText('Pessoa retirada da cópia.').first().waitFor({ timeout: 10000 });
+      conferir(atd.chamadas().includes('retirar_de_copia'), `${v}: retirar chama o banco`);
+      await dialogo.getByRole('button', { name: 'Fechar' }).click();
+    } catch (e) {
+      conferir(false, `${v}: fluxo da cópia: ${String(e?.message ?? e).split('\n')[0]}`);
+    }
   }
   conferir(erros.length === 0, `${v}: C1 sem erro da página (${erros.slice(0, 3).join(' | ')})`);
   await contexto.close();

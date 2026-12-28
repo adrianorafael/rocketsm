@@ -130,10 +130,12 @@ export async function percorrerAdmGoLive(navegador, supabase, variante, a, fluxo
     await inspecionar(page, '235-detalhe', variante);
     await page.getByRole('link', { name: 'Fechar detalhe' }).click();
     await page.waitForURL((u) => !u.searchParams.has('evento'));
+    // Só os pedidos desta página: os de antes trazem o filtro por pessoa.
+    const jaFeitos = supabase.goLive().pedidosDaTrilha.length;
     await ir('/administracao/auditoria?de=2026-01-01&ate=2026-12-01');
     conferir(await visivel(page.getByText('O período pode ter até 92 dias', { exact: false })), `${v}: período longo volta ao padrão com aviso`);
-    const pedidos = supabase.goLive().pedidosDaTrilha;
-    conferir(pedidos.every((p) => Object.keys(p.filtros).every((k) => ['de', 'ate'].includes(k))), `${v}: sem filtro, só o período vai ao banco`);
+    const pedidos = supabase.goLive().pedidosDaTrilha.slice(jaFeitos);
+    conferir(pedidos.length > 0 && pedidos.every((p) => Object.keys(p.filtros).every((k) => ['de', 'ate'].includes(k))), `${v}: sem filtro, só o período vai ao banco`);
   }
 
   await ir('/administracao/privacidade-e-retencao?aba=encarregado');

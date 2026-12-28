@@ -1194,7 +1194,7 @@ Na tela (TELA-106):
 
 ### 18.3. C2: contratos
 
-Migração `20270114101300_cria_copia_e_filhos.sql`:
+A cópia está na migração `20270114101300_cria_copia_do_incidente.sql`, entregue na 0.46.0. A resposta e a resolução em massa vão numa migração seguinte, a `20270114101400`, na entrega C2b.
 
 - `public.incluir_em_copia(p_tarefa_id bigint, p_usuario_id uuid, p_id_correlacao uuid default null) returns jsonb` e `public.retirar_de_copia(...)`, `security definer`.
   - Guarda: a da B2. Depois, `privado.pode_atender_tarefa` (`42501`), registro sensível (`23514`, RN-036) e a trava da linha do registro com `for no key update`.
@@ -1240,4 +1240,12 @@ Ensaio: `qa/banco/incidente-comunicacao.sql` (AIC, prefixo `c3400000`, antes do 
 - Na tela, a aba Aprovações e a faixa vêm de `lerAprovacoesDoRegistro` e `lerErrosConhecidosDoRegistro`. Quando uma dessas leituras falha, o efeito é limitado a ela: a aba mostra o erro e a faixa some.
 - "Vincular" é a Server Action `vincularErroConhecido`: gasta a vaga do console e chama o caso de uso da base.
 - O e2e é `tests/e2e/incidente-c1.e2e.mjs`, dentro de `E2E_SO_ATENDIMENTO=1`.
+
+### 18.7. Evidências da entrega C2a (0.46.0)
+
+- Migração `20270114101300` com `incluir_em_copia` e `retirar_de_copia`.
+- Ensaio AIC07 a AIC12, com 10 verificações a mais.
+- Provas 506 a 511. A trilha ocupa várias linhas do `insert` e não tem prova de linha; a AIC07a e a AIC12a a conferem.
+- Na tela, o diálogo "Pessoas em cópia" sai do resumo do incidente aberto, não restrito, que a pessoa atende. A busca de pessoa é a mesma do solicitante da TELA-112.
+- O e2e inclui e retira uma pessoa e confere que texto sem escolha não vai ao banco.
 

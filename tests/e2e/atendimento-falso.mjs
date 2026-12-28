@@ -401,6 +401,27 @@ export function rpcsDoAtendimento(doEstado) {
         sla_violado: conta('do_meu_grupo', { estado: 'abertos', sla: ['violado'] }),
       };
     },
+    // Spec 0024, leva C2: a cópia (o banco decide; aqui, quem atende, o teto e o restrito).
+    incluir_em_copia: ({ p_tarefa_id, p_usuario_id }, sub) => {
+      falhaSeMarcada('incluir_em_copia');
+      const r = doRegistro(p_tarefa_id, sub);
+      if (!podeAtender(sub, r)) throw ERRO(403, '42501', 'sem permissão');
+      if (r.sensivel) throw ERRO(400, '23514', 'restrito');
+      if (r.em_copia.includes(p_usuario_id)) return { incluido: false, em_copia: r.em_copia.length };
+      if (r.em_copia.length >= 10) throw { status: 400, corpo: { code: '23514', message: 'teto', details: 'teto', hint: null } };
+      r.em_copia.push(p_usuario_id);
+      r.versao += 1;
+      return { incluido: true, em_copia: r.em_copia.length };
+    },
+    retirar_de_copia: ({ p_tarefa_id, p_usuario_id }, sub) => {
+      falhaSeMarcada('retirar_de_copia');
+      const r = doRegistro(p_tarefa_id, sub);
+      if (!podeAtender(sub, r)) throw ERRO(403, '42501', 'sem permissão');
+      if (!r.em_copia.includes(p_usuario_id)) throw ERRO(404, 'P0002', 'não está em cópia');
+      r.em_copia = r.em_copia.filter((x) => x !== p_usuario_id);
+      r.versao += 1;
+      return { retirado: true };
+    },
     ler_aprovacoes_do_registro: ({ p_tarefa_id }, sub) => {
       leitura('ler_aprovacoes_do_registro');
       const e = doEstado();

@@ -519,6 +519,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerEstadoDaB2: (tarefaId: number, ajustada: boolean) => atendimento.lerEstadoDaB2(cliente, tarefaId, ajustada),
       lerAprovacoesDoRegistro: (tarefaId: number) => atendimento.lerAprovacoesDoRegistro(cliente, tarefaId),
       lerErrosConhecidosDoRegistro: (tarefaId: number) => atendimento.lerErrosConhecidosDoRegistro(cliente, tarefaId),
+      incluirEmCopia: (tarefaId: number, usuarioId: string, idCorrelacao: string) => atendimento.incluirEmCopia(cliente, tarefaId, usuarioId, idCorrelacao),
+      retirarDeCopia: (tarefaId: number, usuarioId: string, idCorrelacao: string) => atendimento.retirarDeCopia(cliente, tarefaId, usuarioId, idCorrelacao),
       lerCalendarios: (ids: readonly number[]) => atendimento.lerCalendarios(cliente, ids),
       lerReferenciasDoIncidente: (tipo?: 'incidente' | 'item_requisicao' | 'tarefa_incidente') => atendimento.lerReferenciasDoIncidente(cliente, tipo),
       // Spec 0028, entrega B: o RITM no console e o cancelamento do pedido.

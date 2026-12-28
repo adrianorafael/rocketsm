@@ -75,7 +75,7 @@ describe('CT-Q07 guarda das páginas do console', () => {
       'assumir', 'assumirPelaTela', 'atribuirNoConsole', 'buscarSolicitantes', 'cancelarNoConsole', 'cancelarPedidoNoConsole', 'classificarRegistro', 'colocarEmEspera',
       'desfazerVinculoNoConsole', 'editarNotaNoConsole', 'escalarNoConsole', 'excluirNotaNoConsole', 'incidenteGraveNoConsole', 'justificarNoConsole',
       'lerMaisAtividade', 'lerMaisDaFila',
-      'lerMembrosDoGrupo', 'lerMudancasDoServico', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'naoConcluirNoConsole',
+      'lerMembrosDoGrupo', 'lerMudancasDoServico', 'lerPreviaDoPedido', 'marcarDuplicadoNoConsole', 'moverNoConsole', 'mudarCopiaNoConsole', 'naoConcluirNoConsole',
       'notaNoConsole', 'novaTarefaNoConsole', 'reabrirNoConsole', 'registrarIncidenteNoConsole', 'resolverNoConsole', 'vincularErroConhecido', 'vincularNoConsole',
       'voltarPrioridadeNoConsole',
     ]);
