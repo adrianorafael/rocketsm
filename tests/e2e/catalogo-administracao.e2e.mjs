@@ -60,7 +60,8 @@ export async function percorrerAdmCatalogo(navegador, supabase, variante, a, flu
     await ir('/administracao/portais/rh/identidade-visual');
     await page.getByLabel('Cor primária', { exact: true }).fill('#777777');
     conferir(await visivel(page.getByText('O texto branco sobre essa cor fica abaixo de 4,5:1.', { exact: false })), `${v}: contraste baixo avisado`);
-    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    conferir(await page.getByRole('button', { name: 'Salvar alterações' }).getAttribute('aria-disabled') === 'true', `${v}: salvar preso no contraste baixo`);
+    await page.getByLabel('Cor primária', { exact: true }).press('Enter');
     conferir(supabase.catalogo().identidade[2].cor_primaria === null, `${v}: contraste baixo não chega ao banco`);
     await page.getByLabel('Cor primária', { exact: true }).fill('#14603A');
     conferir(await visivel(page.getByText('Texto branco sobre a cor: 7,59:1', { exact: false })), `${v}: razão mostrada`);
