@@ -10,7 +10,7 @@ export type ItemDaSecao = {
   rota: 'administracao' | 'administracao.usuarios' | 'administracao.grupos' | 'administracao.papeis' | 'administracao.estrutura'
     | 'administracao.categorias' | 'administracao.servicos' | 'administracao.go-live' | 'administracao.notificacoes' | 'administracao.privacidade' | 'administracao.auditoria' | 'administracao.autenticacao' | 'administracao.sla'
     | 'administracao.prioridade' | 'administracao.parametros' | 'administracao.estados-e-motivos' | 'administracao.catalogo'
-    | 'administracao.modelos' | 'administracao.portais';
+    | 'administracao.modelos' | 'administracao.portais' | 'administracao.marca';
   rotulo: string;
   icone: NomeDoIcone;
   /** Marca a seção só na própria página, nunca nas de baixo (o "Início"). */
@@ -34,6 +34,7 @@ export const SECOES_DA_ADMINISTRACAO: readonly Secao[] = [
     { rota: 'administracao.catalogo', rotulo: 'Catálogo', icone: 'shopping-cart' },
     { rota: 'administracao.modelos', rotulo: 'Modelos de tarefas', icone: 'wrench' },
     { rota: 'administracao.portais', rotulo: 'Portais', icone: 'monitor' },
+    { rota: 'administracao.marca', rotulo: 'Marca', icone: 'laptop' },
   ] },
   { titulo: 'Controle', itens: [{ rota: 'administracao.auditoria', rotulo: 'Auditoria', icone: 'clock' }, { rota: 'administracao.privacidade', rotulo: 'Privacidade e retenção', icone: 'shield-check' }] },
   { titulo: 'Processo e SLA', itens: [

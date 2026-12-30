@@ -3609,3 +3609,16 @@ provar_sem 525 "sem o grant do nome da empresa a anon" "ADG06a" prova525
 prova526() { sino_marca "$1/20270114101600_aplica_lote_no_destinatario.sql" 'despacho: lote' '  v_pode := v_pode; -- despacho: lote'; }
 provar_sem 526 "sem a restritiva do lote no destinatário do despacho" "CSN28a" prova526
 
+# Spec 0032, seção 17 (entrega B): a regra de contraste no banco e a guarda
+# das quatro RPCs da identidade e da marca.
+MARCA="20270114101700_cria_identidade_e_marca.sql"
+prova438() { sino_marca "$1/$MARCA" 'regra de contraste' '  if false then -- regra de contraste'; }
+provar_sem 438 "sem a regra de contraste no banco" "ADC14b ADC14e" prova438
+prova439() {
+  local n
+  for n in ler_identidade_do_portal salvar_identidade_do_portal ler_marca_da_instalacao salvar_marca_da_instalacao; do
+    sino_marca "$1/$MARCA" "$n" || return 1
+  done
+}
+provar_sem 439 "sem a guarda da identidade e da marca" "ADC02r ADC02s ADC02t ADC02u" prova439
+

@@ -525,3 +525,26 @@ export async function informarNaoAtendido(cliente: ClienteCatalogo, tarefaId: nu
   });
   return r.ok ? sucesso(formato(GravacaoDoItem, r.valor)) : r;
 }
+
+type ConsultaDaInstalacao = { select(c: string): { eq(c: string, v: boolean): { maybeSingle(): PromiseLike<Resposta> } } };
+const CorDaInstalacao = z.strictObject({ cor_primaria: z.string() });
+
+/**
+ * A cor primária da instalação (spec 0032, seção 17), herdada pelo portal
+ * sem cor própria. Coluna do grant de `anon` e `authenticated`.
+ *
+ * @returns a cor gravada, ou null sem a linha.
+ * @throws FalhaDeDependencia quando o banco recusa, falha ou devolve outra forma.
+ */
+export async function lerCorDaInstalacao(cliente: ClienteCatalogo): Promise<string | null> {
+  let r: Resposta;
+  try {
+    r = await (cliente.from('instalacao') as ConsultaDaInstalacao).select('cor_primaria').eq('id', true).maybeSingle();
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (r.error) throw new FalhaDeDependencia('banco', r.error);
+  if (r.data === null) return null;
+  return formato(CorDaInstalacao, r.data).cor_primaria;
+}
+

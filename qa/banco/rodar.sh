@@ -461,6 +461,8 @@ if [ "$MODO" = migracoes ]; then
   if [ -f "$MIGRACOES/20270111100000_amplia_catalogo_para_administracao.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
       -v definicao_casos="$(cat "$RAIZ/tests/fixtures/definicao-casos.json")" \
+      -v marca_casos="$(cat "$RAIZ/tests/fixtures/marca-casos.json")" \
+      -v adc_tem_marca="$([ -f "$MIGRACOES/20270114101700_cria_identidade_e_marca.sql" ] && echo 1 || echo 0)" \
       -f "$AQUI/catalogo-administracao.sql" >"$TMP/catalogo-administracao.log" 2>&1 \
       || { echo "erro de SQL em catalogo-administracao.sql:" >&2; grep -m3 -A3 "ERROR" "$TMP/catalogo-administracao.log" >&2; exit 1; }
   fi

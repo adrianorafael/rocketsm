@@ -12,6 +12,18 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.49.0] - 2026-12-30
+
+### Adicionado
+- Spec 0032, entrega B (seção 17): TELA-216, aba "Identidade visual" do portal, com a cor primária e o texto de boas-vindas. TELA-217, Marca, com a cor primária da instalação e o link para a identificação da spec 0034, que continua a única a gravar o nome da empresa e o encarregado.
+- Contraste em duas portas: `lib/dominio/catalogo/marca.ts` e `privado.contraste_com_branco`, com as fixtures `tests/fixtures/marca-casos.json`. Abaixo de 4,5:1, a tela prende o salvar e o banco recusa (`23514`, `contraste`). Hover e ativo saem por aritmética inteira (85% e 70%).
+- Migração `20270114101700_cria_identidade_e_marca.sql`, aditiva. Leituras novas `ler_identidade_do_portal` e `ler_marca_da_instalacao`, gravações `salvar_identidade_do_portal` e `salvar_marca_da_instalacao`. Desvio: a data da seção 10 ficaria antes de migrações já aplicadas.
+- O portal usa a cor (a própria, ou a da instalação quando não é a de fábrica) por uma folha da mesma origem, `/estilos/marca?cor=`. A folha não lê o banco, revalida a cor e vale só sob `[data-marca]` no tema claro (condição C8). Só os botões principais mudam; o cabeçalho continua neutro. O início do portal mostra o texto de boas-vindas.
+- Ensaio ADC14 e ADC02r a ADC02u; Provas 438 (contraste) e 439 (guarda).
+
+### Mudado
+- O resto dos quadros (logotipos, favicon, cor de destaque, rodapé, nome exibido e remetente, que não têm consumidor) fica para a PEND-637 (Fase 2). A PEND-297 ganha a mitigação certa, e a PEND-364 volta a ficar em parte aberta.
+
 ## [0.48.4] - 2026-12-28
 
 ### Documentação

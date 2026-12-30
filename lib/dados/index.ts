@@ -133,6 +133,7 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
     // Spec 0007: RPCs e o carrinho pela Data API, como a pessoa da sessão (ou anônimo no portal público).
     catalogo: {
       lerPortal: (slug: string) => catalogo.lerPortal(cliente, slug),
+      lerCorDaInstalacao: () => catalogo.lerCorDaInstalacao(cliente),
       lerFormulario: (itemId: number) => catalogo.lerFormulario(cliente, itemId),
       lerCarrinho: (usuarioId: string, portalId: number) => catalogo.lerCarrinho(cliente, usuarioId, portalId),
       lerLinha: (linhaId: number) => catalogo.lerLinha(cliente, linhaId),
@@ -406,6 +407,13 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
         catalogoAdministracao.salvarModelo(cliente, id, em, d, idCorrelacao),
       salvarPortal: (id: number | null, em: string | null, d: catalogoAdministracao.DadosDoPortal, idCorrelacao: string) =>
         catalogoAdministracao.salvarPortal(cliente, id, em, d, idCorrelacao),
+      // Spec 0032, seção 17 (entrega B).
+      lerIdentidadeDoPortal: (id: number) => catalogoAdministracao.lerIdentidadeDoPortal(cliente, id),
+      salvarIdentidadeDoPortal: (id: number, em: string, cor: string | null, texto: string | null, idCorrelacao: string) =>
+        catalogoAdministracao.salvarIdentidadeDoPortal(cliente, id, em, cor, texto, idCorrelacao),
+      lerMarcaDaInstalacao: () => catalogoAdministracao.lerMarcaDaInstalacao(cliente),
+      salvarMarcaDaInstalacao: (em: string, cor: string | null, idCorrelacao: string) =>
+        catalogoAdministracao.salvarMarcaDaInstalacao(cliente, em, cor, idCorrelacao),
     },
     portal: {
       lerPortalDeEntrada: () => portal.lerPortalDeEntrada(cliente),

@@ -5,6 +5,7 @@
  * nova: o "pode ver" é a RLS, o "pode pedir" é `formulario_do_item`, e a
  * disponibilidade é `resumirCarrinho` (spec 0007).
  */
+import { corAceita, corDoPortal, corNormalizada } from '@/lib/dominio/catalogo/marca';
 import { prazoEmTexto } from '@/lib/dominio/catalogo/carrinho';
 import type { Definicao } from '@/lib/dominio/catalogo/formulario';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
@@ -36,7 +37,12 @@ export function idDoSegmento(segmento: string): number | null {
   return /^[1-9]\d{0,17}$/.test(segmento) ? Number(segmento) : null;
 }
 
-export type Moldura = { portalId: number; slug: string; nomePortal: string; nomePessoa: string; linhasNoCarrinho: number };
+export type Moldura = {
+  portalId: number; slug: string; nomePortal: string; nomePessoa: string; linhasNoCarrinho: number;
+  /** Spec 0032, seção 17: a cor do portal ou a herdada (`corDoPortal`), só a aceita; null fica com as cores do sistema. */
+  corDaMarca: string | null;
+  textoBoasVindas: string | null;
+};
 
 /**
  * O portal pelo slug, o nome da pessoa e as linhas do carrinho, para a
@@ -48,11 +54,18 @@ export async function lerMoldura(contexto: ContextoCatalogo, slug: string): Prom
   const p = await contexto.dados.catalogo.lerPortal(slug);
   if (!p) return falha(new ErroDeDominio('nao_encontrado', NAO_ENCONTRADO));
   if (p.tipo === 'redirecionar') return sucesso({ redirecionar: p.slug });
-  const [nome, carrinho] = await Promise.all([
+  const propria = corNormalizada(p.corPrimaria);
+  const [nome, carrinho, daInstalacao] = await Promise.all([
     contexto.dados.portal.lerNomeDaPessoa(contexto.usuarioId),
     contexto.dados.catalogo.lerCarrinho(contexto.usuarioId, p.id),
+    // A cor herdada é enfeite: a falha deixa as cores do sistema, sem barrar a página.
+    propria ? Promise.resolve(null) : contexto.dados.catalogo.lerCorDaInstalacao().catch(() => null),
   ]);
-  return sucesso({ portalId: p.id, slug: p.slug, nomePortal: p.nome, nomePessoa: nome ?? '', linhasNoCarrinho: carrinho?.linhas.length ?? 0 });
+  const cor = corDoPortal(propria, daInstalacao);
+  return sucesso({
+    portalId: p.id, slug: p.slug, nomePortal: p.nome, nomePessoa: nome ?? '', linhasNoCarrinho: carrinho?.linhas.length ?? 0,
+    corDaMarca: cor && corAceita(cor) ? cor : null, textoBoasVindas: p.textoBoasVindas,
+  });
 }
 
 /**

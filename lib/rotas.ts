@@ -85,6 +85,10 @@ export const ROTAS = {
   'administracao.portais': '/administracao/portais',
   'administracao.portais.novo': '/administracao/portais/novo',
   'administracao.portal': '/administracao/portais/[portal]',
+  'administracao.portal.identidade': '/administracao/portais/[portal]/identidade-visual',
+  'administracao.marca': '/administracao/marca',
+  // Spec 0032, seção 17: a folha da cor da marca (Route Handler `text/css`).
+  'estilos.marca': '/estilos/marca',
   // Console do atendimento (spec 0023, SD-055 e SD-061; PEND-370: `/filas/minhas-tarefas` e
   // `?responsavel=nenhum` ainda não estão no SD-055). Detalhes sem tela respondem "em construção".
   atendimento: '/atendimento',

@@ -21,7 +21,8 @@ export default async function InicioDoPortal({ params }: { params: Promise<{ por
     <>
       <section className="boas-vindas" aria-labelledby="ola">
         <h1 id="ola" className="t-titulo-1">{nome ? `Olá, ${nome}. Como podemos ajudar?` : 'Olá. Como podemos ajudar?'}</h1>
-        <p className="t-corpo-g secundario">Peça um serviço do catálogo ou relate um problema.</p>
+        {/* Spec 0032, seção 17: o texto de boas-vindas do portal, como texto puro. */}
+        <p className="t-corpo-g secundario whitespace-pre-line">{moldura.textoBoasVindas ?? 'Peça um serviço do catálogo ou relate um problema.'}</p>
       </section>
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Ações rápidas">
         <li>

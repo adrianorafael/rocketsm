@@ -69,12 +69,26 @@ describe('escritas', () => {
       ['salvar_aprovacoes_do_item', { ...gravado, niveis: 1 }, (c) => d.salvarAprovacoes(c, 1, 'v', [], null, false, 'k')],
       ['salvar_modelo_de_tarefas', gravado, (c) => d.salvarModelo(c, null, null, { nome: 'M', descricao: null, ativo: true, etapas: [] }, 'k')],
       ['salvar_portal', { ...gravado, slug: 'rh' }, (c) => d.salvarPortal(c, null, null, {} as d.DadosDoPortal, 'k')],
+      // Spec 0032, seção 17.
+      ['ler_identidade_do_portal', { cor_primaria: '#14603A', texto_boas_vindas: null, atualizado_em: 'v', cor_da_instalacao: '#1F4E79' }, (c) => d.lerIdentidadeDoPortal(c, 1)],
+      ['ler_identidade_do_portal', null, (c) => d.lerIdentidadeDoPortal(c, 99)],
+      ['salvar_identidade_do_portal', { atualizado_em: 'v2' }, (c) => d.salvarIdentidadeDoPortal(c, 1, 'v', null, 'Olá', 'k')],
+      ['ler_marca_da_instalacao', { cor_primaria: '#1F4E79', atualizado_em: 'v' }, (c) => d.lerMarcaDaInstalacao(c)],
+      ['salvar_marca_da_instalacao', { atualizado_em: 'v2' }, (c) => d.salvarMarcaDaInstalacao(c, 'v', null, 'k')],
     ];
     for (const [nome, data, chamar] of casos) {
       const c = cliente({ data });
       expect(await chamar(c)).toEqual({ ok: true, valor: data });
       expect(c.chamadas[0]!.nome).toBe(nome);
     }
+  });
+  it('a marca manda a cor vazia como texto vazio, e o contraste recusado vira a mensagem da cor', async () => {
+    const c = cliente({ data: { atualizado_em: 'v2' } });
+    await d.salvarMarcaDaInstalacao(c, 'v', null, 'k');
+    expect(c.chamadas[0]!.args).toEqual({ p_atualizado_em: 'v', p_dados: { cor_primaria: '' }, p_id_correlacao: 'k' });
+    const r = await d.salvarIdentidadeDoPortal(cliente({ error: { code: '23514', details: 'contraste' } }), 1, 'v', '#777777', null, 'k');
+    expect(r).toMatchObject({ ok: false, erro: { codigo: 'regra_violada', message: expect.stringContaining('4,5:1') } });
+    await expect(d.lerMarcaDaInstalacao(cliente({ data: { cor_primaria: 'azul', atualizado_em: 'v' } }))).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
   it('recusa conhecida vira ErroDoCatalogo com o detalhe', async () => {
     const r = await d.publicarItem(cliente({ error: { code: '23514', details: 'requisitos:formulario', message: 'x' } }), 1, 'v', true, 'k');

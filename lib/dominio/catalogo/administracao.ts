@@ -98,6 +98,10 @@ export const MENSAGENS_DO_CATALOGO = {
 
 const RECUSAS: Record<string, string> = {
   chave: 'A tela enviou um campo desconhecido. Atualize a página.',
+  // Spec 0032, seção 17 (entrega B).
+  cor: MENSAGENS_DA_COR.formato,
+  contraste: MENSAGENS_DA_COR.contraste,
+  texto: 'O texto de boas-vindas tem até 1.000 caracteres, sem caracteres de controle.',
   icone: 'Escolha um ícone da lista.',
   portal_fixo: 'O portal de uma categoria não muda depois de criada.',
   publico: 'Com "Grupos escolhidos", inclua ao menos um grupo (até 200).',
@@ -166,3 +170,4 @@ export function mensagemDaRecusaDoCatalogo(estado: string, detalhe: string | nul
   if (estado === '22023' || estado === '23514') return RECUSAS[d] ?? (estado === '22023' ? MENSAGENS_DO_CATALOGO.entradaInvalida : MENSAGENS_DO_CATALOGO.recusado)
   return null
 }
+import { MENSAGENS_DA_COR } from './marca'

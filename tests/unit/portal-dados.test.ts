@@ -184,15 +184,36 @@ describe('casos de uso das telas do portal (CT-T04)', () => {
       ? { tipo: 'portal', id: 7, slug: 'ti', nome: 'Portal de TI' }
       : slug === 'antigo' ? { tipo: 'redirecionar', slug: 'ti' } : null);
     const ctx = (carrinho: unknown, nome: string | null) => contexto({
-      catalogo: { lerPortal, lerCarrinho: async () => carrinho },
+      catalogo: { lerPortal, lerCarrinho: async () => carrinho, lerCorDaInstalacao: async () => '#1F4E79' },
       portal: { lerNomeDaPessoa: async () => nome },
     });
-    expect(await lerMoldura(ctx({ id: 1, linhas: [{}, {}] }, 'Carla'), 'ti')).toEqual(sucesso({ portalId: 7, slug: 'ti', nomePortal: 'Portal de TI', nomePessoa: 'Carla', linhasNoCarrinho: 2 }));
-    expect(await lerMoldura(ctx(null, null), 'ti')).toEqual(sucesso({ portalId: 7, slug: 'ti', nomePortal: 'Portal de TI', nomePessoa: '', linhasNoCarrinho: 0 }));
+    const sem = { corDaMarca: null, textoBoasVindas: undefined };
+    expect(await lerMoldura(ctx({ id: 1, linhas: [{}, {}] }, 'Carla'), 'ti')).toEqual(sucesso({ portalId: 7, slug: 'ti', nomePortal: 'Portal de TI', nomePessoa: 'Carla', linhasNoCarrinho: 2, ...sem }));
+    expect(await lerMoldura(ctx(null, null), 'ti')).toEqual(sucesso({ portalId: 7, slug: 'ti', nomePortal: 'Portal de TI', nomePessoa: '', linhasNoCarrinho: 0, ...sem }));
     expect(await lerMoldura(ctx(null, null), 'antigo')).toEqual(sucesso({ redirecionar: 'ti' }));
     const r = await lerMoldura(ctx(null, null), 'nada');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro.message).toBe(NAO_ENCONTRADO);
+  });
+
+  test('moldura: cor da marca do portal, herdada, de fábrica, recusada e leitura que falha (spec 0032, seção 17)', async () => {
+    const ctx = (cor: string | null, daInstalacao: () => Promise<string | null>) => contexto({
+      catalogo: {
+        lerPortal: async () => ({ tipo: 'portal', id: 7, slug: 'ti', nome: 'TI', corPrimaria: cor, textoBoasVindas: 'Olá' }),
+        lerCarrinho: async () => null, lerCorDaInstalacao: vi.fn(daInstalacao),
+      },
+      portal: { lerNomeDaPessoa: async () => null },
+    });
+    const cor = async (c: ReturnType<typeof ctx>) => {
+      const r = await lerMoldura(c, 'ti');
+      return r.ok && !('redirecionar' in r.valor) ? [r.valor.corDaMarca, r.valor.textoBoasVindas] : 'erro';
+    };
+    const propria = ctx('#14603a', async () => '#1E2B47');
+    expect(await cor(propria)).toEqual(['#14603A', 'Olá']);
+    expect(await cor(ctx(null, async () => '#1E2B47'))).toEqual(['#1E2B47', 'Olá']);
+    expect(await cor(ctx(null, async () => '#1F4E79'))).toEqual([null, 'Olá']);
+    expect(await cor(ctx('#777777', async () => null))).toEqual([null, 'Olá']);
+    expect(await cor(ctx(null, async () => { throw new Error('rede'); }))).toEqual([null, 'Olá']);
   });
 
   test('portal de entrada de `/`', async () => {

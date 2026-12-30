@@ -285,3 +285,44 @@ export function salvarPortal(
     p_id: id, p_atualizado_em: atualizadoEm, p_dados: dados, p_id_correlacao: idCorrelacao,
   }, PortalGravado);
 }
+
+// ---------------------------------------------------------------------
+// Spec 0032, seção 17 (entrega B): a identidade do portal e a marca.
+// ---------------------------------------------------------------------
+const Cor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+const Identidade = z.strictObject({
+  cor_primaria: Cor.nullable(), texto_boas_vindas: TextoOuNulo, atualizado_em: Data, cor_da_instalacao: Cor,
+}).nullable();
+export type IdentidadeDoPortal = NonNullable<z.infer<typeof Identidade>>;
+const Marca = z.strictObject({ cor_primaria: Cor, atualizado_em: Data });
+export type MarcaDaInstalacao = z.infer<typeof Marca>;
+const VersaoGravada = z.strictObject({ atualizado_em: Data });
+
+/** A cor e o texto do portal, com a cor da instalação; `null` para portal desconhecido. */
+export function lerIdentidadeDoPortal(cliente: ClienteCatalogoAdministracao, id: number) {
+  return chamar(cliente, 'ler_identidade_do_portal', { p_id: id }, Identidade);
+}
+
+/** Grava a cor (vazia herda a da instalação) e o texto de boas-vindas do portal. */
+export function salvarIdentidadeDoPortal(
+  cliente: ClienteCatalogoAdministracao, id: number, atualizadoEm: string, cor: string | null, texto: string | null, idCorrelacao: string,
+) {
+  return chamar(cliente, 'salvar_identidade_do_portal', {
+    p_id: id, p_atualizado_em: atualizadoEm, p_cor: cor, p_texto: texto, p_id_correlacao: idCorrelacao,
+  }, VersaoGravada);
+}
+
+/** A cor primária da instalação. */
+export function lerMarcaDaInstalacao(cliente: ClienteCatalogoAdministracao) {
+  return chamar(cliente, 'ler_marca_da_instalacao', {}, Marca);
+}
+
+/** Grava a cor primária da instalação; vazia volta à de fábrica. */
+export function salvarMarcaDaInstalacao(
+  cliente: ClienteCatalogoAdministracao, atualizadoEm: string, cor: string | null, idCorrelacao: string,
+) {
+  return chamar(cliente, 'salvar_marca_da_instalacao', {
+    p_atualizado_em: atualizadoEm, p_dados: { cor_primaria: cor ?? '' }, p_id_correlacao: idCorrelacao,
+  }, VersaoGravada);
+}
+

@@ -159,13 +159,15 @@ select teste.ok('ADC02z RPCs só para a sessão e privado fechado',
       'ler_modelos_de_tarefas_da_administracao', 'ler_portais_da_administracao', 'salvar_categoria_do_catalogo',
       'mover_categoria_do_catalogo', 'salvar_item_do_catalogo', 'publicar_item_do_catalogo', 'salvar_rascunho_do_formulario',
       'publicar_formulario_do_item', 'salvar_aprovacoes_do_item', 'salvar_modelo_de_tarefas', 'salvar_portal',
-      'definir_grupos_sensiveis_item')) = 14
+      'definir_grupos_sensiveis_item', 'ler_identidade_do_portal', 'salvar_identidade_do_portal',
+      'ler_marca_da_instalacao', 'salvar_marca_da_instalacao')) = 14 + 4 * :adc_tem_marca
   and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname in ('ler_catalogo_da_administracao', 'ler_item_da_administracao',
       'ler_modelos_de_tarefas_da_administracao', 'ler_portais_da_administracao', 'salvar_categoria_do_catalogo',
       'mover_categoria_do_catalogo', 'salvar_item_do_catalogo', 'publicar_item_do_catalogo', 'salvar_rascunho_do_formulario',
       'publicar_formulario_do_item', 'salvar_aprovacoes_do_item', 'salvar_modelo_de_tarefas', 'salvar_portal',
-      'definir_grupos_sensiveis_item')
+      'definir_grupos_sensiveis_item', 'ler_identidade_do_portal', 'salvar_identidade_do_portal',
+      'ler_marca_da_instalacao', 'salvar_marca_da_instalacao')
       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute')
            or not has_function_privilege('authenticated', p.oid, 'execute')))
   and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -511,6 +513,63 @@ select teste.ok('ADC12d acessos do item alterados',
   exists (select 1 from public.auditoria where acao = 'acessos_do_item_alterados' and registro_id = current_setting('adc.item')));
 select teste.ok('ADC12e aprovação alterada uma vez só (a segunda não mudou nada)',
   (select count(*) from public.auditoria where acao = 'aprovacao_do_item_alterada' and registro_id = current_setting('adc.item')) = 1);
+
+-- ---------------------------------------------------------------------
+-- ADC14 (spec 0032, seção 17, entrega B): a cor e o texto do portal e a
+-- cor da instalação. O contraste tem duas portas, com as fixtures de
+-- tests/fixtures/marca-casos.json (CT-CA04). Os ataques vão por
+-- teste.adc_recusa, que desfaz o efeito.
+-- ---------------------------------------------------------------------
+\if :adc_tem_marca
+select set_config('adc.cor_original', (select cor_primaria from public.instalacao where id), false);
+select teste.ok('ADC14a paridade do contraste com a porta TypeScript',
+  not exists (select 1 from jsonb_array_elements((:'marca_casos')::jsonb -> 'casos') c
+               where floor(privado.contraste_com_branco(c ->> 'cor') * 100) / 100 <> (c ->> 'razao')::numeric
+                  or (privado.contraste_com_branco(c ->> 'cor') >= 4.5) <> (c ->> 'aceita')::boolean)
+  and jsonb_array_length((:'marca_casos')::jsonb -> 'casos') >= 10);
+
+select teste.como(teste.adc_id(2)::text, 'aal2'); set role authenticated;
+select teste.ok('ADC02r agente não lê a identidade do portal', teste.estado('select public.ler_identidade_do_portal(1)') = '42501');
+select teste.ok('ADC02s agente não salva a identidade do portal',
+  teste.adc_recusa($q$perform public.salvar_identidade_do_portal(1, now(), '#14603A', null, null)$q$) like '42501:%');
+select teste.ok('ADC02t agente não lê a marca', teste.estado('select public.ler_marca_da_instalacao()') = '42501');
+select teste.ok('ADC02u agente não salva a marca',
+  teste.adc_recusa($q$perform public.salvar_marca_da_instalacao(now(), '{"cor_primaria":"#14603A"}'::jsonb, null)$q$) like '42501:%');
+reset role;
+
+select teste.como(teste.adc_id(1)::text, 'aal2'); set role authenticated;
+select set_config('adc.id_em', public.ler_identidade_do_portal(current_setting('adc.portal_rh')::bigint) ->> 'atualizado_em', false);
+select teste.ok('ADC14b contraste abaixo de 4,5 é recusado no portal',
+  teste.adc_recusa(format($q$perform public.salvar_identidade_do_portal(%s, %L, '#777777', null, null)$q$,
+    current_setting('adc.portal_rh'), current_setting('adc.id_em'))) = '23514:contraste');
+select teste.ok('ADC14c formato, texto com controle e versão antiga são recusados',
+  teste.adc_recusa(format($q$perform public.salvar_identidade_do_portal(%s, %L, 'verde', null, null)$q$,
+    current_setting('adc.portal_rh'), current_setting('adc.id_em'))) = '22023:cor'
+  and teste.adc_recusa(format($q$perform public.salvar_identidade_do_portal(%s, %L, null, %L, null)$q$,
+    current_setting('adc.portal_rh'), current_setting('adc.id_em'), 'Olá' || chr(8238) || 'x')) = '22023:texto'
+  and teste.adc_recusa(format($q$perform public.salvar_identidade_do_portal(%s, '2000-01-01', null, null, null)$q$,
+    current_setting('adc.portal_rh'))) = '40001:versao');
+select public.salvar_identidade_do_portal(current_setting('adc.portal_rh')::bigint, current_setting('adc.id_em')::timestamptz,
+  '#14603a', 'Olá, como o RH pode ajudar?' || chr(10) || 'Segunda linha.', null);
+select teste.ok('ADC14d a cor aceita e o texto ficam gravados, a cor em maiúsculas',
+  (select cor_primaria = '#14603A' and texto_boas_vindas like 'Olá, como o RH pode ajudar?%Segunda linha.'
+     from public.portais where id = current_setting('adc.portal_rh')::bigint));
+
+select set_config('adc.marca_em', public.ler_marca_da_instalacao() ->> 'atualizado_em', false);
+select teste.ok('ADC14e a marca recusa contraste baixo e chave a mais',
+  teste.adc_recusa(format($q$perform public.salvar_marca_da_instalacao(%L, '{"cor_primaria":"#E0A51A"}'::jsonb, null)$q$,
+    current_setting('adc.marca_em'))) = '23514:contraste'
+  and teste.adc_recusa(format($q$perform public.salvar_marca_da_instalacao(%L, '{"cor_primaria":"#14603A","nome_empresa":"x"}'::jsonb, null)$q$,
+    current_setting('adc.marca_em'))) like '22023:%');
+select public.salvar_marca_da_instalacao(current_setting('adc.marca_em')::timestamptz, '{"cor_primaria":"#1e2b47"}'::jsonb, null);
+select teste.ok('ADC14f a cor da instalação fica gravada e sai na leitura do portal',
+  (select cor_primaria = '#1E2B47' from public.instalacao where id)
+  and public.ler_identidade_do_portal(current_setting('adc.portal_rh')::bigint) ->> 'cor_da_instalacao' = '#1E2B47');
+select public.salvar_marca_da_instalacao((public.ler_marca_da_instalacao() ->> 'atualizado_em')::timestamptz, '{"cor_primaria":""}'::jsonb, null);
+select teste.ok('ADC14g a cor vazia da instalação volta à de fábrica', (select cor_primaria = '#1F4E79' from public.instalacao where id));
+reset role;
+update public.instalacao set cor_primaria = current_setting('adc.cor_original') where id;
+\endif
 
 -- ---------------------------------------------------------------------
 -- Devolve a instalação e tira o portal padrão das fixtures.

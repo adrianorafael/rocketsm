@@ -6,7 +6,7 @@
  */
 import type { ContextoAdministracao } from './pessoas';
 import type {
-  EntradaMoverCategoria, EntradaPublicarFormulario, EntradaPublicarItem, EntradaSalvarAprovacoes, EntradaSalvarCategoria,
+  EntradaSalvarIdentidade, EntradaSalvarMarca, EntradaMoverCategoria, EntradaPublicarFormulario, EntradaPublicarItem, EntradaSalvarAprovacoes, EntradaSalvarCategoria,
   EntradaSalvarItem, EntradaSalvarModelo, EntradaSalvarPortal, EntradaSalvarRascunho,
 } from '@/lib/dominio/catalogo/entradas-da-administracao';
 
@@ -71,3 +71,24 @@ export function salvarModelo(contexto: ContextoAdministracao, e: EntradaSalvarMo
 export function salvarPortal(contexto: ContextoAdministracao, e: EntradaSalvarPortal) {
   return contexto.dados.catalogoAdministracao.salvarPortal(e.id, e.atualizadoEm, e.dados, contexto.idCorrelacao);
 }
+
+/** Spec 0032, seção 17: a cor e o texto do portal (TELA-216). */
+export function lerIdentidadeDoPortal(contexto: Leitura, id: number) {
+  return contexto.dados.catalogoAdministracao.lerIdentidadeDoPortal(id);
+}
+
+/** Grava a cor (vazia herda a da instalação) e o texto de boas-vindas. */
+export function salvarIdentidadeDoPortal(contexto: ContextoAdministracao, e: EntradaSalvarIdentidade) {
+  return contexto.dados.catalogoAdministracao.salvarIdentidadeDoPortal(e.id, e.atualizadoEm, e.cor, e.texto, contexto.idCorrelacao);
+}
+
+/** Spec 0032, seção 17: a cor da instalação (TELA-217). */
+export function lerMarcaDaInstalacao(contexto: Leitura) {
+  return contexto.dados.catalogoAdministracao.lerMarcaDaInstalacao();
+}
+
+/** Grava a cor da instalação; vazia volta à de fábrica. */
+export function salvarMarcaDaInstalacao(contexto: ContextoAdministracao, e: EntradaSalvarMarca) {
+  return contexto.dados.catalogoAdministracao.salvarMarcaDaInstalacao(e.atualizadoEm, e.cor, contexto.idCorrelacao);
+}
+

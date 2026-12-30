@@ -1,0 +1,18 @@
+{
+  "casos": [
+    {"cor":"#14603A","razao":7.59,"aceita":true,"hover":"#115131","ativo":"#0E4328"},
+    {"cor":"#1F4E79","razao":8.66,"aceita":true,"hover":"#1A4266","ativo":"#153654"},
+    {"cor":"#1E2B47","razao":14.07,"aceita":true,"hover":"#19243C","ativo":"#151E31"},
+    {"cor":"#767676","razao":4.54,"aceita":true,"hover":"#646464","ativo":"#525252"},
+    {"cor":"#777777","razao":4.47,"aceita":false,"hover":"#656565","ativo":"#535353"},
+    {"cor":"#757575","razao":4.6,"aceita":true,"hover":"#636363","ativo":"#515151"},
+    {"cor":"#FFFFFF","razao":1,"aceita":false,"hover":"#D8D8D8","ativo":"#B2B2B2"},
+    {"cor":"#000000","razao":21,"aceita":true,"hover":"#000000","ativo":"#000000"},
+    {"cor":"#E0A51A","razao":2.19,"aceita":false,"hover":"#BE8C16","ativo":"#9C7312"},
+    {"cor":"#F0623A","razao":3.22,"aceita":false,"hover":"#CC5331","ativo":"#A84428"},
+    {"cor":"#0B6BCB","razao":5.27,"aceita":true,"hover":"#095AAC","ativo":"#074A8E"},
+    {"cor":"#2E7D32","razao":5.12,"aceita":true,"hover":"#276A2A","ativo":"#205723"},
+    {"cor":"#D32F2F","razao":4.97,"aceita":true,"hover":"#B32727","ativo":"#932020"},
+    {"cor":"#8A8A8A","razao":3.45,"aceita":false,"hover":"#757575","ativo":"#606060"}
+  ]
+}

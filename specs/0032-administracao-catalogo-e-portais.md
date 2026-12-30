@@ -372,3 +372,54 @@ A Prova 423 tem duas linhas, cada uma com a sua verificação: a recusa na grava
 4. A prévia do formulário ("Pré-visualizar como", TELA-211) ficou de fora desta entrega, como o plano de corte previa; o editor aponta a pergunta com problema antes de publicar pela mesma porta do banco.
 5. O rascunho do formulário pode estar incompleto (só nome técnico e tipo são conferidos na gravação); a definição inteira é conferida na publicação, na tela e no banco.
 6. Os testes das telas são o e2e (`tests/e2e/catalogo-administracao.e2e.mjs`, `E2E_SO_ADM_CATALOGO=1`, falso em `tests/e2e/catalogo-administracao-falso.mjs`), e a forma real das quatro leituras está em `tests/fixtures/catalogo-administracao-formatos.json`, gerada no ensaio.
+
+## 17. Emenda da entrega B (2026-12-28): cor e texto
+
+Decisões do orquestrador como delegado do PO, com as condições C8 e G0032-13 da revisão:
+
+**Corte.** Os quadros do Figma da TELA-216 e da TELA-217 vão além do RF-CA24 e do RF-CA25. Ficam de fora: logotipos, favicon, cor de destaque, rodapé, link da política e o nome exibido. Também fica de fora o nome do remetente (G0032-13), porque nada o lê: o envio usa `EMAIL_REMETENTE_PADRAO`. A tela não desenha controle sem efeito. Tudo isso vai para a PEND-637 (Fase 2).
+
+**TELA-216**, aba "Identidade visual" do portal (`/administracao/portais/<slug>/identidade-visual`), com a aba "Configuração" ao lado:
+
+- Cor primária: vazia herda a da instalação, e "Usar a cor da instalação" limpa o campo.
+- Texto de boas-vindas: até 1.000 caracteres, texto puro, sem caractere de controle além da quebra de linha.
+- A razão de contraste do texto branco sobre a cor aparece em número. Abaixo de 4,5, o botão de salvar fica preso, e o banco também recusa.
+- Prévia do botão principal no tema claro (o cabeçalho do portal tem fundo neutro e não muda). O escuro fica com as cores do sistema (RF-CA26), e a tela diz isso em vez de mostrar uma prévia escura.
+
+**TELA-217**, Marca (`/administracao/marca`):
+
+- Só a cor primária da instalação, com a mesma regra e a mesma prévia.
+- O nome da empresa e o encarregado têm um só escritor, a identificação da spec 0034 (`salvar_identificacao_da_instalacao`, com a regra de depois do go-live). A marca leva até ela por link e não grava esses campos.
+
+**Banco.** A migração é `20270114101700_cria_identidade_e_marca.sql`. O nome da seção 10, `20270111100400`, ficaria antes de migrações já aplicadas (desvio).
+
+- `ler_identidade_do_portal(p_id)` devolve `{cor_primaria, texto_boas_vindas, atualizado_em, cor_da_instalacao}`.
+  - É leitura nova, porque `ler_portais_da_administracao` é lida por esquema estrito (R10).
+- `salvar_identidade_do_portal(p_id, p_atualizado_em, p_cor, p_texto)` grava os dois campos.
+- `ler_marca_da_instalacao()` devolve `{cor_primaria, atualizado_em}`.
+- `salvar_marca_da_instalacao(p_atualizado_em, p_dados)` aceita em `p_dados` só a chave `cor_primaria` (lista fechada; chave a mais é `22023`).
+- As quatro usam a guarda `privado.entrar_na_administracao(null)`, travam a linha com `for no key update` e comparam o `atualizado_em` com `is distinct from` (`40001`).
+- Recusas: contraste abaixo de 4,5 dá `23514` com `detail` `contraste`; formato fora da regra dá `22023`.
+- A trilha fica com o gatilho de auditoria das duas tabelas.
+
+**Contraste em duas portas.** A razão de contraste do branco sobre a cor, pela fórmula da WCAG 2.2 com luminância relativa, fica em `lib/dominio/catalogo/marca.ts` (puro, sem Zod) e em `privado.contraste_com_branco(text)`. As duas portas são provadas pelas mesmas fixtures (`tests/fixtures/marca-casos.json`, com cores dos dois lados de 4,5), comparadas com duas casas decimais.
+
+**Derivação de hover e ativo (C8).** Hover e ativo saem por aritmética inteira, um canal de cada vez: 85% e 70% do valor, arredondados para baixo. Escurecer só aumenta o contraste com o branco, então as três cores passam de 4,5 quando a base passa. O teste confere as três.
+
+**Entrega da cor (C8).**
+
+- O layout do portal emite `<link rel="stylesheet" href="/estilos/marca?cor=RRGGBB">` só quando a cor vale: a do portal, ou a da instalação se diferente do padrão de fábrica `#1F4E79`.
+- O Route Handler `app/estilos/marca/route.ts` não lê o banco. Ele revalida o hexadecimal (formato e contraste) e responde `text/css`.
+  - A resposta tem `Cache-Control: public, max-age=31536000, immutable`: o endereço muda com a cor.
+  - O conteúdo troca `--acao-primaria-fundo`, `-hover` e `-ativo` dentro de `[data-marca]`.
+  - O seletor vale só no tema claro, nas duas formas: `html[data-tema="claro"] [data-marca]`, e `html:not([data-tema]) [data-marca]` dentro de `@media not (prefers-color-scheme: dark)`.
+  - Cor inválida ou abaixo de 4,5 dá corpo vazio.
+- A CSP já aceita `'self'` em `style-src`: sem nonce, o `<link>` sobrevive à navegação no cliente. Um `<link>` que fique no documento depois de sair do portal não pinta nada fora de `[data-marca]`.
+- O início do portal mostra o texto de boas-vindas num parágrafo abaixo do título, que não muda.
+
+**Ensaio e provas.**
+
+- ADC14: contraste no banco, as quatro RPCs, recusas e paridade.
+- ADC02 das quatro RPCs novas.
+- Prova 438: a regra de contraste. Prova 439: a guarda.
+

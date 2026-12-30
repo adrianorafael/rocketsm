@@ -5,6 +5,7 @@
  */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { AbasDoPortal } from '@/components/administracao/catalogo/abas-do-portal';
 import { FormularioDoPortal } from '@/components/administracao/catalogo/formulario-do-portal';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
@@ -44,6 +45,7 @@ export default async function Portal({ params }: { params: Promise<{ portal: str
     <>
       {migalhas}
       <h1 className="t-titulo-2" tabIndex={-1}>{p.nome}</h1>
+      <AbasDoPortal slug={p.slug} atual="configuracao" />
       <FormularioDoPortal
         key={p.atualizado_em}
         portal={{

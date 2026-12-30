@@ -574,6 +574,12 @@
   .controle-com-icone { position: relative; }
   .controle-com-icone > svg { position: absolute; right: --spacing(3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-texto-secundario); }
   .ajuda { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-texto-secundario); }
+  /* Spec 0032, seção 17: o seletor e a prévia da cor da marca (a cor chega pelo CSSOM). */
+  .amostra-de-cor { inline-size: var(--layout-alvo-toque-minimo); block-size: var(--layout-alvo-toque-minimo); padding: 0; border: 1px solid var(--color-borda-padrao); border-radius: var(--radius-p); background: none; cursor: pointer; flex: none; }
+  .previa-da-marca { --previa-fundo: var(--prim-tinta-900); --previa-hover: var(--prim-tinta-700); border: 1px solid var(--prim-neutro-300); border-radius: var(--radius-g); overflow: hidden; background: var(--prim-neutro-0); color: var(--prim-neutro-950); }
+  .previa-da-marca-topo { background: var(--prim-neutro-0); color: var(--prim-neutro-950); border-bottom: 1px solid var(--prim-neutro-300); padding: --spacing(3) --spacing(4); font-weight: 600; }
+  .previa-da-marca-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: --spacing(3); padding: --spacing(4); }
+  .previa-da-marca-botao { background: var(--previa-fundo); color: var(--prim-neutro-0); border-radius: var(--radius-p); padding: --spacing(2) --spacing(4); font-weight: 600; }
   .erro-campo { display: flex; align-items: center; gap: --spacing(1); font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-estado-critico-texto); }
   .opcao { display: inline-flex; align-items: center; gap: --spacing(2); min-height: var(--layout-alvo-toque-minimo); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
   .opcao input { width: --spacing(5); height: --spacing(5); margin: 0; accent-color: var(--color-acao-primaria-fundo); }

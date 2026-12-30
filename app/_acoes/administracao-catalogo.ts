@@ -13,7 +13,7 @@ import * as caso from '@/lib/casos-de-uso/administracao/catalogo';
 import type { ContextoAdministracao } from '@/lib/casos-de-uso/administracao/pessoas';
 import {
   EsquemaMoverCategoria, EsquemaPublicarFormulario, EsquemaPublicarItem, EsquemaSalvarAprovacoes, EsquemaSalvarCategoria,
-  EsquemaSalvarItem, EsquemaSalvarModelo, EsquemaSalvarPortal, EsquemaSalvarRascunho,
+  EsquemaSalvarIdentidade, EsquemaSalvarItem, EsquemaSalvarMarca, EsquemaSalvarModelo, EsquemaSalvarPortal, EsquemaSalvarRascunho,
 } from '@/lib/dominio/catalogo/entradas-da-administracao';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
@@ -71,3 +71,14 @@ export async function salvarModeloDeTarefas(_anterior: unknown, formulario: Form
 export async function salvarPortalDaAdministracao(_anterior: unknown, formulario: FormData) {
   return executar(EsquemaSalvarPortal, formulario, caso.salvarPortal);
 }
+
+/** Spec 0032, seção 17 (TELA-216): a cor e o texto de boas-vindas do portal. */
+export async function salvarIdentidadeDoPortal(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaSalvarIdentidade, formulario, caso.salvarIdentidadeDoPortal);
+}
+
+/** Spec 0032, seção 17 (TELA-217): a cor primária da instalação. */
+export async function salvarMarcaDaInstalacao(_anterior: unknown, formulario: FormData) {
+  return executar(EsquemaSalvarMarca, formulario, caso.salvarMarcaDaInstalacao);
+}
+

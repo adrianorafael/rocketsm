@@ -40,6 +40,7 @@ const RESPOSTAS: Record<string, unknown> = {
   publicar_item_do_catalogo: { ...gravado, publicado: true }, salvar_rascunho_do_formulario: gravado,
   publicar_formulario_do_item: { ...gravado, versao: 2, carrinhos: 0, avisos: [] }, salvar_aprovacoes_do_item: { ...gravado, niveis: 1 },
   salvar_modelo_de_tarefas: gravado, salvar_portal: { ...gravado, slug: 'rh' },
+  salvar_identidade_do_portal: { atualizado_em: V }, salvar_marca_da_instalacao: { atualizado_em: V },
 };
 
 function sessao(respostas: Record<string, { data: unknown; error: unknown }> = {}, papeis = ['administrador']) {
@@ -79,6 +80,11 @@ describe('Server Actions do catálogo', () => {
         'salvar_modelo_de_tarefas', { p_id: null }],
       ['salvarPortalDaAdministracao', { dados: JSON.stringify({ nome: 'RH', slug: 'rh', descricao: null, publico: false, ativo: true, padrao: false, acesso: { modo: 'todos' }, confirma_publico: false, confirma_todos: false }) },
         'salvar_portal', { p_id: null }],
+      // Spec 0032, seção 17: cor vazia herda; o texto vai sem o espaço das pontas.
+      ['salvarIdentidadeDoPortal', { id: '4', atualizadoEm: V, cor: ' #14603A ', texto: '  Olá\r\nRH  ' }, 'salvar_identidade_do_portal',
+        { p_id: 4, p_atualizado_em: V, p_cor: '#14603A', p_texto: 'Olá\nRH' }],
+      ['salvarIdentidadeDoPortal', { id: '4', atualizadoEm: V, cor: '', texto: '' }, 'salvar_identidade_do_portal', { p_cor: null, p_texto: null }],
+      ['salvarMarcaDaInstalacao', { atualizadoEm: V, cor: '#1E2B47' }, 'salvar_marca_da_instalacao', { p_dados: { cor_primaria: '#1E2B47' } }],
     ];
     for (const [acao, campos, rpc, args] of casos) {
       const antes = chamadasDe(cliente, `rpc:${rpc}`).length;
@@ -95,6 +101,15 @@ describe('Server Actions do catálogo', () => {
     const r = await m.acoes.salvarPortalDaAdministracao(null, fd({ dados: '{' }));
     expect(r.ok).toBe(false);
     expect(chamadasDe(cliente, 'rpc:salvar_portal')).toHaveLength(0);
+  });
+  test('cor fora do formato e texto longo não chegam ao banco (spec 0032, seção 17)', async () => {
+    sessao();
+    const r1 = await m.acoes.salvarIdentidadeDoPortal(null, fd({ id: '4', atualizadoEm: V, cor: 'verde', texto: '' }));
+    const r2 = await m.acoes.salvarIdentidadeDoPortal(null, fd({ id: '4', atualizadoEm: V, cor: '', texto: 'x'.repeat(1001) }));
+    const r3 = await m.acoes.salvarMarcaDaInstalacao(null, fd({ atualizadoEm: V, cor: '#12345' }));
+    expect([r1.ok, r2.ok, r3.ok]).toEqual([false, false, false]);
+    expect(chamadasDe(cliente, 'rpc:salvar_identidade_do_portal')).toHaveLength(0);
+    expect(chamadasDe(cliente, 'rpc:salvar_marca_da_instalacao')).toHaveLength(0);
   });
   test('recusa do banco vira a mensagem do domínio, sem a mensagem interna', async () => {
     sessao({ publicar_item_do_catalogo: { data: null, error: { code: '23514', details: 'requisitos:grupo_padrao', message: 'interna' } } });

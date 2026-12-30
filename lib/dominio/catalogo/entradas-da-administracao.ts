@@ -173,3 +173,15 @@ const DadosDoPortal = z.strictObject({
 });
 export const EsquemaSalvarPortal = z.object({ id: IdOpcional, atualizadoEm: VersaoOpcional, dados: json(DadosDoPortal) });
 export type EntradaSalvarPortal = z.infer<typeof EsquemaSalvarPortal>;
+
+// Spec 0032, seção 17 (entrega B): a cor (vazia herda) e o texto do portal;
+// a cor da instalação. O formato e o contraste o banco confere de novo.
+const CorOpcional = z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null),
+  z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Escreva a cor no formato #RRGGBB, por exemplo #14603A.').nullable());
+const TextoDeBoasVindas = z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? v.replace(/\r\n/g, '\n').trim() : null),
+  z.string().max(1000, 'O texto de boas-vindas tem até 1.000 caracteres.').nullable());
+export const EsquemaSalvarIdentidade = z.object({ id: Id, atualizadoEm: Versao, cor: CorOpcional, texto: TextoDeBoasVindas });
+export type EntradaSalvarIdentidade = z.infer<typeof EsquemaSalvarIdentidade>;
+export const EsquemaSalvarMarca = z.object({ atualizadoEm: Versao, cor: CorOpcional });
+export type EntradaSalvarMarca = z.infer<typeof EsquemaSalvarMarca>;
+
