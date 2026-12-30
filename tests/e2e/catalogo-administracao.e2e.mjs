@@ -47,8 +47,36 @@ export async function percorrerAdmCatalogo(navegador, supabase, variante, a, flu
   await ir('/administracao/portais/ti');
   conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Portal de TI' })), `${v}: TELA-215`);
   await inspecionar(page, '215-portal', variante);
+  // Spec 0032, seção 17: TELA-216 e TELA-217.
+  await ir('/administracao/portais/rh/identidade-visual');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Identidade visual do portal Portal de RH' })), `${v}: TELA-216`);
+  await inspecionar(page, '216-identidade', variante);
+  await ir('/administracao/marca');
+  conferir(await visivel(page.getByRole('heading', { level: 1, name: 'Marca da instalação' })), `${v}: TELA-217`);
+  await inspecionar(page, '217-marca', variante);
 
   if (fluxos) {
+    // Identidade do portal: contraste baixo prende o salvar; a cor aceita grava.
+    await ir('/administracao/portais/rh/identidade-visual');
+    await page.getByLabel('Cor primária', { exact: true }).fill('#777777');
+    conferir(await visivel(page.getByText('O texto branco sobre essa cor fica abaixo de 4,5:1.', { exact: false })), `${v}: contraste baixo avisado`);
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    conferir(supabase.catalogo().identidade[2].cor_primaria === null, `${v}: contraste baixo não chega ao banco`);
+    await page.getByLabel('Cor primária', { exact: true }).fill('#14603A');
+    conferir(await visivel(page.getByText('Texto branco sobre a cor: 7,59:1', { exact: false })), `${v}: razão mostrada`);
+    await page.getByLabel('Texto de boas-vindas').fill('Olá, como o RH pode ajudar?');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    conferir(await visivel(page.getByText('Identidade visual salva.').first()), `${v}: identidade salva`);
+    const id2 = supabase.catalogo().identidade[2];
+    conferir(id2.cor_primaria === '#14603A' && id2.texto_boas_vindas === 'Olá, como o RH pode ajudar?', `${v}: identidade no falso`);
+    // Marca: grava a cor da instalação.
+    await ir('/administracao/marca');
+    await page.getByLabel('Cor primária', { exact: true }).fill('#1E2B47');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    conferir(await visivel(page.getByText('Marca salva.').first()), `${v}: marca salva`);
+    conferir(supabase.catalogo().marca.cor_primaria === '#1E2B47', `${v}: marca no falso`);
+    conferir(await visivel(page.getByRole('link', { name: 'Abrir a identificação da instalação' })), `${v}: link para a identificação`);
+
     // Filtro pela URL.
     await ir('/administracao/catalogo?situacao=rascunho');
     conferir(await visivel(page.getByRole('link', { name: 'Acesso à VPN' })), `${v}: filtro por situação`);

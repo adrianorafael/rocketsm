@@ -22,6 +22,9 @@ export function estadoDoCatalogo() {
       { id: 1, nome: 'Portal de TI', slug: 'ti', descricao: null, publico: false, ativo: true, padrao: true, grupos: [], atualizado_em: agora() },
       { id: 2, nome: 'Portal de RH', slug: 'rh', descricao: null, publico: false, ativo: true, padrao: false, grupos: [2], atualizado_em: agora() },
     ],
+    // Spec 0032, seção 17: a cor e o texto de cada portal e a marca da instalação.
+    identidade: { 1: { cor_primaria: null, texto_boas_vindas: null }, 2: { cor_primaria: null, texto_boas_vindas: null } },
+    marca: { cor_primaria: '#1F4E79', atualizado_em: agora() },
     categorias: [
       { id: 1, portal_id: 1, nome: 'Equipamentos', descricao: null, icone: 'laptop', ordem: 1, ativo: true, atualizado_em: agora() },
       { id: 2, portal_id: 1, nome: 'Acessos', descricao: null, icone: 'key-round', ordem: 2, ativo: true, atualizado_em: agora() },
@@ -47,6 +50,19 @@ export function estadoDoCatalogo() {
     }],
     trilha: [],
   };
+}
+
+/** A razão de contraste do branco sobre a cor (WCAG 2.2), a mesma de `lib/dominio/catalogo/marca.ts`. */
+export function contrasteComBranco(cor) {
+  const c = [1, 3, 5].map((k) => Number.parseInt(cor.slice(k, k + 2), 16) / 255).map((s) => (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] + 0.05);
+}
+function corDaMarca(cor) {
+  const v = (cor ?? '').trim();
+  if (!v) return null;
+  if (!/^#[0-9A-Fa-f]{6}$/.test(v)) throw ERRO(400, '22023', 'cor');
+  if (contrasteComBranco(v) < 4.5) throw ERRO(400, '23514', 'contraste');
+  return v.toUpperCase();
 }
 
 /** @param {() => ReturnType<typeof estadoDoCatalogo>} estado */
@@ -263,6 +279,29 @@ export function rpcsDoCatalogo(estado) {
       }
       if (d.publico) e.trilha.push('portal_tornado_publico');
       return { id: p.id, slug: p.slug, atualizado_em: p.atualizado_em };
+    },
+    // Spec 0032, seção 17: as mesmas recusas do banco (formato 22023, contraste 23514).
+    ler_identidade_do_portal: ({ p_id: id }) => {
+      const p = portal(id);
+      if (!p) return null;
+      const i = estado().identidade[id] ?? { cor_primaria: null, texto_boas_vindas: null };
+      return { ...i, atualizado_em: p.atualizado_em, cor_da_instalacao: estado().marca.cor_primaria };
+    },
+    salvar_identidade_do_portal: ({ p_id: id, p_atualizado_em: v, p_cor: cor, p_texto: texto }) => {
+      const p = portal(id);
+      if (!p) throw ERRO(404, 'P0002', 'portal');
+      conferirVersao(p, v);
+      estado().identidade[id] = { cor_primaria: corDaMarca(cor), texto_boas_vindas: texto?.trim() || null };
+      tocar(p);
+      return { atualizado_em: p.atualizado_em };
+    },
+    ler_marca_da_instalacao: () => ({ ...estado().marca }),
+    salvar_marca_da_instalacao: ({ p_atualizado_em: v, p_dados: d }) => {
+      const m = estado().marca;
+      conferirVersao(m, v);
+      m.cor_primaria = corDaMarca(d.cor_primaria) ?? '#1F4E79';
+      tocar(m);
+      return { atualizado_em: m.atualizado_em };
     },
   };
 }
