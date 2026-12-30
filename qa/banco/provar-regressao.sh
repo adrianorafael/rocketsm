@@ -2570,8 +2570,8 @@ prova227() { remover "$1" "$FORA_DA_CENTRAL" "$CHAT_EM_ORDEM"; }
 provar_sem 210 "sem o segundo fator no cabeçalho do pedido e nas tarefas irmãs" "ARA01a ARA01b" prova210
 provar_sem 211 "sem o segundo fator nas leituras das aprovações" "ARA01c ARA01d ARA01e ARA01f" prova211
 provar_sem 212 "sem a guarda de quem lê a aprovação" "ARA03a ARA03b ARA03c ARA03d ARA03e ARA03f ARA03h ARA11d ARA16a" prova212
-provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h" prova213
-provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a" prova214
+provar_sem 213 "sem a recusa de quem está envolvido no registro" "ARA02a ARA02b ARA02c ARA02d ARA03h ARA25a" prova213
+provar_sem 214 "com a nota privada na leitura do aprovador" "ARA04a ARA24a" prova214
 provar_sem 223 "sem o estado na condição da delegação" "ARA03b ARA03c" prova223
 provar_sem 224 "com a delegada no registro sensível" "ARA02c ARA02d ARA02g ARA03f" prova224
 provar_sem 225 "sem as travas do pedido e do registro antes da aprovação" "ARA15" prova225
@@ -3459,7 +3459,7 @@ provar_sem 263 "com a gravidade gravável pela sessão" "AIB14c" prova263
 provar_sem 264 "sem repor o piso" "AIB09d" prova264
 provar_sem 265 "sem a coordenação no incidente grave" "AIB14a AIB16b" prova265
 provar_sem 266 "sem a faixa para declarar grave" "AIB14b" prova266
-provar_sem 267 "sem o problema exigido do grave" "AIB16a AIB16d" prova267
+provar_sem 267 "sem o problema exigido do grave" "AIB16a AIB16d AIC17a" prova267
 provar_sem 268 "declarando grave duas vezes" "AIB15b" prova268
 provar_sem 269 "sem o segundo fator nas seis funções" "AIB19c AIB19d AIB19e AIB19f AIB19g AIB19h" prova269
 provar_sem 318 "com escalonamento funcional do sensível" "AIB10b" prova318
