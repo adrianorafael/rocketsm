@@ -9,6 +9,7 @@ import { describe, expect, test, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { lerContatoDaPrivacidade } from '@/lib/dados/privacidade';
+import { lerCorDaInstalacao } from '@/lib/dados/catalogo';
 import { FalhaDeDependencia } from '@/lib/dominio/erros';
 
 function cliente(resposta: { data: unknown; error: unknown } | Error) {
@@ -53,3 +54,25 @@ describe('contato da política de privacidade', () => {
     await expect(lerContatoDaPrivacidade(cliente(linha({ permite_demo: true })).c)).rejects.toBeInstanceOf(FalhaDeDependencia);
   });
 });
+
+describe('cor da instalação (spec 0032, seção 17)', () => {
+  test('pede só a coluna da cor e devolve o texto, ou null sem a linha', async () => {
+    const { c, pedidos } = cliente({ data: { cor_primaria: '#1E2B47' }, error: null });
+    expect(await lerCorDaInstalacao(c as never)).toBe('#1E2B47');
+    expect(pedidos).toEqual(['instalacao', 'cor_primaria', ['id', true]]);
+    expect(await lerCorDaInstalacao(cliente({ data: null, error: null }).c as never)).toBeNull();
+  });
+  test('erro, exceção e forma errada são falha de dependência', async () => {
+    for (const r of [{ data: null, error: { code: '42501' } }, new Error('rede'), { data: { cor_primaria: 1 }, error: null }]) {
+      await expect(lerCorDaInstalacao(cliente(r).c as never)).rejects.toBeInstanceOf(FalhaDeDependencia);
+    }
+  });
+  test('o acesso aos dados expõe a leitura', async () => {
+    const { aplicarAmbiente } = await import('./apoio/ambiente');
+    aplicarAmbiente(vi.stubEnv);
+    const { criarAcessoDados } = await import('@/lib/dados');
+    const { c } = cliente({ data: { cor_primaria: '#1E2B47' }, error: null });
+    expect(await criarAcessoDados(c as never).catalogo.lerCorDaInstalacao()).toBe('#1E2B47');
+  });
+});
+

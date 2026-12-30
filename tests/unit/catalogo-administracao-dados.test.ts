@@ -123,6 +123,14 @@ describe('escritas', () => {
       'salvar_modelo_de_tarefas', 'salvar_categoria_do_catalogo', 'salvar_item_do_catalogo', 'salvar_rascunho_do_formulario',
     ]);
     await criarAcessoDados(cliente({ data: { ...gravado, slug: 'rh' } }) as never).catalogoAdministracao.salvarPortal(1, 'v', {} as d.DadosDoPortal, 'k');
+    // Spec 0032, seção 17: as quatro da identidade e da marca, pelo acesso e pelo caso de uso.
+    const versao = { atualizado_em: 'v2' };
+    const ca = await import('@/lib/casos-de-uso/administracao/catalogo');
+    const ctx = (data: unknown) => ({ dados: criarAcessoDados(cliente({ data }) as never), idCorrelacao: 'k' }) as never;
+    expect(await ca.lerIdentidadeDoPortal(ctx(null), 1)).toEqual({ ok: true, valor: null });
+    expect(await ca.lerMarcaDaInstalacao(ctx({ cor_primaria: '#1F4E79', atualizado_em: 'v' }))).toMatchObject({ ok: true });
+    expect(await ca.salvarIdentidadeDoPortal(ctx(versao), { id: 1, atualizadoEm: 'v', cor: null, texto: null })).toMatchObject({ ok: true });
+    expect(await ca.salvarMarcaDaInstalacao(ctx(versao), { atualizadoEm: 'v', cor: '#1E2B47' })).toMatchObject({ ok: true });
     const l = cliente({ data: { ...gravado, movida: false } });
     await criarAcessoDados(l as never).catalogoAdministracao.moverCategoria(1, 'v', 'descer', 'k');
     const p = cliente({ data: { ...gravado, publicado: false } });
