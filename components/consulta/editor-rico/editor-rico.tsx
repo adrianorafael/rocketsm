@@ -48,6 +48,10 @@ function filtroDaBarra(editor: Editor): { de: number; filtro: string } | null {
   return { de: $from.start(), filtro: texto.slice(1).toLowerCase() };
 }
 
+/**
+ * O modo de texto rico (spec 0035, entrega C). Lê o Markdown só ao montar e
+ * devolve Markdown a cada edição por `aoMudar`; sem edição, nada muda.
+ */
 export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
   markdown: string; aoMudar: (md: string) => void; rotuloId: string;
   /** O artigo já salvo, que recebe imagens; nulo no artigo novo. */

@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { ID_DE_IMAGEM } from '@/lib/dominio/conhecimento/imagens';
 import { exigirSessao } from '@/lib/sessao';
 
+/** Devolve os bytes da imagem a quem lê o artigo; qualquer recusa é o 404 (`notFound`). */
 export async function GET(_pedido: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await exigirSessao();
   const id = (await params).id;

@@ -237,6 +237,7 @@ export function semMargem(texto: string): string {
   return texto.replace(/^ +/, '');
 }
 
+/** As células de uma linha de tabela, sem as barras das pontas e sem os espaços de borda. */
 export function celulas(linha: string): string[] {
   return linha.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }

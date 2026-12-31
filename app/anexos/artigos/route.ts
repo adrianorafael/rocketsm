@@ -33,6 +33,11 @@ async function lerAte(pedido: Request, teto: number): Promise<Uint8Array | null>
   return tudo;
 }
 
+/**
+ * Recebe os bytes da imagem no corpo e `?artigo=<número>`; responde 201 com
+ * `{ id }`, ou o status da recusa (403 origem, 400 número, 413 tamanho, 415
+ * tipo, 404 artigo, 429 limite, 422 o resto) com `{ erro }`.
+ */
 export async function POST(pedido: Request) {
   if (pedido.headers.get('origin') !== new URL(env.NEXT_PUBLIC_SITE_URL).origin) return json(403, { erro: 'Origem recusada.' });
   const s = await exigirPapel(PAPEIS_QUE_ESCREVEM);

@@ -7,6 +7,7 @@ import { rota } from '@/lib/rotas';
 
 export type ImagemEnviada = { ok: true; id: string; markdown: string } | { ok: false; erro: string };
 
+/** Envia a imagem ao artigo `numero`; devolve o id e o Markdown, ou a mensagem para a pessoa (nunca lança). */
 export async function enviarImagem(numero: string, arquivo: Blob, alt: string): Promise<ImagemEnviada> {
   if (arquivo.size > TAMANHO_MAXIMO_DA_IMAGEM) return { ok: false, erro: 'A imagem passa de 3 MB. Reduza e envie de novo.' };
   const inicio = new Uint8Array(await arquivo.slice(0, 16).arrayBuffer());

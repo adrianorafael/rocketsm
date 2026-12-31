@@ -72,6 +72,7 @@ function formData(valores: Record<string, string>): FormData {
 
 type Falha = Extract<EstadoDaAcaoDeRegistro<unknown>, { ok: false }>;
 
+/** O editor do artigo (TELA-132): campos, modos Markdown e texto rico, prévia, salvar e publicar. */
 export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; opcoes: OpcoesDaTela }) {
   const router = useRouter();
   const [numero, setNumero] = useState(inicial.numero);
