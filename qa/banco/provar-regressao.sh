@@ -2634,7 +2634,7 @@ prova313() {
 prova314() { remover "$1" "$ORDEM_DO_ITEM"; }
 prova315() { remover "$1" "$CHAT_EM_ORDEM"; }
 provar_sem 311 "sem a conta ativa nas funções da central e do RITM" "ARA17a ARA17b ARA17c ARA17d ARA17e ARA17f ARA17g ARA17h ARA17i" prova311
-provar_sem 312 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b" prova312
+provar_sem 312 "sem o alcance no cursor e na aba Decididas" "ARA18a ARA18b ARA25a" prova312
 provar_sem 313 "sem o envolvido em minhas_aprovacoes" "ARA19" prova313
 provar_sem 314 "com o cancelamento do item travando o item antes do pedido" "ARA20 ARA21" prova314
 provar_sem 315 "com o chat travando a aprovação antes do registro" "ARA21" prova315
