@@ -68,7 +68,12 @@ const Conteudo = {
 export const EsquemaCriarArtigo = z.object(Conteudo);
 export type EntradaCriarArtigo = z.infer<typeof EsquemaCriarArtigo>;
 
-export const EsquemaSalvarArtigo = z.object({ numero: NumeroDeArtigo, versao: Versao, ...Conteudo });
+/** Comentário da gravação (spec 0035, RF-BC01): até 300 caracteres, vazio é nenhum. */
+const ComentarioDaRevisao = z.preprocess((v) => (typeof v === 'string' ? v.trim() : v),
+  z.string({ error: M.comentarioDaRevisaoLongo }).max(300, M.comentarioDaRevisaoLongo).optional()
+    .transform((v) => (v === undefined || v === '' ? null : v)));
+
+export const EsquemaSalvarArtigo = z.object({ numero: NumeroDeArtigo, versao: Versao, comentario: ComentarioDaRevisao.optional(), ...Conteudo });
 export type EntradaSalvarArtigo = z.infer<typeof EsquemaSalvarArtigo>;
 
 export const EsquemaAcaoNoArtigo = z.object({ numero: NumeroDeArtigo, versao: Versao });
@@ -153,3 +158,23 @@ export type EntradaArtigoDoPortal = z.infer<typeof EsquemaArtigoDoPortal>;
 
 export const EsquemaCategoriasDoPortal = z.object({ portalId: Id(E.id) });
 export type EntradaCategoriasDoPortal = z.infer<typeof EsquemaCategoriasDoPortal>;
+
+// Spec 0035, entrega A.
+
+export const EsquemaRestaurarRevisao = z.object({ numero: NumeroDeArtigo, versao: Versao, revisao: Versao });
+export type EntradaRestaurarRevisao = z.infer<typeof EsquemaRestaurarRevisao>;
+
+/** Data `AAAA-MM-DD`, ou vazio para tirar (RF-BC05). A faixa é do banco. */
+const DataOpcional = z.preprocess(vazioNulo,
+  z.string({ error: M.reverAteForaDaFaixa }).regex(/^\d{4}-\d{2}-\d{2}$/, M.reverAteForaDaFaixa).nullable());
+export const EsquemaDefinirReverAte = z.object({ numero: NumeroDeArtigo, data: DataOpcional });
+export type EntradaDefinirReverAte = z.infer<typeof EsquemaDefinirReverAte>;
+
+/** "Ajudou?" (RF-BC06): sim ou não; o comentário só vale no não. */
+export const EsquemaAvaliarArtigo = z.object({
+  numero: NumeroDeArtigo,
+  ajudou: z.enum(['sim', 'nao'], { error: E.numero }).transform((v) => v === 'sim'),
+  comentario: z.preprocess((v) => (typeof v === 'string' ? v.trim() : v),
+    z.string().max(1000, M.comentarioDaAvaliacaoLongo).optional().transform((v) => (v === undefined || v === '' ? null : v))),
+});
+export type EntradaAvaliarArtigo = z.infer<typeof EsquemaAvaliarArtigo>;

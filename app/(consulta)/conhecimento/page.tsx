@@ -4,6 +4,8 @@
  * `searchParams`. Só os resultados esperam a consulta; o carregamento não
  * apaga o cabeçalho nem os filtros. Sem contagem de usos.
  */
+import { lerMeuTrabalhoNaBase } from '@/lib/casos-de-uso/conhecimento/revisoes';
+import { dataCurta } from '@/lib/dominio/conhecimento/revisoes';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -111,6 +113,49 @@ async function Resultados({ contexto, filtros, escreve }: { contexto: ContextoCo
   );
 }
 
+/**
+ * "Meu trabalho" (spec 0035, RF-BC08): meus rascunhos e os publicados a
+ * rever nas categorias em que escrevo. A falha esconde o bloco.
+ */
+async function MeuTrabalho({ contexto }: { contexto: ContextoConhecimento }) {
+  const r = await lerMeuTrabalhoNaBase(contexto).catch(() => null);
+  if (!r?.ok) return null;
+  const { rascunhos, a_rever: aRever } = r.valor;
+  if (rascunhos.length === 0 && aRever.length === 0) return null;
+  return (
+    <section className="cartao flex flex-col gap-3 p-4" aria-labelledby="titulo-meu-trabalho">
+      <h2 id="titulo-meu-trabalho" className="t-titulo-4">Meu trabalho</h2>
+      {rascunhos.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="t-rotulo-m">{`Meus rascunhos (${rascunhos.length})`}</h3>
+          <ul className="flex flex-col gap-1">
+            {rascunhos.map((x) => (
+              <li key={x.numero} className="flex flex-wrap gap-2">
+                <Link className="atd-link t-mono-m" href={rota('conhecimento.editar', { numero: x.numero })}>{x.numero}</Link>
+                <span>{x.titulo}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {aRever.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="t-rotulo-m">{`A rever (${aRever.length})`}</h3>
+          <ul className="flex flex-col gap-1">
+            {aRever.map((x) => (
+              <li key={x.numero} className="flex flex-wrap gap-2">
+                <Link className="atd-link t-mono-m" href={rota('conhecimento.artigo', { numero: x.numero })}>{x.numero}</Link>
+                <span>{x.titulo}</span>
+                <span className="t-rotulo-p text-texto-secundario">{`desde ${dataCurta(x.rever_ate)}`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export default async function BaseDeConhecimento({ searchParams }: { searchParams: Promise<Parametros> }) {
   const { sessao, contexto } = await sessaoDaBase();
   const filtros = consultaDaLista(await searchParams);
@@ -122,6 +167,7 @@ export default async function BaseDeConhecimento({ searchParams }: { searchParam
         <h1 className="t-titulo-2" tabIndex={-1}>Base de conhecimento</h1>
         {escreve ? <BotaoLink tipo="primario" href={rota('conhecimento.escrever')}>Escrever artigo</BotaoLink> : null}
       </div>
+      {escreve ? <Suspense fallback={null}><MeuTrabalho contexto={contexto} /></Suspense> : null}
       <form key={queryDaLista(filtros)} method="get" action={rota('conhecimento')} className="atd-filtros" role="search" aria-label="Buscar artigos">
         <label className="campo base-busca">
           <span className="campo-rotulo">Buscar</span>

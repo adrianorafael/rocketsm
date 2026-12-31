@@ -44,7 +44,7 @@ export function sinaisDe(a: ArtigoDoAtendente): SinaisDoArtigo {
 const conflito = () => falha(new ErroDeDominio('conflito_de_versao', M.conflitoDeVersao));
 
 /** Lê o artigo e confere a versão da tela, quando ela vem. */
-async function artigoNaVersao(contexto: ContextoConhecimento, numero: string, versao?: number): Promise<Resultado<ArtigoDoAtendente>> {
+export async function artigoNaVersao(contexto: ContextoConhecimento, numero: string, versao?: number): Promise<Resultado<ArtigoDoAtendente>> {
   const r = await contexto.dados.conhecimento.lerArtigo(numero);
   if (!r.ok) return r;
   if (versao !== undefined && r.valor.versao !== versao) return conflito();
@@ -79,7 +79,10 @@ export async function salvarArtigo(contexto: ContextoConhecimento, entrada: Entr
       && (v.valor.erroConhecido !== a.valor.erro_conhecido || (a.valor.problema?.visivel === true && v.valor.problemaId !== a.valor.problema.id))) {
     return falha(new ErroDeDominio('regra_violada', M.erroConhecidoFixo));
   }
-  return contexto.dados.conhecimento.salvarArtigo(a.valor.id, entrada.versao, v.valor, contexto.idCorrelacao);
+  // Spec 0035, RF-BC01: com comentário, a gravação leva o texto à revisão.
+  return entrada.comentario
+    ? contexto.dados.conhecimento.salvarArtigoComComentario(a.valor.id, entrada.versao, v.valor, entrada.comentario, contexto.idCorrelacao)
+    : contexto.dados.conhecimento.salvarArtigo(a.valor.id, entrada.versao, v.valor, contexto.idCorrelacao);
 }
 
 /** Visibilidade e portais (RF-K05; RN-722, RN-723). */

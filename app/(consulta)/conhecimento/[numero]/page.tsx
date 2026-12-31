@@ -8,6 +8,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AcoesDoArtigo } from '@/components/consulta/acoes-do-artigo';
+import { AvaliacaoDoArtigo } from '@/components/consulta/avaliacao-do-artigo';
+import { ReverAte } from '@/components/consulta/rever-ate';
 import { ConteudoDoArtigo } from '@/components/portal/conteudo-do-artigo';
 import { BotaoLink } from '@/components/ui/botao';
 import { Faixa } from '@/components/ui/faixa';
@@ -15,18 +17,20 @@ import { Migalhas } from '@/components/ui/migalhas';
 import { Selo } from '@/components/ui/selo';
 import { temPapelDeAtendimento } from '@/lib/dominio/atendimento/papeis';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
+import { lerExtrasDoArtigo } from '@/lib/casos-de-uso/conhecimento/revisoes';
+import { dataCurta, hojeEmBrasilia, reverVencido } from '@/lib/dominio/conhecimento/revisoes';
 import { podeEscreverNaBase, ROTULOS_DAS_VISIBILIDADES, ROTULOS_DOS_ESTADOS_DE_ARTIGO } from '@/lib/dominio/conhecimento/telas';
 import { dataEHora } from '@/lib/dominio/portal/apresentacao';
 import { rota } from '@/lib/rotas';
 import { artigoDaBase, sessaoDaBase } from '../../_sessao';
 import { numeroDoArtigoDaRota } from '../_numero';
-import { AbaDeVersoes, AbaDeVinculos } from './_abas';
+import { AbaDeHistorico, AbaDeVersoes, AbaDeVinculos } from './_abas';
 
 type Parametros = Record<string, string | string[] | undefined>;
 type Props = { params: Promise<{ numero: string }>; searchParams: Promise<Parametros> };
 
-const ABAS = ['artigo', 'vinculos', 'versoes'] as const;
-const ROTULOS_DAS_ABAS = { artigo: 'Artigo', vinculos: 'Vínculos', versoes: 'Versões' } as const;
+const ABAS = ['artigo', 'vinculos', 'versoes', 'historico'] as const;
+const ROTULOS_DAS_ABAS = { artigo: 'Artigo', vinculos: 'Vínculos', versoes: 'Versões', historico: 'Histórico' } as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await sessaoDaBase();
@@ -46,6 +50,10 @@ export default async function Artigo({ params, searchParams }: Props) {
   const base = rota('conhecimento.artigo', { numero: a.numero });
   const problemaInvisivel = a.erro_conhecido && a.problema?.visivel === false;
   const data = a.revisado_em ?? a.publicado_em;
+  // Spec 0035: rever e avaliação. A falha da leitura extra só esconde o que ela traz.
+  const extras = await lerExtrasDoArtigo(contexto, a.numero).catch(() => null);
+  const ex = extras?.ok ? extras.valor : null;
+  const vencido = a.estado === 'publicado' && reverVencido(ex?.rever_ate ?? null, hojeEmBrasilia(new Date()));
   const noPortal = a.estado === 'publicado' && a.visibilidade !== 'interno'
     ? a.portais.map((p) => ({ nome: p.nome, href: rota('portal.artigo', { portal: p.slug, artigo: a.slug }) }))
     : [];
@@ -93,6 +101,14 @@ export default async function Artigo({ params, searchParams }: Props) {
           Revisão pedida porque o problema foi fechado. Atualize o texto ou arquive o artigo em Mais ações.
         </Faixa>
       ) : null}
+      {vencido && ex?.rever_ate ? (
+        <Faixa
+          tom="alerta" viva={false}
+          acao={escreve && a.permissoes.editar ? <BotaoLink href={rota('conhecimento.editar', { numero: a.numero })}>Revisar</BotaoLink> : undefined}
+        >
+          {`Passou da data de rever (${dataCurta(ex.rever_ate)}). Confira se o texto continua certo.`}
+        </Faixa>
+      ) : null}
       <nav className="abas" aria-label="Seções do artigo">
         {ABAS.map((x) => (
           <Link key={x} className="aba" href={x === 'artigo' ? base : `${base}?aba=${x}`} aria-current={x === aba ? 'page' : undefined}>{ROTULOS_DAS_ABAS[x]}</Link>
@@ -110,11 +126,31 @@ export default async function Artigo({ params, searchParams }: Props) {
             {a.erro_conhecido && a.problema?.visivel === true ? (
               <p className="t-corpo-m">{'Problema: '}{atende ? <Link className="link-texto" href={rota('problema', { numero: a.problema.numero })}>{a.problema.numero}</Link> : a.problema.numero}</p>
             ) : null}
+            {a.estado === 'publicado' ? (
+              <p className="t-corpo-m"><a className="link-texto" href={rota('conhecimento.markdown', { numero: a.numero })} download>Baixar em Markdown</a></p>
+            ) : null}
+            {escreve && a.permissoes.editar && a.estado === 'publicado' && ex ? <ReverAte numero={a.numero} inicial={ex.rever_ate} /> : null}
+            {ex?.avaliacoes ? (
+              <section className="flex flex-col gap-2" aria-labelledby="titulo-avaliacoes">
+                <h2 id="titulo-avaliacoes" className="t-titulo-4">Avaliações de quem leu</h2>
+                <p className="t-corpo-m">{`Ajudou: ${ex.avaliacoes.sim}. Não ajudou: ${ex.avaliacoes.nao}.`}</p>
+                {ex.avaliacoes.comentarios.length > 0 ? (
+                  <ul className="flex flex-col gap-2">
+                    {ex.avaliacoes.comentarios.map((c, i) => (
+                      <li key={i} className="t-corpo-m"><span className="t-rotulo-p text-texto-secundario">{dataEHora(c.em) ?? 'Sem data'}</span>{' '}{c.comentario}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </section>
+            ) : null}
+            {a.estado === 'publicado' && ex ? <AvaliacaoDoArtigo numero={a.numero} inicial={ex.minha} /> : null}
           </article>
         ) : aba === 'vinculos' ? (
           <AbaDeVinculos contexto={contexto} artigo={a} atende={atende} escreve={escreve} />
-        ) : (
+        ) : aba === 'versoes' ? (
           <AbaDeVersoes contexto={contexto} artigo={a} escreve={escreve} parametros={parametros} />
+        ) : (
+          <AbaDeHistorico contexto={contexto} artigo={a} escreve={escreve} parametros={parametros} />
         )}
       </section>
     </>

@@ -24,6 +24,7 @@ import {
 } from '@/lib/dominio/conhecimento/telas';
 import { LIMITES_DO_ARTIGO as L, type Visibilidade, VISIBILIDADES } from '@/lib/dominio/conhecimento/tipos';
 import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
+import { COMENTARIO_DA_REVISAO_MAXIMO } from '@/lib/dominio/conhecimento/revisoes';
 import { rota } from '@/lib/rotas';
 
 export type CamposDoArtigo = {
@@ -81,6 +82,8 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
   const [aba, setAba] = useState<'escrever' | 'previa'>('escrever');
   const [previa, setPrevia] = useState<{ html: HtmlSeguro } | { erro: string } | null>(null);
   const [publicando, setPublicando] = useState(false);
+  /** Spec 0035, RF-BC01: o comentário vai só na próxima gravação. */
+  const [comentario, setComentario] = useState('');
   const emAndamento = useRef(false);
   const corpo = useRef<HTMLTextAreaElement>(null);
   const selecao = useRef<{ inicio: number; fim: number } | null>(null);
@@ -193,10 +196,11 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
       const lido = await lerArtigo(null, formData({ numero: feito.numero }));
       if (lido.ok) setPermissoes({ publicar: lido.valor.permissoes.publicar, tornarPublico: lido.valor.permissoes.tornar_publico });
     } else {
-      const r = await salvarArtigo(null, formData({ numero, versao: String(versao), ...conteudo }));
+      const r = await salvarArtigo(null, formData({ numero, versao: String(versao), comentario, ...conteudo }));
       if (!r.ok) { tratar(r); return null; }
       feito = { numero, versao: r.valor.versao };
       setVersao(feito.versao);
+      setComentario('');
     }
     setSalvo(JSON.stringify(enviados));
     setSalvoEm(new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()));
@@ -396,6 +400,14 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
               ))}
             </div>
           </details>
+          {numero ? (
+            <label className="campo">
+              <span className="campo-rotulo">O que mudou nesta gravação (opcional)</span>
+              <input className="controle" value={comentario} maxLength={COMENTARIO_DA_REVISAO_MAXIMO} onChange={(e) => setComentario(e.target.value)} {...ligaErro('comentario')} />
+              <span className="ajuda">Aparece no histórico do artigo.</span>
+              {erro('comentario')}
+            </label>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Botao type="submit" carregando={ocupado}>Salvar como rascunho</Botao>
             <Botao tipo="primario" desabilitado={ocupado || permissoes?.publicar === false} onClick={() => { if (!ocupado && permissoes?.publicar !== false) setPublicando(true); }}>Publicar</Botao>

@@ -384,13 +384,14 @@ $$;
 
 -- Avaliar (RF-BC06): quem lê o artigo publicado.
 create or replace function public.avaliar_artigo(
-  p_artigo_id bigint, p_ajudou boolean, p_comentario text default null)
+  p_numero text, p_ajudou boolean, p_comentario text default null)
 returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
   v_comentario text := nullif(btrim(coalesce(p_comentario, '')), '');
+  p_artigo_id bigint := (select a.id from public.artigos a where a.numero = upper(btrim(p_numero)));
 begin
   if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- avaliar: guarda
     raise exception 'não autenticado' using errcode = '42501';
@@ -416,12 +417,13 @@ $$;
 -- O que a leitura do artigo acrescenta (RF-BC05, RF-BC06): a minha
 -- resposta para todos que leem; contagem e comentários só para quem vê os
 -- bastidores.
-create or replace function public.ler_extras_do_artigo(p_artigo_id bigint)
+create or replace function public.ler_extras_do_artigo(p_numero text)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
+  p_artigo_id bigint := (select a.id from public.artigos a where a.numero = upper(btrim(p_numero)));
   v_bastidores boolean;
 begin
   if v_uid is null or not privado.usuario_ativo() or not privado.mfa_satisfeito() then -- extras: guarda
@@ -481,13 +483,13 @@ revoke execute on function
   public.salvar_artigo_com_comentario(bigint, integer, text, text, text, text, bigint, bigint, text[], boolean, bigint, text, text, text, uuid),
   public.ler_historico_artigo(bigint), public.ler_revisao_artigo(bigint, integer),
   public.restaurar_revisao_artigo(bigint, integer, integer, uuid), public.conferir_selos_artigo(bigint),
-  public.definir_rever_ate_artigo(bigint, date, uuid), public.avaliar_artigo(bigint, boolean, text),
-  public.ler_extras_do_artigo(bigint), public.ler_meu_trabalho_na_base()
+  public.definir_rever_ate_artigo(bigint, date, uuid), public.avaliar_artigo(text, boolean, text),
+  public.ler_extras_do_artigo(text), public.ler_meu_trabalho_na_base()
   from public, anon, service_role;
 grant execute on function
   public.salvar_artigo_com_comentario(bigint, integer, text, text, text, text, bigint, bigint, text[], boolean, bigint, text, text, text, uuid),
   public.ler_historico_artigo(bigint), public.ler_revisao_artigo(bigint, integer),
   public.restaurar_revisao_artigo(bigint, integer, integer, uuid), public.conferir_selos_artigo(bigint),
-  public.definir_rever_ate_artigo(bigint, date, uuid), public.avaliar_artigo(bigint, boolean, text),
-  public.ler_extras_do_artigo(bigint), public.ler_meu_trabalho_na_base()
+  public.definir_rever_ate_artigo(bigint, date, uuid), public.avaliar_artigo(text, boolean, text),
+  public.ler_extras_do_artigo(text), public.ler_meu_trabalho_na_base()
   to authenticated;

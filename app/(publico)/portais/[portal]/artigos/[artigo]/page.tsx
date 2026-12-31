@@ -6,10 +6,12 @@
  * portal ou inexistente vai ao não encontrado do portal.
  */
 import { notFound } from 'next/navigation';
+import { lerExtrasDoArtigo } from '@/lib/casos-de-uso/conhecimento/revisoes';
 import { lerArtigoNoPortal } from '@/lib/casos-de-uso/portal/busca';
 import { dataNoFuso, FUSO_PADRAO } from '@/lib/dominio/portal/apresentacao';
 import { env } from '@/lib/env';
 import { rota } from '@/lib/rotas';
+import { AvaliacaoDoArtigo } from '@/components/consulta/avaliacao-do-artigo';
 import { ConteudoDoArtigo } from '@/components/portal/conteudo-do-artigo';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
@@ -46,6 +48,8 @@ export default async function ArtigoDoPortal({ params }: { params: Promise<{ por
   }
 
   const atualizado = dataNoFuso(a.revisadoEm ?? a.publicadoEm, FUSO_PADRAO);
+  // Spec 0035, RF-BC06: a falha da leitura extra só esconde a avaliação.
+  const extras = await lerExtrasDoArtigo(contexto, a.numero).catch(() => null);
   return (
     <>
       <Migalhas itens={[{ rotulo: moldura.nomePortal, href: inicio }, { rotulo: 'Base de conhecimento', href: base }, { rotulo: a.titulo }]} />
@@ -61,6 +65,7 @@ export default async function ArtigoDoPortal({ params }: { params: Promise<{ por
           {a.erroConhecido && a.sintomasHtml ? <ConteudoDoArtigo html={a.sintomasHtml} titulo="Sintomas" /> : null}
           {a.erroConhecido && a.causaHtml ? <ConteudoDoArtigo html={a.causaHtml} titulo="Causa" /> : null}
           {a.erroConhecido && a.contornoHtml ? <ConteudoDoArtigo html={a.contornoHtml} titulo="Como contornar" /> : null}
+          {extras?.ok && extras.valor ? <AvaliacaoDoArtigo numero={a.numero} inicial={extras.valor.minha} /> : null}
         </article>
         <aside className="flex flex-col gap-4 w-full lg:w-(--layout-coluna-lateral) flex-none">
           <section className="cartao flex flex-col gap-3 p-4" aria-labelledby="nao-resolveu">

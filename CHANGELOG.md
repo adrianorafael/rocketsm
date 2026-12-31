@@ -12,6 +12,19 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.50.0] - 2026-12-31
+
+### Adicionado
+- Spec 0035, entrega A (base de conhecimento a partir do Feed Wiki): toda gravação do artigo vira uma revisão em `public.revisoes_artigo`, imutável (55000 também para o dono; some só com o artigo) e encadeada por selo `sha256`. As versões publicadas antigas entram como revisões herdadas. Migração `20270115100000_cria_revisoes_do_artigo.sql`, aditiva.
+- Aba "Histórico" do artigo no console: quem gravou, quando, com que comentário, quais foram publicadas e qual está no ar; comparar duas revisões; restaurar uma no rascunho; "Conferir selos" para o administrador em aal2. O editor ganha "O que mudou nesta gravação" (até 300 caracteres).
+- Data de rever (até três anos) com faixa no artigo vencido e o bloco "Meu trabalho" na lista (meus rascunhos e os publicados a rever nas categorias em que escrevo).
+- "Este artigo ajudou?" no console e no portal: uma resposta por pessoa, comentário no "não" que só quem escreve na categoria lê, limite de 30 por minuto. O comentário some quando o perfil é anonimizado.
+- "Baixar em Markdown" do artigo publicado, em `/conhecimento/[numero]/markdown`.
+- RPCs novas: `salvar_artigo_com_comentario`, `ler_historico_artigo`, `ler_revisao_artigo`, `restaurar_revisao_artigo`, `conferir_selos_artigo`, `definir_rever_ate_artigo`, `avaliar_artigo`, `ler_extras_do_artigo` e `ler_meu_trabalho_na_base`, lidas por esquema Zod estrito.
+
+### Testes
+- `tests/unit/conhecimento-revisoes.test.ts`. O ensaio BCN, as provas 530 em diante e o e2e da entrega ficam no card da onda de testes da spec 0035.
+
 ## [0.49.0] - 2026-12-30
 
 ### Adicionado

@@ -50,6 +50,13 @@ export const MENSAGENS_DE_CONHECIMENTO = {
   semPermissaoParaArquivarErroConhecido: 'O problema ainda está aberto: só o coordenador do grupo dele arquiva o erro conhecido.',
   semPermissao: 'Você não pode fazer esta mudança neste artigo.',
   versaoInexistente: 'Versão não encontrada.',
+  /** Spec 0035, RF-BC05. */
+  reverAteForaDaFaixa: 'Escolha uma data de hoje até três anos à frente.',
+  /** Spec 0035, RF-BC06. */
+  muitasAvaliacoes: 'Muitas respostas em pouco tempo. Espere um minuto e tente de novo.',
+  revisaoInexistente: 'Revisão não encontrada.',
+  comentarioDaRevisaoLongo: 'O comentário da gravação tem no máximo 300 caracteres.',
+  comentarioDaAvaliacaoLongo: 'O comentário tem no máximo 1.000 caracteres.',
   restaurarSoPublicado: 'Só um artigo publicado restaura uma versão.',
   /** RN-728. */
   vinculoSoPublicado: 'Só um artigo publicado se vincula a um registro.',

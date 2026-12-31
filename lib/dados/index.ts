@@ -209,6 +209,18 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerVersao: (id: number, numeroVersao: number) => conhecimento.lerVersao(cliente, id, numeroVersao),
       vinculosDoArtigo: (id: number) => conhecimento.vinculosDoArtigo(cliente, id),
       categoriasDoPortal: (portalId: number) => conhecimento.categoriasDoPortal(cliente, portalId),
+      // Spec 0035, entrega A: revisões, rever até e avaliação.
+      salvarArtigoComComentario: (id: number, versao: number, a: ArtigoValidado, comentario: string | null, idCorrelacao: string) =>
+        conhecimento.salvarArtigoComComentario(cliente, id, versao, a, comentario, idCorrelacao),
+      lerHistorico: (id: number) => conhecimento.lerHistorico(cliente, id),
+      lerRevisao: (id: number, numero: number) => conhecimento.lerRevisao(cliente, id, numero),
+      restaurarRevisao: (id: number, versao: number, numero: number, idCorrelacao: string) =>
+        conhecimento.restaurarRevisao(cliente, id, versao, numero, idCorrelacao),
+      conferirSelos: (id: number) => conhecimento.conferirSelos(cliente, id),
+      definirReverAte: (id: number, data: string | null, idCorrelacao: string) => conhecimento.definirReverAte(cliente, id, data, idCorrelacao),
+      avaliarArtigo: (numero: string, ajudou: boolean, comentario: string | null) => conhecimento.avaliarArtigo(cliente, numero, ajudou, comentario),
+      lerExtrasDoArtigo: (numero: string) => conhecimento.lerExtrasDoArtigo(cliente, numero),
+      lerMeuTrabalhoNaBase: () => conhecimento.lerMeuTrabalhoNaBase(cliente),
       // Telas da base (spec 0029, fase A).
       listarBase: (f: conhecimento.FiltrosDaBase) => conhecimento.listarBase(cliente, f),
       opcoesDoEditor: () => conhecimento.opcoesDoEditor(cliente),

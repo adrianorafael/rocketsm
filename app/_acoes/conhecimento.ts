@@ -28,12 +28,17 @@ import {
 import {
   acharProblema, acharRegistroVinculavel, previaDoTexto, type HtmlDaPrevia,
 } from '@/lib/casos-de-uso/conhecimento/telas';
+import {
+  avaliarArtigo as casoAvaliar, conferirSelos as casoConferirSelos, definirReverAte as casoReverAte,
+  restaurarRevisao as casoRestaurarRevisao,
+} from '@/lib/casos-de-uso/conhecimento/revisoes';
 import type { Papel } from '@/lib/dominio/autenticacao';
 import {
   EsquemaAcaoNoArtigo, EsquemaArtigoDoPortal, EsquemaBuscarNoPortal, EsquemaCategoriasDoPortal, EsquemaCompararVersoes,
   EsquemaCriarArtigo, EsquemaDefinirVisibilidade, EsquemaGerarErroConhecido, EsquemaListarArtigos, EsquemaNumeroDoArtigo,
   EsquemaRestaurarVersao, EsquemaSalvarArtigo, EsquemaSalvarCategoria, EsquemaSugerirArtigos, EsquemaVincularArtigo,
   EsquemaNumeroDeRegistro, EsquemaPreviaDoArtigo, EsquemaVincularPorNumero,
+  EsquemaAvaliarArtigo, EsquemaDefinirReverAte, EsquemaRestaurarRevisao,
 } from '@/lib/dominio/conhecimento/entradas';
 import { env } from '@/lib/env';
 import { FalhaDeDependencia, type Resultado } from '@/lib/dominio/erros';
@@ -58,6 +63,12 @@ type Porta = () => Promise<{ contexto: ContextoConhecimento }>;
 /** Com sessão e um dos papéis (403 sem ele, P-035). */
 const comPapel = (papeis: readonly Papel[]): Porta => async () => {
   const s = await exigirPapel(papeis);
+  return { contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } };
+};
+
+/** Com sessão, qualquer papel (a avaliação vale no portal). */
+const comSessao: Porta = async () => {
+  const s = await exigirSessao();
   return { contexto: { dados: s.dados, idCorrelacao: s.idCorrelacao, agora: () => new Date() } };
 };
 
@@ -210,4 +221,26 @@ export async function vincularArtigoPorNumero(_anterior: unknown, formulario: Fo
     if (!r.ok) return r;
     return casoVincular(contexto, { numero: entrada.numero, tarefaId: r.valor.id, usadoNaResolucao: entrada.usadoNaResolucao });
   });
+}
+
+// Spec 0035, entrega A: revisões, rever até e avaliação.
+
+/** Grava o conteúdo de uma revisão como revisão nova (RF-BC04). */
+export async function restaurarRevisaoDoArtigo(_anterior: unknown, formulario: FormData) {
+  return executar(comPapel(ATENDIMENTO), EsquemaRestaurarRevisao, formulario, casoRestaurarRevisao);
+}
+
+/** Recalcula os selos do artigo (RF-BC03): o banco exige administrador em aal2. */
+export async function conferirSelosDoArtigo(_anterior: unknown, formulario: FormData) {
+  return executar(comPapel(['administrador']), EsquemaNumeroDoArtigo, formulario, casoConferirSelos);
+}
+
+/** Data de rever (RF-BC05). */
+export async function definirReverAteDoArtigo(_anterior: unknown, formulario: FormData) {
+  return executar(comPapel(ATENDIMENTO), EsquemaDefinirReverAte, formulario, casoReverAte);
+}
+
+/** "Este artigo ajudou?" (RF-BC06): qualquer pessoa com sessão que lê o artigo, conferido no banco. */
+export async function avaliarArtigo(_anterior: unknown, formulario: FormData) {
+  return executar(comSessao, EsquemaAvaliarArtigo, formulario, casoAvaliar);
 }

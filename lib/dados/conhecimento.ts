@@ -431,3 +431,105 @@ export function categoriasAtivas(cliente: ClienteConhecimento): Promise<{ id: nu
   return consultar(cliente, 'categorias_conhecimento', 'id, nome', z.array(z.object({ id: z.number().int(), nome: z.string() })),
     (c) => c.eq('ativo', true).order('nome', { ascending: true }).limit(500));
 }
+
+// Spec 0035, entrega A: revisões, rever até e avaliação (migração
+// 20270115100000). Toda leitura é `security definer` e devolve nulo quando
+// a pessoa não lê o artigo.
+
+/** Grava com o comentário da revisão (`public.salvar_artigo_com_comentario`, que delega a `salvar_artigo`). */
+export function salvarArtigoComComentario(
+  cliente: ClienteConhecimento, id: number, versao: number, a: ArtigoValidado, comentario: string | null, idCorrelacao: string,
+): Promise<Resultado<ArtigoSalvo>> {
+  return chamarComFormato(cliente, 'salvar_artigo_com_comentario',
+    { p_artigo_id: id, p_versao: versao, ...argumentosDoConteudo(a), p_comentario: comentario, p_id_correlacao: idCorrelacao },
+    ArtigoSalvo, { '22023': { codigo: 'regra_violada', mensagem: M.erroConhecidoFixo } });
+}
+
+const RevisaoNaLista = z.object({
+  numero: z.number().int(), titulo: z.string(), origem: z.enum(['criacao', 'gravacao', 'restauracao', 'herdada']),
+  comentario: z.string().nullable(), restaurada_de: z.number().int().nullable(), criado_em: z.string(),
+  autor: z.string().nullable(), publicada: z.boolean(), no_ar: z.boolean().nullable(),
+}).strict();
+const Historico = z.object({
+  revisoes: z.array(RevisaoNaLista), pode_restaurar: z.boolean(), pode_conferir: z.boolean(),
+}).strict().nullable();
+export type RevisaoNaLista = z.infer<typeof RevisaoNaLista>;
+export type Historico = z.infer<typeof Historico>;
+
+/** Revisões do artigo, da mais nova à mais antiga (`public.ler_historico_artigo`). */
+export function lerHistorico(cliente: ClienteConhecimento, id: number): Promise<Resultado<Historico>> {
+  return chamarComFormato(cliente, 'ler_historico_artigo', { p_artigo_id: id }, Historico);
+}
+
+const RevisaoInteira = z.object({
+  numero: z.number().int(), titulo: z.string(), resumo: z.string().nullable(), corpo: z.string(),
+  sintomas: z.string().nullable(), causa: z.string().nullable(), contorno: z.string().nullable(), criado_em: z.string(),
+}).strict().nullable();
+export type RevisaoInteira = z.infer<typeof RevisaoInteira>;
+
+/** Uma revisão inteira (`public.ler_revisao_artigo`). */
+export function lerRevisao(cliente: ClienteConhecimento, id: number, numero: number): Promise<Resultado<RevisaoInteira>> {
+  return chamarComFormato(cliente, 'ler_revisao_artigo', { p_artigo_id: id, p_numero: numero }, RevisaoInteira);
+}
+
+/** Grava o conteúdo de uma revisão como revisão nova (`public.restaurar_revisao_artigo`). */
+export function restaurarRevisao(
+  cliente: ClienteConhecimento, id: number, versao: number, numero: number, idCorrelacao: string,
+): Promise<Resultado<ArtigoSalvo>> {
+  return chamarComFormato(cliente, 'restaurar_revisao_artigo',
+    { p_artigo_id: id, p_versao: versao, p_numero: numero, p_id_correlacao: idCorrelacao }, ArtigoSalvo,
+    { '22023': { codigo: 'regra_violada', mensagem: M.erroConhecidoFixo } });
+}
+
+const Selos = z.object({ revisoes: z.number().int(), quebrada_em: z.number().int().nullable() }).strict();
+export type Selos = z.infer<typeof Selos>;
+
+/** Recalcula a corrente de selos (`public.conferir_selos_artigo`, administrador em aal2). */
+export function conferirSelos(cliente: ClienteConhecimento, id: number): Promise<Resultado<Selos>> {
+  return chamarComFormato(cliente, 'conferir_selos_artigo', { p_artigo_id: id }, Selos);
+}
+
+const ReverAte = z.object({ rever_ate: z.string().nullable() }).strict();
+
+/** Data de rever, ou nula (`public.definir_rever_ate_artigo`). */
+export function definirReverAte(
+  cliente: ClienteConhecimento, id: number, data: string | null, idCorrelacao: string,
+): Promise<Resultado<{ rever_ate: string | null }>> {
+  return chamarComFormato(cliente, 'definir_rever_ate_artigo', { p_artigo_id: id, p_data: data, p_id_correlacao: idCorrelacao },
+    ReverAte, { '22023': { codigo: 'entrada_invalida', mensagem: M.reverAteForaDaFaixa } });
+}
+
+/** "Este artigo ajudou?" (`public.avaliar_artigo`). */
+export function avaliarArtigo(
+  cliente: ClienteConhecimento, numero: string, ajudou: boolean, comentario: string | null,
+): Promise<Resultado<{ ajudou: boolean }>> {
+  return chamarComFormato(cliente, 'avaliar_artigo', { p_numero: numero, p_ajudou: ajudou, p_comentario: comentario },
+    z.object({ ajudou: z.boolean() }).strict(),
+    { '54000': { codigo: 'limite_de_taxa', mensagem: M.muitasAvaliacoes } });
+}
+
+const Extras = z.object({
+  rever_ate: z.string().nullable(),
+  minha: z.object({ ajudou: z.boolean(), comentario: z.string().nullable() }).strict().nullable(),
+  avaliacoes: z.object({
+    sim: z.number().int(), nao: z.number().int(),
+    comentarios: z.array(z.object({ comentario: z.string(), em: z.string() }).strict()),
+  }).strict().nullable(),
+}).strict().nullable();
+export type ExtrasDoArtigo = z.infer<typeof Extras>;
+
+/** Rever, minha avaliação e, para quem vê os bastidores, as avaliações (`public.ler_extras_do_artigo`). */
+export function lerExtrasDoArtigo(cliente: ClienteConhecimento, numero: string): Promise<Resultado<ExtrasDoArtigo>> {
+  return chamarComFormato(cliente, 'ler_extras_do_artigo', { p_numero: numero }, Extras);
+}
+
+const MeuTrabalho = z.object({
+  rascunhos: z.array(z.object({ numero: z.string(), titulo: z.string(), atualizado_em: z.string() }).strict()),
+  a_rever: z.array(z.object({ numero: z.string(), titulo: z.string(), rever_ate: z.string() }).strict()),
+}).strict().nullable();
+export type MeuTrabalhoNaBase = z.infer<typeof MeuTrabalho>;
+
+/** Meus rascunhos e os publicados a rever (`public.ler_meu_trabalho_na_base`). */
+export function lerMeuTrabalhoNaBase(cliente: ClienteConhecimento): Promise<Resultado<MeuTrabalhoNaBase>> {
+  return chamarComFormato(cliente, 'ler_meu_trabalho_na_base', {}, MeuTrabalho);
+}
