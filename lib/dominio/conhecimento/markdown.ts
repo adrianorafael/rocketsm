@@ -279,21 +279,30 @@ const FECHA_DETALHES = /^<\/details> *$/;
 const RESUMO = /^<summary>(.{1,200})<\/summary> *$/;
 
 /** Texto do título sem as marcas de ênfase, código e link, para o índice. */
+/** Até onde o título entra no índice e na âncora (PEND-565: o regex do link reescaneia cada `[`). */
+const TITULO_DO_INDICE = 200;
+/** Teto do índice: títulos além dele saem sem âncora. */
+export const MAXIMO_NO_INDICE = 200;
+
 function textoDoTitulo(t: string): string {
-  return t.replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, '$1').replace(/[*`]/g, '').replace(/ +/g, ' ').trim();
+  return t.slice(0, TITULO_DO_INDICE).replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, '$1').replace(/[*`]/g, '').replace(/ +/g, ' ').trim();
 }
 
 /** Âncora do título: `secao-` e o texto sem acento, minúsculo e com hífens. */
-function ancoraDe(texto: string, usadas: Set<string>): string {
+function ancoraDe(texto: string, a: Ancoras): string {
   const base = `secao-${texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '') || 'titulo'}`;
-  let id = base;
-  for (let n = 2; usadas.has(id); n += 1) id = `${base}-${n}`;
-  usadas.add(id);
+  // Um contador por base, que só cresce: a soma dos passos do laço é linear.
+  let n = a.contagem.get(base) ?? 1;
+  let id = n === 1 ? base : `${base}-${n}`;
+  while (a.usadas.has(id)) { n += 1; id = `${base}-${n}`; }
+  a.contagem.set(base, n + 1);
+  a.usadas.add(id);
   return id;
 }
 
-type Estado = { sobra: { celulas: number }; indice: TituloDoIndice[]; ancoras: Set<string> };
+type Ancoras = { usadas: Set<string>; contagem: Map<string, number> };
+type Estado = { sobra: { celulas: number }; indice: TituloDoIndice[]; ancoras: Ancoras };
 
 function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dentroDeDetalhes: boolean): string {
   const linha = (t: string) => emLinha(t, opcoes);
@@ -334,7 +343,7 @@ function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dent
       const nivel = (titulo[1] as string).length + 1;
       // O título de só espaços guarda um (`(?=.)`), como antes.
       const bruto = (titulo[2] as string).replace(/^ +(?=.)/, '');
-      if (opcoes.ancoras) {
+      if (opcoes.ancoras && estado.ancoras.usadas.size < MAXIMO_NO_INDICE) {
         const plano = textoDoTitulo(bruto);
         const id = ancoraDe(plano, estado.ancoras);
         if (nivel <= 4 && plano !== '') estado.indice.push({ nivel: nivel as 2 | 3 | 4, texto: plano, id });
@@ -391,7 +400,7 @@ function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dent
 export function renderizarComIndice(
   markdown: string | null | undefined, opcoes: OpcoesDoMarkdown = {},
 ): { html: HtmlSeguro; indice: TituloDoIndice[] } {
-  const estado: Estado = { sobra: { celulas: MAXIMO_DE_CELULAS }, indice: [], ancoras: new Set() };
+  const estado: Estado = { sobra: { celulas: MAXIMO_DE_CELULAS }, indice: [], ancoras: { usadas: new Set(), contagem: new Map() } };
   const html = blocos((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'), opcoes, estado, false) as HtmlSeguro;
   return { html, indice: estado.indice };
 }

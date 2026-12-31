@@ -10,6 +10,7 @@ import type { FiltrosDaBase, ItemDaBase, OpcoesDoEditor, VersaoInteira } from '@
 import { LIMITES } from '@/lib/dominio/autenticacao';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
 import { renderizarMarkdown, type HtmlSeguro } from '@/lib/dominio/conhecimento/markdown';
+import { mapaDosCitados } from './leitura';
 import { ARTIGOS_POR_PAGINA, MENSAGEM_DO_TETO_DA_PREVIA, TETO_DA_PREVIA } from '@/lib/dominio/conhecimento/telas';
 import { TIPOS_VINCULAVEIS } from '@/lib/dominio/conhecimento/tipos';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
@@ -54,7 +55,9 @@ export async function previaDoTexto(
     avisar('conhecimento.previa_limitada');
     return falha(new ErroDeDominio('limite_de_taxa', 'Muitas prévias em pouco tempo. Espere um minuto e tente de novo.'));
   }
-  return sucesso(renderizarMarkdown(corpo, { imagensExternas: 'link', origemDeImagens }));
+  // O link recém-ligado pelo `[[` aparece como link na prévia (spec 0035, RF-BC11).
+  const artigos = await mapaDosCitados(contexto, [corpo]);
+  return sucesso(renderizarMarkdown(corpo, { imagensExternas: 'link', origemDeImagens, ...(artigos ? { artigos } : {}) }));
 }
 
 export type RegistroAchado = { id: number; numero: string; titulo: string };

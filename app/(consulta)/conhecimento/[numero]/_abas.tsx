@@ -11,7 +11,7 @@ import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { EtiquetaEstado } from '@/components/ui/etiqueta-estado';
 import { Selo } from '@/components/ui/selo';
 import type { ContextoConhecimento } from '@/lib/casos-de-uso/conhecimento/artigos';
-import { compararVersoes, versoesDoArtigo, vinculosDoArtigo, type ArtigoParaAtendente, type ComparacaoDeVersoes } from '@/lib/casos-de-uso/conhecimento/leitura';
+import { compararVersoes, mapaDosCitados, versoesDoArtigo, vinculosDoArtigo, type ArtigoParaAtendente, type ComparacaoDeVersoes } from '@/lib/casos-de-uso/conhecimento/leitura';
 import { compararRevisoes, lerHistorico } from '@/lib/casos-de-uso/conhecimento/revisoes';
 import { lerVersaoDoArtigo } from '@/lib/casos-de-uso/conhecimento/telas';
 import { renderizarMarkdown } from '@/lib/dominio/conhecimento/markdown';
@@ -103,7 +103,8 @@ export async function AbaDeVersoes({ contexto, artigo, escreve, parametros }: {
     aberta !== null ? lerVersaoDoArtigo(contexto, artigo.id, aberta) : null,
   ]);
   const versao = inteira?.ok ? inteira.valor : null;
-  const opcoesDeImagem = { imagensExternas: 'link' as const, origemDeImagens: new URL(env.NEXT_PUBLIC_SUPABASE_URL).origin };
+  const artigos = versao ? await mapaDosCitados(contexto, [versao.corpo]) : undefined;
+  const opcoesDeImagem = { imagensExternas: 'link' as const, origemDeImagens: new URL(env.NEXT_PUBLIC_SUPABASE_URL).origin, ...(artigos ? { artigos } : {}) };
   return (
     <>
       <ul className="flex flex-col gap-2">

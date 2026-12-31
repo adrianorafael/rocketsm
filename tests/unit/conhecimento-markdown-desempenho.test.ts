@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { escaparHtml, MAXIMO_DE_CELULAS, MAXIMO_DE_COLUNAS, renderizarMarkdown, urlSegura } from '@/lib/dominio/conhecimento/markdown';
+import { escaparHtml, MAXIMO_DE_CELULAS, MAXIMO_DE_COLUNAS, MAXIMO_NO_INDICE, renderizarComIndice, renderizarMarkdown, urlSegura } from '@/lib/dominio/conhecimento/markdown';
 
 // PEND-565: `renderizarMarkdown` roda no servidor a cada leitura do artigo,
 // então uma entrada patológica não pode custar tempo nem memória quadráticos.
@@ -23,6 +23,20 @@ const PATOLOGICAS: Record<string, string> = {
   'item numerado só de espaços e U+2028': '1.' + ' '.repeat(N) + '\u2028',
   'separador de tabela aberto': 'a|b\n' + '|---'.repeat(N / 4) + 'x',
 };
+
+describe('PEND-565: custo com âncoras (spec 0035)', () => {
+  const casos: Record<string, string> = {
+    'título de [ com âncoras': '## ' + '['.repeat(N),
+    'títulos iguais': '# a\n'.repeat(N / 4),
+    'títulos que imitam a repetição': Array.from({ length: N / 8 }, (_, k) => `# a ${k}\n# a`).join('\n'),
+  };
+  it.each(Object.entries(casos))('%s não trava', (_nome, texto) => {
+    const inicio = performance.now();
+    const r = renderizarComIndice(texto, { ancoras: true });
+    expect(performance.now() - inicio).toBeLessThan(TETO_MS);
+    expect(r.indice.length).toBeLessThanOrEqual(MAXIMO_NO_INDICE);
+  });
+});
 
 describe('PEND-565: custo do renderizador', () => {
   it.each(Object.entries(PATOLOGICAS))('%s não trava', (_nome, texto) => {

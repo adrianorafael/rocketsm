@@ -24,6 +24,7 @@ export function useLigacaoDeArtigo(campo: RefObject<HTMLTextAreaElement | null>,
     const espera = setTimeout(() => {
       const fd = new FormData();
       fd.set('termo', aberta.termo);
+      fd.set('estado', 'publicado'); // só o publicado é lido como link (RF-BC11)
       void listarArtigos(null, fd).then((r) => {
         if (meu !== pedido.current) return;
         const itens = r.ok ? r.valor.slice(0, 8).map((x) => ({ numero: x.numero, titulo: x.titulo })) : [];

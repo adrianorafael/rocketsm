@@ -178,6 +178,10 @@ export function rpcsDoPortalSolicitante(geral, apoio) {
       };
     },
     categorias_do_portal: () => CATEGORIAS_DA_BASE.map((c, i) => ({ id: c.id, nome: c.nome, pai_id: null, ordem: i + 1, icone: null, artigos: publicados().filter((a) => a.categoria_id === c.id).length })),
+    // Spec 0035: a avaliação e os citados no portal (respostas mínimas).
+    ler_extras_do_artigo: () => ({ rever_ate: null, minha: null, avaliacoes: null }),
+    avaliar_artigo: ({ p_ajudou }) => ({ ajudou: p_ajudou === true }),
+    resolver_artigos_citados: () => [],
     ler_artigo_do_portal: ({ p_portal_slug, p_artigo_slug }) => {
       const a = ARTIGOS.find((x) => x.slug === p_artigo_slug);
       if (!a || p_portal_slug !== 'ti') return null;

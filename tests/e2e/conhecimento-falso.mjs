@@ -151,6 +151,13 @@ export function rpcsDaBase(doEstado, papeisDe) {
         servicos: [{ id: 1, nome: 'E-mail' }],
       };
     },
+    // Spec 0035 (entregas A e B): respostas mínimas; a leva de e2e da spec cobre o resto.
+    ler_extras_do_artigo: () => ({ rever_ate: null, minha: null, avaliacoes: null }),
+    avaliar_artigo: ({ p_ajudou }) => ({ ajudou: p_ajudou === true }),
+    ler_meu_trabalho_na_base: () => ({ rascunhos: [], a_rever: [] }),
+    ler_historico_artigo: () => ({ revisoes: [], pode_restaurar: false, pode_conferir: false }),
+    ler_citado_por: () => [],
+    resolver_artigos_citados: () => [],
     ler_artigo: ({ p_numero }, sub) => {
       const a = ver(sub, p_numero);
       const escreve = papeisDe(sub).some((p) => QUEM_ESCREVE.includes(p));

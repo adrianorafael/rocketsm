@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.51.1] - 2026-12-31
+
+### Corrigido
+- Âncoras dos títulos (spec 0035, entrega B): o título entra no índice só pelos primeiros 200 caracteres e o contador de repetição é por base, para o leitor não voltar ao custo quadrático da PEND-565; o índice para em 200 títulos (`MAXIMO_NO_INDICE`).
+- A prévia do editor e a versão aberta na aba Versões mostram como link os artigos citados que a pessoa lê; a lista do `[[` só oferece artigos publicados.
+- Contagem do ensaio na documentação: 3937 verificações.
+
+### Testes
+- Os falsos do e2e respondem às RPCs da spec 0035 (avaliação, histórico, meu trabalho e citações) com formas mínimas.
+
 ## [0.51.0] - 2026-12-31
 
 ### Adicionado
