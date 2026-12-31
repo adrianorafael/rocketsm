@@ -8,9 +8,10 @@ const conhecimento = {
   lerImagemArtigo: vi.fn(),
 };
 vi.mock('@/lib/sessao', () => ({
-  exigirSessao: async () => ({ idCorrelacao: 'c', dados: { conhecimento } }),
   exigirPapel: async () => ({ idCorrelacao: 'c', dados: { conhecimento } }),
 }));
+vi.mock('@/lib/supabase/servidor', () => ({ criarClienteServidor: async () => ({}) }));
+vi.mock('@/lib/dados', () => ({ criarAcessoDados: () => ({ conhecimento }) }));
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('404'); } }));
 
@@ -26,11 +27,17 @@ beforeAll(async () => {
 });
 beforeEach(() => { Object.values(conhecimento).forEach((f) => f.mockReset()); });
 
-const pedido = (corpo: BodyInit | null, artigo = 'KB0000005', comOrigem = true) => new Request(`${origem}/anexos/artigos?artigo=${artigo}`, {
-  method: 'POST', body: corpo, headers: comOrigem ? { origin: origem } : {}, ...(corpo instanceof ReadableStream ? { duplex: 'half' } : {}),
+const pedido = (corpo: BodyInit | null, artigo = 'KB0000005', cabecalhos: Record<string, string> = { origin: 'https://app.exemplo', host: 'app.exemplo' }) => new Request(`${origem}/anexos/artigos?artigo=${artigo}`, {
+  method: 'POST', body: corpo, headers: cabecalhos, ...(corpo instanceof ReadableStream ? { duplex: 'half' } : {}),
 } as RequestInit);
 
 describe('envio (POST /anexos/artigos)', () => {
+  test('envia pelo id lido do número, também atrás do proxy (x-forwarded-host)', async () => {
+    conhecimento.lerArtigo.mockResolvedValue({ ok: true, valor: { id: 7 } });
+    conhecimento.anexarImagemArtigo.mockResolvedValue({ ok: true, valor: { id: ID, tipo: 'image/png' } });
+    const atras = await rotas.enviar.POST(pedido(PNG, 'KB0000005', { origin: 'https://app.exemplo', host: 'interno:3000', 'x-forwarded-host': 'app.exemplo' }));
+    expect(atras.status).toBe(201);
+  });
   test('envia pelo id lido do número', async () => {
     conhecimento.lerArtigo.mockResolvedValue({ ok: true, valor: { id: 7 } });
     conhecimento.anexarImagemArtigo.mockResolvedValue({ ok: true, valor: { id: ID, tipo: 'image/png' } });
@@ -40,7 +47,10 @@ describe('envio (POST /anexos/artigos)', () => {
     expect(conhecimento.anexarImagemArtigo).toHaveBeenCalledWith(7, Buffer.from(PNG).toString('base64'));
   });
   test('recusa origem, número, tamanho, tipo e artigo que não lê, sem ir ao banco antes da hora', async () => {
-    expect((await rotas.enviar.POST(pedido(PNG, 'KB0000005', false))).status).toBe(403);
+    expect((await rotas.enviar.POST(pedido(PNG, 'KB0000005', {}))).status).toBe(403);
+    expect((await rotas.enviar.POST(pedido(PNG, 'KB0000005', { origin: 'https://outro.exemplo', host: 'app.exemplo' }))).status).toBe(403);
+    expect((await rotas.enviar.POST(pedido(PNG, 'KB0000005', { origin: 'null', host: 'app.exemplo' }))).status).toBe(403);
+    expect((await rotas.enviar.POST(pedido(PNG, 'KB0000005', { origin: 'https://app.exemplo', host: 'interno:3000', 'x-forwarded-host': 'outro.exemplo' }))).status).toBe(403);
     expect((await rotas.enviar.POST(pedido(PNG, 'x'))).status).toBe(400);
     expect((await rotas.enviar.POST(pedido(new Uint8Array(3 * 1024 * 1024 + 1)))).status).toBe(413);
     expect((await rotas.enviar.POST(pedido(Uint8Array.from([0x3c, 0x73, 0x76, 0x67])))).status).toBe(415);

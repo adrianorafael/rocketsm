@@ -90,3 +90,8 @@ describe('nós sem atributos e modelos (RF-BC20, RF-BC23)', () => {
     }
   });
 });
+
+test('alt com colchete ou quebra não fecha a imagem antes', () => {
+  const md = editorParaMarkdown({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { src: '/anexos/artigos/x', alt: 'a]b[c\nd' } }] }] });
+  expect(md).toBe('![a b c d](/anexos/artigos/x)');
+});

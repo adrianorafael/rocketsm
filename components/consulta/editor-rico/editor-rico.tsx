@@ -7,7 +7,7 @@
  * revisão sem mudança).
  */
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
-import { type KeyboardEvent as EventoDeTecla, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent as EventoDeTecla, useEffect, useMemo, useRef, useState } from 'react';
 import { editorParaMarkdown, markdownParaEditor, type No, TIPOS_DE_AVISO, type TipoDeAviso } from '@/lib/dominio/conhecimento/editor';
 import { caminhoDaImagem } from '@/lib/dominio/conhecimento/imagens';
 import { enviarImagem, pedirTextoAlternativo } from './enviar-imagem';
@@ -63,6 +63,8 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
   const [ativo, setAtivo] = useState(0);
   const [avisoDaImagem, setAvisoDaImagem] = useState('');
   const arquivo = useRef<HTMLInputElement>(null);
+  const receber = useRef<(dados: DataTransfer | null | undefined) => boolean>(() => false);
+  useEffect(() => { receber.current = receberArquivos; });
 
   const editor = useEditor({
     extensions: EXTENSOES,
@@ -71,8 +73,9 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
     shouldRerenderOnTransaction: true,
     injectCSS: false,
     editorProps: {
-      handlePaste: (_v, evento) => receberArquivos(evento.clipboardData?.files),
-      handleDrop: (_v, evento) => receberArquivos((evento as DragEvent).dataTransfer?.files),
+      // O editor guarda estas funções na criação: a vez atual vem pelo ref.
+      handlePaste: (_v, evento) => receber.current(evento.clipboardData),
+      handleDrop: (_v, evento) => receber.current((evento as DragEvent).dataTransfer),
       attributes: {
         class: 'conteudo-artigo editor-rico-area', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': rotuloId,
       },
@@ -84,9 +87,14 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
     onSelectionUpdate: ({ editor: e }) => setMenu(filtroDaBarra(e)),
   });
 
-  /** Colar ou arrastar imagem: envia cada uma e insere onde está o cursor. */
-  function receberArquivos(lista: FileList | null | undefined): boolean {
-    const imagens = [...(lista ?? [])].filter((f) => f.type.startsWith('image/'));
+  /**
+   * Colar ou arrastar imagem: envia cada uma e insere onde está o cursor. Com
+   * texto junto (o Office e alguns navegadores mandam o texto e a imagem), vale
+   * o texto: a cola segue normal.
+   */
+  function receberArquivos(dados: DataTransfer | null | undefined): boolean {
+    if (!dados || dados.types.includes('text/plain') || dados.types.includes('text/html')) return false;
+    const imagens = [...dados.files].filter((f) => f.type.startsWith('image/'));
     if (imagens.length === 0) return false;
     void inserirImagens(imagens);
     return true;

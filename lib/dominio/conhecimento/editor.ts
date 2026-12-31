@@ -240,7 +240,8 @@ export function nosParaLinha(nos: No[]): string {
 
 function folha(no: No): string {
   if (no.type === 'hardBreak') return '\n';
-  if (no.type === 'image') return `![${String(no.attrs?.alt ?? '')}](${String(no.attrs?.src ?? '')})`;
+  // O alt sem colchete nem quebra: o leitor não tem escape, e `]` fecharia a imagem antes.
+  if (no.type === 'image') return `![${String(no.attrs?.alt ?? '').replace(/[[\]\n\r]/g, ' ')}](${String(no.attrs?.src ?? '')})`;
   const texto = no.text ?? '';
   return no.marks?.some((m) => m.type === 'code') ? `\`${texto}\`` : texto;
 }

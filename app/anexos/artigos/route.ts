@@ -1,16 +1,24 @@
 /**
  * Envio de imagem ao artigo (spec 0035, RF-BC22). É rota, não Server Action:
  * o corpo de uma Server Action para em 1 MB. Sem a conferência de Origin que
- * o Next faz nas ações, esta confere a origem ela mesma; o teto de 3 MB vale
+ * o Next faz nas ações, esta confere a origem ela mesma, do mesmo jeito (o
+ * host do `Origin` igual ao do pedido, `x-forwarded-host` ou `host`); o teto de 3 MB vale
  * na leitura do corpo, não pelo `content-length`; o tipo sai dos bytes, nas
  * duas portas; o banco confere quem edita o artigo e o limite por pessoa.
  */
-import { env } from '@/lib/env';
 import { TAMANHO_MAXIMO_DA_IMAGEM, tipoDaImagem } from '@/lib/dominio/conhecimento/imagens';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
 import { numeroDeArtigoCanonico, PAPEIS_QUE_ESCREVEM } from '@/lib/dominio/conhecimento/telas';
 import { log } from '@/lib/observabilidade';
 import { exigirPapel } from '@/lib/sessao';
+
+/** O `Origin` aponta para o mesmo host que recebeu o pedido. */
+function mesmaOrigem(pedido: Request): boolean {
+  const origem = pedido.headers.get('origin');
+  const host = pedido.headers.get('x-forwarded-host') ?? pedido.headers.get('host');
+  if (!origem || !host) return false;
+  try { return new URL(origem).host === host; } catch { return false; }
+}
 
 const json = (status: number, corpo: unknown) => Response.json(corpo, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -39,7 +47,7 @@ async function lerAte(pedido: Request, teto: number): Promise<Uint8Array | null>
  * tipo, 404 artigo, 429 limite, 422 o resto) com `{ erro }`.
  */
 export async function POST(pedido: Request) {
-  if (pedido.headers.get('origin') !== new URL(env.NEXT_PUBLIC_SITE_URL).origin) return json(403, { erro: 'Origem recusada.' });
+  if (!mesmaOrigem(pedido)) return json(403, { erro: 'Origem recusada.' });
   const s = await exigirPapel(PAPEIS_QUE_ESCREVEM);
   const numero = numeroDeArtigoCanonico(new URL(pedido.url).searchParams.get('artigo') ?? '');
   if (numero === null) return json(400, { erro: 'Artigo inválido.' });

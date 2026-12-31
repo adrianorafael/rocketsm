@@ -12,6 +12,15 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.52.1] - 2026-12-31
+
+### Corrigido
+- Imagem do artigo sem sessão é 404, não o redirecionamento ao login (a RPC já devolve nulo sem sessão).
+- O envio confere a origem pelo host do próprio pedido (`x-forwarded-host` ou `host`), como o Next nas ações, e não pela `NEXT_PUBLIC_SITE_URL` (o e2e e as prévias servem em outro endereço).
+- Colar ou arrastar imagem no texto rico usa o número do artigo de agora (o editor guardava o da criação: no artigo novo, depois de salvar, a imagem não entrava); uma cola com texto e imagem juntos (Office) segue como texto.
+- O botão "Imagem" do modo Markdown insere no texto de agora: o que se digitou durante o envio fica.
+- O texto alternativo com colchete ou quebra de linha não fecha a imagem antes no Markdown gravado pelo texto rico.
+
 ## [0.52.0] - 2026-12-31
 
 ### Adicionado

@@ -329,7 +329,8 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
     setAvisoDaImagem('Enviando a imagem…');
     const r = await enviarImagem(numero, f, alt);
     if (!r.ok) { setAvisoDaImagem(r.erro); return; }
-    mudar('corpo', `${campos.corpo.slice(0, inicio)}${r.markdown}${campos.corpo.slice(inicio)}`);
+    // O texto de agora, não o de antes do envio: o que a pessoa digitou enquanto esperava fica.
+    setCampos((c) => ({ ...c, corpo: `${c.corpo.slice(0, inicio)}${r.markdown}${c.corpo.slice(inicio)}` }));
     setAvisoDaImagem('Imagem inserida.');
   }
 
