@@ -291,3 +291,28 @@ export function blocoParaMarkdown(no: No): string {
 export function editorParaMarkdown(documento: No): string {
   return (documento.content ?? []).map(blocoParaMarkdown).filter((b, i, todos) => b !== '' || todos.length === 1).join('\n\n');
 }
+
+const INLINE = new Set(['text', 'hardBreak', 'image']);
+
+/** O texto que a pessoa vê, com um separador entre blocos (e células), sem os blocos vazios. */
+function textoVisivel(no: No): string {
+  if (no.type === 'text') return no.text ?? '';
+  if (no.type === 'hardBreak') return '\n';
+  if (no.type === 'image') return `[${String(no.attrs?.alt ?? '')}]`;
+  if (no.type === 'markdownBruto') return String(no.attrs?.texto ?? '');
+  const filhos = no.content ?? [];
+  const emLinha = filhos.length > 0 && filhos.every((f) => INLINE.has(f.type));
+  const partes = filhos.map(textoVisivel);
+  return emLinha ? partes.join('') : partes.filter((p) => p.trim() !== '').join('\u0001');
+}
+
+/**
+ * Verdadeiro quando o Markdown gravado seria lido com outro texto: um trecho
+ * digitado no texto rico com a forma de uma marca (`*x*`, crases, `[a](b)`,
+ * `|` numa célula). O leitor não tem escape, então a tela avisa em vez de
+ * mudar o texto (spec 0035, seção 8, item 10).
+ */
+export function mudariaNaLeitura(documento: No): boolean {
+  const relido = markdownParaEditor(editorParaMarkdown(documento)).documento;
+  return textoVisivel(relido) !== textoVisivel(documento);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { blocoParaMarkdown, editorParaMarkdown, emLinhaParaNos, markdownParaEditor, type No, nosParaLinha } from '@/lib/dominio/conhecimento/editor';
+import { blocoParaMarkdown, editorParaMarkdown, emLinhaParaNos, markdownParaEditor, mudariaNaLeitura, type No, nosParaLinha } from '@/lib/dominio/conhecimento/editor';
 import { renderizarMarkdown } from '@/lib/dominio/conhecimento/markdown';
 import referencia from '../fixtures/markdown-referencia.json';
 
@@ -94,4 +94,37 @@ describe('nós sem atributos e modelos (RF-BC20, RF-BC23)', () => {
 test('alt com colchete ou quebra não fecha a imagem antes', () => {
   const md = editorParaMarkdown({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { src: '/anexos/artigos/x', alt: 'a]b[c\nd' } }] }] });
   expect(md).toBe('![a b c d](/anexos/artigos/x)');
+});
+
+describe('texto digitado com forma de marca (mudariaNaLeitura)', () => {
+  const p = (...content: No[]): No => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
+  const t = (text: string, marks?: No['marks']): No => ({ type: 'text', text, ...(marks ? { marks } : {}) });
+  test.each([
+    ['asterisco', p(t('veja *x* aqui'))],
+    ['crase', p(t('o `comando` roda'))],
+    ['link', p(t('[a](/b)'))],
+    ['negrito literal', p(t('**forte**'))],
+  ])('%s é avisado', (_nome, doc) => { expect(mudariaNaLeitura(doc)).toBe(true); });
+  test('barra numa célula é avisada', () => {
+    const celula = (tipo: string, texto: string): No => ({ type: tipo, content: [{ type: 'paragraph', content: [t(texto)] }] });
+    const doc: No = { type: 'doc', content: [{ type: 'table', content: [
+      { type: 'tableRow', content: [celula('tableHeader', 'a'), celula('tableHeader', 'b')] },
+      { type: 'tableRow', content: [celula('tableCell', '1|2'), celula('tableCell', '3')] },
+    ] }] };
+    expect(mudariaNaLeitura(doc)).toBe(true);
+  });
+  test.each([
+    ['texto comum', p(t('Abra o menu e clique em Salvar.'))],
+    ['marcas de verdade', p(t('a '), t('b', [{ type: 'bold' }]), t(' e '), t('c', [{ type: 'code' }]))],
+    ['documento com parágrafo vazio', { type: 'doc', content: [{ type: 'paragraph' }, { type: 'paragraph', content: [t('x')] }] } as No],
+    ['imagem e quebra', p(t('a'), { type: 'hardBreak' }, { type: 'image', attrs: { src: '/anexos/artigos/x', alt: 'tela' } })],
+    ['bloco bruto', markdownParaEditor('a\uE001b').documento],
+    ['imagem sem alt, texto sem conteúdo e bloco sem filhos', { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'image', attrs: { src: '/anexos/artigos/x' } }, { type: 'text' }] },
+      { type: 'markdownBruto', attrs: {} }, { type: 'horizontalRule' },
+    ] } as No],
+  ])('%s não é avisado', (_nome, doc) => { expect(mudariaNaLeitura(doc)).toBe(false); });
+  test('todos os casos da fixture do leitor, abertos e não editados, não avisam', () => {
+    for (const c of (referencia as { casos: { entrada: string }[] }).casos) expect(mudariaNaLeitura(markdownParaEditor(c.entrada).documento)).toBe(false);
+  });
 });

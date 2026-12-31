@@ -12,6 +12,14 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.52.2] - 2026-12-31
+
+### Adicionado
+- Texto rico: aviso quando um trecho digitado ou colado tem a forma de uma marca do Markdown (como `[a](b)` ou `|` numa célula) e seria lido como marca, conferido pela ida e volta no leitor 400 ms depois da última edição (spec 0035, seção 8, item 10).
+
+### Testes
+- Ensaio completo com as baterias de ataque: 3945 verificações (as tabelas da spec 0035 diante das baterias; os 8 BCN14 a mais).
+
 ## [0.52.1] - 2026-12-31
 
 ### Corrigido

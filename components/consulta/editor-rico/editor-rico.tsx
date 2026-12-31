@@ -8,7 +8,7 @@
  */
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { type KeyboardEvent as EventoDeTecla, useEffect, useMemo, useRef, useState } from 'react';
-import { editorParaMarkdown, markdownParaEditor, type No, TIPOS_DE_AVISO, type TipoDeAviso } from '@/lib/dominio/conhecimento/editor';
+import { editorParaMarkdown, markdownParaEditor, mudariaNaLeitura, type No, TIPOS_DE_AVISO, type TipoDeAviso } from '@/lib/dominio/conhecimento/editor';
 import { caminhoDaImagem } from '@/lib/dominio/conhecimento/imagens';
 import { enviarImagem, pedirTextoAlternativo } from './enviar-imagem';
 import { EXTENSOES, moverBloco, ROTULOS_DOS_AVISOS } from './extensoes';
@@ -62,6 +62,9 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
   const [menu, setMenu] = useState<{ de: number; filtro: string } | null>(null);
   const [ativo, setAtivo] = useState(0);
   const [avisoDaImagem, setAvisoDaImagem] = useState('');
+  const [mudaNaLeitura, setMudaNaLeitura] = useState(false);
+  const conferencia = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(conferencia.current), []);
   const arquivo = useRef<HTMLInputElement>(null);
   const receber = useRef<(dados: DataTransfer | null | undefined) => boolean>(() => false);
   useEffect(() => { receber.current = receberArquivos; });
@@ -81,7 +84,11 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
       },
     },
     onUpdate: ({ editor: e }) => {
-      aoMudar(editorParaMarkdown(e.getJSON() as No));
+      const doc = e.getJSON() as No;
+      aoMudar(editorParaMarkdown(doc));
+      // A conferência relê o documento inteiro (cerca de 20 ms num artigo de 11 KB): só depois da pausa.
+      clearTimeout(conferencia.current);
+      conferencia.current = setTimeout(() => setMudaNaLeitura(mudariaNaLeitura(doc)), 400);
       setMenu(filtroDaBarra(e));
     },
     onSelectionUpdate: ({ editor: e }) => setMenu(filtroDaBarra(e)),
@@ -180,6 +187,9 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
       </div>
       <EditorContent editor={editor} className="controle editor-rico-moldura" />
       <span className="ajuda" role="status">{avisoDaImagem}</span>
+      <span className="ajuda" role="status">
+        {mudaNaLeitura ? 'Um trecho tem a forma de uma marca do Markdown (como *x*, crases ou [a](b)) e será lido como marca. Use os botões de formatação ou reescreva o trecho.' : ''}
+      </span>
       {menu !== null && opcoes.length > 0 ? (
         <ul role="listbox" aria-label="Blocos" className="cartao flex flex-col p-1">
           {opcoes.map((c, i) => (
