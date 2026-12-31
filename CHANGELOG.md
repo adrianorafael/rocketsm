@@ -12,6 +12,20 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.51.0] - 2026-12-31
+
+### Adicionado
+- Spec 0035, entrega B: o leitor de artigos entende avisos (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), lista de tarefas (`- [ ]`, `- [x]`) e o recolhível na forma exata (`<details>`, `<summary>`), sem deixar passar HTML do autor. Todo texto sem a sintaxe nova sai igual ao de antes (`tests/fixtures/markdown-referencia.json`).
+- Links entre artigos: `[título](KB0000001)` vira link para o artigo que a pessoa lê (no console, a página do artigo; no portal, a página do portal) e o resto sai marcado como indisponível, igual para inexistente e ilegível. No editor, `[[` e parte do título abrem a lista de artigos para ligar.
+- "Citado por" no artigo do console: os publicados que citam este e que a pessoa lê. Migração `20270115100100_cria_referencias_do_artigo.sql`, aditiva, com `public.referencias_artigo` refeita a cada versão publicada e as RPCs `ler_citado_por` e `resolver_artigos_citados`.
+- Índice dos títulos ("Neste artigo") no console e no portal, à direita acima de 1024 px.
+
+### Corrigido
+- Entrega A: a restauração de versão da spec 0029 apontava como "no ar" a última revisão do rascunho; agora anexa a revisão de restauração com o conteúdo restaurado. A aba Histórico mostra um texto neutro a quem não lê os bastidores.
+
+### Testes
+- Ensaio `qa/banco/base-wiki.sql` (BCN01 a BCN13, prefixo `c3500000`); `tests/unit/conhecimento-leitor-estendido.test.ts`. Provas da spec 0035 e e2e no card da onda de testes.
+
 ## [0.50.0] - 2026-12-31
 
 ### Adicionado

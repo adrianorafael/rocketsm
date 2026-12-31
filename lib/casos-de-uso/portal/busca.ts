@@ -81,7 +81,7 @@ export type ArtigoParaTela = { artigo: ArtigoNoPortal; minutos: number | null; r
 export async function lerArtigoNoPortal(
   contexto: ContextoCatalogo, portal: { id: number; slug: string }, artigo: string, origemDeImagens: string | null,
 ): Promise<Resultado<ArtigoParaTela>> {
-  const r = await lerArtigoDoPortal(contexto, { portal: portal.slug, artigo }, { imagensExternas: 'link', origemDeImagens });
+  const r = await lerArtigoDoPortal(contexto, { portal: portal.slug, artigo }, { imagensExternas: 'link', origemDeImagens }, portal.id);
   if (!r.ok) return r;
   const a = r.valor;
   if (a.situacao === 'exige_login') return falha(new ErroDeDominio('nao_encontrado', 'Artigo não encontrado.'));

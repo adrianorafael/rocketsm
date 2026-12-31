@@ -13,12 +13,15 @@ import type {
   EntradaNumeroDoArtigo, EntradaSugerirArtigos,
 } from '@/lib/dominio/conhecimento/entradas';
 import { termoValido } from '@/lib/dominio/conhecimento/busca';
-import { type HtmlSeguro, type OpcoesDoMarkdown, renderizarMarkdown } from '@/lib/dominio/conhecimento/markdown';
+import {
+  artigosCitados, type HtmlSeguro, type OpcoesDoMarkdown, renderizarComIndice, renderizarMarkdown, type TituloDoIndice,
+} from '@/lib/dominio/conhecimento/markdown';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
 import { LIMITES_DO_ARTIGO as L } from '@/lib/dominio/conhecimento/tipos';
 import { type Comparacao, compararTextos } from '@/lib/dominio/conhecimento/versoes';
 import { ErroDeDominio, falha, type Resultado, sucesso } from '@/lib/dominio/erros';
 import { minutosDeLeitura } from '@/lib/dominio/portal/apresentacao';
+import { rota } from '@/lib/rotas';
 import type { ContextoConhecimento } from './artigos';
 
 /** Por página na busca do portal (RF-K15) e na lista interna (RF-K17). */
@@ -32,13 +35,33 @@ type TextosDoErro = { sintomas: string | null; causa: string | null; contorno: s
  */
 export type ConteudoEmHtml = {
   corpoHtml: HtmlSeguro; sintomasHtml: HtmlSeguro | null; causaHtml: HtmlSeguro | null; contornoHtml: HtmlSeguro | null;
+  /** Os títulos do corpo, para o índice (spec 0035, RF-BC13); vazio sem `ancoras`. */
+  indice: TituloDoIndice[];
 };
 
 function emHtml(corpo: string, t: TextosDoErro, opcoes: OpcoesDoMarkdown = {}): ConteudoEmHtml {
-  const ou = (x: string | null) => (x === null ? null : renderizarMarkdown(x, opcoes));
-  return {
-    corpoHtml: renderizarMarkdown(corpo, opcoes), sintomasHtml: ou(t.sintomas), causaHtml: ou(t.causa), contornoHtml: ou(t.contorno),
-  };
+  // As âncoras só no corpo: os três campos do erro conhecido repetiriam ids.
+  const ou = (x: string | null) => (x === null ? null : renderizarMarkdown(x, { ...opcoes, ancoras: false }));
+  const { html, indice } = renderizarComIndice(corpo, opcoes);
+  return { corpoHtml: html, sintomasHtml: ou(t.sintomas), causaHtml: ou(t.causa), contornoHtml: ou(t.contorno), indice };
+}
+
+/**
+ * O mapa dos artigos citados que a pessoa lê, para o leitor (spec 0035,
+ * RF-BC11): número para o endereço, no console ou na página do portal. Sem
+ * citação, nenhuma chamada. A falha da consulta volta sem mapa (o link sai
+ * só como rótulo, como antes), para a leitura do artigo não cair junto.
+ */
+export async function mapaDosCitados(
+  contexto: Pick<ContextoConhecimento, 'dados'>, textos: (string | null | undefined)[], portal: { id: number; slug: string } | null = null,
+): Promise<ReadonlyMap<string, string> | undefined> {
+  const numeros = artigosCitados(...textos);
+  if (numeros.length === 0) return undefined;
+  const r = await contexto.dados.conhecimento.resolverArtigosCitados(numeros, portal?.id ?? null).catch(() => null);
+  if (r === null || !r.ok) return undefined;
+  return new Map(r.valor.map((x) => [x.numero, portal
+    ? rota('portal.artigo', { portal: portal.slug, artigo: x.slug })
+    : rota('conhecimento.artigo', { numero: x.numero })]));
 }
 
 export type ArtigoParaAtendente = ArtigoDoAtendente & ConteudoEmHtml & { proximaVersaoHtml: ConteudoEmHtml | null };
@@ -60,7 +83,10 @@ export async function lerArtigo(
   if (!r.ok) return r;
   const a = r.valor;
   const proxima = a.proxima_versao?.conteudo ?? null;
-  return sucesso({ ...a, ...emHtml(a.corpo, a, opcoes), proximaVersaoHtml: proxima === null ? null : emHtml(proxima.corpo, proxima, opcoes) });
+  const artigos = await mapaDosCitados(contexto, [a.corpo, a.sintomas, a.causa, a.contorno,
+    proxima?.corpo, proxima?.sintomas, proxima?.causa, proxima?.contorno]);
+  const comLinks: OpcoesDoMarkdown = { ...opcoes, ...(artigos ? { artigos } : {}), ancoras: true };
+  return sucesso({ ...a, ...emHtml(a.corpo, a, comLinks), proximaVersaoHtml: proxima === null ? null : emHtml(proxima.corpo, proxima, comLinks) });
 }
 
 export type ArtigoNoPortal =
@@ -81,6 +107,7 @@ export type ArtigoNoPortal =
  */
 export async function lerArtigoDoPortal(
   contexto: ContextoConhecimento, entrada: EntradaArtigoDoPortal, opcoes: OpcoesDoMarkdown = {},
+  portalId: number | null = null,
 ): Promise<Resultado<ArtigoNoPortal>> {
   const r = await contexto.dados.conhecimento.lerArtigoDoPortal(entrada.portal, entrada.artigo);
   if (!r.ok) return r;
@@ -91,8 +118,16 @@ export async function lerArtigoDoPortal(
     situacao: 'publicado', numero: a.numero, slug: a.slug, titulo: a.titulo, resumo: a.resumo, palavrasChave: a.palavras_chave,
     erroConhecido: a.erro_conhecido, categoriaId: a.categoria_id, publicadoEm: a.publicado_em, revisadoEm: a.revisado_em,
     minutosDeLeitura: minutosDeLeitura(a.corpo),
-    ...emHtml(a.corpo, a, opcoes),
+    ...emHtml(a.corpo, a, { ...opcoes, ...await opcoesDoPortal(contexto, a, entrada.portal, portalId) }),
   });
+}
+
+/** Links e âncoras do portal (spec 0035): os citados só com o id do portal. */
+async function opcoesDoPortal(
+  contexto: ContextoConhecimento, a: TextosDoErro & { corpo: string }, slug: string, portalId: number | null,
+): Promise<OpcoesDoMarkdown> {
+  const artigos = portalId === null ? undefined : await mapaDosCitados(contexto, [a.corpo, a.sintomas, a.causa, a.contorno], { id: portalId, slug });
+  return { ...(artigos ? { artigos } : {}), ancoras: true };
 }
 
 const termoCurto = (mensagem: string) => falha(new ErroDeDominio('entrada_invalida', mensagem));

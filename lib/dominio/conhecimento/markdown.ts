@@ -21,6 +21,13 @@
  * devolve normalizado também precisa continuar na origem: `/.//host` vira
  * `//host`, que no HTML aponta para outro site, e é recusado (R0220-01).
  *
+ * Spec 0035 (RF-BC10): aviso `> [!NOTE]` (e TIP, IMPORTANT, WARNING,
+ * CAUTION) na primeira linha da citação, item de lista `- [ ] ` e `- [x] `,
+ * e o recolhível na forma exata, uma linha `<details>`, uma
+ * `<summary>texto</summary>`, o conteúdo e uma `</details>` (sem a última,
+ * fecha no fim; dentro dele, outro `<details>` sai como texto). Nenhum HTML
+ * do autor passa: o leitor reconhece a forma e escreve as próprias tags.
+ *
  * O HTML sai com o tipo marcado `HtmlSeguro`, que só este módulo cria
  * (spec 0025, RF-O13; o CT-O07 recusa outra criação pela fonte).
  * Domínio puro: a origem das imagens aceitas pela CSP entra como opção.
@@ -37,7 +44,22 @@ export type HtmlSeguro = string & { readonly [marcaDoHtml]: true };
  * <alt>", para a página não gerar violação de CSP; `origemDeImagens` é a
  * origem aceita pelo `img-src` além do próprio site (o Supabase).
  */
-export type OpcoesDoMarkdown = { imagensExternas?: 'img' | 'link'; origemDeImagens?: string | null };
+export type OpcoesDoMarkdown = {
+  imagensExternas?: 'img' | 'link';
+  origemDeImagens?: string | null;
+  /**
+   * Spec 0035, RF-BC11: o endereço de cada artigo citado como `[rótulo](KB...)`
+   * que a pessoa lê, pelo número em maiúsculas. Com o mapa, o número fora
+   * dele sai marcado como indisponível (inexistente e ilegível iguais); sem
+   * o mapa, como antes (só o rótulo).
+   */
+  artigos?: ReadonlyMap<string, string>;
+  /** Spec 0035, RF-BC13: `id` nos títulos, para o índice. */
+  ancoras?: boolean;
+};
+
+/** Uma entrada do índice dos títulos (RF-BC13). */
+export type TituloDoIndice = { nivel: 2 | 3 | 4; texto: string; id: string };
 
 const ENTIDADES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -153,6 +175,27 @@ function trocarEnderecos(
   return partes.join('');
 }
 
+const NUMERO_DO_ARTIGO = /^KB\d{7,12}$/i;
+const LINK_PARA_ARTIGO = /\]\((KB\d{7,12})\)/gi;
+/** Teto dos artigos citados que uma leitura resolve de uma vez (RF-BC11). */
+export const MAXIMO_DE_ARTIGOS_CITADOS = 100;
+
+/**
+ * Os números citados como destino de link (`[rótulo](KB...)`), em
+ * maiúsculas, sem repetição, na ordem do texto, até
+ * `MAXIMO_DE_ARTIGOS_CITADOS`. Os demais saem marcados como indisponíveis.
+ */
+export function artigosCitados(...textos: (string | null | undefined)[]): string[] {
+  const achados = new Set<string>();
+  for (const texto of textos) {
+    for (const m of (texto ?? '').matchAll(LINK_PARA_ARTIGO)) {
+      if (achados.size >= MAXIMO_DE_ARTIGOS_CITADOS) return [...achados];
+      achados.add((m[1] as string).toUpperCase());
+    }
+  }
+  return [...achados];
+}
+
 /** Converte o texto de uma linha (já sem a marca de bloco). */
 function emLinha(texto: string, opcoes: OpcoesDoMarkdown = {}): string {
   const pedacos: string[] = [];
@@ -164,6 +207,12 @@ function emLinha(texto: string, opcoes: OpcoesDoMarkdown = {}): string {
     return segura === null ? alt : imagem(alt, segura, opcoes, guardar);
   });
   t = trocarEnderecos(t, '[', 1, (rotulo, url) => {
+    if (opcoes.artigos && NUMERO_DO_ARTIGO.test(url)) {
+      const href = opcoes.artigos.get(url.toUpperCase());
+      return guardar(href === undefined
+        ? `<span class="link-indisponivel">${enfatizar(rotulo)}<span class="visualmente-oculto"> (artigo indisponível)</span></span>`
+        : `<a href="${escaparHtml(href)}">${enfatizar(rotulo)}</a>`);
+    }
     const segura = urlSegura(desescapar(url), false);
     if (segura === null) return rotulo;
     const externo = !segura.startsWith('/');
@@ -219,18 +268,36 @@ function tabela(cabecalho: string, separador: string, linhas: string[], opcoes: 
     + `<tbody>${corpo.join('')}</tbody></table>`;
 }
 
-/**
- * Markdown do artigo para HTML. Nulo ou vazio vira texto vazio.
- *
- * @param opcoes Sem opções, a imagem externa `https` sai como `<img>` (a
- *   TELA-128 continua assim); o portal passa `imagensExternas: 'link'`.
- * @example renderizarMarkdown('<script>x</script>') === '<p>&lt;script&gt;x&lt;/script&gt;</p>'
- */
-export function renderizarMarkdown(markdown: string | null | undefined, opcoes: OpcoesDoMarkdown = {}): HtmlSeguro {
+const AVISO = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\] *$/i;
+const ROTULOS_DOS_AVISOS: Record<string, [string, string]> = {
+  NOTE: ['nota', 'Nota'], TIP: ['dica', 'Dica'], IMPORTANT: ['importante', 'Importante'],
+  WARNING: ['atencao', 'Atenção'], CAUTION: ['cuidado', 'Cuidado'],
+};
+const TAREFA = /^\[([ xX])\] (.*)$/;
+const ABRE_DETALHES = /^<details> *$/;
+const FECHA_DETALHES = /^<\/details> *$/;
+const RESUMO = /^<summary>(.{1,200})<\/summary> *$/;
+
+/** Texto do título sem as marcas de ênfase, código e link, para o índice. */
+function textoDoTitulo(t: string): string {
+  return t.replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, '$1').replace(/[*`]/g, '').replace(/ +/g, ' ').trim();
+}
+
+/** Âncora do título: `secao-` e o texto sem acento, minúsculo e com hífens. */
+function ancoraDe(texto: string, usadas: Set<string>): string {
+  const base = `secao-${texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '') || 'titulo'}`;
+  let id = base;
+  for (let n = 2; usadas.has(id); n += 1) id = `${base}-${n}`;
+  usadas.add(id);
+  return id;
+}
+
+type Estado = { sobra: { celulas: number }; indice: TituloDoIndice[]; ancoras: Set<string> };
+
+function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dentroDeDetalhes: boolean): string {
   const linha = (t: string) => emLinha(t, opcoes);
-  const linhas = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
   const saida: string[] = [];
-  const sobra = { celulas: MAXIMO_DE_CELULAS };
   let i = 0;
   const atual = () => linhas[i] ?? '';
   const restam = () => i < linhas.length;
@@ -242,8 +309,16 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
     }
     return itens;
   };
+  const detalhes = (l: string) => !dentroDeDetalhes && ABRE_DETALHES.test(l) && RESUMO.test(linhas[i + 1] ?? '');
   const iniciaOutroBloco = (l: string) =>
-    CERCA.test(l) || TITULO.test(l) || ITEM_SEM_ORDEM.test(l) || ITEM_COM_ORDEM.test(l) || CITACAO.test(l);
+    CERCA.test(l) || TITULO.test(l) || ITEM_SEM_ORDEM.test(l) || ITEM_COM_ORDEM.test(l) || CITACAO.test(l) || detalhes(l);
+  const itemSemOrdem = (t: string) => {
+    const tarefa = TAREFA.exec(semMargem(t));
+    if (tarefa === null) return `<li>${linha(semMargem(t))}</li>`;
+    const feita = tarefa[1] !== ' ';
+    return `<li class="tarefa"><span class="tarefa-marca" aria-hidden="true">${feita ? '\u2611' : '\u2610'}</span>`
+      + `<span class="visualmente-oculto">${feita ? 'Feito: ' : 'A fazer: '}</span>${linha(tarefa[2] as string)}</li>`;
+  };
   while (restam()) {
     const texto = atual();
     const titulo = TITULO.exec(texto);
@@ -258,23 +333,47 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
     } else if (titulo !== null) {
       const nivel = (titulo[1] as string).length + 1;
       // O título de só espaços guarda um (`(?=.)`), como antes.
-      saida.push(`<h${nivel}>${linha((titulo[2] as string).replace(/^ +(?=.)/, ''))}</h${nivel}>`);
+      const bruto = (titulo[2] as string).replace(/^ +(?=.)/, '');
+      if (opcoes.ancoras) {
+        const plano = textoDoTitulo(bruto);
+        const id = ancoraDe(plano, estado.ancoras);
+        if (nivel <= 4 && plano !== '') estado.indice.push({ nivel: nivel as 2 | 3 | 4, texto: plano, id });
+        saida.push(`<h${nivel} id="${id}">${linha(bruto)}</h${nivel}>`);
+      } else {
+        saida.push(`<h${nivel}>${linha(bruto)}</h${nivel}>`);
+      }
       i += 1;
     } else if (LINHA_HORIZONTAL.test(texto.trim())) {
       saida.push('<hr>');
       i += 1;
+    } else if (detalhes(texto)) {
+      const resumo = RESUMO.exec(linhas[i + 1] as string)?.[1] as string;
+      i += 2;
+      const dentro: string[] = [];
+      while (restam() && !FECHA_DETALHES.test(atual())) dentro.push(linhas[i++] as string);
+      i += 1;
+      saida.push(`<details><summary>${linha(resumo)}</summary>${blocos(dentro, opcoes, estado, true)}</details>`);
     } else if (texto.includes('|') && SEPARADOR_DE_TABELA.test((linhas[i + 1] ?? '').trim())) {
       const separador = linhas[i + 1] as string;
       i += 2;
       const corpo: string[] = [];
       while (restam() && atual().includes('|')) corpo.push(linhas[i++] as string);
-      saida.push(tabela(texto, separador, corpo, opcoes, sobra));
+      saida.push(tabela(texto, separador, corpo, opcoes, estado.sobra));
     } else if (ITEM_SEM_ORDEM.test(texto)) {
-      saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ul>`);
+      saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map(itemSemOrdem).join('')}</ul>`);
     } else if (ITEM_COM_ORDEM.test(texto)) {
       saida.push(`<ol>${bloco(ITEM_COM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ol>`);
     } else if (CITACAO.test(texto)) {
-      saida.push(`<blockquote><p>${bloco(CITACAO).map(linha).join('<br>')}</p></blockquote>`);
+      const citacao = bloco(CITACAO);
+      const aviso = AVISO.exec(citacao[0] as string);
+      if (aviso === null) {
+        saida.push(`<blockquote><p>${citacao.map(linha).join('<br>')}</p></blockquote>`);
+      } else {
+        const [classe, rotulo] = ROTULOS_DOS_AVISOS[(aviso[1] as string).toUpperCase()] as [string, string];
+        const resto = citacao.slice(1);
+        saida.push(`<div class="aviso aviso--${classe}" role="note"><p class="aviso-titulo">${rotulo}</p>`
+          + `${resto.length > 0 ? `<p>${resto.map(linha).join('<br>')}</p>` : ''}</div>`);
+      }
     } else {
       const paragrafo: string[] = [texto];
       i += 1;
@@ -282,7 +381,30 @@ export function renderizarMarkdown(markdown: string | null | undefined, opcoes: 
       saida.push(`<p>${paragrafo.map(linha).join('<br>')}</p>`);
     }
   }
-  return saida.join('\n') as HtmlSeguro;
+  return saida.join('\n');
+}
+
+/**
+ * Markdown do artigo para HTML e o índice dos títulos (spec 0035, RF-BC13).
+ * O índice só vem com `ancoras`; sem ela, a lista sai vazia.
+ */
+export function renderizarComIndice(
+  markdown: string | null | undefined, opcoes: OpcoesDoMarkdown = {},
+): { html: HtmlSeguro; indice: TituloDoIndice[] } {
+  const estado: Estado = { sobra: { celulas: MAXIMO_DE_CELULAS }, indice: [], ancoras: new Set() };
+  const html = blocos((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'), opcoes, estado, false) as HtmlSeguro;
+  return { html, indice: estado.indice };
+}
+
+/**
+ * Markdown do artigo para HTML. Nulo ou vazio vira texto vazio.
+ *
+ * @param opcoes Sem opções, a imagem externa `https` sai como `<img>` (a
+ *   TELA-128 continua assim); o portal passa `imagensExternas: 'link'`.
+ * @example renderizarMarkdown('<script>x</script>') === '<p>&lt;script&gt;x&lt;/script&gt;</p>'
+ */
+export function renderizarMarkdown(markdown: string | null | undefined, opcoes: OpcoesDoMarkdown = {}): HtmlSeguro {
+  return renderizarComIndice(markdown, opcoes).html;
 }
 
 // Perfil da nota (spec 0024): negrito, itálico, lista com `-` e com número,

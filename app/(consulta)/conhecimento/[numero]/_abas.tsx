@@ -159,7 +159,10 @@ export async function AbaDeHistorico({ contexto, artigo, escreve, parametros }: 
   contexto: ContextoConhecimento; artigo: ArtigoParaAtendente; escreve: boolean; parametros: Record<string, string | string[] | undefined>;
 }) {
   const r = await lerHistorico(contexto, { numero: artigo.numero });
-  if (!r.ok) return <EstadoVazio erro icone="circle-alert" titulo="O histórico não carregou" texto={r.erro.codigo === 'nao_encontrado' ? M.revisaoInexistente : M.falhaDoBanco} />;
+  if (!r.ok && r.erro.codigo === 'nao_encontrado') {
+    return <p className="t-corpo-m text-texto-secundario">O histórico das gravações fica com quem escreve na categoria do artigo.</p>;
+  }
+  if (!r.ok) return <EstadoVazio erro icone="circle-alert" titulo="O histórico não carregou" texto={M.falhaDoBanco} />;
   const { revisoes, pode_restaurar: podeRestaurar, pode_conferir: podeConferir } = r.valor;
   if (revisoes.length === 0) return <p className="t-corpo-m text-texto-secundario">As gravações do artigo aparecem aqui.</p>;
   const base = `${rota('conhecimento.artigo', { numero: artigo.numero })}?aba=historico`;

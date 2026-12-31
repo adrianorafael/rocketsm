@@ -84,3 +84,10 @@ export async function lerMeuTrabalhoNaBase(contexto: ContextoConhecimento): Prom
   if (!r.ok) return r;
   return sucesso(r.valor ?? { rascunhos: [], a_rever: [] });
 }
+
+/** Os publicados que citam o artigo e que a pessoa lê (spec 0035, RF-BC12); nulo vira lista vazia. */
+export async function lerCitadoPor(contexto: ContextoConhecimento, artigoId: number): Promise<Resultado<{ numero: string; titulo: string }[]>> {
+  const r = await contexto.dados.conhecimento.lerCitadoPor(artigoId);
+  if (!r.ok) return r;
+  return sucesso(r.valor ?? []);
+}

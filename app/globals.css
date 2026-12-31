@@ -900,6 +900,22 @@
   .conteudo-artigo blockquote { padding-left: --spacing(4); border-left: 3px solid var(--color-borda-padrao); color: var(--color-texto-secundario); }
   .conteudo-artigo table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
   .conteudo-artigo th, .conteudo-artigo td { padding: --spacing(2); border: 1px solid var(--color-borda-sutil); text-align: left; }
+  /* Spec 0035, RF-BC10 e RF-BC11: avisos, tarefas, recolhível e link para artigo indisponível. */
+  .conteudo-artigo .aviso { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(3) --spacing(4); border-left: 4px solid var(--color-estado-informacao-borda); border-radius: var(--radius-m); background: var(--color-estado-informacao-fundo); }
+  .conteudo-artigo .aviso-titulo { font-weight: var(--font-weight-seminegrito); color: var(--color-estado-informacao-texto); }
+  .conteudo-artigo .aviso--dica { border-left-color: var(--color-estado-sucesso-borda); background: var(--color-estado-sucesso-fundo); }
+  .conteudo-artigo .aviso--dica .aviso-titulo { color: var(--color-estado-sucesso-texto); }
+  .conteudo-artigo .aviso--atencao { border-left-color: var(--color-estado-alerta-borda); background: var(--color-estado-alerta-fundo); }
+  .conteudo-artigo .aviso--atencao .aviso-titulo { color: var(--color-estado-alerta-texto); }
+  .conteudo-artigo .aviso--cuidado { border-left-color: var(--color-estado-critico-borda); background: var(--color-estado-critico-fundo); }
+  .conteudo-artigo .aviso--cuidado .aviso-titulo { color: var(--color-estado-critico-texto); }
+  .conteudo-artigo li.tarefa { list-style: none; margin-left: calc(--spacing(5) * -1); }
+  .conteudo-artigo .tarefa-marca { display: inline-block; width: --spacing(5); }
+  .conteudo-artigo details { padding: --spacing(2) --spacing(3); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-m); }
+  .conteudo-artigo details > summary { cursor: pointer; font-weight: var(--font-weight-seminegrito); }
+  .conteudo-artigo details[open] > summary { margin-bottom: --spacing(2); }
+  .conteudo-artigo .link-indisponivel { color: var(--color-texto-secundario); text-decoration: line-through dotted; }
+  .conteudo-artigo h2[id], .conteudo-artigo h3[id], .conteudo-artigo h4[id], .conteudo-artigo h5[id] { scroll-margin-top: --spacing(4); }
   .conteudo-artigo img { max-width: 100%; height: auto; }
   .conversa { display: flex; flex-direction: column; gap: --spacing(4); }
   .mensagem-da-conversa { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(3) --spacing(4); border-radius: var(--radius-m); background: var(--color-superficie-rebaixada); white-space: pre-wrap; overflow-wrap: anywhere; }

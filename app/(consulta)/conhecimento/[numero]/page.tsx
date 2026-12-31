@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AcoesDoArtigo } from '@/components/consulta/acoes-do-artigo';
 import { AvaliacaoDoArtigo } from '@/components/consulta/avaliacao-do-artigo';
+import { IndiceDoArtigo } from '@/components/consulta/indice-do-artigo';
 import { ReverAte } from '@/components/consulta/rever-ate';
 import { ConteudoDoArtigo } from '@/components/portal/conteudo-do-artigo';
 import { BotaoLink } from '@/components/ui/botao';
@@ -17,7 +18,7 @@ import { Migalhas } from '@/components/ui/migalhas';
 import { Selo } from '@/components/ui/selo';
 import { temPapelDeAtendimento } from '@/lib/dominio/atendimento/papeis';
 import { MENSAGENS_DE_CONHECIMENTO as M } from '@/lib/dominio/conhecimento/mensagens';
-import { lerExtrasDoArtigo } from '@/lib/casos-de-uso/conhecimento/revisoes';
+import { lerCitadoPor, lerExtrasDoArtigo } from '@/lib/casos-de-uso/conhecimento/revisoes';
 import { dataCurta, hojeEmBrasilia, reverVencido } from '@/lib/dominio/conhecimento/revisoes';
 import { podeEscreverNaBase, ROTULOS_DAS_VISIBILIDADES, ROTULOS_DOS_ESTADOS_DE_ARTIGO } from '@/lib/dominio/conhecimento/telas';
 import { dataEHora } from '@/lib/dominio/portal/apresentacao';
@@ -51,7 +52,11 @@ export default async function Artigo({ params, searchParams }: Props) {
   const problemaInvisivel = a.erro_conhecido && a.problema?.visivel === false;
   const data = a.revisado_em ?? a.publicado_em;
   // Spec 0035: rever e avaliação. A falha da leitura extra só esconde o que ela traz.
-  const extras = await lerExtrasDoArtigo(contexto, a.numero).catch(() => null);
+  const [extras, citadoPor] = await Promise.all([
+    lerExtrasDoArtigo(contexto, a.numero).catch(() => null),
+    aba === 'artigo' ? lerCitadoPor(contexto, a.id).catch(() => null) : null,
+  ]);
+  const citantes = citadoPor?.ok ? citadoPor.valor : [];
   const ex = extras?.ok ? extras.valor : null;
   const vencido = a.estado === 'publicado' && reverVencido(ex?.rever_ate ?? null, hojeEmBrasilia(new Date()));
   const noPortal = a.estado === 'publicado' && a.visibilidade !== 'interno'
@@ -117,7 +122,9 @@ export default async function Artigo({ params, searchParams }: Props) {
       <section aria-labelledby="titulo-aba" className="flex flex-col gap-4">
         <h2 id="titulo-aba" className="visualmente-oculto">{ROTULOS_DAS_ABAS[aba]}</h2>
         {aba === 'artigo' ? (
-          <article className="coluna-leitura flex flex-col gap-6">
+          <div className="flex flex-col lg:flex-row-reverse items-start gap-8">
+          <IndiceDoArtigo indice={a.indice} />
+          <article className="coluna-leitura flex flex-col gap-6 min-w-0">
             {a.resumo ? <p className="t-corpo-g">{a.resumo}</p> : null}
             <ConteudoDoArtigo html={a.corpoHtml} />
             {a.erro_conhecido && a.sintomasHtml ? <ConteudoDoArtigo html={a.sintomasHtml} titulo="Sintomas" /> : null}
@@ -143,8 +150,22 @@ export default async function Artigo({ params, searchParams }: Props) {
                 ) : null}
               </section>
             ) : null}
+            {citantes.length > 0 ? (
+              <section className="flex flex-col gap-2" aria-labelledby="titulo-citado-por">
+                <h2 id="titulo-citado-por" className="t-titulo-4">Citado por</h2>
+                <ul className="flex flex-col gap-1">
+                  {citantes.map((c) => (
+                    <li key={c.numero} className="flex flex-wrap gap-2">
+                      <Link className="atd-link t-mono-m" href={rota('conhecimento.artigo', { numero: c.numero })}>{c.numero}</Link>
+                      <span>{c.titulo}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {a.estado === 'publicado' && ex ? <AvaliacaoDoArtigo numero={a.numero} inicial={ex.minha} /> : null}
           </article>
+          </div>
         ) : aba === 'vinculos' ? (
           <AbaDeVinculos contexto={contexto} artigo={a} atende={atende} escreve={escreve} />
         ) : aba === 'versoes' ? (

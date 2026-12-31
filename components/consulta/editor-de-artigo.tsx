@@ -25,6 +25,7 @@ import {
 import { LIMITES_DO_ARTIGO as L, type Visibilidade, VISIBILIDADES } from '@/lib/dominio/conhecimento/tipos';
 import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { COMENTARIO_DA_REVISAO_MAXIMO } from '@/lib/dominio/conhecimento/revisoes';
+import { useLigacaoDeArtigo } from '@/components/consulta/ligar-artigo';
 import { rota } from '@/lib/rotas';
 
 export type CamposDoArtigo = {
@@ -86,6 +87,7 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
   const [comentario, setComentario] = useState('');
   const emAndamento = useRef(false);
   const corpo = useRef<HTMLTextAreaElement>(null);
+  const ligacao = useLigacaoDeArtigo(corpo, (texto) => mudar('corpo', texto));
   const selecao = useRef<{ inicio: number; fim: number } | null>(null);
 
   const alterado = JSON.stringify(campos) !== salvo;
@@ -337,10 +339,12 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
               <label className="campo">
                 <span className="campo-rotulo">Texto do artigo</span>
                 <textarea ref={corpo} className="controle base-corpo" rows={16} maxLength={L.corpoMaximo} value={campos.corpo}
-                  onChange={(e) => mudar('corpo', e.target.value)} aria-invalid={erros.corpo ? true : undefined}
+                  onChange={(e) => { mudar('corpo', e.target.value); ligacao.conferir(); }} onSelect={ligacao.conferir} onKeyDown={ligacao.aoTeclar}
+                  {...ligacao.atributos} aria-invalid={erros.corpo ? true : undefined}
                   aria-describedby={erros.corpo ? 'erro-corpo ajuda-corpo' : 'ajuda-corpo'} />
               </label>
-              <span id="ajuda-corpo" className="ajuda">Use # para o título de uma seção (começar em ## pula um nível). Imagens externas aparecem como link.</span>
+              {ligacao.painel}
+              <span id="ajuda-corpo" className="ajuda">Use # para o título de uma seção (começar em ## pula um nível). Digite [[ e parte do título para ligar outro artigo. Imagens externas aparecem como link.</span>
               {erro('corpo')}
             </div>
             <div role="tabpanel" id="painel-previa" aria-labelledby="aba-previa" hidden={aba !== 'previa'} className="base-previa">

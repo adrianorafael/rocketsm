@@ -221,6 +221,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       avaliarArtigo: (numero: string, ajudou: boolean, comentario: string | null) => conhecimento.avaliarArtigo(cliente, numero, ajudou, comentario),
       lerExtrasDoArtigo: (numero: string) => conhecimento.lerExtrasDoArtigo(cliente, numero),
       lerMeuTrabalhoNaBase: () => conhecimento.lerMeuTrabalhoNaBase(cliente),
+      resolverArtigosCitados: (numeros: string[], portalId: number | null) => conhecimento.resolverArtigosCitados(cliente, numeros, portalId),
+      lerCitadoPor: (id: number) => conhecimento.lerCitadoPor(cliente, id),
       // Telas da base (spec 0029, fase A).
       listarBase: (f: conhecimento.FiltrosDaBase) => conhecimento.listarBase(cliente, f),
       opcoesDoEditor: () => conhecimento.opcoesDoEditor(cliente),

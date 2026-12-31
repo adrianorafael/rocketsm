@@ -362,6 +362,13 @@ if [ "$MODO" = migracoes ]; then
       -f "$AQUI/conhecimento-atendimento.sql" >"$TMP/conhecimento-atendimento.log" 2>&1 \
       || { echo "erro de SQL em conhecimento-atendimento.sql:" >&2; tail -20 "$TMP/conhecimento-atendimento.log" >&2; exit 1; }
   fi
+  # Spec 0035, entrega A: revisões, rever até e avaliação (BCN, prefixo
+  # c3500000). Antes da configuração.
+  if [ -f "$MIGRACOES/20270115100000_cria_revisoes_do_artigo.sql" ]; then
+    PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -f "$AQUI/base-wiki.sql" >"$TMP/base-wiki.log" 2>&1 \
+      || { echo "erro de SQL em base-wiki.sql:" >&2; tail -20 "$TMP/base-wiki.log" >&2; exit 1; }
+  fi
   # Spec 0026: mudanças no console de atendimento (AMU, prefixo c2600000).
   # Antes da configuração: troca e devolve demo_dedicada e
   # mfa_obrigatorio_papeis da instalação.

@@ -533,3 +533,26 @@ export type MeuTrabalhoNaBase = z.infer<typeof MeuTrabalho>;
 export function lerMeuTrabalhoNaBase(cliente: ClienteConhecimento): Promise<Resultado<MeuTrabalhoNaBase>> {
   return chamarComFormato(cliente, 'ler_meu_trabalho_na_base', {}, MeuTrabalho);
 }
+
+// Spec 0035, entrega B (migração 20270115100100): citações entre artigos.
+
+const Citados = z.array(z.object({ numero: z.string(), slug: z.string() }).strict());
+
+/**
+ * Os números citados que a pessoa lê, com o slug (`public.resolver_artigos_citados`).
+ * Com o portal, só os publicados nele. O que não existe e o que a pessoa não
+ * lê ficam de fora do mesmo jeito.
+ */
+export function resolverArtigosCitados(
+  cliente: ClienteConhecimento, numeros: string[], portalId: number | null,
+): Promise<Resultado<{ numero: string; slug: string }[]>> {
+  return chamarComFormato(cliente, 'resolver_artigos_citados', { p_numeros: numeros, p_portal_id: portalId }, Citados);
+}
+
+const CitadoPor = z.array(z.object({ numero: z.string(), titulo: z.string() }).strict()).nullable();
+export type CitadoPor = z.infer<typeof CitadoPor>;
+
+/** Os publicados que citam o artigo e que a pessoa lê (`public.ler_citado_por`); nulo para quem não o lê. */
+export function lerCitadoPor(cliente: ClienteConhecimento, id: number): Promise<Resultado<CitadoPor>> {
+  return chamarComFormato(cliente, 'ler_citado_por', { p_artigo_id: id }, CitadoPor);
+}

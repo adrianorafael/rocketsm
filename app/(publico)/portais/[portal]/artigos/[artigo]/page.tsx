@@ -12,6 +12,7 @@ import { dataNoFuso, FUSO_PADRAO } from '@/lib/dominio/portal/apresentacao';
 import { env } from '@/lib/env';
 import { rota } from '@/lib/rotas';
 import { AvaliacaoDoArtigo } from '@/components/consulta/avaliacao-do-artigo';
+import { IndiceDoArtigo } from '@/components/consulta/indice-do-artigo';
 import { ConteudoDoArtigo } from '@/components/portal/conteudo-do-artigo';
 import { BotaoLink } from '@/components/ui/botao';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
@@ -68,6 +69,7 @@ export default async function ArtigoDoPortal({ params }: { params: Promise<{ por
           {extras?.ok && extras.valor ? <AvaliacaoDoArtigo numero={a.numero} inicial={extras.valor.minha} /> : null}
         </article>
         <aside className="flex flex-col gap-4 w-full lg:w-(--layout-coluna-lateral) flex-none">
+          <IndiceDoArtigo indice={a.indice} />
           <section className="cartao flex flex-col gap-3 p-4" aria-labelledby="nao-resolveu">
             <h2 id="nao-resolveu" className="t-titulo-4">Não resolveu?</h2>
             <p className="t-corpo-m text-texto-secundario">Conte o que está acontecendo e a equipe de atendimento ajuda.</p>

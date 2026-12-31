@@ -55,7 +55,7 @@ $$;
 -- eles, é uma gravação comum.
 create or replace function privado.anexar_revisao_artigo(
   p_artigo bigint, p_titulo text, p_resumo text, p_corpo text, p_sintomas text, p_causa text,
-  p_contorno text, p_autor uuid, p_origem text) returns void
+  p_contorno text, p_autor uuid, p_origem text, p_restaurada_de integer default null) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -63,7 +63,7 @@ declare
   v_em timestamptz := now();
   v_origem text := coalesce(nullif(current_setting('feedsm.origem_da_revisao', true), ''), p_origem);
   v_comentario text := nullif(btrim(coalesce(current_setting('feedsm.comentario_da_revisao', true), '')), '');
-  v_de integer := nullif(current_setting('feedsm.revisao_restaurada', true), '')::integer;
+  v_de integer := coalesce(p_restaurada_de, nullif(current_setting('feedsm.revisao_restaurada', true), '')::integer);
   v_numero integer;
 begin
   select * into u from public.revisoes_artigo r where r.artigo_id = p_artigo order by r.numero desc limit 1;
@@ -81,7 +81,7 @@ begin
                                   p_causa, p_contorno, p_autor, v_em));
 end;
 $$;
-revoke execute on function privado.anexar_revisao_artigo(bigint, text, text, text, text, text, text, uuid, text),
+revoke execute on function privado.anexar_revisao_artigo(bigint, text, text, text, text, text, text, uuid, text, integer),
   privado.selo_da_revisao(text, bigint, integer, text, text, text, text, text, text, uuid, timestamptz)
   from public, anon, authenticated, service_role;
 
@@ -158,13 +158,26 @@ $$;
 create or replace trigger trg_rascunhos_artigo_revisao after insert or update on public.rascunhos_artigo
   for each row execute function privado.revisao_ao_gravar_rascunho();
 
--- A versão publicada aponta a revisão que está no ar.
+-- A versão publicada aponta a revisão que está no ar: a de conteúdo igual ao
+-- da versão. Na publicação comum é a última. Na restauração de versão pela
+-- RPC da spec 0029 (`restaurar_versao_artigo`, que copia a versão antiga em
+-- `artigos` publicado, onde o gatilho dos artigos não anexa), o conteúdo
+-- difere da última e entra uma revisão de restauração antes.
 create or replace function privado.marcar_revisao_publicada() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_de integer;
 begin
   if new.revisao is null then
-    select max(r.numero) into new.revisao from public.revisoes_artigo r where r.artigo_id = new.artigo_id;
+    if new.restaurada_de is not null then
+      select x.revisao into v_de from public.versoes_artigo x
+       where x.artigo_id = new.artigo_id and x.numero_versao = new.restaurada_de;
+    end if;
+    perform privado.anexar_revisao_artigo(new.artigo_id, new.titulo, new.resumo, new.corpo, new.sintomas, new.causa,
+                                          new.contorno, coalesce(auth.uid(), new.autor_id),
+                                          case when new.restaurada_de is null then 'gravacao' else 'restauracao' end, v_de);
+    select max(r.numero) into new.revisao from public.revisoes_artigo r where r.artigo_id = new.artigo_id; -- versao no ar
   end if;
   return new;
 end;

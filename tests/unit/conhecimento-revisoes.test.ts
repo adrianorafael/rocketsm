@@ -129,6 +129,10 @@ describe('gravar com comentário e restaurar (RF-BC01, RF-BC04)', () => {
     const c2 = contexto({ salvar_artigo: salvo });
     expect((await m.artigos.salvarArtigo(c2, entrada)).ok).toBe(true);
     expect(chamadasDe(cliente, 'rpc:salvar_artigo_com_comentario')).toHaveLength(0);
+    // O editor sempre manda o campo: vazio chega como nulo e vai pela antiga.
+    const c3 = contexto({ salvar_artigo: salvo });
+    expect((await m.artigos.salvarArtigo(c3, { ...entrada, comentario: null })).ok).toBe(true);
+    expect(chamadasDe(cliente, 'rpc:salvar_artigo_com_comentario')).toHaveLength(0);
   });
   test('restaurar confere a versão e manda a revisão', async () => {
     const c = contexto({ restaurar_revisao_artigo: ok({ id: 5, versao: 3, proxima_versao: null }) });
@@ -202,6 +206,7 @@ describe('entradas (RF-BC01, RF-BC05, RF-BC06)', () => {
     expect(EsquemaAvaliarArtigo.safeParse({ numero: 'KB0000005', ajudou: 'nao', comentario: 'x'.repeat(1001) }).success).toBe(false);
     expect(EsquemaAvaliarArtigo.safeParse({ numero: 'KB0000005', ajudou: 'talvez' }).success).toBe(false);
     expect(EsquemaAvaliarArtigo.safeParse({ numero: 'KB0000005', ajudou: 'nao', comentario: '   ' }).data?.comentario).toBeNull();
+    expect(EsquemaAvaliarArtigo.safeParse({ numero: 'KB0000005', ajudou: 'nao', comentario: ' faltou ' }).data?.comentario).toBe('faltou');
     // Valor que não é texto não passa pelo corte de espaços e é recusado.
     expect(EsquemaSalvarArtigo.safeParse({ ...base, comentario: 5 }).success).toBe(false);
     expect(EsquemaAvaliarArtigo.safeParse({ numero: 'KB0000005', ajudou: 'nao', comentario: 5 }).success).toBe(false);
@@ -240,5 +245,41 @@ describe('Server Actions (RF-BC06)', () => {
     const r = await m.acoes.avaliarArtigo(null, fd);
     expect(r.ok).toBe(true);
     expect(argumentos('avaliar_artigo')).toEqual({ p_numero: 'KB0000005', p_ajudou: true, p_comentario: null });
+  });
+});
+
+describe('citações (RF-BC11, RF-BC12)', () => {
+  test('o console resolve os citados e marca o resto; o índice vem do corpo', async () => {
+    const c = contexto({
+      ler_artigo: ok(artigoJson({ corpo: '## Passo\n## Outro\n[VPN](kb0000001) e [X](KB0000009)' })),
+      resolver_artigos_citados: ok([{ numero: 'KB0000001', slug: 'vpn' }]),
+    });
+    const r = await m.leitura.lerArtigo(c, { numero: 'KB0000005' });
+    expect(r.ok && r.valor.corpoHtml).toContain('<a href="/conhecimento/KB0000001">VPN</a>');
+    expect(r.ok && r.valor.corpoHtml).toContain('link-indisponivel');
+    expect(r.ok && r.valor.indice.map((t) => t.id)).toEqual(['secao-passo', 'secao-outro']);
+    expect(argumentos('resolver_artigos_citados')).toEqual({ p_numeros: ['KB0000001', 'KB0000009'], p_portal_id: null });
+  });
+  test('sem citação não consulta; a falha volta sem mapa', async () => {
+    await m.leitura.lerArtigo(contexto(), { numero: 'KB0000005' });
+    expect(chamadasDe(cliente, 'rpc:resolver_artigos_citados')).toHaveLength(0);
+    const c = contexto({ ler_artigo: ok(artigoJson({ corpo: '[VPN](KB0000001)' })), resolver_artigos_citados: erroDb('XX000') });
+    const r = await m.leitura.lerArtigo(c, { numero: 'KB0000005' });
+    expect(r.ok && r.valor.corpoHtml).toBe('<p>VPN</p>');
+    const c2 = contexto({ ler_artigo: ok(artigoJson({ corpo: '[VPN](KB0000001)' })), resolver_artigos_citados: erroDb('42501') });
+    expect((await m.leitura.lerArtigo(c2, { numero: 'KB0000005' })).ok).toBe(true);
+  });
+  test('o portal leva à página do portal pelo slug', async () => {
+    const c = contexto({ resolver_artigos_citados: ok([{ numero: 'KB0000001', slug: 'vpn' }]) });
+    const mapa = await m.leitura.mapaDosCitados(c, ['[VPN](KB0000001)'], { id: 3, slug: 'ti' });
+    expect(mapa?.get('KB0000001')).toBe('/portais/ti/artigos/vpn');
+    expect(argumentos('resolver_artigos_citados')).toEqual({ p_numeros: ['KB0000001'], p_portal_id: 3 });
+  });
+  test('citado por: lista, nulo vira vazio e o erro passa', async () => {
+    const r = await m.revisoes.lerCitadoPor(contexto({ ler_citado_por: ok([{ numero: 'KB0000002', titulo: 'Outro' }]) }), 5);
+    expect(r.ok && r.valor).toEqual([{ numero: 'KB0000002', titulo: 'Outro' }]);
+    const n = await m.revisoes.lerCitadoPor(contexto({ ler_citado_por: ok(null) }), 5);
+    expect(n.ok && n.valor).toEqual([]);
+    expect(recusa(await m.revisoes.lerCitadoPor(contexto({ ler_citado_por: erroDb('42501') }), 5))[0]).toBe('sem_permissao');
   });
 });

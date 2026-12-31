@@ -52,7 +52,7 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 
 ### Entrega B: leitura rica e ligações
 
-- **RF-BC10** O leitor de artigos (`renderizarMarkdown`) passa a entender avisos do GitHub (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), blocos `<details><summary>` (só a forma exata, nunca HTML livre), lista de tarefas e imagens dos anexos (`/conhecimento/anexos/<id>`). Continua um leitor só, com escape completo e o mesmo tipo `HtmlSeguro`; o CT-O07 fica. Todo artigo publicado do ensaio sai igual ao de antes (fixtures atuais).
+- **RF-BC10** O leitor de artigos (`renderizarMarkdown`) passa a entender avisos do GitHub (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), blocos `<details><summary>` (só a forma exata, nunca HTML livre), lista de tarefas e imagens dos anexos (`/anexos/artigos/<id>`). Continua um leitor só, com escape completo e o mesmo tipo `HtmlSeguro`; o CT-O07 fica. Todo artigo publicado do ensaio sai igual ao de antes (fixtures atuais).
 - **RF-BC11** Ligação entre artigos: `[[` na caixa de texto (e no menu `/` da entrega C) busca artigo pelas categorias que a pessoa lê e insere `[título](KB0000001)`. O número escrito solto já vira link (spec 0010). Link para artigo que não existe ou que a pessoa não lê sai marcado, com o mesmo texto nos dois casos.
 - **RF-BC12** "Citado por": a leitura do console lista os artigos publicados que citam este e que a pessoa lê. As citações moram em `public.referencias_artigo`, refeitas na publicação pela extração das duas portas (spec 0010).
 - **RF-BC13** Índice dos títulos à direita (acima de 1024 px) ou no topo, na leitura do console e do portal.
@@ -61,7 +61,7 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 
 - **RF-BC20** O editor tem dois modos do mesmo documento: texto rico (TipTap) e Markdown, com prévia. Trocar de modo não perde conteúdo: o que o texto rico não sabe editar aparece como bloco de Markdown intacto. O armazenamento continua Markdown (CommonMark com tabela, riscado, tarefas e link automático).
 - **RF-BC21** "/" em linha vazia abre o menu de blocos: texto, títulos 1 a 3, listas, tarefas, citação, aviso, recolhível, código, tabela, imagem, divisor e artigo. A seleção mostra negrito, itálico, riscado, código e link. Atalhos de Markdown ao digitar. Mover bloco com `Alt+Shift+setas` e por botão. Sair com texto não gravado pede confirmação.
-- **RF-BC22** Imagem por botão, colar ou arrastar: PNG, JPEG, GIF ou WebP de até 3 MB, tipo pelos primeiros bytes, sem SVG. O texto alternativo é pedido. A imagem fica em `public.anexos_artigo` (ADR 0003 do Feed Wiki: uma permissão só) e é lida por `/conhecimento/anexos/<id>`, que confere a leitura do artigo pela mesma regra da página; imagem de artigo que a pessoa não lê responde 404.
+- **RF-BC22** Imagem por botão, colar ou arrastar: PNG, JPEG, GIF ou WebP de até 3 MB, tipo pelos primeiros bytes, sem SVG. O texto alternativo é pedido. A imagem fica em `public.anexos_artigo` (ADR 0003 do Feed Wiki: uma permissão só) e é lida por `/anexos/artigos/<id>`, que confere a leitura do artigo pela mesma regra da página; imagem de artigo que a pessoa não lê responde 404.
 - **RF-BC23** Modelos ao criar: procedimento do time, orientação ao usuário, solução de problema e política (texto fixo no código).
 - **RF-BC24** O JavaScript do editor só baixa na página de edição (`next/dynamic`): a leitura não o carrega.
 
@@ -91,7 +91,7 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 | `/conhecimento/[numero]` | faixa de rever, "Citado por", índice, avaliação, "Baixar em Markdown", aba "Histórico" |
 | `/conhecimento/[numero]/editar` | comentário da gravação, data de rever (A); `[[` (B); editor rico (C) |
 | `/conhecimento/[numero]/markdown` | nova (RF-BC07) |
-| `/conhecimento/anexos/[id]` | nova (C); entra no `matcher` sem exceção |
+| `/anexos/artigos/[id]` | nova (C); entra no `matcher` sem exceção |
 | `/portais/[portal]/artigos/[artigo]` | avaliação e índice |
 
 ## 8. Regras e divergências
@@ -100,6 +100,9 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 2. Leitura nova sai por RPC nova com esquema Zod estrito; as leituras antigas não ganham chave.
 3. Divergência do Feed Wiki: o HTML do artigo continua saindo de `renderizarMarkdown` (texto escapado e marcado), não da árvore para elementos do React. Motivo: um leitor só para console e portal, o CT-O07 e os testes atuais continuam valendo, e a página não muda de contrato.
 4. Divergência do Feed Wiki: o selo usa a função `sha256` do Postgres, sem extensão.
+5. Emenda da implementação (2026-12-31): a rota das imagens é `/anexos/artigos/<id>`, fora do grupo `(consulta)`. Sob `/conhecimento`, a guarda da base devolveria 403 a quem lê o artigo pelo portal (solicitante). A rota confere a leitura pela mesma `privado.pode_ler_artigo` da página.
+6. Emenda da implementação (2026-12-31): o índice (RF-BC13) e as âncoras dos títulos são opção do leitor (`ancoras`), ligada só na leitura do artigo; sem ela a saída é a de antes. As âncoras levam o prefixo `secao-`, para não colidir com os `id` da página. O link para artigo (RF-BC11) também é opção (`artigos`, o mapa dos legíveis); sem o mapa, sai só o rótulo, como antes. Os casos da saída de antes estão em `tests/fixtures/markdown-referencia.json`.
+7. Emenda da implementação (2026-12-31): a extração das citações é uma porta só, no banco (`privado.numeros_citados`); o TypeScript extrai os números apenas para pedir os destinos (`artigosCitados`), sem gravar nada. A restauração de versão da spec 0029 copia o conteúdo antigo em `artigos` já publicado; o gatilho da versão anexa a revisão de restauração antes de apontar a revisão no ar.
 
 ## 9. Segurança
 

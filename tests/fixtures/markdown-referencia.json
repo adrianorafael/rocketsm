@@ -1,0 +1,125 @@
+{
+ "nota": "Saída do leitor antes da spec 0035, entrega B (RF-BC10). Casos com \"muda\" mudam de propósito.",
+ "casos": [
+  {
+   "entrada": "Texto do artigo.",
+   "saida": "<p>Texto do artigo.</p>"
+  },
+  {
+   "entrada": "Texto publicado.",
+   "saida": "<p>Texto publicado.</p>"
+  },
+  {
+   "entrada": "Texto da Ana, ainda em edição.",
+   "saida": "<p>Texto da Ana, ainda em edição.</p>"
+  },
+  {
+   "entrada": "Das 8 às 18.",
+   "saida": "<p>Das 8 às 18.</p>"
+  },
+  {
+   "entrada": "Das 9 às 17.",
+   "saida": "<p>Das 9 às 17.</p>"
+  },
+  {
+   "entrada": "# Como redefinir a senha\n\nLigue para o suporte.",
+   "saida": "<h2>Como redefinir a senha</h2>\n<p>Ligue para o suporte.</p>"
+  },
+  {
+   "entrada": "# Antes de começar\n\nTenha o seu usuário e a senha à mão.\n\n1. Abra o cliente da VPN.\n2. Informe o endereço da empresa.\n3. Entre com o seu usuário.\n\nVeja também [a política de acesso](/portais/ti/artigos/impressora-nao-imprime).",
+   "saida": "<h2>Antes de começar</h2>\n<p>Tenha o seu usuário e a senha à mão.</p>\n<ol><li>Abra o cliente da VPN.</li><li>Informe o endereço da empresa.</li><li>Entre com o seu usuário.</li></ol>\n<p>Veja também <a href=\"/portais/ti/artigos/impressora-nao-imprime\">a política de acesso</a>.</p>"
+  },
+  {
+   "entrada": "A fila de impressão pode travar depois de uma atualização.",
+   "saida": "<p>A fila de impressão pode travar depois de uma atualização.</p>"
+  },
+  {
+   "entrada": "Texto com <script>window.__hostil = true</script> e <img src=x onerror=\"window.__hostil = true\">.\n\n[clique](javascript:window.__hostil=true)\n\n![atalho](/\\\\outro.example/x.png)\n\n[desvio](/%5Coutro.example/y)\n\n[ponto](/.//outro.example/login) [pai](/..//outro.example/a) [codificado](/%2e//outro.example/b) [volta](/a/..//outro.example/c)\n\n![pixel](/.//outro.example/p.png)\n\n[nota de fora](https://outro.example/fora)",
+   "saida": "<p>Texto com &lt;script&gt;window.__hostil = true&lt;/script&gt; e &lt;img src=x onerror=&quot;window.__hostil = true&quot;&gt;.</p>\n<p>clique</p>\n<p>atalho</p>\n<p>desvio</p>\n<p>ponto pai codificado volta</p>\n<p>pixel</p>\n<p><a href=\"https://outro.example/fora\" rel=\"noopener noreferrer nofollow\">nota de fora</a></p>"
+  },
+  {
+   "entrada": "O mapa está abaixo.\n\n![Mapa do terceiro andar](https://imagens.example/mapa.png)\n\n![Logotipo](/icon.svg)",
+   "saida": "<p>O mapa está abaixo.</p>\n<p><img src=\"https://imagens.example/mapa.png\" alt=\"Mapa do terceiro andar\" loading=\"lazy\"></p>\n<p><img src=\"/icon.svg\" alt=\"Logotipo\" loading=\"lazy\"></p>"
+  },
+  {
+   "entrada": "Não vale mais.",
+   "saida": "<p>Não vale mais.</p>"
+  },
+  {
+   "entrada": "Texto curto.",
+   "saida": "<p>Texto curto.</p>"
+  },
+  {
+   "entrada": "A impressora mostra a luz laranja.",
+   "saida": "<p>A impressora mostra a luz laranja.</p>"
+  },
+  {
+   "entrada": "Vou conferir o **driver** ainda hoje.",
+   "saida": "<p>Vou conferir o <strong>driver</strong> ainda hoje.</p>"
+  },
+  {
+   "entrada": "Aqui também não imprime.",
+   "saida": "<p>Aqui também não imprime.</p>"
+  },
+  {
+   "entrada": "Rascunho.",
+   "saida": "<p>Rascunho.</p>"
+  },
+  {
+   "entrada": "# T\n\nTexto **forte** e *leve* com `código` e [link](https://exemplo.invalid) e ![img](https://exemplo.invalid/a.png).",
+   "saida": "<h2>T</h2>\n<p>Texto <strong>forte</strong> e <em>leve</em> com <code>código</code> e <a href=\"https://exemplo.invalid/\" rel=\"noopener noreferrer nofollow\">link</a> e <img src=\"https://exemplo.invalid/a.png\" alt=\"img\" loading=\"lazy\">.</p>"
+  },
+  {
+   "entrada": "## Passos\n\n1. Um\n2. Dois\n\n- a\n- b\n* c",
+   "saida": "<h3>Passos</h3>\n<ol><li>Um</li><li>Dois</li></ol>\n<ul><li>a</li><li>b</li><li>c</li></ul>"
+  },
+  {
+   "entrada": "> citação\n> segunda linha\n\n> [!NOTE]\n> nota que hoje é citação",
+   "saida": "<blockquote><p>citação<br>segunda linha</p></blockquote>\n<blockquote><p>[!NOTE]<br>nota que hoje é citação</p></blockquote>",
+   "muda": true
+  },
+  {
+   "entrada": "- [ ] tarefa aberta\n- [x] tarefa feita\n- item comum",
+   "saida": "<ul><li>[ ] tarefa aberta</li><li>[x] tarefa feita</li><li>item comum</li></ul>",
+   "muda": true
+  },
+  {
+   "entrada": "<details>\n<summary>Mais</summary>\n\nconteúdo\n\n</details>",
+   "saida": "<p>&lt;details&gt;<br>&lt;summary&gt;Mais&lt;/summary&gt;</p>\n<p>conteúdo</p>\n<p>&lt;/details&gt;</p>",
+   "muda": true
+  },
+  {
+   "entrada": "```\ncódigo <b>\n```\n\n---\n\n***",
+   "saida": "<pre><code>código &lt;b&gt;</code></pre>\n<hr>\n<hr>"
+  },
+  {
+   "entrada": "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 |",
+   "saida": "<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr><tr><td>3</td><td></td></tr></tbody></table>"
+  },
+  {
+   "entrada": "Linha um\nlinha dois\n\nparágrafo com <script>alert(1)</script>",
+   "saida": "<p>Linha um<br>linha dois</p>\n<p>parágrafo com &lt;script&gt;alert(1)&lt;/script&gt;</p>"
+  },
+  {
+   "entrada": "[artigo](KB0000001) e KB0000002 solto e [interno](/conhecimento/KB0000003)",
+   "saida": "<p>artigo e KB0000002 solto e <a href=\"/conhecimento/KB0000003\">interno</a></p>"
+  },
+  {
+   "entrada": "#### Quarto\n\n##### não é título",
+   "saida": "<h5>Quarto</h5>\n<p>##### não é título</p>"
+  },
+  {
+   "entrada": "[[KB0000001]] e [[título]]",
+   "saida": "<p>[[KB0000001]] e [[título]]</p>"
+  },
+  {
+   "entrada": "- [ ]\n- [x]",
+   "saida": "<ul><li>[ ]</li><li>[x]</li></ul>"
+  },
+  {
+   "entrada": "> [!WARNING]\n> cuidado\n> com isto",
+   "saida": "<blockquote><p>[!WARNING]<br>cuidado<br>com isto</p></blockquote>",
+   "muda": true
+  }
+ ]
+}
