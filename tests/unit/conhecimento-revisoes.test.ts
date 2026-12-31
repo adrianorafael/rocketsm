@@ -283,3 +283,31 @@ describe('citações (RF-BC11, RF-BC12)', () => {
     expect(recusa(await m.revisoes.lerCitadoPor(contexto({ ler_citado_por: erroDb('42501') }), 5))[0]).toBe('sem_permissao');
   });
 });
+
+describe('imagens do artigo (RF-BC22)', () => {
+  const comDetalhe = (code: string, details: string) => ({ data: null, error: { code, details, message: 'interno' } });
+  const enviar = (resposta: { data: unknown; error: unknown }) => contexto({ anexar_imagem_artigo: resposta }).dados.conhecimento.anexarImagemArtigo(5, 'iVBO');
+  test('envia e traduz cada recusa', async () => {
+    const id = '0b5e8a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d';
+    const r = await enviar(ok({ id, tipo: 'image/png' }));
+    expect(r.ok && r.valor).toEqual({ id, tipo: 'image/png' });
+    expect(argumentos('anexar_imagem_artigo')).toEqual({ p_artigo_id: 5, p_base64: 'iVBO' });
+    expect(recusa(await enviar(comDetalhe('22023', 'tamanho')))[1]).toBe(M.imagemGrande);
+    expect(recusa(await enviar(comDetalhe('22023', 'tipo')))[1]).toBe(M.imagemInvalida);
+    expect(recusa(await enviar(comDetalhe('23514', 'teto')))[1]).toBe(M.imagensDemais);
+    expect(recusa(await enviar(erroDb('54000')))[0]).toBe('limite_de_taxa');
+    expect(recusa(await enviar(erroDb('42501')))[0]).toBe('sem_permissao');
+    await expect(enviar(erroDb('XX000'))).rejects.toBeInstanceOf(FalhaDeDependencia);
+    await expect(enviar(ok({ id: 'x', tipo: 'image/svg+xml' }))).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+  test('a leitura devolve a imagem ou nulo; o cliente que cai é falha de dependência', async () => {
+    const ler = (resposta: { data: unknown; error: unknown }) => contexto({ ler_imagem_artigo: resposta }).dados.conhecimento.lerImagemArtigo('id');
+    const r = await ler(ok({ tipo: 'image/gif', base64: 'R0lG' }));
+    expect(r.ok && r.valor).toEqual({ tipo: 'image/gif', base64: 'R0lG' });
+    const n = await ler(ok(null));
+    expect(n.ok && n.valor).toBeNull();
+    const quebrado = contexto();
+    vi.spyOn(cliente, 'rpc').mockImplementationOnce(() => { throw new Error('rede'); });
+    await expect(quebrado.dados.conhecimento.anexarImagemArtigo(1, 'x')).rejects.toBeInstanceOf(FalhaDeDependencia);
+  });
+});

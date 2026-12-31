@@ -366,6 +366,7 @@ if [ "$MODO" = migracoes ]; then
   # c3500000). Antes da configuração.
   if [ -f "$MIGRACOES/20270115100000_cria_revisoes_do_artigo.sql" ]; then
     PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d t \
+      -v imagens_casos="$(cat "$RAIZ/tests/fixtures/imagens-casos.json")" \
       -f "$AQUI/base-wiki.sql" >"$TMP/base-wiki.log" 2>&1 \
       || { echo "erro de SQL em base-wiki.sql:" >&2; tail -20 "$TMP/base-wiki.log" >&2; exit 1; }
   fi

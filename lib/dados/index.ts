@@ -223,6 +223,8 @@ export function criarAcessoDados(cliente: ClienteDeDados) {
       lerMeuTrabalhoNaBase: () => conhecimento.lerMeuTrabalhoNaBase(cliente),
       resolverArtigosCitados: (numeros: string[], portalId: number | null) => conhecimento.resolverArtigosCitados(cliente, numeros, portalId),
       lerCitadoPor: (id: number) => conhecimento.lerCitadoPor(cliente, id),
+      anexarImagemArtigo: (artigoId: number, base64: string) => conhecimento.anexarImagemArtigo(cliente, artigoId, base64),
+      lerImagemArtigo: (id: string) => conhecimento.lerImagemArtigo(cliente, id),
       // Telas da base (spec 0029, fase A).
       listarBase: (f: conhecimento.FiltrosDaBase) => conhecimento.listarBase(cliente, f),
       opcoesDoEditor: () => conhecimento.opcoesDoEditor(cliente),

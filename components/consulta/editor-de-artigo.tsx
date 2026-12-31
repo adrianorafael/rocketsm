@@ -7,6 +7,7 @@
  * devolve a versão, que a tela adota; recusa do servidor não limpa o que foi
  * digitado. Sem salvamento automático.
  */
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -26,6 +27,14 @@ import { LIMITES_DO_ARTIGO as L, type Visibilidade, VISIBILIDADES } from '@/lib/
 import type { EstadoDaAcaoDeRegistro } from '@/lib/dominio/registros/estado-da-acao';
 import { COMENTARIO_DA_REVISAO_MAXIMO } from '@/lib/dominio/conhecimento/revisoes';
 import { useLigacaoDeArtigo } from '@/components/consulta/ligar-artigo';
+import { markdownParaEditor } from '@/lib/dominio/conhecimento/editor';
+import { MODELOS_DE_ARTIGO } from '@/lib/dominio/conhecimento/modelos';
+import { enviarImagem, pedirTextoAlternativo } from '@/components/consulta/editor-rico/enviar-imagem';
+
+// O JavaScript do texto rico só baixa quando a pessoa o abre (spec 0035, RF-BC24).
+const EditorRico = dynamic(() => import('@/components/consulta/editor-rico/editor-rico').then((m) => m.EditorRico), {
+  ssr: false, loading: () => <p className="ajuda">Carregando o editor…</p>,
+});
 import { rota } from '@/lib/rotas';
 
 export type CamposDoArtigo = {
@@ -88,6 +97,29 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
   const emAndamento = useRef(false);
   const corpo = useRef<HTMLTextAreaElement>(null);
   const ligacao = useLigacaoDeArtigo(corpo, (texto) => mudar('corpo', texto));
+  /** Spec 0035, RF-BC20: o mesmo texto em dois modos; o Markdown é sempre a fonte. */
+  const [modo, setModo] = useState<'markdown' | 'rico'>('markdown');
+  const [avisoDoModo, setAvisoDoModo] = useState('');
+  const [aberturaDoRico, setAberturaDoRico] = useState(0);
+
+  function trocarModo(novo: 'markdown' | 'rico') {
+    if (novo === modo) return;
+    if (novo === 'rico' && !markdownParaEditor(campos.corpo).fiel) {
+      setAvisoDoModo('Este texto tem trechos que o texto rico mudaria. Continue no modo Markdown.');
+      return;
+    }
+    setAvisoDoModo('');
+    if (novo === 'rico') setAberturaDoRico((n) => n + 1);
+    setModo(novo);
+  }
+
+  function usarModelo(id: string) {
+    const modelo = MODELOS_DE_ARTIGO.find((m) => m.id === id);
+    if (!modelo) return;
+    if (campos.corpo.trim() !== '' && !window.confirm('Trocar o texto atual pelo modelo?')) return;
+    mudar('corpo', modelo.texto);
+    if (modo === 'rico') setAberturaDoRico((n) => n + 1);
+  }
   const selecao = useRef<{ inicio: number; fim: number } | null>(null);
 
   const alterado = JSON.stringify(campos) !== salvo;
@@ -282,6 +314,24 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
     setPrevia(r === null ? { erro: M.falhaDoBanco } : r.ok ? { html: r.valor } : { erro: r.mensagem });
   }
 
+  const [avisoDaImagem, setAvisoDaImagem] = useState('');
+  const arquivoDaImagem = useRef<HTMLInputElement>(null);
+
+  /** Spec 0035, RF-BC22: a imagem entra como Markdown onde está o cursor. */
+  async function inserirImagemNoTexto(f: File | undefined) {
+    const t = corpo.current;
+    if (!f || !t) return;
+    if (numero === null) { setAvisoDaImagem('Salve o rascunho para enviar imagens.'); return; }
+    const alt = pedirTextoAlternativo();
+    if (alt === null) return;
+    const inicio = t.selectionStart;
+    setAvisoDaImagem('Enviando a imagem…');
+    const r = await enviarImagem(numero, f, alt);
+    if (!r.ok) { setAvisoDaImagem(r.erro); return; }
+    mudar('corpo', `${campos.corpo.slice(0, inicio)}${r.markdown}${campos.corpo.slice(inicio)}`);
+    setAvisoDaImagem('Imagem inserida.');
+  }
+
   function aplicarFormatacao(como: Formatacao) {
     const t = corpo.current;
     if (!t) return;
@@ -331,10 +381,33 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
               <button type="button" role="tab" id="aba-previa" aria-selected={aba === 'previa'} aria-controls="painel-previa" className="aba" onClick={() => void verPrevia()}>Prévia</button>
             </div>
             <div role="tabpanel" id="painel-escrever" aria-labelledby="aba-escrever" hidden={aba !== 'escrever'} className="campo">
+              <div className="flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Modo de escrita" className="flex gap-1">
+                  <button type="button" className="botao botao--terciario" aria-pressed={modo === 'markdown'} onClick={() => trocarModo('markdown')}><span>Markdown</span></button>
+                  <button type="button" className="botao botao--terciario" aria-pressed={modo === 'rico'} onClick={() => trocarModo('rico')}><span>Texto rico</span></button>
+                </div>
+                {numero === null ? (
+                  <select className="controle" aria-label="Começar de um modelo" value="" onChange={(e) => usarModelo(e.target.value)}>
+                    <option value="">Começar de um modelo…</option>
+                    {MODELOS_DE_ARTIGO.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+                  </select>
+                ) : null}
+              </div>
+              {avisoDoModo ? <p className="ajuda" role="status">{avisoDoModo}</p> : null}
+              {modo === 'rico' ? (
+                <>
+                  <span id="rotulo-corpo-rico" className="campo-rotulo">Texto do artigo</span>
+                  <EditorRico key={aberturaDoRico} markdown={campos.corpo} aoMudar={(md) => mudar('corpo', md)} rotuloId="rotulo-corpo-rico" numero={numero} />
+                </>
+              ) : null}
+              <div hidden={modo === 'rico'} className="campo">
               <div className="base-barra" role="group" aria-label="Formatação">
                 {(Object.keys(ROTULOS_DA_BARRA) as Formatacao[]).map((f) => (
                   <button key={f} type="button" className="botao botao--terciario" onClick={() => aplicarFormatacao(f)}><span>{ROTULOS_DA_BARRA[f]}</span></button>
                 ))}
+                <button type="button" className="botao botao--terciario" onClick={() => arquivoDaImagem.current?.click()}><span>Imagem</span></button>
+                <input ref={arquivoDaImagem} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp"
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void inserirImagemNoTexto(f); }} />
               </div>
               <label className="campo">
                 <span className="campo-rotulo">Texto do artigo</span>
@@ -344,7 +417,9 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
                   aria-describedby={erros.corpo ? 'erro-corpo ajuda-corpo' : 'ajuda-corpo'} />
               </label>
               {ligacao.painel}
+              <span className="ajuda" role="status">{avisoDaImagem}</span>
               <span id="ajuda-corpo" className="ajuda">Use # para o título de uma seção (começar em ## pula um nível). Digite [[ e parte do título para ligar outro artigo. Imagens externas aparecem como link.</span>
+              </div>
               {erro('corpo')}
             </div>
             <div role="tabpanel" id="painel-previa" aria-labelledby="aba-previa" hidden={aba !== 'previa'} className="base-previa">

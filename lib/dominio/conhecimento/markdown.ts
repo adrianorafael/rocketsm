@@ -224,20 +224,20 @@ function emLinha(texto: string, opcoes: OpcoesDoMarkdown = {}): string {
 // Um espaço só na expressão: os demais saem depois, com `semMargem`. Com
 // ` +(.*)$`, uma linha de muitos espaços seguida de U+2028 (que o `.` não
 // casa) voltava espaço por espaço, em tempo quadrático (PEND-565).
-const TITULO = /^(#{1,4}) (.+)$/;
-const ITEM_SEM_ORDEM = /^[-*] (.*)$/;
-const ITEM_COM_ORDEM = /^\d{1,9}[.)] (.*)$/;
-const CITACAO = /^> ?(.*)$/;
-const CERCA = /^```/;
+export const TITULO = /^(#{1,4}) (.+)$/;
+export const ITEM_SEM_ORDEM = /^[-*] (.*)$/;
+export const ITEM_COM_ORDEM = /^\d{1,9}[.)] (.*)$/;
+export const CITACAO = /^> ?(.*)$/;
+export const CERCA = /^```/;
 const LINHA_HORIZONTAL = /^(?:-{3,}|\*{3,})$/;
 const SEPARADOR_DE_TABELA = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/;
 
 /** Tira os espaços do começo do conteúdo de um item. */
-function semMargem(texto: string): string {
+export function semMargem(texto: string): string {
   return texto.replace(/^ +/, '');
 }
 
-function celulas(linha: string): string[] {
+export function celulas(linha: string): string[] {
   return linha.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }
 
@@ -268,15 +268,15 @@ function tabela(cabecalho: string, separador: string, linhas: string[], opcoes: 
     + `<tbody>${corpo.join('')}</tbody></table>`;
 }
 
-const AVISO = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\] *$/i;
+export const AVISO = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\] *$/i;
 const ROTULOS_DOS_AVISOS: Record<string, [string, string]> = {
   NOTE: ['nota', 'Nota'], TIP: ['dica', 'Dica'], IMPORTANT: ['importante', 'Importante'],
   WARNING: ['atencao', 'Atenção'], CAUTION: ['cuidado', 'Cuidado'],
 };
-const TAREFA = /^\[([ xX])\] (.*)$/;
+export const TAREFA = /^\[([ xX])\] (.*)$/;
 const ABRE_DETALHES = /^<details> *$/;
 const FECHA_DETALHES = /^<\/details> *$/;
-const RESUMO = /^<summary>(.{1,200})<\/summary> *$/;
+export const RESUMO = /^<summary>(.{1,200})<\/summary> *$/;
 
 /** Texto do título sem as marcas de ênfase, código e link, para o índice. */
 /** Até onde o título entra no índice e na âncora (PEND-565: o regex do link reescaneia cada `[`). */
@@ -302,7 +302,11 @@ function ancoraDe(texto: string, a: Ancoras): string {
 }
 
 type Ancoras = { usadas: Set<string>; contagem: Map<string, number> };
-type Estado = { sobra: { celulas: number }; indice: TituloDoIndice[]; ancoras: Ancoras };
+/** Um bloco de primeiro nível e as linhas dele (`de` até antes de `ate`), para o editor (spec 0035, RF-BC20). */
+export type TipoDeBloco = 'vazio' | 'codigo' | 'titulo' | 'divisor' | 'detalhes' | 'tabela' | 'lista' | 'lista_numerada' | 'citacao' | 'paragrafo';
+export type FatiaDoMarkdown = { tipo: TipoDeBloco; de: number; ate: number };
+
+type Estado = { sobra: { celulas: number }; indice: TituloDoIndice[]; ancoras: Ancoras; fatias?: FatiaDoMarkdown[] };
 
 function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dentroDeDetalhes: boolean): string {
   const linha = (t: string) => emLinha(t, opcoes);
@@ -328,18 +332,24 @@ function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dent
     return `<li class="tarefa"><span class="tarefa-marca" aria-hidden="true">${feita ? '\u2611' : '\u2610'}</span>`
       + `<span class="visualmente-oculto">${feita ? 'Feito: ' : 'A fazer: '}</span>${linha(tarefa[2] as string)}</li>`;
   };
+  // Cada ramo diz o tipo; o laço anota as linhas que ele consumiu.
+  let tipo: TipoDeBloco = 'vazio';
   while (restam()) {
     const texto = atual();
     const titulo = TITULO.exec(texto);
+    const de = i;
     if (texto.trim() === '') {
+      tipo = 'vazio';
       i += 1;
     } else if (CERCA.test(texto)) {
+      tipo = 'codigo';
       const codigo: string[] = [];
       i += 1;
       while (restam() && !CERCA.test(atual())) codigo.push(linhas[i++] as string);
       i += 1;
       saida.push(`<pre><code>${escaparHtml(codigo.join('\n'))}</code></pre>`);
     } else if (titulo !== null) {
+      tipo = 'titulo';
       const nivel = (titulo[1] as string).length + 1;
       // O título de só espaços guarda um (`(?=.)`), como antes.
       const bruto = (titulo[2] as string).replace(/^ +(?=.)/, '');
@@ -353,26 +363,32 @@ function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dent
       }
       i += 1;
     } else if (LINHA_HORIZONTAL.test(texto.trim())) {
+      tipo = 'divisor';
       saida.push('<hr>');
       i += 1;
     } else if (detalhes(texto)) {
+      tipo = 'detalhes';
       const resumo = RESUMO.exec(linhas[i + 1] as string)?.[1] as string;
       i += 2;
       const dentro: string[] = [];
       while (restam() && !FECHA_DETALHES.test(atual())) dentro.push(linhas[i++] as string);
       i += 1;
-      saida.push(`<details><summary>${linha(resumo)}</summary>${blocos(dentro, opcoes, estado, true)}</details>`);
+      saida.push(`<details><summary>${linha(resumo)}</summary>${blocos(dentro, opcoes, { ...estado, fatias: undefined }, true)}</details>`);
     } else if (texto.includes('|') && SEPARADOR_DE_TABELA.test((linhas[i + 1] ?? '').trim())) {
+      tipo = 'tabela';
       const separador = linhas[i + 1] as string;
       i += 2;
       const corpo: string[] = [];
       while (restam() && atual().includes('|')) corpo.push(linhas[i++] as string);
       saida.push(tabela(texto, separador, corpo, opcoes, estado.sobra));
     } else if (ITEM_SEM_ORDEM.test(texto)) {
+      tipo = 'lista';
       saida.push(`<ul>${bloco(ITEM_SEM_ORDEM).map(itemSemOrdem).join('')}</ul>`);
     } else if (ITEM_COM_ORDEM.test(texto)) {
+      tipo = 'lista_numerada';
       saida.push(`<ol>${bloco(ITEM_COM_ORDEM).map((t) => `<li>${linha(semMargem(t))}</li>`).join('')}</ol>`);
     } else if (CITACAO.test(texto)) {
+      tipo = 'citacao';
       const citacao = bloco(CITACAO);
       const aviso = AVISO.exec(citacao[0] as string);
       if (aviso === null) {
@@ -384,11 +400,13 @@ function blocos(linhas: string[], opcoes: OpcoesDoMarkdown, estado: Estado, dent
           + `${resto.length > 0 ? `<p>${resto.map(linha).join('<br>')}</p>` : ''}</div>`);
       }
     } else {
+      tipo = 'paragrafo';
       const paragrafo: string[] = [texto];
       i += 1;
       while (restam() && atual().trim() !== '' && !iniciaOutroBloco(atual())) paragrafo.push(linhas[i++] as string);
       saida.push(`<p>${paragrafo.map(linha).join('<br>')}</p>`);
     }
+    estado.fatias?.push({ tipo, de, ate: Math.min(i, linhas.length) });
   }
   return saida.join('\n');
 }
@@ -403,6 +421,17 @@ export function renderizarComIndice(
   const estado: Estado = { sobra: { celulas: MAXIMO_DE_CELULAS }, indice: [], ancoras: { usadas: new Set(), contagem: new Map() } };
   const html = blocos((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'), opcoes, estado, false) as HtmlSeguro;
   return { html, indice: estado.indice };
+}
+
+/**
+ * Os blocos de primeiro nível, com as linhas de cada um, pela mesma gramática
+ * do leitor (spec 0035, RF-BC20). `dentroDeDetalhes` repete a regra do
+ * recolhível (sem outro dentro dele).
+ */
+export function fatiarMarkdown(linhas: string[], dentroDeDetalhes = false): FatiaDoMarkdown[] {
+  const fatias: FatiaDoMarkdown[] = [];
+  blocos(linhas, {}, { sobra: { celulas: MAXIMO_DE_CELULAS }, indice: [], ancoras: { usadas: new Set(), contagem: new Map() }, fatias }, dentroDeDetalhes);
+  return fatias;
 }
 
 /**

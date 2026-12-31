@@ -54,6 +54,10 @@ export const MENSAGENS_DE_CONHECIMENTO = {
   reverAteForaDaFaixa: 'Escolha uma data de hoje até três anos à frente.',
   /** Spec 0035, RF-BC06. */
   muitasAvaliacoes: 'Muitas respostas em pouco tempo. Espere um minuto e tente de novo.',
+  imagemGrande: 'A imagem passa de 3 MB. Reduza e envie de novo.',
+  imagemInvalida: 'Envie uma imagem PNG, JPEG, GIF ou WebP.',
+  imagensDemais: 'Este artigo já tem o máximo de 200 imagens.',
+  muitasImagens: 'Muitas imagens em pouco tempo. Espere e tente de novo.',
   revisaoInexistente: 'Revisão não encontrada.',
   comentarioDaRevisaoLongo: 'O comentário da gravação tem no máximo 300 caracteres.',
   comentarioDaAvaliacaoLongo: 'O comentário tem no máximo 1.000 caracteres.',

@@ -916,6 +916,17 @@
   .conteudo-artigo details[open] > summary { margin-bottom: --spacing(2); }
   .conteudo-artigo .link-indisponivel { color: var(--color-texto-secundario); text-decoration: line-through dotted; }
   .conteudo-artigo h2[id], .conteudo-artigo h3[id], .conteudo-artigo h4[id], .conteudo-artigo h5[id] { scroll-margin-top: --spacing(4); }
+  /* Spec 0035, RF-BC20: o editor de texto rico usa a aparência do artigo. */
+  .editor-rico-moldura { padding: --spacing(3); }
+  .editor-rico-area { min-height: 20rem; outline: none; }
+  .editor-rico-area:focus-visible { outline: 2px solid var(--color-borda-foco); outline-offset: 4px; }
+  .editor-rico-area ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+  .editor-rico-area ul[data-type="taskList"] li { display: flex; gap: --spacing(2); align-items: flex-start; }
+  .editor-rico-area .editor-bruto { white-space: pre-wrap; padding: --spacing(2) --spacing(3); border: 1px dashed var(--color-borda-padrao); border-radius: var(--radius-m); background: var(--color-superficie-rebaixada); color: var(--color-texto-secundario); font-family: var(--font-mono); }
+  .editor-rico-area .editor-detalhes { padding: --spacing(2) --spacing(3); border: 1px solid var(--color-borda-sutil); border-radius: var(--radius-m); }
+  .editor-rico-area .editor-detalhes-resumo { font-weight: var(--font-weight-seminegrito); }
+  .editor-rico-area .editor-imagem-externa { color: var(--color-texto-secundario); text-decoration: underline dotted; }
+  .editor-rico-area .selectedCell { background: var(--color-superficie-rebaixada); }
   .conteudo-artigo img { max-width: 100%; height: auto; }
   .conversa { display: flex; flex-direction: column; gap: --spacing(4); }
   .mensagem-da-conversa { display: flex; flex-direction: column; gap: --spacing(1); padding: --spacing(3) --spacing(4); border-radius: var(--radius-m); background: var(--color-superficie-rebaixada); white-space: pre-wrap; overflow-wrap: anywhere; }

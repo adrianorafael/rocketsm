@@ -103,6 +103,8 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 5. Emenda da implementação (2026-12-31): a rota das imagens é `/anexos/artigos/<id>`, fora do grupo `(consulta)`. Sob `/conhecimento`, a guarda da base devolveria 403 a quem lê o artigo pelo portal (solicitante). A rota confere a leitura pela mesma `privado.pode_ler_artigo` da página.
 6. Emenda da implementação (2026-12-31): o índice (RF-BC13) e as âncoras dos títulos são opção do leitor (`ancoras`), ligada só na leitura do artigo; sem ela a saída é a de antes. As âncoras levam o prefixo `secao-`, para não colidir com os `id` da página. O link para artigo (RF-BC11) também é opção (`artigos`, o mapa dos legíveis); sem o mapa, sai só o rótulo, como antes. Os casos da saída de antes estão em `tests/fixtures/markdown-referencia.json`.
 7. Emenda da implementação (2026-12-31): a extração das citações é uma porta só, no banco (`privado.numeros_citados`); o TypeScript extrai os números apenas para pedir os destinos (`artigosCitados`), sem gravar nada. A restauração de versão da spec 0029 copia o conteúdo antigo em `artigos` já publicado; o gatilho da versão anexa a revisão de restauração antes de apontar a revisão no ar.
+8. Emenda da implementação (2026-12-31), entrega C: o texto rico entra e sai pela conversão pura `lib/dominio/conhecimento/editor.ts`, bloco a bloco pela mesma gramática do leitor (`fatiarMarkdown`); o bloco que não volta igual pelo leitor fica como Markdown intacto, e o documento que não volta igual abre só no modo Markdown. Sem edição no texto rico, o texto original é o que se grava (nenhuma revisão sem mudança). O esquema do editor tem só o que o leitor desenha: sem riscado, sem lista dentro de lista. Divergência do Feed Wiki: sem `mdast` nem `marked` (a seção 10 aprovou só `@tiptap/*`), e a barra fixa e o menu do "/" no lugar do menu flutuante da seleção (PEND-641). O modo inicial é o Markdown; o texto rico é um botão.
+9. Emenda da implementação (2026-12-31), entrega C: as imagens ficam em `public.imagens_artigo` (sem grant para a sessão), enviadas por `POST /anexos/artigos?artigo=<número>` (rota, porque a Server Action para em 1 MB; confere a origem, o teto na leitura do corpo e o tipo pelos bytes) e gravadas por `public.anexar_imagem_artigo` (quem edita o artigo, 60 por hora por pessoa, 200 por artigo); lidas por `public.ler_imagem_artigo` em `GET /anexos/artigos/<id>`, com `nosniff` e CSP própria. Os bytes passam em base64 (PEND-640). Imagem órfã fica até a limpeza (PEND-639). O tipo pelos bytes tem duas portas (`lib/dominio/conhecimento/imagens.ts` e `privado.tipo_da_imagem`) com as fixtures `tests/fixtures/imagens-casos.json`.
 
 ## 9. Segurança
 
@@ -116,7 +118,7 @@ Espaços próprios (as categorias com grupo já fazem isso), API `/api/v1` e int
 
 ## 10. Dependências novas (só C)
 
-`@tiptap/*` 3.35.3 e `diff` 9.0.0, as versões fixadas no Feed Wiki, conferidas por `npm view` antes de entrar e com `npm audit`. A comparação da entrega A usa o `diff` se ele entrar antes; senão, a comparação atual da aba.
+`@tiptap/*` 3.35.3 (`core`, `pm`, `react`, `starter-kit`, `extension-blockquote`, `extension-list` e `extension-table`), as versões fixadas no Feed Wiki, conferidas por `npm view` e `npm audit --omit=dev` (nenhuma vulnerabilidade) antes de entrar. O `diff` não entrou: a comparação da entrega A usa `compararTextos`.
 
 ## 11. Critérios de aceite
 

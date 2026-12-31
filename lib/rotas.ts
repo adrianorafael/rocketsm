@@ -119,6 +119,8 @@ export const ROTAS = {
   'conhecimento.artigo': '/conhecimento/[numero]',
   'conhecimento.editar': '/conhecimento/[numero]/editar',
   'conhecimento.markdown': '/conhecimento/[numero]/markdown',
+  'anexos.imagens': '/anexos/artigos',
+  'anexos.imagem': '/anexos/artigos/[id]',
   // Busca global de quem atende (spec 0029, TELA-113).
   buscar: '/buscar',
   // Portal do solicitante (spec 0015, ADR 0026). Item e categoria pelo id

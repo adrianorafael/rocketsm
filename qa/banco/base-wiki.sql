@@ -24,6 +24,7 @@
 \set sol    'c3500000-0000-0000-0000-000000000004'
 
 select to_regclass('public.referencias_artigo') is not null as bcn_tem_referencias \gset
+select to_regclass('public.imagens_artigo') is not null as bcn_tem_imagens \gset
 reset role;
 select set_config('request.jwt.claims', '', false);
 select set_config('bcn.mfa_antes', (select mfa_obrigatorio_papeis::text from public.instalacao limit 1), false);
@@ -252,6 +253,52 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select teste.ok('BCN11b a sessão não lê as citações',
   not has_table_privilege('authenticated', 'public.referencias_artigo', 'select'));
+\endif
+
+-- ---------------------------------------------------------------------
+-- BCN14: imagens do artigo (entrega C)
+-- ---------------------------------------------------------------------
+\if :bcn_tem_imagens
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('BCN14a o tipo pelos bytes é o mesmo das fixtures do TypeScript',
+  bool_and(privado.tipo_da_imagem(decode(c->>'hex', 'hex')) is not distinct from (c->>'tipo')))
+  from jsonb_array_elements((:'imagens_casos')::jsonb -> 'casos') c;
+select teste.ok('BCN14h a sessão não lê nem grava a tabela das imagens',
+  not has_table_privilege('authenticated', 'public.imagens_artigo', 'select')
+  and not has_table_privilege('authenticated', 'public.imagens_artigo', 'insert')
+  and not has_function_privilege('anon', 'public.ler_imagem_artigo(uuid)', 'execute'));
+select teste.como(:'ag');
+select set_config('bcn.img', (public.anexar_imagem_artigo(current_setting('bcn.a')::bigint,
+  encode('\x89504e470d0a1a0a0001'::bytea, 'base64')) ->> 'id'), false);
+select teste.ok('BCN14b quem edita envia o PNG e lê a mesma imagem',
+  (public.ler_imagem_artigo(current_setting('bcn.img')::uuid) ->> 'tipo') = 'image/png'
+  and decode(public.ler_imagem_artigo(current_setting('bcn.img')::uuid) ->> 'base64', 'base64') = '\x89504e470d0a1a0a0001'::bytea);
+do $x$ begin
+  perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint, encode(convert_to('<svg xmlns="x"/>', 'UTF8'), 'base64'));
+  perform teste.ok('BCN14c SVG é recusado', false);
+exception when sqlstate '22023' then perform teste.ok('BCN14c SVG é recusado', true);
+end $x$;
+do $x$ begin
+  perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint,
+    encode('\x89504e470d0a1a0a'::bytea || convert_to(repeat('a', 3145728), 'UTF8'), 'base64'));
+  perform teste.ok('BCN14d acima de 3 MB é recusado', false);
+exception when sqlstate '22023' then perform teste.ok('BCN14d acima de 3 MB é recusado', true);
+end $x$;
+select teste.como(:'agx');
+do $x$ begin
+  perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint, encode('\x89504e470d0a1a0a0001'::bytea, 'base64'));
+  perform teste.ok('BCN14e quem não edita o artigo não envia', false);
+exception when sqlstate '42501' or sqlstate 'P0002' then perform teste.ok('BCN14e quem não edita o artigo não envia', true);
+end $x$;
+select teste.como(:'sol');
+select teste.ok('BCN14f quem não lê o artigo recebe nulo, igual a inexistente',
+  public.ler_imagem_artigo(current_setting('bcn.img')::uuid) is null
+  and public.ler_imagem_artigo(gen_random_uuid()) is null);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select teste.ok('BCN14g sem sessão, nulo',
+  public.ler_imagem_artigo(current_setting('bcn.img')::uuid) is null);
 \endif
 
 -- ---------------------------------------------------------------------

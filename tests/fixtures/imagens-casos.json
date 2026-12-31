@@ -1,0 +1,15 @@
+{
+  "nota": "Tipo da imagem pelos primeiros bytes (spec 0035, RF-BC22): lidas por tests/unit/conhecimento-imagens.test.ts e por qa/banco/base-wiki.sql.",
+  "casos": [
+    { "hex": "89504e470d0a1a0a0000", "tipo": "image/png" },
+    { "hex": "ffd8ffe000104a46", "tipo": "image/jpeg" },
+    { "hex": "474946383961010001", "tipo": "image/gif" },
+    { "hex": "474946383761010001", "tipo": "image/gif" },
+    { "hex": "524946462400000057454250565038", "tipo": "image/webp" },
+    { "hex": "52494646240000005741564566", "tipo": null },
+    { "hex": "3c73766720786d6c6e733d", "tipo": null },
+    { "hex": "89504e47", "tipo": null },
+    { "hex": "52494646", "tipo": null },
+    { "hex": "", "tipo": null }
+  ]
+}

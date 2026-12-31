@@ -12,6 +12,19 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.52.0] - 2026-12-31
+
+### Adicionado
+- Spec 0035, entrega C: modo de texto rico no editor de artigo (TipTap, baixado só ao abrir), ao lado do Markdown, com a barra de marcas e blocos, o menu do "/" numa linha vazia, mover bloco com Alt+Shift+setas e aviso, recolhível, tarefas e tabela. A conversão é pura e provada pela ida e volta no leitor: o bloco que mudaria fica como Markdown intacto, e abrir e fechar sem editar não grava revisão.
+- Imagens no artigo: botão "Imagem" nos dois modos e colar ou arrastar no texto rico, com o texto alternativo pedido. PNG, JPEG, GIF ou WebP de até 3 MB, tipo pelos bytes (duas portas com as mesmas fixtures), sem SVG. Migração `20270115100200_cria_imagens_do_artigo.sql`, aditiva, com `public.imagens_artigo`, `anexar_imagem_artigo` e `ler_imagem_artigo`; rotas `POST /anexos/artigos` e `GET /anexos/artigos/<id>`, fora do grupo da base para o portal também ver.
+- Modelos ao criar artigo: procedimento do time, orientação ao usuário, solução de problema e política.
+
+### Dependências
+- `@tiptap/core`, `pm`, `react`, `starter-kit`, `extension-blockquote`, `extension-list` e `extension-table` 3.35.3 (aprovadas na seção 10 da spec 0035; `npm audit --omit=dev` sem vulnerabilidade).
+
+### Testes
+- `tests/unit/conhecimento-editor.test.ts` (ida e volta de todos os casos da fixture do leitor e dos modelos), `conhecimento-imagens.test.ts` e `conhecimento-imagens-rotas.test.ts`; ensaio BCN14 (3804 verificações sem ataques). E2e e provas no card da onda de testes da spec 0035.
+
 ## [0.51.1] - 2026-12-31
 
 ### Corrigido

@@ -1,6 +1,6 @@
 {
   "name": "feedsm",
-  "version": "0.51.1",
+  "version": "0.52.0",
   "private": true,
   "type": "module",
   "description": "FeedSM: gerenciamento de serviços de TI (ITSM), uma instalação isolada por empresa.",
@@ -37,6 +37,13 @@
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-blockquote": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "lucide-react": "1.89.0",
     "next": "16.5.0",
     "postgres": "3.4.10",

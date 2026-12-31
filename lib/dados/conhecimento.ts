@@ -556,3 +556,36 @@ export type CitadoPor = z.infer<typeof CitadoPor>;
 export function lerCitadoPor(cliente: ClienteConhecimento, id: number): Promise<Resultado<CitadoPor>> {
   return chamarComFormato(cliente, 'ler_citado_por', { p_artigo_id: id }, CitadoPor);
 }
+
+// Spec 0035, entrega C (migração 20270115100200): imagens do artigo.
+
+const ImagemEnviada = z.object({ id: z.string().uuid(), tipo: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']) }).strict();
+const ImagemLida = z.object({ tipo: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']), base64: z.string() }).strict().nullable();
+export type ImagemDoArtigo = NonNullable<z.infer<typeof ImagemLida>>;
+
+/** Envia a imagem (base64) ao artigo que a pessoa edita (`public.anexar_imagem_artigo`). */
+export async function anexarImagemArtigo(
+  cliente: ClienteConhecimento, artigoId: number, base64: string,
+): Promise<Resultado<z.infer<typeof ImagemEnviada>>> {
+  let r: Resposta;
+  try {
+    r = await cliente.rpc('anexar_imagem_artigo', { p_artigo_id: artigoId, p_base64: base64 });
+  } catch (causa) {
+    throw new FalhaDeDependencia('banco', causa);
+  }
+  if (!r.error) return sucesso(formato(ImagemEnviada, r.data));
+  const detalhe = (r.error as { details?: unknown }).details;
+  const codigo = codigoDe(r.error);
+  if (codigo === '22023' && detalhe === 'tamanho') return falha(new ErroDeDominio('entrada_invalida', M.imagemGrande));
+  if (codigo === '22023' && detalhe === 'tipo') return falha(new ErroDeDominio('entrada_invalida', M.imagemInvalida));
+  if (codigo === '23514' && detalhe === 'teto') return falha(new ErroDeDominio('entrada_invalida', M.imagensDemais));
+  if (codigo === '54000') return falha(new ErroDeDominio('limite_de_taxa', M.muitasImagens));
+  const t = codigo === undefined ? undefined : PADRAO[codigo];
+  if (!t) throw new FalhaDeDependencia('banco', r.error);
+  return falha(new ErroDeDominio(t.codigo, t.mensagem));
+}
+
+/** A imagem para quem lê o artigo (`public.ler_imagem_artigo`); nulo para o resto. */
+export function lerImagemArtigo(cliente: ClienteConhecimento, id: string): Promise<Resultado<z.infer<typeof ImagemLida>>> {
+  return chamarComFormato(cliente, 'ler_imagem_artigo', { p_id: id }, ImagemLida);
+}
