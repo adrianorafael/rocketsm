@@ -408,7 +408,7 @@ export function EditorDeArtigo({ inicial, opcoes }: { inicial: ArtigoNoEditor; o
                   <button key={f} type="button" className="botao botao--terciario" onClick={() => aplicarFormatacao(f)}><span>{ROTULOS_DA_BARRA[f]}</span></button>
                 ))}
                 <button type="button" className="botao botao--terciario" onClick={() => arquivoDaImagem.current?.click()}><span>Imagem</span></button>
-                <input ref={arquivoDaImagem} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp"
+                <input ref={arquivoDaImagem} type="file" hidden aria-label="Imagem para o Markdown" accept="image/png,image/jpeg,image/gif,image/webp"
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void inserirImagemNoTexto(f); }} />
               </div>
               <label className="campo">

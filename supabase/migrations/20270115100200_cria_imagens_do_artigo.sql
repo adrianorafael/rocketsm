@@ -59,6 +59,7 @@ begin
   exception when others then
     raise exception 'imagem inválida' using errcode = '22023', detail = 'tipo';
   end;
+  -- Redundante com o teto do base64 acima e com o check da tabela: sem prova própria.
   if octet_length(v_bytes) not between 1 and 3145728 then -- imagem: tamanho
     raise exception 'imagem grande demais' using errcode = '22023', detail = 'tamanho';
   end if;

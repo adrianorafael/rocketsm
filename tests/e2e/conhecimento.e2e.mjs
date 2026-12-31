@@ -290,6 +290,37 @@ export async function percorrerBase(navegador, supabase, variante, a, comFluxos)
       conferir(await visivel(page.getByText('Publicado · versão 1')), 'o artigo publicado mostra o estado');
     });
 
+    await fluxo(a, 'texto rico e imagem (spec 0035, entrega C)', async () => {
+      // Um PNG de 1x1 de verdade, para o navegador desenhar o que a rota devolve.
+      const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      page.once('dialog', (d) => d.accept('Tela de login'));
+      await page.goto(`${APP}/conhecimento/KB0000100/editar`);
+      await page.getByRole('button', { name: 'Texto rico' }).click();
+      const area = page.locator('.ProseMirror');
+      conferir(await visivel(area), 'o texto rico abre (baixado sob demanda)');
+      conferir(await visivel(area.locator('h2').filter({ hasText: 'Trocar o toner' })), 'o texto rico mostra o título do Markdown');
+      await area.locator('h2').click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('Passo novo');
+      await page.getByLabel('Imagem para o texto rico').setInputFiles({ name: 'tela.png', mimeType: 'image/png', buffer: PNG });
+      conferir(await visivel(texto('Imagem inserida.')), 'a imagem é enviada pela rota e inserida');
+      const img = area.locator('img[alt="Tela de login"]');
+      await img.waitFor();
+      conferir(await img.evaluate((e) => e.complete && e.naturalWidth === 1), 'a imagem é lida pela rota com o tipo certo');
+      await page.keyboard.type(' [a](/b)');
+      conferir(await visivel(texto('será lido como marca')), 'o trecho com forma de marca é avisado');
+      await inspecionar(page, 'base: texto rico', variante);
+      await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+      const md = await page.getByLabel('Texto do artigo').inputValue();
+      conferir(md.includes('Passo novo') && /!\[Tela de login\]\(\/anexos\/artigos\/[0-9a-f-]{36}\)/.test(md), 'o Markdown tem o texto e a imagem');
+      conferir(supabase.base().chamadas.filter((c) => c === 'anexar_imagem_artigo').length === 1, 'um envio só');
+      const r = await page.request.post(`${APP}/anexos/artigos?artigo=KB0000100`, { data: PNG, headers: { origin: 'https://fora.example' } });
+      conferir(r.status() === 403, 'o envio de outra origem é recusado');
+      const sem = await page.request.get(`${APP}/anexos/artigos/0b5e8a3c-1d2f-4a5b-8c9d-999999999999`, { maxRedirects: 0 });
+      conferir(sem.status() === 404, 'imagem que não existe é 404');
+    });
+
     await fluxo(a, 'problema invisível', async () => {
       await page.goto(`${APP}/conhecimento/KB0000003/editar`);
       conferir(await visivel(texto('O problema ligado a este erro conhecido não está visível para você.')), 'sem ver o problema, o editor não abre');

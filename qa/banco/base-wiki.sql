@@ -277,19 +277,19 @@ select teste.ok('BCN14b quem edita envia o PNG e lê a mesma imagem',
 do $x$ begin
   perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint, encode(convert_to('<svg xmlns="x"/>', 'UTF8'), 'base64'));
   perform teste.ok('BCN14c SVG é recusado', false);
-exception when sqlstate '22023' then perform teste.ok('BCN14c SVG é recusado', true);
+exception when others then perform teste.ok('BCN14c SVG é recusado', sqlstate = '22023');
 end $x$;
 do $x$ begin
   perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint,
     encode('\x89504e470d0a1a0a'::bytea || convert_to(repeat('a', 3145728), 'UTF8'), 'base64'));
   perform teste.ok('BCN14d acima de 3 MB é recusado', false);
-exception when sqlstate '22023' then perform teste.ok('BCN14d acima de 3 MB é recusado', true);
+exception when others then perform teste.ok('BCN14d acima de 3 MB é recusado', sqlstate = '22023');
 end $x$;
 select teste.como(:'agx');
 do $x$ begin
   perform public.anexar_imagem_artigo(current_setting('bcn.a')::bigint, encode('\x89504e470d0a1a0a0001'::bytea, 'base64'));
   perform teste.ok('BCN14e quem não edita o artigo não envia', false);
-exception when sqlstate '42501' or sqlstate 'P0002' then perform teste.ok('BCN14e quem não edita o artigo não envia', true);
+exception when others then perform teste.ok('BCN14e quem não edita o artigo não envia', sqlstate in ('42501', 'P0002'));
 end $x$;
 select teste.como(:'sol');
 select teste.ok('BCN14f quem não lê o artigo recebe nulo, igual a inexistente',

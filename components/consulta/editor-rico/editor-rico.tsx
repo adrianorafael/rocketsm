@@ -166,7 +166,7 @@ export function EditorRico({ markdown, aoMudar, rotuloId, numero }: {
           {COMANDOS.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
         </select>
         <button type="button" className="botao botao--terciario" onClick={() => arquivo.current?.click()}><span>Imagem</span></button>
-        <input ref={arquivo} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp"
+        <input ref={arquivo} type="file" hidden aria-label="Imagem para o texto rico" accept="image/png,image/jpeg,image/gif,image/webp"
           onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void inserirImagens(f); }} />
         <button type="button" className="botao botao--terciario" onClick={() => { moverBloco(editor, -1); editor.commands.focus(); }}><span>Subir bloco</span></button>
         <button type="button" className="botao botao--terciario" onClick={() => { moverBloco(editor, 1); editor.commands.focus(); }}><span>Descer bloco</span></button>

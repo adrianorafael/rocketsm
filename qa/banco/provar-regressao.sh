@@ -3622,3 +3622,32 @@ prova439() {
 }
 provar_sem 439 "sem a guarda da identidade e da marca" "ADC02r ADC02s ADC02t ADC02u" prova439
 
+
+# ---------------------------------------------------------------------
+# Spec 0035: revisões, citações e imagens do artigo (BCN). Cada prova troca
+# uma linha marcada por comentário (`sino_marca`).
+REVISOES_0035="20270115100000_cria_revisoes_do_artigo.sql"
+CITACOES_0035="20270115100100_cria_referencias_do_artigo.sql"
+IMAGENS_0035="20270115100200_cria_imagens_do_artigo.sql"
+prova530() { sino_marca "$1/$REVISOES_0035" 'revisao imutavel' '  for each row when (false) execute function privado.recusar_mudanca_de_revisao(); -- revisao imutavel'; }
+provar_sem 530 "sem a revisão imutável" "BCN05a BCN05b" prova530
+prova531() { sino_marca "$1/$REVISOES_0035" 'historico: bastidores' '  if false then -- historico: bastidores'; }
+provar_sem 531 "sem a guarda dos bastidores no histórico" "BCN08a" prova531
+prova532() { sino_marca "$1/$REVISOES_0035" 'selos: guarda' '     or false then -- selos: guarda'; }
+provar_sem 532 "sem o administrador em aal2 na conferência dos selos" "BCN04b BCN04c" prova532
+prova533() { sino_marca "$1/$REVISOES_0035" 'rever: edita' '  if false then -- rever: edita'; }
+provar_sem 533 "sem quem edita no rever até" "BCN06c" prova533
+prova534() { sino_marca "$1/$REVISOES_0035" 'extras: le' '  if false then -- extras: le'; }
+provar_sem 534 "sem quem lê nos extras" "BCN08a" prova534
+prova535() { sino_marca "$1/$CITACOES_0035" 'citado: le' '  if false then -- citado: le'; }
+provar_sem 535 "sem quem lê no citado por" "BCN12b" prova535
+prova536() { sino_marca "$1/$CITACOES_0035" 'citados: le' '       and true -- citados: le'; }
+provar_sem 536 "sem quem lê o destino citado" "BCN12b" prova536
+prova537() { sino_marca "$1/$IMAGENS_0035" 'imagem: edita' '  if false then -- imagem: edita'; }
+provar_sem 537 "sem quem edita no envio da imagem" "BCN14e" prova537
+# A linha `-- imagem: tamanho` não tem prova: o teto do base64 (4.194.304
+# caracteres, 3 MB decodificados) e o check da tabela já recusam o mesmo.
+prova539() { sino_marca "$1/$IMAGENS_0035" 'imagem: tipo' '  if false then -- imagem: tipo'; }
+provar_sem 539 "sem o tipo pelos bytes" "BCN14c" prova539
+prova540() { sino_marca "$1/$IMAGENS_0035" 'imagem lida: le' '  if not found then -- imagem lida: le'; }
+provar_sem 540 "sem quem lê na leitura da imagem" "BCN14f" prova540

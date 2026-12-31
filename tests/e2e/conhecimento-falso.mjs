@@ -158,6 +158,22 @@ export function rpcsDaBase(doEstado, papeisDe) {
     ler_historico_artigo: () => ({ revisoes: [], pode_restaurar: false, pode_conferir: false }),
     ler_citado_por: () => [],
     resolver_artigos_citados: () => [],
+    // Spec 0035, entrega C: as imagens, com as regras da migração 20270115100200.
+    anexar_imagem_artigo: ({ p_artigo_id, p_base64 }, sub) => {
+      escrever(sub, p_artigo_id);
+      const bytes = Buffer.from(p_base64, 'base64');
+      const tipo = bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) ? 'image/png' : null;
+      if (!tipo) throw { status: 400, corpo: { code: '22023', message: 'recusado pelo falso', details: 'tipo', hint: null } };
+      registrar('anexar_imagem_artigo');
+      const id = `0b5e8a3c-1d2f-4a5b-8c9d-${String((doEstado().imagens ??= []).length + 1).padStart(12, '0')}`;
+      doEstado().imagens.push({ id, artigo_id: p_artigo_id, tipo, base64: p_base64 });
+      return { id, tipo };
+    },
+    ler_imagem_artigo: ({ p_id }, sub) => {
+      const i = (doEstado().imagens ?? []).find((x) => x.id === p_id);
+      if (!i || !papeisDe(sub).some((p) => QUEM_VE.includes(p))) return null;
+      return { tipo: i.tipo, base64: i.base64 };
+    },
     ler_artigo: ({ p_numero }, sub) => {
       const a = ver(sub, p_numero);
       const escreve = papeisDe(sub).some((p) => QUEM_ESCREVE.includes(p));

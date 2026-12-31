@@ -12,6 +12,16 @@ tag do Git.
 
 ## [Não lançado]
 
+## [0.52.3] - 2026-12-31
+
+### Testes
+- Onda de testes da spec 0035: Provas 530 a 540 (revisão imutável, bastidores do histórico, selos só do administrador em aal2, rever até, extras, citado por, destino citado, envio e leitura da imagem, tipo pelos bytes), cada uma derrubando a verificação BCN da sua guarda; a linha do tamanho da imagem é redundante com o teto do base64 e fica sem prova. 503 provas no total.
+- E2e da base (`E2E_SO_CONHECIMENTO=1`, 538 verificações): texto rico baixado sob demanda, envio e leitura da imagem pelas rotas reais, aviso do trecho com forma de marca, recusa de outra origem e 404 da imagem inexistente; falsos de `anexar_imagem_artigo` e `ler_imagem_artigo`.
+- BCN14c a BCN14e falham como verificação, não interrompendo o arquivo, quando o erro tem outro SQLSTATE.
+
+### Corrigido
+- Os campos de arquivo dos dois modos do editor ganharam rótulos próprios ("Imagem para o texto rico" e "Imagem para o Markdown").
+
 ## [0.52.2] - 2026-12-31
 
 ### Adicionado
